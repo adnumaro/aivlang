@@ -33,6 +33,22 @@ These are ordinary [equations](equations.md). Aiv has no `if`, `switch` or `whil
 
 Select `--boolean`, `--returns`, `--print`, `--trace` or `--failure` independently. The last three demonstrate sigils. `--error CODE` is for a compiler diagnostic. A caller familiar with the language can skip the lessons and use only the requirements, affected source and relevant contracts.
 
+### What can the operation read?
+
+```sh
+./bin/aivk teach main.allowed examples/approval
+```
+
+```text
+allowed(chapter:domain.Chapter,policy:domain.Policy)->Bool
+Body only.
+chapter.approvers:List(domain.ApproverId)
+policy.minimum:Int
+distinct_count(List(a))->Int
+```
+
+The [card](../../src/teach.rs) reports direct parameter fields already read in the checked equation. It uses resolved variable origins, concrete types and alphabetical field order. Repeated reads appear once. An unrelated local named `chapter` does not add fields. A generic helper accepts any list, while the domain input still requires a list of approver IDs. This is a description of current direct reads, not a whitelist for future changes. It omits unused fields and reads through local aliases or helpers. Use `context main examples/approval --types --json` when a change needs the complete public record definitions. The [ticket and lesson tests](../../tests/scoped.rs) require identical field information.
+
 ## What was measured
 
 We tested the grammar first, then selected the teaching material, then ran fresh author sessions. **The grammar stayed fixed across the new comparisons.** Three sessions per condition used GPT-5.6 Luna at low or very high (xhigh) effort, or GPT-6.3 Astra at Ultra. No parent conversation was supplied. The authors saw a requirement and a lesson. Tools for building, testing and reading the evaluator were excluded by instruction. A separate local runner checked submitted code. The evaluator was public and the team had already seen this task. There was no OS isolation.

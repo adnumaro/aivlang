@@ -1,6 +1,13 @@
 //! Generate small, versioned instructions from the compiler that will check
 //! the submission. Do not copy project comments, examples or answers into a card.
 use crate::{Diagnostic, context, gleam, operation, project};
+use aiv_core::{
+    ast::{
+        TypedClauseGuard, TypedExpr,
+        visit::{self, Visit},
+    },
+    type_::{Type, ValueConstructorVariant, error::VariableDeclaration, printer::Printer},
+};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::Path;
@@ -129,6 +136,53 @@ total xs n:Int = case xs {
     },
 }
 
+// Include just the direct parameter fields already read by this operation.
+// Typed origins exclude shadowing bindings. The access type is specialized
+// at the read site, even for generic records.
+#[derive(Default)]
+struct InputFields<'a>(BTreeMap<String, &'a Type>);
+
+impl<'a> Visit<'a> for InputFields<'a> {
+    fn visit_typed_expr(&mut self, expr: &'a TypedExpr) {
+        if let TypedExpr::RecordAccess {
+            record,
+            label,
+            type_,
+            ..
+        } = expr
+            && let TypedExpr::Var {
+                name, constructor, ..
+            } = record.as_ref()
+            && let ValueConstructorVariant::LocalVariable { origin, .. } = &constructor.variant
+            && matches!(
+                origin.declaration,
+                VariableDeclaration::FunctionParameter { .. }
+            )
+        {
+            self.0.insert(format!("{name}.{label}"), type_);
+        }
+        visit::visit_typed_expr(self, expr);
+    }
+
+    fn visit_typed_clause_guard(&mut self, guard: &'a TypedClauseGuard) {
+        if let TypedClauseGuard::FieldAccess {
+            container,
+            label,
+            type_,
+            ..
+        } = guard
+            && let TypedClauseGuard::Var { name, origin, .. } = container.as_ref()
+            && matches!(
+                origin.declaration,
+                VariableDeclaration::FunctionParameter { .. }
+            )
+        {
+            self.0.insert(format!("{name}.{label}"), type_);
+        }
+        visit::visit_typed_clause_guard(self, guard);
+    }
+}
+
 fn scoped(
     app: &project::Checked,
     op: &str,
@@ -166,6 +220,21 @@ fn scoped(
         .iter()
         .find(|f| f.name.as_ref().is_some_and(|(_, n)| n == name))
         .expect("checked function");
+    if equation {
+        let mut fields = InputFields::default();
+        fields.visit_typed_function(fun);
+        if !fields.0.is_empty() {
+            let mut printer = Printer::new(&app.modules[module].names);
+            // Assign type variables in the same order as the checked header.
+            for arg in &fun.arguments {
+                let _ = printer.print_type(&arg.type_);
+            }
+            let _ = printer.print_type(&fun.return_type);
+            for (field, ty) in fields.0 {
+                writeln!(text, "{field}:{}", compact(&printer.print_type(ty))).unwrap();
+            }
+        }
+    }
     if fun
         .return_type
         .named_type_name()

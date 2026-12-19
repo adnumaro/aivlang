@@ -177,3 +177,49 @@ fn compact_syntax_errors_have_targeted_reference_cards() {
         assert!(terms.iter().all(|term| card.contains(term)), "{card}");
     }
 }
+
+#[test]
+fn scoped_parameter_fields_follow_typed_reads_and_shadowing() {
+    let dir = project(
+        "edition=3\nentry='app'\n[modules.app]\nexports=['main','inspect']\nimports=['data']\n[modules.data]\nexports=[]",
+        &[
+            (
+                "data.aivl",
+                "pub type Row(a) { Row(count: Int, visible: Bool, value: a, unused: String) }",
+            ),
+            (
+                "app.aivl",
+                r#"main = 0
+inspect row:data.Row(String) = {
+  let n = row.count + row.count
+  case n {
+    0 if row.visible -> row.value
+    _ -> {
+      let row = data.Row(1, True, 2, "internal")
+      row.unused
+    }
+  }
+}"#,
+            ),
+        ],
+    );
+    let card = cli(dir.path(), &["teach", "app.inspect", "--json"]);
+    assert_eq!(
+        card["markdown"],
+        "inspect(row:data.Row(String))->String\nBody only.\nrow.count:Int\nrow.value:String\nrow.visible:Bool\n"
+    );
+    assert_eq!(
+        card["markdown"],
+        cli(dir.path(), &["ticket", "app.inspect"])["markdown"]
+    );
+}
+
+#[test]
+fn approval_card_names_the_domain_id_and_only_the_required_properties() {
+    let root = Path::new("examples/approval");
+    let card = cli(root, &["teach", "main.allowed", "--json"]);
+    assert_eq!(
+        card["markdown"],
+        "allowed(chapter:domain.Chapter,policy:domain.Policy)->Bool\nBody only.\nchapter.approvers:List(domain.ApproverId)\npolicy.minimum:Int\ndistinct_count(List(a))->Int\n"
+    );
+}
