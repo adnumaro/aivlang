@@ -1,0 +1,251 @@
+.gitignore
+  s_6d1e72bcbf1605::t_175f5040cfc6e9 1-4
+AGENTS.md
+  s_6d1e72bcbf1605::t_f6a6776ffea290 1-11
+Cargo.lock
+  s_6d1e72bcbf1605::t_18c167938cb0c3 1-3528
+Cargo.toml
+  s_6d1e72bcbf1605::t_faec92aaecc67b 1-28
+Makefile
+  s_6d1e72bcbf1605::t_fabb1c61cea1e4 1-30
+README.md
+  s_6d1e72bcbf1605::t_f0886c3b9dc39e 1-155
+docs/architecture-by-goal.md
+  s_6d1e72bcbf1605::t_d71367b427e427 1-143
+docs/experiments/structure_0_1.py
+  s_6d1e72bcbf1605::t_9000d370512561 1-167
+docs/investigacion/Aiv.html
+  s_6d1e72bcbf1605::t_2314619bbad349 1
+docs/naming/README.md
+  s_6d1e72bcbf1605::t_f03e4264217474 1-40
+docs/research/Aiv.html
+  s_6d1e72bcbf1605::t_c78a56bc6d1e3f 1-21163
+docs/research/README.md
+  s_6d1e72bcbf1605::t_9ff5e4798d260c 1-55
+docs/research/archive.md
+  s_6d1e72bcbf1605::t_87b7fc33d4c813 1-5
+docs/research/changelog.md
+  s_6d1e72bcbf1605::t_87b6abb14851a2 1-31
+docs/research/data.md
+  s_6d1e72bcbf1605::t_6cfc86eb957307 1-57
+docs/research/decisions.md
+  s_6d1e72bcbf1605::t_03784cdbe9fb56 1-41
+docs/research/diagrams.md
+  s_6d1e72bcbf1605::t_67b76c3f05dc8c 1-55
+docs/research/errors.md
+  s_6d1e72bcbf1605::t_4eb7af5d525e64 1-66
+docs/research/evaluation.md
+  s_6d1e72bcbf1605::t_32654292ecc822 1-49
+docs/research/functional.md
+  s_6d1e72bcbf1605::t_175a9fdc7ac3ce 1-115
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_ec38e69cdb36e7 1-36
+docs/research/history.md
+  s_6d1e72bcbf1605::t_0a18c461f1d28c 1-64
+docs/research/implementation.md
+  s_6d1e72bcbf1605::t_5ee00e8d704217 1-94
+docs/research/interaction.md
+  s_6d1e72bcbf1605::t_57ceeeed582c83 1-123
+docs/research/lab/acceptance.json
+  s_6d1e72bcbf1605::t_8e4102c9f990ec 1
+docs/research/lab/acceptance.py
+  s_6d1e72bcbf1605::t_39eb16bdebcb88 1-158
+docs/research/lab/confirmation.json
+  s_6d1e72bcbf1605::t_cc9eab45b895ab 1-79
+docs/research/lab/confirmation.py
+  s_6d1e72bcbf1605::t_3244644a049cc2 1-165
+docs/research/lab/context.json
+  s_6d1e72bcbf1605::t_60ba1c6bb04c79 1-526
+docs/research/lab/context.py
+  s_6d1e72bcbf1605::t_dc8045263bcd95 1-94
+docs/research/lab/messages.csv
+  s_6d1e72bcbf1605::t_7b0d43f2c8d610 1-190
+docs/research/lab/messages.escript
+  s_6d1e72bcbf1605::t_2513a7a410b6f3 1-39
+docs/research/lab/protocols.json
+  s_6d1e72bcbf1605::t_5e31544f258558 1-126
+docs/research/lab/protocols.py
+  s_6d1e72bcbf1605::t_8c2259b6b3ed1b 1-126
+docs/research/lab/reports.json
+  s_6d1e72bcbf1605::t_889969b454c544 1-33
+docs/research/lab/reports.py
+  s_6d1e72bcbf1605::t_ddb70627fb2737 1-84
+docs/research/language.md
+  s_6d1e72bcbf1605::t_04aae087c95113 1-148
+docs/research/observability.md
+  s_6d1e72bcbf1605::t_1388bdc90aa70b 1-81
+docs/research/portal/app.js
+  s_6d1e72bcbf1605::t_e62649745064c5 1-230
+docs/research/portal/base.html
+  s_6d1e72bcbf1605::t_f373e94aef5259 1-34
+docs/research/portal/build.py
+  s_6d1e72bcbf1605::t_37a99a573bbf05 1-350
+docs/research/portal/choice.html
+  s_6d1e72bcbf1605::t_2bcab8de6e05d1 1-11
+docs/research/portal/compiler.html
+  s_6d1e72bcbf1605::t_e43823c9151676 1-9
+docs/research/portal/context.html
+  s_6d1e72bcbf1605::t_d0def276bbd79a 1-7
+docs/research/portal/defects.html
+  s_6d1e72bcbf1605::t_a41ce07e048ba6 1-6
+docs/research/portal/diagrams.css
+  s_6d1e72bcbf1605::t_8c9905678cbbc2 1-161
+docs/research/portal/diagrams.html
+  s_6d1e72bcbf1605::t_9d779de0d5d648 1-104
+docs/research/portal/diagrams.js
+  s_6d1e72bcbf1605::t_c10bde8adedf64 1-19
+docs/research/portal/edition.py
+  s_6d1e72bcbf1605::t_661b8b878e312e 1-180
+docs/research/portal/embedded.py
+  s_6d1e72bcbf1605::t_d3a2983d683a10 1-134
+docs/research/portal/explore.html
+  s_6d1e72bcbf1605::t_eac6c80ba4ca4c 1-7
+docs/research/portal/guide.css
+  s_6d1e72bcbf1605::t_9a9fc5d5d11899 1-25
+docs/research/portal/guide.js
+  s_6d1e72bcbf1605::t_7d9d70082b6166 1-48
+docs/research/portal/home.html
+  s_6d1e72bcbf1605::t_b17aed7e2b05f9 1-15
+docs/research/portal/protocol.html
+  s_6d1e72bcbf1605::t_3fb44b27f84c49 1-7
+docs/research/portal/review.css
+  s_6d1e72bcbf1605::t_c9e73d2f566adc 1-18
+docs/research/portal/review.html
+  s_6d1e72bcbf1605::t_89ddbf3b61bfbf 1-39
+docs/research/portal/review.js
+  s_6d1e72bcbf1605::t_e9e59188b0bb07 1-146
+docs/research/portal/style.css
+  s_6d1e72bcbf1605::t_841196c190654d 1-111
+docs/research/portal/trace.html
+  s_6d1e72bcbf1605::t_c90cccf7b53d2b 1-9
+docs/research/precursor/.gitignore
+  s_6d1e72bcbf1605::t_391e3cf2ff7bf6 1-3
+docs/research/precursor/EFFECTS.md
+  s_6d1e72bcbf1605::t_eb618c7dd1ca5c 1-126
+docs/research/precursor/Makefile
+  s_6d1e72bcbf1605::t_066c6a7d666e58 1-11
+docs/research/precursor/README.md
+  s_6d1e72bcbf1605::t_b7c242d5cfbed7 1-75
+docs/research/precursor/architecture.toml
+  s_6d1e72bcbf1605::t_4bf2879f104a2d 1-10
+docs/research/precursor/check.py
+  s_6d1e72bcbf1605::t_e761afdcedc011 1-111
+docs/research/precursor/checker/Cargo.lock
+  s_6d1e72bcbf1605::t_43cf317c21fa75 1-3521
+docs/research/precursor/checker/Cargo.toml
+  s_6d1e72bcbf1605::t_92222547b40957 1-13
+docs/research/precursor/checker/src/main.rs
+  s_6d1e72bcbf1605::t_65f50c4a6b1bd0 1-104
+docs/research/precursor/gleam.toml
+  s_6d1e72bcbf1605::t_1c0d35845244a4 1-4
+docs/research/precursor/manifest.toml
+  s_6d1e72bcbf1605::t_b6af7102ea1de2 1-12
+docs/research/precursor/results.txt
+  s_6d1e72bcbf1605::t_6f8ccdd57f6761 1-13
+docs/research/precursor/src/ids.gleam
+  s_6d1e72bcbf1605::t_7a61a085ef4239 1-12
+docs/research/precursor/src/narrative/chapter.gleam
+  s_6d1e72bcbf1605::t_2b845ab34c746f 1-38
+docs/research/precursor/src/narrative/publish.gleam
+  s_6d1e72bcbf1605::t_93078a7128fa76 1-27
+docs/research/precursor/src/narrative/store.gleam
+  s_6d1e72bcbf1605::t_268999c54deea4 1-81
+docs/research/precursor/src/projects/access.gleam
+  s_6d1e72bcbf1605::t_86a7565ac589d0 1-19
+docs/research/precursor/src/storyarn.gleam
+  s_6d1e72bcbf1605::t_9c842609cf9260 1-33
+docs/research/precursor/src/web.gleam
+  s_6d1e72bcbf1605::t_19e13d69467d0e 1-12
+docs/research/principles.md
+  s_6d1e72bcbf1605::t_11996be026a11f 1-71
+docs/research/prior-art.md
+  s_6d1e72bcbf1605::t_362df13d6eeb53 1-68
+docs/research/product.md
+  s_6d1e72bcbf1605::t_b22585afb28d8d 1-51
+docs/research/proposal.md
+  s_6d1e72bcbf1605::t_d21a6db53c7c88 1-162
+docs/research/releases.json
+  s_6d1e72bcbf1605::t_4b8c7261b1bf00 1-258
+docs/research/results.md
+  s_6d1e72bcbf1605::t_a9f8e7517499c9 1-107
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_97fda22092a593 1-71
+docs/research/scenario.md
+  s_6d1e72bcbf1605::t_2e825bc4d1bff5 1-36
+docs/research/science.md
+  s_6d1e72bcbf1605::t_09f3a46148dd08 1-81
+docs/research/specification.md
+  s_d3ff2cbb39abfd::t_b20ccd2ffd15dd 1-88
+docs/research/status.md
+  s_6d1e72bcbf1605::t_37f6394e7635e1 1-90
+docs/research/systems.md
+  s_6d1e72bcbf1605::t_e4638529e44855 1-126
+docs/research/tracking.json
+  s_6d1e72bcbf1605::t_662ce687a78a7b 1-16
+docs/research/use-cases.md
+  s_6d1e72bcbf1605::t_afb567a58fcb01 1-46
+docs/status-0.1.0.md
+  s_6d1e72bcbf1605::t_46d22ed2da78d7 1-87
+examples/chapters/aiv.toml
+  s_6d1e72bcbf1605::t_ace044c3177c31 1-17
+examples/chapters/src/main.aivl
+  s_6d1e72bcbf1605::t_c82dba3b193259 1-15
+examples/chapters/src/narrative/chapter.aivl
+  s_6d1e72bcbf1605::t_c05f68b97e736d 1-16
+examples/chapters/src/narrative/publish.aivl
+  s_6d1e72bcbf1605::t_f224dc45198ce2 1-29
+examples/hello/aiv.toml
+  s_6d1e72bcbf1605::t_e1f6ed8605defc 1-6
+examples/hello/src/main.aivl
+  s_6d1e72bcbf1605::t_10e8b8a9aa836c 1-9
+examples/rejected/aiv.toml
+  s_6d1e72bcbf1605::t_04b9cf8ea097bb 1-6
+examples/rejected/src/main.aivl
+  s_6d1e72bcbf1605::t_9480370b374523 1-10
+runtime/aiv_rt.erl
+  s_6d1e72bcbf1605::t_1fd74265e5b83d 1-20
+runtime/package.escript
+  s_6d1e72bcbf1605::t_5e13e33729b30c 1-16
+src/backend.rs
+  s_6d1e72bcbf1605::t_da9042647cde5a 1-171
+src/context.rs
+  s_6d1e72bcbf1605::t_b1e895ec91d6e1 1-86
+src/effects.rs
+  s_6d1e72bcbf1605::t_9ababd9e6c2d70 1-406
+src/main.rs
+  s_6d1e72bcbf1605::t_aba48a48b1b41a 1-222
+src/project.rs
+  s_6d1e72bcbf1605::t_d4d32c22fba3fa 1-264
+src/runtime.rs
+  s_6d1e72bcbf1605::t_76da14c4f1ddc1 1-105
+src/syntax.rs
+  s_6d1e72bcbf1605::t_0e61764118aa3d 1-197
+tests/beam.rs
+  s_6d1e72bcbf1605::t_ef94550ff08f0f 1-83
+tests/cli.rs
+  s_6d1e72bcbf1605::t_0046d4c5170a15 1-369
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "161da8f5613da81f6ba460f4a12fbbaaab832b12",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Adrián Nuhacet <adnumaro@gmail.com>"
+    },
+    "s_d3ff2cbb39abfd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ee240451-ef47-43a4-87ca-3fa764fae40c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Adrián Nuhacet <adnumaro@gmail.com>"
+    }
+  }
+}
