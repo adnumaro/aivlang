@@ -1,49 +1,38 @@
-%% Optional storage for a checked transaction, using the Postgrex BEAM driver.
-%% No SQL, credentials, connection or write primitive crosses into Aiv code.
+%% A checked transaction uses one approved PostgreSQL namespace per pool.
+%% The service only reads its contract and reads/appends encrypted frames.
+pg_namespace(Name) ->
+    Ns = unicode:characters_to_binary(Name),
+    match = re:run(Ns, <<"\\A[a-z][a-z0-9_]{0,40}\\z">>, [{capture, none}]),
+    Ns.
+
+pg_schema(Ns) -> <<"aiv_tx_", Ns/binary>>.
+pg_keys(Ns, Policy) -> seal_keys(<<"postgres", Ns/binary>>, Policy).
+
 pg_open(Name) ->
-    Namespace = unicode:characters_to_binary(Name),
-    identifier(Namespace),
-    Options = pg_options(),
-    %% Keep stdout a machine protocol, even on a failed connection.
+    Ns = pg_namespace(Name),
+    Storage = {pg_schema(Ns), pg_keys(Ns, aiv_storage())},
+    Pool = pg_connect("AIV_DATABASE_URL"),
+    {ok, ok} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+        pg_start(Conn, Ns, Storage)
+    end, [{timeout, 5000}]),
+    {postgres, Pool, Storage}.
+
+pg_connect(Env) ->
+    ok = logger:set_primary_config(level, none),
+    Options = pg_options(Env),
+    {_, _, _, Role} = aiv_storage(),
+    Login = proplists:get_value(username, Options),
+    true = (Login =:= Role) =:= (Env =:= "AIV_DATABASE_URL"),
     {ok, _} = application:ensure_all_started(postgrex),
+    %% Elixir installs its own logger configuration on startup. Reapply the
+    %% silent policy before any pool worker can report connection failures.
     ok = logger:set_primary_config(level, none),
     {ok, Pool} = 'Elixir.Postgrex':start_link(Options),
-    Shape = aiv_shape(),
-    {ok, ok} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
-        %% Serialize startup DDL only. Votes never take this lock.
-        pg_query(Conn, <<"SELECT pg_catalog.pg_advisory_xact_lock(1095325200, 0)">>, []),
-        pg_query(Conn, <<
-            "CREATE TABLE IF NOT EXISTS public.aiv_contract_v1 ("
-            "namespace text COLLATE \"C\" PRIMARY KEY, shape text NOT NULL)"
-        >>, []),
-        pg_query(Conn, <<
-            "CREATE TABLE IF NOT EXISTS public.aiv_ledger_v1 ("
-            "namespace text COLLATE \"C\" NOT NULL REFERENCES public.aiv_contract_v1(namespace), "
-            "request_id text COLLATE \"C\" NOT NULL, "
-            "entity_key text COLLATE \"C\" NOT NULL, "
-            "revision bigint NOT NULL CHECK (revision > 0), "
-            "frame bytea NOT NULL CHECK (octet_length(frame) BETWEEN 1 AND 1048576), "
-            "checksum bigint NOT NULL, "
-            "PRIMARY KEY(namespace, request_id), "
-            "UNIQUE(namespace, entity_key, revision))"
-        >>, []),
-        %% An existing namespace, including an empty one, cannot silently
-        %% acquire a new shape. Refuse orphan history with no contract.
-        pg_query(Conn, <<
-            "INSERT INTO public.aiv_contract_v1(namespace, shape) "
-            "SELECT $1, $2 WHERE NOT EXISTS "
-            "(SELECT FROM public.aiv_ledger_v1 WHERE namespace=$1) ON CONFLICT DO NOTHING"
-        >>, [Namespace, Shape]),
-        #{rows := [[Shape]]} = pg_query(Conn, <<
-            "SELECT shape FROM public.aiv_contract_v1 WHERE namespace=$1"
-        >>, [Namespace]),
-        ok
-    end, [{timeout, 5000}]),
-    {postgres, Pool, Namespace}.
+    Pool.
 
 %% Local test service. Never silently downgrade or discard URL parameters.
-pg_options() ->
-    Url = unicode:characters_to_binary(os:getenv("AIV_DATABASE_URL")),
+pg_options(Env) ->
+    Url = unicode:characters_to_binary(os:getenv(Env)),
     #{scheme := Scheme, host := Host, userinfo := Info, path := <<"/", Database/binary>>} =
         Parts = uri_string:parse(Url),
     true = Scheme =:= <<"postgresql">> orelse Scheme =:= <<"postgres">>,
@@ -56,61 +45,299 @@ pg_options() ->
     Password = case Rest of [] -> <<>>; [P] -> uri_string:percent_decode(P) end,
     [{hostname, <<"127.0.0.1">>}, {port, Port}, {database, uri_string:percent_decode(Database)},
      {username, uri_string:percent_decode(User)}, {password, Password},
+     {parameters, [{search_path, <<"pg_catalog,pg_temp">>},
+                   {default_transaction_isolation, <<"read committed">>},
+                   {synchronous_commit, <<"on">>}]},
      {pool_size, 4}, {connect_timeout, 3000}, {timeout, 5000}].
 
 pg_query(Conn, Sql, Params) ->
     {ok, Result} = 'Elixir.Postgrex':query(Conn, Sql, Params, []),
     Result.
 
-%% Never use SQL text as a statement name. The two indexed reads share a
-%% long prefix, and truncation can alias them on a reused connection.
+%% Statement names are short and distinct. One pool serves exactly one schema.
 pg_cached(Conn, Name, Sql, Params) ->
     {ok, Result} = 'Elixir.Postgrex':query(Conn, Sql, Params, [{cache_statement, Name}]),
     Result.
 
-%% Acquire both classes in fixed order. Colliding hashes only serialize
-%% unrelated work. Lookups and uniqueness use full, un-hashed identities.
-pg_prior(Conn, Namespace, Id, Key) ->
-    pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL READ COMMITTED">>, []),
-    pg_cached(Conn, <<"aiv_lock_id">>, <<"SELECT pg_catalog.pg_advisory_xact_lock(1095325201, pg_catalog.hashtext($1))">>,
-             [<<Namespace/binary, " ", Id/binary>>]),
-    pg_cached(Conn, <<"aiv_lock_key">>, <<"SELECT pg_catalog.pg_advisory_xact_lock(1095325202, pg_catalog.hashtext($1))">>,
-             [<<Namespace/binary, " ", Key/binary>>]),
-    case pg_load(Conn, <<"aiv_by_id">>, <<
-        "SELECT request_id, entity_key, revision, frame, checksum FROM public.aiv_ledger_v1 "
-        "WHERE namespace=$1 AND request_id=$2"
-    >>, [Namespace, Id]) of
+pg_binding(#{cipher := Cipher, key_id := KeyId, proof := Proof}) ->
+    [aiv_shape(), Cipher, KeyId, Proof].
+
+%% The pool configures durability and default isolation on every connection,
+%% including reconnects. Verify the effective settings in the same round trip.
+pg_contract_fields() ->
+    <<"CURRENT_USER::text, SESSION_USER::text, "
+      "pg_catalog.current_setting('transaction_isolation'), "
+      "pg_catalog.current_setting('synchronous_commit'), shape, cipher, key_id, proof">>.
+
+pg_check_binding(Seal, Isolation, [Role, Role, Isolation, <<"on">>, Shape, Cipher, Id, Proof | Rest]) ->
+    [Shape, Cipher, Id, Proof] = pg_binding(Seal),
+    {Role, Rest}.
+
+pg_contract(Conn, Schema, Seal, Isolation) ->
+    #{rows := [Row]} = pg_cached(Conn, <<"aiv_contract">>, <<
+        "SELECT ", (pg_contract_fields())/binary, " "
+        "FROM ", Schema/binary, ".contract WHERE singleton"
+    >>, []),
+    {Role, []} = pg_check_binding(Seal, Isolation, Row),
+    Role.
+
+pg_audit(Conn, Ns) ->
+    pg_query(Conn, <<"SET LOCAL search_path = pg_catalog, pg_temp">>, []),
+    pg_query(Conn, <<"SET LOCAL quote_all_identifiers = off">>, []),
+    pg_query(Conn, <<"SET LOCAL row_security = on">>, []),
+    #{rows := [[true]]} = pg_query(Conn, pg_policy_query(Ns), []),
+    ok.
+
+pg_start(Conn, Ns, {Schema, _} = Storage) ->
+    pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY">>, []),
+    pg_query(Conn, <<
+        "LOCK TABLE ", Schema/binary, ".contract, ", Schema/binary, ".ledger IN ACCESS SHARE MODE"
+    >>, []),
+    pg_audit(Conn, Ns),
+    pg_service(Conn, Storage, <<"repeatable read">>).
+
+%% A write can span multiple snapshots. Acquire the lock before checking
+%% the contract and keep it through commit so migration cannot interleave.
+pg_authorize(Conn, {Schema, _} = Storage) ->
+    pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
+    pg_service(Conn, Storage, <<"read committed">>).
+
+pg_service(Conn, {Schema, Seal}, Isolation) ->
+    {_, _, _, Role} = aiv_storage(),
+    Role = pg_contract(Conn, Schema, Seal, Isolation),
+    ok.
+
+pg_verify(Ns) ->
+    Schema = pg_schema(Ns),
+    Seal = pg_keys(Ns, aiv_storage()),
+    Pool = pg_connect("AIV_DATABASE_URL"),
+    {ok, Count} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+        pg_start(Conn, Ns, {Schema, Seal}),
+        pg_cursor(Conn, Schema),
+        N = pg_walk(Conn, Seal, fun(_, _, _) -> ok end),
+        pg_count(Conn, Schema, N)
+    end, [{timeout, infinity}]),
+    Count.
+
+pg_count(Conn, Schema, N) ->
+    #{rows := [[N]]} = pg_query(Conn, <<
+        "SELECT count(*) FROM ", Schema/binary, ".ledger"
+    >>, []),
+    N.
+
+%% Acquire both classes in fixed order. Only a truncated keyed index is used
+%% for lock routing. A lock collision delays unrelated work. Lookups use all
+%% 32 bytes and compare the authenticated original identifiers as well.
+pg_prior(Conn, {Schema, Seal}, Id, Key) ->
+    <<IdLock:32/signed, _/binary>> = Request = seal_index(Seal, <<"request">>, Id),
+    <<KeyLock:32/signed, _/binary>> = seal_index(Seal, <<"entity">>, Key),
+    %% The second lock consumes the row produced by the first. Keep the
+    %% lookup in a separate statement so it sees commits made while waiting.
+    pg_cached(Conn, <<"aiv_lock_both">>, <<
+        "WITH request_lock AS MATERIALIZED ("
+        "SELECT pg_catalog.pg_advisory_xact_lock(1095325201, $1), $2::integer AS key_lock) "
+        "SELECT pg_catalog.pg_advisory_xact_lock(1095325202, key_lock) FROM request_lock"
+    >>, [IdLock, KeyLock]),
+    case pg_load(Conn, Seal, <<"aiv_by_id">>, <<
+        "SELECT request_id, entity_key, revision, frame FROM ", Schema/binary,
+        ".ledger WHERE request_id=$1"
+    >>, [Request]) of
         none -> none;
         #{<<"id">> := Id} = Command -> Command
     end.
 
-pg_row(Conn, Namespace, Key) ->
-    case pg_load(Conn, <<"aiv_by_key">>, <<
-        "SELECT request_id, entity_key, revision, frame, checksum FROM public.aiv_ledger_v1 "
-        "WHERE namespace=$1 AND entity_key=$2 ORDER BY revision DESC LIMIT 1"
-    >>, [Namespace, Key]) of
-        none -> {0, #{}};
-        #{<<"key">> := Key, <<"version">> := V, <<"value">> := Value} -> {V + 1, Value}
+pg_latest(Schema) ->
+    <<"SELECT request_id, entity_key, revision, frame FROM ", Schema/binary,
+      ".ledger WHERE entity_key=$1 ORDER BY revision DESC LIMIT 1">>.
+
+%% Standalone reads use one SELECT and one snapshot for both the contract
+%% and the latest frame. A missing contract yields no row and fails closed.
+%% Only an authenticated contract with no matching entity yields version 0.
+pg_read(Pool, {Schema, Seal}, Key) ->
+    Entity = seal_index(Seal, <<"entity">>, Key),
+    #{rows := [Row]} = pg_cached(Pool, <<"aiv_read">>, <<
+        "SELECT ", (pg_contract_fields())/binary, ", "
+        "latest.request_id, latest.entity_key, latest.revision, latest.frame "
+        "FROM ", Schema/binary, ".contract LEFT JOIN LATERAL (",
+        (pg_latest(Schema))/binary, ") AS latest ON true WHERE singleton"
+    >>, [Entity]),
+    {_, _, _, Role} = aiv_storage(),
+    {Role, Frame} = pg_check_binding(Seal, <<"read committed">>, Row),
+    case Frame of
+        [nil, nil, nil, nil] -> {0, #{}};
+        _ ->
+            {Command, _} = open_frame(Seal, 0, Frame),
+            pg_value(Key, Command)
     end.
 
-%% The immutable frame is both the accepted value and the source of its
-%% receipt. No projection can commit independently of the idempotency key.
-pg_load(Conn, Name, Sql, Params) ->
+pg_row(Conn, {Schema, Seal}, Key) ->
+    Entity = seal_index(Seal, <<"entity">>, Key),
+    pg_value(Key, pg_load(Conn, Seal, <<"aiv_by_key">>, pg_latest(Schema), [Entity])).
+
+pg_value(_, none) -> {0, #{}};
+pg_value(Key, #{<<"key">> := Key, <<"version">> := V, <<"value">> := Value}) -> {V + 1, Value}.
+
+pg_load(Conn, Seal, Name, Sql, Params) ->
     case pg_cached(Conn, Name, Sql, Params) of
         #{rows := []} -> none;
-        #{rows := [[Id, Key, Revision, Bytes, Checksum]]} ->
-            Checksum = erlang:crc32(Bytes),
-            {write, Command} = parse(Bytes),
-            #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V} = Command,
-            Revision = V + 1,
+        #{rows := [Row]} ->
+            {Command, _} = open_frame(Seal, 0, Row),
             Command
     end.
 
-pg_insert(Conn, Namespace, Command, Bytes) ->
-    #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V} = Command,
-    pg_query(Conn, <<"SET LOCAL synchronous_commit = on">>, []),
+pg_insert(Conn, {Schema, Seal}, Command, Bytes) ->
     #{num_rows := 1} = pg_cached(Conn, <<"aiv_insert">>, <<
-        "INSERT INTO public.aiv_ledger_v1(namespace, request_id, entity_key, revision, frame, checksum) "
-        "VALUES ($1,$2,$3,$4,$5,$6)"
-    >>, [Namespace, Id, Key, V + 1, Bytes, erlang:crc32(Bytes)]),
+        "INSERT INTO ", Schema/binary, ".ledger(request_id, entity_key, revision, frame) "
+        "VALUES ($1,$2,$3,$4)"
+    >>, seal_frame(Seal, 0, Command, Bytes)),
     ok.
+
+%% Administrative path. DDL for a new namespace, history conversion, index
+%% changes and the contract are committed together or rolled back together.
+pg_migrate(Ns, Operation) ->
+    New = pg_keys(Ns, aiv_storage()),
+    Schema = pg_schema(Ns),
+    Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
+    {ok, Count} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+        pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL READ COMMITTED">>, []),
+        pg_query(Conn, <<"SET LOCAL synchronous_commit = on">>, []),
+        pg_query(Conn, <<"SET LOCAL lock_timeout = '5s'">>, []),
+        pg_query(Conn, <<
+            "SELECT pg_catalog.pg_advisory_xact_lock(1095325200, pg_catalog.hashtext($1))"
+        >>, [Ns]),
+        #{rows := [[Admin, Admin]]} =
+            pg_query(Conn, <<"SELECT CURRENT_USER::text, SESSION_USER::text">>, []),
+        {_, _, _, Role} = aiv_storage(),
+        true = Admin =/= Role,
+        N = case Operation of
+            {rotate, Policy} -> pg_rotate(Conn, Ns, Schema, pg_keys(Ns, Policy), New);
+            import -> pg_import(Conn, Ns, Schema, New)
+        end,
+        Admin = pg_contract(Conn, Schema, New, <<"read committed">>),
+        pg_count(Conn, Schema, N)
+    end, [{timeout, infinity}]),
+    Count.
+
+pg_rotate(Conn, Ns, Schema, Old, New) ->
+    true = maps:with([cipher, key_id], Old) =/= maps:with([cipher, key_id], New),
+    pg_query(Conn, <<
+        "LOCK TABLE ", Schema/binary, ".contract, ", Schema/binary, ".ledger IN ACCESS EXCLUSIVE MODE"
+    >>, []),
+    pg_audit(Conn, Ns),
+    pg_contract(Conn, Schema, Old, <<"read committed">>),
+    pg_cursor(Conn, Schema),
+    N = pg_convert(Conn, Schema, Old, New),
+    #{num_rows := 1} = pg_query(Conn, <<
+        "UPDATE ", Schema/binary, ".contract SET shape=$1, cipher=$2, key_id=$3, proof=$4 "
+        "WHERE singleton"
+    >>, pg_binding(New)),
+    N.
+
+pg_cursor(Conn, Schema) ->
+    pg_query(Conn, <<
+        "DECLARE aiv_history NO SCROLL CURSOR FOR "
+        "SELECT request_id, entity_key, revision, frame FROM ", Schema/binary,
+        ".ledger ORDER BY entity_key, revision"
+    >>, []).
+
+%% Explicit offline import only. Stop dev.12 processes and retire their
+%% credentials first. Retain a shape tombstone to reject old binary restarts.
+pg_import(Conn, Ns, Schema, New) ->
+    pg_query(Conn, <<"SELECT pg_catalog.pg_advisory_xact_lock(1095325200, 0)">>, []),
+    pg_query(Conn, <<
+        "LOCK TABLE public.aiv_contract_v1, public.aiv_ledger_v1 IN ACCESS EXCLUSIVE MODE"
+    >>, []),
+    pg_legacy_tables(Conn),
+    Shape = aiv_shape(),
+    #{rows := [[Shape]]} = pg_query(Conn, <<
+        "SELECT shape FROM public.aiv_contract_v1 WHERE namespace=$1"
+    >>, [Ns]),
+    %% Only the compiler supplies DDL. SQL is never taken from stdin or a client.
+    [Insert, Audit | Ddl] = lists:reverse(pg_import_sql(Ns)),
+    lists:foreach(fun(Sql) -> pg_query(Conn, Sql, []) end, lists:reverse(Ddl)),
+    #{rows := [[true]]} = pg_query(Conn, Audit, []),
+    #{num_rows := 1} = pg_query(Conn, Insert, pg_binding(New)),
+    pg_query(Conn, <<
+        "DECLARE aiv_history NO SCROLL CURSOR FOR "
+        "SELECT request_id, entity_key, revision, frame, checksum FROM public.aiv_ledger_v1 "
+        "WHERE namespace=$1 ORDER BY entity_key, revision"
+    >>, [Ns]),
+    N = pg_convert(Conn, Schema, legacy, New),
+    #{num_rows := N} = pg_query(Conn, <<
+        "DELETE FROM public.aiv_ledger_v1 WHERE namespace=$1"
+    >>, [Ns]),
+    #{rows := [[<<"aiv-retired">>]]} = pg_query(Conn, <<
+        "UPDATE public.aiv_contract_v1 SET shape='aiv-retired' WHERE namespace=$1 RETURNING shape"
+    >>, [Ns]),
+    #{rows := [[0]]} = pg_query(Conn, <<
+        "SELECT count(*) FROM public.aiv_ledger_v1 WHERE namespace=$1"
+    >>, [Ns]),
+    N.
+
+%% Refuse legacy relations that can silently filter history or run user
+%% triggers on the administrative connection. The dev.12 foreign key uses
+%% internal triggers. A CRC only checks consistency of the trusted source.
+pg_legacy_tables(Conn) ->
+    #{rows := [[true]]} = pg_query(Conn, <<
+        "SELECT count(*)=2 AND bool_and("
+        " c.relkind='r' AND NOT c.relrowsecurity AND NOT c.relhasrules"
+        " AND NOT EXISTS (SELECT FROM pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal)"
+        " AND NOT EXISTS (SELECT FROM pg_inherits i WHERE c.oid IN (i.inhparent,i.inhrelid))"
+        " AND (SELECT array_agg(a.attname::text || ':' || format_type(a.atttypid,a.atttypmod)"
+        "                       ORDER BY a.attname) FROM pg_attribute a"
+        "      WHERE a.attrelid=c.oid AND a.attnum>0) = CASE c.relname"
+        "    WHEN 'aiv_contract_v1' THEN ARRAY['namespace:text','shape:text']"
+        "    ELSE ARRAY['checksum:bigint','entity_key:text','frame:bytea','namespace:text',"
+        "               'request_id:text','revision:bigint'] END)"
+        " FROM pg_class c WHERE c.oid IN"
+        " ('public.aiv_contract_v1'::regclass,'public.aiv_ledger_v1'::regclass)"
+    >>, []),
+    ok.
+
+%% The cursor sees the original rows even as their indexes are replaced.
+%% Keep only one bounded batch in memory. Reject gaps and verify each record
+%% returned by PostgreSQL against the original bytes, including old receipts.
+pg_convert(Conn, Schema, Old, New) ->
+    pg_walk(Conn, Old, fun(Id, Command, Bytes) ->
+        Params = seal_frame(New, 0, Command, Bytes),
+        #{rows := [Saved]} = pg_replace(Conn, Schema, Old, Id, Params),
+        {Command, Bytes} = open_frame(New, 0, Saved),
+        ok
+    end).
+
+pg_walk(Conn, Old, Visit) ->
+    Count = pg_batch(Conn, Old, Visit, {none, 0, 0}),
+    pg_query(Conn, <<"CLOSE aiv_history">>, []),
+    Count.
+
+pg_batch(Conn, Old, Visit, {_, _, Count} = State) ->
+    case pg_query(Conn, <<"FETCH FORWARD 16 FROM aiv_history">>, []) of
+        #{rows := []} -> Count;
+        #{rows := Rows} ->
+            Next = lists:foldl(fun([Id, Key, V | _] = Row, {LastKey, LastV, N}) ->
+                V = case Key of LastKey -> LastV + 1; _ -> 1 end,
+                {Command, Bytes} = pg_original(Old, Row),
+                ok = Visit(Id, Command, Bytes),
+                {Key, V, N + 1}
+            end, State, Rows),
+            pg_batch(Conn, Old, Visit, Next)
+    end.
+
+pg_original(legacy, [Id, Key, Revision, Bytes, Checksum]) ->
+    Checksum = erlang:crc32(Bytes),
+    {write, Command} = parse(Bytes),
+    #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V} = Command,
+    Revision = V + 1,
+    {Command, Bytes};
+pg_original(Old, Row) -> open_frame(Old, 0, Row).
+
+pg_replace(Conn, Schema, legacy, _, Params) ->
+    pg_cached(Conn, <<"aiv_copy">>, <<
+        "INSERT INTO ", Schema/binary, ".ledger(request_id, entity_key, revision, frame) "
+        "VALUES ($1,$2,$3,$4) RETURNING request_id, entity_key, revision, frame"
+    >>, Params);
+pg_replace(Conn, Schema, _, Id, Params) ->
+    pg_cached(Conn, <<"aiv_rekey">>, <<
+        "UPDATE ", Schema/binary, ".ledger SET request_id=$1, entity_key=$2, revision=$3, "
+        "frame=$4 WHERE request_id=$5 RETURNING request_id, entity_key, revision, frame"
+    >>, Params ++ [Id]).

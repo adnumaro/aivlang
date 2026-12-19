@@ -1,0 +1,313 @@
+//! A sealed ledger occupies one private PostgreSQL schema. The service login
+//! can read that schema and append opaque frames. Only the deployer can
+//! rewrite them during rotation. No key material belongs in the DDL.
+mod catalog;
+
+use postgres::{Client, IsolationLevel, Transaction};
+
+pub(crate) struct Plan<'a> {
+    pub namespace: &'a str,
+    pub role: &'a str,
+    pub shape: &'a str,
+    pub cipher: &'a str,
+    pub key_id: &'a str,
+    pub proof: &'a str,
+}
+
+fn checked_schema(namespace: &str, role: &str) -> Result<String, String> {
+    let valid = |s: &str| {
+        s.len() <= 41
+            && s.starts_with(|c: char| c.is_ascii_lowercase())
+            && s.bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+    };
+    if !valid(namespace) || !valid(role) || role.starts_with("pg_") {
+        return Err("Invalid PostgreSQL namespace or service role.".into());
+    }
+    Ok(format!("aiv_tx_{namespace}"))
+}
+
+pub(crate) fn guard(namespace: &str, role: &str) -> Result<String, String> {
+    let schema = checked_schema(namespace, role)?;
+    Ok(format!(
+        "SELECT NOT EXISTS ({})",
+        catalog::issues(&schema, role)
+    ))
+}
+
+impl Plan<'_> {
+    fn schema(&self) -> Result<String, String> {
+        checked_schema(self.namespace, self.role)
+    }
+
+    fn contract(&self) -> [&(dyn postgres::types::ToSql + Sync); 4] {
+        [&self.shape, &self.cipher, &self.key_id, &self.proof]
+    }
+}
+
+// Each check uses PostgreSQL's canonical spelling so it can also be compared
+// with pg_get_expr. Never take a catalog fingerprint from the installed DB.
+type Column = (&'static str, &'static str, &'static str);
+const CONTRACT: &[Column] = &[
+    ("singleton", "boolean", "singleton"),
+    (
+        "shape",
+        "text",
+        "((shape = 'raw'::text) OR (shape ~ '^[0-9a-f]{64}$'::text))",
+    ),
+    (
+        "cipher",
+        "text",
+        "((cipher = 'aes-256-gcm'::text) OR (cipher = 'chacha20-poly1305'::text))",
+    ),
+    (
+        "key_id",
+        "text",
+        "(key_id ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$'::text)",
+    ),
+    ("proof", "text", "(proof ~ '^[0-9a-f]{64}$'::text)"),
+];
+const LEDGER: &[Column] = &[
+    ("request_id", "bytea", "(octet_length(request_id) = 32)"),
+    ("entity_key", "bytea", "(octet_length(entity_key) = 32)"),
+    ("revision", "bigint", "(revision > 0)"),
+    (
+        "frame",
+        "bytea",
+        "((octet_length(frame) >= 29) AND (octet_length(frame) <= 1048604))",
+    ),
+];
+const TABLES: &[(&str, &[Column])] = &[("contract", CONTRACT), ("ledger", LEDGER)];
+const KEYS: &[(&str, &str, &str)] = &[
+    ("contract", "contract_pkey", "PRIMARY KEY (singleton)"),
+    ("ledger", "ledger_pkey", "PRIMARY KEY (request_id)"),
+    (
+        "ledger",
+        "ledger_entity_key_revision_key",
+        "UNIQUE (entity_key, revision)",
+    ),
+];
+const OWNER: &str = "(CURRENT_USER = SESSION_USER)";
+fn service(role: &str) -> String {
+    format!("({OWNER} AND (CURRENT_USER = '{role}'::name))")
+}
+
+const SETUP: &[&str] = &[
+    "SET LOCAL search_path = pg_catalog, pg_temp",
+    "SET LOCAL row_security = on",
+    "SET LOCAL quote_all_identifiers = off",
+    "SET LOCAL lock_timeout = '5s'",
+];
+
+fn ddl(schema: &str, role: &str) -> Vec<String> {
+    let mut statements = vec![
+        format!("CREATE SCHEMA {schema}"),
+        format!("REVOKE ALL ON SCHEMA {schema} FROM PUBLIC"),
+        format!(r#"GRANT USAGE ON SCHEMA {schema} TO "{role}""#),
+    ];
+    let allowed = service(role);
+    for &(table, columns) in TABLES {
+        let name = format!("{schema}.{table}");
+        let fields = columns.iter().map(|&(column, ty, check)| {
+            let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
+            format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
+        });
+        let keys = KEYS
+            .iter()
+            .filter(|k| k.0 == table)
+            .map(|&(_, key, def)| format!("CONSTRAINT {key} {def}"));
+        let fields = fields.chain(keys).collect::<Vec<_>>().join(",\n    ");
+        statements.extend([
+            format!("CREATE TABLE {name} (\n    {fields}\n)"),
+            format!("REVOKE ALL ON TABLE {name} FROM PUBLIC"),
+            format!("ALTER TABLE {name} ENABLE ROW LEVEL SECURITY"),
+            format!("ALTER TABLE {name} FORCE ROW LEVEL SECURITY"),
+            format!("CREATE POLICY deployment ON {name} FOR ALL TO CURRENT_USER USING {OWNER} WITH CHECK {OWNER}"),
+            format!(r#"CREATE POLICY service_read ON {name} FOR SELECT TO "{role}" USING {allowed}"#),
+            format!(r#"GRANT SELECT ON TABLE {name} TO "{role}""#),
+        ]);
+    }
+    statements.extend([
+        format!(r#"CREATE POLICY service_append ON {schema}.ledger FOR INSERT TO "{role}" WITH CHECK {allowed}"#),
+        format!(r#"GRANT INSERT ON TABLE {schema}.ledger TO "{role}""#),
+    ]);
+    statements
+}
+
+fn insert(schema: &str) -> String {
+    format!(
+        "INSERT INTO {schema}.contract (singleton, shape, cipher, key_id, proof) VALUES (true, $1, $2, $3, $4)"
+    )
+}
+
+/// Review text only. The key confirmation is always bound separately.
+pub(crate) fn sql(plan: &Plan<'_>) -> Result<String, String> {
+    let schema = plan.schema()?;
+    let setup = SETUP.join(";\n");
+    let create = ddl(&schema, plan.role).join(";\n");
+    let bind = insert(&schema);
+    Ok(format!(
+        "-- Review only. Deploy checks the live catalog before commit.\n\
+         BEGIN;\n{setup};\n{create};\n\
+         -- Bound parameters are shape, cipher, key id and key confirmation.\n\
+         {bind};\nCOMMIT;\n"
+    ))
+}
+
+/// The legacy importer owns the transaction and locks. Postgrex prepares
+/// each statement separately, checks the penultimate result, then binds
+/// the same four contract parameters as a new deployment.
+pub(crate) fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
+    let schema = plan.schema()?;
+    let mut statements: Vec<_> = SETUP.iter().map(|s| s.to_string()).collect();
+    statements.extend(ddl(&schema, plan.role));
+    statements.push(guard(plan.namespace, plan.role)?);
+    statements.push(insert(&schema));
+    Ok(statements)
+}
+
+// Never interpolate the driver's message, detail, row data or URL.
+fn failure(e: postgres::Error) -> String {
+    match e.code() {
+        Some(code) => format!(
+            "PostgreSQL policy check or deployment failed (SQLSTATE {}).",
+            code.code()
+        ),
+        None => "PostgreSQL policy check or deployment could not complete.".into(),
+    }
+}
+
+fn configure(tx: &mut Transaction<'_>) -> Result<(), String> {
+    tx.batch_execute(&SETUP.join("; ")).map_err(failure)
+}
+
+fn findings(
+    tx: &mut Transaction<'_>,
+    plan: &Plan<'_>,
+    schema: &str,
+) -> Result<Vec<String>, String> {
+    let query = catalog::issues(schema, plan.role);
+    let mut issues: Vec<String> = tx
+        .query(&query, &[])
+        .map_err(failure)?
+        .into_iter()
+        .map(|row| row.get(0))
+        .collect();
+    // A view, rule or a compromised policy must never be executed as the
+    // administrator. Only inspect the row after checking the entire catalog.
+    if issues.is_empty() {
+        let sql = format!(
+            "SELECT singleton AND shape=$1 AND cipher=$2 AND key_id=$3 AND proof=$4 FROM {schema}.contract"
+        );
+        let rows = tx.query(&sql, &plan.contract()).map_err(failure)?;
+        if rows.len() != 1 || !rows[0].get::<_, bool>(0) {
+            issues.push(
+                "Missing or incompatible contract, shape, cipher, key id or key confirmation."
+                    .into(),
+            );
+        }
+    }
+    Ok(issues)
+}
+
+pub(crate) fn audit(db: &mut Client, plan: &Plan<'_>) -> Result<Vec<String>, String> {
+    let schema = plan.schema()?;
+    let mut tx = db
+        .build_transaction()
+        .isolation_level(IsolationLevel::RepeatableRead)
+        .read_only(true)
+        .start()
+        .map_err(failure)?;
+    configure(&mut tx)?;
+    // Take the snapshot after any in-flight migration releases both tables.
+    // ACCESS SHARE allows concurrent appends in this read-only transaction.
+    let lock =
+        format!("LOCK TABLE ONLY {schema}.contract, ONLY {schema}.ledger IN ACCESS SHARE MODE");
+    if let Err(e) = tx.batch_execute(&lock) {
+        return match e.code().map(|c| c.code()) {
+            Some("3F000" | "42P01" | "42501" | "42809") => Ok(vec![
+                "Contract or ledger missing, inaccessible or of the wrong kind.".into(),
+            ]),
+            _ => Err(failure(e)),
+        };
+    }
+    let issues = findings(&mut tx, plan, &schema)?;
+    tx.commit().map_err(failure)?;
+    Ok(issues)
+}
+
+fn legacy(tx: &mut Transaction<'_>, namespace: &str) -> Result<bool, String> {
+    // Serialize with the dev.12 bootstrap as well as an explicit v1 import.
+    tx.query_one("SELECT pg_advisory_xact_lock(1095325200, 0)", &[])
+        .map_err(failure)?;
+    for table in ["public.aiv_contract_v1", "public.aiv_ledger_v1"] {
+        // A view, row filter or inherited table could hide existing history.
+        let legacy = tx
+            .query_opt("SELECT c.relkind='r' AND NOT c.relrowsecurity AND NOT c.relhasrules
+                    AND NOT EXISTS (SELECT FROM pg_inherits i WHERE c.oid IN (i.inhparent, i.inhrelid))
+                    AND EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid=c.oid
+                        AND a.attname='namespace' AND a.atttypid='text'::regtype
+                        AND a.attgenerated='' AND NOT a.attisdropped)
+                FROM pg_class c WHERE c.oid=to_regclass($1)", &[&table])
+            .map_err(failure)?
+            .map(|r| r.get::<_, bool>(0));
+        if legacy == Some(false) {
+            return Err("Unexpected v1 relation. Inspect legacy storage before deploying.".into());
+        }
+        if legacy.is_some() {
+            let query = format!("SELECT EXISTS (SELECT FROM {table} WHERE namespace = $1)");
+            if tx.query_one(&query, &[&namespace]).map_err(failure)?.get(0) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+pub(crate) fn deploy(db: &mut Client, plan: &Plan<'_>) -> Result<(), String> {
+    let schema = plan.schema()?;
+    let mut tx = db.transaction().map_err(failure)?;
+    configure(&mut tx)?;
+    tx.batch_execute("SET LOCAL synchronous_commit = on")
+        .map_err(failure)?;
+    let ready: bool = tx
+        .query_one(
+            "SELECT current_user = session_user AND current_user <> $1
+                AND EXISTS (SELECT FROM pg_roles WHERE rolname=$1 AND rolcanlogin)",
+            &[&plan.role],
+        )
+        .map_err(failure)?
+        .get(0);
+    if !ready {
+        return Err("Provision the service login first and deploy as a separate owner.".into());
+    }
+    tx.query_one(
+        "SELECT pg_advisory_xact_lock(1095325200, hashtext($1))",
+        &[&plan.namespace],
+    )
+    .map_err(failure)?;
+    let exists: bool = tx
+        .query_one(
+            "SELECT EXISTS (SELECT FROM pg_namespace WHERE nspname=$1)",
+            &[&schema],
+        )
+        .map_err(failure)?
+        .get(0);
+    if !exists {
+        if legacy(&mut tx, plan.namespace)? {
+            return Err(
+                "Existing v1 namespace. Import its history before deploying a sealed ledger."
+                    .into(),
+            );
+        }
+        tx.batch_execute(&ddl(&schema, plan.role).join("; "))
+            .map_err(failure)?;
+        tx.execute(&insert(&schema), &plan.contract())
+            .map_err(failure)?;
+    }
+    let issues = findings(&mut tx, plan, &schema)?;
+    if !issues.is_empty() {
+        return Err(issues.join(" "));
+    }
+    tx.commit().map_err(failure)
+}

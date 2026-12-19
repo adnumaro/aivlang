@@ -1,0 +1,431 @@
+//! The compiler fixes the storage policy. Neither a request nor an Aiv function
+//! can select an SQL role, a key reference, or a more permissive cipher.
+use crate::{
+    Diagnostic,
+    db_policy::{self, Plan},
+    project::{Checked, Entry},
+    runtime,
+};
+use aiv_transition::{Encryption, Postgres, Seal};
+use postgres::{Client, NoTls, config::Host};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Duration,
+};
+
+type Result<T> = std::result::Result<T, Diagnostic>;
+
+pub(crate) enum Storage {
+    Transaction(Seal, String),
+    Visible(BTreeMap<String, String>),
+}
+
+impl Storage {
+    pub fn report(&self) -> Value {
+        match self {
+            Self::Transaction(seal, role) => json!({
+                "encryption":seal, "role":role, "policy":"append-only",
+                "visible":["schema","contract","revision","size","equality indexes"]
+            }),
+            Self::Visible(fields) => {
+                json!({"encryption":"explicit SQL visibility","visible":fields})
+            }
+        }
+    }
+}
+
+fn invalid(message: impl Into<String>) -> Diagnostic {
+    Diagnostic::project("P401", message)
+}
+
+fn name(s: &str) -> bool {
+    s.len() <= 41
+        && s.starts_with(|c: char| c.is_ascii_lowercase())
+        && s.bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+}
+
+pub(crate) fn storage(
+    mode: &Entry,
+    encryption: Option<Encryption>,
+    postgres: Option<Postgres>,
+) -> Result<Option<Storage>> {
+    match (mode, encryption, postgres) {
+        (Entry::Transaction, Some(Encryption::Sealed(seal)), Some(Postgres { role })) => {
+            if !matches!(seal.cipher.as_str(), "aes-256-gcm" | "chacha20-poly1305") {
+                return Err(invalid(
+                    "Select aes-256-gcm or chacha20-poly1305 in [encryption].",
+                ));
+            }
+            if !seal.key_id.starts_with(|c: char| c.is_ascii_alphanumeric())
+                || seal.key_id.len() > 63
+                || !seal
+                    .key_id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+            {
+                return Err(invalid(
+                    "Use a non-secret key_id of 1–63 ASCII letters, digits, dots, underscores or hyphens starting with a letter or digit.",
+                ));
+            }
+            if !(1..=63).contains(&seal.key_env.len())
+                || !seal.key_env.starts_with(|c: char| c.is_ascii_uppercase())
+                || !seal
+                    .key_env
+                    .bytes()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
+                || aivlang::BEAM_ENV.contains(&seal.key_env.as_str())
+                || matches!(
+                    seal.key_env.as_str(),
+                    "AIV_ADMIN_DATABASE_URL"
+                        | "AIV_DATABASE_URL"
+                        | "AIV_TEST_DATABASE_URL"
+                        | "AIV_TRACE"
+                        | "ERL_CRASH_DUMP_SECONDS"
+                )
+            {
+                return Err(invalid(
+                    "Set key_env to a dedicated uppercase environment variable name. Never include a key in aiv.toml.",
+                ));
+            }
+            if !name(&role)
+                || role.starts_with("pg_")
+                || matches!(
+                    role.as_str(),
+                    "public" | "postgres" | "current_user" | "session_user"
+                )
+            {
+                return Err(invalid(
+                    "Use a dedicated non-owner PostgreSQL login with a short lowercase identifier.",
+                ));
+            }
+            Ok(Some(Storage::Transaction(seal, role)))
+        }
+        (Entry::Transaction, ..) => Err(invalid(
+            "Transactions require [encryption] cipher, key_id, key_env and [postgres] role in aiv.toml. Plaintext is unavailable.",
+        )),
+        (_, None, None) => Ok(None),
+        (_, Some(Encryption::Projection { visible }), None) if !visible.is_empty() => {
+            Ok(Some(Storage::Visible(visible)))
+        }
+        _ => Err(invalid(
+            "Only transaction entries use a sealed ledger and PostgreSQL role. SQL projections require explicit [encryption.visible] columns.",
+        )),
+    }
+}
+
+pub(crate) fn contract(app: &Checked) -> Result<(&Seal, &str)> {
+    match &app.storage {
+        Some(Storage::Transaction(seal, role)) => Ok((seal, role)),
+        _ => Err(invalid("Expected an encrypted Aiv transaction entry.")),
+    }
+}
+
+/// Keep the generated service's catalog gate identical to the CLI audit.
+/// The only substitution is a validated identifier. The developer's role
+/// may not collide with the schema placeholder (longer than a role).
+pub(crate) fn policy_template(role: &str) -> Result<String> {
+    let placeholder = "namespace_for_aiv_generated_policy_000000";
+    let token = format!("aiv_tx_{placeholder}");
+    let query = db_policy::guard(placeholder, role).map_err(invalid)?;
+    let plan = Plan {
+        namespace: placeholder,
+        role,
+        shape: "",
+        cipher: "",
+        key_id: "",
+        proof: "",
+    };
+    let statements = db_policy::import_sql(&plan).map_err(invalid)?;
+    let embed = |sql: &str| {
+        let escaped = sql
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n");
+        format!("binary:replace(<<\"{escaped}\"/utf8>>, <<\"{token}\">>, pg_schema(Ns), [global])")
+    };
+    let import = statements
+        .iter()
+        .map(|sql| {
+            if sql == &query {
+                "pg_policy_query(Ns)".to_owned()
+            } else {
+                embed(sql)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(",\n    ");
+    Ok(format!(
+        "pg_policy_query(Ns) -> {}.\npg_import_sql(Ns) -> [\n    {import}].",
+        embed(&query)
+    ))
+}
+
+#[derive(clap::Args)]
+pub(crate) struct Target {
+    #[arg(default_value = ".")]
+    pub path: PathBuf,
+    /// An isolated ledger name, never a connection string.
+    #[arg(long, value_name = "NAMESPACE")]
+    postgres: String,
+}
+
+fn connect(admin: bool, role: &str) -> Result<Client> {
+    let var = if admin {
+        "AIV_ADMIN_DATABASE_URL"
+    } else {
+        "AIV_DATABASE_URL"
+    };
+    let bad = || {
+        Diagnostic::project(
+            "P402",
+            format!("Set {var} to a loopback PostgreSQL URL with the correct login."),
+        )
+    };
+    let url = std::env::var(var).map_err(|_| bad())?;
+    if !(url.starts_with("postgresql://") || url.starts_with("postgres://"))
+        || url.contains(['?', '#'])
+    {
+        return Err(bad());
+    }
+    let mut config = url.parse::<postgres::Config>().map_err(|_| bad())?;
+    if !matches!(config.get_hosts(),[Host::Tcp(addr)] if addr=="127.0.0.1" || addr=="localhost")
+        || !config.get_hostaddrs().is_empty()
+        || !matches!(config.get_user(),Some(user) if (user != role) == admin)
+        || config.get_dbname().is_none_or(str::is_empty)
+    {
+        return Err(bad());
+    }
+    // Match Postgrex even when localhost also resolves to IPv6.
+    config.hostaddr(std::net::Ipv4Addr::LOCALHOST.into());
+    config.connect_timeout(Duration::from_secs(5));
+    let mut client = config.connect(NoTls).map_err(|_| bad())?;
+    let row = client
+        .query_one("SELECT current_user::text, session_user::text", &[])
+        .map_err(|_| bad())?;
+    if row.get::<_, &str>(0) != row.get::<_, &str>(1)
+        || Some(row.get::<_, &str>(0)) != config.get_user()
+    {
+        return Err(bad());
+    }
+    Ok(client)
+}
+
+// No secret value is passed in argv, compiled artifacts, diagnostics or JSON.
+// Postgrex is used for migration so frame encoding has exactly one owner.
+fn host(program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
+    let key_check = args[0] == "--key-check";
+    let error = || {
+        if key_check {
+            Diagnostic::project(
+                "P403",
+                "Key confirmation failed. Supply a random 32-byte key as 64 hex digits through the configured variable.",
+            )
+        } else if args[0] == "--verify" {
+            Diagnostic::project(
+                "P404",
+                "History verification failed. Check frame authenticity, revision order and database availability.",
+            )
+        } else {
+            Diagnostic::project(
+                "P405",
+                "Migration did not confirm a commit. Audit the original and target contracts before retrying. Check both keys, history integrity, driver and database access.",
+            )
+        }
+    };
+    let mut inputs = vec![seal.key_env.as_str()];
+    match args {
+        ["--key-check", _] => (),
+        ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
+        ["--import-v1", _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
+        ["--migrate", _, _, _, previous] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
+        _ => return Err(error()),
+    }
+    let mut cmd = aivlang::beam_command("escript", &inputs);
+    let output = cmd
+        .arg(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|_| error())?;
+    if !output.status.success() {
+        return Err(error());
+    }
+    Ok(output.stdout)
+}
+
+fn count(bytes: &[u8]) -> Result<u64> {
+    serde_json::from_slice::<Value>(bytes)
+        .ok()
+        .and_then(|v| v["rows"].as_u64())
+        .ok_or_else(|| {
+            Diagnostic::project(
+                "P406",
+                "No verified record count. Check the installed contract before retrying.",
+            )
+        })
+}
+
+fn reject(issues: Vec<String>) -> Result<()> {
+    if issues.is_empty() {
+        return Ok(());
+    }
+    let mut d = Diagnostic::project("P404", issues.join(" "));
+    d.issues = Some(issues.into_boxed_slice());
+    Err(d)
+}
+
+impl Target {
+    fn plan<'a>(&'a self, app: &'a Checked, shape: &'a str, proof: &'a str) -> Result<Plan<'a>> {
+        let (seal, role) = contract(app)?;
+        if !name(&self.postgres) {
+            return Err(invalid(
+                "Use a lowercase PostgreSQL namespace matching [a-z][a-z0-9_]{0,40}.",
+            ));
+        }
+        Ok(Plan {
+            namespace: &self.postgres,
+            role,
+            shape,
+            cipher: &seal.cipher,
+            key_id: &seal.key_id,
+            proof,
+        })
+    }
+
+    fn execute(
+        &self,
+        app: &Checked,
+        run: impl FnOnce(&Path, &Plan<'_>) -> Result<()>,
+    ) -> Result<()> {
+        let shape = app
+            .vote_shape
+            .as_deref()
+            .map(runtime::shape_id)
+            .unwrap_or_else(|| "raw".to_owned());
+        self.plan(app, &shape, "")?;
+        let temp = tempfile::tempdir()?;
+        let program = runtime::compile(app, temp.path())?;
+        let bytes = host(&program, contract(app)?.0, &["--key-check", &self.postgres])?;
+        let proof = std::str::from_utf8(&bytes).unwrap_or_default().trim();
+        if proof.len() != 64 || !proof.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(invalid("Invalid host key confirmation."));
+        }
+        run(&program, &self.plan(app, &shape, proof)?)
+    }
+
+    pub fn deploy(&self, app: &Checked, dry: bool) -> Result<()> {
+        if dry {
+            print!(
+                "{}",
+                db_policy::sql(&self.plan(app, "", "")?).map_err(invalid)?
+            );
+            return Ok(());
+        }
+        self.execute(app, |_, plan| {
+            let mut db = connect(true, plan.role)?;
+            db_policy::deploy(&mut db, plan).map_err(|e| Diagnostic::project("P407", e))?;
+            println!(
+                "{}",
+                json!({
+                    "ok": true, "namespace": plan.namespace, "role": plan.role,
+                    "cipher": plan.cipher, "key_id": plan.key_id,
+                })
+            );
+            Ok(())
+        })
+    }
+
+    pub fn audit(&self, app: &Checked, deep: bool, machine: bool) -> Result<()> {
+        self.execute(app, |program, plan| {
+            let mut db = connect(false, plan.role)?;
+            let issues =
+                db_policy::audit(&mut db, plan).map_err(|e| Diagnostic::project("P404", e))?;
+            reject(issues)?;
+            let rows = if deep {
+                Some(count(&host(
+                    program,
+                    contract(app)?.0,
+                    &["--verify", plan.namespace],
+                )?)?)
+            } else {
+                None
+            };
+            if machine {
+                let storage = app.storage.as_ref().expect("checked storage").report();
+                println!(
+                    "{}",
+                    json!({
+                        "ok": true, "namespace": plan.namespace, "role": plan.role,
+                        "cipher": plan.cipher, "key_id": plan.key_id, "issues": [],
+                        "history_rows": rows, "scope":"transaction ledger", "storage":storage,
+                    })
+                );
+            } else {
+                println!(
+                    "OK · {} · {} · {} · {} · catalog, RLS, grants and key binding",
+                    plan.namespace, plan.role, plan.cipher, plan.key_id
+                );
+                if let Some(n) = rows {
+                    println!("Verified {n} authenticated frames and revision continuity.");
+                }
+            }
+            Ok(())
+        })
+    }
+
+    pub fn migrate(&self, app: &Checked, from: Option<&Path>) -> Result<()> {
+        let (new, role) = contract(app)?;
+        let old = if let Some(path) = from {
+            if path.is_symlink() || !path.is_file() {
+                return Err(invalid("--from requires the previous regular aiv.toml."));
+            }
+            let m = aiv_transition::manifest(&fs::read_to_string(path)?)?;
+            let Some(Storage::Transaction(prior, login)) =
+                storage(&Entry::Transaction, m.encryption, m.postgres)?
+            else {
+                return Err(invalid("Missing previous encryption contract."));
+            };
+            if login != role || m.entry != app.entry {
+                return Err(invalid(
+                    "Keep the entry and service role unchanged during rotation.",
+                ));
+            }
+            if new.key_id == prior.key_id && new.cipher == prior.cipher {
+                return Err(invalid(
+                    "Select a different cipher or a new key_id for rotation.",
+                ));
+            }
+            Some(prior)
+        } else {
+            None
+        };
+        self.execute(app, |program, plan| {
+            let mut db = connect(true, plan.role)?;
+            let out = if let Some(ref prior) = old {
+                host(program, new, &[
+                    "--migrate", plan.namespace, &prior.cipher, &prior.key_id, &prior.key_env,
+                ])?
+            } else {
+                host(program, new, &["--import-v1", plan.namespace])?
+            };
+            let rows = count(&out)?;
+            let issues = db_policy::audit(&mut db, plan).map_err(|_| {
+                Diagnostic::project("P406", "Commit confirmed. Post-migration catalog verification failed. Run audit before serving.")
+            })?;
+            if !issues.is_empty() {
+                return Err(Diagnostic::project("P406","Commit confirmed. Catalog drift detected. Run audit before serving."));
+            }
+            println!("{}", json!({
+                "ok": true, "namespace": plan.namespace, "cipher": plan.cipher,
+                "key_id": plan.key_id, "rows": rows,
+            }));
+            Ok(())
+        })
+    }
+}

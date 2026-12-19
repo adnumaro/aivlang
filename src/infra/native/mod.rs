@@ -10,6 +10,37 @@ use std::{
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
+/// Spawn BEAM tools with only their runtime settings and per-operation inputs.
+/// Never inherit arbitrary credentials from a deployment shell.
+#[doc(hidden)]
+pub fn beam_command(program: &str, inputs: &[&str]) -> std::process::Command {
+    let mut command = std::process::Command::new(program);
+    command.env_clear();
+    for &name in BEAM_ENV.iter().chain(inputs) {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
+    }
+    command.env("ERL_CRASH_DUMP_SECONDS", "0");
+    command
+}
+
+#[doc(hidden)]
+pub const BEAM_ENV: &[&str] = &[
+    "PATH",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "TMPDIR",
+    "TMP",
+    "TEMP",
+    "SYSTEMROOT",
+    "SystemRoot",
+    "ERL_FLAGS",
+    "ERL_LIBS",
+];
+
 pub struct Plans {
     schema: String,
     tables: Vec<String>,
@@ -49,6 +80,9 @@ impl Plans {
         let manifest: Value = serde_json::from_str(&checked(&dir.join("manifest.json"))?)?;
         if manifest["generator"] != "aivk" || manifest["version"] != env!("CARGO_PKG_VERSION") {
             return Err("Incompatible bundle".into());
+        }
+        if manifest["project"] != hash(&checked(&root.join("aiv.toml"))?) {
+            return Err("Stale visibility policy. Rebuild with aivk.".into());
         }
         let mut files = std::collections::BTreeMap::new();
         for (base, kind) in [(&infra, "contracts"), (&dir, "outputs")] {

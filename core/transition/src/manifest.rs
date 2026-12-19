@@ -27,9 +27,35 @@ pub struct Intent {
     pub via: Option<String>,
 }
 
+/// A key reference is part of the checked contract. Key bytes never enter it.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Seal {
+    pub cipher: String,
+    pub key_id: String,
+    pub key_env: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Postgres {
+    pub role: String,
+}
+
+/// SQL projections require explicit visibility for every named column.
+/// No wildcard or plaintext variant exists for transaction entries.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum Encryption {
+    Sealed(Seal),
+    Projection { visible: BTreeMap<String, String> },
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
+    pub encryption: Option<Encryption>,
+    pub postgres: Option<Postgres>,
     pub edition: Option<u8>,
     pub entry: String,
     pub modules: BTreeMap<String, Policy>,
@@ -52,8 +78,14 @@ pub fn valid_name(name: &str) -> bool {
 }
 
 pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
-    let m: Manifest = toml::from_str(config)
-        .map_err(|e| Diagnostic::project("A000", format!("aiv.toml · {e}")))?;
+    let m: Manifest = toml::from_str(config).map_err(|e| {
+        // TOML excerpts can contain a mistakenly pasted credential.
+        if config.contains("encryption") || config.contains("postgres") {
+            Diagnostic::project("A000", "Invalid aiv.toml. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material.")
+        } else {
+            Diagnostic::project("A000", format!("aiv.toml · {e}"))
+        }
+    })?;
     if !m.inputs.is_empty() && m.edition != Some(3) {
         return Err(Diagnostic::project(
             "D002",

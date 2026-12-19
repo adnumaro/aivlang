@@ -44,7 +44,7 @@ function permitted(path) {
     // This checked-in shell fragment locates the runtime libraries.
     return path === 'runtime/postgres/env';
   }
-  return /(?:^|\/)(?:justfile|LICENCE|\.gitignore)$|\.(?:aivl|args|cpp|css|csv|erl|escript|ex|exs|gleam|go|hrl|html|js|json|jsonl|lock|md|mjs|mts|prediction|proto|rs|sh|sha256|snap|sql|toml|txt)$/.test(path);
+  return /(?:^|\/)(?:justfile|LICENCE|\.gitignore)$|\.(?:aivl|args|cpp|css|csv|erl|escript|ex|exs|gleam|go|hrl|html|js|json|jsonl|lock|md|mjs|mts|prediction|proto|rs|sh|sha256|snap|sql|patch|toml|txt)$/.test(path);
 }
 
 function inventory() {

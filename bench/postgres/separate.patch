@@ -1,0 +1,131 @@
+--- runtime/ledger.hrl
++++ runtime/ledger.hrl
+@@ -186,27 +186,20 @@
+
+ transact(Bytes, {postgres, Pool, Storage} = State) ->
+     try
+-        case parse(Bytes) of
+-            {read, Key} ->
+-                read_reply(Key, pg_read(Pool, Storage, Key), State);
+-            Parsed ->
+-                %% Invalid requests retain the same availability and policy checks as writes.
+-                {ok, {Code, Reply, _, Outcome}} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+-                    pg_authorize(Conn, Storage),
+-                    decide(Bytes, Parsed, {postgres, Conn, Storage})
+-                end, [{timeout, 5000}]),
+-                {Code, Reply, State, Outcome}
+-        end
+-    catch _:_ -> {503, #{<<"error">> => <<"unavailable">>}, State, unavailable} end;
+-transact(Bytes, State) -> decide(Bytes, parse(Bytes), State).
+-
+-read_reply(Key, {V, Value}, State) ->
+-    {200, #{<<"key">> => Key, <<"version">> => V, <<"value">> => Value}, State, read}.
++        {ok, {Code, Reply, _, Outcome}} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
++            pg_authorize(Conn, Storage),
++            decide(Bytes, {postgres, Conn, Storage})
++        end, [{timeout, 5000}]),
++        {Code, Reply, State, Outcome}
++    catch _:_ -> {503, #{<<"error">> => <<"unavailable">>}, State, unavailable} end;
++transact(Bytes, State) -> decide(Bytes, State).
+
+-decide(Bytes, Parsed, State) ->
+-    case Parsed of
++decide(Bytes, State) ->
++    case parse(Bytes) of
+         invalid -> {400, #{<<"error">> => <<"invalid">>}, State, invalid};
+-        {read, Key} -> read_reply(Key, row(Key, State), State);
++        {read, Key} ->
++            {V, Value} = row(Key, State),
++            {200, #{<<"key">> => Key, <<"version">> => V, <<"value">> => Value}, State, read};
+         {write, Command} ->
+             case check(Command, State) of
+                 replay -> {200, receipt(Command), State, replay};
+--- runtime/postgres.hrl
++++ runtime/postgres.hrl
+@@ -64,21 +64,15 @@
+
+ %% The pool configures durability and default isolation on every connection,
+ %% including reconnects. Verify the effective settings in the same round trip.
+-pg_contract_fields() ->
+-    <<"CURRENT_USER::text, SESSION_USER::text, "
+-      "pg_catalog.current_setting('transaction_isolation'), "
+-      "pg_catalog.current_setting('synchronous_commit'), shape, cipher, key_id, proof">>.
+-
+-pg_check_binding(Seal, Isolation, [Role, Role, Isolation, <<"on">>, Shape, Cipher, Id, Proof | Rest]) ->
+-    [Shape, Cipher, Id, Proof] = pg_binding(Seal),
+-    {Role, Rest}.
+-
+ pg_contract(Conn, Schema, Seal, Isolation) ->
+-    #{rows := [Row]} = pg_cached(Conn, <<"aiv_contract">>, <<
+-        "SELECT ", (pg_contract_fields())/binary, " "
++    Binding = pg_binding(Seal),
++    #{rows := [[Role, Role, Isolation, <<"on">> | Binding]]} =
++        pg_cached(Conn, <<"aiv_contract">>, <<
++        "SELECT CURRENT_USER::text, SESSION_USER::text, "
++        "pg_catalog.current_setting('transaction_isolation'), "
++        "pg_catalog.current_setting('synchronous_commit'), shape, cipher, key_id, proof "
+         "FROM ", Schema/binary, ".contract WHERE singleton"
+     >>, []),
+-    {Role, []} = pg_check_binding(Seal, Isolation, Row),
+     Role.
+
+ pg_audit(Conn, Ns) ->
+@@ -96,8 +90,9 @@
+     pg_audit(Conn, Ns),
+     pg_service(Conn, Storage, <<"repeatable read">>).
+
+-%% A write can span multiple snapshots. Acquire the lock before checking
+-%% the contract and keep it through commit so migration cannot interleave.
++%% Acquire the table lock *before* taking the snapshot for the contract read.
++%% Migration waits for all earlier transactions. Even an already-running
++%% service must then prove it still has the installed keys before each lookup.
+ pg_authorize(Conn, {Schema, _} = Storage) ->
+     pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
+     pg_service(Conn, Storage, <<"read committed">>).
+@@ -144,39 +139,18 @@
+     >>, [Request]) of
+         none -> none;
+         #{<<"id">> := Id} = Command -> Command
+-    end.
+-
+-pg_latest(Schema) ->
+-    <<"SELECT request_id, entity_key, revision, frame FROM ", Schema/binary,
+-      ".ledger WHERE entity_key=$1 ORDER BY revision DESC LIMIT 1">>.
+-
+-%% Standalone reads use one SELECT and one snapshot for both the contract
+-%% and the latest frame. A missing contract yields no row and fails closed.
+-%% Only an authenticated contract with no matching entity yields version 0.
+-pg_read(Pool, {Schema, Seal}, Key) ->
+-    Entity = seal_index(Seal, <<"entity">>, Key),
+-    #{rows := [Row]} = pg_cached(Pool, <<"aiv_read">>, <<
+-        "SELECT ", (pg_contract_fields())/binary, ", "
+-        "latest.request_id, latest.entity_key, latest.revision, latest.frame "
+-        "FROM ", Schema/binary, ".contract LEFT JOIN LATERAL (",
+-        (pg_latest(Schema))/binary, ") AS latest ON true WHERE singleton"
+-    >>, [Entity]),
+-    {_, _, _, Role} = aiv_storage(),
+-    {Role, Frame} = pg_check_binding(Seal, <<"read committed">>, Row),
+-    case Frame of
+-        [nil, nil, nil, nil] -> {0, #{}};
+-        _ ->
+-            {Command, _} = open_frame(Seal, 0, Frame),
+-            pg_value(Key, Command)
+     end.
+
+ pg_row(Conn, {Schema, Seal}, Key) ->
+     Entity = seal_index(Seal, <<"entity">>, Key),
+-    pg_value(Key, pg_load(Conn, Seal, <<"aiv_by_key">>, pg_latest(Schema), [Entity])).
++    case pg_load(Conn, Seal, <<"aiv_by_key">>, <<
++        "SELECT request_id, entity_key, revision, frame FROM ", Schema/binary,
++        ".ledger WHERE entity_key=$1 ORDER BY revision DESC LIMIT 1"
++    >>, [Entity]) of
++        none -> {0, #{}};
++        #{<<"key">> := Key, <<"version">> := V, <<"value">> := Value} -> {V + 1, Value}
++    end.
+
+-pg_value(_, none) -> {0, #{}};
+-pg_value(Key, #{<<"key">> := Key, <<"version">> := V, <<"value">> := Value}) -> {V + 1, Value}.
+-
+ pg_load(Conn, Seal, Name, Sql, Params) ->
+     case pg_cached(Conn, Name, Sql, Params) of
+         #{rows := []} -> none;

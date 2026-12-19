@@ -4,24 +4,26 @@
 -include_lib("kernel/include/file.hrl").
 -define(MAX_FRAME, 1048576).
 -define(LOCAL, {127,0,0,1}).
--record(ledger, {dir, ids = #{}, rows = #{}}).
+-record(ledger, {dir, seal, ids = #{}, rows = #{}}).
 
 ledger(Backend, [Location]) -> host(Backend, Location, pipe);
 ledger(Backend, [Location, "--port", Number]) ->
-    case catch list_to_integer(Number) of
+    try list_to_integer(Number) of
         Port when is_integer(Port), Port >= 0, Port =< 65535 -> host(Backend, Location, Port);
         _ -> halt(64)
+    catch error:badarg -> halt(64)
     end;
 ledger(_, _) -> halt(64).
 
 host(Backend, Location, Mode) ->
+    true = os:putenv("ERL_CRASH_DUMP_SECONDS", "0"),
     ok = io:setopts(standard_io, [binary, {encoding, latin1}]),
     try
         case Backend of
             postgres -> run_host(Mode, pg_open(Location));
             files ->
-                Lease = acquire(Location),
-                try run_host(Mode, recover(Location))
+                {Lease, Seal} = acquire(Location),
+                try run_host(Mode, recover(Location, Seal))
                 after gen_udp:close(Lease) end
         end
     catch _:_ ->
@@ -30,8 +32,16 @@ host(Backend, Location, Mode) ->
         halt(74)
     end.
 
-run_host(pipe, State) -> pipe(State);
-run_host(Port, State) -> listen(Port, State).
+run_host(Mode, State) ->
+    %% Only derived keys are needed after opening storage. This limits
+    %% further inheritance and does not guarantee erasure from OS memory.
+    {_, _, Env, _} = aiv_storage(),
+    true = os:unsetenv(Env),
+    true = os:unsetenv("AIV_DATABASE_URL"),
+    case Mode of
+        pipe -> pipe(State);
+        Port -> listen(Port, State)
+    end.
 
 %% A persistent exclusive loopback binding is a process lease for one host.
 %% The OS releases it on kill. An unrelated port collision fails closed.
@@ -42,19 +52,22 @@ acquire(Dir) ->
         {error, eexist} -> {ok, #file_info{type = directory}} = file:read_link_info(Dir)
     end,
     Options = [{ip, ?LOCAL}, {active, false}, {reuseaddr, false}],
-    Shape = aiv_shape(),
     case entries(Dir) of
         [] ->
             {ok, Socket} = gen_udp:open(0, Options),
             {ok, Port} = inet:port(Socket),
-            publish(Dir, "lease", <<"AIV1", Port:16, Shape/binary>>),
-            Socket;
+            Scope = <<"files", Port:16, (crypto:strong_rand_bytes(16))/binary>>,
+            #{proof := Proof} = Seal = seal_keys(Scope, aiv_storage()),
+            publish(Dir, "lease", <<"AIV2", Scope/binary, Proof/binary>>),
+            {Socket, Seal};
         _ ->
-            <<"AIV1", Port:16, Shape/binary>> =
-                read_regular(filename:join(Dir, "lease"), 6 + byte_size(Shape)),
+            <<"AIV2", Scope:23/binary, Proof:64/binary>> =
+                read_regular(filename:join(Dir, "lease"), 91),
+            <<"files", Port:16, _:16/binary>> = Scope,
+            #{proof := Proof} = Seal = seal_keys(Scope, aiv_storage()),
             true = Port > 0,
             {ok, Socket} = gen_udp:open(Port, Options),
-            Socket
+            {Socket, Seal}
     end.
 
 entries(Dir) ->
@@ -84,22 +97,22 @@ read_regular(Path, Limit) ->
 
 record_name(N) -> integer_to_list(N) ++ ".commit".
 
-%% Bind each frame to its position and detect accidental corruption. Replay
+%% Authenticate each frame at its position in this particular journal. Replay
 %% committed facts, never re-run a possibly changed policy during recovery.
-load(Dir, N) ->
-    <<Check:32, Bytes/binary>> = read_regular(filename:join(Dir, record_name(N)), ?MAX_FRAME + 4),
-    Check = erlang:crc32([<<N:64>>, Bytes]),
-    {write, Command} = parse(Bytes),
+load(#ledger{dir = Dir, seal = Seal}, N) ->
+    <<Request:32/binary, Entity:32/binary, Revision:64, Frame/binary>> =
+        read_regular(filename:join(Dir, record_name(N)), ?MAX_FRAME + 100),
+    {Command, _} = open_frame(Seal, N, [Request, Entity, Revision, Frame]),
     Command.
 
-recover(Dir) ->
+recover(Dir, Seal) ->
     Entries = entries(Dir),
     true = lists:member("lease", Entries),
     lists:foldl(fun(N, State) ->
-        Command = load(Dir, N),
+        Command = load(State, N),
         {new, _} = check(Command, State),
         install(Command, State)
-    end, #ledger{dir = Dir}, lists:seq(1, length(Entries) - 1)).
+    end, #ledger{dir = Dir, seal = Seal}, lists:seq(1, length(Entries) - 1)).
 
 identifier(Name) when is_binary(Name), byte_size(Name) =< 128 ->
     match = re:run(Name, <<"\\A[A-Za-z0-9._:-]+\\z">>, [{capture, none}]).
@@ -123,16 +136,16 @@ parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
 parse(_) -> invalid.
 
 row(Key, #ledger{rows = Rows}) -> maps:get(Key, Rows, {0, #{}});
-row(Key, {postgres, Conn, Namespace}) -> pg_row(Conn, Namespace, Key).
+row(Key, {postgres, Conn, Storage}) -> pg_row(Conn, Storage, Key).
 
 %% Old receipts remain addressable even when a newer state exists. Keep only
 %% file positions in the id index. Compare the entire original JSON value.
-prior(Id, _, #ledger{ids = Ids, dir = Dir}) ->
+prior(Id, _, #ledger{ids = Ids} = State) ->
     case maps:find(Id, Ids) of
-        {ok, N} -> load(Dir, N);
+        {ok, N} -> load(State, N);
         error -> none
     end;
-prior(Id, Key, {postgres, Conn, Namespace}) -> pg_prior(Conn, Namespace, Id, Key).
+prior(Id, Key, {postgres, Conn, Storage}) -> pg_prior(Conn, Storage, Id, Key).
 
 check(#{<<"id">> := Id, <<"key">> := K, <<"version">> := V} = Command, State) ->
     case prior(Id, K, State) of
@@ -156,13 +169,13 @@ receipt(#{<<"id">> := Id, <<"key">> := K, <<"version">> := V}) ->
 encode_reply(Reply) ->
     json:encode_key_value_list(lists:sort(maps:to_list(Reply)), fun json:encode_value/2).
 
-persist(Bytes, Command, #ledger{dir = Dir, ids = Ids} = State) ->
+persist(Bytes, Command, #ledger{dir = Dir, ids = Ids, seal = Seal} = State) ->
     N = map_size(Ids) + 1,
-    Check = erlang:crc32([<<N:64>>, Bytes]),
-    publish(Dir, record_name(N), [<<Check:32>>, Bytes]),
+    [Request, Entity, Revision, Frame] = seal_frame(Seal, N, Command, Bytes),
+    publish(Dir, record_name(N), [Request, Entity, <<Revision:64>>, Frame]),
     install(Command, State);
-persist(Bytes, Command, {postgres, Conn, Namespace} = State) ->
-    pg_insert(Conn, Namespace, Command, Bytes),
+persist(Bytes, Command, {postgres, Conn, Storage} = State) ->
+    pg_insert(Conn, Storage, Command, Bytes),
     State.
 
 request(Bytes, State) ->
@@ -173,26 +186,35 @@ request(Bytes, State) ->
         "1" ->
             Event = #{event => transaction, status => Code, outcome => Outcome,
                       duration_us => erlang:monotonic_time(microsecond) - Start},
-            _ = catch file:write(standard_error, [json:encode(Event), $\n]);
+            try file:write(standard_error, [json:encode(Event), $\n])
+            catch _:_ -> ok end;
         _ -> ok
     end,
     {Code, Reply, Next}.
 
-transact(Bytes, {postgres, Pool, Namespace} = State) ->
+transact(Bytes, {postgres, Pool, Storage} = State) ->
     try
-        {ok, {Code, Reply, _, Outcome}} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
-            decide(Bytes, {postgres, Conn, Namespace})
-        end, [{timeout, 5000}]),
-        {Code, Reply, State, Outcome}
+        case parse(Bytes) of
+            {read, Key} ->
+                read_reply(Key, pg_read(Pool, Storage, Key), State);
+            Parsed ->
+                %% Invalid requests retain the same availability and policy checks as writes.
+                {ok, {Code, Reply, _, Outcome}} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+                    pg_authorize(Conn, Storage),
+                    decide(Bytes, Parsed, {postgres, Conn, Storage})
+                end, [{timeout, 5000}]),
+                {Code, Reply, State, Outcome}
+        end
     catch _:_ -> {503, #{<<"error">> => <<"unavailable">>}, State, unavailable} end;
-transact(Bytes, State) -> decide(Bytes, State).
+transact(Bytes, State) -> decide(Bytes, parse(Bytes), State).
 
-decide(Bytes, State) ->
-    case parse(Bytes) of
+read_reply(Key, {V, Value}, State) ->
+    {200, #{<<"key">> => Key, <<"version">> => V, <<"value">> => Value}, State, read}.
+
+decide(Bytes, Parsed, State) ->
+    case Parsed of
         invalid -> {400, #{<<"error">> => <<"invalid">>}, State, invalid};
-        {read, Key} ->
-            {V, Value} = row(Key, State),
-            {200, #{<<"key">> => Key, <<"version">> => V, <<"value">> => Value}, State, read};
+        {read, Key} -> read_reply(Key, row(Key, State), State);
         {write, Command} ->
             case check(Command, State) of
                 replay -> {200, receipt(Command), State, replay};

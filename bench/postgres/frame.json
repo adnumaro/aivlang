@@ -1,0 +1,291 @@
+{
+  "unit": "nanoseconds per encode + decode",
+  "otp": "29",
+  "series": [
+    {
+      "frame_bytes": 1024,
+      "iterations": 5000,
+      "rounds": [
+        [
+          {
+            "arm": "crc",
+            "ns": 2099
+          },
+          {
+            "arm": "aes",
+            "ns": 11996
+          },
+          {
+            "arm": "chacha",
+            "ns": 11766
+          }
+        ],
+        [
+          {
+            "arm": "aes",
+            "ns": 10536
+          },
+          {
+            "arm": "chacha",
+            "ns": 12212
+          },
+          {
+            "arm": "crc",
+            "ns": 2088
+          }
+        ],
+        [
+          {
+            "arm": "chacha",
+            "ns": 12103
+          },
+          {
+            "arm": "crc",
+            "ns": 2077
+          },
+          {
+            "arm": "aes",
+            "ns": 10319
+          }
+        ],
+        [
+          {
+            "arm": "chacha",
+            "ns": 11363
+          },
+          {
+            "arm": "aes",
+            "ns": 10144
+          },
+          {
+            "arm": "crc",
+            "ns": 1987
+          }
+        ],
+        [
+          {
+            "arm": "crc",
+            "ns": 1975
+          },
+          {
+            "arm": "chacha",
+            "ns": 11509
+          },
+          {
+            "arm": "aes",
+            "ns": 10463
+          }
+        ],
+        [
+          {
+            "arm": "aes",
+            "ns": 10359
+          },
+          {
+            "arm": "crc",
+            "ns": 2055
+          },
+          {
+            "arm": "chacha",
+            "ns": 11759
+          }
+        ]
+      ],
+      "median_ns": {
+        "crc": 2066,
+        "aes": 10411,
+        "chacha": 11762.5
+      }
+    },
+    {
+      "frame_bytes": 65536,
+      "iterations": 256,
+      "rounds": [
+        [
+          {
+            "arm": "crc",
+            "ns": 61260
+          },
+          {
+            "arm": "aes",
+            "ns": 97418
+          },
+          {
+            "arm": "chacha",
+            "ns": 152838
+          }
+        ],
+        [
+          {
+            "arm": "aes",
+            "ns": 97189
+          },
+          {
+            "arm": "chacha",
+            "ns": 152448
+          },
+          {
+            "arm": "crc",
+            "ns": 60882
+          }
+        ],
+        [
+          {
+            "arm": "chacha",
+            "ns": 153005
+          },
+          {
+            "arm": "crc",
+            "ns": 61110
+          },
+          {
+            "arm": "aes",
+            "ns": 96712
+          }
+        ],
+        [
+          {
+            "arm": "chacha",
+            "ns": 150741
+          },
+          {
+            "arm": "aes",
+            "ns": 97403
+          },
+          {
+            "arm": "crc",
+            "ns": 61135
+          }
+        ],
+        [
+          {
+            "arm": "crc",
+            "ns": 64039
+          },
+          {
+            "arm": "chacha",
+            "ns": 169451
+          },
+          {
+            "arm": "aes",
+            "ns": 111287
+          }
+        ],
+        [
+          {
+            "arm": "aes",
+            "ns": 117634
+          },
+          {
+            "arm": "crc",
+            "ns": 70909
+          },
+          {
+            "arm": "chacha",
+            "ns": 174392
+          }
+        ]
+      ],
+      "median_ns": {
+        "crc": 61197.5,
+        "aes": 97410.5,
+        "chacha": 152921.5
+      }
+    },
+    {
+      "frame_bytes": 524288,
+      "iterations": 32,
+      "rounds": [
+        [
+          {
+            "arm": "crc",
+            "ns": 572948
+          },
+          {
+            "arm": "aes",
+            "ns": 681474
+          },
+          {
+            "arm": "chacha",
+            "ns": 1190620
+          }
+        ],
+        [
+          {
+            "arm": "aes",
+            "ns": 726708
+          },
+          {
+            "arm": "chacha",
+            "ns": 1183126
+          },
+          {
+            "arm": "crc",
+            "ns": 584117
+          }
+        ],
+        [
+          {
+            "arm": "chacha",
+            "ns": 1213272
+          },
+          {
+            "arm": "crc",
+            "ns": 613530
+          },
+          {
+            "arm": "aes",
+            "ns": 678039
+          }
+        ],
+        [
+          {
+            "arm": "chacha",
+            "ns": 1125448
+          },
+          {
+            "arm": "aes",
+            "ns": 696799
+          },
+          {
+            "arm": "crc",
+            "ns": 608414
+          }
+        ],
+        [
+          {
+            "arm": "crc",
+            "ns": 642760
+          },
+          {
+            "arm": "chacha",
+            "ns": 1230125
+          },
+          {
+            "arm": "aes",
+            "ns": 763871
+          }
+        ],
+        [
+          {
+            "arm": "aes",
+            "ns": 727120
+          },
+          {
+            "arm": "crc",
+            "ns": 611962
+          },
+          {
+            "arm": "chacha",
+            "ns": 1153680
+          }
+        ]
+      ],
+      "median_ns": {
+        "crc": 610188,
+        "aes": 711753.5,
+        "chacha": 1186873
+      }
+    }
+  ]
+}

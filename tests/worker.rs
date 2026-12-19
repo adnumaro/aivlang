@@ -12,16 +12,23 @@ const IDENTITY: &str = "pub pure main(v: j.Value) -> j.Value { v }";
 fn project(body: &str) -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
+    let config = if body.contains("import aiv/tx") {
+        "\n[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_test'"
+    } else {
+        ""
+    };
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        r#"edition = 2
+        format!(
+            r#"edition = 2
 entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/json", "aiv/tx", "aiv/clock"]
 grants = ["Clock"]
-"#,
+{config}"#
+        ),
     )
     .unwrap();
     fs::write(

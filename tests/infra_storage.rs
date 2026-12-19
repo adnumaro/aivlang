@@ -47,7 +47,7 @@ fn project() -> TempDir {
     fs::create_dir(root.join("infra")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition = 2\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
+        "edition = 2\nentry = \"main\"\n\n[encryption.visible]\nusers = 'id name'\nnotes = 'id owner position title body weight data'\nevents = 'id owner position label'\nsessions = 'token user_id'\n[modules.main]\nexports = [\"main\"]\n",
     )
     .unwrap();
     fs::write(root.join("src/main.aivl"), "pub pure main() { Nil }").unwrap();

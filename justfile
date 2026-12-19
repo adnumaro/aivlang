@@ -34,6 +34,18 @@ bench-check:
 postgres-bench: driver
     . runtime/postgres/env && {{ CARGO }} test --locked --test native_host postgres_http_measurement -- --ignored --nocapture
 
+# Restore a logical backup into a second database on a fresh PostgreSQL 19 cluster.
+postgres-restore: build driver
+    . runtime/postgres/env && bash bench/postgres/restore.sh
+
+# Compare one in-memory encode/decode cycle on identical frame bytes.
+postgres-frame-bench:
+    escript bench/postgres/frame.escript
+
+# Measure key migration and deep verification with the full CLI.
+postgres-migration-bench: driver
+    . runtime/postgres/env && {{ CARGO }} test --locked --test native_host postgres_migration_measurement -- --ignored --nocapture
+
 demo: build
     ./bin/aivk run examples/intent
 

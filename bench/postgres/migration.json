@@ -1,0 +1,90 @@
+{
+  "before_environment_isolation": [
+    {
+      "deep_audit_ms": 1226,
+      "entity_key_bytes": 32768,
+      "frame_bytes": 1133396,
+      "from": "aes-256-gcm",
+      "lookup_bytes": 65536,
+      "migration_ms": 1519,
+      "plaintext_frame_bytes": 1104724,
+      "receipts_verified": 1024,
+      "request_id_bytes": 32768,
+      "rows": 1024,
+      "to": "chacha20-poly1305",
+      "value_bytes": 1024
+    },
+    {
+      "deep_audit_ms": 1498,
+      "entity_key_bytes": 32768,
+      "frame_bytes": 1133396,
+      "from": "aes-256-gcm",
+      "lookup_bytes": 65536,
+      "migration_ms": 1633,
+      "plaintext_frame_bytes": 1104724,
+      "receipts_verified": 1024,
+      "request_id_bytes": 32768,
+      "rows": 1024,
+      "to": "chacha20-poly1305",
+      "value_bytes": 1024
+    },
+    {
+      "deep_audit_ms": 1271,
+      "entity_key_bytes": 32768,
+      "frame_bytes": 1133396,
+      "from": "aes-256-gcm",
+      "lookup_bytes": 65536,
+      "migration_ms": 1581,
+      "plaintext_frame_bytes": 1104724,
+      "receipts_verified": 1024,
+      "request_id_bytes": 32768,
+      "rows": 1024,
+      "to": "chacha20-poly1305",
+      "value_bytes": 1024
+    }
+  ],
+  "isolated": [
+    {
+      "deep_audit_ms": 1193,
+      "entity_key_bytes": 32768,
+      "frame_bytes": 1133396,
+      "from": "aes-256-gcm",
+      "lookup_bytes": 65536,
+      "migration_ms": 1446,
+      "plaintext_frame_bytes": 1104724,
+      "receipts_verified": 1024,
+      "request_id_bytes": 32768,
+      "rows": 1024,
+      "to": "chacha20-poly1305",
+      "value_bytes": 1024
+    },
+    {
+      "deep_audit_ms": 1152,
+      "entity_key_bytes": 32768,
+      "frame_bytes": 1133396,
+      "from": "aes-256-gcm",
+      "lookup_bytes": 65536,
+      "migration_ms": 1394,
+      "plaintext_frame_bytes": 1104724,
+      "receipts_verified": 1024,
+      "request_id_bytes": 32768,
+      "rows": 1024,
+      "to": "chacha20-poly1305",
+      "value_bytes": 1024
+    },
+    {
+      "deep_audit_ms": 1186,
+      "entity_key_bytes": 32768,
+      "frame_bytes": 1133396,
+      "from": "aes-256-gcm",
+      "lookup_bytes": 65536,
+      "migration_ms": 1389,
+      "plaintext_frame_bytes": 1104724,
+      "receipts_verified": 1024,
+      "request_id_bytes": 32768,
+      "rows": 1024,
+      "to": "chacha20-poly1305",
+      "value_bytes": 1024
+    }
+  ]
+}

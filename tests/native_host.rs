@@ -5,12 +5,18 @@ use std::{
     fs,
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
-    process::{Child, ChildStdout, Command, Stdio},
-    sync::{Barrier, RwLock},
+    process::{Child, ChildStdout, Command, Output, Stdio},
+    sync::Barrier,
     thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
 use tempfile::{TempDir, tempdir};
+
+const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+const AES: &str = "aes-256-gcm";
+const CHACHA: &str = "chacha20-poly1305";
+const KEY: &str = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+const NEXT_KEY: &str = "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
 
 const VOTER: &str = r#"main intent:json.Value state:json.Value =
   let n = intent@value@amount(0)
@@ -31,20 +37,41 @@ pub pure main(key: String, next: Row, previous: Result(Row, Nil)) -> tx.Decision
   }
 }"#;
 
+// A worker must never inherit the test administrator's credentials.
+fn command(program: &str) -> Command {
+    let mut cmd = Command::new(program);
+    cmd.env_remove("AIV_TEST_DATABASE_URL")
+        .env_remove("AIV_ADMIN_DATABASE_URL")
+        .env_remove("AIV_DATABASE_URL")
+        .env_remove("AIV_TRACE")
+        .env_remove("AIV_NEW_SECRET")
+        .env("ERL_FLAGS", "+S 1")
+        .env("AIV_SECRET", KEY);
+    cmd
+}
+
 fn build(source: &str) -> TempDir {
+    build_for(source, Some(("local_app", AES)))
+}
+
+fn build_for(source: &str, storage: Option<(&str, &str)>) -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/main.aivl"), source).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
+    let mut manifest = String::from(
         "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/tx']\n",
-    )
-    .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_aivk"))
+    );
+    if let Some((role, cipher)) = storage {
+        manifest.push_str(&format!(
+            "[encryption]\ncipher='{cipher}'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{role}'\n"
+        ));
+    }
+    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    let output = command(KIT)
         .arg("build")
         .arg(root)
-        .env("ERL_FLAGS", "+S 1")
+        .env_remove("AIV_SECRET")
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
@@ -52,23 +79,10 @@ fn build(source: &str) -> TempDir {
 }
 
 fn ledger(dir: &TempDir) -> Command {
-    let mut cmd = Command::new("escript");
-    cmd.current_dir(dir.path()).env("ERL_FLAGS", "+S 1").args([
-        "build/main.escript",
-        "--ledger",
-        "store",
-    ]);
+    let mut cmd = command("escript");
+    cmd.current_dir(dir.path())
+        .args(["build/main.escript", "--ledger", "store"]);
     cmd
-}
-
-fn postgres(dir: &TempDir, namespace: &str) -> Command {
-    let mut command = Command::new("escript");
-    command
-        .current_dir(dir.path())
-        .env("ERL_FLAGS", "+S 1")
-        .env("AIV_DATABASE_URL", test_database_url())
-        .args(["build/main.escript", "--postgres", namespace]);
-    command
 }
 
 struct Host(Child, BufReader<ChildStdout>);
@@ -78,8 +92,8 @@ impl Host {
         Self::spawn(ledger(dir).args(args))
     }
 
-    fn postgres(dir: &TempDir, namespace: &str, port: bool) -> Self {
-        let mut command = postgres(dir, namespace);
+    fn postgres(database: &Database, port: bool) -> Self {
+        let mut command = database.worker();
         if port {
             command.args(["--port", "0"]);
         }
@@ -244,6 +258,34 @@ fn exclusive_owner_and_corrupt_history_fail_closed() {
 }
 
 #[test]
+fn file_ledger_rejects_missing_or_incorrect_keys_and_altered_frames() {
+    let dir = build(TYPED_VOTER);
+    let mut host = Host::start(&dir, &[]);
+    let input = write("private_id", 0, 7);
+    assert_eq!(host.ask(input.clone()), receipt("private_id", 1));
+    drop(host);
+    let file = dir.path().join("store/1.commit");
+    let mut bytes = fs::read(&file).unwrap();
+    assert!(!bytes.windows(10).any(|w| w == b"private_id"));
+    for cmd in [
+        ledger(&dir).env_remove("AIV_SECRET"),
+        ledger(&dir).env("AIV_SECRET", NEXT_KEY),
+    ] {
+        let out = cmd.output().unwrap();
+        assert_eq!(out.status.code(), Some(74));
+        assert!(out.stdout.is_empty());
+        assert!(!String::from_utf8_lossy(&out.stderr).contains(NEXT_KEY));
+        assert_eq!(fs::read(&file).unwrap(), bytes);
+    }
+    let mut host = Host::start(&dir, &[]);
+    assert_eq!(host.ask(input), receipt("private_id", 1));
+    drop(host);
+    *bytes.last_mut().unwrap() ^= 1;
+    fs::write(file, bytes).unwrap();
+    assert_eq!(ledger(&dir).output().unwrap().status.code(), Some(74));
+}
+
+#[test]
 fn typed_host_checks_exact_records_and_binds_the_directory_to_the_schema() {
     let dir = build(TYPED_VOTER);
     let mut app = Host::start(&dir, &[]);
@@ -257,8 +299,7 @@ fn typed_host_checks_exact_records_and_binds_the_directory_to_the_schema() {
     );
     drop(app);
     let other = build(VOTER);
-    let output = Command::new("escript")
-        .env("ERL_FLAGS", "+S 1")
+    let output = command("escript")
         .arg(other.path().join("build/main.escript"))
         .arg("--ledger")
         .arg(dir.path().join("store"))
@@ -363,9 +404,37 @@ fn competing_clients(hosts: &[&str]) {
 }
 
 #[test]
+fn postgres_dry_run_shows_the_append_only_policy_without_credentials() {
+    let dir = build(TYPED_VOTER);
+    let out = command(KIT)
+        .env_remove("AIV_SECRET")
+        .arg("deploy")
+        .arg(dir.path())
+        .args(["--postgres", "preview", "--dry-run"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let sql = String::from_utf8(out.stdout).unwrap();
+    for required in [
+        "CREATE SCHEMA aiv_tx_preview",
+        "CREATE TABLE aiv_tx_preview.ledger",
+        "FORCE ROW LEVEL SECURITY",
+        "CURRENT_USER = SESSION_USER",
+        "GRANT SELECT ON TABLE aiv_tx_preview.contract TO \"local_app\"",
+        "GRANT INSERT ON TABLE aiv_tx_preview.ledger TO \"local_app\"",
+        "VALUES (true, $1, $2, $3, $4)",
+    ] {
+        assert!(sql.contains(required), "missing {required} in {sql}");
+    }
+    for forbidden in ["GRANT UPDATE", "GRANT DELETE", "GRANT ALL", "AIV_SECRET"] {
+        assert!(!sql.contains(forbidden));
+    }
+}
+
+#[test]
 fn non_transaction_entries_cannot_start_a_ledger() {
     for source in ["main = 0", "main value:json.Value = value"] {
-        let dir = build(source);
+        let dir = build_for(source, None);
         assert_eq!(ledger(&dir).output().unwrap().status.code(), Some(64));
         assert!(!dir.path().join("store").exists());
     }
@@ -376,9 +445,228 @@ fn test_database_url() -> String {
         .expect("Set AIV_TEST_DATABASE_URL to a disposable local PostgreSQL database")
 }
 
-// Only the deferred failure test needs to install DDL on the shared ledger.
-// Keep its table locks out of the other hosts' timing and concurrency checks.
-static LEDGER_TESTS: RwLock<()> = RwLock::new(());
+// A disposable login and schema per test isolate even the DDL fault cases.
+// Only deploy, migrate and independent test probes have administrator access.
+struct Database {
+    admin: Client,
+    dir: TempDir,
+    ns: String,
+    role: String,
+    app_url: String,
+}
+
+impl Database {
+    fn new(source: &str, cipher: &str) -> Self {
+        let url = test_database_url();
+        let (scheme, address) = url.split_once("://").unwrap();
+        let (_, endpoint) = address.split_once('@').unwrap();
+        assert!(matches!(scheme, "postgres" | "postgresql"));
+        assert!(!endpoint.contains(['@', ',', '?', '#']));
+        assert!(matches!(
+            endpoint.split([':', '/']).next(),
+            Some("127.0.0.1" | "localhost")
+        ));
+        let mut admin = Client::connect(&url, NoTls).unwrap();
+        let ids = admin
+            .query_one(
+                "SELECT replace(gen_random_uuid()::text, '-', ''),
+                        replace(gen_random_uuid()::text, '-', '')",
+                &[],
+            )
+            .unwrap();
+        let id: String = ids.get(0);
+        let password: String = ids.get(1);
+        let ns = format!("t_{id}");
+        let role = format!("app_{id}");
+        let app_url = format!("{scheme}://{role}:{password}@{endpoint}");
+        let dir = build_for(source, Some((&role, cipher)));
+        assert!(
+            admin
+                .query_one(
+                    "SELECT to_regnamespace($1) IS NULL",
+                    &[&format!("aiv_tx_{ns}")]
+                )
+                .unwrap()
+                .get::<_, bool>(0)
+        );
+        admin
+            .batch_execute(&format!(
+                "CREATE ROLE {role} LOGIN NOINHERIT PASSWORD '{password}'"
+            ))
+            .unwrap();
+        let mut db = Self {
+            admin,
+            dir,
+            ns,
+            role,
+            app_url,
+        };
+        let deploy = db.cli("deploy").output().unwrap();
+        db.assert_redacted(&deploy);
+        assert!(deploy.status.success(), "{deploy:?}");
+        db.admin
+            .batch_execute(&format!("SET search_path TO aiv_tx_{}, pg_temp", db.ns))
+            .unwrap();
+        db
+    }
+
+    fn cli(&self, action: &str) -> Command {
+        let mut cmd = command(KIT);
+        cmd.arg(action)
+            .arg(self.dir.path())
+            .args(["--postgres", &self.ns]);
+        if matches!(action, "deploy" | "migrate") {
+            cmd.env("AIV_ADMIN_DATABASE_URL", test_database_url());
+        } else {
+            cmd.env("AIV_DATABASE_URL", &self.app_url);
+        }
+        cmd
+    }
+
+    fn worker(&self) -> Command {
+        let mut cmd = command("escript");
+        cmd.current_dir(self.dir.path())
+            .env("AIV_DATABASE_URL", &self.app_url)
+            .args(["build/main.escript", "--postgres", &self.ns]);
+        cmd
+    }
+
+    fn prepare_rotation(&self, next_cipher: &str) {
+        let manifest = self.dir.path().join("aiv.toml");
+        let previous = self.dir.path().join("before.toml");
+        fs::copy(&manifest, &previous).unwrap();
+        let next = fs::read_to_string(&previous)
+            .unwrap()
+            .replace(AES, next_cipher)
+            .replace("'v1'", "'v2'")
+            .replace("AIV_SECRET", "AIV_NEW_SECRET");
+        fs::write(manifest, next).unwrap();
+    }
+
+    fn migrate(&self) -> Command {
+        let mut cmd = self.cli("migrate");
+        cmd.arg("--from")
+            .arg(self.dir.path().join("before.toml"))
+            .env("AIV_NEW_SECRET", NEXT_KEY);
+        cmd
+    }
+
+    fn rotated_host(&self) -> Host {
+        let rebuilt = command(KIT)
+            .arg("build")
+            .arg(self.dir.path())
+            .env_remove("AIV_SECRET")
+            .output()
+            .unwrap();
+        assert!(rebuilt.status.success(), "{rebuilt:?}");
+        self.assert_refused(self.worker().env("AIV_NEW_SECRET", KEY));
+        Host::spawn(
+            self.worker()
+                .env_remove("AIV_SECRET")
+                .env("AIV_NEW_SECRET", NEXT_KEY),
+        )
+    }
+
+    fn assert_redacted(&self, out: &Output) {
+        let app_password = self
+            .app_url
+            .split_once('@')
+            .unwrap()
+            .0
+            .rsplit(':')
+            .next()
+            .unwrap();
+        for bytes in [&out.stdout, &out.stderr] {
+            let message = String::from_utf8_lossy(bytes);
+            for secret in [KEY, NEXT_KEY, app_password, &test_database_url()] {
+                assert!(
+                    !message.contains(secret),
+                    "Credential leaked by host or CLI"
+                );
+            }
+        }
+    }
+
+    fn assert_refused(&self, cmd: &mut Command) {
+        let out = cmd.output().unwrap();
+        self.assert_redacted(&out);
+        assert_eq!(out.status.code(), Some(74), "{out:?}");
+        assert!(out.stdout.is_empty());
+    }
+
+    // Include tuple versions to catch an audit that rewrites rows in place.
+    fn snapshot(&mut self) -> Value {
+        self.admin.query_one(
+            "SELECT jsonb_build_object(
+                'contract', (SELECT jsonb_build_array(c.xmin, c) FROM contract c),
+                'ledger', (SELECT jsonb_agg(jsonb_build_array(l.xmin, l) ORDER BY revision) FROM ledger l),
+                'tables', (SELECT jsonb_agg(jsonb_build_array(oid, xmin, relacl, relrowsecurity,
+                               relforcerowsecurity) ORDER BY oid) FROM pg_class
+                           WHERE oid IN ('contract'::regclass, 'ledger'::regclass)),
+                'policies', (SELECT jsonb_agg(jsonb_build_array(p.xmin, p) ORDER BY p.oid)
+                             FROM pg_policy p WHERE polrelid IN ('contract'::regclass, 'ledger'::regclass)))",
+            &[],
+        ).unwrap().get(0)
+    }
+
+    fn audit(&mut self, args: &[&str], expect_ok: bool) {
+        let before = self.snapshot();
+        let out = self
+            .cli("audit")
+            .args(args)
+            .arg("--json")
+            .env("AIV_NEW_SECRET", NEXT_KEY)
+            .output()
+            .unwrap();
+        self.assert_redacted(&out);
+        assert_eq!(out.status.success(), expect_ok, "{out:?}");
+        let json = if expect_ok { &out.stdout } else { &out.stderr };
+        let report: Value = serde_json::from_slice(json).unwrap_or_else(|_| panic!("{out:?}"));
+        assert_eq!(report["ok"], expect_ok, "{report}");
+        if expect_ok {
+            assert_eq!(report["issues"], json!([]));
+            if args.contains(&"--deep") {
+                assert_eq!(report["history_rows"], self.count());
+            } else {
+                assert!(report["history_rows"].is_null());
+            }
+        } else {
+            assert_eq!(report["code"], "P404", "{report}");
+            if !args.contains(&"--deep") {
+                assert!(!report["issues"].as_array().unwrap().is_empty(), "{report}");
+            }
+        }
+        assert_eq!(self.snapshot(), before, "audit changed the database");
+    }
+
+    fn count(&mut self) -> i64 {
+        self.admin
+            .query_one("SELECT count(*) FROM ledger", &[])
+            .unwrap()
+            .get(0)
+    }
+
+    fn toggle_frame(&mut self, version: i64) {
+        assert_eq!(
+            self.admin.execute(
+                "UPDATE ledger SET frame=set_byte(frame,0,get_byte(frame,0) # 1) WHERE revision=$1",
+                &[&version],
+            ).unwrap(), 1
+        );
+    }
+}
+
+impl Drop for Database {
+    fn drop(&mut self) {
+        let result = self.admin.batch_execute(&format!(
+            "DROP SCHEMA IF EXISTS aiv_tx_{} CASCADE; DROP ROLE {};",
+            self.ns, self.role
+        ));
+        if !thread::panicking() {
+            result.unwrap();
+        }
+    }
+}
 
 fn wait_for(mut condition: impl FnMut() -> bool) {
     let start = Instant::now();
@@ -393,18 +681,9 @@ fn wait_for(mut condition: impl FnMut() -> bool) {
 
 #[test]
 fn postgres_two_independent_hosts_serialize_and_recover_around_kills() {
-    let _shared = LEDGER_TESTS.read().unwrap_or_else(|e| e.into_inner());
-    let dir = build(VOTER);
-    let namespace = format!(
-        "test_{}_{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    );
-    let mut a = Host::postgres(&dir, &namespace, true);
-    let mut b = Host::postgres(&dir, &namespace, true);
+    let mut db = Database::new(VOTER, AES);
+    let mut a = Host::postgres(&db, true);
+    let mut b = Host::postgres(&db, true);
     let hosts = [&*a.address(), &*b.address()];
     assert_eq!(
         post(hosts[0], &write("a", 0, -1), "", 503),
@@ -423,78 +702,295 @@ fn postgres_two_independent_hosts_serialize_and_recover_around_kills() {
 
     // Observe the database from an independent connection. Wait until the
     // worker holds the key lock before killing a non-terminating vote.
-    let mut db = Client::connect(&test_database_url(), NoTls).unwrap();
-    let mut app = Host::postgres(&dir, &namespace, false);
+    let mut app = Host::postgres(&db, false);
     assert_eq!(app.ask(read())["version"], 2);
     app.send(&write("c", 2, -1).to_string());
-    let key = format!("{namespace} item");
-    let held = |db: &mut Client| {
-        db.query_one(
-            "SELECT EXISTS(SELECT FROM pg_locks WHERE locktype='advisory'
-         AND classid=1095325202 AND objid=hashtext($1)::oid AND granted)",
-            &[&key],
-        )
-        .unwrap()
-        .get::<_, bool>(0)
+    let held = |db: &mut Database| {
+        db.admin
+            .query_one(
+                "SELECT EXISTS(SELECT FROM pg_locks JOIN pg_stat_activity USING (pid)
+             WHERE locktype='advisory' AND classid=1095325202 AND usename=$1 AND granted)",
+                &[&db.role],
+            )
+            .unwrap()
+            .get::<_, bool>(0)
     };
     wait_for(|| held(&mut db));
     drop(app);
     wait_for(|| !held(&mut db));
 
-    let mut app = Host::postgres(&dir, &namespace, false);
+    let mut app = Host::postgres(&db, false);
     assert_eq!(app.ask(read())["version"], 2);
     app.send(&write("c", 2, 20).to_string());
-    let count = |db: &mut Client| {
-        db.query_one(
-            "SELECT count(*) FROM public.aiv_ledger_v1 WHERE namespace=$1",
-            &[&namespace],
-        )
-        .unwrap()
-        .get::<_, i64>(0)
-    };
     // Kill after PostgreSQL exposes the commit but before the client reads.
-    wait_for(|| count(&mut db) == 3);
+    wait_for(|| db.count() == 3);
     drop(app);
-    let mut app = Host::postgres(&dir, &namespace, false);
+    let mut app = Host::postgres(&db, false);
     assert_eq!(app.ask(write("c", 2, 20)), receipt("c", 3));
     assert_eq!(app.ask(write("a", 0, 1)), receipt("a", 1));
     assert_eq!(
         app.ask(read()),
         json!({"key":"item","version":3,"value":{"amount":20}})
     );
-    assert_eq!(count(&mut db), 3);
+    assert_eq!(db.count(), 3);
     // A corrupted row must abort the DB transaction. Both the vote and an
     // idempotent retry must fail closed until the storage fault is fixed.
-    let toggle = |db: &mut Client| {
-        assert_eq!(db.execute(
-            "UPDATE public.aiv_ledger_v1 SET checksum=checksum # 1 WHERE namespace=$1 AND revision=3",
-            &[&namespace],
-        ).unwrap(), 1);
-    };
-    toggle(&mut db);
+    db.toggle_frame(3);
     for data in [read(), write("c", 2, 20), write("d", 3, 21)] {
         assert_eq!(app.ask(data), json!({"error":"unavailable"}));
     }
-    toggle(&mut db);
+    db.toggle_frame(3);
     assert_eq!(app.ask(write("c", 2, 20)), receipt("c", 3));
     assert_eq!(app.ask(read())["version"], 3);
     drop(app);
-    let typed = build(TYPED_VOTER);
-    assert_eq!(
-        postgres(&typed, &namespace).output().unwrap().status.code(),
-        Some(74)
+    let typed = build_for(TYPED_VOTER, Some((&db.role, AES)));
+    db.assert_refused(db.worker().current_dir(typed.path()));
+    assert_eq!(db.count(), 3);
+}
+
+#[test]
+fn postgres_audit_detects_policy_and_grant_drift_without_repairing_it() {
+    let mut db = Database::new(TYPED_VOTER, AES);
+    let mut host = Host::postgres(&db, false);
+    assert_eq!(host.ask(write("initial", 0, 7)), receipt("initial", 1));
+    drop(host);
+    db.audit(&[], true);
+
+    // Test the generated permissions directly through the real application
+    // login. A successful read proves a bad connection cannot pass the test.
+    let mut app = Client::connect(&db.app_url, NoTls).unwrap();
+    app.batch_execute(&format!("SET search_path TO aiv_tx_{}, pg_temp", db.ns))
+        .unwrap();
+    let row = app.query_one("SELECT revision FROM ledger", &[]).unwrap();
+    assert_eq!(row.get::<_, i64>(0), 1);
+    for sql in [
+        "UPDATE ledger SET revision=2",
+        "DELETE FROM ledger",
+        "TRUNCATE ledger",
+        "UPDATE contract SET key_id='changed'",
+        "INSERT INTO contract SELECT * FROM contract",
+        "DELETE FROM contract",
+        "ALTER TABLE ledger DISABLE ROW LEVEL SECURITY",
+        "CREATE TABLE another_table (id bigint)",
+    ] {
+        let error = app.batch_execute(sql).expect_err(sql);
+        assert_eq!(
+            error.code(),
+            Some(&postgres::error::SqlState::INSUFFICIENT_PRIVILEGE),
+            "{sql}: {error}"
+        );
+    }
+    drop(app);
+    assert_eq!(db.count(), 1);
+
+    // The granted role alone is insufficient. A different session assuming
+    // that role sees no rows and cannot append a well-formed opaque row.
+    let mut impersonator = db.admin.transaction().unwrap();
+    impersonator
+        .batch_execute(&format!("SET LOCAL ROLE {}", db.role))
+        .unwrap();
+    assert!(
+        impersonator
+            .query("SELECT * FROM ledger", &[])
+            .unwrap()
+            .is_empty()
     );
-    assert_eq!(count(&mut db), 3);
-    db.execute(
-        "DELETE FROM public.aiv_ledger_v1 WHERE namespace=$1",
-        &[&namespace],
-    )
-    .unwrap();
-    db.execute(
-        "DELETE FROM public.aiv_contract_v1 WHERE namespace=$1",
-        &[&namespace],
-    )
-    .unwrap();
+    let denied = impersonator
+        .execute(
+            "INSERT INTO ledger VALUES ($1,$2,1,$3)",
+            &[&vec![1u8; 32], &vec![2u8; 32], &vec![3u8; 29]],
+        )
+        .unwrap_err();
+    assert_eq!(
+        denied.code(),
+        Some(&postgres::error::SqlState::INSUFFICIENT_PRIVILEGE)
+    );
+    impersonator.rollback().unwrap();
+
+    for (change, restore) in [
+        (
+            "ALTER TABLE ledger DISABLE ROW LEVEL SECURITY",
+            "ALTER TABLE ledger ENABLE ROW LEVEL SECURITY",
+        ),
+        (
+            "CREATE POLICY extra ON ledger USING (true)",
+            "DROP POLICY extra ON ledger",
+        ),
+        (
+            "ALTER POLICY service_read ON ledger USING (true)",
+            "ALTER POLICY service_read ON ledger USING
+                (CURRENT_USER = SESSION_USER AND CURRENT_USER = '$role'::name)",
+        ),
+        (
+            "CREATE FUNCTION extra() RETURNS bool LANGUAGE SQL AS 'SELECT true'",
+            "DROP FUNCTION extra()",
+        ),
+        (
+            "GRANT UPDATE ON ledger TO $role",
+            "REVOKE UPDATE ON ledger FROM $role",
+        ),
+        (
+            "GRANT UPDATE (frame) ON ledger TO $role",
+            "REVOKE UPDATE (frame) ON ledger FROM $role",
+        ),
+        (
+            "REVOKE INSERT ON ledger FROM $role",
+            "GRANT INSERT ON ledger TO $role",
+        ),
+    ] {
+        db.admin
+            .batch_execute(&change.replace("$role", &db.role))
+            .unwrap();
+        db.audit(&[], false);
+        db.assert_refused(&mut db.worker());
+        db.admin
+            .batch_execute(&restore.replace("$role", &db.role))
+            .unwrap();
+    }
+    db.audit(&[], true);
+}
+
+#[test]
+fn postgres_refuses_missing_invalid_or_wrong_keys_and_admin_login() {
+    let mut db = Database::new(TYPED_VOTER, AES);
+    let before = db.snapshot();
+    for cmd in [
+        db.worker().env_remove("AIV_SECRET"),
+        db.worker().env("AIV_SECRET", "not-a-key"),
+        db.worker().env("AIV_SECRET", NEXT_KEY),
+        db.worker().env("AIV_DATABASE_URL", test_database_url()),
+    ] {
+        db.assert_refused(cmd);
+        assert_eq!(db.snapshot(), before);
+    }
+    let mut host = Host::postgres(&db, false);
+    assert_eq!(host.ask(write("initial", 0, 7)), receipt("initial", 1));
+}
+
+#[test]
+fn postgres_same_cipher_rotation_requires_both_keys_and_retires_stale_reads() {
+    let mut db = Database::new(TYPED_VOTER, AES);
+    let mut old = Host::postgres(&db, true);
+    let address = old.address();
+    let missing = json!({"key":"absent"});
+    let empty = json!({"key":"absent","version":0,"value":{}});
+    let latest = json!({"key":"item","version":2,"value":{"amount":11}});
+    let request = |frame: &Value, status| {
+        serde_json::from_str::<Value>(&post(&address, frame, "", status)).unwrap()
+    };
+    assert_eq!(request(&write("a", 0, 7), 200), receipt("a", 1));
+    assert_eq!(request(&write("b", 1, 11), 200), receipt("b", 2));
+    assert_eq!(request(&missing, 200), empty);
+
+    db.prepare_rotation(AES);
+    let before = db.snapshot();
+    let failed = db.migrate().env_remove("AIV_SECRET").output().unwrap();
+    db.assert_redacted(&failed);
+    assert!(!failed.status.success(), "{failed:?}");
+    assert_eq!(db.snapshot(), before);
+    assert_eq!(request(&read(), 200), latest);
+
+    let success = db.migrate().output().unwrap();
+    db.assert_redacted(&success);
+    assert!(success.status.success(), "{success:?}");
+    let report: Value = serde_json::from_slice(&success.stdout).unwrap();
+    assert_eq!(report["cipher"], AES);
+    assert_eq!(report["key_id"], "v2");
+    assert_eq!(report["rows"], 2);
+    assert_eq!(request(&missing, 503), json!({"error":"unavailable"}));
+    assert_eq!(request(&read(), 503), json!({"error":"unavailable"}));
+    drop(old);
+
+    let mut new = db.rotated_host();
+    assert_eq!(new.ask(missing), empty);
+    assert_eq!(new.ask(read()), latest);
+    assert_eq!(new.ask(write("a", 0, 7)), receipt("a", 1));
+    assert_eq!(db.count(), 2);
+}
+
+#[test]
+fn postgres_rotation_is_atomic_changes_cipher_and_retires_open_hosts() {
+    let mut db = Database::new(TYPED_VOTER, AES);
+    let mut old = Host::postgres(&db, false);
+    let first = write("private_request", 0, 7);
+    // Corrupt the first record after a full migration batch.
+    let last = write("last", 16, 8);
+    assert_eq!(old.ask(first.clone()), receipt("private_request", 1));
+    for version in 1..16 {
+        let id = format!("request_{version}");
+        assert_eq!(old.ask(write(&id, version, 7)), receipt(&id, version + 1));
+    }
+    assert_eq!(old.ask(last.clone()), receipt("last", 17));
+    let rows = |db: &mut Database| {
+        db.admin
+            .query(
+                "SELECT request_id,entity_key,frame FROM ledger ORDER BY revision",
+                &[],
+            )
+            .unwrap()
+            .iter()
+            .map(|row| [row.get::<_, Vec<u8>>(0), row.get(1), row.get(2)])
+            .collect::<Vec<_>>()
+    };
+    let original = rows(&mut db);
+    assert_eq!(original.len(), 17);
+    assert_eq!(original[0][1], original[1][1]);
+    assert_ne!(original[0][0], original[1][0]);
+    for [id, key, frame] in &original {
+        assert_eq!((id.len(), key.len()), (32, 32));
+        assert!(!frame.windows(15).any(|w| w == b"private_request"));
+        assert!(!frame.windows(6).any(|w| w == b"amount"));
+    }
+
+    db.toggle_frame(17);
+    db.audit(&[], true);
+    db.audit(&["--deep"], false);
+    db.prepare_rotation(CHACHA);
+    let damaged = db.snapshot();
+    let failed = db.migrate().output().unwrap();
+    db.assert_redacted(&failed);
+    assert!(!failed.status.success(), "{failed:?}");
+    assert_eq!(db.snapshot(), damaged, "migration committed only a prefix");
+    db.toggle_frame(17);
+    assert_eq!(old.ask(last.clone()), receipt("last", 17));
+    let success = db.migrate().output().unwrap();
+    db.assert_redacted(&success);
+    assert!(success.status.success(), "{success:?}");
+    let report: Value = serde_json::from_slice(&success.stdout).unwrap();
+    assert_eq!(report["rows"], 17);
+
+    let contract = db
+        .admin
+        .query_one("SELECT cipher,key_id FROM contract", &[])
+        .unwrap();
+    assert_eq!(contract.get::<_, String>(0), CHACHA);
+    assert_eq!(contract.get::<_, String>(1), "v2");
+    let rotated = rows(&mut db);
+    assert_eq!(rotated.len(), original.len());
+    for (before, after) in original.iter().zip(rotated.iter()) {
+        for (old, new) in before.iter().zip(after.iter()) {
+            assert_ne!(old, new, "unchanged index or frame");
+        }
+    }
+    // A cold key would not encounter any old ciphertext during a lookup.
+    // The host must still reject it before inserting under the retired key.
+    let fresh = json!({"key":"fresh","id":"fresh","version":0,"value":{"amount":1}});
+    for input in [read(), first.clone(), fresh] {
+        assert_eq!(old.ask(input), json!({"error":"unavailable"}));
+    }
+    drop(old);
+    assert_eq!(db.count(), 17);
+    db.audit(&["--deep"], true);
+
+    let mut new = db.rotated_host();
+    assert_eq!(new.ask(first), receipt("private_request", 1));
+    assert_eq!(new.ask(last), receipt("last", 17));
+    assert_eq!(
+        new.ask(read()),
+        json!({"key":"item","version":17,"value":{"amount":8}})
+    );
+    assert_eq!(new.ask(write("after", 17, 9)), receipt("after", 18));
+    assert_eq!(db.count(), 18);
 }
 
 #[test]
@@ -503,14 +999,13 @@ fn unavailable_database_does_not_start_a_listener_or_echo_credentials() {
     // Hold a local port without speaking PostgreSQL. The pool must fail
     // startup instead of serving requests from an empty in-memory fallback.
     let socket = TcpListener::bind("127.0.0.1:0").unwrap();
+    socket.set_nonblocking(true).unwrap();
     let address = socket.local_addr().unwrap();
-    let mut command = Command::new("escript");
-    let mut app = command
+    let mut app = command("escript")
         .current_dir(dir.path())
-        .env("ERL_FLAGS", "+S 1")
         .env(
             "AIV_DATABASE_URL",
-            format!("postgresql://test:sentinel@{address}/db"),
+            format!("postgresql://local_app:sentinel@{address}/db"),
         )
         .args(["build/main.escript", "--postgres", "test", "--port", "0"])
         .stdout(Stdio::piped())
@@ -518,7 +1013,11 @@ fn unavailable_database_does_not_start_a_listener_or_echo_credentials() {
         .spawn()
         .unwrap();
     let start = Instant::now();
+    let mut connection = None;
     while app.try_wait().unwrap().is_none() {
+        if connection.is_none() {
+            connection = socket.accept().ok();
+        }
         if start.elapsed() > Duration::from_secs(12) {
             let _ = app.kill();
             let _ = app.wait();
@@ -527,80 +1026,61 @@ fn unavailable_database_does_not_start_a_listener_or_echo_credentials() {
         thread::sleep(Duration::from_millis(25));
     }
     let output = app.wait_with_output().unwrap();
+    assert!(connection.is_some(), "host never contacted the database");
     assert_eq!(output.status.code(), Some(74));
-    assert!(output.stdout.is_empty(), "{output:?}");
-    assert!(!String::from_utf8_lossy(&output.stderr).contains("sentinel"));
-}
-
-fn unique_namespace() -> String {
-    format!(
-        "bench_{}_{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    )
+    for bytes in [&output.stdout, &output.stderr] {
+        let diagnostic = String::from_utf8_lossy(bytes);
+        assert!(!diagnostic.contains("sentinel"));
+        assert!(!diagnostic.contains(KEY));
+    }
+    assert!(
+        output.stdout.is_empty(),
+        "unexpected stdout: {}",
+        String::from_utf8_lossy(&output.stdout)
+    );
 }
 
 #[test]
 fn postgres_failed_commit_returns_no_receipt_and_another_host_can_retry() {
-    let dir = build(TYPED_VOTER);
-    let _exclusive = LEDGER_TESTS.write().unwrap_or_else(|e| e.into_inner());
-    let ns = format!("fail_{}", unique_namespace());
-    let mut a = Host::postgres(&dir, &ns, true);
-    let mut b = Host::postgres(&dir, &ns, true);
+    let mut db = Database::new(TYPED_VOTER, AES);
+    let mut a = Host::postgres(&db, true);
+    let mut b = Host::postgres(&db, true);
     let (first, second) = (a.address(), b.address());
-    let mut db = Client::connect(&test_database_url(), NoTls).unwrap();
     let proposal = write("retry", 0, 7);
 
-    // The trigger is queued only for this test's namespace. Sequence advances
-    // survive rollback, proving that the INSERT reached the deferred check.
-    db.batch_execute(&format!(
-        "CREATE SEQUENCE public.{ns};
-         CREATE FUNCTION public.{ns}() RETURNS trigger LANGUAGE plpgsql AS $$
+    // Sequence advances survive rollback, proving that the INSERT reached
+    // the deferred check. The login has no privileges on this sequence.
+    db.admin
+        .batch_execute(&format!(
+            "CREATE SEQUENCE attempts;
+         CREATE FUNCTION fail_commit() RETURNS trigger LANGUAGE plpgsql
+         SECURITY DEFINER SET search_path = pg_catalog AS $$
          BEGIN
-             PERFORM nextval('public.{ns}');
+             PERFORM nextval('aiv_tx_{}.attempts');
              RAISE EXCEPTION 'injected commit failure';
          END; $$;
-         CREATE CONSTRAINT TRIGGER {ns} AFTER INSERT ON public.aiv_ledger_v1
-         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
-         WHEN (NEW.namespace = '{ns}') EXECUTE FUNCTION public.{ns}();"
-    ))
-    .unwrap();
-    // Remove the injected fault even if the HTTP status assertion panics.
-    struct Fault<'a>(&'a mut Client, &'a str);
-    impl Drop for Fault<'_> {
-        fn drop(&mut self) {
-            let ns = self.1;
-            let result = self.0.batch_execute(&format!(
-                "DROP TRIGGER {ns} ON public.aiv_ledger_v1;
-                 DROP FUNCTION public.{ns}();
-                 DROP SEQUENCE public.{ns};"
-            ));
-            if !thread::panicking() {
-                result.unwrap();
-            }
-        }
-    }
-    let fault = Fault(&mut db, &ns);
+         CREATE CONSTRAINT TRIGGER fail_commit AFTER INSERT ON ledger
+         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fail_commit();",
+            db.ns
+        ))
+        .unwrap();
     assert_eq!(
         post(&first, &proposal, "", 503),
         r#"{"error":"unavailable"}"#
     );
-    let check = fault
-        .0
-        .query_one(
-            &format!(
-                "SELECT is_called, (SELECT count(*) FROM public.aiv_ledger_v1
-                  WHERE namespace=$1) FROM public.{ns}"
-            ),
-            &[&ns],
-        )
+    let check = db
+        .admin
+        .query_one("SELECT is_called FROM attempts", &[])
         .unwrap();
     assert!(check.get::<_, bool>(0));
-    assert_eq!(check.get::<_, i64>(1), 0);
-    drop(fault);
+    assert_eq!(db.count(), 0);
+    db.admin
+        .batch_execute(
+            "DROP TRIGGER fail_commit ON ledger;
+             DROP FUNCTION fail_commit();
+             DROP SEQUENCE attempts;",
+        )
+        .unwrap();
 
     let ack = post(&second, &proposal, "", 200);
     assert_eq!(
@@ -609,31 +1089,20 @@ fn postgres_failed_commit_returns_no_receipt_and_another_host_can_retry() {
     );
     assert_eq!(post(&first, &proposal, "", 200), ack);
     let row = db
-        .query_one(
-            "SELECT revision, frame FROM public.aiv_ledger_v1 WHERE namespace=$1",
-            &[&ns],
-        )
+        .admin
+        .query_one("SELECT revision, frame FROM ledger", &[])
         .unwrap();
     assert_eq!(row.get::<_, i64>(0), 1);
-    assert_eq!(row.get::<_, Vec<u8>>(1), proposal.to_string().as_bytes());
-    drop((a, b));
-    db.execute(
-        "DELETE FROM public.aiv_ledger_v1 WHERE namespace=$1",
-        &[&ns],
-    )
-    .unwrap();
-    db.execute(
-        "DELETE FROM public.aiv_contract_v1 WHERE namespace=$1",
-        &[&ns],
-    )
-    .unwrap();
+    let frame: Vec<u8> = row.get(1);
+    assert_eq!(frame.len(), proposal.to_string().len() + 28);
+    assert!(!frame.windows(6).any(|w| w == b"amount"));
 }
 
 #[test]
 fn postgres_trace_only_reports_settled_outcomes_and_timings() {
-    let _shared = LEDGER_TESTS.read().unwrap_or_else(|e| e.into_inner());
-    let dir = build(TYPED_VOTER);
-    let mut child = postgres(&dir, &unique_namespace())
+    let db = Database::new(TYPED_VOTER, AES);
+    let mut child = db
+        .worker()
         .env("AIV_TRACE", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -652,6 +1121,7 @@ fn postgres_trace_only_reports_settled_outcomes_and_timings() {
     }
     drop(stdin);
     let out = child.wait_with_output().unwrap();
+    db.assert_redacted(&out);
     assert!(out.status.success());
     let stderr = String::from_utf8(out.stderr).unwrap();
     let traces = stderr
@@ -674,18 +1144,99 @@ fn postgres_trace_only_reports_settled_outcomes_and_timings() {
 
 #[test]
 #[ignore = "timing only, requires AIV_TEST_DATABASE_URL and the BEAM driver"]
+fn postgres_migration_measurement() {
+    const ROWS: u64 = 1024;
+    const VALUE_BYTES: usize = 1024;
+    let voter = TYPED_VOTER.replace("amount: Int", "amount: Int, pad: String");
+    let mut db = Database::new(&voter, AES);
+    let mut old = Host::postgres(&db, true);
+    let address = old.address();
+    let sample = |version| {
+        let id = format!("padded_{version}");
+        let mut frame = write(&id, version, 1);
+        frame["value"]["pad"] = json!("");
+        let pad = VALUE_BYTES - frame["value"].to_string().len();
+        frame["value"]["pad"] = json!("x".repeat(pad));
+        assert_eq!(frame["value"].to_string().len(), VALUE_BYTES);
+        (frame, receipt(&id, version + 1))
+    };
+    // HTTP persists exactly the serialized JSON envelope, without a line ending.
+    let mut plaintext = 0i64;
+    for version in 0..ROWS {
+        let (frame, expected) = sample(version);
+        plaintext += frame.to_string().len() as i64;
+        let ack: Value = serde_json::from_str(&post(&address, &frame, "", 200)).unwrap();
+        assert_eq!(ack, expected);
+    }
+    drop(old);
+    let sizes = |db: &mut Database| {
+        let row = db
+            .admin
+            .query_one(
+                "SELECT count(*),sum(octet_length(frame)),sum(octet_length(request_id)),
+                    sum(octet_length(entity_key)) FROM ledger",
+                &[],
+            )
+            .unwrap();
+        assert_eq!(row.get::<_, i64>(0), ROWS as i64);
+        [row.get::<_, i64>(1), row.get(2), row.get(3)]
+    };
+    let [frames, requests, entities] = sizes(&mut db);
+    assert_eq!(frames, plaintext + 28 * ROWS as i64);
+    assert_eq!([requests, entities], [32 * ROWS as i64; 2]);
+
+    // Each elapsed time includes CLI startup, compilation and verification.
+    // Seeding, storage accounting and receipt checks stay outside both timers.
+    db.prepare_rotation(CHACHA);
+    let measure = |command: &mut Command, count: &str| {
+        let start = Instant::now();
+        let out = command.output().unwrap();
+        let elapsed = start.elapsed().as_millis();
+        db.assert_redacted(&out);
+        assert!(out.status.success(), "{out:?}");
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(report["ok"], true);
+        assert_eq!(report[count], ROWS);
+        assert_eq!(report["cipher"], CHACHA);
+        elapsed
+    };
+    let migration = measure(&mut db.migrate(), "rows");
+    let deep = measure(
+        db.cli("audit")
+            .args(["--deep", "--json"])
+            .env_remove("AIV_SECRET")
+            .env("AIV_NEW_SECRET", NEXT_KEY),
+        "history_rows",
+    );
+    assert_eq!(sizes(&mut db), [frames, requests, entities]);
+    let mut new = db.rotated_host();
+    for version in 0..ROWS {
+        let (frame, expected) = sample(version);
+        assert_eq!(new.ask(frame), expected);
+    }
+    assert_eq!(db.count(), ROWS as i64);
+    println!(
+        "{}",
+        json!({
+            "from": AES, "to": CHACHA, "rows": ROWS, "value_bytes": VALUE_BYTES,
+            "plaintext_frame_bytes": plaintext, "frame_bytes": frames,
+            "request_id_bytes": requests, "entity_key_bytes": entities,
+            "lookup_bytes": requests + entities, "migration_ms": migration,
+            "deep_audit_ms": deep, "receipts_verified": ROWS
+        })
+    );
+}
+
+#[test]
+#[ignore = "timing only, requires AIV_TEST_DATABASE_URL and the BEAM driver"]
 fn postgres_http_measurement() {
-    let _shared = LEDGER_TESTS.read().unwrap_or_else(|e| e.into_inner());
-    let dir = build(TYPED_VOTER);
-    let ns = unique_namespace();
+    let cipher = std::env::var("AIV_BENCH_CIPHER").unwrap_or_else(|_| AES.into());
+    assert!(matches!(cipher.as_str(), AES | CHACHA));
+    let mut db = Database::new(TYPED_VOTER, &cipher);
     let mut host = Host::spawn(
-        Command::new(env!("CARGO_BIN_EXE_aivk"))
-            .env("AIV_DATABASE_URL", test_database_url())
-            .env_remove("AIV_TRACE")
+        db.cli("serve")
             .env("ERL_FLAGS", "+S 2:2 +A 2")
-            .arg("serve")
-            .arg(dir.path())
-            .args(["--postgres", &ns, "--port", "0"]),
+            .args(["--port", "0"]),
     );
     let addr = &host.address();
     for n in 0..32 {
@@ -735,17 +1286,9 @@ fn postgres_http_measurement() {
             let quantile = |p: usize| times[(times.len() * p).div_ceil(100) - 1];
             println!(
                 "{}",
-                json!({"clients":clients,"operation":kind,"requests":times.len(),"rps":(times.len() as f64/duration).round() as u64,"p50_us":quantile(50),"p95_us":quantile(95),"p99_us":quantile(99)})
+                json!({"cipher":cipher, "clients":clients,"operation":kind,"requests":times.len(),"rps":(times.len() as f64/duration).round() as u64,"p50_us":quantile(50),"p95_us":quantile(95),"p99_us":quantile(99)})
             );
         }
     }
-    let mut db = Client::connect(&test_database_url(), NoTls).unwrap();
-    let n: i64 = db
-        .query_one(
-            "select count(*) from public.aiv_ledger_v1 where namespace=$1",
-            &[&ns],
-        )
-        .unwrap()
-        .get(0);
-    assert_eq!(n, 1056);
+    assert_eq!(db.count(), 1056);
 }

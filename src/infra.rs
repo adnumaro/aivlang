@@ -95,6 +95,12 @@ fn hash(source: &str) -> String {
 pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
     let mut bundle = Bundle::default();
     if inputs.is_empty() {
+        if matches!(app.storage, Some(crate::database::Storage::Visible(_))) {
+            return Err(Diagnostic::project(
+                "P401",
+                "Visibility declarations require a storage contract.",
+            ));
+        }
         return Ok(bundle);
     }
     let fail = |code: &str, file: &str, error: String| {
@@ -150,6 +156,40 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
         bundle.standalone = standalone;
         bundle.files.insert("routes.json".into(), source);
     }
+    // Predicates, joins and ordering on opaque ciphertext are unsupported.
+    // Every exception must name the precise public columns in this snapshot.
+    match (&app.storage, storage.columns.is_empty()) {
+        (Some(crate::database::Storage::Visible(visible)), false) => {
+            if visible.len() != storage.columns.len()
+                || storage.columns.iter().any(|(table, columns)| {
+                    let Some(fields) = visible.get(table) else {
+                        return true;
+                    };
+                    let mut expected = fields.split_ascii_whitespace().collect::<Vec<_>>();
+                    expected.sort_unstable();
+                    !expected.into_iter().eq(columns.keys().map(String::as_str))
+                })
+            {
+                return Err(Diagnostic::project(
+                    "P401",
+                    "SQL visibility differs from the declared storage columns. Review [encryption.visible] in aiv.toml. No implicit new fields.",
+                ));
+            }
+        }
+        (Some(crate::database::Storage::Visible(_)), true) => {
+            return Err(Diagnostic::project(
+                "P401",
+                "Visibility declarations require a storage contract.",
+            ));
+        }
+        (_, false) => {
+            return Err(Diagnostic::project(
+                "P401",
+                "SQL projections require explicit [encryption.visible] columns. Use an encrypted transaction for private data.",
+            ));
+        }
+        (_, true) => {}
+    }
     bundle.tables = storage.columns;
     bundle.contracts = inputs.iter().map(|(k, v)| (k.clone(), hash(v))).collect();
 
@@ -159,7 +199,7 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
         .map(|(k, v)| (k, hash(v)))
         .collect::<BTreeMap<_, _>>();
     let manifest = serde_json::json!({"generator":"aivk","version":env!("CARGO_PKG_VERSION"),
-        "contracts":bundle.contracts, "outputs":outputs});
+        "contracts":bundle.contracts, "outputs":outputs,"project":app.manifest_hash});
     bundle.files.insert(
         "manifest.json".into(),
         format!("{}\n", serde_json::to_string_pretty(&manifest).unwrap()),

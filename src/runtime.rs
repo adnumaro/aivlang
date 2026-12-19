@@ -5,7 +5,6 @@ use crate::{
 };
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 pub const TX: &str = include_str!("../runtime/tx.gleam");
 pub const JSON: &str = include_str!("../runtime/json.gleam");
@@ -46,7 +45,7 @@ pub fn matches(s: String, regex: String) -> Bool
 ];
 
 fn tool(program: &str, dir: &Path, args: &[String]) -> Result<(), Diagnostic> {
-    let out = Command::new(program)
+    let out = aivlang::beam_command(program, &[])
         .args(args)
         .current_dir(dir)
         .output()
@@ -97,14 +96,28 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
             .replace("$entry", &entry);
         if app.mode == Entry::Transaction {
             // Only a checked pure transaction may opt into hosting its own ledger.
+            let (seal, role) = crate::database::contract(app)?;
+            let policy = crate::database::policy_template(role)?;
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
             format!(
                 "{head}main([\"--ledger\" | Args]) -> ledger(files, Args);\n\
                  main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
-                 {fallback}{tail}\n{}\n{}",
+                 main([\"--verify\",Name]) -> seal_verify(Name);\n\
+                 main([\"--key-check\",Name]) -> seal_check(Name);\n\
+                 main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
+                 main([\"--import-v1\",Name]) -> seal_import(Name);\n\
+                 {fallback}{tail}\n{policy}\naiv_storage() -> {{<<\"{}\">>,<<\"{}\">>,\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}",
+                seal.cipher,
+                seal.key_id,
+                seal.key_env,
                 include_str!("../runtime/ledger.hrl"),
-                include_str!("../runtime/postgres.hrl")
+                include_str!("../runtime/postgres.hrl"),
+                concat!(
+                    include_str!("../runtime/seal.hrl"),
+                    "\n",
+                    include_str!("../runtime/maintenance.hrl")
+                )
             )
         } else {
             worker
@@ -169,7 +182,7 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
 pub fn run(app: &Checked) -> Result<(), Diagnostic> {
     let tmp = tempfile::tempdir()?;
     let program = compile(app, tmp.path())?;
-    let mut command = Command::new("escript");
+    let mut command = aivlang::beam_command("escript", &["AIV_TRACE"]);
     command.arg(program);
     if app.mode == Entry::Transaction {
         command.arg("--transaction");
@@ -192,14 +205,19 @@ pub(crate) fn shape_id(schema: &str) -> String {
         .collect()
 }
 
-pub(crate) fn serve(program: &Path, namespace: &str, port: u16) -> Result<(), Diagnostic> {
+pub(crate) fn serve(
+    program: &Path,
+    namespace: &str,
+    port: u16,
+    key_env: &str,
+) -> Result<(), Diagnostic> {
     if std::env::var_os("AIV_DATABASE_URL").is_none() {
         return Err(Diagnostic::project(
             "I004",
             "Set AIV_DATABASE_URL for a loopback PostgreSQL database.",
         ));
     }
-    let mut cmd = Command::new("escript");
+    let mut cmd = aivlang::beam_command("escript", &["AIV_TRACE", "AIV_DATABASE_URL", key_env]);
     cmd.arg(program)
         .args(["--postgres", namespace, "--port", &port.to_string()]);
     #[cfg(unix)]

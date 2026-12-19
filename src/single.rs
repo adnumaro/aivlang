@@ -5,7 +5,7 @@ use serde_json::json;
 use std::{
     collections::BTreeMap,
     io::{self, Read},
-    process::{Command, Stdio},
+    process::Stdio,
 };
 
 const LIMIT: usize = 64 * 1024;
@@ -89,7 +89,7 @@ pub fn run(
     // invoking project. The entry receives no additional input or arguments.
     let directory = tempfile::tempdir()?;
     let program = runtime::compile(&app, directory.path())?;
-    let status = Command::new("escript")
+    let status = aivlang::beam_command("escript", &["AIV_TRACE"])
         .current_dir(directory.path())
         .arg(program.canonicalize()?)
         .stdin(Stdio::null())

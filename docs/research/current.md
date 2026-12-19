@@ -1,22 +1,23 @@
 # Aiv today
 
-**0.2.0-dev.12 · Edition 3 · 19 December 2026**
+**0.2.0-dev.13 · Edition 3 · 19 December 2026**
 
-Aiv is an experimental language for software written by an agent from product requirements. The goal is to deliver correct changes at lower total cost while preserving explicit authority. The compiler now derives a runnable PostgreSQL transaction service from a checked signature. A model can ask for usable functions without reading the whole application. The earlier product book is preserved as a dated research archive. Its setup instructions, source counts and service comparisons are retired.
+Aiv is an experimental language for software written by an agent from product requirements. The goal is to deliver correct changes at lower total cost while preserving explicit authority. A checked signature defines a PostgreSQL service. The storage contract requires encryption, generates database policies and lets the Kit audit and migrate a live history. A model can ask for usable functions without reading the whole application. The earlier product book is preserved as a dated research archive. Its setup instructions, source counts and service comparisons are retired.
 
 ## Start here
 
 1. Read the [human setup guide](../../README.md). Run `just build`, then `bin/aivk run examples/approval`. Aiv has its own compiler in this repository. It uses a Rust implementation and emits BEAM executables through Erlang/OTP.
 2. Keep the approved domain, manifest, allowed effects and acceptance cases outside the implementation assignment. An agent who can rewrite its evaluator or widen the manifest can defeat that process.
 3. Read one checked operation with `aivk describe`. Ask for calls with `aivk discover`. Use `aivk teach` only for missing syntax. Apply a scoped body with `aivk fill`. Check the resulting behavior against a separate expectation.
-4. For a service, install the locked driver with `just driver` and source `runtime/postgres/env` in the repository root. Supply a loopback `AIV_DATABASE_URL` for a disposable database. See [the executable example](../../examples/booking/src/reserve.aivl).
+4. For a service, install the locked driver with `just driver` and source `runtime/postgres/env` in the repository root. Provision a restricted login, supply the key privately, deploy as the owner and audit as the service. See [the executable example](../../examples/booking/src/reserve.aivl).
 
 ```diagram
 Product owner | Defines outcomes, authority, state and acceptance cases
 Aiv agent | Edits a bounded operation using checked call signatures
 Aiv compiler | Checks syntax, imports, nominal types, transitive effects and record layout
 BEAM service | Decodes a proposed write and calls a pure Aiv operation
-PostgreSQL | Stores the submitted frame and revision atomically
+Storage adapter | Encrypts the original frame and derives separate request and record indexes
+PostgreSQL | Enforces generated permissions, row policies and revision uniqueness
 Separate observer | Compares responses, final state and receipts after restart
 ```
 
@@ -65,25 +66,99 @@ The excerpt uses [render](../../examples/sigils/src/main.aivl). `~p"Hello $name!
 
 The [same module](../../tests/sigils.rs) fell from 199 to 187 UTF-8 bytes. Both forms use 57 o200k_base tokens. The two-letter print candidate also used 57. Three fresh GPT-5.6 Luna xhigh sessions read [only the new task](../../bench/sigils/short.brief.txt) and predicted the current output correctly. All three kept the entry, passed ten inputs and preserved the trace. All returned identical programs. Each delivery used 156 prompt tokens, 68 source tokens and five prediction tokens. This supports readability in this context. It provides no evidence of a token saving.
 
+## Storage contract and key custody
+
+Every durable transaction entry, including the raw compatibility entry, requires a [manifest](../../examples/booking/aiv.toml). The vote, types and request remain unchanged. The key stays outside the source tree. No encryption setting is needed for a program that never persists data.
+
+```toml
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_SECRET"
+
+[postgres]
+role = "aiv_booking"
+```
+
+The [compiler](../../src/database.rs) rejects missing settings, unsupported algorithms, inline key properties and invalid names. Both `aes-256-gcm` and `chacha20-poly1305` require a random 32-byte root key encoded as 64 hex digits. Generate it once for a given key version. Never use a password, commit the value or provide it in a prompt. Keep a recoverable copy outside the database. A syntactically valid string alone does not establish randomness. Missing or incorrect keys stop the service. Compilation, inspection and dry runs need no secret.
+
+The [host](../../runtime/seal.hrl) uses [OTP authenticated encryption](https://www.erlang.org/doc/apps/crypto/crypto.html) on the original request before SQL. A fresh 12-byte nonce and a 16-byte authentication tag accompany the ciphertext. The scope, shape, algorithm, key version, position, two indexes and revision are authenticated. Separate labels derive the frame key, lookup key and stored confirmation from the random root using [HKDF-Expand](https://www.rfc-editor.org/rfc/rfc5869#section-2.3). The confirmation lets a service reject an incorrect key even for an empty history. It cannot decrypt a record. Never reuse root keys across deployments.
+
+| Location | Available information |
+|---|---|
+| Agent and repository | Approved algorithm, non-secret key label, variable name, login and domain types |
+| Trusted host | Root key during setup, derived keys, request and decoded state |
+| PostgreSQL | Namespace, role, shape identifier, algorithm, key label, confirmation, two keyed equality indexes, revision, size, ciphertext and access patterns |
+| Outcome trace | Operation outcome, HTTP status and duration, without record values, ids or keys |
+
+The Kit starts [BEAM subprocesses](../../src/infra/native/mod.rs) with a small environment. The compiler and packager receive no storage credentials. Key confirmation receives the active key. Verification receives the active key and service URL. Rotation needs both keys and the deployment URL. The service drops its key and URL from the BEAM environment after opening storage. These measures reduce inheritance. They cannot guarantee erasure from memory, prevent access by a privileged OS user or protect a compromised authorized service. Direct escript launches inherit the caller's environment. Supply only the required inputs.
+
+**Production direction.** Private environment injection is a local integration. [OWASP describes process inheritance, dump and logging risks](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html). Prefer workload identity with an external key management service. With [envelope encryption](https://docs.cloud.google.com/kms/docs/envelope-encryption), only a wrapped data key could live beside the ciphertext. Rewrapping could change the master key without rewriting the payload. A compromised data key or a changed data cipher still requires a full rewrite. KMS support, automatic lifetime limits, authenticated clients, remote TLS and independent history checkpoints remain open. No production security certification is implied.
+
+**Explicit SQL visibility.** The separate [read adapter](../../src/infra/native/mod.rs) can only use intentionally visible SQL projections. Each column must be named once under `[encryption.visible]`, for example `books = "id title"`. New fields, missing entries and wildcards fail compilation and bundle loading. See the [example](../../examples/notebook/aiv.toml) and [boundary tests](../../tests/storage_policy.rs). Projection columns are plaintext. They are outside the managed ledger audit and migration. Keep private records in a transaction history. The file journal also encrypts records and rejects old formats. There is no file conversion tool.
+
+## Generated PostgreSQL policies and audit
+
+```diagram
+Approved manifest | Fix the login, cipher, key version and checked record layout
+Deployment owner | Review generated SQL and install one schema per namespace
+Restricted login | Read the binding and ledger, append encrypted records only
+PostgreSQL | Enforce row security, table privileges, sizes, keys and unique revisions
+Live audit | Compare the installed catalog to the approved plan
+Deep audit | Authenticate each retained frame and check revision continuity
+```
+
+Follow the [setup guide](../../README.md#run-a-postgresql-service) to provision a dedicated login in a fresh local PostgreSQL 19 database. Use separate owner and service URLs. Never start the service with administrator credentials.
+
+```sh
+bin/aivk inspect examples/booking --json
+bin/aivk deploy examples/booking --postgres reservations --dry-run
+bin/aivk deploy examples/booking --postgres reservations
+unset AIV_ADMIN_DATABASE_URL
+bin/aivk audit examples/booking --postgres reservations --deep --json
+bin/aivk serve examples/booking --postgres reservations --port 9186
+```
+
+The [generator](../../src/db_policy.rs) creates `aiv_tx_reservations`, removes public schema and table grants, enables and forces [row security](https://www.postgresql.org/docs/19/ddl-rowsecurity.html) and binds policies to the service login and session identity. It grants schema usage, reads on the contract and ledger, and inserts on the ledger. The service has no UPDATE, DELETE, TRUNCATE or schema creation authority. The deployment owner retains maintenance rights. Deploying a matching plan again checks the existing installation. Drift stops deployment without a silent repair. Login creation, password issuance and retirement remain separate.
+
+[Catalog checks](../../src/db_policy/catalog.rs) compare roles, memberships, owners, grants, tables, columns, constraints, indexes, policies and predicates. Unexpected triggers, rules or functions in the managed schema fail the audit. The check rejects access to other application tables, excessive role rights and callable user-defined definer routines. `audit` is read-only and exits unsuccessfully on findings. `--json` emits success on stdout or a diagnostic on stderr. `--deep` also scans the retained history using a read-only repeatable snapshot and reports its row count. The check does not replay business rules. Full catalog checks run at deployment, startup, migration and explicit audit. Already open pools do not continuously monitor policy changes.
+
+Isolation is per service namespace. A caller still needs separate end-user authorization. A stolen database login can append invalid opaque rows and disrupt availability. A superuser can bypass row policies. A privileged administrator can delete a final revision or a whole stream, or restore a consistent older backup. Detecting all such omissions requires independently protected evidence. A valid audit describes the observed snapshot only.
+
 ## Persistence and failure
 
 ```diagram
-Trusted local client | POST a stable id, key, expected version and exact value
-Postgrex pool | Start a transaction on one of four connections
-Transaction locks | Lock the request id and then the record key
+Trusted local client | Submit stable id, key, expected version and exact proposal
+Postgrex pool | Bind a write to the installed contract on one of four connections
+Transaction locks | Lock the request id and then the record key using opaque indexes
 Existing receipt | Replay an identical request or refuse conflicting reuse
-Current state | Check the revision and decode the old and proposed records
-Aiv vote | Commit the proposal or reject it without a write
+Current state | Authenticate and decode prior state, check the proposed revision
+Aiv vote | Commit the exact proposal or reject it without a write
 Durable acknowledgement | Return the receipt only after PostgreSQL commits
 ```
 
-The [BEAM adapter](../../runtime/postgres.hrl) calls [Postgrex](https://hexdocs.pm/postgrex/0.23.1/Postgrex.html) directly. [DBConnection](https://hexdocs.pm/db_connection/DBConnection.html) owns the pool. Repeated static statements use bound parameters and a per-connection cache. [Transaction-level advisory locks](https://www.postgresql.org/docs/current/explicit-locking.html) coordinate separate BEAM processes. Separate lock classes prevent reversing the acquisition order. A hash collision can delay unrelated work. Full keys and database uniqueness decide identity. The receipt is derived from the same immutable log record as the revision. Rejected requests do not reserve an id. After an ambiguous disconnect, retry the same envelope with the same id.
+The [BEAM adapter](../../runtime/postgres.hrl) calls [Postgrex](https://hexdocs.pm/postgrex/0.23.1/Postgrex.html) directly. Static statements use bound parameters and a per-connection cache. [Transaction-level locks](https://www.postgresql.org/docs/19/explicit-locking.html) coordinate processes. Collisions can delay unrelated work. The runtime verifies decoded identities after lookup. Rejected requests do not reserve an id. After an ambiguous disconnect retry the same envelope with the same id. The receipt and revision derive from the same immutable proposal.
 
-The first startup binds a namespace to its nominal wire shape. An incompatible schema cannot reopen it. The shape does not authenticate code or detect changed business intent. The append-only log stores original frames. It has no compaction or schema migration procedure. This is a trusted loopback service with single-record writes, unauthenticated reads and no failover test. The separate [read-plan adapter](../../src/infra/native/mod.rs) uses Rust and PostgreSQL for public read plans. Custom endpoint dispatch is outside that adapter. The local file journal remains available for crash tests. The volatile chapter store remains an independent example.
+A standalone read checks the login, session settings and key binding and obtains the latest frame in a single SELECT, using one snapshot. Version zero requires a matching contract and an absent record. Writes hold a shared contract lock through commit. A stale service rejects new requests after rotation, including lookups of unknown keys. A read already in flight can finish from its earlier snapshot. The binding enforces wire compatibility and key identity. Changed business intent can remain undetected.
 
-With `AIV_TRACE=1` the [host](../../runtime/ledger.hrl) emits one post-transaction outcome, HTTP status and duration in microseconds on stderr, omitting ids, keys, values and rejection text. The [host suite](../../tests/native_host.rs) runs two packaged processes, 48 identical requests and 12 contenders, a stuck vote, rollbacks, an unavailable database and real process termination on both sides of persistence. One committed write survives the 48 duplicates. A separate connection inspects the database. A deferred constraint trigger forced COMMIT to fail after INSERT. The service returned 503, a separate connection found no row and a retry on another process committed one row. Both processes subsequently returned the same receipt. A process kill does not model power loss or loss of the server.
+With `AIV_TRACE=1` the [host](../../runtime/ledger.hrl) emits one post-transaction outcome on stderr. The [host suite](../../tests/native_host.rs) runs two packaged processes, 48 identical requests, 12 contenders, a stuck vote, rollbacks, an unavailable database and real process termination on both sides of persistence. A deferred constraint trigger forced COMMIT to fail after INSERT. The service returned 503, another connection found no row and retry committed once. This covers single-record writes on loopback. A process kill does not model power loss or loss of the server.
 
-## Measured service cost
+## Changing keys and algorithms
+
+A manifest edit alone cannot rewrite an installed database. The Kit fails closed on a mismatch. An explicit deployment step performs the entire conversion of one managed namespace. Use an offline maintenance window.
+
+1. Back up the database, manifest and independently held key. Rehearse a restore. Check disk and WAL capacity. Stop writers and drain reads. Run `audit --deep` with the old settings.
+2. Keep the old manifest as `previous.toml`. Select a fresh `key_id`, a new `key_env` and optionally a different supported cipher in the new manifest. Keep the entry, shape and login unchanged. Supply both keys to the migration process. Never reuse a retired key version.
+3. With the owner URL, run `bin/aivk migrate examples/booking --postgres reservations --from previous.toml`. The command acquires exclusive locks, validates the old binding and checks each revision in cursor batches of 16. It rebuilds both indexes, authenticates the returned record against the original bytes and replaces the contract. One transaction covers all records and the contract. The CLI reports a verified count.
+4. Switch to the service URL and new key alone. Run `bin/aivk audit examples/booking --postgres reservations --deep --json`, check counts and replay a known receipt before restarting. Protect old keys while retained backups require them. [Key rotation and data re-encryption](https://docs.cloud.google.com/kms/docs/key-rotation) are separate operations.
+
+A failure before commit rolls back the rewrite. If the connection drops during COMMIT, audit both manifests with their matching keys to determine the installed state before retrying. A post-commit catalog error requires inspection. An interrupted migration restarts from the beginning. No online switch, automatic rollback after commit, compaction, arbitrary SQL conversion or cross-namespace atomicity is promised. One update per frame and a long exclusive lock limit large installations. A future online variant needs a second versioned history, a bounded catch-up pass, an audited cutover and a recovery plan.
+
+**Restore rehearsal.** The [backup trial](../../bench/postgres/restore.sh) streamed a real PostgreSQL 19 logical dump into a second database of the same disposable cluster. An audit without a key failed with P403. A different valid key failed with P404. The original key recovered the original response and receipt, and a second audit confirmed a single row after retry. This check covers a logical restore where the service login already exists. It does not test cluster failover or recovery of an external key store. Run `just postgres-restore` with Docker, Bash, openssl and jq.
+
+**Trusted dev.12 import.** Retire all old processes and credentials first. Run `bin/aivk migrate examples/booking --postgres reservations --import-v1` against the original database with the new manifest, key and owner URL. The [import test](../../tests/history_import.rs) checks refusal on corruption, untouched neighboring data, two imported revisions and replay of the original receipt. Legacy CRC checks consistency only. The import removes legacy rows for the selected namespace and leaves a retired shape marker. Old pages, WAL and backups may retain plaintext. Protect and expire those copies separately.
+
+## Historical service measurement · dev.12
 
 [Three local rounds](../../bench/postgres/http.json) used PostgreSQL 19.0 in Docker, Postgrex 0.23.1, OTP 29, two BEAM schedulers, four connections and a single typed integer record. Each round warms 32 writes then tests 512 requests per cell with a new loopback HTTP connection per request. Unique keys avoid contention. After each round the database must contain exactly 1,056 commits including warmup. These are medians across the three rounds. Latencies are medians of the per-round p95 values.
 
@@ -98,7 +173,7 @@ With `AIV_TRACE=1` the [host](../../runtime/ledger.hrl) emits one post-transacti
 
 The [initial run](../../bench/postgres/http-0.22.4.json) used Postgrex 0.22.4. Hex reported advisories on three packages. We upgraded Postgrex, DBConnection and Decimal, ran `mix hex.audit` with no listed advisories and repeated all three rounds. Background load was uncontrolled. The difference between runs cannot be attributed to the upgrade.
 
-These numbers include the client, network, VM and database. They cannot establish a language speed advantage. Run `just postgres-bench` with an explicit `AIV_TEST_DATABASE_URL`. The benchmark writes new test namespaces.
+These numbers include the client, network, VM and database. They cannot establish a language speed advantage. Use the matching dev.12 revision to reproduce these historical numbers.
 
 ## Domain errors and positional construction
 
@@ -130,7 +205,7 @@ Arity and distinct argument types are checked. Swapping two String values still 
 
 ## Author trials and decision
 
-We ran 39 fresh GPT-5.6 Luna xhigh contexts. Each author saw only their assigned brief by instruction. Authors wrote a prediction and one replacement without compiler feedback. The [sorter](../../bench/discovery/protocol.txt) used a new fixture with 32,768 frames. A [second task](../../bench/absence/protocol.txt) used 11,200 frames and an already exposed requirement. We hashed both Aiv evaluators before the initial responses and kept their bodies outside the working tree until the initial submissions were collected. This is procedural separation. The authors shared a machine, the evaluators have no independent owner and the follow-ups used exposed tasks. The benchmark cannot establish general performance or a causal effect from three trials.
+For dev.12 we ran 39 fresh GPT-5.6 Luna xhigh contexts. Each author saw only their assigned brief by instruction. Authors wrote a prediction and one replacement without compiler feedback. The [sorter](../../bench/discovery/protocol.txt) used a new fixture with 32,768 frames. A [second task](../../bench/absence/protocol.txt) used 11,200 frames and an already exposed requirement. We hashed both Aiv evaluators before the initial responses and kept their bodies outside the working tree until the initial submissions were collected. This is procedural separation. The authors shared a machine, the evaluators have no independent owner and the follow-ups used exposed tasks. The benchmark cannot establish general performance or a causal effect from three trials.
 
 The [replay](../../tests/discovery_trials.rs) runs the Aiv cases, compares all responses, verifies prompt inputs and invokes stock Go or checked Gleam on the same JSON frames. Visible tokens include brief, query spelling if needed, prediction and code. Per delivery counts all attempted text divided by passing replacements. The prediction is scored separately. Hidden reasoning, orchestration, execution, setup, library implementation, teaching outside the brief and billing are excluded. There is no provider invoice.
 
@@ -150,30 +225,48 @@ In the [absent-helper task](../../bench/absence/results.json) both groups delive
 
 The three sigil sessions above and [nine domain-error sessions](../../bench/errors/protocol.txt) complete the 39 contexts. All nine username edits passed the [Aiv probe](../../bench/errors/probe.aivl). The three labelled sigil edits used 116 code tokens each, direct Error construction with labels used 110, and positional sigils used 96. Median total visible costs were 308, 299 and 273. Prior behavior predictions were correct in zero, one and two sessions respectively. The positional group was a follow-up. All authors received a worked example. Most wrong predictions described the requested future behavior. In future, collect the prediction before revealing the requested change.
 
-## Research proposal · private storage by default
+## Storage measurements · dev.13
 
-**Proposed only.** The current ledger stores the original command bytes. A binary column and a CRC do not provide confidentiality. The database sees the request identifier, entity key, namespace, shape, revision and complete frame. The read adapter uses SQL predicates, ordering, counts and joins. Reads currently trust the local client. This preview must not be used for sensitive data.
+On this machine AES had the lower median cost for an isolated frame at every measured size. For small HTTP reads, removing round trips mattered more than that cost. For repeated submissions, both encrypted variants lost throughput at eight clients. We prefer AES for the example and keep the algorithm a mandatory deployment choice.
 
-Make database visibility an explicit part of an approved storage contract. Domain operations keep their existing types. Newly added fields are sealed by default. A request to find a record by email grants at most an equality lookup, never automatic visibility of the value. Granting access to a field for sorting is a separate product decision. An agent restricted to editing an operation cannot broaden the storage policy. The compiler should print a reviewable diff of exposed fields and metadata, including indexes, event history and read models.
+### End-to-end HTTP
 
-| Approved access | What the database can observe | Intended enforcement |
-|---|---|---|
-| Store and fetch | Ciphertext, size and access patterns | Seal the private document before binding SQL parameters |
-| Exact lookup | A scoped equality index and repetition patterns | Require an explicit grant and validate matches in the authorized runtime |
-| Database-visible field | The selected plaintext projection | Require a documented exception, even for an index |
-| Credential verification | A password verifier | Never retain a recoverable login password |
+[All final observations](../../bench/postgres/combined.json) compare dev.12 at `5f25510` with two dev.13 builds of the same typed integer service. Each used the same PostgreSQL 19 Docker instance, Postgrex 0.23.1, four pool connections, OTP 29, two schedulers and two async threads. Each of six rounds used a different order of the three variants. Each variant completed 32 warmup writes and 512 requests per cell with fresh loopback connections. Replies and a final count of 1,056 commits were checked for every run. No product database was involved.
 
-A public title may need a database-visible projection for prefix search. A draft can stay sealed until a publication operation explicitly releases the title. Unpublishing does not erase older projections, logs or backups. If a query requires an undeclared projection, fail compilation. Filtering a page after decryption would give incorrect totals. Never silently fetch the entire table or widen a grant.
+Each cell shows median requests per second / median of the per-round p95 latencies in milliseconds. Percentages compare throughput with the dev.12 median for that operation. This series includes 55,296 measured requests.
 
-The initial experiment should seal a complete immutable frame with a maintained [authenticated encryption library](https://developers.google.com/tink/aead) in the trusted service. Bind its tenant, stream, opaque identity, revision and format to the authenticated context. Persist only approved lookup material and routing metadata. Record identifiers can themselves contain personal data. Avoid sending raw business keys to PostgreSQL, including in advisory lock parameters. Keep key management outside PostgreSQL with [envelope encryption](https://cloud.google.com/kms/docs/envelope-encryption). Maintain transport, disk and backup protection as separate controls. [Server-side decryption](https://www.postgresql.org/docs/current/encryption-options.html) exposes values to the database server. [Deterministic encryption](https://developers.google.com/tink/deterministic-aead) exposes repeated values. Neither a sealed frame nor an index authorizes a caller or protects a compromised service holding decryption rights.
+| Clients | Operation | dev.12 plaintext | AES-256-GCM | ChaCha20-Poly1305 |
+|---|---|---|---|---|
+| 1 | commit | 280.5 / 5.38 | 281.5 / 5.04 (+0.4%) | 294.5 / 4.99 (+5%) |
+| 1 | replay | 584.5 / 2.78 | 554.0 / 2.75 (-5.2%) | 608.5 / 2.70 (+4.1%) |
+| 1 | read | 1,135.0 / 1.54 | 1,993.5 / 0.76 (+75.6%) | 1,996.0 / 0.82 (+75.9%) |
+| 8 | commit | 847.0 / 12.00 | 947.0 / 10.72 (+11.8%) | 949.5 / 10.42 (+12.1%) |
+| 8 | replay | 2,027.5 / 5.11 | 1,925.0 / 5.33 (-5.1%) | 1,768.5 / 5.71 (-12.8%) |
+| 8 | read | 4,057.5 / 2.71 | 8,830.5 / 1.35 (+117.6%) | 7,784.5 / 1.55 (+91.9%) |
 
-An authenticated caller must be scoped to the correct tenant before lookup or decryption. Keep trace output free of private fields. If the key service is unavailable, fail closed with no write and no plaintext fallback. Compare authenticated decoded requests using the current replay semantics. Randomized ciphertext is unsuitable as an idempotency key. Retain the ability to read old receipts across rotation. Permanent erasure requires a policy for expired receipts and blocked request ids.
+In the [first six rounds](../../bench/postgres/separate.json), eight-client read throughput dropped from 3,892.5 to 2,035.5 with AES and 1,967.5 with ChaCha. The [first implementation](../../bench/postgres/separate.patch) checked the binding separately inside a transaction. The new single-statement read beat the reference in all six final rounds for each cipher at each concurrency. The write path also combines two advisory lock calls. The comparison measures the full system, including changed SQL, policies, driver, runtime, client and background work. The initial series overlapped other work. Each series has its own control. The small commit gains varied across rounds. These medians provide neither a causal estimate of encryption alone nor a general performance claim.
 
-The acceptance exercise should lose a commit response, rotate keys, restart a second service and retry with reordered fields. Require the same receipt and a single write. Change one value and require a conflict. Test missing keys, changed context, failed authorization, a restored backup and interrupted migration. Inspect database dumps, query parameters, projections and traces for a known marker. Measure storage, throughput, p95, cold and warm key access and visible authoring tokens against the current service. None of these encryption checks has run in dev.12.
+### In-memory storage cost
 
-## Research result · enforce the same policy in two places
+The [frame test](../../bench/postgres/frame.escript) calls the same [seal and open functions](../../runtime/seal.hrl) as the service. It compares one encode and decode cycle, including random nonce generation, keyed indexes, metadata checks, identical JSON decoding and exact payload verification. The reference uses the prior CRC check, which offers no confidentiality. The trial excludes ingress validation, SQL, network and key setup. Six [balanced orders](../../bench/postgres/frame.json) ran on one scheduler with a repeated synthetic payload. Each cell gives the median of the six mean times in microseconds.
 
-**Experiment, separate from the shipped runtime.** The current [PostgreSQL adapter](../../runtime/postgres.hrl) creates tables on startup. It assumes a trusted loopback service and does not install tenant policies. In the proposed design the compiler derives an application check and a database migration from one approved contract. Rule changes require review of both outputs. A generator bug could affect both outputs. Independent tests should use a separate expected access matrix.
+| Frame | CRC | AES | ChaCha |
+|---|---|---|---|
+| 1 KiB | 2.07 | 10.41 | 11.76 |
+| 64 KiB | 61.20 | 97.41 | 152.92 |
+| 512 KiB | 610.19 | 711.75 | 1,186.87 |
+
+### Migration and verification
+
+In [three final runs](../../bench/postgres/migration.json), each history contained 1,024 revisions with 1 KiB values. The AES to ChaCha rewrite took 1.389–1.446 seconds, median **1.394 s**. Deep verification took 1.152–1.193 seconds, median **1.186 s**. These measurements include CLI startup, compilation and verification. Every old receipt replayed and the row count remained unchanged. The earlier series before process environment isolation is retained separately. The test only covers one small history.
+
+The complete envelopes occupied 1,104,724 bytes in plaintext and 1,133,396 bytes encrypted, exactly 28 additional bytes per frame. The two 32-byte lookup values replace the earlier variable-length identifiers. These totals exclude revision columns, database indexes, page layout, compression, transaction logs and backups. Plan production capacity from measured database sizes and rewrite pressure.
+
+See the [reproduction procedure](../../bench/README.md) for all runs. The benchmark requires a disposable database with role creation privileges. Do not extrapolate these timings to online rotation, large histories, KMS access or a production network.
+
+## Historical role experiment · dev.12
+
+This earlier tenant experiment used a separate SQL fixture. The current service uses one login per namespace. Tenant-specific publication functions and independent end-user checks remain research topics. A generator mistake could affect both the database and application checks. Use an independently owned access matrix.
 
 ```diagram
 Approved contract | Defines actors, scope, permitted transitions and database visibility
@@ -201,23 +294,23 @@ A database that cannot decrypt a document cannot verify its private business fie
 
 ## Release verification
 
-The dev.12 workspace run passed 4,027 tests. The Kit and transition packages account for 324. The compiler core and supporting crates account for 3,703, including inherited tests. Both measurements skipped by the default command ran separately. The saved author trials passed their replay checks and three PostgreSQL benchmark runs verified the expected commit counts. A passing replay checks the recorded outcomes, including failed submissions.
+The dev.13 workspace run passed 4,037 tests with zero failures. The Kit and transition packages account for 334. The compiler core and supporting crates account for 3,703, including inherited tests. We ran the three checks skipped by default separately. The saved author trials passed their replay checks, all 36 PostgreSQL HTTP runs verified the expected commit counts and both sets of migration measurements verified every receipt. A replay checks the recorded outcomes, including failed submissions. No new author sessions were used for this release. The logical restore, environment isolation, formatter, Clippy and interactive guide checks also passed.
 
-A separate private publication trial matched all 61 expected HTTP replies on loopback. Forty-eight concurrent submissions of one draft created a single revision. Publication created the second revision. Both receipts and the final record survived a forced process kill. This exercise covers one workflow. The private application and its fixtures are outside this repository.
+A separate private publication trial with a restricted login, AES and a temporary PostgreSQL 19 cluster matched all 61 expected HTTP replies on loopback. Forty-eight concurrent submissions of one draft created a single revision. Publication created the second revision. Both receipts and the final record survived a forced process kill. Deep audit verified both revisions. This exercise covers one workflow. The private application and its fixtures are outside this repository.
 
 ## Decision record and roadmap
 
 The complexity the agent must understand should remain bounded by the contracts needed for the current edit. Derive a decision when the contract determines it unambiguously. Let the agent choose the domain implementation while the compiler constrains authority and verifies stated guarantees.
 
-1. The repeated problems are invented dependencies, silently discarded failures and hand-written service boundaries.
+1. The repeated problems are invented dependencies, silently discarded failures hand-written service boundaries and accidental database visibility.
 2. Discovery filters authorized signatures. Typed votes bind exact writes. Neither establishes semantic correctness.
-3. D003 fixes selectors, D004 explains an invalid service type, P005 shows a spelling repair and T004 directs the agent to handle the result.
+3. D003 fixes selectors, D004 explains an invalid service type, P005 shows a spelling repair T004 directs the agent to handle the result and P401–P407 distinguish storage configuration, access, verification and migration failures.
 4. Type layout, payload decoding, retry keys and atomic receipt construction are mechanical. The product owner still decides business outcomes, identity, replay scope and conflict policy.
 5. Call discovery belongs in the Kit. The type checker supplies nominal identity. The runtime owns persistence. A library with a comparable checker remains a viable alternative.
 6. Context narrowed and positional construction saved visible tokens. Aiv still lost on delivered sorter cost against both controls with helpers. The language has no demonstrated overall advantage.
 7. The test suite checks observed effects and durable state. Further product evidence requires an independent evaluator, an inaccessible reference, a new requirement and provider usage accounting.
 8. Keep the compact spelling and typed boundary. Reconsider them if new tasks show more mistakes or excessive maintenance cost. Avoid further grammar variants until a controlled trial identifies a concrete benefit.
 
-**Next work.** Run a pre-change observation before the model sees the requested feature. Test digest-bound typed operation catalogs during editing. Measure cost across initial work, repair, deployment and changes. For services, prioritize authenticated reads and writes, verified schema migration, multi-record invariants and recovery tests on database failover. No full application migration or general language superiority is claimed.
+**Next work.** Run a pre-change observation before the model sees the requested feature. Test digest-bound typed operation catalogs during editing. Measure cost across initial work, repair, deployment and changes. For services, prioritize authenticated reads and writes, external key custody, independent checkpoints, large online migration trials, verified schema migration, multi-record invariants and database failover tests. No full application migration or general language superiority is claimed.
 
 Use `just bench-check` for saved model submissions and `just test` for the workspace with a disposable PostgreSQL instance. Rebuild the interactive source book with `just docs` and verify it with `just docs-check`. The [current tooling](../../justfile) supersedes every historical reproduction command.

@@ -2,7 +2,7 @@
 use super::*;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::{collections::BTreeSet, sync::mpsc, thread};
 
 const MAX_LINE: u64 = 1 << 20;
@@ -20,12 +20,8 @@ impl Drop for Worker {
 impl Worker {
     fn start(path: &Path) -> Result<Self> {
         Ok(Self(
-            Command::new("escript")
+            beam_command("escript", &["AIV_TRACE"])
                 .arg(path.canonicalize()?)
-                .env_remove("AIV_DATABASE_URL")
-                .env_remove("AIV_TEST_DATABASE_URL")
-                .env_remove("DATABASE_URL")
-                .env_remove("PGPASSWORD")
                 .env("ERL_FLAGS", "+S 1:1 +A 1 +SDcpu 1 +SDio 1")
                 .env("ERL_CRASH_DUMP", "/dev/null")
                 .stdin(Stdio::piped())

@@ -24,6 +24,8 @@ pub struct Checked {
     pub entry: String,
     pub mode: Entry,
     pub vote_shape: Option<String>,
+    pub storage: Option<crate::database::Storage>,
+    pub manifest_hash: String,
     pub modules: BTreeMap<String, TypedModule>,
     pub effects: Effects,
     pub reachable: Effects,
@@ -191,13 +193,21 @@ pub fn check_config(
         transitions,
         intent,
         inputs,
+        postgres,
+        encryption,
     } = manifest(config)?;
+    let bind = |app: &mut Checked| -> Result<(), Diagnostic> {
+        app.storage = crate::database::storage(&app.mode, encryption, postgres)?;
+        app.manifest_hash = runtime::shape_id(config);
+        Ok(())
+    };
     let profile = Profile::Aiv(
         edition.unwrap_or(1),
         crate::inputs::parse(inputs, &modules)?,
     );
     if transitions.is_empty() {
         let mut app = check_modules(entry, modules, sources, profile)?;
+        bind(&mut app)?;
         app.intent = intent;
         crate::describe::validate(&app)?;
         return Ok(app);
@@ -213,6 +223,7 @@ pub fn check_config(
         *body = schema.compile(module, name, body)?;
     }
     let mut app = check_modules(entry, modules, &mut generated, profile)?;
+    bind(&mut app)?;
     app.transitions = transitions;
     Ok(app)
 }
@@ -421,6 +432,8 @@ pub fn check_modules(
         entry,
         mode,
         vote_shape,
+        storage: None,
+        manifest_hash: String::new(),
         modules,
         effects,
         reachable,

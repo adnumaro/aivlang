@@ -9,3 +9,6 @@ __pycache__/
 /docs/investigacion/Aiv.html
 /runtime/postgres/_build/
 /runtime/postgres/deps/
+.env
+.env.*
+erl_crash.dump

@@ -7,3 +7,11 @@ imports = ["aiv/tx", "domain"]
 
 [modules.domain]
 exports = []
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_SECRET"
+
+[postgres]
+role = "aiv_booking"

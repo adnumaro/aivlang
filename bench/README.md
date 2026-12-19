@@ -1,6 +1,31 @@
 # Reproduce the language trials
 
-Use `just bench-check` for the active discovery, absence and sigil trials. Run `just postgres-bench` against a dedicated PostgreSQL database for HTTP measurements. See [current protocols and limits](../docs/research/current.md). Everything below is archived through dev.11. Retired scripts are available only in the history.
+Use `just bench-check` for the active discovery, absence and sigil trials. Run `just postgres-bench` against a dedicated PostgreSQL database for HTTP measurements. See [current protocols and limits](../docs/research/current.md).
+
+## Reproduce the encrypted storage trial
+
+Use a fresh loopback PostgreSQL 19 cluster with no application data. Supply its bootstrap URL in `AIV_TEST_DATABASE_URL`. The tests create restricted logins and isolated schemas. The old service creates public tables. Both versions use the current pinned Postgrex driver. Keep the benchmark process isolated from other workloads.
+
+```sh
+just driver
+base=$(mktemp -d)
+git archive 5f25510 | tar -xf - -C "$base"
+out=$(mktemp -d)
+sh bench/postgres/compare.sh "$base" "$out/combined"
+node bench/postgres/record.mjs "$out/combined" combined
+just postgres-frame-bench
+just postgres-migration-bench
+```
+
+The [runner](postgres/compare.sh) exercises all six permutations of dev.12, AES and ChaCha. Each arm checks its replies and the final row count. The [recorder](postgres/record.mjs) validates the cells before computing the median across all six rounds. Inspect [the full series](postgres/combined.json) and [three final migration runs and the earlier series](postgres/migration.json). Run the migration measurement three times to reproduce that sample. The [frame measurement](postgres/frame.escript) needs only OTP and compares an in-memory round trip using the production frame functions. Take the median of the middle two sorted times for each arm across the six [recorded orders](postgres/frame.json). Timings include CLI startup and verification.
+
+To reproduce the earlier multi-query read design, apply `git apply -p0 bench/postgres/separate.patch` in a disposable copy of this revision. Repeat with a fresh result directory and use `separate` as the recorder label. The [earlier series](postgres/separate.json) included background work. Treat comparisons across series as exploratory. Each series has its own plaintext control.
+
+Use `just postgres-restore` for the [logical restore exercise](postgres/restore.sh). It needs Docker, Bash, openssl and jq. It starts a separate PostgreSQL 19 container, uses disposable keys, streams the dump into a second database and checks missing, wrong and correct keys. This keeps the original and restored databases on the same cluster with the same roles.
+
+## Archive through dev.11
+
+Retired scripts are available only in the history.
 
 Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.11/Aiv.html) at `#benchmarks`. [Nominal inputs](inputs/README.md) and [indented matches](layout/README.md) report twelve single-attempt Luna xhigh edits without lessons. Run `just aiv-check` to replay them. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
 

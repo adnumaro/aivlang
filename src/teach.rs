@@ -66,6 +66,9 @@ topics! {
     function => "add x y = x + y",
     discover => "aivk discover MODULE.FUNCTION --from arg.field | --args arg,Int --to Bool. none = no authorized match.",
     transaction => "main key:String next:domain.Item prior:Result(domain.Item,Nil) = tx.Commit\nError(Nil) = absent. Return tx.Reject(reason) to refuse.",
+    encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
+    audit => "aivk audit PROJECT --postgres NS --json. Add --deep for authenticated history.",
+    migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
     print => r#"show name!Print = ~p"Hello $name!""#,
     trace => "run x!Trace = ~t(x)",
@@ -461,6 +464,8 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
         }
         "T004" => Some("Return or handle the Result. See aivk teach --error T004."),
         "D003" => Some("Use a checked parameter, field or type. See aivk teach --error D003."),
+        "P401" => Some("See aivk teach --error P401. Keep unapproved fields private."),
+        "P404" => Some("Inspect the reported drift before serving. See aivk teach --audit."),
         "D004" => Some("Use a closed record. See aivk teach --error D004."),
         "D001" => Some("Check the operation, parameter and required call in the intent contract."),
         "T001"
@@ -543,6 +548,24 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "N004" => {
             "Inspect the failing input. Native execution rejects overflowing intermediates. Use BEAM for unrestricted integers."
+        }
+        "P401" => {
+            "Transactions need an approved key reference and dedicated role. See aivk teach --encryption. Existing SQL plans require explicit per-column visibility."
+        }
+        "P402" => {
+            "Use the restricted app login for audit and serving. Use a separate deployment login for deploy and migrate."
+        }
+        "P403" => {
+            "Resolve key_env from a secret manager. Supply 32 random bytes as 64 hex digits. Never print key material."
+        }
+        "P404" => {
+            "Stop serving on drift. Review the installed role, grants, RLS and history against the approved contract. Never auto-grant or silently rewrite data."
+        }
+        "P405" | "P406" => {
+            "Verify which key binding is active. Preserve both keys and the backup until a deep audit passes. Never retry a migration blindly."
+        }
+        "P407" => {
+            "Check deployment permissions and the approved login. Existing plaintext needs an explicit offline import."
         }
         "P001" => {
             "Check delimiters. Use #(a, b) for tuples, {a + b} for grouping and f(x) for calls. Try aivk suggest on an Aiv project."

@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.12** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. This preview changes the three equation sigils to `~p`, `~t` and `~e`. See the [current guide](docs/research/current.md).
+**Aiv 0.2.0-dev.13** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. See the [current guide](docs/research/current.md).
 
 ## Run a program without a project
 
@@ -43,12 +43,35 @@ The first command returns `valid(List(domain.Item))->Bool`. The second shows fiv
 
 ## Run a PostgreSQL service
 
-The [booking example](examples/booking/src/reserve.aivl) takes a key, a proposed reservation and an optional previous reservation. Its [types](examples/booking/src/domain.aivl) define the wire format. Aiv checks each vote and the runtime persists only the exact proposed record. The service uses a Postgrex pool on BEAM. Use a disposable database on loopback. The database user needs permission to create tables in `public`. This preview does not authenticate clients.
+The [booking example](examples/booking/src/reserve.aivl) takes a key, a proposed reservation and an optional previous reservation. Its [types](examples/booking/src/domain.aivl) define the wire format. Aiv checks each vote and the runtime persists only the exact proposed record. The service uses a Postgrex pool on BEAM. Use a dedicated local test database. HTTP clients are trusted and unauthenticated.
+
+Every transaction project needs a [storage contract](examples/booking/aiv.toml). The compiler accepts `aes-256-gcm` and `chacha20-poly1305`. It rejects missing settings and plaintext. A console program has no storage requirement.
+
+```toml
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_SECRET"
+
+[postgres]
+role = "aiv_booking"
+```
+
+As a deployment owner in a fresh PostgreSQL 19 database, create the service role in psql with `CREATE ROLE aiv_booking LOGIN NOINHERIT` and set a password with `\password aiv_booking`. Keep the account separate from the owner. Never grant it CREATE, role memberships or access to other application schemas.
+
+Supply the referenced secret as **32 random bytes encoded in 64 hexadecimal digits** from a private secret store. Keep a recoverable copy outside the database. For a throwaway test only, use `export AIV_SECRET="$(openssl rand -hex 32)"` once. Losing that value loses the history. No secret goes into aiv.toml, source control or command arguments.
+
+Use separate URLs in the form `postgresql://user:password@127.0.0.1:port/database` without options. Provide `AIV_ADMIN_DATABASE_URL` to the deployer and `AIV_DATABASE_URL` to the service. Run these commands from the repository root.
 
 ```sh
 just driver
 . runtime/postgres/env
-# Set AIV_DATABASE_URL to your local postgresql://user:password@127.0.0.1:port/database
+./bin/aivk deploy examples/booking --postgres reservations --dry-run
+# Inject the key and deployment URL for the next command.
+./bin/aivk deploy examples/booking --postgres reservations
+unset AIV_ADMIN_DATABASE_URL
+# Inject the service URL and the same key.
+./bin/aivk audit examples/booking --postgres reservations --deep --json
 ./bin/aivk serve examples/booking --postgres reservations --port 9186
 ```
 
@@ -58,7 +81,13 @@ In another terminal, try the same POST twice. Both receipts have version 1. To r
 curl -sS -H 'Content-Type: application/json' http://127.0.0.1:9186/ -d '{"id":"hold","key":"r1","version":0,"value":{"stage":"Held","items":[{"sku":"x","units":3}]}}'
 ```
 
-To try a read endpoint with separate storage and HTTP contracts, use `./bin/aivk serve examples/notebook` and open `/api/books` on the printed loopback address. This second adapter uses the Rust PostgreSQL driver. Stop either service with Ctrl+C.
+For a separate public read projection, use a different test database with its own provisioning credentials and run `./bin/aivk serve examples/notebook` and open `/api/books` on the printed loopback address. This adapter uses the Rust PostgreSQL driver and requires an explicit plaintext column list in [the manifest](examples/notebook/aiv.toml). Stop either service with Ctrl+C.
+
+## Rotate keys or change the cipher
+
+Back up and test recovery first. Stop the service and keep the previous manifest. Update `key_id`, `key_env` and optionally `cipher`. Supply both keys under distinct variable names and the deployment URL. Run `./bin/aivk migrate examples/booking --postgres reservations --from previous.toml`. This rewrites all revisions and receipts for one namespace under an exclusive lock in one transaction. Other namespaces and arbitrary tables stay untouched. For trusted dev.12 PostgreSQL histories use `--import-v1` instead of `--from`, with all old services stopped and their credentials retired.
+
+Switch to the service URL and the new key alone. Run `audit --deep` before restarting. Retain the old key while backups require it. Read [recovery and limitations](docs/research/current.md#changing-keys-and-algorithms) before using either migration command.
 
 ## Return a domain error
 
@@ -203,6 +232,8 @@ Aiv trusts the manifest, the code that issues requests and the runtime. An issue
 - `AIV_TRACE=1 ./bin/aivk run examples/intent` writes conditional operations to standard error without draft text.
 - `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` for a disposable database or let Docker start a temporary PostgreSQL 19 container. `just bench-check` also needs Go and stock Gleam.
 
+Use `just postgres-restore` to rehearse recovery with an encrypted logical backup in a temporary PostgreSQL 19 cluster. This exercise needs Docker, Bash, openssl and jq. See the [performance procedure](bench/README.md) to compare the algorithms and the previous release.
+
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/current.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.12/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.
+Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/current.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.13/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.

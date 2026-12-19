@@ -46,6 +46,11 @@ fn project() -> TempDir {
         root.join("aiv.toml"),
         r#"edition = 2
 entry = "main"
+
+[encryption.visible]
+cards = 'id title owner note pinned'
+entries = 'id ordinal card_id label weight x y'
+tags = 'id entry_id kind tag'
 [modules.main]
 exports = ["main"]
 imports = ["aiv/json"]

@@ -2,6 +2,8 @@ mod backend;
 mod case_layout;
 mod compose;
 mod context;
+mod database;
+mod db_policy;
 mod describe;
 mod discover;
 mod effects;
@@ -50,6 +52,7 @@ impl From<aiv_transition::Diagnostic> for Diagnostic {
 #[derive(Debug)]
 pub struct Diagnostic {
     grouping: bool,
+    issues: Option<Box<[String]>>,
     code: String,
     module: String,
     offset: u32,
@@ -59,6 +62,7 @@ impl Diagnostic {
     pub fn at(code: &str, module: &str, offset: u32, message: impl Into<String>) -> Self {
         Self {
             grouping: false,
+            issues: None,
             code: code.into(),
             module: module.into(),
             offset,
@@ -88,6 +92,9 @@ impl Diagnostic {
         let hint = teach::hint(&self.code, &self.message);
         if as_json {
             let mut value = json!({"ok":false,"code":self.code,"file":file,"line":line,"column":col,"message":self.message});
+            if let Some(issues) = &self.issues {
+                value["issues"] = json!(issues);
+            }
             if let Some(text) = hint {
                 value["hint"] = json!(text);
             }
@@ -265,6 +272,39 @@ enum Action {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
+    /// Install the generated database policy using a separate migration login.
+    Deploy {
+        #[command(flatten)]
+        db: database::Target,
+        /// Print parameterized SQL for review without connecting or reading keys.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Compare the installed PostgreSQL catalog and key binding with the checked contract.
+    Audit {
+        #[command(flatten)]
+        db: database::Target,
+        /// Authenticate every stored frame and check revision continuity.
+        #[arg(long)]
+        deep: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Re-encrypt a complete transaction history in a single maintenance transaction.
+    Migrate {
+        #[command(flatten)]
+        db: database::Target,
+        /// Original manifest. Both secret references must be available.
+        #[arg(
+            long,
+            required_unless_present = "import_v1",
+            conflicts_with = "import_v1"
+        )]
+        from: Option<PathBuf>,
+        /// Import and retire the selected dev.12 plaintext ledger after stopping its processes.
+        #[arg(long)]
+        import_v1: bool,
+    },
     /// Serve generated reads or a typed transaction on loopback.
     Serve {
         #[arg(default_value = ".")]
@@ -423,6 +463,7 @@ fn execute(
         }
         New { path, edition } => return create(path, *edition),
         Single { check, json } => return single::run(sources, *check, *json),
+        Deploy { db, .. } | Audit { db, .. } | Migrate { db, .. } => &db.path,
         Discover { path, .. }
         | Describe { path, .. }
         | Run { path }
@@ -436,7 +477,16 @@ fn execute(
     let app = project::check(root, sources)?;
     let bundle = infra::compile(&infra::inputs(root)?, &app)?;
     let n = app.policies.len();
+    if matches!(cmd, Deploy { .. } | Audit { .. } | Migrate { .. }) && !bundle.files.is_empty() {
+        return Err(Diagnostic::project(
+            "P401",
+            "Database lifecycle commands require an isolated transaction project.",
+        ));
+    }
     match cmd {
+        Deploy { db, dry_run } => db.deploy(&app, *dry_run)?,
+        Audit { db, deep, json } => db.audit(&app, *deep, *json)?,
+        Migrate { db, from, .. } => db.migrate(&app, from.as_deref())?,
         Discover {
             operation,
             query,
@@ -482,6 +532,9 @@ fn execute(
             if let Some(schema) = &app.vote_shape {
                 info["transaction"] = json!({"namespace_shape": runtime::shape_id(schema), "entry":"typed", "writes":"exact_value", "storage":"postgres"});
             }
+            if let Some(storage) = &app.storage {
+                info["storage"] = storage.report();
+            }
             if !bundle.files.is_empty() {
                 info["infrastructure"] = bundle.report();
             }
@@ -524,7 +577,12 @@ fn execute(
                 ));
             }
             let artifact = bundle.build(root, &app)?;
-            runtime::serve(&artifact, namespace, *port)?;
+            runtime::serve(
+                &artifact,
+                namespace,
+                *port,
+                &database::contract(&app)?.0.key_env,
+            )?;
         }
         Serve { port, workers, .. } => bundle.serve(root, &app, *port, *workers)?,
     }
@@ -550,7 +608,8 @@ fn main() -> ExitCode {
             &sources,
             matches!(
                 args.cmd,
-                Action::Single { json: true, .. }
+                Action::Audit { json: true, .. }
+                    | Action::Single { json: true, .. }
                     | Action::Describe { json: true, .. }
                     | Action::Discover { json: true, .. }
                     | Action::Suggest { .. }
