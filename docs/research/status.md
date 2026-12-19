@@ -1,6 +1,6 @@
 # What works in Aiv today
 
-**Aiv 0.1.0 can check, compile and run programs.** All 30 local tests passed. The compiler already enforces architectural rules. Autonomous generation from natural language, independent acceptance checks and production monitoring are development goals.
+**Aiv 0.2.0-dev.1 checks which store an operation may use.** A write to a named store returns a receipt that belongs to that store. This development preview covers one part of 0.2. Autonomous generation from natural language, independent acceptance checks and production monitoring are development goals.
 
 ## Product inventory
 
@@ -11,10 +11,10 @@
 | Types and expressions | Available | Static typing, inference, algebraic and opaque types, patterns and `case` within the supported subset |
 | Erlang and BEAM | Available | Erlang generation and packaging as an `.escript` |
 | Module architecture | Available | Allowed modules, imports, cycles, exports and explicit calls |
-| Effects and capabilities | Partial | Five effects and per-module grants. First-order analysis |
+| Effects and capabilities | Partial | First-order analysis, direct grants, named read and write effects and transitive contracts |
 | AI tooling | Partial | `context`, `inspect` and JSON diagnostics for a local project |
-| Data and runtime | Partial | Console, clock and an in-memory store private to one process |
-| External experiments | Pilot | [Six one-attempt submissions and observed writes](evaluation.md). [Seven policy tests](lab/test_policy.py) compare two snapshots outside the compiler |
+| Data and runtime | Partial | Console, clock, separate in-memory stores and opaque keys and receipts per named store |
+| External experiments | Pilot | [Six one-attempt submissions and observed writes](evaluation.md). [Eight policy tests](lab/test_policy.py) compare two snapshots outside the compiler |
 | Autonomous development | Proposed | Interpreting intent, resolving ambiguity, generating code and repairing it |
 | Observability | Proposed | Tracing a rule through execution. Compile-time diagnostics are available today |
 | Concurrency and ownership | Pending | Typed actors, supervision, consumable permissions and borrowing |
@@ -26,7 +26,7 @@ The compiler is written in Rust. Aiv programs cannot yet call arbitrary external
 
 The manifest informs checks both before and after type analysis. Aiv can reject a forbidden import before inferring types. Detecting a write hidden behind a helper requires analyzing resolved calls.
 
-1. [Load the project](../../src/project.rs) and check the manifest. The entry module must expose `main()`.
+1. [Load the project](../../src/project.rs) and check the manifest. [Generate one module per named store](../../src/resources.rs). The entry module must expose `main()`.
 2. Process [Aiv syntax](../../src/syntax.rs), retaining contracts and the original source locations for diagnostics.
 3. Use [Gleam core](../../src/backend.rs) to parse the underlying language, infer types and resolve symbols.
 4. [Check effects and capabilities](../../src/effects.rs) against the typed syntax tree and policy, including verifiable indirect calls.
@@ -34,11 +34,11 @@ The manifest informs checks both before and after type analysis. Aiv can reject 
 
 ## Local verification
 
-The December 19, 2026 run used `cargo test --locked --offline` with dependencies already available. All 7 unit tests, 20 [CLI tests](../../tests/cli.rs) and 3 [BEAM execution tests](../../tests/beam.rs) passed. The local binary also ran the following checks on two examples. These results apply to the tested revision.
+On December 19, 2026, `cargo test --locked` passed 42 tests. They cover 10 unit cases, 20 [CLI cases](../../tests/cli.rs), 3 [BEAM cases](../../tests/beam.rs) and 9 [resource cases](../../tests/resources.rs). The [change log](changelog.md) identifies the exact revision and test names. Reproduce the example with the current binary.
 
 ```sh
-./bin/aivk check examples/chapters --json
-./bin/aivk run examples/chapters
+./bin/aivk check examples/publishing --json
+./bin/aivk run examples/publishing
 ./bin/aivk check examples/rejected --json
 ```
 
@@ -62,24 +62,29 @@ E201 · Write exceeds the contract of main.main
 main.main → main.remember → aiv/store.put
 ```
 
-The [language reference](../../README.md) explains how to reproduce these runs, use the commands and build Aiv.
+The [getting started guide](../../README.md) explains how to reproduce these runs, use the commands and build Aiv.
 
 ## Which errors still get through?
 
 | Attempt in the publishing example | Observed result |
 |---|---|
-| Import the store from the interface without authorization | Rejected · `A002` |
-| Use the store to write without permission | Rejected · `E301` |
+| Import an unlisted module from the interface | Rejected · `A002` |
+| Call `chapters.put` from the entry point even though it may call `publish.run` | Rejected · `E301` |
 | Write indirectly from a query | Rejected · `E201` |
 | Grant additional permissions by editing the local manifest | Accepted · no protected baseline |
-| Save a membership using the generic `Write` grant for chapters | Accepted · no resource distinction |
-| Return success from the denial branch without publishing | Accepted · no link between the response and the change |
+| Write to memberships with only chapter authority, even through an alias | Rejected · `E301` when the module is imported |
+| Pass a membership key, a plain string or an invented receipt | Rejected · `T001` |
+| Return `Ok("published")` from the service | Rejected · the signature requires a `chapters.Receipt` |
+| Read one chapter and write another or reuse a receipt for an earlier write | Accepted · no link to this request |
+| Print a false message from the entry point | Accepted · printing is authorized |
 
-The [initial permission tests](../status-0.1.0.md) and [lab](results.md) explain why the last three rows shape the next version. Passing all 30 tests establishes that the prototype satisfies this test suite. A program can still express an incorrect business rule.
+**Reproduce the boundary in a disposable copy.** In the [publication service](../../examples/publishing/src/narrative/publish.aivl), keep `chapters.get(key)` and change only the first argument of `chapters.put`. Replacing it with `"membership:42"` fails type checking. Replacing it with `chapters.key("43:7")` compiles. The sample reads `42:7` twice, writes `43:7` twice and prints “Chapter published” twice. This is the next failure to address.
+
+In [the older project](../../examples/chapters/src/narrative/publish.aivl), `store.put("membership:42", ...)` still compiles because the original store accepts any string key. The [runtime](../../runtime/aiv_rt.erl) keeps that store separate from all named stores. None of these examples enforce persistent commits or current user authorization.
 
 ## How much context does the agent need?
 
-The original Spanish revision of `chapters` was measured with `o200k_base`, counting the manifest and each source file separately. We compared the full project with the file being edited plus the JSON returned by `context`.
+**Historical figures for 0.1.0 only.** We have not measured the new example, its context cost or its effect on repairs. The original Spanish revision of `chapters` was measured with `o200k_base`, counting the manifest and each source file separately. We compared the full project with the file being edited plus the JSON returned by `context`.
 
 | Input | Tokens | Reduction from full project |
 |---|---:|---:|

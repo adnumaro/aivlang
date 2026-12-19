@@ -1,7 +1,7 @@
 //! First-order effect checking on Gleam's typed syntax tree.
 //! Grants authorize local use of primitives. A function's effects
 //! also include the effects of the operations it calls.
-use crate::{Diagnostic, Policy};
+use crate::{Diagnostic, Policy, resources};
 use gleam_core::{
     ast::{
         AssignmentKind, Constant, TypedAssert, TypedAssignment, TypedConstant, TypedExpr,
@@ -15,14 +15,29 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 type Effects = BTreeSet<String>;
 type Summary = BTreeMap<String, Effects>;
 
-pub(crate) fn primitive(name: &str) -> Option<&'static str> {
-    match name {
+pub(crate) enum Primitive {
+    Pure,
+    Effect(String),
+}
+
+pub(crate) fn primitive(name: &str) -> Option<Primitive> {
+    if let Some(path) = name.strip_prefix(resources::PREFIX) {
+        let (resource, op) = path.split_once('.')?;
+        return match op {
+            "key" | "key_of" | "value" => Some(Primitive::Pure),
+            "get" => Some(Primitive::Effect(format!("Read<{resource}>"))),
+            "put" => Some(Primitive::Effect(format!("Write<{resource}>"))),
+            _ => None,
+        };
+    }
+    let effect = match name {
         "aiv/console.println" => Some("Print"),
         "aiv/clock.now" => Some("Clock"),
         "aiv/store.get" => Some("Read"),
         "aiv/store.put" => Some("Write"),
         _ => None,
-    }
+    }?;
+    Some(Primitive::Effect(effect.into()))
 }
 
 // Gleam's resolved identity survives aliasing and shadowing.
@@ -55,7 +70,7 @@ fn is_constructor(expr: &TypedExpr) -> bool {
 #[derive(Default)]
 struct Body {
     // (effect, primitive, position) or (callee, position)
-    direct: Vec<(&'static str, String, u32)>,
+    direct: Vec<(String, String, u32)>,
     calls: Vec<(String, u32)>,
     unsupported: Option<(u32, String)>,
 }
@@ -73,10 +88,10 @@ impl<'ast> Visit<'ast> for Body {
         match expr {
             TypedExpr::Call { fun, arguments, .. } => {
                 if let Some(name) = function_name(fun) {
-                    if let Some(effect) = primitive(&name) {
-                        self.direct.push((effect, name, at));
-                    } else {
-                        self.calls.push((name, at));
+                    match primitive(&name) {
+                        Some(Primitive::Pure) => {}
+                        Some(Primitive::Effect(effect)) => self.direct.push((effect, name, at)),
+                        None => self.calls.push((name, at)),
                     }
                 } else if !is_constructor(fun) {
                     self.reject(
@@ -103,9 +118,9 @@ impl<'ast> Visit<'ast> for Body {
                     );
                 }
             }
-            TypedExpr::Echo { .. } => self.direct.push(("Print", "echo".into(), at)),
-            TypedExpr::Panic { .. } => self.direct.push(("Abort", "panic".into(), at)),
-            TypedExpr::Todo { .. } => self.direct.push(("Abort", "todo".into(), at)),
+            TypedExpr::Echo { .. } => self.direct.push(("Print".into(), "echo".into(), at)),
+            TypedExpr::Panic { .. } => self.direct.push(("Abort".into(), "panic".into(), at)),
+            TypedExpr::Todo { .. } => self.direct.push(("Abort".into(), "todo".into(), at)),
             TypedExpr::PositionalAccess { record, .. } => self.visit_typed_expr(record),
             TypedExpr::Invalid { .. } => {
                 self.reject(at, "Cannot verify the effects of this expression.")
@@ -117,7 +132,7 @@ impl<'ast> Visit<'ast> for Body {
 
     fn visit_typed_assert(&mut self, assert: &'ast TypedAssert) {
         self.direct
-            .push(("Abort", "assert".into(), assert.location.start));
+            .push(("Abort".into(), "assert".into(), assert.location.start));
         visit::visit_typed_assert(self, assert);
     }
 
@@ -127,7 +142,7 @@ impl<'ast> Visit<'ast> for Body {
         } = &assignment.kind
         {
             self.direct
-                .push(("Abort", "let assert".into(), location.start));
+                .push(("Abort".into(), "let assert".into(), location.start));
             // Gleam's visitor skips the optional message on let assert.
             if let Some(message) = message {
                 self.visit_typed_expr(message);
@@ -168,6 +183,7 @@ pub fn analyze(
     modules: &BTreeMap<String, TypedModule>,
     policies: &BTreeMap<String, Policy>,
     annotations: &Summary,
+    stores: &BTreeSet<String>,
 ) -> Result<Summary, Diagnostic> {
     let mut functions = BTreeMap::new();
     for (module, ast) in modules {
@@ -192,6 +208,22 @@ pub fn analyze(
                 ));
             };
             let key = format!("{module}.{name}");
+            // A delegated effect may refer to a store declared by a different
+            // module. The contract itself cannot introduce a new resource.
+            for effect in annotations.get(&key).into_iter().flatten() {
+                if let Some(store) = resources::scope(effect)
+                    && !stores.contains(store)
+                {
+                    return Err(Diagnostic::at(
+                        "E206",
+                        module,
+                        span.start,
+                        format!(
+                            "Unknown store in {key} · {effect}. Check the resource name against aiv.toml."
+                        ),
+                    ));
+                }
+            }
             let public = fun.publicity.is_importable();
             if public && !missing.remove(name.as_str()) {
                 return Err(Diagnostic::at(
@@ -243,7 +275,7 @@ pub fn analyze(
                 }
             }
             for (effect, origin, at) in &body.direct {
-                if !policy.grants.contains(*effect) {
+                if !policy.grants.contains(effect) {
                     return Err(Diagnostic::at(
                         "E301",
                         module,
@@ -297,7 +329,7 @@ fn infer(
             callers.entry(callee).or_default().push((name, *at));
         }
         for (effect, origin, at) in &fun.body.direct {
-            work.push_back((name.as_str(), *effect, origin.as_str(), *at));
+            work.push_back((name.as_str(), effect.as_str(), origin.as_str(), *at));
         }
         if fun.public {
             for effect in &annotations[name] {
@@ -366,7 +398,12 @@ mod tests {
             "app.main".to_owned(),
             budget.iter().map(|s| s.to_string()).collect(),
         )]);
-        analyze(&modules, &BTreeMap::from([(name, policy)]), &annotations)
+        analyze(
+            &modules,
+            &BTreeMap::from([(name, policy)]),
+            &annotations,
+            &BTreeSet::new(),
+        )
     }
 
     #[test]

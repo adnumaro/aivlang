@@ -1,6 +1,6 @@
 # Design decisions and open questions
 
-This page distinguishes product direction, mechanisms under evaluation and technical choices already present in Aiv 0.1.0. The record explains why a feature enters the language, stays in a library or is rejected.
+This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.1. The record explains why a feature enters the language, stays in a library or is rejected.
 
 ## Product direction
 
@@ -22,6 +22,21 @@ This page distinguishes product direction, mechanisms under evaluation and techn
 
 **Bound autonomous repair.** A compilation failure allows further edits under the same authorization. A product contradiction, exhausted budget or incompatible provider stops that part of the work. An incident involving external effects requires checking state before retrying or compensating. Rolling back a version cannot undo a dispatch or charge.
 
+## Why try named stores in 0.2.0-dev.1?
+
+**Decision.** Implement the smallest enforceable resource boundary in a preview. Keep the receipt in the [generated store library](../../runtime/scoped_store.gleam). The [eight admission questions](principles.md) still leave two experiments open.
+
+| Question | Evidence and decision |
+|---|---|
+| Which failure? | A single string redirected a chapter write to a membership key without changing the old effect report. The program still announced success twice. |
+| Which guarantee? | The [new program](../../examples/publishing/) can publish through a service. A chapter grant cannot write memberships. A wrong chapter in the same store still passes. |
+| How can the AI repair it? | For `T001`, use the key supplied by the reviewed chapter. For `E301`, call the permitted service. For `E201`, follow the reported call path. Preserve the approved policy. |
+| What is derivable? | From a declared store the compiler generates its module, types and isolated address. Product engineering decides the permitted store, request identity and retry behavior. |
+| Why involve the compiler? | Gleam can hide constructors. Wrapping a shared string store alone still leaves direct callers with broad write access. Compare with a protected Gleam library and the same external checker before committing to this syntax. |
+| What does it cost? | A named grant implies the module permission. Source code still names the resource in public effects. Net token, compilation, runtime and repair costs are unmeasured. |
+| Who verifies it? | The compiler checks grants and nominal types. [BEAM tests](../../tests/resources.rs) read back independent values. The receipt records one past write. A separate observer must check which request was fulfilled and how often. |
+| How can it evolve? | Keep unscoped storage isolated for existing programs. Replay the [original submissions](evaluation.md) unchanged. Prefer an equivalent library if it provides the same guarantees at equal or lower total cost. |
+
 ## Questions that shape the next versions
 
 | Question | Decisive test | Consequence |
@@ -36,6 +51,6 @@ This page distinguishes product direction, mechanisms under evaluation and techn
 
 Each product change should update the original sentence, accepted and rejected examples, affected rules and verification procedure. Record the rationale and effective version. A new decision preserves earlier history. When an executable example changes, repeat the trial and update its evidence.
 
-The December 19, 2026 edition brings together the comparative study, the 0.1.0 inventory and the autonomous development proposal. The [research index](README.md) preserves the initial study for context. The [roadmap](roadmap.md) is the current reference for implementation priorities.
+The December 19, 2026 edition brings together the comparative study, the 0.1.0 pilot, the scoped store preview and the autonomous development proposal. The [research index](README.md) preserves the initial study for context. The [roadmap](roadmap.md) is the current reference for implementation priorities.
 
 The [change log](changelog.md) links each language revision to its tests. The [handoff guide](handoff.md) describes how to maintain one product reference. Our sources and data, including editable chapters, are in the [built-in archive](archive.md). Only external research destinations require connectivity.

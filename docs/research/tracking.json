@@ -1,16 +1,16 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0-dev.1",
   "review_date": "2026-12-19",
   "goal": "Test whether checked contracts help AI deliver correct software from product requirements.",
-  "delivered": "Aiv 0.1.0 targets BEAM using Gleam 1.19.2. It checks types, module permissions and first-order effects. The lab compares two policies and observes store writes.",
-  "in_progress": "Pre-0.2 evaluation. Aiv and checked Gleam each passed three single-function tasks. Neither has a demonstrated advantage.",
-  "next": "Compare changes to existing applications using an opaque storage API and independent acceptance tests. Keep the reference and evaluator outside the editable patch.",
-  "exit_test": "Reject a cross-resource write and a false success, accept valid delegation and retries, and count repairs and total cost per accepted task.",
+  "delivered": "Aiv checks module boundaries, delegated effects and store-specific grants. Named stores have separate keys, opaque write receipts and isolated process-local storage on BEAM.",
+  "in_progress": "0.2 development preview. The publishing service must return a chapter receipt on success. It can still read chapter 42 and write chapter 43.",
+  "next": "Bind publication to the requested key and expected revision. Start with a conditional operation and observe the actual writes independently.",
+  "exit_test": "Publish once for a valid request. Reject a different key, stale revision and unrelated receipt. A retry of the same request must recover the original result without another write.",
   "limits": [
-    "Generic Write covers every key. The external check needs a trusted reference and runner.",
-    "The sample store is process-local. Observed writes do not establish durable commits.",
-    "The six attempts had no tools or repairs. Their public cases cannot serve as future hidden tests."
+    "The compiler trusts aiv.toml. The external guard needs a protected reference and runner.",
+    "Receipts can be reused. They do not establish freshness, uniqueness or durable commits.",
+    "The 0.1.0 pilot tied on three tasks. The broader comparison awaits equivalent request checks in both implementations."
   ],
   "open_question": "Do inline contracts help enough to justify custom syntax once Gleam has the same checks?",
-  "reading_order": ["evaluation", "status", "roadmap"]
+  "reading_order": ["status", "language", "roadmap"]
 }

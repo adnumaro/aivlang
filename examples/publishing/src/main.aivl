@@ -1,0 +1,15 @@
+import aiv/console
+import aiv/store/chapters
+import narrative/publish
+
+pub fn main() -> Nil ! {Read<chapters>, Write<chapters>, Print} {
+  console.println(describe(publish.run()))
+  console.println(describe(publish.run()))
+}
+
+pure describe(result: Result(chapters.Receipt, publish.PublishError)) -> String {
+  case result {
+    Ok(receipt) -> "Chapter published: " <> chapters.value(receipt)
+    Error(publish.AlreadyPublished) -> "This revision has already been published."
+  }
+}

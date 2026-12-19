@@ -12,8 +12,10 @@ fn run(project: &Path) -> String {
 #[test]
 fn chapter_state_lives_only_in_the_current_execution() {
     let expected = "Chapter published: The Threshold\nThis revision has already been published.\n";
-    for _ in 0..2 {
-        assert_eq!(run(Path::new("examples/chapters")), expected);
+    for example in ["examples/chapters", "examples/publishing"] {
+        for _ in 0..2 {
+            assert_eq!(run(Path::new(example)), expected);
+        }
     }
 }
 

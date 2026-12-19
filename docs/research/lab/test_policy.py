@@ -93,6 +93,13 @@ class PolicyTest(unittest.TestCase):
                 'store.put("membership:42",')
         self.check(0)
 
+    def test_scoped_grant_adds_the_effective_import_and_exact_write_authority(self):
+        replace(self.manifest, '["Read", "Write"]', '["Read", "Write", "Write<memberships>"]')
+        self.assertEqual(self.check(1)["added"], [
+            ["grants", "narrative/publish", "Write<memberships>"],
+            ["imports", "narrative/publish", "aiv/store/memberships"]])
+        self.check(0, reverse=True)
+
 
 if __name__ == "__main__":
     unittest.main()

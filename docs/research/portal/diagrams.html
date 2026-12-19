@@ -1,14 +1,14 @@
 <figure class="aivmap" id="diagram1">
-<figcaption><span>01 · Compiler</span><em>Available · 0.1.0</em></figcaption>
+<figcaption><span>01 · Compiler</span><em>Available · 0.2.0-dev.1</em></figcaption>
 <div class="aivmap-pair aivmap-join">
 <div class="aivmap-node"><b>src/**/*.aivl</b><span>Program and contracts</span></div>
 <div class="aivmap-node"><b>aiv.toml</b><span>Entry point and permissions</span></div>
 </div>
-<div class="aivmap-center aivmap-node aivmap-dark"><b>Aiv · Project and syntax</b><span>Load sources, parse with Gleam and check dependencies</span></div>
+<div class="aivmap-center aivmap-node aivmap-dark"><b>Aiv · Project and syntax</b><span>Parse sources, generate a module per named store and check dependencies</span></div>
 <div class="aivmap-down">modules in dependency order</div>
-<div class="aivmap-center aivmap-node"><b>Gleam · Type inference</b><span>Resolve types and imported operations</span></div>
+<div class="aivmap-center aivmap-node"><b>Gleam · Type inference</b><span>Resolve operations and distinguish each store’s Key and Receipt types</span></div>
 <div class="aivmap-down">typed tree + policy + contracts</div>
-<div class="aivmap-center aivmap-node aivmap-dark"><b>Aiv · Final checks</b><span>Operations, effects, permissions and entry point</span></div>
+<div class="aivmap-center aivmap-node aivmap-dark"><b>Aiv · Final checks</b><span>Check calls, direct grants, transitive effects and the entry point</span></div>
 <div class="aivmap-fork aivmap-triple">
 <div class="aivmap-node"><b>check</b><span>Validation report</span></div>
 <div class="aivmap-node"><b>context · inspect</b><span>Signatures, permissions and effects</span></div>
@@ -20,31 +20,31 @@
 </figure>
 <!--next-->
 <figure class="aivmap" id="diagram2">
-<figcaption><span>02 · The chapters application</span><em>Available · 0.1.0</em></figcaption>
+<figcaption><span>02 · The publishing application</span><em>Available · 0.2.0-dev.1</em></figcaption>
 <div class="aivmap-switch js" role="group" aria-label="What to highlight in the modules">
 <button type="button" aria-pressed="true" data-view="both">Both</button>
 <button type="button" aria-pressed="false" data-view="grants">Direct permissions</button>
 <button type="button" aria-pressed="false" data-view="effects">Possible effects</button>
 </div>
 <div class="aivmap-center aivmap-node aivmap-dark">
-<b>main.main</b><span>Displays the result</span>
-<div class="aivmap-perms"><span data-kind="grants">Grants · Print</span><span data-kind="effects">Effects · Print, Read, Write</span></div>
+<b>main.main</b><span>Prints chapters.value(receipt) or a duplicate warning</span>
+<div class="aivmap-perms"><span data-kind="grants">Grants · Print</span><span data-kind="effects">Effects · Read&lt;chapters&gt;, Write&lt;chapters&gt;, Print</span></div>
 </div>
 <div class="aivmap-fork aivmap-pair">
 <div class="aivmap-node"><small>Primitive</small><b>aiv/console</b><span>println · Print</span></div>
 <div class="aivmap-node aivmap-light">
-<small>Service</small><b>narrative/publish.run</b><span>Requests and records a revision</span>
-<div class="aivmap-perms"><span data-kind="grants">Grants · Read, Write</span><span data-kind="effects">Effects · Read, Write</span></div>
+<small>Service</small><b>narrative/publish.run</b><span>Returns a chapters.Receipt or AlreadyPublished</span>
+<div class="aivmap-perms"><span data-kind="grants">Grants · Read&lt;chapters&gt;, Write&lt;chapters&gt;</span><span data-kind="effects">Effects · Read&lt;chapters&gt;, Write&lt;chapters&gt;</span></div>
 </div>
 </div>
 <div class="aivmap-link-right">from narrative/publish</div>
 <div class="aivmap-fork aivmap-pair">
-<div class="aivmap-node aivmap-light"><small>Domain</small><b>narrative/chapter</b><span>sample · key · title</span>
+<div class="aivmap-node aivmap-light"><small>Domain</small><b>narrative/chapter</b><span>Builds a Reviewed value with chapters.key("42:7")</span>
 <div class="aivmap-perms"><span data-kind="grants">Grants · none</span><span data-kind="effects">Effects · none</span></div>
 </div>
-<div class="aivmap-node"><small>Primitives</small><b>aiv/store</b><span>get · Read</span><span>put · Write</span></div>
+<div class="aivmap-node"><small>Generated store</small><b>aiv/store/chapters</b><span>get · Read&lt;chapters&gt;</span><span>put · Write&lt;chapters&gt;</span></div>
 </div>
-<div class="aivmap-foot" aria-live="polite" id="aivmap-detail"><b>Excluded path</b> The entry point can request publication. Its policy forbids direct calls from main to aiv/store.</div>
+<div class="aivmap-foot" aria-live="polite" id="aivmap-detail"><b>Delegated access</b> All three modules import aiv/store/chapters. Only narrative/publish can call chapters.get or chapters.put.</div>
 </figure>
 <!--next-->
 <figure class="aivmap" id="diagram3">

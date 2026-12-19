@@ -1,5 +1,10 @@
 //! Expose local contracts and available operations without sending function bodies to the agent.
-use crate::{Diagnostic, effects::primitive, project::Checked};
+use crate::{
+    Diagnostic,
+    effects::{Primitive, primitive},
+    project::Checked,
+    resources,
+};
 use gleam_core::type_::printer::Printer;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,6 +24,19 @@ pub fn show(app: &Checked, module: &str, as_json: bool) -> Result<(), Diagnostic
     };
     let mut local = BTreeMap::new();
     let mut available = BTreeMap::new();
+    // Gleam abbreviates unimported types to the final path segment. An alias
+    // in the caller can already occupy that name. Keep the full path until
+    // the caller actually imports the store and chooses a local name.
+    let mut names = app.modules[module].names.clone();
+    for path in app.builtins.keys() {
+        if path.starts_with(resources::PREFIX) && !names.is_imported(path) {
+            names.imported_module(
+                path.as_str().into(),
+                path.as_str().into(),
+                Default::default(),
+            );
+        }
+    }
     for dep in std::iter::once(module).chain(policy.imports.iter().map(String::as_str)) {
         let own = dep == module;
         let ast = app
@@ -34,11 +52,14 @@ pub fn show(app: &Checked, module: &str, as_json: bool) -> Result<(), Diagnostic
                 continue;
             }
             let key = format!("{dep}.{name}");
-            let effects = if let Some(effect) = primitive(&key) {
-                if !policy.grants.contains(effect) {
-                    continue;
+            let effects = if let Some(operation) = primitive(&key) {
+                match operation {
+                    Primitive::Pure => BTreeSet::new(),
+                    Primitive::Effect(effect) if policy.grants.contains(&effect) => {
+                        BTreeSet::from([effect])
+                    }
+                    Primitive::Effect(_) => continue,
                 }
-                BTreeSet::from([effect.to_owned()])
             } else {
                 if !own
                     && policy
@@ -53,9 +74,7 @@ pub fn show(app: &Checked, module: &str, as_json: bool) -> Result<(), Diagnostic
             let Some(value) = ast.type_info.values.get(name) else {
                 continue;
             };
-            let signature = Printer::new(&app.modules[module].names)
-                .print_type(&value.type_)
-                .to_string();
+            let signature = Printer::new(&names).print_type(&value.type_).to_string();
             let symbol = Signature { signature, effects };
             if own {
                 local.insert(key, symbol);

@@ -1,0 +1,16 @@
+entry = "main"
+
+[modules.main]
+imports = ["aiv/console", "aiv/store/chapters", "narrative/publish"]
+calls = ["narrative/publish.run"]
+exports = ["main"]
+grants = ["Print"]
+
+[modules."narrative/publish"]
+imports = ["narrative/chapter"]
+exports = ["run"]
+grants = ["Read<chapters>", "Write<chapters>"]
+
+[modules."narrative/chapter"]
+imports = ["aiv/store/chapters"]
+exports = ["sample", "key", "title"]

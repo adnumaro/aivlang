@@ -2,9 +2,9 @@
   const panel = document.getElementById('diagram2');
   if (!panel) return;
   const details = {
-    both: ['Excluded path', 'The entry point can request publication. Its policy forbids direct calls from main to aiv/store.'],
-    grants: ['Direct permissions', 'Only narrative/publish can read from and write to the store. main can print and narrative/chapter uses no effectful primitives.'],
-    effects: ['Possible effects', 'main.main declares Print, Read and Write because it calls narrative/publish.run. That contract gives the entry point no direct access to the store.']
+    both: ['Delegated access', 'All three modules import aiv/store/chapters. Only narrative/publish can call chapters.get or chapters.put.'],
+    grants: ['Direct permissions', 'The service’s grants also allow it to import aiv/store/chapters. Constructing a key or inspecting a receipt needs no grant.'],
+    effects: ['Possible effects', 'main.main declares Read<chapters> and Write<chapters> because it calls narrative/publish.run. A duplicate request can return without writing.']
   };
   const buttons = panel.querySelectorAll('button[data-view]');
   const note = document.getElementById('aivmap-detail');

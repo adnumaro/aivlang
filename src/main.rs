@@ -2,6 +2,7 @@ mod backend;
 mod context;
 mod effects;
 mod project;
+mod resources;
 mod runtime;
 mod syntax;
 
@@ -182,18 +183,18 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
             for (name, policy) in &app.policies {
                 println!("{name} · direct grants {:?}", policy.grants);
                 for (symbol, row) in &app.effects {
-                    if let Some((module, f)) = symbol.split_once('.') {
-                        if module == name {
-                            let vis = if policy.exports.contains(f) {
-                                "pub"
-                            } else {
-                                "   "
-                            };
-                            println!(
-                                "  {vis} {f} ! {{{}}}",
-                                row.iter().cloned().collect::<Vec<_>>().join(", ")
-                            );
-                        }
+                    if let Some((module, f)) = symbol.split_once('.')
+                        && module == name
+                    {
+                        let vis = if policy.exports.contains(f) {
+                            "pub"
+                        } else {
+                            "   "
+                        };
+                        println!(
+                            "  {vis} {f} ! {{{}}}",
+                            row.iter().cloned().collect::<Vec<_>>().join(", ")
+                        );
                     }
                 }
             }

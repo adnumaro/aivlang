@@ -1,4 +1,6 @@
-use crate::{Diagnostic, EXT, Effects, KNOWN, MANIFEST, Policy, backend, effects, runtime, syntax};
+use crate::{
+    Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, resources, runtime, syntax,
+};
 use gleam_core::{
     ast::{TypedModule, UntypedModule},
     build::Target,
@@ -151,9 +153,10 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
         .map_err(|e| Diagnostic::project("A000", format!("{} · {e}", file.display())))?;
     let Manifest {
         entry,
-        modules: policies,
+        modules: mut policies,
     } = toml::from_str(&config)
         .map_err(|e| Diagnostic::project("A000", format!("{MANIFEST} · {e}")))?;
+    let stores = resources::expand(&mut policies)?;
     let mut contracts = Effects::new();
     let mut parsed = BTreeMap::new();
     for (name, src) in sources.iter() {
@@ -186,6 +189,12 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
     for (name, src) in runtime::BUILTINS {
         sources.insert(name.to_string(), src.to_string());
         parsed.insert(name.to_string(), backend::parse(name, src)?);
+    }
+    for resource in &stores {
+        let name = format!("{}{resource}", resources::PREFIX);
+        let source = resources::source(resource);
+        parsed.insert(name.clone(), backend::parse(&name, &source)?);
+        sources.insert(name, source);
     }
     if !policies.contains_key(&entry) {
         return Err(Diagnostic::project(
@@ -222,26 +231,15 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
                 ));
             }
         }
-        for grant in &policy.grants {
-            if !KNOWN.contains(&grant.as_str()) {
-                return Err(Diagnostic::project(
-                    "A008",
-                    format!("Unknown capability in {name} · {grant}"),
-                ));
-            }
-        }
     }
 
     let order = order(&parsed)?;
-    let mut modules = backend::infer(&order, parsed, sources)?;
-    let mut builtins = BTreeMap::new();
-    for (name, _) in runtime::BUILTINS {
-        builtins.insert(
-            name.to_string(),
-            modules.remove(*name).expect("built-in module analyzed"),
-        );
-    }
-    let effects = effects::analyze(&modules, &policies, &contracts)?;
+    // The loader reserves aiv/ for the compiler, including generated stores.
+    let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) =
+        backend::infer(&order, parsed, sources)?
+            .into_iter()
+            .partition(|(name, _)| name.starts_with("aiv/"));
+    let effects = effects::analyze(&modules, &policies, &contracts, &stores)?;
     if !modules[&entry].definitions.functions.iter().any(|f| {
         f.name.as_ref().is_some_and(|(_, n)| n == "main")
             && f.publicity.is_public()

@@ -1,133 +1,111 @@
 # Architecture and syntax
 
-Aiv code should be easy for an AI agent to generate, verify and correct. The person responsible for the product can describe the desired outcome in their own language. The following example shows what the language supports today and which changes we would test first.
+Aiv checks two questions separately. What effects can a function cause, including through its callees? Which resources can its module access directly?
 
-## A runnable application in 0.1.0
+## Publishing a chapter in 0.2.0-dev.1
 
-The [chapters project](../../examples/chapters/) contains three modules and a manifest. The domain module supplies a sample value of an opaque type. The service publishes the chapter and the entry point displays the result.
-
-```text
-examples/chapters/
-  aiv.toml
-  src/
-    main.aivl
-    narrative/
-      chapter.aivl
-      publish.aivl
-```
-
-This code comes from [publish.aivl](../../examples/chapters/src/narrative/publish.aivl). The store disappears when the process exits. The sample revision has already been reviewed. The program does not check for two votes, verify editor permissions or track notification delivery.
+The [publishing example](../../examples/publishing/) tries to publish the same reviewed revision twice. The [domain module](../../examples/publishing/src/narrative/chapter.aivl) supplies a sample with key `42:7`. The [service](../../examples/publishing/src/narrative/publish.aivl) returns a write receipt on the first call and `Error(AlreadyPublished)` on the second.
 
 ```gleam
+import aiv/store/chapters
 import narrative/chapter
-import aiv/store
 
 pub type PublishError {
   AlreadyPublished
 }
 
-pub command run() -> Result(String, PublishError) ! {Read, Write} {
-  publish(chapter.sample())
-}
-
-// Each process has its own in-memory store.
-fn publish(item: chapter.Reviewed) -> Result(String, PublishError) {
-  let title = chapter.title(item)
-  case is_published(item) {
-    True -> Error(AlreadyPublished)
-    False -> {
-      store.put(chapter.key(item), title)
-      Ok(title)
-    }
-  }
-}
-
-query is_published(item: chapter.Reviewed) -> Bool {
-  case store.get(chapter.key(item)) {
-    Ok(_) -> True
-    Error(Nil) -> False
+pub command run() -> Result(chapters.Receipt, PublishError) ! {Read<chapters>, Write<chapters>} {
+  let item = chapter.sample()
+  let key = chapter.key(item)
+  case chapters.get(key) {
+    Ok(_) -> Error(AlreadyPublished)
+    Error(Nil) -> Ok(chapters.put(key, chapter.title(item)))
   }
 }
 ```
 
-## The four current declarations
+## Named stores and receipts
 
-| Form | What it allows | What Aiv can verify |
+Aiv [generates a module](../../src/resources.rs) for each store named in the manifest. Use one lowercase identifier such as `chapters`. Each module has its own opaque `Key` and `Receipt` types and the same [five operations](../../runtime/scoped_store.gleam).
+
+| Operation on `aiv/store/chapters` | Result | Direct grant required |
 |---|---|---|
-| `pure` | Computation without modeled effects | If a helper reads the clock, Aiv also rejects its pure caller |
-| `query` | At most `Read` | A query cannot write, print, check the time or abort through modeled primitives |
-| `command` | An explicit list of effects | The body must stay within the declared contract |
-| `fn` | Inference for private functions and explicit contracts for public ones | The public contract propagates to the caller |
+| `key(String)` | `Key` | None |
+| `get(Key)` | `Result(String, Nil)` | `Read<chapters>` |
+| `put(Key, String)` | `Receipt` | `Write<chapters>` |
+| `key_of(Receipt)` | `Key` | None |
+| `value(Receipt)` | `String` | None |
 
-The five current effects are `Read`, `Write`, `Print`, `Clock` and `Abort`. A contract limits what can happen. A direct grant authorizes the use of a primitive. Contracts are upper bounds. The caller assumes the entire public contract even if the body uses fewer effects. Aiv propagates these effects through the call graph until they stabilize, including for recursive functions.
+`put` writes the value before issuing a receipt for that key and value. The [type checks](../../tests/resources.rs) reject a raw string or a `memberships.Key` passed to `chapters.put`, a `memberships.Receipt` returned as a `chapters.Receipt`, and direct construction of a receipt (`T001`).
 
-| Effect | Source |
+**A receipt identifies a past write.** Code can reuse an earlier receipt or choose the wrong chapter ID. Overwriting that ID leaves the old receipt unchanged. The [runtime](../../runtime/aiv_rt.erl) separates stores even for identical IDs, and all data disappears when the BEAM process exits.
+
+## Function contracts
+
+| Form | Contract |
 |---|---|
-| `Read` | `aiv/store.get(String) -> Result(String, Nil)` |
-| `Write` | `aiv/store.put(String, String) -> Nil` |
-| `Print` | `aiv/console.println(String) -> Nil` and `echo` |
-| `Clock` | `aiv/clock.now() -> Int` in seconds since the Unix epoch |
-| `Abort` | `panic`, `todo`, `assert` and `let assert` |
+| `pure` | No modeled effects, even through helpers |
+| `query` | Only reads. The default is `Read`. Specify named reads explicitly, as in `! {Read<chapters>}` |
+| `command` | An explicit effect list is required |
+| `fn` | Private functions can infer effects. Public functions require a contract such as `! {}` |
 
-## The current closed architecture
+Only `Read` and `Write` take a resource name. Plain `Read` and `Write` refer exclusively to the [original store](../../examples/chapters/), where `get(String)` returns `Result(String, Nil)` and `put(String, String)` returns `Nil`. The other effects are `Print` for `aiv/console.println` and `echo`, `Clock` for `aiv/clock.now` (Unix seconds), and `Abort` for `panic`, `todo`, `assert` and `let assert`.
 
-This is the example's [full manifest](../../examples/chapters/aiv.toml). An import allows a module reference. The `calls` list restricts operations the module can invoke in other application modules. Direct grants for primitives appear in `grants`. Omitting `calls` allows all public functions from application modules that the caller may import.
+A contract is an upper bound. Callers account for the entire public contract even if the body uses fewer effects. Aiv propagates effects through recursive calls. Removing `Write<chapters>` from the caller or replacing it with `Write` fails with `E201`. Declaring a write on a query fails with `E205`.
+
+## Module permissions
+
+The [manifest](../../examples/publishing/aiv.toml) grants the service direct access to `chapters`. Either named grant also permits the corresponding source import. Listing the module in `imports` alone gives access to the types and pure functions.
 
 ```toml
 entry = "main"
 
 [modules.main]
-imports = ["aiv/console", "narrative/publish"]
+imports = ["aiv/console", "aiv/store/chapters", "narrative/publish"]
 calls = ["narrative/publish.run"]
 exports = ["main"]
 grants = ["Print"]
 
 [modules."narrative/publish"]
-imports = ["narrative/chapter", "aiv/store"]
+imports = ["narrative/chapter"]
 exports = ["run"]
-grants = ["Read", "Write"]
+grants = ["Read<chapters>", "Write<chapters>"]
 
 [modules."narrative/chapter"]
-imports = []
+imports = ["aiv/store/chapters"]
 exports = ["sample", "key", "title"]
-grants = []
 ```
 
-The entry point can call `publish.run` and must account for its effects. Even with `Write` in its signature, it lacks permission to access the store directly. The policy still lives in the same project that the agent can modify. The [experimental comparison](lab/policy.py) can compare it against another snapshot. The caller must protect that reference.
+The [entry point](../../examples/publishing/src/main.aivl) declares `Read<chapters>`, `Write<chapters>` and `Print`. Its only direct grant is `Print`. It can call `publish.run` and display `chapters.value(receipt)`. Calling `chapters.put` directly fails with `E301`, even through an import alias.
 
-`calls = []` forbids calls to other application modules. The `imports`, `exports` and `grants` fields default to empty lists. Exports must match public functions. Types and constants follow Gleam's visibility rules. The entry module needs a public `main()` with no arguments.
+`calls` restricts calls to other application modules. Omit it to allow all exported functions of permitted imports, or set `calls = []` to forbid those calls. `imports`, `exports` and `grants` default to empty lists. Exports must match public functions. Types and constants follow Gleam visibility rules. The entry module needs a public `main()` with no arguments.
+
+An invalid resource in a grant or import fails with `A008`. A contract can refer to any store declared in the project, including one accessed through a service. An unknown store name fails with `E206`.
+
+Aiv reports `A002` for forbidden imports, `A010` for calls outside the permitted list and `E202` for missing public contracts.
+
+Aiv trusts the manifest. An agent allowed to change it can expand its own permissions. The [experimental comparison](lab/policy.py) needs a separately protected reference.
 
 ## Aiv Kit commands
 
-Start with the [build instructions](../../README.md). Each project command defaults to the current directory. These examples use an explicit path.
+Follow the [build instructions](../../README.md) and run these from the repository root.
 
 ```sh
-./bin/aivk context main examples/chapters --json
-./bin/aivk inspect examples/chapters --json
-./bin/aivk check examples/chapters --json
-./bin/aivk build examples/chapters
-escript examples/chapters/build/main.escript
+./bin/aivk context main examples/publishing --json
+./bin/aivk inspect examples/publishing --json
+./bin/aivk check examples/publishing --json
+./bin/aivk run examples/publishing
+./bin/aivk build examples/publishing
+escript examples/publishing/build/main.escript
 ```
 
-`context` lists signatures, permissions and effects available to one module. `inspect` shows project-wide policies and effects. Both need a valid project. With `--json`, success goes to standard output and the first diagnostic goes to standard error. `run` uses a temporary directory. `build` keeps the executable.
-
-Diagnostics include `A002` for forbidden imports, `A010` for excluded operations, `E201` for exceeding a contract, `E202` for missing public contracts and `E301` for unauthorized primitives.
+`context` shows local signatures, effects, grants and available operations. It uses the full module path for a store that the source has yet to import, so an alias cannot hide the distinction between keys. For `main`, it lists `chapters.value` and omits `chapters.put`. `inspect` reports project-wide policies and effects. Both need a valid project. With `--json`, success goes to standard output and the first diagnostic goes to standard error. `run` uses a temporary directory. `build` keeps the executable.
 
 The [front end](../../src/syntax.rs) preserves source positions, [project validation](../../src/project.rs) orders dependencies and the [backend](../../src/backend.rs) uses [Gleam 1.19.2](https://github.com/gleam-lang/gleam/tree/ed41eace2dd89054eb2d744c33925261d1eff32e) under its [Apache 2.0 license](https://github.com/gleam-lang/gleam/blob/ed41eace2dd89054eb2d744c33925261d1eff32e/LICENCE). [Effects](../../src/effects.rs), [context](../../src/context.rs) and [packaging](../../src/runtime.rs) operate on typed modules.
 
-## Proposed syntax for the next iteration
+## Proposed operation syntax
 
-The remaining snippets are **design sketches that 0.1.0 does not accept**. We would first test a nominal key type, a separate storage namespace and a private receipt issued at commit time.
-
-```text
-pub command publish(item: Reviewed, request: RequestId)
-  -> Result(Receipt, PublishError)
-  ! {Read<Chapter>, Write<Chapter>}
-```
-
-Distinguishing chapters from memberships prevents confusion between resource types. Two chapters still have the same type. To verify the exact chapter, project scope, request and revision, the system must preserve their identities through commit. A failure at this stage can leave the outcome uncertain. The response must represent that uncertainty.
-
-Later we could test a more compact form that describes the whole operation.
+The remaining sketches are outside 0.2.0-dev.1. A durable publishing adapter would need to bind the receipt to the exact chapter, project, revision and request. It would also need to handle a lost confirmation after a successful commit.
 
 ```text
 operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)
@@ -141,13 +119,13 @@ operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)
 
 `stage` records a notification obligation in the same commit. Delivery to the recipient is a separate operation. The [proposed outcome contract](proposal.md) covers adapter requirements, the validity of authorization and the evidence required on each branch. Before introducing this syntax, we need to test whether a library and a tool could derive the same structure.
 
-## How an agent handles a product decision
+## Proposed workflow for a product decision
 
 The product engineer asks, “Starting tomorrow, new chapters need three approvals.” If no existing rule resolves the ambiguity, the agent must clarify what counts as “new” and when “tomorrow” begins. Once the cutoff is clear, the agent updates the policy version and generates tests for both sides of the boundary. The publication history retains the policy used for each commit.
 
 For an editorial profile, we would try `domain/` for data representations, `rules/` for pure decisions and `ops/` for authorized operations. A private constructor that certifies validation must stay protected. A file's location never grants permission by itself. The [directory layout study](../architecture-by-goal.md) explains what the prototype lost when we made that constructor public.
 
-## When to require explicit error handling
+## Proposed error handling
 
 Each adapter would declare its possible outcomes and the responsibilities that remain for each one. The compiler would require the agent to show how it discharges those responsibilities. Consider this hypothetical contract for a publishing adapter.
 

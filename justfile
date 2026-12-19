@@ -15,7 +15,7 @@ test: docs && docs-check
 
 # Build and run the chapter publication example.
 demo: build
-    ./bin/aivk run examples/chapters
+    ./bin/aivk run examples/publishing
 
 # Read the current project briefing without rebuilding the guide.
 brief:

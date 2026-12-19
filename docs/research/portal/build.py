@@ -42,12 +42,12 @@ groups = [
         ("decisions", "Design decisions", "Decision log"),
     ]),
     ("Language", [
-        ("status", "Current capabilities", "Aiv 0.1.0"),
+        ("status", "Current capabilities", "Aiv {version}"),
         ("language", "Architecture and syntax", "Current and proposed"),
         ("errors", "Errors and edge cases", "Proposed design"),
         ("observability", "Observability", "Proposed design"),
         ("proposal", "Outcome contracts", "Proposed design"),
-        ("kit", "Getting started", "Aiv 0.1.0"),
+        ("kit", "Getting started", "Aiv {version}"),
     ]),
     ("Development", [
         ("implementation", "Compiler and AI", "Proposed design"),
@@ -136,6 +136,7 @@ def compile_pages(ed):
     out = []
     for index, (key, label, status, group, path) in enumerate(pages):
         doc = docs[key]
+        status = status.format(version=escape(ed.version))
         for a in doc.select("a[href]"):
             href = a['href']
             url = urlsplit(href)
@@ -168,7 +169,7 @@ def compile_pages(ed):
         for pre in doc.select('pre'):
             code = pre.find('code')
             syntax = code.get('class', ['language-text'])[0].removeprefix('language-')
-            title = {'gleam':'Aiv · 0.1.0','sh':'Terminal','text':'Text','toml':'TOML','json':'JSON'}.get(syntax,syntax)
+            title = {'gleam':f'Aiv · {ed.version}','sh':'Terminal','text':'Text','toml':'TOML','json':'JSON'}.get(syntax,syntax)
             if key != 'language' and title.startswith('Aiv'):
                 title = 'Code'
             if key == 'language' and syntax == 'text' and 'examples/' not in code.get_text():
@@ -177,7 +178,7 @@ def compile_pages(ed):
             pre.wrap(shell)
             pre.insert_before(html(f'<div class="codehead">{escape(title)}<button class="copy js">Copy</button></div>'))
         if key == 'language':
-            sample = ROOT/'../../examples/chapters'
+            sample = ROOT/'../../examples/publishing'
             for language, file in [('gleam','src/narrative/publish.aivl'), ('toml','aiv.toml')]:
                 if (not (sample/file).is_file() or doc.select_one('code.language-'+language).get_text().strip() != (sample/file).read_text().strip()):
                     ed.warnings.append(f"Review the language example in {file}.")
@@ -211,7 +212,7 @@ def compile_pages(ed):
         if key in ('early_effects','precursor'):
             first.insert_after(html('<div class="note">Historical prototype. References to the current implementation in this chapter describe the earlier Gleam project. See <a href="#handoff">current status</a>.</div>'))
         if key == 'product':
-            first.insert_after(html(read('home.html')))
+            first.insert_after(html(read('home.html').replace('{{version}}', escape(ed.version))))
         if key == 'specification':
             heads[0].find_next_sibling("blockquote").insert_after(html(read('choice.html')))
         if key == 'observability':

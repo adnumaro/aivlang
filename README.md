@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-The research question is whether these checks make it easier for AI to write correct software from product requirements. **Version 0.1.0 compiles and runs Aiv programs.** It does not turn a natural language request into an application.
+The research question is whether these checks make it easier for AI to write correct software from product requirements. **The 0.2.0-dev.1 preview adds permissions and key types for individual stores.** It does not turn a natural language request into an application.
 
 ## What does Aiv catch?
 
@@ -36,11 +36,11 @@ We tested with Rust 1.100.1, OTP 29 and just 1.25.2 on macOS. If you use rustup,
 git clone https://github.com/adnumaro/aivlang.git
 cd aivlang
 just build
-./bin/aivk check examples/chapters
-./bin/aivk run examples/chapters
+./bin/aivk check examples/publishing
+./bin/aivk run examples/publishing
 ```
 
-The [example](examples/chapters) tries to publish the same revision twice in one process. Its in-memory store resets on each run.
+The [example](examples/publishing) tries to publish the same revision twice in one process. Its in-memory store resets on each run.
 
 ```text
 Chapter published: The Threshold
@@ -62,12 +62,14 @@ From the repository root, `just --list` shows the available tasks. Use `just dem
 
 ## Two independent checks
 
-- **Module permissions** control direct access. The [example policy](examples/chapters/aiv.toml) lets the entry point print and call the publication service. Only the service can write to the store.
-- **Function contracts** include indirect effects. The [entry point](examples/chapters/src/main.aivl) declares `Read`, `Write` and `Print` because it invokes the service.
+- **Module permissions** control direct access. The [example policy](examples/publishing/aiv.toml) lets the entry point print and call the publication service. Only the service can write to `chapters`.
+- **Function contracts** include indirect effects. The [entry point](examples/publishing/src/main.aivl) declares `Read<chapters>`, `Write<chapters>` and `Print` because it invokes the service and prints its result.
+
+The [publication service](examples/publishing/src/narrative/publish.aivl) returns `Ok(chapters.put(key, title))`. The store issues a `chapters.Receipt` after writing the value. Passing a membership key or replacing the receipt with the string `"published"` fails type checking. Run `./bin/aivk context main examples/publishing --json` to see which operations the entry point can use.
 
 ## Scope of the prototype
 
-Aiv trusts the manifest. A write permission applies to the whole store. The compiler cannot tell whether a function wrote the right record or reported success truthfully. Closures and functions passed as values are currently restricted.
+Aiv trusts the manifest. A program can still choose the wrong chapter, reuse an earlier receipt or print a misleading message. The original, unscoped `aiv/store` remains available for compatibility and has separate storage. Closures and functions passed as values are currently restricted.
 
 In a [small comparison with Gleam](docs/research/evaluation.md), both approaches passed all three tasks on the first attempt. The results do not establish an advantage for Aiv.
 

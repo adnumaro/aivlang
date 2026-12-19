@@ -1,6 +1,6 @@
 # Aiv architecture
 
-**The first two diagrams describe Aiv 0.1.0. The remaining three are proposed designs.** Arrows represent dependencies, decisions or messages as indicated in each figure. All five use the publication of chapter 42, revision 7, as their example.
+**The first two diagrams describe Aiv 0.2.0-dev.1. The remaining three are proposed designs.** Follow chapter 42, revision 7, from compilation to publication. The later diagrams ask what it would take to verify a requirement, recover a lost response and investigate an incident.
 
 ## 1. From source files to an executable
 
@@ -8,21 +8,25 @@ The Rust compiler checks the project before emitting Erlang. The sources define 
 
 {{diagram1}}
 
-**Where each decision happens.** `src/syntax.rs` adapts Aiv syntax and preserves the original contracts. `src/project.rs` checks imports, modules and cycles. `src/backend.rs` delegates type analysis to Gleam and supports emitting Erlang at a later stage. `src/effects.rs` checks calls and effects over the typed tree. This is where a query that writes through a helper fails with `E201`.
+- `src/syntax.rs` preserves the contracts. `src/resources.rs` collects named stores from manifest imports and grants, then generates one module per store from the [store template](../../runtime/scoped_store.gleam). `src/project.rs` checks dependencies and cycles.
+- `src/backend.rs` delegates type analysis to Gleam. Each store owns opaque `Key` and `Receipt` types. Passing a key from another store to `chapters.get` fails during type checking.
+- `src/effects.rs` checks resolved calls against direct grants (`E301`) and propagates possible effects through callers. A query that writes through a helper exceeds its contract (`E201`).
 
 **What becomes available.** `check`, `context` and `inspect` all require the complete check to succeed. An error in an unrelated module can still block context. `src/runtime.rs` packages the program only when asked to build or run it. `build` keeps the artifact without starting the application. `run` compiles it in a temporary directory and runs it. See the [version inventory](status.md) and [Aiv Kit reference](../../README.md).
 
 ## 2. What each module may do
 
-The `chapters` example has three application modules and uses two runtime modules. Each line in the diagram means “may call.” Each module card distinguishes permission to use primitives directly from possible effects of invoking its public operation.
+In [the publishing example](../../examples/publishing/aiv.toml), follow the lines from `main` to application calls and runtime operations that can produce effects. The cards show pure store helpers inside their callers. Switch views to compare direct permissions with possible effects.
 
 {{diagram2}}
 
-**The entry point illustrates the distinction.** `main.main` can print and request publication. Requesting publication brings reads and writes into its effect contract. It has no authority to call the store. In the [example manifest](language.md), `imports` restricts available modules, `calls` limits application operations and `grants` authorizes direct access to primitives.
+**Who can write?** The [service](../../examples/publishing/src/narrative/publish.aivl) holds `Read<chapters>` and `Write<chapters>`. These grants also allow the source import of `aiv/store/chapters`. The domain and entry point need explicit manifest imports for the pure helpers. The entry point can call only one operation in another application module, `narrative/publish.run`. Its contract includes both store effects, even though its only grant is `Print`.
 
-In `narrative/publish`, the private query `is_published` may only read. The private function `publish` reads and may write. Store accesses go through `runtime/aiv_rt.erl` and use the BEAM process dictionary. The store disappears when the process exits. Keys are strings, so a service with write access could still store a membership instead of a chapter. The opaque `Reviewed` type protects construction and the example provides a prepared value. The demo does not count actual votes.
+**What happened?** The domain supplies a reviewed sample. The service looks up `42:7`. On the first call, `chapters.put` writes “The Threshold” and returns a receipt containing the key and value. The entry point prints the title from that receipt. The second call finds the key and returns `AlreadyPublished` without writing.
 
-To compare the diagram with the binary, run `./bin/aivk inspect examples/chapters --json` from the Aivlang root and compare `modules` with `effects`.
+**Where the guarantee ends.** The [runtime](../../runtime/aiv_rt.erl) addresses entries by resource and key in the BEAM process dictionary. The legacy `aiv/store` uses a separate namespace. A caller can still build a chapter key from the wrong string. The demo assumes editorial approval, performs a separate read and write, and loses the store when the process exits. The receipt alone cannot establish that the right revision was approved or that the write survived a restart.
+
+Run `./bin/aivk inspect examples/publishing --json` to compare module grants with function effects. In `./bin/aivk context main examples/publishing --json`, look for `value` among the available store operations. Neither `get` nor `put` is available to `main`. The [0.1.0 pilot](evaluation.md) measured programs using the legacy store. Its results predate scoped grants and receipts.
 
 ## 3. From a sentence to autonomous delivery
 

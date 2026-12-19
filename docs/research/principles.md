@@ -1,6 +1,6 @@
 # Aiv design principles and feature admission
 
-All three principles still guide the design. Tests of Aiv 0.1.0 clarify which guarantees we can offer. The quotations below are English translations of the original principles. Each proposal should identify the principle it applies, where it stops working and which test could change the decision.
+All three principles still guide the design. The [scoped store review](decisions.md) applies these principles to the current preview. The quotations below are English translations of the original principles. Each proposal should identify the principle it applies, where it stops working and which test could change the decision.
 
 ## 1. Bound what the AI needs to understand
 

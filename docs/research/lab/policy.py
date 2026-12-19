@@ -1,4 +1,4 @@
-"""Compare Aiv 0.1.0 permissions on two externally supplied, stable snapshots.
+"""Compare Aiv permissions on two externally supplied, stable snapshots.
 
 The caller must control the reference, this tool and the compiler. This checks
 authority visible to inspect, not the meaning of operations or their arguments.

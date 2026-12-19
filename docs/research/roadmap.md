@@ -4,25 +4,27 @@
 
 ## 0.1.0 · Working compiler
 
-**Available.** A Rust compiler with Gleam types, explicit architecture, effect analysis, Aiv Kit and Erlang code generation. All [30 tests for this release](status.md) pass. The publishing demo runs in memory.
+**Delivered.** A Rust compiler with Gleam types, explicit architecture, effect analysis, Aiv Kit and Erlang code generation. The [record for this release](changelog.md) contains 30 passing tests. The publishing demo runs in memory.
 
 **Limitations.** An AI that controls the manifest can grant itself broader permissions. A generic write cannot distinguish a chapter from a membership. A well-typed program can still misrepresent its outcome.
 
 ### Before 0.2 · Test the case for a language
 
-**First pilot complete.** [Six agent attempts](evaluation.md) tied on three tasks. All six deliberate defects compiled and the external observer found every one. Keep new syntax on hold. Next, compare modifying existing applications using the same tooling, an opaque storage library, fresh independent cases and a repair budget. Measure all reads, attempts and time per accepted task.
+**First pilot complete.** [Six agent attempts](evaluation.md) tied on three tasks. All six deliberate defects compiled and the external observer found every one. These observations justify further checks on storage. They provide no evidence that one syntax is better. The larger comparison will follow a working request contract in both implementations.
 
 ## 0.2 · Authority, requirements and acceptance
 
-**Proposed next increment.** Narrow the first case until we can reproduce and measure it. Use the current compiler and a local test environment. Keep the trial’s first publishing contract as an external reference. The AI must produce equivalent behavior from the text without editing that reference.
+**In development.** The [0.2.0-dev.1 preview](status.md) brings resource isolation forward. A change to a string key had redirected a publication with identical permissions. The preview also adds opaque receipts. The remaining work is organized by guarantee.
 
-| Order | Deliverable | Exit criterion |
+**Next.** Bind the write to the requested key and expected revision. Reproduce the 42 → 43 error, then check an outdated revision, a repeated request and a receipt from a different request. Start with a library operation and an external observer. Preserve the original natural-language requirement and the acceptance cases outside the editable patch.
+
+| Status | Deliverable | Exit criterion |
 |---|---|---|
-| 1 | Original request, positive and adversarial examples, rules PUB-01 through PUB-03, version and external observations | A change that only prints “published” fails even if it compiles |
-| 2 | Protect the input to the [working comparison tool](lab/policy.py) outside the patch | Reject both a direct expansion of authority and removing a call restriction when it widens access. Allow equivalent policies |
-| 3 | Nominal keys, resource-specific capabilities and authorization per operation | A helper cannot write memberships with chapter authority. The interface can invoke the operation without acquiring access to the store |
-| 4 | Opaque receipt, conditional commit and pending state in a local test adapter | The same request retrieves its receipt. A different request cannot claim it. The change and pending notification become visible together |
-| 5 | Repeat the paired comparison for a complete product change | Trace a failure to the requirement and actual outcome. Record cost, attempts, interventions, errors that passed checks and failed tasks |
+| Model only | Original request, positive and adversarial examples, rules PUB-01 through PUB-03, version and external observations | A change that only prints “published” fails even if it compiles |
+| External check only | Protect the input to the [working comparison tool](lab/policy.py) outside the patch | Reject both a direct expansion of authority and removing a call restriction when it widens access. Allow equivalent policies |
+| Available in preview | Distinct key types, scoped permissions and delegated calls | A helper cannot write memberships with chapter authority. The interface can invoke the operation without acquiring access to the store |
+| Receipt only | Bind receipts to requests, commit conditionally and record pending notifications | The same request retrieves its receipt. A different request cannot claim it. The change and pending notification become visible together |
+| Deferred | Repeat the paired comparison for a complete product change, with equivalent opaque storage APIs in Gleam and Aiv | Trace a failure to the requirement and actual outcome. Record cost, attempts, interventions, errors that passed checks and failed tasks |
 
 **Decision at the end of this stage.** If an opaque module and a local check preserve the guarantees, keep that operation in a library. Extend the compiler when a real execution path can break those guarantees or the cost of repeating the checks warrants it. The local test leaves the choice of production database open.
 

@@ -192,8 +192,14 @@ if __name__ == "__main__":
     args = parser.parse_args()
     report = replay()
     if args.check:
-        if report != json.loads((HERE / "results.json").read_text()):
+        saved = json.loads((HERE / "results.json").read_text())
+        current = "aivk " + tomllib.loads((PROJECT / "Cargo.toml").read_text())["package"]["version"]
+        if report["aiv"] != current or saved["aiv"] != "aivk 0.1.0":
+            raise SystemExit("Check the installed compiler and the recorded pilot version")
+        # Replay the original inputs on the current compiler. Preserve all archived
+        # evidence, including the version and results of the Gleam control.
+        if report != {**saved, "aiv": current}:
             raise SystemExit("Replay differs from the recorded pilot")
-        print("Matched all six submissions, six write controls and closure control.")
+        print(f'{current} reproduced the {saved["aiv"]} submissions, write controls and closure control.')
     else:
         print(json.dumps(report, indent=2))
