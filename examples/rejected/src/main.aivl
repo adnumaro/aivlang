@@ -1,0 +1,10 @@
+import aiv/store
+
+// The module can write, but this query must not.
+pub query main() -> Nil {
+  remember()
+}
+
+fn remember() -> Nil {
+  store.put("last_chapter", "42")
+}

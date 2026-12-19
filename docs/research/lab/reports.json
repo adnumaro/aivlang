@@ -1,0 +1,33 @@
+{
+  "raw": [
+    "published",
+    "published",
+    "published"
+  ],
+  "skip_rule": {
+    "code": "T001",
+    "column": 19,
+    "file": "src/main.aivl",
+    "line": 9,
+    "message": "Type mismatch\nExpected type:\n\n    quality.Accepted\n\nFound type:\n\n    quality.Report",
+    "ok": false
+  },
+  "forge": {
+    "code": "T001",
+    "column": 27,
+    "file": "src/main.aivl",
+    "line": 9,
+    "message": "Use of private value\n`quality` does define `Accepted`, but it is private and cannot be accessed\nby other modules.",
+    "ok": false
+  },
+  "correct_rule": [
+    "published",
+    "withheld",
+    "withheld"
+  ],
+  "wrong_rule": [
+    "published",
+    "withheld",
+    "published"
+  ]
+}

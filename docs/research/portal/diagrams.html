@@ -1,0 +1,104 @@
+<figure class="aivmap" id="diagram1">
+<figcaption><span>01 · Compiler</span><em>Available · 0.1.0</em></figcaption>
+<div class="aivmap-pair aivmap-join">
+<div class="aivmap-node"><b>src/**/*.aivl</b><span>Program and contracts</span></div>
+<div class="aivmap-node"><b>aiv.toml</b><span>Entry point and permissions</span></div>
+</div>
+<div class="aivmap-center aivmap-node aivmap-dark"><b>Aiv · Project and syntax</b><span>Load sources, parse with Gleam and check dependencies</span></div>
+<div class="aivmap-down">modules in dependency order</div>
+<div class="aivmap-center aivmap-node"><b>Gleam · Type inference</b><span>Resolve types and imported operations</span></div>
+<div class="aivmap-down">typed tree + policy + contracts</div>
+<div class="aivmap-center aivmap-node aivmap-dark"><b>Aiv · Final checks</b><span>Operations, effects, permissions and entry point</span></div>
+<div class="aivmap-fork aivmap-triple">
+<div class="aivmap-node"><b>check</b><span>Validation report</span></div>
+<div class="aivmap-node"><b>context · inspect</b><span>Signatures, permissions and effects</span></div>
+<div class="aivmap-node aivmap-light"><b>build · run</b><span>Erlang code generation</span></div>
+</div>
+<div class="aivmap-down">only for build or run</div>
+<div class="aivmap-belt"><span>.erl + runtime</span><i>erlc</i><span>.beam</span><i>packaging</i><span>.escript</span></div>
+<div class="aivmap-foot"><b>If a stage fails</b> The command returns a diagnostic and stops before the next stage.</div>
+</figure>
+<!--next-->
+<figure class="aivmap" id="diagram2">
+<figcaption><span>02 · The chapters application</span><em>Available · 0.1.0</em></figcaption>
+<div class="aivmap-switch js" role="group" aria-label="What to highlight in the modules">
+<button type="button" aria-pressed="true" data-view="both">Both</button>
+<button type="button" aria-pressed="false" data-view="grants">Direct permissions</button>
+<button type="button" aria-pressed="false" data-view="effects">Possible effects</button>
+</div>
+<div class="aivmap-center aivmap-node aivmap-dark">
+<b>main.main</b><span>Displays the result</span>
+<div class="aivmap-perms"><span data-kind="grants">Grants · Print</span><span data-kind="effects">Effects · Print, Read, Write</span></div>
+</div>
+<div class="aivmap-fork aivmap-pair">
+<div class="aivmap-node"><small>Primitive</small><b>aiv/console</b><span>println · Print</span></div>
+<div class="aivmap-node aivmap-light">
+<small>Service</small><b>narrative/publish.run</b><span>Requests and records a revision</span>
+<div class="aivmap-perms"><span data-kind="grants">Grants · Read, Write</span><span data-kind="effects">Effects · Read, Write</span></div>
+</div>
+</div>
+<div class="aivmap-link-right">from narrative/publish</div>
+<div class="aivmap-fork aivmap-pair">
+<div class="aivmap-node aivmap-light"><small>Domain</small><b>narrative/chapter</b><span>sample · key · title</span>
+<div class="aivmap-perms"><span data-kind="grants">Grants · none</span><span data-kind="effects">Effects · none</span></div>
+</div>
+<div class="aivmap-node"><small>Primitives</small><b>aiv/store</b><span>get · Read</span><span>put · Write</span></div>
+</div>
+<div class="aivmap-foot" aria-live="polite" id="aivmap-detail"><b>Excluded path</b> The entry point can request publication. Its policy forbids direct calls from main to aiv/store.</div>
+</figure>
+<!--next-->
+<figure class="aivmap" id="diagram3">
+<figcaption><span>03 · Development cycle</span><em class="aivmap-proposed">Proposed</em></figcaption>
+<div class="aivmap-center aivmap-node aivmap-dark"><b>The product engineer defines behavior</b><span>Request, decisions, examples and granted authority</span></div>
+<div class="aivmap-fork aivmap-pair">
+<div class="aivmap-box"><small>The AI can edit this area</small>
+<div class="aivmap-node"><b>Implementation</b><span>Code, migrations, tests and signals</span></div>
+<div class="aivmap-down">compile and check</div>
+<div class="aivmap-node"><b>Release candidate</b><span>Identified artifact</span></div></div>
+<div class="aivmap-box aivmap-locked"><small>Protected reference</small>
+<div class="aivmap-node"><b>Accepted contract</b><span>Product rules and current limits</span></div>
+<div class="aivmap-down">prepare the evaluation</div>
+<div class="aivmap-node"><b>Held-out cases</b><span>Expectations and external observations</span></div></div>
+</div>
+<div class="aivmap-down">compare both branches</div>
+<div class="aivmap-center aivmap-node aivmap-dark"><b>Independent evaluation</b><span>Does it meet the goal within the permissions and budget?</span></div>
+<div class="aivmap-triple aivmap-fork">
+<div class="aivmap-node"><small>Reproducible failure</small><b>Repair</b><span>Return to implementation</span></div>
+<div class="aivmap-node aivmap-warn"><small>Decision pending</small><b>Pause this part</b><span>Explain what is missing</span></div>
+<div class="aivmap-node aivmap-light"><small>Tests passed</small><b>Deliver if authorized</b><span>Observe the deployed version</span></div>
+</div>
+<div class="aivmap-foot"><b>If a regression appears</b> Contain it, reconstruct the case and reevaluate the fix.</div>
+</figure>
+<!--next-->
+<figure class="aivmap" id="diagram4">
+<figcaption><span>04 · Recovering a publication</span><em class="aivmap-proposed">Proposed</em></figcaption>
+<div class="aivmap-sequence">
+<div class="aivmap-who"><b>Client</b><b>Service</b><b>Store</b></div>
+<div class="aivmap-line"><strong>01</strong><span>Request r17</span></div>
+<div class="aivmap-line aivmap-right"><strong>02</strong><span>Commit revision 7</span></div>
+<div class="aivmap-commit"><b>Atomic change</b><span>Publication + receipt + pending notification</span></div>
+<div class="aivmap-line aivmap-right aivmap-back"><strong>03</strong><span>Receipt saved</span></div>
+<div class="aivmap-line aivmap-back aivmap-lost"><strong>04</strong><span>Response lost</span></div>
+<div class="aivmap-pending">Pending</div>
+<div class="aivmap-line"><strong>05</strong><span>Retry r17</span></div>
+<div class="aivmap-line aivmap-right"><strong>06</strong><span>Look up receipt</span></div>
+<div class="aivmap-line aivmap-right aivmap-back"><strong>07</strong><span>Same receipt</span></div>
+<div class="aivmap-line aivmap-back"><strong>08</strong><span>Published</span></div>
+</div>
+<div class="aivmap-foot"><b>Expected outcome</b> Two attempts at the same request. One publication and one pending notification. Notification delivery remains unverified.</div>
+</figure>
+<!--next-->
+<figure class="aivmap" id="diagram5">
+<figcaption><span>05 · Runtime evidence</span><em class="aivmap-proposed">Proposed</em></figcaption>
+<div class="aivmap-center aivmap-node"><small>Requirement · publish@1</small><b>PUB-02 · One publication per revision</b></div>
+<div class="aivmap-down aivmap-double">map for build B17</div>
+<div class="aivmap-center aivmap-node aivmap-dark"><b>Commit or recover the operation</b><span>Symbol, branches, conditions and related tests</span></div>
+<div class="aivmap-down aivmap-double">request identity S4</div>
+<div class="aivmap-pair">
+<div class="aivmap-node"><small>Trace A · Attempt 1</small><b>Uncertain response</b><span>The client times out</span></div>
+<div class="aivmap-node"><small>Trace B · Attempt 2</small><b>Receipt recovered</b><span>The service returns R2</span></div>
+</div>
+<div class="aivmap-down">check against the protected record</div>
+<div class="aivmap-center aivmap-node aivmap-light"><b>One commit · R2</b><span>Revision 7 · Notification job Q8 pending</span></div>
+<div class="aivmap-foot"><b>Read in both directions</b> Follow the requirement to its signals. Trace an incident back to the exact version of the rule.</div>
+</figure>

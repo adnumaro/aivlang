@@ -1,0 +1,18 @@
+.review{margin:30px 0;padding:clamp(16px,3vw,26px);border:1px solid var(--line);border-radius:10px;background:#edf3ee;font-size:15px;line-height:1.45}
+.review-kicker,.review #review-progress{font:600 10.5px/1.5 var(--mono);letter-spacing:.065em;text-transform:uppercase;color:var(--green)}
+.review h3{margin:9px 0 18px;font-size:24px}.review label{display:block;color:var(--muted);font-size:13px;font-weight:600;min-width:0}
+.review :is(input,textarea,select,button){border:1px solid #a3b8ae;border-radius:5px;color:var(--ink);background:var(--paper);font:inherit;font-weight:450}
+.review :is(input,textarea,select){display:block;width:100%;margin:5px 0 12px;padding:9px;font-size:15px;line-height:1.45}.review textarea{resize:vertical;min-height:70px}
+.review button{padding:7px 12px;font-size:14px;cursor:pointer}.review button:hover:not(:disabled){border-color:var(--green)}.review button:disabled{opacity:.5;cursor:default}
+.review-grid{display:grid;grid-template-columns: minmax(0,2fr) minmax(0,3fr);gap:14px}
+.review #review-steps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:6px 0 18px}
+.review #review-steps button{padding:8px 0;font:500 13px var(--mono)}
+.review #review-steps .review-complete{color:var(--green);background:#d3e9dc;border-color:#accdbc}
+.review #review-steps [aria-current=step],.review #review-copy{background:var(--d);color:white;border-color:var(--d)}
+.review #review-question{color:var(--ink);font-size:20px;letter-spacing:-.02em;line-height:1.25}
+.review p{margin:7px 0 12px}.review #review-hint,.review small,.review #review-message{font-size:13px;color:var(--muted)}
+.review-controls,.review-export{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.review-controls{justify-content:space-between}
+.review-conclusion{margin:18px 0 14px;border-top:1px solid #ccdace;padding-top:16px}
+.review #review-outcome{font:normal 25px/1.2 Georgia,serif;color:var(--green)}.review #review-outcome.review-alert{color:var(--warm)}
+.review small{display:block;margin-top:12px}.review #review-text{font-size:13px;margin-top:12px}
+@media(max-width:650px){.review-grid{display:block}.review :is(input,textarea,select){font-size:16px}.review-controls button{padding:7px 9px}.review #review-progress{order:-1;width:100%;text-align:center}.review #review-steps{gap:3px}.review h3{font-size:21px}}

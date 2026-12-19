@@ -1,0 +1,28 @@
+[package]
+name = "aivlang"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Experimental BEAM compiler with enforced module boundaries and checked effects"
+
+[[bin]]
+name = "aivk"
+path = "src/main.rs"
+
+[dependencies]
+gleam-core = { git = "https://github.com/gleam-lang/gleam.git", rev = "ed41eace2dd89054eb2d744c33925261d1eff32e" }
+erlang-generation = { git = "https://github.com/gleam-lang/gleam.git", rev = "ed41eace2dd89054eb2d744c33925261d1eff32e" }
+src-span = { git = "https://github.com/gleam-lang/gleam.git", rev = "ed41eace2dd89054eb2d744c33925261d1eff32e" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = { version = "3", default-features = false }
+toml = "1.1"
+camino = "1"
+imbl = "7"
+clap = { version = "4", features = ["derive"] }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true

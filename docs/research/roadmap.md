@@ -1,0 +1,71 @@
+# Aiv roadmap
+
+**Our first goal is to fulfill a real request without anyone writing code by hand.** We will start with chapter publication and a second task with different rules. Starting with 0.2, each release must demonstrate which error it prevents, how much it costs the AI and what the product engineer can observe.
+
+## 0.1.0 · Working compiler
+
+**Available.** A Rust compiler with Gleam types, explicit architecture, effect analysis, Aiv Kit and Erlang code generation. All [30 tests for this release](status.md) pass. The publishing demo runs in memory.
+
+**Limitations.** An AI that controls the manifest can grant itself broader permissions. A generic write cannot distinguish a chapter from a membership. A well-typed program can still misrepresent its outcome.
+
+## 0.2 · Authority, requirements and acceptance
+
+**Proposed next increment.** Narrow the first case until we can reproduce and measure it. Use the current compiler and a local test environment. Keep the trial’s first publishing contract as an external reference. The AI must produce equivalent behavior from the text without editing that reference.
+
+| Order | Deliverable | Exit criterion |
+|---|---|---|
+| 1 | Original request, positive and adversarial examples, rules PUB-01 through PUB-03, version and external observations | A change that only prints “published” fails even if it compiles |
+| 2 | Reference policy outside the patch and a comparison of effective permissions | Reject both a direct expansion of authority and the removal of a call restriction. Allow field reordering |
+| 3 | Nominal keys, resource-specific capabilities and authorization per operation | A helper cannot write memberships with chapter authority. The interface can invoke the operation without acquiring access to the store |
+| 4 | Opaque receipt, conditional commit and pending state in a local test adapter | The same request retrieves its receipt. A different request cannot claim it. The change and pending notification become visible together |
+| 5 | First verifiable record and comparison with Gleam | Trace a failure to the requirement and actual outcome. Record cost, attempts, interventions, errors that passed checks and failed tasks |
+
+**Decision at the end of this stage.** If an opaque module and a local check preserve the guarantees, keep that operation in a library. Extend the compiler when a real execution path can break those guarantees or the cost of repeating the checks warrants it. The local test leaves the choice of production database open.
+
+## 0.3 · Autonomous development in a test environment
+
+Test the full experience for the first time. A person provides free-form text and answers questions that affect behavior. The AI produces the interpretation, plan, contracts, program, tests, canonical formatting and delivery report. A separate tool evaluates the result against held-out cases and cost budgets.
+
+- Retrieve context for the pending outcome even when another part of the project has errors. Identify unknowns and the source revision.
+- Save only the differences when revising requirements and dependencies. Recheck the patch against the current policy.
+- Return structured diagnostics identifying the obligation and the path that violates it. Limit retries, time and repair costs.
+- Link the requirement, artifact version, test and operational signal. The person reviewing the evidence must be able to do so without reading technical logs.
+
+**Exit criterion.** Run the publication flow, change the minimum approval count with a sentence and preserve the validity of past publications. Also handle the reopened screen. A business question is acceptable. A manual code edit disqualifies the run from counting as autonomous.
+
+## 0.4 · Type system and lifetimes
+
+Incorporate only mechanisms that have passed the trials. Explore effects in function types, higher-order functions, captures, consumable permissions, borrowed resources, cancellation and finite protocols. Continue to reject unverifiable calls conservatively in restricted areas.
+
+**Exit criterion.** Reject a transaction used twice, a borrow that escapes through a closure and a response to an expired view. Accept the corresponding legitimate uses and measure false rejections and compilation costs. Then decide whether Gleam’s representation is still sufficient or maintaining a fork is worthwhile.
+
+## 0.5 · Concurrency, supervision and recovery
+
+Use BEAM for actors with typed messages, isolation and supervision. Define per-process authority, protocols, queue backpressure, cancellation, retry limits and external recovery. Record when ownership of an operation changes.
+
+**Exit criterion.** Interrupt a process before and after commit. Recover responsibility for pending work, prevent a second publication and explain the outcome without relying on a single volatile record. Reproduce interleavings with a test scheduler. Measure under real load as well.
+
+## 0.6 · Production adapters and performance
+
+Specify typed serialization, persistence, networking, HTTP and a limited interface to Rust. Evaluate copying, blocking, ownership, cancellation and telemetry cost per operation. Test gradual rollouts, compatible migrations and version retirement.
+
+**Exit criterion.** Verify that a provider change preserves the guarantees or blocks delivery with an explanation of the incompatibility. Compare latency percentiles, memory usage and observability costs with a reference implementation. Native code needs checks at its own boundary.
+
+## 1.0 · Stable contract and distribution
+
+Publish a versioned specification of the language and its guarantees, format compatibility rules, testing tools, generated documentation, incident diagnostics, dependency management and reproducible distribution. The formatter, language server and extensions serve agents and anyone who needs to inspect the system. Product engineers must be able to complete the entire workflow without an editor.
+
+**Exit criterion.** Take a new request and a change to an existing application through interpretation, implementation, external review, authorized deployment, observation and recovery without human programming. The system must recognize an incompatible goal and explain which decision it requires. Set quality criteria before the trial.
+
+## How we will decide whether the investment is worthwhile
+
+| Metric | Calculation and condition |
+|---|---|
+| Autonomy | Accepted deliveries without manual code edits divided by all requests in the held-out set. Report clarifications and justified blocks separately |
+| Fidelity | Cases that meet the agreed behavior, missed contradictions and later corrections to the interpretation |
+| Reliability | Violations that pass checks and valid solutions rejected, classified by severity. A critical violation rules out claiming that guarantee for the system |
+| AI cost | Total tokens and spending, including failures, divided by valid deliveries. If none succeed, report spending and zero successes |
+| Performance | Time to make a change, execution latency, memory, incremental compilation and overhead with observability enabled |
+| Operations | Incidents traceable to a rule, time to containment, gaps in evidence and recurring cases |
+
+First compare Aiv with Gleam and with Gleam equipped with equivalent tools. Then extend the comparison to Rust and Elixir on tasks where it is fair. Alternate tasks and budgets with comparable models. The [evaluation criteria](evaluation.md) explain how to distinguish shorter syntax from a higher success rate. The versions are proposed milestones. Dates and performance thresholds remain open.

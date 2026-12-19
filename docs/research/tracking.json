@@ -1,0 +1,16 @@
+{
+  "version": "0.1.0",
+  "review_date": "2026-12-19",
+  "goal": "Start with natural language requirements. AI owns implementation, testing and maintenance. Product engineering decides observable behavior.",
+  "delivered": "Rust compiler built on Gleam 1.19.2 targeting BEAM. Static types, an architecture manifest, first-order effects, module permissions and Aiv Kit. The sample store lives in a single process. English is the project language.",
+  "in_progress": "Design and validation for 0.2. The chapter publishing rules have local reference models and acceptance criteria. Compiler work on 0.2 has not started.",
+  "next": "Protect the policy and PUB-01 through PUB-03 outside the editable patch. Reproduce authority escalation and cross-resource writes. Reject both while allowing publication through the authorized service.",
+  "exit_test": "Compare effective permissions when calls is removed or an alias is used. Check the revision and the receipt for each request. Measure successful deliveries against Gleam with equivalent tools.",
+  "limits": [
+    "Write applies to every resource. Editing the local manifest can still expand an agent's authority.",
+    "The type system still allows reporting unconfirmed success. The sample has no durable transactions or message delivery.",
+    "Autonomous interpretation, independent acceptance and production observability are goals. The twelve-case experiment runs in memory using Python."
+  ],
+  "open_question": "Which guarantees need compiler support? Which belong in libraries? Is there a measurable gain over Gleam? A permanent compiler fork remains undecided.",
+  "reading_order": ["handoff", "principles", "history", "status", "diagrams", "changelog", "roadmap"]
+}

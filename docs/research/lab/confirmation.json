@@ -1,0 +1,79 @@
+{
+  "aiv": {
+    "same_inspect": true,
+    "effects": {
+      "main.main": [
+        "Print",
+        "Write"
+      ],
+      "main.publish": [
+        "Write"
+      ]
+    },
+    "approved": false,
+    "correct_output": "denied",
+    "faulty_output": "published"
+  },
+  "sqlite": "3.54.0",
+  "reference": {
+    "same_request": {
+      "races": 10,
+      "outcomes": [
+        "receipt:8",
+        "receipt:8"
+      ]
+    },
+    "different_requests": {
+      "races": 10,
+      "outcomes": [
+        "conflict",
+        "receipt:8"
+      ]
+    },
+    "after-state": {
+      "after_interruption": [
+        7,
+        "reviewed",
+        0,
+        0
+      ],
+      "after_retry": [
+        8,
+        "published",
+        1,
+        1
+      ]
+    },
+    "after-event": {
+      "after_interruption": [
+        7,
+        "reviewed",
+        0,
+        0
+      ],
+      "after_retry": [
+        8,
+        "published",
+        1,
+        1
+      ]
+    },
+    "after-commit": {
+      "after_interruption": [
+        8,
+        "published",
+        1,
+        1
+      ],
+      "after_retry": [
+        8,
+        "published",
+        1,
+        1
+      ]
+    },
+    "stale": "conflict",
+    "revoked_before_commit": "denied",
+    "reused_key_changed_input": "key-mismatch"
+  }
+}

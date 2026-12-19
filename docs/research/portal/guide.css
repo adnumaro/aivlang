@@ -1,0 +1,25 @@
+.handover{background:#edf3ee;border:1px solid #d6e0d9;border-radius:10px;padding:24px 26px;margin:26px 0}
+.project-summary{margin:12px 0}.project-summary a{display:grid;grid-template-columns:106px 1fr;gap:12px;padding:14px 0;color:var(--ink);font-size:15px;line-height:1.55;text-decoration:none}
+.project-summary a+a{border-top:1px solid #cddcd2}.project-summary a>span{font-weight:620;color:var(--green)}.project-summary a:hover span{text-decoration:underline}
+.revision{color:#465f58;font-size:13px;border-top:1px solid #cddcd2;padding-top:13px}
+.ready .handover-buttons.js{display:flex!important;gap:14px;align-items:center;flex-wrap:wrap;font-size:14px;margin:18px 0}
+#copy-state{background:var(--d);color:white;border-radius:6px;padding:9px 14px;font-weight:550}
+#copy-state:hover{background:#245249}
+#machine summary,.entry summary{font-weight:540;font-size:14px;color:var(--green)}
+#machine pre{white-space:pre-wrap;max-height:400px}
+.entry{border:1px solid var(--line);border-radius:8px;margin:18px 0;padding:24px;background:white}
+.entry h3{line-height:1.32;margin:14px 0;letter-spacing:-.02em}
+.entry details{border-top:1px solid var(--line);padding:10px 0}
+.entry details ol,.change-list,.entry details ul{font:13px/1.5 var(--mono);overflow-wrap:anywhere}
+.drift{max-width:842px;margin:0 auto 20px;background:#fff0d6;color:#783825;border:1px solid #d7ad89;padding:14px 19px;font-size:15px;border-radius:6px}
+.archivebar{padding:18px 20px;border-radius:8px;background:var(--soft)}
+.archivebar label{display:block;font-weight:600;margin-bottom:10px}
+.archivebar input{padding:10px;border:1px solid #95afa8;background:var(--paper);width:min(100%,550px);border-radius:6px}.archivebar span{font-size:14px;padding-left:12px;color:var(--muted)}
+.files details{border-bottom:1px solid var(--line)}
+.files summary{font:14px/1.5 var(--mono);overflow-wrap:anywhere;padding:10px 6px;color:var(--green);cursor:pointer}
+.files summary:hover,.files details[open] summary{background:var(--soft)}
+.files pre{max-height:63vh;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}.files code{white-space:pre-wrap}
+.files img{max-width:100%;height:auto}.files h2 small{font:500 14px var(--mono);letter-spacing:0;color:var(--muted)}
+#archive .snippet{margin:10px 0}#handoff h1{font-size:clamp(35px,4vw,50px)}
+@media(max-width:800px){.handover,.entry{padding:16px}.project-summary a{grid-template-columns:1fr;gap:3px;padding:12px 0}.files summary{font-size:13px}.files pre{font-size:13px}.archivebar span{display:block;margin-top:8px;padding:0}.archivebar label{font-size:15px}}
+@media print{.ready .handover-buttons.js{display:none!important}.files pre{max-height:none}}

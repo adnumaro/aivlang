@@ -1,0 +1,64 @@
+# How we arrived at Aiv
+
+We began by trying to prevent a web module from writing directly to a store. That exposed a second problem. A program can respect the architecture and report “published” without publishing anything. The distinction between **having permission to act and being able to prove the outcome** explains how the project evolved.
+
+This timeline reconstructs the documented milestones through Aiv 0.1.0. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
+
+## 1. Checking architecture outside Gleam
+
+**Earlier prototype.** The [standalone Gleam example](precursor/README.md) modeled publication with seven modules, in-memory snapshots and an opaque permission. The simulated web entry point was only supposed to invoke the publishing service. A Rust checker compared actual imports with the [module policy](precursor/architecture.toml). Invoking the Gleam compiler directly bypassed this extra check.
+
+The [trial log](precursor/results.txt) preserves the publication result and nine runtime checks. A second series introduced ten deliberate changes. The architecture checker rejected five, Gleam caught four and the BEAM test exposed the last one. Incorrectly accepting revision 6 instead of 7 satisfied both the types and module boundaries.
+
+Two [additional tests](precursor/EFFECTS.md) showed that a module could pass functions from other modules in a tuple and that one permission and the same snapshot could produce two successful results. The second trial used immutable in-memory values. What would happen with concurrent writers operating on persistent data remained unproven.
+
+**Decision.** Distinguish what can be imported, which operation can be invoked, which effects it can produce and who holds the resource needed to execute it. Integrate the check into the normal build. The initial proposal for consumable permissions and captures remains open.
+
+## 2. From prototype to our own compiler
+
+**Implemented.** We chose **Aiv** for the language, **Aivlang** for the project and **Aiv Kit** for the tool. The command is `aivk`, source files use `.aivl` and the policy lives in `aiv.toml`. The [naming study](../naming/README.md) documents alternatives, existing uses and the limits of the search. Choosing the name does not establish exclusive commercial rights.
+
+The [Rust project](../../Cargo.toml) pinned Gleam 1.19.2 as a dependency to reuse its type system and Erlang code generation. We added `pure`, `query` and `command` declarations and contracts for `fn`. The compiler traverses the typed tree, checks permissions and propagates the effects of calls. It rejects function transfers it cannot yet verify. The [0.1.0 status report](status.md) records 7 unit tests, 20 CLI tests and 3 BEAM tests passing locally.
+
+We reduced the [Aiv example](language.md) to three modules to isolate the language guarantees. The sample comes pre-reviewed and the process owns the store. The earlier prototype modeled simulated sessions and revocations that this application omits. Neither example demonstrates production user authorization.
+
+## 3. Testing whether a fixed structure simplifies the work
+
+**Compiler trial.** The [comparison of six variants](../architecture-by-goal.md) started at 472 tokens in the original Spanish revision across source files and policy. Splitting folders raised the total to 483. Exposing the revision constructor lowered it to 433 but allowed a caller to fabricate a revision. Protecting construction in an additional module raised the total to 535. Deriving policy from authorized operations reduced the total to 434 in this case.
+
+**Design decision.** Test organizational profiles and preserve opacity. A folder may restrict a role. Moving a file must never grant it authority. The `[uses]` shorthand and mandatory folders belong to the experiment. The compiler in that release still reads the standard manifest.
+
+## 4. Testing the hypotheses against other problems
+
+The [comparative research](README.md) extended the analysis to functional programming, operating systems, distributed data, interfaces, games, extended reality and scientific computing. A publication request may need durable recovery. A search result for a closed screen may need to be discarded. Both cases require checking identity and validity at the moment of action.
+
+| Evidence | Result | Implication |
+|---|---|---|
+| [Context for eight synthetic projects](lab/context.json) | With 1,024 helpers, 49 JSON tokens when authorizing one function and 18,487 when authorizing all of them. An unrelated error blocked the context query | Separate permissions, information selection and recompilation scope. Savings per task remain unmeasured |
+| [Two programs with the same effect report](lab/confirmation.json) | The denied branch returned opposite results | Investigate what evidence each outcome requires |
+| [Simulated computation reports](lab/reports.json) | An opaque type prevented bypassing the rule. An incorrect rule compiled | Test the acceptance criterion from outside the function |
+| [Protocol model](lab/protocols.json) | Rejected 11 of 14 paths and accepted a loop that retained an image | Distinguish outcome validity from guaranteed termination |
+| [Screen model](interaction.md) | Checking the view before queuing was insufficient in four of twelve orderings | Revalidate when applying the result |
+
+The [SQLite reference](results.md) tested twenty races between two participants and controlled interruptions. In that model the record counter advances from 7 to 8 at commit. In the later [acceptance trial](scenario.md), the 7 on the receipt identifies the editorial revision. These are separate models. Aiv 0.1.0 still stores data in memory.
+
+## 5. Changing the measure of success
+
+**Product direction.** The goal evolved from assisting with edits to handling the entire development process from a [natural-language specification](specification.md). The product engineer decides visible outcomes. The AI takes responsibility for implementation, verification and maintenance within bounded authority. The relevant cost includes reading, failed attempts and repairs.
+
+**What we tested.** The [Python evaluator](lab/acceptance.py) read one formalized case from the document and added eleven variants. Observing responses alone caught eight of thirteen deliberate defects. Adding checks for changes, notifications, recipients and receipts exposed the remaining five. The same author wrote this sequential model and its expectations. The model does not interpret the text automatically. The [observability design](observability.md) explores how to preserve independent evidence in a real product.
+
+**Continuity.** This guide brings the research together with the technical reference, history and [roadmap](roadmap.md). Historical alternatives explain our decisions. To decide what to build next, compare them with the [decision record](decisions.md) and the status of the relevant release.
+
+## Where to make changes to the language
+
+| Change | Files to review together | Required verification |
+|---|---|---|
+| Declaration or contract | [Syntax](../../src/syntax.rs), [known effects and diagnostics](../../src/main.rs), [effect analysis](../../src/effects.rs) | One valid declaration, one invalid declaration and correct source positions across comments and Unicode text |
+| Modules and permissions | [Project loading](../../src/project.rs), [example policy](../../examples/chapters/aiv.toml), [context](../../src/context.rs) and effect analysis | An allowed operation, a prohibited attempt through an alias and agreement between the displayed context and what compiles |
+| Types and code generation | [Gleam integration](../../src/backend.rs), [dependencies](../../Cargo.toml), [pinned versions](../../Cargo.lock) | Type diagnostics and execution of the resulting program |
+| New primitive | [Signatures and compilation](../../src/runtime.rs), [Erlang implementation](../../runtime/aiv_rt.erl), effect analysis and context | Denial without permission, authorized use and effect propagation to the caller |
+| Commands and distribution | [Aiv Kit entry point](../../src/main.rs), [packaging](../../runtime/package.escript), [Makefile](../../Makefile) | [CLI tests](../../tests/cli.rs), [BEAM tests](../../tests/beam.rs) and a reproducible example from the [reference](../../README.md) |
+| Product change | [Specification](specification.md), [edge cases](errors.md), [trial](lab/acceptance.py) and [observations](observability.md) | Test the new interpretation, explain what happens to earlier ones and preserve the evidence for each version |
+
+The results in this chapter belong to the milestones they describe. When a release resolves a historical limitation, record which test started passing, what guarantee it added and the first version that provides it.

@@ -1,0 +1,171 @@
+//! Adapter for gleam-core. Separate analysis from Erlang emission
+//! so Aiv can verify the typed tree before generating code.
+use crate::Diagnostic;
+use camino::{Utf8Path, Utf8PathBuf};
+use erlang_generation::ErlangSourceBuilder;
+use gleam_core::{
+    Error,
+    analyse::{ModuleAnalyzerConstructor, TargetSupport},
+    ast::{TypedModule, UntypedModule},
+    build::{Origin, Outcome, Target},
+    config::PackageConfig,
+    error::FailedModule,
+    type_::{PRELUDE_MODULE_NAME, build_prelude},
+    uid::UniqueIdGenerator,
+    warning::{TypeWarningEmitter, WarningEmitter},
+};
+use src_span::LineNumbers;
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+fn path(name: &str) -> Utf8PathBuf {
+    format!("src/{name}.{}", crate::EXT).into()
+}
+
+// Preserve Gleam's diagnostic text and byte offset.
+// The CLI computes the line and column in the original source.
+fn diagnostic(code: &'static str, name: &str, error: Error) -> Diagnostic {
+    let Some(detail) = error.to_diagnostics().into_iter().next() else {
+        return Diagnostic::at(code, name, 0, error.to_string());
+    };
+    let mut parts = vec![detail.title];
+    let mut offset = 0;
+    if let Some(location) = detail.location {
+        offset = location.label.span.start;
+        parts.extend(location.label.text);
+    }
+    if !detail.text.is_empty() {
+        parts.push(detail.text);
+    }
+    parts.extend(detail.hint);
+    Diagnostic::at(code, name, offset, parts.join("\n"))
+}
+
+pub fn parse(name: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
+    let result = gleam_core::parse::parse_module(path(name), source, &WarningEmitter::null());
+    let mut parsed = result.map_err(|error| {
+        diagnostic(
+            "P001",
+            name,
+            Error::Parse {
+                path: path(name),
+                src: source.into(),
+                error: Box::new(error),
+            },
+        )
+    })?;
+    parsed.module.name = name.into();
+    Ok(parsed.module)
+}
+
+pub fn infer(
+    order: &[String],
+    mut parsed: BTreeMap<String, UntypedModule>,
+    sources: &BTreeMap<String, String>,
+) -> Result<BTreeMap<String, TypedModule>, Diagnostic> {
+    // Types across modules must share the same ID space.
+    let ids = UniqueIdGenerator::new();
+    let mut imports = imbl::HashMap::new();
+    let _ = imports.insert(PRELUDE_MODULE_NAME.into(), build_prelude(&ids));
+    let config = PackageConfig {
+        name: "application".into(),
+        ..PackageConfig::default()
+    };
+    let mut modules = BTreeMap::new();
+    for name in order {
+        let ast = parsed.remove(name).ok_or_else(|| {
+            Diagnostic::at(
+                "T002",
+                name,
+                0,
+                "Missing or duplicate module in analysis order",
+            )
+        })?;
+        let source = sources
+            .get(name)
+            .ok_or_else(|| Diagnostic::at("T002", name, 0, "Missing module source"))?;
+        let analyzer = ModuleAnalyzerConstructor::<()> {
+            target: Target::Erlang,
+            ids: &ids,
+            origin: Origin::Src,
+            importable_modules: &imports,
+            warnings: &TypeWarningEmitter::null(),
+            direct_dependencies: &HashMap::new(),
+            dev_dependencies: &HashSet::new(),
+            target_support: TargetSupport::Enforced,
+            package_config: &config,
+        };
+        let outcome = analyzer.infer_module(ast, LineNumbers::new(source), path(name));
+        let (names, errors) = match outcome {
+            Outcome::Ok(module) => {
+                let _ = imports.insert(module.name.clone(), module.type_info.clone());
+                modules.insert(name.clone(), module);
+                continue;
+            }
+            Outcome::PartialFailure(module, errors) => (module.names, errors),
+            Outcome::TotalFailure(errors) => (Default::default(), errors),
+        };
+        let failed = FailedModule {
+            names: Box::new(names),
+            path: path(name),
+            src: source.as_str().into(),
+            errors,
+        };
+        return Err(diagnostic(
+            "T001",
+            name,
+            Error::Type {
+                skipped_modules: Vec::new(),
+                failed_modules: HashMap::from([(name.as_str().into(), failed)]),
+            },
+        ));
+    }
+    if let Some(name) = parsed.keys().next() {
+        return Err(Diagnostic::at("T002", name, 0, "Module was not analyzed"));
+    }
+    Ok(modules)
+}
+
+pub fn generate(module: &TypedModule) -> String {
+    gleam_core::erlang::module(
+        ErlangSourceBuilder::default(),
+        module,
+        &module.type_info.line_numbers,
+        Utf8Path::new(""),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn imported_types_and_erlang_names_survive_inference() {
+        let names = ["domain/item".to_string(), "app".to_string()];
+        let sources = BTreeMap::from([
+            (names[0].clone(), "pub type Item { Item(Int) }".to_string()),
+            (
+                names[1].clone(),
+                "import domain/item\npub fn main() -> item.Item { item.Item(42) }".to_string(),
+            ),
+        ]);
+        let parsed = sources
+            .iter()
+            .map(|(name, code)| (name.clone(), parse(name, code).unwrap()))
+            .collect();
+        let modules = infer(&names, parsed, &sources).unwrap();
+        assert!(generate(&modules["domain/item"]).contains("-module(domain@item)."));
+        assert!(generate(&modules["app"]).contains("-export([main/0])."));
+    }
+
+    #[test]
+    fn type_error_points_to_the_value_in_original_bytes() {
+        let name = "app".to_string();
+        let code = "// byte offset →\npub fn main() -> String { 27 }";
+        let parsed = BTreeMap::from([(name.clone(), parse(&name, code).unwrap())]);
+        let sources = BTreeMap::from([(name.clone(), code.to_string())]);
+        let err = infer(&[name], parsed, &sources).unwrap_err();
+        assert_eq!(err.code, "T001");
+        assert_eq!(err.offset as usize, code.find("27").unwrap());
+        assert!(err.message.contains("String") && err.message.contains("Int"));
+    }
+}

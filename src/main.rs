@@ -1,0 +1,222 @@
+mod backend;
+mod context;
+mod effects;
+mod project;
+mod runtime;
+mod syntax;
+
+use clap::{Parser, Subcommand};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+
+pub const EXT: &str = "aivl";
+const MANIFEST: &str = "aiv.toml";
+const KNOWN: &[&str] = &["Read", "Write", "Print", "Clock", "Abort"];
+type Effects = BTreeMap<String, BTreeSet<String>>;
+
+#[derive(Debug, Deserialize, Serialize, Default)]
+#[serde(deny_unknown_fields, default)]
+pub struct Policy {
+    pub imports: BTreeSet<String>,
+    pub exports: BTreeSet<String>,
+    pub grants: BTreeSet<String>,
+    /// When present, restrict calls to functions in other application modules.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calls: Option<BTreeSet<String>>,
+}
+#[derive(Debug)]
+pub struct Diagnostic {
+    code: String,
+    module: String,
+    offset: u32,
+    message: String,
+}
+impl Diagnostic {
+    pub fn at(code: &str, module: &str, offset: u32, message: impl Into<String>) -> Self {
+        Self {
+            code: code.into(),
+            module: module.into(),
+            offset,
+            message: message.into(),
+        }
+    }
+    fn project(code: &str, message: impl Into<String>) -> Self {
+        Self::at(code, "", 0, message)
+    }
+    fn report(&self, src: &BTreeMap<String, String>, as_json: bool) {
+        let mut file = None;
+        let mut line = None;
+        let mut col = None;
+        let mut excerpt = None;
+        if let Some(source) = src.get(&self.module) {
+            file = Some(format!("src/{}.{}", self.module, EXT));
+            let prefix = &source[..source.floor_char_boundary(self.offset as usize)];
+            let row = prefix.bytes().filter(|b| *b == b'\n').count();
+            line = Some(row + 1);
+            col = Some(prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1);
+            excerpt = source.lines().nth(row);
+        }
+        if as_json {
+            eprintln!(
+                "{}",
+                json!({"ok":false,"code":self.code,"file":file,"line":line,"column":col,"message":self.message})
+            );
+        } else {
+            eprintln!("{} · {}", self.code, self.message);
+            if let (Some(path), Some(row), Some(pos)) = (file, line, col) {
+                eprintln!("  {path}:{row}:{pos}");
+                if let Some(text) = excerpt {
+                    eprintln!("  {text}\n  {}^", " ".repeat(pos - 1));
+                }
+            }
+        }
+    }
+}
+impl From<std::io::Error> for Diagnostic {
+    fn from(e: std::io::Error) -> Self {
+        Self::project("IO01", e.to_string())
+    }
+}
+
+#[derive(Parser)]
+#[command(
+    name = "aivk",
+    version,
+    about = "Aiv Kit · Project tools and Aiv compiler for BEAM"
+)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Action,
+}
+#[derive(Subcommand)]
+enum Action {
+    /// Create a project in a new directory.
+    New { path: PathBuf },
+    /// Check types, architecture, and effects without running the program.
+    Check {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show module grants and function effects for review or agent use.
+    Inspect {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List the signatures, effects, and grants available in a module.
+    Context {
+        module: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Generate an escript executable in build/.
+    Build {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+    /// Compile and run main() on BEAM.
+    Run {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+}
+
+fn create(path: &Path) -> Result<(), Diagnostic> {
+    fs::create_dir(path).map_err(|e| {
+        Diagnostic::project("IO02", format!("Could not create {} · {e}", path.display()))
+    })?;
+    fs::create_dir(path.join("src"))?;
+    fs::write(
+        path.join(MANIFEST),
+        include_str!("../examples/hello/aiv.toml"),
+    )?;
+    fs::write(
+        path.join("src/main.aivl"),
+        include_str!("../examples/hello/src/main.aivl"),
+    )?;
+    fs::write(path.join(".gitignore"), "/build/\n")?;
+    println!("Created project in {}", path.display());
+    Ok(())
+}
+fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), Diagnostic> {
+    use Action::*;
+    let root = match cmd {
+        New { path } => return create(path),
+        Run { path }
+        | Build { path }
+        | Check { path, .. }
+        | Inspect { path, .. }
+        | Context { path, .. } => path,
+    };
+    *sources = project::load(root)?;
+    let app = project::check(root, sources)?;
+    let n = app.modules.len();
+    match cmd {
+        New { .. } => unreachable!(),
+        Context { module, json, .. } => context::show(&app, module, *json)?,
+        Check { json: true, .. } => {
+            println!("{}", json!({"ok":true,"entry":app.entry,"modules":n}))
+        }
+        Check { .. } => {
+            let modules = if n == 1 { "module" } else { "modules" };
+            let count = app.effects.len();
+            let functions = if count == 1 { "function" } else { "functions" };
+            println!("OK · {n} {modules} · {count} {functions} · types, architecture, and effects");
+        }
+        Inspect { json: true, .. } => println!(
+            "{}",
+            json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects})
+        ),
+        Inspect { .. } => {
+            for (name, policy) in &app.policies {
+                println!("{name} · direct grants {:?}", policy.grants);
+                for (symbol, row) in &app.effects {
+                    if let Some((module, f)) = symbol.split_once('.') {
+                        if module == name {
+                            let vis = if policy.exports.contains(f) {
+                                "pub"
+                            } else {
+                                "   "
+                            };
+                            println!(
+                                "  {vis} {f} ! {{{}}}",
+                                row.iter().cloned().collect::<Vec<_>>().join(", ")
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        Build { .. } => println!("Built · {}", runtime::build(root, &app)?.display()),
+        Run { .. } => runtime::run(&app)?,
+    }
+    Ok(())
+}
+fn main() -> ExitCode {
+    let args = Cli::parse();
+    let mut sources = BTreeMap::new();
+    if let Err(d) = execute(&args.cmd, &mut sources) {
+        d.report(
+            &sources,
+            matches!(
+                args.cmd,
+                Action::Check { json: true, .. }
+                    | Action::Inspect { json: true, .. }
+                    | Action::Context { json: true, .. }
+            ),
+        );
+        return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
+}

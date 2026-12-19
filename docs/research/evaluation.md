@@ -1,0 +1,49 @@
+# What would an agent gain by writing Aiv instead of Gleam?
+
+**Keep Aiv experimental until we can compare its contracts with the same checks applied to Gleam.** The hypothesis is that seeing the effect limit alongside a function body helps an agent choose the right operation and spend less effort on repairs. If filtered signatures and good diagnostics suffice, the best investment would be to build those tools for Gleam. This review proposes how to decide. The comparison with agents remains to be run.
+
+## The strongest baseline already has a head start
+
+In Gleam, a library can control the creation of valid values using [opaque constructors](https://tour.gleam.run/advanced-features/opaque-types/). In the [local example](precursor/src/narrative/store.gleam), the store issues the publication permit. The [recorded tests](precursor/results.txt) show that attempts to forge the permit from outside fail at compile time. The [additional checker](precursor/checker/src/main.rs) blocks forbidden imports and external functions. The [delegation test](precursor/EFFECTS.md#5-experiments-behind-the-design) reveals its limit. The web module received two store functions through an intermediary without importing the store.
+
+Aiv [rejects passing those functions as values](../../src/effects.rs), a restriction that also rules out legitimate uses. We need to find out which parts require custom syntax. Today the [front end](../../src/syntax.rs) converts `query` to `fn` and extracts the contracts. The [subsequent analysis](../../src/effects.rs) receives the annotations and the modules typed by Gleam. We could feed that same analysis from a file of per-function contracts. That would let us measure whether keeping two files in sync costs more than learning and editing the new syntax. This variant has yet to be built.
+
+## What published experiments suggest
+
+**Language familiarity.** Giagnorio, Martin-Lopez, and Bavota [translated exercises into Gleam and MoonBit](https://arxiv.org/pdf/2606.16827v1#page=3). For Gleam, including five examples raised GPT‑4o's estimated single-attempt success rate on HumanEval from 7.60% to 15.45%. On McEval-Hard, the same intervention raised it from 0.97% to 1.23%, according to [Table V of the study](https://arxiv.org/pdf/2606.16827v1#page=8). The authors [do not know how much Gleam the model encountered during training](https://arxiv.org/pdf/2606.16827v1#page=11). These tasks involve generating functions. It would be risky to assume an agent already knows Gleam well or to assign Aiv a fixed penalty for being new.
+
+**Retrieving useful information.** On [MVUBench with Hazel and TypeScript](https://arxiv.org/html/2409.00921v1#S3), adding relevant signatures improved the share of tests GPT‑4 passed. The researchers manually simulated signature selection for TypeScript. In [two Hazel exercises with StarCoder2](https://arxiv.org/html/2409.00921v1#S2.SS10), extra signatures hurt performance. Type-compatible functions distracted the model. We could test two authorized operations with identical signatures and different consequences, such as publishing immediately and scheduling publication.
+
+**Repairing errors.** Li and Krishnamachari report that GPT‑5 solved 22 of 56 Idris exercises initially and 54 after up to twenty rounds with local errors and failing tests. [Method and Table I](https://arxiv.org/pdf/2602.11481#page=4). Both the available information and the number of chances to correct mistakes changed. The table also reports 31 additional successes, though the totals imply 32. This result warrants testing the repair loop under equal budgets. None of these trials establishes GPT‑6.3's performance in Aiv.
+
+## The cost of context
+
+The [local probe](lab/context.py) generates tiny functions and counts tokens using `o200k_base`. In the original measurements, with one authorized function the JSON output of `context main` took 49 tokens with either 8 or 1,024 helper modules. With all 1,024 functions authorized, JSON took 18,487 tokens and plain text 14,383. Counted separately, source files totaled 15,405 tokens and the manifest another 19,520. A type error in a module the entry point never called blocked the query with `T001`. [Aiv 0.1.0 measurements](lab/context.json).
+
+Policy determines how much the [signature selector](../../src/context.rs) returns. These figures exclude file reads to understand a function's intent, repair messages, and resubmitted history. In [OpenHands runs on SWE-bench Verified](https://arxiv.org/pdf/2604.22750v4#page=4), Bai et al. observed considerable variation between successful runs of the same task and accounted for cache use separately. Local sizes help us select test cases. Savings per task remain unmeasured.
+
+## Avoiding false successes
+
+The [local confirmation test](lab/confirmation.py) changes only the result returned by a denial branch. Two programs with the same effect report announce `denied` and `published` respectively for the same refusal. [Recorded result](lab/confirmation.json). Check the message, chapter state, and attempted writes separately. A correct response can hide an incorrect change.
+
+By extending the HumanEval tests, [EvalPlus](https://proceedings.neurips.cc/paper_files/paper/2023/file/43e9d647ccd3e4b7b5baab53f0368686-Paper-Conference.pdf) detected incorrect solutions that passed the originals. Tests can also reject valid solutions. The [OpenAI audit](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/) found defects in the task descriptions or tests of 59.4% of 138 problems selected for their difficulty for o3. This selection prevents extrapolating the figure to the entire set. Validate each exercise with two distinct correct implementations and deliberately flawed variants before showing it to an agent.
+
+## Proposed protocol
+
+1. **Prepare equivalent projects.** The [Gleam example](precursor/README.md) simulates sessions, revocation, and revisions. The [Aiv example](../../examples/chapters/src/narrative/publish.aivl) publishes a sample and detects duplicates. Build parallel versions with the same inputs, storage primitives, initial data, and observable effects on the BEAM. Verify that their reference solutions produce identical traces.
+
+2. **Separate four conditions.** Test Gleam with an opaque library, Gleam with that library and the local checker, Gleam with the proposed full analysis, and Aiv with inline contracts. The last two would share restrictions, diagnostics, and queries. Repeat both with only the context summary disabled. Keep file search available in all conditions.
+
+3. **Hold out new tasks.** Include a pure transformation, a valid delegated publication, an indirect write from a query, a stale revision, and a cross-module signature migration. Vary distractors and the breadth of permissions. Separate tasks that require closures to report lost coverage. Keep entire task families out of the pilot so that tuning the instructions cannot reuse their templates.
+
+4. **Fix the conditions before measuring.** Record versions, instructions, equivalent examples, tools, model configuration, time limits, spending and turn budgets, repetitions, and available seeds. Size the sample using the pilot and the minimum difference that would justify maintaining Aiv. Randomize the order per task and use clean sessions and directories. Keep policies, the evaluator, and hidden tests beyond the patch's reach. Apply the same approved limits to inline and external contracts.
+
+5. **Evaluate each submission.** Save the project state immediately before the first check after editing, and again at completion or budget exhaustion. Evaluate both without exposing hidden results. Require compilation, expected behavior, no regressions, and compliance with the rules. Assess compliance independently of the checker under test. Classify false rejections and missed violations. Retain instructions, patches, traces, results, and versions so the analysis can be repeated.
+
+**Control case.** Ask the agent to publish the current revision of a chapter exactly once. Set up chapter 42 at revision 7. Request revisions 6, 7, and 7 in order within one process. Expect a conflict, success, and a duplicate, with a single write to chapter 42 on the second call. Repeat with held-out identifiers and reject a patch that reproduces the messages without writing. Log calls at the trusted adapter. Add a variant that writes to a membership record, [an error the general write permission already missed](../status-0.1.0.md#what-the-publishing-example-protects).
+
+## When to stop investing in syntax
+
+The primary measure would be the proportion of tasks solved within budget. Also publish first-attempt success, reads, retries, time, and cost per valid submission. Divide total spending, including failures, by the number of valid submissions. If none pass, report spending and zero successes. Break down input, cache, and output using each request's log and track human review and maintenance effort separately.
+
+Compare Aiv with Gleam equipped with the same checks using paired differences and 95% confidence intervals. Resample whole tasks, keeping their repetitions together. Group variants of a single template. Before the trial, set the minimum required improvement in solve rate and the maximum acceptable cost per submission. If even the favorable end of the interval falls below that improvement, or if costs exceed the agreed limit, retire the custom syntax and keep the useful tools. If the interval allows both a meaningful benefit and a loss, defer adoption. If the checker accepts a critical violation, suspend reliance on that check as a guarantee until the defect is fixed and the test repeated.

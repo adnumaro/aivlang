@@ -1,0 +1,4 @@
+/target/
+/bin/aivk
+**/build/
+.DS_Store

@@ -1,0 +1,9 @@
+import aiv/console
+
+pub command main() -> Nil ! {Print} {
+  console.println(greeting("Aiv"))
+}
+
+pure greeting(name: String) -> String {
+  "Hello, " <> name <> "!"
+}

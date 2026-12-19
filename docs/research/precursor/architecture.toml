@@ -1,0 +1,10 @@
+# Closed list of modules and their direct imports.
+# storyarn wires together the simulation and runs its tests.
+[imports]
+storyarn = ["web", "ids", "projects/access", "narrative/chapter", "narrative/store"]
+web = ["ids", "narrative/publish"]
+"narrative/publish" = ["ids", "narrative/store"]
+"narrative/store" = ["ids", "narrative/chapter", "projects/access"]
+"narrative/chapter" = ["ids"]
+"projects/access" = ["ids"]
+ids = []

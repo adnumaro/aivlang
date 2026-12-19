@@ -1,0 +1,13 @@
+gleam 1.19.2
+Valid architecture · 7 modules
+OK · Publication and 9 additional checks on BEAM
+OK · New module · Accepted by Gleam · A001 bypass · Undeclared module
+OK · Store access from web · Accepted by Gleam · A002 src/web.gleam:1 · web → narrative/store is forbidden. Allowed imports: ids, narrative/publish
+OK · Project access from the domain · Accepted by Gleam · A002 src/narrative/chapter.gleam:1 · narrative/chapter → projects/access is forbidden. Allowed imports: ids
+OK · Native function in web · Accepted by Gleam · A003 src/web.gleam:2 · @external outside the trusted boundary
+OK · Extra Erlang file · Accepted by Gleam · A004 src/helper.erl · Only .gleam source files are allowed in src
+OK · Project ID used as chapter ID · error: Type mismatch
+OK · Publish a draft · error: Type mismatch
+OK · Forge a permit · error: Use of private value
+OK · Omit a failure case · error: Inexhaustive patterns
+OK · Incorrectly accepting v6 compiles and fails the runtime test

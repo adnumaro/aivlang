@@ -1,0 +1,9 @@
+<section class="lab js trace" aria-label="Incident reconstruction">
+<div class="cap">Simulated example · Request S4</div>
+<label for="moment">What was knowable at that point?</label>
+<div class="tick"><button type="button" aria-label="Previous step" id="stepBack">←</button><input id="moment" type="range" min="0" max="6" step="1" value="3"><button type="button" aria-label="Next step" id="stepNext">→</button></div>
+<div class="caption"><span>0 ms</span><output id="time" for="moment"></output><span>900 ms</span></div>
+<label class="audit" for="withLedger"><input type="checkbox" id="withLedger" checked> Include evidence from storage and the queue</label>
+<div id="incident" aria-live="polite"></div>
+<div class="small">The slider follows the milestones in the table. Removing access to evidence changes what can be verified, even when the facts stay the same. The client response and the independent check appear separately.</div>
+</section>

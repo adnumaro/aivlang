@@ -1,0 +1,406 @@
+//! First-order effect checking on Gleam's typed syntax tree.
+//! Grants authorize local use of primitives. A function's effects
+//! also include the effects of the operations it calls.
+use crate::{Diagnostic, Policy};
+use gleam_core::{
+    ast::{
+        AssignmentKind, Constant, TypedAssert, TypedAssignment, TypedConstant, TypedExpr,
+        TypedModule,
+        visit::{self, Visit},
+    },
+    type_::{ModuleValueConstructor, ValueConstructorVariant},
+};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+type Effects = BTreeSet<String>;
+type Summary = BTreeMap<String, Effects>;
+
+pub(crate) fn primitive(name: &str) -> Option<&'static str> {
+    match name {
+        "aiv/console.println" => Some("Print"),
+        "aiv/clock.now" => Some("Clock"),
+        "aiv/store.get" => Some("Read"),
+        "aiv/store.put" => Some("Write"),
+        _ => None,
+    }
+}
+
+// Gleam's resolved identity survives aliasing and shadowing.
+fn function_name(expr: &TypedExpr) -> Option<String> {
+    let (module, name) = match expr {
+        TypedExpr::Var { constructor, .. } => match &constructor.variant {
+            ValueConstructorVariant::ModuleFn { module, name, .. } => (module, name),
+            _ => return None,
+        },
+        TypedExpr::ModuleSelect {
+            constructor: ModuleValueConstructor::Fn { module, name, .. },
+            ..
+        } => (module, name),
+        _ => return None,
+    };
+    Some(format!("{module}.{name}"))
+}
+
+fn is_constructor(expr: &TypedExpr) -> bool {
+    match expr {
+        TypedExpr::Var { constructor, .. } => constructor.variant.is_record(),
+        TypedExpr::ModuleSelect {
+            constructor: ModuleValueConstructor::Record { .. },
+            ..
+        } => true,
+        _ => false,
+    }
+}
+
+#[derive(Default)]
+struct Body {
+    // (effect, primitive, position) or (callee, position)
+    direct: Vec<(&'static str, String, u32)>,
+    calls: Vec<(String, u32)>,
+    unsupported: Option<(u32, String)>,
+}
+
+impl Body {
+    fn reject(&mut self, offset: u32, message: impl Into<String>) {
+        self.unsupported
+            .get_or_insert_with(|| (offset, message.into()));
+    }
+}
+
+impl<'ast> Visit<'ast> for Body {
+    fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+        let at = expr.location().start;
+        match expr {
+            TypedExpr::Call { fun, arguments, .. } => {
+                if let Some(name) = function_name(fun) {
+                    if let Some(effect) = primitive(&name) {
+                        self.direct.push((effect, name, at));
+                    } else {
+                        self.calls.push((name, at));
+                    }
+                } else if !is_constructor(fun) {
+                    self.reject(
+                        at,
+                        "Indirect call without an effect contract. Call the function directly.",
+                    );
+                }
+                // Gleam has resolved the callee. Check the arguments,
+                // including functions passed as values.
+                for arg in arguments {
+                    self.visit_typed_expr(&arg.value);
+                }
+                return;
+            }
+            TypedExpr::Fn { .. } => self.reject(
+                at,
+                "Closures and callbacks require an effect contract. Use a direct call.",
+            ),
+            TypedExpr::Var { .. } | TypedExpr::ModuleSelect { .. } => {
+                if let Some(name) = function_name(expr) {
+                    self.reject(
+                        at,
+                        format!("Cannot pass {name} as a value. Call the operation directly."),
+                    );
+                }
+            }
+            TypedExpr::Echo { .. } => self.direct.push(("Print", "echo".into(), at)),
+            TypedExpr::Panic { .. } => self.direct.push(("Abort", "panic".into(), at)),
+            TypedExpr::Todo { .. } => self.direct.push(("Abort", "todo".into(), at)),
+            TypedExpr::PositionalAccess { record, .. } => self.visit_typed_expr(record),
+            TypedExpr::Invalid { .. } => {
+                self.reject(at, "Cannot verify the effects of this expression.")
+            }
+            _ => {}
+        }
+        visit::visit_typed_expr(self, expr);
+    }
+
+    fn visit_typed_assert(&mut self, assert: &'ast TypedAssert) {
+        self.direct
+            .push(("Abort", "assert".into(), assert.location.start));
+        visit::visit_typed_assert(self, assert);
+    }
+
+    fn visit_typed_assignment(&mut self, assignment: &'ast TypedAssignment) {
+        if let AssignmentKind::Assert {
+            location, message, ..
+        } = &assignment.kind
+        {
+            self.direct
+                .push(("Abort", "let assert".into(), location.start));
+            // Gleam's visitor skips the optional message on let assert.
+            if let Some(message) = message {
+                self.visit_typed_expr(message);
+            }
+        }
+        visit::visit_typed_assignment(self, assignment);
+    }
+
+    fn visit_typed_constant(&mut self, constant: &'ast TypedConstant) {
+        match constant {
+            Constant::Var {
+                constructor: Some(value),
+                ..
+            } if value.variant.is_module_fn() => {
+                self.reject(
+                    constant.location().start,
+                    "Cannot store a function in a constant.",
+                );
+            }
+            Constant::Todo { .. } | Constant::Invalid { .. } => {
+                self.reject(
+                    constant.location().start,
+                    "A constant must be pure and defined.",
+                );
+            }
+            _ => visit::visit_typed_constant(self, constant),
+        }
+    }
+}
+
+struct Function<'a> {
+    module: &'a str,
+    public: bool,
+    body: Body,
+}
+
+pub fn analyze(
+    modules: &BTreeMap<String, TypedModule>,
+    policies: &BTreeMap<String, Policy>,
+    annotations: &Summary,
+) -> Result<Summary, Diagnostic> {
+    let mut functions = BTreeMap::new();
+    for (module, ast) in modules {
+        let policy = policies.get(module).ok_or_else(|| {
+            Diagnostic::at("A001", module, 0, "The module has no architecture policy.")
+        })?;
+        let mut missing = policy.exports.clone();
+        let mut constants = Body::default();
+        for constant in &ast.definitions.constants {
+            constants.visit_typed_module_constant(constant);
+        }
+        if let Some((at, why)) = constants.unsupported {
+            return Err(Diagnostic::at("E203", module, at, why));
+        }
+        for fun in &ast.definitions.functions {
+            let Some((span, name)) = &fun.name else {
+                return Err(Diagnostic::at(
+                    "E203",
+                    module,
+                    fun.location.start,
+                    "Missing function name.",
+                ));
+            };
+            let key = format!("{module}.{name}");
+            let public = fun.publicity.is_importable();
+            if public && !missing.remove(name.as_str()) {
+                return Err(Diagnostic::at(
+                    "A006",
+                    module,
+                    span.start,
+                    format!("{key} is missing from the list of allowed public operations."),
+                ));
+            }
+            if public && !annotations.contains_key(&key) {
+                return Err(Diagnostic::at(
+                    "E202",
+                    module,
+                    span.start,
+                    format!("Missing effect contract for {key}. Use ! {{}} for a pure function."),
+                ));
+            }
+            if let Some(arg) = fun
+                .arguments
+                .iter()
+                .find(|arg| arg.type_.fn_types().is_some())
+            {
+                return Err(Diagnostic::at(
+                    "E203",
+                    module,
+                    arg.location.start,
+                    format!(
+                        "{key} accepts a function without an effect contract. Use a direct call."
+                    ),
+                ));
+            }
+            let mut body = Body::default();
+            body.visit_typed_function(fun);
+            if let Some((at, why)) = body.unsupported {
+                return Err(Diagnostic::at("E203", module, at, why));
+            }
+            if let Some(allowed) = &policy.calls {
+                for (callee, at) in &body.calls {
+                    if callee.split_once('.').is_some_and(|(m, _)| m != module)
+                        && !allowed.contains(callee)
+                    {
+                        return Err(Diagnostic::at(
+                            "A010",
+                            module,
+                            *at,
+                            format!("{key} cannot call {callee}. Allowed operations: {allowed:?}"),
+                        ));
+                    }
+                }
+            }
+            for (effect, origin, at) in &body.direct {
+                if !policy.grants.contains(*effect) {
+                    return Err(Diagnostic::at(
+                        "E301",
+                        module,
+                        *at,
+                        format!("{module} needs the {effect} capability to use {origin} in {key}."),
+                    ));
+                }
+            }
+            functions.insert(
+                key,
+                Function {
+                    module,
+                    public,
+                    body,
+                },
+            );
+        }
+        if let Some(name) = missing.first() {
+            return Err(Diagnostic::at(
+                "A006",
+                module,
+                0,
+                format!("Declared operation {module}.{name} is missing or private."),
+            ));
+        }
+    }
+    infer(&functions, annotations)
+}
+
+// Each effect travels along each reverse edge at most once, even in a cycle.
+// One predecessor per function and effect lets us reconstruct the error path.
+fn infer(
+    functions: &BTreeMap<String, Function<'_>>,
+    annotations: &Summary,
+) -> Result<Summary, Diagnostic> {
+    let mut callers = BTreeMap::<&str, Vec<(&str, u32)>>::new();
+    let mut work = VecDeque::new();
+    let mut contracts = VecDeque::new();
+    let mut effects = Summary::new();
+    for (name, fun) in functions {
+        effects.insert(name.clone(), Effects::new());
+        for (callee, at) in &fun.body.calls {
+            if !functions.contains_key(callee) {
+                return Err(Diagnostic::at(
+                    "E204",
+                    fun.module,
+                    *at,
+                    format!("The effects of {callee} are unknown."),
+                ));
+            }
+            callers.entry(callee).or_default().push((name, *at));
+        }
+        for (effect, origin, at) in &fun.body.direct {
+            work.push_back((name.as_str(), *effect, origin.as_str(), *at));
+        }
+        if fun.public {
+            for effect in &annotations[name] {
+                contracts.push_back((name.as_str(), effect.as_str(), "public contract", 0));
+            }
+        }
+    }
+    let mut causes = BTreeMap::new();
+    // Process primitives first so a diagnostic can point to the source.
+    // Then propagate public contracts even when a body uses fewer effects.
+    for mut work in [work, contracts] {
+        while let Some((name, effect, source, at)) = work.pop_front() {
+            let known = effects
+                .get_mut(name)
+                .expect("function registered before effect propagation");
+            if !known.insert(effect.to_string()) {
+                continue;
+            }
+            if annotations
+                .get(name)
+                .is_some_and(|budget| !budget.contains(effect))
+            {
+                let mut path = vec![name, source];
+                let mut cursor = source;
+                while let Some(&next) = causes.get(&(cursor, effect)) {
+                    path.push(next);
+                    cursor = next;
+                }
+                return Err(Diagnostic::at(
+                    "E201",
+                    functions[name].module,
+                    at,
+                    format!(
+                        "{effect} exceeds the contract of {name} ({}).",
+                        path.join(" → ")
+                    ),
+                ));
+            }
+            causes.insert((name, effect), source);
+            if let Some(sites) = callers.get(name) {
+                for &(caller, site) in sites {
+                    work.push_back((caller, effect, name, site));
+                }
+            }
+        }
+    }
+    Ok(effects)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backend;
+
+    fn check(source: &str, grants: &[&str], budget: &[&str]) -> Result<Summary, Diagnostic> {
+        let name = "app".to_owned();
+        let parsed = BTreeMap::from([(name.clone(), backend::parse(&name, source)?)]);
+        let sources = BTreeMap::from([(name.clone(), source.to_owned())]);
+        let modules = backend::infer(std::slice::from_ref(&name), parsed, &sources)?;
+        let policy = Policy {
+            exports: Effects::from(["main".to_owned()]),
+            grants: grants.iter().map(|s| s.to_string()).collect(),
+            ..Policy::default()
+        };
+        let annotations = Summary::from([(
+            "app.main".to_owned(),
+            budget.iter().map(|s| s.to_string()).collect(),
+        )]);
+        analyze(&modules, &BTreeMap::from([(name, policy)]), &annotations)
+    }
+
+    #[test]
+    fn assert_message_can_also_perform_effects() {
+        let source = r#"pub fn main() {
+            let assert Ok(n) = Ok(42) as echo "error"
+            n
+        }"#;
+        let error = check(source, &["Abort"], &["Abort", "Print"]).unwrap_err();
+        assert_eq!(error.code, "E301", "{error:?}");
+        assert_eq!(error.offset as usize, source.find("echo").unwrap());
+        check(source, &["Abort", "Print"], &["Abort", "Print"]).unwrap();
+    }
+
+    #[test]
+    fn indirect_calls_and_function_constants_fail_closed() {
+        for src in [
+            "pub fn main(f: fn() -> Int) { f() }",
+            "pub fn main() { fn() { 1 } }",
+            "fn hidden() { 1 } const f = #(hidden, 2) pub fn main() { f }",
+        ] {
+            let error = check(src, &[], &[]).unwrap_err();
+            assert_eq!(error.code, "E203", "{error:?}");
+        }
+    }
+
+    #[test]
+    fn constructors_and_record_updates_do_not_need_grants() {
+        let source = r#"
+          pub type Item { Item(id: Int) }
+          pub fn main() {
+            let item = Item(1)
+            Ok(Item(..item, id: 2))
+          }"#;
+        check(source, &[], &[]).unwrap();
+    }
+}

@@ -1,0 +1,13 @@
+[package]
+name = "architecture-checker"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gleam-core = { git = "https://github.com/gleam-lang/gleam.git", rev = "ed41eace2dd89054eb2d744c33925261d1eff32e" }
+serde = { version = "1", features = ["derive"] }
+toml = "1.1"
+
+[profile.dev]
+debug = 0

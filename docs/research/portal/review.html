@@ -1,0 +1,39 @@
+<section class="review js" id="review" aria-labelledby="review-title">
+  <div class="review-kicker">Design review · Local assessment</div>
+  <h3 id="review-title">Where does a feature belong?</h3>
+  <div class="review-grid">
+    <label>Start with
+      <select id="review-example">
+        <option value="new">A new proposal</option>
+        <option value="effects">A query that writes · E201</option>
+        <option value="folders">Mandatory folders</option>
+      </select>
+    </label>
+    <label>Feature
+      <input id="review-name" type="text" placeholder="e.g. Publication receipts" autocomplete="off">
+    </label>
+  </div>
+  <div id="review-steps" role="group" aria-label="Go to question"></div>
+  <div class="review-panel">
+    <label id="review-question" for="review-answer"></label>
+    <p id="review-hint"></p>
+    <select id="review-answer" aria-describedby="review-hint"></select>
+    <label for="review-note">Evidence or outstanding test</label>
+    <textarea id="review-note" rows="2" placeholder="Describe a case, measurement or remaining work."></textarea>
+    <div class="review-controls">
+      <button type="button" id="review-back">← Previous</button>
+      <span id="review-progress"></span>
+      <button type="button" id="review-next">Next →</button>
+    </div>
+  </div>
+  <div class="review-conclusion" aria-live="polite" aria-atomic="true">
+    <strong id="review-outcome"></strong>
+    <p id="review-reason"></p>
+  </div>
+  <div class="review-export">
+    <button type="button" id="review-copy">Copy review</button>
+    <span id="review-message" role="status"></span>
+  </div>
+  <textarea id="review-text" aria-label="Plain text review for copying" rows="6" readonly hidden></textarea>
+  <small>Guidance depends on your answers. It does not validate evidence or approve changes. Reloading the page clears your drafts.</small>
+</section>

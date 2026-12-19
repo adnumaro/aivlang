@@ -1,0 +1,6 @@
+entry = "main"
+
+[modules.main]
+imports = ["aiv/store"]
+exports = ["main"]
+grants = ["Write"]

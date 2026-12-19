@@ -1,0 +1,126 @@
+[
+  {
+    "name": "Confirmation, conflict or uncertain outcome",
+    "actions_permitted": true,
+    "result": "accepted",
+    "detail": 9
+  },
+  {
+    "name": "Immediate success without a receipt",
+    "actions_permitted": true,
+    "result": "obligation",
+    "detail": [
+      "0 branch [idle]",
+      "6 ok [idle]"
+    ]
+  },
+  {
+    "name": "Conflict treated as success",
+    "actions_permitted": true,
+    "result": "obligation",
+    "detail": [
+      "0 branch [idle]",
+      "2 prepare [idle]",
+      "4 conflict [proposal]",
+      "6 ok [rejected]"
+    ]
+  },
+  {
+    "name": "Lost reply treated as denial",
+    "actions_permitted": true,
+    "result": "obligation",
+    "detail": [
+      "0 branch [idle]",
+      "2 prepare [idle]",
+      "5 uncertain [proposal]",
+      "1 deny [no_reply]"
+    ]
+  },
+  {
+    "name": "Receipt for another revision",
+    "actions_permitted": true,
+    "result": "identity",
+    "detail": [
+      "0 branch [idle]",
+      "2 prepare [idle]",
+      "3 confirmed [proposal]"
+    ]
+  },
+  {
+    "name": "Receipt for another request",
+    "actions_permitted": true,
+    "result": "identity",
+    "detail": [
+      "0 branch [idle]",
+      "2 prepare [idle]",
+      "3 confirmed [proposal]"
+    ]
+  },
+  {
+    "name": "Missing authorization",
+    "actions_permitted": false,
+    "result": "permission",
+    "detail": [
+      "0 branch [idle]",
+      "2 prepare [idle]"
+    ]
+  },
+  {
+    "name": "Adapter cannot store the event",
+    "actions_permitted": true,
+    "result": "support",
+    "detail": [
+      "change+event"
+    ]
+  },
+  {
+    "name": "Cancellation with release",
+    "actions_permitted": true,
+    "result": "accepted",
+    "detail": 5
+  },
+  {
+    "name": "Cancellation leaks the image",
+    "actions_permitted": true,
+    "result": "obligation",
+    "detail": [
+      "0 acquire [empty]",
+      "4 exit [borrowed]"
+    ]
+  },
+  {
+    "name": "Release while still mapped",
+    "actions_permitted": true,
+    "result": "order",
+    "detail": [
+      "0 acquire [empty]",
+      "1 map [borrowed]",
+      "3 release [mapped]"
+    ]
+  },
+  {
+    "name": "Double release",
+    "actions_permitted": true,
+    "result": "order",
+    "detail": [
+      "0 acquire [empty]",
+      "3 release [borrowed]",
+      "3 release [released]"
+    ]
+  },
+  {
+    "name": "Image from another generation",
+    "actions_permitted": true,
+    "result": "identity",
+    "detail": [
+      "0 acquire [empty]",
+      "1 map [borrowed]"
+    ]
+  },
+  {
+    "name": "Infinite loop with an outstanding loan",
+    "actions_permitted": true,
+    "result": "accepted",
+    "detail": 4
+  }
+]
