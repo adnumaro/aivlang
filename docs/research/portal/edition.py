@@ -17,6 +17,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PROJECT = ROOT.parents[1]
 GLEAM = ROOT / "precursor"
+VENDOR = PROJECT / "vendor/gleam"
+BENCH = PROJECT / "bench"
 TRACK = ROOT / "tracking.json"
 LOG = ROOT / "releases.json"
 DEST = ROOT / "Aiv.html"
@@ -53,6 +55,16 @@ def language_files():
             yield p
     for folder, suffixes in LANGUAGE.items():
         yield from safe_files(PROJECT / folder, suffixes)
+    # compiler-core/src/build is real compiler source. Keep byte-exact upstream
+    # snapshots, licences, test archives and fonts alongside the Rust modules.
+    for p in sorted(VENDOR.rglob("*")):
+        if "target" in p.relative_to(VENDOR).parts or p.name == ".DS_Store":
+            continue
+        if p.is_file() and (p.suffix in {
+            ".rs", ".toml", ".md", ".snap", ".txt", ".woff2", ".html",
+            ".js", ".css", ".mjs", ".mts", ".proto", ".erl", ".tar", ".gz",
+        } or p.name in {".gitignore", "LICENCE", "package_exfmt", "versions", "public_key"}):
+            yield p
 
 
 def assets():
@@ -60,6 +72,8 @@ def assets():
     yield PROJECT / "AGENTS.md"
     yield PROJECT / ".gitignore"
     yield PROJECT / "README.md"
+    yield from safe_files(BENCH, {".py", ".md", ".txt", ".json", ".go", ".rs", ".cpp",
+                                 ".ex", ".gleam", ".aivl", ".escript", ".toml", ".erl", ".csv"})
     yield from safe_files(PROJECT / "docs", {".md", ".py", ".js", ".css", ".toml", ".escript", ".csv", ".json", ".png"})
     yield from safe_files(ROOT / "lab/pilot", {".aivl", ".gleam"})
     yield from safe_files(HERE, {".html"})
@@ -133,7 +147,8 @@ class Edition:
         self.digest = fingerprint(json.dumps(self.manifest, sort_keys=True).encode())
         self.chapters = {key(p): fingerprint(b) for p,b in self.files.items()
                          if p.suffix == ".md" and p != PROJECT / "AGENTS.md"
-                         and not p.is_relative_to(ROOT / "lab") and p.is_relative_to(PROJECT)}
+                         and not p.is_relative_to(ROOT / "lab") and not p.is_relative_to(VENDOR)
+                         and not p.is_relative_to(BENCH) and p.is_relative_to(PROJECT)}
         self.drift = delta(self.log.get("files", {}), self.manifest)
         self.warnings = []
         if self.track["version"] != self.version:

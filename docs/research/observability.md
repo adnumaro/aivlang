@@ -2,7 +2,7 @@
 
 > “Revision 7 was published once. The first response did not arrive in time. On retry we recovered the confirmation. The notification entered the queue. We still don't know how many followers received it.”
 
-A product engineer should be able to get this explanation without reading code. Each claim should expose its source and limits. **This is a simulation of a proposed capability.** [Aiv 0.1.0](../status-0.1.0.md) already explains call paths at compile time. Its [current store](../../runtime/aiv_rt.erl) lives inside one process. Persistence, instrumentation and incident queries as described here remain future work.
+A product engineer should be able to get this explanation without reading code. Each claim should expose its source and limits. **This is a simulation of a proposed capability.** [Aiv 0.1.0](../status-0.1.0.md) already explains call paths at compile time. In 0.2.0-dev.3 the [conditional store](../../runtime/aiv_rt.erl) shares an owner between callers. Run `AIV_TRACE=1 ./bin/aivk run examples/intent` to see operation, outcome and write evidence on standard error. Draft values are excluded. The [concurrency trial](benchmarks.md) measured the separate in-memory listener. Traces come from the same trusted runtime and can be lost. They cannot establish persistence, approval or delivery.
 
 ## 1. What product engineering should see
 

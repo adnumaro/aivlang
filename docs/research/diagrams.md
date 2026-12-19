@@ -1,6 +1,6 @@
 # Aiv architecture
 
-**The first two diagrams describe Aiv 0.2.0-dev.2. The remaining three are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry in one BEAM process. The later diagrams explore independent acceptance, durable recovery and incident investigation.
+**The first two diagrams describe Aiv 0.2.0-dev.3. The remaining three are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation.
 
 ## 1. From source files to an executable
 
@@ -9,10 +9,10 @@ The Rust compiler checks the project before emitting Erlang. The sources define 
 {{diagram1}}
 
 - Importing `aiv/once/chapters` in the manifest selects a [built-in library](../../runtime/once.gleam). The [compiler](../../src/once.rs) requires an explicit `calls` list for each importer (`A010`) and rejects mixing this library with a raw store or grant for `chapters` (`A008`).
-- `src/backend.rs` delegates type analysis to Gleam. Each generated library owns its opaque `Request` and `Receipt` types.
+- The [local Gleam sources](../../vendor/gleam/README.aiv.md) provide the parser, type checker and Erlang generator. Each generated library owns its opaque `Request` and `Receipt` types.
 - `src/effects.rs` checks allowed operations and direct grants. It propagates the library’s declared effects through callers. The [runtime](../../runtime/aiv_rt.erl) checks actual revisions and request IDs during execution.
 
-**What becomes available.** `check`, `context` and `inspect` all require the complete check to succeed. An error in an unrelated module can still block context. `src/runtime.rs` packages the program only when asked to build or run it. `build` keeps the artifact without starting the application. `run` compiles it in a temporary directory and runs it. See the [version inventory](status.md) and [Aiv Kit reference](../../README.md).
+**What becomes available.** `context` and `inspect` need a valid project. An unrelated error can still block them. For a supported arithmetic grouping error, `suggest` rechecks the project with candidate edits in memory. It returns JSON edits only if the whole project passes. Only `build` and `run` package an executable. See the [command reference](language.md) for examples.
 
 ## 2. What each module may do
 
@@ -22,11 +22,13 @@ In [the intent example](../../examples/intent/aiv.toml), two modules call differ
 
 **Who chooses the target?** The [entry point](../../examples/intent/src/main.aivl) stages “The Threshold” at revision 7 and issues request `publish-1` for chapter 42. The [service](../../examples/intent/src/narrative/publish.aivl) can call only `chapters.commit(request)`. It receives no separate key or title to substitute.
 
-**What happens on retry?** The first commit checks the staged revision and records the publication and receipt in one dictionary write. The same request retrieves the original result, even after a later edit. Reusing its ID for a different key or revision returns `Conflict`. A fresh ID for the same published revision returns `Duplicate` while that revision is current. The entry point compares both receipts and calls `confirm` to check the second against the original request and recorded result.
+**What happens on retry?** The first commit checks the current revision and records the publication and receipt together. The same request retrieves the original result even after a later edit. Reusing its ID for a different target returns `Conflict`. A fresh ID for an already published current revision returns `Duplicate`. The entry point compares both receipts and calls `confirm` to check the second against the request and ledger.
 
-**Where the guarantee ends.** The example trusts the entry point, manifest and library. A mistake in the original request can still select chapter 43. The demo checks neither editorial approval nor the caller’s identity. All records disappear when the BEAM process exits.
+**Who coordinates concurrent calls?** In 0.2.0-dev.2 each caller had a private ledger. In this version a single `gen_server` orders ledger operations across all callers on the node. It needs OTP 28.4 or newer. The [concurrency test](../../tests/intent.rs) traces the owner’s dictionary writes and confirms that 16 simultaneous requests with distinct IDs for one revision produce one publication.
 
-Run `./bin/aivk inspect examples/intent --json` to compare grants and effects. In `./bin/aivk context narrative/publish examples/intent --json`, the sole available operation is `aiv/once/chapters.commit`. The [0.1.0 pilot](evaluation.md) predates this library.
+**Where the guarantee ends.** The example trusts the issuer, manifest and library. The issuer could still choose chapter 43. The demo checks neither editorial approval nor caller identity. If the owner dies, later ledger calls exit with `aiv_once_unavailable` until the VM restarts. A new VM has no records from previous runs.
+
+**Check the diagram.** Run `./bin/aivk context narrative/publish examples/intent --types --json` to see the service’s only operation, the six failure variants and the two opaque types. Run `AIV_TRACE=1 ./bin/aivk run examples/intent` to see the applied and replayed commits on standard error. The [0.1.0 pilot](evaluation.md) predates this library.
 
 ## 3. From a sentence to autonomous delivery
 
@@ -40,7 +42,7 @@ A recoverable error permits another attempt within budget. An incompatible polic
 
 ## 4. What happens when the response is lost
 
-**Proposed protocol.** Request `r17` identifies a single intent. The first call commits publication and records the notification in one atomic operation. The client never receives the response. The second attempt recovers the outcome without publishing again.
+**Proposed durable protocol.** Request `r17` identifies a single intent. The first call commits publication and records a pending notification in one atomic operation. The client never receives the response. The second attempt recovers the outcome without publishing again. The current in-memory library has no notification queue or restart recovery.
 
 {{diagram4}}
 
@@ -50,7 +52,7 @@ The [acceptance trial](scenario.md) reproduces the sequence in memory. The [lab]
 
 ## 5. From an incident back to the requirement
 
-**Proposed observability.** A request may span several traces. An incident investigation would use the map for the deployed version and authorized correlation identifiers. Changing a rule would follow those same links in the opposite direction.
+**Proposed observability.** The current `AIV_TRACE=1` events report ledger outcomes without request IDs. Connecting one incident to a requirement would also take authorized correlation identifiers and a map for the deployed version. A request may span several traces.
 
 {{diagram5}}
 

@@ -5,6 +5,7 @@ mod once;
 mod project;
 mod resources;
 mod runtime;
+mod suggestions;
 mod syntax;
 
 use clap::{Parser, Subcommand};
@@ -34,6 +35,7 @@ pub struct Policy {
 }
 #[derive(Debug)]
 pub struct Diagnostic {
+    grouping: bool,
     code: String,
     module: String,
     offset: u32,
@@ -42,6 +44,7 @@ pub struct Diagnostic {
 impl Diagnostic {
     pub fn at(code: &str, module: &str, offset: u32, message: impl Into<String>) -> Self {
         Self {
+            grouping: false,
             code: code.into(),
             module: module.into(),
             offset,
@@ -98,6 +101,11 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Print checked JSON edits for single-line arithmetic and Boolean grouping errors. Never write files.
+    Suggest {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
     /// Create a project in a new directory.
     New { path: PathBuf },
     /// Check types, architecture, and effects without running the program.
@@ -119,6 +127,9 @@ enum Action {
         module: String,
         #[arg(default_value = ".")]
         path: PathBuf,
+        /// Include public types from this module and its direct imports.
+        #[arg(long)]
+        types: bool,
         #[arg(long)]
         json: bool,
     },
@@ -154,6 +165,10 @@ fn create(path: &Path) -> Result<(), Diagnostic> {
 fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), Diagnostic> {
     use Action::*;
     let root = match cmd {
+        Suggest { path } => {
+            *sources = project::load(path)?;
+            return suggestions::show(path, sources);
+        }
         New { path } => return create(path),
         Run { path }
         | Build { path }
@@ -165,8 +180,13 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
     let app = project::check(root, sources)?;
     let n = app.policies.len();
     match cmd {
-        New { .. } => unreachable!(),
-        Context { module, json, .. } => context::show(&app, module, *json)?,
+        New { .. } | Suggest { .. } => unreachable!(),
+        Context {
+            module,
+            types,
+            json,
+            ..
+        } => context::show(&app, module, *types, *json)?,
         Check { json: true, .. } => {
             println!("{}", json!({"ok":true,"entry":app.entry,"modules":n}))
         }
@@ -213,7 +233,8 @@ fn main() -> ExitCode {
             &sources,
             matches!(
                 args.cmd,
-                Action::Check { json: true, .. }
+                Action::Suggest { .. }
+                    | Action::Check { json: true, .. }
                     | Action::Inspect { json: true, .. }
                     | Action::Context { json: true, .. }
             ),

@@ -2,16 +2,21 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import re
 from collections import defaultdict
 from html import escape as esc
 
-from edition import GLEAM, HERE, PROJECT, ROOT, key
+from edition import BENCH, GLEAM, HERE, PROJECT, ROOT, VENDOR, key
 
 
 def group(p):
     rel = key(p)
+    if p.is_relative_to(VENDOR):
+        return "vendor"
+    if p.is_relative_to(BENCH):
+        return "bench"
     if p.is_relative_to(GLEAM):
         return "gleam"
     if p.is_relative_to(HERE):
@@ -34,12 +39,15 @@ GROUPS = {"project":"Project and change control", "src":"Rust compiler",
           "tests":"Compiler tests", "stdlib":"Library",
           "lab":"Experiments and raw data", "gleam":"Earlier Gleam prototype",
           "chapters":"Chapter sources", "portal":"Guide generator",
-          "screenshots":"Name search screenshots"}
+          "screenshots":"Name search screenshots", "bench":"Comparative trials",
+          "vendor":"Local Gleam compiler and fixtures"}
 
 
 def anchor(path):
     if path.is_dir():
         return 'group-'+group(path)
+    if path.is_relative_to(VENDOR):
+        return 'upstream-'+hashlib.sha256(key(path).encode()).hexdigest()[:20]
     return 'source-'+re.sub('[^a-zA-Z0-9_-]+', '-', key(path)).strip('-')
 
 
@@ -62,10 +70,17 @@ def archive(ed):
                 data = base64.b64encode(blob).decode()
                 content = f'<img alt="Historical search · {path}" src="data:image/png;base64,{data}" loading="lazy">'
             else:
-                text = esc(blob.decode("utf8"), quote=False)
-                content = ('<div class="snippet"><div class="codehead">Embedded copy'
+                try:
+                    text = blob.decode("utf8")
+                except UnicodeDecodeError:
+                    text = None
+                binary = text is None or "\r" in text or "\x00" in text
+                text = base64.b64encode(blob).decode() if binary else esc(text, quote=False)
+                encoding = ' data-encoding="base64"' if binary else ''
+                title = 'Original bytes · Base64' if binary else 'Embedded copy'
+                content = (f'<div class="snippet"><div class="codehead">{title}'
                            '<button class="copy js">Copy</button></div>'
-                           f'<pre tabindex="0"><code>{text}</code></pre></div>')
+                           f'<pre tabindex="0"><code{encoding}>{text}</code></pre></div>')
             chunks.append(f'<details id="{anchor(p)}" data-path="{path}"><summary>{path}</summary>{content}</details>')
         chunks.append("</section>")
     return '\n'.join(chunks)

@@ -43,7 +43,11 @@ fn diagnostic(code: &'static str, name: &str, error: Error) -> Diagnostic {
 pub fn parse(name: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
     let result = gleam_core::parse::parse_module(path(name), source, &WarningEmitter::null());
     let mut parsed = result.map_err(|error| {
-        diagnostic(
+        let grouping = matches!(
+            error.error,
+            gleam_core::parse::error::ParseErrorType::ExprLparStart
+        );
+        let mut report = diagnostic(
             "P001",
             name,
             Error::Parse {
@@ -51,7 +55,9 @@ pub fn parse(name: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
                 src: source.into(),
                 error: Box::new(error),
             },
-        )
+        );
+        report.grouping = grouping;
+        report
     })?;
     parsed.module.name = name.into();
     Ok(parsed.module)

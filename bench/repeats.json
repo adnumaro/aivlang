@@ -1,0 +1,326 @@
+{
+  "aiv": [
+    {
+      "fee": {
+        "tokens": 172,
+        "source": "ab89ed868ba58dfe25839edb923993da9536561c71d5d84043408946c05c0a0f",
+        "outcome": "compile",
+        "reason": "grouping"
+      },
+      "ledger": {
+        "tokens": 415,
+        "source": "7f3d3f6789c8a4e95b29e3e29eacd91907d1eb45cd38a97a751441895f4dea53",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 174,
+        "source": "cb81094fd6bdb3e3732e405203c38859e6da74efcdc9f789d5d46ac6675e51f1",
+        "outcome": "compile",
+        "reason": "grouping"
+      },
+      "ledger": {
+        "tokens": 408,
+        "source": "527788123e79fd3f7a89fd740fca303f3052cde2eac6266a950af07822f91d9d",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 172,
+        "source": "33eec0ed7d886538e1a2cc42176d0c1f730a64143745c98e1dac45cd733bfe4d",
+        "outcome": "compile",
+        "reason": "grouping"
+      },
+      "ledger": {
+        "tokens": 431,
+        "source": "0a8e82d5e98b84ed3968b72073d7ae2b0526e2d9156dffc84f86400fe2b22633",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    }
+  ],
+  "gleam": [
+    {
+      "fee": {
+        "tokens": 176,
+        "source": "ed04f2b6ed5bdd52d74d61150583dc96d72f0348aa7ae0c3d14a2489c9970c4c",
+        "outcome": "compile",
+        "reason": "grouping"
+      },
+      "ledger": {
+        "tokens": 430,
+        "source": "0b165bb7ed24470a0e828bbe84be42cf961405d655087b09a7d2eb6ead8b00d4",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 176,
+        "source": "ed04f2b6ed5bdd52d74d61150583dc96d72f0348aa7ae0c3d14a2489c9970c4c",
+        "outcome": "compile",
+        "reason": "grouping"
+      },
+      "ledger": {
+        "tokens": 429,
+        "source": "e5b5966b1e16277e2ca3123a6f78d37f8ff02cce7f5220382e55b38fff87f3e2",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 176,
+        "source": "5c0f754f83c4965ca6a1f8eb728c0002437433647229c388fb90e397c702e04f",
+        "outcome": "compile",
+        "reason": "grouping"
+      },
+      "ledger": {
+        "tokens": 430,
+        "source": "b84ff52478ed3c20dfb80206964c30bd09ae2e5062bbdc9bebd816459b74f1f9",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    }
+  ],
+  "elixir": [
+    {
+      "fee": {
+        "tokens": 120,
+        "source": "ba0c6d8ffc5221162272404b5075ba5adee991f444a3723595a039828df18fd4",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 483,
+        "source": "7062b26281976f6449f9d99c577184870da91265864e546ee8010f1ba07a3a9b",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 103,
+        "source": "f7a774fc7e9d102305306b67b029f1b9c6ad7d31d84f323e5985d6f219781923",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 337,
+        "source": "886b327dbd3947bb66e78f4fdfbc840a8f99414a365e451556ee8680fcacb599",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 103,
+        "source": "f7a774fc7e9d102305306b67b029f1b9c6ad7d31d84f323e5985d6f219781923",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 374,
+        "source": "cfee2c306f6d4b932b7c03075dd9c1a3466e3b7729e5a2f3fec7d1729ec55e01",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    }
+  ],
+  "rust": [
+    {
+      "fee": {
+        "tokens": 116,
+        "source": "4fe1134467e3096f591f69e8099f6f18458cf07396f1f2c9b663f3428a5e919d",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 370,
+        "source": "b130228b610455ea6cb469f1de59ff76c5da6c9566c65f2aca3f20fafec8c0bd",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 116,
+        "source": "4fe1134467e3096f591f69e8099f6f18458cf07396f1f2c9b663f3428a5e919d",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 370,
+        "source": "b130228b610455ea6cb469f1de59ff76c5da6c9566c65f2aca3f20fafec8c0bd",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 116,
+        "source": "4fe1134467e3096f591f69e8099f6f18458cf07396f1f2c9b663f3428a5e919d",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 370,
+        "source": "1ed948aeb2264880cd28cc30e7b4c0281fd03e79098f340728129b0bc0aa2daf",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    }
+  ],
+  "go": [
+    {
+      "fee": {
+        "tokens": 132,
+        "source": "48aad9100b9cf4e7b580bad22fd0497e9a91fb91d25b604eb0f78c8f27778ad5",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 339,
+        "source": "a89dab5ffc9beb210ef9a055971c6c3ecc52d3dce979a2f58761601219ccd668",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 132,
+        "source": "48aad9100b9cf4e7b580bad22fd0497e9a91fb91d25b604eb0f78c8f27778ad5",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 352,
+        "source": "28c39953c8e57e2383fb95296b51f99b6ba6d33666a3f90d325f58082e3b30b6",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 132,
+        "source": "48aad9100b9cf4e7b580bad22fd0497e9a91fb91d25b604eb0f78c8f27778ad5",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 372,
+        "source": "ef78a45d8e5d16271a47acb2058eb6c3886eab385fcec08e835c9829ec6a81e2",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    }
+  ],
+  "cpp": [
+    {
+      "fee": {
+        "tokens": 153,
+        "source": "cfac466dc0bf8a6ade367d6f46fad21b80467430cd27a89ba882bf872e23368a",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 454,
+        "source": "946c8a50d8e76b3615c4fa65526a11c1ea68930f9880cf4d2b0524bd38cd3ff0",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 145,
+        "source": "300f53cfd5c1432bbdd53e7f26b699b9c7940663dc6b177a2e4fcb38c71636c7",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 389,
+        "source": "40a4cdd4f4260ed4422a07f7b6422b6aabd7d464076a96b828b1b1130d2b2410",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    },
+    {
+      "fee": {
+        "tokens": 143,
+        "source": "69d24e6fb3e002fe4103f53650253c8c25ac11350077cdcb6be4aea5130446b4",
+        "cases": 3000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      },
+      "ledger": {
+        "tokens": 435,
+        "source": "8e98799c2db5981cd74f811bdd6f2e2252b6af205dc74a1dac5e850fcac7ce0e",
+        "cases": 9000,
+        "errors": 0,
+        "first": null,
+        "outcome": "pass"
+      }
+    }
+  ]
+}

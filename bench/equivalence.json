@@ -1,0 +1,79 @@
+{
+  "opcodes": {
+    "aiv": [
+      {
+        "module": "fee",
+        "same_instructions": true,
+        "aiv": 46,
+        "gleam": 46
+      },
+      {
+        "module": "ledger",
+        "same_instructions": true,
+        "aiv": 124,
+        "gleam": 124
+      }
+    ],
+    "gleam": [
+      {
+        "module": "fee",
+        "same_instructions": true,
+        "aiv": 46,
+        "gleam": 46
+      },
+      {
+        "module": "ledger",
+        "same_instructions": true,
+        "aiv": 126,
+        "gleam": 126
+      }
+    ]
+  },
+  "posthoc": [
+    {
+      "edits": 4,
+      "results": {
+        "fee": {
+          "cases": 3000,
+          "errors": 0,
+          "first": null
+        },
+        "ledger": {
+          "cases": 9000,
+          "errors": 0,
+          "first": null
+        }
+      }
+    },
+    {
+      "edits": 4,
+      "results": {
+        "fee": {
+          "cases": 3000,
+          "errors": 0,
+          "first": null
+        },
+        "ledger": {
+          "cases": 9000,
+          "errors": 0,
+          "first": null
+        }
+      }
+    },
+    {
+      "edits": 4,
+      "results": {
+        "fee": {
+          "cases": 3000,
+          "errors": 0,
+          "first": null
+        },
+        "ledger": {
+          "cases": 9000,
+          "errors": 0,
+          "first": null
+        }
+      }
+    }
+  ]
+}

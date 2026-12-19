@@ -2,7 +2,7 @@
 
 Aiv checks two questions separately. What effects can a function cause, including through its callees? Which resources can its module access directly?
 
-## Retrying a publication in 0.2.0-dev.2
+## Retrying a publication in 0.2.0-dev.3
 
 In the [intent example](../../examples/intent/), the [entry point](../../examples/intent/src/main.aivl) stages chapter `42` at revision `7`, issues request `publish-1` and submits it twice. Both calls return equal receipts. Confirming the retry returns `The Threshold`. The [service](../../examples/intent/src/narrative/publish.aivl) has one available operation and no direct grants.
 
@@ -42,7 +42,7 @@ Every module importing `aiv/once/chapters` must specify `calls`, even for the pu
 | `commit(request)` | `Result(Receipt, Failure)` | `Read<chapters>`, `Write<chapters>` |
 | `confirm(request, receipt)` | `Result(String, Failure)` | `Read<chapters>` |
 
-`stage` compares the supplied revision with the current draft and keeps the latest revision per key. Repeating the same draft leaves it unchanged. For a new request ID, `commit` requires the current revision and publishes the staged value. Only a successful commit reserves the ID. The [runtime](../../runtime/aiv_rt.erl) records the publication and receipt in one process dictionary update. It checks successful IDs before checking the draft, so a retry with the original key, revision and ID returns the original receipt even after a later edit. The [runtime test](../../tests/intent.rs) traces dictionary writes to check that retries and rejections make none.
+`stage` keeps the latest revision per key. Repeating the same draft leaves it unchanged. A new request must target the current revision. A successful `commit` records the publication and receipt in one update and reserves the request ID within the resource. The [runtime](../../runtime/aiv_rt.erl) looks up successful IDs first. Retrying the same key, revision and ID retrieves the original result even after a later edit.
 
 | Failure | When it occurs |
 |---|---|
@@ -53,7 +53,20 @@ Every module importing `aiv/once/chapters` must specify `calls`, even for the pu
 | `Conflict` | The current revision is staged with different content, or a successful ID is reused for another key or revision |
 | `Mismatch` | `confirm` cannot match the request and receipt to each other and to the recorded value |
 
-**Scope and trust.** The ledger retains successful IDs and values for one resource in one BEAM process. It grows until exit, with no recovery after a restart or coordination across processes. The caller trusts the modules choosing the draft and request. To verify a result, call `confirm` with the original request and the returned receipt. Aiv leaves this check to the caller. The compiler cannot enforce either editorial approval or an honest response. It trusts the library, runtime and manifest.
+**Concurrent callers.** In 0.2.0-dev.2 each calling process kept its own ledger. Since 0.2.0-dev.3 one Erlang `gen_server` serializes all `aiv/once` operations that touch state on a BEAM node. Each resource has a separate ledger. The [runtime tests](../../tests/intent.rs) trace actual dictionary writes. When 16 callers race with distinct IDs for one current revision, one publishes and 15 receive `Duplicate`. When one ID races for two targets, the winning target can replay its receipt and the other gets `Conflict`.
+
+**Lifetime.** The owner starts on demand and can outlive its initiating caller. Selecting one owner requires Erlang/OTP 28.4 or newer for `persistent_term:put_new/2`. Successful requests accumulate in memory. If the owner dies, later ledger calls exit with `aiv_once_unavailable` for the rest of that VM’s lifetime. This prevents a second owner from accepting the same write against an empty ledger. Each VM starts empty and has an independent ledger.
+
+**Trust.** Call `confirm` with the original request and the returned receipt. The caller decides whether to verify before reporting success. Aiv trusts the issuer, manifest, library and runtime. It cannot establish editorial approval or the accuracy of the initial request.
+
+**Observe the example.** Run `AIV_TRACE=1 ./bin/aivk run examples/intent`. The owner reads the setting at startup. Standard output stays unchanged. Standard error receives one JSON line per ledger operation, including rejections. The pure `request` constructor produces no event. These are the two commit events.
+
+```jsonl
+{"event":"aiv_once","resource":"chapters","operation":"commit","outcome":"applied","wrote":true}
+{"event":"aiv_once","resource":"chapters","operation":"commit","outcome":"replayed","wrote":false}
+```
+
+The draft also writes once. Confirmation reads the receipt. Events omit keys, revisions, request IDs and values. They show outcomes and write counts but cannot identify which request caused a particular write. Diagnostics are best effort and may be lost.
 
 ## Named stores and receipts since 0.2.0-dev.1
 
@@ -71,7 +84,7 @@ Aiv [generates a module](../../src/resources.rs) for each raw store named in the
 
 `put` writes the value before issuing a receipt for that key and value. The [type checks](../../tests/resources.rs) reject a raw string or a `memberships.Key` passed to `chapters.put`, a `memberships.Receipt` returned as a `chapters.Receipt`, and direct construction of a receipt (`T001`).
 
-**A receipt identifies a past write.** Code can reuse an earlier receipt or choose the wrong chapter ID. Overwriting that ID leaves the old receipt unchanged. The [runtime](../../runtime/aiv_rt.erl) separates stores even for identical IDs, and all data disappears when the BEAM process exits.
+**A receipt identifies a past write.** Code can reuse an earlier receipt or choose the wrong chapter ID. Overwriting that ID leaves the old receipt unchanged. The [runtime](../../runtime/aiv_rt.erl) keeps raw `aiv/store` data private to the calling process, including named stores. Its data disappears when that process exits. Only `aiv/once` shares a ledger across callers.
 
 This example’s [manifest](../../examples/publishing/aiv.toml) grants the service direct access to `chapters`. Either named grant also permits the corresponding source import. Listing the module in `imports` alone gives access to the types and pure functions.
 
@@ -106,8 +119,10 @@ Follow the [build instructions](../../README.md) and run these from the reposito
 
 ```sh
 ./bin/aivk context narrative/publish examples/intent --json
+./bin/aivk context narrative/publish examples/intent --types --json
 ./bin/aivk inspect examples/intent --json
 ./bin/aivk check examples/intent --json
+./bin/aivk suggest examples/intent
 ./bin/aivk run examples/intent
 ./bin/aivk build examples/intent
 escript examples/intent/build/main.escript
@@ -115,11 +130,57 @@ escript examples/intent/build/main.escript
 
 `context` shows local signatures, effects, grants and available operations. It uses the full module path for a store that the source has yet to import, so an alias cannot hide the distinction between keys. For this service it lists only `aiv/once/chapters.commit` under `available`. `inspect` reports project-wide policies and effects. Both need a valid project. Here `check` counts three modules, including the generated library. With `--json`, success goes to standard output and the first diagnostic goes to standard error. `run` uses a temporary directory. `build` keeps the executable.
 
-The [front end](../../src/syntax.rs) preserves source positions, [project validation](../../src/project.rs) orders dependencies and the [backend](../../src/backend.rs) uses [Gleam 1.19.2](https://github.com/gleam-lang/gleam/tree/ed41eace2dd89054eb2d744c33925261d1eff32e) under its [Apache 2.0 license](https://github.com/gleam-lang/gleam/blob/ed41eace2dd89054eb2d744c33925261d1eff32e/LICENCE). [Effects](../../src/effects.rs), [context](../../src/context.rs) and [packaging](../../src/runtime.rs) operate on typed modules.
+### Public type context
+
+`aivk context MODULE PATH --types` adds [public type definitions](../../src/context.rs) for the module and its direct manifest imports, including imports with `calls = []`. It works even when a module exports no functions. Without the flag, the existing output is unchanged.
+
+With `--json`, the additional `types` map uses full module paths. Nonempty `parameters` preserve the declared order. Each entry has one of `constructors`, `alias` or `opaque`. Constructor signatures retain labels and type annotations as named in the defining module. The [CLI tests](../../tests/context_types.rs) cover aliases, generic parameters and hidden fields. The intent service sees this map.
+
+```json
+{
+  "aiv/once/chapters.Failure": {"constructors": ["Invalid", "Missing", "Stale", "Duplicate", "Conflict", "Mismatch"]},
+  "aiv/once/chapters.Receipt": {"opaque": true},
+  "aiv/once/chapters.Request": {"opaque": true}
+}
+```
+
+The map omits private type declarations and opaque constructors. Function bodies stay out of context. To see the definition of a type from a transitive dependency, query that module directly.
+
+### Immutable dictionaries
+
+Allow `"aiv/dict"` in the module's `imports` and import it in the source. It needs no grants. The [library](../../runtime/dict.gleam) exposes a typed, immutable Erlang map with no public constructor. Callers use `new`, `insert`, `delete`, `size` and `get`. Key lookup returns `Error(Nil)` for a missing key. A stored error is distinguishable as `Ok(Error(Nil))`.
+
+```gleam
+import aiv/dict
+
+pub pure main() {
+  let index = dict.insert(dict.new(), #(1, 42), "draft")
+  let next = dict.delete(index, #(1, 42))
+  #(dict.get(index, #(1, 42)), dict.size(next))
+}
+```
+
+This returns `#(Ok("draft"), 0)`. Replacing the tuple key in the lookup with a string fails with `T001`. An unapproved import fails with `A002`. The [tests](../../tests/dict.rs) check immutability, hidden operations, nested results and the API exposed to agents. No history is persisted by this library.
+
+### Checked grouping suggestions
+
+`aivk suggest PATH` always returns JSON. It reads the project and checks proposed edits in memory. It never writes files, builds an executable or runs the application. For example, given the single line `pub pure main() { (5 - 2) * 4 }` in `src/main.aivl` with a valid manifest, it proposes `{5 - 2} * 4`.
+
+```json
+{"edits":[{"file":"src/main.aivl","from":"(","start":18,"to":"{"},{"file":"src/main.aivl","from":")","start":24,"to":"}"}],"offsets":"utf8_bytes","ok":true}
+```
+
+Each `start` is a zero-based UTF-8 byte offset in the original file. Verify `from` before applying an edit. A valid project yields an empty `edits` list.
+
+The [implementation](../../src/suggestions.rs) handles up to 16 groups per invocation. Each must fit on one line with an arithmetic, comparison, equality or Boolean operator. The parser must identify each opening delimiter as a grouping error. Real call and tuple parentheses remain intact, including inside a condition. If any error remains after the supported edits, the command returns a diagnostic on standard error and withholds all edits. The [tests](../../tests/suggestions.rs) include a later type error and a forbidden effect. Passing the checks does not prove that the calculation matches the requirement.
+
+### Compiler sources
+
+The [front end](../../src/syntax.rs) preserves source positions, [project validation](../../src/project.rs) orders dependencies and the [backend](../../src/backend.rs) uses six editable Rust crates under `vendor/gleam/`. Aiv builds its parser, type checker and Erlang generator from those local sources. The [import record](../../vendor/gleam/README.aiv.md) identifies the Gleam 1.19.2 revision, manifest changes, [Apache 2.0 license](../../vendor/gleam/LICENCE) and test commands. [Effect analysis](../../src/effects.rs) and [packaging](../../src/runtime.rs) remain in Aiv.
 
 ## Proposed operation syntax
 
-The remaining sketches are proposals beyond 0.2.0-dev.2. A durable adapter would need to bind the request to a project, preserve evidence across crashes and recover from a lost confirmation.
+The remaining sketches are proposals beyond 0.2.0-dev.3. A durable adapter would need to bind the request to a project, preserve evidence across crashes and recover from a lost confirmation.
 
 ```text
 operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)

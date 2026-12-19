@@ -1,0 +1,734 @@
+{
+  "compiler": "aivk 0.2.0-dev.3",
+  "otp": "29",
+  "schedulers": 4,
+  "rounds": 256,
+  "samples": 5,
+  "warmups": 1,
+  "latency_percentiles": [
+    50,
+    95,
+    99
+  ],
+  "workload": "Each round starts distinct IDs on one shared chapter or one per caller. All retry.",
+  "overlap": "Rounds with at least two overlapping first calls, per sample.",
+  "observer": "In-memory event validation, no console tracing. Median batch elapsed on/off.",
+  "timing": "Per-call latency excludes barriers. Batch elapsed includes dispatch and replies.",
+  "counts": "Per sample. Post-checks, staging and observer drain are untimed.",
+  "profiles": [
+    {
+      "shape": "shared",
+      "callers": 1,
+      "observer": {
+        "off": {
+          "outcomes": {
+            "first_ok": 256,
+            "retry_ok": 256,
+            "first_duplicate": 0,
+            "retry_duplicate": 0
+          },
+          "events": null,
+          "post_checks": {
+            "confirmed": 256,
+            "conflict": 256
+          },
+          "overlapping_rounds": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "elapsed_ns": [
+            1089375,
+            1065167,
+            1447916,
+            1036167,
+            1221375
+          ],
+          "latency_ns": [
+            [
+              1291,
+              1792,
+              14833
+            ],
+            [
+              1292,
+              1792,
+              15208
+            ],
+            [
+              1333,
+              2083,
+              13917
+            ],
+            [
+              1250,
+              1750,
+              2416
+            ],
+            [
+              1291,
+              2000,
+              18625
+            ]
+          ]
+        },
+        "on": {
+          "outcomes": {
+            "first_ok": 256,
+            "retry_ok": 256,
+            "first_duplicate": 0,
+            "retry_duplicate": 0
+          },
+          "events": {
+            "duplicate": 0,
+            "applied": 256,
+            "replayed": 256
+          },
+          "post_checks": {
+            "confirmed": 256,
+            "conflict": 256
+          },
+          "overlapping_rounds": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "elapsed_ns": [
+            1616125,
+            1759459,
+            1731541,
+            1708208,
+            1925209
+          ],
+          "latency_ns": [
+            [
+              1708,
+              4583,
+              18750
+            ],
+            [
+              1709,
+              5584,
+              20375
+            ],
+            [
+              1667,
+              5459,
+              21917
+            ],
+            [
+              1750,
+              5667,
+              20584
+            ],
+            [
+              1709,
+              3583,
+              6667
+            ]
+          ]
+        }
+      },
+      "median_observed_over_off": 1.5895
+    },
+    {
+      "shape": "shared",
+      "callers": 4,
+      "observer": {
+        "on": {
+          "outcomes": {
+            "first_ok": 256,
+            "retry_ok": 256,
+            "first_duplicate": 768,
+            "retry_duplicate": 768
+          },
+          "events": {
+            "duplicate": 1536,
+            "applied": 256,
+            "replayed": 256
+          },
+          "post_checks": {
+            "confirmed": 256,
+            "conflict": 256
+          },
+          "overlapping_rounds": [
+            256,
+            256,
+            256,
+            256,
+            256
+          ],
+          "elapsed_ns": [
+            11926584,
+            8496042,
+            5258500,
+            7058458,
+            6885375
+          ],
+          "latency_ns": [
+            [
+              5000,
+              21125,
+              89875
+            ],
+            [
+              5083,
+              24459,
+              53000
+            ],
+            [
+              4750,
+              17042,
+              47959
+            ],
+            [
+              4875,
+              19500,
+              45000
+            ],
+            [
+              6000,
+              22625,
+              45041
+            ]
+          ]
+        },
+        "off": {
+          "outcomes": {
+            "first_ok": 256,
+            "retry_ok": 256,
+            "first_duplicate": 768,
+            "retry_duplicate": 768
+          },
+          "events": null,
+          "post_checks": {
+            "confirmed": 256,
+            "conflict": 256
+          },
+          "overlapping_rounds": [
+            256,
+            256,
+            256,
+            256,
+            256
+          ],
+          "elapsed_ns": [
+            5025542,
+            5443584,
+            5685250,
+            5757333,
+            4849833
+          ],
+          "latency_ns": [
+            [
+              4292,
+              15625,
+              27666
+            ],
+            [
+              4416,
+              18042,
+              36334
+            ],
+            [
+              4458,
+              18791,
+              38292
+            ],
+            [
+              4667,
+              15125,
+              40166
+            ],
+            [
+              4959,
+              13125,
+              36416
+            ]
+          ]
+        }
+      },
+      "median_observed_over_off": 1.2967
+    },
+    {
+      "shape": "shared",
+      "callers": 8,
+      "observer": {
+        "off": {
+          "outcomes": {
+            "first_ok": 256,
+            "retry_ok": 256,
+            "first_duplicate": 1792,
+            "retry_duplicate": 1792
+          },
+          "events": null,
+          "post_checks": {
+            "confirmed": 256,
+            "conflict": 256
+          },
+          "overlapping_rounds": [
+            256,
+            256,
+            256,
+            256,
+            256
+          ],
+          "elapsed_ns": [
+            9561042,
+            9585917,
+            11094500,
+            10671833,
+            10545833
+          ],
+          "latency_ns": [
+            [
+              8583,
+              25167,
+              41709
+            ],
+            [
+              8500,
+              27042,
+              42084
+            ],
+            [
+              9375,
+              32583,
+              56916
+            ],
+            [
+              8375,
+              28750,
+              51291
+            ],
+            [
+              8250,
+              28375,
+              44625
+            ]
+          ]
+        },
+        "on": {
+          "outcomes": {
+            "first_ok": 256,
+            "retry_ok": 256,
+            "first_duplicate": 1792,
+            "retry_duplicate": 1792
+          },
+          "events": {
+            "duplicate": 3584,
+            "applied": 256,
+            "replayed": 256
+          },
+          "post_checks": {
+            "confirmed": 256,
+            "conflict": 256
+          },
+          "overlapping_rounds": [
+            256,
+            256,
+            256,
+            256,
+            256
+          ],
+          "elapsed_ns": [
+            13464917,
+            12323542,
+            14622375,
+            12525167,
+            12923708
+          ],
+          "latency_ns": [
+            [
+              12458,
+              37625,
+              62000
+            ],
+            [
+              11125,
+              36000,
+              54583
+            ],
+            [
+              13125,
+              43291,
+              64167
+            ],
+            [
+              11167,
+              37625,
+              55292
+            ],
+            [
+              10375,
+              38000,
+              58459
+            ]
+          ]
+        }
+      },
+      "median_observed_over_off": 1.2255
+    },
+    {
+      "shape": "distinct",
+      "callers": 1,
+      "observer": {
+        "on": {
+          "outcomes": {
+            "first_ok": 256,
+            "retry_ok": 256,
+            "first_duplicate": 0,
+            "retry_duplicate": 0
+          },
+          "events": {
+            "duplicate": 0,
+            "applied": 256,
+            "replayed": 256
+          },
+          "post_checks": {
+            "confirmed": 256,
+            "conflict": 256
+          },
+          "overlapping_rounds": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "elapsed_ns": [
+            1686875,
+            1595500,
+            1632958,
+            1492459,
+            1444666
+          ],
+          "latency_ns": [
+            [
+              1750,
+              5625,
+              17291
+            ],
+            [
+              1750,
+              4709,
+              19166
+            ],
+            [
+              1750,
+              4041,
+              7416
+            ],
+            [
+              1750,
+              4292,
+              8375
+            ],
+            [
+              1708,
+              3583,
+              14459
+            ]
+          ]
+        },
+        "off": {
+          "outcomes": {
+            "first_ok": 256,
+            "retry_ok": 256,
+            "first_duplicate": 0,
+            "retry_duplicate": 0
+          },
+          "events": null,
+          "post_checks": {
+            "confirmed": 256,
+            "conflict": 256
+          },
+          "overlapping_rounds": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "elapsed_ns": [
+            1129791,
+            1426208,
+            1171375,
+            1017417,
+            1018000
+          ],
+          "latency_ns": [
+            [
+              1333,
+              2083,
+              13250
+            ],
+            [
+              1334,
+              2291,
+              12250
+            ],
+            [
+              1291,
+              2000,
+              4834
+            ],
+            [
+              1250,
+              1750,
+              2875
+            ],
+            [
+              1208,
+              1666,
+              2292
+            ]
+          ]
+        }
+      },
+      "median_observed_over_off": 1.4122
+    },
+    {
+      "shape": "distinct",
+      "callers": 4,
+      "observer": {
+        "off": {
+          "outcomes": {
+            "first_ok": 1024,
+            "retry_ok": 1024,
+            "first_duplicate": 0,
+            "retry_duplicate": 0
+          },
+          "events": null,
+          "post_checks": {
+            "confirmed": 1024,
+            "conflict": 1024
+          },
+          "overlapping_rounds": [
+            255,
+            256,
+            256,
+            256,
+            256
+          ],
+          "elapsed_ns": [
+            6359792,
+            6193750,
+            7643417,
+            6552583,
+            6431541
+          ],
+          "latency_ns": [
+            [
+              5083,
+              20958,
+              71209
+            ],
+            [
+              5375,
+              19333,
+              71792
+            ],
+            [
+              5584,
+              15084,
+              28333
+            ],
+            [
+              5875,
+              16292,
+              29250
+            ],
+            [
+              6416,
+              17292,
+              40167
+            ]
+          ]
+        },
+        "on": {
+          "outcomes": {
+            "first_ok": 1024,
+            "retry_ok": 1024,
+            "first_duplicate": 0,
+            "retry_duplicate": 0
+          },
+          "events": {
+            "duplicate": 0,
+            "applied": 1024,
+            "replayed": 1024
+          },
+          "post_checks": {
+            "confirmed": 1024,
+            "conflict": 1024
+          },
+          "overlapping_rounds": [
+            256,
+            256,
+            254,
+            256,
+            256
+          ],
+          "elapsed_ns": [
+            6267542,
+            6915541,
+            9985458,
+            8083084,
+            8474333
+          ],
+          "latency_ns": [
+            [
+              6042,
+              22250,
+              57625
+            ],
+            [
+              6458,
+              24750,
+              71333
+            ],
+            [
+              7708,
+              23875,
+              44000
+            ],
+            [
+              7083,
+              20708,
+              45041
+            ],
+            [
+              7458,
+              23875,
+              47792
+            ]
+          ]
+        }
+      },
+      "median_observed_over_off": 1.2568
+    },
+    {
+      "shape": "distinct",
+      "callers": 8,
+      "observer": {
+        "on": {
+          "outcomes": {
+            "first_ok": 2048,
+            "retry_ok": 2048,
+            "first_duplicate": 0,
+            "retry_duplicate": 0
+          },
+          "events": {
+            "duplicate": 0,
+            "applied": 2048,
+            "replayed": 2048
+          },
+          "post_checks": {
+            "confirmed": 2048,
+            "conflict": 2048
+          },
+          "overlapping_rounds": [
+            256,
+            256,
+            256,
+            256,
+            256
+          ],
+          "elapsed_ns": [
+            15061167,
+            17917417,
+            16077458,
+            15058916,
+            16579833
+          ],
+          "latency_ns": [
+            [
+              13459,
+              46958,
+              112792
+            ],
+            [
+              14542,
+              44750,
+              114292
+            ],
+            [
+              14750,
+              38125,
+              71500
+            ],
+            [
+              14917,
+              41125,
+              75833
+            ],
+            [
+              15250,
+              41875,
+              102583
+            ]
+          ]
+        },
+        "off": {
+          "outcomes": {
+            "first_ok": 2048,
+            "retry_ok": 2048,
+            "first_duplicate": 0,
+            "retry_duplicate": 0
+          },
+          "events": null,
+          "post_checks": {
+            "confirmed": 2048,
+            "conflict": 2048
+          },
+          "overlapping_rounds": [
+            256,
+            256,
+            256,
+            256,
+            256
+          ],
+          "elapsed_ns": [
+            12308834,
+            13379250,
+            13544666,
+            12176833,
+            14397042
+          ],
+          "latency_ns": [
+            [
+              10375,
+              31250,
+              120792
+            ],
+            [
+              10792,
+              31083,
+              117625
+            ],
+            [
+              11166,
+              31541,
+              67375
+            ],
+            [
+              10125,
+              25625,
+              66000
+            ],
+            [
+              11917,
+              36791,
+              61000
+            ]
+          ]
+        }
+      },
+      "median_observed_over_off": 1.2017
+    }
+  ]
+}

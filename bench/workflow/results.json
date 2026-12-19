@@ -1,0 +1,176 @@
+{
+  "batches": 70,
+  "cases_sha256": "7088b2dfd16e82c32f057463d8b77fc25af554e1ad9ba6362f4f9b896c01424b",
+  "events": 15203,
+  "observations": {
+    "0": 10101,
+    "10": 1642,
+    "11": 1313,
+    "12": 779,
+    "13": 1317,
+    "14": 51
+  },
+  "posthoc": {
+    "edits": [
+      {
+        "file": "src/workflow.aivl",
+        "from": "(",
+        "start": 3539,
+        "to": "{"
+      },
+      {
+        "file": "src/workflow.aivl",
+        "from": ")",
+        "start": 3595,
+        "to": "}"
+      },
+      {
+        "file": "src/workflow.aivl",
+        "from": "(",
+        "start": 3540,
+        "to": "{"
+      },
+      {
+        "file": "src/workflow.aivl",
+        "from": ")",
+        "start": 3559,
+        "to": "}"
+      }
+    ],
+    "replay": {
+      "failed_batches": 0,
+      "first": null,
+      "observations": 15203,
+      "outcome": "pass",
+      "sha256": "f4d99037c40e642e8409063b6762dd6125eaf285a88ddc1558d31068bf2f603d",
+      "tokens": 1773,
+      "wrong": 0
+    },
+    "tool": "aivk suggest"
+  },
+  "prompt_tokens": 569,
+  "results": {
+    "aiv": {
+      "abi_tokens": 78,
+      "attempts": [
+        {
+          "diagnostic": "P001",
+          "location": "src/workflow.aivl:133:30",
+          "outcome": "compiler rejection",
+          "sha256": "8cd086dacc9937352fe9d30fbff0bc24fc0c9b8ce4f513bfb422bff666a85d9d",
+          "tokens": 1773
+        },
+        {
+          "failed_batches": 0,
+          "first": null,
+          "observations": 15203,
+          "outcome": "pass",
+          "sha256": "1f7676fd02418bad5411a40eef08b3b0ee75129392776add587cb44f2029d2a2",
+          "tokens": 1775,
+          "wrong": 0
+        }
+      ],
+      "feedback_tokens": 95,
+      "total_submitted": 3548
+    },
+    "cpp": {
+      "abi_tokens": 47,
+      "attempts": [
+        {
+          "failed_batches": 0,
+          "first": null,
+          "observations": 15203,
+          "outcome": "pass",
+          "sha256": "49daff33b41e93d4254f41fb0baa9ffc69616526d238d4c22fd7250f710fc673",
+          "tokens": 725,
+          "wrong": 0
+        }
+      ],
+      "feedback_tokens": 0,
+      "total_submitted": 725
+    },
+    "elixir": {
+      "abi_tokens": 28,
+      "attempts": [
+        {
+          "failed_batches": 0,
+          "first": null,
+          "observations": 15203,
+          "outcome": "pass",
+          "sha256": "13110497354c940a3f6c6f6e088ae1ccc5873f45633f32d2cc4cf06cce461d39",
+          "tokens": 760,
+          "wrong": 0
+        }
+      ],
+      "feedback_tokens": 0,
+      "total_submitted": 760
+    },
+    "gleam": {
+      "abi_tokens": 71,
+      "attempts": [
+        {
+          "failed_batches": 0,
+          "first": null,
+          "observations": 15203,
+          "outcome": "pass",
+          "sha256": "cdbc8b48626b6c94edb515cc35fc0db18ce062ab3ef24452361723f3dd875559",
+          "tokens": 1411,
+          "wrong": 0
+        }
+      ],
+      "feedback_tokens": 0,
+      "total_submitted": 1411
+    },
+    "go": {
+      "abi_tokens": 30,
+      "attempts": [
+        {
+          "failed_batches": 0,
+          "first": null,
+          "observations": 15203,
+          "outcome": "pass",
+          "sha256": "b76b1cfbf559de9cfc21aa262cfc0bd7d8cfe79c6da0388d50d2a1d5719917a0",
+          "tokens": 737,
+          "wrong": 0
+        }
+      ],
+      "feedback_tokens": 0,
+      "total_submitted": 737
+    },
+    "rust": {
+      "abi_tokens": 38,
+      "attempts": [
+        {
+          "failed_batches": 0,
+          "first": null,
+          "observations": 15203,
+          "outcome": "pass",
+          "sha256": "8334487c891f41ea01c5174acd2b4e53129f7ee2181163bc9be8349b5c81aa1e",
+          "tokens": 675,
+          "wrong": 0
+        }
+      ],
+      "feedback_tokens": 0,
+      "total_submitted": 675
+    }
+  },
+  "signatures": {
+    "harness.py": "9c894cc00fad43fe76029d76cb4a530ffc05d7e4fd05b77e628b433a7e055f45",
+    "workflow/aiv-dict.txt": "c0ad458baad1deea0d7b5586f00bd1e72e5fa5a73ddb0c00da6fb1a03b42110c",
+    "workflow/aiv.txt": "7dff91b134795bbcb0e43d6abdc554662f35a21351b76fa082f9b6d55d6f440a",
+    "workflow/brief.md": "080587439c47e604890429cfffa9048211a23d7aab33272ee27e650c16dec280",
+    "workflow/cpp.txt": "eb80beb1fd4290902e8a28c3ae7df6740bfca8bc9b3f1d3ed8e831d19211bdb1",
+    "workflow/driver.cpp": "5707c525610b6ab9e2245f95ab67a1adb2300fd962bbcf9537af1a881d6fb1db",
+    "workflow/driver.escript": "be2776ce9c88d1259a72a876ac5a626366327bf7c5ee5aa30cbf3d3dbb5ba356",
+    "workflow/driver.go": "8159805ec53ee1b2d2d2111e334d6b11fb3ebb7ba4e98ed20ed21bef4fb6a698",
+    "workflow/driver.rs": "68c05531df4aba76b392644270da5a3f5e0d71686b0faf226745603bd017d28a",
+    "workflow/elixir.txt": "576f02525e41b5df20036ee84470a6ac1482b8e22258c647377dde42f1e03f3a",
+    "workflow/feedback.json": "16f415dd40561976f505ca2c70dd7fd91347e2c706d5dcdf2c69e30c82aa98cc",
+    "workflow/gleam-dict.txt": "5ee203c908987d4042ad2973674e3a3502f6aaaab077295e18ee35b7662ff2a2",
+    "workflow/gleam.txt": "65729b200af30936c9af21271a2ad6171730c4b2a1633aff72b46cf3c6d62d33",
+    "workflow/go.txt": "30596a2b5e79ebcf146bb83d4473f6f5e3fd115891177e932a7a6cff0f290424",
+    "workflow/oracle.py": "4cd3d041db2211243b61118edef735974ccbce9d91ff3d179cea815023b63cfa",
+    "workflow/rust.txt": "1e0a878511c50732744bda13f74cb2cb17e2d426fb2653c4807931af5681aaf2",
+    "workflow/trial.py": "12ef119c7261d31ef8ee204210f7c3de49f4128584b29cc460b773f41b27cc81"
+  }
+}

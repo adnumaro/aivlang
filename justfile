@@ -13,6 +13,32 @@ build: docs
 test: docs && docs-check
     {{ CARGO }} test --locked
 
+# Test the editable Gleam crates without accepting changed snapshots.
+core-test:
+    INSTA_UPDATE=no {{ CARGO }} test --workspace --locked --exclude aivlang
+
+# Replay saved code and check measured evidence. See bench/README.md for tools.
+bench-check: build
+    {{ UV }} run bench/run.py --check
+    {{ UV }} run bench/replicate.py --check
+    python3 -B bench/equivalence.py --check
+    python3 -B bench/mutations.py --check
+    python3 -B bench/scale.py --check
+    python3 -B bench/contention.py --check
+    python3 -B bench/workflow/oracle.py
+    {{ UV }} run bench/workflow/trial.py --check
+    {{ UV }} run bench/workflow/speed.py --check
+    {{ UV }} run bench/workflow/indexed.py --check
+
+# Capture fresh reports without overwriting the checked-in evidence.
+bench-run out: build
+    mkdir "{{out}}"
+    {{ UV }} run bench/run.py > "{{out}}/results.json"
+    python3 -B bench/contention.py > "{{out}}/contention.json"
+    python3 -B bench/scale.py > "{{out}}/scale.json"
+    {{ UV }} run bench/workflow/speed.py > "{{out}}/speed.json"
+    {{ UV }} run bench/workflow/indexed.py > "{{out}}/indexed.json"
+
 # Build and run the chapter publication example.
 demo: build
     ./bin/aivk run examples/intent

@@ -1,0 +1,1 @@
+Rust 2024. One file workflow.rs. Entry is pub fn run(events: Vec<[i64;8]>) -> Vec<[i64;5]>. Standard library only.

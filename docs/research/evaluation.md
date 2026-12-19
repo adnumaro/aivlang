@@ -1,5 +1,7 @@
 # What would an agent gain by writing Aiv instead of Gleam?
 
+The [six-language study](benchmarks.md) follows this earlier pilot. It adds application tasks, runtime measurements and a paired dictionary trial.
+
 **Aiv and Gleam each passed three tasks on the first attempt.** We found no reason to extend the syntax on this evidence. We did find a reason to check writes independently. A program that stored each publication twice still returned every expected answer.
 
 ## A paired pilot before 0.2

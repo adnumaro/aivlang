@@ -1,6 +1,6 @@
 # Publishing a chapter in a closed architecture
 
-This standalone example uses Gleam 1.19.2 and a Rust checker built with the `gleam-core` parser from the same version. The application runs on BEAM with in-memory data. It leaves Storyarn untouched and requires no database.
+This standalone example uses Gleam 1.19.2 and a Rust checker built with the `gleam-core` parser from the same version. The application runs on BEAM with in-memory data. It requires no database or application checkout.
 
 ## What the agent can change
 

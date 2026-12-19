@@ -1,0 +1,41 @@
+pub pure step(
+  state: #(Int, Int, Int, Int, Int, Int, Int, Int),
+  id: Int,
+  expected: Int,
+  op: Int,
+  qty: Int,
+) -> #(Int, Int, Int, Int, Int, Int, Int, Int, Int) {
+  let #(available, reserved, shipped, returned, version, last_id, last_op, last_qty) = state
+  let source = case op {
+    1 -> available
+    2 -> reserved
+    3 -> reserved
+    4 -> shipped
+    6 -> available
+    _ -> returned
+  }
+  let code = case id {
+    _ if id <= 0 || expected < 0 || op < 1 || op > 6 || qty < 1 || qty > 1000 -> 10
+    _ if id == last_id && op == last_op && qty == last_qty && expected == version - 1 -> 1
+    _ if id == last_id -> 11
+    _ if id < last_id -> 12
+    _ if expected != version -> 13
+    _ if op == 6 && qty % 3 != 0 -> 15
+    _ if source < qty -> 14
+    _ -> 0
+  }
+  case code {
+    0 -> {
+      let #(a, r, s, t) = case op {
+        1 -> #(available - qty, reserved + qty, shipped, returned)
+        2 -> #(available + qty, reserved - qty, shipped, returned)
+        3 -> #(available, reserved - qty, shipped + qty, returned)
+        4 -> #(available, reserved, shipped - qty, returned + qty)
+        6 -> #(available - qty, reserved, shipped + qty, returned)
+        _ -> #(available + qty, reserved, shipped, returned - qty)
+      }
+      #(a, r, s, t, version + 1, id, op, qty, 0)
+    }
+    _ -> #(available, reserved, shipped, returned, version, last_id, last_op, last_qty, code)
+  }
+}

@@ -1,0 +1,163 @@
+import aiv/dict
+
+type Snapshot {
+  Snapshot(Int, Int, Int)
+}
+
+type Draft {
+  Draft(dict.Dict(Int, Int), dict.Dict(Int, #(Int, Int)), Snapshot)
+}
+
+type Receipt {
+  Receipt(#(Int, Int, Int, Int, Int), #(Int, Int, Int, Int, Int))
+}
+
+type Project {
+  Project(Int, Draft, dict.Dict(#(Int, Int), Receipt))
+}
+
+fn load_project(projects: dict.Dict(Int, Project), id: Int) -> Project {
+  case dict.get(projects, id) {
+    Ok(project) -> project
+    Error(_) -> Project(0, Draft(dict.new(), dict.new(), Snapshot(0, 0, 0)), dict.new())
+  }
+}
+
+fn observe(code: Int, version: Int, draft: Draft) -> #(Int, Int, Int, Int, Int) {
+  case draft {
+    Draft(_, _, Snapshot(published, score, count)) -> #(code, version, published, score, count)
+  }
+}
+
+fn authorized(draft: Draft, actor: Int, op: Int) -> Bool {
+  case actor == 1 {
+    True -> True
+    False -> case op == 2 || op == 3 {
+      False -> False
+      True -> case draft {
+        Draft(editors, _, _) -> case dict.get(editors, actor) {
+          Ok(_) -> True
+          Error(_) -> False
+        }
+      }
+    }
+  }
+}
+
+fn trace_path(
+  nodes: dict.Dict(Int, #(Int, Int)),
+  current: Int,
+  seen: dict.Dict(Int, Int),
+  score: Int,
+  version: Int,
+) -> Result(Snapshot, Int) {
+  case current {
+    0 -> Ok(Snapshot(version, score, dict.size(seen)))
+    _ -> case dict.get(seen, current) {
+      Ok(_) -> Error(14)
+      Error(_) -> case dict.get(nodes, current) {
+        Error(_) -> Error(13)
+        Ok(#(delta, successor)) -> {
+          let visited = dict.insert(seen, current, 1)
+          trace_path(nodes, successor, visited, score + delta, version)
+        }
+      }
+    }
+  }
+}
+
+fn change(
+  draft: Draft,
+  op: Int,
+  a: Int,
+  b: Int,
+  c: Int,
+  next_version: Int,
+) -> Result(Draft, Int) {
+  case draft {
+    Draft(editors, nodes, snapshot) -> case op {
+      1 -> {
+        let updated = case b {
+          1 -> dict.insert(editors, a, 1)
+          _ -> dict.delete(editors, a)
+        }
+        Ok(Draft(updated, nodes, snapshot))
+      }
+      2 -> Ok(Draft(editors, dict.insert(nodes, a, #(b, c)), snapshot))
+      3 -> case dict.get(nodes, a) {
+        Error(_) -> Error(13)
+        Ok(_) -> Ok(Draft(editors, dict.delete(nodes, a), snapshot))
+      }
+      _ -> case trace_path(nodes, a, dict.new(), 0, next_version) {
+        Error(code) -> Error(code)
+        Ok(publication) -> Ok(Draft(editors, nodes, publication))
+      }
+    }
+  }
+}
+
+fn process(
+  projects: dict.Dict(Int, Project),
+  event: #(Int, Int, Int, Int, Int, Int, Int, Int),
+) -> #(dict.Dict(Int, Project), #(Int, Int, Int, Int, Int)) {
+  let #(id, actor, request, op, a, b, c, expected) = event
+  let key = #(actor, request)
+  let payload = #(op, a, b, c, expected)
+  case load_project(projects, id) {
+    Project(version, draft, history) -> case op {
+      5 -> #(projects, observe(0, version, draft))
+      _ -> case authorized(draft, actor, op) {
+        False -> #(projects, observe(10, version, draft))
+        True -> case dict.get(history, key) {
+          Ok(Receipt(saved, original)) -> case saved == payload {
+            True -> #(projects, original)
+            False -> #(projects, observe(11, version, draft))
+          }
+          Error(_) -> case expected == version {
+            False -> #(projects, observe(12, version, draft))
+            True -> {
+              let next_version = version + 1
+              case change(draft, op, a, b, c, next_version) {
+                Error(code) -> #(projects, observe(code, version, draft))
+                Ok(updated) -> {
+                  let result = observe(0, next_version, updated)
+                  let receipts = dict.insert(history, key, Receipt(payload, result))
+                  let project = Project(next_version, updated, receipts)
+                  #(dict.insert(projects, id, project), result)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn reverse_results(
+  pending: List(#(Int, Int, Int, Int, Int)),
+  ordered: List(#(Int, Int, Int, Int, Int)),
+) -> List(#(Int, Int, Int, Int, Int)) {
+  case pending {
+    [] -> ordered
+    [head, ..tail] -> reverse_results(tail, [head, ..ordered])
+  }
+}
+
+fn consume(
+  events: List(#(Int, Int, Int, Int, Int, Int, Int, Int)),
+  projects: dict.Dict(Int, Project),
+  results: List(#(Int, Int, Int, Int, Int)),
+) -> List(#(Int, Int, Int, Int, Int)) {
+  case events {
+    [] -> reverse_results(results, [])
+    [event, ..rest] -> {
+      let #(updated, result) = process(projects, event)
+      consume(rest, updated, [result, ..results])
+    }
+  }
+}
+
+pub pure run(events: List(#(Int, Int, Int, Int, Int, Int, Int, Int))) -> List(#(Int, Int, Int, Int, Int)) {
+  consume(events, dict.new(), [])
+}

@@ -6,7 +6,11 @@ use crate::{
     project::Checked,
     resources,
 };
-use gleam_core::type_::printer::Printer;
+use gleam_core::{
+    ast::{TypedModule, TypedRecordConstructor},
+    parse::SpannedString,
+    type_::printer::Printer,
+};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,7 +20,92 @@ struct Signature {
     effects: BTreeSet<String>,
 }
 
-pub fn show(app: &Checked, module: &str, as_json: bool) -> Result<(), Diagnostic> {
+#[derive(Serialize)]
+struct PublicType {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    parameters: Vec<String>,
+    #[serde(flatten)]
+    definition: Definition,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Definition {
+    Opaque(bool),
+    Alias(String),
+    Constructors(Vec<String>),
+}
+
+fn parameters(names: &[SpannedString]) -> Vec<String> {
+    names.iter().map(|(_, name)| name.to_string()).collect()
+}
+
+// Print the checked annotations in their defining module. This preserves
+// parameter names and aliases without copying comments or implementation text.
+fn constructor_signature(variant: &TypedRecordConstructor) -> String {
+    let mut text = variant.name.clone();
+    if !variant.arguments.is_empty() {
+        text.push('(');
+        for (index, field) in variant.arguments.iter().enumerate() {
+            if index != 0 {
+                text.push_str(", ");
+            }
+            if let Some((_, label)) = &field.label {
+                text.push_str(label);
+                text.push_str(": ");
+            }
+            field.ast.print(&mut text);
+        }
+        text.push(')');
+    }
+    text.to_string()
+}
+
+fn collect_types(ast: &TypedModule, types: &mut BTreeMap<String, PublicType>) {
+    for data in &ast.definitions.custom_types {
+        if !data.publicity.is_public() {
+            continue;
+        }
+        let definition = if data.opaque {
+            Definition::Opaque(true)
+        } else {
+            Definition::Constructors(
+                data.constructors
+                    .iter()
+                    .map(constructor_signature)
+                    .collect(),
+            )
+        };
+        types.insert(
+            format!("{}.{}", ast.name, data.name),
+            PublicType {
+                parameters: parameters(&data.parameters),
+                definition,
+            },
+        );
+    }
+    for alias in &ast.definitions.type_aliases {
+        if !alias.publicity.is_public() {
+            continue;
+        }
+        let mut target = Default::default();
+        alias.type_ast.print(&mut target);
+        types.insert(
+            format!("{}.{}", ast.name, alias.alias),
+            PublicType {
+                parameters: parameters(&alias.parameters),
+                definition: Definition::Alias(target.to_string()),
+            },
+        );
+    }
+}
+
+pub fn show(
+    app: &Checked,
+    module: &str,
+    include_types: bool,
+    as_json: bool,
+) -> Result<(), Diagnostic> {
     let Some(policy) = app.policies.get(module) else {
         return Err(Diagnostic::project(
             "C001",
@@ -25,6 +114,7 @@ pub fn show(app: &Checked, module: &str, as_json: bool) -> Result<(), Diagnostic
     };
     let mut local = BTreeMap::new();
     let mut available = BTreeMap::new();
+    let mut types = BTreeMap::new();
     // Gleam abbreviates unimported types to the final path segment. An alias
     // in the caller can already occupy that name. Keep the full path until
     // the caller actually imports the store and chooses a local name.
@@ -52,6 +142,9 @@ pub fn show(app: &Checked, module: &str, as_json: bool) -> Result<(), Diagnostic
             .get(dep)
             .or_else(|| app.builtins.get(dep))
             .expect("import already validated");
+        if include_types {
+            collect_types(ast, &mut types);
+        }
         for fun in &ast.definitions.functions {
             let Some((_, name)) = &fun.name else {
                 continue;
@@ -92,10 +185,14 @@ pub fn show(app: &Checked, module: &str, as_json: bool) -> Result<(), Diagnostic
         }
     }
     if as_json {
-        println!(
-            "{}",
-            serde_json::json!({"ok":true,"module":module,"grants":policy.grants,"local":local,"available":available})
-        );
+        let mut report = serde_json::json!({
+            "ok": true, "module": module, "grants": policy.grants,
+            "local": local, "available": available
+        });
+        if include_types {
+            report["types"] = serde_json::json!(types);
+        }
+        println!("{report}");
     } else {
         println!("{module} · direct grants {:?}", policy.grants);
         for (title, functions) in [
@@ -106,6 +203,21 @@ pub fn show(app: &Checked, module: &str, as_json: bool) -> Result<(), Diagnostic
             for (name, info) in functions {
                 let row = info.effects.into_iter().collect::<Vec<_>>().join(", ");
                 println!("  {name}  {} ! {{{row}}}", info.signature);
+            }
+        }
+        if include_types {
+            println!("Public types");
+            for (mut name, info) in types {
+                if !info.parameters.is_empty() {
+                    name.push_str(&format!("({})", info.parameters.join(", ")));
+                }
+                match info.definition {
+                    Definition::Opaque(_) => println!("  opaque {name}"),
+                    Definition::Alias(target) => println!("  {name} = {target}"),
+                    Definition::Constructors(variants) => {
+                        println!("  {name} {{ {} }}", variants.join(" "));
+                    }
+                }
             }
         }
     }

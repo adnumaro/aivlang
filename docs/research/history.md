@@ -2,7 +2,7 @@
 
 We began by trying to prevent a web module from writing directly to a store. That exposed a second problem. A program can respect the architecture and report “published” without publishing anything. The distinction between **having permission to act and being able to prove the outcome** explains how the project evolved.
 
-This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.2. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
+This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.3. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
 
 ## 1. Checking architecture outside Gleam
 
@@ -57,6 +57,10 @@ The [first paired pilot](evaluation.md) tied on all three tasks. We deferred a b
 ## 0.2.0-dev.2 · From resource to request
 
 The [earlier example](../../examples/publishing/) allowed an accidental write to chapter 43 after reading chapter 42. The [new service](../../examples/intent/src/narrative/publish.aivl) receives an opaque request and can call only `commit`. Its caller supplies the target once and checks the result. The [library](../../runtime/once.gleam) adds no syntax. The [runtime observer](../../tests/intent.rs) traced actual writes during retries, conflicts and later edits. The [token comparison](evaluation.md) found a smaller service and a larger entry point context. The manifest, issuing code and draft remain trusted.
+
+## 0.2.0-dev.3 · Test the implementation against alternatives
+
+The parser, type checker and generator moved into [the editable workspace](../../vendor/gleam/README.aiv.md). One in-memory owner now arbitrates conditional writes across callers. The [comparisons](benchmarks.md) exposed missing type context, repeated grouping errors and handwritten indexes. The first two led to optional Kit commands. The last led to a [typed dictionary](../../runtime/dict.gleam) tested with both Aiv and Gleam. None required new syntax.
 
 ## Where to make changes to the language
 

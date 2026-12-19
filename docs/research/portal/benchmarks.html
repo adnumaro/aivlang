@@ -1,0 +1,14 @@
+<section class="bench-view js" aria-label="Interactive comparison">
+  <div class="bench-select">
+    <label>Measure<select id="bench-measure">
+      <option value="application">Application time</option>
+      <option value="throughput">Function throughput</option>
+      <option value="tokens">Submitted source tokens</option>
+      <option value="defects">Compile-time rejections</option>
+    </select></label>
+    <label id="bench-which">Workload<select id="bench-task"></select></label>
+    <label id="bench-unit"><span id="bench-unit-label">Events</span><select id="bench-size"></select></label>
+  </div>
+  <div id="bench-display" aria-live="polite" aria-atomic="true"></div>
+  <div class="bench-note" id="bench-caption"></div>
+</section>

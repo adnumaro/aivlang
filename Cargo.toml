@@ -1,6 +1,6 @@
 [package]
 name = "aivlang"
-version = "0.2.0-dev.2"
+version = "0.2.0-dev.3"
 edition = "2024"
 publish = false
 description = "Experimental BEAM compiler with enforced module boundaries and checked effects"
@@ -10,9 +10,9 @@ name = "aivk"
 path = "src/main.rs"
 
 [dependencies]
-gleam-core = { git = "https://github.com/gleam-lang/gleam.git", rev = "ed41eace2dd89054eb2d744c33925261d1eff32e" }
-erlang-generation = { git = "https://github.com/gleam-lang/gleam.git", rev = "ed41eace2dd89054eb2d744c33925261d1eff32e" }
-src-span = { git = "https://github.com/gleam-lang/gleam.git", rev = "ed41eace2dd89054eb2d744c33925261d1eff32e" }
+gleam-core = { path = "vendor/gleam/compiler-core" }
+erlang-generation = { path = "vendor/gleam/erlang-generation" }
+src-span.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = { version = "3", default-features = false }
@@ -26,3 +26,50 @@ debug = 0
 
 [profile.release]
 strip = true
+
+[workspace]
+default-members = ["."]
+members = [
+    "vendor/gleam/compiler-core",
+    "vendor/gleam/erlang-generation",
+    "vendor/gleam/erlang-term-format",
+    "vendor/gleam/hexpm",
+    "vendor/gleam/pretty-arena",
+    "vendor/gleam/src-span",
+]
+
+# Shared dependency declarations from Gleam 1.19.2 (Apache-2.0).
+# SPDX-FileCopyrightText: 2020 The Gleam contributors
+# Only entries used by the local crates are retained. See vendor/gleam/README.aiv.md.
+[workspace.dependencies]
+async-trait = "0"
+base16 = "0"
+camino = "1"
+clap = { version = "4", features = ["derive"] }
+debug-ignore = "1"
+ecow = "0"
+flate2 = "1"
+futures = "0"
+http = "1"
+ignore = "0"
+imbl = { version = "7", features = ["serde"] }
+insta = { version = "1", features = ["glob"] }
+itertools = "0"
+lsp-types = { package = "gen-lsp-types", version = "0.5.0", features = ["url"] }
+num-bigint = { version = "0.5.1", features = ["serde"] }
+num-traits = "0.2.19"
+pretty_assertions = "1"
+pubgrub = "0.3"
+regex = "1"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+src-span = { path = "vendor/gleam/src-span" }
+strum = { version = "0", features = ["derive"] }
+tar = "0"
+termcolor = "1"
+thiserror = "2"
+toml = "1.1"
+tracing = "0"
+unicode-segmentation = "1.13.2"
+vec1 = "1"
+xxhash-rust = { version = "0", features = ["xxh3"] }

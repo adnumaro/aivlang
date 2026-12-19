@@ -37,7 +37,7 @@ pub fn confirm(request: Request, receipt: Receipt) -> Result(String, Failure) {
   let Request(key, revision, id) = request
   case original == request {
     True -> confirm_once("$resource", key, revision, id, value)
-    False -> Error(Mismatch)
+    False -> confirm_mismatch("$resource")
   }
 }
 
@@ -49,3 +49,6 @@ fn commit_once(resource: String, key: String, revision: Int, id: String) -> Resu
 
 @external(erlang, "aiv_rt", "confirm_once")
 fn confirm_once(resource: String, key: String, revision: Int, id: String, value: String) -> Result(String, Failure)
+
+@external(erlang, "aiv_rt", "confirm_mismatch")
+fn confirm_mismatch(resource: String) -> Result(String, Failure)

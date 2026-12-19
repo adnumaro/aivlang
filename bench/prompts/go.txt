@@ -1,0 +1,1 @@
+Go. Files fee.go and ledger.go. Both package main. Define func fee(km, items, priority int64) int64 and func step(state [8]int64, id, expected, op, qty int64) [9]int64. No imports.

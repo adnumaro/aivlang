@@ -1,0 +1,1 @@
+Aiv. Files fee.aivl and ledger.aivl. Use Gleam expressions and types. Use pub pure fee(km: Int, items: Int, priority: Int) -> Int { ... } and pub pure step(state: #(Int, Int, Int, Int, Int, Int, Int, Int), id: Int, expected: Int, op: Int, qty: Int) -> #(Int, Int, Int, Int, Int, Int, Int, Int, Int) { ... }. Private fn helpers allowed, no closures or imports.

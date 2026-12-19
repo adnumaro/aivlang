@@ -1,0 +1,1 @@
+Elixir. One file workflow.ex. Define defmodule Workflow with run(events). Input and result are lists of tuples. Standard library only.

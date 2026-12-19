@@ -1,0 +1,159 @@
+import aiv/dict
+
+type Draft {
+  Draft(dict.Dict(Int, Bool), dict.Dict(Int, #(Int, Int)), Int, Int, Int)
+}
+
+type Receipt {
+  Receipt(Int, Int, Int, Int, Int, #(Int, Int, Int, Int, Int))
+}
+
+type Project {
+  Project(Int, Draft, dict.Dict(#(Int, Int), Receipt))
+}
+
+fn observe(project: Project, code: Int) -> #(Int, Int, Int, Int, Int) {
+  let Project(version, draft, _) = project
+  let Draft(_, _, published, score, count) = draft
+  #(code, version, published, score, count)
+}
+
+fn allowed(draft: Draft, actor: Int, operation: Int) -> Bool {
+  let Draft(editors, _, _, _, _) = draft
+  case actor == 1 {
+    True -> True
+    False -> case operation == 2 || operation == 3 {
+      True -> case dict.get(editors, actor) {
+        Ok(enabled) -> enabled
+        Error(_) -> False
+      }
+      False -> False
+    }
+  }
+}
+
+fn trace(
+  nodes: dict.Dict(Int, #(Int, Int)),
+  current: Int,
+  seen: dict.Dict(Int, Bool),
+  score: Int,
+  count: Int,
+) -> Result(#(Int, Int), Int) {
+  case current {
+    0 -> Ok(#(score, count))
+    _ -> case dict.get(seen, current) {
+      Ok(_) -> Error(14)
+      Error(_) -> case dict.get(nodes, current) {
+        Error(_) -> Error(13)
+        Ok(#(delta, successor)) -> trace(
+          nodes,
+          successor,
+          dict.insert(seen, current, True),
+          score + delta,
+          count + 1,
+        )
+      }
+    }
+  }
+}
+
+fn mutate(
+  draft: Draft,
+  next_version: Int,
+  operation: Int,
+  a: Int,
+  b: Int,
+  c: Int,
+) -> Result(Draft, Int) {
+  let Draft(editors, nodes, published, score, count) = draft
+  case operation {
+    1 -> {
+      let updated = dict.insert(editors, a, b == 1)
+      Ok(Draft(updated, nodes, published, score, count))
+    }
+    2 -> {
+      let updated = dict.insert(nodes, a, #(b, c))
+      Ok(Draft(editors, updated, published, score, count))
+    }
+    3 -> case dict.get(nodes, a) {
+      Error(_) -> Error(13)
+      Ok(_) -> Ok(Draft(editors, dict.delete(nodes, a), published, score, count))
+    }
+    _ -> case trace(nodes, a, dict.new(), 0, 0) {
+      Error(code) -> Error(code)
+      Ok(#(total, length)) -> Ok(Draft(editors, nodes, next_version, total, length))
+    }
+  }
+}
+
+fn process(
+  project: Project,
+  event: #(Int, Int, Int, Int, Int, Int, Int, Int),
+) -> #(Project, #(Int, Int, Int, Int, Int)) {
+  let #(_, actor, request, operation, a, b, c, expected) = event
+  let Project(version, draft, history) = project
+  let key = #(actor, request)
+  case operation {
+    5 -> #(project, observe(project, 0))
+    _ -> case allowed(draft, actor, operation) {
+      False -> #(project, observe(project, 10))
+      True -> case dict.get(history, key) {
+        Ok(Receipt(op, x, y, z, prior, result)) -> {
+          let identical = op == operation && x == a && y == b && z == c && prior == expected
+          case identical {
+            True -> #(project, result)
+            False -> #(project, observe(project, 11))
+          }
+        }
+        Error(_) -> case expected == version {
+          False -> #(project, observe(project, 12))
+          True -> {
+            let next_version = version + 1
+            case mutate(draft, next_version, operation, a, b, c) {
+              Error(code) -> #(project, observe(project, code))
+              Ok(updated) -> {
+                let result = observe(Project(next_version, updated, history), 0)
+                let receipt = Receipt(operation, a, b, c, expected, result)
+                let saved = dict.insert(history, key, receipt)
+                #(Project(next_version, updated, saved), result)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn reverse(
+  remaining: List(#(Int, Int, Int, Int, Int)),
+  ordered: List(#(Int, Int, Int, Int, Int)),
+) -> List(#(Int, Int, Int, Int, Int)) {
+  case remaining {
+    [] -> ordered
+    [first, ..rest] -> reverse(rest, [first, ..ordered])
+  }
+}
+
+fn batch(
+  events: List(#(Int, Int, Int, Int, Int, Int, Int, Int)),
+  projects: dict.Dict(Int, Project),
+  results: List(#(Int, Int, Int, Int, Int)),
+) -> List(#(Int, Int, Int, Int, Int)) {
+  case events {
+    [] -> reverse(results, [])
+    [event, ..rest] -> {
+      let #(id, _, _, _, _, _, _, _) = event
+      let project = case dict.get(projects, id) {
+        Ok(existing) -> existing
+        Error(_) -> Project(0, Draft(dict.new(), dict.new(), 0, 0, 0), dict.new())
+      }
+      let #(updated, result) = process(project, event)
+      batch(rest, dict.insert(projects, id, updated), [result, ..results])
+    }
+  }
+}
+
+pub pure run(events: List(#(Int, Int, Int, Int, Int, Int, Int, Int))) -> List(#(Int, Int, Int, Int, Int)) {
+  batch(events, dict.new(), [])
+}

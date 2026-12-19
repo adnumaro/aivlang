@@ -1,26 +1,26 @@
 <figure class="aivmap" id="diagram1">
-<figcaption><span>01 · Compiler</span><em>Available · 0.2.0-dev.2</em></figcaption>
+<figcaption><span>01 · Compiler</span><em>Available · 0.2.0-dev.3</em></figcaption>
 <div class="aivmap-pair aivmap-join">
 <div class="aivmap-node"><b>src/**/*.aivl</b><span>Program and contracts</span></div>
 <div class="aivmap-node"><b>aiv.toml</b><span>Entry point and permissions</span></div>
 </div>
 <div class="aivmap-center aivmap-node aivmap-dark"><b>Aiv · Project and syntax</b><span>Parse sources, load the selected resource libraries and check dependencies</span></div>
 <div class="aivmap-down">modules in dependency order</div>
-<div class="aivmap-center aivmap-node"><b>Gleam · Type inference</b><span>Resolve calls and distinguish each library’s opaque types</span></div>
+<div class="aivmap-center aivmap-node"><b>Local Gleam core · vendor/gleam/</b><span>Infer types, resolve calls and distinguish each library’s opaque types</span></div>
 <div class="aivmap-down">typed tree + policy + contracts</div>
 <div class="aivmap-center aivmap-node aivmap-dark"><b>Aiv · Final checks</b><span>Check calls, direct grants, transitive effects and the entry point</span></div>
 <div class="aivmap-fork aivmap-triple">
-<div class="aivmap-node"><b>check</b><span>Validation report</span></div>
-<div class="aivmap-node"><b>context · inspect</b><span>Signatures, permissions and effects</span></div>
+<div class="aivmap-node"><b>check · suggest</b><span>Validation or checked arithmetic edits</span></div>
+<div class="aivmap-node"><b>context · inspect</b><span>Contracts, grants and optional public types in context</span></div>
 <div class="aivmap-node aivmap-light"><b>build · run</b><span>Erlang code generation</span></div>
 </div>
 <div class="aivmap-down">only for build or run</div>
 <div class="aivmap-belt"><span>.erl + runtime</span><i>erlc</i><span>.beam</span><i>packaging</i><span>.escript</span></div>
-<div class="aivmap-foot"><b>If a stage fails</b> The command returns a diagnostic and stops before the next stage.</div>
+<div class="aivmap-foot"><b>Read-only suggestions</b> For a supported grouping error, suggest checks the proposed braces in memory before returning edits. An unresolved error yields a diagnostic.</div>
 </figure>
 <!--next-->
 <figure class="aivmap" id="diagram2">
-<figcaption><span>02 · One request, two attempts</span><em>Available · 0.2.0-dev.2</em></figcaption>
+<figcaption><span>02 · One request, two attempts</span><em>Available · 0.2.0-dev.3</em></figcaption>
 <div class="aivmap-switch js" role="group" aria-label="What to highlight in the modules">
 <button type="button" aria-pressed="true" data-view="both">Both</button>
 <button type="button" aria-pressed="false" data-view="grants">Direct permissions</button>
@@ -42,9 +42,9 @@
 <b>aiv/once/chapters</b><span>Checks the staged revision and records successful requests</span>
 <div class="aivmap-perms"><span data-kind="grants">Grants · Read&lt;chapters&gt;, Write&lt;chapters&gt;</span><span data-kind="effects">request · pure</span><span data-kind="effects">stage and commit · Read&lt;chapters&gt;, Write&lt;chapters&gt;</span><span data-kind="effects">confirm · Read&lt;chapters&gt;</span></div>
 </div>
-<div class="aivmap-down">one BEAM process</div>
-<div class="aivmap-center aivmap-node"><b>Chapter 42 · revision 7</b><span>One publication and one receipt for publish-1</span></div>
-<div class="aivmap-foot" aria-live="polite" id="aivmap-detail"><b>Separate roles</b> The entry point chooses chapter 42. The service can commit the supplied request but cannot issue a replacement for chapter 43.</div>
+<div class="aivmap-down">one gen_server shared by callers on this BEAM node</div>
+<div class="aivmap-center aivmap-node"><b>Chapter 42 · revision 7</b><span>One publication and one receipt for publish-1</span><span>Commit outcomes · applied → replayed</span></div>
+<div class="aivmap-foot" aria-live="polite" id="aivmap-detail"><b>Separate roles</b> The entry point chooses chapter 42. The service can only commit the supplied request. The ledger owner handles retries across callers.</div>
 </figure>
 <!--next-->
 <figure class="aivmap" id="diagram3">

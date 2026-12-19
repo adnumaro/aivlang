@@ -1,16 +1,16 @@
 {
-  "version": "0.2.0-dev.2",
+  "version": "0.2.0-dev.3",
   "review_date": "2026-12-19",
   "goal": "Test whether checked contracts help AI deliver correct software from product requirements.",
-  "delivered": "The optional aiv/once library binds a write to an opaque request, checks the draft revision, replays a successful receipt and rejects a different request's receipt. No new syntax or effects.",
-  "in_progress": "The publisher can only call commit. The entry point still selects the draft and request, checks the receipt and reports the result.",
-  "next": "Protect the issuer, policy and evaluator outside the editable service. Check the requested target, actual writes and reported result together.",
-  "exit_test": "Catch an omitted write, a wrong target at issuance and an unverified success message. Accept a valid retry with no additional write.",
+  "delivered": "Editable Gleam core, shared conditional writes, trace events, public type context, checked grouping suggestions, typed dictionaries and six-language application trials.",
+  "in_progress": "The tests support explicit authority and reusable collections. They have not established an advantage for separate syntax or lower total AI delivery cost.",
+  "next": "Freeze syntax. Compare equivalent Gleam and Aiv adapters under a protected issuer and evaluator. Test crash recovery and client-visible results across a real storage boundary.",
+  "exit_test": "Reject a missing write, wrong target and false success. After restart accept a legitimate retry without a second write. Count total model usage and repairs under equal budgets.",
   "limits": [
-    "One BEAM process retains successful requests in memory until exit. No durable storage or cross-process coordination.",
-    "Issuance and confirmation are trusted. The demo assumes editorial approval and sends no notifications.",
-    "Service plus context fell from 372 to 154 tokens in two examples. Entry point context grew by 20. Total AI delivery cost remains unknown."
+    "One owner serializes all conditional writes on one node. Request history is unbounded, in memory and lost on VM exit.",
+    "Trusted hosts and manifests remain outside the compiler. Product trials cover selected operations with synthetic data.",
+    "Saved agent trials measure submitted source, not reasoning or billable usage. The public cases no longer qualify as held-out."
   ],
-  "open_question": "Can the same library and checks in Gleam deliver equivalent guarantees at equal or lower total cost?",
-  "reading_order": ["status", "language", "evaluation", "roadmap"]
+  "open_question": "Can equivalent checks, libraries and tooling on ordinary Gleam deliver the same guarantees at equal or lower total cost?",
+  "reading_order": ["status", "benchmarks", "language", "roadmap"]
 }

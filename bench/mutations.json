@@ -1,0 +1,96 @@
+{
+  "scope": "Hand-seeded credit transitions, separate from the agent submissions. Fresh builds for each native condition.",
+  "cases": {
+    "clean": "Credit 3 to balance 10. Report 3 and return balance 13 without output.",
+    "arity": "Omit the amount argument.",
+    "type": "Pass the text \"3\" where a number is required.",
+    "print": "Emit a debug marker from the credit helper.",
+    "abort": "Fail explicitly in the credit helper.",
+    "reply": "Report one unit more than the actual credit.",
+    "state": "Report success but drop the balance update.",
+    "threshold": "Subtract an unintended 10% fee rounded down. Only the larger witness exposes it."
+  },
+  "order": [
+    "compile (rejections only)",
+    "runtime",
+    "result",
+    "output",
+    "state",
+    "escaped"
+  ],
+  "observations": "Only the credited amount is public. The driver also exposes the returned next state. No storage is used.",
+  "witness": "Balance 10, credit 10. Recheck clean and threshold after classifying the primary input.",
+  "gleam+aiv": "Native Gleam plus an Aiv check of the same ledger source with ! {} on step. Shares native runtime results.",
+  "results": {
+    "aiv": {
+      "clean": "clean",
+      "arity": "compile T001",
+      "type": "compile T001",
+      "print": "compile E201",
+      "abort": "compile E201",
+      "reply": "result",
+      "state": "state",
+      "threshold": "escaped"
+    },
+    "gleam": {
+      "clean": "clean",
+      "arity": "compile",
+      "type": "compile",
+      "print": "output",
+      "abort": "runtime",
+      "reply": "result",
+      "state": "state",
+      "threshold": "escaped"
+    },
+    "elixir": {
+      "clean": "clean",
+      "arity": "compile",
+      "type": "runtime",
+      "print": "output",
+      "abort": "runtime",
+      "reply": "result",
+      "state": "state",
+      "threshold": "escaped"
+    },
+    "rust": {
+      "clean": "clean",
+      "arity": "compile E0061",
+      "type": "compile E0308",
+      "print": "output",
+      "abort": "runtime",
+      "reply": "result",
+      "state": "state",
+      "threshold": "escaped"
+    },
+    "go": {
+      "clean": "clean",
+      "arity": "compile",
+      "type": "compile",
+      "print": "output",
+      "abort": "runtime",
+      "reply": "result",
+      "state": "state",
+      "threshold": "escaped"
+    },
+    "cpp": {
+      "clean": "clean",
+      "arity": "compile",
+      "type": "compile",
+      "print": "output",
+      "abort": "runtime",
+      "reply": "result",
+      "state": "state",
+      "threshold": "escaped"
+    },
+    "gleam+aiv": {
+      "clean": "clean",
+      "arity": "compile",
+      "type": "compile",
+      "print": "compile E201",
+      "abort": "compile E201",
+      "reply": "result",
+      "state": "state",
+      "threshold": "escaped"
+    }
+  }
+}

@@ -192,6 +192,12 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
         contracts.extend(rows);
         parsed.insert(name.clone(), ast);
     }
+    if policies.values().any(|p| p.imports.contains("aiv/dict")) {
+        let name = "aiv/dict";
+        let src = include_str!("../runtime/dict.gleam");
+        parsed.insert(name.to_string(), backend::parse(name, src)?);
+        sources.insert(name.to_string(), src.to_string());
+    }
     for (name, src) in runtime::BUILTINS {
         sources.insert(name.to_string(), src.to_string());
         parsed.insert(name.to_string(), backend::parse(name, src)?);

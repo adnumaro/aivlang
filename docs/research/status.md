@@ -1,23 +1,23 @@
 # What works in Aiv today
 
-**Aiv 0.2.0-dev.2 binds a write to a request in the new publishing example.** The compiler limits the service to one operation. At execution time a library checks the requested revision, returns the original receipt on retry and verifies which request it belongs to. This preview covers one BEAM process.
+**Aiv 0.2.0-dev.3 includes its compiler core, typed dictionaries and shared conditional writes on one BEAM node.** The [six-language study](benchmarks.md) tests agents, errors, parallel execution and application growth. Keep the checks and library. Freeze new syntax until an equivalent Gleam implementation loses on a protected task.
 
 ## Product inventory
 
 | Component | Status | Verified scope |
 |---|---|---|
 | Rust compiler | Available | Aiv Kit, project configuration in `aiv.toml` and `.aivl` sources |
-| Gleam core | Available | Pinned dependency on 1.19.2 without a full fork |
+| Gleam core | Available | [Six editable crates](../../vendor/gleam/README.aiv.md) based on 1.19.2, including inference and Erlang generation |
 | Types and expressions | Available | Static typing, inference, algebraic and opaque types, patterns and `case` within the supported subset |
 | Erlang and BEAM | Available | Erlang generation and packaging as an `.escript` |
 | Module architecture | Available | Allowed modules, imports, cycles, exports and explicit calls |
 | Effects and capabilities | Partial | First-order analysis, direct grants, named read and write effects and transitive contracts |
-| AI tooling | Partial | `context`, `inspect` and JSON diagnostics for a local project |
-| Data and runtime | Partial | Console, clock, raw and conditional stores, opaque requests and receipts, process-local history |
-| External experiments | Pilot | [Six one-attempt submissions and observed writes](evaluation.md). [Nine policy tests](lab/test_policy.py) compare two snapshots outside the compiler |
+| AI tooling | Partial | `context --types`, `inspect`, `suggest` and JSON diagnostics for a local project |
+| Data and runtime | Partial | Console, clock, raw and conditional stores, typed dictionaries, opaque requests and receipts, shared conditional history in one VM |
+| External experiments | Measured | [Six languages and three workloads](benchmarks.md). [Six one-attempt submissions and observed writes](evaluation.md). [Nine policy tests](lab/test_policy.py) compare two snapshots outside the compiler |
 | Autonomous development | Proposed | Interpreting intent, resolving ambiguity, generating code and repairing it |
-| Observability | Partial | [Test-only write traces](../../tests/intent.rs) are available. Connecting product rules to production events is future work |
-| Concurrency and ownership | Pending | Typed actors, supervision, consumable permissions and borrowing |
+| Observability | Partial | [In-memory observer and JSON Lines](../../tests/intent.rs) for conditional operations. No independent audit log |
+| Concurrency and ownership | Partial | Concurrent calls into one serialized owner. Typed actors, supervision and borrowing remain open |
 | Ecosystem and performance | Pending | Native interoperability for applications, standard library, packages, editor tools and distribution |
 
 The compiler is written in Rust. Aiv programs cannot yet call arbitrary external Rust functions. BEAM supports processes, but Aiv still lacks typed actor protocols.
@@ -34,7 +34,7 @@ The manifest informs checks both before and after type analysis. Aiv can reject 
 
 ## Local verification
 
-The [test record](changelog.md) for December 19, 2026 lists 47 passing tests. They include 10 unit cases, 20 [CLI cases](../../tests/cli.rs), 3 [BEAM cases](../../tests/beam.rs), 13 [resource cases](../../tests/resources.rs) and 1 [write observer](../../tests/intent.rs). Reproduce the example from the repository root.
+The [test record](changelog.md) for December 19, 2026 lists 59 passing Aiv tests. They include 10 unit cases, 20 [CLI cases](../../tests/cli.rs), 3 [BEAM cases](../../tests/beam.rs), 13 [resource cases](../../tests/resources.rs), 2 [write tests](../../tests/intent.rs), 4 [type context tests](../../tests/context_types.rs), 4 [repair tests](../../tests/suggestions.rs) and 3 [dictionary tests](../../tests/dict.rs). Run `just core-test` separately for the 3,761 upstream tests. Run `just bench-check` with the [comparison tools](../../bench/README.md) to replay the submissions. Reproduce the example from the repository root.
 
 ```sh
 just demo
@@ -83,7 +83,7 @@ The [entry point](../../examples/intent/src/main.aivl) supplies the draft and cr
 
 **Observed writes.** The [observer](../../tests/intent.rs) loads the packaged BEAM code and traces `erlang:put/2` independently of the response. Across six staging attempts, twelve service calls and seven confirmations, two new drafts and two publications caused exactly four dictionary updates. The other 21 operations produced none. The test compares complete states after each write. This is an automated regression check with public inputs.
 
-**What changed.** In [the previous sample](../../examples/publishing/src/narrative/publish.aivl), keeping the read of `42:7` and changing the write key to `chapters.key("43:7")` still compiles and produces two success messages. The optional library removes that second choice from the service. Raw stores retain their original semantics. Request IDs are reserved on success only. History grows until process exit. Authorization, notifications, concurrent publication and restart recovery remain open.
+**What changed.** In [the previous sample](../../examples/publishing/src/narrative/publish.aivl), keeping the read of `42:7` and changing the write key to `chapters.key("43:7")` still compiles and produces two success messages. The optional library removes that second choice from the service. Raw stores retain their original semantics. Request IDs are reserved on success only. One owner retains conditional history until exit. Callers on the same node share it. Owner failure blocks operations. Authorization, notifications, distribution and restart recovery remain open.
 
 ## How much context does the agent need?
 

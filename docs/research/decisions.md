@@ -1,6 +1,6 @@
 # Design decisions and open questions
 
-This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.2. The record explains why a feature enters the language, stays in a library or is rejected.
+This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.3. The record explains why a feature enters the language, stays in a library or is rejected.
 
 ## Product direction
 
@@ -14,7 +14,7 @@ This page distinguishes product direction, mechanisms under evaluation and techn
 
 ## Engineering proposals
 
-**Keep Gleam as a dependency.** The current system already supports experiments on typed code. A structural compiler change must justify its cost against an equivalent library. The [prior art review](prior-art.md) identifies techniques we can reuse.
+**Keep an editable Gleam core.** The [six local crates](../../vendor/gleam/README.aiv.md) provide the parser, inference and generator. Keep upstream tests and record the original revision so changes stay reviewable. A structural compiler change must justify its cost against an equivalent library. The [prior art review](prior-art.md) identifies techniques we can reuse.
 
 **Separate intent from editing permissions.** The AI can propose new conditions. A proposal cannot itself change the baseline that judges it. An evaluator must receive the original policy and expectations outside the editable area. For sensitive operations, check current authorization again at execution time.
 
@@ -75,3 +75,18 @@ Each product change should update the original sentence, accepted and rejected e
 The December 19, 2026 edition brings together the comparative study, the 0.1.0 pilot, the scoped store preview and the autonomous development proposal. The [research index](README.md) preserves the initial study for context. The [roadmap](roadmap.md) is the current reference for implementation priorities.
 
 The [change log](changelog.md) links each language revision to its tests. The [handoff guide](handoff.md) describes how to maintain one product reference. Our sources and data, including editable chapters, are in the [built-in archive](archive.md). Only external research destinations require connectivity.
+
+## What belongs in 0.2.0-dev.3?
+
+The [six-language trials](benchmarks.md) and [implementation reference](language.md) answer the eight admission questions. No grammar change passed this review.
+
+| Question | Decision |
+|---|---|
+| What broke? | Agents wrote invalid groups, saw no information for a type-only module and hand-built indexes. Independent callers could previously publish the same revision in separate processes. |
+| What is enforced? | Checked edits must compile, opaque constructors stay hidden, dictionary keys share a type and only one caller can record a revision. A valid program can still choose a poor algorithm or issue the wrong request. |
+| What can an agent do? | Inspect public variants on request, apply byte-checked edits, choose a keyed collection and distinguish a duplicate from a replay. See the [failure cases](../../tests/intent.rs). |
+| Who decides? | The parser identifies invalid delimiters. The product specifies identity, visibility, acceptable latency and retry semantics. The compiler cannot pick a safe retention period or a business key. |
+| Where does it belong? | Type context and edit suggestions live in Kit. Dictionaries and retry behavior live in libraries and their trusted runtime. The core retains typed effect analysis. |
+| What did it cost? | A richer context costs extra only on request. The first hand-built index grew with history. Three new submissions per language used a shared library. The single owner adds coordination and retains all successful IDs. |
+| Who checks? | Independent reference functions compare observations. The owner emits local evidence. Missing evidence, a failed owner or an unverified external write must never count as a confirmed delivery. |
+| How can it change? | Retain original failures as controls. Keep the paired library in Gleam. Revisit the owner after durable recovery and parallel-key trials. Drop separate syntax if a matched Gleam kit provides equal protection at equal or lower total cost. |

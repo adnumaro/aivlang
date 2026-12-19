@@ -8,6 +8,7 @@ from importlib.metadata import version
 import json
 from pathlib import Path
 import subprocess
+import tomllib
 
 import tiktoken
 
@@ -74,6 +75,10 @@ if __name__ == "__main__":
     report = compare()
     if args.check:
         recorded = Path(__file__).with_suffix(".json")
-        if not recorded.is_file() or report != json.loads(recorded.read_text(encoding="utf-8")):
+        saved = json.loads(recorded.read_text(encoding="utf-8"))
+        current = "aivk " + tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
+        if report["aiv"] != current or saved["aiv"] != "aivk 0.2.0-dev.2":
+            raise SystemExit("Unexpected current or historical compiler version")
+        if report != {**saved, "aiv": current}:
             raise SystemExit("Missing or different intent_cost.json. Run without --check to inspect.")
     print(json.dumps(report, indent=2))

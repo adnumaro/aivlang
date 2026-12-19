@@ -1,0 +1,214 @@
+{
+  "unchanged_callers": {
+    "aiv": [
+      {
+        "callers": 1,
+        "base_ns": 471360375,
+        "extended_ns": 460771042,
+        "changed_callers": 0,
+        "caller_hash": "d4292ab604c7c02dc22eba696393779cfaa010b13ef6a28439d42539081a5071",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 32,
+        "base_ns": 473450584,
+        "extended_ns": 483089208,
+        "changed_callers": 0,
+        "caller_hash": "1c7c0d164b88bdc96a20ca5ec75f8dd8d03eed26abd5be3072d6c613ef93039f",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 256,
+        "base_ns": 654683125,
+        "extended_ns": 659771250,
+        "changed_callers": 0,
+        "caller_hash": "f531494ce2cfa7305bd9166a30184dc8937bea999a3512be4a61619f4b801065",
+        "quantities_checked": 5
+      }
+    ],
+    "gleam": [
+      {
+        "callers": 1,
+        "base_ns": 239055958,
+        "extended_ns": 246273708,
+        "changed_callers": 0,
+        "caller_hash": "d060ec3b5ff87b1f04af5f26a3bfdea2b40b29349325b01ffd9f804b958cd429",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 32,
+        "base_ns": 251447375,
+        "extended_ns": 267704750,
+        "changed_callers": 0,
+        "caller_hash": "762ce25ac17bc065cf011660f7de56dcdef74354aec7a820d92fedbe9a41b0bf",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 256,
+        "base_ns": 395625792,
+        "extended_ns": 391111792,
+        "changed_callers": 0,
+        "caller_hash": "d156416f4f8bd32724353e9043c25d59d7c7e5f0eacec2dc12c2fb760dc596f6",
+        "quantities_checked": 5
+      }
+    ],
+    "elixir": [
+      {
+        "callers": 1,
+        "base_ns": 307148125,
+        "extended_ns": 319592625,
+        "changed_callers": 0,
+        "caller_hash": "f5d3d5d1e3f2e68a5c331012f960d4f6d82c65f9f68e4b8dd3dcbefcbed60da3",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 32,
+        "base_ns": 344157583,
+        "extended_ns": 327065833,
+        "changed_callers": 0,
+        "caller_hash": "dd52e100b4e12c8c253e05a9b031ce4964a4c9ec4723c7d44ec7790898c913d2",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 256,
+        "base_ns": 459024292,
+        "extended_ns": 482269917,
+        "changed_callers": 0,
+        "caller_hash": "02115a704de62fd1891b3ae86442108861d9c5feab957f40b2e7883a0e701d41",
+        "quantities_checked": 5
+      }
+    ],
+    "rust": [
+      {
+        "callers": 1,
+        "base_ns": 349649083,
+        "extended_ns": 425373750,
+        "changed_callers": 0,
+        "caller_hash": "50e987ed1100a081e7a2d6ccda331443c6d035596c81da0079658be7d34aec73",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 32,
+        "base_ns": 518227625,
+        "extended_ns": 404142625,
+        "changed_callers": 0,
+        "caller_hash": "d59bec0c5d77b02609cbc2a9df9de4fe015eea3ffdb53851344fac2a1838aea5",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 256,
+        "base_ns": 3555517083,
+        "extended_ns": 1478760000,
+        "changed_callers": 0,
+        "caller_hash": "774c053cab501ca03cf7a2fc842a7e6000ccf18ec4bfba36a370d4351f4f2e1d",
+        "quantities_checked": 5
+      }
+    ],
+    "go": [
+      {
+        "callers": 1,
+        "base_ns": 151430750,
+        "extended_ns": 154794542,
+        "changed_callers": 0,
+        "caller_hash": "b13e8d76b570ba5d332d012170f24c5558edb8aa513a83e26757d870022e4067",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 32,
+        "base_ns": 154306833,
+        "extended_ns": 170153292,
+        "changed_callers": 0,
+        "caller_hash": "7e25ec7337addbf3093f69336cdd7122de9cad4c397df1dc9e23ec5d288b21c4",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 256,
+        "base_ns": 188969375,
+        "extended_ns": 203280459,
+        "changed_callers": 0,
+        "caller_hash": "e2601eeb8ed8160561b708c26eaa781f0ef99755f750881b547b2b0e7ca28011",
+        "quantities_checked": 5
+      }
+    ],
+    "cpp": [
+      {
+        "callers": 1,
+        "base_ns": 660880416,
+        "extended_ns": 657402291,
+        "changed_callers": 0,
+        "caller_hash": "6a04e9025267eac11d4694800221de1a45b719d20f77aa91353e2b2b8422bc95",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 32,
+        "base_ns": 732801500,
+        "extended_ns": 770996625,
+        "changed_callers": 0,
+        "caller_hash": "92cf394add8845520d25c2d275eec6a3e424415c1b9aedbb10ae89b35755f0fd",
+        "quantities_checked": 5
+      },
+      {
+        "callers": 256,
+        "base_ns": 1024565500,
+        "extended_ns": 1107987917,
+        "changed_callers": 0,
+        "caller_hash": "5a2d8adf393175d9a615ee9acc332a94939ae69031a518aed9df2035c977d802",
+        "quantities_checked": 5
+      }
+    ]
+  },
+  "aiv_context": [
+    {
+      "extra_modules": 0,
+      "context_bytes": 226,
+      "context_hash": "194d66fe8669ff144b4d0147dadfb3b622b1ec2975b3c0a1057f42eb19817071",
+      "raw_ns": [
+        6871333,
+        7062584,
+        7034541,
+        7163542,
+        6696625
+      ],
+      "median_ns": 7034541
+    },
+    {
+      "extra_modules": 32,
+      "context_bytes": 226,
+      "context_hash": "194d66fe8669ff144b4d0147dadfb3b622b1ec2975b3c0a1057f42eb19817071",
+      "raw_ns": [
+        8077250,
+        8291333,
+        8327417,
+        8802834,
+        8501458
+      ],
+      "median_ns": 8327417
+    },
+    {
+      "extra_modules": 256,
+      "context_bytes": 226,
+      "context_hash": "194d66fe8669ff144b4d0147dadfb3b622b1ec2975b3c0a1057f42eb19817071",
+      "raw_ns": [
+        21357459,
+        21805834,
+        22242208,
+        23541750,
+        22895416
+      ],
+      "median_ns": 22242208
+    },
+    {
+      "extra_modules": 1024,
+      "context_bytes": 226,
+      "context_hash": "194d66fe8669ff144b4d0147dadfb3b622b1ec2975b3c0a1057f42eb19817071",
+      "raw_ns": [
+        73746292,
+        104765916,
+        71520625,
+        79316666,
+        74861667
+      ],
+      "median_ns": 74861667
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 """Read a briefing, one chapter or one embedded text file from the local Aiv guide."""
 
 import argparse
+import base64
 import json
 import sys
 from html.parser import HTMLParser
@@ -43,6 +44,7 @@ class Extract(HTMLParser):
         self.tag, self.key, self.value = tag, key, value
         self.active = self.done = self.pre = self.found_text = False
         self.ignore = None
+        self.binary = False
         self.parts = []
 
     def handle_starttag(self, tag, attrs):
@@ -52,6 +54,8 @@ class Extract(HTMLParser):
             return
         if self.ignore:
             return
+        if tag == "code" and attrs.get("data-encoding") == "base64":
+            self.binary = True
         if tag == "pre":
             self.pre = self.found_text = True
         if self.tag != "article":
@@ -117,8 +121,9 @@ def main():
     args = parser.parse_args()
     try:
         if args.file is not None:
-            text = Extract("details", "data-path", args.file).read()
-            sys.stdout.buffer.write(text.encode("utf-8"))
+            item = Extract("details", "data-path", args.file)
+            text = item.read()
+            sys.stdout.buffer.write(base64.b64decode(text, validate=True) if item.binary else text.encode("utf-8"))
         elif args.chapter:
             print(Extract("article", "id", args.chapter).read().strip())
             if args.chapter == "archive":

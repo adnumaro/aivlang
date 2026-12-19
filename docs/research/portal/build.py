@@ -52,6 +52,7 @@ groups = [
     ("Development", [
         ("implementation", "Compiler and AI", "Proposed design"),
         ("results", "Lab", "Local experiments"),
+        ("benchmarks", "Language benchmarks", "Local trials"),
         ("evaluation", "Aiv vs. Gleam", "Pilot and next trial"),
         ("measurements", "0.1.0 measurements", "Technical archive"),
     ]),
@@ -222,6 +223,8 @@ def compile_pages(ed):
         if key == 'scenario':
             first.insert_after(html(read('explore.html')))
             heads[1].find_next_sibling('div', class_='table').insert_after(html(read('defects.html')))
+        if key == 'benchmarks':
+            first.insert_after(html(read('benchmarks.html')))
         if key == 'evaluation':
             heads[0].find_next_sibling("div", class_="table").insert_after(html(read("pilot.html")))
         if key == 'proposal':
@@ -254,10 +257,12 @@ def render(ed):
     body = compile_pages(ed)
     template = read("base.html")
     parts = {
-        'css': '\n'.join(read(name+'.css') for name in ('style','diagrams','review','guide')),
+        'css': '\n'.join(read(name+'.css') for name in ('style','diagrams','review','guide','benchmarks')),
         'menu': menu_items(ed), 'body': body, 'warn':alerts(ed),
-        'src': '\n'.join(read(name+'.js') for name in ('app','diagrams','review','guide')),
+        'src': '\n'.join(read(name+'.js') for name in ('app','diagrams','review','guide','benchmarks')),
         'version': escape(ed.version), 'review': escape(ed.track['review_date']),
+        'benchdata': inline_json({name: json.loads(ed.files[PROJECT / 'bench' / (name+'.json')])
+                                  for name in ('results', 'mutations', 'workflow/results', 'workflow/speed', 'workflow/indexed')}),
         'lab': inline_json(data_for_page()), 'summary': inline_json(ed.info(pages), 2)
     }
     # Only expand the outer template. Embedded source files keep literal placeholders.
@@ -280,6 +285,8 @@ def render(ed):
         source = (PROJECT / item['data-path']).resolve()
         image = item.find("img")
         copy = base64.b64decode(image["src"].split(",", 1)[1]) if image else item.code.get_text().encode()
+        if not image and item.code.get("data-encoding") == "base64":
+            copy = base64.b64decode(copy, validate=True)
         if ed.files.get(source) != copy:
             raise ValueError(f"Embedded file {source.name} differs from its source")
     for key in ed.track["reading_order"]:
@@ -337,7 +344,7 @@ def watch(args):
             print(f"Guide update failed · {err}", file=sys.stderr, flush=True)
             previous = None
             time.sleep(2)
-        time.sleep(1)
+        time.sleep(4)
 
 
 if __name__ == '__main__':

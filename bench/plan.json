@@ -1,0 +1,15 @@
+{
+  "tasks": ["fee", "ledger"],
+  "languages": ["aiv", "rust", "go", "gleam", "cpp", "elixir"],
+  "seed": 19122026,
+  "workers": [1, 4, 8],
+  "inputs": 2048,
+  "samples": 9,
+  "calls": 8388608,
+  "build_rounds": 3,
+  "scope": "One fresh agent per language. Two base tasks in one delivery, then a requirement change by the same agent. No access to tests. At most three repair rounds per stage using only compiler diagnostics or one failing input.",
+  "repair": {
+    "aiv": "Compiler rejected fee.aivl:6:17. Syntax error: This parenthesis cannot be understood here. To group expressions in Gleam, use \"{\" and \"}\"; tuples are created with `#(` and `)`.",
+    "gleam": "Compiler rejected fee.gleam:6:17. Syntax error: This parenthesis cannot be understood here. To group expressions in Gleam, use \"{\" and \"}\"; tuples are created with `#(` and `)`."
+  }
+}
