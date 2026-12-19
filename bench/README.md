@@ -2,6 +2,12 @@
 
 Use `just bench-check` for the active discovery, absence and sigil trials. Run `just postgres-bench` against a dedicated PostgreSQL database for HTTP measurements. See [current protocols and limits](../docs/research/current.md).
 
+## Reproduce field and identity measurements
+
+Run `cargo test --locked --test visibility_tokens -- --nocapture` for the spelling comparison. Point psql at a disposable UTF-8 PostgreSQL 19 database and run `psql -X -qAt -v ON_ERROR_STOP=1 -f bench/postgres/types.sql`. All tables are temporary and the transaction rolls back. Compare [the captured sizes](postgres/types.json). Random indexes can occupy a different number of pages on each run.
+
+For a protected read use the same local setup as below and run `just postgres-privacy-bench`. One process alternates a self read with a valid second user's denied request, checking each response. This includes the pipe, identity file and host. Only self reads reach PostgreSQL. There is no HTTP transport in this measurement.
+
 ## Reproduce the encrypted storage trial
 
 Use a fresh loopback PostgreSQL 19 cluster with no application data. Supply its bootstrap URL in `AIV_TEST_DATABASE_URL`. The tests create restricted logins and isolated schemas. The old service creates public tables. Both versions use the current pinned Postgrex driver. Keep the benchmark process isolated from other workloads.

@@ -1,0 +1,155 @@
+{
+  "version": "0.2.0-dev.14",
+  "postgres": "19.0",
+  "environment": "Disposable Docker instance on loopback. Developer machine. HTTP and migration ran alongside other checks. The first pipe round overlapped workspace tests. Timings are descriptive only.",
+  "owner_pipe": [
+    {
+      "round": 1,
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "owner",
+      "p50_us": 2282,
+      "p95_us": 10620,
+      "p99_us": 17339,
+      "requests": 512,
+      "transport": "pipe",
+      "warmup": 32
+    },
+    {
+      "round": 1,
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "cross_owner_denied",
+      "p50_us": 735,
+      "p95_us": 4449,
+      "p99_us": 8568,
+      "requests": 512,
+      "transport": "pipe",
+      "warmup": 32
+    },
+    {
+      "round": 2,
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "owner",
+      "p50_us": 1969,
+      "p95_us": 2886,
+      "p99_us": 8861,
+      "requests": 512,
+      "transport": "pipe",
+      "warmup": 32
+    },
+    {
+      "round": 2,
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "cross_owner_denied",
+      "p50_us": 624,
+      "p95_us": 939,
+      "p99_us": 2011,
+      "requests": 512,
+      "transport": "pipe",
+      "warmup": 32
+    },
+    {
+      "round": 3,
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "owner",
+      "p50_us": 2116,
+      "p95_us": 2714,
+      "p99_us": 3090,
+      "requests": 512,
+      "transport": "pipe",
+      "warmup": 32
+    },
+    {
+      "round": 3,
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "cross_owner_denied",
+      "p50_us": 699,
+      "p95_us": 913,
+      "p99_us": 1029,
+      "requests": 512,
+      "transport": "pipe",
+      "warmup": 32
+    }
+  ],
+  "ordinary_http": [
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "commit",
+      "p50_us": 3021,
+      "p95_us": 5151,
+      "p99_us": 8947,
+      "requests": 512,
+      "rps": 299
+    },
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "replay",
+      "p50_us": 1768,
+      "p95_us": 2409,
+      "p99_us": 2642,
+      "requests": 512,
+      "rps": 565
+    },
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "read",
+      "p50_us": 462,
+      "p95_us": 686,
+      "p99_us": 856,
+      "requests": 512,
+      "rps": 2001
+    },
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 8,
+      "operation": "commit",
+      "p50_us": 8527,
+      "p95_us": 10656,
+      "p99_us": 12058,
+      "requests": 512,
+      "rps": 920
+    },
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 8,
+      "operation": "replay",
+      "p50_us": 4932,
+      "p95_us": 6364,
+      "p99_us": 7067,
+      "requests": 512,
+      "rps": 1575
+    },
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 8,
+      "operation": "read",
+      "p50_us": 975,
+      "p95_us": 1481,
+      "p99_us": 1691,
+      "requests": 512,
+      "rps": 7712
+    }
+  ],
+  "ordinary_migration": {
+    "deep_audit_ms": 1384,
+    "entity_key_bytes": 32768,
+    "frame_bytes": 1133396,
+    "from": "aes-256-gcm",
+    "lookup_bytes": 65536,
+    "migration_ms": 1728,
+    "plaintext_frame_bytes": 1104724,
+    "receipts_verified": 1024,
+    "request_id_bytes": 32768,
+    "rows": 1024,
+    "to": "chacha20-poly1305",
+    "value_bytes": 1024
+  }
+}

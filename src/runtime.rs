@@ -10,6 +10,7 @@ pub const TX: &str = include_str!("../runtime/tx.gleam");
 pub const JSON: &str = include_str!("../runtime/json.gleam");
 
 pub const BUILTINS: &[(&str, &str)] = &[
+    ("aiv/privacy", include_str!("../runtime/privacy.gleam")),
     ("aiv/tx", TX),
     ("aiv/json", JSON),
     (
@@ -68,9 +69,43 @@ fn tool(program: &str, dir: &Path, args: &[String]) -> Result<(), Diagnostic> {
     Ok(())
 }
 
+pub(crate) fn storage_shape(app: &Checked) -> String {
+    if app.mode == Entry::Private {
+        // Never allow an unrestricted transaction reader to open this history.
+        shape_id("aiv/privacy.Email owner-only v1")
+    } else {
+        app.vote_shape
+            .as_deref()
+            .map(shape_id)
+            .unwrap_or_else(|| "raw".into())
+    }
+}
+
+fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
+    let (seal, role) = crate::database::contract(app)?;
+    let policy = crate::database::policy_template(role, app.mode == Entry::Private)?;
+    Ok(format!(
+        "{policy}\naiv_storage() -> {{<<\"{}\">>,<<\"{}\">>,\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}",
+        seal.cipher,
+        seal.key_id,
+        seal.key_env,
+        include_str!("../runtime/postgres.hrl"),
+        include_str!("../runtime/seal.hrl"),
+        include_str!("../runtime/maintenance.hrl")
+    ))
+}
+
 pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
     let entry = app.modules[&app.entry].erlang_name();
-    let wrapper = if app.mode != Entry::Console {
+    let wrapper = if app.mode == Entry::Private {
+        let service = include_str!("../runtime/privacy.erl").replace("$entry", &entry);
+        format!(
+            "{service}\naiv_shape() -> <<\"{}\">>.\n{}\n{}",
+            storage_shape(app),
+            include_str!("../runtime/contact_store.hrl"),
+            storage_host(app)?
+        )
+    } else if app.mode != Entry::Console {
         let typed;
         let (mode, call) = if let Some(schema) = &app.vote_shape {
             let id = shape_id(schema);
@@ -96,8 +131,7 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
             .replace("$entry", &entry);
         if app.mode == Entry::Transaction {
             // Only a checked pure transaction may opt into hosting its own ledger.
-            let (seal, role) = crate::database::contract(app)?;
-            let policy = crate::database::policy_template(role)?;
+            let storage = storage_host(app)?;
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
             format!(
@@ -107,17 +141,8 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
                  main([\"--import-v1\",Name]) -> seal_import(Name);\n\
-                 {fallback}{tail}\n{policy}\naiv_storage() -> {{<<\"{}\">>,<<\"{}\">>,\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}",
-                seal.cipher,
-                seal.key_id,
-                seal.key_env,
-                include_str!("../runtime/ledger.hrl"),
-                include_str!("../runtime/postgres.hrl"),
-                concat!(
-                    include_str!("../runtime/seal.hrl"),
-                    "\n",
-                    include_str!("../runtime/maintenance.hrl")
-                )
+                 {fallback}{tail}\n{}\n{storage}",
+                include_str!("../runtime/ledger.hrl")
             )
         } else {
             worker
@@ -179,15 +204,50 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
     Ok(dest)
 }
 
-pub fn run(app: &Checked) -> Result<(), Diagnostic> {
+pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<(), Diagnostic> {
+    let protected = app.mode == Entry::Private;
+    if namespace.is_some() != protected || (provision && !protected) {
+        return Err(Diagnostic::project(
+            "P410",
+            "Use --postgres NAME only with an encrypted protected email entry. No plaintext fallback is available.",
+        ));
+    }
     let tmp = tempfile::tempdir()?;
     let program = compile(app, tmp.path())?;
-    let mut command = aivlang::beam_command("escript", &["AIV_TRACE"]);
+    let inputs = if protected {
+        let key = crate::database::contract(app)?.0.key_env.as_str();
+        if provision {
+            vec![key, "AIV_ADMIN_DATABASE_URL"]
+        } else {
+            vec![key, "AIV_IDENTITY_FILE", "AIV_DATABASE_URL"]
+        }
+    } else {
+        vec!["AIV_TRACE"]
+    };
+    let mut command = aivlang::beam_command("escript", &inputs);
     command.arg(program);
+    if let Some(ns) = namespace {
+        command.args([
+            if provision {
+                "--provision"
+            } else {
+                "--protected"
+            },
+            ns,
+        ]);
+    }
     if app.mode == Entry::Transaction {
         command.arg("--transaction");
     }
     let status = command.status()?;
+    if protected && !status.success() {
+        let message = if provision {
+            "Provisioning did not confirm a commit. Check the owner connection, key, revision and input. Retry the same envelope."
+        } else {
+            "The protected reader is unavailable. Check the token directory permissions, service login and storage contract."
+        };
+        return Err(Diagnostic::project("P411", message));
+    }
     if !status.success() {
         return Err(Diagnostic::project(
             "R001",

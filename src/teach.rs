@@ -66,6 +66,11 @@ topics! {
     function => "add x y = x + y",
     discover => "aivk discover MODULE.FUNCTION --from arg.field | --args arg,Int --to Bool. none = no authorized match.",
     transaction => "main key:String next:domain.Item prior:Result(domain.Item,Nil) = tx.Commit\nError(Nil) = absent. Return tx.Reject(reason) to refuse.",
+    entity => "infra/entities.aivl\nentity Document\n  id Id\n  title String(160) Exp\n  body String\nExp = SQL plaintext. Unmarked data omitted. No access rules.",
+    ids => "id Id = UUIDv7. id Id(UUID) = UUIDv4. id Id(Incremental) = BIGINT identity. owner UserId references entity User. IDs are visible.",
+    columns => "String String(n) Bool Bytes Int16 Int32 Int64 or Draft | Published. Append Exp for SQL visibility. n counts Unicode characters.",
+    provision => "aivk provision PROJECT --postgres NS. Deployment owner only. One stdin line {\"id\":\"r1\",\"key\":\"alice\",\"version\":0,\"value\":{\"email\":\"a@example.invalid\"}} then EOF.",
+    privacy => "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)\nImport aiv/privacy. Owner only. privacy.deny() refuses. No effects.",
     encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
     audit => "aivk audit PROJECT --postgres NS --json. Add --deep for authenticated history.",
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
@@ -464,6 +469,9 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
         }
         "T004" => Some("Return or handle the Result. See aivk teach --error T004."),
         "D003" => Some("Use a checked parameter, field or type. See aivk teach --error D003."),
+        "I007" => Some("See aivk teach --entity --ids --columns."),
+        "P411" => Some("See aivk teach --error P411."),
+        "P410" => Some("Keep the protected operation pure. See aivk teach --privacy."),
         "P401" => Some("See aivk teach --error P401. Keep unapproved fields private."),
         "P404" => Some("Inspect the reported drift before serving. See aivk teach --audit."),
         "D004" => Some("Use a closed record. See aivk teach --error D004."),
@@ -548,6 +556,15 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "N004" => {
             "Inspect the failing input. Native execution rejects overflowing intermediates. Use BEAM for unrestricted integers."
+        }
+        "I007" => {
+            "Use infra/entities.aivl alone. Keep unrelated fields out of SQL. See aivk teach --entity --ids --columns."
+        }
+        "P411" => {
+            "Run audit --deep with the service login. Use a private 0600 token directory file for protected reads. Never put tokens on the command line."
+        }
+        "P410" => {
+            "Accept privacy.Principal and privacy.Email and return only privacy.Reply. Remove all effects. See aivk teach --privacy."
         }
         "P401" => {
             "Transactions need an approved key reference and dedicated role. See aivk teach --encryption. Existing SQL plans require explicit per-column visibility."

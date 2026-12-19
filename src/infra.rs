@@ -1,6 +1,7 @@
 //! Compile the optional infra/ directory. The checked declarations are data,
 //! never executable fragments supplied by the author.
 mod documents;
+mod entities;
 mod http;
 mod maps;
 mod reads;
@@ -56,6 +57,7 @@ pub fn inputs(root: &Path) -> Result<Inputs, Diagnostic> {
             || !matches!(
                 name.as_str(),
                 "storage.toml"
+                    | "entities.aivl"
                     | "reads.toml"
                     | "maps.toml"
                     | "http.toml"
@@ -78,6 +80,7 @@ pub fn inputs(root: &Path) -> Result<Inputs, Diagnostic> {
 #[derive(Default)]
 pub struct Bundle {
     standalone: bool,
+    entities: Option<serde_json::Value>,
     pub files: BTreeMap<String, String>,
     pub contracts: BTreeMap<String, String>,
     pub tables: BTreeMap<String, BTreeMap<String, String>>,
@@ -103,20 +106,53 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
         }
         return Ok(bundle);
     }
+    if app.mode == Entry::Private {
+        return Err(Diagnostic::project(
+            "P410",
+            "Keep protected operations isolated from SQL projections and alternate endpoints.",
+        ));
+    }
     let fail = |code: &str, file: &str, error: String| {
         Diagnostic::project(code, format!("infra/{file}.toml · {error}"))
     };
-    let mut storage = if let Some(text) = inputs.get("storage.toml") {
-        let model = storage::compile(text).map_err(|e| fail("I001", "storage", e))?;
-        bundle.files.insert("schema.sql".into(), model.ddl.clone());
+    let mut storage = if let Some(text) = inputs.get("entities.aivl") {
+        // The entity contract is a complete visibility declaration, covered by
+        // both the project ticket and generated bundle. Never combine policies.
+        if inputs.len() != 1
+            || app.storage.is_some()
+            || app.mode == Entry::Transaction
+            || app.manifest_hash.is_empty()
+        {
+            return Err(Diagnostic::project(
+                "I007",
+                "Use infra/entities.aivl alone for a SQL projection. Do not mix it with transaction storage, old plans or a second visibility declaration.",
+            ));
+        }
+        let (model, report) = entities::compile(text)
+            .map_err(|why| Diagnostic::project("I007", format!("infra/entities.aivl · {why}")))?;
         bundle.files.insert(
-            "storage.json".into(),
-            format!("{}\n", serde_json::to_string_pretty(&model.order).unwrap()),
+            "entities.json".into(),
+            format!("{}\n", serde_json::to_string_pretty(&report).unwrap()),
         );
+        bundle.entities = Some(report);
         model
+    } else if let Some(text) = inputs.get("storage.toml") {
+        storage::compile(text).map_err(|e| fail("I001", "storage", e))?
     } else {
         Storage::default()
     };
+    if !storage.columns.is_empty() {
+        bundle
+            .files
+            .insert("schema.sql".into(), storage.ddl.clone());
+        bundle.files.insert(
+            "storage.json".into(),
+            format!(
+                "{}\n",
+                serde_json::to_string_pretty(&storage.order).unwrap()
+            ),
+        );
+    }
     if let Some(text) = inputs.get("documents.toml") {
         let source =
             documents::compile(text, &mut storage).map_err(|e| fail("I005", "documents", e))?;
@@ -159,6 +195,7 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
     // Predicates, joins and ordering on opaque ciphertext are unsupported.
     // Every exception must name the precise public columns in this snapshot.
     match (&app.storage, storage.columns.is_empty()) {
+        (None, false) if bundle.entities.is_some() => {}
         (Some(crate::database::Storage::Visible(visible)), false) => {
             if visible.len() != storage.columns.len()
                 || storage.columns.iter().any(|(table, columns)| {
@@ -228,8 +265,12 @@ impl Bundle {
     }
 
     pub fn report(&self) -> serde_json::Value {
-        serde_json::json!({"contracts":self.contracts.keys().collect::<Vec<_>>(),
-                           "tables":self.tables,"outputs":self.files.keys().collect::<Vec<_>>()})
+        let mut report = serde_json::json!({"contracts":self.contracts.keys().collect::<Vec<_>>(),
+                           "tables":self.tables,"outputs":self.files.keys().collect::<Vec<_>>()});
+        if let Some(entities) = &self.entities {
+            report["entities"] = entities.clone();
+        }
+        report
     }
     /// Build in a private directory so a refused bundle cannot replace a live worker.
     pub fn build(&self, root: &Path, app: &Checked) -> Result<std::path::PathBuf, Diagnostic> {

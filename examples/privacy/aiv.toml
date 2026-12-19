@@ -1,0 +1,14 @@
+edition = 3
+entry = "main"
+
+[modules.main]
+imports = ["aiv/privacy"]
+exports = ["main"]
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_CONTACT_SECRET"
+
+[postgres]
+role = "aiv_contact_reader"

@@ -13,11 +13,15 @@ use std::{
     path::Path,
 };
 
+#[path = "privacy.rs"]
+mod privacy;
+
 #[derive(PartialEq, Eq)]
 pub enum Entry {
     Console,
     Worker,
     Transaction,
+    Private,
 }
 
 pub struct Checked {
@@ -236,6 +240,15 @@ pub fn check_modules(
 ) -> Result<Checked, Diagnostic> {
     let mut contracts = Effects::new();
     let is_gleam = matches!(profile, Profile::Gleam(_));
+    let private = policies
+        .values()
+        .any(|p| p.imports.contains(privacy::MODULE));
+    if private && is_gleam {
+        return Err(Diagnostic::project(
+            "P410",
+            "The protected reply entry requires the Aiv host.",
+        ));
+    }
     let equations = matches!(profile, Profile::Aiv(3, _));
     let mut inputs = crate::inputs::Contracts::new();
     let parse_application = match profile {
@@ -390,6 +403,10 @@ pub fn check_modules(
         .is_some_and(BTreeSet::is_empty);
     let mut vote_shape = None;
     let mode = match main {
+        _ if private => {
+            privacy::check(&entry, main, &modules, &effects, &contracts)?;
+            Entry::Private
+        }
         Some(f) if f.arguments.is_empty() => Entry::Console,
         Some(f)
             if pure

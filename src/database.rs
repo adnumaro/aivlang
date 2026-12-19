@@ -20,15 +20,15 @@ use std::{
 type Result<T> = std::result::Result<T, Diagnostic>;
 
 pub(crate) enum Storage {
-    Transaction(Seal, String),
+    Transaction(Seal, String, bool),
     Visible(BTreeMap<String, String>),
 }
 
 impl Storage {
     pub fn report(&self) -> Value {
         match self {
-            Self::Transaction(seal, role) => json!({
-                "encryption":seal, "role":role, "policy":"append-only",
+            Self::Transaction(seal, role, read_only) => json!({
+                "encryption":seal, "role":role, "policy":if *read_only {"read-only"} else {"append-only"},
                 "visible":["schema","contract","revision","size","equality indexes"]
             }),
             Self::Visible(fields) => {
@@ -55,7 +55,11 @@ pub(crate) fn storage(
     postgres: Option<Postgres>,
 ) -> Result<Option<Storage>> {
     match (mode, encryption, postgres) {
-        (Entry::Transaction, Some(Encryption::Sealed(seal)), Some(Postgres { role })) => {
+        (
+            Entry::Transaction | Entry::Private,
+            Some(Encryption::Sealed(seal)),
+            Some(Postgres { role }),
+        ) => {
             if !matches!(seal.cipher.as_str(), "aes-256-gcm" | "chacha20-poly1305") {
                 return Err(invalid(
                     "Select aes-256-gcm or chacha20-poly1305 in [encryption].",
@@ -85,6 +89,7 @@ pub(crate) fn storage(
                         | "AIV_DATABASE_URL"
                         | "AIV_TEST_DATABASE_URL"
                         | "AIV_TRACE"
+                        | "AIV_IDENTITY_FILE"
                         | "ERL_CRASH_DUMP_SECONDS"
                 )
             {
@@ -103,10 +108,14 @@ pub(crate) fn storage(
                     "Use a dedicated non-owner PostgreSQL login with a short lowercase identifier.",
                 ));
             }
-            Ok(Some(Storage::Transaction(seal, role)))
+            Ok(Some(Storage::Transaction(
+                seal,
+                role,
+                *mode == Entry::Private,
+            )))
         }
-        (Entry::Transaction, ..) => Err(invalid(
-            "Transactions require [encryption] cipher, key_id, key_env and [postgres] role in aiv.toml. Plaintext is unavailable.",
+        (Entry::Transaction | Entry::Private, ..) => Err(invalid(
+            "Transactions and protected replies require [encryption] cipher, key_id, key_env and [postgres] role in aiv.toml. Plaintext is unavailable.",
         )),
         (_, None, None) => Ok(None),
         (_, Some(Encryption::Projection { visible }), None) if !visible.is_empty() => {
@@ -120,7 +129,7 @@ pub(crate) fn storage(
 
 pub(crate) fn contract(app: &Checked) -> Result<(&Seal, &str)> {
     match &app.storage {
-        Some(Storage::Transaction(seal, role)) => Ok((seal, role)),
+        Some(Storage::Transaction(seal, role, _)) => Ok((seal, role)),
         _ => Err(invalid("Expected an encrypted Aiv transaction entry.")),
     }
 }
@@ -128,12 +137,13 @@ pub(crate) fn contract(app: &Checked) -> Result<(&Seal, &str)> {
 /// Keep the generated service's catalog gate identical to the CLI audit.
 /// The only substitution is a validated identifier. The developer's role
 /// may not collide with the schema placeholder (longer than a role).
-pub(crate) fn policy_template(role: &str) -> Result<String> {
+pub(crate) fn policy_template(role: &str, read_only: bool) -> Result<String> {
     let placeholder = "namespace_for_aiv_generated_policy_000000";
     let token = format!("aiv_tx_{placeholder}");
-    let query = db_policy::guard(placeholder, role).map_err(invalid)?;
+    let query = db_policy::guard(placeholder, role, read_only).map_err(invalid)?;
     let plan = Plan {
         namespace: placeholder,
+        read_only,
         role,
         shape: "",
         cipher: "",
@@ -171,7 +181,7 @@ pub(crate) struct Target {
     pub path: PathBuf,
     /// An isolated ledger name, never a connection string.
     #[arg(long, value_name = "NAMESPACE")]
-    postgres: String,
+    pub(crate) postgres: String,
 }
 
 fn connect(admin: bool, role: &str) -> Result<Client> {
@@ -290,6 +300,7 @@ impl Target {
         }
         Ok(Plan {
             namespace: &self.postgres,
+            read_only: app.mode == Entry::Private,
             role,
             shape,
             cipher: &seal.cipher,
@@ -303,11 +314,7 @@ impl Target {
         app: &Checked,
         run: impl FnOnce(&Path, &Plan<'_>) -> Result<()>,
     ) -> Result<()> {
-        let shape = app
-            .vote_shape
-            .as_deref()
-            .map(runtime::shape_id)
-            .unwrap_or_else(|| "raw".to_owned());
+        let shape = runtime::storage_shape(app);
         self.plan(app, &shape, "")?;
         let temp = tempfile::tempdir()?;
         let program = runtime::compile(app, temp.path())?;
@@ -381,13 +388,18 @@ impl Target {
 
     pub fn migrate(&self, app: &Checked, from: Option<&Path>) -> Result<()> {
         let (new, role) = contract(app)?;
+        if app.mode == Entry::Private && from.is_none() {
+            return Err(invalid(
+                "Protected email histories have no plaintext v1 format.",
+            ));
+        }
         let old = if let Some(path) = from {
             if path.is_symlink() || !path.is_file() {
                 return Err(invalid("--from requires the previous regular aiv.toml."));
             }
             let m = aiv_transition::manifest(&fs::read_to_string(path)?)?;
-            let Some(Storage::Transaction(prior, login)) =
-                storage(&Entry::Transaction, m.encryption, m.postgres)?
+            let Some(Storage::Transaction(prior, login, _)) =
+                storage(&app.mode, m.encryption, m.postgres)?
             else {
                 return Err(invalid("Missing previous encryption contract."));
             };

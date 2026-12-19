@@ -1,6 +1,6 @@
-//! A sealed ledger occupies one private PostgreSQL schema. The service login
-//! can read that schema and append opaque frames. Only the deployer can
-//! rewrite them during rotation. No key material belongs in the DDL.
+//! Each sealed ledger occupies one private PostgreSQL schema. Readers can
+//! select frames. Transaction services can also append them. Only the deployer
+//! can rewrite history during rotation. No key material belongs in the DDL.
 mod catalog;
 
 use postgres::{Client, IsolationLevel, Transaction};
@@ -8,6 +8,7 @@ use postgres::{Client, IsolationLevel, Transaction};
 pub(crate) struct Plan<'a> {
     pub namespace: &'a str,
     pub role: &'a str,
+    pub read_only: bool,
     pub shape: &'a str,
     pub cipher: &'a str,
     pub key_id: &'a str,
@@ -27,11 +28,11 @@ fn checked_schema(namespace: &str, role: &str) -> Result<String, String> {
     Ok(format!("aiv_tx_{namespace}"))
 }
 
-pub(crate) fn guard(namespace: &str, role: &str) -> Result<String, String> {
+pub(crate) fn guard(namespace: &str, role: &str, read_only: bool) -> Result<String, String> {
     let schema = checked_schema(namespace, role)?;
     Ok(format!(
         "SELECT NOT EXISTS ({})",
-        catalog::issues(&schema, role)
+        catalog::issues(&schema, role, read_only)
     ))
 }
 
@@ -99,7 +100,7 @@ const SETUP: &[&str] = &[
     "SET LOCAL lock_timeout = '5s'",
 ];
 
-fn ddl(schema: &str, role: &str) -> Vec<String> {
+fn ddl(schema: &str, role: &str, read_only: bool) -> Vec<String> {
     let mut statements = vec![
         format!("CREATE SCHEMA {schema}"),
         format!("REVOKE ALL ON SCHEMA {schema} FROM PUBLIC"),
@@ -127,10 +128,12 @@ fn ddl(schema: &str, role: &str) -> Vec<String> {
             format!(r#"GRANT SELECT ON TABLE {name} TO "{role}""#),
         ]);
     }
-    statements.extend([
-        format!(r#"CREATE POLICY service_append ON {schema}.ledger FOR INSERT TO "{role}" WITH CHECK {allowed}"#),
-        format!(r#"GRANT INSERT ON TABLE {schema}.ledger TO "{role}""#),
-    ]);
+    if !read_only {
+        statements.extend([
+            format!(r#"CREATE POLICY service_append ON {schema}.ledger FOR INSERT TO "{role}" WITH CHECK {allowed}"#),
+            format!(r#"GRANT INSERT ON TABLE {schema}.ledger TO "{role}""#),
+        ]);
+    }
     statements
 }
 
@@ -144,7 +147,7 @@ fn insert(schema: &str) -> String {
 pub(crate) fn sql(plan: &Plan<'_>) -> Result<String, String> {
     let schema = plan.schema()?;
     let setup = SETUP.join(";\n");
-    let create = ddl(&schema, plan.role).join(";\n");
+    let create = ddl(&schema, plan.role, plan.read_only).join(";\n");
     let bind = insert(&schema);
     Ok(format!(
         "-- Review only. Deploy checks the live catalog before commit.\n\
@@ -160,8 +163,8 @@ pub(crate) fn sql(plan: &Plan<'_>) -> Result<String, String> {
 pub(crate) fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
     let schema = plan.schema()?;
     let mut statements: Vec<_> = SETUP.iter().map(|s| s.to_string()).collect();
-    statements.extend(ddl(&schema, plan.role));
-    statements.push(guard(plan.namespace, plan.role)?);
+    statements.extend(ddl(&schema, plan.role, plan.read_only));
+    statements.push(guard(plan.namespace, plan.role, plan.read_only)?);
     statements.push(insert(&schema));
     Ok(statements)
 }
@@ -186,7 +189,7 @@ fn findings(
     plan: &Plan<'_>,
     schema: &str,
 ) -> Result<Vec<String>, String> {
-    let query = catalog::issues(schema, plan.role);
+    let query = catalog::issues(schema, plan.role, plan.read_only);
     let mut issues: Vec<String> = tx
         .query(&query, &[])
         .map_err(failure)?
@@ -300,7 +303,7 @@ pub(crate) fn deploy(db: &mut Client, plan: &Plan<'_>) -> Result<(), String> {
                     .into(),
             );
         }
-        tx.batch_execute(&ddl(&schema, plan.role).join("; "))
+        tx.batch_execute(&ddl(&schema, plan.role, plan.read_only).join("; "))
             .map_err(failure)?;
         tx.execute(&insert(&schema), &plan.contract())
             .map_err(failure)?;

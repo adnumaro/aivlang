@@ -317,10 +317,18 @@ enum Action {
         #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(1..=64))]
         workers: u8,
     },
+    /// Append one protected email envelope from stdin as the deployment owner.
+    Provision {
+        #[command(flatten)]
+        db: database::Target,
+    },
     /// Run the checked entry on BEAM. Pure workers read JSON lines from stdin.
     Run {
         #[arg(default_value = ".")]
         path: PathBuf,
+        /// Namespace for a protected email lookup. Only accepts authenticated requests.
+        #[arg(long)]
+        postgres: Option<String>,
     },
 }
 
@@ -463,10 +471,10 @@ fn execute(
         }
         New { path, edition } => return create(path, *edition),
         Single { check, json } => return single::run(sources, *check, *json),
-        Deploy { db, .. } | Audit { db, .. } | Migrate { db, .. } => &db.path,
+        Deploy { db, .. } | Audit { db, .. } | Migrate { db, .. } | Provision { db } => &db.path,
         Discover { path, .. }
         | Describe { path, .. }
-        | Run { path }
+        | Run { path, .. }
         | Serve { path, .. }
         | Build { path }
         | Check { path, .. }
@@ -529,6 +537,9 @@ fn execute(
         Inspect { json: true, .. } => {
             let mut info =
                 json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects});
+            if app.mode == project::Entry::Private {
+                info["privacy"] = json!({"principal":"authenticated","release":"owner","value":"Email","output":"Reply","effects":[]});
+            }
             if let Some(schema) = &app.vote_shape {
                 info["transaction"] = json!({"namespace_shape": runtime::shape_id(schema), "entry":"typed", "writes":"exact_value", "storage":"postgres"});
             }
@@ -564,7 +575,8 @@ fn execute(
             let dest = bundle.build(root, &app)?;
             println!("Built · {}", dest.display());
         }
-        Run { .. } => runtime::run(&app)?,
+        Run { postgres, .. } => runtime::run(&app, postgres.as_deref(), false)?,
+        Provision { db } => runtime::run(&app, Some(&db.postgres), true)?,
         Serve {
             postgres: Some(namespace),
             port,

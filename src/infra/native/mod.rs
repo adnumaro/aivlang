@@ -42,6 +42,7 @@ pub const BEAM_ENV: &[&str] = &[
 ];
 
 pub struct Plans {
+    entity_projection: bool,
     schema: String,
     tables: Vec<String>,
     reads: Value,
@@ -125,6 +126,7 @@ impl Plans {
             .transpose()?
             .unwrap_or_default();
         Ok(Self {
+            entity_projection: files.contains_key("entities.json"),
             tables,
             reads: plan("reads.json")?,
             routes: plan("routes.json")?,
@@ -161,7 +163,7 @@ impl Plans {
             tx.batch_execute(
                 "CREATE TABLE aiv_contract (digest TEXT PRIMARY KEY, columns JSONB NOT NULL)",
             )?;
-            let columns = catalog(&mut tx, &self.tables)?;
+            let columns = self.catalog(&mut tx)?;
             tx.execute(
                 "INSERT INTO aiv_contract VALUES ($1,$2)",
                 &[&hash(&self.schema), &columns],
@@ -173,12 +175,33 @@ impl Plans {
         Ok(())
     }
 
+    // Preserve the dev.13 catalog for existing plans. Entity generators and
+    // indexes are part of the checked contract for every new entity schema.
+    fn catalog(&self, db: &mut impl GenericClient) -> Result<Value> {
+        let mut data = catalog(db, &self.tables)?;
+        if self.entity_projection {
+            data["entity_layout"] = db.query_one("SELECT jsonb_build_object(
+                'columns', (SELECT jsonb_agg(jsonb_build_array(c.relname,a.attname,a.atttypmod,
+                    a.attcollation,pg_get_expr(d.adbin,d.adrelid)) ORDER BY c.relname,a.attnum)
+                    FROM pg_class c JOIN pg_attribute a ON c.oid=a.attrelid
+                    LEFT JOIN pg_attrdef d ON d.adrelid=c.oid AND d.adnum=a.attnum
+                    WHERE c.relnamespace=current_schema()::regnamespace AND c.relname::text=ANY($1)
+                      AND a.attnum>0 AND NOT a.attisdropped),
+                'indexes', (SELECT jsonb_agg(jsonb_build_array(pg_get_indexdef(i.indexrelid),
+                    i.indisvalid,i.indisready) ORDER BY pg_get_indexdef(i.indexrelid))
+                    FROM pg_class c JOIN pg_index i ON i.indrelid=c.oid
+                    WHERE c.relnamespace=current_schema()::regnamespace AND c.relname::text=ANY($1)))",
+                &[&self.tables])?.get(0);
+        }
+        Ok(data)
+    }
+
     fn check_schema(&self, db: &mut impl GenericClient) -> Result<()> {
         let token = db
             .query_opt("SELECT digest, columns FROM aiv_contract", &[])?
             .ok_or("Missing schema metadata")?;
         if token.get::<_, String>(0) != hash(&self.schema)
-            || token.get::<_, Value>(1) != catalog(db, &self.tables)?
+            || token.get::<_, Value>(1) != self.catalog(db)?
         {
             return Err("Incompatible schema. Migrate before serving.".into());
         }

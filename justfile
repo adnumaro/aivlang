@@ -20,7 +20,7 @@ core-test:
     INSTA_UPDATE=no {{ CARGO }} test --workspace --locked --exclude aivlang
 
 aiv-check:
-    {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test teaching --test sigils --test error_forms --test error_values
+    {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test teaching --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens
 
 # Replay immutable answers. Requires stock Gleam, Go and OTP.
 bench-check:
@@ -33,6 +33,10 @@ bench-check:
 # Time an isolated PostgreSQL service using AIV_TEST_DATABASE_URL.
 postgres-bench: driver
     . runtime/postgres/env && {{ CARGO }} test --locked --test native_host postgres_http_measurement -- --ignored --nocapture
+
+# Measure verified owner replies and denied cross-owner requests on one pipe.
+postgres-privacy-bench: driver
+    . runtime/postgres/env && {{ CARGO }} test --locked --test privacy_postgres postgres_privacy_measurement -- --ignored --nocapture
 
 # Restore a logical backup into a second database on a fresh PostgreSQL 19 cluster.
 postgres-restore: build driver

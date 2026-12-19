@@ -1,0 +1,105 @@
+{
+    "keys": {
+        "uuid_v4": {
+            "rows": 100000,
+            "heap_bytes": 4431872,
+            "index_bytes": 4268032,
+            "column_bytes": 16
+        },
+        "uuid_v7": {
+            "rows": 100000,
+            "heap_bytes": 4431872,
+            "index_bytes": 3178496,
+            "column_bytes": 16
+        },
+        "bigint_identity": {
+            "rows": 100000,
+            "heap_bytes": 3629056,
+            "index_bytes": 2260992,
+            "column_bytes": 8
+        },
+        "synthetic_26_text": {
+            "rows": 100000,
+            "heap_bytes": 6029312,
+            "index_bytes": 4997120,
+            "column_bytes": 27
+        },
+        "synthetic_16_bytea": {
+            "rows": 100000,
+            "heap_bytes": 5218304,
+            "index_bytes": 4079616,
+            "column_bytes": 17
+        },
+        "synthetic_26_varchar_255": {
+            "rows": 100000,
+            "heap_bytes": 6029312,
+            "index_bytes": 4997120,
+            "column_bytes": 27
+        }
+    },
+    "scope": "One insert run per temporary table. One primary key per table. Main heap and B-tree forks only. UUID index sizes can vary.",
+    "strings": {
+        "rocket": {
+            "characters": 1,
+            "text_bytes": 5,
+            "utf8_bytes": 4,
+            "varchar_255_bytes": 5
+        },
+        "ascii_26": {
+            "characters": 26,
+            "text_bytes": 27,
+            "utf8_bytes": 26,
+            "varchar_255_bytes": 27
+        },
+        "ascii_126": {
+            "characters": 126,
+            "text_bytes": 127,
+            "utf8_bytes": 126,
+            "varchar_255_bytes": 127
+        },
+        "ascii_127": {
+            "characters": 127,
+            "text_bytes": 131,
+            "utf8_bytes": 127,
+            "varchar_255_bytes": 131
+        },
+        "ascii_255": {
+            "characters": 255,
+            "text_bytes": 259,
+            "utf8_bytes": 255,
+            "varchar_255_bytes": 259
+        },
+        "decomposed": {
+            "characters": 2,
+            "text_bytes": 4,
+            "utf8_bytes": 3,
+            "varchar_255_bytes": 4
+        },
+        "rocket_255": {
+            "characters": 255,
+            "text_bytes": 1024,
+            "utf8_bytes": 1020,
+            "varchar_255_bytes": 1024
+        },
+        "precomposed": {
+            "characters": 1,
+            "text_bytes": 3,
+            "utf8_bytes": 2,
+            "varchar_255_bytes": 3
+        }
+    },
+    "encoding": "UTF8",
+    "postgres": "19.0",
+    "synthetic": "Ordered 16-byte binary and 26-digit ASCII keys measure ULID-sized storage only.",
+    "block_bytes": 8192,
+    "integer_bytes": {
+        "bigint": 8,
+        "integer": 4,
+        "smallint": 2
+    },
+    "trailing_blank": {
+        "source_length": 2,
+        "passes_strict_max_1": false,
+        "varchar_1_stored_length": 1
+    }
+}

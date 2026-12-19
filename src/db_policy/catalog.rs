@@ -16,7 +16,7 @@ fn compare(message: &str, actual: &str, expected: &str) -> String {
     )
 }
 
-pub(super) fn issues(schema: &str, role: &str) -> String {
+pub(super) fn issues(schema: &str, role: &str, read_only: bool) -> String {
     let mut columns = vec![];
     let mut constraints = vec![];
     let mut indexes = vec![];
@@ -41,6 +41,21 @@ pub(super) fn issues(schema: &str, role: &str) -> String {
     }
 
     let service = service(role);
+    // A grant or a policy alone is drift, even if the other layer still
+    // prevents writes. Match the exact set for each mode independently.
+    let (append_grant, append_policy) = if read_only {
+        ("", String::new())
+    } else {
+        (
+            "('ledger','INSERT'), ",
+            format!(
+                "
+                 UNION ALL
+                 SELECT 'ledger', 'service_append', 'a', ARRAY[a.oid], NULL, $app${service}$app$, true
+                 FROM app a"
+            ),
+        )
+    };
     let checks = [
         compare(
             "Unexpected columns, types, defaults, nullability or column grants.",
@@ -72,12 +87,14 @@ pub(super) fn issues(schema: &str, role: &str) -> String {
             "Unexpected schema or table grants, grant options or grantors.",
             "SELECT o.object, a.grantor, a.grantee, a.privilege_type, a.is_grantable
              FROM objects o CROSS JOIN LATERAL aclexplode(coalesce(o.acl, o.defaults)) a",
-            "SELECT o.object, d.grantor, d.grantee, d.privilege_type, d.is_grantable
+            &format!(
+                "SELECT o.object, d.grantor, d.grantee, d.privilege_type, d.is_grantable
              FROM objects o CROSS JOIN LATERAL aclexplode(o.defaults) d
              UNION ALL
              SELECT g.object, n.nspowner, a.oid, g.priv, false
              FROM ns n, app a, (VALUES ('schema','USAGE'), ('ledger','SELECT'),
-                                    ('ledger','INSERT'), ('contract','SELECT')) g(object,priv)",
+                                    {append_grant}('contract','SELECT')) g(object,priv)"
+            ),
         ),
         compare(
             "Unexpected row security policies, commands, roles or predicates.",
@@ -90,10 +107,7 @@ pub(super) fn issues(schema: &str, role: &str) -> String {
                  FROM ns n, (VALUES ('contract'), ('ledger')) tables(t)
                  UNION ALL
                  SELECT t, 'service_read', 'r', ARRAY[a.oid], $app${service}$app$, NULL, true
-                 FROM app a, (VALUES ('contract'), ('ledger')) tables(t)
-                 UNION ALL
-                 SELECT 'ledger', 'service_append', 'a', ARRAY[a.oid], NULL, $app${service}$app$, true
-                 FROM app a"
+                 FROM app a, (VALUES ('contract'), ('ledger')) tables(t){append_policy}"
             ),
         ),
     ];

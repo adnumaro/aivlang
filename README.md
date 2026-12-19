@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.13** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. See the [current guide](docs/research/current.md).
+**Aiv 0.2.0-dev.14** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The new optional entity contract selects plaintext columns. A separate protected service lets the signed-in owner retrieve a stored email. See the [current guide](docs/research/current.md).
 
 ## Run a program without a project
 
@@ -40,6 +40,20 @@ Run these in the repository after [building the Kit](#build-and-run).
 ```
 
 The first command returns `valid(List(domain.Item))->Bool`. The second shows five measurements. A compatible type cannot tell you which measurement implements your requirement.
+
+## Check a projection and a protected operation
+
+These commands need no database or secrets.
+
+```sh
+./bin/aivk generate examples/entities
+./bin/aivk check examples/privacy
+./bin/aivk discover main.main examples/privacy --all
+```
+
+Read the [entity contract](examples/entities/infra/entities.aivl) beside `examples/entities/build/aiv_infra/schema.sql`. IDs and references are visible. `Exp` adds a plaintext column. Other fields are omitted from this projection. See [types and sizes](docs/research/current.md#entity-projections).
+
+The [email operation](examples/privacy/src/main.aivl) can return a bound reply or deny access. It cannot print, trace or extract the address. Running it requires a dedicated encrypted history, a read-only login and a private identity file. Follow [the protected read setup](docs/research/current.md#reproduce-a-protected-read). It runs over a local pipe. The ordinary HTTP service below still trusts its clients.
 
 ## Run a PostgreSQL service
 
@@ -236,4 +250,4 @@ Use `just postgres-restore` to rehearse recovery with an encrypted logical backu
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/current.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.13/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.
+Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/current.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.14/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.
