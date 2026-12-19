@@ -54,7 +54,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             || module.len() > 250
             || module.split('/').any(super::lexer::reserved)
             || module.starts_with("aiv/")
-            || matches!(module, "aiv" | "gleam" | "aiv_entry" | "aiv_rt")
+            || matches!(module, "aiv" | "gleam" | "aiv_entry" | "aiv_rt" | "aiv_json")
             || module == m.entry
             || policy.exports.len() != 1
             || !policy.exports.contains(name)

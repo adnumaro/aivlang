@@ -38,10 +38,26 @@ def command(*args, root=PROJECT, payload=None, failure=None):
     return proc.stdout
 
 
+def base_for(version):
+    digest = hashlib.sha256()
+    def field(value):
+        digest.update(len(value).to_bytes(8, "big") + value)
+    field(version.encode())
+    field(b"aivl")
+    field((PROJECT / "aiv.toml").read_bytes())
+    for source in sorted((PROJECT / "src").glob("*.aivl")):
+        field(source.stem.encode())
+        field(source.read_bytes())
+    return digest.hexdigest()
+
+
 def issue(operation):
     ticket = json.loads(command("ticket", operation))
     stem = operation.split(".")[1]
     packet = (HERE / f"{stem}.md").read_text() + "\n" + ticket["markdown"]
+    require(ticket["base"] == base_for(ticket["version"]), "Changed ticket inputs")
+    packet = packet.replace(" · Kit " + ticket["version"] + " · ", " · Kit 0.2.0-dev.5 · ")
+    packet = packet.replace("# Aiv " + ticket["version"] + " · ", "# Aiv 0.2.0-dev.5 · ")
     require(packet == (HERE / stem / "request.md").read_text(), "Lesson changed")
     body = (HERE / stem / "first.txt").read_text()
     return (dict(operation=operation, base=ticket["base"], body=body),
@@ -115,7 +131,12 @@ def replay():
     permissive = compose([dict(batch[0], body="0"), *batch[1:]])
     bad = run(permissive, rows)
     require(len(bad)>0, "Test missed bypassed access control")
-    return dict(base=batch[0]["base"], version=json.loads(command("ticket", OPERATIONS[0]))["version"],
+    # The saved merge includes the versioned base. Verify the live base above
+    # and reconstruct the original envelope without changing any source bytes.
+    require(json.loads(checked)["base"] == batch[0]["base"], "Wrong merge base")
+    archived = base_for("0.2.0-dev.5")
+    checked = checked.replace(batch[0]["base"], archived, 1)
+    return dict(base=archived, version="0.2.0-dev.5",
                 cases=len(rows), errors=len(errors), merged_sha256=hashlib.sha256(checked.encode()).hexdigest(),
                 orders=6, negative_errors=len(bad), tokens={op:item[1] for op,item in zip(OPERATIONS,items)},
                 coverage=sorted({expected(row)[-1] for row in rows}))

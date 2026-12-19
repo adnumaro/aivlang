@@ -1,6 +1,6 @@
 //! Source-only check for the stock Gleam subset. The build remains Gleam's.
-//! Only the two exact library files below may contain trusted foreign code.
-use crate::{Diagnostic, Effects, KNOWN, MANIFEST, Policy, backend, project};
+//! Only the exact library files below may contain trusted foreign code.
+use crate::{Diagnostic, Effects, KNOWN, MANIFEST, Policy, backend, project, runtime};
 use aiv_core::{
     ast::UntypedModule,
     parse::{Token, lexer::make_tokenizer},
@@ -10,6 +10,17 @@ use serde_json::json;
 use std::{collections::BTreeMap, path::Path};
 
 pub const EXT: &str = "gleam";
+
+const LIBRARIES: &[(&str, &str)] = &[
+    ("aiv/flow", project::FLOW),
+    ("aiv/dict", project::DICT),
+    ("aiv/tx", runtime::TX),
+    ("aiv/json", runtime::JSON),
+];
+
+pub fn supported(name: &str) -> bool {
+    LIBRARIES.iter().any(|(library, _)| *library == name)
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -97,7 +108,7 @@ pub fn check_config(
             }
         }
         for dep in &policy.imports {
-            if dep.starts_with("aiv/") && !matches!(dep.as_str(), "aiv/flow" | "aiv/dict") {
+            if dep.starts_with("aiv/") && !supported(dep) {
                 return Err(invalid(format!("Unsupported Gleam library · {dep}")));
             }
         }
@@ -118,10 +129,8 @@ pub fn check_config(
     // copies, so requiring exact bytes prevents checks against different code.
     let imported = |name: &str| policies.values().any(|p| p.imports.contains(name));
     let flow = sources.contains_key("aiv/flow") || imported("aiv/flow");
-    for (name, expected, required) in [
-        ("aiv/flow", project::FLOW, flow),
-        ("aiv/dict", project::DICT, flow || imported("aiv/dict")),
-    ] {
+    for &(name, expected) in LIBRARIES {
+        let required = imported(name) || (flow && name == "aiv/dict");
         match sources.remove(name) {
             Some(src) if src == expected => (),
             None if !required => (),

@@ -45,7 +45,7 @@
       "tasks/power/oracle.py": "7c222940c9c543234f2bd36afad60d3ebbd218312efbd8fd13934509f3547e2d",
       "tasks/signal/brief.md": "ea9bbe2f4d7368eb34b9afe3de85e0b175912c8da60b60cdf0be410d594d5f53",
       "tasks/signal/oracle.py": "3063d4b97e4113d6caf70cb2f58e845c0841a5d9566a9785f2cff360b975bcaf",
-      "trial.py": "066653c602fda12b1a56aae7fc625217a666cf7508f20531cca80357aca0a49e"
+      "trial.py": "bcadedd4d4c51d324674344dbaae38297fd47aafaf43a838f99ac4fa688844e9"
     },
     "reports": {
       "pool/bare": {

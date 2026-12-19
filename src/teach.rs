@@ -13,7 +13,7 @@ pub fn intro() -> String {
     format!(
         r#"# Aiv Kit {VERSION}
 
-Aiv uses Gleam expressions in src/*.aivl. Declare imports, exports and grants in aiv.toml. The entry exports main(). Keep policy changes separate from implementation.
+Aiv uses Gleam expressions in src/*.aivl. Declare imports, exports and grants in aiv.toml. Export main() for a console, pure main(json.Value) -> json.Value for a worker or pure main(json.Value, json.Value) -> tx.Decision for a transaction. Keep policy changes separate from implementation.
 
 ```gleam
 pure double(n: Int) -> Int {{ n * 2 }}
@@ -106,6 +106,16 @@ pub(crate) fn checked_card(
             writeln!(text, "Reachable: {actual}").unwrap();
         }
     }
+    for import in &app.modules[module].definitions.imports {
+        let Some(alias) = import.used_name() else {
+            continue;
+        };
+        match import.module.as_str() {
+            "aiv/tx" => writeln!(text, "Return {alias}.Commit or {alias}.Reject(reason). The host checks expected revision and can apply only the original intent.").unwrap(),
+            "aiv/json" => writeln!(text, "Missing fields return null. Check {alias}.kind(v) for string, number, boolean, array, object or null. int also accepts decimal strings.").unwrap(),
+            _ => {}
+        }
+    }
     let interface = context::interface(app, module, false)?;
     let mut first = true;
     for (symbol, info) in &interface.available {
@@ -129,6 +139,13 @@ pub(crate) fn checked_card(
         if let Some(spelling) = spelling
             && info.effects.is_subset(row)
         {
+            if dep == "aiv/json" {
+                // Use the spelling in scope once. Retain the checked type and
+                // argument order, including unqualified or renamed imports.
+                let signature = info.signature.strip_prefix("fn").unwrap_or(&info.signature);
+                writeln!(text, "{spelling}{signature}").unwrap();
+                continue;
+            }
             if first {
                 text.push_str(
                     "Allowed IDs below. Use the actual imported name or alias for calls.\n",
@@ -160,7 +177,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Application attributes and direct foreign calls are unavailable. Use an approved interface."
         }
         "A006" | "A009" => {
-            "Match public functions to exports. The entry module needs public main() with no parameters."
+            "Match public functions to exports. Use public main() or a pure worker with one JSON parameter. A transaction takes JSON intent and state and returns aiv/tx.Decision."
         }
         "A007" => {
             "Break the import cycle. Move shared values into a dependency that imports neither caller."

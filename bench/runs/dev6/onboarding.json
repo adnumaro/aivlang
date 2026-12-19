@@ -1,0 +1,464 @@
+{
+  "evidence": {
+    "batch_calls": 120000,
+    "bootstrap_tokens": 51,
+    "files": {
+      "driver.escript": "99383dda154a545da62fa486431d408a6831743dfa7d9155835bdb814441bc29",
+      "engine.py": "0035585f0e2c0ef77158e1fe02e41ad61f62054071fce88a4b815132129c47f7",
+      "plan.json": "93483e1e246fd43d361dc2fb84d200d30200cb1936bcb90f1130b3cbeef0adbd",
+      "projects.py": "b3e2aa8e3d8e6ceac02322d489e4b28e178bafd684562d279275f7b61401befd",
+      "submissions/pool/bare/first.txt": "27708ee2ac28e7aae426ab2bff15b4b808686526a821746fd956120785e1b632",
+      "submissions/pool/bare/task.md": "430a2f7370812c4c4b42f977bfe911e0cbeaf4f16ab8bfef498af5210b1fe9d2",
+      "submissions/pool/gleam/first.txt": "415ecf80291a819e9e1a2bc2c5194435b55d42bf1d4d62bcc7ad6735b6d269c5",
+      "submissions/pool/gleam/task.md": "8a862fce73616a84de3dfa06169a479e1e60eae7cf56c4beafabaaf89c186ed5",
+      "submissions/pool/guided/first.txt": "5e2f7c0e71523bad6e215c9b4bb6ead95ac22bdc26dc6edf53c7b7722640493c",
+      "submissions/pool/guided/task.md": "a335ac6914100f366b1de02963c59499a699b74c7106a25ee5e67b9b4a14728b",
+      "submissions/pool/outline/feedback.txt": "856f210dff4f886b49ee9df978be7d4f0476cec78ccbeedde4ef0bf96102bced",
+      "submissions/pool/outline/first.txt": "d6c8c837fe39556b9a5e00d5c73b34a78559ee9ca84ce7fd3a324c1c9e30fc62",
+      "submissions/pool/outline/repair.txt": "c7aa17d65800a64efa9daab8a5090d6be344f346f2a45204bd2e087d9c76c5cd",
+      "submissions/pool/outline/task.md": "374429c7e3afb78bc971eaa73847efc38053c217d846a74e94bafcbce8dd687d",
+      "submissions/pool/rules/first.txt": "c7aa17d65800a64efa9daab8a5090d6be344f346f2a45204bd2e087d9c76c5cd",
+      "submissions/pool/rules/task.md": "cbcafbc04e068df3f8f66c7ea18a379c9c1ca9ccfb473279cecad096323fb2bc",
+      "submissions/power/bare/first.txt": "e390947dd49d75d13c9bd9cb9264b6dc95ae336423f9d2ad93a7d321ced3c77d",
+      "submissions/power/bare/task.md": "6039ef26ce2366bc02d8d49041f75aa8b828a98033ba3bf7104755d24ae4674f",
+      "submissions/power/gleam/first.txt": "06c45c010943143dfa7df17a24f7a4aeecb1d0c8201995d2aec3d0a5c2a1cba3",
+      "submissions/power/gleam/task.md": "9b979dfcd079b5d9459e819e4943810b59e5b5536f48e3d00246c11acfdbb510",
+      "submissions/power/guided/first.txt": "ccd7db7d4a85fe79259c77fd93bc95a31b6211c8f4d5096cb671cb807dfa4db4",
+      "submissions/power/guided/task.md": "df9bb3d4b4f259629f5ebd3bac635e22dec6e2833ebbb59b1101447c98f205fe",
+      "submissions/power/outline/feedback.txt": "197c81f6d2aabe693e865b7ae16eda33c63c5fc7daca7408e552ffbf6e27d9ff",
+      "submissions/power/outline/first.txt": "0d2400b59c1fd4f1f15eb360392d55037a3e82696841f86a46ba49102d989e42",
+      "submissions/power/outline/repair.txt": "7568a7dd1ae811f8fe244d693295ea74ede6de247b4410b984fd70484a09a8a8",
+      "submissions/power/outline/task.md": "e80cfd075a1758e2bba10378409841c6f131c293cde6a0aba93be8bd570e699a",
+      "submissions/power/rules/first.txt": "7568a7dd1ae811f8fe244d693295ea74ede6de247b4410b984fd70484a09a8a8",
+      "submissions/power/rules/task.md": "2233ca7ca86455ddc2c0f3f19955222fedcf7734b0f1ce7c399ceafe76702451",
+      "submissions/signal/bare/feedback.txt": "92330296715c244372ee2aa56b3c93401f3b90821139d80640e82ba3b54f1781",
+      "submissions/signal/bare/first.txt": "8709a8e31ba3081237dadea8977d6cc762bd127e59e66826f42aec3a53e289ab",
+      "submissions/signal/bare/repair.txt": "e43809cf7b53a7c9b6a00a83a33f2b0f1694d9a0abd42c80692716db6178f9f6",
+      "submissions/signal/bare/task.md": "3007777d1fa5f6b487fe677484858ebbaea7cfddc9d9e371b4c3f6867883765d",
+      "submissions/signal/gleam/first.txt": "04375533ee4ff7383f5f702d599c907bdf4fc6cbf25ca283ffd77397ff926465",
+      "submissions/signal/gleam/task.md": "e8c2dcbf059273bfc9fc5864935e7ed57963986877eeb31b5d31ebad02d3ba43",
+      "submissions/signal/guided/first.txt": "096d65dd9226e742838e7705fa1dc35cf5ba595db4328d07734eab266b0fee10",
+      "submissions/signal/guided/task.md": "02a42047b7e277820f7e7e3d4f55d0d7d9465ece719adb9ed1212e6b914e90c0",
+      "tasks/pool/brief.md": "51d08cb8d8ac8676198d44c8789aea2ab6ad8bf20dd7a0d41500ab0c43c3de1b",
+      "tasks/pool/oracle.py": "46cfbfe929e6af22cd22e8c65e2ec94bf4a7f3485c0b8ecb95790b80b6a9d697",
+      "tasks/power/brief.md": "b1b48663e5bffff17474fc2ec5ef0abb3f3fe96356d20e83746ef06a33bad913",
+      "tasks/power/oracle.py": "7c222940c9c543234f2bd36afad60d3ebbd218312efbd8fd13934509f3547e2d",
+      "tasks/signal/brief.md": "ea9bbe2f4d7368eb34b9afe3de85e0b175912c8da60b60cdf0be410d594d5f53",
+      "tasks/signal/oracle.py": "3063d4b97e4113d6caf70cb2f58e845c0841a5d9566a9785f2cff360b975bcaf",
+      "trial.py": "bcadedd4d4c51d324674344dbaae38297fd47aafaf43a838f99ac4fa688844e9"
+    },
+    "reports": {
+      "pool/bare": {
+        "attempts": [
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "ca4b4204b2d49e3efef7ff0141d470207c9c93aabfed7f2f7622b8832442b033",
+              "wrong": 0
+            },
+            "submitted": 252
+          }
+        ],
+        "feedback": 0,
+        "passed": true,
+        "prompt": 250,
+        "submitted": 252,
+        "visible": 502
+      },
+      "pool/gleam": {
+        "attempts": [
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "ca4b4204b2d49e3efef7ff0141d470207c9c93aabfed7f2f7622b8832442b033",
+              "wrong": 0
+            },
+            "submitted": 258
+          }
+        ],
+        "feedback": 0,
+        "passed": true,
+        "prompt": 306,
+        "submitted": 258,
+        "visible": 564
+      },
+      "pool/guided": {
+        "attempts": [
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "ca4b4204b2d49e3efef7ff0141d470207c9c93aabfed7f2f7622b8832442b033",
+              "wrong": 0
+            },
+            "submitted": 250
+          }
+        ],
+        "feedback": 0,
+        "passed": true,
+        "prompt": 304,
+        "submitted": 250,
+        "visible": 554
+      },
+      "pool/outline": {
+        "attempts": [
+          {
+            "result": {
+              "rejected": "R002"
+            },
+            "submitted": 95
+          },
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "ca4b4204b2d49e3efef7ff0141d470207c9c93aabfed7f2f7622b8832442b033",
+              "wrong": 0
+            },
+            "submitted": 98
+          }
+        ],
+        "feedback": 227,
+        "passed": true,
+        "prompt": 248,
+        "submitted": 193,
+        "visible": 668
+      },
+      "pool/rules": {
+        "attempts": [
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "ca4b4204b2d49e3efef7ff0141d470207c9c93aabfed7f2f7622b8832442b033",
+              "wrong": 0
+            },
+            "submitted": 98
+          }
+        ],
+        "feedback": 0,
+        "passed": true,
+        "prompt": 351,
+        "submitted": 98,
+        "visible": 449
+      },
+      "power/bare": {
+        "attempts": [
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "efb34a146d63915379f964c2ffe2ad943bd5e8ddc6c19caf78bc7a25e968bf14",
+              "wrong": 0
+            },
+            "submitted": 286
+          }
+        ],
+        "feedback": 0,
+        "passed": true,
+        "prompt": 267,
+        "submitted": 286,
+        "visible": 553
+      },
+      "power/gleam": {
+        "attempts": [
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "efb34a146d63915379f964c2ffe2ad943bd5e8ddc6c19caf78bc7a25e968bf14",
+              "wrong": 0
+            },
+            "submitted": 290
+          }
+        ],
+        "feedback": 0,
+        "passed": true,
+        "prompt": 323,
+        "submitted": 290,
+        "visible": 613
+      },
+      "power/guided": {
+        "attempts": [
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "efb34a146d63915379f964c2ffe2ad943bd5e8ddc6c19caf78bc7a25e968bf14",
+              "wrong": 0
+            },
+            "submitted": 279
+          }
+        ],
+        "feedback": 0,
+        "passed": true,
+        "prompt": 321,
+        "submitted": 279,
+        "visible": 600
+      },
+      "power/outline": {
+        "attempts": [
+          {
+            "result": {
+              "rejected": "R002"
+            },
+            "submitted": 110
+          },
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "efb34a146d63915379f964c2ffe2ad943bd5e8ddc6c19caf78bc7a25e968bf14",
+              "wrong": 0
+            },
+            "submitted": 102
+          }
+        ],
+        "feedback": 228,
+        "passed": true,
+        "prompt": 262,
+        "submitted": 212,
+        "visible": 702
+      },
+      "power/rules": {
+        "attempts": [
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "efb34a146d63915379f964c2ffe2ad943bd5e8ddc6c19caf78bc7a25e968bf14",
+              "wrong": 0
+            },
+            "submitted": 102
+          }
+        ],
+        "feedback": 0,
+        "passed": true,
+        "prompt": 365,
+        "submitted": 102,
+        "visible": 467
+      },
+      "signal/bare": {
+        "attempts": [
+          {
+            "result": {
+              "rejected": "P001"
+            },
+            "submitted": 143
+          },
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "791eccd641fec32476bcc6662d20592f014a64bd7f0a9d1d58b6d4afc25ee3c4",
+              "wrong": 0
+            },
+            "submitted": 168
+          }
+        ],
+        "feedback": 217,
+        "passed": true,
+        "prompt": 196,
+        "submitted": 311,
+        "visible": 724
+      },
+      "signal/gleam": {
+        "attempts": [
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "791eccd641fec32476bcc6662d20592f014a64bd7f0a9d1d58b6d4afc25ee3c4",
+              "wrong": 0
+            },
+            "submitted": 167
+          }
+        ],
+        "feedback": 0,
+        "passed": true,
+        "prompt": 252,
+        "submitted": 167,
+        "visible": 419
+      },
+      "signal/guided": {
+        "attempts": [
+          {
+            "result": {
+              "cases": 3000,
+              "first": null,
+              "sha256": "791eccd641fec32476bcc6662d20592f014a64bd7f0a9d1d58b6d4afc25ee3c4",
+              "wrong": 0
+            },
+            "submitted": 154
+          }
+        ],
+        "feedback": 0,
+        "passed": true,
+        "prompt": 250,
+        "submitted": 154,
+        "visible": 404
+      }
+    },
+    "tokenizer": "o200k_base"
+  },
+  "timings": {
+    "pool/bare": {
+      "median_ns": 2745541,
+      "raw_ns": [
+        2643625,
+        2867833,
+        2860791,
+        2709125,
+        2650750,
+        2745541,
+        2754125
+      ]
+    },
+    "pool/gleam": {
+      "median_ns": 2779958,
+      "raw_ns": [
+        2722791,
+        2728792,
+        2873000,
+        2787334,
+        2875042,
+        2779958,
+        2747166
+      ]
+    },
+    "pool/guided": {
+      "median_ns": 2808958,
+      "raw_ns": [
+        2942917,
+        2808958,
+        2791542,
+        2845250,
+        2809041,
+        2774959,
+        2766500
+      ]
+    },
+    "pool/outline": {
+      "median_ns": 2713250,
+      "raw_ns": [
+        2918375,
+        2681625,
+        2686541,
+        2966250,
+        2613875,
+        2713250,
+        2912417
+      ]
+    },
+    "pool/rules": {
+      "median_ns": 2698041,
+      "raw_ns": [
+        2698041,
+        2614792,
+        2719542,
+        2661208,
+        2781625,
+        2657458,
+        3081959
+      ]
+    },
+    "power/bare": {
+      "median_ns": 2984083,
+      "raw_ns": [
+        2853500,
+        2984083,
+        3050917,
+        3049291,
+        3105333,
+        2925292,
+        2851250
+      ]
+    },
+    "power/gleam": {
+      "median_ns": 2762417,
+      "raw_ns": [
+        2899500,
+        2762417,
+        2751458,
+        2845459,
+        2689958,
+        2736125,
+        2842166
+      ]
+    },
+    "power/guided": {
+      "median_ns": 3149083,
+      "raw_ns": [
+        3223417,
+        3107333,
+        3167833,
+        3100916,
+        3130875,
+        3158167,
+        3149083
+      ]
+    },
+    "power/outline": {
+      "median_ns": 2667875,
+      "raw_ns": [
+        2643166,
+        2699834,
+        2858792,
+        2658791,
+        2667875,
+        2872833,
+        2626416
+      ]
+    },
+    "power/rules": {
+      "median_ns": 2847000,
+      "raw_ns": [
+        2933417,
+        2956000,
+        2881000,
+        2819125,
+        2707625,
+        2810625,
+        2847000
+      ]
+    },
+    "signal/bare": {
+      "median_ns": 1872583,
+      "raw_ns": [
+        1872583,
+        1767500,
+        1767042,
+        1832167,
+        2028333,
+        2025458,
+        2005458
+      ]
+    },
+    "signal/gleam": {
+      "median_ns": 2066042,
+      "raw_ns": [
+        2053625,
+        2066042,
+        2290250,
+        2019500,
+        2097083,
+        2014458,
+        2174917
+      ]
+    },
+    "signal/guided": {
+      "median_ns": 1782167,
+      "raw_ns": [
+        1711417,
+        1961791,
+        1799667,
+        1782167,
+        1762584,
+        1886583,
+        1726208
+      ]
+    }
+  }
+}

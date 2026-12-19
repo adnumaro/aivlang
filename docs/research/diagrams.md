@@ -1,6 +1,6 @@
 # Aiv architecture
 
-**The first two diagrams describe Aiv 0.2.0-dev.5. The remaining three are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation. The [durable trial diagram](delivery.md) shows which parts have been exercised in a local host.
+**Diagrams 1, 2 and 6 describe Aiv 0.2.0-dev.6. Diagrams 3 through 5 are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation. The [durable trial diagram](delivery.md) shows which parts have been exercised in a local host.
 
 ## 1. From source files to an executable
 
@@ -11,6 +11,7 @@ Kit checks the project before emitting Erlang. The [independent frontend](native
 - Importing `aiv/once/chapters` in the manifest selects a [built-in library](../../runtime/once.gleam). The [compiler](../../src/once.rs) requires an explicit `calls` list for each importer (`A010`) and rejects mixing this library with a raw store or grant for `chapters` (`A008`).
 - [Aiv core](../../core/README.md) provides the parser, type checker and Erlang generator. Each generated library owns its opaque `Request` and `Receipt` types.
 - `src/effects.rs` checks allowed operations and direct grants. It propagates the library’s declared effects through callers. The [runtime](../../runtime/aiv_rt.erl) checks actual revisions and request IDs during execution.
+- The [linker](../../runtime/package.escript) starts with every application module, follows BEAM imports and preserves required OTP callbacks. The reservation archive fell from five modules to three. An identity worker with redundant grants fell from thirteen to two. The [package tests](../../tests/package.rs) inspect the archives and execute extracted code. The observer in the [pilot](lab/pilot/run.py) explicitly links its seed operation even when a submission never writes.
 
 **What becomes available.** `context` and `inspect` need a valid project. An unrelated error can still block them. For a supported arithmetic grouping error, `suggest` rechecks the project with candidate edits in memory. It returns JSON edits only if the whole project passes. `aivk build` and `aivk run` package an application. `aivc build` compiles a pure transition. `ticket` and `compose` exchange checked changes without modifying the project. See the [command reference](language.md) for examples.
 
@@ -59,3 +60,11 @@ The [acceptance trial](scenario.md) reproduces the sequence in memory. The [lab]
 Two success responses on a repeated request cannot establish how many publications exist. Check the revision's commit record. When access or coverage is missing, the answer remains unverified. A trace omitted by sampling also cannot prove that the change never happened.
 
 The [interactive incident walkthrough](observability.md) lets you remove access to evidence and see how the explanation changes. The AI can use the case to build a regression test with synthetic data. Diagnosis does not require exporting the chapter text or follower identities.
+
+## 6. The implemented local transaction
+
+The [service trial](service.md) uses the code below the Aiv type checker. Its receipt and domain rows share one SQLite database. This covers the local part of diagram 4. Notification delivery and a distributed receipt log remain outside the boundary.
+
+{{diagram6}}
+
+The host must authenticate every caller before submission, including a retry. The Aiv vote cannot protect against a host that binds the wrong operation. See the [fault harness](../../bench/service/recovery.py) for actual stopped workers, racing clients and process deaths.

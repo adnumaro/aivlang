@@ -1,0 +1,15 @@
+<div class="bench-view js">
+<div class="cap">Reservation · dev.6 · local process</div>
+<div class="bench-select">
+<label>Measurement<select id="service-metric">
+<option value="worker">Worker decisions / second</option>
+<option value="rate">Writes and retries / second</option>
+<option value="commit">Commit latency · ms</option>
+<option value="replay">Retry latency · ms</option>
+<option value="reopen">Recovery to first reply · ms</option>
+</select></label>
+<label id="service-percentile" hidden>Percentile<select id="service-level"><option>p50</option><option>p95</option><option>p99</option></select></label>
+</div>
+<div id="service-plot" aria-live="polite"></div>
+<p class="bench-note" id="service-caption"></p>
+</div>

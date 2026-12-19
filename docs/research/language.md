@@ -2,7 +2,7 @@
 
 Aiv checks two questions separately. What effects can a function cause, including through its callees? Which resources can its module access directly?
 
-## Retrying a publication in 0.2.0-dev.5
+## Retrying a publication in 0.2.0-dev.6
 
 In the [intent example](../../examples/intent/), the [entry point](../../examples/intent/src/main.aivl) stages chapter `42` at revision `7`, issues request `publish-1` and submits it twice. Both calls return equal receipts. Confirming the retry returns `The Threshold`. The [service](../../examples/intent/src/narrative/publish.aivl) has one available operation and no direct grants.
 
@@ -305,13 +305,23 @@ See the [native experiment](native.md) for reproduction. `aivc check`, `aivc cpp
 `N001` rejects a literal above the signed 64-bit maximum, including the operand of unary minus. `N002` reports a native compiler failure. `N003` and `N004` are row protocol and overflow errors in the executable. Stop on the first invalid row. Earlier successful rows may already have been printed.
 
 
+### Pure service entry points
+
+`pub pure main(input: j.Value) -> j.Value` selects a worker. Import `aiv/json as j`. Each request on its private pipe is one UTF-8 JSON line. A blank response means decoding, execution or framing failed. A JSON null remains data. See the [worker example](../../examples/worker/src/main.aivl).
+
+`pub pure main(intent: j.Value, state: j.Value) -> tx.Decision` selects a transaction. Import `aiv/tx` as well. The only constructor choices are `tx.Commit` and `tx.Reject(String)`. The first takes no replacement data. The [reservation example](../../examples/reservation/src/main.aivl) validates exact JSON kinds and bounds before approving. The [service host](service.md) checks the expected version separately.
+
+Kit selects the entry mode for `run`. A standalone transaction archive requires `--transaction`. Sending that argument to an ordinary worker or console exits with status 64. Calling a clock through a pure helper fails with E201. Even a declared Clock effect with a matching direct grant is inadmissible on a worker entry and fails with A009.
+
+The [source-only Gleam profile](../../src/gleam.rs) also checks these two signatures. Use stock `pub fn` and declare `effects.main = []` in the module policy. Omit the edition selector. Each imported service library requires an exact file under `src/aiv/` from [json.gleam](../../runtime/json.gleam) or [tx.gleam](../../runtime/tx.gleam). Altering even an unused copy fails with A004. Run `check-gleam` before the trusted builder stages any Erlang adapter. The [paired build](../../bench/service/paired/run.py) demonstrates that order. The checker cannot attest changes made to the package after verification.
+
 ### Compiler sources
 
 The [front end](../../src/syntax.rs) preserves source positions, [project validation](../../src/project.rs) orders dependencies and the [backend](../../src/backend.rs) uses the `aiv-core` crate in `core/compiler/` and its five support crates. Aiv builds its parser, type checker and Erlang generator from those local sources. The [core guide](../../core/README.md) identifies the Gleam 1.19.2 revision, manifest changes, [Apache 2.0 license](../../core/LICENCE) and test commands. [Effect analysis](../../src/effects.rs) and [packaging](../../src/runtime.rs) remain in Aiv.
 
 ## Proposed operation syntax
 
-The remaining sketches are proposals beyond 0.2.0-dev.5. A durable adapter would need to bind the request to a project, preserve evidence across crashes and recover from a lost confirmation.
+The remaining sketches are proposals beyond 0.2.0-dev.6. A local host now recovers committed requests. Project identity, remote authorization and external delivery still require separate contracts.
 
 ```text
 operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)

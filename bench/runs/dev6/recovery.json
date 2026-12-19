@@ -1,0 +1,197 @@
+{
+  "compiler": "aivk 0.2.0-dev.6",
+  "failures": {
+    "blocked_hooks": [
+      "write_in_load",
+      "commit_in_apply",
+      "write_after_rollback",
+      "delete_receipts"
+    ],
+    "booking_error_rolled_back": true,
+    "cancelled_vote_discarded": true,
+    "observed": {
+      "committed": 1,
+      "refused": 22,
+      "replayed": 1,
+      "unavailable": 1,
+      "unknown": 2
+    },
+    "refused": {
+      "closed": 1,
+      "invalid": 9,
+      "invalid_identity": 3,
+      "invalid_intent": 3,
+      "invalid_room": 2,
+      "short": 1,
+      "stale": 2
+    },
+    "replacement_and_commit_ns": 147125291,
+    "worker_timeout_ms": 100
+  },
+  "machine": "arm64",
+  "otp": "29",
+  "profiles": [
+    {
+      "calls_per_second": 608.32,
+      "clients": 1,
+      "commit": {
+        "max_ns": 9955541,
+        "n": 128,
+        "p50_ns": 2260750,
+        "p95_ns": 3804209,
+        "p99_ns": 9068125
+      },
+      "elapsed_ns": 420828250,
+      "peak_in_flight": 1,
+      "replay": {
+        "max_ns": 1314250,
+        "n": 128,
+        "p50_ns": 750958,
+        "p95_ns": 1070209,
+        "p99_ns": 1235333
+      }
+    },
+    {
+      "calls_per_second": 2320.18,
+      "clients": 8,
+      "commit": {
+        "max_ns": 19964292,
+        "n": 1024,
+        "p50_ns": 5883833,
+        "p95_ns": 10884666,
+        "p99_ns": 15961375
+      },
+      "elapsed_ns": 882691542,
+      "peak_in_flight": 8,
+      "replay": {
+        "max_ns": 961167,
+        "n": 1024,
+        "p50_ns": 381459,
+        "p95_ns": 608417,
+        "p99_ns": 739375
+      }
+    },
+    {
+      "calls_per_second": 461.3,
+      "clients": 1,
+      "commit": {
+        "max_ns": 9160500,
+        "n": 128,
+        "p50_ns": 3284458,
+        "p95_ns": 5586334,
+        "p99_ns": 7694750
+      },
+      "elapsed_ns": 554950583,
+      "peak_in_flight": 1,
+      "replay": {
+        "max_ns": 2237250,
+        "n": 128,
+        "p50_ns": 711625,
+        "p95_ns": 1017916,
+        "p99_ns": 1888167
+      }
+    },
+    {
+      "calls_per_second": 2090.66,
+      "clients": 8,
+      "commit": {
+        "max_ns": 18748125,
+        "n": 1024,
+        "p50_ns": 6389417,
+        "p95_ns": 11947084,
+        "p99_ns": 14758834
+      },
+      "elapsed_ns": 979595625,
+      "peak_in_flight": 8,
+      "replay": {
+        "max_ns": 1756833,
+        "n": 1024,
+        "p50_ns": 366708,
+        "p95_ns": 778375,
+        "p99_ns": 1226291
+      }
+    },
+    {
+      "calls_per_second": 474.16,
+      "clients": 1,
+      "commit": {
+        "max_ns": 6005000,
+        "n": 128,
+        "p50_ns": 3332000,
+        "p95_ns": 4221125,
+        "p99_ns": 5155208
+      },
+      "elapsed_ns": 539896750,
+      "peak_in_flight": 1,
+      "replay": {
+        "max_ns": 2360208,
+        "n": 128,
+        "p50_ns": 744375,
+        "p95_ns": 1027792,
+        "p99_ns": 1207083
+      }
+    },
+    {
+      "calls_per_second": 2414.05,
+      "clients": 8,
+      "commit": {
+        "max_ns": 21825125,
+        "n": 1024,
+        "p50_ns": 5473250,
+        "p95_ns": 10690042,
+        "p99_ns": 15253042
+      },
+      "elapsed_ns": 848366792,
+      "peak_in_flight": 8,
+      "replay": {
+        "max_ns": 2471583,
+        "n": 1024,
+        "p50_ns": 345792,
+        "p95_ns": 592834,
+        "p99_ns": 804459
+      }
+    }
+  ],
+  "python": "3.9.6",
+  "races": {
+    "conflict": {
+      "commit": 1,
+      "conflict": 7
+    },
+    "replay": {
+      "commit": 1,
+      "replay": 7
+    },
+    "stale": {
+      "commit": 1,
+      "stale": 7
+    }
+  },
+  "recovery": "Observed host exit to first retry reply, including independent table checks and reopen.",
+  "rounds_per_client": 128,
+  "samples_per_profile": 3,
+  "sha256": {
+    "bench/service/recovery.py": "21a398d1495370ca92754b9d71121c014a1a4d237f81b64248601dac8f79817d",
+    "examples/reservation/aiv.toml": "ceda7c7149c1dde5758143a811589058c3237a89a5c87838a63a3e63659af176",
+    "examples/reservation/src/main.aivl": "580424b4db6103dcf0e461fc2e10b726b7256c572cb82c290a98455be21a28eb",
+    "runtime/aiv_json.erl": "28024ddd417871af275349654a98e60201b4f069424c4797dc356ffcf8087e7a",
+    "runtime/aiv_service.py": "6bfe75496bc3ab67ce7440663c5f446ef3abc90a70a44575712934ff809d0234",
+    "runtime/transaction.hrl": "c0c8b159d1e8423a3b900d1b714a5a4d1a182f906dcfbfe90d99effafedff179",
+    "runtime/worker.erl": "f32225dcbae2cca7850f1b02ad3fe7fa02b815678f184a5cb5b85896af291ffa"
+  },
+  "sigkill_recovery_ns": {
+    "after_commit": [
+      91951500,
+      4485125,
+      4764250
+    ],
+    "before_commit": [
+      151786625,
+      206176125,
+      157988083
+    ]
+  },
+  "sqlite": "3.54.0",
+  "system": "Darwin",
+  "workload": "Races use independent ledgers. Load profiles share one warm worker, one stockroom per client, one SQLite WAL database with FULL sync. Each write is followed by a retry. Timings cover submit. Elapsed spans first call to last reply. Nearest-rank percentiles. Table checks outside load timings."
+}

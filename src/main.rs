@@ -199,7 +199,7 @@ enum Action {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
-    /// Compile and run main() on BEAM.
+    /// Run the checked entry on BEAM. Pure workers read JSON lines from stdin.
     Run {
         #[arg(default_value = ".")]
         path: PathBuf,

@@ -2,7 +2,7 @@
 
 **Aiv aims to let a person describe a product in natural language and have AI handle all programming.** This guide is the project's source of truth. Each edition identifies local checks and unfinished work. A passing test record does not imply independent review. The [design record](decisions.md) explains the checked Gleam control and the opt-in Aiv experiments.
 
-The current preview separates [authoring](teaching.md) from [execution](native.md). For task handoff, the controller keeps the ticket base, assigns exactly one body per operation, composes the replies, then checks the result independently. The [station runner](../../bench/team/check.py) is a working example.
+Start with [the backend trial](service.md) for what runs, who owns writes and what was measured. The current preview separates [authoring](teaching.md) from [execution](native.md). For task handoff, the controller keeps the ticket base, assigns exactly one body per operation, composes the replies, then checks the result independently. The [station runner](../../bench/team/check.py) is a working example.
 
 ## Where to start
 

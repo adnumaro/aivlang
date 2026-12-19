@@ -52,6 +52,7 @@ groups = [
     ("Development", [
         ("implementation", "Compiler and AI", "Proposed design"),
         ("results", "Lab", "Local experiments"),
+        ("service", "Backend and recovery", "Runtime trial · dev.6"),
         ("teaching", "Learning Aiv", "Agent trials · dev.5"),
         ("native", "Native compilation", "Execution · dev.5"),
         ("delivery", "Cost and correctness", "Baseline · dev.4"),
@@ -206,7 +207,7 @@ def compile_pages(ed):
             first.insert_after(html('<div class="routes"><a class="primary" href="#review">Evaluate a feature →</a><a href="#principles-4">See all eight questions</a></div>'))
         if key == 'diagrams':
             figures = read("diagrams.html").split("<!--next-->")
-            if len(figures) != 5:
+            if len(figures) != 6:
                 raise ValueError("Missing diagrams in diagrams.html")
             for idx, figure in enumerate(figures, 1):
                 tag = doc.find("p", string="{{diagram"+str(idx)+"}}")
@@ -230,7 +231,7 @@ def compile_pages(ed):
             first.insert_after(html(read('benchmarks.html')))
         if key == 'delivery':
             first.insert_after(html(read('delivery.html')))
-        if key in ('teaching','native'):
+        if key in ('teaching','native','service'):
             first.insert_after(html(read(key+'.html')))
         if key == 'evaluation':
             heads[0].find_next_sibling("div", class_="table").insert_after(html(read("pilot.html")))
@@ -271,7 +272,8 @@ def render(ed):
         'benchdata': inline_json({name: json.loads(ed.files[PROJECT / 'bench' / (name+'.json')])
                                   for name in ('results', 'mutations', 'workflow/results', 'workflow/speed', 'workflow/indexed',
                                                'agents/results', 'durable/results', 'runs/dev4/speed',
-                                               'onboarding/results','native/results','native_validation/witness')}),
+                                               'onboarding/results','native/results','native_validation/witness',
+                                               'runs/dev6/paired','runs/dev6/recovery','runs/dev6/native')}),
         'lab': inline_json(data_for_page()), 'summary': inline_json(ed.info(pages), 2)
     }
     # Only expand the outer template. Embedded source files keep literal placeholders.

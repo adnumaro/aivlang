@@ -1,0 +1,19 @@
+let action = j.get(intent, "action")
+let quantity = j.get(intent, "quantity")
+let enabled = j.get(state, "enabled")
+let available = j.get(state, "available")
+let requested = j.int(quantity, -1)
+let stock = j.int(available, -1)
+let valid =
+  j.kind(action) == "string" && j.text(action, "") == "reserve"
+  && j.kind(quantity) == "number" && quantity == j.num(requested)
+  && requested >= 1 && requested <= 200
+  && j.kind(enabled) == "boolean"
+  && j.kind(available) == "number" && available == j.num(stock)
+  && stock >= 0 && stock <= 1000000
+case #(valid, j.bool(enabled, False), requested > stock) {
+  #(False, _, _) -> tx.Reject("invalid")
+  #(True, False, _) -> tx.Reject("closed")
+  #(True, True, True) -> tx.Reject("short")
+  #(True, True, False) -> tx.Commit
+}

@@ -1,0 +1,6 @@
+edition = 2
+entry = "main"
+
+[modules.main]
+imports = ["aiv/json", "aiv/tx"]
+exports = ["main"]

@@ -1,6 +1,6 @@
 # Reproduce the language trials
 
-Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.5/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
+Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.6/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
 
 ## Current preview
 
@@ -26,7 +26,7 @@ just bench-check
 just bench-run /tmp/aiv-fresh-run
 ```
 
-`bench-check` recompiles the saved attempts, runs cases, races and timed inputs, and checks the saved evidence. Expected compiler failures can appear on standard error. It does not demand identical wall times. `bench-run` creates a new directory for nine reports including the shared workflow comparison, refusing to replace an existing directory. With mise and both tool versions installed, `mise exec go@1.27.5 elixir@1.20.5-otp-29 -- just bench-check` selects those versions for one command. Use a quiet host, compare raw samples and repeat on other hardware.
+`bench-check` recompiles the saved attempts, runs cases, races and timed inputs, and checks the saved evidence. Expected compiler failures can appear on standard error. It does not demand identical wall times. `bench-run` creates a new directory for twelve reports including the shared workflow and service comparisons, refusing to replace an existing directory. With mise and both tool versions installed, `mise exec go@1.27.5 elixir@1.20.5-otp-29 -- just bench-check` selects those versions for one command. Use a quiet host, compare raw samples and repeat on other hardware.
 
 ## What was held constant
 
@@ -56,3 +56,11 @@ uv run bench/durable/trial.py --check
 - [Stock reservation](durable/HOST.md) uses three new submissions, including one body reused across both languages. A separate [oracle](durable/oracle.py) supplies the expected chronology. [The runner](durable/trial.py) compares state, receipts and traces and tests interruption and contention. It intentionally exits disposable child processes. Each run uses local temporary databases.
 
 Read [the decision and limits](../docs/research/delivery.md). The authors and reference writers received separate instructions in a common workspace. Public cases serve as regression tests. No provider billing data was available.
+
+## Service trials in dev.6
+
+The [rerun](runs/dev6/) includes all twelve reports. Audit it independently with `uv run bench/runs/check.py --check`. The follow-up [authorization replay](service/access/replay.py) is a separate command, `uv run bench/service/access/replay.py --check`. It rebuilds three new first drafts in temporary packages and compares them with the saved counts. The [service chapter](../docs/research/service.md) documents how the filtered card was constructed and the limits of this comparison.
+
+Run `uv run bench/service/check.py` for two frozen first attempts. Run `python3 -B bench/service/recovery.py --check` to exercise the SQLite host, then `python3 -B bench/service/paired/run.py --check` for an identical pipe and decision interface across three implementations. See the [backend report](../docs/research/service.md) and [paired design](service/paired/README.md). These commands are part of `just bench-check`. Omitting `--check` on the latter two prints full timing reports. The tests use isolated temporary files on POSIX and send signals only to child processes they start.
+
+The older onboarding and team replays retain the dev.5 prompts and count the original bytes. They restore the original version in compiler headings only. The team control independently recomputes both versioned source hashes, checks the live merge and compares the original envelope. The onboarding archive updates the hash of the replay script itself. Author requests, answers, retries and captured timings are unchanged.

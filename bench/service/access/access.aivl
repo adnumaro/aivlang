@@ -1,0 +1,3 @@
+import aiv/json as j
+
+pub pure main(req: j.Value) -> j.Value { j.null() }

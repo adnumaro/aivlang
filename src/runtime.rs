@@ -1,10 +1,18 @@
 //! Compile and package in an isolated directory. The build command never runs the program.
-use crate::{Diagnostic, backend, project::Checked};
+use crate::{
+    Diagnostic, backend,
+    project::{Checked, Entry},
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+pub const TX: &str = include_str!("../runtime/tx.gleam");
+pub const JSON: &str = include_str!("../runtime/json.gleam");
+
 pub const BUILTINS: &[(&str, &str)] = &[
+    ("aiv/tx", TX),
+    ("aiv/json", JSON),
     (
         "aiv/console",
         "@external(erlang, \"aiv_rt\", \"println\")\npub fn println(message: String) -> Nil\n",
@@ -45,23 +53,47 @@ fn tool(program: &str, dir: &Path, args: &[String]) -> Result<(), Diagnostic> {
 
 pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
     let entry = app.modules[&app.entry].erlang_name();
-    let mut files = vec!["aiv_rt.erl".into(), "aiv_entry.erl".into()];
-    fs::write(
-        dir.join("aiv_rt.erl"),
-        include_str!("../runtime/aiv_rt.erl"),
-    )?;
-    fs::write(
-        dir.join("aiv_entry.erl"),
+    let wrapper = if app.mode != Entry::Console {
+        let (mode, call) = if app.mode == Entry::Transaction {
+            (
+                "[\"--transaction\"]",
+                include_str!("../runtime/transaction.hrl"),
+            )
+        } else {
+            ("[]", "invoke(Input) -> '$entry':main(Input).")
+        };
+        include_str!("../runtime/worker.erl")
+            .replace("$args", mode)
+            .replace("$invoke", call)
+            .replace("$entry", &entry)
+    } else {
         format!(
-            "-module(aiv_entry).\n-export([main/1]).\nmain(_) -> io:setopts([{{encoding,unicode}}]), '{entry}':main(), ok.\n"
-        ),
-    )?;
-    for module in app.builtins.values().chain(app.modules.values()) {
+            "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), '{entry}':main(), ok.\n"
+        )
+    };
+    fs::write(dir.join("aiv_entry.erl"), wrapper)?;
+    // Every application module is a root. External harnesses may call its
+    // public operations even when main does not. The packager links builtins
+    // separately, using the imports left after Erlang code generation.
+    let mut files = vec!["+deterministic".into(), "aiv_entry.erl".into()];
+    for module in app.modules.values() {
         let file = format!("{}.erl", module.erlang_name());
         fs::write(dir.join(&file), backend::generate(module))?;
         files.push(file);
     }
     tool("erlc", dir, &files)?;
+    for module in app.builtins.values() {
+        let file = format!("{}.erl", module.erlang_name());
+        fs::write(dir.join(file), backend::generate(module))?;
+    }
+    fs::write(
+        dir.join("aiv_rt.erl"),
+        include_str!("../runtime/aiv_rt.erl"),
+    )?;
+    fs::write(
+        dir.join("aiv_json.erl"),
+        include_str!("../runtime/aiv_json.erl"),
+    )?;
     fs::write(
         dir.join("package.escript"),
         include_str!("../runtime/package.escript"),
@@ -94,7 +126,12 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
 pub fn run(app: &Checked) -> Result<(), Diagnostic> {
     let tmp = tempfile::tempdir()?;
     let program = compile(app, tmp.path())?;
-    let status = Command::new("escript").arg(program).status()?;
+    let mut command = Command::new("escript");
+    command.arg(program);
+    if app.mode == Entry::Transaction {
+        command.arg("--transaction");
+    }
+    let status = command.status()?;
     if !status.success() {
         return Err(Diagnostic::project(
             "R001",

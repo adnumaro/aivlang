@@ -38,6 +38,52 @@ fn check(dir: &Path, error: Option<&str>) -> Value {
 }
 
 #[test]
+fn service_checks_require_exact_library_sources_and_pure_effects() {
+    let policy = POLICY.replace(
+        "exports=",
+        "imports=['aiv/json','aiv/tx']\ngrants=['Print']\nexports=",
+    );
+    let source = include_str!("../examples/reservation/src/main.aivl")
+        .replace("pub pure main", "pub fn main");
+    let dir = project(&source, &policy);
+    let path = dir.path();
+    let lib = path.join("src/aiv");
+    fs::create_dir(&lib).unwrap();
+    check(path, Some("A004"));
+    let json = include_str!("../runtime/json.gleam");
+    let tx = include_str!("../runtime/tx.gleam");
+    fs::write(lib.join("json.gleam"), json).unwrap();
+    fs::write(lib.join("tx.gleam"), tx).unwrap();
+    assert_eq!(
+        check(path, None)["effects"]["app.main"],
+        serde_json::json!([])
+    );
+    for (name, body) in [("tx.gleam", tx), ("json.gleam", json)] {
+        fs::write(lib.join(name), format!("{body}\n")).unwrap();
+        check(path, Some("A004"));
+        fs::write(lib.join(name), body).unwrap();
+    }
+    let app = path.join("src/app.gleam");
+    fs::write(&app, source.replace("let action", "echo 42\nlet action")).unwrap();
+    check(path, Some("E201"));
+    fs::write(
+        path.join("aiv.toml"),
+        policy.replace("main=[]", "main=['Print']"),
+    )
+    .unwrap();
+    check(path, Some("A009"));
+    fs::write(path.join("aiv.toml"), &policy).unwrap();
+    fs::write(
+        &app,
+        "import aiv/json as j\npub fn main(x: j.Value) -> j.Value { x }",
+    )
+    .unwrap();
+    check(path, None);
+    fs::write(path.join("src/aiv_json.erl"), "untrusted").unwrap();
+    check(path, Some("A004"));
+}
+
+#[test]
 fn unchanged_gleam_sources_share_transitive_effects_and_call_restrictions() {
     let source = "import lib\npub fn main() { lib.run() }\n";
     let sidecar = "\

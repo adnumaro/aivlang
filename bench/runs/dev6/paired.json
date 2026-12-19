@@ -1,0 +1,114 @@
+{
+  "batch_size": 256,
+  "frames": 287,
+  "input_sha256": "8d176efa499d7f1e32f44259d650379fe287c1a1f83b6a1e881e906580ea5b85",
+  "output_sha256": "0f5a07c89c076db4c07022523a39a2648eaaa12b5dc5c6b2da93897bd3d9b143",
+  "probes": {
+    "approve_shortage": {
+      "aiv": "accepted",
+      "checked_gleam": "accepted",
+      "gleam": "accepted"
+    },
+    "commit_with_payload": {
+      "aiv": "T001",
+      "checked_gleam": "T001",
+      "gleam": "Type mismatch"
+    },
+    "echo_with_print_grant": {
+      "aiv": "E201",
+      "checked_gleam": "E201",
+      "gleam": "accepted"
+    }
+  },
+  "sha256": {
+    "bench/service/paired/run.py": "a0d3bc081fc5e2271c2d3de71159730438f00702d979ef8a57efd4008885dfd3",
+    "bench/service/paired/worker.py": "cc45025e68136d06d089be87753c95cc0d20e40a886fc987ce30bfdeccb1effe",
+    "examples/reservation/aiv.toml": "ceda7c7149c1dde5758143a811589058c3237a89a5c87838a63a3e63659af176",
+    "examples/reservation/src/main.aivl": "580424b4db6103dcf0e461fc2e10b726b7256c572cb82c290a98455be21a28eb",
+    "runtime/aiv_json.erl": "28024ddd417871af275349654a98e60201b4f069424c4797dc356ffcf8087e7a",
+    "runtime/aiv_service.py": "6bfe75496bc3ab67ce7440663c5f446ef3abc90a70a44575712934ff809d0234",
+    "runtime/json.gleam": "a35fd7109e339609a231f8ea0619f9ebabdb9100a3a82fae32cbb9b456717ba1",
+    "runtime/package.escript": "05c19bba8df14bb9e1805165fead5142ee721276abd3ccd049573296630c4717",
+    "runtime/transaction.hrl": "c0c8b159d1e8423a3b900d1b714a5a4d1a182f906dcfbfe90d99effafedff179",
+    "runtime/tx.gleam": "da31cc79ed170288461cd1dd400836e18b3269eeda0a57da640ae7e5315a8934",
+    "runtime/worker.erl": "f32225dcbae2cca7850f1b02ad3fe7fa02b815678f184a5cb5b85896af291ffa",
+    "src/gleam.rs": "82f382b500ee8e6861e0354c8daee100080fa60279a98bdae0d66f9698f88096",
+    "src/project.rs": "ee8c0b5f273d830450fab65cb8f5a8b55af7a6d91b987ce5e70b20794bb1c41f",
+    "src/runtime.rs": "29bb1814c4b2be9ac882d9e8f8291e6ab41630ca481b0aec7e84133294ba3415"
+  },
+  "timed_batches": 15,
+  "versions": {
+    "aiv": "aivk 0.2.0-dev.6",
+    "gleam": "gleam 1.19.2",
+    "machine": "arm64",
+    "otp": "29",
+    "python": "3.9.6",
+    "system": "Darwin"
+  },
+  "warmup_batches": 1,
+  "workers": {
+    "aiv": {
+      "batch_ns": [
+        27434625,
+        29734125,
+        28644542,
+        49471042,
+        31171541,
+        29138917,
+        26063125,
+        31275042,
+        29834541,
+        30153791,
+        30930750,
+        32592041,
+        27423167,
+        25555541,
+        38162833
+      ],
+      "decisions_per_second": 8212.4,
+      "median_batch_ns": 29834541
+    },
+    "gleam": {
+      "batch_ns": [
+        26697250,
+        30332625,
+        30470625,
+        33431000,
+        31397459,
+        29890125,
+        26245959,
+        27601833,
+        32702583,
+        33162208,
+        31673208,
+        27114584,
+        27232875,
+        29738500,
+        25533750
+      ],
+      "decisions_per_second": 8663.78,
+      "median_batch_ns": 29890125
+    },
+    "python": {
+      "batch_ns": [
+        15106625,
+        12947375,
+        18085375,
+        18639250,
+        24421791,
+        14169750,
+        12759333,
+        12429875,
+        21704750,
+        16464916,
+        17217667,
+        15558417,
+        15398750,
+        13745416,
+        13271792
+      ],
+      "decisions_per_second": 15872.94,
+      "median_batch_ns": 15398750
+    }
+  }
+}

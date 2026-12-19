@@ -1,0 +1,36 @@
+{
+  "cases": 2555,
+  "reads": 1236,
+  "arms": {
+    "aiv": {
+      "tokens": {
+        "brief": 134,
+        "card": 315,
+        "body": 352
+      },
+      "visible": 801,
+      "attempts": 1,
+      "passed": 2555
+    },
+    "gleam": {
+      "tokens": {
+        "brief": 134,
+        "card": 317,
+        "body": 424
+      },
+      "visible": 875,
+      "attempts": 1,
+      "passed": 2555
+    },
+    "selection": {
+      "tokens": {
+        "brief": 134,
+        "card": 197,
+        "body": 334
+      },
+      "visible": 665,
+      "attempts": 1,
+      "passed": 2555
+    }
+  }
+}

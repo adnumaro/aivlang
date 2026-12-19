@@ -24,7 +24,7 @@ LOG = ROOT / "releases.json"
 DEST = ROOT / "Aiv.html"
 # Only include project sources. Never package an entire working directory.
 LANGUAGE = {
-    "src": {".rs"}, "runtime": {".erl", ".escript", ".gleam", ".hrl"},
+    "src": {".rs"}, "runtime": {".py", ".erl", ".escript", ".gleam", ".hrl"},
     "tests": {".rs", ".aivl", ".toml", ".snap", ".json"},
     "examples": {".aivl", ".toml", ".gleam", ".rs"},
     "stdlib": {".aivl", ".toml", ".rs", ".gleam", ".erl"},
@@ -73,7 +73,7 @@ def assets():
     yield PROJECT / ".gitignore"
     yield PROJECT / "README.md"
     yield from safe_files(BENCH, {".py", ".md", ".txt", ".json", ".go", ".rs", ".cpp",
-                                 ".ex", ".gleam", ".aivl", ".escript", ".toml", ".erl", ".csv"})
+                                 ".ex", ".gleam", ".aivl", ".escript", ".toml", ".erl", ".csv", ".jsonl"})
     yield from safe_files(PROJECT / "docs", {".md", ".py", ".js", ".css", ".toml", ".escript", ".csv", ".json", ".png"})
     yield from safe_files(ROOT / "lab/pilot", {".aivl", ".gleam"})
     yield from safe_files(HERE, {".html"})

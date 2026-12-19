@@ -1,0 +1,48 @@
+let exists = j.get(req, "exists")
+let view = j.get(req, "view")
+let edit = j.get(req, "edit")
+let exists_ok = j.kind(exists) == "boolean" && j.bool(exists, False)
+let view_ok = j.kind(view) == "boolean" && j.bool(view, False)
+let edit_ok = j.kind(edit) == "boolean" && j.bool(edit, False)
+
+let version_value = j.get(req, "version")
+let session_value = j.get(req, "session_version")
+let now_value = j.get(req, "now")
+let expires_value = j.get(req, "expires")
+let version = j.int(version_value, -1)
+let session_version = j.int(session_value, -1)
+let now = j.int(now_value, -1)
+let expires = j.int(expires_value, -1)
+
+let versions_ok =
+  j.kind(version_value) == "number"
+  && j.kind(session_value) == "number"
+  && version >= 0
+  && version == session_version
+  && version_value == j.num(version)
+  && session_value == j.num(session_version)
+
+let time_ok =
+  j.kind(now_value) == "number"
+  && j.kind(expires_value) == "number"
+  && now >= 0
+  && now < expires
+  && now_value == j.num(now)
+  && expires_value == j.num(expires)
+
+let operation = j.get(req, "operation")
+let operation_ok = case j.kind(operation), j.text(operation, "") {
+  "string", "overview" -> True
+  "string", "browse" -> True
+  "string", "detail" -> True
+  "string", "media" -> True
+  _, _ -> False
+}
+
+let allowed =
+  exists_ok && { view_ok || edit_ok } && versions_ok && time_ok && operation_ok
+let action = case allowed {
+  True -> "read"
+  False -> "denied"
+}
+j.obj([#("action", j.str(action))])

@@ -1,6 +1,6 @@
 # Design decisions and open questions
 
-This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.5. The record explains why a feature enters the language, stays in a library or is rejected.
+This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.6. The record explains why a feature enters the language, stays in a library or is rejected.
 
 ## Product direction
 
@@ -120,3 +120,18 @@ The broad grammar hold still applies to general application code. The [transfer 
 | What did it cost? | On two selected transfers, guided rules cost 916 visible tokens versus 1,154 for ordinary guided Aiv. The system also needs policy, a new parser, a second emitter, a build tool, checks and supervision. Native timings exclude I/O and storage. |
 | Who checks? | Independent reference functions, proposed edits checked singly and jointly, generated programs, full-output comparisons, overflow controls and an ordered stream replay. Test sets are public. No result grants authority to deploy. |
 | How can it change? | Keep checked Gleam and ordinary Aiv available. Drop the extra grammar when an equally equipped library matches end-to-end results. Hold a general-purpose compiler rewrite until another shape and a complete application demonstrate a gain. |
+
+## 0.2.0-dev.6 · A pure service boundary with a durable host
+
+Keep general application syntax stable. Recognize two additional entry signatures by their checked types. The [service experiment](service.md) records the current decision against the eight [admission questions](principles.md).
+
+| Question | Decision and evidence |
+|---|---|
+| Problem | A lost publication reply can trigger duplicate work. A draft can also redirect the write by returning a replacement payload. |
+| Scope | The transaction returns only a decision. A replacement payload fails type checking. Approving insufficient stock still compiles. |
+| Repair | A009 describes the three possible entries. Aiv reports indirect effects through E201. Teaching supplies the actual constructor alias and JSON field types. |
+| Derivation | Derive the pipe from nominal types and prune runtime exports from actual BEAM imports. The issuer still chooses authority, intent and retry identity. |
+| Alternative | The same Decision library in stock Gleam rejects a replacement payload. Checked Gleam enforces purity too. In four private projects the same host passed the same tests after a mechanical port. Rule token counts were identical. |
+| Cost | A shorter signature list removed 140 visible tokens in one task. Include the reply, IPC, adapter code and writer serialization in the evaluation. No provider billing data was obtained. |
+| Verification | Check a live worker, inspect committed rows and receipts independently, interrupt both sides of commit, and replay the recorded responses. An observer failure cannot revoke a write. |
+| Evolution | Keep console programs unchanged. Retain the host as an experiment. If configured Gleam matches useful checks and total change cost, keep the library and remove language-specific machinery where possible. |

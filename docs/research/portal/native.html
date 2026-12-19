@@ -1,6 +1,7 @@
 <div class="bench-view js">
 <div class="cap">Extended ledger · one machine</div>
 <div class="bench-select">
+<label>Run<select id="target-run"><option value="native/results">dev.5 baseline</option><option value="runs/dev6/native">dev.6 rerun</option></select></label>
 <label>Measure<select id="target-metric"><option value="rate">Million calls / second</option><option value="scale">Speedup over one worker</option><option value="build">Build time in ms</option></select></label>
 <label id="target-workers">Workers<select id="target-count"><option>1</option><option>4</option><option>8</option></select></label>
 </div>

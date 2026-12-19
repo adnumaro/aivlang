@@ -49,7 +49,7 @@
   const arch = {rules_i64:'Aiv native',compact:'Compact',rules_beam:'Aiv rules',aiv:'Aiv plain',rust:'Rust',cpp:'C++',go:'Go',gleam:'Gleam',elixir:'Elixir'};
   const mode = get('target-metric'), workers = get('target-count');
   function speed() {
-    const stats = data['native/results'].summary;
+    const stats = data[get('target-run').value].summary;
     const build = mode.value === 'build', scale = mode.value === 'scale', values = {};
     get('target-workers').hidden = build;
     for (const id of Object.keys(arch)) {
@@ -64,7 +64,36 @@
       'Aiv rules and Aiv plain run on BEAM. Native and compact use checked 64-bit arithmetic. Median of nine batches of 8,388,608 calls on preloaded independent inputs. This excludes storage and I/O.';
   }
   for(const field of [author, task, metric]) field.addEventListener('change', lesson);
-  for(const field of [mode, workers]) field.addEventListener('change', speed);
+  for(const field of [mode, workers, get('target-run')]) field.addEventListener('change', speed);
+  const serviceMetric = get('service-metric'), level = get('service-level');
+  function service() {
+    const key = serviceMetric.value, rates = ['worker','rate'].includes(key);
+    const recovery = data['runs/dev6/recovery'], paired = data['runs/dev6/paired'];
+    const median = samples => samples.slice().sort((a,b) => a-b)[Math.floor(samples.length / 2)];
+    const names = {aiv:'Aiv',gleam:'Gleam',python:'Python',1:'1 client',8:'8 clients',
+      before_commit:'Before commit',after_commit:'After commit'};
+    const values = {};
+    let caption;
+    get('service-percentile').hidden = !['commit','replay'].includes(key);
+    if (key === 'worker') {
+      for (const [id, arm] of Object.entries(paired.workers)) values[id] = arm.decisions_per_second;
+      caption = 'One request in flight. Includes JSON and local pipes, excludes storage. Each worker passed all 287 frames. The source policy check uses the same Gleam binary.';
+    } else if (key === 'reopen') {
+      for (const [point, samples] of Object.entries(recovery.sigkill_recovery_ns)) values[point] = median(samples) / 1e6;
+      caption = 'Median of three process kills at each point. Includes inspection and reopen. Only a committed request can return a saved receipt.';
+    } else {
+      for (const clients of [1,8]) {
+        const samples = recovery.profiles.filter(r => r.clients === clients);
+        values[clients] = median(samples.map(r => rates ? r.calls_per_second : r[key][level.value + '_ns'] / 1e6));
+      }
+      caption = 'Aiv with one SQLite database. Median of three runs per client count. Each client submits 128 writes and 128 exact retries. Percentiles are computed within each run.';
+    }
+    bars(get('service-plot'), serviceMetric.selectedOptions[0].text, rates ? 'Higher is better' : 'Lower is better',
+      values, names, 'aiv', v => v.toLocaleString('en-US',{maximumFractionDigits:3}));
+    get('service-caption').textContent = caption;
+  }
+  for (const field of [serviceMetric, level]) field.addEventListener('change', service);
+  service();
   const choice=get('witness-choice');
   function witness(){
     const report=data['native_validation/witness'][choice.value];

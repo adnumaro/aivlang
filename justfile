@@ -44,6 +44,9 @@ bench-check: build
     python3 -B bench/native_stream/check.py
     python3 -B bench/counterexamples/check.py
     {{ UV }} run bench/native/run.py --check
+    {{ UV }} run bench/service/check.py
+    python3 -B bench/service/recovery.py --check
+    python3 -B bench/service/paired/run.py --check
 
 # Capture fresh reports without overwriting the checked-in evidence.
 bench-run out: build
@@ -57,6 +60,9 @@ bench-run out: build
     {{ UV }} run bench/onboarding/trial.py > "{{out}}/onboarding.json"
     {{ UV }} run bench/transfers/replay.py > "{{out}}/transfers.json"
     {{ UV }} run bench/native/run.py > "{{out}}/native.json"
+    {{ UV }} run bench/service/check.py > "{{out}}/authors.jsonl"
+    python3 -B bench/service/recovery.py > "{{out}}/recovery.json"
+    python3 -B bench/service/paired/run.py > "{{out}}/paired.json"
 
 # Build and run the chapter publication example.
 demo: build

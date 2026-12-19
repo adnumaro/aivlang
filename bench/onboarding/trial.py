@@ -20,6 +20,15 @@ ENC = tiktoken.get_encoding("o200k_base")
 SAVED = HERE / "results.json"
 
 
+def archived_heading(packet):
+    # The authors saw dev.5. Compare their exact prompt and charge its tokens.
+    # Only the version field in a compiler heading can change during replay.
+    tag = command(HERE, CLI, "--version").stdout.split()[1]
+    return (packet.replace(f" · Kit {tag} · trialop.apply_event", " · Kit 0.2.0-dev.5 · trialop.apply_event")
+            .replace(f"# Aiv {tag} · trialop.apply_event · transition",
+                     "# Aiv 0.2.0-dev.5 · trialop.apply_event · transition"))
+
+
 def tokens(s):
     return len(ENC.encode_ordinary(s))
 
@@ -54,7 +63,7 @@ def attempt(root, task, arm, body, timed):
 def trial(root, task, arm, timed):
     source = HERE / "submissions" / task / arm
     setup(root / "template", task, arm)
-    original = packet(root / "template", task, arm)
+    original = archived_heading(packet(root / "template", task, arm))
     require(original == (source / "task.md").read_text(), f"{task}/{arm}: lesson drift")
     attempts, feedback, generated = [], 0, 0
     for stage in ("first", "repair"):
@@ -65,7 +74,7 @@ def trial(root, task, arm, timed):
         attempts.append({"submitted": subtotal, "result": result})
         if not fault or stage == "repair":
             break
-        extra = card(root / "template", arm) if arm in ("bare", "outline") else ""
+        extra = archived_heading(card(root / "template", arm)) if arm in ("bare", "outline") else ""
         explanation = fault + extra + "Correct the original answer. Return the complete body only.\n"
         require(explanation == (source / "feedback.txt").read_text(), f"{task}/{arm}: feedback drift")
         feedback = tokens(explanation)

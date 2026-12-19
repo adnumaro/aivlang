@@ -2,7 +2,17 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-The research question is whether these checks make it easier for AI to deliver correct software from product requirements. **In 0.2.0-dev.5, the compiler teaches the rules of one operation and checks edits from multiple authors together.** A second, independent compiler can build a limited class of state transitions as native code. Explore [the author trials](docs/research/teaching.md), [native results](docs/research/native.md) and [earlier six-language comparison](docs/research/benchmarks.md).
+The research question is whether these checks make it easier for AI to deliver correct software from product requirements. **In 0.2.0-dev.6, the compiler checks pure service entry points. A transaction can accept or refuse the original request. A [local SQLite host](docs/research/service.md) applies the write and records its receipt in the same commit.** A second, independent compiler can build a limited class of state transitions as native code. Explore [the author trials](docs/research/teaching.md), [native results](docs/research/native.md) and [earlier six-language comparison](docs/research/benchmarks.md).
+
+## Try a transaction
+
+After [building the Kit](#build-and-run), send one request and the current stock to the compiled [reservation rule](examples/reservation/src/main.aivl).
+
+```sh
+printf '%s\n' '{"intent":{"action":"reserve","quantity":3},"state":{"enabled":true,"available":2}}' | ./bin/aivk run examples/reservation
+```
+
+The program returns `{"reject":"short"}`. Running the rule alone never changes a database. On POSIX, run `python3 -B bench/service/recovery.py --check` for concurrent clients, a stopped worker and a database writer killed on both sides of commit. The [runtime contract](docs/research/service.md) explains what the trusted host still controls.
 
 ## What does Aiv catch?
 
@@ -125,4 +135,4 @@ Aiv trusts the manifest, the code that issues requests and the runtime. An issue
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/roadmap.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.5/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.
+Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/roadmap.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.6/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.

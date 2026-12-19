@@ -1,16 +1,22 @@
 {
-  "version": "0.2.0-dev.5",
+  "version": "0.2.0-dev.6",
   "review_date": "2026-12-19",
   "goal": "Test whether checked contracts help AI deliver correct software from product requirements.",
-  "delivered": "The installed compiler teaches one operation and composes separately authored bodies for Aiv and checked Gleam. One independent transition frontend targets BEAM through Kit or checked native C++23 through aivc.",
-  "in_progress": "Edition 1 stays the default. Edition 2 transfers and native execution are experimental. Retain checked ordinary Gleam as the control for general applications.",
-  "next": "Run a protected product change with unfamiliar requirements, a library control and provider metering. Measure a full service including contention and recovery before integrating native execution with the runtime.",
+  "delivered": "Kit checks pure JSON workers and transaction decisions, teaches scoped operations and links only required runtime functions. The POSIX adapter commits an approved write and its receipt together in SQLite.",
+  "in_progress": "Headless backend trial with independent HTTP replay, mixed reads and writes, interrupted commits and separate operator capabilities. Transport, SQL and some mapping rules still live in trusted Python.",
+  "next": "Compare an independently chosen end-to-end change against checked Gleam on the same host. Price all model calls and test which wire and storage contracts can be derived safely.",
   "exit_test": "Adopt a new construct only for repeatable gains in correct deliveries within budget or a required guarantee. Charge for classification, policy, repairs, tools, billing and maintenance.",
   "limits": [
-    "Agent tasks were assigned with fixed interfaces. No enforced author isolation, independent external review or provider billing records.",
-    "Fixed transfers prevent rerouting within the selected operation. Product policy, authorization and caller intent can still be wrong.",
-    "Native code handles bounded integer transitions only. The concurrency harness owns ordering. The normal in-memory runtime has no durable transaction guarantee."
+    "Five authors solved two small rules across Aiv and checked Gleam. The full rule port tied on source tokens. Model billing, author isolation and independent end-to-end edits remain open.",
+    "A pure vote cannot redirect an intent. It can still approve the wrong intent. The issuer, adapter and caller authorization are trusted.",
+    "Process interruption tests cover one SQLite database. The in-memory store stays volatile. Device loss, failover and external effects are outside the guarantee."
   ],
-  "open_question": "Do the savings survive independently chosen tasks when agents also have to identify the right abstraction and build the surrounding application?",
-  "reading_order": ["teaching", "native", "status", "language", "roadmap"]
+  "open_question": "Can verified resource bindings move more of a real service into Aiv without increasing the cost of a correct change relative to checked Gleam?",
+  "reading_order": [
+    "service",
+    "teaching",
+    "status",
+    "language",
+    "roadmap"
+  ]
 }

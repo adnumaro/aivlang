@@ -2,7 +2,7 @@
 
 We began by trying to prevent a web module from writing directly to a store. That exposed a second problem. A program can respect the architecture and report “published” without publishing anything. The distinction between **having permission to act and being able to prove the outcome** explains how the project evolved.
 
-This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.5. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
+This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.6. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
 
 ## 1. Checking architecture outside Gleam
 
@@ -85,3 +85,9 @@ A first-class policy check for unchanged Gleam files matched Aiv on eight workfl
 The shared editor now accepts unchanged Gleam files. [New authors](teaching.md) received compiler-generated instructions. Three station operations composed from one revision and passed an independent behavior check. A permissive gate still passed static checks.
 
 The original six-language application remains an adverse result for Aiv. Smaller trials identified repeated work in transfers. A limited grammar now owns the state layout, rejection path, conservation and simultaneous updates. A fixed contract can also own exact routes. The [transition crate](../../core/transition/Cargo.toml) is independent of the original parser. It emits ordinary pure Aiv for a BEAM application or checked C++ for a single native function. [Both targets](native.md) have explicit limits. No general runtime replacement was approved.
+
+## 0.2.0-dev.6 · A backend with interrupted writes
+
+The [backend trial](service.md) took the earlier durable experiment into a reusable host. A pure program can repeatedly answer requests or vote on an immutable write. A test of multilingual search caught double decoding in the pipe. A separate review found that a host could lose duplicate keys before checking the request. Both paths gained executable regressions. Stock Gleam with the same decision type remains a viable alternative.
+
+The packager now reads compiled imports. It retains all application roots and filters compiler-owned modules and functions. The unused HTML site generator inherited from the compiler was removed along with its assets and 60 associated tests. The product guide remains the project record.

@@ -21,6 +21,10 @@ pub(crate) enum Primitive {
 }
 
 pub(crate) fn primitive(name: &str) -> Option<Primitive> {
+    // This reserved, compiler-supplied module only constructs or inspects values.
+    if name.starts_with("aiv/json.") {
+        return Some(Primitive::Pure);
+    }
     if let Some(path) = name.strip_prefix(resources::PREFIX) {
         let (resource, op) = path.split_once('.')?;
         return match op {

@@ -1,8 +1,12 @@
 #!/usr/bin/env escript
 %%! -noinput
+-mode(compile).
+
 main([]) ->
     %% Exclude the staging directory while resolving OTP module names.
     code:del_path("."),
+    Roots = filelib:wildcard("*.beam"),
+    link_builtins(lists:usort(lists:flatmap(fun imports/1, Roots)), []),
     Files = lists:sort(filelib:wildcard("*.beam")),
     lists:foreach(fun(File) ->
         Name = list_to_atom(filename:rootname(File)),
@@ -14,3 +18,55 @@ main([]) ->
     ok = escript:create("program.escript",
         [shebang, {comment, "generated"}, {emu_args, "-escript main aiv_entry"},
          {archive, Files, []}]).
+
+%% External calls can bypass a generated wrapper. Follow the actual BEAM
+%% imports so both direct and wrapped calls pull in the right dependencies.
+imports(File) ->
+    {ok, {_, [{imports, Calls}]}} = beam_lib:chunks(File, [imports]),
+    [Call || {M, _, _} = Call <- Calls, builtin(atom_to_list(M))].
+
+builtin("aiv_rt") -> true;
+builtin("aiv_json") -> true;
+builtin("aiv@" ++ _) -> true;
+builtin(_) -> false.
+
+%% A later dependency can demand more exports from a module already linked,
+%% e.g. an application using both dict directly and flow's internal dict calls.
+link_builtins(Calls, Linked) ->
+    case lists:usort([M || {M, _, _} <- ordsets:subtract(Calls, Linked)]) of
+        [] -> ok;
+        Changed ->
+            More = lists:flatmap(fun(M) ->
+                compile_builtin(M, [{F, A} || {Target, F, A} <- Calls, Target =:= M])
+            end, Changed),
+            link_builtins(ordsets:union(Calls, lists:usort(More)), Calls)
+    end.
+
+%% Restrict only compiler-owned exports. OTP keeps transitively called
+%% private functions and removes the remaining unused definitions.
+compile_builtin(Module, Called) ->
+    Base = atom_to_list(Module),
+    {ok, Forms} = epp:parse_file(Base ++ ".erl", [], []),
+    Exports = lists:append([Fs || {attribute, _, export, Fs} <- Forms]),
+    Callbacks = callbacks(Module, Called),
+    Keep = lists:usort(Called ++ Callbacks),
+    [] = Keep -- Exports,
+    Trim = fun
+        ({attribute, Line, export, Fs}) ->
+            {true, {attribute, Line, export, [FA || FA <- Fs, lists:member(FA, Keep)]}};
+        ({attribute, _, behaviour, gen_server}) when Callbacks =:= [] -> false;
+        (_) -> true
+    end,
+    {ok, Module, Beam} = compile:forms(lists:filtermap(Trim, Forms), [deterministic, report_errors]),
+    ok = file:write_file(Base ++ ".beam", Beam),
+    imports(Beam).
+
+%% gen_server dispatch and the benchmark observer do not appear in imports.
+callbacks(aiv_rt, Called) ->
+    case lists:any(fun({F, _}) ->
+        lists:member(F, [stage_once, commit_once, confirm_once, confirm_mismatch])
+    end, Called) of
+        true -> [{observe_once, 1}, {init, 1}, {handle_call, 3}, {handle_cast, 2}];
+        false -> []
+    end;
+callbacks(_, _) -> [].

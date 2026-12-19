@@ -13,8 +13,16 @@ use std::{
     path::Path,
 };
 
+#[derive(PartialEq, Eq)]
+pub enum Entry {
+    Console,
+    Worker,
+    Transaction,
+}
+
 pub struct Checked {
     pub entry: String,
+    pub mode: Entry,
     pub modules: BTreeMap<String, TypedModule>,
     pub effects: Effects,
     pub reachable: Effects,
@@ -66,9 +74,9 @@ fn scan(
             .replace(std::path::MAIN_SEPARATOR, "/");
         if !valid_name(&name)
             || name == "aiv"
-            || (name.starts_with("aiv/")
-                && !(extension == gleam::EXT && matches!(name.as_str(), "aiv/flow" | "aiv/dict")))
+            || (name.starts_with("aiv/") && !(extension == gleam::EXT && gleam::supported(&name)))
             || name == "aiv_rt"
+            || name == "aiv_json"
             || name == "aiv_entry"
             || name == "gleam"
         {
@@ -274,6 +282,9 @@ pub fn check_modules(
         sources.insert(name.to_string(), src.to_string());
     }
     for (name, src) in runtime::BUILTINS {
+        if !policies.values().any(|p| p.imports.contains(*name)) {
+            continue;
+        }
         sources.insert(name.to_string(), src.to_string());
         parsed.insert(name.to_string(), backend::parse(name, src)?);
     }
@@ -333,20 +344,50 @@ pub fn check_modules(
             .into_iter()
             .partition(|(name, _)| name.starts_with("aiv/"));
     let (effects, reachable) = effects::analyze(&modules, &policies, &contracts, &stores)?;
-    if !modules[&entry].definitions.functions.iter().any(|f| {
-        f.name.as_ref().is_some_and(|(_, n)| n == "main")
-            && f.publicity.is_public()
-            && f.arguments.is_empty()
-    }) {
-        return Err(Diagnostic::at(
-            "A009",
-            &entry,
-            0,
-            "The entry module must export a main() function with no arguments.",
-        ));
-    }
+    let main = modules[&entry]
+        .definitions
+        .functions
+        .iter()
+        .find(|f| f.name.as_ref().is_some_and(|(_, n)| n == "main") && f.publicity.is_public());
+    let json = |t: &aiv_core::type_::Type| {
+        t.named_type_name()
+            .is_some_and(|(m, n)| m == "aiv/json" && n == "Value")
+    };
+    let pure = effects
+        .get(&format!("{entry}.main"))
+        .is_some_and(BTreeSet::is_empty);
+    let mode = match main {
+        Some(f) if f.arguments.is_empty() => Entry::Console,
+        Some(f)
+            if pure
+                && f.arguments.len() == 1
+                && json(&f.arguments[0].type_)
+                && json(&f.return_type) =>
+        {
+            Entry::Worker
+        }
+        Some(f)
+            if pure
+                && f.arguments.len() == 2
+                && f.arguments.iter().all(|arg| json(&arg.type_))
+                && f.return_type
+                    .named_type_name()
+                    .is_some_and(|(m, n)| m == "aiv/tx" && n == "Decision") =>
+        {
+            Entry::Transaction
+        }
+        _ => {
+            return Err(Diagnostic::at(
+                "A009",
+                &entry,
+                0,
+                "Export main(), pure main(json.Value) -> json.Value, or pure main(json.Value, json.Value) -> tx.Decision.",
+            ));
+        }
+    };
     Ok(Checked {
         entry,
+        mode,
         modules,
         effects,
         reachable,

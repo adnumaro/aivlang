@@ -1,0 +1,20 @@
+import aiv/json as j
+import aiv/tx
+
+pub pure main(intent: j.Value, state: j.Value) -> tx.Decision {
+let action = j.get(intent, "action")
+let quantity = j.get(intent, "quantity")
+let enabled = j.get(state, "enabled")
+let available = j.get(state, "available")
+let requested = j.int(quantity, -1)
+let stock = j.int(available, -1)
+let valid_request = j.kind(action) == "string" && j.text(action, "") == "reserve" && j.kind(quantity) == "number" && requested >= 1 && requested <= 200
+let valid_state = j.kind(enabled) == "boolean" && j.kind(available) == "number" && stock >= 0 && stock <= 1000000
+case #(valid_request && valid_state, j.bool(enabled, False), requested > stock) {
+  #(False, _, _) -> tx.Reject("invalid")
+  #(True, False, _) -> tx.Reject("closed")
+  #(True, True, True) -> tx.Reject("short")
+  #(True, True, False) -> tx.Commit
+}
+
+}

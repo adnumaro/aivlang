@@ -61,13 +61,19 @@ def project(path, task, text):
     (path / "src").mkdir()
     (path / "aiv.toml").write_text(f'''entry = "driver"
 [modules.driver]
-exports = ["main"]
+exports = ["main", "seed"]
+imports = ["aiv/store"]
+grants = ["Write"]
 [modules.submission]
 imports = {json.dumps(imports)}
 grants = {json.dumps(allowed)}
 exports = ["{task}"]
 ''')
-    (path / "src/driver.aivl").write_text("pub pure main() { Nil }\n")
+    # The observer seeds even read-only cases and traces the actual put_value
+    # function. Link it through the driver without giving submission a grant.
+    (path / "src/driver.aivl").write_text(
+        'import aiv/store\npub pure main() { Nil }\n'
+        'pub command seed(key: String, value: String) ! {Write} { store.put(key, value) }\n')
     (path / "src/submission.aivl").write_text(text)
     return allowed
 

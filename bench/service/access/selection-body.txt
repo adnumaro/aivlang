@@ -1,0 +1,30 @@
+let exists = j.get(req, "exists")
+let view = j.get(req, "view")
+let edit = j.get(req, "edit")
+let version = j.get(req, "version")
+let session_version = j.get(req, "session_version")
+let now = j.get(req, "now")
+let expires = j.get(req, "expires")
+let operation = j.get(req, "operation")
+let present = j.kind(exists) == "boolean" && j.bool(exists, False)
+let can_view = j.kind(view) == "boolean" && j.bool(view, False)
+let can_edit = j.kind(edit) == "boolean" && j.bool(edit, False)
+let numeric =
+  j.kind(version) == "number"
+  && j.kind(session_version) == "number"
+  && j.kind(now) == "number"
+  && j.kind(expires) == "number"
+let v = j.int(version, -1)
+let sv = j.int(session_version, -1)
+let current = j.int(now, -1)
+let expiry = j.int(expires, -1)
+let valid = numeric && v >= 0 && v == sv && current >= 0 && current < expiry
+let readable = case j.text(operation, "") {
+  "overview" | "browse" | "detail" | "media" -> j.kind(operation) == "string"
+  _ -> False
+}
+let action = case present && (can_view || can_edit) && valid && readable {
+  True -> "read"
+  False -> "denied"
+}
+j.obj([#("action", j.str(action))])

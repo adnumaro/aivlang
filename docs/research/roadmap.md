@@ -22,6 +22,8 @@
 
 **Experiment in 0.2.0-dev.5.** The editor now handles both profiles. [Thirteen author trials](teaching.md) and a separate change replay warrant an opt-in transfer grammar for further study. The independent [native compiler](native.md) exercises the same typed plan. It currently has no actor, storage or supervision runtime of its own. Keep the existing BEAM path. Require a second application and a test of integrated latency before expanding the native target.
 
+**Trial in 0.2.0-dev.6.** A [headless backend](service.md) runs with a pure Aiv decision layer and a trusted host. A mechanical port to checked Gleam produced the same rule-token count and passed the same host trials. Next, measure an independently specified change on both sides. Count adapter work and failed attempts. Include held-out cases.
+
 **Next.** Protect the issuer, manifest and acceptance cases outside the editable service. Check the original requirement against the actual write and the response. A service that omits the write, a wrong target chosen at issuance or a caller that prints success after rejection must fail the acceptance check. Verify editorial approval at execution time before expanding the example to notifications.
 
 | Status | Deliverable | Exit criterion |

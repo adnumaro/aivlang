@@ -1,0 +1,55 @@
+%% Compiler-owned value operations. No keys are interned as atoms.
+-module(aiv_json).
+-export([get/2, at/2, items/1, keys/1, size/1, kind/1, text/2, int/2,
+         decimal/2, bool/2, matches/2, split/2, trim/1, utf16/1,
+         str/1, num/1, flag/1, array/1, obj/1, null/0]).
+
+get(#{ } = Map, Key) -> maps:get(Key, Map, null);
+get(_, _) -> null.
+
+at([X | _], 0) -> X;
+at([_ | Rest], N) when N > 0 -> at(Rest, N-1);
+at(_, _) -> null.
+items(L) when is_list(L) -> L;
+items(_) -> [].
+keys(M) when is_map(M) -> lists:sort(maps:keys(M));
+keys(_) -> [].
+
+size(B) when is_binary(B) -> length(unicode:characters_to_list(B));
+size(L) when is_list(L) -> length(L);
+size(M) when is_map(M) -> map_size(M);
+size(_) -> 0.
+
+kind(B) when is_binary(B) -> <<"string">>;
+kind(N) when is_number(N) -> <<"number">>;
+kind(B) when is_boolean(B) -> <<"boolean">>;
+kind(L) when is_list(L) -> <<"array">>;
+kind(M) when is_map(M) -> <<"object">>;
+kind(null) -> <<"null">>.
+
+text(B, _) when is_binary(B) -> B;
+text(_, F) -> F.
+int(N, _) when is_integer(N) -> N;
+int(B, F) when is_binary(B), byte_size(B) =< 128 ->
+    try binary_to_integer(B) catch error:badarg -> F end;
+int(_, F) -> F.
+decimal(N, F) when is_number(N) ->
+    try float(N) catch error:badarg -> F end;
+decimal(_, F) -> F.
+bool(B, _) when is_boolean(B) -> B;
+bool(_, F) -> F.
+matches(Text, Regex) when byte_size(Regex) =< 1024 ->
+    try re:run(Text, Regex, [unicode, {capture, none}, {match_limit, 100000},
+                             {match_limit_recursion, 1000}]) =:= match
+    catch error:badarg -> false end;
+matches(_, _) -> false.
+split(B, <<>>) -> [B];
+split(B, Sep) -> binary:split(B, Sep, [global]).
+trim(B) -> string:trim(B).
+utf16(B) -> byte_size(unicode:characters_to_binary(B, utf8, utf16)) div 2.
+str(B) -> B.
+num(N) -> N.
+flag(B) -> B.
+array(L) -> L.
+obj(Pairs) -> maps:from_list(Pairs).
+null() -> null.

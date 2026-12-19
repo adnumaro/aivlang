@@ -1,0 +1,5 @@
+edition=2
+entry="access"
+[modules.access]
+imports=["aiv/json"]
+exports=["main"]
