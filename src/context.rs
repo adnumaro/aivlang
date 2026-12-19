@@ -6,7 +6,7 @@ use crate::{
     project::Checked,
     resources,
 };
-use gleam_core::{
+use aiv_core::{
     ast::{TypedModule, TypedRecordConstructor},
     parse::SpannedString,
     type_::printer::Printer,

@@ -2,7 +2,7 @@
 //! Grants authorize local use of primitives. A function's effects
 //! also include the effects of the operations it calls.
 use crate::{Diagnostic, Policy, once, resources};
-use gleam_core::{
+use aiv_core::{
     ast::{
         AssignmentKind, Constant, TypedAssert, TypedAssignment, TypedConstant, TypedExpr,
         TypedModule,

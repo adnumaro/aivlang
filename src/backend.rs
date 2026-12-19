@@ -1,9 +1,7 @@
-//! Adapter for gleam-core. Separate analysis from Erlang emission
+//! Aiv core integration. Separate analysis from Erlang emission
 //! so Aiv can verify the typed tree before generating code.
 use crate::Diagnostic;
-use camino::{Utf8Path, Utf8PathBuf};
-use erlang_generation::ErlangSourceBuilder;
-use gleam_core::{
+use aiv_core::{
     Error,
     analyse::{ModuleAnalyzerConstructor, TargetSupport},
     ast::{TypedModule, UntypedModule},
@@ -14,6 +12,8 @@ use gleam_core::{
     uid::UniqueIdGenerator,
     warning::{TypeWarningEmitter, WarningEmitter},
 };
+use camino::{Utf8Path, Utf8PathBuf};
+use erlang_generation::ErlangSourceBuilder;
 use src_span::LineNumbers;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -41,11 +41,11 @@ fn diagnostic(code: &'static str, name: &str, error: Error) -> Diagnostic {
 }
 
 pub fn parse(name: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
-    let result = gleam_core::parse::parse_module(path(name), source, &WarningEmitter::null());
+    let result = aiv_core::parse::parse_module(path(name), source, &WarningEmitter::null());
     let mut parsed = result.map_err(|error| {
         let grouping = matches!(
             error.error,
-            gleam_core::parse::error::ParseErrorType::ExprLparStart
+            aiv_core::parse::error::ParseErrorType::ExprLparStart
         );
         let mut report = diagnostic(
             "P001",
@@ -132,7 +132,7 @@ pub fn infer(
 }
 
 pub fn generate(module: &TypedModule) -> String {
-    gleam_core::erlang::module(
+    aiv_core::erlang::module(
         ErlangSourceBuilder::default(),
         module,
         &module.type_info.line_numbers,

@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PROJECT = ROOT.parents[1]
 GLEAM = ROOT / "precursor"
-VENDOR = PROJECT / "vendor/gleam"
+CORE = PROJECT / "core"
 BENCH = PROJECT / "bench"
 TRACK = ROOT / "tracking.json"
 LOG = ROOT / "releases.json"
@@ -55,10 +55,10 @@ def language_files():
             yield p
     for folder, suffixes in LANGUAGE.items():
         yield from safe_files(PROJECT / folder, suffixes)
-    # compiler-core/src/build is real compiler source. Keep byte-exact upstream
+    # compiler/src/build is part of Aiv. Include the documentation,
     # snapshots, licences, test archives and fonts alongside the Rust modules.
-    for p in sorted(VENDOR.rglob("*")):
-        if "target" in p.relative_to(VENDOR).parts or p.name == ".DS_Store":
+    for p in sorted(CORE.rglob("*")):
+        if "target" in p.relative_to(CORE).parts or p.name == ".DS_Store":
             continue
         if p.is_file() and (p.suffix in {
             ".rs", ".toml", ".md", ".snap", ".txt", ".woff2", ".html",
@@ -125,8 +125,9 @@ def acceptance():
 
 
 def rust_tests():
-    cmd = shlex.split(os.environ.get("CARGO", "cargo")) + ["test", "--locked"]
-    run = subprocess.run(cmd, cwd=PROJECT, stdout=subprocess.PIPE, text=True)
+    cmd = shlex.split(os.environ.get("CARGO", "cargo")) + ["test", "--locked", "--workspace"]
+    run = subprocess.run(cmd, cwd=PROJECT, stdout=subprocess.PIPE, text=True,
+                         env={**os.environ, "INSTA_UPDATE": "no"})
     print(run.stdout, end="")
     run.check_returncode()
     passed = sorted(re.findall(r"^test (.+?) \.\.\. ok$", run.stdout, re.M))
@@ -139,7 +140,7 @@ def rust_tests():
 class Edition:
     def __init__(self):
         self.files = snapshot()
-        self.version = tomllib.loads(self.files[PROJECT / "Cargo.toml"].decode())["package"]["version"]
+        self.version = tomllib.loads(self.files[PROJECT / "Cargo.toml"].decode())["workspace"]["package"]["version"]
         self.track = json.loads(self.files[TRACK])
         self.log = json.loads(self.files.get(LOG, b'{"entries":[]}'))
         self.entries = self.log["entries"]
@@ -147,7 +148,7 @@ class Edition:
         self.digest = fingerprint(json.dumps(self.manifest, sort_keys=True).encode())
         self.chapters = {key(p): fingerprint(b) for p,b in self.files.items()
                          if p.suffix == ".md" and p != PROJECT / "AGENTS.md"
-                         and not p.is_relative_to(ROOT / "lab") and not p.is_relative_to(VENDOR)
+                         and not p.is_relative_to(ROOT / "lab") and not p.is_relative_to(CORE)
                          and not p.is_relative_to(BENCH) and p.is_relative_to(PROJECT)}
         self.drift = delta(self.log.get("files", {}), self.manifest)
         self.warnings = []
@@ -178,7 +179,7 @@ class Edition:
         self.entries.append({"id": len(self.entries)+1, "date": date.today().isoformat(),
             "version": self.version, "revision": self.digest, "summary": summary.strip(),
             "impact": impact.strip(), "next": self.track["next"], "changes": self.drift,
-            "chapters": list(chapters), "tests": tests, "acceptance": "Matches lab/acceptance.json and lab/protocols.json"})
+            "chapters": list(chapters), "tests": tests, "test_command": "INSTA_UPDATE=no cargo test --locked --workspace", "acceptance": "Matches lab/acceptance.json and lab/protocols.json"})
         self.log.update(files=self.manifest, chapters=self.chapters)
         self.files[LOG] = (json.dumps(self.log, ensure_ascii=False, indent=2)+"\n").encode()
         self.drift = {}

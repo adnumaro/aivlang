@@ -2,7 +2,7 @@
   "version": "0.2.0-dev.3",
   "review_date": "2026-12-19",
   "goal": "Test whether checked contracts help AI deliver correct software from product requirements.",
-  "delivered": "Editable Gleam core, shared conditional writes, trace events, public type context, checked grouping suggestions, typed dictionaries and six-language application trials.",
+  "delivered": "The aiv-core compiler and Kit share a release and test suite. This preview adds shared conditional writes, trace events, public type context, checked grouping suggestions, typed dictionaries and six-language application trials.",
   "in_progress": "The tests support explicit authority and reusable collections. They have not established an advantage for separate syntax or lower total AI delivery cost.",
   "next": "Freeze syntax. Compare equivalent Gleam and Aiv adapters under a protected issuer and evaluator. Test crash recovery and client-visible results across a real storage boundary.",
   "exit_test": "Reject a missing write, wrong target and false success. After restart accept a legitimate retry without a second write. Count total model usage and repairs under equal budgets.",

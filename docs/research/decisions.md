@@ -14,7 +14,7 @@ This page distinguishes product direction, mechanisms under evaluation and techn
 
 ## Engineering proposals
 
-**Keep an editable Gleam core.** The [six local crates](../../vendor/gleam/README.aiv.md) provide the parser, inference and generator. Keep upstream tests and record the original revision so changes stay reviewable. A structural compiler change must justify its cost against an equivalent library. The [prior art review](prior-art.md) identifies techniques we can reuse.
+**Keep Aiv core in the workspace.** The [six core crates](../../core/README.md) provide the parser, inference and generator. Aiv owns the implementation and tests. The original revision remains available for attribution and comparison. A structural compiler change must justify its cost against an equivalent library. The [prior art review](prior-art.md) identifies techniques we can reuse.
 
 **Separate intent from editing permissions.** The AI can propose new conditions. A proposal cannot itself change the baseline that judges it. An evaluator must receive the original policy and expectations outside the editable area. For sensitive operations, check current authorization again at execution time.
 

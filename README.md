@@ -26,9 +26,13 @@ Aiv rejects [this program](examples/rejected/src/main.aivl) before it runs and s
 E201 · Write exceeds the contract of main.main (main.main → main.remember → aiv/store.put).
 ```
 
+## Compiler layout
+
+The [Aiv core](core/README.md) is maintained here. The [parser](core/compiler/src/parse.rs), [type checker](core/compiler/src/type_.rs) and [code generator](core/erlang-generation/src/lib.rs) can evolve together. The Kit reads project policy, checks effects and builds the application. Both use a single release version.
+
 ## Build and run
 
-Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/), [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) and [uv](https://docs.astral.sh/uv/). The build uses uv to regenerate the guide. Check that `erlc` and `escript` are on your path. The first build downloads Rust and Python dependencies. The parser, type checker and Erlang generator are [part of this repository](vendor/gleam/README.aiv.md).
+Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/), [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) and [uv](https://docs.astral.sh/uv/). The build uses uv to regenerate the guide. Check that `erlc` and `escript` are on your path. The first build downloads Rust and Python dependencies. The parser, type checker and Erlang generator live in [Aiv core](core/README.md).
 
 We tested with Rust 1.100.1, OTP 29 and just 1.25.2 on macOS. If you use rustup, run `rustup update stable` to update Rust. The Gleam CLI is only needed to replay the comparison.
 
@@ -87,7 +91,7 @@ Aiv trusts the manifest, the code that issues requests and the runtime. An issue
 - `./bin/aivk context narrative/publish examples/intent --types --json` includes the public types visible to a service.
 - `./bin/aivk suggest examples/intent` checks a possible grouping repair in memory. A valid program returns no edits.
 - `AIV_TRACE=1 ./bin/aivk run examples/intent` writes conditional operations to standard error without draft text.
-- `just core-test` tests the six local Gleam crates. `just bench-check` replays the [comparative trials](bench/README.md) with additional toolchains.
+- `just core-test` tests the six Aiv core crates. `just bench-check` replays the [comparative trials](bench/README.md) with additional toolchains.
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 

@@ -193,7 +193,7 @@ if __name__ == "__main__":
     report = replay()
     if args.check:
         saved = json.loads((HERE / "results.json").read_text())
-        current = "aivk " + tomllib.loads((PROJECT / "Cargo.toml").read_text())["package"]["version"]
+        current = "aivk " + tomllib.loads((PROJECT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
         if report["aiv"] != current or saved["aiv"] != "aivk 0.1.0":
             raise SystemExit("Check the installed compiler and the recorded pilot version")
         # Replay the original inputs on the current compiler. Preserve all archived

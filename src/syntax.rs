@@ -2,7 +2,7 @@
 //! comments and strings. Preserving byte offsets when lowering to Gleam
 //! keeps diagnostic positions accurate across multiline contracts.
 use crate::{Diagnostic, Effects, KNOWN, resources};
-use gleam_core::parse::{
+use aiv_core::parse::{
     Token,
     lexer::{Spanned, make_tokenizer},
 };

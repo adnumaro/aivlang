@@ -176,7 +176,7 @@ The [implementation](../../src/suggestions.rs) handles up to 16 groups per invoc
 
 ### Compiler sources
 
-The [front end](../../src/syntax.rs) preserves source positions, [project validation](../../src/project.rs) orders dependencies and the [backend](../../src/backend.rs) uses six editable Rust crates under `vendor/gleam/`. Aiv builds its parser, type checker and Erlang generator from those local sources. The [import record](../../vendor/gleam/README.aiv.md) identifies the Gleam 1.19.2 revision, manifest changes, [Apache 2.0 license](../../vendor/gleam/LICENCE) and test commands. [Effect analysis](../../src/effects.rs) and [packaging](../../src/runtime.rs) remain in Aiv.
+The [front end](../../src/syntax.rs) preserves source positions, [project validation](../../src/project.rs) orders dependencies and the [backend](../../src/backend.rs) uses the `aiv-core` crate in `core/compiler/` and its five support crates. Aiv builds its parser, type checker and Erlang generator from those local sources. The [core guide](../../core/README.md) identifies the Gleam 1.19.2 revision, manifest changes, [Apache 2.0 license](../../core/LICENCE) and test commands. [Effect analysis](../../src/effects.rs) and [packaging](../../src/runtime.rs) remain in Aiv.
 
 ## Proposed operation syntax
 

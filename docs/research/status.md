@@ -7,7 +7,7 @@
 | Component | Status | Verified scope |
 |---|---|---|
 | Rust compiler | Available | Aiv Kit, project configuration in `aiv.toml` and `.aivl` sources |
-| Gleam core | Available | [Six editable crates](../../vendor/gleam/README.aiv.md) based on 1.19.2, including inference and Erlang generation |
+| Aiv core | Available | [Six workspace crates](../../core/README.md) including `aiv-core` for parsing, inference and code generation. Originally based on Gleam 1.19.2 |
 | Types and expressions | Available | Static typing, inference, algebraic and opaque types, patterns and `case` within the supported subset |
 | Erlang and BEAM | Available | Erlang generation and packaging as an `.escript` |
 | Module architecture | Available | Allowed modules, imports, cycles, exports and explicit calls |
@@ -28,13 +28,13 @@ The manifest informs checks both before and after type analysis. Aiv can reject 
 
 1. [Load the project](../../src/project.rs) and check the manifest. Generate [raw stores](../../src/resources.rs) or [conditional libraries](../../src/once.rs) from approved imports. The entry module must expose `main()`.
 2. Process [Aiv syntax](../../src/syntax.rs), retaining contracts and the original source locations for diagnostics.
-3. Use [Gleam core](../../src/backend.rs) to parse the underlying language, infer types and resolve symbols.
+3. Use [Aiv core](../../core/compiler/src/parse.rs) through the [compiler integration](../../src/backend.rs) to parse the underlying language, infer types and resolve symbols.
 4. [Check effects and capabilities](../../src/effects.rs) against the typed syntax tree and policy, including verifiable indirect calls.
 5. Depending on the command, [return the context](../../src/context.rs) or generate Erlang and [package the program](../../src/runtime.rs) for BEAM.
 
 ## Local verification
 
-The [test record](changelog.md) for December 19, 2026 lists 59 passing Aiv tests. They include 10 unit cases, 20 [CLI cases](../../tests/cli.rs), 3 [BEAM cases](../../tests/beam.rs), 13 [resource cases](../../tests/resources.rs), 2 [write tests](../../tests/intent.rs), 4 [type context tests](../../tests/context_types.rs), 4 [repair tests](../../tests/suggestions.rs) and 3 [dictionary tests](../../tests/dict.rs). Run `just core-test` separately for the 3,761 upstream tests. Run `just bench-check` with the [comparison tools](../../bench/README.md) to replay the submissions. Reproduce the example from the repository root.
+The [test record](changelog.md) for December 19, 2026 lists 3,820 passing workspace tests, including 3,761 core tests. The 59 Kit and runtime tests include 10 unit cases, 20 [CLI cases](../../tests/cli.rs), 3 [BEAM cases](../../tests/beam.rs), 13 [resource cases](../../tests/resources.rs), 2 [write tests](../../tests/intent.rs), 4 [type context tests](../../tests/context_types.rs), 4 [repair tests](../../tests/suggestions.rs) and 3 [dictionary tests](../../tests/dict.rs). Run `just test` for the whole workspace or `just core-test` for the six core crates. Run `just bench-check` with the [comparison tools](../../bench/README.md) to replay the submissions. Reproduce the example from the repository root.
 
 ```sh
 just demo

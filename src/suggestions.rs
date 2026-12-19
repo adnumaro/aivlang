@@ -1,7 +1,7 @@
 //! A bounded, read-only repair for an observed first-draft mistake.
 //! Use parser evidence, never string matching on translated diagnostics.
 use crate::{Diagnostic, EXT, project};
-use gleam_core::parse::{Token, lexer::make_tokenizer};
+use aiv_core::parse::{Token, lexer::make_tokenizer};
 use serde_json::json;
 use std::{collections::BTreeMap, path::Path};
 

@@ -60,7 +60,7 @@ The [earlier example](../../examples/publishing/) allowed an accidental write to
 
 ## 0.2.0-dev.3 · Test the implementation against alternatives
 
-The parser, type checker and generator moved into [the editable workspace](../../vendor/gleam/README.aiv.md). One in-memory owner now arbitrates conditional writes across callers. The [comparisons](benchmarks.md) exposed missing type context, repeated grouping errors and handwritten indexes. The first two led to optional Kit commands. The last led to a [typed dictionary](../../runtime/dict.gleam) tested with both Aiv and Gleam. None required new syntax.
+The parser, type checker and generator moved into [Aiv core](../../core/README.md). One in-memory owner now arbitrates conditional writes across callers. The [comparisons](benchmarks.md) exposed missing type context, repeated grouping errors and handwritten indexes. The first two led to optional Kit commands. The last led to a [typed dictionary](../../runtime/dict.gleam) tested with both Aiv and Gleam. None required new syntax.
 
 ## Where to make changes to the language
 
@@ -69,7 +69,7 @@ The parser, type checker and generator moved into [the editable workspace](../..
 | Declaration or contract | [Syntax](../../src/syntax.rs), [known effects and diagnostics](../../src/main.rs), [effect analysis](../../src/effects.rs) | One valid declaration, one invalid declaration and correct source positions across comments and Unicode text |
 | Modules and permissions | [Project loading](../../src/project.rs), [example policy](../../examples/intent/aiv.toml), [context](../../src/context.rs) and effect analysis | An allowed operation, a prohibited attempt through an alias and agreement between the displayed context and what compiles |
 | Conditional operations | [Library contract](../../src/once.rs), [opaque values](../../runtime/once.gleam), [runtime](../../runtime/aiv_rt.erl) and [observer](../../tests/intent.rs) | Deny reissuance in the service, compare receipts and trace writes for new, stale and repeated requests |
-| Types and code generation | [Gleam integration](../../src/backend.rs), [dependencies](../../Cargo.toml), [pinned versions](../../Cargo.lock) | Type diagnostics and execution of the resulting program |
+| Types and code generation | [Aiv core integration](../../src/backend.rs), [dependencies](../../Cargo.toml), [pinned versions](../../Cargo.lock) | Type diagnostics and execution of the resulting program |
 | New primitive | [Store generation](../../src/resources.rs), [signatures](../../runtime/scoped_store.gleam), [compilation](../../src/runtime.rs), [Erlang implementation](../../runtime/aiv_rt.erl), effect analysis and context | Denial without permission, authorized use and effect propagation to the caller |
 | Commands and distribution | [Aiv Kit entry point](../../src/main.rs), [packaging](../../runtime/package.escript), [justfile](../../justfile) | [CLI tests](../../tests/cli.rs), [BEAM tests](../../tests/beam.rs) and a reproducible example from the [reference](../../README.md) |
 | Product change | [Specification](specification.md), [edge cases](errors.md), [trial](lab/acceptance.py) and [observations](observability.md) | Test the new interpretation, explain what happens to earlier ones and preserve the evidence for each version |

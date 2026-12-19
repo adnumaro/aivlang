@@ -1,7 +1,7 @@
 use crate::{
     Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, once, resources, runtime, syntax,
 };
-use gleam_core::{
+use aiv_core::{
     ast::{TypedModule, UntypedModule},
     build::Target,
 };

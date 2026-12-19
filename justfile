@@ -11,9 +11,9 @@ build: docs
 
 # Test the compiler and check the guide against the working tree.
 test: docs && docs-check
-    {{ CARGO }} test --locked
+    INSTA_UPDATE=no {{ CARGO }} test --locked --workspace
 
-# Test the editable Gleam crates without accepting changed snapshots.
+# Run only the core tests without accepting changed snapshots.
 core-test:
     INSTA_UPDATE=no {{ CARGO }} test --workspace --locked --exclude aivlang
 

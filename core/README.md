@@ -1,0 +1,40 @@
+<!--
+  SPDX-License-Identifier: Apache-2.0
+  SPDX-FileCopyrightText: 2026 Aiv contributors
+-->
+
+# Aiv core
+
+The implementation in this directory defines Aiv. Change it in place when a language decision changes. The compiler crate and the Kit share the Aiv release version from the [workspace](../Cargo.toml). The separate Gleam CLI is only a comparison tool.
+
+| Component | Responsibility |
+|---|---|
+| [compiler](compiler/Cargo.toml) | `aiv-core` owns parsing, the AST, type inference, diagnostics and code generation |
+| [erlang-generation](erlang-generation/Cargo.toml) | Erlang source generation |
+| [erlang-term-format](erlang-term-format/Cargo.toml) | Erlang external term encoding |
+| [src-span](src-span/Cargo.toml) | Source locations |
+| [pretty-arena](pretty-arena/Cargo.toml) | Document layout and rendering |
+| [hexpm](hexpm/Cargo.toml) | Package metadata and dependency support |
+
+The [Kit](../src/main.rs) reads the project and its policies. Its [syntax layer](../src/syntax.rs) handles Aiv declarations before [calling the core](../src/backend.rs). [Effect analysis](../src/effects.rs) checks the typed tree before emission. The [runtime](../src/runtime.rs) compiles and packages the result. A language change may involve more than one of these stages.
+
+## Working on the compiler
+
+Run these commands from the repository root.
+
+```sh
+cargo tree --locked --workspace --depth 0
+INSTA_UPDATE=no cargo test --locked -p aiv-core --lib parse::
+just core-test
+just test
+```
+
+`just core-test` isolates these six crates. `just test` and `just docs-record` run the whole workspace, including the compiler fixtures. For changed behavior, add a focused regression and a corresponding Aiv program when it affects the public interface. Review changes in expected diagnostics and generated output. Keep the [language reference](../docs/research/language.md) and [interactive guide](../docs/research/Aiv.html) current.
+
+## Origin and modifications
+
+This code started from [Gleam 1.19.2 at ed41eace2dd89054eb2d744c33925261d1eff32e](https://github.com/gleam-lang/gleam/tree/ed41eace2dd89054eb2d744c33925261d1eff32e). We retain the [Apache 2.0 licence](LICENCE), copyright notices, dependency licences, tests and fixtures. That revision had no separate NOTICE file. The original CLI, language server, formatter and WebAssembly wrapper are outside this workspace.
+
+Aiv changed the crate layout, package identity, workspace dependency declarations, documentation example, template check, build fingerprint, formatting and snapshot paths. The original test expectations were retained. [Gleam compatibility](compiler/src/version.rs) is independent of the Aiv release number. The shared [lockfile](../Cargo.lock) pins registry dependencies. No Git checkout of Gleam is required.
+
+Aiv removed unused `lsp-server` and build-time `serde_derive` from the compiler manifest and unused `url`, `http-auth-basic` and `prost-build` from `hexpm`. Generated protobuf sources are present. Restore the build dependency before using the optional regeneration instructions in `hexpm/build.rs`. The local ignore rule includes `compiler/src/build/` in version control.

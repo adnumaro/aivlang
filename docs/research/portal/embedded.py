@@ -8,13 +8,13 @@ import re
 from collections import defaultdict
 from html import escape as esc
 
-from edition import BENCH, GLEAM, HERE, PROJECT, ROOT, VENDOR, key
+from edition import BENCH, GLEAM, HERE, PROJECT, ROOT, CORE, key
 
 
 def group(p):
     rel = key(p)
-    if p.is_relative_to(VENDOR):
-        return "vendor"
+    if p.is_relative_to(CORE):
+        return "core"
     if p.is_relative_to(BENCH):
         return "bench"
     if p.is_relative_to(GLEAM):
@@ -40,14 +40,14 @@ GROUPS = {"project":"Project and change control", "src":"Rust compiler",
           "lab":"Experiments and raw data", "gleam":"Earlier Gleam prototype",
           "chapters":"Chapter sources", "portal":"Guide generator",
           "screenshots":"Name search screenshots", "bench":"Comparative trials",
-          "vendor":"Local Gleam compiler and fixtures"}
+          "core":"Aiv core · compiler, runtime support and fixtures"}
 
 
 def anchor(path):
     if path.is_dir():
         return 'group-'+group(path)
-    if path.is_relative_to(VENDOR):
-        return 'upstream-'+hashlib.sha256(key(path).encode()).hexdigest()[:20]
+    if path.is_relative_to(CORE):
+        return 'core-'+hashlib.sha256(key(path).encode()).hexdigest()[:20]
     return 'source-'+re.sub('[^a-zA-Z0-9_-]+', '-', key(path)).strip('-')
 
 
@@ -139,7 +139,7 @@ def ledger(ed):
 <p>{esc(h["impact"])}</p>
 <p><b>Next step at the time.</b> {esc(h["next"])}</p>
 <details><summary>{len(h["tests"])} Rust and BEAM tests passed</summary>
-<p>Command · <code>cargo test --locked</code>. Additional checks · {esc(h["acceptance"])}.</p>
+<p>Command · <code>{esc(h.get("test_command", "cargo test --locked"))}</code>. Additional checks · {esc(h["acceptance"])}.</p>
 <ol>{tests}</ol></details>
 <details><summary>Revision and affected files</summary>
 <p>Inventory digest · <code>{esc(h["revision"])}</code></p>{changes}

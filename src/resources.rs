@@ -1,7 +1,7 @@
 //! A manifest grant authorizes a built-in module. Source imports and effect
 //! annotations never create grants. Each module owns distinct opaque types.
 use crate::{Diagnostic, KNOWN, Policy};
-use gleam_core::parse::{Token, lexer::make_tokenizer};
+use aiv_core::parse::{Token, lexer::make_tokenizer};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const PREFIX: &str = "aiv/store/";

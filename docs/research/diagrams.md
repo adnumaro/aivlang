@@ -9,7 +9,7 @@ The Rust compiler checks the project before emitting Erlang. The sources define 
 {{diagram1}}
 
 - Importing `aiv/once/chapters` in the manifest selects a [built-in library](../../runtime/once.gleam). The [compiler](../../src/once.rs) requires an explicit `calls` list for each importer (`A010`) and rejects mixing this library with a raw store or grant for `chapters` (`A008`).
-- The [local Gleam sources](../../vendor/gleam/README.aiv.md) provide the parser, type checker and Erlang generator. Each generated library owns its opaque `Request` and `Receipt` types.
+- [Aiv core](../../core/README.md) provides the parser, type checker and Erlang generator. Each generated library owns its opaque `Request` and `Receipt` types.
 - `src/effects.rs` checks allowed operations and direct grants. It propagates the library’s declared effects through callers. The [runtime](../../runtime/aiv_rt.erl) checks actual revisions and request IDs during execution.
 
 **What becomes available.** `context` and `inspect` need a valid project. An unrelated error can still block them. For a supported arithmetic grouping error, `suggest` rechecks the project with candidate edits in memory. It returns JSON edits only if the whole project passes. Only `build` and `run` package an executable. See the [command reference](language.md) for examples.

@@ -76,7 +76,7 @@ if __name__ == "__main__":
     if args.check:
         recorded = Path(__file__).with_suffix(".json")
         saved = json.loads(recorded.read_text(encoding="utf-8"))
-        current = "aivk " + tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
+        current = "aivk " + tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
         if report["aiv"] != current or saved["aiv"] != "aivk 0.2.0-dev.2":
             raise SystemExit("Unexpected current or historical compiler version")
         if report != {**saved, "aiv": current}:

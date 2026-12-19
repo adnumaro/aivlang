@@ -1,6 +1,6 @@
 [package]
 name = "aivlang"
-version = "0.2.0-dev.3"
+version.workspace = true
 edition = "2024"
 publish = false
 description = "Experimental BEAM compiler with enforced module boundaries and checked effects"
@@ -10,8 +10,8 @@ name = "aivk"
 path = "src/main.rs"
 
 [dependencies]
-gleam-core = { path = "vendor/gleam/compiler-core" }
-erlang-generation = { path = "vendor/gleam/erlang-generation" }
+aiv-core = { path = "core/compiler" }
+erlang-generation = { path = "core/erlang-generation" }
 src-span.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -27,20 +27,23 @@ debug = 0
 [profile.release]
 strip = true
 
+[workspace.package]
+version = "0.2.0-dev.3"
+
 [workspace]
 default-members = ["."]
 members = [
-    "vendor/gleam/compiler-core",
-    "vendor/gleam/erlang-generation",
-    "vendor/gleam/erlang-term-format",
-    "vendor/gleam/hexpm",
-    "vendor/gleam/pretty-arena",
-    "vendor/gleam/src-span",
+    "core/compiler",
+    "core/erlang-generation",
+    "core/erlang-term-format",
+    "core/hexpm",
+    "core/pretty-arena",
+    "core/src-span",
 ]
 
 # Shared dependency declarations from Gleam 1.19.2 (Apache-2.0).
 # SPDX-FileCopyrightText: 2020 The Gleam contributors
-# Only entries used by the local crates are retained. See vendor/gleam/README.aiv.md.
+# Only entries used by the local crates are retained. See core/README.md.
 [workspace.dependencies]
 async-trait = "0"
 base16 = "0"
@@ -63,7 +66,7 @@ pubgrub = "0.3"
 regex = "1"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
-src-span = { path = "vendor/gleam/src-span" }
+src-span = { path = "core/src-span" }
 strum = { version = "0", features = ["derive"] }
 tar = "0"
 termcolor = "1"
