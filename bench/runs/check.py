@@ -22,6 +22,7 @@ PAIRED_SOURCES = {
     **RECOVERY_SOURCES,
     "runtime/json.gleam": HERE / "archive/json.gleam.txt",
     "src/project.rs": HERE / "archive/project.rs.txt",
+    "src/runtime.rs": HERE / "archive/runtime.rs.txt",
 }
 
 sys.path.insert(0, str(BENCH))

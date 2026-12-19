@@ -5,7 +5,7 @@ use aiv_core::{
     ast::{Definition, Publicity, Statement, UntypedModule},
     parse::{
         Token,
-        lexer::{Spanned, make_tokenizer, string_to_keyword},
+        lexer::{Spanned, make_equation_tokenizer, string_to_keyword},
         parse_aiv_tokens,
     },
 };
@@ -348,10 +348,66 @@ fn expression(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<
     ))
 }
 
+pub(crate) fn boolean(token: &Token) -> Option<&'static str> {
+    let Token::Name { name } = token else {
+        return None;
+    };
+    match name.as_str() {
+        "true" => Some("True"),
+        "false" => Some("False"),
+        _ => None,
+    }
+}
+
+// Keep legacy identifiers intact. An argument, pattern alias or string
+// suffix can bind either name. If so, preserve it throughout the equation.
+// Let targets and types are not expressions.
+// Field and object keys have already become string literals at this point.
+fn normalize_booleans<'a>(
+    body: &'a [Spanned],
+    mut bound: BTreeSet<&'static str>,
+) -> std::borrow::Cow<'a, [Spanned]> {
+    use Token::*;
+    let mut result = std::borrow::Cow::Borrowed(body);
+    if !body.iter().any(|t| boolean(&t.1).is_some()) {
+        return result;
+    }
+    let code = || body.iter().enumerate().filter(|(_, t)| t.1 != NewLine);
+    for ((_, a), (_, b)) in code().zip(code().skip(1)) {
+        if matches!(a.1, As | Concatenate)
+            && let Some(name) = boolean(&b.1)
+        {
+            bound.insert(name);
+        }
+    }
+    let mut binding = false;
+    let mut previous: Option<&Token> = None;
+    let mut tokens = code().peekable();
+    while let Some((i, (_, token, _))) = tokens.next() {
+        match token {
+            Let => binding = true,
+            Equal => binding = false,
+            _ => (),
+        }
+        if !binding
+            && let Some(name) = boolean(token)
+            && !bound.contains(name)
+            && !matches!(previous, Some(Dot))
+            && !matches!(tokens.peek(), Some((_, (_, Dot | Colon, _))))
+            && !matches!(body.get(i + 1), Some((_, LeftParen, _)))
+        {
+            result.to_mut()[i].1 = UpName { name: name.into() };
+        }
+        previous = Some(token);
+    }
+    result
+}
+
 fn lower<'a>(
     module: &str,
     line: &'a [Spanned],
     policy: &Policy,
+    mut bound: BTreeSet<&'static str>,
     out: &mut Vec<Spanned>,
     effects: &mut Effects,
 ) -> Result<Equation<'a>, Diagnostic> {
@@ -405,6 +461,9 @@ fn lower<'a>(
             out.push((at, Comma, at));
         }
         let next = parameter_end(module, header, i)?;
+        if let Some(name) = boolean(&header[i].1) {
+            bound.insert(name);
+        }
         out.extend_from_slice(&header[i..next]);
         i = next;
         arity += 1;
@@ -438,7 +497,7 @@ fn lower<'a>(
         ));
     }
     out.extend([(equal, RightParen, equal), (equal, LeftBrace, after)]);
-    equation_body(module, body, out)?;
+    equation_body(module, &normalize_booleans(body, bound), out)?;
     out.push((end, RightBrace, end));
     Ok(Equation {
         name,
@@ -453,7 +512,7 @@ fn lower<'a>(
 // A continuation is deeper than its header. A closing delimiter may
 // align with the header. Keep the lexer newlines inside the expression so
 // grouped expressions retain the edition 2 call-versus-group distinction.
-fn declarations<'a>(source: &str, tokens: &'a [Spanned]) -> Vec<&'a [Spanned]> {
+pub(crate) fn declarations<'a>(source: &str, tokens: &'a [Spanned]) -> Vec<&'a [Spanned]> {
     use Token::*;
     let mut groups = Vec::new();
     let mut first = 0;
@@ -493,7 +552,7 @@ pub fn parse(
     source: &str,
     policy: &Policy,
 ) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
-    let tokens = make_tokenizer(source)
+    let tokens = make_equation_tokenizer(source)
         .map(|token| {
             token.map_err(|e| {
                 Diagnostic::at(
@@ -528,6 +587,7 @@ pub fn parse(
             "Comments are forbidden in equation modules.",
         ));
     }
+    let (tokens, error_sigil) = crate::sigils::lower(module, source, tokens, policy)?;
     let tokens = crate::string_syntax::lower(module, source, tokens)?;
     let compact = tokens
         .windows(2)
@@ -574,9 +634,15 @@ pub fn parse(
     }
     let mut effects = Effects::new();
     let mut expected = Vec::new();
-    for line in declarations(source, &tokens) {
+    let lines = declarations(source, &tokens);
+    // A named function can also appear without parentheses in a pipeline.
+    let functions: BTreeSet<_> = lines
+        .iter()
+        .filter_map(|line| boolean(&line[0].1))
+        .collect();
+    for line in lines {
         if let (start, Token::UpName { name }, name_end) = &line[0] {
-            crate::variants::lower(module, line, &mut out)?;
+            crate::variants::lower(module, line, &mut out, error_sigil)?;
             expected.push(Expected::Variant {
                 name,
                 span: src_span::SrcSpan::new(*start, *name_end),
@@ -587,6 +653,7 @@ pub fn parse(
                 module,
                 line,
                 policy,
+                functions.clone(),
                 &mut out,
                 &mut effects,
             )?));

@@ -14,6 +14,26 @@
         "text": "add(2,3)\n",
         "tokens": 6
       },
+      "--print": {
+        "text": "show name!Print = ~print\"Hello $name!\"\n",
+        "tokens": 12
+      },
+      "--trace": {
+        "text": "run x!Trace = ~trace(x)\n",
+        "tokens": 9
+      },
+      "--failure": {
+        "text": "fail = ~error\"missing\"\n",
+        "tokens": 7
+      },
+      "--returns": {
+        "text": "Last expression sets return type. Ending in ~print(s) returns Nil.\n",
+        "tokens": 15
+      },
+      "--boolean": {
+        "text": "flip b = case b { true -> false false -> true }\n",
+        "tokens": 13
+      },
       "--parameter": {
         "text": "identity x:String = x\n",
         "tokens": 6
@@ -561,11 +581,11 @@
             "correct": 0,
             "passed": false,
             "rejected": {
-              "code": "P004",
-              "column": 19,
+              "code": "T001",
+              "column": 30,
               "file": "src/main.aivl",
-              "line": 3,
-              "message": "Use one literal Int, String or Bool fallback.",
+              "line": 9,
+              "message": "Type mismatch\nExpected type:\n\n    json.Value\n\nFound type:\n\n    Bool",
               "ok": false
             },
             "cumulative": 1988

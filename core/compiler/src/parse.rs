@@ -4405,6 +4405,7 @@ functions are declared separately from types.";
                 | Token::LArrow
                 | Token::DotDot
                 | Token::At
+                | Token::Tilde
                 | Token::EndOfFile
                 | Token::CommentNormal
                 | Token::CommentModule
@@ -4491,6 +4492,7 @@ functions are declared separately from types.";
                 | Token::LArrow
                 | Token::DotDot
                 | Token::At
+                | Token::Tilde
                 | Token::EndOfFile
                 | Token::CommentNormal
                 | Token::CommentModule
@@ -5085,6 +5087,7 @@ fn token_to_binop(t: &Token) -> Option<BinOp> {
         | Token::LArrow
         | Token::DotDot
         | Token::At
+        | Token::Tilde
         | Token::EndOfFile
         | Token::CommentNormal
         | Token::CommentModule
@@ -5165,6 +5168,7 @@ fn token_to_bit_array_size_operator(t: &Token) -> Option<IntOperator> {
         | Token::LArrow
         | Token::DotDot
         | Token::At
+        | Token::Tilde
         | Token::EndOfFile
         | Token::CommentNormal
         | Token::CommentModule

@@ -1,0 +1,3 @@
+pub type ApproverId { ApproverId(String) }
+pub type Chapter { Chapter(approvers: List(ApproverId)) }
+pub type Policy { Policy(minimum: Int) }

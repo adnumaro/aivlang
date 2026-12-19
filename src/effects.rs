@@ -39,6 +39,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         "aiv/dict.new" | "aiv/dict.get" | "aiv/dict.insert" | "aiv/dict.delete"
         | "aiv/dict.size" => return Some(Primitive::Pure),
         "aiv/console.println" => Some("Print"),
+        "aiv/observe.tap" => Some("Trace"),
         "aiv/clock.now" => Some("Clock"),
         "aiv/store.get" => Some("Read"),
         "aiv/store.put" => Some("Write"),
@@ -98,6 +99,23 @@ impl<'ast> Visit<'ast> for Body {
         match expr {
             TypedExpr::Call { fun, arguments, .. } => {
                 if let Some(name) = function_name(fun) {
+                    // Resolve aliases and piped arguments before checking provenance.
+                    // Only the compiler inserts both tokens at the call's start.
+                    if name == "aiv/observe.tap" {
+                        let point = src_span::SrcSpan::new(at, at);
+                        if fun.location() != point
+                            || !matches!(
+                                arguments.first().map(|arg| &arg.value),
+                                Some(TypedExpr::String { location, value, .. })
+                                    if *location == point && !value.is_empty()
+                            )
+                        {
+                            self.reject(
+                                at,
+                                "Use ~trace(expression) instead of calling observe.tap directly.",
+                            );
+                        }
+                    }
                     if name == "aiv/json.value"
                         && let Some(arg) = arguments.first()
                     {

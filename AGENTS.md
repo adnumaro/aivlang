@@ -2,7 +2,7 @@
 
 Use English for project files, code, identifiers, comments, diagnostics, help, examples, tests, documentation and tooling. Preserve proper names, reference URLs and original third-party evidence. Respond to people in their own language.
 
-The [product guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.9/Aiv.html) is the source of truth. Start with `just brief`. This creates `docs/research/Aiv.html` locally if missing. Track the sources and `Aiv.sha256`. Attach the verified HTML to the corresponding GitHub preview when publishing. Read just the relevant chapter or file using `python3 docs/research/portal/read.py status`, `--list` or `--file src/effects.rs`. Run `just docs-check` to check the snapshot against local files. The research archive records historical work and is outside the routine reading and editing path.
+The [product guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.10/Aiv.html) is the source of truth. Start with `just brief`. This creates `docs/research/Aiv.html` locally if missing. Track the sources and `Aiv.sha256`. Attach the verified HTML to the corresponding GitHub preview when publishing. Read just the relevant chapter or file using `python3 docs/research/portal/read.py status`, `--list` or `--file src/effects.rs`. Run `just docs-check` to check the snapshot against local files. The research archive records historical work and is outside the routine reading and editing path.
 
 Use the latest stable Rust toolchain for development. Check with `rustup check` when updating the toolchain. Preserve locked dependencies and record the versions used for reproducible experiments.
 

@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.9** adds string interpolation, checked JSON fields and examples selected by topic. See the [syntax guide](docs/research/equations.md) and [author trials](docs/research/topics.md) for what the compiler checks and how often the resulting programs worked.
+**Aiv 0.2.0-dev.10** adds checked print, error and trace sigils, lowercase Booleans and multi-subject cases in object fields. See the [syntax guide](docs/research/equations.md) and [author trials](docs/research/topics.md) for what the compiler checks and how often the resulting programs worked.
 
 ## Run a program without a project
 
@@ -16,6 +16,18 @@ AIV
 ```
 
 This prints `Hello, Aiv!`. Use `./bin/aivk single --check --json` to validate stdin without execution. Only printing is available. You can inspect the equivalent concatenation in project mode with `./bin/aivk describe main.greeting examples/equations`.
+
+## Check a rule and observe a result
+
+[Approval](examples/approval/src/main.aivl) takes a `domain.Chapter` and a `domain.Policy`. Two copies of the same approver ID count once. The result is a Boolean. A final `~print` makes the caller return `Nil`. [Sigils](examples/sigils/src/main.aivl) shows a typed error and an optional trace without the payload.
+
+```sh
+./bin/aivk describe main.allowed examples/approval --json
+./bin/aivk run examples/approval
+AIV_TRACE=1 ./bin/aivk run examples/sigils
+```
+
+The first program prints `allowed`. The second prints `rejected` and emits one JSON event on stderr. Trace sites include the operation and its byte offset in this revision. A project must explicitly authorize tracing.
 
 ## Serve a notebook
 
@@ -168,4 +180,4 @@ Aiv trusts the manifest, the code that issues requests and the runtime. An issue
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/roadmap.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.9/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.
+Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/roadmap.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.10/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.

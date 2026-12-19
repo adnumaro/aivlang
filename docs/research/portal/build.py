@@ -43,8 +43,8 @@ groups = [
     ]),
     ("Language", [
         ("status", "Current capabilities", "Aiv {version}"),
-        ("topics", "Compose a lesson", "Kit · dev.9"),
-        ("equations", "Equations and properties", "Edition 3 · dev.9"),
+        ("topics", "Compose a lesson", "Kit · dev.10"),
+        ("equations", "Equations and properties", "Edition 3 · dev.10"),
         ("language", "Architecture and syntax", "Current and proposed"),
         ("errors", "Errors and edge cases", "Proposed design"),
         ("observability", "Observability", "Proposed design"),

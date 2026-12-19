@@ -13,6 +13,7 @@ mod operation;
 mod project;
 mod resources;
 mod runtime;
+mod sigils;
 mod single;
 mod string_syntax;
 mod suggestions;
@@ -33,7 +34,7 @@ use std::{
 
 pub const EXT: &str = "aivl";
 const MANIFEST: &str = "aiv.toml";
-const KNOWN: &[&str] = &["Read", "Write", "Print", "Clock", "Abort"];
+const KNOWN: &[&str] = &["Read", "Write", "Print", "Trace", "Clock", "Abort"];
 type Effects = BTreeMap<String, BTreeSet<String>>;
 
 impl From<aiv_transition::Diagnostic> for Diagnostic {

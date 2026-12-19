@@ -1,6 +1,6 @@
 # Selecting what the author sees
 
-**Aiv 0.2.0-dev.9** lets an author ask for one example, several specific fragments or a single checked operation. Try the selector below. Each fragment comes from the executable in this edition. The offline preview concatenates saved responses. It cannot compile an edit.
+**Aiv 0.2.0-dev.10** lets an author ask for one example, several specific fragments or a single checked operation. Try the selector below. Each fragment comes from the executable in this edition. The offline preview concatenates saved responses. It cannot compile an edit.
 
 ## Choose a decision or a repetition
 
@@ -30,6 +30,8 @@ These are ordinary [equations](equations.md). Aiv has no `if`, `switch` or `whil
 - Use `--single` for the console entry or `--worker` for the typed JSON identity. `--batch` illustrates consuming JSON rows. `--array` checks raw JSON before converting it. `--branch` deliberately asks the author to use the exhaustive case subset. Pairing it with Boolean guards or a guarded tail call is rejected. `--presence` distinguishes null from an absent key.
 - Use `aivk teach MODULE.FUNCTION` for an edit. It returns the checked signature, effect row, body constraint and relevant callable spellings. The transaction entry includes the valid decision constructors. Compiler-generated JSON calls and product prose are excluded. `--reference` explicitly asks for the broader imported API. `ticket` uses the compact form. Manifest-defined transitions retain their own lesson.
 - `--error CODE` selects one diagnostic. These modes are separate from examples. `--json` keeps the versioned response envelope. [CLI tests](../../tests/teaching.rs) and [operation tests](../../tests/scoped.rs) cover order, filtering, aliases and isolation.
+
+Select `--boolean`, `--returns`, `--print`, `--trace` or `--failure` independently. The last three demonstrate sigils. `--error CODE` is for a compiler diagnostic. A caller familiar with the language can skip the lessons and use only the requirements, affected source and relevant contracts.
 
 ## What was measured
 
@@ -91,6 +93,25 @@ Remove the lesson text and its commands while keeping every answer, correction a
 | Astra Ultra | 2,220 | 1,920 |
 
 The [paired accounting](../../bench/topics/replay.py) removes 1,635 instruction tokens and 168 command tokens over six successful sessions for each higher-effort setting. Luna low received fewer change requests. Totals include failed submissions. The per-delivery numbers above are rounded to the nearest token. Removing teaching expense leaves the cost of the task, generated answers and repair feedback. A trained-model claim requires a separate evaluation with held-out tasks.
+
+## Reading a real operation without a lesson
+
+We gave fresh author contexts five functions in a private service, six inputs, and one change to an operation with nine output fields. Each submission predicted the six existing outputs and replaced only the requested operation. The runner compared 1,302 complete outputs, including 24 cases of the new rule. Both source forms used the same compiler. No language guide, feedback or retry was provided. The private code and responses are excluded from this public snapshot.
+
+| Author and syntax | Submitted / started | Correct predictions | Edits passing dev.9 | Same edits passing dev.10 | Median edit tokens |
+|---|---:|---:|---:|---:|---:|
+| Luna xhigh, earlier | 3/3 | 17/18 | 0/3 | 3/3 | 376 |
+| Luna xhigh, compact | 3/4 | 18/18 | 0/3 | 3/3 | 292 |
+| Astra Ultra, earlier | 1/1 | 6/6 | 1/1 | 1/1 | 338 |
+| Astra Ultra, compact | 1/1 | 6/6 | 1/1 | 1/1 | 269 |
+
+One Luna session supplied no files in about ten minutes. An additional session received the identical brief. The compact excerpt fell from 573 to 512 tokens and the whole brief from 814 to 753. The pooled median of brief, predictions and answer fell from 1,304.5 to 1,158.5 tokens. The unanswered session has no measured cost. Source formatting also differed. Five drafts failed on lowercase Booleans. A sixth used several case subjects in an object, exposing a parser defect. We changed the compiler after seeing these drafts. The same eight files then passed, with 47/48 original predictions correct. This is a regression check on known inputs. It cannot establish trained-model performance, billing or general superiority.
+
+## A separate test with sigils
+
+Six new Luna xhigh contexts read a short public program and changed two rules without a lesson. Both versions already used `~trace`. All six edits passed. In each group the three programs were byte-identical. One of three explicit-call predictions double-escaped the newline. All three sigil predictions matched. The median visible total rose from 226 to 229 tokens with `~print` and `~error`. See the [protocol](../../bench/sigils/README.md) and [results](../../bench/sigils/results.json).
+
+In both o200k_base and cl100k_base the expression `~print(greeting("Aiv"))` tied its explicit form at eight tokens. `~print"Hello $name!"` cost seven versus eight for `console.println(f"Hello $name!")`. `~error"missing"` cost five versus four for `Error("missing")`. `~trace(work())` cost four versus ten for a hypothetical manual site call. Actual handwritten trace sites are prohibited. The benefit there is deriving the location and keeping payloads out of trace events. Descriptive names tied single letters in the tested fragments. The evidence supports keeping explicit calls available and evaluating sigils on their behavior.
 
 ## Decision and next experiment
 

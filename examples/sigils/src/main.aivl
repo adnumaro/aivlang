@@ -1,0 +1,10 @@
+main!Print,Trace = ~print(render(~trace(validate(0))))
+
+validate count =
+  count < 1 -> ~error"empty"
+  _ -> Ok(count)
+
+render result = case result {
+  Ok(_) -> "accepted"
+  Error(_) -> "rejected"
+}

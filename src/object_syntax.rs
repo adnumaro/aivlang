@@ -99,6 +99,21 @@ impl Objects<'_> {
         }
     }
 
+    // A case can have several subjects before the opening brace. Its commas
+    // are not field separators. Let the core validate the subject list.
+    fn field_boundary(&self) -> bool {
+        use Token::*;
+        let mut next = self.input[self.i + 1..]
+            .iter()
+            .map(|t| &t.1)
+            .filter(|t| **t != NewLine);
+        match next.next() {
+            None | Some(RightBrace) => true,
+            Some(Name { .. } | String { .. }) => matches!(next.next(), Some(Colon)),
+            _ => false,
+        }
+    }
+
     // Only the object's own comma or '}' can end this expression. Balanced
     // delimiters keep the inserted group and tuple out of reach of source text.
     fn value(&mut self, depth: usize, surrounding: usize) -> Result<(), Diagnostic> {
@@ -108,13 +123,16 @@ impl Objects<'_> {
         call(&mut self.out, start, "value");
         self.out.push((start, LeftParen, start));
         let mut stack = Vec::new();
+        let mut has_case = false;
         while let Some((at, token, end)) = self.input.get(self.i) {
             if starts_object(&self.input[self.i..]) {
                 self.object(depth, surrounding + stack.len())?;
                 continue;
             }
             match token {
-                Comma | RightBrace if stack.is_empty() => break,
+                Case if stack.is_empty() => has_case = true,
+                Comma if stack.is_empty() && (!has_case || self.field_boundary()) => break,
+                RightBrace if stack.is_empty() => break,
                 Colon if stack.is_empty() => {
                     return Err(self.error(*at, "Separate fields with a comma."));
                 }

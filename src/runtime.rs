@@ -18,6 +18,10 @@ pub const BUILTINS: &[(&str, &str)] = &[
         "@external(erlang, \"aiv_rt\", \"println\")\npub fn println(message: String) -> Nil\n",
     ),
     (
+        "aiv/observe",
+        "@external(erlang, \"aiv_rt\", \"tap\")\npub fn tap(site: String, value: a) -> a\n",
+    ),
+    (
         "aiv/clock",
         "@external(erlang, \"aiv_rt\", \"now\")\npub fn now() -> Int\n",
     ),

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2020 The Gleam contributors
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+// Aiv adds an opt-in sigil token for edition 3 equations.
 
 use crate::ast::{RecordConstructorArg, TypeAst};
 use crate::diagnostic::{ExtraLabel, Label};
@@ -568,6 +570,7 @@ utf16_codepoint, utf32_codepoint, signed, unsigned, big, little, native, size, u
                     | Token::LArrow
                     | Token::DotDot
                     | Token::At
+                    | Token::Tilde
                     | Token::EndOfFile
                     | Token::CommentNormal
                     | Token::CommentModule

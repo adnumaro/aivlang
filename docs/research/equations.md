@@ -1,6 +1,51 @@
 # Aiv for an unfamiliar model
 
-**Aiv 0.2.0-dev.9** keeps edition 3 as the default. See [selected lessons](topics.md) for executable examples and the model settings tested with each recipe. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
+**Aiv 0.2.0-dev.10** keeps edition 3 as the default. See [selected lessons](topics.md) for executable examples and the model settings tested with each recipe. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
+
+## Inputs and implicit returns
+
+```aiv
+allowed chapter:domain.Chapter policy:domain.Policy = distinct_count(chapter.approvers) >= policy.minimum
+```
+
+Run `./bin/aivk describe main.allowed examples/approval --json`. The [record definitions](../../examples/approval/src/domain.aivl) require a list of `ApproverId` values and an integer minimum. Record identity matters even when all labels and field types coincide. In this example the compiler needs the receiver annotations to resolve the fields. It infers `Bool` and verifies purity. The [16 rejected edits](../../tests/approval.rs) cover swapped inputs, lookalike records and IDs, missing, duplicate and extra fields, a mistyped field name, strings, floats, Nil and lists of the wrong element type. Counting two appearances of the same ID gives one vote. A well-typed minimum may still be negative. Validating it and establishing that each ID really approved this revision are independent obligations.
+
+`allowed approvers minimum = distinct_count(approvers) >= minimum` uses 13 o200k_base tokens without a final newline. This smaller rule accepts a generic list and an Int. The record-based form above uses 22 and enforces a narrower input contract. We kept it at the boundary. A hypothetical `#allowed(chapter, policy) -> distinct_count(chapter.approvers) >= policy.minimum` uses 19 but supplies no record types. The unannotated equation with the same field access uses 15 and fails T001. No second declaration syntax was added.
+
+The last expression determines the return type. Calling a function returning `Nil` as the last expression propagates `Nil`. An earlier print followed by `42` returns an Int. All branches must agree. `Nil` cannot stand in for a Boolean or integer. Effects propagate even when the caller ignores the value. See [return checks](../../tests/sigils.rs). Existing functions can be polymorphic. A domain-specific restriction must appear in the types or checked operations when the body alone cannot infer it.
+
+## Print, trace and recoverable errors
+
+```aiv
+main!Print,Trace = ~print(render(~trace(validate(0))))
+
+validate count =
+  count < 1 -> ~error"empty"
+  _ -> Ok(count)
+
+render result = case result {
+  Ok(_) -> "accepted"
+  Error(_) -> "rejected"
+}
+```
+
+Run `AIV_TRACE=1 ./bin/aivk run examples/sigils`. The [example](../../examples/sigils/src/main.aivl) prints `rejected` and emits `{"event":"aiv_trace","site":"main.main@33","shape":"error"}` on stderr. Without the setting stderr is empty. The [policy](../../examples/sigils/aiv.toml) still needs both grants and imports.
+
+| Form | Result and checks |
+|---|---|
+| `~print(s)` or `~print"Hello $name!"` | Requires String, `aiv/console` and Print. Returns Nil. Interpolation follows the same rules as f-strings. |
+| `~error"missing_id"` or `~error(reason)` | Pure construction of `Error(reason)`. The literal code begins with a lowercase ASCII letter, then lowercase letters, digits or underscores. The expression accepts a typed payload. A local constructor named Error conflicts with this sigil. No logging or abort is implied. |
+| `~trace(value)` | Requires `aiv/observe` and Trace. Evaluates once and returns the same typed value. With tracing enabled it emits only the site and result shape alongside the event name. |
+
+The [lexer](../../core/compiler/src/parse/lexer.rs) recognizes `~` only for equations and candidate edits. [Expansion](../../src/sigils.rs) preserves spans. Malformed prefixes or invalid error codes produce P005. Unauthorized imports fail A002 and effect checks still apply. The trace site is the enclosing qualified operation followed by a zero-based UTF-8 byte offset. It can change between revisions. Handwritten sites are rejected. The [runtime](../../runtime/aiv_rt.erl) distinguishes two-element BEAM tuples tagged ok or error from other values. A matching tuple shape cannot prove a domain outcome. An aborted expression has no result to observe. Stderr is best effort, and event presence can reveal which branch ran. Keep identifiers free of secrets. Pure workers and transaction decisions cannot acquire Trace. The `single` profile permits only Print.
+
+## Boolean spellings and nested cases
+
+```aiv
+flag a b = #{ok:case a,b { true,true -> true _,_ -> false }, checked:true}
+```
+
+The compiler distinguishes commas in a case subject list from object separators. Edition 3 equations accept `true` and `false` alongside `True` and `False`. Both spellings undergo the same type checks. A parameter, local function, pattern alias or bound string suffix can already own a lowercase name. Use uppercase constructors in such scopes. A literal-only field fallback such as `r@active(false)` always denotes a literal. String contents and keys retain their original spelling. Ordinary modules keep their previous grammar. The [compatibility tests](../../tests/boolean_literals.rs) also check pipelines, field names, type variables, effect errors and duplicate conditions.
 
 ## One complete console program
 

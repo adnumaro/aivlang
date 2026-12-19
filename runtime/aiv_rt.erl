@@ -1,13 +1,26 @@
 %% Only compiler-owned modules can call these primitives.
 -module(aiv_rt).
 -behaviour(gen_server).
--export([println/1, now/0, get_value/1, put_value/2, get_scoped/2, put_scoped/3]).
+-export([println/1, tap/2, now/0, get_value/1, put_value/2, get_scoped/2, put_scoped/3]).
 -export([stage_once/4, commit_once/4, confirm_once/5, confirm_mismatch/1]).
 -export([observe_once/1, init/1, handle_call/3, handle_cast/2]).
 
 println(Bin) when is_binary(Bin) ->
     ok = io:put_chars([Bin, <<"\n">>]),
     nil.
+
+tap(Site, Value) ->
+    case os:getenv("AIV_TRACE") of
+        "1" ->
+            Shape = case Value of
+                {error, _} -> error;
+                {ok, _} -> ok;
+                _ -> value
+            end,
+            log_event([{event, aiv_trace}, {site, Site}, {shape, Shape}]);
+        _ -> ok
+    end,
+    Value.
 
 now() -> erlang:system_time(second).
 
@@ -115,13 +128,15 @@ notify({Trace, Observer}, Resource, Op, Outcome) ->
     end,
     case Trace of
         false -> ok;
-        true ->
-            %% Diagnostics cannot roll back a write if stderr is unavailable.
-            try
-                Line = json:encode_key_value_list([{event, aiv_once} | Fields], fun json:encode_value/2),
-                io:put_chars(standard_error, [Line, "\n"])
-            catch _:_ -> ok
-            end
+        true -> log_event([{event, aiv_once} | Fields])
+    end.
+
+%% Unavailable stderr must not affect a return value or roll back a write.
+log_event(Fields) ->
+    try
+        Line = json:encode_key_value_list(Fields, fun json:encode_value/2),
+        io:put_chars(standard_error, [Line, "\n"])
+    catch _:_ -> ok
     end.
 
 transition(stage, {Key, Revision, Value}, #{drafts := Drafts} = State)

@@ -9,11 +9,15 @@ Read [equations and properties](equations.md) for the grammar and [lesson select
 ```sh
 ./bin/aivk teach --function --loops --conditions
 ./bin/aivk teach --conditions=guard,case --loops=tail
+./bin/aivk teach --returns --boolean
+./bin/aivk teach --print --failure --trace
 ./bin/aivk teach --single
 ./bin/aivk teach --worker
 ./bin/aivk single < examples/equations/src/main.aivl
 ./bin/aivk describe main.main examples/equations --json
 ```
+
+A function returns its last expression. Named fields require a known record type. The [approval rule](../../examples/approval/src/main.aivl) accepts distinct nominal input types even when another record has identical fields. [The sigil example](../../examples/sigils/src/main.aivl) returns a recoverable `Result`, handles it with `case` and optionally records its shape. See [equations](equations.md) for permissions and failure modes.
 
 Use `json.has(v,k)` to check key presence on a JSON value, including explicit null. It returns false for a missing key or non-object. `json.get(v,k)` returns null for either a missing or explicitly null field.
 
@@ -114,7 +118,7 @@ The [entry point](../../examples/publishing/src/main.aivl) declares `Read<chapte
 | `command` | An explicit effect list is required |
 | `fn` | Private functions can infer effects. Public functions require a contract such as `! {}` |
 
-Only `Read` and `Write` take a resource name. Plain `Read` and `Write` refer exclusively to the [original store](../../examples/chapters/), where `get(String)` returns `Result(String, Nil)` and `put(String, String)` returns `Nil`. The other effects are `Print` for `aiv/console.println` and `echo`, `Clock` for `aiv/clock.now` (Unix seconds), and `Abort` for `panic`, `todo`, `assert` and `let assert`.
+Only `Read` and `Write` take a resource name. Plain `Read` and `Write` refer exclusively to the [original store](../../examples/chapters/), where `get(String)` returns `Result(String, Nil)` and `put(String, String)` returns `Nil`. The other effects are `Print` for `aiv/console.println`, `~print` and `echo`, `Trace` for `~trace` with an authorized `aiv/observe` import, `Clock` for `aiv/clock.now` (Unix seconds), and `Abort` for `panic`, `todo`, `assert` and `let assert`.
 
 A contract is an upper bound. Callers account for the entire public contract even if the body uses fewer effects. Aiv propagates effects through recursive calls. Removing `Write<chapters>` from the caller or replacing it with `Write` fails with `E201`. Declaring a write on a query fails with `E205`.
 
@@ -349,7 +353,7 @@ The [front end](../../src/syntax.rs) preserves source positions, [project valida
 
 ## Proposed operation syntax
 
-The remaining sketches are proposals beyond 0.2.0-dev.9. A local host now recovers committed requests. Project identity, remote authorization and external delivery still require separate contracts.
+The remaining sketches are proposals beyond 0.2.0-dev.10. A local host now recovers committed requests. Project identity, remote authorization and external delivery still require separate contracts.
 
 ```text
 operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)

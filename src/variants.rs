@@ -56,6 +56,7 @@ pub(crate) fn lower(
     module: &str,
     line: &[Spanned],
     out: &mut Vec<Spanned>,
+    error_sigil: bool,
 ) -> Result<(), Diagnostic> {
     use Token::*;
     let [(start, UpName { .. }, _), (eq, Equal, eq_end), ..] = line else {
@@ -96,6 +97,13 @@ pub(crate) fn lower(
                 "Expected a variant constructor.",
             ));
         };
+        if error_sigil && name == "Error" {
+            return Err(error(
+                module,
+                *at,
+                "A local Error constructor conflicts with ~error.",
+            ));
+        }
         if matches!(name.as_str(), "True" | "False") {
             return Err(error(module, *at, "Boolean constructors are reserved."));
         }

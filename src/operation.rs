@@ -3,7 +3,7 @@
 use crate::{Diagnostic, gleam, project};
 use aiv_core::{
     ast::{ArgNames, Statement, TypeAst, TypedFunction},
-    parse::{Token, lexer::make_tokenizer},
+    parse::{Token, lexer::make_equation_tokenizer},
     type_::{Type, TypeVar, printer::Printer},
 };
 use serde_json::json;
@@ -201,7 +201,7 @@ fn equation_body<'a>(text: &'a str, prefix: &str) -> Result<Cow<'a, str>, Diagno
     // Distinguish comments from '//' inside a string. An unmatched closing
     // brace must never reach the generated function wrapper.
     let mut depth = 0usize;
-    let tokens = make_tokenizer(text)
+    let tokens = make_equation_tokenizer(text)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| invalid())?;
     let mut leading = true;

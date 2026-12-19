@@ -1,6 +1,6 @@
 # Design decisions and open questions
 
-This page distinguishes product direction, mechanisms under evaluation and technical choices through Aiv 0.2.0-dev.9. The record explains why a feature enters the language, stays in a library or is rejected.
+This page distinguishes product direction, mechanisms under evaluation and technical choices through Aiv 0.2.0-dev.10. The record explains why a feature enters the language, stays in a library or is rejected.
 
 ## Product direction
 
@@ -178,3 +178,16 @@ The dev.4 baseline applies to its frozen tasks. Use an end-to-end author and mai
 | Cost | The example data worker falls from 33 to 14 source tokens. Whole-task costs including incorrect submissions are [model dependent](topics.md). |
 | Verification | Run compiler tests, compare explicit and compact outputs, replay both author tasks, account separately for selector commands and include every failed session. |
 | Evolution | Keep the shorthand experimental. Require unseen tasks and metering before preferring it. Delay new control-flow keywords until the existing forms show an unmet need. |
+
+## 0.2.0-dev.10 · Input contracts, returns and observation
+
+| Question | Decision and evidence |
+|---|---|
+| Problem | Agents can infer the right response and still choose a rejected spelling. Inputs of the same shape can represent different domains. |
+| Scope | Keep one equation syntax. Require the concrete receiver type for record access when inference cannot identify it. Use nominal IDs for principals. |
+| Repair | T001 rejects mismatched records and mixed result branches. P005 explains malformed sigils. A002, E301 and E201 protect I/O. |
+| Derivation | Infer the last expression type. Normalize Boolean literals in equations, preserve bound names, and generate static trace sites. |
+| Alternative | An extra hash and arrow do not resolve record identity. Explicit Error construction and console calls remain valid. |
+| Cost | [Six follow-up edits](topics.md) cost three more median visible tokens using sigils. Do not promise cheaper generation. |
+| Verification | Check 16 invalid input edits, duplicate votes, implicit Nil, redaction, single evaluation, the full original reading submissions and an independent follow-up task. |
+| Evolution | Keep sigils experimental. Measure whether checked error codes prevent mistakes before expanding shorthand. Test trace overhead separately. |

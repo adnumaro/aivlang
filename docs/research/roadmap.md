@@ -44,6 +44,8 @@
 
 **Trial in 0.2.0-dev.8.** [Equation modules](equations.md) shipped. [Luna](luna.md) completed all three changes with a presence lesson after three initial repairs. Reduce the size of the replacement requested from the agent. Treat the results as exploratory until the task and compiler are frozen in advance.
 
+**Trial in 0.2.0-dev.10.** [Typed inputs and inferred returns](equations.md) now have executable approval checks. [Reading without lessons](topics.md) identified two compiler defects and a separate sigil comparison found no reduction in total text. Retain the single declaration form. Next, hold the compiler fixed while testing nominal record changes on unseen requirements. Keep failure codes stable and compare the value of trace events with their effect and runtime costs.
+
 **Trial in 0.2.0-dev.9.** [Lesson selection](topics.md) and compact data syntax now have paired model trials. The costs depend strongly on the author and the instructions. Next, freeze an unseen requirement and compare scoped edits with whole programs at fixed effort. Measure provider usage and tool traffic before choosing a cheaper delivery strategy.
 
 ## 0.3 · Autonomous development in a test environment

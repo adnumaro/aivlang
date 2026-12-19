@@ -1,0 +1,75 @@
+{
+  "model": "GPT-5.6 Luna",
+  "effort": "xhigh",
+  "lesson": false,
+  "attempts": 1,
+  "encoding": "o200k_base",
+  "counts": [
+    -99,
+    -1,
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    99
+  ],
+  "groups": {
+    "explicit": {
+      "prompt": 155,
+      "sha256": "b1c3d4c8063c6d910540229346fd4abab138a04ff8ccd7b7664c85e1688cd009",
+      "trials": [
+        {
+          "predicted": false,
+          "delivered": true,
+          "answer": 66,
+          "total": 227,
+          "sha256": "46b176d4fc5fa808d8a35399c8b987d51c69b89d4db8f10693683e5d2e3e5dc5"
+        },
+        {
+          "predicted": true,
+          "delivered": true,
+          "answer": 66,
+          "total": 226,
+          "sha256": "cac6267aa59190f693cdd8b323c722b8b80c3824cce85a9e4a5c632ff0e73fd4"
+        },
+        {
+          "predicted": true,
+          "delivered": true,
+          "answer": 66,
+          "total": 226,
+          "sha256": "cac6267aa59190f693cdd8b323c722b8b80c3824cce85a9e4a5c632ff0e73fd4"
+        }
+      ]
+    },
+    "compact": {
+      "prompt": 156,
+      "sha256": "18803d78674c9b096b76c09220a3a396a32a4db497057a1bc1b09c0adb1867a6",
+      "trials": [
+        {
+          "predicted": true,
+          "delivered": true,
+          "answer": 68,
+          "total": 229,
+          "sha256": "21e84b0fa2b04e35b69900274dc6011b1b1791e97229ead734382a2fe0afb604"
+        },
+        {
+          "predicted": true,
+          "delivered": true,
+          "answer": 68,
+          "total": 229,
+          "sha256": "21e84b0fa2b04e35b69900274dc6011b1b1791e97229ead734382a2fe0afb604"
+        },
+        {
+          "predicted": true,
+          "delivered": true,
+          "answer": 68,
+          "total": 229,
+          "sha256": "21e84b0fa2b04e35b69900274dc6011b1b1791e97229ead734382a2fe0afb604"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+main!Print =
+  let a = domain.ApproverId("a")
+  let b = domain.ApproverId("b")
+  let chapter = domain.Chapter(approvers: [a, a, b])
+  let policy = domain.Policy(minimum: 2)
+  announce(allowed(chapter, policy))
+
+allowed chapter:domain.Chapter policy:domain.Policy = distinct_count(chapter.approvers) >= policy.minimum
+
+distinct_count ids = collect(ids, dict.new())
+collect ids seen = case ids {
+  [] -> dict.size(seen)
+  [id, ..rest] -> collect(rest, dict.insert(seen, id, Nil))
+}
+
+announce permit!Print = case permit {
+  true -> ~print"allowed"
+  false -> ~print"denied"
+}

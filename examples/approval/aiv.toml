@@ -1,0 +1,10 @@
+edition = 3
+entry = "main"
+
+[modules.main]
+exports = ["main", "allowed"]
+imports = ["domain", "aiv/dict", "aiv/console"]
+grants = ["Print"]
+
+[modules.domain]
+exports = []

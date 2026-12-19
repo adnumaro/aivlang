@@ -158,6 +158,10 @@ pub(crate) fn interface(
             if (!own || dep.starts_with(once::PREFIX)) && !fun.publicity.is_public() {
                 continue;
             }
+            // Trace sites are compiler-owned. The primitive cannot be called by hand.
+            if dep == "aiv/observe" {
+                continue;
+            }
             let key = format!("{dep}.{name}");
             let effects = if let Some(operation) = primitive(&key) {
                 match operation {

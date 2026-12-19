@@ -36,6 +36,11 @@ fn fallback(module: &str, args: &[Spanned]) -> Result<(&'static str, usize), Dia
             ..,
         ] if sign == number => Ok(("integer", 4)),
         [_, (_, String { .. }, _), (_, RightParen, _), ..] => Ok(("text", 3)),
+        [_, (_, token, _), (_, RightParen, _), ..]
+            if crate::equations::boolean(token).is_some() =>
+        {
+            Ok(("bool", 3))
+        }
         [_, (_, UpName { name }, _), (_, RightParen, _), ..]
             if name == "True" || name == "False" =>
         {
@@ -112,7 +117,13 @@ fn read(module: &str, path: &[Spanned], out: &mut Vec<Spanned>) -> Result<usize,
     }
     if close > i {
         out.push((path[i].0, Comma, path[i].2));
-        out.extend_from_slice(&path[i + 1..close]);
+        let (at, token, end) = &path[i + 1];
+        if let Some(name) = crate::equations::boolean(token) {
+            out.push((*at, UpName { name: name.into() }, *end));
+            out.push(path[close - 1].clone());
+        } else {
+            out.extend_from_slice(&path[i + 1..close]);
+        }
     }
     Ok(close)
 }

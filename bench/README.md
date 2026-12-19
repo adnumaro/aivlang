@@ -1,8 +1,10 @@
 # Reproduce the language trials
 
-Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.9/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
+Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.10/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
 
 ## Current preview
+
+[Six edits without a lesson](sigils/README.md) test prediction, printing, error handling and preservation of an authorized trace. Run `uv run bench/sigils/replay.py --check`.
 
 [Topic selection and effort](topics/README.md) tests two programs with Luna and Astra. The [earlier low-effort study](luna/README.md) records the first five instruction profiles.
 

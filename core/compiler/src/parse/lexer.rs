@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2020 The Gleam contributors
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+// Aiv adds an opt-in sigil token for edition 3 equations.
 
 use crate::parse::LiteralFloatValue;
 use crate::parse::error::{LexicalError, LexicalErrorType};
@@ -13,6 +15,7 @@ use super::error::InvalidUnicodeEscapeError;
 #[derive(Debug)]
 pub struct Lexer<'a> {
     source: &'a str,
+    equation_sigils: bool,
     cursor: usize,
     pending: Vec<Spanned>,
     char0: Option<char>,
@@ -53,9 +56,17 @@ pub fn string_to_keyword(word: &str) -> Option<Token> {
     }
 }
 
+/// Only equation modules and their proposed edits recognize sigil prefixes.
+pub fn make_equation_tokenizer(source: &str) -> Lexer<'_> {
+    let mut lexer = make_tokenizer(source);
+    lexer.equation_sigils = true;
+    lexer
+}
+
 pub fn make_tokenizer(source: &str) -> Lexer<'_> {
     let mut lexer = Lexer {
         source,
+        equation_sigils: false,
         cursor: 0,
         pending: Vec::new(),
         char0: None,
@@ -154,6 +165,7 @@ impl<'a> Lexer<'a> {
 
     fn consume_character(&mut self, character: char) -> Result<(), LexicalError> {
         match character {
+            '~' if self.equation_sigils => self.eat_single_char(Token::Tilde),
             '@' => {
                 self.eat_single_char(Token::At);
             }

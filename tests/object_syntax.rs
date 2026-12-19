@@ -92,6 +92,26 @@ delta n:Int = n * 2 + 1"##;
 }
 
 #[test]
+fn multi_subject_cases_keep_field_boundaries() {
+    for source in [
+        r#"main = #{flag:case 1, 2 { 1, 2 -> true _, _ -> false }, next:3}"#,
+        r#"main = #{flag:case {1}, "x", false { _, _, _ -> "ok" }, "next":true,}"#,
+        "main = #{v:case 1,\n  case 2,3 { _, _ -> 1 } { _, _ -> #{a:0} },\n  b:2}",
+    ] {
+        let out = check(source, JSON);
+        assert!(out.status.success(), "{source}: {out:?}");
+    }
+    for source in [
+        "main = #{x:case 1,2 { _, _ -> 0 },x:1}",
+        "main = #{x:case 1,2 { _, _ -> 0 },1}",
+        "main = #{x:case 1,2 { _, _ -> 0 },,}",
+    ] {
+        reject(source, "P004");
+    }
+    reject("main = #{x:case 1, y:2}", "T001");
+}
+
+#[test]
 fn objects_need_the_authorized_json_module_and_keep_tuple_syntax() {
     for imports in ["[]", "['other/json']"] {
         let out = check("main = #{}", imports);

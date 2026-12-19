@@ -1,6 +1,6 @@
 # Aiv architecture
 
-**Diagrams 1, 2, 6, 7 and 8 describe Aiv 0.2.0-dev.9. Diagrams 3 through 5 are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation. The [durable trial diagram](delivery.md) shows which parts have been exercised in a local host.
+**Diagrams 1, 2, 6, 7 and 8 describe Aiv 0.2.0-dev.10. Diagrams 3 through 5 are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation. The [durable trial diagram](delivery.md) shows which parts have been exercised in a local host.
 
 ## 1. From source files to an executable
 
@@ -80,3 +80,5 @@ The host must authenticate every caller before submission, including a retry. Th
 {{diagram8}}
 
 The [lesson selector](topics.md) reproduces the checked fragments. The [edition 3 reference](equations.md) describes the checked operations. In the [author study](luna.md) the outside observer detected acceptance of an explicitly null reserve. A compiler check alone had accepted both incorrect programs.
+
+The [sigil example](../../examples/sigils/src/main.aivl) shows why the compiler and observer occupy different positions. A declared Trace authorizes instrumentation. The event appears only after an evaluated expression returns and only when tracing is enabled. It cannot prove a durable commit. Reading a language lesson is optional.

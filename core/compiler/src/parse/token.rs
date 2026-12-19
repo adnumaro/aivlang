@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2020 The Gleam contributors
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+// Aiv adds an opt-in sigil token for edition 3 equations.
 
 use num_bigint::BigInt;
 use std::fmt;
@@ -80,6 +82,7 @@ pub enum Token {
     LArrow,     // '<-'
     DotDot,     // '..'
     At,         // '@'
+    Tilde,      // '~' in Aiv equations
     EndOfFile,
     // Extra
     CommentNormal,
@@ -161,6 +164,7 @@ impl Token {
             | Self::LArrow
             | Self::DotDot
             | Self::At
+            | Self::Tilde
             | Self::EndOfFile
             | Self::CommentNormal
             | Self::CommentModule
@@ -264,6 +268,7 @@ impl Token {
             | Token::LArrow
             | Token::DotDot
             | Token::At
+            | Token::Tilde
             | Token::EndOfFile
             | Token::CommentNormal
             | Token::CommentModule
@@ -291,6 +296,7 @@ impl fmt::Display for Token {
             Token::As => "as",
             Token::Assert => "assert",
             Token::At => "@",
+            Token::Tilde => "~",
             Token::Auto => "auto",
             Token::Bang => "!",
             Token::Case => "case",

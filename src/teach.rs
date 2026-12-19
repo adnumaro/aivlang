@@ -58,6 +58,11 @@ topics! {
     layout => "Aiv syntax examples only. Start snake_case functions in column 1. Indent continuations. No comments or imports.",
     function => "add x y = x + y",
     call => "add(2,3)",
+    print => r#"show name!Print = ~print"Hello $name!""#,
+    trace => "run x!Trace = ~trace(x)",
+    failure => r#"fail = ~error"missing""#,
+    returns => "Last expression sets return type. Ending in ~print(s) returns Nil.",
+    boolean => "flip b = case b { true -> false false -> true }",
     parameter => "identity x:String = x",
     bind => "twice x =\n  let y = x + 1\n  y * 2",
     variant => "Signal = Idle | Sample(Int)",
@@ -451,6 +456,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P001" => {
             "Check delimiters. Use #(a, b) for tuples, {a + b} for grouping and f(x) for calls. Try aivk suggest on an Aiv project."
+        }
+        "P005" => {
+            r#"Use ~print"Hello $name!" or ~print(s), ~trace(value), ~error"missing" or ~error(reason). Keep the prefix adjacent."#
         }
         "P004" => {
             "Write r@id or r@qty(0) without spaces. Use one literal fallback on the last field. Separate unique object keys with commas, as in #{id:r@id,ok:True}. In f\"$name\", use a String variable or $$ for a dollar."
