@@ -1,10 +1,10 @@
 # Aiv architecture
 
-**Diagrams 1, 2, 6, 7 and 8 describe Aiv 0.2.0-dev.10. Diagrams 3 through 5 are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation. The [durable trial diagram](delivery.md) shows which parts have been exercised in a local host.
+**Diagrams 1, 2, 6, 7 and 8 describe Aiv 0.2.0-dev.11. Diagrams 3 through 5 are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation. The [durable trial diagram](delivery.md) shows which parts have been exercised in a local host.
 
 ## 1. From source files to an executable
 
-Kit checks the project before emitting Erlang. The [independent frontend](native.md) can also compile a single transition to a checked native function. The sources define what the program tries to do. The manifest defines what each module may do. Verification uses both.
+Kit checks the project before emitting Erlang. The [independent frontend](native.md) can also compile a single transition to a checked native function. The sources define what the program tries to do. The manifest defines what each module may do. Verification uses both. In edition 3 the [layout pass](../../src/case_layout.rs) fixes arm boundaries before parsing. The [input pass](../../src/inputs.rs) binds approved types on the untyped tree and checks nominal identity again on the typed tree.
 
 {{diagram1}}
 

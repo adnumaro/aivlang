@@ -197,6 +197,24 @@ pub(crate) fn binding_line(line: &[Spanned]) -> bool {
     )
 }
 
+// A single layout match can span physical lines. Only its synthetic brace
+// opens the exception. Other leading bindings still occupy one line.
+fn binding_end(rest: &[Spanned]) -> usize {
+    use Token::*;
+    let mut depth = 0usize;
+    for (i, (at, token, end)) in rest.iter().enumerate() {
+        match token {
+            NewLine if depth == 0 => return i,
+            LeftBrace if depth > 0 || (at == end && matches!(rest.get(3), Some((_, Case, _)))) => {
+                depth += 1
+            }
+            RightBrace if depth > 0 => depth -= 1,
+            _ => {}
+        }
+    }
+    rest.len()
+}
+
 // Keep the entire sequence inside one block expression. Group each value
 // separately so a second statement cannot hide on the same line, and keep
 // real newlines so the final group cannot become a call on the last value.
@@ -217,10 +235,7 @@ fn equation_body(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Resu
         if count == 8 {
             return Err(error(module, rest[0].0, "Use at most 8 leading bindings."));
         }
-        let split = rest
-            .iter()
-            .position(|t| t.1 == NewLine)
-            .unwrap_or(rest.len());
+        let split = binding_end(rest);
         let (line, after) = rest.split_at(split);
         if !binding_line(line) || !arrows(module, &line[3..])?.is_empty() {
             return Err(error(
@@ -551,6 +566,7 @@ pub fn parse(
     module: &str,
     source: &str,
     policy: &Policy,
+    inputs: Option<&crate::inputs::ModuleInputs>,
 ) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
     let tokens = make_equation_tokenizer(source)
         .map(|token| {
@@ -565,6 +581,12 @@ pub fn parse(
         })
         .collect::<Result<Vec<_>, _>>()?;
     if ordinary(&tokens) {
+        if inputs.is_some() {
+            return Err(Diagnostic::project(
+                "D002",
+                format!("Input contracts in {module} require equation declarations."),
+            ));
+        }
         return Ok(None);
     }
     for (at, token, end) in &tokens {
@@ -587,6 +609,7 @@ pub fn parse(
             "Comments are forbidden in equation modules.",
         ));
     }
+    let tokens = crate::case_layout::lower(module, source, tokens)?;
     let (tokens, error_sigil) = crate::sigils::lower(module, source, tokens, policy)?;
     let tokens = crate::string_syntax::lower(module, source, tokens)?;
     let compact = tokens
@@ -613,7 +636,13 @@ pub fn parse(
             "JSON syntax requires an approved aiv/json import.",
         ));
     }
-    let paths = imports(module, &tokens, policy)?;
+    let mut paths = imports(module, &tokens, policy)?;
+    // An input type can be the sole reference to an approved module.
+    if let Some(inputs) = inputs {
+        for field in inputs.values().flatten() {
+            paths.entry(&field.module).or_insert((0, 0));
+        }
+    }
     let mut out = Vec::new();
     for (path, &(start, end)) in &paths {
         out.push((start, Token::Import, start));
@@ -659,10 +688,11 @@ pub fn parse(
             )?));
         }
     }
-    let ast = backend::finish_parse(module, source, parse_aiv_tokens(out)).map_err(|mut d| {
-        d.code = "P003".into();
-        d
-    })?;
+    let mut ast =
+        backend::finish_parse(module, source, parse_aiv_tokens(out)).map_err(|mut d| {
+            d.code = "P003".into();
+            d
+        })?;
     // A closing brace or another declaration on the right must never escape
     // the synthetic function, even if the resulting module would parse.
     let mut defs = ast.definitions.iter();
@@ -751,6 +781,9 @@ pub fn parse(
             extra.definition.location().start,
             "Unexpected extra declaration.",
         ));
+    }
+    if let Some(inputs) = inputs {
+        crate::inputs::bind(module, &mut ast, inputs)?;
     }
     Ok(Some((ast, effects)))
 }

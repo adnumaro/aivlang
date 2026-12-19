@@ -1,8 +1,8 @@
 # What works in Aiv today
 
-**Aiv 0.2.0-dev.10 ships [edition 3 equations](equations.md) and [selectable lessons](topics.md).** New projects select edition 3. Existing manifests without an edition still select 1. The [Luna study](luna.md) tests delivery and subsequent change. The [infrastructure chapter](infra.md) covers typed service generation. The [backend trial](service.md) covers recovery and the [native compiler](native.md) targets pure integer transfers.
+**Aiv 0.2.0-dev.11 ships [edition 3 equations](equations.md) and [selectable lessons](topics.md).** New projects select edition 3. Existing manifests without an edition still select 1. The [Luna study](luna.md) tests delivery and subsequent change. The [infrastructure chapter](infra.md) covers typed service generation. The [backend trial](service.md) covers recovery and the [native compiler](native.md) targets pure integer transfers.
 
-The [approval example](../../examples/approval/src/main.aivl) enforces distinct nominal inputs and infers the final result. [Sigils](equations.md) distinguish printing, returning a recoverable error and observing a result. A [reading trial](topics.md) covers edits with no lesson. Compiler changes followed that trial, so its replay is a regression test.
+The [approval example](../../examples/approval/src/main.aivl) obtains its ordered nominal inputs from a trusted manifest and infers the final result. Query only its type with `aivk describe main.allowed examples/approval --signature`. [Twelve new Luna edits](topics.md) test contract inference and indented cases without lessons. All six traversals passed. Three of six nominal edits attempted to use an absent function. [Sigils](equations.md) distinguish printing, returning a recoverable error and observing a result. A [reading trial](topics.md) covers edits with no lesson. Compiler changes followed that trial, so its replay is a regression test.
 
 ## Product inventory
 
@@ -15,7 +15,7 @@ The [approval example](../../examples/approval/src/main.aivl) enforces distinct 
 | Module architecture | Available | Allowed modules, imports, cycles, exports and explicit calls |
 | Effects and capabilities | Partial | First-order analysis, direct grants, named read and write effects and transitive contracts |
 | Native transfers | Experimental | [aivc](../../core/transition/src/main.rs) targets one closed transition with checked arithmetic. The Kit can build the same source into a BEAM app |
-| Edition 3 | Preview | Equations, leading bindings, Boolean decision rows, private variants, lowercase Booleans, print/error/trace sigils, checked JSON objects and fields, string interpolation, explicit effects and inferred signatures |
+| Edition 3 | Preview | Equations, optional nominal input contracts, indented cases, leading bindings, Boolean decision rows, private variants, lowercase Booleans, print/error/trace sigils, checked JSON objects and fields, string interpolation, explicit effects and inferred signatures |
 | AI tooling | Partial | `single`, `describe`, `teach`, `ticket`, `compose`, `focus`, `fill`, `context --types`, `inspect`, `suggest` and JSON diagnostics for a valid local project |
 | Ordinary Gleam | Available for a subset | `check-gleam` validates unchanged source with explicit policy. The stock Gleam compiler still builds it |
 | Sequential workflow | Available | `aiv/flow` shares versioning, replay and ordered delivery in memory. Four named, pure callback positions |
@@ -42,7 +42,7 @@ The manifest informs checks both before and after type analysis. Aiv can reject 
 
 ## Local verification
 
-The [test record](changelog.md) counts **261 Aiv tests** (240 Kit and runtime, 19 transition and 2 parser), plus **3,701 tests inherited from Gleam**. The standalone web documentation generator and its 60 tests were retired. [Worker tests](../../tests/worker.rs) and [package tests](../../tests/package.rs) cover the service ABI and linker. Earlier suites cover [compiler guidance](../../tests/teaching.rs), [ordinary Gleam editing](../../tests/gleam_edit.rs), [composition](../../tests/compose.rs), [Aiv transitions](../../tests/transitions.rs) and [the independent CLI](../../core/transition/tests/cli.rs). Run `just test` for the workspace and guide, `just core-test` for the seven core crates or `just bench-check` with the [comparison tools](../../bench/README.md) for executable evidence. Reproduce the example from the repository root.
+The [test record](changelog.md) counts **277 Aiv tests** (256 Kit and runtime, 19 transition and 2 parser), plus **3,701 tests inherited from Gleam**. The standalone web documentation generator and its 60 tests were retired. [Worker tests](../../tests/worker.rs) and [package tests](../../tests/package.rs) cover the service ABI and linker. Earlier suites cover [compiler guidance](../../tests/teaching.rs), [ordinary Gleam editing](../../tests/gleam_edit.rs), [composition](../../tests/compose.rs), [Aiv transitions](../../tests/transitions.rs) and [the independent CLI](../../core/transition/tests/cli.rs). Run `just test` for the workspace and guide, `just core-test` for the seven core crates or `just bench-check` with the [comparison tools](../../bench/README.md) for executable evidence. Reproduce the example from the repository root.
 
 ```sh
 just demo

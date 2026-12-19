@@ -5,6 +5,13 @@
 <div class="topic-actions"><button type="button" id="topic-clear">Clear</button><button type="button" id="topic-demo">Load decision and loop</button><span id="topic-count"></span></div>
 <pre><code id="topic-command"></code></pre>
 <pre aria-live="polite"><code id="topic-output"></code></pre>
+<div class="cap">Luna xhigh · One edit without lessons</div>
+<div class="bench-select">
+<label>Task<select id="change-task"><option value="layout">Nested traversal</option><option value="inputs">Domain parameters</option></select></label>
+<label>Measure<select id="change-metric"><option value="passed">Correct deliveries</option><option value="predicted">Correct predictions</option><option value="visible">Median visible tokens</option><option value="answer">Median answer tokens</option><option value="per">Visible tokens per delivery</option></select></label>
+</div>
+<div id="change-plot" aria-live="polite"></div>
+<p class="bench-note" id="change-note"></p>
 <div class="bench-select"><label>Warehouse trial<select id="topic-mode"><option value="passed">Delivered both stages</option><option value="first">Passed the first draft</option><option value="total">All recorded text tokens</option></select></label></div>
 <div id="topic-plot" aria-live="polite"></div>
 <p class="bench-note">Three sessions per row. Only the last two lessons crossed models and effort settings. Low and Xhigh denote GPT-5.6 Luna. Astra used Ultra. The total includes failed attempts. It excludes tool traffic, command selection and hidden reasoning.</p>

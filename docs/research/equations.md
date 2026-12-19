@@ -1,16 +1,33 @@
 # Aiv for an unfamiliar model
 
-**Aiv 0.2.0-dev.10** keeps edition 3 as the default. See [selected lessons](topics.md) for executable examples and the model settings tested with each recipe. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
+**Aiv 0.2.0-dev.11** keeps edition 3 as the default. See [selected lessons](topics.md) for executable examples and the model settings tested with each recipe. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
 
 ## Inputs and implicit returns
 
 ```aiv
-allowed chapter:domain.Chapter policy:domain.Policy = distinct_count(chapter.approvers) >= policy.minimum
+allowed chapter policy = distinct_count(chapter.approvers) >= policy.minimum
 ```
 
-Run `./bin/aivk describe main.allowed examples/approval --json`. The [record definitions](../../examples/approval/src/domain.aivl) require a list of `ApproverId` values and an integer minimum. Record identity matters even when all labels and field types coincide. In this example the compiler needs the receiver annotations to resolve the fields. It infers `Bool` and verifies purity. The [16 rejected edits](../../tests/approval.rs) cover swapped inputs, lookalike records and IDs, missing, duplicate and extra fields, a mistyped field name, strings, floats, Nil and lists of the wrong element type. Counting two appearances of the same ID gives one vote. A well-typed minimum may still be negative. Validating it and establishing that each ID really approved this revision are independent obligations.
+The [approval project](../../examples/approval/aiv.toml) binds this particular equation to two [domain types](../../examples/approval/src/domain.aivl). The contract belongs to the project owner. An author editing one body never needs to repeat it.
 
-`allowed approvers minimum = distinct_count(approvers) >= minimum` uses 13 o200k_base tokens without a final newline. This smaller rule accepts a generic list and an Int. The record-based form above uses 22 and enforces a narrower input contract. We kept it at the boundary. A hypothetical `#allowed(chapter, policy) -> distinct_count(chapter.approvers) >= policy.minimum` uses 19 but supplies no record types. The unannotated equation with the same field access uses 15 and fails T001. No second declaration syntax was added.
+```toml
+[inputs]
+"main.allowed" = ["chapter:domain.Chapter", "policy:domain.Policy"]
+```
+
+```sh
+./bin/aivk describe main.allowed examples/approval --signature
+```
+
+```text
+main.allowed(chapter:domain.Chapter,policy:domain.Policy)->Bool
+```
+
+The [compiler](../../src/inputs.rs) checks the ordered parameter names and supplies missing annotations before type inference. After inference it verifies the exact module, type name and empty type argument list. A field name, variable spelling, prose goal or first call cannot select a domain type. An unused parameter remains constrained. A `Chapter` still requires a list of `ApproverId` values. A `Policy` still requires an integer minimum. The [approval tests](../../tests/approval.rs) reject swapped values, lookalike records, incorrect IDs, missing, duplicate and extra fields and mistyped values. The tally counts distinct IDs. An integer can still be negative and a vote can refer to an earlier revision.
+
+- The preview supports an entire parameter list of concrete nominal types from other approved application modules. Use full paths in the manifest, for example `chapter:model/domain.Chapter`. Short qualifiers must be unambiguous. Transparent aliases, primitive contracts and parameterized types are outside this form. Other functions retain ordinary inference and explicit annotations.
+- Reordering or renaming contracted parameters, changing the arity, dropping the equation or contradicting its type fails D002. Unauthorized imports fail A002. Wrong values at a call fail T001. [Tests](../../tests/input_contracts.rs) cover identical shapes, nested imports and unused parameters. Editing the trusted manifest can change the contract. Protect it separately.
+- Without this contract, write `allowed chapter:domain.Chapter policy:domain.Policy = distinct_count(chapter.approvers) >= policy.minimum`. Omitting both receiver types here fails T001. The explicit source costs 22 tokens and the contracted equation costs 15 in o200k_base without a trailing newline. The manifest has a cost too. Prefer the inline form for a single standalone declaration when nothing else needs the contract.
 
 The last expression determines the return type. Calling a function returning `Nil` as the last expression propagates `Nil`. An earlier print followed by `42` returns an Int. All branches must agree. `Nil` cannot stand in for a Boolean or integer. Effects propagate even when the caller ignores the value. See [return checks](../../tests/sigils.rs). Existing functions can be polymorphic. A domain-specific restriction must appear in the types or checked operations when the body alone cannot infer it.
 
@@ -38,6 +55,32 @@ Run `AIV_TRACE=1 ./bin/aivk run examples/sigils`. The [example](../../examples/s
 | `~trace(value)` | Requires `aiv/observe` and Trace. Evaluates once and returns the same typed value. With tracing enabled it emits only the site and result shape alongside the event name. |
 
 The [lexer](../../core/compiler/src/parse/lexer.rs) recognizes `~` only for equations and candidate edits. [Expansion](../../src/sigils.rs) preserves spans. Malformed prefixes or invalid error codes produce P005. Unauthorized imports fail A002 and effect checks still apply. The trace site is the enclosing qualified operation followed by a zero-based UTF-8 byte offset. It can change between revisions. Handwritten sites are rejected. The [runtime](../../runtime/aiv_rt.erl) distinguishes two-element BEAM tuples tagged ok or error from other values. A matching tuple shape cannot prove a domain outcome. An aborted expression has no result to observe. Stderr is best effort, and event presence can reveal which branch ran. Keep identifiers free of secrets. Pure workers and transaction decisions cannot acquire Trace. The `single` profile permits only Print.
+
+## Which blocks can disappear?
+
+Use aligned arms when matching data. Keep the subject explicit. A list operation can have several parameters and a missing subject would make the pattern depend on an implicit choice.
+
+```aiv
+sum rows total = case rows
+  [] -> total
+  [row, ..rest] -> case row
+    Ok(n) -> sum(rest, total + n)
+    Error(_) -> sum(rest, total)
+```
+
+Write the header on one line. Start the first arm deeper than the header line. Align siblings with spaces. Put the complete pattern, any `if` guard and `->` on one line. Continue the result deeper. A dedent to the header closes this match. The [layout pass](../../src/case_layout.rs) inserts zero-width delimiters and groups each result. A nested arm cannot borrow tokens from the next row. The [regression cases](../../tests/case_layout.rs) include multiple subjects, alternatives, recursion, blank lines, CRLF, explicit blocks, malformed dedents, hidden arms and source locations. Misaligned arms can produce P006. Missing coverage and incompatible branch types still fail T001. Moving a complete row to another valid match can change the function. Test outcomes independently.
+
+Keep braces for a match on one line, a split pattern or a statement block inside an arm. The operator `|` already joins alternate patterns. A proposed colon with pipe-separated arms tied the existing compact braced spelling at 36 tokens in one recursive lookup and cost 22 extra tokens across 53 simple snippets. Those counts include unsupported text. No second inline grammar was added.
+
+For one Boolean decision, omit both the match and any single-use flag. Keep the ordered test and a fallback.
+
+```aiv
+select record key =
+  key != "" && json.has(record, key) -> json.get(record, key)
+  _ -> json.null()
+```
+
+An explicit header `select record:json.Value key:String =` produces the same interface. `record@items` reads a JSON field. It supplies no evidence that the object contains an array. A declaration using `@` inside the implementation would overload that notation and put a protected input inside the replaceable body. Ask `describe --signature` for types instead. Use a nominal record after validation when a field is mandatory.
 
 ## Boolean spellings and nested cases
 
@@ -104,7 +147,7 @@ band prefix used limit =
 
 The first true row wins. Conditions must be Boolean. Each result must have the same type. Each row occupies one physical line. The final fallback is mandatory. The compiler rejects missing or early fallbacks, duplicate conditions with identical tokens and literal Boolean conditions. Overlapping ranges and differently written equivalents can still pass. The [tests](../../tests/decision_rows.rs) check evaluation order and skipped effects. A possible effect still needs permission even on a branch the test never visits.
 
-Up to eight simple `let name = expression` lines can precede the rows or a final expression. They run once in order. A decision supports up to 16 conditions plus its fallback. Split larger functions into helpers. These are experimental limits on this surface syntax. A brace block can contain several statements. A list pattern belongs in a `case`, outside the Boolean rows.
+Up to eight leading `let name = expression` bindings can precede the rows or a final expression. A binding occupies one physical line except when the value is an indented `case` with its own aligned arms. They run once in order. A decision supports up to 16 conditions plus its fallback. Split larger functions into helpers. These are experimental limits on this surface syntax. A brace block can contain several statements. A list pattern belongs in a `case`, outside the Boolean rows.
 
 ```aiv
 Signal = Idle | Sample(Int)
@@ -146,6 +189,10 @@ A missing operation, stale parameter, absent required call, empty record or inva
 [Scoped edits](../../src/operation.rs) bind the inferred types of public operations and private helpers before accepting a new body. `fill` and `compose` check replacements without rewriting the project. Changing an inferred signature fails with C008. Raw source changes outside those commands can still change inferred types.
 
 ## Reading a working application
+
+The dev.11 pass over the same six private modules first removed 87 pairs of braces on multiline matches. Reversing this transformation reproduced the starting sources byte for byte. This reduced Aiv source from 8,228 to 8,025 tokens. Replacing one resulting Boolean match and its single-use binding with two ordered decision rows reduced that to **8,013**. Compared with dev.10, the change saved 2.6% of the rules and 0.55% of the whole application (38,775 to 38,560). Host, contracts and policies stayed fixed.
+
+On that last operation the original cost 79 tokens. The decision cost 65 with inferred inputs or 70 with inline types. Moving types into an extra parameter line inside the original block would have cost 92, counted as text only. Both native headers on both bodies produced identical responses on 1,148 synthetic cases. The checker rejected an unknown variable and an incorrect receiver type. The service replay matched 779 captured responses and passed 43 tests. Eight readers issued 256 requests during 24 publications. Replay after interruption on both sides of commit, 47 retries and 11 stale writers behaved as expected. The private evidence cannot be reproduced from the public tree. The [public trials](topics.md) use separate synthetic inputs. These measurements establish no speed advantage.
 
 A follow-up private migration applied compact forms across all six rule modules of the service below. Source fell from 9,295 to 8,228 o200k_base tokens (11.5%). The complete application fell from 39,842 to 38,775 (2.7%). The same compiler reported unchanged parameter types, results, effects, visibility and intent for 91 operations, including three constants previously converted to helpers. Application call edges changed when static fields replaced helper calls. All 779 HTTP responses matched the reference, 43 tests passed and the host recovered before and after commit. This does not resolve earlier deviations in strict write validation.
 

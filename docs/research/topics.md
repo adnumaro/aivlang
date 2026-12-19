@@ -1,6 +1,23 @@
 # Selecting what the author sees
 
-**Aiv 0.2.0-dev.10** lets an author ask for one example, several specific fragments or a single checked operation. Try the selector below. Each fragment comes from the executable in this edition. The offline preview concatenates saved responses. It cannot compile an edit.
+**Aiv 0.2.0-dev.11** lets an author ask for one example, several specific fragments or a single checked operation. Try the selector below. Each fragment comes from the executable in this edition. The offline preview concatenates saved responses. It cannot compile an edit.
+
+## What changed with no lesson?
+
+Twelve fresh GPT-5.6 Luna xhigh sessions each predicted an existing result and replaced one equation. The authors shared a host and followed separate instructions to read only their own brief. Each saw the task and existing source, with the same public declarations for both input styles. Each had one attempt and no compiler feedback. Scores below refer to the unmodified first submissions. Visible counts include the brief, prediction and complete replacement. They exclude tools, orchestration, reasoning and billing.
+
+| Change | Predictions | Delivered | Median answer | Median visible | All visible per delivery |
+|---|---:|---:|---:|---:|---:|
+| Explicit parameters | 2/3 | 2/3 | 145 | 466 | 696 |
+| Contract parameters | 3/3 | 1/3 | 126 | 434 | 1,312 |
+| Nested match with braces | 3/3 | 3/3 | 136 | 380 | 382 |
+| Nested match with indentation | 3/3 | 3/3 | 131 | 370 | 370 |
+
+The [nominal trial](../../bench/inputs/README.md) checked 11,201 inputs per executing submission and five invalid calls for each header. A 19-token first line fell to six. Two appearances save 26 visible tokens at fixed body text. The common manifest contract costs 31 extra tokens if introduced solely for this purpose. One edit cannot recover that cost through header removal alone.
+
+Three authors called `abs`, which was absent. In a separate replay, switching only the header on every body preserved every rejection or checked result. Providing the missing 19-token function to both groups recovered all three failures. This changed the environment after seeing the answers. It does not raise the initial scores. A controlled test of dependency discovery is next.
+
+The [nested traversal](../../bench/layout/README.md) required early termination, bounded depth, resets and two distinct errors. Each of the six edits matched 9,341 sequences. These are repeated tasks with some repeated answers. The number of cases tests behavior. It does not increase the number of independent authors. Reproduce both reports with `just aiv-check`.
 
 ## Choose a decision or a repetition
 
@@ -8,6 +25,7 @@ Use **ordered guards** when tests can overlap. The first true guard wins. The fi
 
 ```sh
 aivk teach --function
+aivk teach --matching
 aivk teach --function --loops --conditions
 aivk teach --conditions=guard,case --loops=tail
 ```
@@ -27,6 +45,7 @@ advance n limit =
 These are ordinary [equations](equations.md). Aiv has no `if`, `switch` or `while` construct. Unrecognized or empty filters exit with status 2 and no partial lesson on stdout. Bare groups expand in their displayed order. Comma-separated filters and repeated flags preserve first occurrence. `--conditions=case,guard --conditions=case` prints two examples, case first. A group can be mixed with other example flags, including `--field=int,string`. Fragments can be expressions, complete declarations or a short constraint. Concatenating answers does not ensure they form a single program.
 
 - Run `aivk teach` for a one-line index. Start with `--layout` when an unfamiliar author might mistake examples for requested code. Add `--function` for a declaration, `--call` for invocation, `--parameter` for an annotation and `--bind` for a local value.
+- Use `--matching` for one indented match or `--conditions=case` for the existing inline spelling. Use `aivk describe MODULE.FUNCTION PROJECT --signature` for one inferred signature including effects, even for private helpers. This query cannot make a helper editable.
 - Use `--single` for the console entry or `--worker` for the typed JSON identity. `--batch` illustrates consuming JSON rows. `--array` checks raw JSON before converting it. `--branch` deliberately asks the author to use the exhaustive case subset. Pairing it with Boolean guards or a guarded tail call is rejected. `--presence` distinguishes null from an absent key.
 - Use `aivk teach MODULE.FUNCTION` for an edit. It returns the checked signature, effect row, body constraint and relevant callable spellings. The transaction entry includes the valid decision constructors. Compiler-generated JSON calls and product prose are excluded. `--reference` explicitly asks for the broader imported API. `ticket` uses the compact form. Manifest-defined transitions retain their own lesson.
 - `--error CODE` selects one diagnostic. These modes are separate from examples. `--json` keeps the versioned response envelope. [CLI tests](../../tests/teaching.rs) and [operation tests](../../tests/scoped.rs) cover order, filtering, aliases and isolation.

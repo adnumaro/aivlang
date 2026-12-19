@@ -9,6 +9,8 @@ Read [equations and properties](equations.md) for the grammar and [lesson select
 ```sh
 ./bin/aivk teach --function --loops --conditions
 ./bin/aivk teach --conditions=guard,case --loops=tail
+./bin/aivk teach --matching
+./bin/aivk describe main.allowed examples/approval --signature
 ./bin/aivk teach --returns --boolean
 ./bin/aivk teach --print --failure --trace
 ./bin/aivk teach --single
@@ -16,6 +18,8 @@ Read [equations and properties](equations.md) for the grammar and [lesson select
 ./bin/aivk single < examples/equations/src/main.aivl
 ./bin/aivk describe main.main examples/equations --json
 ```
+
+For a short type query, `describe --signature` prints only the inferred signature including effects. It can inspect private helpers without authorizing edits. Use `--json` separately for the full graph and intent. Optional `[inputs]` in `aiv.toml` ties a specific equation to ordered nominal parameters. The [input checks](../../src/inputs.rs) run before and after type inference. Use `aivk teach --error D002` for a mismatch. A layout match uses a single header line and aligned arm rows with spaces. See `aivk teach --error P006` for indentation errors.
 
 A function returns its last expression. Named fields require a known record type. The [approval rule](../../examples/approval/src/main.aivl) accepts distinct nominal input types even when another record has identical fields. [The sigil example](../../examples/sigils/src/main.aivl) returns a recoverable `Result`, handles it with `case` and optionally records its shape. See [equations](equations.md) for permissions and failure modes.
 
@@ -353,7 +357,7 @@ The [front end](../../src/syntax.rs) preserves source positions, [project valida
 
 ## Proposed operation syntax
 
-The remaining sketches are proposals beyond 0.2.0-dev.10. A local host now recovers committed requests. Project identity, remote authorization and external delivery still require separate contracts.
+The remaining sketches are proposals beyond 0.2.0-dev.11. A local host now recovers committed requests. Project identity, remote authorization and external delivery still require separate contracts.
 
 ```text
 operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)

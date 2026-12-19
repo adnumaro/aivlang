@@ -1,0 +1,5 @@
+assess reading:domain.Reading baseline:domain.Baseline limits:domain.Limits =
+  !reading.trusted || !baseline.trusted -> "skip"
+  reading.tick < baseline.tick -> "late"
+  reading.value > baseline.value + limits.band -> "rise"
+  _ -> "hold"

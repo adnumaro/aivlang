@@ -204,14 +204,22 @@ fn equation_body<'a>(text: &'a str, prefix: &str) -> Result<Cow<'a, str>, Diagno
     let tokens = make_equation_tokenizer(text)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| invalid())?;
+    let tokens = crate::case_layout::lower("<body>", text, tokens).map_err(|_| invalid())?;
+    let starts_match = matches!(tokens.first(), Some((_, Token::Case, _)))
+        && tokens
+            .iter()
+            .take_while(|t| t.1 != Token::NewLine)
+            .any(|t| t.1 == Token::LeftBrace && t.0 == t.2);
     let mut leading = true;
     let mut align = false;
     for line in tokens
         .split(|t| t.1 == Token::NewLine)
         .filter(|line| !line.is_empty())
     {
-        leading = leading && crate::equations::binding_line(line);
-        align |= leading;
+        if depth == 0 {
+            leading = leading && crate::equations::binding_line(line);
+            align |= leading;
+        }
         for (i, (_, token, _)) in line.iter().enumerate() {
             match token {
                 Token::CommentNormal | Token::CommentModule | Token::CommentDoc { .. } => {
@@ -227,6 +235,12 @@ fn equation_body<'a>(text: &'a str, prefix: &str) -> Result<Cow<'a, str>, Diagno
     }
     if depth != 0 {
         return Err(invalid());
+    }
+    // A standalone layout match starts at column one in the reply. Restore
+    // the original base indentation when the body follows '=' on a new line.
+    let base = prefix.rsplit('\n').next().unwrap_or_default();
+    if starts_match && !base.is_empty() && base.bytes().all(|c| c == b' ') {
+        return Ok(Cow::Owned(text.replace('\n', &format!("\n{base}"))));
     }
     if text.lines().skip(1).any(|line| {
         !line.is_empty() && !line.starts_with([' ', '\t', '}', ']', ')']) && !line.starts_with(">>")

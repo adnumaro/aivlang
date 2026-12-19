@@ -33,7 +33,7 @@ pub struct Checked {
 }
 
 pub enum Profile {
-    Aiv(u8),
+    Aiv(u8, crate::inputs::Contracts),
     Gleam(Effects),
 }
 
@@ -189,8 +189,12 @@ pub fn check_config(
         modules,
         transitions,
         intent,
+        inputs,
     } = manifest(config)?;
-    let profile = Profile::Aiv(edition.unwrap_or(1));
+    let profile = Profile::Aiv(
+        edition.unwrap_or(1),
+        crate::inputs::parse(inputs, &modules)?,
+    );
     if transitions.is_empty() {
         let mut app = check_modules(entry, modules, sources, profile)?;
         app.intent = intent;
@@ -220,15 +224,19 @@ pub fn check_modules(
 ) -> Result<Checked, Diagnostic> {
     let mut contracts = Effects::new();
     let is_gleam = matches!(profile, Profile::Gleam(_));
-    let equations = matches!(profile, Profile::Aiv(3));
+    let equations = matches!(profile, Profile::Aiv(3, _));
+    let mut inputs = crate::inputs::Contracts::new();
     let parse_application = match profile {
         Profile::Gleam(sidecar) => {
             contracts = sidecar;
             gleam::parse
         }
-        Profile::Aiv(1) => backend::parse,
-        Profile::Aiv(2 | 3) => backend::parse_aiv,
-        Profile::Aiv(n) => {
+        Profile::Aiv(1, _) => backend::parse,
+        Profile::Aiv(2 | 3, contracts) => {
+            inputs = contracts;
+            backend::parse_aiv
+        }
+        Profile::Aiv(n, _) => {
             return Err(Diagnostic::project(
                 "A000",
                 format!("Unsupported edition {n}. Choose 1, 2 or 3."),
@@ -254,7 +262,9 @@ pub fn check_modules(
         })?;
         let ast = if is_gleam {
             parse_application(name, src)?
-        } else if equations && let Some((ast, rows)) = crate::equations::parse(name, src, policy)? {
+        } else if equations
+            && let Some((ast, rows)) = crate::equations::parse(name, src, policy, inputs.get(name))?
+        {
             contracts.extend(rows);
             ast
         } else {
@@ -352,6 +362,7 @@ pub fn check_modules(
         backend::infer(&order, parsed, sources)?
             .into_iter()
             .partition(|(name, _)| name.starts_with("aiv/"));
+    crate::inputs::verify(&inputs, &modules)?;
     let (effects, reachable) = effects::analyze(&modules, &policies, &contracts, &stores)?;
     let main = modules[&entry]
         .definitions

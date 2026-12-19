@@ -1,0 +1,11 @@
+assess reading:domain.Reading baseline:domain.Baseline limits:domain.Limits =
+  limits.band < 0 || limits.max_age < 0 -> "invalid"
+  !baseline.trusted -> "calibrate"
+  !reading.trusted -> "discard"
+  reading.tick < baseline.tick -> "late"
+  reading.tick == baseline.tick && reading.value == baseline.value -> "duplicate"
+  reading.tick == baseline.tick -> "conflict"
+  reading.tick - baseline.tick > limits.max_age -> "stale"
+  abs(reading.value - baseline.value) <= limits.band -> "steady"
+  reading.value > baseline.value -> "rise"
+  _ -> "fall"

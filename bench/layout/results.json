@@ -1,0 +1,133 @@
+{
+  "model": "GPT-5.6 Luna",
+  "effort": "xhigh",
+  "attempts": 1,
+  "lesson": false,
+  "encoding": "o200k_base",
+  "cases": 9341,
+  "frames_sha256": "1ca7ef26de05cf2ddc897fed5e6f9f35df1e80a504bccbc5e11da751e9df52b2",
+  "expected_sha256": "d3bec9228b6fa366fee8eeff14d90a49388530a63e20d78b5256099106ed43c5",
+  "outcomes": {
+    "-2": 467,
+    "-1": 2700,
+    "0": 3387,
+    "1": 934,
+    "2": 1023,
+    "3": 503,
+    "4": 327
+  },
+  "groups": {
+    "braced": {
+      "prompt": 242,
+      "prompt_sha256": "05df3a5a7ba63da55b532e05973d01e546d7a370a39c7deac3d30f35fb2c4a86",
+      "original": 78,
+      "control": {
+        "style": true,
+        "delivered": true,
+        "correct": 9342,
+        "frames": 9342,
+        "exit": 0
+      },
+      "trials": [
+        {
+          "style": true,
+          "delivered": true,
+          "correct": 9341,
+          "frames": 9341,
+          "exit": 0,
+          "predicted": true,
+          "answer": 142,
+          "visible": 386,
+          "answer_sha256": "df53d35a3e27d958dbd9374e0e821b0f2503531cfe029ff35ef65dd8bdbad492",
+          "prediction_sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+        },
+        {
+          "style": true,
+          "delivered": true,
+          "correct": 9341,
+          "frames": 9341,
+          "exit": 0,
+          "predicted": true,
+          "answer": 136,
+          "visible": 380,
+          "answer_sha256": "81d073d1fb3112816637933a3b0819eeaf743cc550f8cf41b5b1aa39c3eeec84",
+          "prediction_sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+        },
+        {
+          "style": true,
+          "delivered": true,
+          "correct": 9341,
+          "frames": 9341,
+          "exit": 0,
+          "predicted": true,
+          "answer": 136,
+          "visible": 380,
+          "answer_sha256": "81d073d1fb3112816637933a3b0819eeaf743cc550f8cf41b5b1aa39c3eeec84",
+          "prediction_sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+        }
+      ],
+      "passed": 3,
+      "predicted": 3,
+      "median": {
+        "answer": 136,
+        "visible": 380
+      }
+    },
+    "layout": {
+      "prompt": 237,
+      "prompt_sha256": "109d855c13c4d285314e26957d8f76842f583d42ee081b8126291cb1dae2e95a",
+      "original": 73,
+      "control": {
+        "style": true,
+        "delivered": true,
+        "correct": 9342,
+        "frames": 9342,
+        "exit": 0
+      },
+      "trials": [
+        {
+          "style": true,
+          "delivered": true,
+          "correct": 9341,
+          "frames": 9341,
+          "exit": 0,
+          "predicted": true,
+          "answer": 131,
+          "visible": 370,
+          "answer_sha256": "41fec3d6707b50cd30dfd58806c11d3f7198704619c3cdbc8dd0fcd344278b79",
+          "prediction_sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+        },
+        {
+          "style": true,
+          "delivered": true,
+          "correct": 9341,
+          "frames": 9341,
+          "exit": 0,
+          "predicted": true,
+          "answer": 131,
+          "visible": 370,
+          "answer_sha256": "62c70027f7b8ee8f0935b1b5b6292bcb68ba7b5594115a29ab51d1f73f7a8c67",
+          "prediction_sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+        },
+        {
+          "style": true,
+          "delivered": true,
+          "correct": 9341,
+          "frames": 9341,
+          "exit": 0,
+          "predicted": true,
+          "answer": 131,
+          "visible": 370,
+          "answer_sha256": "8668cb3b22b1b2ebecb7161fc2b088b560058ef654cd5bb1637301cd30213805",
+          "prediction_sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+        }
+      ],
+      "passed": 3,
+      "predicted": 3,
+      "median": {
+        "answer": 131,
+        "visible": 370
+      }
+    }
+  }
+}

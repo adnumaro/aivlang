@@ -76,9 +76,40 @@ fn malformed_fields_do_not_coerce_or_default() {
         ("[a, a, b]", "[1, 1, 2]"),
         ("[a, a, b]", r#"["a", "a", "b"]"#),
         ("[a, a, b]", r#"[a, "b"]"#),
-        ("chapter:domain.Chapter", "chapter"),
         ("policy.minimum", "true"),
     ] {
         rejected(before, after);
     }
+}
+
+#[test]
+fn missing_contract_requires_the_original_nominal_annotations() {
+    let dir = candidate(PROGRAM);
+    let path = dir.path().join("aiv.toml");
+    let config = fs::read_to_string(&path).unwrap();
+    fs::write(&path, config.split_once("[inputs]").unwrap().0).unwrap();
+    let out = kit(&dir).args(["check", "--json"]).output().unwrap();
+    assert!(!out.status.success());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stderr).unwrap()["code"],
+        "T001"
+    );
+    let partial = PROGRAM.replace(
+        "allowed chapter policy =",
+        "allowed chapter policy:domain.Policy =",
+    );
+    fs::write(dir.path().join("src/main.aivl"), partial).unwrap();
+    let out = kit(&dir).args(["check", "--json"]).output().unwrap();
+    assert!(!out.status.success());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stderr).unwrap()["code"],
+        "T001"
+    );
+    let annotated = PROGRAM.replace(
+        "allowed chapter policy =",
+        "allowed chapter:domain.Chapter policy:domain.Policy =",
+    );
+    fs::write(dir.path().join("src/main.aivl"), annotated).unwrap();
+    let out = kit(&dir).arg("check").output().unwrap();
+    assert!(out.status.success(), "{out:?}");
 }

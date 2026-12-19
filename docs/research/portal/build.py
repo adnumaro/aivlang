@@ -43,8 +43,8 @@ groups = [
     ]),
     ("Language", [
         ("status", "Current capabilities", "Aiv {version}"),
-        ("topics", "Compose a lesson", "Kit · dev.10"),
-        ("equations", "Equations and properties", "Edition 3 · dev.10"),
+        ("topics", "Compose a lesson", "Kit · dev.11"),
+        ("equations", "Equations and properties", "Edition 3 · dev.11"),
         ("language", "Architecture and syntax", "Current and proposed"),
         ("errors", "Errors and edge cases", "Proposed design"),
         ("observability", "Observability", "Proposed design"),
@@ -281,7 +281,8 @@ def render(ed):
                                                'runs/dev6/speed','runs/dev6/indexed','runs/dev6/results',
                                                'runs/dev7/paired','runs/dev7/recovery','runs/dev7/native',
                                                'runs/dev7/speed','runs/dev7/indexed','runs/dev7/results',
-                                               'rooms/results','rooms/boundary','luna/results','topics/results')}),
+                                               'rooms/results','rooms/boundary','luna/results','topics/results',
+                                               'inputs/results','layout/results')}),
         'lab': inline_json(data_for_page()), 'summary': inline_json(ed.info(pages), 2)
     }
     # Only expand the outer template. Embedded source files keep literal placeholders.

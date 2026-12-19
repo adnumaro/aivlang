@@ -37,6 +37,9 @@ pub struct Manifest {
     pub transitions: BTreeMap<String, Schema>,
     #[serde(default)]
     pub intent: BTreeMap<String, Intent>,
+    /// Ordered, nominal parameters for an edition 3 equation.
+    #[serde(default)]
+    pub inputs: BTreeMap<String, Vec<String>>,
 }
 
 pub fn valid_name(name: &str) -> bool {
@@ -51,6 +54,12 @@ pub fn valid_name(name: &str) -> bool {
 pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
     let m: Manifest = toml::from_str(config)
         .map_err(|e| Diagnostic::project("A000", format!("aiv.toml · {e}")))?;
+    if !m.inputs.is_empty() && m.edition != Some(3) {
+        return Err(Diagnostic::project(
+            "D002",
+            "Input contracts require edition 3.",
+        ));
+    }
     if !m.intent.is_empty() && m.edition != Some(3) {
         return Err(Diagnostic::project(
             "D001",

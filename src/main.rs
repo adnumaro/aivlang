@@ -1,4 +1,5 @@
 mod backend;
+mod case_layout;
 mod compose;
 mod context;
 mod describe;
@@ -7,6 +8,7 @@ mod equations;
 mod field_syntax;
 mod gleam;
 mod infra;
+mod inputs;
 mod object_syntax;
 mod once;
 mod operation;
@@ -132,6 +134,9 @@ enum Action {
         operation: String,
         #[arg(default_value = ".")]
         path: PathBuf,
+        /// Print only the inferred signature and any effects on one line.
+        #[arg(long, conflicts_with = "json")]
+        signature: bool,
         #[arg(long)]
         json: bool,
     },
@@ -420,8 +425,11 @@ fn execute(
     let n = app.policies.len();
     match cmd {
         Describe {
-            operation, json, ..
-        } => describe::show(&app, operation, *json)?,
+            operation,
+            json,
+            signature,
+            ..
+        } => describe::show(&app, operation, *json, *signature)?,
         Single { .. }
         | New { .. }
         | Teach { .. }

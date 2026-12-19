@@ -244,6 +244,7 @@ fn scoped_edits_treat_leading_bindings_and_their_result_as_one_body() {
     let ticket = success(run(root, &["ticket", "app.combine"], ""));
     for body in [
         "let total = left + right\nlet n = total * 2\nn",
+        "let total = case left\n  0 -> right\n  _ -> left + right\nlet n = total * 2\nn",
         "let n = left + right\nn == 0 -> 0\n_ -> n",
         "left + right",
     ] {

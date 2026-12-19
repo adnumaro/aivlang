@@ -117,6 +117,7 @@ total xs n:Int = case xs {
   }
 }"#,
     fallback => r#"r@key is json.Value, missing becomes null. Only r@key(-1) Int, r@key("") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults."#,
+    matching => "first xs = case xs\n  [] -> 0\n  [x, .._] -> x",
     branch => "Use exhaustive case only. No commas between arms. One expression per arm. Group let lines and their result in braces. Move complex arms to helpers.",
     ;
     conditions {
@@ -450,6 +451,10 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
             "Use Boolean rows ending in _ -> result. Match a list with case xs { [] -> 0 [x, ..rest] -> x }.",
         ),
         "P003" => Some("Run aivk teach --error P003 for equation syntax."),
+        "P006" => Some("Align arms with spaces. See aivk teach --matching."),
+        "D002" => {
+            Some("Match the ordered input contract in aiv.toml. See aivk teach --error D002.")
+        }
         "D001" => Some("Check the operation, parameter and required call in the intent contract."),
         "T001"
             if message.contains("List(#(String, json.Value))")
@@ -510,6 +515,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "C007" => {
             "Submit exactly one body per authorized operation. Keep the ticket base fixed and omit extra fields."
         }
+        "D002" => {
+            "In edition 3 match each parameter by name and order in [inputs]. Use name:module.Type with a granted, unambiguous module and a concrete nominal type. Omit matching annotations or spell them exactly. Keep the approved contract fixed."
+        }
         "D001" => {
             "Check the edition 3 intent in aiv.toml against the approved specification. Name an existing module.function and supply at least one property. Match params to parameter names and via to a required direct call. Give goal and each parameter a nonempty single line of at most 240 characters. Review stale properties with the owner before changing policy."
         }
@@ -525,6 +533,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P001" => {
             "Check delimiters. Use #(a, b) for tuples, {a + b} for grouping and f(x) for calls. Try aivk suggest on an Aiv project."
+        }
+        "P006" => {
+            "Indent all pattern -> result rows farther than the case header and align them with spaces. Indent a continued result again. Use braces for split patterns."
         }
         "P005" => {
             r#"Use ~print"Hello $name!" or ~print(s), ~trace(value), ~error"missing" or ~error(reason). Keep the prefix adjacent."#

@@ -63,6 +63,7 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert_eq!(intro.lines().count(), 1);
     for required in [
         "--function",
+        "--matching",
         "--conditions[=guard,case]",
         "--loops[=tail,list]",
         "--field[=raw,int,string,bool,path]",
@@ -71,6 +72,10 @@ fn index_only_lists_selectors_without_loading_a_project() {
     ] {
         assert!(intro.contains(required), "{intro}");
     }
+    let matching = success(dir.path(), &["teach", "--matching"]);
+    assert_eq!(matching, "first xs = case xs\n  [] -> 0\n  [x, .._] -> x\n");
+    assert!(success(dir.path(), &["teach", "--error", "P006"]).contains("align"));
+    assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("[inputs]"));
     assert!(fs::read_dir(dir.path()).unwrap().next().is_none());
 }
 

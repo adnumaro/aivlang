@@ -24,7 +24,7 @@ calls = []
 fn require_profile(source: &str) -> Result<(), Diagnostic> {
     let manifest = aiv_transition::manifest(CONFIG)?;
     let policy = &manifest.modules["main"];
-    let Some((module, rows)) = equations::parse("main", source, policy)? else {
+    let Some((module, rows)) = equations::parse("main", source, policy, None)? else {
         return Err(Diagnostic::at(
             "P003",
             "main",

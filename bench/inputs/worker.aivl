@@ -1,0 +1,6 @@
+main r =
+  let reading = domain.Reading(r@x(0), r@t(0), r@xt(False))
+  let baseline = domain.Baseline(r@y(0), r@b(0), r@yt(False))
+  let limits = domain.Limits(r@band(0), r@age(0))
+  #{result:assess(reading, baseline, limits)}
+

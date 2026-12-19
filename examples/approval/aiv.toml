@@ -8,3 +8,6 @@ grants = ["Print"]
 
 [modules.domain]
 exports = []
+
+[inputs]
+"main.allowed" = ["chapter:domain.Chapter", "policy:domain.Policy"]

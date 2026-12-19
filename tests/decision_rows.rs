@@ -292,3 +292,30 @@ label r:Resource = case r { Missing -> "none" File(name, _) -> name Index -> "li
         "P003",
     );
 }
+
+#[test]
+fn scoped_layout_matches_fit_the_original_body_and_guard_the_signature() {
+    let source = "main = level(1)\nlevel n:Int =\n  case n\n    0 -> 9\n    _ -> n\nother = 7\n";
+    let dir = project(source, "exports=['main','level']");
+    let out = cli(&dir, &["focus", "main.level"], "");
+    let info: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        info["source"],
+        "level n:Int =\n  case n\n    0 -> 9\n    _ -> n"
+    );
+    let out = cli(
+        &dir,
+        &["fill", "main.level", "--emit"],
+        "case n\n  0 -> 4\n  _ -> n",
+    );
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(out.stdout, source.replace("9", "4").as_bytes());
+    for body in [
+        "case n\n  _ -> true",
+        "case n\n  _ -> 1\nrogue = 2",
+        "case n\n  _ -> 1 } fn injected() { 1",
+    ] {
+        let out = cli(&dir, &["fill", "main.level", "--emit"], body);
+        assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+    }
+}

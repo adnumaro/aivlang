@@ -1,6 +1,6 @@
 # Design decisions and open questions
 
-This page distinguishes product direction, mechanisms under evaluation and technical choices through Aiv 0.2.0-dev.10. The record explains why a feature enters the language, stays in a library or is rejected.
+This page distinguishes product direction, mechanisms under evaluation and technical choices through Aiv 0.2.0-dev.11. The record explains why a feature enters the language, stays in a library or is rejected.
 
 ## Product direction
 
@@ -191,3 +191,16 @@ The dev.4 baseline applies to its frozen tasks. Use an end-to-end author and mai
 | Cost | [Six follow-up edits](topics.md) cost three more median visible tokens using sigils. Do not promise cheaper generation. |
 | Verification | Check 16 invalid input edits, duplicate votes, implicit Nil, redaction, single evaluation, the full original reading submissions and an independent follow-up task. |
 | Evolution | Keep sigils experimental. Measure whether checked error codes prevent mistakes before expanding shorthand. Test trace overhead separately. |
+
+## 0.2.0-dev.11 · Input identity and case boundaries
+
+| Question | Decision and evidence |
+|---|---|
+| Problem | Repeating nominal annotations costs context. Guessing from field labels could select a different record. Authors also repeat delimiters on nested matches. |
+| Scope | Fix nominal identity even for unused arguments. Delimit arms by alignment and check coverage. Valid but incorrect priorities can still pass. |
+| Repair | Use D002 for contract conflicts, T001 for argument values, A002 for missing grants and P006 for misaligned rows. Ask `describe --signature` or `teach --matching`. |
+| Derivation | Take parameter order from a trusted policy. Infer returns from code. Keep the subject explicit and bind each arm to a single expression. |
+| Alternative | Inline annotations and braced matches stay valid. A type block inside an editable body would blur ownership and cost 92 tokens on one private operation versus 70 for a typed decision. Existing decision rows eliminate a Boolean-only match. A library cannot enforce indentation or bind source parameter names. |
+| Cost | [Twelve Luna attempts](topics.md) show lower median visible text for both changes. Introducing the input manifest costs more than one repeated header edit saves. No billing or speed advantage established. |
+| Verification | Switch the headers while keeping each body fixed. Check negative calls, malformed layout, typed interfaces, effects, outputs, source spans and recovery. Keep the post-hoc dependency repair separate. |
+| Evolution | Keep both features opt-in. Prefer inline constraints for simple cases. Reconsider layout if moved branches escape tests. Evaluate a focused callable inventory before extending the grammar. |

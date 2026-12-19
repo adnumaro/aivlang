@@ -106,6 +106,10 @@
         "text": "r@key is json.Value, missing becomes null. Only r@key(-1) Int, r@key(\"\") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults.\n",
         "tokens": 50
       },
+      "--matching": {
+        "text": "first xs = case xs\n  [] -> 0\n  [x, .._] -> x\n",
+        "tokens": 21
+      },
       "--branch": {
         "text": "Use exhaustive case only. No commas between arms. One expression per arm. Group let lines and their result in braces. Move complex arms to helpers.\n",
         "tokens": 30

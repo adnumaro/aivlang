@@ -1,0 +1,6 @@
+Aiv. Only the equation below is editable. Calls start with depth 0. Items are JSON values. json.text(item, "") returns its string or "" for nonstrings.
+
+In predictions write the original integer result for items ["pop","push","push","undo","stop","push"].
+
+In answer write the complete replacement equation. Keep its header, recursive traversal, nested case structure and existing brace style. No helpers or commentary. Stop still returns the current depth immediately. Push adds one. Add "pair" to add two. A push or pair that would exceed depth 4 must immediately return -2. Pop removes one, but now immediately returns -1 at depth zero. Add "reset" to clear depth and continue. Ignore other items. On exhaustion return depth. Errors end processing even if reset follows.
+

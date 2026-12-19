@@ -1,0 +1,10 @@
+scan items depth =
+  case items {
+    [item, ..rest] -> case json.text(item, "") {
+      "push" -> scan(rest, depth + 1)
+      "pop" if depth > 0 -> scan(rest, depth - 1)
+      "stop" -> depth
+      _ -> scan(rest, depth)
+    }
+    [] -> depth
+  }

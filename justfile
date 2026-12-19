@@ -25,6 +25,8 @@ aiv-check: build
     {{ UV }} run bench/luna/replay.py --check
     {{ UV }} run bench/topics/replay.py --check
     {{ UV }} run bench/sigils/replay.py --check
+    {{ UV }} run bench/inputs/replay.py --check
+    {{ UV }} run bench/layout/replay.py --check
     ./bin/aivk single < examples/equations/src/main.aivl
     ./bin/aivk describe main.greeting examples/equations --json
 

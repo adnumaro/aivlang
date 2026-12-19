@@ -92,6 +92,29 @@
     get('topic-clear').addEventListener('click', () => { selected.clear(); showLesson(); });
     get('topic-demo').addEventListener('click',demoLesson);
     demoLesson();
+    const task = get('change-task'), measure = get('change-metric');
+    function showEdit() {
+      const trial = data[task.value + '/results'];
+      const layout = task.value === 'layout';
+      const names = layout ? {braced:'Braces',layout:'Indentation'} : {explicit:'Inline types',inferred:'Contract types'};
+      const key = measure.value;
+      const score = ['passed', 'predicted'].includes(key);
+      const values = {};
+      for (const [style, group] of Object.entries(trial.groups)) {
+        const total = group.trials.reduce((n, edit) => n + edit.visible, 0);
+        values[style] = key === 'per' ? total / group.passed : score ? group[key] : group.median[key];
+      }
+      bars(get('change-plot'), measure.selectedOptions[0].textContent,
+           score ? 'First attempt' : 'o200k_base', values, names, layout ? 'layout' : 'inferred',
+           n => score ? n + ' / 3' : n.toLocaleString('en-US'));
+      const note = layout ? 'All six edits preserved the requested style and passed.'
+        : 'Three edits called a missing helper. The manifest adds ' + trial.contract_delta + ' tokens outside the brief. Swapping only the headers preserved every outcome.';
+      get('change-note').textContent = trial.cases.toLocaleString('en-US') + ' cases per executing edit. ' + note
+        + ' Visible counts include the brief, prediction and answer. No tool or reasoning tokens.';
+    }
+    task.addEventListener('change', showEdit);
+    measure.addEventListener('change', showEdit);
+    showEdit();
     const metric = get('topic-mode');
     function showTransfer() {
       const names = {compact:'Low · fragments',batch:'Low · batch',typed:'Low · fields',deep:'Xhigh · fields',astra:'Astra · fields',lookup:'Low · explicit',clear:'Xhigh · explicit',pro:'Astra · explicit'};

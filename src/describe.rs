@@ -123,7 +123,7 @@ pub fn validate(app: &Checked) -> Result<(), Diagnostic> {
     Ok(())
 }
 
-pub fn show(app: &Checked, key: &str, machine: bool) -> Result<(), Diagnostic> {
+pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<(), Diagnostic> {
     let fun = find(app, key)?;
     let (module, _) = key.split_once('.').expect("resolved operation");
     let mut printer = Printer::new(&app.modules[module].names);
@@ -137,6 +137,16 @@ pub fn show(app: &Checked, key: &str, machine: bool) -> Result<(), Diagnostic> {
         .collect();
     let result = printer.print_type(&fun.return_type).to_string();
     let effects = &app.effects[key];
+    let list = |items: &BTreeSet<String>| items.iter().cloned().collect::<Vec<_>>().join(",");
+    if signature {
+        let mut line = format!("{key}({})->{result}", params.join(",")).replace(' ', "");
+        if !effects.is_empty() {
+            line.push('!');
+            line.push_str(&list(effects));
+        }
+        println!("{line}");
+        return Ok(());
+    }
     let direct = calls(fun);
     let mut callers = BTreeSet::new();
     for (path, ast) in &app.modules {
@@ -159,7 +169,6 @@ pub fn show(app: &Checked, key: &str, machine: bool) -> Result<(), Diagnostic> {
             })
         );
     } else {
-        let list = |items: &BTreeSet<String>| items.iter().cloned().collect::<Vec<_>>().join(",");
         let visibility = if fun.publicity.is_public() {
             "public"
         } else {
