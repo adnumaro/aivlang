@@ -1,0 +1,24 @@
+[shape.ordered]
+primary = "id"
+columns = ["Int id", "String book", "Int position"]
+references.book = { to = "books.id", delete = "cascade", update = "cascade" }
+unique = [["book", "position"]]
+
+[[table]]
+name = "books"
+primary = "id"
+columns = ["String id title"]
+seed = [{ id = "journal", title = "Field notes" }]
+
+[[table]]
+name = "pages"
+shape = "ordered"
+columns = ["String title body", "Bytes? image"]
+defaults.body = ""
+indexes.pages_by_title = ["title", "book"]
+seed = [{ id = 1, book = "journal", position = 1, title = "Monday" }]
+
+[[table]]
+name = "reminders"
+shape = "ordered"
+columns = ["String message", "Float? priority"]

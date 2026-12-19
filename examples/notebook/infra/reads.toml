@@ -1,0 +1,16 @@
+[count]
+summary = "books pages"
+
+[read.books]
+fields = "id name=title pages reminders"
+filter = { id = "id", search = "like title", page = "has pages title" }
+many.pages = "@pages.book position"
+many.reminders = "reminders.book position :message"
+
+[read.pages]
+fields = "title body"
+
+[read.contents]
+table = "pages"
+fields = "title notebook"
+one.notebook = "books.id book title"

@@ -1,6 +1,6 @@
 # Reproduce the language trials
 
-Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.6/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
+Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.7/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
 
 ## Current preview
 
@@ -64,3 +64,9 @@ The [rerun](runs/dev6/) includes all twelve reports. Audit it independently with
 Run `uv run bench/service/check.py` for two frozen first attempts. Run `python3 -B bench/service/recovery.py --check` to exercise the SQLite host, then `python3 -B bench/service/paired/run.py --check` for an identical pipe and decision interface across three implementations. See the [backend report](../docs/research/service.md) and [paired design](service/paired/README.md). These commands are part of `just bench-check`. Omitting `--check` on the latter two prints full timing reports. The tests use isolated temporary files on POSIX and send signals only to child processes they start.
 
 The older onboarding and team replays retain the dev.5 prompts and count the original bytes. They restore the original version in compiler headings only. The team control independently recomputes both versioned source hashes, checks the live merge and compares the original envelope. The onboarding archive updates the hash of the replay script itself. Author requests, answers, retries and captured timings are unchanged.
+
+## Typed infrastructure in dev.7
+
+See [contract generation](../docs/research/infra.md). Reproduce the local service submissions with `uv run bench/rooms/replay.py --check`. The script starts local servers in temporary directories, inspects SQLite rows, changes the data and verifies each restart. The three recorded drafts came from separate author contexts and used the [same brief](rooms/brief.txt). Their language instructions and examples differed. No provider billing data is available.
+
+The twelve [dev.7 reports](runs/dev7/) use the same workloads as dev.6. Use `just bench-run /path/to/new-directory` to capture a new run. Use `uv run bench/runs/check.py --check` to validate the recorded inputs, outcomes and statistics. The service and access replays normalize only the live Kit version in the archived teaching header. Test bodies and prompt records stay fixed. The six-language, native and reservation runs do not implement a production backend. The private service comparisons have separate fixtures and environments.

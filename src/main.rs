@@ -3,6 +3,7 @@ mod compose;
 mod context;
 mod effects;
 mod gleam;
+mod infra;
 mod once;
 mod operation;
 mod project;
@@ -176,6 +177,13 @@ enum Action {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
+    /// Validate and emit only the infrastructure bundle, optionally for stock Gleam.
+    Generate {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[arg(long)]
+        gleam: bool,
+    },
     /// Show module grants and function effects for review or agent use.
     Inspect {
         #[arg(default_value = ".")]
@@ -198,6 +206,18 @@ enum Action {
     Build {
         #[arg(default_value = ".")]
         path: PathBuf,
+    },
+    /// Build and run a generated, loopback-only read service.
+    Serve {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Local directory for the SQLite database. Created if missing.
+        #[arg(long)]
+        state: PathBuf,
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+        #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(1..=64))]
+        workers: u8,
     },
     /// Run the checked entry on BEAM. Pure workers read JSON lines from stdin.
     Run {
@@ -230,7 +250,31 @@ fn create(path: &Path) -> Result<(), Diagnostic> {
 fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), Diagnostic> {
     use Action::*;
     let root = match cmd {
-        CheckGleam { path } => return gleam::check(path, sources),
+        CheckGleam { path } | Generate { path, .. } => {
+            let inputs = infra::inputs(path)?;
+            let stock = !matches!(cmd, Generate { gleam: false, .. });
+            if inputs.is_empty() && matches!(cmd, CheckGleam { .. }) {
+                return gleam::check(path, sources);
+            }
+            *sources = project::load_sources(path, if stock { gleam::EXT } else { EXT })?;
+            let app = operation::check(&operation::config(path, stock)?, stock, sources)?;
+            let bundle = infra::compile(&inputs, &app)?;
+            if matches!(cmd, Generate { .. }) {
+                if inputs.is_empty() {
+                    return Err(Diagnostic::project(
+                        "I000",
+                        "Declare contracts in infra/ first.",
+                    ));
+                }
+                bundle.publish(path)?;
+            }
+            println!(
+                "{}",
+                json!({"ok":true,"entry":app.entry,"modules":app.modules.len(),
+                "effects":app.effects,"infrastructure":bundle.report()})
+            );
+            return Ok(());
+        }
         Ticket {
             operation,
             path,
@@ -293,6 +337,7 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
         }
         New { path } => return create(path),
         Run { path }
+        | Serve { path, .. }
         | Build { path }
         | Check { path, .. }
         | Inspect { path, .. }
@@ -300,6 +345,7 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
     };
     *sources = project::load(root)?;
     let app = project::check(root, sources)?;
+    let bundle = infra::compile(&infra::inputs(root)?, &app)?;
     let n = app.policies.len();
     match cmd {
         New { .. }
@@ -309,6 +355,7 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
         | Compose { .. }
         | Focus { .. }
         | Fill { .. }
+        | Generate { .. }
         | CheckGleam { .. } => {
             unreachable!()
         }
@@ -327,10 +374,14 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
             let functions = if count == 1 { "function" } else { "functions" };
             println!("OK · {n} {modules} · {count} {functions} · types, architecture, and effects");
         }
-        Inspect { json: true, .. } => println!(
-            "{}",
-            json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects})
-        ),
+        Inspect { json: true, .. } => {
+            let mut info =
+                json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects});
+            if !bundle.files.is_empty() {
+                info["infrastructure"] = bundle.report();
+            }
+            println!("{info}");
+        }
         Inspect { .. } => {
             for (name, policy) in &app.policies {
                 println!("{name} · direct grants {:?}", policy.grants);
@@ -351,8 +402,17 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
                 }
             }
         }
-        Build { .. } => println!("Built · {}", runtime::build(root, &app)?.display()),
+        Build { .. } => {
+            let dest = bundle.build(root, &app)?;
+            println!("Built · {}", dest.display());
+        }
         Run { .. } => runtime::run(&app)?,
+        Serve {
+            state,
+            port,
+            workers,
+            ..
+        } => bundle.serve(root, &app, state, *port, *workers)?,
     }
     Ok(())
 }
@@ -363,6 +423,7 @@ fn main() -> ExitCode {
         let is_gleam = matches!(
             args.cmd,
             Action::CheckGleam { .. }
+                | Action::Generate { gleam: true, .. }
                 | Action::Ticket { gleam: true, .. }
                 | Action::Compose { gleam: true, .. }
                 | Action::Focus { gleam: true, .. }
@@ -374,6 +435,7 @@ fn main() -> ExitCode {
             matches!(
                 args.cmd,
                 Action::Suggest { .. }
+                    | Action::Generate { .. }
                     | Action::Ticket { .. }
                     | Action::Compose { .. }
                     | Action::Teach { json: true, .. }

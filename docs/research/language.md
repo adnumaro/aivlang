@@ -2,7 +2,7 @@
 
 Aiv checks two questions separately. What effects can a function cause, including through its callees? Which resources can its module access directly?
 
-## Retrying a publication in 0.2.0-dev.6
+## Retrying a publication in 0.2.0-dev.7
 
 In the [intent example](../../examples/intent/), the [entry point](../../examples/intent/src/main.aivl) stages chapter `42` at revision `7`, issues request `publish-1` and submits it twice. Both calls return equal receipts. Confirming the retry returns `The Threshold`. The [service](../../examples/intent/src/narrative/publish.aivl) has one available operation and no direct grants.
 
@@ -129,6 +129,19 @@ escript examples/intent/build/main.escript
 ```
 
 `context` shows local signatures, effects, grants and available operations. It uses the full module path for a store that the source has yet to import, so an alias cannot hide the distinction between keys. For this service it lists only `aiv/once/chapters.commit` under `available`. `inspect` reports project-wide policies and effects. Both need a valid project. Here `check` counts three modules, including the generated library. With `--json`, success goes to standard output and the first diagnostic goes to standard error. `run` uses a temporary directory. `build` keeps the executable.
+
+### Generated infrastructure
+
+The [infrastructure reference](infra.md) covers the optional `infra/` directory, six declaration files, generated modules and diagnostic families I000 through I006. These contracts are checked separately from Aiv source types. They do not add effects to the pure worker. Existing projects need no declarations.
+
+```sh
+./bin/aivk check examples/notebook --json
+./bin/aivk inspect examples/notebook --json
+./bin/aivk generate examples/notebook
+./bin/aivk serve examples/notebook --state "$(mktemp -d)" --workers 2 --port 0
+```
+
+`check` and `inspect` validate without publishing. `inspect --json` includes the table types and output names. `generate` publishes just the bundle and reports JSON. `generate --gleam` checks the same contracts for a policy-equipped Gleam project. Compile that worker separately. `build` also emits the Aiv executable. `serve` builds and runs a public read host on IPv4 loopback with 1 to 64 workers. The port defaults to an OS-assigned port. Use `run` for direct worker input and output without HTTP or a database.
 
 ### Public type context
 
@@ -321,7 +334,7 @@ The [front end](../../src/syntax.rs) preserves source positions, [project valida
 
 ## Proposed operation syntax
 
-The remaining sketches are proposals beyond 0.2.0-dev.6. A local host now recovers committed requests. Project identity, remote authorization and external delivery still require separate contracts.
+The remaining sketches are proposals beyond 0.2.0-dev.7. A local host now recovers committed requests. Project identity, remote authorization and external delivery still require separate contracts.
 
 ```text
 operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)

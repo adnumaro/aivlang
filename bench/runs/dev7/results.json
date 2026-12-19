@@ -1,0 +1,1065 @@
+{
+  "evidence": {
+    "agents": {
+      "aiv": {
+        "base": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9000,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "change_attempts": 1,
+        "change_lines": {
+          "added": 4,
+          "removed": 1
+        },
+        "extended": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9900,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "fee_attempts": 2,
+        "ledger_attempts": 1,
+        "tokens": {
+          "abi": 115,
+          "all_submitted": 1216,
+          "change": 457,
+          "fee": 172,
+          "feedback": 46,
+          "first_fee": 172,
+          "ledger": 415
+        }
+      },
+      "cpp": {
+        "base": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9000,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "change_attempts": 1,
+        "change_lines": {
+          "added": 7,
+          "removed": 1
+        },
+        "extended": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9900,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "fee_attempts": 1,
+        "ledger_attempts": 1,
+        "tokens": {
+          "abi": 88,
+          "all_submitted": 1107,
+          "change": 500,
+          "fee": 153,
+          "feedback": 0,
+          "first_fee": 153,
+          "ledger": 454
+        }
+      },
+      "elixir": {
+        "base": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9000,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "change_attempts": 1,
+        "change_lines": {
+          "added": 5,
+          "removed": 1
+        },
+        "extended": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9900,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "fee_attempts": 1,
+        "ledger_attempts": 1,
+        "tokens": {
+          "abi": 50,
+          "all_submitted": 1147,
+          "change": 544,
+          "fee": 120,
+          "feedback": 0,
+          "first_fee": 120,
+          "ledger": 483
+        }
+      },
+      "gleam": {
+        "base": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9000,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "change_attempts": 1,
+        "change_lines": {
+          "added": 6,
+          "removed": 2
+        },
+        "extended": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9900,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "fee_attempts": 2,
+        "ledger_attempts": 1,
+        "tokens": {
+          "abi": 107,
+          "all_submitted": 1265,
+          "change": 483,
+          "fee": 176,
+          "feedback": 46,
+          "first_fee": 176,
+          "ledger": 430
+        }
+      },
+      "go": {
+        "base": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9000,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "change_attempts": 1,
+        "change_lines": {
+          "added": 6,
+          "removed": 1
+        },
+        "extended": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9900,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "fee_attempts": 1,
+        "ledger_attempts": 1,
+        "tokens": {
+          "abi": 54,
+          "all_submitted": 851,
+          "change": 380,
+          "fee": 132,
+          "feedback": 0,
+          "first_fee": 132,
+          "ledger": 339
+        }
+      },
+      "rust": {
+        "base": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9000,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "change_attempts": 1,
+        "change_lines": {
+          "added": 5,
+          "removed": 1
+        },
+        "extended": {
+          "fee": {
+            "cases": 3000,
+            "errors": 0,
+            "first": null
+          },
+          "ledger": {
+            "cases": 9900,
+            "errors": 0,
+            "first": null
+          }
+        },
+        "fee_attempts": 1,
+        "ledger_attempts": 1,
+        "tokens": {
+          "abi": 79,
+          "all_submitted": 900,
+          "change": 414,
+          "fee": 116,
+          "feedback": 0,
+          "first_fee": 116,
+          "ledger": 370
+        }
+      }
+    },
+    "cases": {
+      "fee": {
+        "invalid": 984,
+        "valid": 2016
+      },
+      "ledger": {
+        "0": 3690,
+        "1": 1146,
+        "10": 1728,
+        "11": 1074,
+        "12": 603,
+        "13": 1161,
+        "14": 354,
+        "15": 144
+      }
+    },
+    "prompts": {
+      "base": 426,
+      "change": 77
+    },
+    "signatures": {
+      "drivers/beam.escript": "2407f53740a3a18941ab5a0b07abe332652d26d0a515b19a931416ad073e78fc",
+      "drivers/native.cpp": "c7aa6ba853ebb2e53b323f352d6975d29fd0603276cfd3e9af747a478376fa5a",
+      "drivers/native.go": "5b9d58537a9df5917747237a69be0d0dffc6e2c1dbc8c637c89f4cf7bc8a3b8f",
+      "drivers/native.rs": "383fd6ca4a70044f49d9e3f24b399220da4ddf0d4f49efd016a044f8e2209ac9",
+      "harness.py": "9c894cc00fad43fe76029d76cb4a530ffc05d7e4fd05b77e628b433a7e055f45",
+      "oracle.py": "34f97bc3d55c5d02d050bb31caddcac653ae1c9aa25cefc9ebfb77d816cb8bbc",
+      "plan.json": "a502dd438e1cd4bf4d4926cced90a7d63184449677be00330b0ea58d6273f6b2",
+      "prompts/aiv.txt": "dc16c8f1052c2ecbb40a5fb50bfa8fefe94c169d322a9c9318cebde0bce494a0",
+      "prompts/base.md": "6d79a2499fb6ff57ccb35cb70b91694fd2c4cb8c574c83993ea28caf4de63b2d",
+      "prompts/change.md": "a4107403d43ff165b408ebb5f3434bd14ee852e3aeaf68bd48a1949a504f9c14",
+      "prompts/cpp.txt": "9fb60cd0a3b3f35f7a6c233d1bcf2d108bd4ed2e57f686c6079abe5a364afb02",
+      "prompts/elixir.txt": "6d5cfef3221e41ff50aa5f93545642af4dfb866b6da49b32838b21b2517a1341",
+      "prompts/gleam.txt": "f0cf19d700efb00fdd57550ac21e7c8bc2f0da08ee11ab4b397e129b650c7aa6",
+      "prompts/go.txt": "678e52908eb135c578a4526ffac3fa539b5ef9b40a297cf1dcb55db6fbcb92ba",
+      "prompts/rust.txt": "9fdc02d9a7bae9205c376944d514a19c3f8330e070bd83cf8b9c44e2faed266c",
+      "run.py": "b99012e8b39c5a734d78ca08f757447d2575b3a55b82f2270d4c2e2112a410aa",
+      "submissions/aiv/change/ledger.aivl": "c03dad11eda92ff2443c4c492d3977ec0770673a6d4cb5bb39c1ef988a2b3c0a",
+      "submissions/aiv/first/fee.aivl": "ab89ed868ba58dfe25839edb923993da9536561c71d5d84043408946c05c0a0f",
+      "submissions/aiv/first/ledger.aivl": "7f3d3f6789c8a4e95b29e3e29eacd91907d1eb45cd38a97a751441895f4dea53",
+      "submissions/aiv/repair1/fee.aivl": "775a0a418a1186238d2fa22725426dbdc9bfb0f797ca7320dcf423c725d93104",
+      "submissions/cpp/change/ledger.cpp": "e32dc4a76df0d30769daba706d2abdf54102f0161cd6ed0e1d3fe3ed56c56d1a",
+      "submissions/cpp/first/fee.cpp": "cfac466dc0bf8a6ade367d6f46fad21b80467430cd27a89ba882bf872e23368a",
+      "submissions/cpp/first/ledger.cpp": "946c8a50d8e76b3615c4fa65526a11c1ea68930f9880cf4d2b0524bd38cd3ff0",
+      "submissions/elixir/change/ledger.ex": "8fa0752705829fd058fc25186d1d17797fa980a00e6ec0351f68bc9c864bf274",
+      "submissions/elixir/first/fee.ex": "ba0c6d8ffc5221162272404b5075ba5adee991f444a3723595a039828df18fd4",
+      "submissions/elixir/first/ledger.ex": "7062b26281976f6449f9d99c577184870da91265864e546ee8010f1ba07a3a9b",
+      "submissions/gleam/change/ledger.gleam": "80b81efc8742bce60cb7354769a1a64a392d9224153c943f383c4ece9a563844",
+      "submissions/gleam/first/fee.gleam": "ed04f2b6ed5bdd52d74d61150583dc96d72f0348aa7ae0c3d14a2489c9970c4c",
+      "submissions/gleam/first/ledger.gleam": "0b165bb7ed24470a0e828bbe84be42cf961405d655087b09a7d2eb6ead8b00d4",
+      "submissions/gleam/repair1/fee.gleam": "014f270bdc2efaa6298dda75e772250b28be84e59ef2031888382c49af091b33",
+      "submissions/go/change/ledger.go": "07e8196b4e02a3ef7be92bc3f09a840bf9450d1c84e01e404140f3cf9fd5570e",
+      "submissions/go/first/fee.go": "48aad9100b9cf4e7b580bad22fd0497e9a91fb91d25b604eb0f78c8f27778ad5",
+      "submissions/go/first/ledger.go": "a89dab5ffc9beb210ef9a055971c6c3ecc52d3dce979a2f58761601219ccd668",
+      "submissions/rust/change/ledger.rs": "6c3d31bacbaa4697383e2255398944fe893733da86f021d4b0befc22b45ab3b3",
+      "submissions/rust/first/fee.rs": "4fe1134467e3096f591f69e8099f6f18458cf07396f1f2c9b663f3428a5e919d",
+      "submissions/rust/first/ledger.rs": "b130228b610455ea6cb469f1de59ff76c5da6c9566c65f2aca3f20fafec8c0bd"
+    }
+  },
+  "machine": {
+    "aiv": "aivk 0.2.0-dev.7",
+    "arch": "arm64",
+    "cpp": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "cpu": "Apple M1 Pro",
+    "elixir": "Elixir 1.20.5 (compiled with Erlang/OTP 29)",
+    "gleam": "gleam 1.19.2",
+    "go": "go version go1.27.5 darwin/arm64",
+    "logical_cpus": 10,
+    "os": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "otp": "Erlang/OTP 29 [erts-17.0.6] [source] [64-bit] [smp:10:10] [ds:10:10:10] [async-threads:1] [jit]",
+    "python": "3.13.12",
+    "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "tiktoken": "0.14.0"
+  },
+  "timings": {
+    "aiv": {
+      "build_ns": [
+        394012750,
+        392469791,
+        410754166
+      ],
+      "samples": {
+        "fee_1": {
+          "checksum": 10549469184,
+          "mad_ns": 1035333,
+          "median_ns": 209810000,
+          "million_per_second": 39.982,
+          "ns": [
+            208774667,
+            207019208,
+            207630584,
+            207742667,
+            209810000,
+            210358916,
+            209928875,
+            210054583,
+            211281917
+          ],
+          "warmup_ns": 216900417
+        },
+        "fee_4": {
+          "checksum": 10549469184,
+          "mad_ns": 968750,
+          "median_ns": 56589042,
+          "million_per_second": 148.237,
+          "ns": [
+            61601500,
+            58836917,
+            65397459,
+            56191834,
+            56589042,
+            56119959,
+            55620292,
+            55893542,
+            59862958
+          ],
+          "warmup_ns": 59898791
+        },
+        "fee_8": {
+          "checksum": 10549469184,
+          "mad_ns": 640625,
+          "median_ns": 30933125,
+          "million_per_second": 271.185,
+          "ns": [
+            31598375,
+            30933125,
+            35115167,
+            31573750,
+            30932125,
+            33188625,
+            30743708,
+            30211500,
+            30359708
+          ],
+          "warmup_ns": 30664625
+        },
+        "ledger_1": {
+          "checksum": 1396521574400,
+          "mad_ns": 871083,
+          "median_ns": 439984833,
+          "million_per_second": 19.066,
+          "ns": [
+            418353125,
+            426600791,
+            440384917,
+            438783875,
+            439113750,
+            439984833,
+            440052541,
+            442353250,
+            440004417
+          ],
+          "warmup_ns": 417781625
+        },
+        "ledger_4": {
+          "checksum": 1396521574400,
+          "mad_ns": 512792,
+          "median_ns": 112412708,
+          "million_per_second": 74.623,
+          "ns": [
+            112765458,
+            112687708,
+            109316375,
+            112412708,
+            110374334,
+            112642042,
+            110722917,
+            112978125,
+            111899916
+          ],
+          "warmup_ns": 111072208
+        },
+        "ledger_8": {
+          "checksum": 1396521574400,
+          "mad_ns": 2723458,
+          "median_ns": 63944125,
+          "million_per_second": 131.187,
+          "ns": [
+            61189292,
+            63944125,
+            66749500,
+            68580083,
+            65679208,
+            59523125,
+            61220667,
+            64053125,
+            61357375
+          ],
+          "warmup_ns": 60374667
+        }
+      },
+      "startup_ns": [
+        223682625,
+        213558208,
+        223632250
+      ]
+    },
+    "cpp": {
+      "build_ns": [
+        590958250,
+        610365083,
+        616899167
+      ],
+      "samples": {
+        "fee_1": {
+          "checksum": 10549469184,
+          "mad_ns": 425458,
+          "median_ns": 9476708,
+          "million_per_second": 885.182,
+          "ns": [
+            8861833,
+            9728125,
+            9796167,
+            9476708,
+            9625083,
+            8724417,
+            8850458,
+            9051250,
+            10025875
+          ],
+          "warmup_ns": 12017042
+        },
+        "fee_4": {
+          "checksum": 10549469184,
+          "mad_ns": 95251,
+          "median_ns": 2543792,
+          "million_per_second": 3297.678,
+          "ns": [
+            2920083,
+            2868416,
+            2600709,
+            2406083,
+            2448541,
+            2457708,
+            2543792,
+            2494000,
+            2844875
+          ],
+          "warmup_ns": 3239083
+        },
+        "fee_8": {
+          "checksum": 10549469184,
+          "mad_ns": 49208,
+          "median_ns": 2435958,
+          "million_per_second": 3443.659,
+          "ns": [
+            2302417,
+            2357375,
+            2308500,
+            2485166,
+            2471792,
+            2457625,
+            2435958,
+            2378959,
+            2452167
+          ],
+          "warmup_ns": 2523333
+        },
+        "ledger_1": {
+          "checksum": 1396521574400,
+          "mad_ns": 159917,
+          "median_ns": 45829584,
+          "million_per_second": 183.039,
+          "ns": [
+            46106917,
+            45826166,
+            46068500,
+            45965375,
+            45390209,
+            45829584,
+            45049959,
+            45974750,
+            45669667
+          ],
+          "warmup_ns": 45828875
+        },
+        "ledger_4": {
+          "checksum": 1396521574400,
+          "mad_ns": 44416,
+          "median_ns": 11687625,
+          "million_per_second": 717.734,
+          "ns": [
+            11807834,
+            11643209,
+            11707583,
+            11696625,
+            11536959,
+            11862542,
+            11687625,
+            11627417,
+            11646167
+          ],
+          "warmup_ns": 11822750
+        },
+        "ledger_8": {
+          "checksum": 1396521574400,
+          "mad_ns": 253000,
+          "median_ns": 7818875,
+          "million_per_second": 1072.866,
+          "ns": [
+            7686791,
+            9037541,
+            8045417,
+            7382666,
+            9224375,
+            7565875,
+            7818875,
+            7110667,
+            8005833
+          ],
+          "warmup_ns": 8744959
+        }
+      },
+      "startup_ns": [
+        42489708,
+        41898250,
+        35015250
+      ]
+    },
+    "elixir": {
+      "build_ns": [
+        307669833,
+        300619500,
+        318431500
+      ],
+      "samples": {
+        "fee_1": {
+          "checksum": 10549469184,
+          "mad_ns": 1004959,
+          "median_ns": 195048000,
+          "million_per_second": 43.008,
+          "ns": [
+            195048000,
+            195655000,
+            195281500,
+            196052959,
+            193199875,
+            194271959,
+            196474042,
+            193676666,
+            192493916
+          ],
+          "warmup_ns": 198894458
+        },
+        "fee_4": {
+          "checksum": 10549469184,
+          "mad_ns": 964375,
+          "median_ns": 58241667,
+          "million_per_second": 144.031,
+          "ns": [
+            59697625,
+            58241667,
+            57277292,
+            57437334,
+            62282209,
+            60153458,
+            60241000,
+            57513625,
+            57881583
+          ],
+          "warmup_ns": 53105500
+        },
+        "fee_8": {
+          "checksum": 10549469184,
+          "mad_ns": 3813209,
+          "median_ns": 32425875,
+          "million_per_second": 258.701,
+          "ns": [
+            28463750,
+            32851709,
+            37024709,
+            28394083,
+            28612666,
+            32086416,
+            32555583,
+            36439625,
+            32425875
+          ],
+          "warmup_ns": 29622875
+        },
+        "ledger_1": {
+          "checksum": 1396521574400,
+          "mad_ns": 3427791,
+          "median_ns": 441706958,
+          "million_per_second": 18.991,
+          "ns": [
+            441347708,
+            438631875,
+            438279167,
+            440980625,
+            452702291,
+            454803583,
+            452039708,
+            446925416,
+            441706958
+          ],
+          "warmup_ns": 440363083
+        },
+        "ledger_4": {
+          "checksum": 1396521574400,
+          "mad_ns": 1352125,
+          "median_ns": 118210250,
+          "million_per_second": 70.963,
+          "ns": [
+            119662250,
+            117620792,
+            116858125,
+            117238208,
+            117527458,
+            118210250,
+            122564000,
+            119726375,
+            121919625
+          ],
+          "warmup_ns": 121316667
+        },
+        "ledger_8": {
+          "checksum": 1396521574400,
+          "mad_ns": 2023625,
+          "median_ns": 68566667,
+          "million_per_second": 122.342,
+          "ns": [
+            71260292,
+            68566667,
+            66543042,
+            66580042,
+            66743375,
+            71379750,
+            70618000,
+            72308125,
+            67286708
+          ],
+          "warmup_ns": 75388833
+        }
+      },
+      "startup_ns": [
+        206146709,
+        207946375,
+        213042292
+      ]
+    },
+    "gleam": {
+      "build_ns": [
+        241958625,
+        245419667,
+        248987000
+      ],
+      "samples": {
+        "fee_1": {
+          "checksum": 10549469184,
+          "mad_ns": 735417,
+          "median_ns": 208534875,
+          "million_per_second": 40.226,
+          "ns": [
+            207591791,
+            207799458,
+            208568375,
+            207298667,
+            209594042,
+            209135125,
+            209441542,
+            208031791,
+            208534875
+          ],
+          "warmup_ns": 219542625
+        },
+        "fee_4": {
+          "checksum": 10549469184,
+          "mad_ns": 1871126,
+          "median_ns": 57172167,
+          "million_per_second": 146.725,
+          "ns": [
+            61607625,
+            57172167,
+            55301041,
+            65566750,
+            55674167,
+            66666083,
+            74295292,
+            56670125,
+            56438917
+          ],
+          "warmup_ns": 56519459
+        },
+        "fee_8": {
+          "checksum": 10549469184,
+          "mad_ns": 1225541,
+          "median_ns": 33395333,
+          "million_per_second": 251.191,
+          "ns": [
+            32912792,
+            41060792,
+            32169792,
+            32219500,
+            40286458,
+            34673959,
+            34076750,
+            33395333,
+            29628292
+          ],
+          "warmup_ns": 37980584
+        },
+        "ledger_1": {
+          "checksum": 1396521574400,
+          "mad_ns": 1440374,
+          "median_ns": 400521791,
+          "million_per_second": 20.944,
+          "ns": [
+            398219833,
+            414529958,
+            413306917,
+            401833042,
+            398383917,
+            399081417,
+            400729250,
+            400018500,
+            400521791
+          ],
+          "warmup_ns": 407791250
+        },
+        "ledger_4": {
+          "checksum": 1396521574400,
+          "mad_ns": 3011624,
+          "median_ns": 110921917,
+          "million_per_second": 75.626,
+          "ns": [
+            111366833,
+            110921917,
+            107738583,
+            113999791,
+            113705209,
+            113933541,
+            109547334,
+            106477541,
+            107525375
+          ],
+          "warmup_ns": 109566125
+        },
+        "ledger_8": {
+          "checksum": 1396521574400,
+          "mad_ns": 3287416,
+          "median_ns": 69727375,
+          "million_per_second": 120.306,
+          "ns": [
+            72874000,
+            78573416,
+            66439959,
+            64145708,
+            67251667,
+            69727375,
+            65787292,
+            70114459,
+            85343042
+          ],
+          "warmup_ns": 61137709
+        }
+      },
+      "startup_ns": [
+        217135666,
+        212794708,
+        212913208
+      ]
+    },
+    "go": {
+      "build_ns": [
+        147090708,
+        149260917,
+        146626708
+      ],
+      "samples": {
+        "fee_1": {
+          "checksum": 10549469184,
+          "mad_ns": 66124,
+          "median_ns": 14948792,
+          "million_per_second": 561.156,
+          "ns": [
+            14841958,
+            14912750,
+            15119125,
+            14625458,
+            14952375,
+            15014916,
+            14598500,
+            14952584,
+            14948792
+          ],
+          "warmup_ns": 15100208
+        },
+        "fee_4": {
+          "checksum": 10549469184,
+          "mad_ns": 19209,
+          "median_ns": 3853083,
+          "million_per_second": 2177.116,
+          "ns": [
+            3952542,
+            3901167,
+            3872292,
+            3853083,
+            3804125,
+            3846833,
+            3881166,
+            3852542,
+            3839250
+          ],
+          "warmup_ns": 3908583
+        },
+        "fee_8": {
+          "checksum": 10549469184,
+          "mad_ns": 346374,
+          "median_ns": 2412041,
+          "million_per_second": 3477.805,
+          "ns": [
+            3161416,
+            2065667,
+            2795834,
+            2056583,
+            2339417,
+            2412041,
+            2360875,
+            3054334,
+            2696666
+          ],
+          "warmup_ns": 2303125
+        },
+        "ledger_1": {
+          "checksum": 1396521574400,
+          "mad_ns": 1648666,
+          "median_ns": 159144917,
+          "million_per_second": 52.71,
+          "ns": [
+            159144917,
+            162097167,
+            164721667,
+            156762959,
+            158966625,
+            160793583,
+            198805500,
+            159089292,
+            158273458
+          ],
+          "warmup_ns": 161826958
+        },
+        "ledger_4": {
+          "checksum": 1396521574400,
+          "mad_ns": 394000,
+          "median_ns": 41501333,
+          "million_per_second": 202.129,
+          "ns": [
+            41878042,
+            41895333,
+            41501333,
+            41390125,
+            40980417,
+            41068750,
+            41923958,
+            41421708,
+            41919917
+          ],
+          "warmup_ns": 42223542
+        },
+        "ledger_8": {
+          "checksum": 1396521574400,
+          "mad_ns": 888125,
+          "median_ns": 25510583,
+          "million_per_second": 328.829,
+          "ns": [
+            26471459,
+            31004708,
+            26443250,
+            26150125,
+            25510583,
+            24404208,
+            25261625,
+            25434041,
+            24622458
+          ],
+          "warmup_ns": 28775334
+        }
+      },
+      "startup_ns": [
+        159401833,
+        161973083,
+        156664250
+      ]
+    },
+    "rust": {
+      "build_ns": [
+        345859792,
+        334856125,
+        347187291
+      ],
+      "samples": {
+        "fee_1": {
+          "checksum": 10549469184,
+          "mad_ns": 40917,
+          "median_ns": 9434875,
+          "million_per_second": 889.106,
+          "ns": [
+            9440417,
+            9570125,
+            9434875,
+            9475792,
+            9414167,
+            9555000,
+            9343500,
+            9397750,
+            9386167
+          ],
+          "warmup_ns": 9737208
+        },
+        "fee_4": {
+          "checksum": 10549469184,
+          "mad_ns": 35750,
+          "median_ns": 2553292,
+          "million_per_second": 3285.409,
+          "ns": [
+            2624875,
+            2524959,
+            2551209,
+            2487875,
+            2553292,
+            2626792,
+            2607167,
+            2589042,
+            2530792
+          ],
+          "warmup_ns": 2584333
+        },
+        "fee_8": {
+          "checksum": 10549469184,
+          "mad_ns": 45751,
+          "median_ns": 2232291,
+          "million_per_second": 3757.847,
+          "ns": [
+            1696000,
+            2436250,
+            2271417,
+            2232291,
+            2278042,
+            2282458,
+            2187458,
+            2223666,
+            1918708
+          ],
+          "warmup_ns": 2354375
+        },
+        "ledger_1": {
+          "checksum": 1396521574400,
+          "mad_ns": 145583,
+          "median_ns": 44520333,
+          "million_per_second": 188.422,
+          "ns": [
+            44520333,
+            44383250,
+            44284833,
+            44455750,
+            44374750,
+            44653583,
+            45501459,
+            45362666,
+            45326459
+          ],
+          "warmup_ns": 44811417
+        },
+        "ledger_4": {
+          "checksum": 1396521574400,
+          "mad_ns": 37000,
+          "median_ns": 11610334,
+          "million_per_second": 722.512,
+          "ns": [
+            11690834,
+            11632583,
+            11610334,
+            11659750,
+            11647334,
+            11476209,
+            11582958,
+            11578625,
+            11349458
+          ],
+          "warmup_ns": 11963542
+        },
+        "ledger_8": {
+          "checksum": 1396521574400,
+          "mad_ns": 905084,
+          "median_ns": 8424458,
+          "million_per_second": 995.745,
+          "ns": [
+            5976166,
+            5885375,
+            5924083,
+            8706792,
+            8424458,
+            9373875,
+            9202709,
+            9329542,
+            7916084
+          ],
+          "warmup_ns": 7520083
+        }
+      },
+      "startup_ns": [
+        60943333,
+        52410792,
+        46960250
+      ]
+    }
+  }
+}

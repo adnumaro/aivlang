@@ -2,6 +2,8 @@
 
 **The first application trial matched 779 HTTP responses. The hardest part was deciding which facts the host must preserve when an operation is interrupted.** Aiv now checks the decision boundary. A separate local runtime coordinates a database transaction. Neither the type checker nor the runtime can infer whether the product rule itself is right.
 
+For the next iteration, see [generated infrastructure](infra.md). This chapter preserves the dev.6 baseline. The charts can also display the dev.7 rerun.
+
 ## What runs
 
 A console still exports `main()`. Two opt-in [entry signatures](language.md) add persistent worker processes and a transaction vote. They use ordinary Aiv declarations. There is no new grammar. The type checker rejects a forged decision type, a grant to use a clock on a worker entry or an attempt to attach another amount to a commit. The entry must be pure through the entire checked call graph.

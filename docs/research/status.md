@@ -1,6 +1,6 @@
 # What works in Aiv today
 
-**Aiv 0.2.0-dev.6 checks and packages pure workers and transaction decisions.** See the [backend trial](service.md) for independent replay and interruption tests. The [agent trials](teaching.md) include ordinary Gleam and Aiv. A separate [native compiler](native.md) targets pure integer transfers. Edition 1 remains the default. See the [earlier application baseline](benchmarks.md) before generalizing from the new operation trials.
+**Aiv 0.2.0-dev.7 generates [typed infrastructure](infra.md) for pure workers and a trusted SQLite host.** See the [backend trial](service.md) for independent replay and interruption tests. The [agent trials](teaching.md) include ordinary Gleam and Aiv. A separate [native compiler](native.md) targets pure integer transfers. Edition 1 remains the default. See the [earlier application baseline](benchmarks.md) before generalizing from the new operation trials.
 
 ## Product inventory
 
@@ -16,6 +16,7 @@
 | AI tooling | Partial | `teach`, `ticket`, `compose`, `focus`, `fill`, `context --types`, `inspect`, `suggest` and JSON diagnostics for a valid local project |
 | Ordinary Gleam | Available for a subset | `check-gleam` validates unchanged source with explicit policy. The stock Gleam compiler still builds it |
 | Sequential workflow | Available | `aiv/flow` shares versioning, replay and ordered delivery in memory. Four named, pure callback positions |
+| Contract generation | Experimental | Six optional declarations under `infra/`. Build a bounded public read service with `aivk serve`. Custom adapters retain responsibility for authorization and external effects |
 | Persistent storage | Opt-in local adapter | [WAL receipts with request binding, revision checks and replay](service.md). Earlier [SQLite host and separate oracle](delivery.md) with local crash and concurrency tests |
 | Data and runtime | Partial | Console, clock, raw and conditional stores, typed dictionaries, opaque requests and receipts, shared conditional history in one VM |
 | External experiments | Measured | [Six languages and three workloads](benchmarks.md). [Six one-attempt submissions and observed writes](evaluation.md). [Nine policy tests](lab/test_policy.py) compare two snapshots outside the compiler |

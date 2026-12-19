@@ -32,6 +32,15 @@ fn snapshot(
     field(VERSION);
     field(extension);
     field(&config);
+    let inputs = crate::infra::inputs(root)?;
+    if !inputs.is_empty() {
+        let app = operation::check(&config, is_gleam, sources)?;
+        crate::infra::compile(&inputs, &app)?;
+        for (path, contract) in inputs {
+            field(&format!("infra/{path}"));
+            field(&contract);
+        }
+    }
     for (name, source) in sources.iter() {
         field(name);
         field(source);

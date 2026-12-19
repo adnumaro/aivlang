@@ -1,0 +1,22 @@
+{
+  "old": {
+    "rules": 10652,
+    "policy": 166,
+    "host": 34354,
+    "contracts": 0,
+    "setup": 632,
+    "runtime": 5089,
+    "generator": 0,
+    "integration": 3977
+  },
+  "next": {
+    "rules": 10652,
+    "policy": 166,
+    "host": 24721,
+    "contracts": 5175,
+    "setup": 632,
+    "runtime": 14087,
+    "generator": 15271,
+    "integration": 4547
+  }
+}

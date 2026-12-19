@@ -135,3 +135,18 @@ Keep general application syntax stable. Recognize two additional entry signature
 | Cost | A shorter signature list removed 140 visible tokens in one task. Include the reply, IPC, adapter code and writer serialization in the evaluation. No provider billing data was obtained. |
 | Verification | Check a live worker, inspect committed rows and receipts independently, interrupt both sides of commit, and replay the recorded responses. An observer failure cannot revoke a write. |
 | Evolution | Keep console programs unchanged. Retain the host as an experiment. If configured Gleam matches useful checks and total change cost, keep the library and remove language-specific machinery where possible. |
+
+## 0.2.0-dev.7 · Generate the local service infrastructure
+
+[Contract generation](infra.md) is optional. Use the same files on both sides of the language comparison.
+
+| Question | Decision and evidence |
+|---|---|
+| Problem | A renamed column, a wrong relation or a new worker result can silently disagree with hand-written SQL and HTTP dispatch. Reimports can accidentally clear tables added by another component. |
+| Scope | Reject unresolved names, incompatible keys, illegal field conversions and ambiguous adapter names. A declared public field can still contain private information. Validate real worker JSON at the boundary. |
+| Repair | I000–I006 identify a file and failed declaration. Correct the contract, run the checker and replay the failing example. Rebuild before loading stale output. |
+| Derivation | Derive SQL, row binding, bounded public views and revision guards from explicit roles and types. Product owners choose visibility, ownership, stable identity, conflict policy and accepted inputs. |
+| Alternative | The same generator works with checked Gleam. Hand-written Python plus SQLite needs no compiler extension. A query library alone does not bind worker results or import ownership. |
+| Cost | Count the complete application, emitted code and shared runtime separately. One service saves fewer source tokens than the new tooling costs. Smaller submissions alone do not measure total model use. |
+| Verification | Run a standalone notebook, malformed contracts, first drafts, data round trips and forced rollbacks. Repeat the larger application's HTTP, revision, concurrent writer and interruption trials on independent copies. |
+| Evolution | Keep current programs and the direct worker protocol unchanged. Require additional applications and a timed independent edit before adding a new contract family. Retain the generator as shared tooling if both languages keep matching. |

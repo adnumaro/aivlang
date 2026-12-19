@@ -2,7 +2,7 @@
 
 We began by trying to prevent a web module from writing directly to a store. That exposed a second problem. A program can respect the architecture and report “published” without publishing anything. The distinction between **having permission to act and being able to prove the outcome** explains how the project evolved.
 
-This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.6. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
+This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.7. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
 
 ## 1. Checking architecture outside Gleam
 
@@ -91,3 +91,7 @@ The original six-language application remains an adverse result for Aiv. Smaller
 The [backend trial](service.md) took the earlier durable experiment into a reusable host. A pure program can repeatedly answer requests or vote on an immutable write. A test of multilingual search caught double decoding in the pipe. A separate review found that a host could lose duplicate keys before checking the request. Both paths gained executable regressions. Stock Gleam with the same decision type remains a viable alternative.
 
 The packager now reads compiled imports. It retains all application roots and filters compiler-owned modules and functions. The unused HTML site generator inherited from the compiler was removed along with its assets and 60 associated tests. The product guide remains the project record.
+
+## 0.2.0-dev.7 · Derive the repeated parts of a service
+
+The first durable trial left the application responsible for most storage and transport code. The [next iteration](infra.md) derives a local reader, relational projections, ordered import maps, versioned updates and controlled replacement of source tables. It also checks the actual initial read action before calling the adapter. A standalone notebook can run without authored Python or SQL. The larger service still needs a trusted host. Keep this experiment distinct from improvements in Aiv syntax or BEAM throughput.

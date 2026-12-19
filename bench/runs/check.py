@@ -156,11 +156,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Audit saved reports without retiming")
     parser.add_argument("--dev6", type=Path, default=HERE / "dev6")
+    parser.add_argument("--dev7", type=Path, default=HERE / "dev7")
     args = parser.parse_args()
     import tiktoken
     run_encoding = tiktoken.get_encoding("o200k_base")
     for report in ("results", "contention", "scale", "speed", "indexed"):
         check(report)
         check(report, args.dev6, "aivk 0.2.0-dev.6")
+        check(report, args.dev7, "aivk 0.2.0-dev.7")
     verify_service(args.dev6)
-    print("Audited dev.4 and dev.6 inputs, outcomes, timings, service trials and source hashes.")
+    verify_service(args.dev7)
+    print("Audited dev.4, dev.6 and dev.7 inputs, outcomes, timings, service trials and source hashes.")

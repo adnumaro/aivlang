@@ -1,18 +1,19 @@
 {
-  "version": "0.2.0-dev.6",
+  "version": "0.2.0-dev.7",
   "review_date": "2026-12-19",
   "goal": "Test whether checked contracts help AI deliver correct software from product requirements.",
-  "delivered": "Kit checks pure JSON workers and transaction decisions, teaches scoped operations and links only required runtime functions. The POSIX adapter commits an approved write and its receipt together in SQLite.",
-  "in_progress": "Headless backend trial with independent HTTP replay, mixed reads and writes, interrupted commits and separate operator capabilities. Transport, SQL and some mapping rules still live in trusted Python.",
-  "next": "Compare an independently chosen end-to-end change against checked Gleam on the same host. Price all model calls and test which wire and storage contracts can be derived safely.",
+  "delivered": "Kit checks typed infrastructure contracts and generates SQLite schema, read plans, JSON maps, versioned updates, refresh steps and local HTTP listeners. The standalone notebook needs only Aiv and declarations.",
+  "in_progress": "A private service now uses six contracts. The original implementation, generated host and checked Gleam control share behavioral tests. Account management, file access, custom indexing and some SQL remain in trusted code.",
+  "next": "Measure a held-out feature change against both the original host and checked Gleam with the same generator. Count brief, context, attempts, validation, shared maintenance and runtime cost.",
   "exit_test": "Adopt a new construct only for repeatable gains in correct deliveries within budget or a required guarantee. Charge for classification, policy, repairs, tools, billing and maintenance.",
   "limits": [
-    "Five authors solved two small rules across Aiv and checked Gleam. The full rule port tied on source tokens. Model billing, author isolation and independent end-to-end edits remain open.",
+    "Source counts and first drafts cover specific tasks. The shared Kit also works with checked Gleam. Independent acceptance, provider billing and a cross-project cost advantage remain open.",
     "A pure vote cannot redirect an intent. It can still approve the wrong intent. The issuer, adapter and caller authorization are trusted.",
     "Process interruption tests cover one SQLite database. The in-memory store stays volatile. Device loss, failover and external effects are outside the guarantee."
   ],
-  "open_question": "Can verified resource bindings move more of a real service into Aiv without increasing the cost of a correct change relative to checked Gleam?",
+  "open_question": "Can the generator pay for its maintenance across independent changes, and does Aiv add anything over the same infrastructure with checked Gleam?",
   "reading_order": [
+    "infra",
     "service",
     "teaching",
     "status",

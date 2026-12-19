@@ -1,5 +1,7 @@
 # How much does an agent need to know?
 
+For the latest first drafts using an unfamiliar infrastructure vocabulary, see [the local service experiment](infra.md).
+
 **Give the author a product requirement and the rules for the selected operation.** In this pilot the eight authors who received the full compiler guidance succeeded on their first attempt. Two of three ordinary Aiv authors succeeded with a signature alone. The comparison includes a checked Gleam control and a task where the new syntax does not apply.
 
 ## What the compiler teaches

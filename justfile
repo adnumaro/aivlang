@@ -45,6 +45,9 @@ bench-check: build
     python3 -B bench/counterexamples/check.py
     {{ UV }} run bench/native/run.py --check
     {{ UV }} run bench/service/check.py
+    {{ UV }} run bench/service/access/replay.py --check
+    {{ UV }} run bench/rooms/replay.py --check
+    {{ UV }} run bench/rooms/timing.py --check
     python3 -B bench/service/recovery.py --check
     python3 -B bench/service/paired/run.py --check
 
@@ -76,6 +79,10 @@ intent-cost: build
 brief:
     @test -f docs/research/Aiv.html || {{ guide }}
     @python3 docs/research/portal/read.py
+
+# Give an author the compact example used in the read-service trial.
+read-card:
+    @cat bench/rooms/tiny.txt
 
 # Run the policy tests and replay the recorded Aiv and Gleam submissions.
 pilot: build

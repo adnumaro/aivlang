@@ -1,6 +1,6 @@
 # Aiv architecture
 
-**Diagrams 1, 2 and 6 describe Aiv 0.2.0-dev.6. Diagrams 3 through 5 are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation. The [durable trial diagram](delivery.md) shows which parts have been exercised in a local host.
+**Diagrams 1, 2, 6 and 7 describe Aiv 0.2.0-dev.7. Diagrams 3 through 5 are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation. The [durable trial diagram](delivery.md) shows which parts have been exercised in a local host.
 
 ## 1. From source files to an executable
 
@@ -68,3 +68,9 @@ The [service trial](service.md) uses the code below the Aiv type checker. Its re
 {{diagram6}}
 
 The host must authenticate every caller before submission, including a retry. The Aiv vote cannot protect against a host that binds the wrong operation. See the [fault harness](../../bench/service/recovery.py) for actual stopped workers, racing clients and process deaths.
+
+## 7. From contracts to a running service
+
+{{diagram7}}
+
+[Typed infrastructure](infra.md) starts at declarations in the application. The same generator accepts Aiv or checked Gleam. The compiler knows which columns exist. It cannot determine whether a secret should be visible. Check example outputs against a product-owned reference.

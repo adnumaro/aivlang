@@ -83,6 +83,8 @@ def replay(root, arm, rows):
     target.write_text(src)
     (root / "aiv.toml").write_text(policy)
     card = subprocess.check_output([KIT, "teach", *flags, "access.main", root], text=True)
+    version = subprocess.check_output([KIT, "--version"], text=True).split()[1]
+    card = card.replace(f" · Kit {version} · access.main\n", " · Kit 0.2.0-dev.6 · access.main\n", 1)
     if arm == "selection":
         chosen = {"bool", "get", "int", "kind", "obj", "str", "text"}
         card = "".join(line for line in card.splitlines(keepends=True)

@@ -40,6 +40,8 @@
 
 **Decision at the end of this stage.** If an opaque module and a local check preserve the guarantees, keep that operation in a library. Extend the compiler when a real execution path can break those guarantees or the cost of repeating the checks warrants it. The local test leaves the choice of production database open.
 
+**Trial in 0.2.0-dev.7.** [Typed infrastructure](infra.md) removes authored SQL and Python from a small read service and reduces both in the larger trial. The reusable implementation costs more than the first service saved. Before expanding its vocabulary, price real edits across unrelated services. Include a migration, a failed rollout, authorization changes, cold readers, live traffic and both language controls. Require independent cases and a rollback plan.
+
 ## 0.3 · Autonomous development in a test environment
 
 Test the full experience for the first time. A person provides free-form text and answers questions that affect behavior. The AI produces the interpretation, plan, contracts, program, tests, canonical formatting and delivery report. A separate tool evaluates the result against held-out cases and cost budgets.

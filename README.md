@@ -2,7 +2,17 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-The research question is whether these checks make it easier for AI to deliver correct software from product requirements. **In 0.2.0-dev.6, the compiler checks pure service entry points. A transaction can accept or refuse the original request. A [local SQLite host](docs/research/service.md) applies the write and records its receipt in the same commit.** A second, independent compiler can build a limited class of state transitions as native code. Explore [the author trials](docs/research/teaching.md), [native results](docs/research/native.md) and [earlier six-language comparison](docs/research/benchmarks.md).
+The research question is whether these checks make it easier for AI to deliver correct software from product requirements. **In 0.2.0-dev.7, the Kit generates [infrastructure from typed contracts](docs/research/infra.md). A transaction can accept or refuse the original request. A [local SQLite host](docs/research/service.md) applies the write and records its receipt in the same commit.** A second, independent compiler can build a limited class of state transitions as native code. Explore [the author trials](docs/research/teaching.md), [native results](docs/research/native.md) and [earlier six-language comparison](docs/research/benchmarks.md).
+
+## Serve a notebook
+
+After [building the Kit](#build-and-run), run the [notebook](examples/notebook/) on a POSIX host with Python 3 and SQLite. No third-party Python packages are needed for this example. The command creates a new local database in the supplied directory if necessary. It prints a loopback URL.
+
+```sh
+./bin/aivk serve examples/notebook --state "$(mktemp -d)"
+```
+
+Open `/api/books` at that address. The response includes the journal and its first page. Stop with Ctrl+C. The [worker](examples/notebook/src/main.aivl) chooses an action. [Three contracts](examples/notebook/infra/) describe the records, related rows and HTTP response limit. All SQL and the Python host come from the Kit. This is a local read service with no authentication.
 
 ## Try a transaction
 
@@ -135,4 +145,4 @@ Aiv trusts the manifest, the code that issues requests and the runtime. An issue
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/roadmap.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.6/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.
+Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/roadmap.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.7/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.

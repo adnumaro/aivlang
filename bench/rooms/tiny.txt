@@ -1,0 +1,42 @@
+aiv.toml
+edition=2
+entry="main"
+[modules.main]
+imports=["aiv/json"]
+exports=["main"]
+
+src/main.aivl
+import aiv/json as j
+pub pure main(r: j.Value) -> j.Value {
+  let a = case j.text(j.get(r, "path"), "") {
+    "books" -> "list"
+    _ -> "missing"
+  }
+  j.obj([#("action", j.str(a))])
+}
+
+infra/http.toml
+mount="/api"
+database="store.sqlite"
+[public]
+list={view="books",limit=10}
+
+infra/storage.toml
+[[table]]
+name="books"
+primary="id"
+columns=["Int id","String title author"]
+seed=[{id=1,title="T",author="A"}]
+[[table]]
+name="pages"
+primary="id"
+columns=["Int id book ordinal","String text"]
+references.book={to="books.id"}
+seed=[{id=1,book=1,ordinal=1,text="Hi"}]
+
+infra/reads.toml
+[read.books]
+fields="id name=title contents"
+many.contents="pages.book ordinal text"
+
+Default parent order is primary key. Required fields unless type ends in ?. Relationships use foreign keys. Public views serve bounded JSON arrays. Unknown routes use missing.

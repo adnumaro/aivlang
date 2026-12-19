@@ -1,0 +1,61 @@
+{
+  "aivroom": {
+    "tokens": {
+      "brief": 278,
+      "reference": 397,
+      "draft": 316
+    },
+    "visible": 991,
+    "drafts": 1,
+    "requests": 7,
+    "restarts": 1,
+    "sha256": {
+      "bench/rooms/brief.txt": "fc2a5a3b3b6e3e5db36bf607dc3a8ca14827082347634c5d2ab5ed654cd120e6",
+      "examples/notebook/aiv.toml": "937ef3dfdb88c2d7622530916c8201eb9a3286cdf4ec47bd459e5a7e34e9bc4b",
+      "examples/notebook/infra/http.toml": "e06b20ebd27ffe6ba95215f9b4c5a411134ccea3af2c885171c3c1569f739a3c",
+      "examples/notebook/infra/reads.toml": "e3b0069e109acb54e3fadb6fe8b578e210da030a3d50359156b93b8a5bb21c85",
+      "examples/notebook/infra/storage.toml": "eff7b4e4687213effa6ab5aa007d89accb8ffc47fba1d938276bb5f6633f52b3",
+      "examples/notebook/src/main.aivl": "a800e6c0c796e9815da4c90f3cf18096f1494fcbf326737287d3bb8c427ca30a",
+      "bench/rooms/aivroom/aiv.toml": "937ef3dfdb88c2d7622530916c8201eb9a3286cdf4ec47bd459e5a7e34e9bc4b",
+      "bench/rooms/aivroom/infra/http.toml": "3f9b4c801fb41d7c36b6a2f9351d5bb49610c47b019a6d76d0387a3cdffbbee4",
+      "bench/rooms/aivroom/infra/reads.toml": "8fff27c63c2defd4121bc5cc5526fc8167340928291fab497670c11a80b15d20",
+      "bench/rooms/aivroom/infra/storage.toml": "0cfdf069c4afb731087d9ca34dfa0f6a9c2bb9e65794bd7e6af2dbc70770a4ee",
+      "bench/rooms/aivroom/src/main.aivl": "ad4635b8e1779a788bcaf4af804753ba59601fa73006864373227266a3c24d31"
+    }
+  },
+  "tinyroom": {
+    "tokens": {
+      "brief": 278,
+      "reference": 270,
+      "draft": 258
+    },
+    "visible": 806,
+    "drafts": 1,
+    "requests": 7,
+    "restarts": 1,
+    "sha256": {
+      "bench/rooms/brief.txt": "fc2a5a3b3b6e3e5db36bf607dc3a8ca14827082347634c5d2ab5ed654cd120e6",
+      "bench/rooms/tiny.txt": "0545dee30abe896c38afe6afb17b4c26c432ef13dddc8b88f5f18c9cd2111bb6",
+      "bench/rooms/tinyroom/aiv.toml": "1ed775a69907e5e0b7cbc04b78354c5cf8a1b97c725c7a210b459ddc777e8cca",
+      "bench/rooms/tinyroom/infra/http.toml": "5a903dbc03bcd50a558044e08ad992b0e31ad4d3d4fe8baffec0081440fad4a6",
+      "bench/rooms/tinyroom/infra/reads.toml": "64d4e4ad6cc2fa0026ffb936a2e7cba65d15df1ce0295db2ebf293e4e9ff6405",
+      "bench/rooms/tinyroom/infra/storage.toml": "970a587bed44ae757da9e848e8ccfdd8c3b6c143e1c907b408f7de3dd053cbd5",
+      "bench/rooms/tinyroom/src/main.aivl": "3b5a6012b6547d03788acad7a9085257c173edf8e0d38fe6aad2f5b4861b8f78"
+    }
+  },
+  "pyroom": {
+    "tokens": {
+      "brief": 278,
+      "reference": 0,
+      "draft": 661
+    },
+    "visible": 939,
+    "drafts": 1,
+    "requests": 7,
+    "restarts": 1,
+    "sha256": {
+      "bench/rooms/brief.txt": "fc2a5a3b3b6e3e5db36bf607dc3a8ca14827082347634c5d2ab5ed654cd120e6",
+      "bench/rooms/pyroom/main.py": "75cc8c4330671d31b452a9acefe1fc13ea9c15c7872325b02e37532997f4955f"
+    }
+  }
+}

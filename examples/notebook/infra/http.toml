@@ -1,0 +1,5 @@
+mount = "/api"
+database = "books.sqlite"
+
+[public]
+list = { view = "books", limit = 20 }

@@ -23,6 +23,33 @@
       plot.append(row);
     }
   }
+  const cost = get('infra-cost');
+  function sourceCost() {
+    const key = cost.value, answers = data['rooms/results'];
+    const names = {old:'Before', next:'Generated', aivroom:'Aiv example', tinyroom:'Aiv card', pyroom:'Python'};
+    const counts = {}, drafts = ['draft','lesson'].includes(key);
+    const notes = {
+      app:'One backend. Includes all six contracts and the unchanged application rules.',
+      host:'Includes inline SQL. Omits the declarations that replace handwritten code.',
+      adapt:'Includes the declarations. Omits unchanged application rules and project policies.',
+      total:'Adds setup, shared service runtime, generator and Kit integration files once. Excludes emitted files and unrelated compiler modules.',
+      lesson:'Separate seven-request trial. Counts each supplied file once. Excludes tool scaffolding, internal reasoning and billing.',
+      draft:'One unedited submission per arm. The compiler provides a reusable host to both Aiv authors.'
+    };
+    if (drafts) {
+      for (const [arm, row] of Object.entries(answers)) counts[arm] = key === 'draft' ? row.tokens.draft : row.visible;
+    } else {
+      for (const [arm, v] of Object.entries(data['rooms/boundary'])) {
+        const adapt = v.host + v.contracts, app = adapt + v.rules + v.policy;
+        counts[arm] = {app, host:v.host, adapt, total:app + v.setup + v.runtime + v.generator + v.integration}[key];
+      }
+    }
+    bars(get('infra-plot'),'Source tokens','Lower is smaller',counts,names,drafts ? 'tinyroom' : 'next',
+      v => v.toLocaleString('en-US'));
+    get('infra-caption').textContent = notes[key];
+  }
+  cost.addEventListener('change',sourceCost);
+  sourceCost();
   const task = get('lesson-task'), metric = get('lesson-metric'), author = get('lesson-arm');
   function lesson() {
     const arms = Object.keys(labels).filter(a => runs[task.value + '/' + a]);
@@ -68,7 +95,8 @@
   const serviceMetric = get('service-metric'), level = get('service-level');
   function service() {
     const key = serviceMetric.value, rates = ['worker','rate'].includes(key);
-    const recovery = data['runs/dev6/recovery'], paired = data['runs/dev6/paired'];
+    const run = 'runs/' + get('service-run').value;
+    const recovery = data[run+'/recovery'], paired = data[run+'/paired'];
     const median = samples => samples.slice().sort((a,b) => a-b)[Math.floor(samples.length / 2)];
     const names = {aiv:'Aiv',gleam:'Gleam',python:'Python',1:'1 client',8:'8 clients',
       before_commit:'Before commit',after_commit:'After commit'};
@@ -92,7 +120,7 @@
       values, names, 'aiv', v => v.toLocaleString('en-US',{maximumFractionDigits:3}));
     get('service-caption').textContent = caption;
   }
-  for (const field of [serviceMetric, level]) field.addEventListener('change', service);
+  for (const field of [serviceMetric, level, get('service-run')]) field.addEventListener('change', service);
   service();
   const choice=get('witness-choice');
   function witness(){

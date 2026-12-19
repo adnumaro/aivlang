@@ -33,7 +33,9 @@ def contract(action, quantity, enabled, available):
 def run(answer):
     body = (HERE / (answer + ".txt")).read_bytes()
     card = (HERE / "concise.txt").read_bytes()
-    if card != subprocess.check_output([KIT, "teach", "main.main", EXAMPLE]):
+    version = subprocess.check_output([KIT, "--version"], text=True).split()[1]
+    live = subprocess.check_output([KIT, "teach", "main.main", EXAMPLE], text=True)
+    if card != live.replace(f" · Kit {version} · main.main\n", " · Kit 0.2.0-dev.6 · main.main\n", 1).encode():
         raise ValueError("Check the exact compiler guidance before replay")
     # The earlier rendering repeated fully qualified identifiers and aliases.
     original = []

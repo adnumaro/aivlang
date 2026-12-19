@@ -30,7 +30,7 @@ just core-test
 just test
 ```
 
-`just core-test` isolates these seven crates. `just test` and `just docs-record` run the whole workspace, including the compiler fixtures. For changed behavior, add a focused regression and a corresponding Aiv program when it affects the public interface. Review changes in expected diagnostics and generated output. Keep the [language reference](../docs/research/language.md) and [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.6/Aiv.html) current.
+`just core-test` isolates these seven crates. `just test` and `just docs-record` run the whole workspace, including the compiler fixtures. For changed behavior, add a focused regression and a corresponding Aiv program when it affects the public interface. Review changes in expected diagnostics and generated output. Keep the [language reference](../docs/research/language.md) and [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.7/Aiv.html) current.
 
 ## Origin and modifications
 

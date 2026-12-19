@@ -1,7 +1,6 @@
 ;(function () {
   const data = JSON.parse(get('bench-data').textContent);
-  const basic = data.results, graph = data['workflow/results'].results;
-  const indexed = data['workflow/indexed'], times = data['workflow/speed'].timings;
+  const graph = data['workflow/results'].results;
   const labels = {aiv:'Aiv', gleam:'Gleam', rust:'Rust', go:'Go', cpp:'C++', elixir:'Elixir', 'gleam+aiv':'Gleam + check'};
   const measure = get('bench-measure'), task = get('bench-task'), size = get('bench-size');
   const controls = {path:'One long path', interleaved:'Many projects', indexed:'Shared dictionary', swap:'Compiler swaps'};
@@ -14,6 +13,11 @@
   };
   function update() {
     const m = measure.value, t = task.value, n = size.value;
+    const run = ['application','throughput'].includes(m) && get('bench-run').value;
+    get('bench-version').hidden = !['application','throughput'].includes(m);
+    const prefix = run ? 'runs/' + run + '/' : 'workflow/';
+    const basic = run ? data[prefix+'results'] : data.results;
+    const indexed = data[prefix+'indexed'], times = data[prefix+'speed'].timings;
     const dict = t === 'indexed';
     const rows = [];
     let title, preference, caption, precision = 0;
@@ -84,6 +88,6 @@
     else options(size, {1:'1',4:'4',8:'8'}, '1');
     update();
   };
-  size.onchange = task.onchange = update;
+  get('bench-run').onchange = size.onchange = task.onchange = update;
   measure.onchange();
 })();
