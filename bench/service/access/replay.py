@@ -86,7 +86,7 @@ def replay(root, arm, rows):
         shutil.copyfile(RUNTIME / "json.gleam", root / "src/aiv/json.gleam")
     target.write_text(src)
     (root / "aiv.toml").write_text(policy)
-    card = subprocess.check_output([KIT, "teach", *flags, "access.main", root], text=True)
+    card = subprocess.check_output([KIT, "teach", "--reference", *flags, "access.main", root], text=True)
     version = subprocess.check_output([KIT, "--version"], text=True).split()[1]
     card = dev6_card(card, version, "access.main")
     if arm == "selection":

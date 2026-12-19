@@ -1,0 +1,2 @@
+main!Print = console.println(greeting("Aiv"))
+greeting name = f"Hello, $name!"

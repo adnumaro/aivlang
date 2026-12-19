@@ -1,6 +1,6 @@
 # How much does an agent need to know?
 
-For the latest first drafts using an unfamiliar infrastructure vocabulary, see [the local service experiment](infra.md).
+For current commands and paired model results see [selecting lessons](topics.md). This chapter preserves the earlier [onboarding trial](../../bench/onboarding/README.md).
 
 **Give the author a product requirement and the rules for the selected operation.** In this pilot the eight authors who received the full compiler guidance succeeded on their first attempt. Two of three ordinary Aiv authors succeeded with a signature alone. The comparison includes a checked Gleam control and a task where the new syntax does not apply.
 
@@ -12,8 +12,9 @@ Run `aivk new my_app` to create a project with an [instruction file](../../src/t
 
 | Need | Smallest useful request | Result |
 |---|---|---|
-| First contact | `aivk teach` | Compiler version, a tested example, expressions and contracts |
-| Implement one body | `aivk teach module.function` | A typed declaration, edition rules, reachable effects when they differ and permitted operations from existing imports |
+| First contact | `aivk teach` | One-line selector index |
+| Implement one body | `aivk teach module.function` | A checked signature, effect row and relevant calls |
+| Browse available operations | `aivk teach --reference module.function` | Full imported API and edition rules |
 | Read earlier choices | `aivk focus module.function` | Existing definition and module permissions |
 | Understand types | `aivk context module --types` | Public constructors and local signatures. Opaque representations remain hidden |
 | Fix a rejection | `aivk teach --error R006` | Advice selected by diagnostic code |

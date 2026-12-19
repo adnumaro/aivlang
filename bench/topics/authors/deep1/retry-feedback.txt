@@ -1,0 +1,1 @@
+{"code":"P003","column":13,"file":"src/main.aivl","hint":"Run aivk teach --error P003 for equation syntax.","line":17,"message":"Syntax error\nInvalid pattern\nI'm expecting a pattern here,\nor a variable to bind a value to, etc.\nA pattern can be a constructor name, a literal value\nSee: https://tour.gleam.run/flow-control/case-expressions/","ok":false}

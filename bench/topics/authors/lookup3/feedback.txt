@@ -1,0 +1,1 @@
+{"code":"T001","column":24,"file":"src/main.aivl","line":13,"message":"Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    json.Value","ok":false}

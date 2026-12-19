@@ -1,0 +1,19 @@
+Aiv. One equation per function, column 1. Indent continuations. No comments or imports.
+main r:json.Value = r
+r@id
+r@name("")
+r@qty(0)
+result n:Int s:String = #{ok:True,count:n,label:s}
+twice x =
+  let y = x + 1
+  y * 2
+abs n =
+  n < 0 -> 0 - n
+  _ -> n
+bit n = case n { 0 -> False _ -> True }
+sum xs total = case xs { [] -> total [x, ..rest] -> sum(rest,total+x) }
+x != 0 && (x < 2 || x >= 5)
+json.items(r@items)
+json.size(r@items)
+json.kind(v) == "array"
+json.matches(s,"\\A[a-z]+\\z")

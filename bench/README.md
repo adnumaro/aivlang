@@ -1,8 +1,10 @@
 # Reproduce the language trials
 
-Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.8/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
+Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.9/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
 
 ## Current preview
+
+[Topic selection and effort](topics/README.md) tests two programs with Luna and Astra. The [earlier low-effort study](luna/README.md) records the first five instruction profiles.
 
 `just bench-check` includes the following trials. Use the same tool versions and flags when comparing a new result with the archived timings. The interactive guide contains separate chapters for [agent instruction](../docs/research/teaching.md) and [native compilation](../docs/research/native.md).
 

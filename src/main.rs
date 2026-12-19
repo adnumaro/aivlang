@@ -4,21 +4,24 @@ mod context;
 mod describe;
 mod effects;
 mod equations;
+mod field_syntax;
 mod gleam;
 mod infra;
+mod object_syntax;
 mod once;
 mod operation;
 mod project;
 mod resources;
 mod runtime;
 mod single;
+mod string_syntax;
 mod suggestions;
 mod syntax;
 mod teach;
 mod variants;
 pub use aiv_transition::Policy;
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 
 use serde_json::json;
 use std::{
@@ -140,12 +143,11 @@ enum Action {
         /// Explain one diagnostic without opening a project.
         #[arg(long, conflicts_with = "bootstrap")]
         error: Option<String>,
-        /// Print the short syntax card for the fixed console profile.
-        #[arg(long, conflicts_with_all = ["bootstrap", "operation", "error", "gleam"])]
-        single: bool,
-        /// Print the syntax and JSON APIs for an edition 3 decision worker.
-        #[arg(long, conflicts_with_all = ["bootstrap", "operation", "error", "gleam", "single"])]
-        worker: bool,
+        #[command(flatten)]
+        topic: Box<teach::Topic>,
+        /// Request the full imported API reference for an operation.
+        #[arg(long, requires = "operation")]
+        reference: bool,
         /// Print the small AGENTS.md used in new projects.
         #[arg(long)]
         bootstrap: bool,
@@ -293,7 +295,11 @@ fn create(path: &Path, edition: u8) -> Result<(), Diagnostic> {
     println!("Created project in {}", path.display());
     Ok(())
 }
-fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), Diagnostic> {
+fn execute(
+    cmd: &Action,
+    matches: &clap::ArgMatches,
+    sources: &mut BTreeMap<String, String>,
+) -> Result<(), Diagnostic> {
     use Action::*;
     let root = match cmd {
         CheckGleam { path } | Generate { path, .. } => {
@@ -336,19 +342,29 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
             path,
             error,
             bootstrap,
-            single,
-            worker,
+            reference,
+            topic,
             gleam,
             json,
         } => {
-            let card = if let Some(op) = operation {
-                teach::card(path, op, *gleam, sources)?
+            if matches.contains_id("branch")
+                && [("conditions", "guard"), ("loops", "tail")]
+                    .iter()
+                    .any(|(id, choice)| {
+                        matches
+                            .get_many::<String>(id)
+                            .is_some_and(|mut values| values.any(|v| v == choice))
+                    })
+            {
+                clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
+                    "--branch selects case only. Omit it for Boolean guards or a guarded tail call.\n").exit();
+            }
+            let card = if let Some(sample) = topic.samples(matches) {
+                sample
+            } else if let Some(op) = operation {
+                teach::card(path, op, *gleam, *reference, sources)?
             } else if let Some(code) = error {
                 teach::repair(code)?
-            } else if *worker {
-                teach::worker()
-            } else if *single {
-                include_str!("../runtime/single.txt").to_string()
             } else if *bootstrap {
                 teach::BOOTSTRAP.to_string()
             } else {
@@ -475,9 +491,11 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
     Ok(())
 }
 fn main() -> ExitCode {
-    let args = Cli::parse();
+    let parsed = Cli::command().get_matches();
+    let args = Cli::from_arg_matches(&parsed).unwrap_or_else(|e| e.exit());
+    let (_, matches) = parsed.subcommand().expect("required command");
     let mut sources = BTreeMap::new();
-    if let Err(d) = execute(&args.cmd, &mut sources) {
+    if let Err(d) = execute(&args.cmd, matches, &mut sources) {
         let is_gleam = matches!(
             args.cmd,
             Action::CheckGleam { .. }

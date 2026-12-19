@@ -1,0 +1,1290 @@
+{
+  "encoding": "o200k_base",
+  "selectors": {
+    "samples": {
+      "--layout": {
+        "text": "Aiv syntax examples only. Start snake_case functions in column 1. Indent continuations. No comments or imports.\n",
+        "tokens": 25
+      },
+      "--function": {
+        "text": "add x y = x + y\n",
+        "tokens": 8
+      },
+      "--call": {
+        "text": "add(2,3)\n",
+        "tokens": 6
+      },
+      "--parameter": {
+        "text": "identity x:String = x\n",
+        "tokens": 6
+      },
+      "--bind": {
+        "text": "twice x =\n  let y = x + 1\n  y * 2\n",
+        "tokens": 19
+      },
+      "--variant": {
+        "text": "Signal = Idle | Sample(Int)\n",
+        "tokens": 7
+      },
+      "--effect": {
+        "text": "show s!Print = console.println(s)\n",
+        "tokens": 9
+      },
+      "--string": {
+        "text": "greet name = f\"Hello, $name!\"\n",
+        "tokens": 11
+      },
+      "--presence": {
+        "text": "json.has(r,\"id\") is True even for null.\n",
+        "tokens": 12
+      },
+      "--object": {
+        "text": "result n:Int s:String = #{ok:True,count:n,label:s}\n",
+        "tokens": 15
+      },
+      "--logic": {
+        "text": "x != 0 && (x < 2 || x >= 5)\n",
+        "tokens": 16
+      },
+      "--matches": {
+        "text": "json.matches(s,\"\\\\A[a-z]+\\\\z\")\n",
+        "tokens": 12
+      },
+      "--kind": {
+        "text": "json.kind(v) == \"array\"\n",
+        "tokens": 8
+      },
+      "--size": {
+        "text": "json.size(r@items)\n",
+        "tokens": 6
+      },
+      "--items": {
+        "text": "json.items(r@items) converts json.Value to List(json.Value). Pattern match lists. json.size and json.kind need raw JSON.\n",
+        "tokens": 27
+      },
+      "--single": {
+        "text": "main!Print = console.println(\"ok\")\n",
+        "tokens": 9
+      },
+      "--worker": {
+        "text": "main r:json.Value = r\n",
+        "tokens": 8
+      },
+      "--decode": {
+        "text": "text v k = json.text(json.get(v,k),\"\")\nnumber v k = json.integer(json.get(v,k),-1)\njson.get returns json.Value, absent is null. text and integer use strict literal defaults.\n",
+        "tokens": 44
+      },
+      "--array": {
+        "text": "main req = {\n  let raw = json.get(req,\"rows\")\n  case json.kind(raw) == \"array\" && json.size(raw) > 0 {\n    True -> sum(json.items(raw),0)\n    False -> error(\"empty\")\n  }\n}\nerror s:String = #{error:s}\nsum xs n:Int = case xs {\n  [] -> #{total:n}\n  [x, ..rest] -> {\n    let v = json.integer(json.get(x,\"value\"),-1)\n    case v < 0 {\n      True -> error(\"invalid\")\n      False -> sum(rest,n+v)\n    }\n  }\n}\n",
+        "tokens": 128
+      },
+      "--batch": {
+        "text": "main r = total(json.items(r@rows),0)\ntotal xs n:Int = case xs {\n  [] -> #{total:n}\n  [x, ..rest] -> {\n    let v = x@value(-1)\n    case v < 0 {\n      True -> #{error:\"invalid\"}\n      False -> total(rest,n+v)\n    }\n  }\n}\n",
+        "tokens": 75
+      },
+      "--fallback": {
+        "text": "r@key is json.Value, missing becomes null. Only r@key(-1) Int, r@key(\"\") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults.\n",
+        "tokens": 50
+      },
+      "--branch": {
+        "text": "Use exhaustive case only. No commas between arms. One expression per arm. Group let lines and their result in braces. Move complex arms to helpers.\n",
+        "tokens": 30
+      },
+      "--conditions=guard": {
+        "text": "abs n =\n  n < 0 -> 0 - n\n  _ -> n\n",
+        "tokens": 19
+      },
+      "--conditions=case": {
+        "text": "bit n = case n { 0 -> False _ -> True }\n",
+        "tokens": 14
+      },
+      "--loops=tail": {
+        "text": "advance n limit =\n  n < limit -> advance(n+1,limit)\n  _ -> n\n",
+        "tokens": 21
+      },
+      "--loops=list": {
+        "text": "sum xs total = case xs { [] -> total [x, ..rest] -> sum(rest,total+x) }\n",
+        "tokens": 23
+      },
+      "--field=raw": {
+        "text": "r@id\n",
+        "tokens": 4
+      },
+      "--field=int": {
+        "text": "r@qty(0)\n",
+        "tokens": 6
+      },
+      "--field=string": {
+        "text": "r@name(\"\")\n",
+        "tokens": 4
+      },
+      "--field=bool": {
+        "text": "r@active(False)\n",
+        "tokens": 5
+      },
+      "--field=path": {
+        "text": "r@user@id\n",
+        "tokens": 6
+      }
+    },
+    "commands": {
+      "--function --loops --conditions": 85,
+      "--conditions=guard,case --loops=tail": 54,
+      "--function": 8,
+      "--field=int": 6,
+      "--conditions=guard": 19,
+      "--loops=tail": 21
+    }
+  },
+  "syntax": {
+    "hello": {
+      "explicit": {
+        "o200k_base": 25,
+        "cl100k_base": 25
+      },
+      "compact": {
+        "o200k_base": 23,
+        "cl100k_base": 23
+      }
+    },
+    "fields": {
+      "explicit": {
+        "o200k_base": 33,
+        "cl100k_base": 33
+      },
+      "compact": {
+        "o200k_base": 14,
+        "cl100k_base": 15
+      }
+    }
+  },
+  "console": {
+    "old": {
+      "model": "GPT-5.6 Luna low",
+      "prompt": 182,
+      "prompt_sha256": "b84e18248865ea51851622ea5d4c4f5db09ede17a0a571a24b7d4ed33cc8023b",
+      "selector": 0,
+      "trials": [
+        {
+          "sha256": "a8a67a797db4226927b3bfc3e64d09ef133b4ee43fccf6fd12995ba988ca7fd3",
+          "source": 63,
+          "total": 245,
+          "cases": 400,
+          "passed": true
+        },
+        {
+          "sha256": "42115c24d63bf98b9f2020e0b906af8d0301bfb7b7f97c9086b28d3e764a5944",
+          "source": 64,
+          "total": 246,
+          "cases": 400,
+          "passed": true
+        },
+        {
+          "sha256": "af29d98a028c271ea68d989b2f634448c80afaed08d1d80000a76b3768bbb934",
+          "source": 64,
+          "total": 246,
+          "cases": 400,
+          "passed": true
+        }
+      ],
+      "median": 246,
+      "passed": 3
+    },
+    "raw": {
+      "model": "GPT-5.6 Luna low",
+      "prompt": 158,
+      "prompt_sha256": "9513cca05094c03cdc56ba337e0aecb39bc465254159d763e8105d8f5ad9ca11",
+      "selector": 17,
+      "trials": [
+        {
+          "sha256": "2b77f1c0eeabe0ef5a373833a298dd5ec925a4d383d2a7f45e882e49c0f0a92b",
+          "source": 128,
+          "total": 286,
+          "rejected": "P003",
+          "passed": false
+        },
+        {
+          "sha256": "07556c51751df813933b9e87a98b310c4c16f80b58772fff333e39e688938324",
+          "source": 119,
+          "total": 277,
+          "rejected": "P003",
+          "passed": false
+        },
+        {
+          "sha256": "2eeca999cafd4573aea60fbd536fe8a230f8e5f5f90f1d1ca0dc8aae9c6e8e58",
+          "source": 132,
+          "total": 290,
+          "rejected": "P003",
+          "passed": false
+        }
+      ],
+      "median": 286,
+      "passed": 0
+    },
+    "short": {
+      "model": "GPT-5.6 Luna low",
+      "prompt": 175,
+      "prompt_sha256": "9c8e18367ed32c7f561202448a8df00e916cbf30c1c858118689f2d2ce3679c7",
+      "selector": 17,
+      "trials": [
+        {
+          "sha256": "1a235d4e39cc381774d31c35c3763b4dbf7de7c628738134583ef5392004e7c2",
+          "source": 67,
+          "total": 242,
+          "cases": 400,
+          "passed": true
+        },
+        {
+          "sha256": "533eccef8c2f3e4541a1aad7afbb72285e5fa76b87efc6ad10348c2858a3c676",
+          "source": 67,
+          "total": 242,
+          "cases": 400,
+          "passed": true
+        },
+        {
+          "sha256": "533eccef8c2f3e4541a1aad7afbb72285e5fa76b87efc6ad10348c2858a3c676",
+          "source": 67,
+          "total": 242,
+          "cases": 400,
+          "passed": true
+        }
+      ],
+      "median": 242,
+      "passed": 3
+    },
+    "deep": {
+      "model": "GPT-5.6 Luna xhigh",
+      "prompt": 175,
+      "prompt_sha256": "9c8e18367ed32c7f561202448a8df00e916cbf30c1c858118689f2d2ce3679c7",
+      "selector": 17,
+      "trials": [
+        {
+          "sha256": "533eccef8c2f3e4541a1aad7afbb72285e5fa76b87efc6ad10348c2858a3c676",
+          "source": 67,
+          "total": 242,
+          "cases": 400,
+          "passed": true
+        },
+        {
+          "sha256": "533eccef8c2f3e4541a1aad7afbb72285e5fa76b87efc6ad10348c2858a3c676",
+          "source": 67,
+          "total": 242,
+          "cases": 400,
+          "passed": true
+        },
+        {
+          "sha256": "533eccef8c2f3e4541a1aad7afbb72285e5fa76b87efc6ad10348c2858a3c676",
+          "source": 67,
+          "total": 242,
+          "cases": 400,
+          "passed": true
+        }
+      ],
+      "median": 242,
+      "passed": 3
+    },
+    "astra": {
+      "model": "GPT-6.3 Astra Ultra",
+      "prompt": 175,
+      "prompt_sha256": "9c8e18367ed32c7f561202448a8df00e916cbf30c1c858118689f2d2ce3679c7",
+      "selector": 17,
+      "trials": [
+        {
+          "sha256": "533eccef8c2f3e4541a1aad7afbb72285e5fa76b87efc6ad10348c2858a3c676",
+          "source": 67,
+          "total": 242,
+          "cases": 400,
+          "passed": true
+        },
+        {
+          "sha256": "533eccef8c2f3e4541a1aad7afbb72285e5fa76b87efc6ad10348c2858a3c676",
+          "source": 67,
+          "total": 242,
+          "cases": 400,
+          "passed": true
+        },
+        {
+          "sha256": "533eccef8c2f3e4541a1aad7afbb72285e5fa76b87efc6ad10348c2858a3c676",
+          "source": 67,
+          "total": 242,
+          "cases": 400,
+          "passed": true
+        }
+      ],
+      "median": 242,
+      "passed": 3
+    }
+  },
+  "delivery": {
+    "compact": {
+      "model": "GPT-5.6 Luna low",
+      "trials": [
+        {
+          "brief": 531,
+          "brief_sha256": "8e9b195f128d6de8d49ad8c1971b7bf35b91c0d2e075ef7f14571bed63433c9c",
+          "draft": {
+            "sha256": "193758fb3df0fb8bb52169d7dc659b4b43f8c680b56ee960145730f26fb7a27f",
+            "source": 558,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P004",
+              "column": 133,
+              "file": "src/main.aivl",
+              "line": 14,
+              "message": "Start a field read with a local variable.",
+              "ok": false
+            },
+            "cumulative": 1089
+          },
+          "repair_prompt_sha256": "40021920f0131e49f02c66bbc34c53adbdf901d1fca45095dda40f0e8c48513b",
+          "repair": {
+            "sha256": "3faa1cfb9678162be5e7b0a33fe65246088e7eff7ee395838b06f73b4d838bb0",
+            "source": 572,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P004",
+              "column": 128,
+              "file": "src/main.aivl",
+              "line": 15,
+              "message": "Expected one expression per object field.",
+              "ok": false
+            },
+            "cumulative": 1698
+          },
+          "selector": 34,
+          "total": 1698,
+          "passed": false
+        },
+        {
+          "brief": 531,
+          "brief_sha256": "8e9b195f128d6de8d49ad8c1971b7bf35b91c0d2e075ef7f14571bed63433c9c",
+          "draft": {
+            "sha256": "92f21a04a1ca0a5c7c014360f8463babbe3948cb679c3404b621b54261d78b83",
+            "source": 608,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P003",
+              "column": 3,
+              "file": "src/main.aivl",
+              "hint": "Use Boolean rows ending in _ -> result. Match a list with case xs { [] -> 0 [x, ..rest] -> x }.",
+              "line": 2,
+              "message": "Write one condition -> result per line.",
+              "ok": false
+            },
+            "cumulative": 1139
+          },
+          "repair_prompt_sha256": "cd2cbdd65307e19d18b3b8040176d76ded59ff9074683e83cdcb1a3ac2bc8a2f",
+          "repair": {
+            "sha256": "aeceb3ce63c4f9f978f2885639c0f990e93548ea7498e32f0f3b55c40a7ca690",
+            "source": 680,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "T001",
+              "column": 1,
+              "file": "src/main.aivl",
+              "line": 5,
+              "message": "Invalid function name\nThis is not a valid function name\nFunction names start with a lowercase letter and contain a-z, 0-9, or _.\nTry: check_moves",
+              "ok": false
+            },
+            "cumulative": 1887
+          },
+          "selector": 34,
+          "total": 1887,
+          "passed": false
+        },
+        {
+          "brief": 531,
+          "brief_sha256": "8e9b195f128d6de8d49ad8c1971b7bf35b91c0d2e075ef7f14571bed63433c9c",
+          "draft": {
+            "sha256": "dbda044f0eaa1ec4aa588a0a115763504fb67b778724663a0e26c31622a5f200",
+            "source": 608,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P003",
+              "column": 3,
+              "file": "src/main.aivl",
+              "hint": "Use Boolean rows ending in _ -> result. Match a list with case xs { [] -> 0 [x, ..rest] -> x }.",
+              "line": 42,
+              "message": "Write one condition -> result per line.",
+              "ok": false
+            },
+            "cumulative": 1139
+          },
+          "repair_prompt_sha256": "d7a425fbaa107bb95701842694a8ee36a0d2465b21a23db5925e902d5a0245dd",
+          "repair": {
+            "sha256": "d6e6a3b33bc8012785589839b5185af3417dc96c45878ab1d838b0a271dadd79",
+            "source": 600,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P003",
+              "column": 3,
+              "file": "src/main.aivl",
+              "hint": "Use Boolean rows ending in _ -> result. Match a list with case xs { [] -> 0 [x, ..rest] -> x }.",
+              "line": 41,
+              "message": "Write one condition -> result per line.",
+              "ok": false
+            },
+            "cumulative": 1807
+          },
+          "selector": 34,
+          "total": 1807,
+          "passed": false
+        }
+      ],
+      "first": 0,
+      "ready": 0,
+      "passed": 0,
+      "total": 5392,
+      "per_success": null,
+      "with_selectors": null
+    },
+    "batch": {
+      "model": "GPT-5.6 Luna low",
+      "trials": [
+        {
+          "brief": 551,
+          "brief_sha256": "fbe66cf170cdc56849d25f18eac89442f9e935ffc8af21e3e7c9bd6b4e09eb91",
+          "draft": {
+            "sha256": "764079bed52823e3e9b96477e73a5b28e6ae9423f1116ac9ca6fa184194535ca",
+            "source": 774,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P004",
+              "column": 22,
+              "file": "src/main.aivl",
+              "line": 3,
+              "message": "Use one literal Int, String or Bool fallback.",
+              "ok": false
+            },
+            "cumulative": 1325
+          },
+          "repair_prompt_sha256": "da9622aba7d05440817007f09788bd1ec291258c09604171b36276be6bb2d811",
+          "repair": {
+            "sha256": "0023e317cd4620fad68d261cc28b22550047c232afa3ebe7951c0922e869a94a",
+            "source": 772,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P003",
+              "column": 29,
+              "file": "src/main.aivl",
+              "hint": "Run aivk teach --error P003 for equation syntax.",
+              "line": 54,
+              "message": "Syntax error\nI was not expecting this\nFound `,`, expected one of: \n- `}`\n- a case clause",
+              "ok": false
+            },
+            "cumulative": 2135
+          },
+          "selector": 21,
+          "total": 2135,
+          "passed": false
+        },
+        {
+          "brief": 551,
+          "brief_sha256": "fbe66cf170cdc56849d25f18eac89442f9e935ffc8af21e3e7c9bd6b4e09eb91",
+          "draft": {
+            "sha256": "0532fbf51bd1ef05b9ec8b910572e2f1101b12234638642c6f42aa45d92fb013",
+            "source": 710,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P004",
+              "column": 22,
+              "file": "src/main.aivl",
+              "line": 3,
+              "message": "Use one literal Int, String or Bool fallback.",
+              "ok": false
+            },
+            "cumulative": 1261
+          },
+          "repair_prompt_sha256": "da9622aba7d05440817007f09788bd1ec291258c09604171b36276be6bb2d811",
+          "repair": {
+            "sha256": "b79023d236825ec25d4fdb4747e24a702e2965464512a678e7ef18822fe09fab",
+            "source": 710,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P004",
+              "column": 20,
+              "file": "src/main.aivl",
+              "line": 8,
+              "message": "Use one literal Int, String or Bool fallback.",
+              "ok": false
+            },
+            "cumulative": 2009
+          },
+          "selector": 21,
+          "total": 2009,
+          "passed": false
+        },
+        {
+          "brief": 551,
+          "brief_sha256": "fbe66cf170cdc56849d25f18eac89442f9e935ffc8af21e3e7c9bd6b4e09eb91",
+          "draft": {
+            "sha256": "6d49134645562d5912ebc8e7d2ab67e77db9bc6165371aede6a6fc72a1bd9343",
+            "source": 698,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P004",
+              "column": 19,
+              "file": "src/main.aivl",
+              "line": 3,
+              "message": "Use one literal Int, String or Bool fallback.",
+              "ok": false
+            },
+            "cumulative": 1249
+          },
+          "repair_prompt_sha256": "25fe981a90b4d5774859d82f44d33c8a6c46fba77cf602540b566486c9bdf074",
+          "repair": {
+            "sha256": "ae25f0ee05c80f105c8a3061726f4819b141b5fb235a739fb435458e8362375e",
+            "source": 701,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P004",
+              "column": 19,
+              "file": "src/main.aivl",
+              "line": 3,
+              "message": "Use one literal Int, String or Bool fallback.",
+              "ok": false
+            },
+            "cumulative": 1988
+          },
+          "selector": 21,
+          "total": 1988,
+          "passed": false
+        }
+      ],
+      "first": 0,
+      "ready": 0,
+      "passed": 0,
+      "total": 6132,
+      "per_success": null,
+      "with_selectors": null
+    },
+    "typed": {
+      "model": "GPT-5.6 Luna low",
+      "trials": [
+        {
+          "brief": 613,
+          "brief_sha256": "0ec4c13dc87e53d921a1a17286561fd4c1f496f3f08b06a73ab72e95a994e863",
+          "draft": {
+            "sha256": "9b84b64254def0c41ae9772c8cd8dfbf3af494f236c169cfdac2207c455e8f93",
+            "source": 806,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "T001",
+              "column": 27,
+              "file": "src/main.aivl",
+              "line": 48,
+              "message": "Type mismatch\nExpected type:\n\n    List(json.Value)\n\nFound type:\n\n    json.Value",
+              "ok": false
+            },
+            "cumulative": 1419
+          },
+          "repair_prompt_sha256": "4c6712959c346060fc9e8756838eda9006916c6e05549bdb73cc0c52fff52882",
+          "repair": {
+            "sha256": "1e9f9e013fc10e3fb2ba4fa8b25616b712968c1237d1631de77d44a340648a33",
+            "source": 808,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "T001",
+              "column": 38,
+              "file": "src/main.aivl",
+              "hint": "json.size takes a JSON value. For a list use xs == [] to test emptiness or json.array(xs) to wrap it.",
+              "line": 13,
+              "message": "Type mismatch\nExpected type:\n\n    json.Value\n\nFound type:\n\n    List(json.Value)",
+              "ok": false
+            },
+            "cumulative": 2279
+          },
+          "selector": 25,
+          "total": 2279,
+          "passed": false
+        },
+        {
+          "brief": 613,
+          "brief_sha256": "0ec4c13dc87e53d921a1a17286561fd4c1f496f3f08b06a73ab72e95a994e863",
+          "draft": {
+            "sha256": "f010324506b9a1727a236063847d3c3171409ebd141ee7e3e0b27fd50ed87af2",
+            "source": 673,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P004",
+              "column": 22,
+              "file": "src/main.aivl",
+              "line": 3,
+              "message": "Use one literal Int, String or Bool fallback.",
+              "ok": false
+            },
+            "cumulative": 1286
+          },
+          "repair_prompt_sha256": "da9622aba7d05440817007f09788bd1ec291258c09604171b36276be6bb2d811",
+          "repair": {
+            "sha256": "4f36c0c25fc16273aa5a8592ff5eff676afc90207fe5ebbabb0057b7c7748a8f",
+            "source": 673,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "T001",
+              "column": 66,
+              "file": "src/main.aivl",
+              "line": 5,
+              "message": "Type mismatch\nExpected type:\n\n    json.Value\n\nFound type:\n\n    Bool",
+              "ok": false
+            },
+            "cumulative": 1997
+          },
+          "selector": 25,
+          "total": 1997,
+          "passed": false
+        },
+        {
+          "brief": 613,
+          "brief_sha256": "0ec4c13dc87e53d921a1a17286561fd4c1f496f3f08b06a73ab72e95a994e863",
+          "draft": {
+            "sha256": "2450310a98fcba43062a80615eb794ae6dcf2e5ba2749847229559ac13fefb31",
+            "source": 683,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P004",
+              "column": 24,
+              "file": "src/main.aivl",
+              "line": 3,
+              "message": "Use one literal Int, String or Bool fallback.",
+              "ok": false
+            },
+            "cumulative": 1296
+          },
+          "repair_prompt_sha256": "a291d780c10cbc27f92ff8d970c2d335b0595fab9b28509b4bdec429884811b0",
+          "repair": {
+            "sha256": "9272a6585e741702a2c35a3cc33e95fdff2a526621e4223091d8d19bbd931752",
+            "source": 681,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "T001",
+              "column": 27,
+              "file": "src/main.aivl",
+              "line": 55,
+              "message": "Inexhaustive patterns\nThis case expression does not have a pattern for all possible values. If it\nis run on one of the values without a pattern then it will crash.\n\nThe missing patterns are:\n\n    _",
+              "ok": false
+            },
+            "cumulative": 2015
+          },
+          "selector": 25,
+          "total": 2015,
+          "passed": false
+        }
+      ],
+      "first": 0,
+      "ready": 0,
+      "passed": 0,
+      "total": 6291,
+      "per_success": null,
+      "with_selectors": null
+    },
+    "deep": {
+      "model": "GPT-5.6 Luna xhigh",
+      "trials": [
+        {
+          "brief": 613,
+          "brief_sha256": "0ec4c13dc87e53d921a1a17286561fd4c1f496f3f08b06a73ab72e95a994e863",
+          "draft": {
+            "sha256": "2b1960e30c4c3465ccc7054cef6675cf720be08998ea3cb7ad7b592062ddc35a",
+            "source": 683,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1296
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "ca226c7b989a0116dae20db445ddf5fcf434dd5e971f0cca01d328668cf934c1",
+            "source": 889,
+            "cases": 2825,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P003",
+              "column": 13,
+              "file": "src/main.aivl",
+              "hint": "Run aivk teach --error P003 for equation syntax.",
+              "line": 17,
+              "message": "Syntax error\nInvalid pattern\nI'm expecting a pattern here,\nor a variable to bind a value to, etc.\nA pattern can be a constructor name, a literal value\nSee: https://tour.gleam.run/flow-control/case-expressions/",
+              "ok": false
+            },
+            "cumulative": 2305
+          },
+          "retry_prompt_sha256": "ebbb7c78153bf85d3b6f78073a0747776967de9ec6d1d2d4f70df4560218bed3",
+          "retry": {
+            "sha256": "72ea86cee2f193f1c9f102f753cc819f509fb59a8d6cdd0155a3dbf85acc66fa",
+            "source": 886,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 3288
+          },
+          "selector": 32,
+          "total": 3288,
+          "passed": true
+        },
+        {
+          "brief": 613,
+          "brief_sha256": "0ec4c13dc87e53d921a1a17286561fd4c1f496f3f08b06a73ab72e95a994e863",
+          "draft": {
+            "sha256": "f917c4ca144ae18dfd55f2d5774657e6ee0f684d2656e3614b1a0b834bcd32fa",
+            "source": 772,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1385
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "3a2853a44a92c4eff9cfe077eaa224c73de6291eff4286eac8c88a00a16b9b0a",
+            "source": 974,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2479
+          },
+          "selector": 32,
+          "total": 2479,
+          "passed": true
+        },
+        {
+          "brief": 613,
+          "brief_sha256": "0ec4c13dc87e53d921a1a17286561fd4c1f496f3f08b06a73ab72e95a994e863",
+          "draft": {
+            "sha256": "b21773d3dd078cc72170077d4e570c2d5dfdcf295a79b7c62717aebd15f894ee",
+            "source": 738,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1351
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "46d6a3b43a3e29522fc968f57bb52ee1d5c8681ca9b2997b25d937819710832e",
+            "source": 924,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2395
+          },
+          "selector": 32,
+          "total": 2395,
+          "passed": true
+        }
+      ],
+      "first": 3,
+      "ready": 3,
+      "passed": 3,
+      "total": 8162,
+      "per_success": 2721,
+      "with_selectors": 2753
+    },
+    "astra": {
+      "model": "GPT-6.3 Astra Ultra",
+      "trials": [
+        {
+          "brief": 613,
+          "brief_sha256": "0ec4c13dc87e53d921a1a17286561fd4c1f496f3f08b06a73ab72e95a994e863",
+          "draft": {
+            "sha256": "d2d2db654ec125230aacc42ebf6ea3ec7dbcf576c2c3907ef6c7d4b36e58f002",
+            "source": 678,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1291
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "a518e5a216d6b02762ca48d431b36920245e9dd4b867d54b7c8988c39d337722",
+            "source": 831,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2242
+          },
+          "selector": 32,
+          "total": 2242,
+          "passed": true
+        },
+        {
+          "brief": 613,
+          "brief_sha256": "0ec4c13dc87e53d921a1a17286561fd4c1f496f3f08b06a73ab72e95a994e863",
+          "draft": {
+            "sha256": "2e23712cb9636c225838172d2f95637f96ead5b235557e59895eb362d6ee48d9",
+            "source": 644,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1257
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "5737f48be7cc2b5a4408df605af69b1aa8084119e195eecb488cd6438d96f09d",
+            "source": 790,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2167
+          },
+          "selector": 32,
+          "total": 2167,
+          "passed": true
+        },
+        {
+          "brief": 613,
+          "brief_sha256": "0ec4c13dc87e53d921a1a17286561fd4c1f496f3f08b06a73ab72e95a994e863",
+          "draft": {
+            "sha256": "12c2ce5e2ec79485ef12281ff3a44408c57f97208075ec3e69662b01ce32a951",
+            "source": 699,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1312
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "9003587b3acd64d0a340f378b74cc363c746a5500522eb986c1c6f0f3c57003c",
+            "source": 852,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2284
+          },
+          "selector": 32,
+          "total": 2284,
+          "passed": true
+        }
+      ],
+      "first": 3,
+      "ready": 3,
+      "passed": 3,
+      "total": 6693,
+      "per_success": 2231,
+      "with_selectors": 2263
+    },
+    "lookup": {
+      "model": "GPT-5.6 Luna low",
+      "trials": [
+        {
+          "brief": 604,
+          "brief_sha256": "29550d0205add299eb66e23f700db39bcd6ce6204239f2059372fafdb95b1bda",
+          "draft": {
+            "sha256": "cb4053b376098ab85e7ba15dde083d0627a10290bf9a26cea610faca98fcf31f",
+            "source": 814,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1418
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "37996602bcb259502b685e202efc968045ca4bd8a07a4a0e86e23de88d4cd740",
+            "source": 1013,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2551
+          },
+          "selector": 24,
+          "total": 2551,
+          "passed": true
+        },
+        {
+          "brief": 604,
+          "brief_sha256": "29550d0205add299eb66e23f700db39bcd6ce6204239f2059372fafdb95b1bda",
+          "draft": {
+            "sha256": "8ad83926f793aeb5d7c382eeb14aa450fb3f86523280ecbf7cd8e17607f0a245",
+            "source": 764,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "P004",
+              "column": 6,
+              "file": "src/main.aivl",
+              "line": 75,
+              "message": "Separate fields with a comma.",
+              "ok": false
+            },
+            "cumulative": 1368
+          },
+          "repair_prompt_sha256": "adddbf210791bdbe39181d9a8d3f026a0f4051683d8ac54c9d3781cbb618a1a2",
+          "repair": {
+            "sha256": "ec8a2756101f22aceeffc9a48781cc504ed396986b4273c86017648c662a15b0",
+            "source": 757,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "T001",
+              "column": 31,
+              "file": "src/main.aivl",
+              "line": 26,
+              "message": "Type mismatch\nExpected type:\n\n    List(json.Value)\n\nFound type:\n\n    json.Value",
+              "ok": false
+            },
+            "cumulative": 2159
+          },
+          "selector": 17,
+          "total": 2159,
+          "passed": false
+        },
+        {
+          "brief": 604,
+          "brief_sha256": "29550d0205add299eb66e23f700db39bcd6ce6204239f2059372fafdb95b1bda",
+          "draft": {
+            "sha256": "f6df4db0d8aac1422fb4517f293de398d4d9c99a646e7196f5272b6d617b9307",
+            "source": 814,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "T001",
+              "column": 24,
+              "file": "src/main.aivl",
+              "line": 13,
+              "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    json.Value",
+              "ok": false
+            },
+            "cumulative": 1418
+          },
+          "repair_prompt_sha256": "31faf17971aa7fc64e9e60ade299a7b155433c07523ab1195114c9d06726217e",
+          "repair": {
+            "sha256": "fb6c04433a3d617a5922fa0854b4592f18282d156aea90b88fc9656be807ce38",
+            "source": 817,
+            "cases": 2439,
+            "correct": 0,
+            "passed": false,
+            "rejected": {
+              "code": "T001",
+              "column": 44,
+              "file": "src/main.aivl",
+              "line": 13,
+              "message": "Type mismatch\nExpected type:\n\n    List(json.Value)\n\nFound type:\n\n    json.Value",
+              "ok": false
+            },
+            "cumulative": 2284
+          },
+          "selector": 17,
+          "total": 2284,
+          "passed": false
+        }
+      ],
+      "first": 1,
+      "ready": 1,
+      "passed": 1,
+      "total": 6994,
+      "per_success": 6994,
+      "with_selectors": 7052
+    },
+    "clear": {
+      "model": "GPT-5.6 Luna xhigh",
+      "trials": [
+        {
+          "brief": 604,
+          "brief_sha256": "29550d0205add299eb66e23f700db39bcd6ce6204239f2059372fafdb95b1bda",
+          "draft": {
+            "sha256": "e9525ea83df237a7fe2b7afd4858a568295d20fd56c8e03eedf879c488e92fe3",
+            "source": 842,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1446
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "75516c0c056837aac31e149fdeaa3f4f9ec729384c54caf8f5a6392ae525c739",
+            "source": 1113,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2679
+          },
+          "selector": 24,
+          "total": 2679,
+          "passed": true
+        },
+        {
+          "brief": 604,
+          "brief_sha256": "29550d0205add299eb66e23f700db39bcd6ce6204239f2059372fafdb95b1bda",
+          "draft": {
+            "sha256": "1d935224db2a8bf8b5e5e0cac2b90efe6d132dd47828bd5f0b6b7279d542e480",
+            "source": 812,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1416
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "0194db5530d35d5e4bc2d6d988e9b08f3bccfd0550b508e875af0da1e81a1f4d",
+            "source": 1019,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2555
+          },
+          "selector": 24,
+          "total": 2555,
+          "passed": true
+        },
+        {
+          "brief": 604,
+          "brief_sha256": "29550d0205add299eb66e23f700db39bcd6ce6204239f2059372fafdb95b1bda",
+          "draft": {
+            "sha256": "c3c2ffecc124209bcc4bf4ac8741769359f243af908443f81b80fc91adb6980b",
+            "source": 901,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1505
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "fda1be716c08e9e6fda8b5d2dbd9a1cb0248841e0395414a17d55e3e33a3a564",
+            "source": 1119,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2744
+          },
+          "selector": 24,
+          "total": 2744,
+          "passed": true
+        }
+      ],
+      "first": 3,
+      "ready": 3,
+      "passed": 3,
+      "total": 7978,
+      "per_success": 2659,
+      "with_selectors": 2683
+    },
+    "pro": {
+      "model": "GPT-6.3 Astra Ultra",
+      "trials": [
+        {
+          "brief": 604,
+          "brief_sha256": "29550d0205add299eb66e23f700db39bcd6ce6204239f2059372fafdb95b1bda",
+          "draft": {
+            "sha256": "5aad59545ab0a5b3b8a7e1de70a5a80e142ec99a10d815498f6315d450b6521e",
+            "source": 647,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1251
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "f746dcea39063af5ed690369a2fbbe30fe26ee831506ec98ca2b9df697b8a4c0",
+            "source": 768,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2139
+          },
+          "selector": 24,
+          "total": 2139,
+          "passed": true
+        },
+        {
+          "brief": 604,
+          "brief_sha256": "29550d0205add299eb66e23f700db39bcd6ce6204239f2059372fafdb95b1bda",
+          "draft": {
+            "sha256": "398425b0323f0172b54506b27b4ee53bfc2d0ca9b1394feb9778ddd08556a4ec",
+            "source": 669,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1273
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "7036a1006707f2296d6e05b4ba26b3b54fc9a2773cfd6d05a12cb21402046cbe",
+            "source": 799,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2192
+          },
+          "selector": 24,
+          "total": 2192,
+          "passed": true
+        },
+        {
+          "brief": 604,
+          "brief_sha256": "29550d0205add299eb66e23f700db39bcd6ce6204239f2059372fafdb95b1bda",
+          "draft": {
+            "sha256": "5f6ee7f6b6010a6a66264131e1aba9623c79765c4a9bc7a68f0fc6f6e657014d",
+            "source": 637,
+            "cases": 2439,
+            "correct": 2439,
+            "passed": true,
+            "failures": {},
+            "frames": 2439,
+            "exit": 0,
+            "cumulative": 1241
+          },
+          "change_prompt_sha256": "b62599b20764d762e8df6ed011880d6d5618120fbd711b533ec558876f8350c0",
+          "change": {
+            "sha256": "a5dcad1487c52da702da517168d32b1124d7d23fcda3936ef27798e67df17e3c",
+            "source": 767,
+            "cases": 2825,
+            "correct": 2825,
+            "passed": true,
+            "failures": {},
+            "frames": 2825,
+            "exit": 0,
+            "cumulative": 2128
+          },
+          "selector": 24,
+          "total": 2128,
+          "passed": true
+        }
+      ],
+      "first": 3,
+      "ready": 3,
+      "passed": 3,
+      "total": 6459,
+      "per_success": 2153,
+      "with_selectors": 2177
+    }
+  },
+  "paired": {
+    "GPT-5.6 Luna low": {
+      "attempts": 6,
+      "complete": 1,
+      "first_pass": 1,
+      "recorded": 13418,
+      "commands": 133,
+      "instructions": 1575,
+      "fixed_responses_without_lessons": 11710
+    },
+    "GPT-5.6 Luna xhigh": {
+      "attempts": 6,
+      "complete": 6,
+      "first_pass": 5,
+      "recorded": 16308,
+      "commands": 168,
+      "instructions": 1635,
+      "fixed_responses_without_lessons": 14505
+    },
+    "GPT-6.3 Astra Ultra": {
+      "attempts": 6,
+      "complete": 6,
+      "first_pass": 6,
+      "recorded": 13320,
+      "commands": 168,
+      "instructions": 1635,
+      "fixed_responses_without_lessons": 11517
+    }
+  }
+}

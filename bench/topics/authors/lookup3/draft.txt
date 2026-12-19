@@ -1,0 +1,61 @@
+main req = {
+  let ident = json.get(req,"id")
+  let raw_moves = json.get(req,"moves")
+  let expected = json.get(req,"expected")
+  let rev = json.get(req,"rev")
+  let a = json.get(req,"a")
+  let b = json.get(req,"b")
+  let last = json.get(req,"last")
+  case valid_id(ident) {
+    False -> error("id")
+    True -> case valid_moves(raw_moves) {
+      False -> error("moves")
+      True -> dispatch(ident,raw_moves,expected,rev,a,b,last)
+    }
+  }
+}
+error code:String = #{error:code}
+valid_id v = json.kind(v) == "string" && json.matches(json.text(v,""),"\\A[a-z][a-z0-9]{0,11}\\z")
+valid_moves v = case json.kind(v) == "array" && json.size(v) >= 1 && json.size(v) <= 8 {
+  False -> False
+  True -> valid_move_items(json.items(v))
+}
+valid_move_items xs = case xs {
+  [] -> True
+  [x, ..rest] -> valid_move(x) && valid_move_items(rest)
+}
+valid_move x = {
+  let source = json.get(x,"from")
+  let qty = json.get(x,"qty")
+  json.kind(x) == "object" && json.kind(source) == "string" && (json.text(source,"") == "a" || json.text(source,"") == "b") && json.kind(qty) == "integer" && json.integer(qty,-1) >= 1 && json.integer(qty,-1) <= 30
+}
+dispatch ident moves expected rev a b last = case json.kind(last) == "object" && ident == json.text(json.get(last,"id"),"") {
+  True -> case same_moves(moves,json.get(last,"moves")) {
+    False -> error("conflict")
+    True -> replay(last)
+  }
+  False -> case json.kind(expected) == "integer" && json.integer(expected,-1) == json.integer(rev,-1) {
+    False -> error("stale")
+    True -> apply_moves(moves,json.integer(rev,-1),json.integer(a,-1),json.integer(b,-1))
+  }
+}
+replay last = #{status:"replay",rev:json.integer(json.get(last,"rev"),-1),a:json.integer(json.get(last,"a"),-1),b:json.integer(json.get(last,"b"),-1)}
+same_moves xs ys = case xs {
+  [] -> case ys { [] -> True [_, .._] -> False }
+  [x, ..xr] -> case ys {
+    [] -> False
+    [y, ..yr] -> same_move(x,y) && same_moves(xr,yr)
+  }
+}
+same_move x y = json.text(json.get(x,"from"),"") == json.text(json.get(y,"from"),"") && json.integer(json.get(x,"qty"),-1) == json.integer(json.get(y,"qty"),-1)
+apply_moves xs rev a b = case xs {
+  [] -> #{status:"commit",rev:rev+1,a:a,b:b}
+  [x, ..rest] -> {
+    let source = json.text(json.get(x,"from"),"")
+    let qty = json.integer(json.get(x,"qty"),-1)
+    case source == "a" {
+      True -> case a < qty { True -> error("short") False -> case b+qty > 100 { True -> error("full") False -> apply_moves(rest,rev,a-qty,b+qty) } }
+      False -> case b < qty { True -> error("short") False -> case a+qty > 100 { True -> error("full") False -> apply_moves(rest,rev,a+qty,b-qty) } }
+    }
+  }
+}

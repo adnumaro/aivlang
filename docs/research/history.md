@@ -2,7 +2,7 @@
 
 We began by trying to prevent a web module from writing directly to a store. That exposed a second problem. A program can respect the architecture and report “published” without publishing anything. The distinction between **having permission to act and being able to prove the outcome** explains how the project evolved.
 
-This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.8. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
+This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.9. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
 
 ## 1. Checking architecture outside Gleam
 
@@ -99,3 +99,7 @@ The first durable trial left the application responsible for most storage and tr
 ## 0.2.0-dev.8 · Teach and measure a complete change
 
 Aiv introduced its own [equation declarations](equations.md) and a single-source profile. Explicit capabilities survived type inference. Early trials favored decision rows for a small console task. [Luna at low effort](luna.md) struggled to combine rows and pattern matching in a larger worker. A restricted card and typed feedback helped complete the change. The missing versus null distinction became a runtime operation after two incorrect deliveries. No cost advantage has been established.
+
+## 0.2.0-dev.9 · Select and verify examples
+
+The parser gained compact field reads, typed object literals and String interpolation. We retained Boolean decision rows, exhaustive patterns and recursion. We then changed [teach](topics.md) to return selected examples or checked operation cards and replayed the same requirements at different reasoning settings. The smallest prompt confused the author. Subsequent trials preserved the unsuccessful drafts and isolated selector costs. Luna at xhigh effort completed all six paired warehouse deliveries with one repair. Luna at low effort completed one. Astra at Ultra completed all six without repair.

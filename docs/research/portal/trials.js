@@ -55,6 +55,55 @@
   }
   lunaMetric.addEventListener('change',showLuna);
   showLuna();
+{
+    const {selectors,delivery} = data['topics/results'];
+    const buttons = new Map(), selected = new Set();
+    function showLesson() {
+      const flags = [...selected];
+      for (const [name, button] of buttons) button.setAttribute('aria-pressed', String(selected.has(name)));
+      get('topic-command').textContent = flags.length ? 'aivk teach ' + flags.join(' ') : 'Select a topic';
+      const conflict = selected.has('--branch') && (selected.has('--conditions=guard') || selected.has('--loops=tail'));
+      if (conflict) {
+        get('topic-output').textContent = '--branch selects case only. Omit it for Boolean guards or a guarded tail call.';
+        get('topic-count').textContent = 'Incompatible selection';
+        return;
+      }
+      get('topic-output').textContent = flags.map(k => selectors.samples[k].text).join('');
+      const total = flags.reduce((n,k) => n + selectors.samples[k].tokens,0);
+      get('topic-count').textContent = total + ' tokens · sum of fragments · o200k_base';
+    }
+    for (const name of Object.keys(selectors.samples)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      button.addEventListener('click', () => {
+        if (selected.has(name)) selected.delete(name);
+        else selected.add(name);
+        showLesson();
+      });
+      buttons.set(name,button);
+      get('topic-flags').append(button);
+    }
+    function demoLesson() {
+      selected.clear();
+      for (const key of ['--conditions=guard','--conditions=case','--loops=tail']) selected.add(key);
+      showLesson();
+    }
+    get('topic-clear').addEventListener('click', () => { selected.clear(); showLesson(); });
+    get('topic-demo').addEventListener('click',demoLesson);
+    demoLesson();
+    const metric = get('topic-mode');
+    function showTransfer() {
+      const names = {compact:'Low · fragments',batch:'Low · batch',typed:'Low · fields',deep:'Xhigh · fields',astra:'Astra · fields',lookup:'Low · explicit',clear:'Xhigh · explicit',pro:'Astra · explicit'};
+      const values = Object.fromEntries(Object.keys(names).map(k => [k,delivery[k][metric.value]]));
+      const cost = metric.value === 'total';
+      bars(get('topic-plot'), cost ? 'Recorded tokens in three sessions' : 'Passing sessions',
+           cost ? 'o200k_base' : 'All observations required',values,names,'astra',
+           n => cost ? n.toLocaleString('en-US') : n + ' / 3');
+    }
+    metric.addEventListener('change',showTransfer);
+    showTransfer();
+  }
   const cost = get('infra-cost');
   function sourceCost() {
     const key = cost.value, answers = data['rooms/results'];

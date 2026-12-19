@@ -1,6 +1,13 @@
 // Opaque at the application boundary. Unknown fields read back as null.
 pub type Value
 
+@external(erlang, "aiv_json", "integer")
+pub fn integer(value: Value, fallback: Int) -> Int
+
+// The checker requires a concrete String, Int, Bool or JSON value.
+@external(erlang, "aiv_json", "value")
+pub fn value(input: a) -> Value
+
 @external(erlang, "aiv_json", "get")
 pub fn get(value: Value, key: String) -> Value
 

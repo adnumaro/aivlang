@@ -1,0 +1,131 @@
+valid_move x = {
+  let from = x@from("")
+  let qty = x@qty(-1)
+  case from == "a" || from == "b" {
+    False -> False
+    True -> qty >= 1 && qty <= 30
+  }
+}
+
+valid_move_items xs = case xs {
+  [] -> True
+  [x, ..rest] -> case valid_move(x) {
+    False -> False
+    True -> valid_move_items(rest)
+  }
+}
+
+valid_move_array v = case json.kind(v) == "array" {
+  False -> False
+  True -> case json.size(v) >= 1 && json.size(v) <= 8 {
+    False -> False
+    True -> valid_move_items(json.items(v))
+  }
+}
+
+valid_reserve r = case json.has(r,"reserve") {
+  False -> True
+  True -> {
+    let reserve = r@reserve(-1)
+    reserve >= 0 && reserve <= 20
+  }
+}
+
+effective_reserve r = case json.has(r,"reserve") {
+  False -> 0
+  True -> r@reserve(-1)
+}
+
+moves_equal xs ys = case xs {
+  [] -> case ys {
+    [] -> True
+    [_, .._] -> False
+  }
+  [x, ..rest] -> case ys {
+    [] -> False
+    [y, ..rest_y] -> {
+      let same = x@from("") == y@from("") && x@qty(-1) == y@qty(-1)
+      case same {
+        False -> False
+        True -> moves_equal(rest,rest_y)
+      }
+    }
+  }
+}
+
+apply_moves xs a:Int b:Int reserve:Int = case xs {
+  [] -> #{ok:True,a:a,b:b}
+  [x, ..rest] -> {
+    let from = x@from("")
+    let qty = x@qty(-1)
+    case from == "a" {
+      True -> case a < qty {
+        True -> #{error:"short"}
+        False -> case b + qty > 100 {
+          True -> #{error:"full"}
+          False -> case a - qty < reserve {
+            True -> #{error:"reserve_low"}
+            False -> apply_moves(rest,a-qty,b+qty,reserve)
+          }
+        }
+      }
+      False -> case b < qty {
+        True -> #{error:"short"}
+        False -> case a + qty > 100 {
+          True -> #{error:"full"}
+          False -> case b - qty < reserve {
+            True -> #{error:"reserve_low"}
+            False -> apply_moves(rest,a+qty,b-qty,reserve)
+          }
+        }
+      }
+    }
+  }
+}
+
+main r = {
+  let id = r@id("")
+  let moves_value = r@moves
+  case json.matches(id,"\\A[a-z][a-z0-9]{0,11}\\z") {
+    False -> #{error:"id"}
+    True -> case valid_move_array(moves_value) {
+      False -> #{error:"moves"}
+      True -> case valid_reserve(r) {
+        False -> #{error:"reserve"}
+        True -> {
+          let moves = json.items(moves_value)
+          let reserve = effective_reserve(r)
+          let last = r@last
+          let last_id = last@id("")
+          case id == last_id {
+            True -> {
+              let old_moves = json.items(last@moves)
+              let old_reserve = effective_reserve(last)
+              case moves_equal(moves,old_moves) {
+                False -> #{error:"conflict"}
+                True -> case reserve == old_reserve {
+                  False -> #{error:"conflict"}
+                  True -> #{status:"replay",rev:last@rev(-1),a:last@a(-1),b:last@b(-1)}
+                }
+              }
+            }
+            False -> {
+              let rev = r@rev(-1)
+              let expected = r@expected(-1)
+              case expected == rev {
+                False -> #{error:"stale"}
+                True -> {
+                  let applied = apply_moves(moves,r@a(-1),r@b(-1),reserve)
+                  case applied@ok(False) {
+                    True -> #{status:"commit",rev:rev+1,a:applied@a(-1),b:applied@b(-1)}
+                    False -> applied
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

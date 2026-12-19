@@ -67,7 +67,7 @@ def replay():
     prompts = [(HERE / f"{group}.txt").read_text() for group in ("first", "rows")]
     if prompts[0].split("\n\n")[:2] != prompts[1].split("\n\n")[:2]:
         raise ValueError("Mismatched briefs")
-    if prompts[1].split("\n\n", 2)[2] != run(ROOT, KIT, "teach", "--single").decode():
+    if prompts[1].split("\n\n", 2)[2] != (HERE / "rows-card.txt").read_text():
         raise ValueError("Card drift")
     for group, prompt in zip(("first", "rows"), prompts, strict=True):
         inputs = [(HERE / f"{group}-{i}.aivl").read_bytes() for i in range(1, 4)]

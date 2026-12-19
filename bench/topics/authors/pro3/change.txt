@@ -1,0 +1,87 @@
+main req = case json.matches(text(req,"id"),"\\A[a-z][a-z0-9]{0,11}\\z") {
+  True -> check_moves(req,json.get(req,"moves"))
+  False -> error("id")
+}
+
+error s:String = #{error:s}
+text v k = json.text(json.get(v,k),"")
+number v k = json.integer(json.get(v,k),-1)
+
+check_moves req raw = case json.kind(raw) == "array" && json.size(raw) >= 1 && json.size(raw) <= 8 {
+  True -> validate(req,json.items(raw))
+  False -> error("moves")
+}
+
+validate req xs = case xs {
+  [] -> check_reserve(req,effective_reserve(req))
+  [x, ..rest] -> {
+    let source = text(x,"from")
+    let qty = number(x,"qty")
+    case json.kind(x) == "object" && (source == "a" || source == "b") && qty >= 1 && qty <= 30 {
+      True -> validate(req,rest)
+      False -> error("moves")
+    }
+  }
+}
+
+effective_reserve obj = case json.has(obj,"reserve") {
+  True -> number(obj,"reserve")
+  False -> 0
+}
+
+check_reserve req reserve:Int = case reserve >= 0 && reserve <= 20 {
+  True -> check_last(req,json.get(req,"last"),reserve)
+  False -> error("reserve")
+}
+
+check_last req prev reserve:Int = {
+  let moves = json.items(json.get(req,"moves"))
+  case text(req,"id") == text(prev,"id") {
+    True -> case reserve == effective_reserve(prev) {
+      True -> compare_moves(prev,moves,json.items(json.get(prev,"moves")))
+      False -> error("conflict")
+    }
+    False -> check_expected(req,moves,number(req,"rev"),reserve)
+  }
+}
+
+compare_moves prev xs ys = case xs {
+  [] -> case ys {
+    [] -> #{status:"replay",rev:number(prev,"rev"),a:number(prev,"a"),b:number(prev,"b")}
+    [y, ..tail] -> error("conflict")
+  }
+  [x, ..rest] -> case ys {
+    [] -> error("conflict")
+    [y, ..tail] -> case text(x,"from") == text(y,"from") && number(x,"qty") == number(y,"qty") {
+      True -> compare_moves(prev,rest,tail)
+      False -> error("conflict")
+    }
+  }
+}
+
+check_expected req moves rev:Int reserve:Int = case number(req,"expected") == rev {
+  True -> apply_moves(moves,rev,number(req,"a"),number(req,"b"),reserve)
+  False -> error("stale")
+}
+
+apply_moves xs rev:Int a:Int b:Int reserve:Int = case xs {
+  [] -> #{status:"commit",rev:rev+1,a:a,b:b}
+  [x, ..rest] -> {
+    let qty = number(x,"qty")
+    case text(x,"from") == "a" {
+      True -> check_balances(rest,rev,a-qty,b+qty,reserve,a-qty)
+      False -> check_balances(rest,rev,a+qty,b-qty,reserve,b-qty)
+    }
+  }
+}
+
+check_balances xs rev:Int a:Int b:Int reserve:Int source:Int = case source < 0 {
+  True -> error("short")
+  False -> case a > 100 || b > 100 {
+    True -> error("full")
+    False -> case source < reserve {
+      True -> error("reserve_low")
+      False -> apply_moves(xs,rev,a,b,reserve)
+    }
+  }
+}

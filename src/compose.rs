@@ -60,7 +60,7 @@ pub fn ticket(
 ) -> Result<(), Diagnostic> {
     let (config, base) = snapshot(root, is_gleam, sources)?;
     let original = operation::check(&config, is_gleam, sources)?;
-    let card = teach::checked_card(&original, operation, &config, is_gleam, sources)?;
+    let card = teach::checked_card(&original, operation, &config, is_gleam, false, sources)?;
     println!(
         "{}",
         json!({"operation":operation,"base":base,"version":VERSION,"markdown":card})

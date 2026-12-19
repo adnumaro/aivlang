@@ -53,9 +53,13 @@ def base_for(version):
 
 def issue(operation):
     ticket = json.loads(command("ticket", operation))
-    stem = operation.split(".")[1]
-    packet = (HERE / f"{stem}.md").read_text() + "\n" + ticket["markdown"]
+    require(ticket["operation"] == operation, "Wrong ticket operation")
+    require(ticket["markdown"] == command("teach", operation), "Ticket and default lesson differ")
     require(ticket["base"] == base_for(ticket["version"]), "Changed ticket inputs")
+    # Retain today's ticket for compose. Charge the full card the author saw.
+    stem = operation.split(".")[1]
+    reference = command("teach", "--reference", operation)
+    packet = (HERE / f"{stem}.md").read_text() + "\n" + reference
     packet = packet.replace(" · Kit " + ticket["version"] + " · ", " · Kit 0.2.0-dev.5 · ")
     packet = packet.replace("# Aiv " + ticket["version"] + " · ", "# Aiv 0.2.0-dev.5 · ")
     require(packet == (HERE / stem / "request.md").read_text(), "Lesson changed")

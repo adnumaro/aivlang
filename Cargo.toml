@@ -30,7 +30,7 @@ debug = 0
 strip = true
 
 [workspace.package]
-version = "0.2.0-dev.8"
+version = "0.2.0-dev.9"
 
 [workspace]
 default-members = ["."]

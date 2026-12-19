@@ -247,10 +247,34 @@ fn guidance_uses_the_imported_transaction_alias() {
         "import aiv/tx as vote\npub pure main(v: j.Value, s: j.Value) -> vote.Decision { vote.Commit }",
     );
     let card = Command::new(KIT)
-        .args(["teach", "main.main"])
+        .args(["teach", "--reference", "main.main"])
         .arg(dir.path())
         .output()
         .unwrap();
     let text = String::from_utf8(card.stdout).unwrap();
     assert!(text.contains("vote.Commit or vote.Reject(reason)") && text.contains("j.kind(v)"));
+    let compact = Command::new(KIT)
+        .args(["teach", "main.main"])
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    assert!(compact.status.success());
+    let text = String::from_utf8(compact.stdout).unwrap();
+    assert!(text.contains("vote.Commit | vote.Reject(String)"));
+    assert!(!text.contains("j.kind"));
+}
+
+#[test]
+fn scoped_transaction_names_unqualified_constructors_with_discarded_module_alias() {
+    let dir = project(
+        "import aiv/tx.{type Decision, Commit as Yes, Reject as No} as _\npub pure main(v: j.Value, s: j.Value) -> Decision { Yes }",
+    );
+    let compact = Command::new(KIT)
+        .args(["teach", "main.main"])
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    assert!(compact.status.success(), "{compact:?}");
+    let text = String::from_utf8(compact.stdout).unwrap();
+    assert!(text.contains("Yes | No(String)"), "{text}");
 }

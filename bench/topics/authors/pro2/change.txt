@@ -1,0 +1,91 @@
+main req = case json.matches(text(req,"id"),"\\A[a-z][a-z0-9]{0,11}\\z") {
+  True -> check_moves(req,json.get(req,"moves"))
+  False -> error("id")
+}
+
+text v k = json.text(json.get(v,k),"")
+number v k = json.integer(json.get(v,k),-1)
+error s:String = #{error:s}
+
+check_moves req raw = case json.kind(raw) == "array" && json.size(raw) >= 1 && json.size(raw) <= 8 {
+  True -> validate(req,json.items(raw))
+  False -> error("moves")
+}
+
+validate req xs = case xs {
+  [] -> check_reserve(req,effective_reserve(req))
+  [x, ..rest] -> case valid_move(x) {
+    True -> validate(req,rest)
+    False -> error("moves")
+  }
+}
+
+valid_move x = case json.kind(x) == "object" {
+  True -> {
+    let source = text(x,"from")
+    let qty = number(x,"qty")
+    (source == "a" || source == "b") && qty >= 1 && qty <= 30
+  }
+  False -> False
+}
+
+effective_reserve v = case json.has(v,"reserve") {
+  True -> number(v,"reserve")
+  False -> 0
+}
+
+check_reserve req reserve:Int = case reserve >= 0 && reserve <= 20 {
+  True -> check_last(req,json.get(req,"last"),reserve)
+  False -> error("reserve")
+}
+
+check_last req last reserve:Int = case json.kind(last) == "object" && text(req,"id") == text(last,"id") {
+  True -> case reserve == effective_reserve(last) {
+    True -> compare_moves(last,json.items(json.get(req,"moves")),json.items(json.get(last,"moves")))
+    False -> error("conflict")
+  }
+  False -> check_expected(req,number(req,"rev"),reserve)
+}
+
+compare_moves last xs ys = case xs {
+  [] -> case ys {
+    [] -> #{status:"replay",rev:number(last,"rev"),a:number(last,"a"),b:number(last,"b")}
+    [y, ..tail] -> error("conflict")
+  }
+  [x, ..rest] -> compare_head(last,x,rest,ys)
+}
+
+compare_head last x rest ys = case ys {
+  [] -> error("conflict")
+  [y, ..tail] -> case text(x,"from") == text(y,"from") && number(x,"qty") == number(y,"qty") {
+    True -> compare_moves(last,rest,tail)
+    False -> error("conflict")
+  }
+}
+
+check_expected req rev:Int reserve:Int = case number(req,"expected") == rev {
+  True -> transfer(json.items(json.get(req,"moves")),rev,number(req,"a"),number(req,"b"),reserve)
+  False -> error("stale")
+}
+
+transfer xs rev:Int a:Int b:Int reserve:Int = case xs {
+  [] -> #{status:"commit",rev:rev+1,a:a,b:b}
+  [x, ..rest] -> {
+    let qty = number(x,"qty")
+    case text(x,"from") == "a" {
+      True -> check_balances(rest,rev,a-qty,b+qty,reserve,a-qty)
+      False -> check_balances(rest,rev,a+qty,b-qty,reserve,b-qty)
+    }
+  }
+}
+
+check_balances rest rev:Int a:Int b:Int reserve:Int source:Int = case source < 0 {
+  True -> error("short")
+  False -> case a > 100 || b > 100 {
+    True -> error("full")
+    False -> case source < reserve {
+      True -> error("reserve_low")
+      False -> transfer(rest,rev,a,b,reserve)
+    }
+  }
+}

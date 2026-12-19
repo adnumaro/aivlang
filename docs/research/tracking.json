@@ -1,23 +1,23 @@
 {
-  "version": "0.2.0-dev.8",
+  "version": "0.2.0-dev.9",
   "review_date": "2026-12-19",
   "goal": "Test whether checked contracts help AI deliver correct software from product requirements.",
-  "delivered": "Edition 3 equations, private variants, checked decision rows, inferred signatures, intent properties, a fixed console profile, JSON presence checks and compiler-taught examples.",
-  "in_progress": "Low-effort author tests. The third Aiv lesson completed three changes after three base repairs. Recorded text per completed delivery was higher than in Go or Python.",
+  "delivered": "Edition 3 equations, guard rows, pattern matching, checked JSON field reads and objects, string interpolation, scoped operation cards and ordered lesson selectors.",
+  "in_progress": "On one two-stage warehouse task, Luna low completed 1/6, Luna xhigh 6/6 with one repair and Astra Ultra 6/6 without repairs. Text cost includes selector commands. Provider cost is unknown.",
   "next": "Test compiler-selected edits on a second protected task. Freeze the evaluator, prompts, versions and repair budget. Count tool traffic and real billing.",
   "exit_test": "Adopt a new construct only for repeatable gains in correct deliveries within budget or a required guarantee. Charge for classification, policy, repairs, tools, billing and maintenance.",
   "limits": [
-    "Three contexts per condition, sequential tuning and one public worker task. No billing data. The final hint refinement has integration tests only.",
+    "Three sessions per condition on public requirements. Several console outputs are identical. Prompt tuning was sequential. No provider billing.",
     "A pure vote cannot redirect an intent. It can still approve the wrong intent. The issuer, adapter and caller authorization are trusted.",
     "Process interruption tests cover one SQLite database. The in-memory store stays volatile. Device loss, failover and external effects are outside the guarantee."
   ],
-  "open_question": "Can an unfamiliar low-effort author change one operation safely at lower total cost than rewriting a worker?",
+  "open_question": "Can scoped edits reproduce the observed delivery rate on an unseen task at lower total cost than whole-program replacement?",
   "reading_order": [
+    "topics",
     "equations",
     "luna",
     "infra",
     "status",
-    "language",
     "roadmap"
   ]
 }

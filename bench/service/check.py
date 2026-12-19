@@ -35,7 +35,7 @@ def run(answer):
     body = (HERE / (answer + ".txt")).read_bytes()
     card = (HERE / "concise.txt").read_bytes()
     version = subprocess.check_output([KIT, "--version"], text=True).split()[1]
-    live = subprocess.check_output([KIT, "teach", "main.main", EXAMPLE], text=True)
+    live = subprocess.check_output([KIT, "teach", "--reference", "main.main", EXAMPLE], text=True)
     if card != dev6_card(live, version, "main.main").encode():
         raise ValueError("Check the exact compiler guidance before replay")
     # The earlier rendering repeated fully qualified identifiers and aliases.

@@ -1,0 +1,20 @@
+Aiv syntax examples only. Start snake_case functions in column 1. Indent continuations. No comments or imports.
+main r = total(json.items(r@rows),0)
+total xs n:Int = case xs {
+  [] -> #{total:n}
+  [x, ..rest] -> {
+    let v = x@value(-1)
+    case v < 0 {
+      True -> #{error:"invalid"}
+      False -> total(rest,n+v)
+    }
+  }
+}
+Use exhaustive case only. No commas between arms. One expression per arm. Group let lines and their result in braces. Move complex arms to helpers.
+r@key is json.Value, missing becomes null. Only r@key(-1) Int, r@key("") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults.
+json.items(r@items) converts json.Value to List(json.Value). Pattern match lists. json.size and json.kind need raw JSON.
+json.kind(v) == "array"
+json.size(r@items)
+json.matches(s,"\\A[a-z]+\\z")
+x != 0 && (x < 2 || x >= 5)
+result n:Int s:String = #{ok:True,count:n,label:s}

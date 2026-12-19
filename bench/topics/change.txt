@@ -1,0 +1,1 @@
+json.has(r,"id") is True even for null.

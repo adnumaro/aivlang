@@ -1,6 +1,6 @@
 # Aiv for an unfamiliar model
 
-**Aiv 0.2.0-dev.8** makes edition 3 the default for new projects. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
+**Aiv 0.2.0-dev.9** keeps edition 3 as the default. See [selected lessons](topics.md) for executable examples and the model settings tested with each recipe. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
 
 ## One complete console program
 
@@ -21,6 +21,29 @@ The last command prints `Hello, Aiv!`. The [single profile](../../src/single.rs)
 [The original example](../../examples/hello/src/main.aivl) was 47 source tokens with o200k_base. A [prefix-call sketch](../../bench/equations/sketch.txt) was 33 and has no compiler implementation. The executable above takes 25, including the final newline. This saves 22 tokens or 46.8%. An explicit `name:String` costs one additional token. Rewriting the two calls as `console.println greeting "Aiv"` saves only one token in this example. Parentheses distinguish nested calls from multiple arguments. We removed repeat declarations first.
 
 A project still pays for its policy. The minimal hello manifest costs another 33 tokens. The [example with optional intent](../../examples/equations/aiv.toml) deliberately includes more. In three project-mode tasks, source fell from 207 to 165 tokens versus compact edition 2 Aiv. With manifests the total fell from 288 to 246. See the [complete accounting](lab/equation-cost.md) and [raw evidence](../../bench/equations/results.json). Both editions passed 1,583 observations each. These are counts of text, without a model session.
+
+## Compact strings and data
+
+```aiv
+main!Print = console.println(greeting("Aiv"))
+greeting name = f"Hello, $name!"
+```
+
+This [version](../../bench/topics/hello-compact.aivl) runs in `single` and uses 23 tokens in both measured encodings. Each placeholder must name a String variable. Write `$$` for one literal dollar. Embedded calls, placeholders containing arbitrary code and implicit numeric formatting are unavailable. A missing name fails resolution. Invalid interpolation produces P004.
+
+A JSON worker requires an approved `aiv/json` import. The following worker copies the id and reads a strict integer with fallback.
+
+```aiv
+main r = #{id:r@id,n:r@n(0)}
+```
+
+With input `{"id":"a","n":"7"}` the reply is `{"id":"a","n":0}`. An actual integer 7 stays 7. The [explicit worker](../../bench/topics/fields-explicit.aivl) uses 33 o200k_base tokens. This [equivalent](../../bench/topics/fields-compact.aivl) uses 14. Both passed 25 inputs, including null, arrays, Booleans and decimals. A shorter source can still cost more after repairs.
+
+- `r@name` returns an opaque `json.Value`. An absent key reads as null. `json.has(r,"name")` distinguishes absence. Chain up to 16 adjacent names on a local variable, as in `r@user@id`. For dynamic keys use `json.get(r,k)`.
+- Only a final literal default can unwrap a path. `r@n(-1)` lowers to the strict `json.integer` reader. `r@name("")` and `r@active(False)` read a String or Bool. A wrong type selects the default. The separate `json.int` still accepts decimal strings. A fallback can hide a validation error. Choose a sentinel outside the accepted range, or test presence and kind.
+- For an array, check `json.kind(r@items)` and `json.size(r@items)` on raw JSON, then use `json.items(r@items)` to obtain a List. `r@items([])` and `r@item(null)` fail with P004. Match the list with `case`. Object literals construct values and cannot serve as case patterns.
+- `#{ok:True,n:2}` has unique static keys and fields of type Int, String, Bool or JSON. Quote keys containing punctuation. Wrap lists of JSON values with `json.array`. Untyped `f x = #{x:x}` fails T003. Use `f x:Int = #{x:x}` for an integer. The checker applies the same restriction to explicit `json.value` calls. Object nesting is limited to 16 levels.
+- The [string](../../tests/string_syntax.rs), [field](../../tests/field_syntax.rs) and [object](../../tests/object_syntax.rs) tests include error positions, missing permissions, rejected forms and execution on BEAM. A syntactic shortcut supplies no new grant.
 
 ## A decision is a list of rules
 
@@ -76,6 +99,12 @@ via = "aiv/console.println"
 A missing operation, stale parameter, absent required call, empty record or invalid description fails with D001. Goal and parameter descriptions have a 240-character single-line limit. The `declared` section holds user claims. The `inferred` section holds checked facts. No user prose enters the automatic operation card. A direct call can sit behind a condition. Its presence does not prove execution. A function can return the wrong String and type-check.
 
 [Scoped edits](../../src/operation.rs) bind the inferred types of public operations and private helpers before accepting a new body. `fill` and `compose` check replacements without rewriting the project. Changing an inferred signature fails with C008. Raw source changes outside those commands can still change inferred types.
+
+## Reading a working application
+
+A follow-up private migration applied compact forms across all six rule modules of the service below. Source fell from 9,295 to 8,228 o200k_base tokens (11.5%). The complete application fell from 39,842 to 38,775 (2.7%). The same compiler reported unchanged parameter types, results, effects, visibility and intent for 91 operations, including three constants previously converted to helpers. Application call edges changed when static fields replaced helper calls. All 779 HTTP responses matched the reference, 43 tests passed and the host recovered before and after commit. This does not resolve earlier deviations in strict write validation.
+
+We considered implicit object keys for fields whose local name matches the key. A textual simulation saved another 52 tokens across the six modules. The result would couple a wire key to a variable rename. Removing blank lines saved three tokens. Keep explicit keys and function separators. These two counts are exploratory, and the implicit-key form is not implemented.
 
 ## Migration beyond a greeting
 

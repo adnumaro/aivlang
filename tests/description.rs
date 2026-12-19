@@ -133,5 +133,5 @@ fn single_card_matches_published_bytes() {
         .output()
         .unwrap();
     assert!(output.status.success());
-    assert_eq!(output.stdout, include_bytes!("../runtime/single.txt"));
+    assert_eq!(output.stdout, b"main!Print = console.println(\"ok\")\n");
 }

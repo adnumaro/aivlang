@@ -43,7 +43,8 @@ groups = [
     ]),
     ("Language", [
         ("status", "Current capabilities", "Aiv {version}"),
-        ("equations", "Equations and properties", "Edition 3 · dev.8"),
+        ("topics", "Compose a lesson", "Kit · dev.9"),
+        ("equations", "Equations and properties", "Edition 3 · dev.9"),
         ("language", "Architecture and syntax", "Current and proposed"),
         ("errors", "Errors and edge cases", "Proposed design"),
         ("observability", "Observability", "Proposed design"),
@@ -234,7 +235,7 @@ def compile_pages(ed):
             first.insert_after(html(read('benchmarks.html')))
         if key == 'delivery':
             first.insert_after(html(read('delivery.html')))
-        if key in ('teaching','native','service','infra','luna'):
+        if key in ('teaching','native','service','infra','luna','topics'):
             first.insert_after(html(read(key+'.html')))
         if key == 'evaluation':
             heads[0].find_next_sibling("div", class_="table").insert_after(html(read("pilot.html")))
@@ -280,7 +281,7 @@ def render(ed):
                                                'runs/dev6/speed','runs/dev6/indexed','runs/dev6/results',
                                                'runs/dev7/paired','runs/dev7/recovery','runs/dev7/native',
                                                'runs/dev7/speed','runs/dev7/indexed','runs/dev7/results',
-                                               'rooms/results','rooms/boundary','luna/results')}),
+                                               'rooms/results','rooms/boundary','luna/results','topics/results')}),
         'lab': inline_json(data_for_page()), 'summary': inline_json(ed.info(pages), 2)
     }
     # Only expand the outer template. Embedded source files keep literal placeholders.

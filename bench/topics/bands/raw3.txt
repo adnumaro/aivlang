@@ -1,0 +1,20 @@
+band(prefix, used, limit) =
+  used < 0 || limit < 0 -> "invalid"
+  used > limit -> f"$prefix:over"
+  used == limit -> f"$prefix:full"
+  _ -> f"$prefix:open"
+
+main =
+  console.println(band("m", 3, 5))
+
+main!Print = console.println("ok")
+
+add x y = x + y
+
+abs n =
+  n < 0 -> 0 - n
+  _ -> n
+
+x != 0 && (x < 2 || x >= 5)
+
+greet name = f"Hello, $name!"

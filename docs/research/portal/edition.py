@@ -72,7 +72,7 @@ def assets():
     yield PROJECT / "AGENTS.md"
     yield PROJECT / ".gitignore"
     yield PROJECT / "README.md"
-    yield from safe_files(BENCH, {".py", ".md", ".txt", ".json", ".go", ".rs", ".cpp",
+    yield from safe_files(BENCH, {".args", ".py", ".md", ".txt", ".json", ".go", ".rs", ".cpp",
                                  ".ex", ".gleam", ".aivl", ".escript", ".toml", ".erl", ".csv", ".jsonl"})
     yield from safe_files(PROJECT / "docs", {".md", ".py", ".js", ".css", ".toml", ".escript", ".csv", ".json", ".png"})
     yield from safe_files(ROOT / "lab/pilot", {".aivl", ".gleam"})

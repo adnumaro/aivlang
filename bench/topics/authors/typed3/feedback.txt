@@ -1,0 +1,1 @@
+{"code":"P004","column":24,"file":"src/main.aivl","line":3,"message":"Use one literal Int, String or Bool fallback.","ok":false}

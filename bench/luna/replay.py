@@ -96,16 +96,14 @@ def read(name):
 def trial(path):
     lang = path.name[:-1]
     card = {"aiv": "first.txt", "python": "python.txt", "go": "go.txt",
-            "guided": "../../runtime/worker.txt"}.get(lang)
-    if lang == "current":
-        card = "current.txt"
+            "guided": "guided.txt", "current": "current.txt"}.get(lang)
     if not card:
         raise ValueError(f"Unknown arm {lang}")
     brief = read("spec.txt") + "\n" + read(card)
-    if lang == "current":
-        card_from_kit = run(ROOT, [KIT, "teach", "--worker"]).stdout.decode()
-        if not card_from_kit.startswith(read(card)):
-            raise ValueError("Worker lesson drift")
+    # Both prompts are archived. The current arm added a presence note to
+    # the guided arm. The recorded brief digests pin the complete texts.
+    if lang == "current" and not read(card).startswith(read("guided.txt")):
+        raise ValueError("Worker lesson drift")
 
     result = {"brief": len(ENC.encode(brief)), "brief_sha256": digest(brief.encode())}
     total = result["brief"]

@@ -1,0 +1,124 @@
+main r = {
+  let id = r@id("")
+  let moves_value = r@moves
+  let last = r@last
+  let rev = r@rev(-1)
+  let a = r@a(-1)
+  let b = r@b(-1)
+  case json.matches(id,"\\A[a-z][a-z0-9]{0,11}\\z") {
+    False -> #{error:"id"}
+    True -> case json.kind(moves_value) == "array" && json.size(moves_value) >= 1 && json.size(moves_value) <= 8 {
+      False -> #{error:"moves"}
+      True -> {
+        let moves = json.items(moves_value)
+        case valid_moves(moves) {
+          False -> #{error:"moves"}
+          True -> {
+            let reserve = request_reserve(r)
+            case reserve < 0 {
+              True -> #{error:"reserve"}
+              False -> {
+                let last_id = last@id("")
+                let last_reserve = stored_reserve(last)
+                case id == last_id {
+                  True -> case same_moves(moves,json.items(last@moves)) {
+                    False -> #{error:"conflict"}
+                    True -> case reserve == last_reserve {
+                      False -> #{error:"conflict"}
+                      True -> #{status:"replay",rev:last@rev(-1),a:last@a(-1),b:last@b(-1)}
+                    }
+                  }
+                  False -> {
+                    let expected = r@expected(-1)
+                    case expected == rev {
+                      False -> #{error:"stale"}
+                      True -> apply_moves(moves,a,b,rev,reserve)
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+request_reserve r = case json.has(r,"reserve") {
+  False -> 0
+  True -> {
+    let reserve = r@reserve(-1)
+    case reserve >= 0 && reserve <= 20 {
+      False -> -1
+      True -> reserve
+    }
+  }
+}
+
+stored_reserve last = case json.has(last,"reserve") {
+  False -> 0
+  True -> last@reserve(0)
+}
+
+valid_moves xs = case xs {
+  [] -> True
+  [x,..rest] -> {
+    let from = x@from("")
+    let qty = x@qty(-1)
+    case (from == "a" || from == "b") && qty >= 1 && qty <= 30 {
+      False -> False
+      True -> valid_moves(rest)
+    }
+  }
+}
+
+same_moves xs ys = case xs {
+  [] -> case ys {
+    [] -> True
+    [y,..rest] -> False
+  }
+  [x,..rest] -> case ys {
+    [] -> False
+    [y,..rest_y] -> {
+      let x_from = x@from("")
+      let x_qty = x@qty(-1)
+      let y_from = y@from("")
+      let y_qty = y@qty(-1)
+      case x_from == y_from && x_qty == y_qty {
+        False -> False
+        True -> same_moves(rest,rest_y)
+      }
+    }
+  }
+}
+
+apply_moves xs a b rev reserve = case xs {
+  [] -> #{status:"commit",rev:rev+1,a:a,b:b}
+  [x,..rest] -> {
+    let from = x@from("")
+    let qty = x@qty(-1)
+    case from == "a" {
+      True -> case qty > a {
+        True -> #{error:"short"}
+        False -> case b + qty > 100 {
+          True -> #{error:"full"}
+          False -> case a - qty < reserve {
+            True -> #{error:"reserve_low"}
+            False -> apply_moves(rest,a-qty,b+qty,rev,reserve)
+          }
+        }
+      }
+      False -> case qty > b {
+        True -> #{error:"short"}
+        False -> case a + qty > 100 {
+          True -> #{error:"full"}
+          False -> case b - qty < reserve {
+            True -> #{error:"reserve_low"}
+            False -> apply_moves(rest,a+qty,b-qty,rev,reserve)
+          }
+        }
+      }
+    }
+  }
+}

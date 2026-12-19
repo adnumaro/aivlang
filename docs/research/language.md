@@ -4,9 +4,11 @@ Aiv checks two questions separately. What effects can a function cause, includin
 
 ## Edition 3
 
-Read [equations and properties](equations.md) for the current grammar, examples, limitations and diagnostics. A new project uses edition 3. Aiv determines visibility from the policy. A qualified reference can select one approved import. The existing expression checker still supplies much of the type and pattern system. The function forms in earlier chapters describe ordinary modules. Use one declaration style per module.
+Read [equations and properties](equations.md) for the grammar and [lesson selection](topics.md) for task-specific examples. A new project uses edition 3. Aiv determines visibility from the policy. A qualified reference can select one approved import. The existing expression checker still supplies much of the type and pattern system. The function forms in earlier chapters describe ordinary modules. Use one declaration style per module.
 
 ```sh
+./bin/aivk teach --function --loops --conditions
+./bin/aivk teach --conditions=guard,case --loops=tail
 ./bin/aivk teach --single
 ./bin/aivk teach --worker
 ./bin/aivk single < examples/equations/src/main.aivl
@@ -347,7 +349,7 @@ The [front end](../../src/syntax.rs) preserves source positions, [project valida
 
 ## Proposed operation syntax
 
-The remaining sketches are proposals beyond 0.2.0-dev.8. A local host now recovers committed requests. Project identity, remote authorization and external delivery still require separate contracts.
+The remaining sketches are proposals beyond 0.2.0-dev.9. A local host now recovers committed requests. Project identity, remote authorization and external delivery still require separate contracts.
 
 ```text
 operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)

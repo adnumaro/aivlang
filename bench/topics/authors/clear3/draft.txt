@@ -1,0 +1,119 @@
+main req = {
+  let id_value = json.get(req,"id")
+  let moves = json.get(req,"moves")
+  let rev = number(req,"rev")
+  let a = number(req,"a")
+  let b = number(req,"b")
+  let last = json.get(req,"last")
+  case valid_id(id_value) {
+    False -> error("id")
+    True -> {
+      let id = json.text(id_value,"")
+      case json.kind(moves) == "array" {
+        False -> error("moves")
+        True -> {
+          let count = json.size(moves)
+          case count >= 1 && count <= 8 {
+            False -> error("moves")
+            True -> {
+              let move_list = json.items(moves)
+              case valid_moves(move_list) {
+                False -> error("moves")
+                True -> route(id,move_list,req,rev,a,b,last)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+error code:String = #{error:code}
+
+text value key = json.text(json.get(value,key),"")
+
+number value key = json.integer(json.get(value,key),-1)
+
+valid_id value = json.kind(value) == "string" && json.matches(json.text(value,""),"\\A[a-z][a-z0-9]{0,11}\\z")
+
+valid_moves moves = case moves {
+  [] -> True
+  [move, ..rest] -> {
+    let from = json.get(move,"from")
+    let qty = json.get(move,"qty")
+    case json.kind(move) == "object" {
+      False -> False
+      True -> json.kind(from) == "string" && (json.text(from,"") == "a" || json.text(from,"") == "b") && json.integer(qty,-1) >= 1 && json.integer(qty,-1) <= 30 && valid_moves(rest)
+    }
+  }
+}
+
+route id moves req rev a b last = {
+  let same = json.kind(last) == "object" && text(last,"id") == id
+  case same {
+    False -> {
+      let expected = number(req,"expected")
+      case expected == rev {
+        False -> error("stale")
+        True -> finish(moves,rev,a,b)
+      }
+    }
+    True -> {
+      let previous = json.items(json.get(last,"moves"))
+      case same_moves(moves,previous) {
+        False -> error("conflict")
+        True -> #{status:"replay",rev:number(last,"rev"),a:number(last,"a"),b:number(last,"b")}
+      }
+    }
+  }
+}
+
+same_moves current previous = case current {
+  [] -> case previous {
+    [] -> True
+    [item, ..rest] -> False
+  }
+  [item, ..rest] -> case previous {
+    [] -> False
+    [other, ..remaining] -> move_equal(item,other) && same_moves(rest,remaining)
+  }
+}
+
+move_equal first second = text(first,"from") == text(second,"from") && number(first,"qty") == number(second,"qty")
+
+finish moves rev a b = {
+  let outcome = apply_moves(moves,a,b)
+  let status = text(outcome,"status")
+  case status {
+    "short" -> error("short")
+    "full" -> error("full")
+    _ -> #{status:"commit",rev:rev+1,a:number(outcome,"a"),b:number(outcome,"b")}
+  }
+}
+
+apply_moves moves a b = case moves {
+  [] -> #{status:"ok",a:a,b:b}
+  [move, ..rest] -> apply_move(move,rest,a,b)
+}
+
+apply_move move rest a b = {
+  let from = text(move,"from")
+  let qty = number(move,"qty")
+  case from == "a" {
+    True -> case qty > a {
+      True -> #{status:"short"}
+      False -> case b + qty > 100 {
+        True -> #{status:"full"}
+        False -> apply_moves(rest,a-qty,b+qty)
+      }
+    }
+    False -> case qty > b {
+      True -> #{status:"short"}
+      False -> case a + qty > 100 {
+        True -> #{status:"full"}
+        False -> apply_moves(rest,a+qty,b-qty)
+      }
+    }
+  }
+}

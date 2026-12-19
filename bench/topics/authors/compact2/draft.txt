@@ -1,0 +1,50 @@
+main r =
+  validId(r@id) -> validMoves(r@moves) -> decide(r)
+  _ -> #{error:"id"}
+
+validId s =
+  json.kind(s) == "string" && json.matches(s,"\\A[a-z][a-z0-9]{0,11}\\z")
+
+validMoves ms =
+  json.kind(ms) == "array" && json.size(ms) >= 1 && json.size(ms) <= 8 && validMoveList(json.items(ms))
+
+validMoveList xs = case xs {
+  [] -> True
+  [m, ..rest] -> json.kind(m) == "object" && validFrom(m@from) && validQty(m@qty) && validMoveList(rest)
+}
+
+validFrom x = json.kind(x) == "string" && (x == "a" || x == "b")
+
+validQty x = json.kind(x) == "number" && x >= 1 && x <= 30
+
+decide r =
+  sameId(r@id,r@last) -> replayOrConflict(r)
+  _ -> expectedOrStale(r)
+
+sameId id last = json.kind(last) == "object" && id == last@id
+
+replayOrConflict r =
+  sameMoves(json.items(r@moves),json.items(r@last@moves)) -> #{status:"replay",rev:r@last@rev,a:r@last@a,b:r@last@b}
+  _ -> #{error:"conflict"}
+
+sameMoves xs ys = case xs {
+  [] -> case ys { [] -> True _ -> False }
+  [x, ..xr] -> case ys { [y, ..yr] -> x@from == y@from && x@qty == y@qty && sameMoves(xr,yr) _ -> False }
+}
+
+expectedOrStale r =
+  json.kind(r@expected) == "number" && r@expected == r@rev -> applyMoves(json.items(r@moves),r@a,r@b,r@rev)
+  _ -> #{error:"stale"}
+
+applyMoves xs a b rev = case xs {
+  [] -> #{status:"commit",rev:rev+1,a:a,b:b}
+  [m, ..rest] -> move(m,xs,rest,a,b,rev)
+}
+
+move m xs rest a b rev =
+  m@from == "a" && m@qty > a -> #{error:"short"}
+  m@from == "b" && m@qty > b -> #{error:"short"}
+  m@from == "a" && b + m@qty > 100 -> #{error:"full"}
+  m@from == "b" && a + m@qty > 100 -> #{error:"full"}
+  m@from == "a" -> applyMoves(rest,a-m@qty,b+m@qty,rev)
+  _ -> applyMoves(rest,a+m@qty,b-m@qty,rev)

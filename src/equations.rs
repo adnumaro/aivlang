@@ -513,7 +513,6 @@ pub fn parse(
             Token::CommentNormal => 2,
             Token::CommentDoc { .. } => 3,
             Token::CommentModule => 4,
-            Token::At => return Err(error(module, *at, "Attributes are forbidden in equations.")),
             Token::String { .. } if source[*at as usize..*end as usize].contains(['\n', '\r']) => {
                 return Err(error(
                     module,
@@ -527,6 +526,31 @@ pub fn parse(
             module,
             at.saturating_sub(slashes),
             "Comments are forbidden in equation modules.",
+        ));
+    }
+    let tokens = crate::string_syntax::lower(module, source, tokens)?;
+    let compact = tokens
+        .windows(2)
+        .find(|pair| {
+            matches!(
+                (&pair[0].1, &pair[1].1),
+                (Token::Hash, Token::LeftBrace) | (Token::Name { .. }, Token::At)
+            )
+        })
+        .map(|pair| pair[0].0);
+    let tokens = crate::field_syntax::lower(module, tokens)?;
+    if let Some((at, _, _)) = tokens.iter().find(|t| t.1 == Token::At) {
+        return Err(error(module, *at, "Attributes are forbidden in equations."));
+    }
+    let tokens = crate::object_syntax::lower(module, tokens)?;
+    if let Some(at) = compact
+        && !policy.imports.contains("aiv/json")
+    {
+        return Err(Diagnostic::at(
+            "A002",
+            module,
+            at,
+            "JSON syntax requires an approved aiv/json import.",
         ));
     }
     let paths = imports(module, &tokens, policy)?;

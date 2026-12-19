@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.8** uses [equations](docs/research/equations.md) for new projects. The Kit infers types, checks permissions and can teach a model how to implement a function. The [low-effort study](docs/research/luna.md) measures complete changes and failed attempts. Aiv still required more recorded text per successful delivery than Python or Go in that pilot.
+**Aiv 0.2.0-dev.9** adds string interpolation, checked JSON fields and examples selected by topic. See the [syntax guide](docs/research/equations.md) and [author trials](docs/research/topics.md) for what the compiler checks and how often the resulting programs worked.
 
 ## Run a program without a project
 
@@ -11,11 +11,11 @@ After [building the Kit](#build-and-run), pipe a program to the fixed console pr
 ```sh
 ./bin/aivk single <<'AIV'
 main!Print = console.println(greeting("Aiv"))
-greeting name = "Hello, " <> name <> "!"
+greeting name = f"Hello, $name!"
 AIV
 ```
 
-This prints `Hello, Aiv!`. Use `./bin/aivk single --check --json` to validate stdin without execution. Only printing is available. You can inspect the same program in project mode with `./bin/aivk describe main.greeting examples/equations`.
+This prints `Hello, Aiv!`. Use `./bin/aivk single --check --json` to validate stdin without execution. Only printing is available. You can inspect the equivalent concatenation in project mode with `./bin/aivk describe main.greeting examples/equations`.
 
 ## Serve a notebook
 
@@ -99,6 +99,16 @@ For agents, put the repository's `bin` on your path. New projects include a shor
 
 From the repository root, `just --list` shows the available tasks. Use `just demo` to build and run the publishing example or `just test` to run the compiler tests and verify the guide.
 
+## Ask for one language example
+
+```sh
+./bin/aivk teach --function
+./bin/aivk teach --function --loops --conditions
+./bin/aivk teach --conditions=guard,case --loops=tail
+```
+
+The first command prints `add x y = x + y`. Combine topics in any order. Use `--conditions=guard` for ordered Boolean tests, `--conditions=case` for patterns and `--loops=list` for list recursion. Run `./bin/aivk teach` to see available selectors. Add `--layout` when introducing the examples to an unfamiliar model.
+
 ## Try one scoped change
 
 ```sh
@@ -108,7 +118,7 @@ echo 'chapters.commit(request)' | ./bin/aivk fill narrative/publish.run examples
 ./bin/aivk run examples/stream
 ```
 
-`teach` prints a compact language guide for this function. `focus` returns the function and its permissions. `fill` checks a replacement body without changing the source. The last command runs ten assertions about retries and rejected operations. New projects select edition 3. Use `new --edition 1 NAME` or `--edition 2` for older templates. Existing manifests without an edition keep edition 1.
+`teach` returns the signature, constraints and relevant direct calls. Add `--reference` for the full import reference. `focus` returns the function and its permissions. `fill` checks a replacement body without changing the source. The last command runs ten assertions about retries and rejected operations. New projects select edition 3. Use `new --edition 1 NAME` or `--edition 2` for older templates. Existing manifests without an edition keep edition 1.
 
 For a team, issue one `aivk ticket` per operation from the same project. Keep the revision and policy with the controller. Send only the product request and the ticket's Markdown to each author. Use `aivk compose` to validate all responses in memory. The [working example](bench/team/README.md) checks two edits in the same file plus a third in another module, then tests the returned program against an independent model.
 
@@ -154,8 +164,8 @@ Aiv trusts the manifest, the code that issues requests and the runtime. An issue
 - `./bin/aivk context narrative/publish examples/intent --types --json` includes the public types visible to a service.
 - `./bin/aivk suggest examples/intent` checks a possible grouping repair in memory. A valid program returns no edits.
 - `AIV_TRACE=1 ./bin/aivk run examples/intent` writes conditional operations to standard error without draft text.
-- `just core-test` tests the seven Aiv core crates. `just aiv-check` replays the [current author trials](bench/luna/README.md) with Go and Python. `just bench-check` replays the [comparative trials](bench/README.md) with additional toolchains.
+- `just core-test` tests the seven Aiv core crates. `just aiv-check` replays the [current author trials](bench/topics/README.md) with Go and Python. `just bench-check` replays the [comparative trials](bench/README.md) with additional toolchains.
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/roadmap.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.8/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.
+Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/roadmap.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.9/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.

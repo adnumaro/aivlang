@@ -1,0 +1,6 @@
+band prefix used limit =
+  used < 0 || limit < 0 -> "invalid"
+  used > limit -> prefix <> ":over"
+  used == limit -> prefix <> ":full"
+  _ -> prefix <> ":open"
+main!Print = console.println(band("m", 3,5))

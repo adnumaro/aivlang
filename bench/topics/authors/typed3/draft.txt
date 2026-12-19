@@ -1,0 +1,70 @@
+main r = {
+  let id = r@id("")
+  let moves_v = r@moves(null)
+  let moves_ok = json.kind(moves_v) == "array" && json.size(r@moves) >= 1 && json.size(r@moves) <= 8 && valid_moves(json.items(r@moves))
+  case json.matches(id,"\\A[a-z][a-z0-9]{0,11}\\z") {
+    False -> #{error:"id"}
+    True -> case moves_ok {
+      False -> #{error:"moves"}
+      True -> decide(r,id,json.items(r@moves),r@last(null))
+    }
+  }
+}
+
+valid_moves xs = case xs {
+  [] -> True
+  [x, ..rest] -> {
+    let f = x@from("")
+    let q = x@qty(0)
+    (f == "a" || f == "b") && q >= 1 && q <= 30 && valid_moves(rest)
+  }
+}
+
+decide r id moves last = case json.kind(last) == "null" {
+  True -> check_expected(r,id,moves,r@rev(0),r@a(0),r@b(0))
+  False -> case id == last@id("") {
+    False -> check_expected(r,id,moves,r@rev(0),r@a(0),r@b(0))
+    True -> case same_moves(moves,json.items(last@moves)) {
+      False -> #{error:"conflict"}
+      True -> #{status:"replay",rev:last@rev(0),a:last@a(0),b:last@b(0)}
+    }
+  }
+}
+
+check_expected r id moves rev a b = case r@expected(0) == rev {
+  False -> #{error:"stale"}
+  True -> apply_moves(moves,rev,a,b)
+}
+
+same_moves xs ys = case xs {
+  [] -> case ys {
+    [] -> True
+    [y, ..rest] -> False
+  }
+  [x, ..rest] -> case ys {
+    [] -> False
+    [y, ..more] -> x@from("") == y@from("") && x@qty(0) == y@qty(0) && same_moves(rest,more)
+  }
+}
+
+apply_moves xs rev a b = case xs {
+  [] -> #{status:"commit",rev:rev+1,a:a,b:b}
+  [x, ..rest] -> move_one(x,rest,rev,a,b)
+}
+
+move_one x rest rev a b = case x@from("") {
+  "a" -> case a < x@qty(0) {
+    True -> #{error:"short"}
+    False -> case b + x@qty(0) > 100 {
+      True -> #{error:"full"}
+      False -> apply_moves(rest,rev,a-x@qty(0),b+x@qty(0))
+    }
+  }
+  "b" -> case b < x@qty(0) {
+    True -> #{error:"short"}
+    False -> case a + x@qty(0) > 100 {
+      True -> #{error:"full"}
+      False -> apply_moves(rest,rev,a+x@qty(0),b-x@qty(0))
+    }
+  }
+}

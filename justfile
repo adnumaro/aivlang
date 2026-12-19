@@ -23,6 +23,7 @@ aiv-check: build
     {{ UV }} run bench/equations/replay.py --check
     {{ UV }} run bench/drafts/replay.py --check
     {{ UV }} run bench/luna/replay.py --check
+    {{ UV }} run bench/topics/replay.py --check
     ./bin/aivk single < examples/equations/src/main.aivl
     ./bin/aivk describe main.greeting examples/equations --json
 
@@ -43,7 +44,7 @@ bench-check: aiv-check
     {{ UV }} run bench/agents/measure.py --check
     {{ UV }} run bench/agents/overlay.py --check
     {{ UV }} run bench/durable/trial.py --check
-    {{ UV }} run bench/onboarding/trial.py --check
+    {{ UV }} run bench/replay_onboarding.py --check
     {{ UV }} run bench/transfers/replay.py --check
     python3 -B bench/native_validation/check.py --check
     python3 -B bench/native_validation/cli.py
@@ -68,7 +69,7 @@ bench-run out: build
     {{ UV }} run bench/workflow/speed.py > "{{out}}/speed.json"
     {{ UV }} run bench/workflow/indexed.py > "{{out}}/indexed.json"
     {{ UV }} run bench/agents/measure.py > "{{out}}/agents.json"
-    {{ UV }} run bench/onboarding/trial.py > "{{out}}/onboarding.json"
+    {{ UV }} run bench/replay_onboarding.py > "{{out}}/onboarding.json"
     {{ UV }} run bench/transfers/replay.py > "{{out}}/transfers.json"
     {{ UV }} run bench/native/run.py > "{{out}}/native.json"
     {{ UV }} run bench/service/check.py > "{{out}}/authors.jsonl"

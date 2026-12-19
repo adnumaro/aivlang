@@ -1,0 +1,1 @@
+main r = json.obj([#("id",json.get(r,"id")),#("n",json.num(json.integer(json.get(r,"n"),0)))])

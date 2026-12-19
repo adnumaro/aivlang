@@ -1,0 +1,99 @@
+main req = {
+  let rev = num(req,"rev")
+  let a = num(req,"a")
+  let b = num(req,"b")
+  let id = json.get(req,"id")
+  let moves = json.get(req,"moves")
+  let last = json.get(req,"last")
+  let reserve = effective_reserve(req)
+  case valid_id(id) {
+    False -> error("id")
+    True -> case valid_moves(moves) {
+      False -> error("moves")
+      True -> case valid_reserve(req) {
+        False -> error("reserve")
+        True -> case same_last(id,last) {
+          True -> case same_reserve(reserve,last) {
+            False -> error("conflict")
+            True -> case same_moves(moves,json.get(last,"moves")) {
+              False -> error("conflict")
+              True -> replay(last)
+            }
+          }
+          False -> case valid_expected(req,rev) {
+            False -> error("stale")
+            True -> apply_moves(json.items(moves),rev,a,b,reserve)
+          }
+        }
+      }
+    }
+  }
+}
+error s:String = #{error:s}
+num v k = json.integer(json.get(v,k),-1)
+effective_reserve v = case json.has(v,"reserve") {
+  True -> json.integer(json.get(v,"reserve"),0)
+  False -> 0
+}
+valid_reserve v = case json.has(v,"reserve") {
+  True -> json.kind(json.get(v,"reserve")) == "number" && effective_reserve(v) >= 0 && effective_reserve(v) <= 20
+  False -> True
+}
+valid_id v = json.kind(v) == "string" && json.matches(json.text(v,""),"\\A[a-z][a-z0-9]{0,11}\\z")
+valid_expected req rev = json.kind(json.get(req,"expected")) == "number" && num(req,"expected") == rev
+valid_moves v = case json.kind(v) == "array" && json.size(v) >= 1 && json.size(v) <= 8 {
+  True -> valid_move_list(json.items(v))
+  False -> False
+}
+valid_move_list xs = case xs {
+  [] -> True
+  [x, ..rest] -> valid_move(x) && valid_move_list(rest)
+}
+valid_move x = json.kind(x) == "object" && valid_from(json.get(x,"from")) && valid_qty(json.get(x,"qty"))
+valid_from v = json.kind(v) == "string" && (json.text(v,"") == "a" || json.text(v,"") == "b")
+valid_qty v = json.kind(v) == "number" && json.integer(v,-1) >= 1 && json.integer(v,-1) <= 30
+same_last id last = json.kind(last) == "object" && json.text(id,"") == json.text(json.get(last,"id"),"")
+same_reserve reserve last = reserve == effective_reserve(last)
+same_moves xs ys = same_move_list(json.items(xs),json.items(ys))
+same_move_list xs ys = case xs {
+  [] -> case ys {
+    [] -> True
+    [y, ..rest] -> False
+  }
+  [x, ..rest] -> case ys {
+    [] -> False
+    [y, ..other] -> same_move(x,y) && same_move_list(rest,other)
+  }
+}
+same_move x y = json.text(json.get(x,"from"),"") == json.text(json.get(y,"from"),"") && num(x,"qty") == num(y,"qty")
+replay last = #{status:"replay",rev:num(last,"rev"),a:num(last,"a"),b:num(last,"b")}
+apply_moves xs rev a b reserve = case xs {
+  [] -> #{status:"commit",rev:rev+1,a:a,b:b}
+  [x, ..rest] -> move_one(x,rest,rev,a,b,reserve)
+}
+move_one x rest rev a b reserve = {
+  let from = json.text(json.get(x,"from"),"")
+  let qty = num(x,"qty")
+  case from == "a" {
+    True -> case a < qty {
+      True -> error("short")
+      False -> case b + qty > 100 {
+        True -> error("full")
+        False -> case a - qty < reserve {
+          True -> error("reserve_low")
+          False -> apply_moves(rest,rev,a-qty,b+qty,reserve)
+        }
+      }
+    }
+    False -> case b < qty {
+      True -> error("short")
+      False -> case a + qty > 100 {
+        True -> error("full")
+        False -> case b - qty < reserve {
+          True -> error("reserve_low")
+          False -> apply_moves(rest,rev,a+qty,b-qty,reserve)
+        }
+      }
+    }
+  }
+}

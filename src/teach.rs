@@ -9,35 +9,215 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub const BOOTSTRAP: &str = "Keep policy and tests fixed. Run `aivk teach MODULE.FUNCTION` for rules. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test behavior.\n";
 
-pub const PRESENCE: &str = "Use json.has(v,k) to test whether key k exists, even when its value is null. json.get(v,k) alone cannot distinguish absent from null.\n";
-
-pub fn worker() -> String {
-    format!(
-        "{}{PRESENCE}json.flag(b) wraps a Bool. json.bool(v,False) reads one. Use json.size on a Value. Test a List with xs == [].\n",
-        include_str!("../runtime/worker.txt")
-    )
+// Define each selector and its example together. Clap validates the entire
+// request before we print anything, even when only the last filter is invalid.
+macro_rules! topics {
+    ($($name:ident => $sample:literal,)+ ; $($group:ident {
+        $($choice:ident => $example:literal),+ $(,)?
+    }),+ $(,)?) => {
+        #[derive(clap::Args)]
+        #[group(id = "topic", multiple = true, conflicts_with_all = ["bootstrap", "operation", "error", "gleam", "reference"])]
+        pub struct Topic {
+            $(#[arg(long, num_args = 0, default_missing_value = "true", action = clap::ArgAction::Append)]
+              $name: Vec<bool>,)+
+            $(#[arg(long, value_parser = [$(stringify!($choice)),+], num_args = 0..=1, require_equals = true,
+                default_missing_values = [$(stringify!($choice)),+], value_delimiter = ',')]
+              $group: Vec<String>,)+
+        }
+        impl Topic {
+            pub fn samples(&self, matches: &clap::ArgMatches) -> Option<String> {
+                let mut selected = Vec::new();
+                let positions = |id| matches.indices_of(id).into_iter().flatten();
+                $(for i in positions(stringify!($name)) {
+                    selected.push((i, $sample));
+                })+
+                $(for (i, choice) in positions(stringify!($group)).zip(&self.$group) {
+                    selected.push((i, match choice.as_str() { $(stringify!($choice) => $example,)+ _ => unreachable!("validated filter") }));
+                })+
+                if selected.is_empty() { return None; }
+                selected.sort_by_key(|(i, _)| *i);
+                let mut seen = std::collections::BTreeSet::new();
+                let mut card = String::new();
+                for (_, sample) in selected {
+                    if seen.insert(sample) {
+                        writeln!(card, "{sample}").unwrap();
+                    }
+                }
+                Some(card)
+            }
+        }
+        pub fn intro() -> String {
+            concat!($("--", stringify!($name), " ",)+
+                $("--", stringify!($group), "[=", stringify!($($choice),+), "] ",)+
+                "MODULE.FUNCTION --error CODE\n").replace(", ",",")
+        }
+    };
 }
 
-pub fn intro() -> String {
-    format!(
-        r#"# Aiv Kit {VERSION}
+topics! {
+    layout => "Aiv syntax examples only. Start snake_case functions in column 1. Indent continuations. No comments or imports.",
+    function => "add x y = x + y",
+    call => "add(2,3)",
+    parameter => "identity x:String = x",
+    bind => "twice x =\n  let y = x + 1\n  y * 2",
+    variant => "Signal = Idle | Sample(Int)",
+    effect => "show s!Print = console.println(s)",
+    string => r#"greet name = f"Hello, $name!""#,
+    presence => r#"json.has(r,"id") is True even for null."#,
+    object => r#"result n:Int s:String = #{ok:True,count:n,label:s}"#,
+    logic => "x != 0 && (x < 2 || x >= 5)",
+    matches => r#"json.matches(s,"\\A[a-z]+\\z")"#,
+    kind => r#"json.kind(v) == "array""#,
+    size => "json.size(r@items)",
+    items => "json.items(r@items) converts json.Value to List(json.Value). Pattern match lists. json.size and json.kind need raw JSON.",
+    single => r#"main!Print = console.println("ok")"#,
+    worker => "main r:json.Value = r",
+    decode => r#"text v k = json.text(json.get(v,k),"")
+number v k = json.integer(json.get(v,k),-1)
+json.get returns json.Value, absent is null. text and integer use strict literal defaults."#,
+    array => r#"main req = {
+  let raw = json.get(req,"rows")
+  case json.kind(raw) == "array" && json.size(raw) > 0 {
+    True -> sum(json.items(raw),0)
+    False -> error("empty")
+  }
+}
+error s:String = #{error:s}
+sum xs n:Int = case xs {
+  [] -> #{total:n}
+  [x, ..rest] -> {
+    let v = json.integer(json.get(x,"value"),-1)
+    case v < 0 {
+      True -> error("invalid")
+      False -> sum(rest,n+v)
+    }
+  }
+}"#,
+    batch => r#"main r = total(json.items(r@rows),0)
+total xs n:Int = case xs {
+  [] -> #{total:n}
+  [x, ..rest] -> {
+    let v = x@value(-1)
+    case v < 0 {
+      True -> #{error:"invalid"}
+      False -> total(rest,n+v)
+    }
+  }
+}"#,
+    fallback => r#"r@key is json.Value, missing becomes null. Only r@key(-1) Int, r@key("") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults."#,
+    branch => "Use exhaustive case only. No commas between arms. One expression per arm. Group let lines and their result in braces. Move complex arms to helpers.",
+    ;
+    conditions {
+        guard => "abs n =\n  n < 0 -> 0 - n\n  _ -> n",
+        case => "bit n = case n { 0 -> False _ -> True }",
+    },
+    loops {
+        tail => "advance n limit =\n  n < limit -> advance(n+1,limit)\n  _ -> n",
+        list => "sum xs total = case xs { [] -> total [x, ..rest] -> sum(rest,total+x) }",
+    },
+    field {
+        raw => "r@id",
+        int => "r@qty(0)",
+        string => r#"r@name("")"#,
+        bool => "r@active(False)",
+        path => "r@user@id",
+    },
+}
 
-Edition 3. Write equations in src/*.aivl. Types are inferred. Pure unless marked. Only aiv.toml exports are public. Use the final segment of an approved import as its qualifier. Printing requires the Print grant and !Print.
-
-```aiv
-main!Print = console.println(greeting("Aiv"))
-greeting name = "Hello, " <> name <> "!"
-```
-
-Use f(a,b) for calls. Indent continuation lines. No comments in equations. Use aivk teach --single for decision rows or aivk teach --worker for JSON. For a project, keep policy fixed. Use aivk teach MODULE.FUNCTION, aivk describe MODULE.FUNCTION and aivk check --json. Test behavior.
-"#
-    )
+fn scoped(
+    app: &project::Checked,
+    op: &str,
+    signature: &operation::Signature,
+    is_gleam: bool,
+) -> Result<String, Diagnostic> {
+    let (module, name) = op.split_once('.').expect("checked operation");
+    let row = &app.effects[op];
+    let (header, equation) = match signature {
+        operation::Signature::Equation(header) => (header.as_str(), true),
+        // A regular Aiv header already spells out its effects. Print the
+        // checked row once for all syntaxes, including the Gleam sidecar.
+        operation::Signature::Function(header) => {
+            (header.split('!').next().unwrap().trim_end(), false)
+        }
+    };
+    let compact = |text: &str| {
+        text.replace(": ", ":")
+            .replace(", ", ",")
+            .replace(" -> ", "->")
+    };
+    let mut text = compact(header);
+    if !row.is_empty() {
+        text.push('!');
+        text.push_str(&row.iter().cloned().collect::<Vec<_>>().join(","));
+    }
+    text.push_str(if is_gleam {
+        "\nGleam body only.\n"
+    } else {
+        "\nBody only.\n"
+    });
+    let fun = app.modules[module]
+        .definitions
+        .functions
+        .iter()
+        .find(|f| f.name.as_ref().is_some_and(|(_, n)| n == name))
+        .expect("checked function");
+    if fun
+        .return_type
+        .named_type_name()
+        .is_some_and(|(path, ty)| path == "aiv/tx" && ty == "Decision")
+        && let Some(import) = app.modules[module]
+            .definitions
+            .imports
+            .iter()
+            .find(|i| i.module == "aiv/tx")
+    {
+        let options: Vec<_> = [("Commit", ""), ("Reject", "(String)")]
+            .into_iter()
+            .filter_map(|(name, suffix)| {
+                let spelling = import
+                    .unqualified_values
+                    .iter()
+                    .find(|v| v.name == name)
+                    .map(|v| v.used_name().to_string())
+                    .or_else(|| import.used_name().map(|alias| format!("{alias}.{name}")))?;
+                Some(format!("{spelling}{suffix}"))
+            })
+            .collect();
+        if !options.is_empty() {
+            writeln!(text, "{}", options.join(" | ")).unwrap();
+        }
+    }
+    let interface = context::interface(app, module, false)?;
+    for (key, spelling) in crate::describe::written_calls(fun) {
+        if key == op {
+            continue;
+        }
+        let Some((path, member)) = key.split_once('.') else {
+            continue;
+        };
+        let info = if path == module {
+            if !equation && !app.policies[module].exports.contains(member) {
+                continue;
+            }
+            interface.local.get(&key)
+        } else {
+            interface.available.get(&key)
+        };
+        if let Some(info) = info
+            && info.effects.is_subset(row)
+        {
+            let sig = info.signature.strip_prefix("fn").unwrap_or(&info.signature);
+            writeln!(text, "{spelling}{}", compact(sig)).unwrap();
+        }
+    }
+    Ok(text)
 }
 
 pub fn card(
     root: &Path,
     op: &str,
     is_gleam: bool,
+    reference: bool,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<String, Diagnostic> {
     let (app, config) = if is_gleam {
@@ -55,7 +235,7 @@ pub fn card(
             config,
         )
     };
-    checked_card(&app, op, &config, is_gleam, sources)
+    checked_card(&app, op, &config, is_gleam, reference, sources)
 }
 
 pub(crate) fn checked_card(
@@ -63,6 +243,7 @@ pub(crate) fn checked_card(
     op: &str,
     config: &str,
     is_gleam: bool,
+    reference: bool,
     sources: &BTreeMap<String, String>,
 ) -> Result<String, Diagnostic> {
     let (module, name) = op.split_once('.').ok_or_else(|| {
@@ -70,6 +251,13 @@ pub(crate) fn checked_card(
     })?;
     if let Some(schema) = app.transitions.get(op) {
         return Ok(schema.lesson(op));
+    }
+    let source = sources
+        .get(module)
+        .ok_or_else(|| Diagnostic::project("C002", "Unknown application module."))?;
+    let signature = operation::signature(app, module, name, source)?;
+    if !reference {
+        return scoped(app, op, &signature, is_gleam);
     }
     let braces = "Group with braces, never parentheses.";
     let (language, grouping) = if is_gleam {
@@ -85,10 +273,6 @@ pub(crate) fn checked_card(
             },
         )
     };
-    let source = sources
-        .get(module)
-        .ok_or_else(|| Diagnostic::project("C002", "Unknown application module."))?;
-    let signature = operation::signature(app, module, name, source)?;
     let row = &app.effects[op];
     let mut text = format!("# {language} · Kit {VERSION} · {op}\n");
     let equation = matches!(&signature, operation::Signature::Equation(_));
@@ -268,8 +452,14 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "P001" => {
             "Check delimiters. Use #(a, b) for tuples, {a + b} for grouping and f(x) for calls. Try aivk suggest on an Aiv project."
         }
+        "P004" => {
+            "Write r@id or r@qty(0) without spaces. Use one literal fallback on the last field. Separate unique object keys with commas, as in #{id:r@id,ok:True}. In f\"$name\", use a String variable or $$ for a dollar."
+        }
+        "T003" => {
+            "Object fields accept String, Int, Bool or json.Value. Type unresolved parameters, as in n:Int. Wrap a List(json.Value) with json.array(xs)."
+        }
         "P003" => {
-            "Write name arg:Type = expression. Separate parameters with spaces. Indent continuation lines. Decision rows need one Boolean guard per line and a final _ -> value. Use case xs { [] -> 0 [x, ..rest] -> x } for lists. Never put a decision row inside a case arm. Use aivk teach --worker for a complete JSON example."
+            "Write name x y = expression. Indent continuation lines. Place bindings before decisions. One guard per line, then _ -> value. Never nest rows inside a case arm."
         }
         "P002" | "E202" | "E205" => {
             "Match the approved public contract. Use pub pure for no effects. Queries cannot write. Declare command effects after ! in braces."

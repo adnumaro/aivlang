@@ -1,0 +1,70 @@
+main r = {
+  let id = r@id("")
+  let moves = r@moves(null)
+  let last = r@last(null)
+  case json.matches(id,"\\A[a-z][a-z0-9]{0,11}\\z") && json.kind(moves) == "array" && json.size(moves) >= 1 && json.size(moves) <= 8 {
+    False -> #{error:"id"}
+    True -> {
+      let xs = json.items(moves)
+      case valid_moves(xs) {
+        False -> #{error:"moves"}
+        True -> {
+          let rev = r@rev(0)
+          let a = r@a(0)
+          let b = r@b(0)
+          let expected = r@expected(0)
+          case json.kind(last) == "object" && id == last@id("") {
+            True -> {
+              let old = json.items(last@moves(null))
+              case same_moves(xs,old) {
+                False -> #{error:"conflict"}
+                True -> #{status:"replay",rev:last@rev(0),a:last@a(0),b:last@b(0)}
+              }
+            }
+            False -> {
+              case json.kind(r@expected) == "number" && expected == rev {
+                False -> #{error:"stale"}
+                True -> apply(xs,rev,a,b)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+valid_moves xs = case xs {
+  [] -> True
+  [x, ..rest] -> {
+    let from = x@from("")
+    let qty = x@qty(0)
+    case (from == "a" || from == "b") && json.kind(x@qty) == "number" && qty >= 1 && qty <= 30 {
+      False -> False
+      True -> valid_moves(rest)
+    }
+  }
+}
+same_moves xs ys = case xs {
+  [] -> case ys { [] -> True [y, ..rest] -> False }
+  [x, ..rest] -> case ys {
+    [] -> False
+    [y, ..more] -> {
+      let xf = x@from("")
+      let xq = x@qty(0)
+      let yf = y@from("")
+      let yq = y@qty(0)
+      case xf == yf && xq == yq { False -> False True -> same_moves(rest,more) }
+    }
+  }
+}
+apply xs rev a b = case xs {
+  [] -> #{status:"commit",rev:rev+1,a:a,b:b}
+  [x, ..rest] -> {
+    let from = x@from("")
+    let qty = x@qty(0)
+    case from == "a" {
+      True -> case a < qty { True -> #{error:"short"} False -> case b + qty > 100 { True -> #{error:"full"} False -> apply(rest,rev,a-qty,b+qty) } }
+      False -> case b < qty { True -> #{error:"short"} False -> case a + qty > 100 { True -> #{error:"full"} False -> apply(rest,rev,a+qty,b-qty) } }
+    }
+  }
+}

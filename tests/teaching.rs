@@ -56,21 +56,99 @@ fn project(source: &str) -> tempfile::TempDir {
 }
 
 #[test]
-fn introduction_is_available_without_a_project_and_its_example_checks() {
+fn index_only_lists_selectors_without_loading_a_project() {
     let dir = tempfile::tempdir().unwrap();
     let intro = success(dir.path(), &["teach"]);
     assert_eq!(teaching(dir.path(), &["teach", "--json"], None), intro);
-    assert!(intro.contains(env!("CARGO_PKG_VERSION")));
-    let sample = intro
-        .split_once("```aiv\n")
-        .unwrap()
-        .1
-        .split_once("```")
-        .unwrap()
-        .0;
-    success(dir.path(), &["new", "sample"]);
-    fs::write(dir.path().join("sample/src/main.aivl"), sample).unwrap();
-    success(dir.path(), &["check", "sample", "--json"]);
+    assert_eq!(intro.lines().count(), 1);
+    for required in [
+        "--function",
+        "--conditions[=guard,case]",
+        "--loops[=tail,list]",
+        "--field[=raw,int,string,bool,path]",
+        "MODULE.FUNCTION",
+        "--error CODE",
+    ] {
+        assert!(intro.contains(required), "{intro}");
+    }
+    assert!(fs::read_dir(dir.path()).unwrap().next().is_none());
+}
+
+#[test]
+fn selectors_are_additive_in_request_order_and_examples_check_together() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let function = success(root, &["teach", "--function"]);
+    assert_eq!(function, "add x y = x + y\n");
+    let one = |flag| success(root, &["teach", flag]);
+    let guard = one("--conditions=guard");
+    let pattern = one("--conditions=case");
+    let tail = one("--loops=tail");
+    let list = one("--loops=list");
+    assert_eq!(one("--conditions"), format!("{guard}{pattern}"));
+    assert_eq!(one("--loops"), format!("{tail}{list}"));
+    let card = success(root, &["teach", "--function", "--loops", "--conditions"]);
+    assert_eq!(card, format!("{function}{tail}{list}{guard}{pattern}"));
+    assert_eq!(
+        success(root, &["teach", "--conditions=guard,case", "--loops=tail"]),
+        format!("{guard}{pattern}{tail}")
+    );
+    assert_eq!(
+        teaching(
+            root,
+            &[
+                "teach",
+                "--loops=list",
+                "--conditions=case,guard,case",
+                "--function",
+                "--loops",
+                "--function",
+                "--json"
+            ],
+            None
+        ),
+        format!("{list}{pattern}{guard}{function}{tail}")
+    );
+    assert_eq!(
+        success(root, &["teach", "--field=bool,raw", "--field=raw,int"]),
+        "r@active(False)\nr@id\nr@qty(0)\n"
+    );
+    success(root, &["new", "sample"]);
+    fs::write(
+        root.join("sample/src/main.aivl"),
+        format!("{}{}", one("--single"), card),
+    )
+    .unwrap();
+    success(root, &["check", "sample", "--json"]);
+}
+
+#[test]
+fn invalid_filters_and_mixed_modes_never_emit_a_partial_card() {
+    let dir = tempfile::tempdir().unwrap();
+    for flags in [
+        &["--function", "--conditions=guard,if"][..],
+        &["--loops=while"],
+        &["--conditions=switch"],
+        &["--conditions="],
+        &["--loops=list,"],
+        &["--field=string,,bool"],
+        &["--function", "--error", "P003"],
+        &["--function", "--bootstrap"],
+        &["--reference", "--function"],
+        &["--worker", "main.main"],
+        &["--branch", "--conditions=guard"],
+        &["--loops", "--branch"],
+        &["--unknown"],
+    ] {
+        let mut args = vec!["teach"];
+        args.extend_from_slice(flags);
+        let output = run(dir.path(), &args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(
+            output.stdout.is_empty() && !output.stderr.is_empty(),
+            "{args:?}"
+        );
+    }
 }
 
 #[test]
@@ -110,7 +188,7 @@ fn new_installs_one_bootstrap_and_leaves_existing_instructions_alone() {
 fn intent_card_respects_the_operation_allowlist() {
     let op = "narrative/publish.run";
     let root = Path::new("examples/intent");
-    let card = teaching(root, &["teach", op, "--json"], Some(op));
+    let card = teaching(root, &["teach", "--reference", op, "--json"], Some(op));
     assert!(
         card.contains("pub command run(request: chapters.Request)"),
         "{card}"
@@ -134,7 +212,11 @@ fn aiv_card_excludes_comments_body_and_private_helpers() {
     let source = "// project_note\npub pure main( // header_note\n) -> Int { secret() }\npure secret() -> Int { 97931 }\n";
     let dir = project(source);
     let root = dir.path();
-    let card = teaching(root, &["teach", "app.main", "--json"], Some("app.main"));
+    let card = teaching(
+        root,
+        &["teach", "--reference", "app.main", "--json"],
+        Some("app.main"),
+    );
     assert!(
         card.contains("pub pure main(") && card.contains("-> Int"),
         "{card}"
@@ -169,12 +251,12 @@ fn body_card_omits_unused_permissions_and_filters_calls_by_effects() {
 #[test]
 fn command_card_distinguishes_declared_effects_from_reachable_effects() {
     let dir = project("pub command main() -> Int ! {Print} { 0 }");
-    let card = success(dir.path(), &["teach", "app.main"]);
+    let card = success(dir.path(), &["teach", "--reference", "app.main"]);
     assert!(card.contains("Effects: Print"), "{card}");
     assert!(card.contains("Reachable: (none)"), "{card}");
 
     let active = project("pub command main() -> Int ! {Print} { echo 7 }");
-    let card = success(active.path(), &["teach", "app.main"]);
+    let card = success(active.path(), &["teach", "--reference", "app.main"]);
     assert!(card.contains("Effects: Print"), "{card}");
     assert!(!card.contains("Reachable: (none)"), "{card}");
 }
@@ -199,7 +281,7 @@ fn cards_name_the_call_as_imported_including_a_discarded_module_alias() {
             format!("{imports}\npub pure main() -> Int {{ {call}(1) }}"),
         )
         .unwrap();
-        let card = success(root, &["teach", "app.main"]);
+        let card = success(root, &["teach", "--reference", "app.main"]);
         assert!(
             card.contains(&format!("other.value fn(Int) -> Int as {call}")),
             "{card}"
@@ -215,15 +297,9 @@ fn worker_lesson_uses_the_checked_json_surface() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let card = success(root, &["teach", "--worker"]);
-    assert!(card.contains("json.has(v,k)"));
+    assert_eq!(card, "main r:json.Value = r\n");
     assert_eq!(teaching(root, &["teach", "--worker", "--json"], None), card);
-    let code = card
-        .split_once('\n')
-        .unwrap()
-        .1
-        .split_once("Follow these shapes")
-        .unwrap()
-        .0;
+    let code = card;
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/main.aivl"), code).unwrap();
     fs::write(
@@ -233,7 +309,7 @@ fn worker_lesson_uses_the_checked_json_surface() {
     .unwrap();
     success(root, &["check", "--json"]);
     let local = success(root, &["teach", "main.main"]);
-    assert!(local.contains("json.has(v,k)"));
+    assert!(!local.contains("json.has"));
     assert!(!local.contains("aiv/clock"));
 }
 
@@ -281,4 +357,52 @@ fn json_hints_distinguish_field_types_from_container_types() {
             "{report}"
         );
     }
+}
+
+#[test]
+fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(
+        root.join("aiv.toml"),
+        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+    )
+    .unwrap();
+    for flags in [
+        &["--worker", "--object", "--string", "--bind", "--parameter"][..],
+        &["--array"],
+        &["--batch"],
+    ] {
+        let mut args = vec!["teach"];
+        args.extend_from_slice(flags);
+        let source = success(root, &args);
+        fs::write(root.join("src/main.aivl"), source).unwrap();
+        success(root, &["check", "--json"]);
+    }
+    let expressions = success(
+        root,
+        &[
+            "teach",
+            "--field",
+            "--kind",
+            "--matches",
+            "--size",
+            "--logic",
+            "--call",
+        ],
+    );
+    let mut source = String::from("main r:json.Value = r\nadd x y = x + y\n");
+    for (i, expression) in expressions.lines().enumerate() {
+        let argument = match expression {
+            "add(2,3)" => "",
+            s if s.starts_with("json.matches") => "s",
+            s if s.starts_with("json.kind") => "v:json.Value",
+            s if s.starts_with("x ") => "x",
+            _ => "r:json.Value",
+        };
+        source.push_str(&format!("value_{i} {argument} = {expression}\n"));
+    }
+    fs::write(root.join("src/main.aivl"), source).unwrap();
+    success(root, &["check", "--json"]);
 }

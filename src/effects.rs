@@ -82,6 +82,7 @@ struct Body {
     // A named callback is also an ordinary edge for visibility and effects.
     callbacks: Vec<(String, u32)>,
     unsupported: Option<(u32, String)>,
+    invalid_json: Option<u32>,
 }
 
 impl Body {
@@ -97,6 +98,20 @@ impl<'ast> Visit<'ast> for Body {
         match expr {
             TypedExpr::Call { fun, arguments, .. } => {
                 if let Some(name) = function_name(fun) {
+                    if name == "aiv/json.value"
+                        && let Some(arg) = arguments.first()
+                    {
+                        let ty = arg.value.type_();
+                        if !(ty.is_int()
+                            || ty.is_bool()
+                            || ty.is_string()
+                            || ty
+                                .named_type_name()
+                                .is_some_and(|(m, n)| m == "aiv/json" && n == "Value"))
+                        {
+                            self.invalid_json.get_or_insert(arg.value.location().start);
+                        }
+                    }
                     if name == "aiv/flow.run" {
                         // Only the four function positions of this exact, resolved
                         // library call allow a direct reference to a named function.
@@ -309,6 +324,14 @@ pub fn analyze(
             body.visit_typed_function(fun);
             if let Some((at, why)) = body.unsupported {
                 return Err(Diagnostic::at("E203", module, at, why));
+            }
+            if let Some(at) = body.invalid_json {
+                return Err(Diagnostic::at(
+                    "T003",
+                    module,
+                    at,
+                    "JSON fields require a concrete String, Int, Bool or json.Value. Annotate unresolved parameters or construct an explicit JSON value.",
+                ));
             }
             if let Some(allowed) = &policy.calls {
                 for (callee, at) in &body.calls {

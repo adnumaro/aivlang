@@ -1,0 +1,66 @@
+main r = case json.matches(r@id(""),"\\A[a-z][a-z0-9]{0,11}\\z") {
+  False -> #{error:"id"}
+  True -> check_array(r,r@moves)
+}
+check_array r moves = case json.kind(moves) == "array" {
+  False -> #{error:"moves"}
+  True -> check_size(r,moves,json.size(moves))
+}
+check_size r moves n:Int = case n < 1 || n > 8 {
+  True -> #{error:"moves"}
+  False -> validate(r,json.items(moves))
+}
+validate r xs = case xs {
+  [] -> decide(r,r@last)
+  [x, ..rest] -> case json.kind(x) == "object" {
+    False -> #{error:"moves"}
+    True -> check_move(r,rest,x@from(""),x@qty(-1))
+  }
+}
+check_move r rest src:String qty:Int = case (src == "a" || src == "b") && qty >= 1 && qty <= 30 {
+  False -> #{error:"moves"}
+  True -> validate(r,rest)
+}
+decide r last = case r@id("") == last@id("") {
+  True -> compare_moves(json.items(r@moves),json.items(last@moves),last)
+  False -> check_revision(r,r@rev(-1))
+}
+compare_moves xs ys last = case xs {
+  [] -> case ys {
+    [] -> #{status:"replay",rev:last@rev(-1),a:last@a(-1),b:last@b(-1)}
+    [y, ..more] -> #{error:"conflict"}
+  }
+  [x, ..rest] -> case ys {
+    [] -> #{error:"conflict"}
+    [y, ..more] -> case x@from("") == y@from("") && x@qty(-1) == y@qty(-1) {
+      False -> #{error:"conflict"}
+      True -> compare_moves(rest,more,last)
+    }
+  }
+}
+check_revision r rev:Int = case r@expected(-1) == rev {
+  False -> #{error:"stale"}
+  True -> transfer(json.items(r@moves),rev,r@a(-1),r@b(-1))
+}
+transfer xs rev:Int a:Int b:Int = case xs {
+  [] -> #{status:"commit",rev:rev+1,a:a,b:b}
+  [x, ..rest] -> {
+    let qty = x@qty(-1)
+    case x@from("") == "a" {
+      True -> case a < qty {
+        True -> #{error:"short"}
+        False -> case b+qty > 100 {
+          True -> #{error:"full"}
+          False -> transfer(rest,rev,a-qty,b+qty)
+        }
+      }
+      False -> case b < qty {
+        True -> #{error:"short"}
+        False -> case a+qty > 100 {
+          True -> #{error:"full"}
+          False -> transfer(rest,rev,a+qty,b-qty)
+        }
+      }
+    }
+  }
+}

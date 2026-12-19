@@ -8,11 +8,10 @@ use aiv_core::{
     type_::printer::Printer,
 };
 use serde_json::json;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Default)]
-struct Calls(BTreeSet<String>);
-impl<'ast> Visit<'ast> for Calls {
+struct Calls<F>(F);
+impl<'ast, F: FnMut(String, &'ast TypedExpr)> Visit<'ast> for Calls<F> {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
         // The core visitor skips positional access and let-assert messages.
         if let TypedExpr::PositionalAccess { record, .. } = expr {
@@ -21,7 +20,7 @@ impl<'ast> Visit<'ast> for Calls {
         if let TypedExpr::Call { fun, .. } = expr
             && let Some(key) = function_name(fun)
         {
-            self.0.insert(key);
+            (self.0)(key, fun);
         }
         visit::visit_typed_expr(self, expr);
     }
@@ -39,9 +38,36 @@ impl<'ast> Visit<'ast> for Calls {
 }
 
 fn calls(fun: &TypedFunction) -> BTreeSet<String> {
-    let mut result = Calls::default();
-    result.visit_typed_function(fun);
-    result.0
+    let mut keys = BTreeSet::new();
+    Calls(|key, _| {
+        keys.insert(key);
+    })
+    .visit_typed_function(fun);
+    keys
+}
+
+/// Keep one actual spelling per resolved function for operation cards.
+/// The zero-width callees generated for field reads and objects remain part
+/// of the full call graph used by describe and intent validation.
+pub(crate) fn written_calls(fun: &TypedFunction) -> BTreeMap<String, String> {
+    let mut names = BTreeMap::new();
+    Calls(|key, callee: &TypedExpr| {
+        if callee.location().is_empty() {
+            return;
+        }
+        let spelling = match callee {
+            TypedExpr::Var { name, .. } => name.to_string(),
+            TypedExpr::ModuleSelect {
+                module_alias,
+                label,
+                ..
+            } => format!("{module_alias}.{label}"),
+            _ => return,
+        };
+        names.entry(key).or_insert(spelling);
+    })
+    .visit_typed_function(fun);
+    names
 }
 
 fn find<'a>(app: &'a Checked, key: &str) -> Result<&'a TypedFunction, Diagnostic> {

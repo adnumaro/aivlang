@@ -78,16 +78,30 @@ fn equation_cards_reveal_checked_names_types_and_effects_without_the_answer() {
     let main = success(run(root, &["focus", "app.main"], ""));
     assert_eq!(main["effects"], json!(["Print"]));
     assert_eq!(main["source"], SOURCE.lines().next().unwrap());
-    for (op, signature) in [
-        ("app.main", "main() -> Nil"),
-        ("app.greeting", "greeting(name: String) -> String"),
-        ("app.combine", "combine(left: Int, right: Int) -> Int"),
-        ("app.keep", "keep(x: a) -> a"),
+    for (op, signature, compact) in [
+        (
+            "app.main",
+            "main() -> Nil",
+            "main()->Nil!Print\nBody only.\nconsole.println(String)->Nil\ngreeting(String)->String\n",
+        ),
+        (
+            "app.greeting",
+            "greeting(name: String) -> String",
+            "greeting(name:String)->String\nBody only.\n",
+        ),
+        (
+            "app.combine",
+            "combine(left: Int, right: Int) -> Int",
+            "combine(left:Int,right:Int)->Int\nBody only.\n",
+        ),
+        ("app.keep", "keep(x: a) -> a", "keep(x:a)->a\nBody only.\n"),
     ] {
         let card = success(run(root, &["teach", op, "--json"], ""));
         let issued = success(run(root, &["ticket", op], ""));
         assert_eq!(card["markdown"], issued["markdown"]);
-        let text = card["markdown"].as_str().unwrap();
+        assert_eq!(card["markdown"], compact);
+        let reference = success(run(root, &["teach", op, "--reference", "--json"], ""));
+        let text = reference["markdown"].as_str().unwrap();
         for expected in [
             "edition 3",
             signature,
@@ -176,7 +190,16 @@ fn decision_rows_are_one_editable_body_with_a_checked_fallback() {
         format!("combine left:Int right = \r\n  {rows}")
     );
     let ticket = success(run(root, &["ticket", "app.combine"], ""));
-    let lesson = ticket["markdown"].as_str().unwrap();
+    assert_eq!(
+        ticket["markdown"],
+        "combine(left:Int,right:Int)->Int\nBody only.\n"
+    );
+    let reference = success(run(
+        root,
+        &["teach", "app.combine", "--reference", "--json"],
+        "",
+    ));
+    let lesson = reference["markdown"].as_str().unwrap();
     assert!(lesson.contains("n < 0 -> 0\n_ -> n") && !lesson.contains("left < right"));
     let body = "left == right -> 0\r\n_ -> left + right\r\n";
     let expected = source.replace(rows, "left == right -> 0\r\n  _ -> left + right");

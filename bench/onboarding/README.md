@@ -62,7 +62,7 @@ including Gleam, Erlang/OTP and uv available, run
 ```sh
 just build
 export PATH="$PWD/.tools/bin:$PATH"
-uv run bench/onboarding/trial.py --check
+uv run bench/replay_onboarding.py --check
 ```
 
 [The replay](trial.py) regenerates packets, checks archived answers with

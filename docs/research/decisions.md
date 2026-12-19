@@ -1,6 +1,6 @@
 # Design decisions and open questions
 
-This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.6. The record explains why a feature enters the language, stays in a library or is rejected.
+This page distinguishes product direction, mechanisms under evaluation and technical choices through Aiv 0.2.0-dev.9. The record explains why a feature enters the language, stays in a library or is rejected.
 
 ## Product direction
 
@@ -165,3 +165,16 @@ The dev.4 baseline applies to its frozen tasks. Use an end-to-end author and mai
 | Cost | Three project-mode examples saved 42 tokens including manifests. In [the Luna trial](luna.md) Aiv required more text per complete delivery than either control. |
 | Verification | Check BEAM behavior, static rejection, exact positions, authorized replacements, a service migration and independent edits. Test missing and null separately. |
 | Evolution | Keep editions 1 and 2. Prefer the smallest grammar that improves complete delivery including repairs. Retire presentation variants that repeatedly confuse models. |
+
+## 0.2.0-dev.9 · Focus and compact data
+
+| Question | Decision and evidence |
+|---|---|
+| Problem | Unfamiliar authors copy boilerplate and confuse JSON readers with constructors. |
+| Scope | Use ordered guards for Boolean tests, exhaustive patterns for alternatives and recursion for repetition. Keep a single ordered index of teaching examples. |
+| Repair | Reject duplicate keys, invalid paths and typed fallback errors with P004. Reject unresolved JSON field types with T003. Invalid lesson selectors return no partial result. |
+| Derivation | Lower data syntax to the approved JSON interface. Preserve call identities for checks while hiding synthetic operations from scoped prompts. |
+| Alternative | Teach explicit conversion functions. They remain available, including for dynamic keys. Keep full API cards behind `--reference`. |
+| Cost | The example data worker falls from 33 to 14 source tokens. Whole-task costs including incorrect submissions are [model dependent](topics.md). |
+| Verification | Run compiler tests, compare explicit and compact outputs, replay both author tasks, account separately for selector commands and include every failed session. |
+| Evolution | Keep the shorthand experimental. Require unseen tasks and metering before preferring it. Delay new control-flow keywords until the existing forms show an unmet need. |
