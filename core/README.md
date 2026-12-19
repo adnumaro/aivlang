@@ -5,7 +5,7 @@
 
 # Aiv core
 
-The implementation in this directory defines Aiv. Change it in place when a language decision changes. The compiler crate and the Kit share the Aiv release version from the [workspace](../Cargo.toml). The separate Gleam CLI is only a comparison tool.
+The implementation in this directory defines Aiv. Change it in place when a language decision changes. The compiler crate and the Kit share the Aiv release version from the [workspace](../Cargo.toml). The standard Gleam CLI builds the alternative profile from unchanged `.gleam` sources. `aivk check-gleam` runs our type and effect checks over that source independently. `parse_module` preserves the original grammar. `parse_aiv_module` enables experimental grouping for Aiv edition 2. New projects stay on edition 1.
 
 | Component | Responsibility |
 |---|---|
@@ -29,7 +29,7 @@ just core-test
 just test
 ```
 
-`just core-test` isolates these six crates. `just test` and `just docs-record` run the whole workspace, including the compiler fixtures. For changed behavior, add a focused regression and a corresponding Aiv program when it affects the public interface. Review changes in expected diagnostics and generated output. Keep the [language reference](../docs/research/language.md) and [interactive guide](../docs/research/Aiv.html) current.
+`just core-test` isolates these six crates. `just test` and `just docs-record` run the whole workspace, including the compiler fixtures. For changed behavior, add a focused regression and a corresponding Aiv program when it affects the public interface. Review changes in expected diagnostics and generated output. Keep the [language reference](../docs/research/language.md) and [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.4/Aiv.html) current.
 
 ## Origin and modifications
 

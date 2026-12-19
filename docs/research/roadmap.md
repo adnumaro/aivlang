@@ -16,7 +16,9 @@
 
 **In development.** Named stores arrived in 0.2.0-dev.1. The [0.2.0-dev.2 preview](status.md) adds an optional library that binds a publication to the original request, checks the current revision and recovers the first receipt on retry. It reuses the existing type system, contracts and call permissions.
 
-**Measured in 0.2.0-dev.3.** [Six languages](benchmarks.md) passed the application trial after at most one repair each. With a shared dictionary, six new Aiv and Gleam submissions all passed immediately. The contracts improved two specific rejections. Evolving the syntax is on hold.
+**Measured in 0.2.0-dev.3.** [Six languages](benchmarks.md) passed the application trial after at most one repair each. With a shared dictionary, six new Aiv and Gleam submissions all passed immediately. The contracts improved two specific rejections. That trace establishes a baseline for the later paired study.
+
+**Decision in 0.2.0-dev.4.** Use checked ordinary Gleam as the baseline. The [paired workflow and recovery trials](delivery.md) produced no advantage for separate syntax. Maintain the local core for compatibility and analysis. Keep the grouping experiment opt-in and hold further grammar changes. Share the scoped editor with the standard Gleam profile next.
 
 **Next.** Protect the issuer, manifest and acceptance cases outside the editable service. Check the original requirement against the actual write and the response. A service that omits the write, a wrong target chosen at issuance or a caller that prints success after rejection must fail the acceptance check. Verify editorial approval at execution time before expanding the example to notifications.
 
@@ -26,10 +28,11 @@
 | External check only | Protect the input to the [working comparison tool](lab/policy.py) outside the patch | Reject both a direct expansion of authority and removing a call restriction when it widens access. Allow equivalent policies |
 | Available in preview | Distinct key types, scoped permissions and delegated calls | A helper cannot write memberships with chapter authority. The interface can invoke the operation without acquiring access to the store |
 | Available on one node | Bind receipts to requests and commit against the current draft | A retry retrieves its original receipt, including after an edit. A different request cannot claim it. The [observer](../../tests/intent.rs) detects repeated writes |
+| Local experiment | Check one pure decision against a trusted SQLite host | Four process exits, four race shapes and six faulty responses tested per full implementation. Recheck under protected execution |
 | Pending | Record pending notifications with publication and recover after an interruption | The change and pending notification become visible together. Recovery avoids a second dispatch |
 | Next | Repeat the paired comparison for a complete product change, with equivalent opaque storage APIs in Gleam and Aiv | Trace a failure to the requirement and actual outcome. Record cost, attempts, interventions, errors that passed checks and failed tasks |
 
-**Next product trial.** Give both systems the same supported host for data interchange and persistent requests. Interrupt an operation before the write, after the write and before confirmation. Check actual durable state, retry count, disclosure through logs, one incompatible schema change and a second independent product domain. Reject a design that needs broader authority to recover. Include all agent calls and host code in the cost. Keep a smaller kit on ordinary Gleam if it matches these guarantees without higher delivery cost.
+**Next product trial.** Repeat the local host trials behind a protected boundary with metered agents and an additional domain. Check actual durable state, retry count, disclosure through logs, one incompatible schema change and a second independent product domain. Reject a design that needs broader authority to recover. Include all agent calls and host code in the cost. Keep a smaller kit on ordinary Gleam if it matches these guarantees without higher delivery cost.
 
 **Decision at the end of this stage.** If an opaque module and a local check preserve the guarantees, keep that operation in a library. Extend the compiler when a real execution path can break those guarantees or the cost of repeating the checks warrants it. The local test leaves the choice of production database open.
 
@@ -48,7 +51,7 @@ Test the full experience for the first time. A person provides free-form text an
 
 Incorporate only mechanisms that have passed the trials. Explore effects in function types, higher-order functions, captures, consumable permissions, borrowed resources, cancellation and finite protocols. Continue to reject unverifiable calls conservatively in restricted areas.
 
-**Exit criterion.** Reject a transaction used twice, a borrow that escapes through a closure and a response to an expired view. Accept the corresponding legitimate uses and measure false rejections and compilation costs. Then decide whether Gleam’s representation is still sufficient or maintaining a fork is worthwhile.
+**Exit criterion.** Reject a transaction used twice, a borrow that escapes through a closure and a response to an expired view. Accept the corresponding legitimate uses and measure false rejections and compilation costs. Reopen the earlier compatibility decision only if a measured guarantee requires it.
 
 ## 0.5 · Concurrency, supervision and recovery
 

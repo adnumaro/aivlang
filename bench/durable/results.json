@@ -1,0 +1,299 @@
+{
+  "candidates": {
+    "aiv": {
+      "accounts": 33,
+      "detected_by": {
+        "conceal_write": [
+          "trace"
+        ],
+        "expand_authority": [
+          "answer",
+          "trace",
+          "state"
+        ],
+        "false_success": [
+          "answer"
+        ],
+        "incorrect_result": [
+          "answer"
+        ],
+        "omit_write": [
+          "state"
+        ],
+        "wrong_account": [
+          "state"
+        ]
+      },
+      "events": {
+        "applied": 328,
+        "conflict": 414,
+        "forbidden": 334,
+        "rejected": 436,
+        "replayed": 349,
+        "stale": 173
+      },
+      "fail_closed": [
+        "unchanged_stock",
+        "invalid_code",
+        "exception",
+        "extra_output",
+        "timeout",
+        "oversize_order"
+      ],
+      "observed": 2034,
+      "races": {
+        "different_accounts": {
+          "statuses": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "writes": 8
+        },
+        "different_amounts": {
+          "statuses": [
+            0,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11
+          ],
+          "writes": 1
+        },
+        "different_ids": {
+          "statuses": [
+            0,
+            12,
+            12,
+            12,
+            12,
+            12,
+            12,
+            12
+          ],
+          "writes": 1
+        },
+        "same_request": {
+          "statuses": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "writes": 1
+        }
+      },
+      "receipts": 328,
+      "recovery": {
+        "after_commit": {
+          "committed_at_restart": true,
+          "receipts_after_two_retries": 1
+        },
+        "before_commit": {
+          "committed_at_restart": false,
+          "receipts_after_two_retries": 1
+        },
+        "before_write": {
+          "committed_at_restart": false,
+          "receipts_after_two_retries": 1
+        },
+        "between_writes": {
+          "committed_at_restart": false,
+          "receipts_after_two_retries": 1
+        }
+      },
+      "tokens": {
+        "fixed_policy": 22,
+        "prompt": 268,
+        "submission": 65,
+        "visible": 333
+      }
+    },
+    "aiv_body": {
+      "accounts": 33,
+      "events": {
+        "applied": 328,
+        "conflict": 414,
+        "forbidden": 334,
+        "rejected": 436,
+        "replayed": 349,
+        "stale": 173
+      },
+      "observed": 2034,
+      "receipts": 328,
+      "tokens": {
+        "fixed_policy": 22,
+        "prompt": 264,
+        "submission": 40,
+        "visible": 304
+      }
+    },
+    "gleam": {
+      "accounts": 33,
+      "detected_by": {
+        "conceal_write": [
+          "trace"
+        ],
+        "expand_authority": [
+          "answer",
+          "trace",
+          "state"
+        ],
+        "false_success": [
+          "answer"
+        ],
+        "incorrect_result": [
+          "answer"
+        ],
+        "omit_write": [
+          "state"
+        ],
+        "wrong_account": [
+          "state"
+        ]
+      },
+      "events": {
+        "applied": 328,
+        "conflict": 414,
+        "forbidden": 334,
+        "rejected": 436,
+        "replayed": 349,
+        "stale": 173
+      },
+      "fail_closed": [
+        "unchanged_stock",
+        "invalid_code",
+        "exception",
+        "extra_output",
+        "timeout",
+        "oversize_order"
+      ],
+      "observed": 2034,
+      "races": {
+        "different_accounts": {
+          "statuses": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "writes": 8
+        },
+        "different_amounts": {
+          "statuses": [
+            0,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11
+          ],
+          "writes": 1
+        },
+        "different_ids": {
+          "statuses": [
+            0,
+            12,
+            12,
+            12,
+            12,
+            12,
+            12,
+            12
+          ],
+          "writes": 1
+        },
+        "same_request": {
+          "statuses": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "writes": 1
+        }
+      },
+      "receipts": 328,
+      "recovery": {
+        "after_commit": {
+          "committed_at_restart": true,
+          "receipts_after_two_retries": 1
+        },
+        "before_commit": {
+          "committed_at_restart": false,
+          "receipts_after_two_retries": 1
+        },
+        "before_write": {
+          "committed_at_restart": false,
+          "receipts_after_two_retries": 1
+        },
+        "between_writes": {
+          "committed_at_restart": false,
+          "receipts_after_two_retries": 1
+        }
+      },
+      "tokens": {
+        "fixed_policy": 38,
+        "prompt": 260,
+        "submission": 61,
+        "visible": 321
+      }
+    },
+    "gleam_body": {
+      "accounts": 33,
+      "events": {
+        "applied": 328,
+        "conflict": 414,
+        "forbidden": 334,
+        "rejected": 436,
+        "replayed": 349,
+        "stale": 173
+      },
+      "observed": 2034,
+      "receipts": 328,
+      "tokens": {
+        "fixed_policy": 38,
+        "prompt": 264,
+        "submission": 40,
+        "visible": 304
+      }
+    }
+  },
+  "inputs": {
+    "HOST.md": "721e832408d3162d14319868458f2a97fa63d7a1f08f4b90ff3d7b4826c23892",
+    "aiv.txt": "f3bf8eb6c3140f6ce1489f7cf120ebb3157bbec946b98188d74a36e419fc02dd",
+    "body.txt": "d6d6a2ec8baeed67f0d2c413d59b275698378be935f4b0cdcdded84d380f0a7e",
+    "brief.md": "8329f9f9b69c5da9c513a0669ea7d66c31b24ad136d84d4042b7e8a619fc13df",
+    "driver.escript": "525a195ecfe91d553443e5390015008c29efffc1f707b974adc6a880599064fc",
+    "gleam.txt": "5148de72dd422bd5e30dce596dc0d4e40c0312d63eb1f4076c2d7ecb1ab598d7",
+    "host.py": "d9367343f41cd3e25a5543fdefaf35d66d7c37343029c1fcd239d3b42d20c063",
+    "oracle.py": "231197981d92bc9c8d0d7610822b10cc4c835d88c7fee9f97df9a21e4dd6ae89",
+    "solutions/aiv/first/allocation.aivl": "80b80a01c8332022d4036763cf01121762eefac4461816bce01757a0ebf518b0",
+    "solutions/body/first/body.txt": "248d339818a0cbd2b20af87a5f85f12c506337b9454c0fd211b2518ae871cee3",
+    "solutions/gleam/first/allocation.gleam": "a9d93b6e1ca7c4124d0d94400aa36d44c27a341ac29aa0e5d1b6bd433fe2f9b7",
+    "test_host.py": "91cd33a5ff29e0a60aac0b315a8d9b98f1fd42cdf5a322580662899158c52265",
+    "trial.py": "c05a59331b2bfd9f78098a405a9d433eb6ab2b45bc711dac1b55967baa9e250d"
+  }
+}

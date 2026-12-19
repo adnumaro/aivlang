@@ -86,17 +86,24 @@ def archive(ed):
     return '\n'.join(chunks)
 
 
+def test_label(record):
+    counts = record.get("test_counts")
+    if counts:
+        return f"{counts['kit']} Kit + {counts['parser']} Aiv parser + {counts['inherited']:,} inherited"
+    return f"{len(record['tests']):,} workspace tests"
+
+
 def summary(ed):
     flags = ed.track
     entries = ed.entries
     last = entries[-1] if entries else None
-    status = 'Review pending' if ed.warnings else 'Verified sources'
+    status = 'Checks pending' if ed.warnings else 'Local checks passed'
     title = f'Aiv {esc(ed.version)} · {status}'
-    rows = [('Delivered','status'), ('In progress','roadmap'), ('Next','evaluation')]
+    rows = [('Delivered','status'), ('In progress','roadmap'), ('Next','delivery')]
     text = ''.join(f'<a href="#{ref}"><span>{name}</span><div>{esc(flags[name.lower().replace(" ","_")])}</div></a>'
                    for name,ref in rows)
     limits = ''.join('<li>'+esc(s)+'</li>' for s in flags['limits'])
-    checked = (f'Last check · {esc(last["date"])} · {len(last["tests"])} tests passed · '
+    checked = (f'Last check · {esc(last["date"])} · {test_label(last)} · '
                f'<a href="#changelog">{last["revision"][:12]}</a>') if last else 'No verified entry'
     return f'''<section class="handover">
 <div class="cap">{title}</div><div class="project-summary">{text}</div>
@@ -138,7 +145,7 @@ def ledger(ed):
 <h3>{esc(h["summary"])}</h3>
 <p>{esc(h["impact"])}</p>
 <p><b>Next step at the time.</b> {esc(h["next"])}</p>
-<details><summary>{len(h["tests"])} Rust and BEAM tests passed</summary>
+<details><summary>{test_label(h)} passed</summary>
 <p>Command · <code>{esc(h.get("test_command", "cargo test --locked"))}</code>. Additional checks · {esc(h["acceptance"])}.</p>
 <ol>{tests}</ol></details>
 <details><summary>Revision and affected files</summary>

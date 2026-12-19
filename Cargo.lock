@@ -105,7 +105,7 @@ dependencies = [
 
 [[package]]
 name = "aiv-core"
-version = "0.2.0-dev.3"
+version = "0.2.0-dev.4"
 dependencies = [
  "age",
  "askama",
@@ -164,7 +164,7 @@ dependencies = [
 
 [[package]]
 name = "aivlang"
-version = "0.2.0-dev.3"
+version = "0.2.0-dev.4"
 dependencies = [
  "aiv-core",
  "camino",

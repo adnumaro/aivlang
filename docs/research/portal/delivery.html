@@ -1,0 +1,41 @@
+<section class="bench-view js" aria-label="Delivery comparison">
+  <div class="bench-select">
+    <label>Comparison<select id="cost-mode">
+      <option value="visible">Brief, instructions and source</option>
+      <option value="submitted">Submitted source only</option>
+      <option value="path">Long path · 2,000 events</option>
+      <option value="interleaved">200 projects · 2,000 events</option>
+      <option value="reserve">Stock reservation · visible tokens</option>
+      <option value="recovery">Stock reservation · restart</option>
+    </select></label>
+    <label id="cost-base">Implementations<select id="cost-set">
+      <option value="library">New matched submissions</option>
+      <option value="original">Six original programs</option>
+    </select></label>
+    <label id="cost-crash">Interrupt<select id="crash-point">
+      <option value="before_write">Before writing</option>
+      <option value="between_writes">Between writes</option>
+      <option value="before_commit">Before commit</option>
+      <option value="after_commit">After commit</option>
+    </select></label>
+  </div>
+  <div id="cost-display" aria-live="polite" aria-atomic="true"></div>
+  <div class="bench-note" id="cost-caption"></div>
+</section>
+<figure class="aivmap">
+<figcaption><span>Scope of the durable trial</span><em>SQLite · local</em></figcaption>
+<div class="aivmap-pair aivmap-join">
+<div class="aivmap-node"><b>Issuer</b><span>Account, actor, identity, version, quantity and access decision</span></div>
+<div class="aivmap-node"><b>Independent reference</b><span>Expected answer, balance and receipt per request</span></div>
+</div>
+<div class="aivmap-center aivmap-node aivmap-dark"><b>Trusted host</b><span>Begin transaction → check access → replay or reject → check version</span></div>
+<div class="aivmap-down">only stock and quantity reach the decision</div>
+<div class="aivmap-pair">
+<div class="aivmap-node"><b>Aiv</b><span>Checked operation → BEAM</span></div>
+<div class="aivmap-node"><b>Gleam</b><span>Checked policy → Gleam build → BEAM</span></div>
+</div>
+<div class="aivmap-down">proposed balance or business error</div>
+<div class="aivmap-center aivmap-node aivmap-dark"><b>Host validates the decision</b><span>Commit balance and receipt together, or change neither</span></div>
+<div class="aivmap-down">separate connection reads both tables</div>
+<div class="aivmap-center aivmap-node aivmap-light"><b>Evaluator compares observations</b><span>Response · trace · actual database · restart and retry</span></div>
+</figure>

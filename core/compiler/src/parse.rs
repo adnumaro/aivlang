@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2020 The Gleam contributors
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+// Aiv adds opt-in expression and clause guard grouping.
 
 // Gleam Parser
 //
@@ -166,8 +168,28 @@ pub fn parse_module(
     src: &str,
     warnings: &WarningEmitter,
 ) -> Result<Parsed, ParseError> {
+    parse_module_with_grouping(path, src, warnings, false)
+}
+
+/// Parse an Aiv edition 2 module. Ordinary Gleam modules and earlier Aiv
+/// editions keep the original parser entry point.
+pub fn parse_aiv_module(
+    path: Utf8PathBuf,
+    src: &str,
+    warnings: &WarningEmitter,
+) -> Result<Parsed, ParseError> {
+    parse_module_with_grouping(path, src, warnings, true)
+}
+
+fn parse_module_with_grouping(
+    path: Utf8PathBuf,
+    src: &str,
+    warnings: &WarningEmitter,
+    allow_grouping: bool,
+) -> Result<Parsed, ParseError> {
     let lex = lexer::make_tokenizer(src);
     let mut parser = Parser::new(lex);
+    parser.allow_grouping = allow_grouping;
     let mut parsed = parser.parse_module()?;
     parsed.extra = parser.extra;
 
@@ -227,6 +249,7 @@ pub fn parse_const_value(src: &str) -> Result<UntypedConstant, ParseError> {
 #[derive(Debug)]
 pub struct Parser<T: Iterator<Item = LexResult>> {
     tokens: T,
+    allow_grouping: bool,
     lex_errors: Vec<LexicalError>,
     warnings: Vec<DeprecatedSyntaxWarning>,
     token0: Option<Spanned>,
@@ -242,6 +265,7 @@ where
     pub fn new(input: T) -> Self {
         let mut parser = Parser {
             tokens: input,
+            allow_grouping: false,
             lex_errors: vec![],
             warnings: vec![],
             token0: None,
@@ -834,7 +858,19 @@ where
                 return parse_error(ParseErrorType::IfExpression, SrcSpan { start, end });
             }
 
-            // Helpful error on possibly trying to group with "(".
+            // Reuse a single-expression block so the type checker and all
+            // backends retain the original grouping and inner source spans.
+            // Calls and tuples consume their own delimiters elsewhere.
+            Some((start, Token::LeftParen, _)) if self.allow_grouping => {
+                self.advance();
+                let expression = self.expect_expression()?;
+                let (_, end) = self.expect_one(&Token::RightParen)?;
+                UntypedExpr::Block {
+                    location: SrcSpan { start, end },
+                    statements: vec1![Statement::Expression(expression)],
+                }
+            }
+
             Some((start, Token::LeftParen, _)) => {
                 return parse_error(ParseErrorType::ExprLparStart, SrcSpan { start, end: start });
             }
@@ -964,6 +1000,20 @@ where
                     }
                 }
                 _ => {
+                    // Aiv edition 2 permits a new statement starting with a group.
+                    // Keep the call opener on the same line as the callee.
+                    if self.allow_grouping
+                        && let Some((start, Token::LeftParen, _)) = &self.token0
+                        && self
+                            .extra
+                            .new_lines
+                            .iter()
+                            .rev()
+                            .find(|line| **line < *start)
+                            .is_some_and(|line| *line >= expr.location().end)
+                    {
+                        break;
+                    }
                     if let Some((left_paren, _)) = self.maybe_one(&Token::LeftParen) {
                         let start = expr.location().start;
                         match self.maybe_one(&Token::DotDot) {
@@ -1999,7 +2049,16 @@ where
 
             Some((start, Token::LeftBrace, _)) => {
                 self.advance();
-                Ok(Some(self.parse_case_clause_guard_block(start)?))
+                Ok(Some(
+                    self.parse_case_clause_guard_block(start, Token::RightBrace)?,
+                ))
+            }
+
+            Some((start, Token::LeftParen, _)) if self.allow_grouping => {
+                self.advance();
+                Ok(Some(
+                    self.parse_case_clause_guard_block(start, Token::RightParen)?,
+                ))
             }
 
             t0 => {
@@ -2018,12 +2077,13 @@ where
     fn parse_case_clause_guard_block(
         &mut self,
         start: u32,
+        closing: Token,
     ) -> Result<UntypedClauseGuard, ParseError> {
         let body = self.parse_clause_guard_inner()?;
 
         let Some(body) = body else {
             let location = match self.next_token() {
-                Some((_, Token::RightBrace, end)) => SrcSpan { start, end },
+                Some((_, token, end)) if token == closing => SrcSpan { start, end },
                 Some((_, _, _)) | None => SrcSpan {
                     start,
                     end: start + 1,
@@ -2033,7 +2093,7 @@ where
             return parse_error(ParseErrorType::EmptyGuardBlock, location);
         };
 
-        let (_, end) = self.expect_one(&Token::RightBrace)?;
+        let (_, end) = self.expect_one(&closing)?;
         Ok(ClauseGuard::Block {
             location: SrcSpan { start, end },
             value: Box::new(body),

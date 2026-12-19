@@ -1,16 +1,16 @@
 {
-  "version": "0.2.0-dev.3",
+  "version": "0.2.0-dev.4",
   "review_date": "2026-12-19",
   "goal": "Test whether checked contracts help AI deliver correct software from product requirements.",
-  "delivered": "The aiv-core compiler and Kit share a release and test suite. This preview adds shared conditional writes, trace events, public type context, checked grouping suggestions, typed dictionaries and six-language application trials.",
-  "in_progress": "The tests support explicit authority and reusable collections. They have not established an advantage for separate syntax or lower total AI delivery cost.",
-  "next": "Freeze syntax. Compare equivalent Gleam and Aiv adapters under a protected issuer and evaluator. Test crash recovery and client-visible results across a real storage boundary.",
-  "exit_test": "Reject a missing write, wrong target and false success. After restart accept a legitimate retry without a second write. Count total model usage and repairs under equal budgets.",
+  "delivered": "Aiv and unchanged Gleam sources can use the same verifier and workflow library. Aiv also offers scoped body edits. A separate SQLite experiment checks decisions, receipts and recovery in both languages.",
+  "in_progress": "Use checked Gleam as the baseline for new product trials. Maintain the local core for verification and compatibility. Keep edition 1 as the default. Grouping in edition 2 is experimental.",
+  "next": "Give both profiles the same operation editor and evaluate unseen changes behind a protected runner with provider usage records. Hold further syntax changes.",
+  "exit_test": "Keep separate syntax only for a reproducible gain in correct deliveries within budget or a required guarantee the simpler profile cannot enforce. Include repairs, tools, billing and maintenance.",
   "limits": [
-    "One owner serializes all conditional writes on one node. Request history is unbounded, in memory and lost on VM exit.",
-    "Trusted hosts and manifests remain outside the compiler. Product trials cover selected operations with synthetic data.",
-    "Saved agent trials measure submitted source, not reasoning or billable usage. The public cases no longer qualify as held-out."
+    "The verifier rejects seven of eight workflow controls in both profiles. An incorrect gate still passes. Rechecking effects cannot prove a write occurred.",
+    "The normal runtime keeps history in memory. Durability belongs to the separate SQLite host, which serializes writers.",
+    "The trials measure visible text and tested outcomes. They lack enforced author isolation, hidden provider costs and an independent external review."
   ],
-  "open_question": "Can equivalent checks, libraries and tooling on ordinary Gleam deliver the same guarantees at equal or lower total cost?",
-  "reading_order": ["status", "benchmarks", "language", "roadmap"]
+  "open_question": "Can the same editor and verifier on ordinary Gleam deliver equivalent outcomes under a protected, fully metered comparison?",
+  "reading_order": ["delivery", "status", "language", "roadmap"]
 }

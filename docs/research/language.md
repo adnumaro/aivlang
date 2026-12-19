@@ -2,7 +2,7 @@
 
 Aiv checks two questions separately. What effects can a function cause, including through its callees? Which resources can its module access directly?
 
-## Retrying a publication in 0.2.0-dev.3
+## Retrying a publication in 0.2.0-dev.4
 
 In the [intent example](../../examples/intent/), the [entry point](../../examples/intent/src/main.aivl) stages chapter `42` at revision `7`, issues request `publish-1` and submits it twice. Both calls return equal receipts. Confirming the retry returns `The Threshold`. The [service](../../examples/intent/src/narrative/publish.aivl) has one available operation and no direct grants.
 
@@ -162,7 +162,13 @@ pub pure main() {
 
 This returns `#(Ok("draft"), 0)`. Replacing the tuple key in the lookup with a string fails with `T001`. An unapproved import fails with `A002`. The [tests](../../tests/dict.rs) check immutability, hidden operations, nested results and the API exposed to agents. No history is persisted by this library.
 
-### Checked grouping suggestions
+### Editions and grouping
+
+Omitting `edition` or setting `edition = 1` in the top level of `aiv.toml` selects the stable grammar of this preview. New projects specify 1. Any unsupported value fails with `A000`. Experimental edition 2 accepts a single parenthesized expression in a body or clause guard, including nested groups. For example, `(5 - 2) * 4` evaluates to 12. Tuples retain `#(x, y)`. Empty groups, comma groups and statement sequences in parentheses produce `P001`. Grouping cannot conceal a forbidden effect or change type checking.
+
+In edition 2, put the opening parenthesis of a call on the same line as the callee. A group on the next line starts a new expression, so a binding such as `let x = 1` can precede `(x + 2) * 3`. Recheck multi-line calls before opting in. The [standard Gleam parser](../../core/compiler/src/parse.rs) remains available unchanged through its original entry point. The [archived first-draft replay](../../bench/edition/README.md) measures the limited benefit.
+
+### Checked grouping suggestions in edition 1
 
 `aivk suggest PATH` always returns JSON. It reads the project and checks proposed edits in memory. It never writes files, builds an executable or runs the application. For example, given the single line `pub pure main() { (5 - 2) * 4 }` in `src/main.aivl` with a valid manifest, it proposes `{5 - 2} * 4`.
 
@@ -174,13 +180,60 @@ Each `start` is a zero-based UTF-8 byte offset in the original file. Verify `fro
 
 The [implementation](../../src/suggestions.rs) handles up to 16 groups per invocation. Each must fit on one line with an arithmetic, comparison, equality or Boolean operator. The parser must identify each opening delimiter as a grouping error. Real call and tuple parentheses remain intact, including inside a condition. If any error remains after the supported edits, the command returns a diagnostic on standard error and withholds all edits. The [tests](../../tests/suggestions.rs) include a later type error and a forbidden effect. Passing the checks does not prove that the calculation matches the requirement.
 
+### Edit one operation
+
+```sh
+./bin/aivk focus narrative/publish.run examples/intent
+echo 'chapters.commit(request)' | ./bin/aivk fill narrative/publish.run examples/intent
+echo 'Error(chapters.Invalid)' | ./bin/aivk fill narrative/publish.run examples/intent
+```
+
+[The editor](../../src/operation.rs) reads the valid base project. `focus` returns the selected declaration and body, module imports, permitted calls, grants and public effects. `fill` reads a body from standard input. It keeps the surrounding source and policy fixed in memory, inserts a newline on either side, rechecks the full program and compares the parsed body span to the edited bytes. It returns a short JSON acknowledgement. With `--emit`, it returns the checked module to a trusted caller. Neither command modifies files.
+
+| Diagnostic | Cause |
+|---|---|
+| C002 | Target is missing, private or outside application functions |
+| C003 | A parameter or return type is inferred or contains a hole |
+| C004 | Empty body or a rechecked replacement escapes the selected declaration |
+| C005 | The effects reachable from a public operation changed. The last example removes the only call to commit |
+
+Ordinary syntax, type and permission checks also apply. The second command passes. Keeping a commit in a branch that never executes can still satisfy the graph check. Run the independent behavioral tests before accepting the change. The caller must pin the revision between commands and protect the reference and policy. A read-only CLI alone cannot constrain a process with repository write access.
+
+### In-memory workflows
+
+Run `./bin/aivk run examples/stream` for [ten checked observations](../../examples/stream/src/main.aivl). Import `aiv/flow` with manifest permission. The [implementation](../../runtime/flow.gleam) is ordinary Gleam shared by both profiles.
+
+```gleam
+flow.run(events, initial, key, gate, change, render, flow.Codes(0, 11, 12))
+```
+
+1. `key(event)` selects independent state starting at revision zero. `gate(state, event)` checks access on every attempt. It returns `flow.Read`, `flow.Deny(code)` or `flow.Change(identity, expected)`.
+2. Only a change enters replay handling. An exact whole-event retry within the partition returns the saved row. Reusing the identity differently gives the conflict code. A mismatched revision gives the stale code.
+3. `change(state, event, next_version)` returns `Ok(new_state)` or `Error(code)`. Only success advances the revision and stores a receipt. `render(state, version, code)` produces the row. Results preserve input order.
+
+Pass direct named application functions in the four fixed positions. The checker resolves each call, validates its permissions and rejects an effectful step with `E207` even if the caller has that effect. Anonymous callbacks and unsupported function values remain restricted by `E203`. The library retains successful history during a call. It does not choose the right key, prove authorization or automatically redact data from a denial. The renderer still receives state. No storage survives the call.
+
+### Check unmodified Gleam
+
+For a package containing `src/main.gleam` with `pub fn main() { Nil }`, put the following policy in `aiv.toml` alongside `gleam.toml`.
+
+```toml
+entry = "main"
+[modules.main]
+exports = ["main"]
+[modules.main.effects]
+main = []
+```
+
+Run `aivk check-gleam .` and then `gleam build --target erlang` in the package. The [checker](../../src/gleam.rs) emits JSON and reads the original source. Supply an effect row for each exported function. An empty list requires purity. Keep the manifest outside proposed patches. The profile admits only the checked subset, with no edition selector, foreign attributes, application FFI, arbitrary dependencies or Aiv resource libraries. For dictionaries copy [dict.gleam](../../runtime/dict.gleam) to `src/aiv/dict.gleam`. For workflows also copy [flow.gleam](../../runtime/flow.gleam) to `src/aiv/flow.gleam`. The verifier compares both files against its built-in bytes. Drift fails with `A004`. Use a trusted build directory and fixed inputs since this source check does not attest package settings, dependencies or build outputs.
+
 ### Compiler sources
 
 The [front end](../../src/syntax.rs) preserves source positions, [project validation](../../src/project.rs) orders dependencies and the [backend](../../src/backend.rs) uses the `aiv-core` crate in `core/compiler/` and its five support crates. Aiv builds its parser, type checker and Erlang generator from those local sources. The [core guide](../../core/README.md) identifies the Gleam 1.19.2 revision, manifest changes, [Apache 2.0 license](../../core/LICENCE) and test commands. [Effect analysis](../../src/effects.rs) and [packaging](../../src/runtime.rs) remain in Aiv.
 
 ## Proposed operation syntax
 
-The remaining sketches are proposals beyond 0.2.0-dev.3. A durable adapter would need to bind the request to a project, preserve evidence across crashes and recover from a lost confirmation.
+The remaining sketches are proposals beyond 0.2.0-dev.4. A durable adapter would need to bind the request to a project, preserve evidence across crashes and recover from a lost confirmation.
 
 ```text
 operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)

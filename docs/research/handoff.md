@@ -1,6 +1,6 @@
 # Project status and agent handoff
 
-**Aiv aims to let a person describe a product in natural language and have AI handle all programming.** This guide is the project's source of truth. Each edition identifies verified guarantees and unfinished work.
+**Aiv aims to let a person describe a product in natural language and have AI handle all programming.** This guide is the project's source of truth. Each edition identifies local checks and unfinished work. A passing test record does not imply independent review. The [current decision](delivery.md) favors a verifier that also works with ordinary Gleam.
 
 ## Where to start
 

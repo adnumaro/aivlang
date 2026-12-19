@@ -1,0 +1,201 @@
+//! The Gleam checker reads source unchanged, with contracts in a separate file.
+use serde_json::Value;
+use std::{fs, path::Path, process::Command};
+
+const POLICY: &str = "\
+entry='app'
+[modules.app]
+exports=['main']
+[modules.app.effects]
+main=[]
+";
+
+fn project(source: &str, policy: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("src")).unwrap();
+    fs::write(dir.path().join("src/app.gleam"), source).unwrap();
+    fs::write(dir.path().join("aiv.toml"), policy).unwrap();
+    dir
+}
+
+fn check(dir: &Path, error: Option<&str>) -> Value {
+    let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
+        .arg("check-gleam")
+        .arg(dir)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.success(), error.is_none(), "{out:?}");
+    let json: Value = if let Some(code) = error {
+        assert!(out.stdout.is_empty());
+        let d: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(d["code"], code, "{d}");
+        d
+    } else {
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    assert_eq!(json["ok"], error.is_none(), "{json}");
+    json
+}
+
+#[test]
+fn unchanged_gleam_sources_share_transitive_effects_and_call_restrictions() {
+    let source = "import lib\npub fn main() { lib.run() }\n";
+    let sidecar = "\
+entry='app'
+[modules.app]
+imports=['lib']
+exports=['main']
+calls=['lib.run']
+[modules.app.effects]
+main=[]
+[modules.lib]
+grants=['Print']
+exports=['run']
+[modules.lib.effects]
+run=['Print']
+";
+    let dir = project(source, sidecar);
+    let path = dir.path();
+    fs::write(path.join("src/lib.gleam"), "pub fn run() { echo 7 }").unwrap();
+    let err = check(path, Some("E201"));
+    assert_eq!(err["file"], "src/app.gleam");
+    assert_eq!(err["line"], 2);
+    assert!(
+        err["message"]
+            .as_str()
+            .unwrap()
+            .contains("app.main → lib.run")
+    );
+    let allowed = sidecar.replace("main=[]", "main=['Print']");
+    fs::write(path.join("aiv.toml"), &allowed).unwrap();
+    let ok = check(path, None);
+    assert_eq!(ok["effects"]["app.main"], serde_json::json!(["Print"]));
+    assert_eq!(ok["modules"], 2);
+    fs::write(
+        path.join("aiv.toml"),
+        allowed.replace("calls=['lib.run']", "calls=[]"),
+    )
+    .unwrap();
+    check(path, Some("A010"));
+    assert_eq!(
+        fs::read_to_string(path.join("src/app.gleam")).unwrap(),
+        source
+    );
+    assert!(!path.join("build").exists());
+}
+
+#[test]
+fn sidecar_has_exactly_one_valid_contract_per_public_function() {
+    let source = "pub fn main() { Nil }\n";
+    for (config, code) in [
+        (POLICY.replace("main=[]", ""), "E202"),
+        (format!("{POLICY}other=[]\n"), "A000"),
+        (POLICY.replace("main=[]", "main=['Unexpected']"), "A000"),
+        (POLICY.replace("main=[]", "main=['Abort','Abort']"), "A000"),
+        (POLICY.replace("exports", "export"), "A000"),
+        (format!("edition=2\n{POLICY}"), "A000"),
+    ] {
+        check(project(source, &config).path(), Some(code));
+    }
+    let dir = project(source, POLICY);
+    fs::rename(
+        dir.path().join("src/app.gleam"),
+        dir.path().join("src/app.aivl"),
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
+        .args(["check", "--json"])
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stderr).unwrap()["code"],
+        "A000"
+    );
+}
+
+#[test]
+fn gleam_profile_rejects_aiv_extensions_foreign_calls_and_undeclared_effects() {
+    for (source, code) in [
+        ("pub pure main() { Nil }", "P001"),
+        ("pub fn main() ! {} { Nil }", "P001"),
+        ("pub fn main() { (5 - 2) * 4 }", "P001"),
+        ("pub fn main() { 1 + True }", "T001"),
+        ("pub fn main() { echo 7 }", "E301"),
+        ("pub fn main() { fn() { Nil } }", "E203"),
+        (
+            "@external(erlang, \"m\", \"f\")\npub fn main() -> Nil",
+            "A003",
+        ),
+        ("pub fn main() { $ }", "P001"),
+    ] {
+        let d = check(project(source, POLICY).path(), Some(code));
+        assert_eq!(d["file"], "src/app.gleam");
+    }
+    check(
+        project("// @external\npub fn main() { \"@\" }", POLICY).path(),
+        None,
+    );
+}
+
+#[test]
+fn library_is_pinned_and_named_steps_must_be_pure_with_permission_to_print() {
+    let source = "\
+import aiv/flow
+fn key(x) { x }
+fn gate(_state, _event) { flow.Read }
+fn apply(state, _event, _revision) { Ok(state) }
+fn render(stock, revision, status) { #(stock, revision, status) }
+pub fn main() { flow.run([1], 0, key, gate, apply, render, flow.Codes(0, 11, 12)) }
+";
+    let policy = POLICY
+        .replace(
+            "exports=",
+            "imports=['aiv/flow']\ngrants=['Print']\nexports=",
+        )
+        .replace("main=[]", "main=['Print']");
+    let dir = project(source, &policy);
+    let path = dir.path();
+    let library = path.join("src/aiv");
+    fs::create_dir(&library).unwrap();
+    check(path, Some("A004"));
+    fs::write(
+        library.join("flow.gleam"),
+        include_str!("../runtime/flow.gleam"),
+    )
+    .unwrap();
+    check(path, Some("A004"));
+    fs::write(
+        library.join("dict.gleam"),
+        include_str!("../runtime/dict.gleam"),
+    )
+    .unwrap();
+    check(path, None);
+    fs::write(
+        path.join("src/app.gleam"),
+        source.replace("key(x) { x }", "key(x) { echo x }"),
+    )
+    .unwrap();
+    check(path, Some("E207"));
+    fs::write(library.join("dict.gleam"), "// modified\n").unwrap();
+    check(path, Some("A004"));
+}
+
+#[test]
+fn unknown_builtin_and_non_gleam_files_are_rejected() {
+    let dir = project("pub fn main() { Nil }", POLICY);
+    let path = dir.path();
+    fs::create_dir(path.join("src/aiv")).unwrap();
+    for file in ["aiv/other.gleam", "helper.erl", "helper.aivl"] {
+        let file = path.join("src").join(file);
+        fs::write(&file, "").unwrap();
+        check(path, Some("A004"));
+        fs::remove_file(file).unwrap();
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("app.gleam", path.join("src/link.gleam")).unwrap();
+        check(path, Some("A004"));
+    }
+}

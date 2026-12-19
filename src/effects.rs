@@ -31,6 +31,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         };
     }
     let effect = match name {
+        "aiv/flow.run" => return Some(Primitive::Pure),
         "aiv/dict.new" | "aiv/dict.get" | "aiv/dict.insert" | "aiv/dict.delete"
         | "aiv/dict.size" => return Some(Primitive::Pure),
         "aiv/console.println" => Some("Print"),
@@ -74,6 +75,8 @@ struct Body {
     // (effect, primitive, position) or (callee, position)
     direct: Vec<(String, String, u32)>,
     calls: Vec<(String, u32)>,
+    // A named callback is also an ordinary edge for visibility and effects.
+    callbacks: Vec<(String, u32)>,
     unsupported: Option<(u32, String)>,
 }
 
@@ -90,6 +93,31 @@ impl<'ast> Visit<'ast> for Body {
         match expr {
             TypedExpr::Call { fun, arguments, .. } => {
                 if let Some(name) = function_name(fun) {
+                    if name == "aiv/flow.run" {
+                        // Only the four function positions of this exact, resolved
+                        // library call allow a direct reference to a named function.
+                        for (index, arg) in arguments.iter().enumerate() {
+                            if (2..=5).contains(&index) {
+                                let at = arg.value.location().start;
+                                let Some(target) = function_name(&arg.value) else {
+                                    self.reject(at, "Flow requires a named pure function.");
+                                    continue;
+                                };
+                                if primitive(&target).is_some() {
+                                    self.reject(
+                                        at,
+                                        "Use a named application function for a flow step.",
+                                    );
+                                    continue;
+                                }
+                                self.callbacks.push((target.clone(), at));
+                                self.calls.push((target, at));
+                            } else {
+                                self.visit_typed_expr(&arg.value);
+                            }
+                        }
+                        return;
+                    }
                     match primitive(&name) {
                         Some(Primitive::Pure) => {}
                         Some(Primitive::Effect(effect)) => self.direct.push((effect, name, at)),
@@ -186,7 +214,7 @@ pub fn analyze(
     policies: &BTreeMap<String, Policy>,
     annotations: &Summary,
     stores: &BTreeSet<String>,
-) -> Result<Summary, Diagnostic> {
+) -> Result<(Summary, Summary), Diagnostic> {
     let mut functions = BTreeMap::new();
     // The compiler owns these library modules. Their public contracts propagate
     // to callers through the same edges and allow lists as application calls.
@@ -320,7 +348,21 @@ pub fn analyze(
             ));
         }
     }
-    infer(&functions, annotations)
+    let (summary, reachable) = infer(&functions, annotations)?;
+    for function in functions.values() {
+        for (callee, at) in &function.body.callbacks {
+            let effects = &summary[callee];
+            if !effects.is_empty() {
+                return Err(Diagnostic::at(
+                    "E207",
+                    function.module,
+                    *at,
+                    format!("Flow step {callee} must be pure. Its effects are {effects:?}."),
+                ));
+            }
+        }
+    }
+    Ok((summary, reachable))
 }
 
 // Each effect travels along each reverse edge at most once, even in a cycle.
@@ -328,7 +370,7 @@ pub fn analyze(
 fn infer(
     functions: &BTreeMap<String, Function<'_>>,
     annotations: &Summary,
-) -> Result<Summary, Diagnostic> {
+) -> Result<(Summary, Summary), Diagnostic> {
     let mut callers = BTreeMap::<&str, Vec<(&str, u32)>>::new();
     let mut work = VecDeque::new();
     let mut contracts = VecDeque::new();
@@ -351,14 +393,21 @@ fn infer(
         }
         if fun.public {
             for effect in &annotations[name] {
-                contracts.push_back((name.as_str(), effect.as_str(), "public contract", 0));
+                // Generated operations have no application body to visit.
+                // Their declared effects describe the primitive itself.
+                if fun.module.starts_with(once::PREFIX) {
+                    work.push_back((name.as_str(), effect.as_str(), "conditional store", 0));
+                } else {
+                    contracts.push_back((name.as_str(), effect.as_str(), "public contract", 0));
+                }
             }
         }
     }
     let mut causes = BTreeMap::new();
     // Process primitives first so a diagnostic can point to the source.
     // Then propagate public contracts even when a body uses fewer effects.
-    for mut work in [work, contracts] {
+    let mut reachable = Summary::new();
+    for (from_body, mut work) in [(true, work), (false, contracts)] {
         while let Some((name, effect, source, at)) = work.pop_front() {
             let known = effects
                 .get_mut(name)
@@ -393,8 +442,17 @@ fn infer(
                 }
             }
         }
+        if from_body {
+            // Public contracts are upper bounds. Retain the graph-reachable
+            // primitives separately so a scoped edit cannot silently drop one.
+            for (name, row) in &effects {
+                if !row.is_empty() && functions[name].public {
+                    reachable.insert(name.clone(), row.clone());
+                }
+            }
+        }
     }
-    Ok(effects)
+    Ok((effects, reachable))
 }
 
 #[cfg(test)]
@@ -402,7 +460,11 @@ mod tests {
     use super::*;
     use crate::backend;
 
-    fn check(source: &str, grants: &[&str], budget: &[&str]) -> Result<Summary, Diagnostic> {
+    fn check(
+        source: &str,
+        grants: &[&str],
+        budget: &[&str],
+    ) -> Result<(Summary, Summary), Diagnostic> {
         let name = "app".to_owned();
         let parsed = BTreeMap::from([(name.clone(), backend::parse(&name, source)?)]);
         let sources = BTreeMap::from([(name.clone(), source.to_owned())]);

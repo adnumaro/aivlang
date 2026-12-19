@@ -17,10 +17,12 @@ def brief(state):
     pending = (state["pending_review"] or state["pending_files"]
                or last.get("revision") != revision or last.get("version") != version
                or status["version"] != version)
-    print(f"Aiv {version} · {revision} · {'REVIEW PENDING' if pending else 'verified snapshot'}")
+    print(f"Aiv {version} · {revision} · {'CHECKS PENDING' if pending else 'local checks passed'}")
     if last:
-        print(f"Last check · {last['date']} · {last['revision'][:12]} · "
-              f"{state['tests_passed_at_revision']} tests passed on that revision")
+        counts = state.get("test_counts")
+        result = (f"{counts['kit']} Kit + {counts['parser']} Aiv parser + {counts['inherited']} inherited"
+                  if counts else f"{state['tests_passed_at_revision']} workspace tests")
+        print(f"Last check · {last['date']} · {last['revision'][:12]} · {result}")
     for warning in state["pending_review"]:
         print(warning)
     if state["pending_files"]:

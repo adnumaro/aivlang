@@ -8,19 +8,19 @@ Fingerprints cover the contents and paths of sources, tests, examples and build 
 
 ## Updating this guide
 
-Read the product definition in `docs/research/Aiv.html`. Edit its Markdown, templates and data. Changes made directly to the generated HTML disappear on regeneration. Run `just --list` at the Aivlang root to see all tasks. Running `just` alone builds the compiler.
+Read the product definition in `docs/research/Aiv.html`. Edit its Markdown, templates and data. Changes made directly to the generated HTML disappear on regeneration. Git stores the inputs and `Aiv.sha256`. The full HTML stays available locally and as a separate download for each new preview. Run `just --list` at the Aivlang root to see all tasks. Running `just` alone builds the compiler.
 
 | Command | Behavior |
 |---|---|
-| `just brief` | Reads the current briefing from the guide. It does not check the working tree |
+| `just brief` | Builds a missing guide and reads its briefing. Use `just docs-check` for drift |
 | `just pilot` | Builds the compiler, checks policy comparisons and replays the [paired pilot](evaluation.md) with Gleam installed |
 | `just docs` | Rebuilds the guide from the actual inventory. Keeps a warning for pending differences |
 | `just docs-watch` | Watches local inputs while running and rebuilds the file on save. Stop with Ctrl+C |
 | `just demo` | Builds the compiler and runs the chapter example |
-| `just build` | Updates the document before compiling. Compilation alone does not validate new guarantees |
+| `just build` | Builds the compiler independently. Use `just docs` or `just docs-watch` for the guide |
 | `just test` | Updates the guide, tests the language and checks synchronization. Flags unrecorded differences |
 | `just docs-record` | Runs the checks and records an explained revision if they pass. Requires a summary and impact |
-| `just docs-check` | Compares the existing HTML with a fresh rendering without writing it. Checks internal links, status and the acceptance and protocol experiments |
+| `just docs-check` | Verifies the tracked SHA-256 digest of a fresh rendering and compares any existing HTML without writing files. Checks internal links, status and the acceptance and protocol experiments |
 
 For a language change, update the affected chapter. Adjust `tracking.json` if the version, status, limitations or next step changed. Pass the summary and impact as two separate quoted arguments.
 

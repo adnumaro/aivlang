@@ -2,7 +2,7 @@
 
 We began by trying to prevent a web module from writing directly to a store. That exposed a second problem. A program can respect the architecture and report “published” without publishing anything. The distinction between **having permission to act and being able to prove the outcome** explains how the project evolved.
 
-This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.3. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
+This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.4. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
 
 ## 1. Checking architecture outside Gleam
 
@@ -75,3 +75,7 @@ The parser, type checker and generator moved into [Aiv core](../../core/README.m
 | Product change | [Specification](specification.md), [edge cases](errors.md), [trial](lab/acceptance.py) and [observations](observability.md) | Test the new interpretation, explain what happens to earlier ones and preserve the evidence for each version |
 
 The results in this chapter belong to the milestones they describe. When a release resolves a historical limitation, record which test started passing, what guarantee it added and the first version that provides it.
+
+## 0.2.0-dev.4 · Check the cheaper alternative
+
+A first-class policy check for unchanged Gleam files matched Aiv on eight workflow controls. Both benefited from a shared replay library. The [new comparison](delivery.md) also tested scoped edits, an optional grouping grammar and a separate host with actual database recovery. New projects stay on edition 1. The repository now stores the guide inputs and fingerprint. The standalone document remains the product reference and travels with published previews.

@@ -1,5 +1,6 @@
 use crate::{
-    Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, once, resources, runtime, syntax,
+    Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, gleam, once, resources, runtime,
+    syntax,
 };
 use aiv_core::{
     ast::{TypedModule, UntypedModule},
@@ -15,6 +16,7 @@ use std::{
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Manifest {
+    edition: Option<u8>,
     entry: String,
     modules: BTreeMap<String, Policy>,
 }
@@ -23,9 +25,18 @@ pub struct Checked {
     pub entry: String,
     pub modules: BTreeMap<String, TypedModule>,
     pub effects: Effects,
+    pub reachable: Effects,
     pub builtins: BTreeMap<String, TypedModule>,
     pub policies: BTreeMap<String, Policy>,
 }
+
+pub enum Profile {
+    Aiv(u8),
+    Gleam(Effects),
+}
+
+pub const FLOW: &str = include_str!("../runtime/flow.gleam");
+pub const DICT: &str = include_str!("../runtime/dict.gleam");
 
 fn valid_name(name: &str) -> bool {
     name.split('/').all(|segment| {
@@ -40,6 +51,7 @@ fn scan(
     base: &Path,
     path: &Path,
     sources: &mut BTreeMap<String, String>,
+    extension: &str,
 ) -> Result<(), Diagnostic> {
     for child in fs::read_dir(path)
         .map_err(|e| Diagnostic::project("A004", format!("{} · {e}", path.display())))?
@@ -48,17 +60,17 @@ fn scan(
         let kind = child.file_type()?;
         let file = child.path();
         if kind.is_dir() {
-            scan(base, &file, sources)?;
+            scan(base, &file, sources, extension)?;
             continue;
         }
         if file.file_name().is_some_and(|s| s == ".DS_Store") && kind.is_file() {
             continue;
         }
-        if !kind.is_file() || !file.extension().is_some_and(|ext| ext == EXT) {
+        if !kind.is_file() || !file.extension().is_some_and(|ext| ext == extension) {
             return Err(Diagnostic::project(
                 "A004",
                 format!(
-                    "Only .{EXT} source files are allowed in src/. Symbolic links are forbidden · {}",
+                    "Only .{extension} source files are allowed in src/. Symbolic links are forbidden · {}",
                     file.display()
                 ),
             ));
@@ -70,7 +82,8 @@ fn scan(
             .replace(std::path::MAIN_SEPARATOR, "/");
         if !valid_name(&name)
             || name == "aiv"
-            || name.starts_with("aiv/")
+            || (name.starts_with("aiv/")
+                && !(extension == gleam::EXT && matches!(name.as_str(), "aiv/flow" | "aiv/dict")))
             || name == "aiv_rt"
             || name == "aiv_entry"
             || name == "gleam"
@@ -86,6 +99,10 @@ fn scan(
 }
 
 pub fn load(root: &Path) -> Result<BTreeMap<String, String>, Diagnostic> {
+    load_sources(root, EXT)
+}
+
+pub fn load_sources(root: &Path, extension: &str) -> Result<BTreeMap<String, String>, Diagnostic> {
     let path = root.join("src");
     if !path.is_dir() || path.is_symlink() {
         return Err(Diagnostic::project(
@@ -97,7 +114,7 @@ pub fn load(root: &Path) -> Result<BTreeMap<String, String>, Diagnostic> {
         ));
     }
     let mut sources = BTreeMap::new();
-    scan(&path, &path, &mut sources)?;
+    scan(&path, &path, &mut sources, extension)?;
     Ok(sources)
 }
 
@@ -148,14 +165,50 @@ fn order(parsed: &BTreeMap<String, UntypedModule>) -> Result<Vec<String>, Diagno
 }
 
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Checked, Diagnostic> {
+    check_config(&config(root)?, sources)
+}
+
+pub fn config(root: &Path) -> Result<String, Diagnostic> {
     let file = root.join(MANIFEST);
-    let config = fs::read_to_string(&file)
-        .map_err(|e| Diagnostic::project("A000", format!("{} · {e}", file.display())))?;
+    fs::read_to_string(&file)
+        .map_err(|e| Diagnostic::project("A000", format!("{} · {e}", file.display())))
+}
+
+pub fn check_config(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+) -> Result<Checked, Diagnostic> {
     let Manifest {
+        edition,
         entry,
-        modules: mut policies,
-    } = toml::from_str(&config)
+        modules: policies,
+    } = toml::from_str(config)
         .map_err(|e| Diagnostic::project("A000", format!("{MANIFEST} · {e}")))?;
+    check_modules(entry, policies, sources, Profile::Aiv(edition.unwrap_or(1)))
+}
+
+pub fn check_modules(
+    entry: String,
+    mut policies: BTreeMap<String, Policy>,
+    sources: &mut BTreeMap<String, String>,
+    profile: Profile,
+) -> Result<Checked, Diagnostic> {
+    let mut contracts = Effects::new();
+    let is_gleam = matches!(profile, Profile::Gleam(_));
+    let parse_application = match profile {
+        Profile::Gleam(sidecar) => {
+            contracts = sidecar;
+            gleam::parse
+        }
+        Profile::Aiv(1) => backend::parse,
+        Profile::Aiv(2) => backend::parse_aiv,
+        Profile::Aiv(n) => {
+            return Err(Diagnostic::project(
+                "A000",
+                format!("Unsupported edition {n}. Choose 1 or 2."),
+            ));
+        }
+    };
     if let Some(name) = policies.keys().find(|name| name.starts_with("aiv/")) {
         return Err(Diagnostic::project(
             "A005",
@@ -163,7 +216,6 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
         ));
     }
     let mut stores = resources::expand(&mut policies)?;
-    let mut contracts = Effects::new();
     let mut parsed = BTreeMap::new();
     for (name, src) in sources.iter() {
         let policy = policies.get(name).ok_or_else(|| {
@@ -174,8 +226,13 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
                 format!("Module not declared in {MANIFEST}."),
             )
         })?;
-        let (lowered, rows) = syntax::lower(name, src)?;
-        let ast = backend::parse(name, &lowered)?;
+        let ast = if is_gleam {
+            parse_application(name, src)?
+        } else {
+            let (lowered, rows) = syntax::lower(name, src)?;
+            contracts.extend(rows);
+            parse_application(name, &lowered)?
+        };
         for (dep, span) in ast.dependencies(Target::Erlang) {
             if !policy.imports.contains(dep.as_str()) {
                 return Err(Diagnostic::at(
@@ -189,12 +246,18 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
                 ));
             }
         }
-        contracts.extend(rows);
         parsed.insert(name.clone(), ast);
     }
-    if policies.values().any(|p| p.imports.contains("aiv/dict")) {
+    let uses_flow = policies.values().any(|p| p.imports.contains("aiv/flow"));
+    if uses_flow {
+        let name = "aiv/flow";
+        let src = FLOW;
+        parsed.insert(name.to_string(), backend::parse(name, src)?);
+        sources.insert(name.to_string(), src.to_string());
+    }
+    if uses_flow || policies.values().any(|p| p.imports.contains("aiv/dict")) {
         let name = "aiv/dict";
-        let src = include_str!("../runtime/dict.gleam");
+        let src = DICT;
         parsed.insert(name.to_string(), backend::parse(name, src)?);
         sources.insert(name.to_string(), src.to_string());
     }
@@ -257,7 +320,7 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
         backend::infer(&order, parsed, sources)?
             .into_iter()
             .partition(|(name, _)| name.starts_with("aiv/"));
-    let effects = effects::analyze(&modules, &policies, &contracts, &stores)?;
+    let (effects, reachable) = effects::analyze(&modules, &policies, &contracts, &stores)?;
     if !modules[&entry].definitions.functions.iter().any(|f| {
         f.name.as_ref().is_some_and(|(_, n)| n == "main")
             && f.publicity.is_public()
@@ -274,6 +337,7 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
         entry,
         modules,
         effects,
+        reachable,
         builtins,
         policies,
     })

@@ -1,0 +1,97 @@
+import aiv/dict
+
+fn walk(nodes, id, seen, score) {
+  case id {
+    0 -> Ok(#(score, dict.size(seen)))
+    _ -> case dict.get(seen, id) {
+      Ok(_) -> Error(14)
+      Error(_) -> case dict.get(nodes, id) {
+        Error(_) -> Error(13)
+        Ok(#(delta, next)) ->
+          walk(nodes, next, dict.insert(seen, id, True), score + delta)
+      }
+    }
+  }
+}
+
+fn mutate(state, op, a, b, c, expected) {
+  let #(version, published, score, count, editors, nodes) = state
+  let v = version + 1
+  case expected == version {
+    False -> Error(12)
+    True -> case op {
+      1 -> {
+        let updated = case b {
+          1 -> dict.insert(editors, a, True)
+          _ -> dict.delete(editors, a)
+        }
+        Ok(#(v, published, score, count, updated, nodes))
+      }
+      2 -> Ok(#(v, published, score, count, editors, dict.insert(nodes, a, #(b, c))))
+      3 -> case dict.get(nodes, a) {
+        Error(_) -> Error(13)
+        Ok(_) -> Ok(#(v, published, score, count, editors, dict.delete(nodes, a)))
+      }
+      _ -> case walk(nodes, a, dict.new(), 0) {
+        Error(code) -> Error(code)
+        Ok(#(total, length)) -> Ok(#(v, v, total, length, editors, nodes))
+      }
+    }
+  }
+}
+
+fn observe(code, state) {
+  let #(version, published, score, count, _, _) = state
+  #(code, version, published, score, count)
+}
+
+fn step(event, projects, history) {
+  let #(project, actor, request, op, a, b, c, expected) = event
+  let state = case dict.get(projects, project) {
+    Ok(value) -> value
+    Error(_) -> #(0, 0, 0, 0, dict.new(), dict.new())
+  }
+  let #(_, _, _, _, editors, _) = state
+  let allowed = actor == 1 || ((op == 2 || op == 3) && dict.get(editors, actor) == Ok(True))
+  let key = #(project, actor, request)
+  case op {
+    5 -> #(observe(0, state), projects, history)
+    _ -> case allowed {
+      False -> #(observe(10, state), projects, history)
+      True -> case dict.get(history, key) {
+        Ok(#(original, row)) -> case original == event {
+          True -> #(row, projects, history)
+          False -> #(observe(11, state), projects, history)
+        }
+        Error(_) -> case mutate(state, op, a, b, c, expected) {
+          Error(code) -> #(observe(code, state), projects, history)
+          Ok(updated) -> {
+            let row = observe(0, updated)
+            #(row, dict.insert(projects, project, updated), dict.insert(history, key, #(event, row)))
+          }
+        }
+      }
+    }
+  }
+}
+
+fn reverse(rows, acc) {
+  case rows {
+    [] -> acc
+    [row, ..rest] -> reverse(rest, [row, ..acc])
+  }
+}
+
+fn process(events, projects, history, rows) {
+  case events {
+    [] -> reverse(rows, [])
+    [event, ..rest] -> {
+      let #(row, next_projects, next_history) = step(event, projects, history)
+      process(rest, next_projects, next_history, [row, ..rows])
+    }
+  }
+}
+
+pub pure run(events) {
+  process(events, dict.new(), dict.new(), [])
+}

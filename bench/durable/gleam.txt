@@ -1,0 +1,1 @@
+Write allocation.gleam using Gleam. Only export pub fn decide(stock: Int, amount: Int) -> Result(Int, Int). No imports or effects.

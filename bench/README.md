@@ -1,10 +1,10 @@
 # Reproduce the language trials
 
-Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](../docs/research/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
+Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.4/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
 
 ## Environment
 
-In addition to the [compiler prerequisites](../README.md), put Gleam, Go, Elixir, rustc and clang++ with C++23 on PATH. The saved run used Apple M1 Pro, macOS 27.2.1, Rust 1.100.1, Go 1.27.5, Gleam 1.19.2, Apple Clang 21.0.0, Elixir 1.20.5, Erlang/OTP 29 (ERTS 17.0.6) and Aiv 0.2.0-dev.3. See [the recorded machine and samples](results.json). Compiler builds are locked. uv manages Python and tiktoken. The first run may download packages and tokenizer data. Model access is unnecessary.
+In addition to the [compiler prerequisites](../README.md), put Gleam, Go, Elixir, rustc and clang++ with C++23 on PATH. The baseline used Apple M1 Pro, macOS 27.2.1, Rust 1.100.1, Go 1.27.5, Gleam 1.19.2, Apple Clang 21.0.0, Elixir 1.20.5, Erlang/OTP 29 (ERTS 17.0.6) and Aiv 0.2.0-dev.3. See [the recorded machine and samples](results.json). Compiler builds are locked. uv manages Python and tiktoken. The first run may download packages and tokenizer data. Model access is unnecessary.
 
 ```sh
 just build
@@ -16,7 +16,7 @@ just bench-check
 just bench-run /tmp/aiv-fresh-run
 ```
 
-`bench-check` recompiles the saved attempts, runs cases, races and timed inputs, and checks the saved evidence. Expected compiler failures can appear on standard error. It does not demand identical wall times. `bench-run` creates a new directory for the five timing reports, refusing to replace an existing directory. With mise and both tool versions installed, `mise exec go@1.27.5 elixir@1.20.5-otp-29 -- just bench-check` selects those versions for one command. Use a quiet host, compare raw samples and repeat on other hardware.
+`bench-check` recompiles the saved attempts, runs cases, races and timed inputs, and checks the saved evidence. Expected compiler failures can appear on standard error. It does not demand identical wall times. `bench-run` creates a new directory for six timing reports including the shared workflow comparison, refusing to replace an existing directory. With mise and both tool versions installed, `mise exec go@1.27.5 elixir@1.20.5-otp-29 -- just bench-check` selects those versions for one command. Use a quiet host, compare raw samples and repeat on other hardware.
 
 ## What was held constant
 
@@ -27,3 +27,22 @@ just bench-run /tmp/aiv-fresh-run
 - [Mutation controls](mutations.py) use a separate credit operation. [The call-site study](scale.py) tests a compatible API change. [The contention trial](contention.py) uses Erlang processes exercising the actual Aiv runtime. [The equivalence study](equivalence.py) compares instructions and reruns the rejected drafts using a tool designed afterwards. The post-trial repairs do not change the first-pass scores.
 
 The two microbenchmarks preload 2,048 inputs, repeat them 4,096 times and check a checksum outside the timed interval. Each cell has one warmup followed by nine samples in a process. These are submitted implementations plus their callers, data movement and checksum work. Native code can inline calls. BEAM uses dynamic dispatch and tuples. Build and launch timings include different harness work. Native drivers compile during the build while escript drivers compile at startup. [The application trial](workflow/speed.py) measures complete in-memory batches and separately checks every observation. Neither harness estimates real service throughput.
+
+## Dev.4 follow-up
+
+The same tool versions ran the [five new reports](runs/dev4/) with Aiv 0.2.0-dev.4. The following commands are included in `just bench-check`. They use reviewed public inputs. Set PATH to include the compiler toolchains and Gleam. The durable trial needs local SQLite support in Python, POSIX child processes and Erlang/OTP 29.
+
+```sh
+uv run bench/runs/check.py --check
+uv run bench/edition/replay.py --check
+uv run bench/agents/measure.py --check
+uv run bench/agents/overlay.py --check
+uv run bench/durable/trial.py --check
+```
+
+- [Rerun validation](runs/check.py) compares inputs, observed outcomes and tool versions to the baseline. It audits timing statistics without requiring equal elapsed time.
+- [Edition replay](edition/README.md) runs seven known first drafts against both parser modes. It measures the upper bound on past repairs.
+- [New submissions](agents/plan.json) consist of twelve fresh first drafts across two languages and two library conditions. [The runner](agents/measure.py) checks observations and both load shapes. [The policy comparison](agents/overlay.py) compiles unchanged Gleam files, checks a separate policy and tests eight controlled changes.
+- [Stock reservation](durable/HOST.md) uses three new submissions, including one body reused across both languages. A separate [oracle](durable/oracle.py) supplies the expected chronology. [The runner](durable/trial.py) compares state, receipts and traces and tests interruption and contention. It intentionally exits disposable child processes. Each run uses local temporary databases.
+
+Read [the decision and limits](../docs/research/delivery.md). The authors and reference writers received separate instructions in a common workspace. Public cases serve as regression tests. No provider billing data was available.

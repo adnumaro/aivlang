@@ -1,3 +1,4 @@
+edition = 1
 entry = "main"
 
 [modules.main]

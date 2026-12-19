@@ -1,6 +1,6 @@
 # Does Aiv earn its own language?
 
-**Keep the compiler checks, shared runtime and tooling. Freeze the syntax.** Six languages solved the same application. Aiv caught two extra effects, but the same check on Gleam caught both. Giving both languages the same dictionary changed the outcome more than switching compilers. This is a decision about the next experiment, based on a single machine and a single agent configuration.
+**Historical baseline from 0.2.0-dev.3.** See the [dev.4 decision and retest](delivery.md) for updated measurements. The original recommendation was to freeze syntax. Six languages solved the same application. Aiv caught two extra effects, but the same check on Gleam caught both. Giving both languages the same dictionary changed the outcome more than switching compilers. This is a decision about the next experiment, based on a single machine and a single agent configuration.
 
 ## Product test · from a brief to a running application
 

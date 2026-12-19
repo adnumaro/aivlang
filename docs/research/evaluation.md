@@ -97,3 +97,7 @@ By extending the HumanEval tests, [EvalPlus](https://proceedings.neurips.cc/pape
 The primary measure would be the proportion of tasks solved within budget. Also publish first-attempt success, reads, retries, time, and cost per valid submission. Divide total spending, including failures, by the number of valid submissions. If none pass, report spending and zero successes. Break down input, cache, and output using each request's log and track human review and maintenance effort separately.
 
 Compare Aiv with Gleam equipped with the same checks using paired differences and 95% confidence intervals. Resample whole tasks, keeping their repetitions together. Group variants of a single template. Before the trial, set the minimum required improvement in solve rate and the maximum acceptable cost per submission. If even the favorable end of the interval falls below that improvement, or if costs exceed the agreed limit, retire the custom syntax and keep the useful tools. If the interval allows both a meaningful benefit and a loss, defer adoption. If the checker accepts a critical violation, suspend reliance on that check as a guarantee until the defect is fixed and the test repeated.
+
+## Update after the pilot
+
+The [dev.4 follow-up](delivery.md) introduces an actual checker for unchanged Gleam sources and tests a persistent host separately. Both checked variants rejected seven of eight workflow controls. The original pilot remains a historical result. Neither set is a protected or fully metered comparison.

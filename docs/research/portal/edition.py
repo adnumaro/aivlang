@@ -134,7 +134,14 @@ def rust_tests():
     total = sum(map(int, re.findall(r"^test result: ok\. (\d+) passed", run.stdout, re.M)))
     if not total or len(passed) != total:
         raise ValueError("Could not identify the list of passing tests")
-    return passed
+    listing = subprocess.check_output(cmd[:-1] + ["-p", "aivlang", "--", "--list"],
+                                      cwd=PROJECT, text=True)
+    kit = re.findall(r"^(.+): test$", listing, re.M)
+    if not kit or not set(kit).issubset(passed):
+        raise ValueError("Could not match the Kit tests to the workspace run")
+    authored = sum(name.startswith("parse::tests::aiv_") for name in passed)
+    counts = dict(kit=len(kit), parser=authored, inherited=total-len(kit)-authored)
+    return passed, counts
 
 
 class Edition:
@@ -173,13 +180,14 @@ class Edition:
             raise ValueError("Update the affected chapter before recording the change. A summary alone is insufficient.")
         reviewed = {p: b for p,b in self.files.items() if p != DEST}
         acceptance()
-        tests = rust_tests()
+        tests, counts = rust_tests()
         if snapshot() != reviewed:
             raise ValueError("Files changed during verification. Run the checks again.")
         self.entries.append({"id": len(self.entries)+1, "date": date.today().isoformat(),
             "version": self.version, "revision": self.digest, "summary": summary.strip(),
             "impact": impact.strip(), "next": self.track["next"], "changes": self.drift,
-            "chapters": list(chapters), "tests": tests, "test_command": "INSTA_UPDATE=no cargo test --locked --workspace", "acceptance": "Matches lab/acceptance.json and lab/protocols.json"})
+            "chapters": list(chapters), "tests": tests, "test_counts": counts,
+            "test_command": "INSTA_UPDATE=no cargo test --locked --workspace", "acceptance": "Matches lab/acceptance.json and lab/protocols.json"})
         self.log.update(files=self.manifest, chapters=self.chapters)
         self.files[LOG] = (json.dumps(self.log, ensure_ascii=False, indent=2)+"\n").encode()
         self.drift = {}
@@ -193,6 +201,7 @@ class Edition:
             "pending_review":self.warnings, "pending_files":self.drift,
             "last_check":{k:last.get(k) for k in ("id","date","version","revision","summary","impact")},
             "tests_passed_at_revision":len(last.get("tests",[])),
+            "test_counts":last.get("test_counts"),
             "project_status":self.track,
             "chapters":{key:label for key,label,*_ in pages},
             "maintenance":"Update affected contracts and evidence. Keep the research archive historical. Finish with just docs-check."}

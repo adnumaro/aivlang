@@ -42,6 +42,19 @@ fn diagnostic(code: &'static str, name: &str, error: Error) -> Diagnostic {
 
 pub fn parse(name: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
     let result = aiv_core::parse::parse_module(path(name), source, &WarningEmitter::null());
+    finish_parse(name, source, result)
+}
+
+pub fn parse_aiv(name: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
+    let result = aiv_core::parse::parse_aiv_module(path(name), source, &WarningEmitter::null());
+    finish_parse(name, source, result)
+}
+
+fn finish_parse(
+    name: &str,
+    source: &str,
+    result: Result<aiv_core::parse::Parsed, aiv_core::parse::error::ParseError>,
+) -> Result<UntypedModule, Diagnostic> {
     let mut parsed = result.map_err(|error| {
         let grouping = matches!(
             error.error,

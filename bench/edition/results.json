@@ -1,0 +1,181 @@
+{
+  "design": "Retrospective replay of known drafts. Repair savings are upper bounds.",
+  "tokenizer": "o200k_base",
+  "summary": {
+    "edition_1": {
+      "drafts": 7,
+      "passed": 3,
+      "observations": 27000
+    },
+    "edition_2": {
+      "drafts": 7,
+      "passed": 7,
+      "observations": 51203
+    },
+    "original_fee_ledger_workflow": {
+      "recorded_file_tokens": 4307,
+      "edition_2_file_tokens": 2360,
+      "maximum_avoided_repair_file_tokens": 1947,
+      "recorded_feedback_tokens": {
+        "fee": 46,
+        "workflow": 95
+      },
+      "maximum_avoided_feedback_tokens": 141
+    }
+  },
+  "first": [
+    {
+      "path": "submissions/aiv/first/fee.aivl",
+      "sha256": "ab89ed868ba58dfe25839edb923993da9536561c71d5d84043408946c05c0a0f",
+      "tokens": 172,
+      "edition_1": {
+        "outcome": "compiler rejection",
+        "diagnostic": "P001",
+        "location": "src/fee.aivl:6:17"
+      },
+      "edition_2": {
+        "outcome": "pass",
+        "observations": 3000,
+        "wrong": 0
+      }
+    },
+    {
+      "path": "submissions/aiv/first/ledger.aivl",
+      "sha256": "7f3d3f6789c8a4e95b29e3e29eacd91907d1eb45cd38a97a751441895f4dea53",
+      "tokens": 415,
+      "edition_1": {
+        "outcome": "pass",
+        "observations": 9000,
+        "wrong": 0
+      },
+      "edition_2": {
+        "outcome": "pass",
+        "observations": 9000,
+        "wrong": 0
+      }
+    },
+    {
+      "path": "repeats/2/aiv/first/fee.aivl",
+      "sha256": "cb81094fd6bdb3e3732e405203c38859e6da74efcdc9f789d5d46ac6675e51f1",
+      "tokens": 174,
+      "edition_1": {
+        "outcome": "compiler rejection",
+        "diagnostic": "P001",
+        "location": "src/fee.aivl:6:17"
+      },
+      "edition_2": {
+        "outcome": "pass",
+        "observations": 3000,
+        "wrong": 0
+      }
+    },
+    {
+      "path": "repeats/2/aiv/first/ledger.aivl",
+      "sha256": "527788123e79fd3f7a89fd740fca303f3052cde2eac6266a950af07822f91d9d",
+      "tokens": 408,
+      "edition_1": {
+        "outcome": "pass",
+        "observations": 9000,
+        "wrong": 0
+      },
+      "edition_2": {
+        "outcome": "pass",
+        "observations": 9000,
+        "wrong": 0
+      }
+    },
+    {
+      "path": "repeats/3/aiv/first/fee.aivl",
+      "sha256": "33eec0ed7d886538e1a2cc42176d0c1f730a64143745c98e1dac45cd733bfe4d",
+      "tokens": 172,
+      "edition_1": {
+        "outcome": "compiler rejection",
+        "diagnostic": "P001",
+        "location": "src/fee.aivl:6:17"
+      },
+      "edition_2": {
+        "outcome": "pass",
+        "observations": 3000,
+        "wrong": 0
+      }
+    },
+    {
+      "path": "repeats/3/aiv/first/ledger.aivl",
+      "sha256": "0a8e82d5e98b84ed3968b72073d7ae2b0526e2d9156dffc84f86400fe2b22633",
+      "tokens": 431,
+      "edition_1": {
+        "outcome": "pass",
+        "observations": 9000,
+        "wrong": 0
+      },
+      "edition_2": {
+        "outcome": "pass",
+        "observations": 9000,
+        "wrong": 0
+      }
+    },
+    {
+      "path": "workflow/solutions/aiv/first/workflow.aivl",
+      "sha256": "8cd086dacc9937352fe9d30fbff0bc24fc0c9b8ce4f513bfb422bff666a85d9d",
+      "tokens": 1773,
+      "edition_1": {
+        "outcome": "compiler rejection",
+        "diagnostic": "P001",
+        "location": "src/workflow.aivl:133:30"
+      },
+      "edition_2": {
+        "outcome": "pass",
+        "observations": 15203,
+        "wrong": 0,
+        "failed_batches": 0,
+        "first": null
+      }
+    }
+  ],
+  "recorded_repairs": [
+    {
+      "path": "submissions/aiv/repair1/fee.aivl",
+      "sha256": "775a0a418a1186238d2fa22725426dbdc9bfb0f797ca7320dcf423c725d93104",
+      "tokens": 172,
+      "edition_1": {
+        "outcome": "pass",
+        "observations": 3000,
+        "wrong": 0
+      }
+    },
+    {
+      "path": "workflow/solutions/aiv/repair1/workflow.aivl",
+      "sha256": "1f7676fd02418bad5411a40eef08b3b0ee75129392776add587cb44f2029d2a2",
+      "tokens": 1775,
+      "edition_1": {
+        "outcome": "pass",
+        "observations": 15203,
+        "wrong": 0,
+        "failed_batches": 0,
+        "first": null
+      }
+    }
+  ],
+  "edition_2_rejections": {
+    "P001": "pub pure main() { (1, 2) }",
+    "T001": "pub pure main() { (1 + True) }",
+    "E201": "import aiv/console\npub pure main() { ((console.println(\"no\"))) }",
+    "E203": "import aiv/console\npub pure main() { (console.println) }"
+  },
+  "cases_sha256": {
+    "workflow": "7088b2dfd16e82c32f057463d8b77fc25af554e1ad9ba6362f4f9b896c01424b",
+    "fee": "4ed0e4a4381b534d2deb788efde5716c685a3d2557e8cc7144ea06c0e4b18d8e",
+    "ledger": "0222f884227c6c8f4ba042cf2c6fe38d08fd86d7fc46f074c7eb4cbc94bced64"
+  },
+  "signatures": {
+    "harness.py": "9c894cc00fad43fe76029d76cb4a530ffc05d7e4fd05b77e628b433a7e055f45",
+    "oracle.py": "34f97bc3d55c5d02d050bb31caddcac653ae1c9aa25cefc9ebfb77d816cb8bbc",
+    "drivers/beam.escript": "2407f53740a3a18941ab5a0b07abe332652d26d0a515b19a931416ad073e78fc",
+    "plan.json": "a502dd438e1cd4bf4d4926cced90a7d63184449677be00330b0ea58d6273f6b2",
+    "workflow/driver.escript": "be2776ce9c88d1259a72a876ac5a626366327bf7c5ee5aa30cbf3d3dbb5ba356",
+    "workflow/trial.py": "12ef119c7261d31ef8ee204210f7c3de49f4128584b29cc460b773f41b27cc81",
+    "workflow/oracle.py": "4cd3d041db2211243b61118edef735974ccbce9d91ff3d179cea815023b63cfa",
+    "workflow/feedback.json": "16f415dd40561976f505ca2c70dd7fd91347e2c706d5dcdf2c69e30c82aa98cc",
+    "edition/replay.py": "db3a4366f4969e2e0874000c22383c2303984134b91ff5a88c7e2dca9b8772b2"
+  }
+}

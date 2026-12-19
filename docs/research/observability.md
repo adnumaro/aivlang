@@ -4,6 +4,8 @@
 
 A product engineer should be able to get this explanation without reading code. Each claim should expose its source and limits. **This is a simulation of a proposed capability.** [Aiv 0.1.0](../status-0.1.0.md) already explains call paths at compile time. In 0.2.0-dev.3 the [conditional store](../../runtime/aiv_rt.erl) shares an owner between callers. Run `AIV_TRACE=1 ./bin/aivk run examples/intent` to see operation, outcome and write evidence on standard error. Draft values are excluded. The [concurrency trial](benchmarks.md) measured the separate in-memory listener. Traces come from the same trusted runtime and can be lost. They cannot establish persistence, approval or delivery.
 
+**Observed in dev.4.** The [reservation experiment](delivery.md) compares status, event kind, write flag and loaded module digest with a separate read of both SQL tables after each request. When both response and trace falsely indicate success, only the database reveals the missing write or wrong account. The trace is volatile. Receipts retain identifiers. This is a separate host experiment.
+
 ## 1. What product engineering should see
 
 For each approved sentence, Aiv would retain the requirement version, acceptance example and source for operational verification. The person responsible could ask “What happened to this publication?” or “Which change made this more frequent?” The AI would consult only the data authorized for that person and project.

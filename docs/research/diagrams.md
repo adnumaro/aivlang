@@ -1,6 +1,6 @@
 # Aiv architecture
 
-**The first two diagrams describe Aiv 0.2.0-dev.3. The remaining three are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation.
+**The first two diagrams describe Aiv 0.2.0-dev.4. The remaining three are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation. The [durable trial diagram](delivery.md) shows which parts have been exercised in a local host.
 
 ## 1. From source files to an executable
 

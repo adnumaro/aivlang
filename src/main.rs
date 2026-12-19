@@ -1,7 +1,9 @@
 mod backend;
 mod context;
 mod effects;
+mod gleam;
 mod once;
+mod operation;
 mod project;
 mod resources;
 mod runtime;
@@ -54,13 +56,13 @@ impl Diagnostic {
     fn project(code: &str, message: impl Into<String>) -> Self {
         Self::at(code, "", 0, message)
     }
-    fn report(&self, src: &BTreeMap<String, String>, as_json: bool) {
+    fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str) {
         let mut file = None;
         let mut line = None;
         let mut col = None;
         let mut excerpt = None;
         if let Some(source) = src.get(&self.module) {
-            file = Some(format!("src/{}.{}", self.module, EXT));
+            file = Some(format!("src/{}.{extension}", self.module));
             let prefix = &source[..source.floor_char_boundary(self.offset as usize)];
             let row = prefix.bytes().filter(|b| *b == b'\n').count();
             line = Some(row + 1);
@@ -101,6 +103,21 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Read one explicitly typed public operation and its module policy as JSON.
+    Focus {
+        operation: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+    /// Check a replacement body from stdin without changing the project.
+    Fill {
+        operation: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Emit the checked module to stdout instead of a short JSON acknowledgement.
+        #[arg(long)]
+        emit: bool,
+    },
     /// Print checked JSON edits for single-line arithmetic and Boolean grouping errors. Never write files.
     Suggest {
         #[arg(default_value = ".")]
@@ -114,6 +131,11 @@ enum Action {
         path: PathBuf,
         #[arg(long)]
         json: bool,
+    },
+    /// Apply aiv.toml to unmodified Gleam sources. Reports JSON. Run gleam build separately.
+    CheckGleam {
+        #[arg(default_value = ".")]
+        path: PathBuf,
     },
     /// Show module grants and function effects for review or agent use.
     Inspect {
@@ -165,6 +187,19 @@ fn create(path: &Path) -> Result<(), Diagnostic> {
 fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), Diagnostic> {
     use Action::*;
     let root = match cmd {
+        CheckGleam { path } => return gleam::check(path, sources),
+        Focus { operation, path }
+        | Fill {
+            operation, path, ..
+        } => {
+            *sources = project::load(path)?;
+            let mode = if let Fill { emit, .. } = cmd {
+                Some(*emit)
+            } else {
+                None
+            };
+            return operation::run(path, operation, sources, mode);
+        }
         Suggest { path } => {
             *sources = project::load(path)?;
             return suggestions::show(path, sources);
@@ -180,7 +215,9 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
     let app = project::check(root, sources)?;
     let n = app.policies.len();
     match cmd {
-        New { .. } | Suggest { .. } => unreachable!(),
+        New { .. } | Suggest { .. } | Focus { .. } | Fill { .. } | CheckGleam { .. } => {
+            unreachable!()
+        }
         Context {
             module,
             types,
@@ -229,15 +266,20 @@ fn main() -> ExitCode {
     let args = Cli::parse();
     let mut sources = BTreeMap::new();
     if let Err(d) = execute(&args.cmd, &mut sources) {
+        let is_gleam = matches!(args.cmd, Action::CheckGleam { .. });
         d.report(
             &sources,
             matches!(
                 args.cmd,
                 Action::Suggest { .. }
+                    | Action::CheckGleam { .. }
+                    | Action::Fill { .. }
+                    | Action::Focus { .. }
                     | Action::Check { json: true, .. }
                     | Action::Inspect { json: true, .. }
                     | Action::Context { json: true, .. }
             ),
+            if is_gleam { gleam::EXT } else { EXT },
         );
         return ExitCode::FAILURE;
     }

@@ -4,7 +4,7 @@ UV := env_var_or_default('UV', 'uv')
 guide := UV + ' run docs/research/portal/build.py'
 
 # Build the release compiler and install it in bin/.
-build: docs
+build:
     {{ CARGO }} build --release --locked
     mkdir -p bin
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
@@ -29,6 +29,11 @@ bench-check: build
     {{ UV }} run bench/workflow/trial.py --check
     {{ UV }} run bench/workflow/speed.py --check
     {{ UV }} run bench/workflow/indexed.py --check
+    {{ UV }} run bench/runs/check.py --check
+    {{ UV }} run bench/edition/replay.py --check
+    {{ UV }} run bench/agents/measure.py --check
+    {{ UV }} run bench/agents/overlay.py --check
+    {{ UV }} run bench/durable/trial.py --check
 
 # Capture fresh reports without overwriting the checked-in evidence.
 bench-run out: build
@@ -38,6 +43,7 @@ bench-run out: build
     python3 -B bench/scale.py > "{{out}}/scale.json"
     {{ UV }} run bench/workflow/speed.py > "{{out}}/speed.json"
     {{ UV }} run bench/workflow/indexed.py > "{{out}}/indexed.json"
+    {{ UV }} run bench/agents/measure.py > "{{out}}/agents.json"
 
 # Build and run the chapter publication example.
 demo: build
@@ -47,8 +53,9 @@ demo: build
 intent-cost: build
     {{ UV }} run docs/research/lab/intent_cost.py --check
 
-# Read the current project briefing without rebuilding the guide.
+# Read the briefing, generating the local guide on first use.
 brief:
+    @test -f docs/research/Aiv.html || {{ guide }}
     @python3 docs/research/portal/read.py
 
 # Run the policy tests and replay the recorded Aiv and Gleam submissions.

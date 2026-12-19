@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2021 The Gleam contributors
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+// Aiv edition 2 grouping tests share the original parser fixtures.
 
 use crate::parse::error::{
     InvalidUnicodeEscapeError, LexicalError, LexicalErrorType, ParseError, ParseErrorType,
@@ -13,6 +15,49 @@ use src_span::SrcSpan;
 use ecow::EcoString;
 use itertools::Itertools;
 use pretty_assertions::assert_eq;
+
+#[test]
+fn aiv_grouping_preserves_precedence_and_exact_source_spans() {
+    let warnings = WarningEmitter::null();
+    for (grouped, braced) in [
+        ("(1 + 2) * (3 - 4)", "{1 + 2} * {3 - 4}"),
+        ("(f(#(1, (2 + 3)))).0", "{f(#(1, {2 + 3}))}.0"),
+        ("(1 |> f) |> g", "{1 |> f} |> g"),
+        ("!((x == y) || z)", "!{{x == y} || z}"),
+        (
+            "case x { n if (n == 1 || n == 4) && y -> 1 _ -> 0 }",
+            "case x { n if {n == 1 || n == 4} && y -> 1 _ -> 0 }",
+        ),
+    ] {
+        let module = |body: &str| format!("// λ\nfn main() {{ {body} }}");
+        let source = module(grouped);
+        assert!(super::parse_module("a".into(), &source, &warnings).is_err());
+        let aiv = super::parse_aiv_module("a".into(), &source, &warnings).unwrap();
+        let control = super::parse_module("a".into(), &module(braced), &warnings).unwrap();
+        assert_eq!(aiv.module, control.module);
+    }
+}
+
+#[test]
+fn aiv_grouping_rejects_bad_delimiters_and_keeps_guard_restrictions() {
+    for expression in [
+        "()",
+        "(1, 2)",
+        "(1 + 2,)",
+        "(let x = 1 x)",
+        "(1\n2)",
+        "(1 + 2}",
+        "case x { n if () -> 1 _ -> 0 }",
+        "case x { n if (n == 2} -> 1 _ -> 0 }",
+        "case x { n if (is_valid(n)) -> 1 _ -> 0 }",
+    ] {
+        let source = format!("fn main() {{ {expression} }}");
+        assert!(
+            super::parse_aiv_module("a".into(), &source, &WarningEmitter::null()).is_err(),
+            "accepted {expression}"
+        );
+    }
+}
 
 macro_rules! assert_error {
     ($src:expr, $error:expr $(,)?) => {

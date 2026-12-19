@@ -1,0 +1,1 @@
+Write body.txt only. Return the Gleam expression inside decide(stock: Int, amount: Int) -> Result(Int, Int), without the declaration, outer braces, imports or effects.

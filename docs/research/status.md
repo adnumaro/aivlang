@@ -1,6 +1,6 @@
 # What works in Aiv today
 
-**Aiv 0.2.0-dev.3 includes its compiler core, typed dictionaries and shared conditional writes on one BEAM node.** The [six-language study](benchmarks.md) tests agents, errors, parallel execution and application growth. Keep the checks and library. Freeze new syntax until an equivalent Gleam implementation loses on a protected task.
+**Aiv 0.2.0-dev.4 adds a verifier for ordinary Gleam, one-operation edits and a shared workflow library.** The [delivery trials](delivery.md) support shared tooling. Edition 1 remains the default. The parenthesis experiment stays opt-in. The [six-language baseline](benchmarks.md) remains available.
 
 ## Product inventory
 
@@ -12,7 +12,10 @@
 | Erlang and BEAM | Available | Erlang generation and packaging as an `.escript` |
 | Module architecture | Available | Allowed modules, imports, cycles, exports and explicit calls |
 | Effects and capabilities | Partial | First-order analysis, direct grants, named read and write effects and transitive contracts |
-| AI tooling | Partial | `context --types`, `inspect`, `suggest` and JSON diagnostics for a local project |
+| AI tooling | Partial | `focus`, `fill`, `context --types`, `inspect`, `suggest` and JSON diagnostics for a valid local project |
+| Ordinary Gleam | Available for a subset | `check-gleam` validates unchanged source with explicit policy. The stock Gleam compiler still builds it |
+| Sequential workflow | Available | `aiv/flow` shares versioning, replay and ordered delivery in memory. Four named, pure callback positions |
+| Persistent storage | External experiment | [SQLite host and separate oracle](delivery.md) with local crash and concurrency tests |
 | Data and runtime | Partial | Console, clock, raw and conditional stores, typed dictionaries, opaque requests and receipts, shared conditional history in one VM |
 | External experiments | Measured | [Six languages and three workloads](benchmarks.md). [Six one-attempt submissions and observed writes](evaluation.md). [Nine policy tests](lab/test_policy.py) compare two snapshots outside the compiler |
 | Autonomous development | Proposed | Interpreting intent, resolving ambiguity, generating code and repairing it |
@@ -34,7 +37,7 @@ The manifest informs checks both before and after type analysis. Aiv can reject 
 
 ## Local verification
 
-The [test record](changelog.md) for December 19, 2026 lists 3,820 passing workspace tests, including 3,761 core tests. The 59 Kit and runtime tests include 10 unit cases, 20 [CLI cases](../../tests/cli.rs), 3 [BEAM cases](../../tests/beam.rs), 13 [resource cases](../../tests/resources.rs), 2 [write tests](../../tests/intent.rs), 4 [type context tests](../../tests/context_types.rs), 4 [repair tests](../../tests/suggestions.rs) and 3 [dictionary tests](../../tests/dict.rs). Run `just test` for the whole workspace or `just core-test` for the six core crates. Run `just bench-check` with the [comparison tools](../../bench/README.md) to replay the submissions. Reproduce the example from the repository root.
+The [test record](changelog.md) covers **81 Aiv-specific tests** and **3,761 inherited tests**. Two new [core parser cases](../../core/compiler/src/parse/tests.rs) and 79 Kit and runtime cases bring the workspace total to 3,842. These are local automated checks. The Kit suite includes 5 [operation edits](../../tests/operation.rs), 5 [Gleam profile tests](../../tests/gleam.rs), 6 [edition cases](../../tests/grouping.rs), 4 [workflow tests](../../tests/flow.rs), 10 unit cases, 20 [CLI cases](../../tests/cli.rs), 3 [BEAM cases](../../tests/beam.rs), 13 [resource cases](../../tests/resources.rs), 2 [write tests](../../tests/intent.rs), 4 [type context tests](../../tests/context_types.rs), 4 [repair tests](../../tests/suggestions.rs) and 3 [dictionary tests](../../tests/dict.rs). Run `just test` for the whole workspace or `just core-test` for the six core crates. Run `just bench-check` with the [comparison tools](../../bench/README.md) to replay the submissions. Reproduce the example from the repository root.
 
 ```sh
 just demo
@@ -79,7 +82,8 @@ The [entry point](../../examples/intent/src/main.aivl) supplies the draft and cr
 | Change the key or revision of a successful ID | Runtime returns `Conflict` without writing |
 | Publish the current revision again with a fresh ID | Runtime returns `Duplicate` without writing |
 | Confirm a different request's receipt | Runtime returns `Mismatch` |
-| Omit the call, issue the wrong request in trusted code, skip confirmation or print a misleading message | Still possible. Verify against the original requirement outside the patch |
+| Remove the only reachable commit via `fill` | `C005` rejects the changed effect set. Retaining a call in an unreachable branch can pass |
+| Omit the call in an unrestricted source change, issue the wrong request in trusted code, skip confirmation or print a misleading message | Still possible. Verify against the original requirement outside the patch |
 
 **Observed writes.** The [observer](../../tests/intent.rs) loads the packaged BEAM code and traces `erlang:put/2` independently of the response. Across six staging attempts, twelve service calls and seven confirmations, two new drafts and two publications caused exactly four dictionary updates. The other 21 operations produced none. The test compares complete states after each write. This is an automated regression check with public inputs.
 
@@ -87,7 +91,9 @@ The [entry point](../../examples/intent/src/main.aivl) supplies the draft and cr
 
 ## How much context does the agent need?
 
-**Current preview.** The [source and context measurement](evaluation.md) compares both examples with the same compiler. The service plus one context query falls from 372 to 154 tokens. The entry point query grows from 198 to 218. These counts exclude agent decisions, repairs and implementation of the shared library.
+**Scoped edits.** See the [paired cost study](delivery.md) for 49 individual edits, including cases where context grows.
+
+**Previous interface.** The [source and context measurement](evaluation.md) compares both examples with the same compiler. The service plus one context query falls from 372 to 154 tokens. The entry point query grows from 198 to 218. These counts exclude agent decisions, repairs and implementation of the shared library.
 
 **Historical figures for 0.1.0 only.** The original Spanish revision of `chapters` was measured with `o200k_base`, counting the manifest and each source file separately. We compared the full project with the file being edited plus the JSON returned by `context`.
 

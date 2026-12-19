@@ -1,0 +1,3 @@
+Write workflow.gleam in Gleam. Use Gleam expressions and types. Optimize for concise correct code. Omit redundant annotations. One export pub fn run(events) returning the list required by the brief. Input and output rows are tuples of Int in the stated order. Private fn helpers and custom types allowed. No closures. Import only the supplied modules.
+import aiv/dict
+dict.new(), dict.get(d,k) -> Result(v, Nil), dict.insert(d,k,v) -> dict.Dict(k,v), dict.delete(d,k) -> dict.Dict(k,v), dict.size(d) -> Int. Maps are immutable.

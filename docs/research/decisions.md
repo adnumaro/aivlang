@@ -1,6 +1,6 @@
 # Design decisions and open questions
 
-This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.3. The record explains why a feature enters the language, stays in a library or is rejected.
+This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.4. The record explains why a feature enters the language, stays in a library or is rejected.
 
 ## Product direction
 
@@ -90,3 +90,18 @@ The [six-language trials](benchmarks.md) and [implementation reference](language
 | What did it cost? | A richer context costs extra only on request. The first hand-built index grew with history. Three new submissions per language used a shared library. The single owner adds coordination and retains all successful IDs. |
 | Who checks? | Independent reference functions compare observations. The owner emits local evidence. Missing evidence, a failed owner or an unverified external write must never count as a confirmed delivery. |
 | How can it change? | Retain original failures as controls. Keep the paired library in Gleam. Revisit the owner after durable recovery and parallel-key trials. Drop separate syntax if a matched Gleam kit provides equal protection at equal or lower total cost. |
+
+## 0.2.0-dev.4 · Separate the verifier from syntax
+
+The local core remains the maintained implementation of analysis and the existing Aiv compiler. We will use checked Gleam as the baseline for new trials. The original delivery cost and [paired results](delivery.md) weigh against requiring a separate language. The following is the admission decision for this preview.
+
+| Question | Decision |
+|---|---|
+| What broke? | Known drafts failed on grouping. Authors repeated retry code. Whole modules exposed unrelated operations. A plausible reply concealed missing writes. |
+| What is enforced? | Checked edits preserve boundaries and reachable effect sets. Flow steps are named and pure. A separate observer checks committed state. No static rule proves the chosen branch runs. |
+| What can an agent do? | Submit just a body for a fixed operation or use four pure functions for an ordered workflow. Keep ordinary expressions and braces available. |
+| Who decides? | The owner chooses identity, authorization, error order and retention. The library handles replay and versions. The runner owns policy, storage, acceptance and budgets. |
+| Where does it belong? | Use the same typed checker on stock Gleam, the same workflow library and a separate durable host. Keep grouping opt-in for research only. |
+| What did it cost? | Aiv source fell 29.9% in the new comparison, visible text 6.6%. Sending all types reduced context savings. Flow sometimes ran slower. A fork needs continuing compatibility work. |
+| Who checks? | Independent reference authors, artifact checks, database reads and interrupted processes detect failures in this corpus. Enforced isolation and external review are outstanding. |
+| How can it change? | Preserve edition 1 and checked brace suggestions. Promote no new syntax without a protected advantage. Retain the verifier if ordinary Gleam matches the results. |

@@ -13,7 +13,7 @@ import time
 import sys
 import subprocess
 sys.dont_write_bytecode = True
-from edition import Edition, DEST, LOG, PROJECT, atomic, assets, snapshot, acceptance
+from edition import Edition, DEST, LOG, PROJECT, atomic, assets, snapshot, acceptance, fingerprint
 from embedded import anchor, alerts, archive, inline_json, ledger, summary
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -52,7 +52,8 @@ groups = [
     ("Development", [
         ("implementation", "Compiler and AI", "Proposed design"),
         ("results", "Lab", "Local experiments"),
-        ("benchmarks", "Language benchmarks", "Local trials"),
+        ("delivery", "Cost and correctness", "New trials · dev.4"),
+        ("benchmarks", "Language benchmarks", "Baseline · dev.3"),
         ("evaluation", "Aiv vs. Gleam", "Pilot and next trial"),
         ("measurements", "0.1.0 measurements", "Technical archive"),
     ]),
@@ -225,6 +226,8 @@ def compile_pages(ed):
             heads[1].find_next_sibling('div', class_='table').insert_after(html(read('defects.html')))
         if key == 'benchmarks':
             first.insert_after(html(read('benchmarks.html')))
+        if key == 'delivery':
+            first.insert_after(html(read('delivery.html')))
         if key == 'evaluation':
             heads[0].find_next_sibling("div", class_="table").insert_after(html(read("pilot.html")))
         if key == 'proposal':
@@ -259,10 +262,11 @@ def render(ed):
     parts = {
         'css': '\n'.join(read(name+'.css') for name in ('style','diagrams','review','guide','benchmarks')),
         'menu': menu_items(ed), 'body': body, 'warn':alerts(ed),
-        'src': '\n'.join(read(name+'.js') for name in ('app','diagrams','review','guide','benchmarks')),
+        'src': '\n'.join(read(name+'.js') for name in ('app','diagrams','review','guide','benchmarks','delivery')),
         'version': escape(ed.version), 'review': escape(ed.track['review_date']),
         'benchdata': inline_json({name: json.loads(ed.files[PROJECT / 'bench' / (name+'.json')])
-                                  for name in ('results', 'mutations', 'workflow/results', 'workflow/speed', 'workflow/indexed')}),
+                                  for name in ('results', 'mutations', 'workflow/results', 'workflow/speed', 'workflow/indexed',
+                                               'agents/results', 'durable/results', 'runs/dev4/speed')}),
         'lab': inline_json(data_for_page()), 'summary': inline_json(ed.info(pages), 2)
     }
     # Only expand the outer template. Embedded source files keep literal placeholders.
@@ -312,7 +316,12 @@ def update(args):
     body = render(ed)
     if snapshot() != before:
         raise ValueError("Inputs changed during generation. Try again.")
-    if args.check and (not DEST.is_file() or DEST.read_bytes() != body or ed.files.get(LOG) != before.get(LOG)):
+    # A fresh checkout contains the fingerprint and inputs. If a standalone
+    # copy is present, also require an exact byte match.
+    digest_file = DEST.with_suffix(".sha256")
+    digest = (fingerprint(body) + "  Aiv.html\n").encode()
+    if args.check and (not digest_file.is_file() or digest_file.read_bytes() != digest
+                       or (DEST.exists() and DEST.read_bytes() != body) or ed.files.get(LOG) != before.get(LOG)):
         ed.warnings.append("The guide differs from its sources. Run just docs.")
     if ed.warnings:
         print("\n".join(ed.warnings), file=sys.stderr)
@@ -324,6 +333,8 @@ def update(args):
         if not ed.warnings and ed.files.get(LOG) != before.get(LOG):
             atomic(LOG, ed.files[LOG])
         atomic(DEST, body)
+        if not ed.warnings:
+            atomic(digest_file, digest)
     print(f"Aiv.html · {len(pages)} chapters · {len(ed.files)} embedded files · "
           f"revision {ed.digest[:12]} · {len(body)} bytes", flush=True)
 
