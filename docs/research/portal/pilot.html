@@ -1,0 +1,11 @@
+<section class="lab js" aria-label="Publication pilot">
+<div class="cap">Recorded BEAM traces · Publication</div>
+<label for="pilot-fault">What if a publication writes twice?</label>
+<select id="pilot-fault">
+<option value="duplicate_write">Write the same value twice</option>
+<option value="wrong_target">Write to the wrong key</option>
+<option value="no_write">Return success without writing</option>
+</select>
+<div id="pilot-result" aria-live="polite"></div>
+<div class="small">Counts show how many calls produced the wrong response or the wrong sequence of writes. All variants passed the static checks. <a href="lab/pilot/results.json">Inspect the recorded differences</a>.</div>
+</section>

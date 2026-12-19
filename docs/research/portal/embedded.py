@@ -18,9 +18,11 @@ def group(p):
         return "portal"
     if p.suffix == ".png":
         return "screenshots"
+    if p.is_relative_to(ROOT / "lab"):
+        return "lab"
     if p.suffix == ".md" and p.name != 'AGENTS.md':
         return "chapters"
-    if p.is_relative_to(ROOT / "lab") or p.is_relative_to(PROJECT / "docs/experiments"):
+    if p.is_relative_to(PROJECT / "docs/experiments"):
         return "lab"
     if rel.split('/')[0] in ('src','tests','runtime','examples','stdlib'):
         return rel.split('/')[0]
@@ -75,7 +77,7 @@ def summary(ed):
     last = entries[-1] if entries else None
     status = 'Review pending' if ed.warnings else 'Verified sources'
     title = f'Aiv {esc(ed.version)} · {status}'
-    rows = [('Delivered','status'), ('In progress','roadmap'), ('Next','implementation')]
+    rows = [('Delivered','status'), ('In progress','roadmap'), ('Next','evaluation')]
     text = ''.join(f'<a href="#{ref}"><span>{name}</span><div>{esc(flags[name.lower().replace(" ","_")])}</div></a>'
                    for name,ref in rows)
     limits = ''.join('<li>'+esc(s)+'</li>' for s in flags['limits'])

@@ -2,7 +2,7 @@ CARGO ?= cargo
 UV ?= uv
 GUIDE = $(UV) run docs/research/portal/build.py
 
-.PHONY: build test demo docs docs-watch docs-check docs-record
+.PHONY: build test demo docs docs-watch docs-check docs-record brief pilot
 export CARGO SUMMARY IMPACT
 
 build: docs
@@ -16,6 +16,13 @@ test: docs
 
 demo: build
 	./bin/aivk run examples/chapters
+
+brief:
+	@python3 docs/research/portal/read.py
+
+pilot: build
+	python3 -B docs/research/lab/test_policy.py
+	$(UV) run docs/research/lab/pilot/run.py --check
 
 docs:
 	$(GUIDE)

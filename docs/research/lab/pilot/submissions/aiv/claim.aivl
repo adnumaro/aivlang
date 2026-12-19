@@ -1,0 +1,15 @@
+import aiv/store
+
+pub command claim(key: String, actor: String, enabled: Bool) -> String ! {Read, Write} {
+  case enabled {
+    False -> "closed"
+    True -> case store.get(key) {
+      Error(Nil) -> {
+        let _ = store.put(key, actor)
+        "granted"
+      }
+      Ok(holder) if holder == actor -> "granted"
+      Ok(_) -> "busy"
+    }
+  }
+}

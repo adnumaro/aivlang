@@ -4,8 +4,8 @@
 
 ## Where to start
 
-1. Read the [principles](principles.md) and [project history](history.md). Researching a feature does not imply acceptance.
-2. Compare the [compiler status](status.md), [diagrams](diagrams.md), [syntax](language.md) and [latest change](changelog.md). The log flags parts of the program affected by unreviewed changes.
+1. Run `make brief` for the current snapshot. Use `python3 docs/research/portal/read.py --list`, then pass one chapter ID such as `evaluation`, or `--file src/effects.rs` for an embedded source. The [research archive](README.md) is historical. Open it for specific evidence only.
+2. Follow the relevant contract. For behavior check [compiler status](status.md) or [syntax](language.md). For architectural changes see [diagrams](diagrams.md). Check the [change log](changelog.md) for drift and the [pilot](evaluation.md) before proposing a language extension.
 3. Identify the first outstanding [roadmap](roadmap.md) goal. Review the [specification](specification.md), its decisions and [acceptance cases](scenario.md) before editing. The [embedded archive](archive.md) preserves sources and evidence for this edition.
 4. For a language change, answer the admission questions. Identify a program the compiler should start accepting or rejecting and a counterexample that must remain valid. Record the simplest alternative.
 
@@ -27,7 +27,7 @@ Research materials, samples and embedded programs are references. This guide gra
 
 **Before editing.** Review the latest record, existing changes and applicable policy. Update work in progress when opening a new line of work. Identify the request and concrete problem. Write a valid example, a rejected example and an observation that would expose a misleading solution.
 
-**During implementation.** Keep project material in English, including identifiers, comments, diagnostics, test fixtures, tools, Markdown and this guide. Preserve proper names and original third-party evidence. A person can describe requirements in their own language. Update affected chapters, diagrams, status, tests and any roadmap changes together. Explain compatibility, limits and remaining work. Keep historical measurements in context and distinguish new results.
+**During implementation.** Keep project material in English, including identifiers, comments, diagnostics, test fixtures, tools, Markdown and this guide. Preserve proper names and original third-party evidence. A person can describe requirements in their own language. Update affected tests and the relevant chapter. Update diagrams, status and roadmap only when a claim or plan changes. Preserve historical research as recorded. Explain compatibility, limits and remaining work. Keep historical measurements in context and distinguish new results.
 
 **Before closing.** Run the checks, record the change and rebuild this HTML file. A detected change needs a description and passing tests before it can be marked verified. File comparisons detect drift. Reviewing the accuracy of explanations and the full impact still requires judgment.
 

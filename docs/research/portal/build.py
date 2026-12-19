@@ -47,23 +47,23 @@ groups = [
         ("errors", "Errors and edge cases", "Proposed design"),
         ("observability", "Observability", "Proposed design"),
         ("proposal", "Outcome contracts", "Proposed design"),
-        ("kit", "Aiv Kit reference", "Aiv 0.1.0"),
+        ("kit", "Getting started", "Aiv 0.1.0"),
     ]),
     ("Development", [
         ("implementation", "Compiler and AI", "Proposed design"),
         ("results", "Lab", "Local experiments"),
-        ("evaluation", "Measuring success", "Proposed method"),
+        ("evaluation", "Aiv vs. Gleam", "Pilot and next trial"),
         ("measurements", "0.1.0 measurements", "Technical archive"),
     ]),
-    ("Research", [
-        ("README", "Original synthesis", "Research"),
-        ("functional", "Domain and functions", "Research"),
-        ("data", "Data and coordination", "Research"),
-        ("systems", "Operating systems", "Research"),
-        ("interaction", "Mobile, games and XR", "Research"),
-        ("science", "Science and robotics", "Research"),
-        ("prior-art", "Prior work", "Research"),
-        ("folders", "Directory structure", "Experiment"),
+    ("Research archive", [
+        ("README", "Original synthesis", "Historical research"),
+        ("functional", "Domain and functions", "Historical research"),
+        ("data", "Data and coordination", "Historical research"),
+        ("systems", "Operating systems", "Historical research"),
+        ("interaction", "Mobile, games and XR", "Historical research"),
+        ("science", "Science and robotics", "Historical research"),
+        ("prior-art", "Prior work", "Historical research"),
+        ("folders", "Directory structure", "Historical experiment"),
         ("name", "Name and identity", "Archive"),
         ("precursor", "Gleam prototype", "Historical archive"),
         ("early_effects", "Early effect design", "Historical archive"),
@@ -103,7 +103,7 @@ def id_text(s):
 def data_for_page():
     ctx = [[r["auxiliary_modules"], r["authorized_functions"], r["context_json"],
             r["context_latency"]["median_ms"]] for r in data("context.json")["results"]]
-    return {"protocols": data("protocols.json"), "sizes": ctx, "acceptance": data("acceptance.json")}
+    return {"pilot": data("pilot/results.json"), "protocols": data("protocols.json"), "sizes": ctx, "acceptance": data("acceptance.json")}
 
 
 def link_to(key, a, direction):
@@ -221,6 +221,8 @@ def compile_pages(ed):
         if key == 'scenario':
             first.insert_after(html(read('explore.html')))
             heads[1].find_next_sibling('div', class_='table').insert_after(html(read('defects.html')))
+        if key == 'evaluation':
+            heads[0].find_next_sibling("div", class_="table").insert_after(html(read("pilot.html")))
         if key == 'proposal':
             heads[1].insert_before(html(read('protocol.html')))
         if key == 'results':
@@ -229,6 +231,8 @@ def compile_pages(ed):
             roadmap = ('0.1.0', '0.2', '0.3', '0.4', '0.5', '0.6', '1.0')
             first.insert_after(html('<div class="milestones">' + ''.join(
                 f'<a href="#roadmap-{i+1}">{v}</a>' for i,v in enumerate(roadmap)) + '</div>'))
+        if group == "Research archive" and key not in ("README", "early_effects", "precursor"):
+            doc.h1.insert_before(html('<div class="note">Historical evidence. See <a href="#handoff">current work</a> and <a href="#evaluation">the pilot</a> for later decisions.</div>'))
         if key == 'README':
             doc.h1.string = 'What can the compiler decide?'
             doc.h1.insert_before(html('<div class="note">Original study. The <a href="#product">product vision</a> and <a href="#roadmap">roadmap</a> describe the move towards autonomous development.</div>'))

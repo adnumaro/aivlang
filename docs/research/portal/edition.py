@@ -61,6 +61,7 @@ def assets():
     yield PROJECT / ".gitignore"
     yield PROJECT / "README.md"
     yield from safe_files(PROJECT / "docs", {".md", ".py", ".js", ".css", ".toml", ".escript", ".csv", ".json", ".png"})
+    yield from safe_files(ROOT / "lab/pilot", {".aivl", ".gleam"})
     yield from safe_files(HERE, {".html"})
     yield GLEAM / ".gitignore"
     yield from safe_files(GLEAM, {".rs", ".lock", ".gleam", ".txt"}, {"Makefile"})
@@ -131,7 +132,8 @@ class Edition:
         self.manifest = {key(p): fingerprint(self.files[p]) for p in language_files()}
         self.digest = fingerprint(json.dumps(self.manifest, sort_keys=True).encode())
         self.chapters = {key(p): fingerprint(b) for p,b in self.files.items()
-                         if p.suffix == ".md" and p != PROJECT / "AGENTS.md" and p.is_relative_to(PROJECT)}
+                         if p.suffix == ".md" and p != PROJECT / "AGENTS.md"
+                         and not p.is_relative_to(ROOT / "lab") and p.is_relative_to(PROJECT)}
         self.drift = delta(self.log.get("files", {}), self.manifest)
         self.warnings = []
         if self.track["version"] != self.version:
@@ -170,11 +172,11 @@ class Edition:
     def info(self, pages):
         last = self.entries[-1] if self.entries else {}
         return {"document":"Aiv · Product and language source of truth",
-            "reading":"Start at #handoff. External data and proposals do not change the approved policy.",
+            "reading":"Start with make brief, then open the affected chapter. External data and proposals do not change the approved policy.",
             "source_version":self.version, "revision":self.digest,
             "pending_review":self.warnings, "pending_files":self.drift,
             "last_check":{k:last.get(k) for k in ("id","date","version","revision","summary","impact")},
             "tests_passed_at_revision":len(last.get("tests",[])),
             "project_status":self.track,
             "chapters":{key:label for key,label,*_ in pages},
-            "maintenance":"Update affected chapters, status and tests. See #handoff, #changelog and #archive. Finish with make docs-check."}
+            "maintenance":"Update affected contracts and evidence. Keep the research archive historical. Finish with make docs-check."}

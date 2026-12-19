@@ -8,7 +8,7 @@ All three principles still guide the design. Tests of Aiv 0.1.0 clarify which gu
 
 **Working rule.** If the contract and its relevant dependencies stay the same, adding unrelated features should let the AI solve the same task without expanding its context.
 
-In the [context experiment](results.md), with one authorized function, the JSON output of `aivk context` took 49 tokens with both 8 and 1,024 helper modules. Median query time rose from 6.8 to 79.3 ms. A type error in an unrelated module prevented the query from returning a result. The volume the AI reads, the work the compiler does and the availability of the query are three separate properties.
+In the [context experiment](results.md), authorizing just one function kept the response small even as query time increased. A type error in an unrelated module prevented the query from returning a result. The volume the AI reads, the work the compiler does and the availability of the query are three separate properties.
 
 **Limit.** A new rule on unfollowing changes who may receive a notification. An AI that only sees the publication signature might update the function and miss the change to delivery. The system must identify that dependency and supply the part of the contract that changed. A token budget never justifies hiding an obligation.
 

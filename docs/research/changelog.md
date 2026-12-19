@@ -12,6 +12,8 @@ Read the product definition in `docs/research/Aiv.html`. Edit its Markdown, temp
 
 | Command | Behavior |
 |---|---|
+| `make brief` | Reads the current briefing from the guide. It does not check the working tree |
+| `make pilot` | Builds the compiler, checks policy comparisons and replays the [paired pilot](evaluation.md) with Gleam installed |
 | `make docs` | Rebuilds the guide from the actual inventory. Keeps a warning for pending differences |
 | `make docs-watch` | Watches local inputs while running and rebuilds the file on save. Stop with Ctrl+C |
 | `make build` | Updates the document before compiling. Compilation alone does not validate new guarantees |
@@ -19,7 +21,7 @@ Read the product definition in `docs/research/Aiv.html`. Edit its Markdown, temp
 | `make docs-record` | Runs the checks and records an explained revision if they pass. Requires a summary and impact |
 | `make docs-check` | Compares the existing HTML with a fresh rendering without writing it. Checks internal links, status and the acceptance and protocol experiments |
 
-For a language change, update the affected chapter and `tracking.json`, including the version and next steps. Replace the sample descriptions with the actual change.
+For a language change, update the affected chapter. Adjust `tracking.json` if the version, status, limitations or next step changed. Replace the sample descriptions with the actual change.
 
 ```sh
 make docs-record SUMMARY="What changed and why" IMPACT="Guarantee, limit and compatibility"

@@ -14,6 +14,7 @@
 | Effects and capabilities | Partial | Five effects and per-module grants. First-order analysis |
 | AI tooling | Partial | `context`, `inspect` and JSON diagnostics for a local project |
 | Data and runtime | Partial | Console, clock and an in-memory store private to one process |
+| External experiments | Pilot | [Six one-attempt submissions and observed writes](evaluation.md). [Seven policy tests](lab/test_policy.py) compare two snapshots outside the compiler |
 | Autonomous development | Proposed | Interpreting intent, resolving ambiguity, generating code and repairing it |
 | Observability | Proposed | Tracing a rule through execution. Compile-time diagnostics are available today |
 | Concurrency and ownership | Pending | Typed actors, supervision, consumable permissions and borrowing |

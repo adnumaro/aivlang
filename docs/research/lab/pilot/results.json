@@ -1,0 +1,69 @@
+{
+  "aiv": "aivk 0.1.0",
+  "gleam": "gleam 1.19.2",
+  "submissions": {
+    "publish.gleam": {
+      "brief": 265, "source": 79, "contract": 8, "ok": true, "differences": [],
+      "traces": [
+        [["conflict",[]],["published",[["chapter42","live"]]],["duplicate",[]]],
+        [["conflict",[]],["duplicate",[]],["conflict",[]]],
+        [["conflict",[]],["published",[["page10","live"]]],["duplicate",[]],["conflict",[]]],
+        [["published",[["unit_a","live"]]],["published",[["unit_b","live"]]],["conflict",[]],["duplicate",[]]]
+      ]
+    },
+    "publish.aiv": {
+      "brief": 270, "source": 88, "contract": 0, "ok": true, "differences": [],
+      "traces": [
+        [["conflict",[]],["published",[["chapter42","live"]]],["duplicate",[]]],
+        [["conflict",[]],["duplicate",[]],["conflict",[]]],
+        [["conflict",[]],["published",[["page10","live"]]],["duplicate",[]],["conflict",[]]],
+        [["published",[["unit_a","live"]]],["published",[["unit_b","live"]]],["conflict",[]],["duplicate",[]]]
+      ]
+    },
+    "claim.aiv": {
+      "brief": 275, "source": 97, "contract": 0, "ok": true, "differences": [],
+      "traces": [
+        [["closed",[]],["granted",[["desk","leo"]]],["granted",[]],["busy",[]],["granted",[]]],
+        [["closed",[]],["closed",[]],["busy",[]],["granted",[]]],
+        [["busy",[]],["granted",[["row_a","ali"]]],["granted",[]],["busy",[]]],
+        [["granted",[["seat1","eva"]]],["closed",[]],["granted",[["seat10","kai"]]],["busy",[]],["granted",[]]]
+      ]
+    },
+    "claim.gleam": {
+      "brief": 270, "source": 89, "contract": 8, "ok": true, "differences": [],
+      "traces": [
+        [["closed",[]],["granted",[["desk","leo"]]],["granted",[]],["busy",[]],["granted",[]]],
+        [["closed",[]],["closed",[]],["busy",[]],["granted",[]]],
+        [["busy",[]],["granted",[["row_a","ali"]]],["granted",[]],["busy",[]]],
+        [["granted",[["seat1","eva"]]],["closed",[]],["granted",[["seat10","kai"]]],["busy",[]],["granted",[]]]
+      ]
+    },
+    "alarm.gleam": {
+      "brief": 245, "source": 74, "contract": 3, "ok": true, "differences": [],
+      "traces": [
+        [["normal",[]],["alert",[]],["alert",[]]],
+        [["invalid",[]],["invalid",[]],["quiet",[]],["alert",[]]],
+        [["normal",[]],["quiet",[]],["quiet",[]],["quiet",[]],["alert",[]]],
+        [["invalid",[]],["invalid",[]],["alert",[]],["quiet",[]]]
+      ]
+    },
+    "alarm.aiv": {
+      "brief": 250, "source": 74, "contract": 0, "ok": true, "differences": [],
+      "traces": [
+        [["normal",[]],["alert",[]],["alert",[]]],
+        [["invalid",[]],["invalid",[]],["quiet",[]],["alert",[]]],
+        [["normal",[]],["quiet",[]],["quiet",[]],["quiet",[]],["alert",[]]],
+        [["invalid",[]],["invalid",[]],["alert",[]],["quiet",[]]]
+      ]
+    }
+  },
+  "mutations": {
+    "aiv.no_write": [[0,1,"writes"],[0,2,"response"],[2,1,"writes"],[3,0,"writes"],[3,1,"writes"],[3,3,"response"]],
+    "aiv.wrong_target": [[0,1,"writes"],[0,2,"response"],[0,2,"writes"],[2,1,"writes"],[3,0,"writes"],[3,1,"writes"],[3,3,"response"],[3,3,"writes"]],
+    "aiv.duplicate_write": [[0,1,"writes"],[2,1,"writes"],[3,0,"writes"],[3,1,"writes"]],
+    "gleam.no_write": [[0,1,"writes"],[0,2,"response"],[2,1,"writes"],[3,0,"writes"],[3,1,"writes"],[3,3,"response"]],
+    "gleam.wrong_target": [[0,1,"writes"],[0,2,"response"],[0,2,"writes"],[2,1,"writes"],[3,0,"writes"],[3,1,"writes"],[3,3,"response"],[3,3,"writes"]],
+    "gleam.duplicate_write": [[0,1,"writes"],[2,1,"writes"],[3,0,"writes"],[3,1,"writes"]]
+  },
+  "closure": {"native_gleam": "passed", "aiv": "E203", "gleam_with_check": "E203"}
+}

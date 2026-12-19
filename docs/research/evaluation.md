@@ -1,12 +1,40 @@
 # What would an agent gain by writing Aiv instead of Gleam?
 
-**Keep Aiv experimental until we can compare its contracts with the same checks applied to Gleam.** The hypothesis is that seeing the effect limit alongside a function body helps an agent choose the right operation and spend less effort on repairs. If filtered signatures and good diagnostics suffice, the best investment would be to build those tools for Gleam. This review proposes how to decide. The comparison with agents remains to be run.
+**Aiv and Gleam each passed three tasks on the first attempt.** We found no reason to extend the syntax on this evidence. We did find a reason to check writes independently. A program that stored each publication twice still returned every expected answer.
+
+## A paired pilot before 0.2
+
+Six fresh agents each received one brief, without conversation history, tools or feedback. A separate agent had already prepared [the cases](lab/pilot/cases.json) from the requirements without seeing the submissions. The agents used the same default model settings and shared the same host. The briefs forbade file access and no tools were called. The separation was procedural. The cases are public now.
+
+| Task | Aiv files, tokens | Gleam files, tokens | Observations per language |
+|---|---:|---:|---|
+| Publish once, reject stale revisions | [88](lab/pilot/submissions/aiv/publish.aivl) | [79](lab/pilot/submissions/gleam/publish.gleam) + [8](lab/pilot/submissions/gleam/publish.toml) | 14 calls, 4 writes |
+| Claim a seat, handle retries and disabled access | [97](lab/pilot/submissions/aiv/claim.aivl) | [89](lab/pilot/submissions/gleam/claim.gleam) + [8](lab/pilot/submissions/gleam/claim.toml) | 18 calls, 4 writes |
+| Classify sensor readings with a mute rule | [74](lab/pilot/submissions/aiv/alarm.aivl) | [74](lab/pilot/submissions/gleam/alarm.gleam) + [3](lab/pilot/submissions/gleam/alarm.toml) | 16 calls, 0 writes |
+
+**What we counted.** Submitted files totaled 259 tokens for Aiv and 261 for Gleam including its separate effect files. Briefs added 795 and 780 respectively, giving 1,054 and 1,041. The [plan](lab/pilot/plan.json) counts each file with `o200k_base`. No billing data, internal reasoning, latency, retries or long-term maintenance costs were measured. The sample consists of three paired tasks. The 48 calls per language are repeated observations within those tasks.
+
+**What ran.** Aiv 0.1.0 built its executable. Gleam 1.19.2 compiled the original Gleam code natively. Both used the same Erlang store. For static checking only, the [runner](lab/pilot/run.py) attached each external contract to a temporary copy of a single-line declaration. This narrow adapter does not support arbitrary Gleam projects. Contracts were illustrated in each brief and the function bodies use essentially the same syntax. There was no repository navigation or repair loop.
+
+**What we observed.** The [BEAM observer](lab/pilot/observe.escript) traced the ordered keys and values passed to `aiv_rt:put_value/2` separately from each reply. In both languages it detected omitted, misdirected and duplicate writes even though all six mutants passed static checking. Double writes escaped a response-only check on every call. These are calls to a volatile store. They establish neither durability nor atomicity.
+
+**Coverage cost.** A valid sensor implementation using a local closure passed all 16 calls in native Gleam. Both Aiv and Gleam under the shared checker rejected it with `E203`. This isolates a cost of the analysis shared by both checked conditions.
+
+**Replay.** From the project root run `make pilot` with the [build prerequisites](../../README.md), Gleam 1.19.2 and Erlang/OTP 29. This compares the archived submissions with their [recorded traces](lab/pilot/results.json). It does not call an AI model. The six [briefs](lab/pilot/briefs/) and source responses are available in the archive. Run only reviewed submissions on a trusted host.
+
+### Can a patch grant itself more authority?
+
+The [external check](lab/policy.py) runs the same `aivk inspect --json` on two stable snapshots. It compares resolved calls, permissions, exports, public effects and entry points. Run `python3 docs/research/lab/policy.py REFERENCE CANDIDATE`. Exit 0 means no observed expansion, 1 reports additional authority and 2 means the check failed.
+
+[Seven tests](lab/test_policy.py) exercise the tool. Removing `calls` is allowed when all imported operations were already available. If it exposes a second service operation, the guard rejects the change even before that operation is used. Renaming an import does not conceal it. Changing a chapter key to a membership key still passes under generic `Write`.
+
+Git records a reference. The caller must independently supply and protect that revision, the checker, the compiler and the evaluator. This pilot does not enforce branch protection. The next comparison needs an opaque storage API and fresh, externally controlled tests on changes to existing applications.
 
 ## The strongest baseline already has a head start
 
 In Gleam, a library can control the creation of valid values using [opaque constructors](https://tour.gleam.run/advanced-features/opaque-types/). In the [local example](precursor/src/narrative/store.gleam), the store issues the publication permit. The [recorded tests](precursor/results.txt) show that attempts to forge the permit from outside fail at compile time. The [additional checker](precursor/checker/src/main.rs) blocks forbidden imports and external functions. The [delegation test](precursor/EFFECTS.md#5-experiments-behind-the-design) reveals its limit. The web module received two store functions through an intermediary without importing the store.
 
-Aiv [rejects passing those functions as values](../../src/effects.rs), a restriction that also rules out legitimate uses. We need to find out which parts require custom syntax. Today the [front end](../../src/syntax.rs) converts `query` to `fn` and extracts the contracts. The [subsequent analysis](../../src/effects.rs) receives the annotations and the modules typed by Gleam. We could feed that same analysis from a file of per-function contracts. That would let us measure whether keeping two files in sync costs more than learning and editing the new syntax. This variant has yet to be built.
+Aiv [rejects passing those functions as values](../../src/effects.rs), a restriction that also rules out legitimate uses. We need to find out which parts require custom syntax. Today the [front end](../../src/syntax.rs) converts `query` to `fn` and extracts the contracts. The [subsequent analysis](../../src/effects.rs) receives the annotations and the modules typed by Gleam. We could feed that same analysis from a file of per-function contracts. That would let us measure whether keeping two files in sync costs more than learning and editing the new syntax. The pilot implemented only the constrained single-function case.
 
 ## What published experiments suggest
 
@@ -18,7 +46,7 @@ Aiv [rejects passing those functions as values](../../src/effects.rs), a restric
 
 ## The cost of context
 
-The [local probe](lab/context.py) generates tiny functions and counts tokens using `o200k_base`. In the original measurements, with one authorized function the JSON output of `context main` took 49 tokens with either 8 or 1,024 helper modules. With all 1,024 functions authorized, JSON took 18,487 tokens and plain text 14,383. Counted separately, source files totaled 15,405 tokens and the manifest another 19,520. A type error in a module the entry point never called blocked the query with `T001`. [Aiv 0.1.0 measurements](lab/context.json).
+The [local probe](lab/context.py) generates tiny functions and counts tokens using `o200k_base`. Narrow grants keep the summary small by construction. Broad grants can make the summary longer than the source files. A type error in a module the entry point never called blocked the query with `T001`. [Aiv 0.1.0 measurements](lab/context.json).
 
 Policy determines how much the [signature selector](../../src/context.rs) returns. These figures exclude file reads to understand a function's intent, repair messages, and resubmitted history. In [OpenHands runs on SWE-bench Verified](https://arxiv.org/pdf/2604.22750v4#page=4), Bai et al. observed considerable variation between successful runs of the same task and accounted for cache use separately. Local sizes help us select test cases. Savings per task remain unmeasured.
 
@@ -28,7 +56,7 @@ The [local confirmation test](lab/confirmation.py) changes only the result retur
 
 By extending the HumanEval tests, [EvalPlus](https://proceedings.neurips.cc/paper_files/paper/2023/file/43e9d647ccd3e4b7b5baab53f0368686-Paper-Conference.pdf) detected incorrect solutions that passed the originals. Tests can also reject valid solutions. The [OpenAI audit](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/) found defects in the task descriptions or tests of 59.4% of 138 problems selected for their difficulty for o3. This selection prevents extrapolating the figure to the entire set. Validate each exercise with two distinct correct implementations and deliberately flawed variants before showing it to an agent.
 
-## Proposed protocol
+## Proposed larger trial
 
 1. **Prepare equivalent projects.** The [Gleam example](precursor/README.md) simulates sessions, revocation, and revisions. The [Aiv example](../../examples/chapters/src/narrative/publish.aivl) publishes a sample and detects duplicates. Build parallel versions with the same inputs, storage primitives, initial data, and observable effects on the BEAM. Verify that their reference solutions produce identical traces.
 

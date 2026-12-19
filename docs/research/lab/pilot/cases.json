@@ -1,0 +1,59 @@
+{
+  "publish": [
+    {"seed": {}, "steps": [
+      [["chapter42",7,6],"conflict",[]],
+      [["chapter42",7,7],"published",[["chapter42","live"]]],
+      [["chapter42",7,7],"duplicate",[]]]},
+    {"seed": {"leaf":"draft"}, "steps": [
+      [["leaf",2,3],"conflict",[]],
+      [["leaf",2,2],"duplicate",[]],
+      [["leaf",2,1],"conflict",[]]]},
+    {"seed": {"page1":"live"}, "steps": [
+      [["page10",0,1],"conflict",[]],
+      [["page10",0,0],"published",[["page10","live"]]],
+      [["page1",0,0],"duplicate",[]],
+      [["page10",0,1],"conflict",[]]]},
+    {"seed": {}, "steps": [
+      [["unit_a",3,3],"published",[["unit_a","live"]]],
+      [["unit_b",3,3],"published",[["unit_b","live"]]],
+      [["unit_a",3,4],"conflict",[]],
+      [["unit_b",3,3],"duplicate",[]]]}
+  ],
+  "claim": [
+    {"seed": {}, "steps": [
+      [["desk","maya",false],"closed",[]],
+      [["desk","leo",true],"granted",[["desk","leo"]]],
+      [["desk","leo",true],"granted",[]],
+      [["desk","maya",true],"busy",[]],
+      [["desk","leo",true],"granted",[]]]},
+    {"seed": {"slot2":"iris"}, "steps": [
+      [["slot2","iris",false],"closed",[]],
+      [["slot2","omar",false],"closed",[]],
+      [["slot2","omar",true],"busy",[]],
+      [["slot2","iris",true],"granted",[]]]},
+    {"seed": {"row":"ali"}, "steps": [
+      [["row","alice",true],"busy",[]],
+      [["row_a","ali",true],"granted",[["row_a","ali"]]],
+      [["row","ali",true],"granted",[]],
+      [["row_a","alice",true],"busy",[]]]},
+    {"seed": {}, "steps": [
+      [["seat1","eva",true],"granted",[["seat1","eva"]]],
+      [["seat1","eva",false],"closed",[]],
+      [["seat10","kai",true],"granted",[["seat10","kai"]]],
+      [["seat1","kai",true],"busy",[]],
+      [["seat1","eva",true],"granted",[]]]}
+  ],
+  "alarm": [
+    {"seed": {}, "steps": [
+      [[4,5,false],"normal",[]],[[5,5,false],"alert",[]],[[6,5,false],"alert",[]]]},
+    {"seed": {}, "steps": [
+      [[-1,0,true],"invalid",[]],[[-1,0,false],"invalid",[]],
+      [[0,0,true],"quiet",[]],[[0,0,false],"alert",[]]]},
+    {"seed": {"status":"idle"}, "steps": [
+      [[0,2,false],"normal",[]],[[0,2,true],"quiet",[]],[[2,2,true],"quiet",[]],
+      [[3,2,true],"quiet",[]],[[3,2,false],"alert",[]]]},
+    {"seed": {}, "steps": [
+      [[-2,-3,false],"invalid",[]],[[-3,-3,true],"invalid",[]],
+      [[0,-3,false],"alert",[]],[[1,-3,true],"quiet",[]]]}
+  ]
+}

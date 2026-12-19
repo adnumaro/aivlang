@@ -8,6 +8,10 @@
 
 **Limitations.** An AI that controls the manifest can grant itself broader permissions. A generic write cannot distinguish a chapter from a membership. A well-typed program can still misrepresent its outcome.
 
+### Before 0.2 · Test the case for a language
+
+**First pilot complete.** [Six agent attempts](evaluation.md) tied on three tasks. All six deliberate defects compiled and the external observer found every one. Keep new syntax on hold. Next, compare modifying existing applications using the same tooling, an opaque storage library, fresh independent cases and a repair budget. Measure all reads, attempts and time per accepted task.
+
 ## 0.2 · Authority, requirements and acceptance
 
 **Proposed next increment.** Narrow the first case until we can reproduce and measure it. Use the current compiler and a local test environment. Keep the trial’s first publishing contract as an external reference. The AI must produce equivalent behavior from the text without editing that reference.
@@ -15,10 +19,10 @@
 | Order | Deliverable | Exit criterion |
 |---|---|---|
 | 1 | Original request, positive and adversarial examples, rules PUB-01 through PUB-03, version and external observations | A change that only prints “published” fails even if it compiles |
-| 2 | Reference policy outside the patch and a comparison of effective permissions | Reject both a direct expansion of authority and the removal of a call restriction. Allow field reordering |
+| 2 | Protect the input to the [working comparison tool](lab/policy.py) outside the patch | Reject both a direct expansion of authority and removing a call restriction when it widens access. Allow equivalent policies |
 | 3 | Nominal keys, resource-specific capabilities and authorization per operation | A helper cannot write memberships with chapter authority. The interface can invoke the operation without acquiring access to the store |
 | 4 | Opaque receipt, conditional commit and pending state in a local test adapter | The same request retrieves its receipt. A different request cannot claim it. The change and pending notification become visible together |
-| 5 | First verifiable record and comparison with Gleam | Trace a failure to the requirement and actual outcome. Record cost, attempts, interventions, errors that passed checks and failed tasks |
+| 5 | Repeat the paired comparison for a complete product change | Trace a failure to the requirement and actual outcome. Record cost, attempts, interventions, errors that passed checks and failed tasks |
 
 **Decision at the end of this stage.** If an opaque module and a local check preserve the guarantees, keep that operation in a library. Extend the compiler when a real execution path can break those guarantees or the cost of repeating the checks warrants it. The local test leaves the choice of production database open.
 

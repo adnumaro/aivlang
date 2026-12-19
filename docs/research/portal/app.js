@@ -7,6 +7,21 @@ const get = id => document.getElementById(id);
 const count = n => n.toLocaleString('en-US');
 const row = (a,b,warn=false) => '<div class="row"><span>'+escapeHTML(a)+'</span><b class="'+(warn?'warn':'')+'">'+escapeHTML(b)+'</b></div>';
 
+function showPilot(){
+  const fault = get('pilot-fault').value;
+  get('pilot-result').innerHTML = ['aiv','gleam'].map(lang=>{
+    const differences = lab.pilot.mutations[lang+'.'+fault];
+    const total = lab.pilot.submissions['publish.'+lang].traces.flat().length;
+    const mismatches = channel => differences.filter(d=>d[2]===channel).length;
+    const replies = mismatches('response'), writes = mismatches('writes');
+    return '<p class="cap">'+(lang==='aiv'?'Aiv':'Gleam with contracts')+'</p>'+
+      row('Incorrect replies', replies+' of '+total, replies>0)+
+      row('Incorrect writes', writes+' of '+total, writes>0);
+  }).join('');
+}
+get('pilot-fault').onchange=showPilot;
+showPilot();
+
 function showMeaning(){
   const choice=get('trigger').value;
   const versions={

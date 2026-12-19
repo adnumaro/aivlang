@@ -59,7 +59,15 @@ query is_published(item: chapter.Reviewed) -> Bool {
 | `command` | An explicit list of effects | The body must stay within the declared contract |
 | `fn` | Inference for private functions and explicit contracts for public ones | The public contract propagates to the caller |
 
-The five current effects are `Read`, `Write`, `Print`, `Clock` and `Abort`. A contract limits what can happen. A direct grant authorizes the use of a primitive. The [Aiv Kit reference](../../README.md) lists the sources of each effect and the available commands.
+The five current effects are `Read`, `Write`, `Print`, `Clock` and `Abort`. A contract limits what can happen. A direct grant authorizes the use of a primitive. Contracts are upper bounds. The caller assumes the entire public contract even if the body uses fewer effects. Aiv propagates these effects through the call graph until they stabilize, including for recursive functions.
+
+| Effect | Source |
+|---|---|
+| `Read` | `aiv/store.get(String) -> Result(String, Nil)` |
+| `Write` | `aiv/store.put(String, String) -> Nil` |
+| `Print` | `aiv/console.println(String) -> Nil` and `echo` |
+| `Clock` | `aiv/clock.now() -> Int` in seconds since the Unix epoch |
+| `Abort` | `panic`, `todo`, `assert` and `let assert` |
 
 ## The current closed architecture
 
@@ -85,7 +93,27 @@ exports = ["sample", "key", "title"]
 grants = []
 ```
 
-The entry point can call `publish.run` and must account for its effects. Even with `Write` in its signature, it lacks permission to access the store directly. The policy still lives in the same project that the agent can modify. We propose comparing effective permissions against a protected external baseline.
+The entry point can call `publish.run` and must account for its effects. Even with `Write` in its signature, it lacks permission to access the store directly. The policy still lives in the same project that the agent can modify. The [experimental comparison](lab/policy.py) can compare it against another snapshot. The caller must protect that reference.
+
+`calls = []` forbids calls to other application modules. The `imports`, `exports` and `grants` fields default to empty lists. Exports must match public functions. Types and constants follow Gleam's visibility rules. The entry module needs a public `main()` with no arguments.
+
+## Aiv Kit commands
+
+Start with the [build instructions](../../README.md). Each project command defaults to the current directory. These examples use an explicit path.
+
+```sh
+./bin/aivk context main examples/chapters --json
+./bin/aivk inspect examples/chapters --json
+./bin/aivk check examples/chapters --json
+./bin/aivk build examples/chapters
+escript examples/chapters/build/main.escript
+```
+
+`context` lists signatures, permissions and effects available to one module. `inspect` shows project-wide policies and effects. Both need a valid project. With `--json`, success goes to standard output and the first diagnostic goes to standard error. `run` uses a temporary directory. `build` keeps the executable.
+
+Diagnostics include `A002` for forbidden imports, `A010` for excluded operations, `E201` for exceeding a contract, `E202` for missing public contracts and `E301` for unauthorized primitives.
+
+The [front end](../../src/syntax.rs) preserves source positions, [project validation](../../src/project.rs) orders dependencies and the [backend](../../src/backend.rs) uses [Gleam 1.19.2](https://github.com/gleam-lang/gleam/tree/ed41eace2dd89054eb2d744c33925261d1eff32e) under its [Apache 2.0 license](https://github.com/gleam-lang/gleam/blob/ed41eace2dd89054eb2d744c33925261d1eff32e/LICENCE). [Effects](../../src/effects.rs), [context](../../src/context.rs) and [packaging](../../src/runtime.rs) operate on typed modules.
 
 ## Proposed syntax for the next iteration
 

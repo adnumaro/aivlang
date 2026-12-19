@@ -1,0 +1,15 @@
+{
+  "design": "Paired single attempts. One fresh agent per brief, with no inherited conversation or access to the oracle. Same default model and reasoning settings. The assigned brief was the entire task message. No tools. No repair or diagnostic feedback. Preserve the file contents of each response, including failures.",
+  "dispatch": [
+    "publish.gleam",
+    "publish.aiv",
+    "claim.aiv",
+    "claim.gleam",
+    "alarm.gleam",
+    "alarm.aiv"
+  ],
+  "primary": "For each task, require compilation, the specified public effect limit and correct response plus exact ordered writes at every step of all four sequences. Gleam must also build natively.",
+  "secondary": "Count brief and submitted files separately with tiktoken 0.14.0 o200k_base, including final newlines. No inference about billed tokens or latency.",
+  "oracle": "A separate fresh agent wrote the expected cases from the requirements before submission. The pilot coordinator formatted and reviewed them. No generated implementation was visible to that agent. Host and model are shared. Do not reuse these published cases as hidden evidence.",
+  "decision": "Check whether this comparison is feasible. A tie or a small difference in three tasks cannot justify new syntax. Suspend claims about any guarantee missed by the negative controls. Propose a larger paired trial before committing to a language fork."
+}
