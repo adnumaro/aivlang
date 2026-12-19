@@ -2,10 +2,12 @@
 
 Use English for project files, code, identifiers, comments, diagnostics, help, examples, tests, documentation and tooling. Preserve proper names, reference URLs and original third-party evidence. Respond to people in their own language.
 
-The [product guide](docs/research/Aiv.html) is the source of truth. Start with `make brief`. Read just the relevant chapter or file using `python3 docs/research/portal/read.py status`, `--list` or `--file src/effects.rs`. Run `make docs-check` to check the snapshot against local files. The research archive records historical work and is outside the routine reading and editing path.
+The [product guide](docs/research/Aiv.html) is the source of truth. Start with `just brief`. Read just the relevant chapter or file using `python3 docs/research/portal/read.py status`, `--list` or `--file src/effects.rs`. Run `just docs-check` to check the snapshot against local files. The research archive records historical work and is outside the routine reading and editing path.
+
+Use the latest stable Rust toolchain for development. Check with `rustup check` when updating the toolchain. Preserve locked dependencies and record the versions used for reproducible experiments.
 
 - For a language change, update the affected tests and at least one relevant chapter with the valid case, rejection or error and observed result. Apply the eight questions in `principles` for a new feature. Change diagrams, roadmap and `docs/research/tracking.json` only when their claims change.
-- For documentation or experiment work, edit the affected material and rerun the relevant checks. Keep recorded measurements tied to their inputs. Recheck the pilot with `make pilot` if it changes. Public fixtures cannot serve as hidden tests.
+- For documentation or experiment work, edit the affected material and rerun the relevant checks. Keep recorded measurements tied to their inputs. Recheck the pilot with `just pilot` if it changes. Public fixtures cannot serve as hidden tests.
 - Edit the sources under `docs/`. Register new chapters in `portal/build.py` and any new source trees in `portal/edition.py`. Keep the HTML self-contained. Exclude credentials, local output and unrelated files.
 
-`make docs-watch` rebuilds while running. For language changes run `make docs-record SUMMARY="…" IMPACT="…"` with concrete descriptions, then `make test`. Otherwise run `make docs` and `make docs-check`. Keep failures visible and unverified changes pending. Never weaken a check to force success.
+`just docs-watch` rebuilds while running. For language changes run `just docs-record "…" "…"` with concrete descriptions, then `just test`. Otherwise run `just docs` and `just docs-check`. Keep failures visible and unverified changes pending. Never weaken a check to force success.

@@ -20,7 +20,7 @@ Six fresh agents each received one brief, without conversation history, tools or
 
 **Coverage cost.** A valid sensor implementation using a local closure passed all 16 calls in native Gleam. Both Aiv and Gleam under the shared checker rejected it with `E203`. This isolates a cost of the analysis shared by both checked conditions.
 
-**Replay.** From the project root run `make pilot` with the [build prerequisites](../../README.md), Gleam 1.19.2 and Erlang/OTP 29. This compares the archived submissions with their [recorded traces](lab/pilot/results.json). It does not call an AI model. The six [briefs](lab/pilot/briefs/) and source responses are available in the archive. Run only reviewed submissions on a trusted host.
+**Replay.** From the project root run `just pilot` with the [build prerequisites](../../README.md), Gleam 1.19.2 and Erlang/OTP 29. This compares the archived submissions with their [recorded traces](lab/pilot/results.json). It does not call an AI model. The six [briefs](lab/pilot/briefs/) and source responses are available in the archive. Run only reviewed submissions on a trusted host.
 
 ### Can a patch grant itself more authority?
 

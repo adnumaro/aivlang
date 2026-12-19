@@ -28,12 +28,14 @@ E201 · Write exceeds the contract of main.main (main.main → main.remember →
 
 ## Build and run
 
-You need Git, Make, [Rust and Cargo](https://rustup.rs/), [Erlang/OTP](https://www.erlang.org/downloads) and [uv](https://docs.astral.sh/uv/). The build uses uv to regenerate the guide. Make sure `erlc` and `escript` are on your path. We tested with Rust 1.100.1 and OTP 29 on macOS. The first build downloads dependencies. The Gleam CLI is optional.
+Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/), [Erlang/OTP](https://www.erlang.org/downloads) and [uv](https://docs.astral.sh/uv/). The build uses uv to regenerate the guide. Check that `erlc` and `escript` are on your path. The first build downloads dependencies.
+
+We tested with Rust 1.100.1, OTP 29 and just 1.25.2 on macOS. If you use rustup, run `rustup update stable` to update Rust. The Gleam CLI is only needed to replay the comparison.
 
 ```sh
 git clone https://github.com/adnumaro/aivlang.git
 cd aivlang
-make build
+just build
 ./bin/aivk check examples/chapters
 ./bin/aivk run examples/chapters
 ```
@@ -54,7 +56,9 @@ To reproduce the error above, run `./bin/aivk check examples/rejected`. It shoul
 ./bin/aivk run my_app
 ```
 
-Edit `my_app/src/main.aivl` and run it again. The project manifest lives in `my_app/aiv.toml`. Run `./bin/aivk --help` for all commands and `make test` to run the compiler tests.
+Edit `my_app/src/main.aivl` and run it again. The project manifest lives in `my_app/aiv.toml`. Run `./bin/aivk --help` for project commands.
+
+From the repository root, `just --list` shows the available tasks. Use `just demo` to build and run the publishing example or `just test` to run the compiler tests and verify the guide.
 
 ## Two independent checks
 

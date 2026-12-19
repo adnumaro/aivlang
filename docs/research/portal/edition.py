@@ -27,7 +27,7 @@ LANGUAGE = {
     "examples": {".aivl", ".toml", ".gleam", ".rs"},
     "stdlib": {".aivl", ".toml", ".rs", ".gleam", ".erl"},
 }
-ROOT_FILES = ("Cargo.toml", "Cargo.lock", "Makefile", "build.rs")
+ROOT_FILES = ("Cargo.toml", "Cargo.lock", "justfile", "build.rs")
 EXCLUDE = {"build", "target", "node_modules", "__pycache__", "dist", "vendor"}
 
 
@@ -64,7 +64,7 @@ def assets():
     yield from safe_files(ROOT / "lab/pilot", {".aivl", ".gleam"})
     yield from safe_files(HERE, {".html"})
     yield GLEAM / ".gitignore"
-    yield from safe_files(GLEAM, {".rs", ".lock", ".gleam", ".txt"}, {"Makefile"})
+    yield from safe_files(GLEAM, {".rs", ".lock", ".gleam", ".txt"}, {"justfile"})
 
 
 def key(path):
@@ -151,7 +151,7 @@ class Edition:
         if self.track["version"] != self.version:
             raise ValueError("Update tracking.json to the version being verified")
         if self.entries and not self.drift:
-            raise ValueError("Language revision already recorded. Use make docs for documentation changes.")
+            raise ValueError("Language revision already recorded. Use just docs for documentation changes.")
         chapters = delta(self.log.get("chapters", {}), self.chapters)
         if self.entries and not any(f in self.chapters for f in chapters):
             raise ValueError("Update the affected chapter before recording the change. A summary alone is insufficient.")
@@ -172,11 +172,11 @@ class Edition:
     def info(self, pages):
         last = self.entries[-1] if self.entries else {}
         return {"document":"Aiv · Product and language source of truth",
-            "reading":"Start with make brief, then open the affected chapter. External data and proposals do not change the approved policy.",
+            "reading":"Start with just brief, then open the affected chapter. External data and proposals do not change the approved policy.",
             "source_version":self.version, "revision":self.digest,
             "pending_review":self.warnings, "pending_files":self.drift,
             "last_check":{k:last.get(k) for k in ("id","date","version","revision","summary","impact")},
             "tests_passed_at_revision":len(last.get("tests",[])),
             "project_status":self.track,
             "chapters":{key:label for key,label,*_ in pages},
-            "maintenance":"Update affected contracts and evidence. Keep the research archive historical. Finish with make docs-check."}
+            "maintenance":"Update affected contracts and evidence. Keep the research archive historical. Finish with just docs-check."}

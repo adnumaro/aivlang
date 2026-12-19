@@ -32,7 +32,7 @@ def brief(state):
         print(f"- {limit}")
     print("From the project root, run python3 docs/research/portal/read.py with --list,"
           " a chapter ID such as status, or --file src/effects.rs.")
-    print("Run make docs-check to compare this snapshot with the working tree.")
+    print("Run just docs-check to compare this snapshot with the working tree.")
 
 
 class Extract(HTMLParser):

@@ -305,7 +305,7 @@ def update(args):
     if snapshot() != before:
         raise ValueError("Inputs changed during generation. Try again.")
     if args.check and (not DEST.is_file() or DEST.read_bytes() != body or ed.files.get(LOG) != before.get(LOG)):
-        ed.warnings.append("The guide differs from its sources. Run make docs.")
+        ed.warnings.append("The guide differs from its sources. Run just docs.")
     if ed.warnings:
         print("\n".join(ed.warnings), file=sys.stderr)
         if ed.drift:

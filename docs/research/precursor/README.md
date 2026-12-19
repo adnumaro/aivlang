@@ -56,15 +56,18 @@ At runtime the program attempts to publish revision 7 of chapter 42 in project 1
 
 ## Reproduction
 
-Tested with Gleam 1.19.2, Erlang/OTP 29, Rust and Cargo 1.100.1, Python 3.9 and Make. The first build downloads the Rust dependencies. The Gleam example requires no Hex packages.
+Tested with Gleam 1.19.2, Erlang/OTP 29, Rust and Cargo 1.100.1, Python 3.9 and just 1.25.2. The first build downloads the Rust dependencies. The Gleam example requires no Hex packages.
+
+Run these commands from the Aiv repository root to use the prototype's own [justfile](justfile).
 
 ```sh
-make run
-make test
+cd docs/research/precursor
+just run
+just test
 ```
 
-- `make run` checks the architecture before building and running the program. Running `gleam build` directly bypasses the extra check.
-- `make test` runs [check.py](check.py). It introduces ten deliberate changes in temporary copies and verifies which phase detects each one. The changes depend on matching the original text of the example.
+- `just run` checks the architecture before building and running the program. Running `gleam build` directly bypasses the extra check.
+- `just test` runs [check.py](check.py). It introduces ten deliberate changes in temporary copies and verifies which phase detects each one. The changes depend on matching the original text of the example.
 - The [test results](results.txt) record the output. The last case changes the rule to accept revision 6 incorrectly. Both static checks pass and a BEAM assertion fails as expected.
 
 ## What the language would still need

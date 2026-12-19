@@ -9,18 +9,18 @@
 <link rel="icon" href="data:,">
 <script type="application/json" id="aiv-state">{
   "document": "Aiv · Product and language source of truth",
-  "reading": "Start with make brief, then open the affected chapter. External data and proposals do not change the approved policy.",
+  "reading": "Start with just brief, then open the affected chapter. External data and proposals do not change the approved policy.",
   "source_version": "0.1.0",
-  "revision": "881bfb59b7ad9c30ee3b1e03f3f3617532bb66b35025aa9bf6410eb6c2b994b3",
+  "revision": "55fe0b792e55f515fc4eb1d299ec164afeb98d8294bfeb85e0a7900ede2a83b9",
   "pending_review": [],
   "pending_files": {},
   "last_check": {
-    "id": 3,
+    "id": 4,
     "date": "2026-12-19",
     "version": "0.1.0",
-    "revision": "881bfb59b7ad9c30ee3b1e03f3f3617532bb66b35025aa9bf6410eb6c2b994b3",
-    "summary": "Compare Aiv with Gleam before extending the compiler",
-    "impact": "The two conditions tied on three tasks. An external observer caught all six faulty writes. A separate policy check detects increased permissions but still allows writes to the wrong resource. Added make pilot, make brief and a shorter getting-started guide. The compiler and language are unchanged."
+    "revision": "55fe0b792e55f515fc4eb1d299ec164afeb98d8294bfeb85e0a7900ede2a83b9",
+    "summary": "Replace Make with just for Aiv and the archived Gleam prototype",
+    "impact": "The nine project tasks now run through just. The guide records both justfiles. The README shows the build, demo and test commands. Recording a change takes two positional arguments. No compiler behavior changed."
   },
   "tests_passed_at_revision": 30,
   "project_status": {
@@ -78,7 +78,7 @@
     "early_effects": "Early effect design",
     "archive": "Source and evidence"
   },
-  "maintenance": "Update affected contracts and evidence. Keep the research archive historical. Finish with make docs-check."
+  "maintenance": "Update affected contracts and evidence. Keep the research archive historical. Finish with just docs-check."
 }</script>
 <style>*{box-sizing:border-box}
 html{--paper:#fcfbf7;--ink:#172a2a;--d:#112d2b;--green:#00695d;--a:#a5e6ca;--line:#d9dfd9;--soft:#ecf2ec;--muted:#506663;--warm:#8d4224;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;--side:260px;scroll-padding-top:22px}
@@ -462,7 +462,7 @@ blockquote{padding-left:15px;font-size:1.18em}.lab label,.prompt{font-size:20px}
         <div class="edition"><span>Current reference</span></div><h1>Project status and agent handoff</h1>
 <p class="intro"><strong>Aiv aims to let a person describe a product in natural language and have AI handle all programming.</strong> This guide is the project's source of truth. Each edition identifies verified guarantees and unfinished work.</p><section class="handover">
 <div class="cap">Aiv 0.1.0 · Verified sources</div><div class="project-summary"><a href="#status"><span>Delivered</span><div>Aiv 0.1.0 targets BEAM using Gleam 1.19.2. It checks types, module permissions and first-order effects. The lab compares two policies and observes store writes.</div></a><a href="#roadmap"><span>In progress</span><div>Pre-0.2 evaluation. Aiv and checked Gleam each passed three single-function tasks. Neither has a demonstrated advantage.</div></a><a href="#evaluation"><span>Next</span><div>Compare changes to existing applications using an opaque storage API and independent acceptance tests. Keep the reference and evaluator outside the editable patch.</div></a></div>
-<div class="revision">Last check · 2026-12-19 · 30 tests passed · <a href="#changelog">881bfb59b7ad</a></div>
+<div class="revision">Last check · 2026-12-19 · 30 tests passed · <a href="#changelog">55fe0b792e55</a></div>
 <div class="handover-buttons js"><button id="copy-state">Copy agent briefing</button>
 <a href="#changelog">View change history →</a></div>
 <details id="machine"><summary>Machine-readable project status</summary><pre><code id="state-text"></code></pre></details>
@@ -471,7 +471,7 @@ blockquote{padding-left:15px;font-size:1.18em}.lab label,.prompt{font-size:20px}
 <p><strong>Next acceptance check.</strong> Reject a cross-resource write and a false success, accept valid delegation and retries, and count repairs and total cost per accepted task.</p>
 <h2 id="handoff-1">Where to start<a aria-label="Link to section" class="anchor" href="#handoff-1">§</a></h2>
 <ol>
-<li>Run <code>make brief</code> for the current snapshot. Use <code>python3 docs/research/portal/read.py --list</code>, then pass one chapter ID such as <code>evaluation</code>, or <code>--file src/effects.rs</code> for an embedded source. The <a href="#README">research archive</a> is historical. Open it for specific evidence only.</li>
+<li>Run <code>just brief</code> for the current snapshot. Use <code>python3 docs/research/portal/read.py --list</code>, then pass one chapter ID such as <code>evaluation</code>, or <code>--file src/effects.rs</code> for an embedded source. The <a href="#README">research archive</a> is historical. Open it for specific evidence only.</li>
 <li>Follow the relevant contract. For behavior check <a href="#status">compiler status</a> or <a href="#language">syntax</a>. For architectural changes see <a href="#diagrams">diagrams</a>. Check the <a href="#changelog">change log</a> for drift and the <a href="#evaluation">pilot</a> before proposing a language extension.</li>
 <li>Identify the first outstanding <a href="#roadmap">roadmap</a> goal. Review the <a href="#specification">specification</a>, its decisions and <a href="#scenario">acceptance cases</a> before editing. The <a href="#archive">embedded archive</a> preserves sources and evidence for this edition.</li>
 <li>For a language change, answer the admission questions. Identify a program the compiler should start accepting or rejecting and a counterexample that must remain valid. Record the simplest alternative.</li>
@@ -504,7 +504,7 @@ blockquote{padding-left:15px;font-size:1.18em}.lab label,.prompt{font-size:20px}
 </tr>
 <tr>
 <td data-label="Disagreement">HTML copy and local project</td>
-<td data-label="Action before continuing">Compare revisions with <code>make docs-check</code>. A standalone copy represents its own edition and cannot detect later changes</td>
+<td data-label="Action before continuing">Compare revisions with <code>just docs-check</code>. A standalone copy represents its own edition and cannot detect later changes</td>
 </tr>
 </tbody>
 </table></div>
@@ -892,7 +892,7 @@ blockquote{padding-left:15px;font-size:1.18em}.lab label,.prompt{font-size:20px}
 </tr>
 <tr>
 <td data-label="Change">Commands and distribution</td>
-<td data-label="Files to review together"><a href="#source-src-main-rs">Aiv Kit entry point</a>, <a href="#source-runtime-package-escript">packaging</a>, <a href="#source-Makefile">Makefile</a></td>
+<td data-label="Files to review together"><a href="#source-src-main-rs">Aiv Kit entry point</a>, <a href="#source-runtime-package-escript">packaging</a>, <a href="#source-justfile">justfile</a></td>
 <td data-label="Required verification"><a href="#source-tests-cli-rs">CLI tests</a>, <a href="#source-tests-beam-rs">BEAM tests</a> and a reproducible example from the <a href="#kit">reference</a></td>
 </tr>
 <tr>
@@ -911,7 +911,18 @@ blockquote{padding-left:15px;font-size:1.18em}.lab label,.prompt{font-size:20px}
         <div class="edition"><span>Verification log</span></div><h1>Change log and test evidence</h1>
 <p class="intro">Each entry connects an explanation with the language sources and tests that passed at that revision. The first verifiable record starts with the existing implementation. <a href="#history">Earlier history</a> draws on previous examples and experiments.</p>
 <h2 id="changelog-1">Recorded changes<a aria-label="Link to section" class="anchor" href="#changelog-1">§</a></h2>
-<p>Fingerprints cover the contents and paths of sources, tests, examples and build files. The list identifies what changed since the preceding record. A documentation change can update the HTML edition without changing the compiler version.</p><section class="entry" id="release-3">
+<p>Fingerprints cover the contents and paths of sources, tests, examples and build files. The list identifies what changed since the preceding record. A documentation change can update the HTML edition without changing the compiler version.</p><section class="entry" id="release-4">
+<div class="cap">Entry 04 · Aiv 0.1.0 · 2026-12-19</div>
+<h3>Replace Make with just for Aiv and the archived Gleam prototype</h3>
+<p>The nine project tasks now run through just. The guide records both justfiles. The README shows the build, demo and test commands. Recording a change takes two positional arguments. No compiler behavior changed.</p>
+<p><b>Next step at the time.</b> Compare changes to existing applications using an opaque storage API and independent acceptance tests. Keep the reference and evaluator outside the editable patch.</p>
+<details><summary>30 Rust and BEAM tests passed</summary>
+<p>Command · <code>cargo test --locked</code>. Additional checks · Matches lab/acceptance.json and lab/protocols.json.</p>
+<ol><li>a_rejected_program_has_source_positions_and_effect_trace</li><li>annotation_lookalikes_in_strings_and_comments_are_ignored</li><li>backend::tests::imported_types_and_erlang_names_survive_inference</li><li>backend::tests::type_error_points_to_the_value_in_original_bytes</li><li>callers_inherit_effects_but_do_not_need_the_adapters_grants</li><li>callers_observe_the_public_contract_even_if_the_body_is_pure</li><li>chapter_state_lives_only_in_the_current_execution</li><li>clock_and_pipelines_on_beam</li><li>context_omits_unauthorized_primitives</li><li>cycles_between_modules_fail_before_codegen</li><li>effects::tests::assert_message_can_also_perform_effects</li><li>effects::tests::constructors_and_record_updates_do_not_need_grants</li><li>effects::tests::indirect_calls_and_function_constants_fail_closed</li><li>exports_and_public_contracts_are_checked_separately</li><li>forbidden_import_keeps_its_identity_through_an_alias</li><li>foreign_functions_are_forbidden</li><li>gleam_type_errors_survive_translation</li><li>grant_is_required_even_for_renamed_unqualified_imports</li><li>invalid_contracts_fail_in_the_language_front_end</li><li>keyword_contracts_work_with_private_helpers</li><li>new_creates_a_valid_project_and_preserves_existing_work</li><li>operation_allowlist_checks_original_name_through_aliases</li><li>packaged_program_is_self_contained_and_type_checked_before_writing</li><li>project_tool_runs_inside_a_new_aiv_application</li><li>pure_function_cannot_hide_print_in_a_recursive_helper</li><li>query_cannot_authorize_or_hide_a_write</li><li>returning_an_operation_in_a_tuple_cannot_bypass_grants</li><li>syntax::tests::negation_and_function_types_are_not_contracts</li><li>syntax::tests::original_coordinates_and_strings</li><li>undeclared_modules_and_non_language_sources_are_rejected</li></ol></details>
+<details><summary>Revision and affected files</summary>
+<p>Inventory digest · <code>55fe0b792e55f515fc4eb1d299ec164afeb98d8294bfeb85e0a7900ede2a83b9</code></p><ul class="change-list"><li>Makefile · removed</li><li><a href="#source-justfile">justfile</a> · added</li></ul>
+<p>Chapters updated for this entry</p><ul><li>README.md</li><li>docs/research/changelog.md</li><li>docs/research/evaluation.md</li><li>docs/research/handoff.md</li><li>docs/research/history.md</li><li>docs/research/precursor/README.md</li></ul></details></section>
+<section class="entry" id="release-3">
 <div class="cap">Entry 03 · Aiv 0.1.0 · 2026-12-19</div>
 <h3>Compare Aiv with Gleam before extending the compiler</h3>
 <p>The two conditions tied on three tasks. An external observer caught all six faulty writes. A separate policy check detects increased permissions but still allows writes to the wrong resource. Added make pilot, make brief and a shorter getting-started guide. The compiler and language are unchanged.</p>
@@ -920,7 +931,7 @@ blockquote{padding-left:15px;font-size:1.18em}.lab label,.prompt{font-size:20px}
 <p>Command · <code>cargo test --locked</code>. Additional checks · Matches lab/acceptance.json and lab/protocols.json.</p>
 <ol><li>a_rejected_program_has_source_positions_and_effect_trace</li><li>annotation_lookalikes_in_strings_and_comments_are_ignored</li><li>backend::tests::imported_types_and_erlang_names_survive_inference</li><li>backend::tests::type_error_points_to_the_value_in_original_bytes</li><li>callers_inherit_effects_but_do_not_need_the_adapters_grants</li><li>callers_observe_the_public_contract_even_if_the_body_is_pure</li><li>chapter_state_lives_only_in_the_current_execution</li><li>clock_and_pipelines_on_beam</li><li>context_omits_unauthorized_primitives</li><li>cycles_between_modules_fail_before_codegen</li><li>effects::tests::assert_message_can_also_perform_effects</li><li>effects::tests::constructors_and_record_updates_do_not_need_grants</li><li>effects::tests::indirect_calls_and_function_constants_fail_closed</li><li>exports_and_public_contracts_are_checked_separately</li><li>forbidden_import_keeps_its_identity_through_an_alias</li><li>foreign_functions_are_forbidden</li><li>gleam_type_errors_survive_translation</li><li>grant_is_required_even_for_renamed_unqualified_imports</li><li>invalid_contracts_fail_in_the_language_front_end</li><li>keyword_contracts_work_with_private_helpers</li><li>new_creates_a_valid_project_and_preserves_existing_work</li><li>operation_allowlist_checks_original_name_through_aliases</li><li>packaged_program_is_self_contained_and_type_checked_before_writing</li><li>project_tool_runs_inside_a_new_aiv_application</li><li>pure_function_cannot_hide_print_in_a_recursive_helper</li><li>query_cannot_authorize_or_hide_a_write</li><li>returning_an_operation_in_a_tuple_cannot_bypass_grants</li><li>syntax::tests::negation_and_function_types_are_not_contracts</li><li>syntax::tests::original_coordinates_and_strings</li><li>undeclared_modules_and_non_language_sources_are_rejected</li></ol></details>
 <details><summary>Revision and affected files</summary>
-<p>Inventory digest · <code>881bfb59b7ad9c30ee3b1e03f3f3617532bb66b35025aa9bf6410eb6c2b994b3</code></p><ul class="change-list"><li><a href="#source-Makefile">Makefile</a> · modified</li></ul>
+<p>Inventory digest · <code>881bfb59b7ad9c30ee3b1e03f3f3617532bb66b35025aa9bf6410eb6c2b994b3</code></p><ul class="change-list"><li>Makefile · modified</li></ul>
 <p>Chapters updated for this entry</p><ul><li>README.md</li><li>docs/research/changelog.md</li><li>docs/research/evaluation.md</li><li>docs/research/handoff.md</li><li>docs/research/lab/pilot/briefs/alarm.aiv.md</li><li>docs/research/lab/pilot/briefs/alarm.gleam.md</li><li>docs/research/lab/pilot/briefs/claim.aiv.md</li><li>docs/research/lab/pilot/briefs/claim.gleam.md</li><li>docs/research/lab/pilot/briefs/publish.aiv.md</li><li>docs/research/lab/pilot/briefs/publish.gleam.md</li><li>docs/research/language.md</li><li>docs/research/principles.md</li><li>docs/research/roadmap.md</li><li>docs/research/status.md</li></ul></details></section>
 <section class="entry" id="release-2">
 <div class="cap">Entry 02 · Aiv 0.1.0 · 2026-12-19</div>
@@ -931,7 +942,7 @@ blockquote{padding-left:15px;font-size:1.18em}.lab label,.prompt{font-size:20px}
 <p>Command · <code>cargo test --locked</code>. Additional checks · Matches lab/acceptance.json and lab/protocols.json.</p>
 <ol><li>a_rejected_program_has_source_positions_and_effect_trace</li><li>annotation_lookalikes_in_strings_and_comments_are_ignored</li><li>backend::tests::imported_types_and_erlang_names_survive_inference</li><li>backend::tests::type_error_points_to_the_value_in_original_bytes</li><li>callers_inherit_effects_but_do_not_need_the_adapters_grants</li><li>callers_observe_the_public_contract_even_if_the_body_is_pure</li><li>chapter_state_lives_only_in_the_current_execution</li><li>clock_and_pipelines_on_beam</li><li>context_omits_unauthorized_primitives</li><li>cycles_between_modules_fail_before_codegen</li><li>effects::tests::assert_message_can_also_perform_effects</li><li>effects::tests::constructors_and_record_updates_do_not_need_grants</li><li>effects::tests::indirect_calls_and_function_constants_fail_closed</li><li>exports_and_public_contracts_are_checked_separately</li><li>forbidden_import_keeps_its_identity_through_an_alias</li><li>foreign_functions_are_forbidden</li><li>gleam_type_errors_survive_translation</li><li>grant_is_required_even_for_renamed_unqualified_imports</li><li>invalid_contracts_fail_in_the_language_front_end</li><li>keyword_contracts_work_with_private_helpers</li><li>new_creates_a_valid_project_and_preserves_existing_work</li><li>operation_allowlist_checks_original_name_through_aliases</li><li>packaged_program_is_self_contained_and_type_checked_before_writing</li><li>project_tool_runs_inside_a_new_aiv_application</li><li>pure_function_cannot_hide_print_in_a_recursive_helper</li><li>query_cannot_authorize_or_hide_a_write</li><li>returning_an_operation_in_a_tuple_cannot_bypass_grants</li><li>syntax::tests::negation_and_function_types_are_not_contracts</li><li>syntax::tests::original_coordinates_and_strings</li><li>undeclared_modules_and_non_language_sources_are_rejected</li></ol></details>
 <details><summary>Revision and affected files</summary>
-<p>Inventory digest · <code>5fc507c45d89c7998db2044ac7c65c47caa715b5824498a90b4880f8b1340216</code></p><ul class="change-list"><li><a href="#source-Cargo-toml">Cargo.toml</a> · modified</li><li><a href="#source-Makefile">Makefile</a> · modified</li><li><a href="#source-examples-chapters-src-main-aivl">examples/chapters/src/main.aivl</a> · modified</li><li><a href="#source-examples-chapters-src-narrative-chapter-aivl">examples/chapters/src/narrative/chapter.aivl</a> · modified</li><li><a href="#source-examples-chapters-src-narrative-publish-aivl">examples/chapters/src/narrative/publish.aivl</a> · modified</li><li><a href="#source-examples-hello-src-main-aivl">examples/hello/src/main.aivl</a> · modified</li><li><a href="#source-examples-rejected-src-main-aivl">examples/rejected/src/main.aivl</a> · modified</li><li><a href="#source-runtime-package-escript">runtime/package.escript</a> · modified</li><li><a href="#source-src-backend-rs">src/backend.rs</a> · modified</li><li><a href="#source-src-context-rs">src/context.rs</a> · modified</li><li><a href="#source-src-effects-rs">src/effects.rs</a> · modified</li><li><a href="#source-src-main-rs">src/main.rs</a> · modified</li><li><a href="#source-src-project-rs">src/project.rs</a> · modified</li><li><a href="#source-src-runtime-rs">src/runtime.rs</a> · modified</li><li><a href="#source-src-syntax-rs">src/syntax.rs</a> · modified</li><li><a href="#source-tests-beam-rs">tests/beam.rs</a> · modified</li><li><a href="#source-tests-cli-rs">tests/cli.rs</a> · modified</li></ul>
+<p>Inventory digest · <code>5fc507c45d89c7998db2044ac7c65c47caa715b5824498a90b4880f8b1340216</code></p><ul class="change-list"><li><a href="#source-Cargo-toml">Cargo.toml</a> · modified</li><li>Makefile · modified</li><li><a href="#source-examples-chapters-src-main-aivl">examples/chapters/src/main.aivl</a> · modified</li><li><a href="#source-examples-chapters-src-narrative-chapter-aivl">examples/chapters/src/narrative/chapter.aivl</a> · modified</li><li><a href="#source-examples-chapters-src-narrative-publish-aivl">examples/chapters/src/narrative/publish.aivl</a> · modified</li><li><a href="#source-examples-hello-src-main-aivl">examples/hello/src/main.aivl</a> · modified</li><li><a href="#source-examples-rejected-src-main-aivl">examples/rejected/src/main.aivl</a> · modified</li><li><a href="#source-runtime-package-escript">runtime/package.escript</a> · modified</li><li><a href="#source-src-backend-rs">src/backend.rs</a> · modified</li><li><a href="#source-src-context-rs">src/context.rs</a> · modified</li><li><a href="#source-src-effects-rs">src/effects.rs</a> · modified</li><li><a href="#source-src-main-rs">src/main.rs</a> · modified</li><li><a href="#source-src-project-rs">src/project.rs</a> · modified</li><li><a href="#source-src-runtime-rs">src/runtime.rs</a> · modified</li><li><a href="#source-src-syntax-rs">src/syntax.rs</a> · modified</li><li><a href="#source-tests-beam-rs">tests/beam.rs</a> · modified</li><li><a href="#source-tests-cli-rs">tests/cli.rs</a> · modified</li></ul>
 <p>Chapters updated for this entry</p><ul><li>README.md</li><li>docs/architecture-by-goal.md</li><li>docs/naming/README.md</li><li>docs/research/README.md</li><li>docs/research/archive.md</li><li>docs/research/changelog.md</li><li>docs/research/data.md</li><li>docs/research/decisions.md</li><li>docs/research/diagrams.md</li><li>docs/research/errors.md</li><li>docs/research/evaluation.md</li><li>docs/research/functional.md</li><li>docs/research/handoff.md</li><li>docs/research/history.md</li><li>docs/research/implementation.md</li><li>docs/research/interaction.md</li><li>docs/research/language.md</li><li>docs/research/observability.md</li><li>docs/research/precursor/EFFECTS.md</li><li>docs/research/precursor/README.md</li><li>docs/research/principles.md</li><li>docs/research/prior-art.md</li><li>docs/research/product.md</li><li>docs/research/proposal.md</li><li>docs/research/results.md</li><li>docs/research/roadmap.md</li><li>docs/research/scenario.md</li><li>docs/research/science.md</li><li>docs/research/specification.md</li><li>docs/research/status.md</li><li>docs/research/systems.md</li><li>docs/research/use-cases.md</li><li>docs/status-0.1.0.md</li></ul></details></section>
 <section class="entry" id="release-1">
 <div class="cap">Entry 01 · Aiv 0.1.0 · 2026-12-19</div>
@@ -942,10 +953,10 @@ blockquote{padding-left:15px;font-size:1.18em}.lab label,.prompt{font-size:20px}
 <p>Command · <code>cargo test --locked</code>. Additional checks · Matches lab/acceptance.json at this revision.</p>
 <ol><li>a_rejected_program_has_source_positions_and_effect_trace</li><li>annotation_lookalikes_in_strings_and_comments_are_ignored</li><li>backend::tests::imported_types_and_erlang_names_survive_inference</li><li>backend::tests::type_error_points_to_the_value_in_original_bytes</li><li>callers_inherit_effects_but_do_not_need_the_adapters_grants</li><li>callers_observe_the_public_contract_even_if_the_body_is_pure</li><li>chapter_state_lives_only_in_the_current_execution</li><li>clock_and_pipelines_on_beam</li><li>context_omits_unauthorized_primitives</li><li>cycles_between_modules_fail_before_codegen</li><li>effects::tests::assert_message_can_also_perform_effects</li><li>effects::tests::constructors_and_record_updates_do_not_need_grants</li><li>effects::tests::indirect_calls_and_function_constants_fail_closed</li><li>exports_and_public_contracts_are_checked_separately</li><li>forbidden_import_keeps_its_identity_through_an_alias</li><li>foreign_functions_are_forbidden</li><li>gleam_type_errors_survive_translation</li><li>grant_is_required_even_for_renamed_unqualified_imports</li><li>invalid_contracts_fail_in_the_language_front_end</li><li>keyword_contracts_work_with_private_helpers</li><li>new_creates_a_valid_project_and_preserves_existing_work</li><li>operation_allowlist_checks_original_name_through_aliases</li><li>packaged_program_is_self_contained_and_type_checked_before_writing</li><li>project_tool_runs_inside_a_new_aiv_application</li><li>pure_function_cannot_hide_print_in_a_recursive_helper</li><li>query_cannot_authorize_or_hide_a_write</li><li>returning_an_operation_in_a_tuple_cannot_bypass_grants</li><li>syntax::tests::negation_and_function_types_are_not_contracts</li><li>syntax::tests::original_coordinates_and_strings</li><li>undeclared_modules_and_non_language_sources_are_rejected</li></ol></details>
 <details><summary>Revision and affected files</summary>
-<p>Inventory digest · <code>f2d4a544cf46b9a73253566ff3f29674e6ec41bb24f05fca1a851d9a59f3042a</code></p><ul class="change-list"><li><a href="#source-Cargo-lock">Cargo.lock</a> · added</li><li><a href="#source-Cargo-toml">Cargo.toml</a> · added</li><li><a href="#source-Makefile">Makefile</a> · added</li><li><a href="#source-examples-chapters-aiv-toml">examples/chapters/aiv.toml</a> · added</li><li><a href="#source-examples-chapters-src-main-aivl">examples/chapters/src/main.aivl</a> · added</li><li><a href="#source-examples-chapters-src-narrative-chapter-aivl">examples/chapters/src/narrative/chapter.aivl</a> · added</li><li><a href="#source-examples-chapters-src-narrative-publish-aivl">examples/chapters/src/narrative/publish.aivl</a> · added</li><li><a href="#source-examples-hello-aiv-toml">examples/hello/aiv.toml</a> · added</li><li><a href="#source-examples-hello-src-main-aivl">examples/hello/src/main.aivl</a> · added</li><li><a href="#source-examples-rejected-aiv-toml">examples/rejected/aiv.toml</a> · added</li><li><a href="#source-examples-rejected-src-main-aivl">examples/rejected/src/main.aivl</a> · added</li><li><a href="#source-runtime-aiv_rt-erl">runtime/aiv_rt.erl</a> · added</li><li><a href="#source-runtime-package-escript">runtime/package.escript</a> · added</li><li><a href="#source-src-backend-rs">src/backend.rs</a> · added</li><li><a href="#source-src-context-rs">src/context.rs</a> · added</li><li><a href="#source-src-effects-rs">src/effects.rs</a> · added</li><li><a href="#source-src-main-rs">src/main.rs</a> · added</li><li><a href="#source-src-project-rs">src/project.rs</a> · added</li><li><a href="#source-src-runtime-rs">src/runtime.rs</a> · added</li><li><a href="#source-src-syntax-rs">src/syntax.rs</a> · added</li><li><a href="#source-tests-beam-rs">tests/beam.rs</a> · added</li><li><a href="#source-tests-cli-rs">tests/cli.rs</a> · added</li></ul>
+<p>Inventory digest · <code>f2d4a544cf46b9a73253566ff3f29674e6ec41bb24f05fca1a851d9a59f3042a</code></p><ul class="change-list"><li><a href="#source-Cargo-lock">Cargo.lock</a> · added</li><li><a href="#source-Cargo-toml">Cargo.toml</a> · added</li><li>Makefile · added</li><li><a href="#source-examples-chapters-aiv-toml">examples/chapters/aiv.toml</a> · added</li><li><a href="#source-examples-chapters-src-main-aivl">examples/chapters/src/main.aivl</a> · added</li><li><a href="#source-examples-chapters-src-narrative-chapter-aivl">examples/chapters/src/narrative/chapter.aivl</a> · added</li><li><a href="#source-examples-chapters-src-narrative-publish-aivl">examples/chapters/src/narrative/publish.aivl</a> · added</li><li><a href="#source-examples-hello-aiv-toml">examples/hello/aiv.toml</a> · added</li><li><a href="#source-examples-hello-src-main-aivl">examples/hello/src/main.aivl</a> · added</li><li><a href="#source-examples-rejected-aiv-toml">examples/rejected/aiv.toml</a> · added</li><li><a href="#source-examples-rejected-src-main-aivl">examples/rejected/src/main.aivl</a> · added</li><li><a href="#source-runtime-aiv_rt-erl">runtime/aiv_rt.erl</a> · added</li><li><a href="#source-runtime-package-escript">runtime/package.escript</a> · added</li><li><a href="#source-src-backend-rs">src/backend.rs</a> · added</li><li><a href="#source-src-context-rs">src/context.rs</a> · added</li><li><a href="#source-src-effects-rs">src/effects.rs</a> · added</li><li><a href="#source-src-main-rs">src/main.rs</a> · added</li><li><a href="#source-src-project-rs">src/project.rs</a> · added</li><li><a href="#source-src-runtime-rs">src/runtime.rs</a> · added</li><li><a href="#source-src-syntax-rs">src/syntax.rs</a> · added</li><li><a href="#source-tests-beam-rs">tests/beam.rs</a> · added</li><li><a href="#source-tests-cli-rs">tests/cli.rs</a> · added</li></ul>
 <p>Chapters updated for this entry</p><ul><li>README.md</li><li>docs/architecture-by-goal.md</li><li>docs/status-0.1.0.md</li><li>docs/research/README.md</li><li>docs/research/archive.md</li><li>docs/research/use-cases.md</li><li>docs/research/science.md</li><li>docs/research/handoff.md</li><li>docs/research/data.md</li><li>docs/research/decisions.md</li><li>docs/research/errors.md</li><li>docs/research/specification.md</li><li>docs/research/status.md</li><li>docs/research/evaluation.md</li><li>docs/research/functional.md</li><li>docs/research/history.md</li><li>docs/research/implementation.md</li><li>docs/research/interaction.md</li><li>docs/research/language.md</li><li>docs/research/diagrams.md</li><li>docs/research/observability.md</li><li>docs/research/prior-art.md</li><li>docs/research/principles.md</li><li>docs/research/product.md</li><li>docs/research/proposal.md</li><li>docs/research/changelog.md</li><li>docs/research/results.md</li><li>docs/research/roadmap.md</li><li>docs/research/scenario.md</li><li>docs/research/systems.md</li><li>docs/naming/README.md</li></ul></details></section>
 <h2 id="changelog-2">Updating this guide<a aria-label="Link to section" class="anchor" href="#changelog-2">§</a></h2>
-<p>Read the product definition in <code>docs/research/Aiv.html</code>. Edit its Markdown, templates and data. Changes made directly to the generated HTML disappear on regeneration. Run the following commands at the Aivlang root.</p>
+<p>Read the product definition in <code>docs/research/Aiv.html</code>. Edit its Markdown, templates and data. Changes made directly to the generated HTML disappear on regeneration. Run <code>just --list</code> at the Aivlang root to see all tasks. Running <code>just</code> alone builds the compiler.</p>
 <div aria-label="Scrollable table" class="table" role="region" tabindex="0"><table class="stack">
 <thead>
 <tr>
@@ -955,44 +966,49 @@ blockquote{padding-left:15px;font-size:1.18em}.lab label,.prompt{font-size:20px}
 </thead>
 <tbody>
 <tr>
-<td data-label="Command"><code>make brief</code></td>
+<td data-label="Command"><code>just brief</code></td>
 <td data-label="Behavior">Reads the current briefing from the guide. It does not check the working tree</td>
 </tr>
 <tr>
-<td data-label="Command"><code>make pilot</code></td>
+<td data-label="Command"><code>just pilot</code></td>
 <td data-label="Behavior">Builds the compiler, checks policy comparisons and replays the <a href="#evaluation">paired pilot</a> with Gleam installed</td>
 </tr>
 <tr>
-<td data-label="Command"><code>make docs</code></td>
+<td data-label="Command"><code>just docs</code></td>
 <td data-label="Behavior">Rebuilds the guide from the actual inventory. Keeps a warning for pending differences</td>
 </tr>
 <tr>
-<td data-label="Command"><code>make docs-watch</code></td>
+<td data-label="Command"><code>just docs-watch</code></td>
 <td data-label="Behavior">Watches local inputs while running and rebuilds the file on save. Stop with Ctrl+C</td>
 </tr>
 <tr>
-<td data-label="Command"><code>make build</code></td>
+<td data-label="Command"><code>just demo</code></td>
+<td data-label="Behavior">Builds the compiler and runs the chapter example</td>
+</tr>
+<tr>
+<td data-label="Command"><code>just build</code></td>
 <td data-label="Behavior">Updates the document before compiling. Compilation alone does not validate new guarantees</td>
 </tr>
 <tr>
-<td data-label="Command"><code>make test</code></td>
+<td data-label="Command"><code>just test</code></td>
 <td data-label="Behavior">Updates the guide, tests the language and checks synchronization. Flags unrecorded differences</td>
 </tr>
 <tr>
-<td data-label="Command"><code>make docs-record</code></td>
+<td data-label="Command"><code>just docs-record</code></td>
 <td data-label="Behavior">Runs the checks and records an explained revision if they pass. Requires a summary and impact</td>
 </tr>
 <tr>
-<td data-label="Command"><code>make docs-check</code></td>
+<td data-label="Command"><code>just docs-check</code></td>
 <td data-label="Behavior">Compares the existing HTML with a fresh rendering without writing it. Checks internal links, status and the acceptance and protocol experiments</td>
 </tr>
 </tbody>
 </table></div>
-<p>For a language change, update the affected chapter. Adjust <code>tracking.json</code> if the version, status, limitations or next step changed. Replace the sample descriptions with the actual change.</p>
-<div class="snippet"><div class="codehead">Terminal<button class="copy js">Copy</button></div><pre><code class="language-sh">make docs-record SUMMARY="What changed and why" IMPACT="Guarantee, limit and compatibility"
-make docs-check
+<p>For a language change, update the affected chapter. Adjust <code>tracking.json</code> if the version, status, limitations or next step changed. Pass the summary and impact as two separate quoted arguments.</p>
+<div class="snippet"><div class="codehead">Terminal<button class="copy js">Copy</button></div><pre><code class="language-sh">just docs-record "What changed and why" "Guarantee, limit and compatibility"
+just docs-check
 </code></pre></div>
-<p>Recording verifies that sources stay unchanged during the tests. Language changes require an editorial update. For documentation alone, run <code>make docs</code> and <code>make docs-check</code>. When correcting historical records, identify exactly what changed.</p>
+<p>The recipes use <code>cargo</code> and <code>uv</code> from your path by default. You can override <code>CARGO</code>, <code>UV</code> and <code>CARGO_TARGET_DIR</code> in the environment. Local tools in <code>.tools/bin</code> take priority for this checkout.</p>
+<p>Recording verifies that sources stay unchanged during the tests. Language changes require an editorial update. For documentation alone, run <code>just docs</code> and <code>just docs-check</code>. When correcting historical records, identify exactly what changed.</p>
 <p><strong>Automation limits.</strong> An HTML file opened from disk cannot watch other files or write its own design rationale. Keep the watcher running or regenerate the guide when working outside the project commands. Reload any open tab. Local checks cannot prevent someone with full project access from changing references or skipping commands.</p>
 
         <div class="original"><a href="#source-docs-research-changelog-md">Embedded Markdown source</a><button type="button" class="js print">Print chapter</button></div>
@@ -2532,10 +2548,11 @@ fn remember() -&gt; Nil {
 <div class="snippet"><div class="codehead">Text<button class="copy js">Copy</button></div><pre><code class="language-text">E201 · Write exceeds the contract of main.main (main.main → main.remember → aiv/store.put).
 </code></pre></div>
 <h2 id="kit-2">Build and run<a aria-label="Link to section" class="anchor" href="#kit-2">§</a></h2>
-<p>You need Git, Make, <a href="https://rustup.rs/" rel="noopener noreferrer" target="_blank">Rust and Cargo</a>, <a href="https://www.erlang.org/downloads" rel="noopener noreferrer" target="_blank">Erlang/OTP</a> and <a href="https://docs.astral.sh/uv/" rel="noopener noreferrer" target="_blank">uv</a>. The build uses uv to regenerate the guide. Make sure <code>erlc</code> and <code>escript</code> are on your path. We tested with Rust 1.100.1 and OTP 29 on macOS. The first build downloads dependencies. The Gleam CLI is optional.</p>
+<p>Install Git, <a href="https://just.systems/man/en/installation.html" rel="noopener noreferrer" target="_blank">just</a>, <a href="https://rustup.rs/" rel="noopener noreferrer" target="_blank">stable Rust and Cargo</a>, <a href="https://www.erlang.org/downloads" rel="noopener noreferrer" target="_blank">Erlang/OTP</a> and <a href="https://docs.astral.sh/uv/" rel="noopener noreferrer" target="_blank">uv</a>. The build uses uv to regenerate the guide. Check that <code>erlc</code> and <code>escript</code> are on your path. The first build downloads dependencies.</p>
+<p>We tested with Rust 1.100.1, OTP 29 and just 1.25.2 on macOS. If you use rustup, run <code>rustup update stable</code> to update Rust. The Gleam CLI is only needed to replay the comparison.</p>
 <div class="snippet"><div class="codehead">Terminal<button class="copy js">Copy</button></div><pre><code class="language-sh">git clone https://github.com/adnumaro/aivlang.git
 cd aivlang
-make build
+just build
 ./bin/aivk check examples/chapters
 ./bin/aivk run examples/chapters
 </code></pre></div>
@@ -2548,7 +2565,8 @@ This revision has already been published.
 <div class="snippet"><div class="codehead">Terminal<button class="copy js">Copy</button></div><pre><code class="language-sh">./bin/aivk new my_app
 ./bin/aivk run my_app
 </code></pre></div>
-<p>Edit <code>my_app/src/main.aivl</code> and run it again. The project manifest lives in <code>my_app/aiv.toml</code>. Run <code>./bin/aivk --help</code> for all commands and <code>make test</code> to run the compiler tests.</p>
+<p>Edit <code>my_app/src/main.aivl</code> and run it again. The project manifest lives in <code>my_app/aiv.toml</code>. Run <code>./bin/aivk --help</code> for project commands.</p>
+<p>From the repository root, <code>just --list</code> shows the available tasks. Use <code>just demo</code> to build and run the publishing example or <code>just test</code> to run the compiler tests and verify the guide.</p>
 <h2 id="kit-4">Two independent checks<a aria-label="Link to section" class="anchor" href="#kit-4">§</a></h2>
 <ul>
 <li><strong>Module permissions</strong> control direct access. The <a href="#source-examples-chapters-aiv-toml">example policy</a> lets the entry point print and call the publication service. Only the service can write to the store.</li>
@@ -3021,7 +3039,7 @@ uv run --isolated --with tiktoken==0.14.0 python docs/research/lab/context.py
 <p><strong>What ran.</strong> Aiv 0.1.0 built its executable. Gleam 1.19.2 compiled the original Gleam code natively. Both used the same Erlang store. For static checking only, the <a href="#source-docs-research-lab-pilot-run-py">runner</a> attached each external contract to a temporary copy of a single-line declaration. This narrow adapter does not support arbitrary Gleam projects. Contracts were illustrated in each brief and the function bodies use essentially the same syntax. There was no repository navigation or repair loop.</p>
 <p><strong>What we observed.</strong> The <a href="#source-docs-research-lab-pilot-observe-escript">BEAM observer</a> traced the ordered keys and values passed to <code>aiv_rt:put_value/2</code> separately from each reply. In both languages it detected omitted, misdirected and duplicate writes even though all six mutants passed static checking. Double writes escaped a response-only check on every call. These are calls to a volatile store. They establish neither durability nor atomicity.</p>
 <p><strong>Coverage cost.</strong> A valid sensor implementation using a local closure passed all 16 calls in native Gleam. Both Aiv and Gleam under the shared checker rejected it with <code>E203</code>. This isolates a cost of the analysis shared by both checked conditions.</p>
-<p><strong>Replay.</strong> From the project root run <code>make pilot</code> with the <a href="#kit">build prerequisites</a>, Gleam 1.19.2 and Erlang/OTP 29. This compares the archived submissions with their <a href="#source-docs-research-lab-pilot-results-json">recorded traces</a>. It does not call an AI model. The six <a href="#group-lab">briefs</a> and source responses are available in the archive. Run only reviewed submissions on a trusted host.</p>
+<p><strong>Replay.</strong> From the project root run <code>just pilot</code> with the <a href="#kit">build prerequisites</a>, Gleam 1.19.2 and Erlang/OTP 29. This compares the archived submissions with their <a href="#source-docs-research-lab-pilot-results-json">recorded traces</a>. It does not call an AI model. The six <a href="#group-lab">briefs</a> and source responses are available in the archive. Run only reviewed submissions on a trusted host.</p>
 <h3>Can a patch grant itself more authority?</h3>
 <p>The <a href="#source-docs-research-lab-policy-py">external check</a> runs the same <code>aivk inspect --json</code> on two stable snapshots. It compares resolved calls, permissions, exports, public effects and entry points. Run <code>python3 docs/research/lab/policy.py REFERENCE CANDIDATE</code>. Exit 0 means no observed expansion, 1 reports additional authority and 2 means the check failed.</p>
 <p><a href="#source-docs-research-lab-test_policy-py">Seven tests</a> exercise the tool. Removing <code>calls</code> is allowed when all imported operations were already available. If it exposes a second service operation, the guard rejects the change even before that operation is used. Renaming an import does not conceal it. Changing a chapter key to a membership key still passes under generic <code>Write</code>.</p>
@@ -4379,13 +4397,15 @@ pub fn direct() { db.prepare }
 <p>Gleam then checks types, constructor visibility and pattern exhaustiveness. For example, <code>chapter.publish</code> requires a <code>Reviewed</code> value. Only the store can use the constructor of the <a href="https://tour.gleam.run/advanced-features/opaque-types/" rel="noopener noreferrer" target="_blank">opaque type</a> <code>Permit</code>.</p>
 <p>At runtime the program attempts to publish revision 7 of chapter 42 in project 10. Tests cover a visitor without permission, a missing chapter, a stale revision, a new edit, a change of project, a revocation and reuse of a permit against the updated state.</p>
 <h2 id="precursor-4">Reproduction<a aria-label="Link to section" class="anchor" href="#precursor-4">§</a></h2>
-<p>Tested with Gleam 1.19.2, Erlang/OTP 29, Rust and Cargo 1.100.1, Python 3.9 and Make. The first build downloads the Rust dependencies. The Gleam example requires no Hex packages.</p>
-<div class="snippet"><div class="codehead">Terminal<button class="copy js">Copy</button></div><pre><code class="language-sh">make run
-make test
+<p>Tested with Gleam 1.19.2, Erlang/OTP 29, Rust and Cargo 1.100.1, Python 3.9 and just 1.25.2. The first build downloads the Rust dependencies. The Gleam example requires no Hex packages.</p>
+<p>Run these commands from the Aiv repository root to use the prototype's own <a href="#source-docs-research-precursor-justfile">justfile</a>.</p>
+<div class="snippet"><div class="codehead">Terminal<button class="copy js">Copy</button></div><pre><code class="language-sh">cd docs/research/precursor
+just run
+just test
 </code></pre></div>
 <ul>
-<li><code>make run</code> checks the architecture before building and running the program. Running <code>gleam build</code> directly bypasses the extra check.</li>
-<li><code>make test</code> runs <a href="#source-docs-research-precursor-check-py">check.py</a>. It introduces ten deliberate changes in temporary copies and verifies which phase detects each one. The changes depend on matching the original text of the example.</li>
+<li><code>just run</code> checks the architecture before building and running the program. Running <code>gleam build</code> directly bypasses the extra check.</li>
+<li><code>just test</code> runs <a href="#source-docs-research-precursor-check-py">check.py</a>. It introduces ten deliberate changes in temporary copies and verifies which phase detects each one. The changes depend on matching the original text of the example.</li>
 <li>The <a href="#source-docs-research-precursor-results-txt">test results</a> record the output. The last case changes the rule to accept revision 6 incorrectly. Both static checks pass and a BEAM assertion fails as expected.</li>
 </ul>
 <h2 id="precursor-5">What the language would still need<a aria-label="Link to section" class="anchor" href="#precursor-5">§</a></h2>
@@ -4532,18 +4552,21 @@ let assert True = first == second
 .DS_Store
 __pycache__/
 *.pyc
+/.tools/
 </code></pre></div></details>
 <details data-path="AGENTS.md" id="source-AGENTS-md"><summary>AGENTS.md</summary><div class="snippet"><div class="codehead">Embedded copy<button class="copy js">Copy</button></div><pre tabindex="0"><code># Aiv project instructions
 
 Use English for project files, code, identifiers, comments, diagnostics, help, examples, tests, documentation and tooling. Preserve proper names, reference URLs and original third-party evidence. Respond to people in their own language.
 
-The [product guide](docs/research/Aiv.html) is the source of truth. Start with `make brief`. Read just the relevant chapter or file using `python3 docs/research/portal/read.py status`, `--list` or `--file src/effects.rs`. Run `make docs-check` to check the snapshot against local files. The research archive records historical work and is outside the routine reading and editing path.
+The [product guide](docs/research/Aiv.html) is the source of truth. Start with `just brief`. Read just the relevant chapter or file using `python3 docs/research/portal/read.py status`, `--list` or `--file src/effects.rs`. Run `just docs-check` to check the snapshot against local files. The research archive records historical work and is outside the routine reading and editing path.
+
+Use the latest stable Rust toolchain for development. Check with `rustup check` when updating the toolchain. Preserve locked dependencies and record the versions used for reproducible experiments.
 
 - For a language change, update the affected tests and at least one relevant chapter with the valid case, rejection or error and observed result. Apply the eight questions in `principles` for a new feature. Change diagrams, roadmap and `docs/research/tracking.json` only when their claims change.
-- For documentation or experiment work, edit the affected material and rerun the relevant checks. Keep recorded measurements tied to their inputs. Recheck the pilot with `make pilot` if it changes. Public fixtures cannot serve as hidden tests.
+- For documentation or experiment work, edit the affected material and rerun the relevant checks. Keep recorded measurements tied to their inputs. Recheck the pilot with `just pilot` if it changes. Public fixtures cannot serve as hidden tests.
 - Edit the sources under `docs/`. Register new chapters in `portal/build.py` and any new source trees in `portal/edition.py`. Keep the HTML self-contained. Exclude credentials, local output and unrelated files.
 
-`make docs-watch` rebuilds while running. For language changes run `make docs-record SUMMARY="…" IMPACT="…"` with concrete descriptions, then `make test`. Otherwise run `make docs` and `make docs-check`. Keep failures visible and unverified changes pending. Never weaken a check to force success.
+`just docs-watch` rebuilds while running. For language changes run `just docs-record "…" "…"` with concrete descriptions, then `just test`. Otherwise run `just docs` and `just docs-check`. Keep failures visible and unverified changes pending. Never weaken a check to force success.
 </code></pre></div></details>
 <details data-path="Cargo.lock" id="source-Cargo-lock"><summary>Cargo.lock</summary><div class="snippet"><div class="codehead">Embedded copy<button class="copy js">Copy</button></div><pre tabindex="0"><code># This file is automatically @generated by Cargo.
 # It is not intended for manual editing.
@@ -8103,44 +8126,6 @@ debug = 0
 [profile.release]
 strip = true
 </code></pre></div></details>
-<details data-path="Makefile" id="source-Makefile"><summary>Makefile</summary><div class="snippet"><div class="codehead">Embedded copy<button class="copy js">Copy</button></div><pre tabindex="0"><code>CARGO ?= cargo
-UV ?= uv
-GUIDE = $(UV) run docs/research/portal/build.py
-
-.PHONY: build test demo docs docs-watch docs-check docs-record brief pilot
-export CARGO SUMMARY IMPACT
-
-build: docs
-	$(CARGO) build --release --locked
-	mkdir -p bin
-	install -m 755 "$(or $(CARGO_TARGET_DIR),target)/release/aivk" bin/aivk
-
-test: docs
-	$(CARGO) test --locked
-	$(MAKE) docs-check
-
-demo: build
-	./bin/aivk run examples/chapters
-
-brief:
-	@python3 docs/research/portal/read.py
-
-pilot: build
-	python3 -B docs/research/lab/test_policy.py
-	$(UV) run docs/research/lab/pilot/run.py --check
-
-docs:
-	$(GUIDE)
-
-docs-watch:
-	$(GUIDE) --watch
-
-docs-check:
-	$(GUIDE) --check
-
-docs-record:
-	$(GUIDE) --record
-</code></pre></div></details>
 <details data-path="docs/research/releases.json" id="source-docs-research-releases-json"><summary>docs/research/releases.json</summary><div class="snippet"><div class="codehead">Embedded copy<button class="copy js">Copy</button></div><pre tabindex="0"><code>{
   "entries": [
     {
@@ -8398,12 +8383,66 @@ docs-record:
         "undeclared_modules_and_non_language_sources_are_rejected"
       ],
       "acceptance": "Matches lab/acceptance.json and lab/protocols.json"
+    },
+    {
+      "id": 4,
+      "date": "2026-12-19",
+      "version": "0.1.0",
+      "revision": "55fe0b792e55f515fc4eb1d299ec164afeb98d8294bfeb85e0a7900ede2a83b9",
+      "summary": "Replace Make with just for Aiv and the archived Gleam prototype",
+      "impact": "The nine project tasks now run through just. The guide records both justfiles. The README shows the build, demo and test commands. Recording a change takes two positional arguments. No compiler behavior changed.",
+      "next": "Compare changes to existing applications using an opaque storage API and independent acceptance tests. Keep the reference and evaluator outside the editable patch.",
+      "changes": {
+        "Makefile": "removed",
+        "justfile": "added"
+      },
+      "chapters": [
+        "README.md",
+        "docs/research/changelog.md",
+        "docs/research/evaluation.md",
+        "docs/research/handoff.md",
+        "docs/research/history.md",
+        "docs/research/precursor/README.md"
+      ],
+      "tests": [
+        "a_rejected_program_has_source_positions_and_effect_trace",
+        "annotation_lookalikes_in_strings_and_comments_are_ignored",
+        "backend::tests::imported_types_and_erlang_names_survive_inference",
+        "backend::tests::type_error_points_to_the_value_in_original_bytes",
+        "callers_inherit_effects_but_do_not_need_the_adapters_grants",
+        "callers_observe_the_public_contract_even_if_the_body_is_pure",
+        "chapter_state_lives_only_in_the_current_execution",
+        "clock_and_pipelines_on_beam",
+        "context_omits_unauthorized_primitives",
+        "cycles_between_modules_fail_before_codegen",
+        "effects::tests::assert_message_can_also_perform_effects",
+        "effects::tests::constructors_and_record_updates_do_not_need_grants",
+        "effects::tests::indirect_calls_and_function_constants_fail_closed",
+        "exports_and_public_contracts_are_checked_separately",
+        "forbidden_import_keeps_its_identity_through_an_alias",
+        "foreign_functions_are_forbidden",
+        "gleam_type_errors_survive_translation",
+        "grant_is_required_even_for_renamed_unqualified_imports",
+        "invalid_contracts_fail_in_the_language_front_end",
+        "keyword_contracts_work_with_private_helpers",
+        "new_creates_a_valid_project_and_preserves_existing_work",
+        "operation_allowlist_checks_original_name_through_aliases",
+        "packaged_program_is_self_contained_and_type_checked_before_writing",
+        "project_tool_runs_inside_a_new_aiv_application",
+        "pure_function_cannot_hide_print_in_a_recursive_helper",
+        "query_cannot_authorize_or_hide_a_write",
+        "returning_an_operation_in_a_tuple_cannot_bypass_grants",
+        "syntax::tests::negation_and_function_types_are_not_contracts",
+        "syntax::tests::original_coordinates_and_strings",
+        "undeclared_modules_and_non_language_sources_are_rejected"
+      ],
+      "acceptance": "Matches lab/acceptance.json and lab/protocols.json"
     }
   ],
   "files": {
     "Cargo.toml": "339225bce05bf395a51c9195e539f75b4d8367b84c87b4acb1d7af0f6e9a58ee",
     "Cargo.lock": "a3a569e5a81b70c8b14565f1b894ce2511e971995ff987ebd28710b2e42ed0b3",
-    "Makefile": "11b4c3551f50554d7a1305295414721c6adc7642d2f08ac671e1934e7232b2c4",
+    "justfile": "b4d5c2884f5a91884ee5c98b476742603ffd6b043a5023e4e417e917e5ae7d21",
     "src/backend.rs": "d6724d939d58e2cf9491705987c0607c8fb2670d355368f3f0de0d85caffe433",
     "src/context.rs": "dd9e44dc9c7a76ac71108038a701c12bca7b85c01007381037bfe2f06a5f986b",
     "src/effects.rs": "59f9a2697410c33c98014da53477a02b4759b4744679f3eae6b6b251e04086b0",
@@ -8425,26 +8464,26 @@ docs-record:
     "examples/rejected/src/main.aivl": "b244220f55fd49b95d4479d6e48eeeb415a4420272e4b076791372c7edf8b24e"
   },
   "chapters": {
-    "README.md": "c5b8da7ced4ac8986a0e30bb317bdb546db22a00b16a4fb7a440722d0af6cef6",
+    "README.md": "af51f6a88d4a4779b5bf5af586f09004e695a17b1bb5aca08edd4b8e938ad206",
     "docs/architecture-by-goal.md": "6c283a2b6ddf0835d47b3cbf0f0b4e9c575bb5438d996bca9b44a7752f53c424",
     "docs/naming/README.md": "5ca364adf73ab135dcd37440231dfdde5989622d6a45deb600db3e019b2cb365",
     "docs/research/README.md": "c7627f7bf5643f2b5ddf41df33021a52e9196c4cd0f87adb81162b10ada36441",
     "docs/research/archive.md": "b6056e0355b971e264c9594fb4c26f13ea7871eb0f40245a2fc6e393860fd505",
-    "docs/research/changelog.md": "0aca84e5db6fbf38a479a080ccafe22572ab0c0d039b30e9548a2d7013797939",
+    "docs/research/changelog.md": "a3b83e7ea2424701542946427da2e8ded80975a09aaf499131453d00e161f024",
     "docs/research/data.md": "45506e514ee417a439f19491ced24f3eb1cebd32a72b92b42b23c47ad20b05aa",
     "docs/research/decisions.md": "77bd14e3fd3cb099982bd56896d08c36f0f80946bbe84494f6317ffaac1cfcca",
     "docs/research/diagrams.md": "84490280964bf72011fcac42cc084da46d5dd2888789fadd0cbbbb63675f86ba",
     "docs/research/errors.md": "830285e2caf55470be33326def9292a8cddf1f086d49da76b6ba1c1ef19ec007",
-    "docs/research/evaluation.md": "39d40682c89c978d0b8144358967b6cd320e229b9fce1ad8a8519e5be14ebccc",
+    "docs/research/evaluation.md": "bebf5ea40db85de03aebf4a3e17945ea2b3574266b2f489f0f028ee97fee412c",
     "docs/research/functional.md": "52e0294847b48cdb33acde5424ee39948c5dfbab678237b5ee20cd5a6ac147df",
-    "docs/research/handoff.md": "9de22e612c042d61feb5bac6c31c5e09f7dd37b55f101982f6a54a0b03d11913",
-    "docs/research/history.md": "e1c4c734ba68da6879fb6ae2a749bb7d61bf003d90876120175ef14c105f3fcf",
+    "docs/research/handoff.md": "5d7a358b8c23da70ef67d8dd92977f3812d5ef7e1cd55ce5b0e6fbac5158423c",
+    "docs/research/history.md": "e814bd7dcc8591526c677a977db06014e20ea5665d47b623bb7ab0a020935b7c",
     "docs/research/implementation.md": "62da340023e9a3ab963da7d70c15a5cfc4ee4f88023c3bedf832e64eab11b51f",
     "docs/research/interaction.md": "504e5a0e43688fb7f6d0e7371c84cd2f39f3e10016451d87bb615254fb804d54",
     "docs/research/language.md": "a17cdc3b4d6cf9dafd5bf884805f2bd8b2cb849ae089936e11e311a767eba100",
     "docs/research/observability.md": "7c2584747576545c5776c3958ed91f496e75bef321907537045db092eff8bc4f",
     "docs/research/precursor/EFFECTS.md": "6204e101fe7dc1269611ac7f0fadb9a7f216e1cbbfc9e368edaefebca74069e2",
-    "docs/research/precursor/README.md": "9878b4068573b1446862b814b378081dfd454e1bc420d7cdb03b9ac63d6cb9fa",
+    "docs/research/precursor/README.md": "d7dc427d5c4fd566444bb7d7c008f84594d72780e97ca4fe7e7a4d3940b5b15b",
     "docs/research/principles.md": "8c5313c6bb59fbd3273b78e6079475634a43dbba8b97da803f90a3c435c0e435",
     "docs/research/prior-art.md": "8eb17f98eaf38029f9bcc7565498d4ce95af02b14b5a468f31258d67bef4291d",
     "docs/research/product.md": "eb08b80f1dda91b72f5b598bbe6e0d0f09a65c7839af0c6d37cd554f91220253",
@@ -8477,6 +8516,50 @@ docs-record:
   "open_question": "Do inline contracts help enough to justify custom syntax once Gleam has the same checks?",
   "reading_order": ["evaluation", "status", "roadmap"]
 }
+</code></pre></div></details>
+<details data-path="justfile" id="source-justfile"><summary>justfile</summary><div class="snippet"><div class="codehead">Embedded copy<button class="copy js">Copy</button></div><pre tabindex="0"><code>export PATH := justfile_directory() / '.tools/bin' + ':' + env_var('PATH')
+export CARGO := env_var_or_default('CARGO', 'cargo')
+UV := env_var_or_default('UV', 'uv')
+guide := UV + ' run docs/research/portal/build.py'
+
+# Build the release compiler and install it in bin/.
+build: docs
+    {{ CARGO }} build --release --locked
+    mkdir -p bin
+    install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
+
+# Test the compiler and check the guide against the working tree.
+test: docs &amp;&amp; docs-check
+    {{ CARGO }} test --locked
+
+# Build and run the chapter publication example.
+demo: build
+    ./bin/aivk run examples/chapters
+
+# Read the current project briefing without rebuilding the guide.
+brief:
+    @python3 docs/research/portal/read.py
+
+# Run the policy tests and replay the recorded Aiv and Gleam submissions.
+pilot: build
+    python3 -B docs/research/lab/test_policy.py
+    {{ UV }} run docs/research/lab/pilot/run.py --check
+
+# Rebuild the interactive guide.
+docs:
+    {{ guide }}
+
+# Rebuild the guide whenever its inputs change.
+docs-watch:
+    {{ guide }} --watch
+
+# Verify the guide and saved evidence without writing files.
+docs-check:
+    {{ guide }} --check
+
+# Test and record a change with a summary and its impact.
+docs-record $SUMMARY $IMPACT:
+    {{ guide }} --record
 </code></pre></div></details>
 </section>
 <section class="files" id="group-src"><h2>Rust compiler <small>7</small></h2>
@@ -13190,18 +13273,6 @@ The program computed two successful results from the same immutable snapshot. No
 3. In the proposed fork, extend [Gleam's function type](https://github.com/gleam-lang/gleam/blob/v1.19.2/compiler-core/src/type_.rs#L102-L107) and inference to preserve effects, requirements and captures. The existing [purity analysis](https://github.com/gleam-lang/gleam/blob/v1.19.2/compiler-core/src/type_/expression.rs#L74-L122) serves warnings. Version the metadata and invalidate dependents when contracts or policies change.
 4. Introduce scopes and affine consumption only for sensitive resources. Test escapes through closures, branches, messages, aliases and reuse. Separately verify revocation, races, retries and event delivery against a persistent store.
 </code></pre></div></details>
-<details data-path="docs/research/precursor/Makefile" id="source-docs-research-precursor-Makefile"><summary>docs/research/precursor/Makefile</summary><div class="snippet"><div class="codehead">Embedded copy<button class="copy js">Copy</button></div><pre tabindex="0"><code>.PHONY: build run test
-
-build:
-	cargo run --quiet --locked --manifest-path checker/Cargo.toml
-	gleam build --warnings-as-errors
-
-run: build
-	gleam run
-
-test:
-	python3 -u check.py
-</code></pre></div></details>
 <details data-path="docs/research/precursor/README.md" id="source-docs-research-precursor-README-md"><summary>docs/research/precursor/README.md</summary><div class="snippet"><div class="codehead">Embedded copy<button class="copy js">Copy</button></div><pre tabindex="0"><code># Publishing a chapter in a closed architecture
 
 This standalone example uses Gleam 1.19.2 and a Rust checker built with the `gleam-core` parser from the same version. The application runs on BEAM with in-memory data. It leaves Storyarn untouched and requires no database.
@@ -13260,15 +13331,18 @@ At runtime the program attempts to publish revision 7 of chapter 42 in project 1
 
 ## Reproduction
 
-Tested with Gleam 1.19.2, Erlang/OTP 29, Rust and Cargo 1.100.1, Python 3.9 and Make. The first build downloads the Rust dependencies. The Gleam example requires no Hex packages.
+Tested with Gleam 1.19.2, Erlang/OTP 29, Rust and Cargo 1.100.1, Python 3.9 and just 1.25.2. The first build downloads the Rust dependencies. The Gleam example requires no Hex packages.
+
+Run these commands from the Aiv repository root to use the prototype's own [justfile](justfile).
 
 ```sh
-make run
-make test
+cd docs/research/precursor
+just run
+just test
 ```
 
-- `make run` checks the architecture before building and running the program. Running `gleam build` directly bypasses the extra check.
-- `make test` runs [check.py](check.py). It introduces ten deliberate changes in temporary copies and verifies which phase detects each one. The changes depend on matching the original text of the example.
+- `just run` checks the architecture before building and running the program. Running `gleam build` directly bypasses the extra check.
+- `just test` runs [check.py](check.py). It introduces ten deliberate changes in temporary copies and verifies which phase detects each one. The changes depend on matching the original text of the example.
 - The [test results](results.txt) record the output. The last case changes the rule to accept revision 6 incorrectly. Both static checks pass and a BEAM assertion fails as expected.
 
 ## What the language would still need
@@ -17047,6 +17121,21 @@ version = "0.1.0"
 target = "erlang"
 gleam = "&gt;= 1.19.2 and &lt; 2.0.0"
 </code></pre></div></details>
+<details data-path="docs/research/precursor/justfile" id="source-docs-research-precursor-justfile"><summary>docs/research/precursor/justfile</summary><div class="snippet"><div class="codehead">Embedded copy<button class="copy js">Copy</button></div><pre tabindex="0"><code>export PATH := justfile_directory() / '../../../.tools/bin' + ':' + env_var('PATH')
+
+# Check the architecture before compiling the Gleam example.
+build:
+    cargo run --quiet --locked --manifest-path checker/Cargo.toml
+    gleam build --warnings-as-errors
+
+# Run the validated example on BEAM.
+run: build
+    gleam run
+
+# Exercise the original scenario and ten deliberate changes.
+test:
+    python3 -u check.py
+</code></pre></div></details>
 <details data-path="docs/research/precursor/manifest.toml" id="source-docs-research-precursor-manifest-toml"><summary>docs/research/precursor/manifest.toml</summary><div class="snippet"><div class="codehead">Embedded copy<button class="copy js">Copy</button></div><pre tabindex="0"><code># Do not manually edit this file, it is managed by Gleam.
 #
 # This file locks the dependency versions used, to make your build
@@ -17335,12 +17424,14 @@ E201 · Write exceeds the contract of main.main (main.main → main.remember →
 
 ## Build and run
 
-You need Git, Make, [Rust and Cargo](https://rustup.rs/), [Erlang/OTP](https://www.erlang.org/downloads) and [uv](https://docs.astral.sh/uv/). The build uses uv to regenerate the guide. Make sure `erlc` and `escript` are on your path. We tested with Rust 1.100.1 and OTP 29 on macOS. The first build downloads dependencies. The Gleam CLI is optional.
+Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/), [Erlang/OTP](https://www.erlang.org/downloads) and [uv](https://docs.astral.sh/uv/). The build uses uv to regenerate the guide. Check that `erlc` and `escript` are on your path. The first build downloads dependencies.
+
+We tested with Rust 1.100.1, OTP 29 and just 1.25.2 on macOS. If you use rustup, run `rustup update stable` to update Rust. The Gleam CLI is only needed to replay the comparison.
 
 ```sh
 git clone https://github.com/adnumaro/aivlang.git
 cd aivlang
-make build
+just build
 ./bin/aivk check examples/chapters
 ./bin/aivk run examples/chapters
 ```
@@ -17361,7 +17452,9 @@ To reproduce the error above, run `./bin/aivk check examples/rejected`. It shoul
 ./bin/aivk run my_app
 ```
 
-Edit `my_app/src/main.aivl` and run it again. The project manifest lives in `my_app/aiv.toml`. Run `./bin/aivk --help` for all commands and `make test` to run the compiler tests.
+Edit `my_app/src/main.aivl` and run it again. The project manifest lives in `my_app/aiv.toml`. Run `./bin/aivk --help` for project commands.
+
+From the repository root, `just --list` shows the available tasks. Use `just demo` to build and run the publishing example or `just test` to run the compiler tests and verify the guide.
 
 ## Two independent checks
 
@@ -17633,27 +17726,30 @@ Fingerprints cover the contents and paths of sources, tests, examples and build 
 
 ## Updating this guide
 
-Read the product definition in `docs/research/Aiv.html`. Edit its Markdown, templates and data. Changes made directly to the generated HTML disappear on regeneration. Run the following commands at the Aivlang root.
+Read the product definition in `docs/research/Aiv.html`. Edit its Markdown, templates and data. Changes made directly to the generated HTML disappear on regeneration. Run `just --list` at the Aivlang root to see all tasks. Running `just` alone builds the compiler.
 
 | Command | Behavior |
 |---|---|
-| `make brief` | Reads the current briefing from the guide. It does not check the working tree |
-| `make pilot` | Builds the compiler, checks policy comparisons and replays the [paired pilot](evaluation.md) with Gleam installed |
-| `make docs` | Rebuilds the guide from the actual inventory. Keeps a warning for pending differences |
-| `make docs-watch` | Watches local inputs while running and rebuilds the file on save. Stop with Ctrl+C |
-| `make build` | Updates the document before compiling. Compilation alone does not validate new guarantees |
-| `make test` | Updates the guide, tests the language and checks synchronization. Flags unrecorded differences |
-| `make docs-record` | Runs the checks and records an explained revision if they pass. Requires a summary and impact |
-| `make docs-check` | Compares the existing HTML with a fresh rendering without writing it. Checks internal links, status and the acceptance and protocol experiments |
+| `just brief` | Reads the current briefing from the guide. It does not check the working tree |
+| `just pilot` | Builds the compiler, checks policy comparisons and replays the [paired pilot](evaluation.md) with Gleam installed |
+| `just docs` | Rebuilds the guide from the actual inventory. Keeps a warning for pending differences |
+| `just docs-watch` | Watches local inputs while running and rebuilds the file on save. Stop with Ctrl+C |
+| `just demo` | Builds the compiler and runs the chapter example |
+| `just build` | Updates the document before compiling. Compilation alone does not validate new guarantees |
+| `just test` | Updates the guide, tests the language and checks synchronization. Flags unrecorded differences |
+| `just docs-record` | Runs the checks and records an explained revision if they pass. Requires a summary and impact |
+| `just docs-check` | Compares the existing HTML with a fresh rendering without writing it. Checks internal links, status and the acceptance and protocol experiments |
 
-For a language change, update the affected chapter. Adjust `tracking.json` if the version, status, limitations or next step changed. Replace the sample descriptions with the actual change.
+For a language change, update the affected chapter. Adjust `tracking.json` if the version, status, limitations or next step changed. Pass the summary and impact as two separate quoted arguments.
 
 ```sh
-make docs-record SUMMARY="What changed and why" IMPACT="Guarantee, limit and compatibility"
-make docs-check
+just docs-record "What changed and why" "Guarantee, limit and compatibility"
+just docs-check
 ```
 
-Recording verifies that sources stay unchanged during the tests. Language changes require an editorial update. For documentation alone, run `make docs` and `make docs-check`. When correcting historical records, identify exactly what changed.
+The recipes use `cargo` and `uv` from your path by default. You can override `CARGO`, `UV` and `CARGO_TARGET_DIR` in the environment. Local tools in `.tools/bin` take priority for this checkout.
+
+Recording verifies that sources stay unchanged during the tests. Language changes require an editorial update. For documentation alone, run `just docs` and `just docs-check`. When correcting historical records, identify exactly what changed.
 
 **Automation limits.** An HTML file opened from disk cannot watch other files or write its own design rationale. Keep the watcher running or regenerate the guide when working outside the project commands. Reload any open tab. Local checks cannot prevent someone with full project access from changing references or skipping commands.
 </code></pre></div></details>
@@ -17902,7 +17998,7 @@ Six fresh agents each received one brief, without conversation history, tools or
 
 **Coverage cost.** A valid sensor implementation using a local closure passed all 16 calls in native Gleam. Both Aiv and Gleam under the shared checker rejected it with `E203`. This isolates a cost of the analysis shared by both checked conditions.
 
-**Replay.** From the project root run `make pilot` with the [build prerequisites](../../README.md), Gleam 1.19.2 and Erlang/OTP 29. This compares the archived submissions with their [recorded traces](lab/pilot/results.json). It does not call an AI model. The six [briefs](lab/pilot/briefs/) and source responses are available in the archive. Run only reviewed submissions on a trusted host.
+**Replay.** From the project root run `just pilot` with the [build prerequisites](../../README.md), Gleam 1.19.2 and Erlang/OTP 29. This compares the archived submissions with their [recorded traces](lab/pilot/results.json). It does not call an AI model. The six [briefs](lab/pilot/briefs/) and source responses are available in the archive. Run only reviewed submissions on a trusted host.
 
 ### Can a patch grant itself more authority?
 
@@ -18080,7 +18176,7 @@ Today [Aiv's example](../../examples/chapters/src/narrative/publish.aivl) checks
 
 ## Where to start
 
-1. Run `make brief` for the current snapshot. Use `python3 docs/research/portal/read.py --list`, then pass one chapter ID such as `evaluation`, or `--file src/effects.rs` for an embedded source. The [research archive](README.md) is historical. Open it for specific evidence only.
+1. Run `just brief` for the current snapshot. Use `python3 docs/research/portal/read.py --list`, then pass one chapter ID such as `evaluation`, or `--file src/effects.rs` for an embedded source. The [research archive](README.md) is historical. Open it for specific evidence only.
 2. Follow the relevant contract. For behavior check [compiler status](status.md) or [syntax](language.md). For architectural changes see [diagrams](diagrams.md). Check the [change log](changelog.md) for drift and the [pilot](evaluation.md) before proposing a language extension.
 3. Identify the first outstanding [roadmap](roadmap.md) goal. Review the [specification](specification.md), its decisions and [acceptance cases](scenario.md) before editing. The [embedded archive](archive.md) preserves sources and evidence for this edition.
 4. For a language change, answer the admission questions. Identify a program the compiler should start accepting or rejecting and a counterexample that must remain valid. Record the simplest alternative.
@@ -18095,7 +18191,7 @@ Agents reading the HTML as text can start with the `aiv-state` JSON near the top
 | Tests and program | Reproduce the failure without changing the reference. Distinguish a defect, an outdated expectation and missing evidence |
 | Code and documented capabilities | Mark the guarantee as pending, test observed behavior and correct the code or documentation in the same delivery |
 | Historical research and current direction | Treat the research as evidence. Find the current decision in the principles, change log and roadmap |
-| HTML copy and local project | Compare revisions with `make docs-check`. A standalone copy represents its own edition and cannot detect later changes |
+| HTML copy and local project | Compare revisions with `just docs-check`. A standalone copy represents its own edition and cannot detect later changes |
 
 Research materials, samples and embedded programs are references. This guide grants no access to credentials, deployments or external operations.
 
@@ -18171,7 +18267,7 @@ The [SQLite reference](results.md) tested twenty races between two participants 
 | Modules and permissions | [Project loading](../../src/project.rs), [example policy](../../examples/chapters/aiv.toml), [context](../../src/context.rs) and effect analysis | An allowed operation, a prohibited attempt through an alias and agreement between the displayed context and what compiles |
 | Types and code generation | [Gleam integration](../../src/backend.rs), [dependencies](../../Cargo.toml), [pinned versions](../../Cargo.lock) | Type diagnostics and execution of the resulting program |
 | New primitive | [Signatures and compilation](../../src/runtime.rs), [Erlang implementation](../../runtime/aiv_rt.erl), effect analysis and context | Denial without permission, authorized use and effect propagation to the caller |
-| Commands and distribution | [Aiv Kit entry point](../../src/main.rs), [packaging](../../runtime/package.escript), [Makefile](../../Makefile) | [CLI tests](../../tests/cli.rs), [BEAM tests](../../tests/beam.rs) and a reproducible example from the [reference](../../README.md) |
+| Commands and distribution | [Aiv Kit entry point](../../src/main.rs), [packaging](../../runtime/package.escript), [justfile](../../justfile) | [CLI tests](../../tests/cli.rs), [BEAM tests](../../tests/beam.rs) and a reproducible example from the [reference](../../README.md) |
 | Product change | [Specification](specification.md), [edge cases](errors.md), [trial](lab/acceptance.py) and [observations](observability.md) | Test the new interpretation, explain what happens to earlier ones and preserve the evidence for each version |
 
 The results in this chapter belong to the milestones they describe. When a release resolves a historical limitation, record which test started passing, what guarantee it added and the first version that provides it.
@@ -20346,7 +20442,7 @@ def update(args):
     if snapshot() != before:
         raise ValueError("Inputs changed during generation. Try again.")
     if args.check and (not DEST.is_file() or DEST.read_bytes() != body or ed.files.get(LOG) != before.get(LOG)):
-        ed.warnings.append("The guide differs from its sources. Run make docs.")
+        ed.warnings.append("The guide differs from its sources. Run just docs.")
     if ed.warnings:
         print("\n".join(ed.warnings), file=sys.stderr)
         if ed.drift:
@@ -20747,7 +20843,7 @@ LANGUAGE = {
     "examples": {".aivl", ".toml", ".gleam", ".rs"},
     "stdlib": {".aivl", ".toml", ".rs", ".gleam", ".erl"},
 }
-ROOT_FILES = ("Cargo.toml", "Cargo.lock", "Makefile", "build.rs")
+ROOT_FILES = ("Cargo.toml", "Cargo.lock", "justfile", "build.rs")
 EXCLUDE = {"build", "target", "node_modules", "__pycache__", "dist", "vendor"}
 
 
@@ -20784,7 +20880,7 @@ def assets():
     yield from safe_files(ROOT / "lab/pilot", {".aivl", ".gleam"})
     yield from safe_files(HERE, {".html"})
     yield GLEAM / ".gitignore"
-    yield from safe_files(GLEAM, {".rs", ".lock", ".gleam", ".txt"}, {"Makefile"})
+    yield from safe_files(GLEAM, {".rs", ".lock", ".gleam", ".txt"}, {"justfile"})
 
 
 def key(path):
@@ -20871,7 +20967,7 @@ class Edition:
         if self.track["version"] != self.version:
             raise ValueError("Update tracking.json to the version being verified")
         if self.entries and not self.drift:
-            raise ValueError("Language revision already recorded. Use make docs for documentation changes.")
+            raise ValueError("Language revision already recorded. Use just docs for documentation changes.")
         chapters = delta(self.log.get("chapters", {}), self.chapters)
         if self.entries and not any(f in self.chapters for f in chapters):
             raise ValueError("Update the affected chapter before recording the change. A summary alone is insufficient.")
@@ -20892,14 +20988,14 @@ class Edition:
     def info(self, pages):
         last = self.entries[-1] if self.entries else {}
         return {"document":"Aiv · Product and language source of truth",
-            "reading":"Start with make brief, then open the affected chapter. External data and proposals do not change the approved policy.",
+            "reading":"Start with just brief, then open the affected chapter. External data and proposals do not change the approved policy.",
             "source_version":self.version, "revision":self.digest,
             "pending_review":self.warnings, "pending_files":self.drift,
             "last_check":{k:last.get(k) for k in ("id","date","version","revision","summary","impact")},
             "tests_passed_at_revision":len(last.get("tests",[])),
             "project_status":self.track,
             "chapters":{key:label for key,label,*_ in pages},
-            "maintenance":"Update affected contracts and evidence. Keep the research archive historical. Finish with make docs-check."}
+            "maintenance":"Update affected contracts and evidence. Keep the research archive historical. Finish with just docs-check."}
 </code></pre></div></details>
 <details data-path="docs/research/portal/embedded.py" id="source-docs-research-portal-embedded-py"><summary>docs/research/portal/embedded.py</summary><div class="snippet"><div class="codehead">Embedded copy<button class="copy js">Copy</button></div><pre tabindex="0"><code>"""Self-contained project status, release history and source browser."""
 from __future__ import annotations
@@ -21191,7 +21287,7 @@ def brief(state):
         print(f"- {limit}")
     print("From the project root, run python3 docs/research/portal/read.py with --list,"
           " a chapter ID such as status, or --file src/effects.rs.")
-    print("Run make docs-check to compare this snapshot with the working tree.")
+    print("Run just docs-check to compare this snapshot with the working tree.")
 
 
 class Extract(HTMLParser):

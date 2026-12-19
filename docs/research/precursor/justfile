@@ -1,0 +1,14 @@
+export PATH := justfile_directory() / '../../../.tools/bin' + ':' + env_var('PATH')
+
+# Check the architecture before compiling the Gleam example.
+build:
+    cargo run --quiet --locked --manifest-path checker/Cargo.toml
+    gleam build --warnings-as-errors
+
+# Run the validated example on BEAM.
+run: build
+    gleam run
+
+# Exercise the original scenario and ten deliberate changes.
+test:
+    python3 -u check.py

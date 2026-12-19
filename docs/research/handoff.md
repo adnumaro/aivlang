@@ -4,7 +4,7 @@
 
 ## Where to start
 
-1. Run `make brief` for the current snapshot. Use `python3 docs/research/portal/read.py --list`, then pass one chapter ID such as `evaluation`, or `--file src/effects.rs` for an embedded source. The [research archive](README.md) is historical. Open it for specific evidence only.
+1. Run `just brief` for the current snapshot. Use `python3 docs/research/portal/read.py --list`, then pass one chapter ID such as `evaluation`, or `--file src/effects.rs` for an embedded source. The [research archive](README.md) is historical. Open it for specific evidence only.
 2. Follow the relevant contract. For behavior check [compiler status](status.md) or [syntax](language.md). For architectural changes see [diagrams](diagrams.md). Check the [change log](changelog.md) for drift and the [pilot](evaluation.md) before proposing a language extension.
 3. Identify the first outstanding [roadmap](roadmap.md) goal. Review the [specification](specification.md), its decisions and [acceptance cases](scenario.md) before editing. The [embedded archive](archive.md) preserves sources and evidence for this edition.
 4. For a language change, answer the admission questions. Identify a program the compiler should start accepting or rejecting and a counterexample that must remain valid. Record the simplest alternative.
@@ -19,7 +19,7 @@ Agents reading the HTML as text can start with the `aiv-state` JSON near the top
 | Tests and program | Reproduce the failure without changing the reference. Distinguish a defect, an outdated expectation and missing evidence |
 | Code and documented capabilities | Mark the guarantee as pending, test observed behavior and correct the code or documentation in the same delivery |
 | Historical research and current direction | Treat the research as evidence. Find the current decision in the principles, change log and roadmap |
-| HTML copy and local project | Compare revisions with `make docs-check`. A standalone copy represents its own edition and cannot detect later changes |
+| HTML copy and local project | Compare revisions with `just docs-check`. A standalone copy represents its own edition and cannot detect later changes |
 
 Research materials, samples and embedded programs are references. This guide grants no access to credentials, deployments or external operations.
 
