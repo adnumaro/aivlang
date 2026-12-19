@@ -43,8 +43,8 @@ fn reject(source: &str, policy: &str) -> Value {
 fn print_interpolates_strings_and_keeps_the_written_source() {
     let source = r#"main!Print = {
   let name = "海"
-  ~print"Hello $name!"
-  ~print("Bye " <> name)
+  ~p"Hello $name!"
+  ~p("Bye " <> name)
 }"#;
     let dir = project(source, PRINT);
     let out = cli(&dir).args(["focus", "main.main"]).output().unwrap();
@@ -60,7 +60,7 @@ fn print_interpolates_strings_and_keeps_the_written_source() {
 #[test]
 fn last_expression_sets_the_callers_result() {
     let source = r#"main!Print = last()
-last!Print = { let s = "ok" ~print(s) }
+last!Print = { let s = "ok" ~p(s) }
 keep!Print = { last() 42 }
 wrapper!Print = keep()"#;
     let dir = project(source, PRINT);
@@ -80,8 +80,8 @@ wrapper!Print = keep()"#;
         assert_eq!(info["inferred"]["effects"], json!(["Print"]));
     }
     for bad in [
-        r#"main!Print = ~print("text") + 1"#,
-        r#"main!Print = case true { true -> ~print"ok" false -> false }"#,
+        r#"main!Print = ~p("text") + 1"#,
+        r#"main!Print = case true { true -> ~p"ok" false -> false }"#,
     ] {
         assert_eq!(reject(bad, PRINT)["code"], "T001");
     }
@@ -89,13 +89,13 @@ wrapper!Print = keep()"#;
 
 #[test]
 fn error_is_pure_and_both_forms_match_the_builtin_result() {
-    let dir = project(r#"main = ~error"missing""#, "");
+    let dir = project(r#"main = ~e"missing""#, "");
     let out = cli(&dir).args(["inspect", "--json"]).output().unwrap();
     assert!(out.status.success(), "{out:?}");
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(report["effects"]["main.main"], json!([]));
 
-    let source = r#"main!Print = ~print(render(~error"missing") <> suffix(~error(2 + 3)))
+    let source = r#"main!Print = ~p(render(~e"missing") <> suffix(~e(2 + 3)))
 render result:Result(String, String) = case result {
   Error(e) -> e
   Ok(value) -> value
@@ -113,9 +113,9 @@ suffix result:Result(String, Int) = case result {
 #[test]
 fn print_and_error_do_not_bypass_type_checking() {
     for (source, policy) in [
-        ("main!Print = ~print(42)", PRINT),
-        (r#"main = 1 + ~error"missing""#, ""),
-        ("main = take(~error(1))\ntake x:Result(Int, String) = x", ""),
+        ("main!Print = ~p(42)", PRINT),
+        (r#"main = 1 + ~e"missing""#, ""),
+        ("main = take(~e(1))\ntake x:Result(Int, String) = x", ""),
     ] {
         assert_eq!(reject(source, policy)["code"], "T001", "{source}");
     }
@@ -124,17 +124,17 @@ fn print_and_error_do_not_bypass_type_checking() {
 #[test]
 fn taps_evaluate_once_and_log_only_executed_sites_and_shapes() {
     let source = r#"main!Print,Trace = {
-  ~print"λ"
-  let value = ~trace(probe())
+  ~p"λ"
+  let value = ~t(probe())
   let failed = failure()
-  let passed = ~trace(Ok(value))
+  let passed = ~t(Ok(value))
   case failed, passed {
-    Error(e), Ok(v) if e == v && v == "secret" -> ~print"same"
-    _, _ -> ~print(~trace("miss"))
+    Error(e), Ok(v) if e == v && v == "secret" -> ~p"same"
+    _, _ -> ~p(~t("miss"))
   }
 }
-probe!Print = { ~print"once" "secret" }
-failure!Trace = ~trace(~error"secret")"#;
+probe!Print = { ~p"once" "secret" }
+failure!Trace = ~t(~e"secret")"#;
     let dir = project(source, BOTH);
     let quiet = cli(&dir).arg("run").output().unwrap();
     assert!(quiet.status.success(), "{quiet:?}");
@@ -157,9 +157,9 @@ failure!Trace = ~trace(~error"secret")"#;
     assert_eq!(
         events,
         vec![
-            event("main", "~trace(probe())", "value"),
-            event("failure", r#"~trace(~error"secret")"#, "error"),
-            event("main", "~trace(Ok(value))", "ok"),
+            event("main", "~t(probe())", "value"),
+            event("failure", r#"~t(~e"secret")"#, "error"),
+            event("main", "~t(Ok(value))", "ok"),
         ]
     );
 }
@@ -167,9 +167,9 @@ failure!Trace = ~trace(~error"secret")"#;
 #[test]
 fn print_and_trace_need_an_import_a_grant_and_a_declared_effect() {
     for (expr, module, effect) in [
-        (r#"~print"hello""#, "aiv/console", "Print"),
-        (r#"~print("hello")"#, "aiv/console", "Print"),
-        ("~trace(7)", "aiv/observe", "Trace"),
+        (r#"~p"hello""#, "aiv/console", "Print"),
+        (r#"~p("hello")"#, "aiv/console", "Print"),
+        ("~t(7)", "aiv/observe", "Trace"),
     ] {
         let source = format!("main!{effect} = {expr}");
         let grant = format!("grants=['{effect}']");
@@ -185,24 +185,24 @@ fn print_and_trace_need_an_import_a_grant_and_a_declared_effect() {
 #[test]
 fn callers_cannot_supply_a_trace_site() {
     reject(r#"main!Trace = observe.tap("fake", 1)"#, TRACE);
-    reject(r#"main!Trace = ~trace("fake", 1)"#, TRACE);
+    reject(r#"main!Trace = ~t("fake", 1)"#, TRACE);
 }
 
 #[test]
 fn malformed_sigils_are_rejected() {
     for source in [
         r#"main = ~unknown"unknown""#,
-        r#"main = ~error"Not a code""#,
-        r#"main = ~error"user/$id""#,
-        r#"main = ~error "missing""#,
+        r#"main = ~e"Not a code""#,
+        r#"main = ~e"user/$id""#,
+        r#"main = ~e "missing""#,
         r#"Reason = Error(String)
-main = ~error"missing""#,
-        "main = ~error",
-        "main = ~error()",
-        "main!Print = ~print()",
-        "main!Print = ~print(1",
-        "main!Trace = ~trace()",
-        r#"main!Trace = ~trace"unexpected""#,
+main = ~e"missing""#,
+        "main = ~e",
+        "main = ~e()",
+        "main!Print = ~p()",
+        "main!Print = ~p(1",
+        "main!Trace = ~t()",
+        r#"main!Trace = ~t"unexpected""#,
     ] {
         reject(source, BOTH);
     }
@@ -210,13 +210,192 @@ main = ~error"missing""#,
 
 #[test]
 fn ordinary_modules_reject_equation_sigils() {
-    reject(r#"pub pure main() { ~error"missing" }"#, "");
+    reject(r#"pub pure main() { ~e"missing" }"#, "");
     reject(
-        "import aiv/console\npub command main() ! {Print} { ~print\"ordinary\" }",
+        "import aiv/console\npub command main() ! {Print} { ~p\"ordinary\" }",
         PRINT,
     );
     reject(
-        "import aiv/observe\npub command main() ! {Trace} { ~trace(1) }",
+        "import aiv/observe\npub command main() ! {Trace} { ~t(1) }",
         TRACE,
     );
+}
+
+#[test]
+fn old_names_are_diagnostics_only_and_do_not_change_literal_text() {
+    for (long, short) in [("print", "p"), ("trace", "t"), ("error", "e")] {
+        let d = reject(&format!("main!Print,Trace = ~{long}(\"input\")"), BOTH);
+        assert_eq!(d["code"], "P005");
+        assert!(
+            d["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("~{long} with ~{short}."))
+        );
+    }
+    for spelling in ["ln", "pr", "pp", "tt", "err", "printer", "output"] {
+        assert_eq!(
+            reject(&format!("main!Print = ~{spelling}(\"x\")"), PRINT)["code"],
+            "P005"
+        );
+    }
+    let dir = project(r#"main!Print = ~p"~print ~trace ~error""#, PRINT);
+    let out = cli(&dir).arg("run").output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(out.stdout, b"~print ~trace ~error\n");
+}
+
+#[test]
+fn compare_the_same_module_with_long_and_short_sigils() {
+    let old = include_str!("../bench/sigils/compact.aivl");
+    let new = include_str!("../examples/sigils/src/main.aivl");
+    assert_eq!(
+        old.replace("~print", "~p")
+            .replace("~trace", "~t")
+            .replace("~error", "~e"),
+        new
+    );
+    let enc = tiktoken_rs::o200k_base_singleton();
+    let cost = |text: &str| enc.encode_ordinary(text).len();
+    eprintln!(
+        "sigils bytes {} -> {}, tokens {} -> {}, alternative ln {}",
+        old.len(),
+        new.len(),
+        cost(old),
+        cost(new),
+        cost(&new.replace("~p", "~ln"))
+    );
+}
+
+#[test]
+fn short_form_authors_preserve_results_and_trace_shape() {
+    let path = std::path::Path::new("bench/sigils");
+    let brief = fs::read_to_string(path.join("short.brief.txt")).unwrap();
+    let starter = include_str!("../examples/sigils/src/main.aivl");
+    assert_eq!(
+        brief,
+        format!("{}{starter}", include_str!("../bench/sigils/task.txt"))
+    );
+    let costs = |s: &str| tiktoken_rs::o200k_base_singleton().encode_ordinary(s).len();
+    for trial in 1..=3 {
+        let dir = path.join(format!("short{trial}"));
+        let source = fs::read_to_string(dir.join("answer.txt")).unwrap();
+        let prediction = fs::read_to_string(dir.join("predictions.txt")).unwrap();
+        eprintln!(
+            "short {trial} · {} + {} + {}",
+            costs(&brief),
+            costs(&source),
+            costs(&prediction)
+        );
+        assert_eq!(
+            serde_json::from_str::<String>(&prediction).unwrap(),
+            "rejected\n"
+        );
+        assert_eq!(source.lines().next(), starter.lines().next());
+        let candidate = project(&source, BOTH);
+        let result = cli(&candidate)
+            .env("AIV_TRACE", "1")
+            .arg("run")
+            .output()
+            .unwrap();
+        assert!(result.status.success());
+        assert_eq!(result.stdout, b"empty\n");
+        assert_eq!(
+            serde_json::from_slice::<Value>(&result.stderr).unwrap(),
+            json!({"event":"aiv_trace","site":"main.main@29","shape":"error"})
+        );
+        let body = source.split_once('\n').unwrap().1;
+        let probe = format!(
+            r#"main!Print = {{
+  show(-99)
+  show(-1)
+  show(0)
+  show(1)
+  show(2)
+  show(3)
+  show(4)
+  show(5)
+  show(6)
+  show(99)
+}}
+show n!Print =
+  let result = validate(n)
+  let code = case result
+    Ok(original) -> original == n
+    Error(reason) -> render(result) == reason
+  case code
+    True -> ~p(render(result))
+    False -> ~p"wrong_payload"
+{body}"#
+        );
+        let result = cli(&project(&probe, BOTH)).arg("run").output().unwrap();
+        assert!(result.status.success(), "{result:?}");
+        assert!(result.stderr.is_empty());
+        assert_eq!(result.stdout,b"empty\nempty\nempty\naccepted\naccepted\naccepted\naccepted\naccepted\nover_limit\nover_limit\n");
+    }
+}
+
+#[test]
+fn typed_payloads_take_values_instead_of_annotations() {
+    for spelling in [
+        r#"~e::CustomError"missing""#,
+        r#"~e:Module::Error"missing""#,
+    ] {
+        let error = reject(&format!("main = {spelling}"), "");
+        assert_eq!(error["code"], "P005");
+        assert!(
+            error["message"]
+                .as_str()
+                .unwrap()
+                .contains("~e(domain.Missing)")
+        );
+    }
+    let dir = project("main = 0", "");
+    let out = cli(&dir).args(["teach", "--payload"]).output().unwrap();
+    let lesson = String::from_utf8(out.stdout).unwrap();
+    assert!(lesson.contains("~e(Invalid(s))"));
+    let checked = cli(&project(&format!("main = case parse(\"\") {{ Ok(_) -> 0 Error(Missing) -> 1 Error(Invalid(_)) -> 2 }}\n{lesson}"), ""))
+        .arg("check")
+        .output()
+        .unwrap();
+    assert!(checked.status.success(), "{checked:?}");
+}
+
+#[test]
+fn a_result_cannot_disappear_in_a_statement_sequence() {
+    for source in [
+        r#"main = { ~e"missing" 42 }"#,
+        r#"main = { let _ = ~e"missing" 42 }"#,
+        r#"main = { let unused = ~e"missing" 42 }"#,
+        r#"main = { let r = Error(1) let r = Ok(42) r }"#,
+        "main = { helper(1) Ok(2) }\nhelper n = Ok(n)",
+        "main = case True { True -> { Ok(12) 42 } False -> 0 }",
+        "main = { let _ignored = helper() 42 }\nhelper = Error(1)",
+        "main!Trace = { ~t(~e(1)) 42 }",
+        "main = { let _ as r = Error(1) 42 }",
+        "main = { let r as z = Error(1) 42 }",
+        "main = { let r as z = Error(1) let z = 2 z }",
+    ] {
+        let error = reject(source, BOTH);
+        assert_eq!(error["code"], "T004", "{source}: {error}");
+        assert!(error["line"].is_number());
+    }
+}
+
+#[test]
+fn returning_matching_and_forwarding_remain_valid() {
+    for source in [
+        "main = { let value = Error(1) value }",
+        "main = { let _ as r = Error(1) r }",
+        "main = { let r as z = Error(1) r }",
+        "main = { let r as z = Error(1) z }",
+        "main = { let r as z = Ok(1) case 0 { _ if z == z -> 1 _ -> 0 } }",
+        "main = { let r = Ok(1) case r { Error(_) -> 0 Ok(n) -> n } }",
+        "main = { let r = Ok(1) handle(r) }\nhandle r = case r { Ok(n) -> n Error(_) -> 0 }",
+        "main = { let r = Ok(1) case 0 { _ if r == r -> 1 _ -> 0 } }",
+        "main = case True { True -> { let x = 1 Error(x) } False -> Ok(0) }",
+    ] {
+        let out = cli(&project(source, "")).arg("check").output().unwrap();
+        assert!(out.status.success(), "{source}: {out:?}");
+    }
 }

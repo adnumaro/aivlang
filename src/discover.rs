@@ -1,0 +1,291 @@
+//! Resolve small, read-only call inventories in the target operation's scope.
+mod typed;
+
+use crate::{Diagnostic, context, describe, operation::InterfaceType as Ty, project::Checked};
+use aiv_core::{
+    ast::{TypedFunction, TypedModule},
+    parse::lexer::string_to_keyword,
+    type_::{self, printer::Printer},
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(clap::Args)]
+pub(crate) struct Query {
+    /// Accept this parameter, field or type in any argument position.
+    #[arg(long)]
+    from: Option<String>,
+    /// Match all arguments in order. Separate selectors by commas or use ().
+    #[arg(long, conflicts_with = "from")]
+    args: Option<String>,
+    /// Require this return type (or the type of this parameter or field).
+    #[arg(long)]
+    to: Option<String>,
+    /// Match a function or inspect a named constructor with ordered fields.
+    #[arg(long)]
+    name: Option<String>,
+    /// List all authorized first-order calls instead of matching the caller's parameters.
+    #[arg(long, conflicts_with_all = ["from", "to", "args", "name"])]
+    all: bool,
+}
+
+fn invalid(message: impl Into<String>) -> Diagnostic {
+    Diagnostic::project("D003", message)
+}
+
+struct Scope<'a> {
+    app: &'a Checked,
+    caller: &'a str,
+    params: BTreeMap<String, Ty>,
+    qualifiers: BTreeMap<String, String>,
+    spellings: BTreeMap<String, String>,
+}
+
+// An unused grant can point back into the current module. Importing it
+// would create a cycle even though the checked project is acyclic.
+fn dependents<'a>(app: &'a Checked, caller: &'a str) -> BTreeSet<&'a str> {
+    let mut edges = BTreeMap::<&str, Vec<&str>>::new();
+    for (name, ast) in &app.modules {
+        for import in &ast.definitions.imports {
+            edges.entry(&import.module).or_default().push(name);
+        }
+    }
+    let mut seen = BTreeSet::new();
+    let mut pending = vec![caller];
+    while let Some(path) = pending.pop() {
+        if seen.insert(path)
+            && let Some(users) = edges.get(path)
+        {
+            pending.extend(users.iter().copied());
+        }
+    }
+    seen
+}
+
+impl<'a> Scope<'a> {
+    fn new(app: &'a Checked, caller: &'a str, fun: &TypedFunction, equation: bool) -> Self {
+        let mut ids = BTreeMap::new();
+        let params: BTreeMap<_, _> = fun
+            .arguments
+            .iter()
+            .filter_map(|arg| {
+                let name = arg.get_variable_name()?;
+                Some((name.to_string(), Ty::of(&arg.type_, &mut ids)))
+            })
+            .collect();
+        let mut qualifiers = BTreeMap::new();
+        let mut spellings = BTreeMap::new();
+        if equation {
+            let blocked = dependents(app, caller);
+            let mut seen = BTreeSet::new();
+            for path in &app.policies[caller].imports {
+                let name = path.rsplit('/').next().unwrap();
+                // Count even a blocked alternative. Equation imports must be unique.
+                if !seen.insert(name) {
+                    qualifiers.remove(name);
+                } else if !blocked.contains(path.as_str())
+                    && path
+                        .split('/')
+                        .all(|part| string_to_keyword(part).is_none())
+                {
+                    qualifiers.insert(name.to_string(), path.clone());
+                }
+            }
+        } else {
+            for import in &app.modules[caller].definitions.imports {
+                if let Some(alias) = import.used_name() {
+                    qualifiers.insert(alias.to_string(), import.module.to_string());
+                }
+                for entry in &import.unqualified_values {
+                    let alias = entry.used_name();
+                    if !params.contains_key(alias.as_str()) {
+                        spellings.insert(
+                            format!("{}.{}", import.module, entry.name),
+                            alias.to_string(),
+                        );
+                    }
+                }
+            }
+        }
+        Self {
+            app,
+            caller,
+            params,
+            qualifiers,
+            spellings,
+        }
+    }
+
+    fn module(&self, path: &str) -> Option<&TypedModule> {
+        self.app
+            .modules
+            .get(path)
+            .or_else(|| self.app.builtins.get(path))
+    }
+
+    // Only named constructor queries expose the field order. Plain function
+    // searches and their token budgets stay independent of the domain size.
+    fn constructor(&self, name: &str, filter: &typed::Filter) -> Option<(String, String)> {
+        let (path, member) = if let Some((alias, item)) = name.split_once('.') {
+            (self.qualifiers.get(alias)?.as_str(), item)
+        } else if let Some((original, _)) = self
+            .spellings
+            .iter()
+            .find(|(_, alias)| alias.as_str() == name)
+        {
+            original.split_once('.')?
+        } else {
+            (self.caller, name)
+        };
+        let ast = self.module(path)?;
+        let variant = ast
+            .definitions
+            .custom_types
+            .iter()
+            .filter(|t| path == self.caller || (t.publicity.is_public() && !t.opaque))
+            .flat_map(|t| &t.constructors)
+            .find(|c| c.name == member)?;
+        let ty = &ast.type_info.values.get(member)?.type_;
+        let mut printer = Printer::new(&self.app.modules[self.caller].names);
+        let mut signature = name.to_string();
+        if let Some((args, result)) = ty.fn_types() {
+            if !filter.matches(ty) {
+                return None;
+            }
+            let fields = variant
+                .arguments
+                .iter()
+                .zip(&args)
+                .map(|(f, ty)| {
+                    let ty = printer.print_type(ty);
+                    match &f.label {
+                        Some((_, label)) => format!("{label}:{ty}"),
+                        None => ty.to_string(),
+                    }
+                })
+                .collect::<Vec<_>>();
+            signature.push_str(&format!(
+                "({})->{}",
+                fields.join(","),
+                printer.print_type(&result)
+            ));
+        } else {
+            if !filter.matches(&type_::fn_(vec![], ty.clone())) {
+                return None;
+            }
+            signature.push_str(&format!("->{}", printer.print_type(ty)));
+        }
+        Some((signature.replace(' ', ""), format!("{path}.{member}")))
+    }
+
+    fn spelling(&self, key: &str, path: &str, member: &str) -> Option<String> {
+        if self.caller == path {
+            return (!self.params.contains_key(member)).then(|| member.to_string());
+        }
+        if let Some(alias) = self.spellings.get(key) {
+            return Some(alias.clone());
+        }
+        let (prefix, _) = self.qualifiers.iter().find(|(_, value)| *value == path)?;
+        Some(format!("{prefix}.{member}"))
+    }
+}
+
+pub(crate) fn show(
+    app: &Checked,
+    sources: &BTreeMap<String, String>,
+    operation: &str,
+    query: &Query,
+    machine: bool,
+) -> Result<(), Diagnostic> {
+    let mut constructor = false;
+    if let Some(name) = query.name.as_deref() {
+        let plain = |s: &str| !s.contains('/') && aiv_transition::valid_name(s);
+        let member = match name.split_once('.') {
+            Some((q, m)) if plain(q) => m,
+            Some(_) => return Err(invalid("Expected a callable name or qualifier.name.")),
+            None => name,
+        };
+        constructor = member.starts_with(|c: char| c.is_ascii_uppercase())
+            && member.bytes().all(|b| b.is_ascii_alphanumeric());
+        if !constructor && !plain(member) {
+            return Err(invalid("Expected a callable name or qualifier.name."));
+        }
+    }
+    let fun = describe::find(app, operation)?;
+    let (caller, _) = operation.split_once('.').expect("resolved operation");
+    if app.transitions.contains_key(operation) {
+        return Err(invalid("Closed transitions use their own instruction set."));
+    }
+    let equation = fun
+        .body_start
+        .is_some_and(|at| sources[caller].as_bytes().get(at as usize) == Some(&b'='));
+    let scope = Scope::new(app, caller, fun, equation);
+    let filter = typed::Filter::new(&scope, query)?;
+    let interface = context::interface(app, caller, false)?;
+    let mut matches = BTreeMap::new();
+    for (key, info) in interface.local.into_iter().chain(interface.available) {
+        if key == operation || !info.effects.is_subset(&app.effects[operation]) {
+            continue;
+        }
+        let (path, member) = key.split_once('.').expect("qualified function");
+        let Some(spelling) = scope.spelling(&key, path, member) else {
+            continue;
+        };
+        if let Some(name) = &query.name
+            && name != &spelling
+            && spelling.rsplit('.').next() != Some(name.as_str())
+        {
+            continue;
+        }
+        let ast = scope.module(path).expect("checked dependency");
+        let ty = &ast.type_info.values[member].type_;
+        let mut emit = |ty: &type_::Type| {
+            if !filter.matches(ty) {
+                return;
+            }
+            let signature = Printer::new(&app.modules[caller].names).print_type(ty);
+            let mut text = format!(
+                "{}{}",
+                spelling,
+                signature.strip_prefix("fn").unwrap_or(&signature)
+            )
+            .replace(' ', "");
+            if !info.effects.is_empty() {
+                text.push('!');
+                text.push_str(&info.effects.iter().cloned().collect::<Vec<_>>().join(","));
+            }
+            matches.insert(text, key.clone());
+        };
+        // Its generic implementation has a stricter call-site rule (T003).
+        if key == "aiv/json.value" {
+            let (_, value) = ty.fn_types().expect("checked JSON function");
+            for input in [type_::bool(), type_::int(), type_::string(), value.clone()] {
+                emit(&type_::fn_(vec![input], value.clone()));
+            }
+        } else {
+            emit(ty);
+        }
+    }
+    if constructor {
+        let name = query.name.as_deref().expect("explicit name");
+        if let Some((signature, key)) = scope.constructor(name, &filter) {
+            matches.insert(signature, key);
+        }
+    }
+    if machine {
+        let functions: Vec<_> = matches
+            .iter()
+            .map(|(signature, key)| serde_json::json!({"operation":key,"signature":signature}))
+            .collect();
+        println!(
+            "{}",
+            serde_json::json!({"ok":true,"operation":operation,"functions":functions})
+        );
+    } else if matches.is_empty() {
+        println!("none");
+    } else {
+        for signature in matches.keys() {
+            println!("{signature}");
+        }
+    }
+    Ok(())
+}

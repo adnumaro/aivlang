@@ -122,7 +122,7 @@ The [entry point](../../examples/publishing/src/main.aivl) declares `Read<chapte
 | `command` | An explicit effect list is required |
 | `fn` | Private functions can infer effects. Public functions require a contract such as `! {}` |
 
-Only `Read` and `Write` take a resource name. Plain `Read` and `Write` refer exclusively to the [original store](../../examples/chapters/), where `get(String)` returns `Result(String, Nil)` and `put(String, String)` returns `Nil`. The other effects are `Print` for `aiv/console.println`, `~print` and `echo`, `Trace` for `~trace` with an authorized `aiv/observe` import, `Clock` for `aiv/clock.now` (Unix seconds), and `Abort` for `panic`, `todo`, `assert` and `let assert`.
+Only `Read` and `Write` take a resource name. Plain `Read` and `Write` refer exclusively to the [original store](../../examples/chapters/), where `get(String)` returns `Result(String, Nil)` and `put(String, String)` returns `Nil`. The other effects are `Print` for `aiv/console.println`, `~p` and `echo`, `Trace` for `~t` with an authorized `aiv/observe` import, `Clock` for `aiv/clock.now` (Unix seconds), and `Abort` for `panic`, `todo`, `assert` and `let assert`.
 
 A contract is an upper bound. Callers account for the entire public contract even if the body uses fewer effects. Aiv propagates effects through recursive calls. Removing `Write<chapters>` from the caller or replacing it with `Write` fails with `E201`. Declaring a write on a query fails with `E205`.
 

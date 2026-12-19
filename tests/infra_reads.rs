@@ -1,6 +1,7 @@
-//! Compile generic read plans and exercise the emitted adapter on an in-memory database.
+//! Compile generic read plans and exercise the emitted adapter on a PostgreSQL schema.
 use serde_json::Value;
-use std::{fs, path::Path, process::Command};
+mod infra_support;
+use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
@@ -133,7 +134,7 @@ fn rejects_bad_paths_incompatible_types_cycles_and_unchecked_expressions() {
             "{after}: {d}"
         );
     }
-    assert!(!dir.path().join("build/aiv_infra/reads.py").exists());
+    assert!(!dir.path().join("build/aiv_infra/reads.json").exists());
 }
 
 #[test]
@@ -146,84 +147,195 @@ fn compiled_reads_preserve_shape_bind_parameters_and_batch_child_queries() {
         .output()
         .unwrap();
     assert!(build.status.success(), "{build:?}");
-    let out = Command::new("python3")
-        .args(["-B", "-c", r#"
-from pathlib import Path
-import sqlite3
-from build.aiv_infra import reads
-
-db = sqlite3.connect(':memory:')
-db.executescript(Path('build/aiv_infra/schema.sql').read_text())
-db.executemany("INSERT INTO books VALUES (?, ?, ?, ?, NULL)",
-               [('a', 'CAFÉ', 0, 'A'), ('b', 'Notes', 0, None), ('c', 'Hidden', 1, None)])
-db.executemany("INSERT INTO pages VALUES (?, ?, ?, ?, ?, ?)",
-               [(2, 'a', 2, 'Last', 'private', None), (3, 'a', 1, 'First', 'private', 5.0)])
-db.execute("INSERT INTO remarks VALUES (1, 2, 'OK')")
-db.execute("PRAGMA query_only=ON")
-assert reads.counts(db, 'summary') == {'books': 3, 'pages': 2}
-trace = []
-db.set_trace_callback(trace.append)
-total, books = reads.query(db, 'books', [('visible', '')], limit=2, count=True)
-assert total == 2 and len(trace) == 4, trace
-assert all('body' not in sql and 'cover' not in sql and 'SELECT *' not in sql for sql in trace)
-assert list(books[0]) == reads.names('books') == ['id', 'name', 'hidden', 'byline', 'pages']
-assert reads.names('books', 'byline') == ['name']
-assert books == [
-    {'id':'a', 'name':'CAFÉ', 'hidden':False, 'byline':{'name':'A'}, 'pages':[
-        {'title':'First', 'weight':5, 'remarks':[]},
-        {'title':'Last', 'weight':None, 'remarks':['OK']}]},
-    {'id':'b', 'name':'Notes', 'hidden':False, 'byline':None, 'pages':[]}]
-assert type(books[0]['pages'][0]['weight']) is int
-assert books[0]['hidden'] is False
-trace.clear()
-assert reads.query(db, 'books', limit=1, only=['byline'])[1] == [{'byline': {'name':'A'}}]
-assert len(trace) == 1, trace
-assert reads.query(db, 'books', [('search', '%café%'), ('page', 'Last')])[1] == books[:1]
-assert reads.query(db, 'books', [('by', 'b')])[1] == []
-assert reads.query(db, 'books', [('by', "a' OR 1=1 --")])[1] == []
-assert reads.query(db, 'books', limit=1, offset=1, count=True) == (3, books[1:])
-assert reads.query(db, 'contents', [('id', '02')])[1] == [{'id':2, 'book':{'title':'CAFÉ'}}]
-db.row_factory = sqlite3.Row
-assert reads.project(db, 'books', db.execute('SELECT * FROM books WHERE hidden=0 ORDER BY id')) == books
-assert reads.query(db, 'notes', [('keys', [])])[1] == []
-notes = [{'id':'a', 'description':None}, {'id':'b', 'description':'Notes'}]
-assert reads.query(db, 'notes', [('keys', ['b', 'a', 'a'])])[1] == notes
-assert reads.project(db, 'notes', db.execute('SELECT * FROM books ORDER BY id LIMIT 2')) == notes
-assert reads.query(db, 'notes', [('attributed', '')])[1] == notes[:1]
-assert reads.query(db, 'notes', [('written', '')])[1] == notes[:1]
-for value in ['a', [1]]:
-    try:
-        reads.query(db, 'notes', [('keys', value)])
-    except ValueError:
-        pass
-    else:
-        raise AssertionError(value)
-# A hidden source containing undecodable text must never reach the Python codec.
-db.execute('PRAGMA query_only=OFF')
-db.execute("UPDATE books SET title=CAST(X'80' AS TEXT) WHERE id='a'")
-db.execute("UPDATE books SET cover=X'01' WHERE id='b'")
-trace.clear()
-assert reads.query(db, 'notes', [('keys', ['a', 'b'])])[1] == [
-    {'id':'a', 'description':None}, {'id':'b', 'description':None}]
-assert len(trace) == 1 and 'CASE WHEN' in trace[0], trace
-db.rollback()
-for params in [dict(filters=[('id', True)]), dict(filters=[('id', '1+1')]),
-               dict(filters=[('invalid', 'a')]), dict(limit=-1), dict(limit=1, offset=1.5),
-               dict(only=['not_declared'])]:
-    try:
-        reads.query(db, 'contents', **params)
-    except (ValueError, KeyError):
-        pass
-    else:
-        raise AssertionError(params)
-"#])
-        .env("PYTHONPATH", Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime"))
-        .current_dir(dir.path())
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
+    use aivlang::{Plans, Query};
+    use serde_json::json;
+    let pg = infra_support::Database::fresh();
+    let mut db = pg.connect();
+    let plans = Plans::load(dir.path()).unwrap();
+    plans.initialize(&mut db, &pg.name).unwrap();
+    db.batch_execute("INSERT INTO books VALUES ('a','CAFÉ',0,'A',NULL),('b','Notes',0,NULL,NULL),('c','Hidden',1,NULL,NULL);
+        INSERT INTO pages VALUES(2,'a',2,'Last','private',NULL),(3,'a',1,'First','private',5.0);
+        INSERT INTO remarks VALUES(1,2,'OK')").unwrap();
+    let mut tx = db.build_transaction().read_only(true).start().unwrap();
+    assert_eq!(
+        plans.counts(&mut tx, "summary").unwrap(),
+        json!({"books":3,"pages":2})
     );
+    let books = plans
+        .query(
+            &mut tx,
+            "books",
+            Query {
+                filters: &[("visible", json!(""))],
+                limit: Some(2),
+                count: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(books.total, Some(2));
+    assert_eq!(books.statements.len(), 4);
+    assert!(
+        books
+            .statements
+            .iter()
+            .all(|s| !s.contains("body") && !s.contains("cover") && !s.contains("SELECT *"))
+    );
+    assert_eq!(
+        plans.names("books", None).unwrap(),
+        ["id", "name", "hidden", "byline", "pages"]
+    );
+    assert_eq!(plans.names("books", Some("byline")).unwrap(), ["name"]);
+    assert!(
+        books.json.starts_with(
+            r#"[{"id":"a","name":"CAFÉ","hidden":false,"byline":{"name":"A"},"pages":["#
+        )
+    );
+    let expected = json!([
+        {"id":"a","name":"CAFÉ","hidden":false,"byline":{"name":"A"},"pages":[
+          {"title":"First","weight":5,"remarks":[]},{"title":"Last","weight":null,"remarks":["OK"]}]},
+        {"id":"b","name":"Notes","hidden":false,"byline":null,"pages":[]}]);
+    let parse = |wire: &str| serde_json::from_str::<Value>(wire).unwrap();
+    assert_eq!(parse(&books.json), expected);
+    let partial = plans
+        .query(
+            &mut tx,
+            "books",
+            Query {
+                limit: Some(1),
+                only: Some(&["byline"]),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(partial.statements.len(), 1);
+    assert_eq!(parse(&partial.json), json!([{"byline":{"name":"A"}}]));
+    let page = plans
+        .query(
+            &mut tx,
+            "books",
+            Query {
+                limit: Some(1),
+                offset: 1,
+                count: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(page.total, Some(3));
+    assert_eq!(parse(&page.json), json!([expected[1]]));
+    let notes = json!([{"id":"a","description":null},{"id":"b","description":"Notes"}]);
+    let rows = tx
+        .query(
+            "SELECT to_jsonb(b) FROM books b WHERE hidden=0 ORDER BY id",
+            &[],
+        )
+        .unwrap()
+        .iter()
+        .map(|r| r.get::<_, Value>(0))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        parse(&plans.project(&mut tx, "books", &rows).unwrap()),
+        expected
+    );
+    assert_eq!(
+        parse(&plans.project(&mut tx, "notes", &rows).unwrap()),
+        notes
+    );
+    for (name, filters, want) in [
+        (
+            "books",
+            vec![("search", json!("%café%")), ("page", json!("Last"))],
+            json!([expected[0]]),
+        ),
+        ("books", vec![("by", json!("b"))], json!([])),
+        ("books", vec![("by", json!("a' OR 1=1 --"))], json!([])),
+        (
+            "contents",
+            vec![("id", json!("02"))],
+            json!([{"id":2,"book":{"title":"CAFÉ"}}]),
+        ),
+        ("notes", vec![("keys", json!([]))], json!([])),
+        (
+            "notes",
+            vec![("keys", json!(["b", "a", "a"]))],
+            notes.clone(),
+        ),
+        ("notes", vec![("attributed", json!(""))], json!([notes[0]])),
+        ("notes", vec![("written", json!(""))], json!([notes[0]])),
+    ] {
+        let result = plans
+            .query(
+                &mut tx,
+                name,
+                Query {
+                    filters: &filters,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(parse(&result.json), want, "{name} {filters:?}");
+    }
+    for (name, key, value) in [
+        ("notes", "keys", json!("a")),
+        ("notes", "keys", json!([1])),
+        ("contents", "id", json!(true)),
+        ("contents", "id", json!("1+1")),
+        ("contents", "invalid", json!("a")),
+    ] {
+        assert!(
+            plans
+                .query(
+                    &mut tx,
+                    name,
+                    Query {
+                        filters: &[(key, value)],
+                        ..Default::default()
+                    }
+                )
+                .is_err()
+        );
+    }
+    for spec in [
+        Query {
+            limit: Some(u64::MAX),
+            ..Default::default()
+        },
+        Query {
+            offset: 1,
+            ..Default::default()
+        },
+        Query {
+            only: Some(&["not_declared"]),
+            ..Default::default()
+        },
+    ] {
+        assert!(plans.query(&mut tx, "contents", spec).is_err())
+    }
+    tx.commit().unwrap();
+    // PostgreSQL rejects malformed UTF-8 before storage. Exercise SQL masking with real text and bytes.
+    assert!(
+        db.execute(
+            "UPDATE books SET title=convert_from(decode('80','hex'),'UTF8') WHERE id='a'",
+            &[]
+        )
+        .is_err()
+    );
+    db.batch_execute("UPDATE books SET title='hidden content' WHERE id='a'; UPDATE books SET cover=decode('80','hex') WHERE id='b'").unwrap();
+    let hidden = plans
+        .query(
+            &mut db,
+            "notes",
+            Query {
+                filters: &[("keys", json!(["a", "b"]))],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        parse(&hidden.json),
+        json!([{"id":"a","description":null},{"id":"b","description":null}])
+    );
+    assert_eq!(hidden.statements.len(), 1);
+    assert!(hidden.statements[0].contains("CASE WHEN"));
 }

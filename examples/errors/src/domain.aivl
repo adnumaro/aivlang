@@ -1,0 +1,4 @@
+pub type SignupError {
+  Missing
+  Error(field: String, reason: String)
+}

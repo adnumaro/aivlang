@@ -144,6 +144,8 @@ One Luna session supplied no files in about ten minutes. An additional session r
 
 ## A separate test with sigils
 
+Historical results through dev.11 use the long spellings. See [the current results](current.md) for the short forms and the active Kit.
+
 Six new Luna xhigh contexts read a short public program and changed two rules without a lesson. Both versions already used `~trace`. All six edits passed. In each group the three programs were byte-identical. One of three explicit-call predictions double-escaped the newline. All three sigil predictions matched. The median visible total rose from 226 to 229 tokens with `~print` and `~error`. See the [protocol](../../bench/sigils/README.md) and [results](../../bench/sigils/results.json).
 
 In both o200k_base and cl100k_base the expression `~print(greeting("Aiv"))` tied its explicit form at eight tokens. `~print"Hello $name!"` cost seven versus eight for `console.println(f"Hello $name!")`. `~error"missing"` cost five versus four for `Error("missing")`. `~trace(work())` cost four versus ten for a hypothetical manual site call. Actual handwritten trace sites are prohibited. The benefit there is deriving the location and keeping payloads out of trace events. Descriptive names tied single letters in the tested fragments. The evidence supports keeping explicit calls available and evaluating sigils on their behavior.

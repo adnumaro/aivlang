@@ -174,6 +174,7 @@ fn new_installs_one_bootstrap_and_leaves_existing_instructions_alone() {
     let bootstrap = success(root, &["teach", "--bootstrap"]);
     assert!(bootstrap.contains("aivk teach"));
     assert!(bootstrap.contains("aivk fill"));
+    assert!(bootstrap.contains("aivk discover MODULE.FUNCTION --from arg"));
     assert!(fs::read_dir(root).unwrap().next().is_none());
     success(root, &["new", "sample"]);
     let app = root.join("sample");

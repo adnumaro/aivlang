@@ -5,6 +5,9 @@ edition = "2024"
 publish = false
 description = "Experimental BEAM compiler with enforced module boundaries and checked effects"
 
+[lib]
+path = "src/infra/native/mod.rs"
+
 [[bin]]
 name = "aivk"
 path = "src/main.rs"
@@ -22,6 +25,7 @@ toml = "1.1"
 camino = "1"
 imbl = "7"
 clap = { version = "4", features = ["derive"] }
+postgres = { version = "0.19", features = ["with-serde_json-1"] }
 
 [profile.dev]
 debug = 0
@@ -30,7 +34,7 @@ debug = 0
 strip = true
 
 [workspace.package]
-version = "0.2.0-dev.11"
+version = "0.2.0-dev.12"
 
 [workspace]
 default-members = ["."]
@@ -79,3 +83,6 @@ tracing = "0"
 unicode-segmentation = "1.13.2"
 vec1 = "1"
 xxhash-rust = { version = "0", features = ["xxh3"] }
+
+[dev-dependencies]
+tiktoken-rs = "0.12.1"

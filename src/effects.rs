@@ -4,8 +4,8 @@
 use crate::{Diagnostic, Policy, once, resources};
 use aiv_core::{
     ast::{
-        AssignmentKind, Constant, TypedAssert, TypedAssignment, TypedConstant, TypedExpr,
-        TypedModule,
+        AssignmentKind, Constant, Statement, TypedAssert, TypedAssignment, TypedClauseGuard,
+        TypedConstant, TypedExpr, TypedModule, TypedStatement,
         visit::{self, Visit},
     },
     type_::{ModuleValueConstructor, ValueConstructorVariant},
@@ -35,7 +35,8 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         };
     }
     let effect = match name {
-        "aiv/flow.run" => return Some(Primitive::Pure),
+        "aiv/flow.run" | "aiv/text.length" | "aiv/text.trim" | "aiv/text.matches"
+        | "aiv/list.length" => return Some(Primitive::Pure),
         "aiv/dict.new" | "aiv/dict.get" | "aiv/dict.insert" | "aiv/dict.delete"
         | "aiv/dict.size" => return Some(Primitive::Pure),
         "aiv/console.println" => Some("Print"),
@@ -84,9 +85,47 @@ struct Body {
     callbacks: Vec<(String, u32)>,
     unsupported: Option<(u32, String)>,
     invalid_json: Option<u32>,
+    // Each binding site identifies its statement, even through shadowing.
+    // All names in a pattern such as `let r as alias = ...` share one obligation.
+    result_bindings: BTreeMap<u32, u32>,
+    unconsumed: BTreeSet<u32>,
+    discarded: Option<u32>,
 }
 
 impl Body {
+    fn results(&mut self, statements: &[TypedStatement]) {
+        // The last expression is returned, even inside a nested block.
+        let Some((_, prefix)) = statements.split_last() else {
+            return;
+        };
+        for s in prefix {
+            if !s.type_().is_result() {
+                continue;
+            }
+            let at = s.location().start;
+            match s {
+                Statement::Expression(_) => {
+                    self.discarded.get_or_insert(at);
+                }
+                Statement::Assignment(binding) if binding.pattern.always_matches() => {
+                    // Irrefutable Result patterns only bind or discard the value.
+                    // Matching a specific constructor already inspects the Result.
+                    self.unconsumed.insert(at);
+                    for variable in binding.pattern.bound_variables() {
+                        self.result_bindings.insert(variable.location.start, at);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn use_binding(&mut self, site: u32) {
+        if let Some(statement) = self.result_bindings.get(&site) {
+            self.unconsumed.remove(statement);
+        }
+    }
+
     fn reject(&mut self, offset: u32, message: impl Into<String>) {
         self.unsupported
             .get_or_insert_with(|| (offset, message.into()));
@@ -94,9 +133,24 @@ impl Body {
 }
 
 impl<'ast> Visit<'ast> for Body {
+    fn visit_typed_clause_guard(&mut self, guard: &'ast TypedClauseGuard) {
+        if let TypedClauseGuard::Var {
+            definition_location,
+            ..
+        } = guard
+        {
+            self.use_binding(definition_location.start);
+        }
+        visit::visit_typed_clause_guard(self, guard);
+    }
+
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
         let at = expr.location().start;
         match expr {
+            TypedExpr::Block { statements, .. } => self.results(statements),
+            TypedExpr::Var { constructor, .. } if constructor.variant.is_local_variable() => {
+                self.use_binding(constructor.variant.definition_location().start);
+            }
             TypedExpr::Call { fun, arguments, .. } => {
                 if let Some(name) = function_name(fun) {
                     // Resolve aliases and piped arguments before checking provenance.
@@ -112,7 +166,7 @@ impl<'ast> Visit<'ast> for Body {
                         {
                             self.reject(
                                 at,
-                                "Use ~trace(expression) instead of calling observe.tap directly.",
+                                "Use ~t(expression) instead of calling observe.tap directly.",
                             );
                         }
                     }
@@ -339,6 +393,7 @@ pub fn analyze(
                 ));
             }
             let mut body = Body::default();
+            body.results(&fun.body);
             body.visit_typed_function(fun);
             if let Some((at, why)) = body.unsupported {
                 return Err(Diagnostic::at("E203", module, at, why));
@@ -405,6 +460,26 @@ pub fn analyze(
                     format!("Flow step {callee} must be pure. Its effects are {effects:?}."),
                 ));
             }
+        }
+    }
+    // Preserve the more specific authorization and effect errors on an
+    // illegal call even when its result would also be dropped.
+    for (key, function) in &functions {
+        let body = &function.body;
+        if let Some(at) = body
+            .discarded
+            .into_iter()
+            .chain(body.unconsumed.iter().copied())
+            .min()
+        {
+            return Err(Diagnostic::at(
+                "T004",
+                function.module,
+                at,
+                format!(
+                    "{key} discards a Result. Return it, match Ok and Error, or pass it to a handler."
+                ),
+            ));
         }
     }
     Ok((summary, reachable))

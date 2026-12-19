@@ -1,5 +1,7 @@
 # Sigils without lessons
 
+Use `cargo test --locked --test sigils -- --nocapture` for the three new short-form sessions. [Current results](../../docs/research/current.md) include all visible text. The six long-form sessions and the instructions below are historical.
+
 Run `uv run bench/sigils/replay.py --check` after `just build`. This rebuilds saved source and checks observations. It makes no model calls. The program and test inputs are public.
 
 Six separate GPT-5.6 Luna xhigh contexts each read [task.txt](task.txt) followed immediately by [explicit.aivl](explicit.aivl) or [compact.aivl](compact.aivl). The author had one attempt and received no language lesson. We requested a JSON prediction for stdout and a revised module. Each author was instructed to read only its brief, write two files, and avoid testing, delegation and browsing. The team shared the host. There was no OS sandbox or independent evaluator. Three sessions used each spelling. All kept `~trace`, so this contrast examines only printing and error construction together.

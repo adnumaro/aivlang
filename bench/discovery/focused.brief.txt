@@ -1,0 +1,31 @@
+Aiv parcel sorter. Write the CURRENT route result for Crate(8,8,1,5,True) and Limits(5,8,16,2) in predictions as one JSON string.
+
+In answer replace only route with one complete equation. Keep its first line exactly. No new functions, imports, comments or fences. The project may provide pure functions. You can use them or implement the rules directly. Return the first applicable label.
+
+1. "invalid" if any dimension, mass or limit is zero or negative.
+2. "freight" if mass exceeds max_mass.
+3. "bulky" if any side exceeds max_side or girth exceeds max_girth. Girth is twice the sum of the two shorter sides after sorting the three lengths. Count equal sides separately.
+4. "manual" if fragile.
+5. "flat" if the shortest side is at most flat_edge.
+6. "standard" otherwise.
+
+Public types
+
+pub type Crate { Crate(length: Int, width: Int, height: Int, mass: Int, fragile: Bool) }
+pub type Limits { Limits(max_mass: Int, max_side: Int, max_girth: Int, flat_edge: Int) }
+pub type Pallet { Pallet(length: Int, width: Int, height: Int, mass: Int, fragile: Bool) }
+
+Available calls
+
+measure.girth(domain.Crate)->Int
+measure.longest(domain.Crate)->Int
+measure.shortest(domain.Crate)->Int
+measure.span(domain.Crate)->Int
+measure.volume(domain.Crate)->Int
+
+Existing equation
+
+route crate limits =
+  crate.mass > limits.max_mass -> "freight"
+  crate.fragile -> "manual"
+  _ -> "standard"

@@ -1,0 +1,44 @@
+pub fn route(crate: domain.Crate, limits: domain.Limits) -> String {
+  let invalid =
+    crate.length <= 0
+    || crate.width <= 0
+    || crate.height <= 0
+    || crate.mass <= 0
+    || limits.max_mass <= 0
+    || limits.max_side <= 0
+    || limits.max_girth <= 0
+    || limits.flat_edge <= 0
+  let shortest =
+    if crate.length <= crate.width && crate.length <= crate.height {
+      crate.length
+    } else if crate.width <= crate.height {
+      crate.width
+    } else {
+      crate.height
+    }
+  let longest =
+    if crate.length >= crate.width && crate.length >= crate.height {
+      crate.length
+    } else if crate.width >= crate.height {
+      crate.width
+    } else {
+      crate.height
+    }
+  let middle = crate.length + crate.width + crate.height - shortest - longest
+  let girth = 2 * (shortest + middle)
+  case invalid,
+    crate.mass > limits.max_mass,
+    crate.length > limits.max_side
+      || crate.width > limits.max_side
+      || crate.height > limits.max_side
+      || girth > limits.max_girth,
+    crate.fragile,
+    shortest <= limits.flat_edge {
+    True, _, _, _, _ -> "invalid"
+    _, True, _, _, _ -> "freight"
+    _, _, True, _, _ -> "bulky"
+    _, _, _, True, _ -> "manual"
+    _, _, _, _, True -> "flat"
+    _, _, _, _, _ -> "standard"
+  }
+}

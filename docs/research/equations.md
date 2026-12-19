@@ -1,6 +1,6 @@
 # Aiv for an unfamiliar model
 
-**Aiv 0.2.0-dev.11** keeps edition 3 as the default. See [selected lessons](topics.md) for executable examples and the model settings tested with each recipe. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
+**Aiv 0.2.0-dev.12** keeps edition 3 as the default. See [selected lessons](topics.md) for executable examples and the model settings tested with each recipe. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
 
 ## Inputs and implicit returns
 
@@ -34,10 +34,10 @@ The last expression determines the return type. Calling a function returning `Ni
 ## Print, trace and recoverable errors
 
 ```aiv
-main!Print,Trace = ~print(render(~trace(validate(0))))
+main!Print,Trace = ~p(render(~t(validate(0))))
 
 validate count =
-  count < 1 -> ~error"empty"
+  count < 1 -> ~e"empty"
   _ -> Ok(count)
 
 render result = case result {
@@ -46,13 +46,13 @@ render result = case result {
 }
 ```
 
-Run `AIV_TRACE=1 ./bin/aivk run examples/sigils`. The [example](../../examples/sigils/src/main.aivl) prints `rejected` and emits `{"event":"aiv_trace","site":"main.main@33","shape":"error"}` on stderr. Without the setting stderr is empty. The [policy](../../examples/sigils/aiv.toml) still needs both grants and imports.
+Run `AIV_TRACE=1 ./bin/aivk run examples/sigils`. The [example](../../examples/sigils/src/main.aivl) prints `rejected` and emits `{"event":"aiv_trace","site":"main.main@29","shape":"error"}` on stderr. Without the setting stderr is empty. The [policy](../../examples/sigils/aiv.toml) still needs both grants and imports.
 
 | Form | Result and checks |
 |---|---|
-| `~print(s)` or `~print"Hello $name!"` | Requires String, `aiv/console` and Print. Returns Nil. Interpolation follows the same rules as f-strings. |
-| `~error"missing_id"` or `~error(reason)` | Pure construction of `Error(reason)`. The literal code begins with a lowercase ASCII letter, then lowercase letters, digits or underscores. The expression accepts a typed payload. A local constructor named Error conflicts with this sigil. No logging or abort is implied. |
-| `~trace(value)` | Requires `aiv/observe` and Trace. Evaluates once and returns the same typed value. With tracing enabled it emits only the site and result shape alongside the event name. |
+| `~p(s)` or `~p"Hello $name!"` | Requires String, `aiv/console` and Print. Returns Nil. Interpolation follows the same rules as f-strings. |
+| `~e"missing_id"` or `~e(reason)` | Pure construction of `Error(reason)`. The literal code begins with a lowercase ASCII letter, then lowercase letters, digits or underscores. The expression accepts a typed payload. A local constructor named Error conflicts with this sigil. No logging or abort is implied. |
+| `~t(value)` | Requires `aiv/observe` and Trace. Evaluates once and returns the same typed value. With tracing enabled it emits only the site and result shape alongside the event name. |
 
 The [lexer](../../core/compiler/src/parse/lexer.rs) recognizes `~` only for equations and candidate edits. [Expansion](../../src/sigils.rs) preserves spans. Malformed prefixes or invalid error codes produce P005. Unauthorized imports fail A002 and effect checks still apply. The trace site is the enclosing qualified operation followed by a zero-based UTF-8 byte offset. It can change between revisions. Handwritten sites are rejected. The [runtime](../../runtime/aiv_rt.erl) distinguishes two-element BEAM tuples tagged ok or error from other values. A matching tuple shape cannot prove a domain outcome. An aborted expression has no result to observe. Stderr is best effort, and event presence can reveal which branch ran. Keep identifiers free of secrets. Pure workers and transaction decisions cannot acquire Trace. The `single` profile permits only Print.
 

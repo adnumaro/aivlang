@@ -1,5 +1,6 @@
-//! Exercise the generated refresh boundary with two independent databases.
-use std::{fs, path::Path, process::Command};
+//! Exercise the generated refresh boundary with two isolated PostgreSQL schemas.
+mod infra_support;
+use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 
 const STORE: &str = r#"
@@ -94,93 +95,135 @@ fn refresh_preserves_keys_and_isolates_retained_tables() {
         .output()
         .unwrap();
     assert!(build.status.success(), "{build:?}");
-    let out = Command::new("python3")
-        .current_dir(dir.path())
-        .env("PYTHONPATH", Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime"))
-        .args(["-B", "-c", r#"
-from contextlib import closing
-from pathlib import Path
-import sqlite3
-from build.aiv_infra import refresh
-
-ddl = Path("build/aiv_infra/schema.sql").read_text()
-db = sqlite3.connect(":memory:")
-db.executescript(ddl)
-db.executescript("""
-    INSERT INTO assets VALUES(2,'keep','old',NULL),(4,'retire','old',NULL);
-    INSERT INTO links VALUES('old',2,4);
-    INSERT INTO notes VALUES('a','saved');
-    CREATE TABLE history(item TEXT);
-    INSERT INTO history VALUES('retained');
-    CREATE TABLE asset_sequence(slot INTEGER PRIMARY KEY CHECK(slot=1),high INTEGER NOT NULL);
-    INSERT INTO asset_sequence VALUES(1,8);
-""")
-with closing(sqlite3.connect("in.db")) as source:
-    source.executescript(ddl)
-    source.executescript("""
-        INSERT INTO assets VALUES(100,'keep','edited',NULL),(2,'new','incoming',NULL);
+    use serde_json::{Value, json};
+    let target = infra_support::Database::fresh();
+    let source = infra_support::Database::fresh();
+    let mut db = target.connect();
+    let mut incoming = source.connect();
+    let plans = aivlang::Plans::load(dir.path()).unwrap();
+    plans.initialize(&mut db, &target.name).unwrap();
+    plans.initialize(&mut incoming, &source.name).unwrap();
+    db.batch_execute(
+        "INSERT INTO assets VALUES(2,'keep','old',NULL),(4,'retire','old',NULL);
+        INSERT INTO links VALUES('old',2,4);
+        INSERT INTO notes VALUES('a','saved');
+        CREATE TABLE history(item TEXT);
+        INSERT INTO history VALUES('retained');
+        CREATE TABLE asset_sequence(slot BIGINT PRIMARY KEY CHECK(slot=1),high BIGINT NOT NULL);
+        INSERT INTO asset_sequence VALUES(1,8)",
+    )
+    .unwrap();
+    incoming
+        .batch_execute(
+            "INSERT INTO assets VALUES(100,'keep','edited',NULL),(2,'new','incoming',NULL);
         INSERT INTO links VALUES('pair',100,2),('single',2,NULL);
-        INSERT INTO notes VALUES('a','incoming');
-    """)
-
-def rows(name):
-    return db.execute('SELECT * FROM '+name+' ORDER BY 1').fetchall()
-
-def reject(path, reason):
-    before = tuple(map(rows, ('assets','links','notes','history','asset_sequence')))
-    try:
-        with refresh.replace(db, path):
-            raise AssertionError("Unexpected refresh")
-    except ValueError as exc:
-        assert reason in str(exc), exc
-    assert tuple(map(rows, ('assets','links','notes','history','asset_sequence'))) == before
-
-reject("in.db","transaction")
-db.execute("BEGIN")
-with refresh.replace(db, "in.db") as incoming:
-    assert incoming.execute("SELECT * FROM notes").fetchone()["body"] == "incoming"
-    try:
-        incoming.execute("DELETE FROM notes")
-    except sqlite3.OperationalError:
-        pass
-    else:
-        raise AssertionError("Writable source")
-assert rows("assets") == [(2,'keep','edited',None),(9,'new','incoming',None)]
-assert rows("links") == [('pair',2,9),('single',9,None)]
-assert rows("notes") == [('a','saved')] and rows("history") == [('retained',)]
-assert rows("asset_sequence") == [(1,9)]
-db.commit()
-
-with closing(sqlite3.connect("in.db")) as source:
-    source.executescript("DELETE FROM links; DELETE FROM assets; INSERT INTO assets VALUES(9,'next','latest',NULL);")
-db.execute("BEGIN")
-try:
-    with refresh.replace(db, "in.db"):
-        assert rows("assets")[0][0] == 10
-        db.execute("DELETE FROM notes")
-        raise RuntimeError("Host rejected")
-except RuntimeError as err:
-    assert str(err) == "Host rejected"
-assert db.in_transaction and rows("notes") == [('a','saved')]
-assert rows("asset_sequence") == [(1,9)] and len(rows("links")) == 2
-
-db.execute("UPDATE asset_sequence SET high=9223372036854775807")
-reject("in.db", "Exhausted")
-db.execute("UPDATE asset_sequence SET high=9")
-with closing(sqlite3.connect("in.db")) as source:
-    source.executescript("INSERT INTO links VALUES('orphan',42,NULL);")
-reject("in.db", "Unknown incoming identity")
-with closing(sqlite3.connect("wrong.db")) as source:
-    source.executescript(ddl.replace('"token" TEXT NOT NULL,\n    "title"', '"title" TEXT NOT NULL,\n    "token"'))
-reject("wrong.db","schema")
-db.execute("CREATE TRIGGER side_effect AFTER DELETE ON assets BEGIN DELETE FROM history; END")
-reject("in.db","trigger")
-db.execute("DROP TRIGGER side_effect")
-db.execute("CREATE TABLE other(asset INTEGER REFERENCES assets(id) ON DELETE CASCADE)")
-db.execute("INSERT INTO other VALUES(2)")
-reject("in.db","depends")
-assert rows("other") == [(2,)]
-db.rollback()
-"#]).output().unwrap();
-    assert!(out.status.success(), "{out:?}");
+        INSERT INTO notes VALUES('a','incoming')",
+        )
+        .unwrap();
+    let rows = |tx: &mut postgres::Transaction<'_>, name: &str| {
+        tx.query(
+            &format!("SELECT to_jsonb(t) FROM (SELECT * FROM {name} ORDER BY 1) t"),
+            &[],
+        )
+        .unwrap()
+        .into_iter()
+        .map(|r| r.get::<_, Value>(0))
+        .collect::<Vec<_>>()
+    };
+    let reject = |tx: &mut postgres::Transaction<'_>, src: &mut postgres::Client, reason: &str| {
+        let snapshot = |tx: &mut postgres::Transaction<'_>| {
+            ["assets", "links", "notes", "history", "asset_sequence"].map(|name| rows(tx, name))
+        };
+        let before = snapshot(tx);
+        let err = plans
+            .replace(tx, src, |_, _| -> aivlang::Result<()> {
+                panic!("Unexpected refresh")
+            })
+            .unwrap_err();
+        assert!(err.to_string().contains(reason), "{err:?}");
+        assert_eq!(snapshot(tx), before);
+    };
+    let mut tx = db.transaction().unwrap();
+    plans
+        .replace(&mut tx, &mut incoming, |_, src| {
+            assert_eq!(
+                src.query_one("SELECT body FROM notes", &[])?
+                    .get::<_, String>(0),
+                "incoming"
+            );
+            let mut attempt = src.transaction()?;
+            assert_eq!(
+                attempt
+                    .execute("DELETE FROM notes", &[])
+                    .unwrap_err()
+                    .code()
+                    .unwrap()
+                    .code(),
+                "25006"
+            );
+            attempt.rollback()?;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(rows(&mut tx,"assets"),json!([{"id":2,"token":"keep","title":"edited","alternate":null},{"id":9,"token":"new","title":"incoming","alternate":null}]).as_array().unwrap().clone());
+    assert_eq!(
+        rows(&mut tx, "links"),
+        [
+            json!({"id":"pair","start":2,"finish":9}),
+            json!({"id":"single","start":9,"finish":null})
+        ]
+    );
+    assert_eq!(rows(&mut tx, "notes"), [json!({"id":"a","body":"saved"})]);
+    assert_eq!(rows(&mut tx, "history"), [json!({"item":"retained"})]);
+    assert_eq!(
+        rows(&mut tx, "asset_sequence"),
+        [json!({"slot":1,"high":9})]
+    );
+    tx.commit().unwrap();
+    incoming.batch_execute("DELETE FROM links; DELETE FROM assets; INSERT INTO assets VALUES(9,'next','latest',NULL)").unwrap();
+    let mut tx = db.transaction().unwrap();
+    let err = plans
+        .replace(&mut tx, &mut incoming, |tx, _| -> aivlang::Result<()> {
+            assert_eq!(rows(tx, "assets")[0]["id"], 10);
+            tx.execute("DELETE FROM notes", &[])?;
+            Err("Host rejected".into())
+        })
+        .unwrap_err();
+    assert_eq!(err.to_string(), "Host rejected");
+    assert_eq!(rows(&mut tx, "notes"), [json!({"id":"a","body":"saved"})]);
+    assert_eq!(
+        rows(&mut tx, "asset_sequence"),
+        [json!({"slot":1,"high":9})]
+    );
+    assert_eq!(rows(&mut tx, "links").len(), 2);
+    tx.execute("UPDATE asset_sequence SET high=9223372036854775807", &[])
+        .unwrap();
+    reject(&mut tx, &mut incoming, "Exhausted");
+    tx.execute("UPDATE asset_sequence SET high=9", &[]).unwrap();
+    // PostgreSQL enforces references at the source, before refresh can read an orphan.
+    assert_eq!(
+        incoming
+            .execute("INSERT INTO links VALUES('orphan',42,NULL)", &[])
+            .unwrap_err()
+            .code()
+            .unwrap()
+            .code(),
+        "23503"
+    );
+    tx.batch_execute("CREATE FUNCTION side_effect() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN DELETE FROM history; RETURN OLD; END $$;
+        CREATE TRIGGER side_effect AFTER DELETE ON assets FOR EACH ROW EXECUTE FUNCTION side_effect()").unwrap();
+    reject(&mut tx, &mut incoming, "trigger");
+    tx.batch_execute(
+        "DROP TRIGGER side_effect ON assets;
+        CREATE TABLE other(asset BIGINT REFERENCES assets(id) ON DELETE CASCADE);
+        INSERT INTO other VALUES(2)",
+    )
+    .unwrap();
+    reject(&mut tx, &mut incoming, "depends");
+    assert_eq!(rows(&mut tx, "other"), [json!({"asset":2})]);
+    incoming
+        .batch_execute("ALTER TABLE assets RENAME COLUMN title TO changed")
+        .unwrap();
+    reject(&mut tx, &mut incoming, "schema");
+    tx.rollback().unwrap();
 }

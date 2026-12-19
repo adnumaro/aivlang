@@ -23,6 +23,7 @@ pub enum Entry {
 pub struct Checked {
     pub entry: String,
     pub mode: Entry,
+    pub vote_shape: Option<String>,
     pub modules: BTreeMap<String, TypedModule>,
     pub effects: Effects,
     pub reachable: Effects,
@@ -376,8 +377,19 @@ pub fn check_modules(
     let pure = effects
         .get(&format!("{entry}.main"))
         .is_some_and(BTreeSet::is_empty);
+    let mut vote_shape = None;
     let mode = match main {
         Some(f) if f.arguments.is_empty() => Entry::Console,
+        Some(f)
+            if pure
+                && f.arguments.len() == 3
+                && f.return_type
+                    .named_type_name()
+                    .is_some_and(|(m, n)| m == "aiv/tx" && n == "Decision") =>
+        {
+            vote_shape = Some(crate::typed_vote::schema(f, &modules)?);
+            Entry::Transaction
+        }
         Some(f)
             if pure
                 && f.arguments.len() == 1
@@ -401,13 +413,14 @@ pub fn check_modules(
                 "A009",
                 &entry,
                 0,
-                "Export main(), pure main(json.Value) -> json.Value, or pure main(json.Value, json.Value) -> tx.Decision.",
+                "Export main(), pure main(json.Value) -> json.Value, pure main(json.Value, json.Value) -> tx.Decision or pure main(String, T, Result(T, Nil)) -> tx.Decision.",
             ));
         }
     };
     Ok(Checked {
         entry,
         mode,
+        vote_shape,
         modules,
         effects,
         reachable,

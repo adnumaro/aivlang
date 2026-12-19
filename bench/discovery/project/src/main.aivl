@@ -1,0 +1,9 @@
+main r =
+  let crate = domain.Crate(r@x(0), r@y(0), r@z(0), r@mass(0), r@fragile(False))
+  let limits = domain.Limits(r@load(0), r@side(0), r@wrap(0), r@flat(0))
+  #{result:route(crate, limits)}
+
+route crate limits =
+  crate.mass > limits.max_mass -> "freight"
+  crate.fragile -> "manual"
+  _ -> "standard"

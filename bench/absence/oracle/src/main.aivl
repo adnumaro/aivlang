@@ -1,0 +1,32 @@
+main r =
+  let n = r@n(0)
+  let x = value(n % 5)
+  let y = value(n / 5 % 5)
+  let dt = n / 25 % 7 - 2
+  let trusted = n / 175 % 2 == 0
+  let accepted = n / 350 % 2 == 0
+  let band = n / 700 % 4 - 1
+  let age = n / 2800 % 4 - 1
+  #{
+    input: #{x:x, y:y, t:dt-1, b:-1, xt:trusted, yt:accepted, band:band, age:age},
+    result: expected(x, y, dt, trusted, accepted, band, age),
+  }
+
+value digit = case digit
+  0 -> -4
+  1 -> -1
+  2 -> 0
+  3 -> 1
+  _ -> 4
+
+expected x y dt trusted accepted band age =
+  band < 0 || age < 0 -> "invalid"
+  !accepted -> "calibrate"
+  !trusted -> "discard"
+  dt < 0 -> "late"
+  dt == 0 && x != y -> "conflict"
+  dt == 0 -> "duplicate"
+  dt > age -> "stale"
+  x > y + band -> "rise"
+  x < y - band -> "fall"
+  _ -> "steady"

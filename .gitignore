@@ -7,3 +7,5 @@ __pycache__/
 /.tools/
 /docs/research/Aiv.html
 /docs/investigacion/Aiv.html
+/runtime/postgres/_build/
+/runtime/postgres/deps/

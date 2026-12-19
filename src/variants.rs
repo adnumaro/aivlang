@@ -101,7 +101,7 @@ pub(crate) fn lower(
             return Err(error(
                 module,
                 *at,
-                "A local Error constructor conflicts with ~error.",
+                "A local Error constructor conflicts with ~e.",
             ));
         }
         if matches!(name.as_str(), "True" | "False") {

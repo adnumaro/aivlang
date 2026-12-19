@@ -1,0 +1,236 @@
+{
+  "frames": 32768,
+  "results": [
+    {
+      "arm": "bare",
+      "input": 312,
+      "output": 234,
+      "prediction": false,
+      "solution": {
+        "code": "P003",
+        "status": "check"
+      },
+      "trial": 1
+    },
+    {
+      "arm": "bare",
+      "input": 312,
+      "output": 180,
+      "prediction": false,
+      "solution": {
+        "code": "T001",
+        "status": "check"
+      },
+      "trial": 2
+    },
+    {
+      "arm": "bare",
+      "input": 312,
+      "output": 233,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 3
+    },
+    {
+      "arm": "focused",
+      "input": 367,
+      "output": 147,
+      "prediction": false,
+      "solution": {
+        "code": "P003",
+        "status": "check"
+      },
+      "trial": 1
+    },
+    {
+      "arm": "focused",
+      "input": 367,
+      "output": 131,
+      "prediction": true,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 2
+    },
+    {
+      "arm": "focused",
+      "input": 367,
+      "output": 132,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 3
+    },
+    {
+      "arm": "reference",
+      "input": 627,
+      "output": 132,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 1
+    },
+    {
+      "arm": "reference",
+      "input": 627,
+      "output": 165,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 2
+    },
+    {
+      "arm": "reference",
+      "input": 627,
+      "output": 132,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 3
+    },
+    {
+      "arm": "gleam",
+      "input": 339,
+      "output": 347,
+      "prediction": false,
+      "solution": {
+        "code": "P001",
+        "status": "check"
+      },
+      "trial": 1
+    },
+    {
+      "arm": "gleam",
+      "input": 339,
+      "output": 299,
+      "prediction": false,
+      "solution": {
+        "code": "P001",
+        "status": "check"
+      },
+      "trial": 2
+    },
+    {
+      "arm": "gleam",
+      "input": 339,
+      "output": 251,
+      "prediction": false,
+      "solution": {
+        "code": "P001",
+        "status": "check"
+      },
+      "trial": 3
+    },
+    {
+      "arm": "go",
+      "input": 293,
+      "output": 239,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 1
+    },
+    {
+      "arm": "go",
+      "input": 293,
+      "output": 226,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 2
+    },
+    {
+      "arm": "go",
+      "input": 293,
+      "output": 238,
+      "prediction": true,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 3
+    },
+    {
+      "arm": "mgleam",
+      "input": 393,
+      "output": 196,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 1
+    },
+    {
+      "arm": "mgleam",
+      "input": 393,
+      "output": 213,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 2
+    },
+    {
+      "arm": "mgleam",
+      "input": 393,
+      "output": 213,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 3
+    },
+    {
+      "arm": "mgo",
+      "input": 332,
+      "output": 161,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 1
+    },
+    {
+      "arm": "mgo",
+      "input": 332,
+      "output": 151,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 2
+    },
+    {
+      "arm": "mgo",
+      "input": 332,
+      "output": 154,
+      "prediction": false,
+      "solution": {
+        "status": "pass",
+        "wrong": 0
+      },
+      "trial": 3
+    }
+  ]
+}

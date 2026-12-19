@@ -1,0 +1,5 @@
+measure.girth(domain.Crate)->Int
+measure.longest(domain.Crate)->Int
+measure.shortest(domain.Crate)->Int
+measure.span(domain.Crate)->Int
+measure.volume(domain.Crate)->Int

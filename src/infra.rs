@@ -26,7 +26,8 @@ pub(super) struct Storage {
 }
 
 pub(super) fn identifier(name: &str) -> bool {
-    name.starts_with(|c: char| c.is_ascii_lowercase())
+    name.len() <= 63
+        && name.starts_with(|c: char| c.is_ascii_lowercase())
         && name
             .bytes()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
@@ -76,6 +77,7 @@ pub fn inputs(root: &Path) -> Result<Inputs, Diagnostic> {
 
 #[derive(Default)]
 pub struct Bundle {
+    standalone: bool,
     pub files: BTreeMap<String, String>,
     pub contracts: BTreeMap<String, String>,
     pub tables: BTreeMap<String, BTreeMap<String, String>>,
@@ -101,6 +103,10 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
     let mut storage = if let Some(text) = inputs.get("storage.toml") {
         let model = storage::compile(text).map_err(|e| fail("I001", "storage", e))?;
         bundle.files.insert("schema.sql".into(), model.ddl.clone());
+        bundle.files.insert(
+            "storage.json".into(),
+            format!("{}\n", serde_json::to_string_pretty(&model.order).unwrap()),
+        );
         model
     } else {
         Storage::default()
@@ -108,7 +114,7 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
     if let Some(text) = inputs.get("documents.toml") {
         let source =
             documents::compile(text, &mut storage).map_err(|e| fail("I005", "documents", e))?;
-        bundle.files.insert("documents.py".into(), source);
+        bundle.files.insert("documents.json".into(), source);
     }
     for (name, code, emit) in [
         (
@@ -128,7 +134,7 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
                 ));
             }
             let source = emit(text, &storage).map_err(|e| fail(code, name, e))?;
-            bundle.files.insert(format!("{name}.py"), source);
+            bundle.files.insert(format!("{name}.json"), source);
         }
     }
     if let Some(text) = inputs.get("http.toml") {
@@ -141,24 +147,12 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
         }
         let (source, standalone) = http::compile(text, &app.entry, inputs.get("reads.toml"))
             .map_err(|e| fail("I004", "http", e))?;
-        if standalone {
-            for (file, body) in [
-                ("__main__.py", include_str!("../runtime/aiv_server.py")),
-                ("aiv_http.py", include_str!("../runtime/aiv_http.py")),
-                ("aiv_service.py", include_str!("../runtime/aiv_service.py")),
-                ("aiv_reads.py", include_str!("../runtime/aiv_reads.py")),
-            ] {
-                bundle.files.insert(file.into(), body.into());
-            }
-        }
-        bundle.files.insert("routes.py".into(), source);
+        bundle.standalone = standalone;
+        bundle.files.insert("routes.json".into(), source);
     }
     bundle.tables = storage.columns;
     bundle.contracts = inputs.iter().map(|(k, v)| (k.clone(), hash(v))).collect();
-    bundle.files.insert(
-        "__init__.py".into(),
-        include_str!("../runtime/infra_init.py").into(),
-    );
+
     let outputs = bundle
         .files
         .iter()
@@ -178,36 +172,19 @@ impl Bundle {
         &self,
         root: &Path,
         app: &Checked,
-        state: &Path,
         port: u16,
         workers: u8,
     ) -> Result<(), Diagnostic> {
-        if !self.files.contains_key("__main__.py") {
+        if !self.standalone {
             return Err(Diagnostic::project(
                 "I004",
                 "serve requires [public] reads in infra/http.toml.",
             ));
         }
-        self.build(root, app)?;
-        let mut host = std::process::Command::new("python3");
-        host.args(["-I", "-B"])
-            .arg(root.join("build/aiv_infra/__main__.py"))
-            .arg(state)
-            .arg(port.to_string())
-            .arg(workers.to_string());
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            Err(host.exec().into())
-        }
-        #[cfg(not(unix))]
-        {
-            if host.status()?.success() {
-                Ok(())
-            } else {
-                Err(Diagnostic::project("B003", "Host stopped."))
-            }
-        }
+        let worker = self.build(root, app)?;
+        aivlang::Plans::load(root)
+            .and_then(|plans| plans.serve(&worker, port, workers))
+            .map_err(|error| Diagnostic::project("B003", error.to_string()))
     }
 
     pub fn report(&self) -> serde_json::Value {
@@ -308,18 +285,7 @@ fn check_owned(dest: &Path) -> Result<(), Diagnostic> {
     for item in fs::read_dir(dest)? {
         let item = item?;
         let name = item.file_name().into_string().map_err(|_| unmanaged())?;
-        if name == "__pycache__" && item.file_type()?.is_dir() {
-            for cached in fs::read_dir(item.path())? {
-                let cached = cached?;
-                if !cached.file_type()?.is_file()
-                    || !cached.file_name().to_string_lossy().ends_with(".pyc")
-                {
-                    return Err(unmanaged());
-                }
-            }
-        } else if !item.file_type()?.is_file()
-            || (name != "manifest.json" && !files.contains_key(&name))
-        {
+        if !item.file_type()?.is_file() || (name != "manifest.json" && !files.contains_key(&name)) {
             return Err(unmanaged());
         }
     }

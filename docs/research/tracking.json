@@ -1,23 +1,21 @@
 {
-  "version": "0.2.0-dev.11",
+  "version": "0.2.0-dev.12",
   "review_date": "2026-12-19",
   "goal": "Test whether checked contracts help AI deliver correct software from product requirements.",
-  "delivered": "Edition 3 derives ordered nominal types from approved contracts, accepts aligned case arms and exposes checked signatures on demand. Existing JSON, effects, scoped edits and lessons still apply.",
-  "in_progress": "Twelve new Luna xhigh edits without lessons. All six list edits passed. Three of six record edits called an absent helper. Changing only the header preserved every outcome.",
-  "next": "Measure whether a minimal list of available calls prevents invented dependencies on an unseen task. Freeze the API, oracle and budget. Charge for setup, lookups, failed attempts, repairs and provider usage.",
+  "delivered": "Type-directed discovery, one-letter sigils, strict typed transactions, a Postgrex service, PostgreSQL plan adapters and post-commit telemetry.",
+  "in_progress": "Luna xhigh showed a mixed gain from call selection. A negative query failed to prevent invented calls. Service evidence covers one aggregate and trusted loopback clients.",
+  "next": "Test mandatory call selection with a compact one-line constraint on a new protected task. Measure full cost and incorrect prior-behavior predictions. Add authenticated identity before exposing a service.",
   "exit_test": "Adopt a new construct only for repeatable gains in correct deliveries within budget or a required guarantee. Charge for classification, policy, repairs, tools, billing and maintenance.",
   "limits": [
-    "Two small tasks with repeated answers. Authors shared a host and were told to read only their own briefs. The helper control followed the failures. No billing or training data.",
-    "A pure vote cannot redirect an intent. It can still approve the wrong intent. The issuer, adapter and caller authorization are trusted.",
-    "Process interruption tests cover one SQLite database. The in-memory store stays volatile. Device loss, failover and external effects are outside the guarantee."
+    "No model invoices or external evaluator. Prompt text and code use o200k_base estimates. Author contexts shared the machine.",
+    "Durable commitments cover single records on one PostgreSQL server. No schema migration, authenticated reads, distributed failover or external side effects.",
+    "Historical host and parity trials through dev.11 are retired."
   ],
   "open_question": "Can type-directed context prevent more errors than it costs across complete product changes?",
   "reading_order": [
-    "equations",
-    "topics",
-    "status",
-    "roadmap",
-    "luna",
-    "infra"
+    "current",
+    "archive",
+    "principles",
+    "equations"
   ]
 }

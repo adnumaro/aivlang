@@ -1,5 +1,7 @@
 # Reproduce the language trials
 
+Use `just bench-check` for the active discovery, absence and sigil trials. Run `just postgres-bench` against a dedicated PostgreSQL database for HTTP measurements. See [current protocols and limits](../docs/research/current.md). Everything below is archived through dev.11. Retired scripts are available only in the history.
+
 Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.11/Aiv.html) at `#benchmarks`. [Nominal inputs](inputs/README.md) and [indented matches](layout/README.md) report twelve single-attempt Luna xhigh edits without lessons. Run `just aiv-check` to replay them. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
 
 ## Current preview

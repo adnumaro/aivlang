@@ -1,0 +1,4 @@
+# Source from the repository root before starting a PostgreSQL executable.
+aiv_elixir_lib=$(elixir -e 'IO.write(Path.dirname(:code.lib_dir(:elixir)))') || return 1
+export ERL_LIBS="$PWD/runtime/postgres/_build/dev/lib:$aiv_elixir_lib${ERL_LIBS:+:$ERL_LIBS}"
+unset aiv_elixir_lib

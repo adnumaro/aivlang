@@ -3,6 +3,7 @@ mod case_layout;
 mod compose;
 mod context;
 mod describe;
+mod discover;
 mod effects;
 mod equations;
 mod field_syntax;
@@ -21,6 +22,7 @@ mod string_syntax;
 mod suggestions;
 mod syntax;
 mod teach;
+mod typed_vote;
 mod variants;
 pub use aiv_transition::Policy;
 
@@ -140,6 +142,16 @@ enum Action {
         #[arg(long)]
         json: bool,
     },
+    /// Find allowed direct calls by type, parameter or field in a checked operation.
+    Discover {
+        operation: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[command(flatten)]
+        query: discover::Query,
+        #[arg(long)]
+        json: bool,
+    },
     /// Print compiler-matched guidance. Select an operation for a compact task card.
     Teach {
         #[arg(conflicts_with_all = ["error", "bootstrap"])]
@@ -253,15 +265,15 @@ enum Action {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
-    /// Build and run a generated, loopback-only read service.
+    /// Serve generated reads or a typed transaction on loopback.
     Serve {
         #[arg(default_value = ".")]
         path: PathBuf,
-        /// Local directory for the SQLite database. Created if missing.
-        #[arg(long)]
-        state: PathBuf,
         #[arg(long, default_value_t = 0)]
         port: u16,
+        /// Transaction namespace in AIV_DATABASE_URL. Uses the BEAM connection pool.
+        #[arg(long, conflicts_with = "workers")]
+        postgres: Option<String>,
         #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(1..=64))]
         workers: u8,
     },
@@ -411,7 +423,8 @@ fn execute(
         }
         New { path, edition } => return create(path, *edition),
         Single { check, json } => return single::run(sources, *check, *json),
-        Describe { path, .. }
+        Discover { path, .. }
+        | Describe { path, .. }
         | Run { path }
         | Serve { path, .. }
         | Build { path }
@@ -424,6 +437,12 @@ fn execute(
     let bundle = infra::compile(&infra::inputs(root)?, &app)?;
     let n = app.policies.len();
     match cmd {
+        Discover {
+            operation,
+            query,
+            json,
+            ..
+        } => discover::show(&app, sources, operation, query, *json)?,
         Describe {
             operation,
             json,
@@ -460,6 +479,9 @@ fn execute(
         Inspect { json: true, .. } => {
             let mut info =
                 json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects});
+            if let Some(schema) = &app.vote_shape {
+                info["transaction"] = json!({"namespace_shape": runtime::shape_id(schema), "entry":"typed", "writes":"exact_value", "storage":"postgres"});
+            }
             if !bundle.files.is_empty() {
                 info["infrastructure"] = bundle.report();
             }
@@ -491,11 +513,20 @@ fn execute(
         }
         Run { .. } => runtime::run(&app)?,
         Serve {
-            state,
+            postgres: Some(namespace),
             port,
-            workers,
             ..
-        } => bundle.serve(root, &app, state, *port, *workers)?,
+        } => {
+            if app.mode != project::Entry::Transaction || !bundle.files.is_empty() {
+                return Err(Diagnostic::project(
+                    "I004",
+                    "--postgres requires a transaction entry without separate HTTP plans.",
+                ));
+            }
+            let artifact = bundle.build(root, &app)?;
+            runtime::serve(&artifact, namespace, *port)?;
+        }
+        Serve { port, workers, .. } => bundle.serve(root, &app, *port, *workers)?,
     }
     Ok(())
 }
@@ -521,6 +552,7 @@ fn main() -> ExitCode {
                 args.cmd,
                 Action::Single { json: true, .. }
                     | Action::Describe { json: true, .. }
+                    | Action::Discover { json: true, .. }
                     | Action::Suggest { .. }
                     | Action::Generate { .. }
                     | Action::Ticket { .. }

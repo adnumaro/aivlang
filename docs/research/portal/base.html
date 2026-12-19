@@ -14,19 +14,19 @@
 <a class="skip" href="#main">Skip to content</a>
 <aside id="rail">
   <div class="brandline">
-    <a class="brand" href="#handoff">Aiv<span>Product<br>guide</span></a>
+    <a class="brand" href="#current">Aiv<span>Product<br>guide</span></a>
     <button id="findSmall" class="js" aria-label="Search the guide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg></button>
     <button id="menu" class="js" type="button" aria-controls="map" aria-expanded="false">Contents ☰</button>
   </div>
   <div class="searchbar js"><button id="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg> Search the guide <kbd>⌘ K</kbd></button></div>
   <nav aria-label="Table of contents" id="map">{{menu}}</nav>
-  <div class="footnote">Aiv {{version}} <span>{{review}}</span></div>
+  <div class="footnote">Aiv {{version}} <span>Offline guide</span></div>
 </aside>
 <div id="shade"></div>
-<main id="main" tabindex="-1">{{warn}}{{body}}</main>
+<main id="main" tabindex="-1">{{body}}</main>
 <dialog id="lookup" aria-labelledby="searchLabel">
   <form method="dialog"><label for="q" id="searchLabel">Search the full guide</label><button aria-label="Close search">Close ×</button></form>
-  <input type="search" autocomplete="off" placeholder="Try “receipt” or “PUB-02”" id="q">
+  <input type="search" autocomplete="off" placeholder="Search chapters, file paths and source text" id="q">
   <div id="nresults" role="status"></div><div id="hits"></div>
 </dialog>
 <script id="bench-data" type="application/json">{{benchdata}}</script>

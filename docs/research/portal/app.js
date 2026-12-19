@@ -148,7 +148,7 @@ function route(){
   let hash=location.hash.substring(1);
   try{hash=decodeURIComponent(hash)}catch{}
   let target=get(hash), chapter=target?.closest('article');
-  if(!chapter)target=chapter=get('handoff');
+  if(!chapter)target=chapter=get('current');
   if (chapter.id==='archive' && target!==chapter) {
     get('locate').value='';
     get('locate').dispatchEvent(new Event('input'));
@@ -192,37 +192,41 @@ chapters.forEach(article=>{
   for(const node of article.children){
     if(node.matches('.files')){
       for (const file of all('details[data-path]',node)) {
-        index.push({id:file.id,title:file.dataset.path,label:'Source and evidence',full:'',first:false});
+        index.push({id:file.id,title:file.dataset.path,label:file.dataset.label,full:one('code',file).textContent,first:false});
       }
     }else if(node.matches('h1,h2')){
       const title=node.textContent.replace(/§$/,'').trim();
-      section={id:node.id||article.id,title,label:article.dataset.label,full:'',first:node.tagName==='H1'};
+      const label=(article.hasAttribute('data-archived')?'Retired · ':'')+article.dataset.label;
+      section={id:node.id||article.id,title,label,full:'',first:node.tagName==='H1'};
       index.push(section);
     }else if(section&&!node.matches('footer,.original,.routes')){
       section.full+=' '+node.textContent.replace(/\s+/g,' ').trim();
     }
   }
 });
+// Reuse normalized text across keystrokes, especially for the larger evidence files.
+for(const entry of index)entry.text=normal(entry.full);
 const q=get('q'), modal=get('lookup');
 function search(){
   const term=normal(q.value.trim()), words=term.split(/\s+/);
   const results=index.map(s=>{
     if(!term)return {...s,score:s.first?1:0};
-    const title=normal(s.title), text=normal(s.full), group=normal(s.label);
-    if(!words.every(w=>(title+' '+text+' '+(s.first?group:'')).includes(w)))return {...s,score:0};
+    const title=normal(s.title), text=s.text, group=normal(s.label);
+    if(!words.every(w=>title.includes(w)||text.includes(w)||(s.first&&group.includes(w))))return {...s,score:0};
     const pos=text.indexOf(words[0]);
     const score=(s.first&&group.includes(term)?12:0)+(title.includes(term)?8:0)+(text.includes(term)?4:0)+1;
     return {...s,score,pos};
   }).filter(s=>s.score).sort((a,b)=>b.score-a.score);
   get('hits').replaceChildren();
   get('nresults').textContent=term?results.length+(results.length===1?' result':' results'):'Browse chapters';
-  for(const s of results){
+  for(const s of results.slice(0,100)){
     const a=document.createElement('a');a.href='#'+s.id;
     const start=Math.max(0,(s.pos||0)-40), slice=s.full.slice(start,start+150).trim();
     a.innerHTML='<small>'+escapeHTML(s.label)+'</small><b>'+escapeHTML(s.title)+'</b>'+
       (term?'<span>'+(start?'…':'')+escapeHTML(slice)+(s.full.length>start+150?'…':'')+'</span>':'');
     get('hits').append(a);
   }
+  if(results.length>100)get('nresults').textContent+=' · Showing the first 100. Refine your search to narrow the list.';
   get('hits').scrollTop=0;
 }
 function openSearch(){

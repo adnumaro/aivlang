@@ -1,0 +1,62 @@
+Aiv parcel sorter. Write the CURRENT route result for Crate(8,8,1,5,True) and Limits(5,8,16,2) in predictions as one JSON string.
+
+In answer replace only route with one complete equation. Keep its first line exactly. No new functions, imports, comments or fences. The project may provide pure functions. You can use them or implement the rules directly. Return the first applicable label.
+
+1. "invalid" if any dimension, mass or limit is zero or negative.
+2. "freight" if mass exceeds max_mass.
+3. "bulky" if any side exceeds max_side or girth exceeds max_girth. Girth is twice the sum of the two shorter sides after sorting the three lengths. Count equal sides separately.
+4. "manual" if fragile.
+5. "flat" if the shortest side is at most flat_edge.
+6. "standard" otherwise.
+
+Public types
+
+pub type Crate { Crate(length: Int, width: Int, height: Int, mass: Int, fragile: Bool) }
+pub type Limits { Limits(max_mass: Int, max_side: Int, max_girth: Int, flat_edge: Int) }
+pub type Pallet { Pallet(length: Int, width: Int, height: Int, mass: Int, fragile: Bool) }
+
+Available calls
+
+json.array(List(json.Value))->json.Value
+json.at(json.Value,Int)->json.Value
+json.bool(json.Value,Bool)->Bool
+json.decimal(json.Value,Float)->Float
+json.flag(Bool)->json.Value
+json.get(json.Value,String)->json.Value
+json.has(json.Value,String)->Bool
+json.int(json.Value,Int)->Int
+json.integer(json.Value,Int)->Int
+json.items(json.Value)->List(json.Value)
+json.keys(json.Value)->List(String)
+json.kind(json.Value)->String
+json.matches(String,String)->Bool
+json.null()->json.Value
+json.num(Int)->json.Value
+json.obj(List(#(String,json.Value)))->json.Value
+json.size(json.Value)->Int
+json.split(String,String)->List(String)
+json.str(String)->json.Value
+json.text(json.Value,String)->String
+json.trim(String)->String
+json.utf16(String)->Int
+json.value(Bool)->json.Value
+json.value(Int)->json.Value
+json.value(String)->json.Value
+json.value(json.Value)->json.Value
+main(json.Value)->json.Value
+measure.declared_load(domain.Pallet,Int)->Int
+measure.girth(domain.Crate)->Int
+measure.longest(domain.Crate)->Int
+measure.pallet_area(domain.Pallet)->Int
+measure.pallet_height(domain.Pallet)->Int
+measure.pallet_mass(domain.Pallet)->Int
+measure.shortest(domain.Crate)->Int
+measure.span(domain.Crate)->Int
+measure.volume(domain.Crate)->Int
+
+Existing equation
+
+route crate limits =
+  crate.mass > limits.max_mass -> "freight"
+  crate.fragile -> "manual"
+  _ -> "standard"

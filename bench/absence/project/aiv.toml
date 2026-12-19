@@ -1,0 +1,12 @@
+edition = 3
+entry = "main"
+
+[modules.main]
+exports = ["main", "assess"]
+imports = ["domain", "aiv/json"]
+
+[modules.domain]
+exports = []
+
+[inputs]
+"main.assess" = ["reading:domain.Reading", "baseline:domain.Baseline", "limits:domain.Limits"]

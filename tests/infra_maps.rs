@@ -1,5 +1,6 @@
-//! Check the generated maps from a fresh project, including the SQLite boundary.
-use std::{fs, path::Path, process::Command};
+//! Check the generated maps from a fresh project, including the PostgreSQL boundary.
+mod infra_support;
+use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 
 const STORE: &str = r#"
@@ -108,49 +109,79 @@ fn ordered_projection_typed_inserts_and_failed_child_rollback() {
         .output()
         .unwrap();
     assert!(build.status.success(), "{build:?}");
-    let out = Command::new("python3")
-        .current_dir(dir.path())
-        .env("PYTHONPATH", Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime"))
-        .args(["-B", "-c", r#"
-import sqlite3
-from pathlib import Path
-from build.aiv_infra import maps
-db = sqlite3.connect(':memory:')
-db.row_factory = sqlite3.Row
-db.executescript(Path('build/aiv_infra/schema.sql').read_text())
-key = "a'); DROP TABLE cards; --"
-item = dict(text=dict(title='One'), rows=[
-    dict(label='Start', weight=3, location=None, tags=['a', 'b']),
-    dict(label='End', weight=4.5, location=dict(x='x', y=None), tags=[]),
-], id=key)
-def reject(value):
-    try:
-        maps.insert(db, 'cards', value, owner='host')
-    except ValueError:
-        return
-    raise AssertionError(value)
-reject(item)
-db.execute('BEGIN')
-assert maps.insert(db, 'cards', item, owner='host') == key
-card = dict(db.execute('SELECT * FROM cards').fetchone())
-assert card['owner'] == 'host' and card['pinned'] == 0
-card['rows'] = []
-for number, entry in enumerate(db.execute('SELECT * FROM entries ORDER BY ordinal'), 1):
-    assert entry['ordinal'] == number and entry['card_id'] == key
-    labels = [r[0] for r in db.execute("SELECT tag FROM tags WHERE entry_id=? AND kind='topic' ORDER BY id", (entry['id'],))]
-    card['rows'].append(dict(entry, labels=labels))
-wire = maps.project('cards', card)
-assert wire == item and list(wire) == ['id', 'text', 'rows']
-assert type(wire['rows'][0]['weight']) is float
-assert maps.project('cards', dict(card, pinned=1, note='N'))['pinned'] is True
-reject(dict(item, id='other', pinned=1))
-reject(dict(item, id='other', text=dict(title='B', private='leak')))
-reject(dict(item, id='other', rows=item['rows']+[dict(item['rows'][0], weight=float('inf'))]))
-reject(dict(item, id='other', rows=item['rows']+[dict(item['rows'][0], tags=['ok', 42])]))
-assert db.in_transaction
-assert [db.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in ('cards','entries','tags')] == [1,2,2]
-db.rollback()
-assert db.execute('SELECT count(*) FROM cards').fetchone()[0] == 0
-"#]).output().unwrap();
-    assert!(out.status.success(), "{out:?}");
+    use serde_json::{Value, json};
+    let pg = infra_support::Database::fresh();
+    let mut db = pg.connect();
+    let plans = aivlang::Plans::load(dir.path()).unwrap();
+    plans.initialize(&mut db, &pg.name).unwrap();
+    let key = "a'); DROP TABLE cards; --";
+    let item = json!({"id":key,"text":{"title":"One"},"rows":[
+        {"label":"Start","weight":3,"location":null,"tags":["a","b"]},
+        {"label":"End","weight":4.5,"location":{"x":"x","y":null},"tags":[]}]});
+    let args = json!({"owner":"host"});
+    let mut tx = db.transaction().unwrap();
+    assert!(plans.insert(&mut tx, "cards", &item, &json!({})).is_err());
+    assert_eq!(plans.insert(&mut tx, "cards", &item, &args).unwrap(), key);
+    let mut card: Value = tx
+        .query_one("SELECT to_jsonb(c) FROM cards c", &[])
+        .unwrap()
+        .get(0);
+    assert_eq!(card["owner"], "host");
+    assert_eq!(card["pinned"], 0);
+    card["rows"] = json!([]);
+    for (i, r) in tx
+        .query("SELECT to_jsonb(e) FROM entries e ORDER BY ordinal", &[])
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        let mut row: Value = r.get(0);
+        assert_eq!(row["ordinal"], i + 1);
+        assert_eq!(row["card_id"], key);
+        let id = row["id"].as_i64().unwrap();
+        row["labels"] = json!(
+            tx.query(
+                "SELECT tag FROM tags WHERE entry_id=$1 AND kind='topic' ORDER BY id",
+                &[&id]
+            )
+            .unwrap()
+            .into_iter()
+            .map(|r| r.get::<_, String>(0))
+            .collect::<Vec<_>>()
+        );
+        card["rows"].as_array_mut().unwrap().push(row);
+    }
+    let wire = plans.project_map("cards", &card).unwrap();
+    let mut normalized = item.clone();
+    normalized["rows"][0]["weight"] = json!(3.0);
+    assert_eq!(serde_json::from_str::<Value>(&wire).unwrap(), normalized);
+    assert!(wire.starts_with("{\"id\":") && wire.find("\"text\":") < wire.find("\"rows\":"));
+    card["pinned"] = json!(1);
+    card["note"] = json!("N");
+    assert_eq!(
+        serde_json::from_str::<Value>(&plans.project_map("cards", &card).unwrap()).unwrap()["pinned"],
+        true
+    );
+    for failure in 0..5 {
+        let mut bad = item.clone();
+        bad["id"] = json!("other");
+        match failure {
+            0 => bad["pinned"] = json!(1),
+            1 => bad["text"]["private"] = json!("leak"),
+            2 => bad["rows"][1]["weight"] = json!(f64::INFINITY),
+            3 => bad["rows"][1]["tags"] = json!(["ok", 42]),
+            _ => bad["rows"][1]["weight"] = json!("NaN"),
+        }
+        assert!(plans.insert(&mut tx, "cards", &bad, &args).is_err());
+    }
+    for (table, n) in [("cards", 1), ("entries", 2), ("tags", 2)] {
+        assert_eq!(
+            tx.query_one(&format!("SELECT count(*) FROM {table}"), &[])
+                .unwrap()
+                .get::<_, i64>(0),
+            n
+        );
+    }
+    tx.rollback().unwrap();
+    assert!(db.query("SELECT * FROM cards", &[]).unwrap().is_empty());
 }

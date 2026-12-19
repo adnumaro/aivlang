@@ -1,0 +1,8 @@
+username name =
+  name == "" -> ~e(domain.Missing)
+  name == "admin" -> ~e(domain.Error(field: "Username", reason: "reserved"))
+  name == "root" -> ~e(domain.Error(field: "Username", reason: "reserved"))
+  name == "system" -> ~e(domain.Error(field: "Username", reason: "reserved"))
+  name == "guest" -> ~e(domain.Error(field: "Username", reason: "disabled"))
+  name == " " -> ~e(domain.Missing)
+  _ -> Ok(name)

@@ -1,4 +1,5 @@
 //! Exercise the real Kit commands and apply the result to a disposable database.
+mod infra_support;
 use serde_json::Value;
 use std::fs;
 use std::process::Command;
@@ -70,36 +71,79 @@ fn build_preserves_order_values_keys_and_referential_actions() {
     let first = build();
     fs::remove_file(&schema).unwrap();
     assert_eq!(build(), first);
-    let out = Command::new("python3")
-        .args(["-I", "-B", "-c", r#"
-import sqlite3, sys
-from pathlib import Path
-db = sqlite3.connect(':memory:')
-db.executescript(Path(sys.argv[1]).read_text())
-assert db.execute('PRAGMA foreign_keys').fetchone() == (1,)
-assert db.execute('SELECT name FROM users').fetchone() == ("O'Brien'); DROP TABLE users; --",)
-assert db.execute('SELECT * FROM notes').fetchone() == (2, 1, 3, 'Draft', "editor's copy", 1.5, bytes([0, 255]))
-assert [r[2] for r in db.execute('PRAGMA index_info(by_title)')] == ['title', 'owner']
-assert [r[3] for r in db.execute('PRAGMA table_info(notes)')] == [0, 0, 1, 1, 1, 1, 0]
-assert db.execute('PRAGMA table_info(sessions)').fetchone()[3:] == (1, None, 1)
-db.execute('INSERT INTO events(owner, position) VALUES (1, 8)')
-for pair in [(1, 8), (2, 5), (1, None)]:
-    try:
-        db.execute('INSERT INTO events(owner, position) VALUES (?, ?)', pair)
-    except sqlite3.IntegrityError:
-        continue
-    raise AssertionError(pair)
-db.execute('UPDATE users SET id = 4')
-assert db.execute('SELECT owner FROM events').fetchone() == (4,)
-db.execute('DELETE FROM users')
-assert db.execute('SELECT owner FROM notes').fetchone() == (None,)
-assert db.execute('SELECT * FROM sessions').fetchall() == []
-assert db.execute('PRAGMA foreign_key_check').fetchall() == []
-"#])
-        .arg(schema)
-        .output()
+    let pg = infra_support::Database::fresh();
+    let mut db = pg.connect();
+    let plans = aivlang::Plans::load(root).unwrap();
+    plans.initialize(&mut db, &pg.name).unwrap();
+    let text =
+        |db: &mut postgres::Client, sql: &str| db.query_one(sql, &[]).unwrap().get::<_, String>(0);
+    assert_eq!(
+        text(&mut db, "SELECT name FROM users"),
+        "O'Brien'); DROP TABLE users; --"
+    );
+    let row = db.query_one("SELECT * FROM notes", &[]).unwrap();
+    assert_eq!(
+        (
+            row.get::<_, i64>(0),
+            row.get::<_, i64>(1),
+            row.get::<_, i64>(2)
+        ),
+        (2, 1, 3)
+    );
+    assert_eq!(row.get::<_, &str>(3), "Draft");
+    assert_eq!(row.get::<_, &str>(4), "editor's copy");
+    assert_eq!(row.get::<_, f64>(5), 1.5);
+    assert_eq!(row.get::<_, Vec<u8>>(6), [0, 255]);
+    assert!(
+        text(&mut db, "SELECT pg_get_indexdef('by_title'::regclass)").contains("(title, owner)")
+    );
+    let required:Vec<bool>=db.query_one("SELECT array_agg(attnotnull ORDER BY attnum) FROM pg_attribute WHERE attrelid='notes'::regclass AND attnum>0",&[]).unwrap().get(0);
+    assert_eq!(required, [true, false, true, true, true, true, false]);
+    assert!(db.query_one("SELECT attidentity::text='' AND attnotnull AND NOT atthasdef FROM pg_attribute WHERE attrelid='sessions'::regclass AND attname='token'",&[]).unwrap().get::<_,bool>(0));
+    assert_eq!(
+        text(
+            &mut db,
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='sessions'::regclass AND contype='p'"
+        ),
+        "PRIMARY KEY (token)"
+    );
+    assert_eq!(
+        db.query_one("INSERT INTO users(name) VALUES('second') RETURNING id", &[])
+            .unwrap()
+            .get::<_, i64>(0),
+        2
+    );
+    db.execute("DELETE FROM users WHERE id=2", &[]).unwrap();
+    db.execute("INSERT INTO events(owner,position) VALUES (1,8)", &[])
         .unwrap();
-    assert!(out.status.success(), "{out:?}");
+    for (owner, position, code) in [
+        (1_i64, Some(8_i64), "23505"),
+        (2, Some(5), "23503"),
+        (1, None, "23502"),
+    ] {
+        let err = db
+            .execute(
+                "INSERT INTO events(owner,position) VALUES ($1,$2)",
+                &[&owner, &position],
+            )
+            .unwrap_err();
+        assert_eq!(err.code().unwrap().code(), code);
+    }
+    db.execute("UPDATE users SET id=4", &[]).unwrap();
+    assert_eq!(
+        db.query_one("SELECT owner FROM events", &[])
+            .unwrap()
+            .get::<_, i64>(0),
+        4
+    );
+    db.execute("DELETE FROM users", &[]).unwrap();
+    assert!(
+        db.query_one("SELECT owner IS NULL FROM notes", &[])
+            .unwrap()
+            .get::<_, bool>(0)
+    );
+    assert!(db.query("SELECT * FROM sessions", &[]).unwrap().is_empty());
+    assert!(db.query("SELECT FROM pg_constraint WHERE contype='f' AND connamespace=current_schema()::regnamespace AND NOT convalidated",&[]).unwrap().is_empty());
 }
 
 fn rejects(cases: &[(&str, &str, &str)]) {
@@ -136,7 +180,7 @@ fn invalid_objects_constraints_and_sql_fragments_are_rejected() {
             "[\"owner\", \"position\"], [\"owner\", \"position\"]",
             "Duplicate unique constraint",
         ),
-        ("by_title", "sqlite_reserved", "reserved"),
+        ("by_title", "pg_reserved", "reserved"),
         ("by_title", "users", "Duplicate table or index"),
         ("\"title\", \"owner\"", "\"title\", \"typo\"", "typo"),
         (

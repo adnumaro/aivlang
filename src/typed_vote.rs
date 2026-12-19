@@ -1,0 +1,117 @@
+//! Derive a closed transport shape from the checked Aiv entry. The runtime
+//! owns the id, revision and proposed write. Application code sees values.
+use crate::{Diagnostic, operation::InterfaceType as Ty};
+use aiv_core::{
+    ast::{TypedFunction, TypedModule},
+    strings::to_snake_case,
+    type_::PRELUDE_MODULE_NAME,
+};
+use std::collections::BTreeMap;
+
+fn invalid(reason: &str) -> Diagnostic {
+    Diagnostic::project("D004", format!("Typed transaction · {reason}"))
+}
+
+pub(crate) fn schema(
+    f: &TypedFunction,
+    modules: &BTreeMap<String, TypedModule>,
+) -> Result<String, Diagnostic> {
+    let args = &f.arguments;
+    let ty = |i: usize| Ty::of(&args[i].type_, &mut BTreeMap::new());
+    let next = ty(1);
+    if !args[0].type_.is_string()
+        || !args[2].type_.is_result()
+        || !matches!(ty(2),Ty::Named(_,_,_,parts) if matches!(&parts[..], [t, Ty::Named(_,m,n,_)] if t==&next && m==PRELUDE_MODULE_NAME && n=="Nil"))
+    {
+        return Err(invalid(
+            "Expected main(String, T, Result(T, Nil)) with the same nominal T.",
+        ));
+    }
+    let body = shape(&next, modules, &mut 256, 0)?;
+    if !body.starts_with("{record,") {
+        return Err(invalid("T must be a non-empty public record."));
+    }
+    Ok(body)
+}
+
+fn shape(
+    ty: &Ty,
+    modules: &BTreeMap<String, TypedModule>,
+    budget: &mut usize,
+    depth: usize,
+) -> Result<String, Diagnostic> {
+    if depth > 16 || *budget == 0 {
+        return Err(invalid(
+            "Recursive or oversized record. Limit 16 levels and 256 nodes.",
+        ));
+    }
+    *budget -= 1;
+    let Ty::Named(_, path, name, args) = ty else {
+        return Err(invalid("Expected a concrete named field."));
+    };
+    if path == PRELUDE_MODULE_NAME {
+        return match (name.as_str(), &args[..]) {
+            ("Int" | "String" | "Bool", []) => Ok(name.to_lowercase()),
+            ("Result", [item, Ty::Named(_, m, n, _)]) if m == PRELUDE_MODULE_NAME && n == "Nil" => {
+                let child = shape(item, modules, budget, depth + 1)?;
+                if child.starts_with("{nullable,") {
+                    return Err(invalid("Nested nullable fields are ambiguous."));
+                }
+                Ok(format!("{{nullable,{child}}}"))
+            }
+            ("List", [item]) => Ok(format!(
+                "{{list,{}}}",
+                shape(item, modules, budget, depth + 1)?
+            )),
+            _ => Err(invalid(
+                "Use Int, String, Bool, List, a public record or a fieldless enum.",
+            )),
+        };
+    }
+    let t = modules
+        .get(path)
+        .and_then(|m| {
+            m.definitions
+                .custom_types
+                .iter()
+                .find(|t| t.name.as_str() == name)
+        })
+        .filter(|t| {
+            t.publicity.is_public() && !t.opaque && args.is_empty() && !t.constructors.is_empty()
+        })
+        .ok_or_else(|| {
+            invalid("Generic, external, private and opaque types have no transport representation.")
+        })?;
+    let id = format!("<<\"{path}.{name}\">>");
+    if t.constructors.iter().all(|c| c.arguments.is_empty()) {
+        let options = t
+            .constructors
+            .iter()
+            .map(|c| format!("{{<<\"{}\">>,'{}'}}", c.name, to_snake_case(&c.name)))
+            .collect::<Vec<_>>()
+            .join(",");
+        return Ok(format!("{{enum,{id},[{options}]}}"));
+    }
+    let [constructor] = &t.constructors[..] else {
+        return Err(invalid(
+            "Use a single record constructor or a fieldless enum.",
+        ));
+    };
+    let mut fields = Vec::new();
+    for field in &constructor.arguments {
+        let (_, key) = field
+            .label
+            .as_ref()
+            .ok_or_else(|| invalid("Every record field must be named."))?;
+        let child = Ty::of(&field.type_, &mut BTreeMap::new());
+        fields.push(format!(
+            "{{<<\"{key}\">>,{}}}",
+            shape(&child, modules, budget, depth + 1)?
+        ));
+    }
+    Ok(format!(
+        "{{record,{id},'{}',[{}]}}",
+        to_snake_case(&constructor.name),
+        fields.join(",")
+    ))
+}

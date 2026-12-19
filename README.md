@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.11** adds nominal parameters from approved contracts, indented `case` arms and a one-line signature query. See the [syntax guide](docs/research/equations.md) and [author trials](docs/research/topics.md) for what the compiler checks and how often the resulting programs worked.
+**Aiv 0.2.0-dev.12** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. This preview changes the three equation sigils to `~p`, `~t` and `~e`. See the [current guide](docs/research/current.md).
 
 ## Run a program without a project
 
@@ -19,7 +19,7 @@ This prints `Hello, Aiv!`. Use `./bin/aivk single --check --json` to validate st
 
 ## Check a rule and observe a result
 
-[Approval](examples/approval/src/main.aivl) takes a `domain.Chapter` and a `domain.Policy`. The [project contract](examples/approval/aiv.toml) fixes both types even if the body stops reading their fields. Two copies of the same approver ID count once. The result is a Boolean. A final `~print` makes the caller return `Nil`. [Sigils](examples/sigils/src/main.aivl) shows a typed error and an optional trace without the payload.
+[Approval](examples/approval/src/main.aivl) takes a `domain.Chapter` and a `domain.Policy`. The [project contract](examples/approval/aiv.toml) fixes both types even if the body stops reading their fields. Two copies of the same approver ID count once. The result is a Boolean. A final `~p` makes the caller return `Nil`. [Sigils](examples/sigils/src/main.aivl) shows a typed error and an optional trace without the payload.
 
 ```sh
 ./bin/aivk describe main.allowed examples/approval --signature
@@ -29,15 +29,40 @@ AIV_TRACE=1 ./bin/aivk run examples/sigils
 
 The first program prints `allowed`. The second prints `rejected` and emits one JSON event on stderr. Trace sites include the operation and its byte offset in this revision. A project must explicitly authorize tracing.
 
-## Serve a notebook
+## Find a function by type
 
-After [building the Kit](#build-and-run), run the [notebook](examples/notebook/) on a POSIX host with Python 3 and SQLite. No third-party Python packages are needed for this example. The command creates a new local database in the supplied directory if necessary. It prints a loopback URL.
+Run these in the repository after [building the Kit](#build-and-run).
 
 ```sh
-./bin/aivk serve examples/notebook --state "$(mktemp -d)"
+./bin/aivk discover reserve.main examples/booking --from next.items --to Bool
+./bin/aivk discover main.route bench/discovery/project --args crate --to Int
+./bin/aivk teach --print --trace --failure
 ```
 
-Open `/api/books` at that address. The response includes the journal and its first page. Stop with Ctrl+C. The [worker](examples/notebook/src/main.aivl) chooses an action. [Three contracts](examples/notebook/infra/) describe the records, related rows and HTTP response limit. All SQL and the Python host come from the Kit. This is a local read service with no authentication.
+The first command returns `valid(List(domain.Item))->Bool`. The second shows five measurements. A compatible type cannot tell you which measurement implements your requirement.
+
+## Run a PostgreSQL service
+
+The [booking example](examples/booking/src/reserve.aivl) takes a key, a proposed reservation and an optional previous reservation. Its [types](examples/booking/src/domain.aivl) define the wire format. Aiv checks each vote and the runtime persists only the exact proposed record. The service uses a Postgrex pool on BEAM. Use a disposable database on loopback. The database user needs permission to create tables in `public`. This preview does not authenticate clients.
+
+```sh
+just driver
+. runtime/postgres/env
+# Set AIV_DATABASE_URL to your local postgresql://user:password@127.0.0.1:port/database
+./bin/aivk serve examples/booking --postgres reservations --port 9186
+```
+
+In another terminal, try the same POST twice. Both receipts have version 1. To read the saved reservation, POST `{"key":"r1"}`.
+
+```sh
+curl -sS -H 'Content-Type: application/json' http://127.0.0.1:9186/ -d '{"id":"hold","key":"r1","version":0,"value":{"stage":"Held","items":[{"sku":"x","units":3}]}}'
+```
+
+To try a read endpoint with separate storage and HTTP contracts, use `./bin/aivk serve examples/notebook` and open `/api/books` on the printed loopback address. This second adapter uses the Rust PostgreSQL driver. Stop either service with Ctrl+C.
+
+## Return a domain error
+
+Run `./bin/aivk run examples/errors`. The [username rule](examples/errors/src/main.aivl) returns `Result(String, domain.SignupError)`. Both `~e(domain.Missing)` and `Error(domain.Missing)` construct that failure value. A structured case can include named fields. The caller must handle each variant when matching without a catch-all. A discarded intermediate Result raises T004. Use `./bin/aivk teach --payload` for a minimal example.
 
 ## Try a transaction
 
@@ -47,7 +72,7 @@ After [building the Kit](#build-and-run), send one request and the current stock
 printf '%s\n' '{"intent":{"action":"reserve","quantity":3},"state":{"enabled":true,"available":2}}' | ./bin/aivk run examples/reservation
 ```
 
-The program returns `{"reject":"short"}`. Running the rule alone never changes a database. On POSIX, run `python3 -B bench/service/recovery.py --check` for concurrent clients, a stopped worker and a database writer killed on both sides of commit. The [runtime contract](docs/research/service.md) explains what the trusted host still controls.
+The program returns `{"reject":"short"}`. Running the rule alone never changes a database. The [typed entry](examples/booking/src/reserve.aivl) adds durable storage when launched with the PostgreSQL host.
 
 ## What does Aiv catch?
 
@@ -77,7 +102,7 @@ The [Aiv core](core/README.md) is maintained here. The [parser](core/compiler/sr
 
 ## Build and run
 
-Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/) and [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) for compilation. Install [uv](https://docs.astral.sh/uv/) for the interactive guide, tests and experiments. Check that `erlc` and `escript` are on your path. The first build downloads Rust dependencies. The parser, type checker and Erlang generator live in [Aiv core](core/README.md).
+Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/) and [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) for compilation. Use Elixir, Mix and Hex for Postgrex, Node.js 22 for the guide and Docker or a disposable local PostgreSQL database for integration tests. Check that `erlc` and `escript` are on your path. The first build downloads Rust dependencies. The parser, type checker and Erlang generator live in [Aiv core](core/README.md).
 
 We tested with Rust 1.100.1, OTP 29 and just 1.25.2 on macOS. If you use rustup, run `rustup update stable` to update Rust. Install Gleam 1.19.2 to build stock Gleam packages or reproduce comparisons. Aiv compilation and source checks run without the Gleam CLI.
 
@@ -165,19 +190,19 @@ pub command run(request: chapters.Request) -> Result(chapters.Receipt, chapters.
 
 **At execution time**, the store checks the current revision, records a successful request once and returns the same receipt on retry. The entry point checks the receipt against its original request.
 
-Run `./bin/aivk context narrative/publish examples/intent --json` to see the service's complete list of available calls. Run `just intent-cost` to compare the example's source and context sizes with the [earlier implementation](examples/publishing).
+Run `./bin/aivk context narrative/publish examples/intent --json` to see the service's complete list of available calls.
 
 ## Scope of the prototype
 
-Aiv trusts the manifest, the code that issues requests and the runtime. An issuer can choose the wrong target. A caller can skip confirmation or print a misleading message. One owner serializes requests on a BEAM node and retains their history in memory. An owner failure blocks operations and a VM restart loses all records. Closures and functions passed as values are currently restricted.
+Aiv trusts the manifest, the code that issues requests and the runtime. An issuer can choose the wrong target. A caller can skip confirmation or print a misleading message. In the volatile chapters example, one owner serializes requests on a BEAM node and retains their history in memory. An owner failure blocks operations and a VM restart loses all records. Closures and functions passed as values are currently restricted.
 
 ## Inspect and test
 
 - `./bin/aivk context narrative/publish examples/intent --types --json` includes the public types visible to a service.
 - `./bin/aivk suggest examples/intent` checks a possible grouping repair in memory. A valid program returns no edits.
 - `AIV_TRACE=1 ./bin/aivk run examples/intent` writes conditional operations to standard error without draft text.
-- `just core-test` tests the seven Aiv core crates. `just aiv-check` replays the [current author trials](bench/topics/README.md) with Go and Python. `just bench-check` replays the [comparative trials](bench/README.md) with additional toolchains.
+- `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` for a disposable database or let Docker start a temporary PostgreSQL 19 container. `just bench-check` also needs Go and stock Gleam.
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/roadmap.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.11/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.
+Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/current.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.12/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.

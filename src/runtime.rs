@@ -14,6 +14,20 @@ pub const BUILTINS: &[(&str, &str)] = &[
     ("aiv/tx", TX),
     ("aiv/json", JSON),
     (
+        "aiv/text",
+        r#"@external(erlang, "aiv_json", "size")
+pub fn length(s: String) -> Int
+@external(erlang, "aiv_json", "trim")
+pub fn trim(s: String) -> String
+@external(erlang, "aiv_json", "matches")
+pub fn matches(s: String, regex: String) -> Bool
+"#,
+    ),
+    (
+        "aiv/list",
+        "@external(erlang, \"erlang\", \"length\")\npub fn length(items: List(a)) -> Int\n",
+    ),
+    (
         "aiv/console",
         "@external(erlang, \"aiv_rt\", \"println\")\npub fn println(message: String) -> Nil\n",
     ),
@@ -58,21 +72,46 @@ fn tool(program: &str, dir: &Path, args: &[String]) -> Result<(), Diagnostic> {
 pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
     let entry = app.modules[&app.entry].erlang_name();
     let wrapper = if app.mode != Entry::Console {
-        let (mode, call) = if app.mode == Entry::Transaction {
+        let typed;
+        let (mode, call) = if let Some(schema) = &app.vote_shape {
+            let id = shape_id(schema);
+            typed = format!(
+                "{}\naiv_schema() -> {schema}.\naiv_shape() -> <<\"{id}\">>.\n",
+                include_str!("../runtime/typed.hrl")
+            );
+            ("[\"--transaction\"]", typed.as_str())
+        } else if app.mode == Entry::Transaction {
             (
                 "[\"--transaction\"]",
-                include_str!("../runtime/transaction.hrl"),
+                concat!(
+                    include_str!("../runtime/transaction.hrl"),
+                    "\naiv_shape() -> <<\"raw\">>.\n"
+                ),
             )
         } else {
             ("[]", "invoke(Input) -> '$entry':main(Input).")
         };
-        include_str!("../runtime/worker.erl")
+        let worker = include_str!("../runtime/worker.erl")
             .replace("$args", mode)
             .replace("$invoke", call)
-            .replace("$entry", &entry)
+            .replace("$entry", &entry);
+        if app.mode == Entry::Transaction {
+            // Only a checked pure transaction may opt into hosting its own ledger.
+            let fallback = "main(_) -> halt(64).";
+            let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
+            format!(
+                "{head}main([\"--ledger\" | Args]) -> ledger(files, Args);\n\
+                 main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
+                 {fallback}{tail}\n{}\n{}",
+                include_str!("../runtime/ledger.hrl"),
+                include_str!("../runtime/postgres.hrl")
+            )
+        } else {
+            worker
+        }
     } else {
         format!(
-            "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), '{entry}':main(), ok.\n"
+            "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain([\"--ledger\"|_]) -> halt(64);\nmain([\"--postgres\"|_]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), '{entry}':main(), ok.\n"
         )
     };
     fs::write(dir.join("aiv_entry.erl"), wrapper)?;
@@ -143,4 +182,41 @@ pub fn run(app: &Checked) -> Result<(), Diagnostic> {
         ));
     }
     Ok(())
+}
+
+pub(crate) fn shape_id(schema: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(schema.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+pub(crate) fn serve(program: &Path, namespace: &str, port: u16) -> Result<(), Diagnostic> {
+    if std::env::var_os("AIV_DATABASE_URL").is_none() {
+        return Err(Diagnostic::project(
+            "I004",
+            "Set AIV_DATABASE_URL for a loopback PostgreSQL database.",
+        ));
+    }
+    let mut cmd = Command::new("escript");
+    cmd.arg(program)
+        .args(["--postgres", namespace, "--port", &port.to_string()]);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        Err(cmd.exec().into())
+    }
+    #[cfg(not(unix))]
+    {
+        let status = cmd.status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(Diagnostic::project(
+                "R001",
+                format!("Service exited with {status}."),
+            ))
+        }
+    }
 }

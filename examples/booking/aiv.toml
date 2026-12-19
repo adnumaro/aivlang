@@ -1,0 +1,9 @@
+edition = 3
+entry = "reserve"
+
+[modules.reserve]
+exports = ["main"]
+imports = ["aiv/tx", "domain"]
+
+[modules.domain]
+exports = []

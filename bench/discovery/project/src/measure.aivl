@@ -1,0 +1,17 @@
+longest crate:domain.Crate =
+  crate.length >= crate.width && crate.length >= crate.height -> crate.length
+  crate.width >= crate.height -> crate.width
+  _ -> crate.height
+
+shortest crate:domain.Crate =
+  crate.length <= crate.width && crate.length <= crate.height -> crate.length
+  crate.width <= crate.height -> crate.width
+  _ -> crate.height
+
+girth crate:domain.Crate = 2 * (crate.length + crate.width + crate.height - longest(crate))
+span crate:domain.Crate = longest(crate) + girth(crate)
+volume crate:domain.Crate = crate.length * crate.width * crate.height
+pallet_area pallet:domain.Pallet = pallet.length * pallet.width
+pallet_height pallet:domain.Pallet = pallet.height
+pallet_mass pallet:domain.Pallet = pallet.mass
+declared_load pallet:domain.Pallet count:Int = count * pallet.mass

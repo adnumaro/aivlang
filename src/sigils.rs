@@ -40,22 +40,42 @@ pub(crate) fn lower(
             error(
                 module,
                 at,
-                "Expected ~print, ~trace or ~error followed immediately by its argument.",
+                "Expected ~p, ~t or ~e followed immediately by its argument.",
             )
         };
         let Some((start, Name { name }, end)) = iter.next() else {
             return Err(invalid());
         };
+        let replacement = match name.as_str() {
+            "print" => Some("p"),
+            "trace" => Some("t"),
+            "error" => Some("e"),
+            _ => None,
+        };
+        if let Some(short) = replacement {
+            return Err(error(
+                module,
+                at,
+                &format!("Replace ~{name} with ~{short}. Keep the argument unchanged."),
+            ));
+        }
         let Some(arg) = iter.next() else {
             return Err(invalid());
         };
+        if name == "e" && arg.1 == Colon {
+            return Err(error(
+                module,
+                at,
+                "Construct the payload inside ~e(...). Use ~e(Missing), ~e(domain.Missing) or ~e(domain.Invalid(\"name\")).",
+            ));
+        }
         if *start != after || *end != arg.0 || !matches!(arg.1, String { .. } | LeftParen) {
             return Err(invalid());
         }
         let symbol = |name: &str| (at, Name { name: name.into() }, at);
         match name.as_str() {
-            "print" | "trace" => {
-                let (path, target) = if name == "print" {
+            "p" | "t" => {
+                let (path, target) = if name == "p" {
                     ("aiv/console", "println")
                 } else {
                     ("aiv/observe", "tap")
@@ -70,7 +90,7 @@ pub(crate) fn lower(
                 }
                 out.extend([symbol(&path[4..]), (at, Dot, at), symbol(target)]);
             }
-            "error" => {
+            "e" => {
                 error_sigil = true;
                 out.push((
                     at,
@@ -85,7 +105,7 @@ pub(crate) fn lower(
         match &arg.1 {
             LeftParen => {
                 out.push(arg.clone());
-                if name == "trace" {
+                if name == "t" {
                     let value = format!("{module}.{function}@{at}").into();
                     out.extend([(at, String { value }, at), (at, Comma, at)]);
                 }
@@ -94,13 +114,13 @@ pub(crate) fn lower(
                 out.push((at, LeftParen, at));
                 match name.as_str() {
                     // Reuse the checked f-string expansion and its original offsets.
-                    "print" => out.push((*end - 1, Name { name: "f".into() }, *end)),
-                    "error" => {
+                    "p" => out.push((*end - 1, Name { name: "f".into() }, *end)),
+                    "e" => {
                         if !aiv_transition::valid_name(value) || value.contains('/') {
                             return Err(error(
                                 module,
                                 arg.0,
-                                "Use a lowercase error code such as missing_id, or ~error(reason).",
+                                "Use a lowercase error code such as missing_id, or ~e(reason).",
                             ));
                         }
                     }
@@ -108,7 +128,7 @@ pub(crate) fn lower(
                         return Err(error(
                             module,
                             at,
-                            "Use ~trace(expression). The compiler supplies the site.",
+                            "Use ~t(expression). The compiler supplies the site.",
                         ));
                     }
                 }

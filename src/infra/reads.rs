@@ -1,4 +1,4 @@
-//! Compile a closed, read-only SQLite projection vocabulary against the storage contract.
+//! Compile a closed, read-only PostgreSQL projection vocabulary against the storage contract.
 use super::{Storage, identifier};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -228,7 +228,9 @@ fn filter(
         ["in", field] => {
             require(storage, table, field, &["String", "Int", "Float"])?;
             Ok(json!([
-                format!("r.\"{field}\" IN (SELECT value FROM json_each(?))"),
+                format!(
+                    "to_jsonb(r.\"{field}\") IN (SELECT value FROM jsonb_array_elements(?::text::jsonb))"
+                ),
                 "in",
                 column(storage, table, field)?
             ]))
@@ -244,7 +246,7 @@ fn filter(
             let mut tests = vec![];
             for field in fields {
                 require(storage, table, field, &["String"])?;
-                tests.push(format!(r#"aiv_lower(r."{field}") LIKE ? ESCAPE '\'"#));
+                tests.push(format!(r#"lower(r."{field}") LIKE lower(?) ESCAPE '\'"#));
             }
             Ok(json!([
                 format!("({})", tests.join(" OR ")),
@@ -316,7 +318,7 @@ fn plan<'a>(
             members.insert(alias.clone(), json!(["link", alias]));
         }
     }
-    // Let SQLite skip a potentially large value. A partial set of alternatives
+    // Let PostgreSQL skip a potentially large value. A partial set of alternatives
     // stays visible to the caller, which decides whether that row is usable.
     for (alias, spec) in &view.fallback {
         name(alias)?;
@@ -417,7 +419,7 @@ fn emit(plans: &BTreeMap<String, Plan<'_>>) -> ResultOf<Value> {
                     columns.extend(plans[target].columns.clone());
                     computed = &plans[target].computed;
                 }
-                let sql = format!(r#"{} WHERE r."{}" IN (SELECT value FROM json_each(?)) ORDER BY r."{}", r."{}""#,
+                let sql = format!(r#"{} WHERE to_jsonb(r."{}") IN (SELECT value FROM jsonb_array_elements(?::text::jsonb)) ORDER BY r."{}", r."{}""#,
                     select(&rel.table, &columns, computed), rel.remote, rel.remote, rel.order);
                 links.insert(alias, json!({"sql":sql, "local":rel.local, "remote":rel.remote,
                     "one":rel.one, "target":rel.target, "shape":rel.shape}));
@@ -467,7 +469,7 @@ pub(super) fn compile(source: &str, storage: &Storage) -> Result<String, String>
     }
     let data = json!([emit(&plans)?, counts]);
     Ok(format!(
-        "# Generated from infra/reads.toml.\nimport json\nfrom aiv_reads import Reads\n\n_reads = Reads(*json.loads({}))\nquery = _reads.query\nproject = _reads.project\ncounts = _reads.counts\nnames = _reads.names\n",
-        json!(data.to_string())
+        "{}\n",
+        serde_json::to_string_pretty(&data).unwrap()
     ))
 }

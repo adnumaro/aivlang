@@ -13,5 +13,5 @@ collect ids seen = case ids
   [id, ..rest] -> collect(rest, dict.insert(seen, id, Nil))
 
 announce permit!Print = case permit
-  true -> ~print"allowed"
-  false -> ~print"denied"
+  true -> ~p"allowed"
+  false -> ~p"denied"

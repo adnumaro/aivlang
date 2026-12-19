@@ -1,0 +1,35 @@
+%% The decoder is generated from the same nominal type as the Aiv entry.
+%% No field defaults. No conversion of arbitrary input to atoms.
+invoke(#{<<"intent">> := #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V, <<"value">> := Value} = Intent,
+         <<"state">> := State} = Input) when map_size(Input) =:= 2,
+        map_size(Intent) =:= 4, is_integer(V), V >= 0, V < 9223372036854775807 ->
+    identifier(Id), identifier(Key),
+    try
+        Shape = aiv_schema(),
+        Next = decode_record(Shape, Value),
+        Prior = case {V, State} of
+            {0, M} when is_map(M), map_size(M) =:= 0 -> {error, nil};
+            {0, _} -> throw(bad_record);
+            _ -> {ok, decode_record(Shape, State)}
+        end,
+        case '$entry':main(Key, Next, Prior) of
+            commit -> #{<<"commit">> => true};
+            {reject, Reason} -> #{<<"reject">> => Reason}
+        end
+    catch throw:bad_record -> #{<<"reject">> => <<"invalid_record">>}
+    end.
+
+decode_record({nullable, _}, null) -> {error, nil};
+decode_record({nullable, T}, V) -> {ok, decode_record(T, V)};
+decode_record(int, N) when is_integer(N) -> N;
+decode_record(string, S) when is_binary(S) -> S;
+decode_record(bool, B) when is_boolean(B) -> B;
+decode_record({list, T}, L) when is_list(L) -> [decode_record(T, E) || E <- L];
+decode_record({enum, _, Variants}, V) when is_binary(V) ->
+    case lists:keyfind(V, 1, Variants) of
+        {V, Atom} -> Atom;
+        false -> throw(bad_record)
+    end;
+decode_record({record, _, Tag, Fields}, M) when is_map(M), map_size(M) =:= length(Fields) ->
+    list_to_tuple([Tag|[decode_record(T, maps:get(K, M, missing)) || {K,T} <- Fields]]);
+decode_record(_, _) -> throw(bad_record).

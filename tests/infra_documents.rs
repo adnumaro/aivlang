@@ -1,5 +1,6 @@
 //! Use the same statements against a database and reject incorrect column roles.
-use std::{fs, path::Path, process::Command};
+mod infra_support;
+use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
@@ -93,66 +94,121 @@ fn applies_only_the_expected_revision_and_preserves_bytes() {
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
-    let out = Command::new("python3")
-        .args([
-            "-B",
-            "-c",
-            r#"
-from build.aiv_infra import initialize, documents as docs
-from aiv_service import Refused
-import sqlite3
-
-initialize('data.sqlite')
-db = sqlite3.connect('data.sqlite',isolation_level=None)
-def refuse(fn,reason):
-    try: fn()
-    except Refused as e: assert str(e)==reason,str(e)
-    else: raise AssertionError(reason)
-def save(action, expected, **fields):
-    return docs.save(db,dict(action=action,expected=expected,kind='posts',id='p',fields=fields))
-refuse(lambda:save('start',None),'transaction_required')
-db.execute("BEGIN IMMEDIATE")
-assert docs.references(db,'posts') == {'leaf':'gram','other':'item'}
-first = save('start',None,b=2,a=1)
-assert docs.state(db,'posts','p')['expected'] == first
-refuse(lambda:save('start',None),'stale')
-refuse(lambda:save('publish',first,id='other'),'invalid_document')
-refuse(lambda:save('unknown',first),'bad_action')
-second = save('publish',first,a=1,b=2)
-assert second != first
-def live(): return db.execute('SELECT published FROM articles').fetchone()[0]
-assert live()=='{"id":"p","b":2,"a":1}'
-refuse(lambda:save('withdraw',first),'stale')
-third=save('save',second,a=True,b=2)
-assert docs.state(db,'posts','p')['fields']['a'] is True
-assert live()=='{"id":"p","b":2,"a":1}'
-db.commit()
-db.execute("BEGIN IMMEDIATE")
-save('withdraw',third)
-assert live() is None
-db.execute("INSERT INTO fixed VALUES('leaf',0)")
-refuse(lambda: docs.references(db,'posts'),'ambiguous_reference')
-db.execute("UPDATE articles SET working='[]'")
-refuse(lambda: docs.state(db,'posts','p'),'invalid_document')
-db.rollback()
-assert live()=='{"id":"p","b":2,"a":1}'
-db.close()
-initialize('data.sqlite')
-with sqlite3.connect("data.sqlite") as db:
-    db.execute("ALTER TABLE articles ADD COLUMN unrelated INTEGER")
-try: initialize('data.sqlite')
-except ValueError: pass
-else: raise AssertionError("silently accepted incompatible schema")
-"#,
-        ])
-        .current_dir(dir.path())
-        .env(
-            "PYTHONPATH",
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime"),
+    use aivlang::{Document, Plans};
+    use serde_json::{Value, json};
+    let pg = infra_support::Database::fresh();
+    let mut db = pg.connect();
+    let plans = Plans::load(dir.path()).unwrap();
+    plans.initialize(&mut db, &pg.name).unwrap();
+    let save = |tx: &mut postgres::Transaction<'_>,
+                action: &str,
+                expected: Option<&str>,
+                fields: &[(&str, Value)]| {
+        plans.save(
+            tx,
+            Document {
+                kind: "posts",
+                key: "p",
+                action,
+                expected,
+                fields,
+            },
         )
-        .output()
+    };
+    let live = |tx: &mut postgres::Transaction<'_>| {
+        tx.query_one("SELECT published FROM articles", &[])
+            .unwrap()
+            .get::<_, Option<String>>(0)
+    };
+    let mut tx = db.transaction().unwrap();
+    assert_eq!(
+        plans.references(&mut tx, "posts").unwrap(),
+        json!({"leaf":"gram","other":"item"})
+    );
+    let first = save(&mut tx, "start", None, &[("b", json!(2)), ("a", json!(1))]).unwrap();
+    assert_eq!(
+        plans.state(&mut tx, "posts", "p").unwrap().unwrap()["expected"],
+        first
+    );
+    assert_eq!(
+        save(&mut tx, "start", None, &[]).unwrap_err().to_string(),
+        "stale"
+    );
+    assert_eq!(
+        save(&mut tx, "publish", Some(&first), &[("id", json!("other"))])
+            .unwrap_err()
+            .to_string(),
+        "invalid_document"
+    );
+    assert_eq!(
+        save(
+            &mut tx,
+            "publish",
+            Some(&first),
+            &[("a", json!(1)), ("a", json!(2))]
+        )
+        .unwrap_err()
+        .to_string(),
+        "invalid_document"
+    );
+    assert_eq!(
+        save(&mut tx, "unknown", Some(&first), &[])
+            .unwrap_err()
+            .to_string(),
+        "bad_action"
+    );
+    let second = save(
+        &mut tx,
+        "publish",
+        Some(&first),
+        &[("a", json!(1)), ("b", json!(2))],
+    )
+    .unwrap();
+    assert_ne!(first, second);
+    let original = Some(r#"{"id":"p","b":2,"a":1}"#.to_owned());
+    assert_eq!(live(&mut tx), original);
+    assert_eq!(
+        save(&mut tx, "withdraw", Some(&first), &[])
+            .unwrap_err()
+            .to_string(),
+        "stale"
+    );
+    let third = save(
+        &mut tx,
+        "save",
+        Some(&second),
+        &[("a", json!(true)), ("b", json!(2))],
+    )
+    .unwrap();
+    assert_eq!(
+        plans.state(&mut tx, "posts", "p").unwrap().unwrap()["fields"]["a"],
+        true
+    );
+    assert_eq!(live(&mut tx), original);
+    tx.commit().unwrap();
+    let mut tx = db.transaction().unwrap();
+    save(&mut tx, "withdraw", Some(&third), &[]).unwrap();
+    assert_eq!(live(&mut tx), None);
+    tx.execute("INSERT INTO fixed VALUES('leaf',0)", &[])
         .unwrap();
-    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        plans.references(&mut tx, "posts").unwrap_err().to_string(),
+        "ambiguous_reference"
+    );
+    for invalid in ["[]", r#"{"id":"p","id":"p"}"#] {
+        tx.execute("UPDATE articles SET working=$1", &[&invalid])
+            .unwrap();
+        assert_eq!(
+            plans.state(&mut tx, "posts", "p").unwrap_err().to_string(),
+            "invalid_document"
+        );
+    }
+    tx.rollback().unwrap();
+    assert_eq!(live(&mut db.transaction().unwrap()), original);
+    plans.initialize(&mut db, &pg.name).unwrap();
+    db.batch_execute("ALTER TABLE articles ADD COLUMN unrelated INTEGER")
+        .unwrap();
+    assert!(plans.initialize(&mut db, &pg.name).is_err());
 }
 
 #[test]
@@ -198,7 +254,7 @@ fn draft_cannot_be_renamed_filtered_or_used_to_order_a_read_view() {
 }
 
 #[test]
-fn concurrent_initializers_share_one_wal_and_one_seed() {
+fn concurrent_initializers_share_one_logged_schema_and_one_seed() {
     let dir = project();
     assert!(
         Command::new(KIT)
@@ -208,41 +264,44 @@ fn concurrent_initializers_share_one_wal_and_one_seed() {
             .unwrap()
             .success()
     );
-    let out = Command::new("python3")
-        .args([
-            "-B",
-            "-c",
-            r#"
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
-from threading import Barrier
-from build.aiv_infra import initialize
-from aiv_service import install
-import sqlite3
-
-def start(path):
-    ready.wait(timeout=10)
-    initialize(path)
-    install(path)
-
-with ThreadPoolExecutor(8) as pool:
-    for i in range(10):
-        ready=Barrier(8)
-        path=f"start{i}.sqlite"
-        list(pool.map(start,[path]*8))
-        with closing(sqlite3.connect(path)) as db:
-            assert db.execute('PRAGMA journal_mode').fetchone()==('wal',)
-            assert db.execute("SELECT COUNT(*) FROM units").fetchone()==(1,)
-            assert db.execute("SELECT COUNT(*) FROM aiv_receipts").fetchone()==(0,)
-            assert db.execute("PRAGMA integrity_check").fetchone()==('ok',)
-"#,
-        ])
-        .current_dir(dir.path())
-        .env(
-            "PYTHONPATH",
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime"),
-        )
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "{out:?}");
+    let plans = aivlang::Plans::load(dir.path()).unwrap();
+    for _ in 0..10 {
+        let pg = infra_support::Database::fresh();
+        let ready = std::sync::Barrier::new(8);
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    let mut db = pg.connect();
+                    ready.wait();
+                    plans.initialize(&mut db, &pg.name).unwrap();
+                });
+            }
+        });
+        let mut db = pg.connect();
+        for table in ["units", "aiv_contract"] {
+            assert_eq!(
+                db.query_one(&format!("SELECT count(*) FROM {table}"), &[])
+                    .unwrap()
+                    .get::<_, i64>(0),
+                1
+            );
+        }
+        assert_eq!(
+            db.query_one(
+                "SELECT relpersistence::text FROM pg_class WHERE oid='units'::regclass",
+                &[]
+            )
+            .unwrap()
+            .get::<_, String>(0),
+            "p"
+        );
+        assert!(
+            db.query(
+                "SELECT FROM pg_index WHERE indrelid='units'::regclass AND NOT indisvalid",
+                &[]
+            )
+            .unwrap()
+            .is_empty()
+        );
+    }
 }

@@ -263,8 +263,8 @@ fn equation_body<'a>(text: &'a str, prefix: &str) -> Result<Cow<'a, str>, Diagno
 // Adding a call can join a recursive inference group and specialize an
 // untouched export. Keep the nominal identity and equality of type variables,
 // ignoring their compiler-assigned IDs and the spelling of type aliases.
-#[derive(PartialEq)]
-enum InterfaceType {
+#[derive(Clone, PartialEq)]
+pub(crate) enum InterfaceType {
     Named(String, String, String, Vec<Self>),
     Fn(Vec<Self>, Box<Self>),
     Tuple(Vec<Self>),
@@ -272,7 +272,7 @@ enum InterfaceType {
 }
 
 impl InterfaceType {
-    fn of(t: &Type, vars: &mut BTreeMap<u64, usize>) -> Self {
+    pub(crate) fn of(t: &Type, vars: &mut BTreeMap<u64, usize>) -> Self {
         match t {
             Type::Named {
                 package,

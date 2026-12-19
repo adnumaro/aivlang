@@ -1,0 +1,26 @@
+Gleam parcel sorter. Write the CURRENT route result for Crate(8,8,1,5,True) and Limits(5,8,16,2) in predictions as one JSON string.
+
+In answer replace only route with one complete function. Keep its first line exactly. No new functions, imports, comments or fences. Use only the given fields, language builtins and pure local computations. Return the first applicable label.
+
+1. "invalid" if any dimension, mass or limit is zero or negative.
+2. "freight" if mass exceeds max_mass.
+3. "bulky" if any side exceeds max_side or girth exceeds max_girth. Girth is twice the sum of the two shorter sides after sorting the three lengths. Count equal sides separately.
+4. "manual" if fragile.
+5. "flat" if the shortest side is at most flat_edge.
+6. "standard" otherwise.
+
+Public types in domain
+
+pub type Crate { Crate(length: Int, width: Int, height: Int, mass: Int, fragile: Bool) }
+pub type Limits { Limits(max_mass: Int, max_side: Int, max_girth: Int, flat_edge: Int) }
+pub type Pallet { Pallet(length: Int, width: Int, height: Int, mass: Int, fragile: Bool) }
+
+Existing function
+
+pub fn route(crate: domain.Crate, limits: domain.Limits) -> String {
+  case crate.mass > limits.max_mass, crate.fragile {
+    True, _ -> "freight"
+    _, True -> "manual"
+    _, _ -> "standard"
+  }
+}

@@ -1,0 +1,11 @@
+main!Print,Trace = ~p(render(~t(validate(0))))
+
+validate count =
+  count < 1 -> ~e"empty"
+  count > 5 -> ~e"over_limit"
+  _ -> Ok(count)
+
+render result = case result {
+  Ok(_) -> "accepted"
+  Error(code) -> code
+}

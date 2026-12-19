@@ -23,3 +23,16 @@
 #archive .snippet{margin:10px 0}#handoff h1{font-size:clamp(35px,4vw,50px)}
 @media(max-width:800px){.handover,.entry{padding:16px}.project-summary a{grid-template-columns:1fr;gap:3px;padding:12px 0}.files summary{font-size:13px}.files pre{font-size:13px}.archivebar span{display:block;margin-top:8px;padding:0}.archivebar label{font-size:15px}}
 @media print{.ready .handover-buttons.js{display:none!important}.files pre{max-height:none}}
+.retired{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;margin-bottom:16px;border:1px solid #e6c6a9;border-radius:7px;background:#fff2df;color:#733b23;font-size:14px;line-height:1.4}
+.retired a{flex:none;font-weight:600}
+[data-archived] :is(h2,h3,section,.entry){scroll-margin-top:70px}
+[data-archived] .edition{color:var(--warm)}
+[data-archived] .edition:before{background:var(--warm)}
+.omitted{text-decoration:underline dotted;text-underline-offset:3px}
+.files details,.files{scroll-margin-top:12px}
+#map .archive-title{color:#ecc8a8}
+@media(max-width:800px){
+  .retired{top:64px;font-size:12px;padding:8px 10px}
+  [data-archived] :is(h2,h3,section,.entry){scroll-margin-top:85px}
+}
+@media print{.retired{position:static}}

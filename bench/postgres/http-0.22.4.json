@@ -1,0 +1,177 @@
+{
+  "server": "PostgreSQL 19.0 (Docker, loopback)",
+  "driver": "Postgrex 0.22.4",
+  "beam": "OTP 29.0.6, +S 2:2 +A 2",
+  "connections": 4,
+  "trace": false,
+  "rounds": [
+    [
+      {
+        "clients": 1,
+        "operation": "commit",
+        "p50_us": 3579,
+        "p95_us": 4984,
+        "p99_us": 7045,
+        "requests": 512,
+        "rps": 269
+      },
+      {
+        "clients": 1,
+        "operation": "replay",
+        "p50_us": 1892,
+        "p95_us": 2699,
+        "p99_us": 3377,
+        "requests": 512,
+        "rps": 508
+      },
+      {
+        "clients": 1,
+        "operation": "read",
+        "p50_us": 903,
+        "p95_us": 1378,
+        "p99_us": 1634,
+        "requests": 512,
+        "rps": 1051
+      },
+      {
+        "clients": 8,
+        "operation": "commit",
+        "p50_us": 8982,
+        "p95_us": 11026,
+        "p99_us": 13315,
+        "requests": 512,
+        "rps": 874
+      },
+      {
+        "clients": 8,
+        "operation": "replay",
+        "p50_us": 5313,
+        "p95_us": 7012,
+        "p99_us": 7876,
+        "requests": 512,
+        "rps": 1472
+      },
+      {
+        "clients": 8,
+        "operation": "read",
+        "p50_us": 2524,
+        "p95_us": 4079,
+        "p99_us": 18300,
+        "requests": 512,
+        "rps": 2749
+      }
+    ],
+    [
+      {
+        "clients": 1,
+        "operation": "commit",
+        "p50_us": 3660,
+        "p95_us": 5696,
+        "p99_us": 8215,
+        "requests": 512,
+        "rps": 255
+      },
+      {
+        "clients": 1,
+        "operation": "replay",
+        "p50_us": 1820,
+        "p95_us": 2585,
+        "p99_us": 3041,
+        "requests": 512,
+        "rps": 539
+      },
+      {
+        "clients": 1,
+        "operation": "read",
+        "p50_us": 1026,
+        "p95_us": 1605,
+        "p99_us": 2591,
+        "requests": 512,
+        "rps": 878
+      },
+      {
+        "clients": 8,
+        "operation": "commit",
+        "p50_us": 10069,
+        "p95_us": 13317,
+        "p99_us": 15779,
+        "requests": 512,
+        "rps": 782
+      },
+      {
+        "clients": 8,
+        "operation": "replay",
+        "p50_us": 5106,
+        "p95_us": 6202,
+        "p99_us": 6553,
+        "requests": 512,
+        "rps": 1533
+      },
+      {
+        "clients": 8,
+        "operation": "read",
+        "p50_us": 2373,
+        "p95_us": 3680,
+        "p99_us": 21604,
+        "requests": 512,
+        "rps": 2823
+      }
+    ],
+    [
+      {
+        "clients": 1,
+        "operation": "commit",
+        "p50_us": 3943,
+        "p95_us": 5978,
+        "p99_us": 12700,
+        "requests": 512,
+        "rps": 234
+      },
+      {
+        "clients": 1,
+        "operation": "replay",
+        "p50_us": 1956,
+        "p95_us": 2836,
+        "p99_us": 3259,
+        "requests": 512,
+        "rps": 491
+      },
+      {
+        "clients": 1,
+        "operation": "read",
+        "p50_us": 821,
+        "p95_us": 1333,
+        "p99_us": 1733,
+        "requests": 512,
+        "rps": 1117
+      },
+      {
+        "clients": 8,
+        "operation": "commit",
+        "p50_us": 8896,
+        "p95_us": 10971,
+        "p99_us": 11992,
+        "requests": 512,
+        "rps": 881
+      },
+      {
+        "clients": 8,
+        "operation": "replay",
+        "p50_us": 4733,
+        "p95_us": 6001,
+        "p99_us": 6408,
+        "requests": 512,
+        "rps": 1656
+      },
+      {
+        "clients": 8,
+        "operation": "read",
+        "p50_us": 1893,
+        "p95_us": 2546,
+        "p99_us": 4716,
+        "requests": 512,
+        "rps": 4058
+      }
+    ]
+  ]
+}

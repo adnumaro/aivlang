@@ -187,12 +187,16 @@ fn check_map(name: &str, map: &Map, maps: &Maps, storage: &Storage) -> Result<Va
         .map(|s| format!("\"{s}\""))
         .collect::<Vec<_>>()
         .join(", ");
-    let params = vec!["?"; bound.len()].join(", ");
+    let params = (1..=bound.len())
+        .map(|i| format!("${i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
     let sql = if bound.is_empty() {
         format!("INSERT INTO \"{table}\" DEFAULT VALUES")
     } else {
         format!("INSERT INTO \"{table}\" ({names}) VALUES ({params})")
     };
+    let sql = format!("{sql} RETURNING to_jsonb(\"{key}\")");
     Ok(
         json!({"fields": fields, "key": key, "columns": bound, "sql": sql, "args": args,
               "parent": map.parent, "position": map.position, "set": map.set}),
@@ -229,9 +233,8 @@ pub(super) fn compile(source: &str, storage: &Storage) -> Result<String, String>
     if let Some(name) = maps.keys().find(|k| !reached.contains(k.as_str())) {
         return Err(format!("child map {name} needs a reachable owner"));
     }
-    let data = serde_json::to_string(&plans).unwrap();
-    let literal = serde_json::to_string(&data).unwrap();
     Ok(format!(
-        "# Generated from infra/maps.toml\nimport json\nfrom aiv_maps import Maps\n\n_maps = Maps(json.loads({literal}))\ninsert = _maps.insert\nproject = _maps.project\n"
+        "{}\n",
+        serde_json::to_string_pretty(&plans).unwrap()
     ))
 }

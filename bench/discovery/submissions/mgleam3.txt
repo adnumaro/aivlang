@@ -1,0 +1,34 @@
+pub fn route(crate: domain.Crate, limits: domain.Limits) -> String {
+  case
+    crate.length <= 0
+      || crate.width <= 0
+      || crate.height <= 0
+      || crate.mass <= 0
+      || limits.max_mass <= 0
+      || limits.max_side <= 0
+      || limits.max_girth <= 0
+      || limits.flat_edge <= 0
+  {
+    True -> "invalid"
+    False ->
+      case crate.mass > limits.max_mass {
+        True -> "freight"
+        False ->
+          case
+            measure.longest(crate) > limits.max_side
+              || measure.girth(crate) > limits.max_girth
+          {
+            True -> "bulky"
+            False ->
+              case crate.fragile {
+                True -> "manual"
+                False ->
+                  case measure.shortest(crate) <= limits.flat_edge {
+                    True -> "flat"
+                    False -> "standard"
+                  }
+              }
+          }
+      }
+  }
+}

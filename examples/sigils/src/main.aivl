@@ -1,7 +1,7 @@
-main!Print,Trace = ~print(render(~trace(validate(0))))
+main!Print,Trace = ~p(render(~t(validate(0))))
 
 validate count =
-  count < 1 -> ~error"empty"
+  count < 1 -> ~e"empty"
   _ -> Ok(count)
 
 render result = case result {

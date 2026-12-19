@@ -1,0 +1,9 @@
+entry = "main"
+[modules.main]
+exports = ["main","route"]
+imports = ["domain","aiv/json"]
+[modules.main.effects]
+main = []
+route = []
+[modules.domain]
+exports = []

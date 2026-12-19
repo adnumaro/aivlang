@@ -1,9 +1,8 @@
 ;(()=>{
-  const data = JSON.parse(get('aiv-state').textContent);
+  const target = get('state-text');
+  const data = JSON.parse(target.textContent);
   const tracker = data.project_status;
   const last = data.last_check;
-  const target = get('state-text');
-  target.textContent = JSON.stringify(data,null,2);
   get('copy-state').onclick = async function(){
     const content = [
       data.document,'Aiv '+data.source_version+' · '+data.revision,
@@ -24,7 +23,7 @@
       range.selectNodeContents(target);selection.removeAllRanges();selection.addRange(range);
       this.textContent='Status selected for copying';
     }
-    setTimeout(()=>this.textContent='Copy agent briefing',2400);
+    setTimeout(()=>this.textContent='Copy archived briefing',2400);
   };
   const filter=get('locate');
   const sections=all('.files');

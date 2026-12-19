@@ -70,7 +70,7 @@ pub(crate) fn written_calls(fun: &TypedFunction) -> BTreeMap<String, String> {
     names
 }
 
-fn find<'a>(app: &'a Checked, key: &str) -> Result<&'a TypedFunction, Diagnostic> {
+pub(crate) fn find<'a>(app: &'a Checked, key: &str) -> Result<&'a TypedFunction, Diagnostic> {
     if let Some((module, name)) = key.split_once('.')
         && let Some(ast) = app.modules.get(module)
         && let Some(fun) = ast

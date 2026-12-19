@@ -1,0 +1,28 @@
+func route(crate Crate, limits Limits) string {
+  if crate.Length <= 0 || crate.Width <= 0 || crate.Height <= 0 || crate.Mass <= 0 || limits.MaxMass <= 0 || limits.MaxSide <= 0 || limits.MaxGirth <= 0 || limits.FlatEdge <= 0 {
+    return "invalid"
+  }
+  if crate.Mass > limits.MaxMass {
+    return "freight"
+  }
+  a, b, c := crate.Length, crate.Width, crate.Height
+  if a > b {
+    a, b = b, a
+  }
+  if b > c {
+    b, c = c, b
+  }
+  if a > b {
+    a, b = b, a
+  }
+  if c > limits.MaxSide || 2*(a+b) > limits.MaxGirth {
+    return "bulky"
+  }
+  if crate.Fragile {
+    return "manual"
+  }
+  if a <= limits.FlatEdge {
+    return "flat"
+  }
+  return "standard"
+}

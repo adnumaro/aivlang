@@ -1,5 +1,7 @@
 # Aiv · What can the compiler decide?
 
+See [the current product chapter](current.md) and run `just brief`. This original research overview is archived through dev.11.
+
 **This research is worth doing now.** How we represent identity, authority, time, and errors will affect the compatibility of future code. Mandating a particular pattern before studying several applications would tie us to one family of problems. I recommend a small, reversible investment.
 
 Changing a single Boolean gave us the clearest example. [Two Aiv programs](results.md) declare the same operations, receive the same permissions, and produce identical compiler reports. When access is denied, one reports “denied” and the other “published.” Neither writes anything on that branch. What evidence should a function need to return success?

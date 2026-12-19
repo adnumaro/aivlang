@@ -14,7 +14,7 @@ use std::path::Path;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-pub const BOOTSTRAP: &str = "Keep policy and tests fixed. Run `aivk teach MODULE.FUNCTION` for rules. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test behavior.\n";
+pub const BOOTSTRAP: &str = "Keep policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test behavior.\n";
 
 // Define each selector and its example together. Clap validates the entire
 // request before we print anything, even when only the last filter is invalid.
@@ -64,11 +64,15 @@ macro_rules! topics {
 topics! {
     layout => "Aiv syntax examples only. Start snake_case functions in column 1. Indent continuations. No comments or imports.",
     function => "add x y = x + y",
+    discover => "aivk discover MODULE.FUNCTION --from arg.field | --args arg,Int --to Bool. none = no authorized match.",
+    transaction => "main key:String next:domain.Item prior:Result(domain.Item,Nil) = tx.Commit\nError(Nil) = absent. Return tx.Reject(reason) to refuse.",
     call => "add(2,3)",
-    print => r#"show name!Print = ~print"Hello $name!""#,
-    trace => "run x!Trace = ~trace(x)",
-    failure => r#"fail = ~error"missing""#,
-    returns => "Last expression sets return type. Ending in ~print(s) returns Nil.",
+    print => r#"show name!Print = ~p"Hello $name!""#,
+    trace => "run x!Trace = ~t(x)",
+    failure => r#"fail = ~e"missing""#,
+    constructor => "aivk discover MODULE.FUNCTION --name domain.Error\n~e(domain.Error(\"Username\",\"reserved\"))",
+    payload => "Issue = Missing | Invalid(String)\nparse s =\n  s == \"\" -> ~e(Missing)\n  s == \"?\" -> ~e(Invalid(s))\n  _ -> Ok(s)",
+    returns => "Last expression sets return type. Ending in ~p(s) returns Nil.",
     boolean => "flip b = case b { true -> false false -> true }",
     parameter => "identity x:String = x",
     bind => "twice x =\n  let y = x + 1\n  y * 2",
@@ -455,6 +459,9 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
         "D002" => {
             Some("Match the ordered input contract in aiv.toml. See aivk teach --error D002.")
         }
+        "T004" => Some("Return or handle the Result. See aivk teach --error T004."),
+        "D003" => Some("Use a checked parameter, field or type. See aivk teach --error D003."),
+        "D004" => Some("Use a closed record. See aivk teach --error D004."),
         "D001" => Some("Check the operation, parameter and required call in the intent contract."),
         "T001"
             if message.contains("List(#(String, json.Value))")
@@ -483,7 +490,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Application attributes and direct foreign calls are unavailable. Use an approved interface."
         }
         "A006" | "A009" => {
-            "Match public functions to exports. Use public main() or a pure worker with one JSON parameter. A transaction takes JSON intent and state and returns aiv/tx.Decision."
+            "Match public functions to exports. Use public main() or a pure worker with one JSON parameter. Transactions take (String, T, Result(T, Nil)) or two json.Value inputs and return tx.Decision."
         }
         "A007" => {
             "Break the import cycle. Move shared values into a dependency that imports neither caller."
@@ -518,6 +525,12 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "D002" => {
             "In edition 3 match each parameter by name and order in [inputs]. Use name:module.Type with a granted, unambiguous module and a concrete nominal type. Omit matching annotations or spell them exactly. Keep the approved contract fixed."
         }
+        "D003" => {
+            "aivk discover MODULE.FUNCTION --from arg.field or --args arg,Int --to Bool. none means no authorized match."
+        }
+        "D004" => {
+            "main key:String next:domain.Item prior:Result(domain.Item,Nil) = ... Return tx.Commit or tx.Reject(reason). Use a public record with labelled fields. Error(Nil) means absent."
+        }
         "D001" => {
             "Check the edition 3 intent in aiv.toml against the approved specification. Name an existing module.function and supply at least one property. Match params to parameter names and via to a required direct call. Give goal and each parameter a nonempty single line of at most 240 characters. Review stale properties with the owner before changing policy."
         }
@@ -538,10 +551,13 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Indent all pattern -> result rows farther than the case header and align them with spaces. Indent a continued result again. Use braces for split patterns."
         }
         "P005" => {
-            r#"Use ~print"Hello $name!" or ~print(s), ~trace(value), ~error"missing" or ~error(reason). Keep the prefix adjacent."#
+            r#"Use ~p"Hello $name!" or ~p(s), ~t(value), ~e"missing" or ~e(domain.Missing). See aivk teach --payload."#
         }
         "P004" => {
             "Write r@id or r@qty(0) without spaces. Use one literal fallback on the last field. Separate unique object keys with commas, as in #{id:r@id,ok:True}. In f\"$name\", use a String variable or $$ for a dollar."
+        }
+        "T004" => {
+            "Make the Result the last expression or match both outcomes with case. ~e(reason) constructs Error(reason) and never exits early."
         }
         "T003" => {
             "Object fields accept String, Int, Bool or json.Value. Type unresolved parameters, as in n:Int. Wrap a List(json.Value) with json.array(xs)."
