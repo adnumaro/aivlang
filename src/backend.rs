@@ -50,7 +50,7 @@ pub fn parse_aiv(name: &str, source: &str) -> Result<UntypedModule, Diagnostic> 
     finish_parse(name, source, result)
 }
 
-fn finish_parse(
+pub(crate) fn finish_parse(
     name: &str,
     source: &str,
     result: Result<aiv_core::parse::Parsed, aiv_core::parse::error::ParseError>,

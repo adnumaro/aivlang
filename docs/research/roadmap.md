@@ -34,13 +34,15 @@
 | Available on one node | Bind receipts to requests and commit against the current draft | A retry retrieves its original receipt, including after an edit. A different request cannot claim it. The [observer](../../tests/intent.rs) detects repeated writes |
 | Local experiment | Check one pure decision against a trusted SQLite host | Four process exits, four race shapes and six faulty responses tested per full implementation. Recheck under protected execution |
 | Pending | Record pending notifications with publication and recover after an interruption | The change and pending notification become visible together. Recovery avoids a second dispatch |
-| Next | Repeat the paired comparison for a complete product change, with equivalent opaque storage APIs in Gleam and Aiv | Trace a failure to the requirement and actual outcome. Record cost, attempts, interventions, errors that passed checks and failed tasks |
+| Next | Give a low-effort model a new feature with a compiler-selected edit boundary | Preserve prior behavior and reduce total work per accepted change, counting all failures |
 
-**Next product trial.** Repeat the local host trials behind a protected boundary with metered agents and an additional domain. Check actual durable state, retry count, disclosure through logs, one incompatible schema change and a second independent product domain. Reject a design that needs broader authority to recover. Include all agent calls and host code in the cost. Keep a smaller kit on ordinary Gleam if it matches these guarantees without higher delivery cost.
+**Next product trial.** Freeze a second domain and the language version before running the authors. Use protected evaluation, the same low-effort model, one repair per stage, at least one unannounced change, and independent review. Meter actual input, output, tool traffic, elapsed time and billing.
 
-**Decision at the end of this stage.** If an opaque module and a local check preserve the guarantees, keep that operation in a library. Extend the compiler when a real execution path can break those guarantees or the cost of repeating the checks warrants it. The local test leaves the choice of production database open.
+**Decision at the end of this stage.** Promote syntax only when the complete change gets cheaper or the compiler excludes a required defect. Compare competing Aiv lessons on identical tasks. Historical source compatibility does not determine the design.
 
 **Trial in 0.2.0-dev.7.** [Typed infrastructure](infra.md) removes authored SQL and Python from a small read service and reduces both in the larger trial. The reusable implementation costs more than the first service saved. Before expanding its vocabulary, price real edits across unrelated services. Include a migration, a failed rollout, authorization changes, cold readers, live traffic and both language controls. Require independent cases and a rollback plan.
+
+**Trial in 0.2.0-dev.8.** [Equation modules](equations.md) shipped. [Luna](luna.md) completed all three changes with a presence lesson after three initial repairs. Reduce the size of the replacement requested from the agent. Treat the results as exploratory until the task and compiler are frozen in advance.
 
 ## 0.3 · Autonomous development in a test environment
 
@@ -88,4 +90,4 @@ Publish a versioned specification of the language and its guarantees, format com
 | Performance | Time to make a change, execution latency, memory, incremental compilation and overhead with observability enabled |
 | Operations | Incidents traceable to a rule, time to containment, gaps in evidence and recurring cases |
 
-First compare Aiv with Gleam and with Gleam equipped with equivalent tools. Then extend the comparison to Rust and Elixir on tasks where it is fair. Alternate tasks and budgets with comparable models. The [evaluation criteria](evaluation.md) explain how to distinguish shorter syntax from a higher success rate. The versions are proposed milestones. Dates and performance thresholds remain open.
+Use the same behavioral contract, model and repair budget across independent implementations. Charge for the scaffolding and tools each needs. Preserve the earlier paired data as historical evidence. Reassess the new syntax against Python and Go on unfamiliar tasks before claiming a delivery advantage.

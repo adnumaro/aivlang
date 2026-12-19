@@ -48,7 +48,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
 }
 
 // Gleam's resolved identity survives aliasing and shadowing.
-fn function_name(expr: &TypedExpr) -> Option<String> {
+pub(crate) fn function_name(expr: &TypedExpr) -> Option<String> {
     let (module, name) = match expr {
         TypedExpr::Var { constructor, .. } => match &constructor.variant {
             ValueConstructorVariant::ModuleFn { module, name, .. } => (module, name),

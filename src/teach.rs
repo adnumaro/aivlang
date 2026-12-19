@@ -9,20 +9,27 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub const BOOTSTRAP: &str = "Keep policy and tests fixed. Run `aivk teach MODULE.FUNCTION` for rules. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test behavior.\n";
 
+pub const PRESENCE: &str = "Use json.has(v,k) to test whether key k exists, even when its value is null. json.get(v,k) alone cannot distinguish absent from null.\n";
+
+pub fn worker() -> String {
+    format!(
+        "{}{PRESENCE}json.flag(b) wraps a Bool. json.bool(v,False) reads one. Use json.size on a Value. Test a List with xs == [].\n",
+        include_str!("../runtime/worker.txt")
+    )
+}
+
 pub fn intro() -> String {
     format!(
         r#"# Aiv Kit {VERSION}
 
-Aiv uses Gleam expressions in src/*.aivl. Declare imports, exports and grants in aiv.toml. Export main() for a console, pure main(json.Value) -> json.Value for a worker or pure main(json.Value, json.Value) -> tx.Decision for a transaction. Keep policy changes separate from implementation.
+Edition 3. Write equations in src/*.aivl. Types are inferred. Pure unless marked. Only aiv.toml exports are public. Use the final segment of an approved import as its qualifier. Printing requires the Print grant and !Print.
 
-```gleam
-pure double(n: Int) -> Int {{ n * 2 }}
-pub pure main() -> Int {{ double(3) }}
+```aiv
+main!Print = console.println(greeting("Aiv"))
+greeting name = "Hello, " <> name <> "!"
 ```
 
-Return the last expression. Use let for bindings, #(...) for tuples, case for branches and {{...}} for groups. Keep functions first order. Public functions need an effect contract. A pure function cannot print, abort or write through helpers. A command declares effects with ! {{Print}} and requires a grant for direct printing.
-
-Run aivk inspect --json to find operations. Use aivk teach MODULE.FUNCTION for a scoped card, including experimental transition modules. Use aivk context MODULE --types for more signatures. Validate with aivk check --json. A passing check cannot establish a product requirement.
+Use f(a,b) for calls. Indent continuation lines. No comments in equations. Use aivk teach --single for decision rows or aivk teach --worker for JSON. For a project, keep policy fixed. Use aivk teach MODULE.FUNCTION, aivk describe MODULE.FUNCTION and aivk check --json. Test behavior.
 "#
     )
 }
@@ -71,7 +78,7 @@ pub(crate) fn checked_card(
         let edition = project::contract(config, op)?.0;
         (
             format!("Aiv edition {edition}"),
-            if edition == 2 {
+            if edition >= 2 {
                 "Parentheses can group expressions."
             } else {
                 braces
@@ -83,9 +90,18 @@ pub(crate) fn checked_card(
         .ok_or_else(|| Diagnostic::project("C002", "Unknown application module."))?;
     let signature = operation::signature(app, module, name, source)?;
     let row = &app.effects[op];
-    let mut text = format!(
-        "# {language} · Kit {VERSION} · {op}\n{signature}\nReturn only the body. Use Gleam expressions. {grouping} Use let for bindings, #(a, b) for tuples and case n {{ 0 -> 1 _ -> n }} for branches. Last expression returns. No closures or new imports.\n"
-    );
+    let mut text = format!("# {language} · Kit {VERSION} · {op}\n");
+    let equation = matches!(&signature, operation::Signature::Equation(_));
+    match signature {
+        operation::Signature::Equation(header) => writeln!(
+            text,
+            "Checked signature · {header}\nReturn only a single expression or decision rows. No comment, declaration or leading =. Indent continuation lines. Preserve all function types. {grouping} No closures. First match wins. End with a fallback.\n```\nn < 0 -> 0\n_ -> n\n```"
+        ),
+        operation::Signature::Function(header) => writeln!(
+            text,
+            "{header}\nReturn only the body. Use Gleam expressions. {grouping} Use let for bindings, #(a, b) for tuples and case n {{ 0 -> 1 _ -> n }} for branches. Last expression returns. No closures or new imports."
+        ),
+    }.unwrap();
     if row.is_empty() {
         text.push_str("Pure. No I/O, panic or assert.\n");
     } else {
@@ -110,6 +126,10 @@ pub(crate) fn checked_card(
         let Some(alias) = import.used_name() else {
             continue;
         };
+        if equation && import.module == "aiv/json" {
+            writeln!(text, "Use {alias}.has(v,k) for key presence. {alias}.get(v,k) returns null for missing keys. {alias}.int also accepts numeric strings. Use {alias}.kind for strict inputs.").unwrap();
+            continue;
+        }
         match import.module.as_str() {
             "aiv/tx" => writeln!(text, "Return {alias}.Commit or {alias}.Reject(reason). The host checks expected revision and can apply only the original intent.").unwrap(),
             "aiv/json" => writeln!(text, "Missing fields return null. Check {alias}.kind(v) for string, number, boolean, array, object or null. int also accepts decimal strings.").unwrap(),
@@ -165,6 +185,29 @@ pub(crate) fn checked_card(
     Ok(text)
 }
 
+/// Hints are fixed compiler text. Never splice source or product prose into a lesson.
+pub fn hint(code: &str, message: &str) -> Option<&'static str> {
+    match code {
+        "P003" if message.contains("decision") || message.contains("condition") => Some(
+            "Use Boolean rows ending in _ -> result. Match a list with case xs { [] -> 0 [x, ..rest] -> x }.",
+        ),
+        "P003" => Some("Run aivk teach --error P003 for equation syntax."),
+        "D001" => Some("Check the operation, parameter and required call in the intent contract."),
+        "T001"
+            if message.contains("List(#(String, json.Value))")
+                && message.contains("List(#(String, Bool))") =>
+        {
+            Some(
+                "Each field in json.obj needs a JSON value. Use json.flag(b) to wrap a Bool. json.bool(v,False) reads one.",
+            )
+        }
+        "T001" if message.contains("    json.Value\n") && message.contains("    List(") => Some(
+            "json.size takes a JSON value. For a list use xs == [] to test emptiness or json.array(xs) to wrap it.",
+        ),
+        _ => None,
+    }
+}
+
 pub fn repair(code: &str) -> Result<String, Diagnostic> {
     let help = match code {
         "A000" | "A001" | "A004" | "A005" => {
@@ -209,6 +252,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "C007" => {
             "Submit exactly one body per authorized operation. Keep the ticket base fixed and omit extra fields."
         }
+        "D001" => {
+            "Check the edition 3 intent in aiv.toml against the approved specification. Name an existing module.function and supply at least one property. Match params to parameter names and via to a required direct call. Give goal and each parameter a nonempty single line of at most 240 characters. Review stale properties with the owner before changing policy."
+        }
         "N001" => {
             "Use decimal constants up to 9223372036854775807 or choose BEAM for larger integers."
         }
@@ -221,6 +267,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P001" => {
             "Check delimiters. Use #(a, b) for tuples, {a + b} for grouping and f(x) for calls. Try aivk suggest on an Aiv project."
+        }
+        "P003" => {
+            "Write name arg:Type = expression. Separate parameters with spaces. Indent continuation lines. Decision rows need one Boolean guard per line and a final _ -> value. Use case xs { [] -> 0 [x, ..rest] -> x } for lists. Never put a decision row inside a case arm. Use aivk teach --worker for a complete JSON example."
         }
         "P002" | "E202" | "E205" => {
             "Match the approved public contract. Use pub pure for no effects. Queries cannot write. Declare command effects after ! in braces."

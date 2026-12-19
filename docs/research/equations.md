@@ -1,0 +1,96 @@
+# Aiv for an unfamiliar model
+
+**Aiv 0.2.0-dev.8** makes edition 3 the default for new projects. The language owns function declarations, decision rows, private data variants, imports, visibility and effects. The existing core still resolves types, many expressions, patterns and BEAM code generation. Previously recorded results describe particular grammars. They cannot decide what a future Aiv will cost.
+
+## One complete console program
+
+```aiv
+main!Print = console.println(greeting("Aiv"))
+greeting name = "Hello, " <> name <> "!"
+```
+
+```sh
+just build
+./bin/aivk teach --single
+./bin/aivk single --check --json < examples/equations/src/main.aivl
+./bin/aivk single < examples/equations/src/main.aivl
+```
+
+The last command prints `Hello, Aiv!`. The [single profile](../../src/single.rs) reads at most 65,536 bytes of UTF-8 from stdin. It supplies one module, exports only main and permits only console printing. No files in the current project choose permissions. The author still has to write `!Print`. Omitting it fails with E201. Explicitly granting other effects fails with E301. This profile runs a local program without a time limit or OS sandbox.
+
+[The original example](../../examples/hello/src/main.aivl) was 47 source tokens with o200k_base. A [prefix-call sketch](../../bench/equations/sketch.txt) was 33 and has no compiler implementation. The executable above takes 25, including the final newline. This saves 22 tokens or 46.8%. An explicit `name:String` costs one additional token. Rewriting the two calls as `console.println greeting "Aiv"` saves only one token in this example. Parentheses distinguish nested calls from multiple arguments. We removed repeat declarations first.
+
+A project still pays for its policy. The minimal hello manifest costs another 33 tokens. The [example with optional intent](../../examples/equations/aiv.toml) deliberately includes more. In three project-mode tasks, source fell from 207 to 165 tokens versus compact edition 2 Aiv. With manifests the total fell from 288 to 246. See the [complete accounting](lab/equation-cost.md) and [raw evidence](../../bench/equations/results.json). Both editions passed 1,583 observations each. These are counts of text, without a model session.
+
+## A decision is a list of rules
+
+```aiv
+main!Print = console.println(band("m",3,5))
+band prefix used limit =
+  let remaining = limit - used
+  used < 0 || limit < 0 -> "invalid"
+  remaining < 0 -> prefix <> ":over"
+  remaining == 0 -> prefix <> ":full"
+  _ -> prefix <> ":open"
+```
+
+The first true row wins. Conditions must be Boolean. Each result must have the same type. Each row occupies one physical line. The final fallback is mandatory. The compiler rejects missing or early fallbacks, duplicate conditions with identical tokens and literal Boolean conditions. Overlapping ranges and differently written equivalents can still pass. The [tests](../../tests/decision_rows.rs) check evaluation order and skipped effects. A possible effect still needs permission even on a branch the test never visits.
+
+Up to eight simple `let name = expression` lines can precede the rows or a final expression. They run once in order. A decision supports up to 16 conditions plus its fallback. Split larger functions into helpers. These are experimental limits on this surface syntax. A brace block can contain several statements. A list pattern belongs in a `case`, outside the Boolean rows.
+
+```aiv
+Signal = Idle | Sample(Int)
+value signal = case signal { Idle -> 0 Sample(n) -> n }
+main = value(Sample(4))
+```
+
+[Private variants](../../src/variants.rs) define a closed set of alternatives. The checker requires complete handling and rejects malformed fields. Keep variant types internal. A public operation cannot expose a private result type.
+
+## What the agent has to write
+
+- Begin a declaration in column one. Indent its continuation. Give each function a name, space-separated parameters and an expression. Omit result types when inferred. Use `arg:Type` where inference is too broad. A JSON identity worker needs `main req:json.Value = req`.
+- Use `f(a,b)` for calls. Qualified names select allowed imports by their last segment. The manifest selects exports. Two approved imports with the same qualifier produce P003 on ambiguous use.
+- Functions are pure by default. Write exact authority after the parameters, such as `!Print` or `!Read<items>`. Declaration, module grant and allowed calls are separate checks. No comment or attribute is accepted inside an equation module.
+- A project can contain separate older modules and equation modules. Inline mixing is rejected. An omitted edition still means 1. `aivk new --edition 1 NAME` and `--edition 2` keep older templates available. The independent transition compiler still expects edition 2 for its dedicated schema.
+
+## The compiler writes the factual part
+
+```sh
+./bin/aivk describe main.greeting examples/equations --json
+./bin/aivk describe main.main examples/equations
+./bin/aivk teach main.main examples/equations
+./bin/aivk teach --error P003
+```
+
+[Describe](../../src/describe.rs) derives parameter names and types, result, visibility, possible effects, direct calls and direct callers. In the first command it reports a private function accepting name of type String, returning String, called by main.main, with no effects. The compiler cannot infer the business reason for the greeting. Optional requirements live in the manifest, outside the body.
+
+```toml
+[intent."main.greeting"]
+goal = "Welcome a reader."
+params.name = "Display name"
+
+[intent."main.main"]
+via = "aiv/console.println"
+```
+
+A missing operation, stale parameter, absent required call, empty record or invalid description fails with D001. Goal and parameter descriptions have a 240-character single-line limit. The `declared` section holds user claims. The `inferred` section holds checked facts. No user prose enters the automatic operation card. A direct call can sit behind a condition. Its presence does not prove execution. A function can return the wrong String and type-check.
+
+[Scoped edits](../../src/operation.rs) bind the inferred types of public operations and private helpers before accepting a new body. `fill` and `compose` check replacements without rewriting the project. Changing an inferred signature fails with C008. Raw source changes outside those commands can still change inferred types.
+
+## Migration beyond a greeting
+
+A private service migrated all six rule modules across four projects. One helper widened from strings to arbitrary comparable values when annotations were removed. A single String constraint restored the previous signatures and effects of all 88 functions. Three private constants became parameterless helpers. The source and data stay private.
+
+| Boundary | Before | Edition 3 |
+|---|---:|---:|
+| Aiv rules | 10,652 | 9,295 |
+| Module policy and optional intent | 166 | 651 |
+| Python | 24,721 | 24,721 |
+| Infrastructure declarations | 5,175 | 5,175 |
+| Application total | 40,714 | 39,842 |
+
+That is a 12.7% reduction for rules and 2.1% for the whole application. The earlier [generator trial](infra.md) started at 45,172 application tokens and 32,217 Python tokens. Removing standalone authored SQL did not remove the Python host or its inline queries. The combined application fell by 11.8%. Including setup and the selected shared infrastructure files gives 74,930 tokens in the migrated run versus 54,870 before generation. The shared implementation has yet to pay for itself on one application.
+
+The migrated service passed 779 captured HTTP requests, 43 regression tests, 27 lifecycle checkpoints and local crash and retry checks. The strict input boundary still differed on 22 of 261 editing decisions. The compatibility translation matched all 261. One mutation survived 48 same-key requests with 47 replays. Eleven stale competitors were refused. Eight readers issued 256 requests during 24 publications. This is a private integration exercise with an isolated reference. It does not cover multi-node durability or production deployments.
+
+Two sets of 990 HTTP checks alternated the editions on one frozen database and identical generated adapters. Median per-operation changes in p50 were −1.69% and −0.19%. Changes in p95 were −3.29% and +0.17%. No consistent speed advantage was demonstrated. The [low-effort author study](luna.md) measures who can produce and maintain the rules.

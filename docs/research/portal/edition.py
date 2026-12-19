@@ -24,7 +24,7 @@ LOG = ROOT / "releases.json"
 DEST = ROOT / "Aiv.html"
 # Only include project sources. Never package an entire working directory.
 LANGUAGE = {
-    "src": {".rs"}, "runtime": {".py", ".erl", ".escript", ".gleam", ".hrl"},
+    "src": {".rs"}, "runtime": {".txt", ".py", ".erl", ".escript", ".gleam", ".hrl"},
     "tests": {".rs", ".aivl", ".toml", ".snap", ".json"},
     "examples": {".aivl", ".toml", ".gleam", ".rs"},
     "stdlib": {".aivl", ".toml", ".rs", ".gleam", ".erl"},

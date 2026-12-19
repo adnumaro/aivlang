@@ -23,6 +23,38 @@
       plot.append(row);
     }
   }
+  const lunaMetric = get('luna-mode');
+  function showLuna() {
+    const source = data['luna/results'].trials;
+    const mode = lunaMetric.value;
+    const descriptions = {
+      base:'The first version had to pass every base case before receiving any feedback.',
+      repaired:'Each initial failure received one opportunity to submit a complete replacement.',
+      changed:'Only correct base programs could advance. A correct change had to pass all change cases, including the earlier behavior.',
+      cost:'All saved briefs, submissions and feedback divided by successful deliveries. Aiv A has no denominator. These are counts of text, without billing.',
+      attempt:'Median of three first drafts, including code that failed to build. A small draft alone earns no credit.'
+    };
+    const names = {aiv:'Aiv A',guided:'Aiv B',current:'Aiv C',go:'Go',python:'Python'};
+    const counts = {};
+    for (const key of Object.keys(names)) {
+      const group = [1,2,3].map(i => source[key + i]);
+      const successes = group.filter(r => (r.retry || r.change)?.passed).length;
+      if (mode === 'base') counts[key] = group.filter(r => r.draft.passed).length;
+      if (mode === 'repaired') counts[key] = group.filter(r => (r.repair || r.draft).passed).length;
+      if (mode === 'changed') counts[key] = successes;
+      if (mode === 'attempt') counts[key] = group.map(r => r.draft.source).sort((a,b) => a-b)[1];
+      if (mode === 'cost' && successes) {
+        counts[key] = group.reduce((sum,r) => sum + (r.retry || r.change || r.repair || r.draft).cumulative, 0) / successes;
+      }
+    }
+    const tokens = ['cost','attempt'].includes(mode);
+    bars(get('luna-plot'),tokens ? 'Recorded text tokens' : 'Passing sessions',
+         tokens ? 'o200k_base' : 'All cases required',counts,names,'current',
+         value => tokens ? Math.round(value).toLocaleString('en-US') : value + ' / 3');
+    get('luna-note').textContent = descriptions[mode];
+  }
+  lunaMetric.addEventListener('change',showLuna);
+  showLuna();
   const cost = get('infra-cost');
   function sourceCost() {
     const key = cost.value, answers = data['rooms/results'];

@@ -62,7 +62,7 @@ fn introduction_is_available_without_a_project_and_its_example_checks() {
     assert_eq!(teaching(dir.path(), &["teach", "--json"], None), intro);
     assert!(intro.contains(env!("CARGO_PKG_VERSION")));
     let sample = intro
-        .split_once("```gleam\n")
+        .split_once("```aiv\n")
         .unwrap()
         .1
         .split_once("```")
@@ -207,5 +207,78 @@ fn cards_name_the_call_as_imported_including_a_discarded_module_alias() {
         if call == "chosen" {
             assert!(!card.contains("other.extra"), "{card}");
         }
+    }
+}
+
+#[test]
+fn worker_lesson_uses_the_checked_json_surface() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let card = success(root, &["teach", "--worker"]);
+    assert!(card.contains("json.has(v,k)"));
+    assert_eq!(teaching(root, &["teach", "--worker", "--json"], None), card);
+    let code = card
+        .split_once('\n')
+        .unwrap()
+        .1
+        .split_once("Follow these shapes")
+        .unwrap()
+        .0;
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(root.join("src/main.aivl"), code).unwrap();
+    fs::write(
+        root.join("aiv.toml"),
+        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+    )
+    .unwrap();
+    success(root, &["check", "--json"]);
+    let local = success(root, &["teach", "main.main"]);
+    assert!(local.contains("json.has(v,k)"));
+    assert!(!local.contains("aiv/clock"));
+}
+
+#[test]
+fn missing_fallback_includes_a_local_repair_in_the_diagnostic() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    success(root, &["new", "sample"]);
+    fs::write(
+        root.join("sample/src/main.aivl"),
+        "main = cost(4)\ncost n = n > 0 -> 1\n",
+    )
+    .unwrap();
+    let out = run(root, &["check", "--json", "sample"]);
+    assert!(!out.status.success());
+    let report: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(report["code"], "P003");
+    assert!(report["hint"].as_str().unwrap().contains("_ -> result"));
+}
+
+#[test]
+fn json_hints_distinguish_field_types_from_container_types() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(
+        root.join("aiv.toml"),
+        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+    )
+    .unwrap();
+    for (body, expected) in [
+        (
+            "main v = json.obj([#(\"ok\",json.bool(True))])",
+            "json.flag",
+        ),
+        ("main v = json.num(json.size(json.items(v)))", "xs == []"),
+    ] {
+        fs::write(root.join("src/main.aivl"), body).unwrap();
+        let out = run(root, &["check", "--json"]);
+        assert!(!out.status.success());
+        let report: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(report["code"], "T001");
+        assert!(
+            report["hint"].as_str().unwrap_or("").contains(expected),
+            "{report}"
+        );
     }
 }

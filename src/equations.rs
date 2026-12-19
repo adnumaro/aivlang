@@ -1,0 +1,665 @@
+//! Edition 3 equation headers. The ordinary parser still owns every expression.
+//! Inserted punctuation occupies zero bytes, except the opening brace at '='.
+use crate::{Diagnostic, Effects, Policy, backend, syntax};
+use aiv_core::{
+    ast::{Definition, Publicity, Statement, UntypedModule},
+    parse::{
+        Token,
+        lexer::{Spanned, make_tokenizer, string_to_keyword},
+        parse_aiv_tokens,
+    },
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+fn error(module: &str, at: u32, message: impl Into<String>) -> Diagnostic {
+    Diagnostic::at("P003", module, at, message)
+}
+
+fn ordinary(tokens: &[Spanned]) -> bool {
+    use Token::*;
+    let mut code = tokens.iter().map(|t| &t.1).filter(|t| {
+        !matches!(
+            t,
+            NewLine | CommentNormal | CommentModule | CommentDoc { .. }
+        )
+    });
+    match code.next() {
+        Some(UpName { .. }) => false,
+        Some(Name { name }) => {
+            matches!(name.as_str(), "pure" | "query" | "command")
+                && matches!(code.next(), Some(Name { .. }))
+                && matches!(code.next(), Some(LeftParen))
+        }
+        _ => true,
+    }
+}
+
+/// Only a qualified use can select an existing grant. Unmatched names may
+/// denote local record values, so leave those to ordinary name resolution.
+fn imports<'a>(
+    module: &str,
+    tokens: &[Spanned],
+    policy: &'a Policy,
+) -> Result<BTreeMap<&'a str, (u32, u32)>, Diagnostic> {
+    use Token::*;
+    let mut found = BTreeMap::new();
+    // The parser accepts continuations on either side of a qualifier's dot.
+    let tokens: Vec<_> = tokens.iter().filter(|t| t.1 != NewLine).collect();
+    for (i, window) in tokens.windows(3).enumerate() {
+        let [
+            (start, Name { name }, end),
+            (_, Dot, _),
+            (_, Name { .. } | UpName { .. }, _),
+        ] = window
+        else {
+            continue;
+        };
+        if i > 0 && tokens[i - 1].1 == Dot {
+            continue;
+        }
+        let mut matches = policy
+            .imports
+            .iter()
+            .filter(|path| path.rsplit('/').next() == Some(name.as_str()));
+        let Some(path) = matches.next() else { continue };
+        if let Some(other) = matches.next() {
+            return Err(error(
+                module,
+                *start,
+                format!(
+                    "Ambiguous qualifier {name} matches {path} and {other}. Use explicit imports in a regular module."
+                ),
+            ));
+        }
+        if !aiv_transition::valid_name(path)
+            || path.split('/').any(|s| string_to_keyword(s).is_some())
+        {
+            return Err(error(
+                module,
+                *start,
+                format!("Invalid import path {path}."),
+            ));
+        }
+        found.entry(path.as_str()).or_insert((*start, *end));
+    }
+    Ok(found)
+}
+
+enum Expected<'a> {
+    Function(Equation<'a>),
+    Variant {
+        name: &'a str,
+        span: src_span::SrcSpan,
+        end: u32,
+    },
+}
+
+struct Equation<'a> {
+    name: &'a str,
+    start: u32,
+    name_end: u32,
+    arity: usize,
+    equal: u32,
+    end: u32,
+}
+
+// Find the next parameter without interpreting the type itself. Commas
+// belong only to nested type arguments. The core validates the annotation.
+fn parameter_end(module: &str, header: &[Spanned], start: usize) -> Result<usize, Diagnostic> {
+    use Token::*;
+    let mut i = start + 1;
+    if !matches!(header.get(i), Some((_, Colon, _))) {
+        return Ok(i);
+    }
+    i += 1;
+    let annotation = i;
+    let mut depth = 0usize;
+    while let Some((at, token, _)) = header.get(i) {
+        match token {
+            Name { .. } | DiscardName { .. }
+                if depth == 0 && i > annotation && header[i - 1].1 != RArrow =>
+            {
+                break;
+            }
+            LeftParen => depth += 1,
+            RightParen if depth > 0 => depth -= 1,
+            Comma if depth > 0 => (),
+            Name { .. } | DiscardName { .. } | UpName { .. } | Dot | Hash | Fn | RArrow => (),
+            _ => {
+                return Err(error(
+                    module,
+                    *at,
+                    "Expected a parameter type or a space before the next parameter.",
+                ));
+            }
+        }
+        i += 1;
+    }
+    if i == annotation || depth > 0 {
+        return Err(error(
+            module,
+            header[annotation - 1].0,
+            "Expected a complete parameter type.",
+        ));
+    }
+    Ok(i)
+}
+
+// The RHS may be a regular expression containing its own case clauses.
+// Never treat an arrow inside a delimiter as a decision separator.
+fn arrows(module: &str, body: &[Spanned]) -> Result<Vec<usize>, Diagnostic> {
+    use Token::*;
+    let mut stack = Vec::new();
+    let mut found = Vec::new();
+    for (i, (at, token, _)) in body.iter().enumerate() {
+        let open = match token {
+            LeftParen => RightParen,
+            LeftBrace => RightBrace,
+            LeftSquare => RightSquare,
+            LtLt => GtGt,
+            RightParen | RightBrace | RightSquare | GtGt => {
+                if stack.pop().as_ref() != Some(token) {
+                    return Err(error(module, *at, "Unmatched closing delimiter."));
+                }
+                continue;
+            }
+            RArrow if stack.is_empty() => {
+                found.push(i);
+                continue;
+            }
+            _ => continue,
+        };
+        stack.push(open);
+    }
+    if !stack.is_empty() {
+        return Err(error(
+            module,
+            body.last().unwrap().2,
+            "Expected a closing delimiter.",
+        ));
+    }
+    Ok(found)
+}
+
+fn grouped(out: &mut Vec<Spanned>, expression: &[Spanned]) {
+    let start = expression[0].0;
+    let end = expression[expression.len() - 1].2;
+    out.push((start, Token::LeftParen, start));
+    out.extend_from_slice(expression);
+    out.push((end, Token::RightParen, end));
+}
+
+pub(crate) fn binding_line(line: &[Spanned]) -> bool {
+    use Token::*;
+    matches!(
+        line,
+        [(_, Let, _), (_, Name { .. }, _), (_, Equal, _), _, ..]
+    )
+}
+
+// Keep the entire sequence inside one block expression. Group each value
+// separately so a second statement cannot hide on the same line, and keep
+// real newlines so the final group cannot become a call on the last value.
+fn equation_body(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<(), Diagnostic> {
+    use Token::*;
+    let Some(first) = body.iter().position(|t| t.1 != NewLine) else {
+        return Err(error(module, body[0].0, "Expected an expression."));
+    };
+    let mut rest = &body[first..];
+    if rest[0].1 != Let {
+        return expression(module, body, out);
+    }
+    let start = rest[0].0;
+    let end = body.last().unwrap().2;
+    out.push((start, LeftBrace, start));
+    let mut count = 0;
+    while rest[0].1 == Let {
+        if count == 8 {
+            return Err(error(module, rest[0].0, "Use at most 8 leading bindings."));
+        }
+        let split = rest
+            .iter()
+            .position(|t| t.1 == NewLine)
+            .unwrap_or(rest.len());
+        let (line, after) = rest.split_at(split);
+        if !binding_line(line) || !arrows(module, &line[3..])?.is_empty() {
+            return Err(error(
+                module,
+                line[0].0,
+                "Write one 'let name = expression' per line.",
+            ));
+        }
+        out.extend_from_slice(&line[..3]);
+        grouped(out, &line[3..]);
+        let Some(next) = after.iter().position(|t| t.1 != NewLine) else {
+            return Err(error(
+                module,
+                end,
+                "Follow the bindings with an expression or decision rows.",
+            ));
+        };
+        out.extend_from_slice(&after[..next]);
+        rest = &after[next..];
+        count += 1;
+    }
+    out.push((rest[0].0, LeftParen, rest[0].0));
+    expression(module, rest, out)?;
+    out.extend([(end, RightParen, end), (end, RightBrace, end)]);
+    Ok(())
+}
+
+// A decision is one ordinary case per condition. Later conditions appear
+// only in the preceding False branch, preserving short-circuit evaluation.
+fn expression(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<(), Diagnostic> {
+    use Token::*;
+    let first = body.iter().find(|t| t.1 != NewLine);
+    if arrows(module, body)?.is_empty() || matches!(first, Some((_, Fn, _))) {
+        out.extend_from_slice(body);
+        return Ok(());
+    }
+    let mut rows = body
+        .split(|t| t.1 == NewLine)
+        .filter(|line| !line.is_empty())
+        .peekable();
+    let mut guards: Vec<&[Spanned]> = Vec::new();
+    while let Some(line) = rows.next() {
+        let start = line[0].0;
+        let positions = arrows(module, line)?;
+        let &[split] = positions.as_slice() else {
+            return Err(error(
+                module,
+                start,
+                "Write one condition -> result per line.",
+            ));
+        };
+        let guard = &line[..split];
+        let result = &line[split + 1..];
+        let arrow = line[split].0;
+        if guard.is_empty() || result.is_empty() {
+            return Err(error(
+                module,
+                arrow,
+                "Supply an expression on both sides of '->'.",
+            ));
+        }
+        let fallback = matches!(guard, [(_, DiscardName { name }, _)] if name == "_");
+        if fallback && (guards.is_empty() || rows.peek().is_some()) {
+            return Err(error(
+                module,
+                start,
+                "Place one '_' fallback after all conditions.",
+            ));
+        }
+        if !guards.is_empty() {
+            out.push((
+                start,
+                UpName {
+                    name: "False".into(),
+                },
+                start,
+            ));
+            if fallback {
+                out.push(line[split].clone());
+                grouped(out, result);
+                let end = line.last().unwrap().2;
+                out.extend(std::iter::repeat_n((end, RightBrace, end), guards.len()));
+                return Ok(());
+            }
+            out.push((start, RArrow, start));
+        }
+        if guards.len() == 16 {
+            return Err(error(module, start, "Use at most 16 decision conditions."));
+        }
+        let mut atom = guard;
+        while let [(_, LeftParen, _), inner @ .., (_, RightParen, _)] = atom {
+            atom = inner;
+        }
+        if matches!(atom, [(_, UpName { name }, _)] if name == "True" || name == "False") {
+            return Err(error(
+                module,
+                start,
+                "A literal Boolean is not a decision condition. Use '_' for the fallback.",
+            ));
+        }
+        if guards
+            .iter()
+            .any(|prior| prior.iter().map(|t| &t.1).eq(guard.iter().map(|t| &t.1)))
+        {
+            return Err(error(module, start, "Repeated decision condition."));
+        }
+        guards.push(guard);
+        out.push((start, Case, start));
+        grouped(out, guard);
+        out.push((arrow, LeftBrace, arrow));
+        out.push((
+            arrow,
+            UpName {
+                name: "True".into(),
+            },
+            arrow,
+        ));
+        out.push(line[split].clone());
+        grouped(out, result);
+    }
+    Err(error(
+        module,
+        body.last().unwrap().2,
+        "Finish the decision with '_ -> result'.",
+    ))
+}
+
+fn lower<'a>(
+    module: &str,
+    line: &'a [Spanned],
+    policy: &Policy,
+    out: &mut Vec<Spanned>,
+    effects: &mut Effects,
+) -> Result<Equation<'a>, Diagnostic> {
+    use Token::*;
+    let (start, Name { name }, name_end) = &line[0] else {
+        return Err(error(
+            module,
+            line[0].0,
+            "Start each equation with a function name.",
+        ));
+    };
+    let (start, name_end) = (*start, *name_end);
+    let Some(split) = line.iter().position(|t| t.1 == Equal) else {
+        return Err(error(
+            module,
+            start,
+            "Start the equation with a name and write '=' on the same line.",
+        ));
+    };
+    let (equal, _, after) = line[split];
+    let body = &line[split + 1..];
+    let Some(&(_, _, end)) = body.last() else {
+        return Err(error(
+            module,
+            after,
+            "Write an expression after '=' or indent it on the next line.",
+        ));
+    };
+    let bang = line[..split].iter().position(|t| t.1 == Bang);
+    let header = &line[..bang.unwrap_or(split)];
+    if policy.exports.contains(name.as_str()) {
+        out.push((start, Pub, start));
+    }
+    out.extend([
+        (start, Fn, start),
+        line[0].clone(),
+        (name_end, LeftParen, name_end),
+    ]);
+    let mut arity = 0;
+    let mut i = 1;
+    while i < header.len() {
+        let at = header[i].0;
+        if !matches!(header[i].1, Name { .. } | DiscardName { .. }) || at == header[i - 1].2 {
+            return Err(error(
+                module,
+                at,
+                "Separate equation parameters with spaces.",
+            ));
+        }
+        if arity > 0 {
+            out.push((at, Comma, at));
+        }
+        let next = parameter_end(module, header, i)?;
+        out.extend_from_slice(&header[i..next]);
+        i = next;
+        arity += 1;
+    }
+    let mut row = BTreeSet::new();
+    if let Some(bang) = bang {
+        i = bang + 1;
+        loop {
+            let at = line[i].0;
+            if i >= split {
+                return Err(error(module, at, "Expected an effect name."));
+            }
+            let effect = syntax::parse_effect(module, &line[..split], &mut i)?;
+            if let Some(duplicate) = row.replace(effect) {
+                return Err(error(module, at, format!("Duplicate effect {duplicate}.")));
+            }
+            if i == split {
+                break;
+            }
+            if line[i].1 != Comma {
+                return Err(error(module, line[i].0, "Separate effects with commas."));
+            }
+            i += 1;
+        }
+    }
+    if effects.insert(format!("{module}.{name}"), row).is_some() {
+        return Err(error(
+            module,
+            start,
+            format!("Duplicate equation for {name}."),
+        ));
+    }
+    out.extend([(equal, RightParen, equal), (equal, LeftBrace, after)]);
+    equation_body(module, body, out)?;
+    out.push((end, RightBrace, end));
+    Ok(Equation {
+        name,
+        start,
+        name_end,
+        arity,
+        equal,
+        end,
+    })
+}
+
+// A continuation is deeper than its header. A closing delimiter may
+// align with the header. Keep the lexer newlines inside the expression so
+// grouped expressions retain the edition 2 call-versus-group distinction.
+fn declarations<'a>(source: &str, tokens: &'a [Spanned]) -> Vec<&'a [Spanned]> {
+    use Token::*;
+    let mut groups = Vec::new();
+    let mut first = 0;
+    let mut end = 0;
+    let mut indent = 0;
+    for (i, (at, token, _)) in tokens.iter().enumerate() {
+        if *token == NewLine {
+            continue;
+        }
+        if i == 0 || tokens[i - 1].1 == NewLine {
+            let prefix = &source[..*at as usize];
+            let column = prefix
+                .rsplit(['\n', '\r'])
+                .next()
+                .unwrap_or("")
+                .trim_start_matches('\u{feff}')
+                .len();
+            let closer = matches!(token, RightBrace | RightParen | RightSquare | GtGt);
+            if end == 0 || column < indent || column == indent && !closer {
+                if end != 0 {
+                    groups.push(&tokens[first..end]);
+                }
+                first = i;
+                indent = column;
+            }
+        }
+        end = i + 1;
+    }
+    if end != 0 {
+        groups.push(&tokens[first..end]);
+    }
+    groups
+}
+
+pub fn parse(
+    module: &str,
+    source: &str,
+    policy: &Policy,
+) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
+    let tokens = make_tokenizer(source)
+        .map(|token| {
+            token.map_err(|e| {
+                Diagnostic::at(
+                    "P001",
+                    module,
+                    e.location.start,
+                    format!("Invalid token in source ({:?})", e.error),
+                )
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if ordinary(&tokens) {
+        return Ok(None);
+    }
+    for (at, token, end) in &tokens {
+        let slashes = match token {
+            Token::CommentNormal => 2,
+            Token::CommentDoc { .. } => 3,
+            Token::CommentModule => 4,
+            Token::At => return Err(error(module, *at, "Attributes are forbidden in equations.")),
+            Token::String { .. } if source[*at as usize..*end as usize].contains(['\n', '\r']) => {
+                return Err(error(
+                    module,
+                    *at,
+                    "Keep strings on one physical line in equations.",
+                ));
+            }
+            _ => continue,
+        };
+        return Err(error(
+            module,
+            at.saturating_sub(slashes),
+            "Comments are forbidden in equation modules.",
+        ));
+    }
+    let paths = imports(module, &tokens, policy)?;
+    let mut out = Vec::new();
+    for (path, &(start, end)) in &paths {
+        out.push((start, Token::Import, start));
+        let mut segments = path.split('/').peekable();
+        while let Some(segment) = segments.next() {
+            let last = segments.peek().is_none();
+            out.push((
+                start,
+                Token::Name {
+                    name: segment.into(),
+                },
+                if last { end } else { start },
+            ));
+            if !last {
+                out.push((start, Token::Slash, start));
+            }
+        }
+    }
+    let mut effects = Effects::new();
+    let mut expected = Vec::new();
+    for line in declarations(source, &tokens) {
+        if let (start, Token::UpName { name }, name_end) = &line[0] {
+            crate::variants::lower(module, line, &mut out)?;
+            expected.push(Expected::Variant {
+                name,
+                span: src_span::SrcSpan::new(*start, *name_end),
+                end: line.last().unwrap().2,
+            });
+        } else {
+            expected.push(Expected::Function(lower(
+                module,
+                line,
+                policy,
+                &mut out,
+                &mut effects,
+            )?));
+        }
+    }
+    let ast = backend::finish_parse(module, source, parse_aiv_tokens(out)).map_err(|mut d| {
+        d.code = "P003".into();
+        d
+    })?;
+    // A closing brace or another declaration on the right must never escape
+    // the synthetic function, even if the resulting module would parse.
+    let mut defs = ast.definitions.iter();
+    for (path, &(start, end)) in &paths {
+        let valid = defs.next().is_some_and(|d| {
+            let Definition::Import(import) = &d.definition else {
+                return false;
+            };
+            d.target.is_none()
+                && import.module.as_str() == *path
+                && import.location == src_span::SrcSpan::new(start, end)
+                && import.as_name.is_none()
+                && import.unqualified_values.is_empty()
+                && import.unqualified_types.is_empty()
+        });
+        if !valid {
+            return Err(error(
+                module,
+                start,
+                "Unexpected import in an equation module.",
+            ));
+        }
+    }
+    for item in expected {
+        let eq = match item {
+            Expected::Variant { name, span, end } => {
+                let valid = defs.next().is_some_and(|d| {
+                    let Definition::CustomType(t) = &d.definition else {
+                        return false;
+                    };
+                    d.target.is_none()
+                        && t.name == name
+                        && t.name_location == span
+                        && t.location == span
+                        && t.end_position == end
+                        && matches!(t.publicity, Publicity::Private)
+                        && !t.opaque
+                        && t.parameters.is_empty()
+                        && !t.constructors.is_empty()
+                        && t.external_erlang.is_none()
+                        && t.external_javascript.is_none()
+                });
+                if !valid {
+                    return Err(error(
+                        module,
+                        span.start,
+                        "Expected exactly one private variant declaration.",
+                    ));
+                }
+                continue;
+            }
+            Expected::Function(eq) => eq,
+        };
+        let bad = || {
+            error(
+                module,
+                eq.equal,
+                "Expected exactly one expression on the right of '='.",
+            )
+        };
+        let Some(def) = defs.next() else {
+            return Err(bad());
+        };
+        let Definition::Function(fun) = &def.definition else {
+            return Err(bad());
+        };
+        let Some((span, name)) = &fun.name else {
+            return Err(bad());
+        };
+        if def.target.is_some()
+            || name != eq.name
+            || *span != src_span::SrcSpan::new(eq.start, eq.name_end)
+            || fun.location.start != eq.start
+            || fun.body_start != Some(eq.equal)
+            || fun.end_position != eq.end
+            || fun.arguments.len() != eq.arity
+            || fun.publicity.is_public() != policy.exports.contains(eq.name)
+            || !matches!(fun.body.as_slice(), [Statement::Expression(_)])
+        {
+            return Err(bad());
+        }
+    }
+    if let Some(extra) = defs.next() {
+        return Err(error(
+            module,
+            extra.definition.location().start,
+            "Unexpected extra declaration.",
+        ));
+    }
+    Ok(Some((ast, effects)))
+}

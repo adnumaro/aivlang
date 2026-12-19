@@ -9,11 +9,15 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 import tiktoken
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from historical_card import dev6_card
+
 PROJECT = HERE.parents[2]
 KIT = PROJECT / "bin/aivk"
 RUNTIME = PROJECT / "runtime"
@@ -84,7 +88,7 @@ def replay(root, arm, rows):
     (root / "aiv.toml").write_text(policy)
     card = subprocess.check_output([KIT, "teach", *flags, "access.main", root], text=True)
     version = subprocess.check_output([KIT, "--version"], text=True).split()[1]
-    card = card.replace(f" · Kit {version} · access.main\n", " · Kit 0.2.0-dev.6 · access.main\n", 1)
+    card = dev6_card(card, version, "access.main")
     if arm == "selection":
         chosen = {"bool", "get", "int", "kind", "obj", "str", "text"}
         card = "".join(line for line in card.splitlines(keepends=True)

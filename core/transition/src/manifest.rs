@@ -15,6 +15,18 @@ pub struct Policy {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calls: Option<BTreeSet<String>>,
 }
+/// Optional claims, separate from the compiler's account of an operation.
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Intent {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub goal: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub params: BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
@@ -23,6 +35,8 @@ pub struct Manifest {
     pub modules: BTreeMap<String, Policy>,
     #[serde(default)]
     pub transitions: BTreeMap<String, Schema>,
+    #[serde(default)]
+    pub intent: BTreeMap<String, Intent>,
 }
 
 pub fn valid_name(name: &str) -> bool {
@@ -37,6 +51,12 @@ pub fn valid_name(name: &str) -> bool {
 pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
     let m: Manifest = toml::from_str(config)
         .map_err(|e| Diagnostic::project("A000", format!("aiv.toml · {e}")))?;
+    if !m.intent.is_empty() && m.edition != Some(3) {
+        return Err(Diagnostic::project(
+            "D001",
+            "Operation properties require edition 3.",
+        ));
+    }
     for (operation, schema) in &m.transitions {
         let invalid = || {
             Diagnostic::project(

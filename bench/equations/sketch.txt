@@ -1,0 +1,3 @@
+pub command main :-> cns.line greeting "Aiv"
+|-> prop name: String
+pure greeting :-> "Hello, " <> name <> "!"

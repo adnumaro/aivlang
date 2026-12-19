@@ -1,0 +1,1 @@
+{"got":{"error":"conflict"},"request":{"a":30,"b":70,"expected":0,"id":"x","last":{"a":2,"b":38,"id":"x","moves":[{"from":"a","qty":2},{"from":"b","qty":1}],"rev":17},"moves":[{"from":"a","qty":2},{"from":"b","qty":1}],"rev":7},"want":{"a":2,"b":38,"rev":17,"status":"replay"}}

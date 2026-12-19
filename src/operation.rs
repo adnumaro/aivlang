@@ -2,11 +2,13 @@
 //! Proposed bodies never select a path, policy or signature.
 use crate::{Diagnostic, gleam, project};
 use aiv_core::{
-    ast::TypeAst,
-    type_::{Type, TypeVar},
+    ast::{ArgNames, Statement, TypeAst, TypedFunction},
+    parse::{Token, lexer::make_tokenizer},
+    type_::{Type, TypeVar, printer::Printer},
 };
 use serde_json::json;
-use std::collections::BTreeMap;
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read};
 use std::ops::Range;
 use std::path::Path;
@@ -28,10 +30,11 @@ pub(crate) struct Selection<'a> {
     name: &'a str,
     declaration: Range<usize>,
     body: Range<usize>,
+    equation: Option<&'a TypedFunction>,
 }
 
 fn target<'a>(
-    app: &project::Checked,
+    app: &'a project::Checked,
     module: &'a str,
     name: &'a str,
     source: &str,
@@ -57,10 +60,32 @@ fn target<'a>(
             name,
             declaration: 0..source.len(),
             body: 0..source.len(),
+            equation: None,
         });
     }
     let begin = fun.body_start.ok_or_else(absent)? as usize;
     let end = fun.end_position as usize;
+    // The equation parser maps '=' and the exclusive end of the last token
+    // back to the original line. Leave even the spacing around the RHS intact.
+    if source.as_bytes().get(begin) == Some(&b'=') {
+        let declaration = fun.location.start as usize..end;
+        let header = source.get(declaration.start..begin).ok_or_else(absent)?;
+        let rhs = source.get(begin + 1..end).ok_or_else(absent)?.trim_start();
+        if declaration.start >= begin
+            || header.contains(['\n', '\r'])
+            || rhs.is_empty()
+            || !matches!(fun.body.as_slice(), [Statement::Expression(_)])
+        {
+            return Err(absent());
+        }
+        return Ok(Selection {
+            module,
+            name,
+            declaration,
+            body: end - rhs.len()..end,
+            equation: Some(fun),
+        });
+    }
     if !fun.return_annotation.as_ref().is_some_and(complete)
         || fun
             .arguments
@@ -85,7 +110,13 @@ fn target<'a>(
         name,
         declaration: fun.location.start as usize..end,
         body: begin + 1..end - 1,
+        equation: None,
     })
+}
+
+pub(crate) enum Signature {
+    Equation(String),
+    Function(String),
 }
 
 /// Render the typed header for an author. Comments, the body and adjacent
@@ -95,18 +126,41 @@ pub(crate) fn signature(
     module: &str,
     name: &str,
     source: &str,
-) -> Result<String, Diagnostic> {
+) -> Result<Signature, Diagnostic> {
     let selection = target(app, module, name, source)?;
+    if let Some(fun) = selection.equation {
+        // A single printer preserves repeated type variables across parameters
+        // and the return type. No submitted expression enters the author card.
+        let mut printer = Printer::new(&app.modules[module].names);
+        let args = fun
+            .arguments
+            .iter()
+            .map(|arg| {
+                let name = match &arg.names {
+                    ArgNames::Named { name, .. }
+                    | ArgNames::NamedLabelled { name, .. }
+                    | ArgNames::Discard { name, .. }
+                    | ArgNames::LabelledDiscard { name, .. } => name,
+                };
+                format!("{name}: {}", printer.print_type(&arg.type_))
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        let result = printer.print_type(&fun.return_type);
+        return Ok(Signature::Equation(format!("{name}({args}) -> {result}")));
+    }
     let brace = selection.body.start.checked_sub(1).ok_or_else(|| {
         Diagnostic::project("C002", "Use the transition schema for this operation.")
     })?;
     let header = &source[selection.declaration.start..brace];
-    Ok(header
-        .lines()
-        .map(|line| line.split_once("//").map_or(line, |(code, _)| code))
-        .flat_map(str::split_whitespace)
-        .collect::<Vec<_>>()
-        .join(" "))
+    Ok(Signature::Function(
+        header
+            .lines()
+            .map(|line| line.split_once("//").map_or(line, |(code, _)| code))
+            .flat_map(str::split_whitespace)
+            .collect::<Vec<_>>()
+            .join(" "),
+    ))
 }
 
 fn require_body(body: &str) -> Result<(), Diagnostic> {
@@ -120,6 +174,76 @@ fn require_body(body: &str) -> Result<(), Diagnostic> {
         ));
     }
     Ok(())
+}
+
+fn equation_body<'a>(text: &'a str, prefix: &str) -> Result<Cow<'a, str>, Diagnostic> {
+    // Accept one newline from a pipe. Check before trimming so a blank
+    // first or last line cannot silently become part of a valid submission.
+    let text = text
+        .strip_suffix("\r\n")
+        .or_else(|| text.strip_suffix('\n'))
+        .unwrap_or(text);
+    let text = text.trim_matches([' ', '\t']);
+    let invalid = || {
+        Diagnostic::project(
+            "C004",
+            "Supply optional leading 'let' bindings and one expression or decision rows. Omit comments and declarations.",
+        )
+    };
+    if text.is_empty()
+        || text.starts_with(['\n', '\r'])
+        || text.ends_with('\n')
+        || text.contains(['\u{85}', '\u{2028}', '\u{2029}'])
+        || text.lines().any(|line| line.contains('\r'))
+    {
+        return Err(invalid());
+    }
+    // Distinguish comments from '//' inside a string. An unmatched closing
+    // brace must never reach the generated function wrapper.
+    let mut depth = 0usize;
+    let tokens = make_tokenizer(text)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| invalid())?;
+    let mut leading = true;
+    let mut align = false;
+    for line in tokens
+        .split(|t| t.1 == Token::NewLine)
+        .filter(|line| !line.is_empty())
+    {
+        leading = leading && crate::equations::binding_line(line);
+        align |= leading;
+        for (i, (_, token, _)) in line.iter().enumerate() {
+            match token {
+                Token::CommentNormal | Token::CommentModule | Token::CommentDoc { .. } => {
+                    return Err(invalid());
+                }
+                Token::LeftBrace => depth += 1,
+                Token::RightBrace => depth = depth.checked_sub(1).ok_or_else(invalid)?,
+                Token::Equal if depth == 0 && !(leading && i == 2) => return Err(invalid()),
+                Token::RArrow if depth == 0 => align = true,
+                _ => {}
+            }
+        }
+    }
+    if depth != 0 {
+        return Err(invalid());
+    }
+    if text.lines().skip(1).any(|line| {
+        !line.is_empty() && !line.starts_with([' ', '\t', '}', ']', ')']) && !line.starts_with(">>")
+    }) {
+        if !align {
+            return Err(invalid());
+        }
+        // Standalone bindings and rows can start at column zero. Align continuations
+        // with the first row or indent them under an inline equation header.
+        let line = prefix.rsplit('\n').next().unwrap_or_default();
+        let spaces = line.len() - line.trim_start().len();
+        let indent = spaces + if spaces == line.len() { 0 } else { 2 };
+        return Ok(Cow::Owned(
+            text.replace('\n', &format!("\n{}", " ".repeat(indent))),
+        ));
+    }
+    Ok(Cow::Borrowed(text))
 }
 
 // Adding a call can join a recursive inference group and specialize an
@@ -166,9 +290,39 @@ impl InterfaceType {
     }
 }
 
-fn preserve_exports(before: &project::Checked, after: &project::Checked) -> Result<(), Diagnostic> {
+fn preserve_signatures(
+    before: &project::Checked,
+    after: &project::Checked,
+    edits: &[(Selection<'_>, String)],
+) -> Result<(), Diagnostic> {
     for (module, ast) in &before.modules {
-        for name in &before.policies[module].exports {
+        let exports = &before.policies[module].exports;
+        // An equation can infer its entire interface from a private helper.
+        // Freeze both sides of that dependency, including recursive groups.
+        let names;
+        let fixed = if edits
+            .iter()
+            .any(|(edit, _)| edit.module == module && edit.equation.is_some())
+        {
+            let functions = |tree: &aiv_core::ast::TypedModule| {
+                tree.definitions
+                    .functions
+                    .iter()
+                    .filter_map(|fun| fun.name.as_ref().map(|(_, name)| name.to_string()))
+                    .collect::<BTreeSet<_>>()
+            };
+            names = functions(ast);
+            if names != functions(&after.modules[module]) {
+                return Err(Diagnostic::project(
+                    "C004",
+                    "The replacement changes equation declarations.",
+                ));
+            }
+            &names
+        } else {
+            exports
+        };
+        for name in fixed {
             let signature = |tree: &aiv_core::ast::TypedModule| {
                 tree.type_info
                     .values
@@ -176,6 +330,14 @@ fn preserve_exports(before: &project::Checked, after: &project::Checked) -> Resu
                     .map(|value| InterfaceType::of(&value.type_, &mut BTreeMap::new()))
             };
             if signature(ast) != signature(&after.modules[module]) {
+                if !exports.contains(name) {
+                    return Err(Diagnostic::project(
+                        "C008",
+                        format!(
+                            "The edit changes the type of private helper {module}.{name}. Keep its inferred signature fixed."
+                        ),
+                    ));
+                }
                 return Err(Diagnostic::project(
                     "C008",
                     format!(
@@ -234,7 +396,7 @@ pub(crate) fn check(
 }
 
 pub(crate) fn select<'a>(
-    app: &project::Checked,
+    app: &'a project::Checked,
     sources: &Sources,
     op: &'a str,
 ) -> Result<Selection<'a>, Diagnostic> {
@@ -268,7 +430,9 @@ pub(crate) fn apply(
             }
             next.push_str(&source[cursor..edit.body.start]);
             let start = next.len();
-            if edit.body.start == 0 {
+            if edit.equation.is_some() {
+                next.push_str(&equation_body(text, &next)?);
+            } else if edit.body.start == 0 {
                 // A transition owns the entire module, without enclosing braces.
                 next.push_str(text);
             } else {
@@ -286,7 +450,7 @@ pub(crate) fn apply(
     let revised = check(config, is_gleam, sources)?;
     for (edit, span) in &expected {
         let actual = target(&revised, edit.module, edit.name, &sources[edit.module])?;
-        if actual.body != *span {
+        if actual.body != *span || actual.equation.is_some() != edit.equation.is_some() {
             return Err(Diagnostic::at(
                 "C004",
                 edit.module,
@@ -295,7 +459,7 @@ pub(crate) fn apply(
             ));
         }
     }
-    preserve_exports(original, &revised)?;
+    preserve_signatures(original, &revised, edits)?;
     if original.effects != revised.effects || original.reachable != revised.reachable {
         let (edit, span) = expected
             .iter()

@@ -1,0 +1,61 @@
+import re
+
+
+_ID_RE = re.compile(r"[a-z][a-z0-9]{0,11}\Z")
+
+
+def decide(req: dict) -> dict:
+    ident = req.get("id")
+    if not isinstance(ident, str) or _ID_RE.fullmatch(ident) is None:
+        return {"error": "id"}
+
+    moves = req.get("moves")
+    if not isinstance(moves, list) or not 1 <= len(moves) <= 8:
+        return {"error": "moves"}
+    parsed = []
+    for move in moves:
+        if not isinstance(move, dict):
+            return {"error": "moves"}
+        source = move.get("from")
+        qty = move.get("qty")
+        if source not in ("a", "b") or isinstance(qty, bool) or not isinstance(qty, int) or not 1 <= qty <= 30:
+            return {"error": "moves"}
+        parsed.append((source, qty))
+
+    rev = req.get("rev")
+    a = req.get("a")
+    b = req.get("b")
+    last = req.get("last")
+    if isinstance(last, dict) and ident == last.get("id"):
+        last_moves = last.get("moves")
+        normalized = []
+        if isinstance(last_moves, list):
+            for move in last_moves:
+                if isinstance(move, dict):
+                    normalized.append((move.get("from"), move.get("qty")))
+                else:
+                    normalized.append((None, None))
+        if parsed != normalized:
+            return {"error": "conflict"}
+        return {"status": "replay", "rev": last.get("rev"), "a": last.get("a"), "b": last.get("b")}
+
+    if isinstance(rev, bool) or not isinstance(rev, int) or req.get("expected") != rev or isinstance(req.get("expected"), bool):
+        return {"error": "stale"}
+
+    current_a, current_b = a, b
+    for source, qty in parsed:
+        if source == "a":
+            if current_a < qty:
+                return {"error": "short"}
+            if current_b + qty > 100:
+                return {"error": "full"}
+            current_a -= qty
+            current_b += qty
+        else:
+            if current_b < qty:
+                return {"error": "short"}
+            if current_a + qty > 100:
+                return {"error": "full"}
+            current_b -= qty
+            current_a += qty
+    return {"status": "commit", "rev": rev + 1, "a": current_a, "b": current_b}

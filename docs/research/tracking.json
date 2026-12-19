@@ -1,21 +1,21 @@
 {
-  "version": "0.2.0-dev.7",
+  "version": "0.2.0-dev.8",
   "review_date": "2026-12-19",
   "goal": "Test whether checked contracts help AI deliver correct software from product requirements.",
-  "delivered": "Kit checks typed infrastructure contracts and generates SQLite schema, read plans, JSON maps, versioned updates, refresh steps and local HTTP listeners. The standalone notebook needs only Aiv and declarations.",
-  "in_progress": "A private service now uses six contracts. The original implementation, generated host and checked Gleam control share behavioral tests. Account management, file access, custom indexing and some SQL remain in trusted code.",
-  "next": "Measure a held-out feature change against both the original host and checked Gleam with the same generator. Count brief, context, attempts, validation, shared maintenance and runtime cost.",
+  "delivered": "Edition 3 equations, private variants, checked decision rows, inferred signatures, intent properties, a fixed console profile, JSON presence checks and compiler-taught examples.",
+  "in_progress": "Low-effort author tests. The third Aiv lesson completed three changes after three base repairs. Recorded text per completed delivery was higher than in Go or Python.",
+  "next": "Test compiler-selected edits on a second protected task. Freeze the evaluator, prompts, versions and repair budget. Count tool traffic and real billing.",
   "exit_test": "Adopt a new construct only for repeatable gains in correct deliveries within budget or a required guarantee. Charge for classification, policy, repairs, tools, billing and maintenance.",
   "limits": [
-    "Source counts and first drafts cover specific tasks. The shared Kit also works with checked Gleam. Independent acceptance, provider billing and a cross-project cost advantage remain open.",
+    "Three contexts per condition, sequential tuning and one public worker task. No billing data. The final hint refinement has integration tests only.",
     "A pure vote cannot redirect an intent. It can still approve the wrong intent. The issuer, adapter and caller authorization are trusted.",
     "Process interruption tests cover one SQLite database. The in-memory store stays volatile. Device loss, failover and external effects are outside the guarantee."
   ],
-  "open_question": "Can the generator pay for its maintenance across independent changes, and does Aiv add anything over the same infrastructure with checked Gleam?",
+  "open_question": "Can an unfamiliar low-effort author change one operation safely at lower total cost than rewriting a worker?",
   "reading_order": [
+    "equations",
+    "luna",
     "infra",
-    "service",
-    "teaching",
     "status",
     "language",
     "roadmap"

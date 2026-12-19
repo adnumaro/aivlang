@@ -1,0 +1,5 @@
+Aiv single. One equation per function. Types inferred. Print requires !Print. Calls f(a,b). Int + - * > >= < <= ==. Boolean || &&. String <>. No comments. Indent decision rows. First true wins. Last _ required.
+main!Print = console.println(label("ok",2))
+label s n =
+  n > 0 -> s <> "!"
+  _ -> "empty"

@@ -6,6 +6,8 @@ For the latest first drafts using an unfamiliar infrastructure vocabulary, see [
 
 ## What the compiler teaches
 
+Edition 3 adds `aivk teach --single` for small console programs, `aivk teach --worker` for a pure JSON worker and `aivk describe MODULE.FUNCTION` for type and call facts. The [current study](luna.md) compares whole submissions, repairs and a second requirement. The earlier trials below still describe their original compiler.
+
 Run `aivk new my_app` to create a project with an [instruction file](../../src/teach.rs). It points agents to the installed compiler. Aiv emits a short `AGENTS.md` and two one-line imports in `CLAUDE.md` and `GEMINI.md`. These follow the conventions for [Codex project instructions](https://developers.openai.com/codex/guides/agents-md/), [Claude Code memory](https://code.claude.com/docs/en/memory) and [Gemini CLI context files](https://geminicli.com/docs/cli/gemini-md/). Client configuration can change loading. No automatic discovery rate across providers was measured. For an existing project, review `aivk teach --bootstrap` alongside the owner's current instructions. The command only prints text.
 
 | Need | Smallest useful request | Result |

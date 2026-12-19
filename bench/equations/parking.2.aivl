@@ -1,0 +1,3 @@
+pub pure main() { charge(90, 150) }
+pub pure charge(minutes, cents) { case minutes <= 15 { True -> 0 False -> hours(minutes - 15) * cents } }
+pure hours(minutes) { (minutes + 59) / 60 }

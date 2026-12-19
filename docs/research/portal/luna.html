@@ -1,0 +1,14 @@
+<div class="bench-view js">
+<div class="cap">15 fresh author contexts · same two-stage request · GPT-5.6 Luna · low</div>
+<div class="bench-select">
+<label>Evidence<select id="luna-mode">
+<option value="base">Passed the first draft</option>
+<option value="repaired">Ready for the change</option>
+<option value="changed" selected>Completed both stages</option>
+<option value="cost">Text tokens per complete delivery</option>
+<option value="attempt">Median first source size</option>
+</select></label>
+</div>
+<div id="luna-plot" aria-live="polite"></div>
+<p class="bench-note" id="luna-note"></p>
+</div>

@@ -4,6 +4,9 @@ pub type Value
 @external(erlang, "aiv_json", "get")
 pub fn get(value: Value, key: String) -> Value
 
+@external(erlang, "aiv_json", "has")
+pub fn has(value: Value, key: String) -> Bool
+
 @external(erlang, "aiv_json", "at")
 pub fn at(value: Value, index: Int) -> Value
 

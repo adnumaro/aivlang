@@ -29,6 +29,7 @@ pub struct Checked {
     pub builtins: BTreeMap<String, TypedModule>,
     pub policies: BTreeMap<String, Policy>,
     pub transitions: BTreeMap<String, Schema>,
+    pub intent: BTreeMap<String, aiv_transition::Intent>,
 }
 
 pub enum Profile {
@@ -187,10 +188,14 @@ pub fn check_config(
         entry,
         modules,
         transitions,
+        intent,
     } = manifest(config)?;
     let profile = Profile::Aiv(edition.unwrap_or(1));
     if transitions.is_empty() {
-        return check_modules(entry, modules, sources, profile);
+        let mut app = check_modules(entry, modules, sources, profile)?;
+        app.intent = intent;
+        crate::describe::validate(&app)?;
+        return Ok(app);
     }
     // Keep diagnostic excerpts, focus and fill in the original coordinate space.
     // The full generated function passes the ordinary type and effect checks.
@@ -215,17 +220,18 @@ pub fn check_modules(
 ) -> Result<Checked, Diagnostic> {
     let mut contracts = Effects::new();
     let is_gleam = matches!(profile, Profile::Gleam(_));
+    let equations = matches!(profile, Profile::Aiv(3));
     let parse_application = match profile {
         Profile::Gleam(sidecar) => {
             contracts = sidecar;
             gleam::parse
         }
         Profile::Aiv(1) => backend::parse,
-        Profile::Aiv(2) => backend::parse_aiv,
+        Profile::Aiv(2 | 3) => backend::parse_aiv,
         Profile::Aiv(n) => {
             return Err(Diagnostic::project(
                 "A000",
-                format!("Unsupported edition {n}. Choose 1 or 2."),
+                format!("Unsupported edition {n}. Choose 1, 2 or 3."),
             ));
         }
     };
@@ -248,6 +254,9 @@ pub fn check_modules(
         })?;
         let ast = if is_gleam {
             parse_application(name, src)?
+        } else if equations && let Some((ast, rows)) = crate::equations::parse(name, src, policy)? {
+            contracts.extend(rows);
+            ast
         } else {
             let (lowered, rows) = syntax::lower(name, src)?;
             contracts.extend(rows);
@@ -394,5 +403,6 @@ pub fn check_modules(
         builtins,
         policies,
         transitions: BTreeMap::new(),
+        intent: BTreeMap::new(),
     })
 }

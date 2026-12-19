@@ -1,11 +1,14 @@
 %% Compiler-owned value operations. No keys are interned as atoms.
 -module(aiv_json).
--export([get/2, at/2, items/1, keys/1, size/1, kind/1, text/2, int/2,
+-export([get/2, has/2, at/2, items/1, keys/1, size/1, kind/1, text/2, int/2,
          decimal/2, bool/2, matches/2, split/2, trim/1, utf16/1,
          str/1, num/1, flag/1, array/1, obj/1, null/0]).
 
 get(#{ } = Map, Key) -> maps:get(Key, Map, null);
 get(_, _) -> null.
+
+has(Map, Key) when is_map(Map) -> maps:is_key(Key, Map);
+has(_, _) -> false.
 
 at([X | _], 0) -> X;
 at([_ | Rest], N) when N > 0 -> at(Rest, N-1);

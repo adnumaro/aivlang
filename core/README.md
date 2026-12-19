@@ -41,3 +41,7 @@ Aiv changed the crate layout, package identity, workspace dependency declaration
 Aiv removed unused `lsp-server` and build-time `serde_derive` from the compiler manifest and unused `url`, `http-auth-basic` and `prost-build` from `hexpm`. Generated protobuf sources are present. Restore the build dependency before using the optional regeneration instructions in `hexpm/build.rs`. The local ignore rule includes `compiler/src/build/` in version control.
 
 The [transition compiler](transition/src/lib.rs) shares the release version, manifest and transition grammar with Kit. It has no dependency on the Gleam-derived crates. Run `cargo tree -p aiv-transition --locked` to see the complete build graph. `cargo build -p aiv-transition --locked --release` builds the standalone compiler without the Kit or Erlang. Clang is needed to compile its generated C++23.
+
+## Edition 3
+
+[The token entry point](compiler/src/parse.rs) accepts spanned tokens from the [equation parser](../src/equations.rs). It preserves source byte coordinates when the Kit supplies visibility, imports and punctuation. [The manifest](transition/src/manifest.rs) carries optional intent. The Kit checks its parameter and call references after inference. See the [language reference](../docs/research/equations.md).

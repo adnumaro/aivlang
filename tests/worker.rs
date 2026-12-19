@@ -183,6 +183,45 @@ fn kit_run_selects_the_checked_transaction_mode() {
 }
 
 #[test]
+fn json_has_distinguishes_absence_from_present_values_on_tagged_inputs() {
+    let dir = project(
+        r#"pub pure main(v: j.Value) -> j.Value {
+        j.array([j.get(v, "tag"), j.flag(j.has(v, "value")), j.get(v, "value")])
+    }"#,
+    );
+    let input = br#"{"tag":"omit"}
+{"tag":"clear","value":null}
+{"tag":"set","value":false}
+{"tag":"set","value":0}
+{"tag":"set","value":""}
+{"tag":"set","value":[]}
+{"tag":"set","value":{}}
+{"tag":"nested","child":{"value":true}}
+null
+false
+0
+"value"
+["value"]
+"#;
+    let mut expected = vec![
+        json!(["omit", false, null]),
+        json!(["clear", true, null]),
+        json!(["set", true, false]),
+        json!(["set", true, 0]),
+        json!(["set", true, ""]),
+        json!(["set", true, []]),
+        json!(["set", true, {}]),
+        json!(["nested", false, null]),
+    ];
+    expected.extend(vec![json!([null, false, null]); 5]);
+    assert_eq!(lines(&mut build(dir.path()), input), expected);
+    reject(
+        "pub pure main(v: j.Value) -> j.Value { j.flag(j.has(v, 1)) }",
+        "T001",
+    );
+}
+
+#[test]
 fn value_helpers_keep_types_and_unicode_distinct() {
     let dir = project(
         r#"pub pure main(v: j.Value) -> j.Value {

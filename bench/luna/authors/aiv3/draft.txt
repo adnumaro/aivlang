@@ -1,0 +1,44 @@
+valid_id v =
+  json.kind(v) == "string" && json.matches(json.text(v,""),"\\A[a-z][a-z0-9]{0,11}\\z")
+
+valid_move v =
+  json.kind(v) == "object" && (json.text(json.get(v,"from"),"") == "a" || json.text(json.get(v,"from"),"") == "b") && json.kind(json.get(v,"qty")) == "number" && json.int(json.get(v,"qty"),-1) >= 1 && json.int(json.get(v,"qty"),-1) <= 30
+
+valid_moves xs =
+  [] -> True
+  [x, ..rest] -> valid_move(x) && valid_moves(rest)
+
+same_moves xs ys =
+  [] ->
+    ys == []
+  [x, ..rest] ->
+    ys == [] -> False
+    [y, ..more] -> json.text(json.get(x,"from"),"") == json.text(json.get(y,"from"),"") && json.int(json.get(x,"qty"),-1) == json.int(json.get(y,"qty"),-1) && same_moves(rest,more)
+
+step_move x a b =
+  json.text(json.get(x,"from"),"") == "a" && a < json.int(json.get(x,"qty"),0) -> json.str("short")
+  json.text(json.get(x,"from"),"") == "b" && b < json.int(json.get(x,"qty"),0) -> json.str("short")
+  json.text(json.get(x,"from"),"") == "a" && b + json.int(json.get(x,"qty"),0) > 100 -> json.str("full")
+  json.text(json.get(x,"from"),"") == "b" && a + json.int(json.get(x,"qty"),0) > 100 -> json.str("full")
+  json.text(json.get(x,"from"),"") == "a" -> json.obj([#("error",json.str("")),#("a",json.num(a - json.int(json.get(x,"qty"),0))),#("b",json.num(b + json.int(json.get(x,"qty"),0)))])
+  _ -> json.obj([#("error",json.str("")),#("a",json.num(a + json.int(json.get(x,"qty"),0))),#("b",json.num(b - json.int(json.get(x,"qty"),0)))])
+
+apply_moves xs a b =
+  [] -> json.obj([#("error",json.str("")),#("a",json.num(a)),#("b",json.num(b))])
+  [x, ..rest] ->
+    let s = step_move(x,a,b)
+    json.kind(s) == "string" -> json.obj([#("error",s),#("a",json.num(a)),#("b",json.num(b))])
+    _ -> apply_moves(rest,json.int(json.get(s,"a"),0),json.int(json.get(s,"b"),0))
+
+err code = json.obj([#("error",json.str(code))])
+
+main req =
+  valid_id(json.get(req,"id")) == False -> err("id")
+  json.kind(json.get(req,"moves")) != "array" || json.size(json.get(req,"moves")) < 1 || json.size(json.get(req,"moves")) > 8 || valid_moves(json.items(json.get(req,"moves"))) == False -> err("moves")
+  json.kind(json.get(req,"last")) == "object" && json.text(json.get(json.get(req,"last"),"id"),"") == json.text(json.get(req,"id"),"") && same_moves(json.items(json.get(req,"moves")),json.items(json.get(json.get(req,"last"),"moves"))) == False -> err("conflict")
+  json.kind(json.get(req,"last")) == "object" && json.text(json.get(json.get(req,"last"),"id"),"") == json.text(json.get(req,"id"),"") -> json.obj([#("status",json.str("replay")),#("rev",json.num(json.int(json.get(json.get(req,"last"),"rev"),0))),#("a",json.num(json.int(json.get(json.get(req,"last"),"a"),0))),#("b",json.num(json.int(json.get(json.get(req,"last"),"b"),0)))])
+  json.kind(json.get(req,"expected")) != "number" || json.int(json.get(req,"expected"),-1) != json.int(json.get(req,"rev"),0) -> err("stale")
+  _ ->
+    let r = apply_moves(json.items(json.get(req,"moves")),json.int(json.get(req,"a"),0),json.int(json.get(req,"b"),0))
+    json.text(json.get(r,"error"),"") != "" -> err(json.text(json.get(r,"error"),""))
+    json.obj([#("status",json.str("commit")),#("rev",json.num(json.int(json.get(req,"rev"),0) + 1)),#("a",json.get(r,"a")),#("b",json.get(r,"b"))])

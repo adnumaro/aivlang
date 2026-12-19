@@ -18,7 +18,11 @@ fn mask(text: &mut [u8]) {
 
 // Whitespace and comments have already been filtered out. Use the same
 // canonical spelling for a scope in a contract and in the project policy.
-fn parse_effect(module: &str, tokens: &[Spanned], i: &mut usize) -> Result<String, Diagnostic> {
+pub(crate) fn parse_effect(
+    module: &str,
+    tokens: &[Spanned],
+    i: &mut usize,
+) -> Result<String, Diagnostic> {
     let err = |off, msg: String| Diagnostic::at("P002", module, off, msg);
     let offset = |index: usize| {
         tokens

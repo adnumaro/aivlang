@@ -1,0 +1,79 @@
+field v k = json.int(json.get(v,k),0)
+number v = json.kind(v) == "number"
+text v = json.kind(v) == "string"
+id_ok v = text(v) && json.matches(json.text(v,""),"\\A[a-z][a-z0-9]{0,11}\\z")
+error s = json.obj([#("error",json.str(s))])
+item_ok x = json.kind(x) == "object" && (json.text(json.get(x,"from"),"") == "a" || json.text(json.get(x,"from"),"") == "b") && number(json.get(x,"qty")) && json.int(json.get(x,"qty"),0) >= 1 && json.int(json.get(x,"qty"),0) <= 30
+moves_ok xs =
+  case xs {
+    [] -> False
+    [x, ..rest] -> {
+      case item_ok(x) {
+        False -> False
+        True -> moves_tail(rest,1)
+      }
+    }
+  }
+moves_tail xs n =
+  case xs {
+    [] -> True
+    [x, ..rest] -> {
+      case n >= 8 {
+        True -> False
+        False -> {
+          case item_ok(x) {
+            False -> False
+            True -> moves_tail(rest,n+1)
+          }
+        }
+      }
+    }
+  }
+move_equal x y = json.text(json.get(x,"from"),"") == json.text(json.get(y,"from"),"") && json.int(json.get(x,"qty"),0) == json.int(json.get(y,"qty"),0)
+moves_equal xs ys =
+  case xs {
+    [] ->
+      case ys {
+        [] -> True
+        [y, ..rest] -> False
+      }
+    [x, ..rest] ->
+      case ys {
+        [] -> False
+        [y, ..tail] -> move_equal(x,y) && moves_equal(rest,tail)
+      }
+  }
+replay last xs =
+  case moves_equal(xs,json.items(json.get(last,"moves"))) {
+    True -> json.obj([#("status",json.str("replay")),#("rev",json.num(field(last,"rev"))),#("a",json.num(field(last,"a"))),#("b",json.num(field(last,"b")))])
+    False -> error("conflict")
+  }
+apply_moves xs a b rev =
+  case xs {
+    [] -> json.obj([#("status",json.str("commit")),#("rev",json.num(rev+1)),#("a",json.num(a)),#("b",json.num(b))])
+    [x, ..rest] -> {
+      let from = json.text(json.get(x,"from"),"")
+      let qty = json.int(json.get(x,"qty"),0)
+      case from == "a" {
+        True -> case a < qty { True -> error("short") False -> case b + qty > 100 { True -> error("full") False -> apply_moves(rest,a-qty,b+qty,rev) } }
+        False -> case b < qty { True -> error("short") False -> case a + qty > 100 { True -> error("full") False -> apply_moves(rest,a+qty,b-qty,rev) } }
+      }
+    }
+  }
+main req = {
+  let last = json.get(req,"last")
+  let xs = json.items(json.get(req,"moves"))
+  case id_ok(json.get(req,"id")) {
+    False -> error("id")
+    True -> case moves_ok(xs) {
+      False -> error("moves")
+      True -> case json.kind(last) == "object" && json.text(json.get(req,"id"),"") == json.text(json.get(last,"id"),"") {
+        True -> replay(last,xs)
+        False -> case number(json.get(req,"expected")) && json.int(json.get(req,"expected"),-1) == field(req,"rev") {
+          False -> error("stale")
+          True -> apply_moves(xs,field(req,"a"),field(req,"b"),field(req,"rev"))
+        }
+      }
+    }
+  }
+}

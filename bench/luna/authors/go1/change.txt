@@ -1,0 +1,71 @@
+package main
+
+import "math"
+
+func integer(v any) (int, bool) {
+	if _, ok := v.(bool); ok { return 0, false }
+	f, ok := v.(float64)
+	if !ok || math.Trunc(f) != f || f < -10000 || f > 10000 { return 0, false }
+	return int(f), true
+}
+
+func validID(v any) bool {
+	s, ok := v.(string)
+	if !ok || len(s) < 1 || len(s) > 12 || s[0] < 'a' || s[0] > 'z' { return false }
+	for i := 1; i < len(s); i++ {
+		c := s[i]
+		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) { return false }
+	}
+	return true
+}
+
+func decide(req map[string]any) map[string]any {
+	if !validID(req["id"]) { return map[string]any{"error":"id"} }
+	raw, ok := req["moves"].([]any)
+	if !ok || len(raw) < 1 || len(raw) > 8 { return map[string]any{"error":"moves"} }
+	type move struct { from string; qty int }
+	moves := make([]move, len(raw))
+	for i, v := range raw {
+		o, ok := v.(map[string]any); if !ok { return map[string]any{"error":"moves"} }
+		from, fok := o["from"].(string); qty, qok := integer(o["qty"])
+		if !fok || (from != "a" && from != "b") || !qok || qty < 1 || qty > 30 { return map[string]any{"error":"moves"} }
+		moves[i] = move{from, qty}
+	}
+	reserve := 0
+	if v, present := req["reserve"]; present {
+		var rok bool
+		reserve, rok = integer(v)
+		if !rok || reserve < 0 || reserve > 20 { return map[string]any{"error":"reserve"} }
+	}
+	last, _ := req["last"].(map[string]any)
+	if last != nil && req["id"].(string) == last["id"] {
+		lm, lok := last["moves"].([]any)
+		if !lok || len(lm) != len(moves) { return map[string]any{"error":"conflict"} }
+		for i, v := range lm {
+			o, ok := v.(map[string]any); lf, fok := o["from"].(string); lq, qok := integer(o["qty"])
+			if !ok || !fok || !qok || lf != moves[i].from || lq != moves[i].qty { return map[string]any{"error":"conflict"} }
+		}
+		lr := 0
+		if v, present := last["reserve"]; present { lr, _ = integer(v) }
+		if lr != reserve { return map[string]any{"error":"conflict"} }
+		r, _ := integer(last["rev"]); a, _ := integer(last["a"]); b, _ := integer(last["b"])
+		return map[string]any{"status":"replay", "rev":r, "a":a, "b":b}
+	}
+	rev, _ := integer(req["rev"]); exp, eok := integer(req["expected"])
+	if !eok || exp != rev { return map[string]any{"error":"stale"} }
+	a, _ := integer(req["a"]); b, _ := integer(req["b"])
+	for _, m := range moves {
+		if m.from == "a" {
+			if a < m.qty { return map[string]any{"error":"short"} }
+			if b+m.qty > 100 { return map[string]any{"error":"full"} }
+			if a-m.qty < reserve { return map[string]any{"error":"reserve_low"} }
+			a -= m.qty; b += m.qty
+		} else {
+			if b < m.qty { return map[string]any{"error":"short"} }
+			if a+m.qty > 100 { return map[string]any{"error":"full"} }
+			if b-m.qty < reserve { return map[string]any{"error":"reserve_low"} }
+			b -= m.qty; a += m.qty
+		}
+	}
+	return map[string]any{"status":"commit", "rev":rev+1, "a":a, "b":b}
+}

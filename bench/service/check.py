@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 
 import tiktoken
+from historical_card import dev6_card
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
@@ -35,7 +36,7 @@ def run(answer):
     card = (HERE / "concise.txt").read_bytes()
     version = subprocess.check_output([KIT, "--version"], text=True).split()[1]
     live = subprocess.check_output([KIT, "teach", "main.main", EXAMPLE], text=True)
-    if card != live.replace(f" · Kit {version} · main.main\n", " · Kit 0.2.0-dev.6 · main.main\n", 1).encode():
+    if card != dev6_card(live, version, "main.main").encode():
         raise ValueError("Check the exact compiler guidance before replay")
     # The earlier rendering repeated fully qualified identifiers and aliases.
     original = []

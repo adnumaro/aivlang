@@ -1,0 +1,51 @@
+import re
+
+
+def decide(req: dict) -> dict:
+    ident = req.get("id")
+    if not isinstance(ident, str) or re.fullmatch(r"[a-z][a-z0-9]{0,11}", ident) is None:
+        return {"error": "id"}
+
+    moves = req.get("moves")
+    if not isinstance(moves, list) or not 1 <= len(moves) <= 8:
+        return {"error": "moves"}
+    parsed = []
+    for move in moves:
+        if not isinstance(move, dict):
+            return {"error": "moves"}
+        source = move.get("from")
+        qty = move.get("qty")
+        if source not in ("a", "b") or isinstance(qty, bool) or not isinstance(qty, int) or not 1 <= qty <= 30:
+            return {"error": "moves"}
+        parsed.append((source, qty))
+
+    supplied_reserve = req.get("reserve", 0)
+    if "reserve" in req and (isinstance(supplied_reserve, bool) or not isinstance(supplied_reserve, int) or not 0 <= supplied_reserve <= 20):
+        return {"error": "reserve"}
+    reserve = supplied_reserve
+
+    last = req.get("last")
+    if last is not None and ident == last["id"]:
+        previous = [(item["from"], item["qty"]) for item in last["moves"]]
+        previous_reserve = last.get("reserve", 0)
+        if parsed != previous or reserve != previous_reserve:
+            return {"error": "conflict"}
+        return {"status": "replay", "rev": last["rev"], "a": last["a"], "b": last["b"]}
+
+    expected = req.get("expected")
+    rev = req["rev"]
+    if isinstance(expected, bool) or not isinstance(expected, int) or expected != rev:
+        return {"error": "stale"}
+
+    balances = {"a": req["a"], "b": req["b"]}
+    for source, qty in parsed:
+        destination = "b" if source == "a" else "a"
+        if balances[source] < qty:
+            return {"error": "short"}
+        if balances[destination] + qty > 100:
+            return {"error": "full"}
+        if balances[source] - qty < reserve:
+            return {"error": "reserve_low"}
+        balances[source] -= qty
+        balances[destination] += qty
+    return {"status": "commit", "rev": rev + 1, "a": balances["a"], "b": balances["b"]}

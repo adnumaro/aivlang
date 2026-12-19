@@ -2,7 +2,20 @@
 
 Aiv checks two questions separately. What effects can a function cause, including through its callees? Which resources can its module access directly?
 
-## Retrying a publication in 0.2.0-dev.7
+## Edition 3
+
+Read [equations and properties](equations.md) for the current grammar, examples, limitations and diagnostics. A new project uses edition 3. Aiv determines visibility from the policy. A qualified reference can select one approved import. The existing expression checker still supplies much of the type and pattern system. The function forms in earlier chapters describe ordinary modules. Use one declaration style per module.
+
+```sh
+./bin/aivk teach --single
+./bin/aivk teach --worker
+./bin/aivk single < examples/equations/src/main.aivl
+./bin/aivk describe main.main examples/equations --json
+```
+
+Use `json.has(v,k)` to check key presence on a JSON value, including explicit null. It returns false for a missing key or non-object. `json.get(v,k)` returns null for either a missing or explicitly null field.
+
+## Retrying a publication in an ordinary module
 
 In the [intent example](../../examples/intent/), the [entry point](../../examples/intent/src/main.aivl) stages chapter `42` at revision `7`, issues request `publish-1` and submits it twice. Both calls return equal receipts. Confirming the retry returns `The Threshold`. The [service](../../examples/intent/src/narrative/publish.aivl) has one available operation and no direct grants.
 
@@ -334,7 +347,7 @@ The [front end](../../src/syntax.rs) preserves source positions, [project valida
 
 ## Proposed operation syntax
 
-The remaining sketches are proposals beyond 0.2.0-dev.7. A local host now recovers committed requests. Project identity, remote authorization and external delivery still require separate contracts.
+The remaining sketches are proposals beyond 0.2.0-dev.8. A local host now recovers committed requests. Project identity, remote authorization and external delivery still require separate contracts.
 
 ```text
 operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)

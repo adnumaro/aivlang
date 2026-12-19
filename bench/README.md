@@ -1,6 +1,6 @@
 # Reproduce the language trials
 
-Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.7/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
+Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.8/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
 
 ## Current preview
 
@@ -70,3 +70,7 @@ The older onboarding and team replays retain the dev.5 prompts and count the ori
 See [contract generation](../docs/research/infra.md). Reproduce the local service submissions with `uv run bench/rooms/replay.py --check`. The script starts local servers in temporary directories, inspects SQLite rows, changes the data and verifies each restart. The three recorded drafts came from separate author contexts and used the [same brief](rooms/brief.txt). Their language instructions and examples differed. No provider billing data is available.
 
 The twelve [dev.7 reports](runs/dev7/) use the same workloads as dev.6. Use `just bench-run /path/to/new-directory` to capture a new run. Use `uv run bench/runs/check.py --check` to validate the recorded inputs, outcomes and statistics. The service and access replays normalize only the live Kit version in the archived teaching header. Test bodies and prompt records stay fixed. The six-language, native and reservation runs do not implement a production backend. The private service comparisons have separate fixtures and environments.
+
+## Edition 3 and low-effort delivery
+
+Run `just aiv-check` for the [paired Aiv programs](equations/results.json), the [earlier six drafts](drafts/results.json) and the [Luna study](luna/README.md). Python 3.13 via uv and a Go toolchain are required in addition to the Kit. The author study keeps three successive Aiv cards separate. One task, three contexts per arm, no measured billing. `just bench-check` also replays the archived workloads.

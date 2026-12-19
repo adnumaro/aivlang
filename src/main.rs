@@ -1,7 +1,9 @@
 mod backend;
 mod compose;
 mod context;
+mod describe;
 mod effects;
+mod equations;
 mod gleam;
 mod infra;
 mod once;
@@ -9,9 +11,11 @@ mod operation;
 mod project;
 mod resources;
 mod runtime;
+mod single;
 mod suggestions;
 mod syntax;
 mod teach;
+mod variants;
 pub use aiv_transition::Policy;
 
 use clap::{Parser, Subcommand};
@@ -56,26 +60,35 @@ impl Diagnostic {
     fn project(code: &str, message: impl Into<String>) -> Self {
         Self::at(code, "", 0, message)
     }
-    fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str) {
+    fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str, stdin: bool) {
         let mut file = None;
         let mut line = None;
         let mut col = None;
         let mut excerpt = None;
         if let Some(source) = src.get(&self.module) {
-            file = Some(format!("src/{}.{extension}", self.module));
+            file = Some(if stdin {
+                "<stdin>".into()
+            } else {
+                format!("src/{}.{extension}", self.module)
+            });
             let prefix = &source[..source.floor_char_boundary(self.offset as usize)];
             let row = prefix.bytes().filter(|b| *b == b'\n').count();
             line = Some(row + 1);
             col = Some(prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1);
             excerpt = source.lines().nth(row);
         }
+        let hint = teach::hint(&self.code, &self.message);
         if as_json {
-            eprintln!(
-                "{}",
-                json!({"ok":false,"code":self.code,"file":file,"line":line,"column":col,"message":self.message})
-            );
+            let mut value = json!({"ok":false,"code":self.code,"file":file,"line":line,"column":col,"message":self.message});
+            if let Some(text) = hint {
+                value["hint"] = json!(text);
+            }
+            eprintln!("{value}");
         } else {
             eprintln!("{} · {}", self.code, self.message);
+            if let Some(text) = hint {
+                eprintln!("  {text}");
+            }
             if let (Some(path), Some(row), Some(pos)) = (file, line, col) {
                 eprintln!("  {path}:{row}:{pos}");
                 if let Some(text) = excerpt {
@@ -103,6 +116,21 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Check or run a closed edition 3 console program from stdin.
+    Single {
+        #[arg(long)]
+        check: bool,
+        #[arg(long, requires = "check")]
+        json: bool,
+    },
+    /// Infer an operation's signature, effects and call sites without loading its body into a prompt.
+    Describe {
+        operation: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
     /// Print compiler-matched guidance. Select an operation for a compact task card.
     Teach {
         #[arg(conflicts_with_all = ["error", "bootstrap"])]
@@ -112,6 +140,12 @@ enum Action {
         /// Explain one diagnostic without opening a project.
         #[arg(long, conflicts_with = "bootstrap")]
         error: Option<String>,
+        /// Print the short syntax card for the fixed console profile.
+        #[arg(long, conflicts_with_all = ["bootstrap", "operation", "error", "gleam"])]
+        single: bool,
+        /// Print the syntax and JSON APIs for an edition 3 decision worker.
+        #[arg(long, conflicts_with_all = ["bootstrap", "operation", "error", "gleam", "single"])]
+        worker: bool,
         /// Print the small AGENTS.md used in new projects.
         #[arg(long)]
         bootstrap: bool,
@@ -121,7 +155,7 @@ enum Action {
         #[arg(long)]
         json: bool,
     },
-    /// Read one explicitly typed public operation and its module policy as JSON.
+    /// Read a checked public operation and its module policy as JSON.
     Focus {
         operation: String,
         #[arg(long)]
@@ -164,7 +198,11 @@ enum Action {
         path: PathBuf,
     },
     /// Create a project in a new directory.
-    New { path: PathBuf },
+    New {
+        path: PathBuf,
+        #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u8).range(1..=3))]
+        edition: u8,
+    },
     /// Check types, architecture, and effects without running the program.
     Check {
         #[arg(default_value = ".")]
@@ -226,18 +264,26 @@ enum Action {
     },
 }
 
-fn create(path: &Path) -> Result<(), Diagnostic> {
+fn create(path: &Path, edition: u8) -> Result<(), Diagnostic> {
     fs::create_dir(path).map_err(|e| {
         Diagnostic::project("IO02", format!("Could not create {} · {e}", path.display()))
     })?;
     fs::create_dir(path.join("src"))?;
     fs::write(
         path.join(MANIFEST),
-        include_str!("../examples/hello/aiv.toml"),
+        include_str!("../examples/hello/aiv.toml").replacen(
+            "edition = 1",
+            &format!("edition = {edition}"),
+            1,
+        ),
     )?;
     fs::write(
         path.join("src/main.aivl"),
-        include_str!("../examples/hello/src/main.aivl"),
+        if edition == 3 {
+            include_str!("../examples/equations/src/main.aivl")
+        } else {
+            include_str!("../examples/hello/src/main.aivl")
+        },
     )?;
     fs::write(path.join(".gitignore"), "/build/\n")?;
     fs::write(path.join("AGENTS.md"), teach::BOOTSTRAP)?;
@@ -290,6 +336,8 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
             path,
             error,
             bootstrap,
+            single,
+            worker,
             gleam,
             json,
         } => {
@@ -297,6 +345,10 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
                 teach::card(path, op, *gleam, sources)?
             } else if let Some(code) = error {
                 teach::repair(code)?
+            } else if *worker {
+                teach::worker()
+            } else if *single {
+                include_str!("../runtime/single.txt").to_string()
             } else if *bootstrap {
                 teach::BOOTSTRAP.to_string()
             } else {
@@ -335,8 +387,10 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
             *sources = project::load(path)?;
             return suggestions::show(path, sources);
         }
-        New { path } => return create(path),
-        Run { path }
+        New { path, edition } => return create(path, *edition),
+        Single { check, json } => return single::run(sources, *check, *json),
+        Describe { path, .. }
+        | Run { path }
         | Serve { path, .. }
         | Build { path }
         | Check { path, .. }
@@ -348,7 +402,11 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
     let bundle = infra::compile(&infra::inputs(root)?, &app)?;
     let n = app.policies.len();
     match cmd {
-        New { .. }
+        Describe {
+            operation, json, ..
+        } => describe::show(&app, operation, *json)?,
+        Single { .. }
+        | New { .. }
         | Teach { .. }
         | Suggest { .. }
         | Ticket { .. }
@@ -434,7 +492,9 @@ fn main() -> ExitCode {
             &sources,
             matches!(
                 args.cmd,
-                Action::Suggest { .. }
+                Action::Single { json: true, .. }
+                    | Action::Describe { json: true, .. }
+                    | Action::Suggest { .. }
                     | Action::Generate { .. }
                     | Action::Ticket { .. }
                     | Action::Compose { .. }
@@ -447,6 +507,7 @@ fn main() -> ExitCode {
                     | Action::Context { json: true, .. }
             ),
             if is_gleam { gleam::EXT } else { EXT },
+            matches!(args.cmd, Action::Single { .. }),
         );
         return ExitCode::FAILURE;
     }

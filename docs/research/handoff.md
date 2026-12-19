@@ -2,12 +2,12 @@
 
 **Aiv aims to let a person describe a product in natural language and have AI handle all programming.** This guide is the project's source of truth. Each edition identifies local checks and unfinished work. A passing test record does not imply independent review. The [design record](decisions.md) explains the checked Gleam control and the opt-in Aiv experiments.
 
-Start with [typed infrastructure](infra.md) for the current result, the working example, remaining host code and the matched control. Read [the first backend trial](service.md) for ownership and recovery. The current preview separates [authoring](teaching.md) from [execution](native.md). For task handoff, the controller keeps the ticket base, assigns exactly one body per operation, composes the replies, then checks the result independently. The [station runner](../../bench/team/check.py) is a working example.
+Start with [equations and properties](equations.md) and the [low-effort author results](luna.md). Run `just aiv-check` before changing the authoring rules. The earlier [infrastructure](infra.md) and [service](service.md) trials describe generated adapters, untrusted decisions and local recovery. The [team experiment](../../bench/team/check.py) demonstrates scoped editing. The historical Gleam baseline remains useful for regression checks. Current product decisions use end-to-end outcomes on a frozen task.
 
 ## Where to start
 
 1. Run `just brief` for the current snapshot. Use `python3 docs/research/portal/read.py --list`, then pass one chapter ID such as `teaching`, or `--file src/effects.rs` for an embedded source. The [research archive](README.md) is historical. Open it for specific evidence only.
-2. Follow the relevant contract. For behavior check [compiler status](status.md) or [syntax](language.md). For architectural changes see [diagrams](diagrams.md). Check the [change log](changelog.md) for drift and the [pilot](evaluation.md) before proposing a language extension.
+2. Follow the relevant contract. For behavior check [compiler status](status.md) or [syntax](language.md). For architectural changes see [diagrams](diagrams.md). Check the [change log](changelog.md) for drift and the [latest delivery study](luna.md) before proposing a language extension.
 3. Identify the first outstanding [roadmap](roadmap.md) goal. Review the [specification](specification.md), its decisions and [acceptance cases](scenario.md) before editing. The [embedded archive](archive.md) preserves sources and evidence for this edition.
 4. For a language change, answer the admission questions. Identify a program the compiler should start accepting or rejecting and a counterexample that must remain valid. Record the simplest alternative.
 

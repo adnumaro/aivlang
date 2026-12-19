@@ -15,6 +15,14 @@ HERE = Path(__file__).resolve().parent
 BENCH = HERE.parent
 WORKFLOW = BENCH / "workflow"
 COMPILER = "aivk 0.2.0-dev.4"
+# Both saved editions used the same loader and JSON sources. Recovery recorded
+# just the Erlang implementation of these three inputs.
+RECOVERY_SOURCES = {"runtime/aiv_json.erl": HERE / "archive/aiv_json.erl.txt"}
+PAIRED_SOURCES = {
+    **RECOVERY_SOURCES,
+    "runtime/json.gleam": HERE / "archive/json.gleam.txt",
+    "src/project.rs": HERE / "archive/project.rs.txt",
+}
 
 sys.path.insert(0, str(BENCH))
 import contention
@@ -111,9 +119,11 @@ def verify_service(directory):
 
     paired = read(directory / "paired.json")
     recovery = read(directory / "recovery.json")
-    for report in (paired, recovery):
+    for report, archive in ((paired, PAIRED_SOURCES), (recovery, RECOVERY_SOURCES)):
+        require(archive.keys() <= report["sha256"].keys(), f"{directory} · missing archived source hash")
         for path, digest in report["sha256"].items():
-            require(hashlib.sha256((BENCH.parent / path).read_bytes()).hexdigest() == digest, path)
+            source = archive.get(path, BENCH.parent / path)
+            require(hashlib.sha256(source.read_bytes()).hexdigest() == digest, f"{directory} · {path}")
     require(paired["frames"] == 287 and len(paired["workers"]) == 3, "paired worker coverage")
     require(paired["probes"] == {
         "commit_with_payload": {"aiv": "T001", "checked_gleam": "T001", "gleam": "Type mismatch"},

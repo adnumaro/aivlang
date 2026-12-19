@@ -150,3 +150,18 @@ Keep general application syntax stable. Recognize two additional entry signature
 | Cost | Count the complete application, emitted code and shared runtime separately. One service saves fewer source tokens than the new tooling costs. Smaller submissions alone do not measure total model use. |
 | Verification | Run a standalone notebook, malformed contracts, first drafts, data round trips and forced rollbacks. Repeat the larger application's HTTP, revision, concurrent writer and interruption trials on independent copies. |
 | Evolution | Keep current programs and the direct worker protocol unchanged. Require additional applications and a timed independent edit before adding a new contract family. Retain the generator as shared tooling if both languages keep matching. |
+
+## 0.2.0-dev.8 · Edition 3 and bounded lessons
+
+The dev.4 baseline applies to its frozen tasks. Use an end-to-end author and maintenance trial to evaluate new language decisions. Source compatibility with another grammar is no longer an admission criterion.
+
+| Question | Decision and evidence |
+|---|---|
+| Problem | Repeated declarations and ambiguous combinations cost model tokens. The earlier JSON projection erased field presence. |
+| Scope | Derive visibility, types and allowed imports. Reject undeclared effects, dangling properties, incomplete decision rows and signature drift during a scoped edit. Keep a valid ordinary module available. |
+| Repair | Use P003 for malformed equations, D001 for broken intent references, C008 for type drift and T001 for invalid values. Add narrow compiler hints for observed errors. |
+| Derivation | Generate type and usage facts. Require the product owner to supply intent. A direct call cannot establish execution. |
+| Alternative | A better card alone can reduce errors. Keep explicit calls and test smaller teaching subsets before adding more symbols. |
+| Cost | Three project-mode examples saved 42 tokens including manifests. In [the Luna trial](luna.md) Aiv required more text per complete delivery than either control. |
+| Verification | Check BEAM behavior, static rejection, exact positions, authorized replacements, a service migration and independent edits. Test missing and null separately. |
+| Evolution | Keep editions 1 and 2. Prefer the smallest grammar that improves complete delivery including repairs. Retire presentation variants that repeatedly confuse models. |

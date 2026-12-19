@@ -1,0 +1,10 @@
+Aiv edition 3. Implement main req = expression returning json.Value. One module, imports and policy supplied. Equations are pure, types inferred. Start each function at column 1. Indent continuation lines. No comments, imports, fn, pub, if, semicolons or return. Use parentheses for calls f(a,b). Inline branch case n > 0 { True -> x False -> y }. Ordered rows need final _:
+price n =
+  n < 0 || n > 8 -> 0
+  _ -> n * 3
+main req = {
+  let n = json.get(req,"n")
+  json.obj([#("cost",json.num(price(json.int(n,0))))])
+}
+Lists: [] or [x, ..xs]. Recurse via case xs { [] -> True [x, ..rest] -> valid(x) && all(rest) }. Compare with == != <= >=. Boolean && || !. String concatenate <>. No mutation. Each row expression must fit one line. Use helper functions.
+json.get(v,key) returns Value or JSON null. json.kind(v) returns "number","boolean","array","object","string","null". json.text(v,"") and json.int(v,-1) return unwrapped String and Int with fallback (int also accepts numeric strings). json.matches(s,"\\A...\\z") is regex. json.items(v) gives List(json.Value). json.size(v) gives Int. json.keys(v) gives List(String). Constructors json.str(s), json.num(n), json.obj([#("key",value)]).

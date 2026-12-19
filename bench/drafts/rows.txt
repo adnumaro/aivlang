@@ -1,0 +1,9 @@
+Return only your first draft of source, no code fences or commentary. Do not use any tools, files, web or external references.
+
+Write an Aiv single program. Define band(prefix, used, limit) for integer used and limit. Return "invalid" if either number is negative, otherwise prefix followed by ":over" if used exceeds limit, ":full" if equal or ":open" otherwise. Define main to print band("m", 3, 5).
+
+Aiv single. One equation per function. Types inferred. Print requires !Print. Calls f(a,b). Int + - * > >= < <= ==. Boolean || &&. String <>. No comments. Indent decision rows. First true wins. Last _ required.
+main!Print = console.println(label("ok",2))
+label s n =
+  n > 0 -> s <> "!"
+  _ -> "empty"

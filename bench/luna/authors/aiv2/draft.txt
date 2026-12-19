@@ -1,0 +1,73 @@
+validId v =
+  json.kind(v) == "string" && json.matches(json.text(v,""),"\\A[a-z][a-z0-9]{0,11}\\z")
+
+validMove v =
+  json.kind(v) == "object" && validFrom(json.get(v,"from")) && validQty(json.get(v,"qty"))
+
+validFrom v =
+  json.kind(v) == "string" && (json.text(v,"") == "a" || json.text(v,"") == "b")
+
+validQty v =
+  json.kind(v) == "number" && json.int(v,0) >= 1 && json.int(v,0) <= 30
+
+allMoves xs =
+  case xs {
+    [] -> True
+    [x, ..rest] -> validMove(x) && allMoves(rest)
+  }
+
+validMoves v =
+  json.kind(v) == "array" && json.size(v) >= 1 && json.size(v) <= 8 && allMoves(json.items(v))
+
+sameMove x y =
+  json.text(json.get(x,"from"),"") == json.text(json.get(y,"from"),"") && json.int(json.get(x,"qty"),0) == json.int(json.get(y,"qty"),0)
+
+sameMoves xs ys =
+  case xs {
+    [] -> case ys { [] -> True _ -> False }
+    [x, ..rest] -> case ys { [] -> False [y, ..more] -> sameMove(x,y) && sameMoves(rest,more) }
+  }
+
+applyMoves xs a b =
+  case xs {
+    [] -> #("ok",a,b)
+    [x, ..rest] -> applyOne(x,rest,a,b)
+  }
+
+applyOne x rest a b =
+  let from = json.text(json.get(x,"from"),"")
+  let qty = json.int(json.get(x,"qty"),0)
+  case from {
+    "a" -> a < qty -> #("short",a,b) _ -> b + qty > 100 -> #("full",a,b) _ -> applyMoves(rest,a - qty,b + qty)
+    _ -> b < qty -> #("short",a,b) _ -> a + qty > 100 -> #("full",a,b) _ -> applyMoves(rest,a + qty,b - qty)
+  }
+
+resultError code =
+  json.obj([#("error",json.str(code))])
+
+main req = {
+  let idv = json.get(req,"id")
+  let movesv = json.get(req,"moves")
+  let rev = json.int(json.get(req,"rev"),0)
+  let a = json.int(json.get(req,"a"),0)
+  let b = json.int(json.get(req,"b"),0)
+  let last = json.get(req,"last")
+  validId(idv) -> validMoves(movesv) -> process(req,idv,movesv,rev,a,b,last)
+  _ -> validId(idv) -> resultError("moves") _ -> resultError("id")
+}
+
+process req idv movesv rev a b last =
+  json.kind(last) == "object" && json.text(json.get(last,"id"),"") == json.text(idv,"") -> replayOrConflict(req,movesv,rev,a,b,last)
+  _ -> expected(req,movesv,rev,a,b)
+
+replayOrConflict req movesv rev a b last =
+  sameMoves(json.items(movesv),json.items(json.get(last,"moves"))) -> json.obj([#("status",json.str("replay")),#("rev",json.num(json.int(json.get(last,"rev"),0))),#("a",json.num(json.int(json.get(last,"a"),0))),#("b",json.num(json.int(json.get(last,"b"),0)))]) _ -> resultError("conflict")
+
+expected req movesv rev a b =
+  json.kind(json.get(req,"expected")) == "number" && json.int(json.get(req,"expected"),-1) == rev -> commit(movesv,rev,a,b) _ -> resultError("stale")
+
+commit movesv rev a b =
+  let r = applyMoves(json.items(movesv),a,b)
+  case r {
+    #(code,aa,bb) -> code == "ok" -> json.obj([#("status",json.str("commit")),#("rev",json.num(rev + 1)),#("a",json.num(aa)),#("b",json.num(bb))]) _ -> resultError(code)
+  }

@@ -1,0 +1,703 @@
+{
+  "model": "GPT-5.6 Luna",
+  "effort": "low",
+  "encoding": "o200k_base",
+  "cases": {
+    "base": {
+      "observations": 2439,
+      "sha256": "9533e4a71b7da3b25fc781d041acbd426c3e96ca3bc66711147d6e94d9c5b109"
+    },
+    "change": {
+      "observations": 2825,
+      "sha256": "538844fd82ed70e7454e425dda473971d77e9b996045481556ede458ee8414a1"
+    }
+  },
+  "trials": {
+    "aiv1": {
+      "brief": 674,
+      "brief_sha256": "4d174c89c81f74de55600e01ffbf5ed6e4d3a9bc5d7ad655332092a7d9e1c4db",
+      "draft": {
+        "sha256": "abdad42f85e6e91ec157caa032e1553cf666d8533f464a969cbfea31bd1648ff",
+        "source": 1016,
+        "cases": 2439,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "P003",
+          "column": 126,
+          "file": "src/main.aivl",
+          "hint": "Run aivk teach --error P003 for equation syntax.",
+          "line": 54,
+          "message": "Expected a closing delimiter.",
+          "ok": false
+        },
+        "cumulative": 1690
+      },
+      "repair_prompt_sha256": "d7604ac31b2da3d80edf35733fc62a07af92e245d6965782efb06a306dafaf6c",
+      "repair": {
+        "sha256": "838f5c08e6fe9c07ff8d33d781d0c69532f1602eb104bda6538ace77cd0a26c6",
+        "source": 1042,
+        "cases": 2439,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "P003",
+          "column": 94,
+          "file": "src/main.aivl",
+          "hint": "Run aivk teach --error P003 for equation syntax.",
+          "line": 49,
+          "message": "Syntax error\nI was not expecting this\nFound `->`, expected one of: \n- `}`",
+          "ok": false
+        },
+        "cumulative": 2873
+      }
+    },
+    "aiv2": {
+      "brief": 674,
+      "brief_sha256": "4d174c89c81f74de55600e01ffbf5ed6e4d3a9bc5d7ad655332092a7d9e1c4db",
+      "draft": {
+        "sha256": "1fa69f644a8af536067a898c07d29e544f6190fa5c4fb129d6272b5735d0b503",
+        "source": 931,
+        "cases": 2439,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "P003",
+          "column": 3,
+          "file": "src/main.aivl",
+          "hint": "Use Boolean rows ending in _ -> result. Match a list with case xs { [] -> 0 [x, ..rest] -> x }.",
+          "line": 64,
+          "message": "Write one condition -> result per line.",
+          "ok": false
+        },
+        "cumulative": 1605
+      },
+      "repair_prompt_sha256": "cbd35fca89e3e2de381b1eba6b47a83785a3dc2f62728c86db226bdd77735618",
+      "repair": {
+        "sha256": "555b09b72099d410e643ae4f77f634ae3fb72db1ef241c4a4f7d1e5d96c5a3bc",
+        "source": 949,
+        "cases": 2439,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "P003",
+          "column": 157,
+          "file": "src/main.aivl",
+          "hint": "Run aivk teach --error P003 for equation syntax.",
+          "line": 58,
+          "message": "Unmatched closing delimiter.",
+          "ok": false
+        },
+        "cumulative": 2695
+      }
+    },
+    "aiv3": {
+      "brief": 674,
+      "brief_sha256": "4d174c89c81f74de55600e01ffbf5ed6e4d3a9bc5d7ad655332092a7d9e1c4db",
+      "draft": {
+        "sha256": "22e6a090dd8ad8f7f5937357a462ab409f338c34f87d0c9381e0a3203f8cc43b",
+        "source": 1054,
+        "cases": 2439,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "P003",
+          "column": 52,
+          "file": "src/main.aivl",
+          "hint": "Use Boolean rows ending in _ -> result. Match a list with case xs { [] -> 0 [x, ..rest] -> x }.",
+          "line": 9,
+          "message": "Finish the decision with '_ -> result'.",
+          "ok": false
+        },
+        "cumulative": 1728
+      },
+      "repair_prompt_sha256": "2a2c36b1917fccb53b3c361ffcb53f902679abdcf5f3e804b17b8f73d9099b6b",
+      "repair": {
+        "sha256": "f96d85fed357aba98728c8b6d4b796deedf75e2dfd42efee1781e6067a67cb8c",
+        "source": 1027,
+        "cases": 2439,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "P003",
+          "column": 52,
+          "file": "src/main.aivl",
+          "hint": "Use Boolean rows ending in _ -> result. Match a list with case xs { [] -> 0 [x, ..rest] -> x }.",
+          "line": 9,
+          "message": "Finish the decision with '_ -> result'.",
+          "ok": false
+        },
+        "cumulative": 2897
+      }
+    },
+    "current1": {
+      "brief": 749,
+      "brief_sha256": "11a7ec7b6ff3fb880a65960d38e55bf9aab308204e29bc7a864a26f23a01539a",
+      "draft": {
+        "sha256": "654c73e5e16e96790dc59e66f91619fba58c10872843d2b791f43cde19bf9453",
+        "source": 933,
+        "cases": 2439,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "T001",
+          "column": 20,
+          "file": "src/main.aivl",
+          "hint": "Each field in json.obj needs a JSON value. Use json.flag(b) to wrap a Bool. json.bool(v,False) reads one.",
+          "line": 38,
+          "message": "Type mismatch\nExpected type:\n\n    List(#(String, json.Value))\n\nFound type:\n\n    List(#(String, Bool))",
+          "ok": false
+        },
+        "cumulative": 1682
+      },
+      "repair_prompt_sha256": "89466a2575fb2aee7a0496ddf3ec8541ee74ea6cbd3c4fdfbe89c7d473b198d7",
+      "repair": {
+        "sha256": "5bd98f94dbe9166712c121d7b5223a2b257a4565953a634118a3cfb85990f708",
+        "source": 879,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 2644
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "e3cf654c50159db1df2b6354b498ec2346cb4670c66ae4da6ea21ff0e387d6d3",
+        "source": 1050,
+        "cases": 2825,
+        "correct": 2825,
+        "passed": true,
+        "failures": {},
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 3802
+      }
+    },
+    "current2": {
+      "brief": 749,
+      "brief_sha256": "11a7ec7b6ff3fb880a65960d38e55bf9aab308204e29bc7a864a26f23a01539a",
+      "draft": {
+        "sha256": "70110e6f198715ce7e48882ef39d0321a304cc69f2c0bc0126b1a980a0ebe2e6",
+        "source": 952,
+        "cases": 2439,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "T001",
+          "column": 9,
+          "file": "src/main.aivl",
+          "hint": "json.size takes a JSON value. For a list use xs == [] to test emptiness or json.array(xs) to wrap it.",
+          "line": 25,
+          "message": "Type mismatch\nExpected type:\n\n    json.Value\n\nFound type:\n\n    List(a)",
+          "ok": false
+        },
+        "cumulative": 1701
+      },
+      "repair_prompt_sha256": "31a36974bb405aad69e9aab9113fca241a4439666ed4f73fcd3868c63664fe5a",
+      "repair": {
+        "sha256": "bb1d65796cf63703e9fd0d7d1e444a7f2fbcfb06f878bea3b44b45cdca47a208",
+        "source": 967,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 2740
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "2c8db697b595c0ffc5401d6f8a07da4149483c8be9e75a385a94bf9ba1e93f09",
+        "source": 1116,
+        "cases": 2825,
+        "correct": 2825,
+        "passed": true,
+        "failures": {},
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 3964
+      }
+    },
+    "current3": {
+      "brief": 749,
+      "brief_sha256": "11a7ec7b6ff3fb880a65960d38e55bf9aab308204e29bc7a864a26f23a01539a",
+      "draft": {
+        "sha256": "4619921ee9dbaf4344be69c5276ab1876bc14aacbccc102c79e2cf61736bceac",
+        "source": 915,
+        "cases": 2439,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "T001",
+          "column": 20,
+          "file": "src/main.aivl",
+          "hint": "Each field in json.obj needs a JSON value. Use json.flag(b) to wrap a Bool. json.bool(v,False) reads one.",
+          "line": 26,
+          "message": "Type mismatch\nExpected type:\n\n    List(#(String, json.Value))\n\nFound type:\n\n    List(#(String, Bool))",
+          "ok": false
+        },
+        "cumulative": 1664
+      },
+      "repair_prompt_sha256": "39f61c361bca5eb10ffb158fccb5f74f6b97fcc1d3ae5d40f2c0d1ef2d536c6b",
+      "repair": {
+        "sha256": "3fcba9b34a19cf8b1c5fd4090781c5ef245b079bac016c26c227291f8422556b",
+        "source": 894,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 2641
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "74368b0bc7214b443330fd94e2aedde1022e8bab1672d306183494681184be32",
+        "source": 1082,
+        "cases": 2825,
+        "correct": 2825,
+        "passed": true,
+        "failures": {},
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 3831
+      }
+    },
+    "go1": {
+      "brief": 410,
+      "brief_sha256": "8a32416500dceece25684b867b054f4de5740035b70b2cf1723222a28ca4fc56",
+      "draft": {
+        "sha256": "aa14242f0959dee24bff7f6582f5491bd787a82a7db088c8e326ca4f720d103b",
+        "source": 894,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 1304
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "37eea6d3bcf316bce5c6c7212a38cd6bdafa271b220d2f7fd9cd58fa39d0b8db",
+        "source": 971,
+        "cases": 2825,
+        "correct": 2825,
+        "passed": true,
+        "failures": {},
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 2383
+      }
+    },
+    "go2": {
+      "brief": 410,
+      "brief_sha256": "8a32416500dceece25684b867b054f4de5740035b70b2cf1723222a28ca4fc56",
+      "draft": {
+        "sha256": "a44c5104163078acffeca223b6a1d21813fb930303716bd7cf3736eb463b0a66",
+        "source": 867,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 1277
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "31efd71f85ebd124e6caa5fbd83705d0d92ffc9abe3c976b914e04cb11087686",
+        "source": 918,
+        "cases": 2825,
+        "correct": 2825,
+        "passed": true,
+        "failures": {},
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 2303
+      }
+    },
+    "go3": {
+      "brief": 410,
+      "brief_sha256": "8a32416500dceece25684b867b054f4de5740035b70b2cf1723222a28ca4fc56",
+      "draft": {
+        "sha256": "1fd25af3a457a9d8fe733a0ffbc38962c438318fa762dab5cb436c717f3ad953",
+        "source": 881,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 1291
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "8144b88861363e9fb3d60321866fb64b1c13853d88c87218814dd44e3af5cd00",
+        "source": 945,
+        "cases": 2825,
+        "correct": 2825,
+        "passed": true,
+        "failures": {},
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 2344
+      }
+    },
+    "guided1": {
+      "brief": 717,
+      "brief_sha256": "f6d2c375d500a21579c684f563a45a92b00d4a06d4767fd132002f0b8e58eef2",
+      "draft": {
+        "sha256": "775813e148a456fccda8e7018fc785963b3994968b7092996cf13947bc30f3a6",
+        "source": 807,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 1524
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "708b203392bd0cccfff0f488864dfac5dff48c1142183abc96a33214537d7d3b",
+        "source": 972,
+        "cases": 2825,
+        "correct": 2819,
+        "passed": false,
+        "first_error": {
+          "request": {
+            "a": 30,
+            "b": 70,
+            "id": "x",
+            "rev": 7,
+            "expected": 7,
+            "moves": [
+              {
+                "from": "a",
+                "qty": 2
+              },
+              {
+                "from": "b",
+                "qty": 1
+              }
+            ],
+            "last": null,
+            "reserve": null
+          },
+          "want": {
+            "error": "reserve"
+          },
+          "got": {
+            "a": 29,
+            "b": 71,
+            "rev": 8,
+            "status": "commit"
+          }
+        },
+        "failures": {
+          "reserve": 3,
+          "precedence": 3
+        },
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 2604
+      },
+      "retry_prompt_sha256": "bfc4f3f2495f785b10825d0c68744a556a664da3d712743fce3ad7b1961baf8b",
+      "retry": {
+        "sha256": "4155d8577e3c1e4de9f64b1a1edf7093d79045f5ecd2fc74dd0766cd457a8c27",
+        "source": 996,
+        "cases": 2825,
+        "correct": 2825,
+        "passed": true,
+        "failures": {},
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 3709
+      }
+    },
+    "guided2": {
+      "brief": 717,
+      "brief_sha256": "f6d2c375d500a21579c684f563a45a92b00d4a06d4767fd132002f0b8e58eef2",
+      "draft": {
+        "sha256": "1e1bfb05d3847489947f761112b709046a9ca85c054e013dd1b42e3284181f6d",
+        "source": 855,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 1572
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "1cc017ff3e2d19a6dd34263598651dee39a62caa45bed2dfc59b1abbaf777659",
+        "source": 934,
+        "cases": 2825,
+        "correct": 2819,
+        "passed": false,
+        "first_error": {
+          "request": {
+            "a": 30,
+            "b": 70,
+            "id": "x",
+            "rev": 7,
+            "expected": 7,
+            "moves": [
+              {
+                "from": "a",
+                "qty": 2
+              },
+              {
+                "from": "b",
+                "qty": 1
+              }
+            ],
+            "last": null,
+            "reserve": null
+          },
+          "want": {
+            "error": "reserve"
+          },
+          "got": {
+            "a": 29,
+            "b": 71,
+            "rev": 8,
+            "status": "commit"
+          }
+        },
+        "failures": {
+          "reserve": 3,
+          "precedence": 3
+        },
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 2614
+      },
+      "retry_prompt_sha256": "bfc4f3f2495f785b10825d0c68744a556a664da3d712743fce3ad7b1961baf8b",
+      "retry": {
+        "sha256": "5690c734531d80a3a2ed1986583e129d34a308b07f95387074076f962d02b021",
+        "source": 929,
+        "cases": 2825,
+        "correct": 2825,
+        "passed": true,
+        "failures": {},
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 3652
+      }
+    },
+    "guided3": {
+      "brief": 717,
+      "brief_sha256": "f6d2c375d500a21579c684f563a45a92b00d4a06d4767fd132002f0b8e58eef2",
+      "draft": {
+        "sha256": "b3a916605dda3746255575e06f5a668e4b5eaeffc316f7b45e01b9843493e0e7",
+        "source": 877,
+        "cases": 2439,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "T001",
+          "column": 9,
+          "file": "src/main.aivl",
+          "hint": "json.size takes a JSON value. For a list use xs == [] to test emptiness or json.array(xs) to wrap it.",
+          "line": 19,
+          "message": "Type mismatch\nExpected type:\n\n    json.Value\n\nFound type:\n\n    List(a)",
+          "ok": false
+        },
+        "cumulative": 1594
+      },
+      "repair_prompt_sha256": "fcbbff0786b32320b96b7cb014e9731f78647d8ceccdcbbab880b626d4361964",
+      "repair": {
+        "sha256": "98388721087a5adf6d9afa8b911a07704941952cc74756ac57be7c9fd9f1e92b",
+        "source": 906,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 2551
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "698140a3a3cad2e52ecdbd0d79e2b8cf403f95f867d8700206ffc3828da02581",
+        "source": 1095,
+        "cases": 2825,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "P003",
+          "column": 2,
+          "file": "src/main.aivl",
+          "hint": "Run aivk teach --error P003 for equation syntax.",
+          "line": 116,
+          "message": "Expected a closing delimiter.",
+          "ok": false
+        },
+        "cumulative": 3754
+      },
+      "retry_prompt_sha256": "72c8e0396859aad5fcadc3710a3422daf4d6789eb1b0b53498775ceff5074186",
+      "retry": {
+        "sha256": "15aa41672ac7db96f357992aba7c975054721cb3c6eda2a9084297bc807de419",
+        "source": 1097,
+        "cases": 2825,
+        "correct": 0,
+        "passed": false,
+        "rejected": {
+          "code": "P003",
+          "column": 3,
+          "file": "src/main.aivl",
+          "hint": "Run aivk teach --error P003 for equation syntax.",
+          "line": 84,
+          "message": "Unmatched closing delimiter.",
+          "ok": false
+        },
+        "cumulative": 4884
+      }
+    },
+    "python1": {
+      "brief": 398,
+      "brief_sha256": "d842f096a50364286ca67776e606c0b68aca5a946fd1588593fd4699f1dce5c6",
+      "draft": {
+        "sha256": "a3d6ea2cd30c06ee8d43f8e62a2920b92581588515e514f021f7fd8827e1aa58",
+        "source": 435,
+        "cases": 2439,
+        "correct": 2259,
+        "passed": false,
+        "first_error": {
+          "request": {
+            "a": 30,
+            "b": 70,
+            "id": "x",
+            "rev": 7,
+            "expected": 0,
+            "moves": [
+              {
+                "from": "a",
+                "qty": 2
+              },
+              {
+                "from": "b",
+                "qty": 1
+              }
+            ],
+            "last": {
+              "id": "x",
+              "moves": [
+                {
+                  "from": "a",
+                  "qty": 2
+                },
+                {
+                  "from": "b",
+                  "qty": 1
+                }
+              ],
+              "a": 2,
+              "b": 38,
+              "rev": 17
+            }
+          },
+          "want": {
+            "status": "replay",
+            "rev": 17,
+            "a": 2,
+            "b": 38
+          },
+          "got": {
+            "error": "conflict"
+          }
+        },
+        "failures": {
+          "replay": 8,
+          "retry": 172
+        },
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 833
+      },
+      "repair_prompt_sha256": "e5a6b9f37304fcf4625b9d47da69884abc4ca9231708d58ab5371d8c9d81e568",
+      "repair": {
+        "sha256": "7fe769e6621c637b3c4b2e2b64270ce686234a558825e0c8709f9ef2f2bbf710",
+        "source": 445,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 1387
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "b97d51be8b4288be171e86de4c0e7a9fa6cd34df8ffe5988e4ff0c171480cd16",
+        "source": 553,
+        "cases": 2825,
+        "correct": 2825,
+        "passed": true,
+        "failures": {},
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 2048
+      }
+    },
+    "python2": {
+      "brief": 398,
+      "brief_sha256": "d842f096a50364286ca67776e606c0b68aca5a946fd1588593fd4699f1dce5c6",
+      "draft": {
+        "sha256": "ce98b07c1b0fdadc2f4573b8f09d396ef23b91d304eab126d4eccd7847775361",
+        "source": 548,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 946
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "7908f3f79d238805c720b76da446b0aaf852dd7ad844a769036113065be45d38",
+        "source": 618,
+        "cases": 2825,
+        "correct": 2825,
+        "passed": true,
+        "failures": {},
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 1672
+      }
+    },
+    "python3": {
+      "brief": 398,
+      "brief_sha256": "d842f096a50364286ca67776e606c0b68aca5a946fd1588593fd4699f1dce5c6",
+      "draft": {
+        "sha256": "8dfbef86e688e4365612e9701aa7655204e8486bec0d8d4eaf7e43454eebd8d7",
+        "source": 480,
+        "cases": 2439,
+        "correct": 2439,
+        "passed": true,
+        "failures": {},
+        "frames": 2439,
+        "exit": 0,
+        "cumulative": 878
+      },
+      "change_prompt_sha256": "e13eda7247db64a54c853c4a6be90d6e2c49cc042f5035a12d781ae2c9a45445",
+      "change": {
+        "sha256": "fc157dea0d83978805937be2c65075b4f7d30b2dad5b5e00d892fb608890563c",
+        "source": 580,
+        "cases": 2825,
+        "correct": 2825,
+        "passed": true,
+        "failures": {},
+        "frames": 2825,
+        "exit": 0,
+        "cumulative": 1566
+      }
+    }
+  }
+}

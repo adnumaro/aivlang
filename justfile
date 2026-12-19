@@ -18,8 +18,16 @@ test: docs && docs-check
 core-test:
     INSTA_UPDATE=no {{ CARGO }} test --workspace --locked --exclude aivlang
 
+# Assess Aiv syntax against behavior and fixed authoring budgets.
+aiv-check: build
+    {{ UV }} run bench/equations/replay.py --check
+    {{ UV }} run bench/drafts/replay.py --check
+    {{ UV }} run bench/luna/replay.py --check
+    ./bin/aivk single < examples/equations/src/main.aivl
+    ./bin/aivk describe main.greeting examples/equations --json
+
 # Replay saved code and check measured evidence. See bench/README.md for tools.
-bench-check: build
+bench-check: aiv-check
     {{ UV }} run bench/run.py --check
     {{ UV }} run bench/replicate.py --check
     python3 -B bench/equivalence.py --check

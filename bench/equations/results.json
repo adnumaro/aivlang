@@ -1,0 +1,279 @@
+{
+  "tokenizer": "tiktoken 0.14.0",
+  "sketch": {
+    "executed": false,
+    "source": {
+      "o200k_base": 33,
+      "cl100k_base": 33
+    },
+    "source_sha256": "28366be62d3555886f05a96ad31958155c8fa34f2c11fc485e234fe9ee5bec15"
+  },
+  "driver_sha256": "26d028d77375aa44d716950ddbb467a211a66beff6a9398f2f536d20cd809b14",
+  "runner_sha256": "58c7433f78f7786cf6cab0ea589d2e61e287889ac49a632600caea2be2490e64",
+  "tasks": {
+    "hello": {
+      "manifest_template": "examples/hello/aiv.toml",
+      "checks_per_program": {
+        "cases": 1,
+        "output_sha256": "37bb5565d1a1bd2575106f9f0e8aeeaf826c5f046d76e9338f8868b6bbb988ad",
+        "effects": {
+          "main.greeting": [],
+          "main.main": [
+            "Print"
+          ]
+        },
+        "modules": {
+          "main": {
+            "exports": [
+              "main"
+            ],
+            "grants": [
+              "Print"
+            ],
+            "imports": [
+              "aiv/console"
+            ]
+          }
+        },
+        "entry": "main"
+      },
+      "programs": {
+        "compact": {
+          "file": "bench/equations/hello.2.aivl",
+          "edition": 2,
+          "source": {
+            "o200k_base": 39,
+            "cl100k_base": 38
+          },
+          "manifest": {
+            "o200k_base": 33,
+            "cl100k_base": 32
+          },
+          "total": {
+            "o200k_base": 72,
+            "cl100k_base": 70
+          },
+          "source_sha256": "3cbc91eb8cfdb35f25812ca0851d97dfaa4bbcc601030df10e8ff6a90df9c7c5",
+          "manifest_sha256": "76d76d586b9a870e7dd9d55ebfb415950a090b10bb7926ef3129639e3ec05663"
+        },
+        "equations": {
+          "file": "bench/equations/hello.3.aivl",
+          "edition": 3,
+          "source": {
+            "o200k_base": 25,
+            "cl100k_base": 25
+          },
+          "manifest": {
+            "o200k_base": 33,
+            "cl100k_base": 32
+          },
+          "total": {
+            "o200k_base": 58,
+            "cl100k_base": 57
+          },
+          "source_sha256": "1b67b87eb8e5a5139eeebda508fb872cfa12a993a5f481235bcf928d6edcf646",
+          "manifest_sha256": "fee1bf15ae7c59b9851f9773aaa0fae807804b0445e12208c9634550bed323d0"
+        },
+        "canonical": {
+          "file": "examples/hello/src/main.aivl",
+          "edition": 1,
+          "source": {
+            "o200k_base": 47,
+            "cl100k_base": 46
+          },
+          "manifest": {
+            "o200k_base": 33,
+            "cl100k_base": 32
+          },
+          "total": {
+            "o200k_base": 80,
+            "cl100k_base": 78
+          },
+          "source_sha256": "8ba9a2fb112796067ee817649e94646f1cc8beb59f7bca2d358795139e4d2355",
+          "manifest_sha256": "5b62b4861f2d6fd587a0b336545f487a8e28b793dd3a86e121aca1a386b7b60d"
+        },
+        "annotated": {
+          "file": "bench/equations/typed.3.aivl",
+          "edition": 3,
+          "source": {
+            "o200k_base": 26,
+            "cl100k_base": 26
+          },
+          "manifest": {
+            "o200k_base": 33,
+            "cl100k_base": 32
+          },
+          "total": {
+            "o200k_base": 59,
+            "cl100k_base": 58
+          },
+          "source_sha256": "0832bb1377ff7503f4d8e05f14dc69325f857cef2d726f2e8eb55fda62f5d047",
+          "manifest_sha256": "fee1bf15ae7c59b9851f9773aaa0fae807804b0445e12208c9634550bed323d0"
+        }
+      }
+    },
+    "parking": {
+      "manifest_template": "bench/equations/parking.toml",
+      "checks_per_program": {
+        "cases": 1482,
+        "output_sha256": "15e8ece94a9ca29287391856da576b2877562d317fece64f6fcf1998e83e4664",
+        "effects": {
+          "main.charge": [],
+          "main.hours": [],
+          "main.main": []
+        },
+        "modules": {
+          "main": {
+            "exports": [
+              "charge",
+              "main"
+            ],
+            "grants": [],
+            "imports": []
+          }
+        },
+        "entry": "main"
+      },
+      "programs": {
+        "compact": {
+          "file": "bench/equations/parking.2.aivl",
+          "edition": 2,
+          "source": {
+            "o200k_base": 58,
+            "cl100k_base": 58
+          },
+          "manifest": {
+            "o200k_base": 22,
+            "cl100k_base": 22
+          },
+          "total": {
+            "o200k_base": 80,
+            "cl100k_base": 80
+          },
+          "source_sha256": "2f84a1d95ce86712cc9e475994950d8b98177f67b3bcdce53dba31c74a33fd2a",
+          "manifest_sha256": "dd9d4c2f3e628de0e8a2120058fd4356781d5c796c6cca7a35648a47d44779fa"
+        },
+        "equations": {
+          "file": "bench/equations/parking.3.aivl",
+          "edition": 3,
+          "source": {
+            "o200k_base": 47,
+            "cl100k_base": 47
+          },
+          "manifest": {
+            "o200k_base": 22,
+            "cl100k_base": 22
+          },
+          "total": {
+            "o200k_base": 69,
+            "cl100k_base": 69
+          },
+          "source_sha256": "3fe756d4f2458ad821ef14927fdf9b435585cf6f5b5c3ec14e897540296081e8",
+          "manifest_sha256": "350cd9644897cca529358123af2598988e8a77600ba6910b7a13e477bf3409f6"
+        }
+      }
+    },
+    "tickets": {
+      "manifest_template": "examples/worker/aiv.toml",
+      "checks_per_program": {
+        "cases": 100,
+        "output_sha256": "f23d16a73bf0c972734887fa78863598185e4885c6dbd3e3c9f4f02888328470",
+        "effects": {
+          "main.main": [],
+          "main.price": [],
+          "main.ticket": []
+        },
+        "modules": {
+          "main": {
+            "exports": [
+              "main"
+            ],
+            "grants": [],
+            "imports": [
+              "aiv/json"
+            ]
+          }
+        },
+        "entry": "main"
+      },
+      "programs": {
+        "compact": {
+          "file": "bench/equations/tickets.2.aivl",
+          "edition": 2,
+          "source": {
+            "o200k_base": 110,
+            "cl100k_base": 109
+          },
+          "manifest": {
+            "o200k_base": 26,
+            "cl100k_base": 26
+          },
+          "total": {
+            "o200k_base": 136,
+            "cl100k_base": 135
+          },
+          "source_sha256": "64d9683d60cb23c3b3ef06727b23991275a7c36145fa4fd48c6f92d48c05fc53",
+          "manifest_sha256": "937ef3dfdb88c2d7622530916c8201eb9a3286cdf4ec47bd459e5a7e34e9bc4b"
+        },
+        "equations": {
+          "file": "bench/equations/tickets.3.aivl",
+          "edition": 3,
+          "source": {
+            "o200k_base": 93,
+            "cl100k_base": 92
+          },
+          "manifest": {
+            "o200k_base": 26,
+            "cl100k_base": 26
+          },
+          "total": {
+            "o200k_base": 119,
+            "cl100k_base": 118
+          },
+          "source_sha256": "5097d506db1f9e1139c96df763ffcb3fabbbbf3a63d9f2fcb80285fcc4897093",
+          "manifest_sha256": "e045448023e065f1aa2b3ff729c824db909cb7711e6e7bd3506148373064d4c6"
+        }
+      }
+    }
+  },
+  "paired_totals": {
+    "compact": {
+      "source": {
+        "o200k_base": 207,
+        "cl100k_base": 205
+      },
+      "manifest": {
+        "o200k_base": 81,
+        "cl100k_base": 80
+      },
+      "total": {
+        "o200k_base": 288,
+        "cl100k_base": 285
+      }
+    },
+    "equations": {
+      "source": {
+        "o200k_base": 165,
+        "cl100k_base": 164
+      },
+      "manifest": {
+        "o200k_base": 81,
+        "cl100k_base": 80
+      },
+      "total": {
+        "o200k_base": 246,
+        "cl100k_base": 244
+      }
+    }
+  },
+  "limits": {
+    "pure_print": "E201",
+    "wrong_parameter": "T001",
+    "unapproved_import": "T001",
+    "untyped_identity": "A009",
+    "typed_identity": {
+      "cases": 6,
+      "output_sha256": "a03268e9bec2c1b73c7657797dc6cf828289c72082eb415e99221c05440296fb"
+    }
+  }
+}

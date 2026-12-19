@@ -1,0 +1,67 @@
+package main
+
+import "regexp"
+
+var idPattern = regexp.MustCompile(`^[a-z][a-z0-9]{0,11}$`)
+
+func decide(req map[string]any) map[string]any {
+	id, ok := req["id"].(string)
+	if !ok || !idPattern.MatchString(id) {
+		return map[string]any{"error": "id"}
+	}
+
+	rawMoves, ok := req["moves"].([]any)
+	if !ok || len(rawMoves) < 1 || len(rawMoves) > 8 {
+		return map[string]any{"error": "moves"}
+	}
+	type move struct { from string; qty int }
+	moves := make([]move, len(rawMoves))
+	for i, raw := range rawMoves {
+		obj, ok := raw.(map[string]any)
+		if !ok { return map[string]any{"error": "moves"} }
+		from, ok := obj["from"].(string)
+		if !ok || (from != "a" && from != "b") { return map[string]any{"error": "moves"} }
+		qtyf, ok := obj["qty"].(float64)
+		if !ok || qtyf != float64(int(qtyf)) || qtyf < 1 || qtyf > 30 { return map[string]any{"error": "moves"} }
+		moves[i] = move{from: from, qty: int(qtyf)}
+	}
+
+	last, _ := req["last"].(map[string]any)
+	if last != nil {
+		lastID, hasID := last["id"].(string)
+		if hasID && id == lastID {
+			lastMoves, ok := last["moves"].([]any)
+			if !ok || len(lastMoves) != len(moves) { return map[string]any{"error": "conflict"} }
+			for i, raw := range lastMoves {
+				lm, ok := raw.(map[string]any)
+				if !ok { return map[string]any{"error": "conflict"} }
+				lf, lok := lm["from"].(string)
+				lq, qok := lm["qty"].(float64)
+				if !lok || !qok || lq != float64(int(lq)) || lf != moves[i].from || int(lq) != moves[i].qty { return map[string]any{"error": "conflict"} }
+			}
+			r, _ := last["rev"].(float64); a, _ := last["a"].(float64); b, _ := last["b"].(float64)
+			return map[string]any{"status":"replay", "rev":int(r), "a":int(a), "b":int(b)}
+		}
+	}
+
+	rev, rok := req["rev"].(float64)
+	expected, eok := req["expected"].(float64)
+	if !rok || rev != float64(int(rev)) || !eok || expected != float64(int(expected)) || int(expected) != int(rev) {
+		return map[string]any{"error":"stale"}
+	}
+	a, aok := req["a"].(float64); b, bok := req["b"].(float64)
+	if !aok || !bok { return map[string]any{"error":"stale"} }
+	ai, bi := int(a), int(b)
+	for _, m := range moves {
+		if m.from == "a" {
+			if ai < m.qty { return map[string]any{"error":"short"} }
+			if bi+m.qty > 100 { return map[string]any{"error":"full"} }
+			ai -= m.qty; bi += m.qty
+		} else {
+			if bi < m.qty { return map[string]any{"error":"short"} }
+			if ai+m.qty > 100 { return map[string]any{"error":"full"} }
+			bi -= m.qty; ai += m.qty
+		}
+	}
+	return map[string]any{"status":"commit", "rev":int(rev)+1, "a":ai, "b":bi}
+}

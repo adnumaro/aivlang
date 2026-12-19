@@ -1,6 +1,6 @@
 # What works in Aiv today
 
-**Aiv 0.2.0-dev.7 generates [typed infrastructure](infra.md) for pure workers and a trusted SQLite host.** See the [backend trial](service.md) for independent replay and interruption tests. The [agent trials](teaching.md) include ordinary Gleam and Aiv. A separate [native compiler](native.md) targets pure integer transfers. Edition 1 remains the default. See the [earlier application baseline](benchmarks.md) before generalizing from the new operation trials.
+**Aiv 0.2.0-dev.8 ships [edition 3 equations](equations.md) and compiler lessons.** New projects select edition 3. Existing manifests without an edition still select 1. The [Luna study](luna.md) tests delivery and subsequent change. The [infrastructure chapter](infra.md) covers typed service generation. The [backend trial](service.md) covers recovery and the [native compiler](native.md) targets pure integer transfers.
 
 ## Product inventory
 
@@ -13,7 +13,8 @@
 | Module architecture | Available | Allowed modules, imports, cycles, exports and explicit calls |
 | Effects and capabilities | Partial | First-order analysis, direct grants, named read and write effects and transitive contracts |
 | Native transfers | Experimental | [aivc](../../core/transition/src/main.rs) targets one closed transition with checked arithmetic. The Kit can build the same source into a BEAM app |
-| AI tooling | Partial | `teach`, `ticket`, `compose`, `focus`, `fill`, `context --types`, `inspect`, `suggest` and JSON diagnostics for a valid local project |
+| Edition 3 | Preview | Equations, leading bindings, Boolean decision rows, private data variants, explicit effects and inferred signatures |
+| AI tooling | Partial | `single`, `describe`, `teach`, `ticket`, `compose`, `focus`, `fill`, `context --types`, `inspect`, `suggest` and JSON diagnostics for a valid local project |
 | Ordinary Gleam | Available for a subset | `check-gleam` validates unchanged source with explicit policy. The stock Gleam compiler still builds it |
 | Sequential workflow | Available | `aiv/flow` shares versioning, replay and ordered delivery in memory. Four named, pure callback positions |
 | Contract generation | Experimental | Six optional declarations under `infra/`. Build a bounded public read service with `aivk serve`. Custom adapters retain responsibility for authorization and external effects |
@@ -32,14 +33,14 @@ The compiler is written in Rust. Aiv programs cannot yet call arbitrary external
 The manifest informs checks both before and after type analysis. Aiv can reject a forbidden import before inferring types. Detecting a write hidden behind a helper requires analyzing resolved calls.
 
 1. [Load the project](../../src/project.rs) and check the manifest. Generate [raw stores](../../src/resources.rs) or [conditional libraries](../../src/once.rs) from approved imports. The entry signature selects a console, a pure JSON worker or a transaction vote.
-2. Process [Aiv syntax](../../src/syntax.rs), retaining contracts and the original source locations for diagnostics.
+2. Translate [equations](../../src/equations.rs) or process [ordinary Aiv syntax](../../src/syntax.rs), retaining contracts and the original source locations for diagnostics.
 3. Use [Aiv core](../../core/compiler/src/parse.rs) through the [compiler integration](../../src/backend.rs) to parse the underlying language, infer types and resolve symbols.
 4. [Check effects and capabilities](../../src/effects.rs) against the typed syntax tree and policy, including verifiable indirect calls.
 5. Depending on the command, [return the context](../../src/context.rs) or generate Erlang and [package the program](../../src/runtime.rs) for BEAM.
 
 ## Local verification
 
-The [test record](changelog.md) counts **123 Kit and runtime tests, 19 transition tests and 2 Aiv parser tests**, plus **3,701 tests inherited from Gleam**. The standalone web documentation generator and its 60 tests were retired. [Worker tests](../../tests/worker.rs) and [package tests](../../tests/package.rs) cover the service ABI and linker. Earlier suites cover [compiler guidance](../../tests/teaching.rs), [ordinary Gleam editing](../../tests/gleam_edit.rs), [composition](../../tests/compose.rs), [Aiv transitions](../../tests/transitions.rs) and [the independent CLI](../../core/transition/tests/cli.rs). Run `just test` for the workspace and guide, `just core-test` for the seven core crates or `just bench-check` with the [comparison tools](../../bench/README.md) for executable evidence. Reproduce the example from the repository root.
+The [test record](changelog.md) counts **207 Aiv tests** (186 Kit and runtime, 19 transition and 2 parser), plus **3,701 tests inherited from Gleam**. The standalone web documentation generator and its 60 tests were retired. [Worker tests](../../tests/worker.rs) and [package tests](../../tests/package.rs) cover the service ABI and linker. Earlier suites cover [compiler guidance](../../tests/teaching.rs), [ordinary Gleam editing](../../tests/gleam_edit.rs), [composition](../../tests/compose.rs), [Aiv transitions](../../tests/transitions.rs) and [the independent CLI](../../core/transition/tests/cli.rs). Run `just test` for the workspace and guide, `just core-test` for the seven core crates or `just bench-check` with the [comparison tools](../../bench/README.md) for executable evidence. Reproduce the example from the repository root.
 
 ```sh
 just demo

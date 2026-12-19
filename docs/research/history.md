@@ -2,7 +2,7 @@
 
 We began by trying to prevent a web module from writing directly to a store. That exposed a second problem. A program can respect the architecture and report “published” without publishing anything. The distinction between **having permission to act and being able to prove the outcome** explains how the project evolved.
 
-This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.7. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
+This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.8. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
 
 ## 1. Checking architecture outside Gleam
 
@@ -95,3 +95,7 @@ The packager now reads compiled imports. It retains all application roots and fi
 ## 0.2.0-dev.7 · Derive the repeated parts of a service
 
 The first durable trial left the application responsible for most storage and transport code. The [next iteration](infra.md) derives a local reader, relational projections, ordered import maps, versioned updates and controlled replacement of source tables. It also checks the actual initial read action before calling the adapter. A standalone notebook can run without authored Python or SQL. The larger service still needs a trusted host. Keep this experiment distinct from improvements in Aiv syntax or BEAM throughput.
+
+## 0.2.0-dev.8 · Teach and measure a complete change
+
+Aiv introduced its own [equation declarations](equations.md) and a single-source profile. Explicit capabilities survived type inference. Early trials favored decision rows for a small console task. [Luna at low effort](luna.md) struggled to combine rows and pattern matching in a larger worker. A restricted card and typed feedback helped complete the change. The missing versus null distinction became a runtime operation after two incorrect deliveries. No cost advantage has been established.

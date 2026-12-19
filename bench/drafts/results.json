@@ -1,0 +1,72 @@
+{
+  "model": "GPT-6.3 Astra Ultra",
+  "tokenizer": "0.14.0",
+  "trials": {
+    "first": {
+      "checks": [
+        400,
+        400,
+        400
+      ],
+      "sha256": [
+        "d26815aca2c632e129dfdd1e74647686984055288c1b07f5ce993694224f16f8",
+        "a3126eace82bf44ae5ee67fc31df0a38ca3a1a72f0c446fdca64c2415a08e5ef",
+        "f78da0312ced2a16108e157ce9630e02c3300475143a58aaadcaba521ec393d5",
+        "67277fa538cc3a74ef4bb7e84f2583ea25ebf4e88125cc45aa01661b25646c63"
+      ],
+      "o200k_base": {
+        "prompt": 173,
+        "source": [
+          79,
+          91,
+          85
+        ],
+        "median_source": 85,
+        "median_total": 258
+      },
+      "cl100k_base": {
+        "prompt": 173,
+        "source": [
+          79,
+          91,
+          85
+        ],
+        "median_source": 85,
+        "median_total": 258
+      }
+    },
+    "rows": {
+      "checks": [
+        400,
+        400,
+        400
+      ],
+      "sha256": [
+        "b84e18248865ea51851622ea5d4c4f5db09ede17a0a571a24b7d4ed33cc8023b",
+        "af29d98a028c271ea68d989b2f634448c80afaed08d1d80000a76b3768bbb934",
+        "af29d98a028c271ea68d989b2f634448c80afaed08d1d80000a76b3768bbb934",
+        "e7f6526b383e5382de51c6a33487e2e05f33324a889dbcc3cad580b85364fa4a"
+      ],
+      "o200k_base": {
+        "prompt": 182,
+        "source": [
+          64,
+          64,
+          62
+        ],
+        "median_source": 64,
+        "median_total": 246
+      },
+      "cl100k_base": {
+        "prompt": 182,
+        "source": [
+          64,
+          64,
+          62
+        ],
+        "median_source": 64,
+        "median_total": 246
+      }
+    }
+  }
+}

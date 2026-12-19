@@ -11,7 +11,7 @@ mod native;
 mod witness;
 use expression::{Boolean, Integer};
 use lexer::{Spanned, Token};
-pub use manifest::{Manifest, Policy, manifest, valid_name};
+pub use manifest::{Intent, Manifest, Policy, manifest, valid_name};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;

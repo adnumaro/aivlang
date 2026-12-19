@@ -76,7 +76,7 @@ fn projects_keep_their_edition_and_legacy_suggestions() {
     let result: Value =
         serde_json::from_slice(&project("edition = 2", body, &["suggest"], true)).unwrap();
     assert_eq!(result["edits"], serde_json::json!([]));
-    assert_eq!(reject("edition = 3", body)["code"], "A000");
+    assert_eq!(reject("edition = 4", body)["code"], "A000");
 }
 
 #[test]
@@ -108,18 +108,31 @@ fn grouping_does_not_hide_effects_or_grant_function_values() {
 }
 
 #[test]
-fn new_projects_do_not_opt_into_experimental_syntax() {
+fn new_projects_select_equations_and_legacy_templates_remain_explicit() {
     let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().join("fresh");
-    let status = Command::new(env!("CARGO_BIN_EXE_aivk"))
-        .arg("new")
-        .arg(&root)
-        .status()
-        .unwrap();
-    assert!(status.success());
-    assert!(
-        fs::read_to_string(root.join("aiv.toml"))
-            .unwrap()
-            .contains("edition = 1")
-    );
+    for edition in [None, Some("1"), Some("2"), Some("3")] {
+        let root = dir.path().join(edition.unwrap_or("fresh"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_aivk"));
+        command.arg("new").arg(&root);
+        if let Some(value) = edition {
+            command.args(["--edition", value]);
+        }
+        assert!(command.status().unwrap().success());
+        let selected = edition.unwrap_or("3");
+        assert!(
+            fs::read_to_string(root.join("aiv.toml"))
+                .unwrap()
+                .contains(&format!("edition = {selected}"))
+        );
+        let body = fs::read_to_string(root.join("src/main.aivl")).unwrap();
+        assert_eq!(body.starts_with("main!Print"), selected == "3");
+        assert!(
+            Command::new(env!("CARGO_BIN_EXE_aivk"))
+                .arg("check")
+                .arg(root)
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
 }

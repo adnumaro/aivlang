@@ -181,6 +181,16 @@ pub fn parse_aiv_module(
     parse_module_with_grouping(path, src, warnings, true)
 }
 
+/// Parse tokens supplied by the Aiv equation frontend. The frontend keeps the
+/// original byte coordinates and handles lexical errors before calling here.
+pub fn parse_aiv_tokens(tokens: Vec<Spanned>) -> Result<Parsed, ParseError> {
+    let mut parser = Parser::new(tokens.into_iter().map(Ok));
+    parser.allow_grouping = true;
+    let mut parsed = parser.parse_module()?;
+    parsed.extra = parser.extra;
+    Ok(parsed)
+}
+
 fn parse_module_with_grouping(
     path: Utf8PathBuf,
     src: &str,

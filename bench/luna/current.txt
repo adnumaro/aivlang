@@ -1,0 +1,24 @@
+Aiv edition 3 pure worker. Implement main req returning json.Value. Imports/exports supplied. Use ONLY this grammar. No comments. All names lowercase snake_case.
+field v k = json.int(json.get(v,k),0)
+positive x = json.kind(x) == "number" && json.int(x,0) > 0
+error s = json.obj([#("error",json.str(s))])
+main req = {
+  let xs = json.items(json.get(req,"items"))
+  case positive(json.get(req,"cap")) {
+    True -> sum(xs,0)
+    False -> error("cap")
+  }
+}
+sum xs total =
+  case xs {
+    [] -> json.obj([#("sum",json.num(total))])
+    [x, ..rest] -> {
+      let n = field(x,"n")
+      case n < 0 {
+        True -> error("negative")
+        False -> sum(rest,total+n)
+      }
+    }
+  }
+Follow these shapes exactly. Split stages into small top-level helper equations at column 1. Only case may have ->. Each case must cover all inputs. A branch is ONE expression. Use braces for several lines with let. No if, no return, no loops. Recurse on lists. No semicolons. Booleans True False && || !. Compare == != <= >=. String <>. json.get(v,k) yields Value, absent becomes null. json.kind(v) is "number","boolean","array","object","string","null". json.text(v,"") and json.int(v,-1) unwrap with fallback. int accepts numeric strings too. json.matches(s,"\\A...\\z") is regex. json.items(v) gives List(json.Value). json.size(v) is Int. json.keys(v) gives List(String).
+Use json.has(v,k) to test whether key k exists, even when its value is null. json.get(v,k) alone cannot distinguish absent from null.
