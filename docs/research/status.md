@@ -1,24 +1,25 @@
 # What works in Aiv today
 
-**Aiv 0.2.0-dev.4 adds a verifier for ordinary Gleam, one-operation edits and a shared workflow library.** The [delivery trials](delivery.md) support shared tooling. Edition 1 remains the default. The parenthesis experiment stays opt-in. The [six-language baseline](benchmarks.md) remains available.
+**Aiv 0.2.0-dev.5 teaches the contract of an operation and composes independently checked edits.** The [agent trials](teaching.md) include ordinary Gleam and Aiv. A separate [native compiler](native.md) targets pure integer transfers. Edition 1 remains the default. See the [earlier application baseline](benchmarks.md) before generalizing from the new operation trials.
 
 ## Product inventory
 
 | Component | Status | Verified scope |
 |---|---|---|
 | Rust compiler | Available | Aiv Kit, project configuration in `aiv.toml` and `.aivl` sources |
-| Aiv core | Available | [Six workspace crates](../../core/README.md) including `aiv-core` for parsing, inference and code generation. Originally based on Gleam 1.19.2 |
+| Aiv core | Available | [Seven core crates](../../core/README.md) including `aiv-core` for parsing, inference and code generation. Six originate in Gleam 1.19.2. The transition crate has its own parser and typed representation |
 | Types and expressions | Available | Static typing, inference, algebraic and opaque types, patterns and `case` within the supported subset |
 | Erlang and BEAM | Available | Erlang generation and packaging as an `.escript` |
 | Module architecture | Available | Allowed modules, imports, cycles, exports and explicit calls |
 | Effects and capabilities | Partial | First-order analysis, direct grants, named read and write effects and transitive contracts |
-| AI tooling | Partial | `focus`, `fill`, `context --types`, `inspect`, `suggest` and JSON diagnostics for a valid local project |
+| Native transfers | Experimental | [aivc](../../core/transition/src/main.rs) targets one closed transition with checked arithmetic. The Kit can build the same source into a BEAM app |
+| AI tooling | Partial | `teach`, `ticket`, `compose`, `focus`, `fill`, `context --types`, `inspect`, `suggest` and JSON diagnostics for a valid local project |
 | Ordinary Gleam | Available for a subset | `check-gleam` validates unchanged source with explicit policy. The stock Gleam compiler still builds it |
 | Sequential workflow | Available | `aiv/flow` shares versioning, replay and ordered delivery in memory. Four named, pure callback positions |
 | Persistent storage | External experiment | [SQLite host and separate oracle](delivery.md) with local crash and concurrency tests |
 | Data and runtime | Partial | Console, clock, raw and conditional stores, typed dictionaries, opaque requests and receipts, shared conditional history in one VM |
 | External experiments | Measured | [Six languages and three workloads](benchmarks.md). [Six one-attempt submissions and observed writes](evaluation.md). [Nine policy tests](lab/test_policy.py) compare two snapshots outside the compiler |
-| Autonomous development | Proposed | Interpreting intent, resolving ambiguity, generating code and repairing it |
+| Autonomous development | Proposed | The controller can combine proposals. Interpreting product intent and deciding when behavior is adequate remain outside Kit |
 | Observability | Partial | [In-memory observer and JSON Lines](../../tests/intent.rs) for conditional operations. No independent audit log |
 | Concurrency and ownership | Partial | Concurrent calls into one serialized owner. Typed actors, supervision and borrowing remain open |
 | Ecosystem and performance | Pending | Native interoperability for applications, standard library, packages, editor tools and distribution |
@@ -37,7 +38,7 @@ The manifest informs checks both before and after type analysis. Aiv can reject 
 
 ## Local verification
 
-The [test record](changelog.md) covers **81 Aiv-specific tests** and **3,761 inherited tests**. Two new [core parser cases](../../core/compiler/src/parse/tests.rs) and 79 Kit and runtime cases bring the workspace total to 3,842. These are local automated checks. The Kit suite includes 5 [operation edits](../../tests/operation.rs), 5 [Gleam profile tests](../../tests/gleam.rs), 6 [edition cases](../../tests/grouping.rs), 4 [workflow tests](../../tests/flow.rs), 10 unit cases, 20 [CLI cases](../../tests/cli.rs), 3 [BEAM cases](../../tests/beam.rs), 13 [resource cases](../../tests/resources.rs), 2 [write tests](../../tests/intent.rs), 4 [type context tests](../../tests/context_types.rs), 4 [repair tests](../../tests/suggestions.rs) and 3 [dictionary tests](../../tests/dict.rs). Run `just test` for the whole workspace or `just core-test` for the six core crates. Run `just bench-check` with the [comparison tools](../../bench/README.md) to replay the submissions. Reproduce the example from the repository root.
+The [test record](changelog.md) counts **110 Kit and runtime tests, 19 transition tests and 2 Aiv parser tests**, plus **3,761 tests inherited from Gleam**. New suites cover [compiler guidance](../../tests/teaching.rs), [ordinary Gleam editing](../../tests/gleam_edit.rs), [composition](../../tests/compose.rs), [Aiv transitions](../../tests/transitions.rs) and [the independent CLI](../../core/transition/tests/cli.rs). Run `just test` for the workspace and guide, `just core-test` for the seven core crates or `just bench-check` with the [comparison tools](../../bench/README.md) for executable evidence. Reproduce the example from the repository root.
 
 ```sh
 just demo

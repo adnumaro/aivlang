@@ -15,9 +15,9 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Serialize)]
-struct Signature {
-    signature: String,
-    effects: BTreeSet<String>,
+pub(crate) struct Signature {
+    pub signature: String,
+    pub effects: BTreeSet<String>,
 }
 
 #[derive(Serialize)]
@@ -100,12 +100,18 @@ fn collect_types(ast: &TypedModule, types: &mut BTreeMap<String, PublicType>) {
     }
 }
 
-pub fn show(
+#[derive(Default)]
+pub(crate) struct Interface {
+    pub local: BTreeMap<String, Signature>,
+    pub available: BTreeMap<String, Signature>,
+    types: BTreeMap<String, PublicType>,
+}
+
+pub(crate) fn interface(
     app: &Checked,
     module: &str,
     include_types: bool,
-    as_json: bool,
-) -> Result<(), Diagnostic> {
+) -> Result<Interface, Diagnostic> {
     let Some(policy) = app.policies.get(module) else {
         return Err(Diagnostic::project(
             "C001",
@@ -184,6 +190,25 @@ pub fn show(
             }
         }
     }
+    Ok(Interface {
+        local,
+        available,
+        types,
+    })
+}
+
+pub fn show(
+    app: &Checked,
+    module: &str,
+    include_types: bool,
+    as_json: bool,
+) -> Result<(), Diagnostic> {
+    let Interface {
+        local,
+        available,
+        types,
+    } = interface(app, module, include_types)?;
+    let policy = &app.policies[module];
     if as_json {
         let mut report = serde_json::json!({
             "ok": true, "module": module, "grants": policy.grants,

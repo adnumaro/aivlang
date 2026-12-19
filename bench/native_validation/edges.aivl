@@ -1,0 +1,12 @@
+stop 40 if action == 9223372036854775807
+stop 41 if action == 0 || expected + 1 == 0
+stop 42 if action == 2 && expected - 1 < 0
+stop 43 if action == 3 && -expected == 0
+stop 44 if action == 4 && expected * count > 0
+stop 45 if action == 5 && expected % 3 == -2
+stop 46 if action == 6 && count + 1 - 1 == count
+move count * 2 by action + 2 invalid 47 short 48
+3: idle -> busy
+4: cooling -> idle
+set revision = last_batch + idle
+set last_batch = revision - expected

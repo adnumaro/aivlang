@@ -1,0 +1,13 @@
+let invalid_action = action < 1 || action > 3
+let invalid_role = role < 1 || role > 2
+let invalid_lock = locked < 0 || locked > 1
+case invalid_action || invalid_role || invalid_lock {
+  True -> 41
+  False -> case locked == 1 && action != 2 {
+    True -> 42
+    False -> case action == 3 && role != 2 {
+      True -> 43
+      False -> 0
+    }
+  }
+}

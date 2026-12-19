@@ -1,0 +1,81 @@
+{
+  "tools": {
+    "aivc": "aivc 0.2.0-dev.5",
+    "aivk": "aivk 0.2.0-dev.5",
+    "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "otp": "29",
+    "python": "3.9.6"
+  },
+  "evidence": {
+    "flags": [
+      "-std=c++23",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-fsanitize=undefined",
+      "-fno-sanitize-recover=all"
+    ],
+    "runner_sha256": "a253cac5301264c05e6c04836c1bbc1c6f641973f535041c2782885b13b4fdda",
+    "pool": {
+      "rows": 3000,
+      "overlapping_offsets_per_row": 13,
+      "native_calls": 42000,
+      "native_overflows": [],
+      "sha256": {
+        "manifest": "aa7907543d444a392c5ca604f15d5cbf157bc461c813cd31a5a935a3e7767a76",
+        "rules": "c7aa17d65800a64efa9daab8a5090d6be344f346f2a45204bd2e087d9c76c5cd",
+        "header": "148cef8e5536dd47b099b21cfb7da67f2f59edabe90e409f9dcfdfbd625861bb",
+        "inputs": "1054c0609f028bbeb76b5a770effde703208cd2b73e4fff9a77fb1e491ade78d",
+        "beam": "ca4b4204b2d49e3efef7ff0141d470207c9c93aabfed7f2f7622b8832442b033",
+        "cpp": "ca4b4204b2d49e3efef7ff0141d470207c9c93aabfed7f2f7622b8832442b033"
+      }
+    },
+    "power": {
+      "rows": 3000,
+      "overlapping_offsets_per_row": 14,
+      "native_calls": 45000,
+      "native_overflows": [],
+      "sha256": {
+        "manifest": "4a1d6090e7c4248799615af028aabc5afb11f9daf12a9bdefebb3190aefa9889",
+        "rules": "7568a7dd1ae811f8fe244d693295ea74ede6de247b4410b984fd70484a09a8a8",
+        "header": "2d826c4c2e5fd24114e6672be911458aa533435313ae591fecd3aadf914b444a",
+        "inputs": "edbcebcb6caea00f55e85ced2a32fb64a2b2a84c233326069ac3331fed21d862",
+        "beam": "efb34a146d63915379f964c2ffe2ad943bd5e8ddc6c19caf78bc7a25e968bf14",
+        "cpp": "efb34a146d63915379f964c2ffe2ad943bd5e8ddc6c19caf78bc7a25e968bf14"
+      }
+    },
+    "edges": {
+      "rows": 27,
+      "overlapping_offsets_per_row": 13,
+      "native_calls": 378,
+      "native_overflows": [
+        "guard addition",
+        "guard subtraction",
+        "unary negation",
+        "guard multiplication",
+        "cancelled intermediate",
+        "selector addition",
+        "amount too large",
+        "amount too small",
+        "target overflow",
+        "first update overflow",
+        "last update overflow"
+      ],
+      "sha256": {
+        "manifest": "aa7907543d444a392c5ca604f15d5cbf157bc461c813cd31a5a935a3e7767a76",
+        "rules": "bff4667cf3f4e371c81242b68b46c374fb4a95edb1ac34183973eb1562bc34f1",
+        "header": "510ad7946014d5b58b638d29f0a630879a369c1c9f1f8486bd649ff1bd9fa32e",
+        "inputs": "c4c7835d070cf891a73d7855077742d51d3440ed9d53336d2b310ef419532d44",
+        "beam": "67fb06926535d0427b527934621eefafaca356d3fb31c5c6d5b26655f7edba9f",
+        "cpp": "2d13b8c29807a9ed2686c71e257d9f2d171b75e836808e7de8b7428a02ebda6e"
+      },
+      "rejected_literals": [
+        "status",
+        "route",
+        "literal",
+        "unary_operand"
+      ]
+    }
+  }
+}

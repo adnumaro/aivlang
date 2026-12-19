@@ -1,0 +1,13 @@
+{"code":"R002","column":23,"file":"src/trialop.aivl","line":1,"message":"Unexpected text. Write one clause per line.","ok":false}
+# Aiv 0.2.0-dev.5 · trialop.apply_event · transition
+Return only clauses, one per line. All fields are Int.
+Balances: idle, busy, cooling
+Metadata: revision, last_batch
+Inputs: expected, action, count
+In order, replace uppercase placeholders:
+stop CODE if CONDITION
+move AMOUNT by SELECTOR invalid CODE short CODE
+VALUE: SOURCE -> DESTINATION
+set FIELD = EXPRESSION
+Repeat stop and set as needed. One move, one or more distinct unsigned decimal routes between different balances. First matching stop, unknown route or shortage preserves state with its positive status code. Success moves the amount, applies simultaneous metadata assignments and returns 0. Negative amount counts as shortage. Use fields, integers, parentheses, + - * % (positive literal divisor), comparisons, == != && ||. No function wrapper.
+Correct the original answer. Return the complete body only.

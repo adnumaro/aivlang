@@ -10,6 +10,8 @@ name = "aivk"
 path = "src/main.rs"
 
 [dependencies]
+aiv-transition = { path = "core/transition" }
+sha2 = "0.11.3"
 aiv-core = { path = "core/compiler" }
 erlang-generation = { path = "core/erlang-generation" }
 src-span.workspace = true
@@ -28,12 +30,13 @@ debug = 0
 strip = true
 
 [workspace.package]
-version = "0.2.0-dev.4"
+version = "0.2.0-dev.5"
 
 [workspace]
 default-members = ["."]
 members = [
     "core/compiler",
+    "core/transition",
     "core/erlang-generation",
     "core/erlang-term-format",
     "core/hexpm",

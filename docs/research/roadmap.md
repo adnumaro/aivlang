@@ -18,7 +18,9 @@
 
 **Measured in 0.2.0-dev.3.** [Six languages](benchmarks.md) passed the application trial after at most one repair each. With a shared dictionary, six new Aiv and Gleam submissions all passed immediately. The contracts improved two specific rejections. That trace establishes a baseline for the later paired study.
 
-**Decision in 0.2.0-dev.4.** Use checked ordinary Gleam as the baseline. The [paired workflow and recovery trials](delivery.md) produced no advantage for separate syntax. Maintain the local core for compatibility and analysis. Keep the grouping experiment opt-in and hold further grammar changes. Share the scoped editor with the standard Gleam profile next.
+**Decision in 0.2.0-dev.4.** Use checked ordinary Gleam as the baseline. The [paired workflow and recovery trials](delivery.md) produced no advantage for separate syntax. Maintain the local core for compatibility and analysis. At this point we held further grammar changes pending a more specific comparison.
+
+**Experiment in 0.2.0-dev.5.** The editor now handles both profiles. [Thirteen author trials](teaching.md) and a separate change replay warrant an opt-in transfer grammar for further study. The independent [native compiler](native.md) exercises the same typed plan. It currently has no actor, storage or supervision runtime of its own. Keep the existing BEAM path. Require a second application and a test of integrated latency before expanding the native target.
 
 **Next.** Protect the issuer, manifest and acceptance cases outside the editable service. Check the original requirement against the actual write and the response. A service that omits the write, a wrong target chosen at issuance or a caller that prints success after rejection must fail the acceptance check. Verify editorial approval at execution time before expanding the example to notifications.
 

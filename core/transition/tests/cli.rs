@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+
+//! Standalone frontend tests run without an installed BEAM or C++ toolchain.
+use serde_json::Value;
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Output},
+};
+
+fn kit(root: &Path, op: &str, project: &str, options: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_aivc"))
+        .args([op, project])
+        .args(options)
+        .arg(root)
+        .output()
+        .unwrap()
+}
+
+fn fixture() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path();
+    fs::create_dir(p.join("src")).unwrap();
+    fs::write(
+        p.join("aiv.toml"),
+        include_str!("../../../examples/transfer/aiv.toml"),
+    )
+    .unwrap();
+    dir
+}
+
+fn fail(result: Output, code: &str) {
+    assert!(
+        result.stdout.is_empty() && !result.status.success(),
+        "{result:?}"
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&result.stderr).unwrap()["code"],
+        code
+    );
+}
+
+#[test]
+fn separate_compilation_checks_the_selected_contract_without_loading_an_application() {
+    let dir = fixture();
+    let p = dir.path();
+    let lesson = kit(p, "teach", "inventory.step", &[]);
+    assert!(
+        lesson.status.success()
+            && String::from_utf8_lossy(&lesson.stdout).contains("signed 64-bit")
+    );
+    fail(kit(p, "cpp", "inventory.step", &[]), "IO01");
+    fail(kit(p, "cpp", "main.main", &[]), "R010");
+    fs::write(
+        p.join("src/inventory.aivl"),
+        include_str!("../../../examples/transfer/src/inventory.aivl"),
+    )
+    .unwrap();
+    let checked = kit(p, "check", "inventory.step", &[]);
+    assert!(checked.status.success());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&checked.stdout).unwrap()["target"],
+        "checked-i64"
+    );
+    for options in [vec![], vec!["--compact"]] {
+        let out = kit(p, "cpp", "inventory.step", &options);
+        assert!(out.status.success());
+        assert!(String::from_utf8_lossy(&out.stdout).contains("aiv_step("));
+    }
+    assert!(!p.join("build").exists());
+}
+
+#[test]
+fn invalid_sources_never_emit_a_partial_header() {
+    let dir = fixture();
+    let p = dir.path();
+    for (body, code) in [
+        (
+            "move qty by action invalid 10 short 12\n1: free -> free",
+            "R006",
+        ),
+        (
+            "move qty by action invalid 10 short 12\n1: free -> held\nset revision = revision + 9223372036854775808",
+            "N001",
+        ),
+        (
+            "move qty by action invalid 10 short 12\n1: free -> held\nset held = 0",
+            "R008",
+        ),
+    ] {
+        fs::write(p.join("src/inventory.aivl"), body).unwrap();
+        fail(kit(p, "cpp", "inventory.step", &[]), code);
+        fail(kit(p, "cpp", "inventory.step", &["--compact"]), code);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn standalone_sources_cannot_be_redirected_through_symlinks() {
+    use std::os::unix::fs::symlink;
+    let dir = fixture();
+    let p = dir.path();
+    fs::write(
+        p.join("other"),
+        "move qty by action invalid 1 short 2\n1: free -> held",
+    )
+    .unwrap();
+    symlink(p.join("other"), p.join("src/inventory.aivl")).unwrap();
+    fail(kit(p, "cpp", "inventory.step", &[]), "IO01");
+    fs::remove_dir_all(p.join("src")).unwrap();
+    symlink(p, p.join("src")).unwrap();
+    fail(kit(p, "cpp", "inventory.step", &[]), "A004");
+}

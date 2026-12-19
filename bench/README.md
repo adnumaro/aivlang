@@ -1,6 +1,16 @@
 # Reproduce the language trials
 
-Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.4/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
+Read [the findings](../docs/research/benchmarks.md) or open the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.5/Aiv.html) at `#benchmarks`. The source files include rejected submissions. Run the checked-in drivers from the repository root. Review new submissions before executing them. The scripts use temporary directories but provide no sandbox for untrusted code.
+
+## Current preview
+
+`just bench-check` includes the following trials. Use the same tool versions and flags when comparing a new result with the archived timings. The interactive guide contains separate chapters for [agent instruction](../docs/research/teaching.md) and [native compilation](../docs/research/native.md).
+
+- [Fresh authors](onboarding/README.md) compare exact prompt and correction packets. [Team composition](team/README.md) checks three authors against one project revision.
+- [Transfer replay](transfers/README.md) checks a request and its extension. [Native execution](native/README.md) times the two native strategies alongside the original six submissions and identical rules on BEAM.
+- [Differential tests](native_validation/README.md) include overflow, output aliasing and a standalone executable. [Generated programs](counterexamples/README.md) compare the two C++ emitters with BEAM and a separate model. [Ordered streams](native_stream/README.md) check replies and final state under shared-key workloads.
+
+The native tests use Clang with C++23 and UndefinedBehaviorSanitizer. Keep the results of `just bench-run OUTPUT` in a fresh directory until the inputs and observations have been reviewed.
 
 ## Environment
 
@@ -16,7 +26,7 @@ just bench-check
 just bench-run /tmp/aiv-fresh-run
 ```
 
-`bench-check` recompiles the saved attempts, runs cases, races and timed inputs, and checks the saved evidence. Expected compiler failures can appear on standard error. It does not demand identical wall times. `bench-run` creates a new directory for six timing reports including the shared workflow comparison, refusing to replace an existing directory. With mise and both tool versions installed, `mise exec go@1.27.5 elixir@1.20.5-otp-29 -- just bench-check` selects those versions for one command. Use a quiet host, compare raw samples and repeat on other hardware.
+`bench-check` recompiles the saved attempts, runs cases, races and timed inputs, and checks the saved evidence. Expected compiler failures can appear on standard error. It does not demand identical wall times. `bench-run` creates a new directory for nine reports including the shared workflow comparison, refusing to replace an existing directory. With mise and both tool versions installed, `mise exec go@1.27.5 elixir@1.20.5-otp-29 -- just bench-check` selects those versions for one command. Use a quiet host, compare raw samples and repeat on other hardware.
 
 ## What was held constant
 

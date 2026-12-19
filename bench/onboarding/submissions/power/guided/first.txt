@@ -1,0 +1,25 @@
+let #(solar, engine, shield, reserve, ticks) = state
+let amount = pulses * (2 + boost)
+let source = case mode {
+  2 -> solar
+  5 -> solar
+  7 -> shield
+  9 -> reserve
+  _ -> -1
+}
+let status = case mode {
+  _ if pulses < 1 || pulses > 8 || boost < 0 || boost > 1 || locked < 0 || locked > 1 -> 31
+  _ if locked == 1 && (mode == 5 || mode == 7) -> 32
+  _ if source < 0 -> 33
+  _ if source < amount -> 34
+  _ -> 0
+}
+case status {
+  0 -> case mode {
+    2 -> #(solar - amount, engine + amount, shield, reserve, ticks + pulses, 0)
+    5 -> #(solar - amount, engine, shield + amount, reserve, ticks + pulses, 0)
+    7 -> #(solar, engine, shield - amount, reserve + amount, ticks + pulses, 0)
+    _ -> #(solar + amount, engine, shield, reserve - amount, ticks + pulses, 0)
+  }
+  _ -> #(solar, engine, shield, reserve, ticks, status)
+}

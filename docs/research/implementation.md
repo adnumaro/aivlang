@@ -1,6 +1,6 @@
 # Implementation · What to build first and what to leave outside the language
 
-Once we protect permissions and establish the acceptance tests for [0.2](roadmap.md), the next tool would let an agent ask the compiler **what it needs to produce a specific outcome at a particular point**. Today the agent can discover which functions are available in a module. The next step is to determine which ones help in this branch, which contracts would prevent their use and which test could disprove the solution. This section proposes a future interface. The commands shown here are unavailable today.
+The [implemented tools](teaching.md) scope and compose edits. The [independent compiler](native.md) handles integer transfers. A future [0.2](roadmap.md) environment with protected evaluation would let an agent ask the compiler **what it needs to produce a specific outcome at a particular point**. Today the agent can discover which functions are available in a module. The next step is to determine which ones help in this branch, which contracts would prevent their use and which test could disprove the solution. This section proposes a future interface. The commands shown here are unavailable today.
 
 ## 1. From a list of symbols to a programming question
 

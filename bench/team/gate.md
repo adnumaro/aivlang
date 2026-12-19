@@ -1,0 +1,1 @@
+Control access to a station that handles batteries. Return the first applicable status. Return 41 for an action outside 1 through 3, a role outside 1 through 2, or a locked flag outside 0 through 1. Return 42 if the station is locked, except that action 2 is always allowed while locked for either valid role. Return 43 for action 3 unless role is 2. Otherwise return zero.

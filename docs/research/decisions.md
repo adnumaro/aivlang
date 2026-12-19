@@ -1,6 +1,6 @@
 # Design decisions and open questions
 
-This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.4. The record explains why a feature enters the language, stays in a library or is rejected.
+This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.5. The record explains why a feature enters the language, stays in a library or is rejected.
 
 ## Product direction
 
@@ -14,7 +14,7 @@ This page distinguishes product direction, mechanisms under evaluation and techn
 
 ## Engineering proposals
 
-**Keep Aiv core in the workspace.** The [six core crates](../../core/README.md) provide the parser, inference and generator. Aiv owns the implementation and tests. The original revision remains available for attribution and comparison. A structural compiler change must justify its cost against an equivalent library. The [prior art review](prior-art.md) identifies techniques we can reuse.
+**Keep Aiv core in the workspace.** The [core crates](../../core/README.md) provide the shared checker and the independent compiler for closed transitions. Aiv owns the implementation and tests. The original revision remains available for attribution and comparison. A structural compiler change must justify its cost against an equivalent library. The [prior art review](prior-art.md) identifies techniques we can reuse.
 
 **Separate intent from editing permissions.** The AI can propose new conditions. A proposal cannot itself change the baseline that judges it. An evaluator must receive the original policy and expectations outside the editable area. For sensitive operations, check current authorization again at execution time.
 
@@ -105,3 +105,18 @@ The local core remains the maintained implementation of analysis and the existin
 | What did it cost? | Aiv source fell 29.9% in the new comparison, visible text 6.6%. Sending all types reduced context savings. Flow sometimes ran slower. A fork needs continuing compatibility work. |
 | Who checks? | Independent reference authors, artifact checks, database reads and interrupted processes detect failures in this corpus. Enforced isolation and external review are outstanding. |
 | How can it change? | Preserve edition 1 and checked brace suggestions. Promote no new syntax without a protected advantage. Retain the verifier if ordinary Gleam matches the results. |
+
+## 0.2.0-dev.5 · Teach operations, compose edits and compile closed transfers
+
+The broad grammar hold still applies to general application code. The [transfer replay](../../bench/transfers/README.md) isolated repeated work and the [later trial](teaching.md) tested the exception against guided controls. The experimental form is explicit and reversible. Both profiles now have the same editing tools.
+
+| Question | Admission decision |
+|---|---|
+| What broke? | Agents guessed delimiters and conditions. Transfers repeated balances, state copying and error returns. Even a well-typed transfer sent units to the wrong destination. Separate authors can invalidate another edit. |
+| What is enforced? | Checked names and expressions, distinct balances, equal debit and credit, unchanged state on reported failure, optionally fixed quantity and routing. A composition checks the same base, exact operation set, scope and reachable effects. Native arithmetic rejects overflow. |
+| What can an agent do? | Request one compiler card, return one body, learn from a specific error and exhibit a difference between two candidate transitions. Agents can hand off separate bodies without preparing file patches. |
+| Who decides? | The controller chooses the assignment, accepts a policy and owns evaluation. The author chooses domain conditions and precedence. The compiler constructs the tuple, performs the movement and stages updates. |
+| Where does it belong? | General edits stay in Kit. The [independent transition frontend](../../core/transition/src/lib.rs) has one typed plan. Its native and BEAM emitters have different integer domains. Concurrency, recovery and acceptance stay in the host or runner. |
+| What did it cost? | On two selected transfers, guided rules cost 916 visible tokens versus 1,154 for ordinary guided Aiv. The system also needs policy, a new parser, a second emitter, a build tool, checks and supervision. Native timings exclude I/O and storage. |
+| Who checks? | Independent reference functions, proposed edits checked singly and jointly, generated programs, full-output comparisons, overflow controls and an ordered stream replay. Test sets are public. No result grants authority to deploy. |
+| How can it change? | Keep checked Gleam and ordinary Aiv available. Drop the extra grammar when an equally equipped library matches end-to-end results. Hold a general-purpose compiler rewrite until another shape and a complete application demonstrate a gain. |

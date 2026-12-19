@@ -1,10 +1,10 @@
 # Aiv architecture
 
-**The first two diagrams describe Aiv 0.2.0-dev.4. The remaining three are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation. The [durable trial diagram](delivery.md) shows which parts have been exercised in a local host.
+**The first two diagrams describe Aiv 0.2.0-dev.5. The remaining three are proposed designs.** Follow chapter 42, revision 7, from compilation to a retry on one BEAM node. The later diagrams explore independent acceptance, durable recovery and incident investigation. The [durable trial diagram](delivery.md) shows which parts have been exercised in a local host.
 
 ## 1. From source files to an executable
 
-The Rust compiler checks the project before emitting Erlang. The sources define what the program tries to do. The manifest defines what each module may do. Verification uses both.
+Kit checks the project before emitting Erlang. The [independent frontend](native.md) can also compile a single transition to a checked native function. The sources define what the program tries to do. The manifest defines what each module may do. Verification uses both.
 
 {{diagram1}}
 
@@ -12,7 +12,7 @@ The Rust compiler checks the project before emitting Erlang. The sources define 
 - [Aiv core](../../core/README.md) provides the parser, type checker and Erlang generator. Each generated library owns its opaque `Request` and `Receipt` types.
 - `src/effects.rs` checks allowed operations and direct grants. It propagates the library’s declared effects through callers. The [runtime](../../runtime/aiv_rt.erl) checks actual revisions and request IDs during execution.
 
-**What becomes available.** `context` and `inspect` need a valid project. An unrelated error can still block them. For a supported arithmetic grouping error, `suggest` rechecks the project with candidate edits in memory. It returns JSON edits only if the whole project passes. Only `build` and `run` package an executable. See the [command reference](language.md) for examples.
+**What becomes available.** `context` and `inspect` need a valid project. An unrelated error can still block them. For a supported arithmetic grouping error, `suggest` rechecks the project with candidate edits in memory. It returns JSON edits only if the whole project passes. `aivk build` and `aivk run` package an application. `aivc build` compiles a pure transition. `ticket` and `compose` exchange checked changes without modifying the project. See the [command reference](language.md) for examples.
 
 ## 2. What each module may do
 

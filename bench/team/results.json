@@ -1,0 +1,33 @@
+{
+  "base": "9ce8c9977fa2b9fa808745c449d54967121d1c511b12c86a8a2757cf14ce4afc",
+  "cases": 6480,
+  "coverage": [
+    0,
+    41,
+    42,
+    43,
+    51,
+    52,
+    53,
+    55
+  ],
+  "errors": 0,
+  "merged_sha256": "1f6df5a7d12561c8b5eb8e65b4294919bfee36cd52975ea68790cb21602acc8c",
+  "negative_errors": 5724,
+  "orders": 6,
+  "tokens": {
+    "access.gate": {
+      "answer": 109,
+      "brief": 193
+    },
+    "access.units": {
+      "answer": 57,
+      "brief": 155
+    },
+    "rack.step": {
+      "answer": 51,
+      "brief": 262
+    }
+  },
+  "version": "0.2.0-dev.5"
+}

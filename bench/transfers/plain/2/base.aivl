@@ -1,0 +1,22 @@
+let #(a, b, c, d) = case op {
+  1 -> #(available - qty, reserved + qty, shipped, returned)
+  2 -> #(available + qty, reserved - qty, shipped, returned)
+  3 -> #(available, reserved - qty, shipped + qty, returned)
+  4 -> #(available, reserved, shipped - qty, returned + qty)
+  5 -> #(available + qty, reserved, shipped, returned - qty)
+  _ -> #(available, reserved, shipped, returned)
+}
+let prior = version - 1
+let code = case id {
+  _ if id <= 0 || expected < 0 || op < 1 || op > 5 || qty < 1 || qty > 1000 -> 10
+  _ if id == last_id && op == last_op && qty == last_qty && expected == prior -> 1
+  _ if id == last_id -> 11
+  _ if id < last_id -> 12
+  _ if expected != version -> 13
+  _ if a < 0 || b < 0 || c < 0 || d < 0 -> 14
+  _ -> 0
+}
+case code {
+  0 -> #(a, b, c, d, version + 1, id, op, qty, 0)
+  _ -> #(available, reserved, shipped, returned, version, last_id, last_op, last_qty, code)
+}

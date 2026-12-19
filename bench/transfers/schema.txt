@@ -1,0 +1,1 @@
+Implement only the body. The caller provides eight named state fields available, reserved, shipped, returned, version, last_id, last_op, last_qty and the four input fields id, expected, op, qty. All are Int. Preserve the required result order. Aim for concise correct code.

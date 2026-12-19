@@ -1,0 +1,16 @@
+let #(idle, busy, cooling, revision, last_batch) = state
+let source = case action {
+  1 -> idle
+  3 -> cooling
+  _ -> busy
+}
+case action {
+  _ if action < 1 || action > 4 || count < 1 || count > 16 -> #(idle, busy, cooling, revision, last_batch, 21)
+  _ if expected != revision -> #(idle, busy, cooling, revision, last_batch, 22)
+  1 if count % 4 != 0 -> #(idle, busy, cooling, revision, last_batch, 23)
+  _ if source < count -> #(idle, busy, cooling, revision, last_batch, 24)
+  1 -> #(idle - count, busy + count, cooling, revision + 1, count, 0)
+  2 -> #(idle, busy - count, cooling + count, revision + 1, count, 0)
+  3 -> #(idle + count, busy, cooling - count, revision + 1, count, 0)
+  _ -> #(idle + count, busy - count, cooling, revision + 1, count, 0)
+}

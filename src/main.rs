@@ -1,4 +1,5 @@
 mod backend;
+mod compose;
 mod context;
 mod effects;
 mod gleam;
@@ -9,9 +10,11 @@ mod resources;
 mod runtime;
 mod suggestions;
 mod syntax;
+mod teach;
+pub use aiv_transition::Policy;
 
 use clap::{Parser, Subcommand};
-use serde::{Deserialize, Serialize};
+
 use serde_json::json;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -25,16 +28,12 @@ const MANIFEST: &str = "aiv.toml";
 const KNOWN: &[&str] = &["Read", "Write", "Print", "Clock", "Abort"];
 type Effects = BTreeMap<String, BTreeSet<String>>;
 
-#[derive(Debug, Deserialize, Serialize, Default)]
-#[serde(deny_unknown_fields, default)]
-pub struct Policy {
-    pub imports: BTreeSet<String>,
-    pub exports: BTreeSet<String>,
-    pub grants: BTreeSet<String>,
-    /// When present, restrict calls to functions in other application modules.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub calls: Option<BTreeSet<String>>,
+impl From<aiv_transition::Diagnostic> for Diagnostic {
+    fn from(d: aiv_transition::Diagnostic) -> Self {
+        Self::at(&d.code, &d.module, d.offset, d.message)
+    }
 }
+
 #[derive(Debug)]
 pub struct Diagnostic {
     grouping: bool,
@@ -103,20 +102,60 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Print compiler-matched guidance. Select an operation for a compact task card.
+    Teach {
+        #[arg(conflicts_with_all = ["error", "bootstrap"])]
+        operation: Option<String>,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Explain one diagnostic without opening a project.
+        #[arg(long, conflicts_with = "bootstrap")]
+        error: Option<String>,
+        /// Print the small AGENTS.md used in new projects.
+        #[arg(long)]
+        bootstrap: bool,
+        /// Check a stock Gleam target with its sidecar.
+        #[arg(long, requires = "operation")]
+        gleam: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Read one explicitly typed public operation and its module policy as JSON.
     Focus {
         operation: String,
+        #[arg(long)]
+        gleam: bool,
         #[arg(default_value = ".")]
         path: PathBuf,
     },
     /// Check a replacement body from stdin without changing the project.
     Fill {
         operation: String,
+        #[arg(long)]
+        gleam: bool,
         #[arg(default_value = ".")]
         path: PathBuf,
         /// Emit the checked module to stdout instead of a short JSON acknowledgement.
         #[arg(long)]
         emit: bool,
+    },
+    /// Print a task card and the fingerprint of its checked project as JSON.
+    Ticket {
+        operation: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[arg(long)]
+        gleam: bool,
+    },
+    /// Check a JSON array of ticketed bodies from stdin. Emit changed modules without writing files.
+    Compose {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Repeat once for each authorized operation. The batch must cover exactly these operations.
+        #[arg(long, value_name = "MODULE.FUNCTION")]
+        allow: Vec<String>,
+        #[arg(long)]
+        gleam: bool,
     },
     /// Print checked JSON edits for single-line arithmetic and Boolean grouping errors. Never write files.
     Suggest {
@@ -181,6 +220,10 @@ fn create(path: &Path) -> Result<(), Diagnostic> {
         include_str!("../examples/hello/src/main.aivl"),
     )?;
     fs::write(path.join(".gitignore"), "/build/\n")?;
+    fs::write(path.join("AGENTS.md"), teach::BOOTSTRAP)?;
+    for file in ["CLAUDE.md", "GEMINI.md"] {
+        fs::write(path.join(file), "@AGENTS.md\n")?;
+    }
     println!("Created project in {}", path.display());
     Ok(())
 }
@@ -188,17 +231,61 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
     use Action::*;
     let root = match cmd {
         CheckGleam { path } => return gleam::check(path, sources),
-        Focus { operation, path }
-        | Fill {
-            operation, path, ..
+        Ticket {
+            operation,
+            path,
+            gleam,
         } => {
-            *sources = project::load(path)?;
+            return compose::ticket(path, operation, *gleam, sources);
+        }
+        Compose { path, allow, gleam } => {
+            return compose::compose(path, allow, *gleam, sources);
+        }
+        Teach {
+            operation,
+            path,
+            error,
+            bootstrap,
+            gleam,
+            json,
+        } => {
+            let card = if let Some(op) = operation {
+                teach::card(path, op, *gleam, sources)?
+            } else if let Some(code) = error {
+                teach::repair(code)?
+            } else if *bootstrap {
+                teach::BOOTSTRAP.to_string()
+            } else {
+                teach::intro()
+            };
+            if *json {
+                println!(
+                    "{}",
+                    json!({"ok":true,"version":env!("CARGO_PKG_VERSION"),"operation":operation,"markdown":card})
+                );
+            } else {
+                print!("{card}");
+            }
+            return Ok(());
+        }
+        Focus {
+            operation,
+            path,
+            gleam,
+        }
+        | Fill {
+            operation,
+            path,
+            gleam,
+            ..
+        } => {
+            *sources = project::load_sources(path, if *gleam { gleam::EXT } else { EXT })?;
             let mode = if let Fill { emit, .. } = cmd {
                 Some(*emit)
             } else {
                 None
             };
-            return operation::run(path, operation, sources, mode);
+            return operation::run(path, operation, sources, mode, *gleam);
         }
         Suggest { path } => {
             *sources = project::load(path)?;
@@ -215,7 +302,14 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
     let app = project::check(root, sources)?;
     let n = app.policies.len();
     match cmd {
-        New { .. } | Suggest { .. } | Focus { .. } | Fill { .. } | CheckGleam { .. } => {
+        New { .. }
+        | Teach { .. }
+        | Suggest { .. }
+        | Ticket { .. }
+        | Compose { .. }
+        | Focus { .. }
+        | Fill { .. }
+        | CheckGleam { .. } => {
             unreachable!()
         }
         Context {
@@ -266,12 +360,23 @@ fn main() -> ExitCode {
     let args = Cli::parse();
     let mut sources = BTreeMap::new();
     if let Err(d) = execute(&args.cmd, &mut sources) {
-        let is_gleam = matches!(args.cmd, Action::CheckGleam { .. });
+        let is_gleam = matches!(
+            args.cmd,
+            Action::CheckGleam { .. }
+                | Action::Ticket { gleam: true, .. }
+                | Action::Compose { gleam: true, .. }
+                | Action::Focus { gleam: true, .. }
+                | Action::Fill { gleam: true, .. }
+                | Action::Teach { gleam: true, .. }
+        );
         d.report(
             &sources,
             matches!(
                 args.cmd,
                 Action::Suggest { .. }
+                    | Action::Ticket { .. }
+                    | Action::Compose { .. }
+                    | Action::Teach { json: true, .. }
                     | Action::CheckGleam { .. }
                     | Action::Fill { .. }
                     | Action::Focus { .. }

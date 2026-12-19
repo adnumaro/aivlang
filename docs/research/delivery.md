@@ -1,6 +1,6 @@
 # What reduced delivery cost?
 
-**Adopt the verifier and shared libraries for ordinary Gleam as the baseline.** Keep the local core editable, preserve existing Aiv applications and leave edition 2 experimental. The most useful improvements worked in both languages. The evidence still weighs against requiring a separate syntax.
+**Historical decision in dev.4.** Use the verifier and shared libraries for ordinary Gleam as the baseline. See the [later trial](teaching.md) for the narrow exception tested in dev.5. Keep the local core editable, preserve existing Aiv applications and leave edition 2 experimental. The most useful improvements worked in both languages. The evidence still weighs against requiring a separate syntax.
 
 ## A decision about the core
 

@@ -1,0 +1,10 @@
+stop 21 if action < 1 || action > 4 || count < 1 || count > 16
+stop 22 if expected != revision
+stop 23 if action == 1 && count % 4 != 0
+move count by action invalid 21 short 24
+1: idle -> busy
+2: busy -> cooling
+3: cooling -> idle
+4: busy -> idle
+set revision = revision + 1
+set last_batch = count

@@ -1,0 +1,2 @@
+Aiv edition 2. Use Gleam expressions and types. Parenthesized groups also work. State is also available as the tuple state. Return a 9-int tuple #(a, b, c, d, e, f, g, h, code). No imports or closures. Return body only.
+Use these local helpers. keep(state, code) preserves state with this code. move(state, From, To, amount, shortage_code, #(next_version, next_id, next_op, next_qty)) transfers the amount and commits this metadata with code 0, or keeps state with shortage_code. From and To are constructors Available, Reserved, Shipped, Returned.

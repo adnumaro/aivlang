@@ -20,7 +20,8 @@ def brief(state):
     print(f"Aiv {version} · {revision} · {'CHECKS PENDING' if pending else 'local checks passed'}")
     if last:
         counts = state.get("test_counts")
-        result = (f"{counts['kit']} Kit + {counts['parser']} Aiv parser + {counts['inherited']} inherited"
+        extra = f" + {counts['transitions']} transition" if counts and "transitions" in counts else ""
+        result = (f"{counts['kit']} Kit + {counts['parser']} Aiv parser{extra} + {counts['inherited']} inherited"
                   if counts else f"{state['tests_passed_at_revision']} workspace tests")
         print(f"Last check · {last['date']} · {last['revision'][:12]} · {result}")
     for warning in state["pending_review"]:

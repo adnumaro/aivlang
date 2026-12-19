@@ -2,7 +2,7 @@
 
 Aiv checks two questions separately. What effects can a function cause, including through its callees? Which resources can its module access directly?
 
-## Retrying a publication in 0.2.0-dev.4
+## Retrying a publication in 0.2.0-dev.5
 
 In the [intent example](../../examples/intent/), the [entry point](../../examples/intent/src/main.aivl) stages chapter `42` at revision `7`, issues request `publish-1` and submits it twice. Both calls return equal receipts. Confirming the retry returns `The Threshold`. The [service](../../examples/intent/src/narrative/publish.aivl) has one available operation and no direct grants.
 
@@ -194,8 +194,10 @@ echo 'Error(chapters.Invalid)' | ./bin/aivk fill narrative/publish.run examples/
 |---|---|
 | C002 | Target is missing, private or outside application functions |
 | C003 | A parameter or return type is inferred or contains a hole |
-| C004 | Empty body or a rechecked replacement escapes the selected declaration |
+| C004 | Empty or comment-only body, or a replacement escapes the selected declaration |
 | C005 | The effects reachable from a public operation changed. The last example removes the only call to commit |
+
+`C008` rejects a public signature change, including one caused indirectly through mutual recursion. For example, a new recursive group can narrow an untouched polymorphic identity function from `fn(a) -> a` to `fn(Int) -> Int`. [The regression test](../../tests/compose.rs) covers both profiles. The checker compares nominal types and variable relationships after inference.
 
 Ordinary syntax, type and permission checks also apply. The second command passes. Keeping a commit in a branch that never executes can still satisfy the graph check. Run the independent behavioral tests before accepting the change. The caller must pin the revision between commands and protect the reference and policy. A read-only CLI alone cannot constrain a process with repository write access.
 
@@ -227,13 +229,89 @@ main = []
 
 Run `aivk check-gleam .` and then `gleam build --target erlang` in the package. The [checker](../../src/gleam.rs) emits JSON and reads the original source. Supply an effect row for each exported function. An empty list requires purity. Keep the manifest outside proposed patches. The profile admits only the checked subset, with no edition selector, foreign attributes, application FFI, arbitrary dependencies or Aiv resource libraries. For dictionaries copy [dict.gleam](../../runtime/dict.gleam) to `src/aiv/dict.gleam`. For workflows also copy [flow.gleam](../../runtime/flow.gleam) to `src/aiv/flow.gleam`. The verifier compares both files against its built-in bytes. Drift fails with `A004`. Use a trusted build directory and fixed inputs since this source check does not attest package settings, dependencies or build outputs.
 
+### Teach and exchange an edit
+
+`aivk teach` prints a working introduction. For one explicitly annotated operation use `aivk teach narrative/publish.run examples/intent --json`. A command can declare more effects than the current implementation reaches. The guide shows that difference because scoped replacement must preserve the reachable set. `aivk teach --error E201` explains a rejection outside any project. See [the agent trials](teaching.md) for costs and discovery.
+
+`ticket` requires a checked base. It returns `operation`, `base`, `version` and `markdown`. A trusted runner selects the operation and sends the Markdown with a product requirement. It retains the base and attaches it to the returned body. For example, from the repository root run
+
+```sh
+./bin/aivk ticket narrative/publish.run examples/intent |
+  python3 -c 'import json,sys; t=json.load(sys.stdin); print(json.dumps([dict(operation=t["operation"], base=t["base"], body="chapters.commit(request)")]))' |
+  ./bin/aivk compose examples/intent --allow narrative/publish.run
+```
+
+[The revision](../../src/compose.rs) covers the compiler version, profile extension, manifest and every loaded source in sorted module order. Each field is length-prefixed. The controller must also pin the compiler build, dependencies and independent test suite. `compose` requires an exact set of operations selected by repeated `--allow` options. It accepts a JSON array, checks each change on its own and then checks the combined project. Standard output contains `ok`, `base` and a map of full changed modules. Any failure withholds the entire result. `C006` means the input revision changed. `C007` covers an invalid batch, including missing or duplicated operations. The [station example](../../bench/team/check.py) illustrates a behavior check after composition. For checked Gleam, pass `--gleam` to both commands.
+
+### Experimental closed integer transitions
+
+Use this form when one successful command moves a single quantity between two distinct balances and a rejection preserves the entire input state. Opt in with `edition = 2` and a separate module. The manifest owns the function signature. [The full example](../../examples/transfer/aiv.toml) includes an application entry point.
+
+```toml
+[modules.inventory]
+exports = ["step"]
+
+[transitions."inventory.step"]
+balances = ["free", "held", "sent"]
+metadata = ["revision", "previous"]
+inputs = ["action", "qty", "expected"]
+```
+
+The [entire file](../../examples/transfer/src/inventory.aivl) consists of the following clauses.
+
+```aiv
+stop 10 if action < 1 || action > 3 || qty <= 0
+stop 11 if expected != revision
+move qty by action invalid 10 short 12
+1: free -> held
+2: held -> free
+3: held -> sent
+set previous = revision
+set revision = revision + 1
+```
+
+1. Bind the state tuple in balance order, then metadata order. Bind each input as a separate `Int` argument. The function is public and pure. The return tuple contains the same state fields followed by the status.
+2. Check the optional `stop` clauses in source order. The first true condition rejects with its positive status. Use `&&`, `||`, `==`, `!=`, integer comparisons and parentheses. Arithmetic supports unary minus, addition, subtraction, multiplication and remainder with a positive decimal literal divisor. Signed remainder follows the dividend. Limit expression nesting and tree height to 32. Write one clause per line. `//` introduces a comment.
+3. Exactly one `move` selects a route by an integer. A missing label uses `invalid`. A negative amount or insufficient source balance uses `short`. Zero moves are legal unless a rule rejects them. Positive status codes are required for errors.
+4. Subtract and add the same amount. Apply each optional metadata assignment once against the original bindings, regardless of textual order. Other fields carry through. Return status zero. Nonnegative initial balances are a caller precondition. Conservation cannot detect a wrong destination, missing check or invalid initial state.
+
+To take routing out of the editable body, add the following policy to the example.
+
+```toml
+[transitions."inventory.step".transfer]
+amount = "qty"
+by = "action"
+routes = {1 = ["free", "held"], 2 = ["held", "free"], 3 = ["held", "sent"]}
+```
+
+Replace the move and route lines with `move invalid 10 short 12`. The two fields must be distinct inputs. Routes use canonical unsigned decimal keys. [Both forms](../../tests/transitions.rs) pass the same executable checks. The fixed form rejects a quantity expression, changing the selector and an inline route. The caller still owns input values and the trusted manifest must describe the intended destinations correctly.
+
+| Code | Why compilation stops |
+|---|---|
+| R002, R009 | Unknown token, wrong clause order, missing movement or missing route |
+| R003, R004 | Unknown field, unsupported operation, wrong type or excessive depth |
+| R005 | Invalid literal, nonpositive error code or invalid divisor |
+| R006, R007 | Unknown or identical balances, or a duplicate numeric label |
+| R008 | Assignment to an input or balance, or a duplicate metadata update |
+| R010 | Wrong edition, reserved name, invalid schema, extra exports, grants, imports, calls or use as the entry point |
+| R011 | Attempt to override a fixed movement |
+
+There must be at least two balances and 1 to 254 inputs. Names are unique lowercase ASCII identifiers beginning with a letter. Digits and underscores can follow. The compiler reserves syntax words, limits field and function names to 255 bytes and module paths to 250 bytes, and protects reserved BEAM names. The transition has its own file. `teach` can describe it before the source exists. `fill` checks the whole candidate with that file replaced or supplied for the first time, without writing it. Both work against a valid schema. `focus` and `ticket` still require a valid baseline.
+
+### Compile a single transition independently
+
+See the [native experiment](native.md) for reproduction. `aivc check`, `aivc cpp` and `aivc build` accept a qualified operation and an optional project directory. The first verifies one checked-i64 kernel, the second writes a header, and the third requires `-o` for a new executable. `aivc teach` documents the input order. `aivc witness` reads an alternative body on standard input and searches for differing outputs. `--limit` accepts 1 through 65,536, default 4,096. A search that finds nothing is inconclusive.
+
+`N001` rejects a literal above the signed 64-bit maximum, including the operand of unary minus. `N002` reports a native compiler failure. `N003` and `N004` are row protocol and overflow errors in the executable. Stop on the first invalid row. Earlier successful rows may already have been printed.
+
+
 ### Compiler sources
 
 The [front end](../../src/syntax.rs) preserves source positions, [project validation](../../src/project.rs) orders dependencies and the [backend](../../src/backend.rs) uses the `aiv-core` crate in `core/compiler/` and its five support crates. Aiv builds its parser, type checker and Erlang generator from those local sources. The [core guide](../../core/README.md) identifies the Gleam 1.19.2 revision, manifest changes, [Apache 2.0 license](../../core/LICENCE) and test commands. [Effect analysis](../../src/effects.rs) and [packaging](../../src/runtime.rs) remain in Aiv.
 
 ## Proposed operation syntax
 
-The remaining sketches are proposals beyond 0.2.0-dev.4. A durable adapter would need to bind the request to a project, preserve evidence across crashes and recover from a lost confirmation.
+The remaining sketches are proposals beyond 0.2.0-dev.5. A durable adapter would need to bind the request to a project, preserve evidence across crashes and recover from a lost confirmation.
 
 ```text
 operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)

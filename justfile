@@ -5,9 +5,10 @@ guide := UV + ' run docs/research/portal/build.py'
 
 # Build the release compiler and install it in bin/.
 build:
-    {{ CARGO }} build --release --locked
+    {{ CARGO }} build --release --locked -p aivlang -p aiv-transition
     mkdir -p bin
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
+    install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivc" bin/aivc
 
 # Test the compiler and check the guide against the working tree.
 test: docs && docs-check
@@ -34,6 +35,15 @@ bench-check: build
     {{ UV }} run bench/agents/measure.py --check
     {{ UV }} run bench/agents/overlay.py --check
     {{ UV }} run bench/durable/trial.py --check
+    {{ UV }} run bench/onboarding/trial.py --check
+    {{ UV }} run bench/transfers/replay.py --check
+    python3 -B bench/native_validation/check.py --check
+    python3 -B bench/native_validation/cli.py
+    python3 -B bench/native_validation/witness.py --check
+    {{ UV }} run bench/team/check.py --check
+    python3 -B bench/native_stream/check.py
+    python3 -B bench/counterexamples/check.py
+    {{ UV }} run bench/native/run.py --check
 
 # Capture fresh reports without overwriting the checked-in evidence.
 bench-run out: build
@@ -44,6 +54,9 @@ bench-run out: build
     {{ UV }} run bench/workflow/speed.py > "{{out}}/speed.json"
     {{ UV }} run bench/workflow/indexed.py > "{{out}}/indexed.json"
     {{ UV }} run bench/agents/measure.py > "{{out}}/agents.json"
+    {{ UV }} run bench/onboarding/trial.py > "{{out}}/onboarding.json"
+    {{ UV }} run bench/transfers/replay.py > "{{out}}/transfers.json"
+    {{ UV }} run bench/native/run.py > "{{out}}/native.json"
 
 # Build and run the chapter publication example.
 demo: build

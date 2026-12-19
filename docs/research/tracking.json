@@ -1,16 +1,16 @@
 {
-  "version": "0.2.0-dev.4",
+  "version": "0.2.0-dev.5",
   "review_date": "2026-12-19",
   "goal": "Test whether checked contracts help AI deliver correct software from product requirements.",
-  "delivered": "Aiv and unchanged Gleam sources can use the same verifier and workflow library. Aiv also offers scoped body edits. A separate SQLite experiment checks decisions, receipts and recovery in both languages.",
-  "in_progress": "Use checked Gleam as the baseline for new product trials. Maintain the local core for verification and compatibility. Keep edition 1 as the default. Grouping in edition 2 is experimental.",
-  "next": "Give both profiles the same operation editor and evaluate unseen changes behind a protected runner with provider usage records. Hold further syntax changes.",
-  "exit_test": "Keep separate syntax only for a reproducible gain in correct deliveries within budget or a required guarantee the simpler profile cannot enforce. Include repairs, tools, billing and maintenance.",
+  "delivered": "The installed compiler teaches one operation and composes separately authored bodies for Aiv and checked Gleam. One independent transition frontend targets BEAM through Kit or checked native C++23 through aivc.",
+  "in_progress": "Edition 1 stays the default. Edition 2 transfers and native execution are experimental. Retain checked ordinary Gleam as the control for general applications.",
+  "next": "Run a protected product change with unfamiliar requirements, a library control and provider metering. Measure a full service including contention and recovery before integrating native execution with the runtime.",
+  "exit_test": "Adopt a new construct only for repeatable gains in correct deliveries within budget or a required guarantee. Charge for classification, policy, repairs, tools, billing and maintenance.",
   "limits": [
-    "The verifier rejects seven of eight workflow controls in both profiles. An incorrect gate still passes. Rechecking effects cannot prove a write occurred.",
-    "The normal runtime keeps history in memory. Durability belongs to the separate SQLite host, which serializes writers.",
-    "The trials measure visible text and tested outcomes. They lack enforced author isolation, hidden provider costs and an independent external review."
+    "Agent tasks were assigned with fixed interfaces. No enforced author isolation, independent external review or provider billing records.",
+    "Fixed transfers prevent rerouting within the selected operation. Product policy, authorization and caller intent can still be wrong.",
+    "Native code handles bounded integer transitions only. The concurrency harness owns ordering. The normal in-memory runtime has no durable transaction guarantee."
   ],
-  "open_question": "Can the same editor and verifier on ordinary Gleam deliver equivalent outcomes under a protected, fully metered comparison?",
-  "reading_order": ["delivery", "status", "language", "roadmap"]
+  "open_question": "Do the savings survive independently chosen tasks when agents also have to identify the right abstraction and build the surrounding application?",
+  "reading_order": ["teaching", "native", "status", "language", "roadmap"]
 }

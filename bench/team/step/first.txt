@@ -1,0 +1,6 @@
+stop 51 if quantity <= 0 || serial <= 0
+stop 52 if serial <= last
+stop 53 if expected != version
+move invalid 54 short 55
+set version = version + 1
+set last = serial

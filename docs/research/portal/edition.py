@@ -61,7 +61,7 @@ def language_files():
         if "target" in p.relative_to(CORE).parts or p.name == ".DS_Store":
             continue
         if p.is_file() and (p.suffix in {
-            ".rs", ".toml", ".md", ".snap", ".txt", ".woff2", ".html",
+            ".rs", ".cpp", ".toml", ".md", ".snap", ".txt", ".woff2", ".html",
             ".js", ".css", ".mjs", ".mts", ".proto", ".erl", ".tar", ".gz",
         } or p.name in {".gitignore", "LICENCE", "package_exfmt", "versions", "public_key"}):
             yield p
@@ -140,7 +140,13 @@ def rust_tests():
     if not kit or not set(kit).issubset(passed):
         raise ValueError("Could not match the Kit tests to the workspace run")
     authored = sum(name.startswith("parse::tests::aiv_") for name in passed)
-    counts = dict(kit=len(kit), parser=authored, inherited=total-len(kit)-authored)
+    listing = subprocess.check_output(cmd[:-1] + ["-p", "aiv-transition", "--", "--list"],
+                                      cwd=PROJECT, text=True)
+    transitions = re.findall(r"^(.+): test$", listing, re.M)
+    if not transitions or not set(transitions).issubset(passed):
+        raise ValueError("Could not match transition tests to the workspace run")
+    counts = dict(kit=len(kit), parser=authored, transitions=len(transitions),
+                  inherited=total-len(kit)-authored-len(transitions))
     return passed, counts
 
 

@@ -6,20 +6,12 @@ use aiv_core::{
     ast::{TypedModule, UntypedModule},
     build::Target,
 };
-use serde::Deserialize;
+use aiv_transition::{Manifest, Schema, manifest, valid_name};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::Path,
 };
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Manifest {
-    edition: Option<u8>,
-    entry: String,
-    modules: BTreeMap<String, Policy>,
-}
 
 pub struct Checked {
     pub entry: String,
@@ -28,6 +20,7 @@ pub struct Checked {
     pub reachable: Effects,
     pub builtins: BTreeMap<String, TypedModule>,
     pub policies: BTreeMap<String, Policy>,
+    pub transitions: BTreeMap<String, Schema>,
 }
 
 pub enum Profile {
@@ -37,15 +30,6 @@ pub enum Profile {
 
 pub const FLOW: &str = include_str!("../runtime/flow.gleam");
 pub const DICT: &str = include_str!("../runtime/dict.gleam");
-
-fn valid_name(name: &str) -> bool {
-    name.split('/').all(|segment| {
-        segment.starts_with(|c: char| c.is_ascii_lowercase())
-            && segment
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-    })
-}
 
 fn scan(
     base: &Path,
@@ -170,8 +154,20 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
 
 pub fn config(root: &Path) -> Result<String, Diagnostic> {
     let file = root.join(MANIFEST);
+    if file.is_symlink() || !file.is_file() {
+        return Err(Diagnostic::project(
+            "A000",
+            "Expected a regular aiv.toml file.",
+        ));
+    }
     fs::read_to_string(&file)
         .map_err(|e| Diagnostic::project("A000", format!("{} · {e}", file.display())))
+}
+
+/// A transition has a complete contract even before its first implementation.
+pub fn contract(config: &str, operation: &str) -> Result<(u8, Option<Schema>), Diagnostic> {
+    let mut m = manifest(config)?;
+    Ok((m.edition.unwrap_or(1), m.transitions.remove(operation)))
 }
 
 pub fn check_config(
@@ -181,10 +177,26 @@ pub fn check_config(
     let Manifest {
         edition,
         entry,
-        modules: policies,
-    } = toml::from_str(config)
-        .map_err(|e| Diagnostic::project("A000", format!("{MANIFEST} · {e}")))?;
-    check_modules(entry, policies, sources, Profile::Aiv(edition.unwrap_or(1)))
+        modules,
+        transitions,
+    } = manifest(config)?;
+    let profile = Profile::Aiv(edition.unwrap_or(1));
+    if transitions.is_empty() {
+        return check_modules(entry, modules, sources, profile);
+    }
+    // Keep diagnostic excerpts, focus and fill in the original coordinate space.
+    // The full generated function passes the ordinary type and effect checks.
+    let mut generated = sources.clone();
+    for (operation, schema) in &transitions {
+        let (module, name) = operation.split_once('.').expect("validated operation");
+        let body = generated.get_mut(module).ok_or_else(|| {
+            Diagnostic::project("A005", format!("Missing transition module {module}."))
+        })?;
+        *body = schema.compile(module, name, body)?;
+    }
+    let mut app = check_modules(entry, modules, &mut generated, profile)?;
+    app.transitions = transitions;
+    Ok(app)
 }
 
 pub fn check_modules(
@@ -340,5 +352,6 @@ pub fn check_modules(
         reachable,
         builtins,
         policies,
+        transitions: BTreeMap::new(),
     })
 }

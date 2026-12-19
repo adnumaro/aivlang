@@ -52,7 +52,9 @@ groups = [
     ("Development", [
         ("implementation", "Compiler and AI", "Proposed design"),
         ("results", "Lab", "Local experiments"),
-        ("delivery", "Cost and correctness", "New trials · dev.4"),
+        ("teaching", "Learning Aiv", "Agent trials · dev.5"),
+        ("native", "Native compilation", "Execution · dev.5"),
+        ("delivery", "Cost and correctness", "Baseline · dev.4"),
         ("benchmarks", "Language benchmarks", "Baseline · dev.3"),
         ("evaluation", "Aiv vs. Gleam", "Pilot and next trial"),
         ("measurements", "0.1.0 measurements", "Technical archive"),
@@ -228,6 +230,8 @@ def compile_pages(ed):
             first.insert_after(html(read('benchmarks.html')))
         if key == 'delivery':
             first.insert_after(html(read('delivery.html')))
+        if key in ('teaching','native'):
+            first.insert_after(html(read(key+'.html')))
         if key == 'evaluation':
             heads[0].find_next_sibling("div", class_="table").insert_after(html(read("pilot.html")))
         if key == 'proposal':
@@ -262,11 +266,12 @@ def render(ed):
     parts = {
         'css': '\n'.join(read(name+'.css') for name in ('style','diagrams','review','guide','benchmarks')),
         'menu': menu_items(ed), 'body': body, 'warn':alerts(ed),
-        'src': '\n'.join(read(name+'.js') for name in ('app','diagrams','review','guide','benchmarks','delivery')),
+        'src': '\n'.join(read(name+'.js') for name in ('app','diagrams','review','guide','benchmarks','delivery','trials')),
         'version': escape(ed.version), 'review': escape(ed.track['review_date']),
         'benchdata': inline_json({name: json.loads(ed.files[PROJECT / 'bench' / (name+'.json')])
                                   for name in ('results', 'mutations', 'workflow/results', 'workflow/speed', 'workflow/indexed',
-                                               'agents/results', 'durable/results', 'runs/dev4/speed')}),
+                                               'agents/results', 'durable/results', 'runs/dev4/speed',
+                                               'onboarding/results','native/results','native_validation/witness')}),
         'lab': inline_json(data_for_page()), 'summary': inline_json(ed.info(pages), 2)
     }
     # Only expand the outer template. Embedded source files keep literal placeholders.

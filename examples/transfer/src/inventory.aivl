@@ -1,0 +1,8 @@
+stop 10 if action < 1 || action > 3 || qty <= 0
+stop 11 if expected != revision
+move qty by action invalid 10 short 12
+1: free -> held
+2: held -> free
+3: held -> sent
+set previous = revision
+set revision = revision + 1

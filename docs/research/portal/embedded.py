@@ -89,7 +89,8 @@ def archive(ed):
 def test_label(record):
     counts = record.get("test_counts")
     if counts:
-        return f"{counts['kit']} Kit + {counts['parser']} Aiv parser + {counts['inherited']:,} inherited"
+        extra = f" + {counts['transitions']} transition" if "transitions" in counts else ""
+        return f"{counts['kit']} Kit + {counts['parser']} Aiv parser{extra} + {counts['inherited']:,} inherited"
     return f"{len(record['tests']):,} workspace tests"
 
 

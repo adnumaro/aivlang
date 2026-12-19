@@ -1,0 +1,18 @@
+edition = 2
+entry = "driver"
+[modules.driver]
+exports = ["main", "dispatch"]
+imports = ["access", "rack"]
+calls = ["access.gate", "access.units", "rack.step"]
+[modules.access]
+exports = ["gate", "units"]
+[modules.rack]
+exports = ["step"]
+[transitions."rack.step"]
+balances = ["ready", "out", "charging"]
+metadata = ["version", "last"]
+inputs = ["action", "quantity", "expected", "serial"]
+[transitions."rack.step".transfer]
+amount = "quantity"
+by = "action"
+routes = {1 = ["ready", "out"], 2 = ["out", "charging"], 3 = ["charging", "ready"]}

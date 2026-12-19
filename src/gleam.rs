@@ -40,10 +40,28 @@ pub fn parse(name: &str, src: &str) -> Result<UntypedModule, Diagnostic> {
 
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<(), Diagnostic> {
     *sources = project::load_sources(root, EXT)?;
+    let app = check_config(&config(root)?, sources)?;
+    println!(
+        "{}",
+        json!({
+            "ok": true, "entry": app.entry, "modules": app.modules.len(), "effects": app.effects,
+        })
+    );
+    Ok(())
+}
+
+pub fn config(root: &Path) -> Result<String, Diagnostic> {
     if root.join(MANIFEST).is_symlink() {
         return Err(invalid("The sidecar cannot be a symbolic link."));
     }
-    let sidecar: Sidecar = toml::from_str(&project::config(root)?).map_err(invalid)?;
+    project::config(root)
+}
+
+pub fn check_config(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+) -> Result<project::Checked, Diagnostic> {
+    let sidecar: Sidecar = toml::from_str(config).map_err(invalid)?;
     let mut contracts = Effects::new();
     let mut policies = BTreeMap::new();
     for (name, mut table) in sidecar.modules {
@@ -115,17 +133,10 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<(), 
             }
         }
     }
-    let app = project::check_modules(
+    project::check_modules(
         sidecar.entry,
         policies,
         sources,
         project::Profile::Gleam(contracts),
-    )?;
-    println!(
-        "{}",
-        json!({
-            "ok": true, "entry": app.entry, "modules": app.modules.len(), "effects": app.effects,
-        })
-    );
-    Ok(())
+    )
 }

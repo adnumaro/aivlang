@@ -9,6 +9,7 @@ The implementation in this directory defines Aiv. Change it in place when a lang
 
 | Component | Responsibility |
 |---|---|
+| [transition](transition/Cargo.toml) | Independent scanner, typed plan, policy, BEAM lowering and checked native C++23 emitter. Its standalone CLI is `aivc` |
 | [compiler](compiler/Cargo.toml) | `aiv-core` owns parsing, the AST, type inference, diagnostics and code generation |
 | [erlang-generation](erlang-generation/Cargo.toml) | Erlang source generation |
 | [erlang-term-format](erlang-term-format/Cargo.toml) | Erlang external term encoding |
@@ -29,12 +30,14 @@ just core-test
 just test
 ```
 
-`just core-test` isolates these six crates. `just test` and `just docs-record` run the whole workspace, including the compiler fixtures. For changed behavior, add a focused regression and a corresponding Aiv program when it affects the public interface. Review changes in expected diagnostics and generated output. Keep the [language reference](../docs/research/language.md) and [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.4/Aiv.html) current.
+`just core-test` isolates these seven crates. `just test` and `just docs-record` run the whole workspace, including the compiler fixtures. For changed behavior, add a focused regression and a corresponding Aiv program when it affects the public interface. Review changes in expected diagnostics and generated output. Keep the [language reference](../docs/research/language.md) and [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.5/Aiv.html) current.
 
 ## Origin and modifications
 
-This code started from [Gleam 1.19.2 at ed41eace2dd89054eb2d744c33925261d1eff32e](https://github.com/gleam-lang/gleam/tree/ed41eace2dd89054eb2d744c33925261d1eff32e). We retain the [Apache 2.0 licence](LICENCE), copyright notices, dependency licences, tests and fixtures. That revision had no separate NOTICE file. The original CLI, language server, formatter and WebAssembly wrapper are outside this workspace.
+The original six crates started from [Gleam 1.19.2 at ed41eace2dd89054eb2d744c33925261d1eff32e](https://github.com/gleam-lang/gleam/tree/ed41eace2dd89054eb2d744c33925261d1eff32e). We retain the [Apache 2.0 licence](LICENCE), copyright notices, dependency licences, tests and fixtures. That revision had no separate NOTICE file. The original CLI, language server, formatter and WebAssembly wrapper are outside this workspace.
 
 Aiv changed the crate layout, package identity, workspace dependency declarations, documentation example, template check, build fingerprint, formatting and snapshot paths. The original test expectations were retained. [Gleam compatibility](compiler/src/version.rs) is independent of the Aiv release number. The shared [lockfile](../Cargo.lock) pins registry dependencies. No Git checkout of Gleam is required.
 
 Aiv removed unused `lsp-server` and build-time `serde_derive` from the compiler manifest and unused `url`, `http-auth-basic` and `prost-build` from `hexpm`. Generated protobuf sources are present. Restore the build dependency before using the optional regeneration instructions in `hexpm/build.rs`. The local ignore rule includes `compiler/src/build/` in version control.
+
+The [transition compiler](transition/src/lib.rs) shares the release version, manifest and transition grammar with Kit. It has no dependency on the Gleam-derived crates. Run `cargo tree -p aiv-transition --locked` to see the complete build graph. `cargo build -p aiv-transition --locked --release` builds the standalone compiler without the Kit or Erlang. Clang is needed to compile its generated C++23.

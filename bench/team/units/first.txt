@@ -1,0 +1,10 @@
+case packs >= 1 && packs <= 12 {
+  True ->
+    case action {
+      1 -> packs * 4
+      2 -> packs * 2
+      3 -> packs
+      _ -> 0
+    }
+  False -> 0
+}

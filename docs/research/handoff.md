@@ -1,10 +1,12 @@
 # Project status and agent handoff
 
-**Aiv aims to let a person describe a product in natural language and have AI handle all programming.** This guide is the project's source of truth. Each edition identifies local checks and unfinished work. A passing test record does not imply independent review. The [current decision](delivery.md) favors a verifier that also works with ordinary Gleam.
+**Aiv aims to let a person describe a product in natural language and have AI handle all programming.** This guide is the project's source of truth. Each edition identifies local checks and unfinished work. A passing test record does not imply independent review. The [design record](decisions.md) explains the checked Gleam control and the opt-in Aiv experiments.
+
+The current preview separates [authoring](teaching.md) from [execution](native.md). For task handoff, the controller keeps the ticket base, assigns exactly one body per operation, composes the replies, then checks the result independently. The [station runner](../../bench/team/check.py) is a working example.
 
 ## Where to start
 
-1. Run `just brief` for the current snapshot. Use `python3 docs/research/portal/read.py --list`, then pass one chapter ID such as `evaluation`, or `--file src/effects.rs` for an embedded source. The [research archive](README.md) is historical. Open it for specific evidence only.
+1. Run `just brief` for the current snapshot. Use `python3 docs/research/portal/read.py --list`, then pass one chapter ID such as `teaching`, or `--file src/effects.rs` for an embedded source. The [research archive](README.md) is historical. Open it for specific evidence only.
 2. Follow the relevant contract. For behavior check [compiler status](status.md) or [syntax](language.md). For architectural changes see [diagrams](diagrams.md). Check the [change log](changelog.md) for drift and the [pilot](evaluation.md) before proposing a language extension.
 3. Identify the first outstanding [roadmap](roadmap.md) goal. Review the [specification](specification.md), its decisions and [acceptance cases](scenario.md) before editing. The [embedded archive](archive.md) preserves sources and evidence for this edition.
 4. For a language change, answer the admission questions. Identify a program the compiler should start accepting or rejecting and a counterexample that must remain valid. Record the simplest alternative.

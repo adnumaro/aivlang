@@ -105,7 +105,7 @@ dependencies = [
 
 [[package]]
 name = "aiv-core"
-version = "0.2.0-dev.4"
+version = "0.2.0-dev.5"
 dependencies = [
  "age",
  "askama",
@@ -163,16 +163,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "aiv-transition"
+version = "0.2.0-dev.5"
+dependencies = [
+ "clap",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
 name = "aivlang"
-version = "0.2.0-dev.4"
+version = "0.2.0-dev.5"
 dependencies = [
  "aiv-core",
+ "aiv-transition",
  "camino",
  "clap",
  "erlang-generation",
  "imbl",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "src-span",
  "tempfile",
  "toml 1.2.3+spec-1.1.0",

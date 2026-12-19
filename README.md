@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-The research question is whether these checks make it easier for AI to write correct software from product requirements. **The 0.2.0-dev.4 preview can check ordinary Gleam sources, constrain an edit to one typed operation and share a retry library across both languages.** [New tests](docs/research/delivery.md) found the same seven rejections in both checked variants. The [six-language baseline](docs/research/benchmarks.md) remains available.
+The research question is whether these checks make it easier for AI to deliver correct software from product requirements. **In 0.2.0-dev.5, the compiler teaches the rules of one operation and checks edits from multiple authors together.** A second, independent compiler can build a limited class of state transitions as native code. Explore [the author trials](docs/research/teaching.md), [native results](docs/research/native.md) and [earlier six-language comparison](docs/research/benchmarks.md).
 
 ## What does Aiv catch?
 
@@ -62,19 +62,37 @@ To reproduce the error above, run `./bin/aivk check examples/rejected`. It shoul
 
 Edit `my_app/src/main.aivl` and run it again. The project manifest lives in `my_app/aiv.toml`. Run `./bin/aivk --help` for project commands.
 
+For agents, put the repository's `bin` on your path. New projects include a short `AGENTS.md` and references from `CLAUDE.md` and `GEMINI.md`. To review the instructions for an existing project, run `./bin/aivk teach --bootstrap`. Keep your existing instructions when integrating them.
+
 From the repository root, `just --list` shows the available tasks. Use `just demo` to build and run the publishing example or `just test` to run the compiler tests and verify the guide.
 
 ## Try one scoped change
 
 ```sh
+./bin/aivk teach narrative/publish.run examples/intent
 ./bin/aivk focus narrative/publish.run examples/intent
 echo 'chapters.commit(request)' | ./bin/aivk fill narrative/publish.run examples/intent
 ./bin/aivk run examples/stream
 ```
 
-The first command returns one function and its permissions. The second checks a replacement body without changing the source. The last runs ten assertions about retries and rejected operations. Projects start in edition 1. Experimental grouping with parentheses requires `edition = 2` in the manifest.
+`teach` prints a compact language guide for this function. `focus` returns the function and its permissions. `fill` checks a replacement body without changing the source. The last command runs ten assertions about retries and rejected operations. Projects start in edition 1. Experimental grouping with parentheses requires `edition = 2` in the manifest.
+
+For a team, issue one `aivk ticket` per operation from the same project. Keep the revision and policy with the controller. Send only the product request and the ticket's Markdown to each author. Use `aivk compose` to validate all responses in memory. The [working example](bench/team/README.md) checks two edits in the same file plus a third in another module, then tests the returned program against an independent model.
 
 For an existing Gleam package in the [supported subset](docs/research/language.md), add a policy in `aiv.toml`, then run `aivk check-gleam .` before `gleam build --target erlang`. Gleam still compiles the original files.
+
+## Run a native transition
+
+The [inventory example](examples/transfer) moves units between three balances. Run the application on BEAM, then build just its pure transition with Clang and C++23. The output path must be new.
+
+```sh
+./bin/aivk run examples/transfer
+./bin/aivc teach inventory.step examples/transfer
+./bin/aivc build inventory.step examples/transfer -o bin/inventory
+echo '10 0 0 9 2 1 4 9' | ./bin/inventory
+```
+
+The result `6 4 0 10 9 0` means six units free, four held, none sent, revision 10, previous revision 9 and status zero. Native execution rejects overflowing signed 64-bit arithmetic. Each line is a separate input. The host owns storage and concurrent updates. To build just the transition compiler, use `cargo build --locked --release -p aiv-transition` and run `target/release/aivc`.
 
 ## Two independent checks
 
@@ -107,4 +125,4 @@ Aiv trusts the manifest, the code that issues requests and the runtime. An issue
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/roadmap.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.4/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.
+Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/roadmap.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.5/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.

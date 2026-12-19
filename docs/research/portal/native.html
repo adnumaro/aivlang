@@ -1,0 +1,22 @@
+<div class="bench-view js">
+<div class="cap">Extended ledger · one machine</div>
+<div class="bench-select">
+<label>Measure<select id="target-metric"><option value="rate">Million calls / second</option><option value="scale">Speedup over one worker</option><option value="build">Build time in ms</option></select></label>
+<label id="target-workers">Workers<select id="target-count"><option>1</option><option>4</option><option>8</option></select></label>
+</div>
+<div id="target-plot" aria-live="polite"></div>
+<p class="bench-note" id="target-caption"></p>
+</div>
+<div class="bench-view js">
+<div class="cap">Behavior comparison · inventory</div>
+<div class="bench-select"><label>Change to the approved program
+<select id="witness-choice">
+<option value="destination">Reserve into the wrong balance</option>
+<option value="previous">Store the new revision twice</option>
+<option value="version">Remove the version check</option>
+<option value="budget">Remove it with a one-row budget</option>
+<option value="identical">Leave the program unchanged</option>
+</select></label></div>
+<div id="witness-view" aria-live="polite"></div>
+<p class="bench-note">These are saved compiler responses. The replay executes each reported difference in both native binaries. A search can miss a change. Try the two budgets for the version check.</p>
+</div>

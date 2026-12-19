@@ -1,9 +1,15 @@
 <figure class="aivmap" id="diagram1">
-<figcaption><span>01 · Compiler</span><em>Available · 0.2.0-dev.4</em></figcaption>
+<figcaption><span>01 · Compiler</span><em>Available · 0.2.0-dev.5</em></figcaption>
 <div class="aivmap-pair aivmap-join">
 <div class="aivmap-node"><b>src/**/*.aivl</b><span>Program and contracts</span></div>
 <div class="aivmap-node"><b>aiv.toml</b><span>Entry point and permissions</span></div>
 </div>
+<div class="aivmap-center aivmap-node aivmap-dark"><b>Closed transfers · core/transition</b><span>Resolve fields and routes. Type-check expressions and construct a single plan.</span></div>
+<div class="aivmap-fork aivmap-pair">
+<div class="aivmap-node"><b>Optional input to Kit</b><span>Generate a pure Aiv function for the ordinary pipeline below.</span></div>
+<div class="aivmap-node aivmap-light"><b>Independent target · aivc</b><span>Checked i64 → C++23 → Clang → native function. No application runtime.</span></div>
+</div>
+<div class="aivmap-down">Application modules and any generated functions</div>
 <div class="aivmap-center aivmap-node aivmap-dark"><b>Aiv · Project and syntax</b><span>Parse sources, load the selected resource libraries and check dependencies</span></div>
 <div class="aivmap-down">modules in dependency order</div>
 <div class="aivmap-center aivmap-node"><b>Aiv core · core/compiler/</b><span>Infer types, resolve calls and distinguish each library’s opaque types</span></div>
@@ -11,7 +17,7 @@
 <div class="aivmap-center aivmap-node aivmap-dark"><b>Aiv · Final checks</b><span>Check calls, direct grants, transitive effects and the entry point</span></div>
 <div class="aivmap-fork aivmap-triple">
 <div class="aivmap-node"><b>check · check-gleam</b><span>Aiv or stock Gleam with a separate contract</span></div>
-<div class="aivmap-node"><b>focus · fill</b><span>One typed operation and a checked body replacement</span></div>
+<div class="aivmap-node"><b>teach · ticket · compose</b><span>One contract per author, joint verification on the same base</span></div>
 <div class="aivmap-node aivmap-light"><b>build · run</b><span>Erlang code generation</span></div>
 </div>
 <div class="aivmap-down">only for build or run</div>
@@ -20,7 +26,7 @@
 </figure>
 <!--next-->
 <figure class="aivmap" id="diagram2">
-<figcaption><span>02 · One request, two attempts</span><em>Available · 0.2.0-dev.4</em></figcaption>
+<figcaption><span>02 · One request, two attempts</span><em>Available · 0.2.0-dev.5</em></figcaption>
 <div class="aivmap-switch js" role="group" aria-label="What to highlight in the modules">
 <button type="button" aria-pressed="true" data-view="both">Both</button>
 <button type="button" aria-pressed="false" data-view="grants">Direct permissions</button>

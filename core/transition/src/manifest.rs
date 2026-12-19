@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+
+use super::{Diagnostic, Schema};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug, Deserialize, Serialize, Default)]
+#[serde(deny_unknown_fields, default)]
+pub struct Policy {
+    pub imports: BTreeSet<String>,
+    pub exports: BTreeSet<String>,
+    pub grants: BTreeSet<String>,
+    /// When present, restrict calls to functions in other application modules.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calls: Option<BTreeSet<String>>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    pub edition: Option<u8>,
+    pub entry: String,
+    pub modules: BTreeMap<String, Policy>,
+    #[serde(default)]
+    pub transitions: BTreeMap<String, Schema>,
+}
+
+pub fn valid_name(name: &str) -> bool {
+    name.split('/').all(|segment| {
+        segment.starts_with(|c: char| c.is_ascii_lowercase())
+            && segment
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    })
+}
+
+pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
+    let m: Manifest = toml::from_str(config)
+        .map_err(|e| Diagnostic::project("A000", format!("aiv.toml · {e}")))?;
+    for (operation, schema) in &m.transitions {
+        let invalid = || {
+            Diagnostic::project(
+                "R010",
+                format!(
+                    "Transition {operation} requires edition 2 and a dedicated module with one matching export, no grants and no imports."
+                ),
+            )
+        };
+        let (module, name) = operation.split_once('.').ok_or_else(invalid)?;
+        let policy = m.modules.get(module).ok_or_else(invalid)?;
+        if m.edition != Some(2)
+            || !valid_name(module)
+            // erlc flattens the module name and needs room for its .bea# temporary.
+            || module.len() > 250
+            || module.split('/').any(super::lexer::reserved)
+            || module.starts_with("aiv/")
+            || matches!(module, "aiv" | "gleam" | "aiv_entry" | "aiv_rt")
+            || module == m.entry
+            || policy.exports.len() != 1
+            || !policy.exports.contains(name)
+            || !policy.imports.is_empty()
+            || !policy.grants.is_empty()
+            || policy.calls.as_ref().is_some_and(|calls| !calls.is_empty())
+        {
+            return Err(invalid());
+        }
+        schema.validate(module, name)?;
+    }
+    Ok(m)
+}

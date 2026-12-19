@@ -2,7 +2,7 @@
 
 We began by trying to prevent a web module from writing directly to a store. That exposed a second problem. A program can respect the architecture and report “published” without publishing anything. The distinction between **having permission to act and being able to prove the outcome** explains how the project evolved.
 
-This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.4. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
+This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.5. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
 
 ## 1. Checking architecture outside Gleam
 
@@ -79,3 +79,9 @@ The results in this chapter belong to the milestones they describe. When a relea
 ## 0.2.0-dev.4 · Check the cheaper alternative
 
 A first-class policy check for unchanged Gleam files matched Aiv on eight workflow controls. Both benefited from a shared replay library. The [new comparison](delivery.md) also tested scoped edits, an optional grouping grammar and a separate host with actual database recovery. New projects stay on edition 1. The repository now stores the guide inputs and fingerprint. The standalone document remains the product reference and travels with published previews.
+
+## 0.2.0-dev.5 · Teach, compose and specialize
+
+The shared editor now accepts unchanged Gleam files. [New authors](teaching.md) received compiler-generated instructions. Three station operations composed from one revision and passed an independent behavior check. A permissive gate still passed static checks.
+
+The original six-language application remains an adverse result for Aiv. Smaller trials identified repeated work in transfers. A limited grammar now owns the state layout, rejection path, conservation and simultaneous updates. A fixed contract can also own exact routes. The [transition crate](../../core/transition/Cargo.toml) is independent of the original parser. It emits ordinary pure Aiv for a BEAM application or checked C++ for a single native function. [Both targets](native.md) have explicit limits. No general runtime replacement was approved.

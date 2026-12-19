@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2020 The Gleam contributors
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+// Aiv checks the native C++ row driver with the other core sources.
+
 use std::path::PathBuf;
 
 use itertools::Itertools;
@@ -153,6 +158,7 @@ fn all_files_have_copyright_notice() {
                 // Source files
                 "config" if file_name == "rebar.config" => (),
                 "css" => (),
+                "cpp" => (),
                 "proto" => (),
                 "ts" => (),
                 "erl" => (),

@@ -1,0 +1,13 @@
+if level < 0 || level > 100 || noise < 0 || noise > 20 || age < 0 || age > 60 || urgent < 0 || urgent > 1 {
+    -1
+} else {
+    let margin = level - 2 * noise
+    if margin < 5 || (age > 30 && urgent == 0) {
+        0
+    } else {
+        let bonus = if age <= 5 { 7 } else { 0 }
+        let score = 3 * margin + bonus
+        let capped = if score > 200 { 200 } else { score }
+        capped + 15 * urgent
+    }
+}

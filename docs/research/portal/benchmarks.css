@@ -14,4 +14,6 @@
 .bench-line[data-main]{font-weight:700;color:var(--green)}
 .bench-line[data-main] i::after{background:var(--green)}
 .bench-note{border-top:1px solid var(--line);padding-top:16px;margin-top:21px}
+#teaching .bench-view pre{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
+#teaching .bench-view summary{cursor:pointer}
 @media(max-width:520px){.bench-line{font-size:.79rem;grid-template-columns:6.4em minmax(10px,1fr) 4.9em;gap:6px}.bench-line strong{font-size:.75rem}.bench-select label{flex:1 1 100%}}

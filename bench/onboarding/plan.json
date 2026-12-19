@@ -1,0 +1,18 @@
+{
+  "goal": "Can the installed compiler teach an unfamiliar operation at lower visible cost, with fewer wrong deliveries?",
+  "profiles": {
+    "bare": "Aiv edition 2 with signature only",
+    "guided": "Same program with the actual aivk teach card",
+    "gleam": "Stock Gleam plus the verifier with its own aivk teach card",
+    "rules": "A dedicated transition with the actual aivk teach card",
+    "outline": "Same transition with a clause outline but no grammar, as a diagnostic recovery probe"
+  },
+  "tasks": {
+    "pool": {"balances":["idle","busy","cooling"],"metadata":["revision","last_batch"],"inputs":["expected","action","count"]},
+    "power":{"balances":["solar","engine","shield","reserve"],"metadata":["ticks"],"inputs":["mode","pulses","boost","locked"]},
+    "signal":{"balances":[],"metadata":[],"inputs":["level","noise","age","urgent"]}
+  },
+  "design": "One fresh author per task and profile. No prior conversation or access to other files in the instructions. The same agent gets at most one correction with the original diagnostic or first failing vector and the installed card if it was initially withheld. Do not repair correct submissions. No transitions for signal. Cases are held back by instruction only. All attempts are archived.",
+  "metrics": "First delivery and final correct tasks out of attempted, each requiring zero discrepancies over all 3000 cases. Count every submitted body and all task, instruction and feedback packets separately in o200k_base. Report the optional discovery file separately. Include failures. No claim about provider billing. Time only accepted programs.",
+  "limit": "New product rules, public afterwards. Three domains, one model configuration, no OS sandbox. Disclosing a grammar is expected to help over guessing it. Compare against the equally guided Gleam and plain Aiv arms as well."
+}

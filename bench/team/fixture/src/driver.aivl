@@ -1,0 +1,16 @@
+import access
+import rack
+
+pub pure dispatch(state: #(Int, Int, Int, Int, Int), action: Int, packs: Int,
+                  expected: Int, serial: Int, role: Int, locked: Int)
+  -> #(Int, Int, Int, Int, Int, Int) {
+  case access.gate(action, role, locked) {
+    0 -> rack.step(state, action, access.units(action, packs), expected, serial)
+    denied -> {
+      let #(a, b, c, version, last) = state
+      #(a, b, c, version, last, denied)
+    }
+  }
+}
+
+pub pure main() -> Nil { Nil }
