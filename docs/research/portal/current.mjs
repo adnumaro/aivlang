@@ -41,13 +41,13 @@ const fence = /^```\s*(.*)$/;
 const isTable = (line, separator) => line.includes('|') && separator?.includes('|')
   && columns(separator).every(cell => /^:?-{2,}:?$/.test(cell));
 
-export function renderCurrent(markdown, resolve) {
+export function renderCurrent(markdown, resolve, chapter = "current") {
   const lines = markdown.replaceAll('\r\n', '\n').trim().split('\n');
-  if (!lines[0].startsWith('# ')) throw Error('current.md needs a title beginning with #');
+  if (!lines[0].startsWith('# ')) throw Error('Chapter needs a title beginning with #');
   const sections = [], blocks = [], ids = new Set();
   const render = text => inline(text, href => {
     if (href.startsWith('#') && lines.some(line => heading.test(line) && slug(line) === href.slice(1))) {
-      return '#current-' + href.slice(1);
+      return '#' + chapter + '-' + href.slice(1);
     }
     return resolve(href);
   });
@@ -58,7 +58,7 @@ export function renderCurrent(markdown, resolve) {
     if (fence.test(line)) {
       const language = line.match(fence)[1].trim(), code = [];
       while (i < lines.length && lines[i].trim() !== '```') code.push(lines[i++]);
-      if (i === lines.length) throw Error('Unclosed code fence in current.md');
+      if (i === lines.length) throw Error('Unclosed code fence in chapter');
       i++;
       if (language === 'diagram') {
         const steps = code.filter(step => step.trim()).map(step => {
@@ -72,8 +72,8 @@ export function renderCurrent(markdown, resolve) {
       }
     } else if (heading.test(line)) {
       const [, marks, title] = line.match(heading), tag = 'h' + marks.length;
-      const id = 'current-' + slug(title);
-      if (ids.has(id)) throw Error(`Duplicate heading in current.md · ${title}`);
+      const id = chapter + '-' + slug(title);
+      if (ids.has(id)) throw Error(`Duplicate heading in chapter · ${title}`);
       ids.add(id);
       if (marks.length === 2) sections.push(`<a href="#${id}">${render(title)}</a>`);
       const anchor = marks.length === 1 ? '' : `<a aria-label="Link to section" class="anchor" href="#${id}">§</a>`;
@@ -83,7 +83,7 @@ export function renderCurrent(markdown, resolve) {
       i++;
       while (i < lines.length && lines[i].includes('|')) {
         const row = columns(lines[i++]);
-        if (row.length !== header.length) throw Error(`Table width mismatch in current.md at line ${i}`);
+        if (row.length !== header.length) throw Error(`Table width mismatch in chapter at line ${i}`);
         const cells = row.map((cell, j) => `<td data-label="${escape(header[j])}">${render(cell)}</td>`);
         rows.push(`<tr>${cells.join('')}</tr>`);
       }

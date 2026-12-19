@@ -9,6 +9,7 @@ pub(crate) struct Plan<'a> {
     pub namespace: &'a str,
     pub role: &'a str,
     pub read_only: bool,
+    pub projected: bool,
     pub shape: &'a str,
     pub cipher: &'a str,
     pub key_id: &'a str,
@@ -28,11 +29,16 @@ fn checked_schema(namespace: &str, role: &str) -> Result<String, String> {
     Ok(format!("aiv_tx_{namespace}"))
 }
 
-pub(crate) fn guard(namespace: &str, role: &str, read_only: bool) -> Result<String, String> {
+pub(crate) fn guard(
+    namespace: &str,
+    role: &str,
+    read_only: bool,
+    projected: bool,
+) -> Result<String, String> {
     let schema = checked_schema(namespace, role)?;
     Ok(format!(
         "SELECT NOT EXISTS ({})",
-        catalog::issues(&schema, role, read_only)
+        catalog::issues(&schema, role, read_only, projected)
     ))
 }
 
@@ -78,6 +84,10 @@ const LEDGER: &[Column] = &[
         "((octet_length(frame) >= 29) AND (octet_length(frame) <= 1048604))",
     ),
 ];
+const VISIBLE: Column = ("visible", "text", "(octet_length(visible) <= 1048576)");
+fn projections(projected: bool) -> impl Iterator<Item = Column> {
+    projected.then_some(VISIBLE).into_iter()
+}
 const TABLES: &[(&str, &[Column])] = &[("contract", CONTRACT), ("ledger", LEDGER)];
 const KEYS: &[(&str, &str, &str)] = &[
     ("contract", "contract_pkey", "PRIMARY KEY (singleton)"),
@@ -100,7 +110,7 @@ const SETUP: &[&str] = &[
     "SET LOCAL lock_timeout = '5s'",
 ];
 
-fn ddl(schema: &str, role: &str, read_only: bool) -> Vec<String> {
+fn ddl(schema: &str, role: &str, read_only: bool, projected: bool) -> Vec<String> {
     let mut statements = vec![
         format!("CREATE SCHEMA {schema}"),
         format!("REVOKE ALL ON SCHEMA {schema} FROM PUBLIC"),
@@ -109,10 +119,14 @@ fn ddl(schema: &str, role: &str, read_only: bool) -> Vec<String> {
     let allowed = service(role);
     for &(table, columns) in TABLES {
         let name = format!("{schema}.{table}");
-        let fields = columns.iter().map(|&(column, ty, check)| {
-            let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
-            format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
-        });
+        let fields = columns
+            .iter()
+            .copied()
+            .chain(projections(projected && table == "ledger"))
+            .map(|(column, ty, check)| {
+                let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
+                format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
+            });
         let keys = KEYS
             .iter()
             .filter(|k| k.0 == table)
@@ -147,7 +161,7 @@ fn insert(schema: &str) -> String {
 pub(crate) fn sql(plan: &Plan<'_>) -> Result<String, String> {
     let schema = plan.schema()?;
     let setup = SETUP.join(";\n");
-    let create = ddl(&schema, plan.role, plan.read_only).join(";\n");
+    let create = ddl(&schema, plan.role, plan.read_only, plan.projected).join(";\n");
     let bind = insert(&schema);
     Ok(format!(
         "-- Review only. Deploy checks the live catalog before commit.\n\
@@ -163,8 +177,13 @@ pub(crate) fn sql(plan: &Plan<'_>) -> Result<String, String> {
 pub(crate) fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
     let schema = plan.schema()?;
     let mut statements: Vec<_> = SETUP.iter().map(|s| s.to_string()).collect();
-    statements.extend(ddl(&schema, plan.role, plan.read_only));
-    statements.push(guard(plan.namespace, plan.role, plan.read_only)?);
+    statements.extend(ddl(&schema, plan.role, plan.read_only, plan.projected));
+    statements.push(guard(
+        plan.namespace,
+        plan.role,
+        plan.read_only,
+        plan.projected,
+    )?);
     statements.push(insert(&schema));
     Ok(statements)
 }
@@ -189,7 +208,7 @@ fn findings(
     plan: &Plan<'_>,
     schema: &str,
 ) -> Result<Vec<String>, String> {
-    let query = catalog::issues(schema, plan.role, plan.read_only);
+    let query = catalog::issues(schema, plan.role, plan.read_only, plan.projected);
     let mut issues: Vec<String> = tx
         .query(&query, &[])
         .map_err(failure)?
@@ -303,7 +322,7 @@ pub(crate) fn deploy(db: &mut Client, plan: &Plan<'_>) -> Result<(), String> {
                     .into(),
             );
         }
-        tx.batch_execute(&ddl(&schema, plan.role, plan.read_only).join("; "))
+        tx.batch_execute(&ddl(&schema, plan.role, plan.read_only, plan.projected).join("; "))
             .map_err(failure)?;
         tx.execute(&insert(&schema), &plan.contract())
             .map_err(failure)?;

@@ -1,0 +1,30 @@
+import domain
+import aiv/tx
+
+main key:String next:domain.Document prior:Result(domain.Document,Nil) =
+  if key == "" or next.owner == "" or next.title == "" or next.edition <= 0 then
+    tx.Reject("invalid")
+  else
+    match prior with
+    | Err(Nil) ->
+        if next.edition == 1 and next.stage == domain.Draft then
+          tx.Commit(next)
+        else
+          tx.Reject("transition")
+    | Ok(current) ->
+        if current.owner != next.owner then
+          tx.Reject("transition")
+        else if current.stage == domain.Draft then
+          if next.stage == domain.Draft and next.edition == current.edition + 1 and next.title != current.title then
+            tx.Commit(next)
+          else if next.stage == domain.Released and next.edition == current.edition and next.title == current.title then
+            tx.Commit(next)
+          else
+            tx.Reject("transition")
+        else if current.stage == domain.Released then
+          if next.stage == domain.Withdrawn and next.edition == current.edition and next.title == current.title then
+            tx.Commit(next)
+          else
+            tx.Reject("transition")
+        else
+          tx.Reject("transition")

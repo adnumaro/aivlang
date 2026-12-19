@@ -5,22 +5,22 @@ use aiv_core::{
         AssignmentKind, TypedAssignment, TypedExpr, TypedFunction,
         visit::{self, Visit},
     },
-    type_::printer::Printer,
+    type_::{TypedCallArg, printer::Printer},
 };
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
 struct Calls<F>(F);
-impl<'ast, F: FnMut(String, &'ast TypedExpr)> Visit<'ast> for Calls<F> {
+impl<'ast, F: FnMut(String, &'ast TypedExpr, &'ast [TypedCallArg])> Visit<'ast> for Calls<F> {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
         // The core visitor skips positional access and let-assert messages.
         if let TypedExpr::PositionalAccess { record, .. } = expr {
             return self.visit_typed_expr(record);
         }
-        if let TypedExpr::Call { fun, .. } = expr
+        if let TypedExpr::Call { fun, arguments, .. } = expr
             && let Some(key) = function_name(fun)
         {
-            (self.0)(key, fun);
+            (self.0)(key, fun, arguments);
         }
         visit::visit_typed_expr(self, expr);
     }
@@ -39,7 +39,7 @@ impl<'ast, F: FnMut(String, &'ast TypedExpr)> Visit<'ast> for Calls<F> {
 
 fn calls(fun: &TypedFunction) -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
-    Calls(|key, _| {
+    Calls(|key, _, _| {
         keys.insert(key);
     })
     .visit_typed_function(fun);
@@ -51,7 +51,7 @@ fn calls(fun: &TypedFunction) -> BTreeSet<String> {
 /// of the full call graph used by describe and intent validation.
 pub(crate) fn written_calls(fun: &TypedFunction) -> BTreeMap<String, String> {
     let mut names = BTreeMap::new();
-    Calls(|key, callee: &TypedExpr| {
+    let mut remember = |key, callee: &TypedExpr| {
         if callee.location().is_empty() {
             return;
         }
@@ -65,6 +65,17 @@ pub(crate) fn written_calls(fun: &TypedFunction) -> BTreeMap<String, String> {
             _ => return,
         };
         names.entry(key).or_insert(spelling);
+    };
+    Calls(|key, callee, args: &[TypedCallArg]| {
+        remember(key, callee);
+        // Effect checking admits named functions only in trusted callback
+        // positions. Show their signatures without counting them as direct
+        // calls for intent.via. Inline closures are visited normally.
+        for arg in args {
+            if let Some(callback) = function_name(&arg.value) {
+                remember(callback, &arg.value);
+            }
+        }
     })
     .visit_typed_function(fun);
     names

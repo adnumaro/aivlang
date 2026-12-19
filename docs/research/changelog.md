@@ -1,36 +1,20 @@
-# Change log and test evidence
+# Change history and evidence
 
-Each entry connects an explanation with the language sources and tests that passed at that revision. The first verifiable record starts with the existing implementation. [Earlier history](history.md) draws on previous examples and experiments.
+Read the [Aiv changelog](../../CHANGELOG.md) for the canonical record by version. The [current product guide](current.md) explains the supported language, examples, limits and roadmap. Update the changelog once at the repository root. This page explains the evidence that supports it.
 
-## Recorded changes
+## How to read the historical records
 
-Fingerprints cover the contents and paths of sources, tests, examples and build files. The list identifies what changed since the preceding record. A documentation change can update the HTML edition without changing the compiler version.
+- The [earlier history](history.md) explains the original prototype and why the compiler began checking architecture and effects. The [first status report](../status-0.1.0.md) breaks down the 30 original tests by unit, CLI and BEAM execution.
+- The [archived release ledger](releases.json) contains 18 records from 0.1.0 through 0.2.0-dev.11. One package version may cover multiple entries. Each entry contains an explanation, a path and content fingerprint, changed paths, documentation chapters and recorded test names. Its `revision` is a snapshot fingerprint. Use the short Git identifiers in the canonical changelog to locate repository commits.
+- Entry 8 brought compiler and support-crate tests into the workspace total. Directly comparing that count to an earlier Kit-only run would overstate the growth of Aiv-specific coverage. A successful replay confirms recorded observations, including failed submissions. A new model trial needs its own inputs and evidence.
+- Historical files describe their original tools and adapters. For a deleted file, inspect the corresponding checkout with `git show COMMIT:path/to/file`. The interactive guide embeds the current copy of surviving sources. Its downloadable HTML and SHA-256 digest belong to one rendering.
 
-## Updating this guide
+## Maintaining the guide
 
-Read the product definition in `docs/research/Aiv.html`. Edit its Markdown, templates and data. Changes made directly to the generated HTML disappear on regeneration. Git stores the inputs and `Aiv.sha256`. The full HTML stays available locally and as a separate download for each new preview. Run `just --list` at the Aivlang root to see all tasks. Running `just` alone builds the compiler.
+Edit [the current chapter](current.md), relevant technical notes, source and tests together. Preserve failed attempts and distinguish measured behavior from proposals. Check the [current recipes](../../justfile) with `just --list`. Archived recording and watcher recipes have been retired.
 
-| Command | Behavior |
-|---|---|
-| `just brief` | Builds a missing guide and reads its briefing. Use `just docs-check` for drift |
-| `just pilot` | Builds the compiler, checks policy comparisons and replays the [paired pilot](evaluation.md) with Gleam installed |
-| `just docs` | Rebuilds the guide from the actual inventory. Keeps a warning for pending differences |
-| `just docs-watch` | Watches local inputs while running and rebuilds the file on save. Stop with Ctrl+C |
-| `just demo` | Builds the compiler and runs the chapter example |
-| `just build` | Builds the compiler independently. Use `just docs` or `just docs-watch` for the guide |
-| `just test` | Updates the guide, tests the language and checks synchronization. Flags unrecorded differences |
-| `just docs-record` | Runs the checks and records an explained revision if they pass. Requires a summary and impact |
-| `just docs-check` | Verifies the tracked SHA-256 digest of a fresh rendering and compares any existing HTML without writing files. Checks internal links, status and the acceptance and protocol experiments |
+1. Run `just brief` for a short introduction and `just build` for the compiler.
+2. Run `just docs` to regenerate the interactive guide and its tracked digest. Direct edits to the generated HTML disappear on regeneration.
+3. Run `just docs-check` to compare a fresh rendering with the digest and any existing local HTML. Use `just test` with disposable PostgreSQL for the workspace checks and `just bench-check` for saved author responses.
 
-For a language change, update the affected chapter. Adjust `tracking.json` if the version, status, limitations or next step changed. Pass the summary and impact as two separate quoted arguments.
-
-```sh
-just docs-record "What changed and why" "Guarantee, limit and compatibility"
-just docs-check
-```
-
-The recipes use `cargo` and `uv` from your path by default. You can override `CARGO`, `UV` and `CARGO_TARGET_DIR` in the environment. Local tools in `.tools/bin` take priority for this checkout.
-
-Recording verifies that sources stay unchanged during the tests. Language changes require an editorial update. For documentation alone, run `just docs` and `just docs-check`. When correcting historical records, identify exactly what changed.
-
-**Automation limits.** An HTML file opened from disk cannot watch other files or write its own design rationale. Keep the watcher running or regenerate the guide when working outside the project commands. Reload any open tab. Local checks cannot prevent someone with full project access from changing references or skipping commands.
+A local digest can detect drift in a checkout. Someone who can replace both the sources and the digest can change the reference. Keep acceptance evidence and authority to publish under independent control.

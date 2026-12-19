@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {existsSync, lstatSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
 import {join, posix} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {Script} from 'node:vm';
 import {escape, renderCurrent, snippet} from './current.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
@@ -13,10 +14,88 @@ const output = join(root, docs, 'Aiv.html'), checksum = join(root, docs, 'Aiv.sh
 const sha = data => createHash('sha256').update(data).digest('hex');
 const json = data => JSON.stringify(data).replaceAll('<', '\\u003c');
 const mode = process.argv[2] ?? '--build';
-if (process.argv.length > 3 || !['--build', '--check', '--brief'].includes(mode)) {
-  throw Error('Usage: node docs/research/portal/pack.mjs [--check | --brief]');
+if (!(mode === '--read' ? [4,5].includes(process.argv.length)
+    : process.argv.length <= 3 && ['--build', '--check', '--brief', '--list'].includes(mode))) {
+  throw Error('Usage: pack.mjs [--check | --brief | --list | --read CHAPTER [HEADING]]');
 }
 
+// One chapter registry feeds navigation, offline extraction and agent prompts.
+const chapters = [
+  ['Start here', 'current', 'Aiv today'],
+  ['Start here', 'handoff', 'Agent handoff'],
+  ['Start here', 'status', 'Delivery status'],
+  ['Start here', 'roadmap', 'Roadmap'],
+  ['Start here', 'changelog', 'Changelog', 'CHANGELOG.md'],
+  ['Design', 'principles', 'Admission criteria'],
+  ['Design', 'diagrams', 'Architecture'],
+  ['Design', 'decisions', 'Design decisions', docs + '/choices.md'],
+  ['Design', 'use-cases', 'Use cases'],
+  ['Design', 'specification', 'Publication requirements'],
+  ['Design', 'advice', 'Product decisions'],
+  ['Build', 'setup', 'Get started', 'README.md'],
+  ['Build', 'language', 'Language reference', docs + '/reference.md'],
+  ['Build', 'operations', 'Typed operations'],
+  ['Build', 'impact', 'Review a change'],
+  ['Build', 'protocol', 'Single-use handles'],
+  ['Run', 'access', 'Identity and access'],
+  ['Run', 'storage', 'Storage and audit'],
+  ['Run', 'dispatch', 'Delivery and recovery'],
+  ['Run', 'observability', 'Observability'],
+  ['Evidence', 'evidence', 'Application trials'],
+  ['Evidence', 'authors', 'Cold author trials', 'bench/cold/README.md'],
+  ['Evidence', 'innovation', 'Research and controls'],
+  ['Evidence', 'measurements', 'Earlier baselines'],
+  ['Evidence', 'records', 'Verification history', docs + '/changelog.md'],
+].map(([group, id, label, file = docs + '/' + id + '.md']) => ({group, id, label, file}));
+const byFile = new Map(chapters.map(c => [c.file,c]));
+const byId = new Map(chapters.map(c => [c.id,c]));
+if (byFile.size !== chapters.length || byId.size !== chapters.length) throw Error('Repeated live chapter');
+const version = readFileSync(join(root, 'Cargo.toml'), 'utf8').match(/\[workspace\.package\]\s+version\s*=\s*"([\w.-]+)"/)?.[1];
+if (!version) throw Error('Missing workspace version in Cargo.toml');
+
+function chapterText(chapter) {
+  const name = join(root,chapter.file);
+  if (!lstatSync(name).isFile() || realpathSync(name) !== name) throw Error('Expected regular file for ' + chapter.id);
+  return readFileSync(name,'utf8');
+}
+const markdown = chapterText(byId.get('current'));
+const intro = markdown.split(/^\x60\x60\x60diagram\b/m, 1)[0].trimEnd();
+if (!intro.includes('**' + version + ' ·')) throw Error('Update the version in current.md');
+function selectSection(body, section) {
+  const search = '## ' + section.toLowerCase();
+  const candidates = body.split(/(?=^## )/m).filter(part => part.toLowerCase().startsWith(search));
+  // dev.1 is an exact release, even when dev.10 through dev.19 exist too.
+  const exact = candidates.filter(part => part.split('\n', 1)[0].toLowerCase() === search);
+  const matches = exact.length ? exact : candidates;
+  return matches.length === 1 ? matches[0].trimEnd() + '\n' : null;
+}
+if (mode === '--brief') {
+  console.log(intro + '\n\nUse just chapters to select one chapter or just docs to rebuild the offline book.');
+  process.exit(0);
+}
+if (mode === '--list') {
+  for (const {id,group,label} of chapters) console.log(id.padEnd(14) + group + ' · ' + label);
+  process.exit(0);
+}
+if (mode === '--read') {
+  const chapter = byId.get(process.argv[3]);
+  if (!chapter) {
+    console.error('Unknown chapter. Choose one from just chapters.');
+    process.exit(2);
+  }
+  const body = chapterText(chapter);
+  const section = process.argv[4];
+  if (!section) process.stdout.write(body);
+  else {
+    const result = selectSection(body, section);
+    if (!result) {
+      console.error('Use a unique heading prefix. Available headings\n' + [...body.matchAll(/^## (.+)$/gm)].map(m=>m[1]).join('\n'));
+      process.exit(2);
+    }
+    process.stdout.write(result);
+  }
+  process.exit(0);
+}
 const groups = [
   ['project', 'Project files', ''],
   ['src', 'Compiler and tools', 'src/'],
@@ -32,7 +111,7 @@ const groups = [
 ];
 
 function permitted(path) {
-  if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'README.md', 'justfile'].includes(path);
+  if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);
   if (!/^(src|tests|examples|runtime|bench|docs|core)\//.test(path)) return false;
   if (path === docs + '/Aiv.html' || path === docs + '/Aiv.sha256') return false;
   if (path.endsWith('.html') && !path.startsWith(portal + '/')) return false;
@@ -58,7 +137,8 @@ function inventory() {
     const bytes = readFileSync(absolute);
     if (bytes.includes(0) || !isUtf8(bytes)) continue;
     const text = bytes.toString();
-    const check = path === 'core/hexpm/src/tests.rs' ? text.replaceAll('access-token-abc', '') : text;
+    const check = path === 'core/hexpm/src/tests.rs' ? text.replaceAll('access-token-abc', '')
+      : path === 'tests/advice.rs' ? text.replaceAll("password=" + "'argon2id'", '') : text;
     if (/-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:AKIA[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{30,})\b/i.test(check)
         || /\b(?:password|secret|api[_-]?key|access[_-]?token)["']?\s*[:=]\s*["'][^\s"']{6,}["']/i.test(check)
         || /:\/\/(?!user:password@127\.0\.0\.1:port\/)[^:\s/@]+:[^$\s/@]+@[a-z0-9]/i.test(check)) {
@@ -76,42 +156,44 @@ function read(path) {
 }
 const asset = name => read(`${portal}/${name}`);
 const data = path => JSON.parse(read(path + '.json'));
-const version = read('Cargo.toml').match(/\[workspace\.package\]\s+version\s*=\s*"([\w.-]+)"/)?.[1];
-if (!version) throw Error('Missing workspace version in Cargo.toml');
-const markdown = read(docs + '/current.md');
-
 // Preserve existing permalinks, including short hashed anchors for long core fixture names.
 function sourceId(path) {
   if (path.startsWith('core/')) return 'core-' + sha(path).slice(0, 20);
   return 'source-' + path.replace(/[^\w]+/g, '-').replace(/^-/, '');
 }
 const paths = [...files.keys()].filter(path => path !== portal + '/history.html');
+const folders = new Set(paths.map(path => posix.dirname(path)));
 const sourceIds = new Set(paths.map(sourceId));
 if (sourceIds.size !== paths.length) throw Error('Duplicate source anchors');
 
-function link(href) {
+function link(href, origin) {
   if (/^https?:\/\//.test(href) || href.startsWith('#')) return href;
   const [file, fragment] = href.split('#');
-  const path = files.has(file) || file.startsWith('/') ? file.replace(/^\//, '') : posix.join(docs, file);
+  const path = file.startsWith('/') ? file.slice(1) : posix.join(posix.dirname(origin), file);
   if (path === docs + '/Aiv.html') return '#' + (fragment || 'current');
-  if (path === docs + '/current.md') return fragment ? '#current-' + fragment : '#current';
-  if (path.endsWith('/')) {
-    const [group] = groups.find(([, , prefix]) => prefix === path) ?? [];
+  const chapter = byFile.get(path);
+  if (chapter) return '#' + chapter.id + (fragment ? '-' + fragment : '');
+  if (path.endsWith('/') || folders.has(path)) {
+    const folder = path.endsWith('/') ? path : path + '/';
+    const [group] = groups.find(([, , prefix]) => prefix === folder) ?? [];
     if (group) return '#group-' + group;
-    const entry = ['README.md', 'aiv.toml', 'Cargo.toml', 'protocol.txt'].find(name => files.has(path + name));
-    if (entry) return '#' + sourceId(path + entry);
+    const entry = ['README.md', 'aiv.toml', 'Cargo.toml', 'protocol.txt'].find(name => files.has(folder + name));
+    if (entry) return '#' + sourceId(folder + entry);
   }
-  if (!files.has(path) || !sourceIds.has(sourceId(path))) throw Error(`Unresolved link in current.md: ${href}`);
+  if (!files.has(path) || !sourceIds.has(sourceId(path))) throw Error(`Unresolved link in ${origin}: ${href}`);
   return '#' + sourceId(path);
 }
 
-function currentChapter() {
-  const {contents, body} = renderCurrent(markdown, link);
-  return `<article id="current" data-label="Aiv today" tabindex="-1">
-<header class="trail"><span>Current edition <i>/</i> Aiv ${version}</span>${contents}</header>
-${body}
-<div class="original"><a href="#${sourceId(docs + '/current.md')}">Embedded Markdown source</a><button type="button" class="js print">Print chapter</button></div>
-<footer><a href="#archive"><small>Inspect</small>Source and evidence →</a><a href="#handoff"><small>Historical archive</small>Through dev.11 →</a></footer>
+function chapterPage({id, file, group, label}, index) {
+  const {contents, body} = renderCurrent(read(file), href => link(href, file), id);
+  const next = chapters[index+1] ?? {id:'archive',label:'Source and evidence'};
+  const previous = chapters[index-1] ?? {id:'archive',label:'Source and evidence'};
+  const briefing = id === 'handoff' ? '<details class="entry"><summary>Copy the current briefing</summary>' + snippet(intro, 'Agent briefing') + '</details>' : '';
+  return `<article id="${id}" data-live data-label="${label}" tabindex="-1">
+<header class="trail"><span>${group} <i>/</i> Aiv ${version}</span>${contents}</header>
+${body}${briefing}
+<div class="original"><a href="#${sourceId(file)}">Embedded Markdown source</a><button type="button" class="js print">Print chapter</button></div>
+<footer><a href="#${previous.id}"><small>Previous</small>← ${previous.label}</a><a href="#${next.id}"><small>Next</small>${next.label} →</a></footer>
 </article>`;
 }
 
@@ -119,8 +201,8 @@ function sourceChapter() {
   const sections = new Map(groups.map(([key]) => [key, []]));
   for (const path of paths) {
     const [key] = groups.find(([, , prefix]) => prefix && path.startsWith(prefix)) ?? groups[0];
-    const label = ['chapters', 'lab', 'gleam', 'bench'].includes(key) && path !== docs + '/current.md'
-      ? 'Current copy · Earlier results and commands are retired' : 'Source and evidence';
+    const label = byFile.get(path)?.label ?? (['chapters', 'lab', 'gleam'].includes(key)
+      ? 'Background material · Check its date' : 'Source and evidence');
     sections.get(key).push(`<details data-path="${escape(path)}" id="${sourceId(path)}" data-label="${label}"><summary>${escape(path)}</summary>${snippet(read(path), label)}</details>`);
   }
   const body = groups.filter(([key]) => sections.get(key).length).map(([key, title]) =>
@@ -138,7 +220,10 @@ ${body.join('\n')}
 function history() {
   const releases = new Map(data(docs + '/releases').entries.map(entry => [entry.id, entry]));
   const retired = `<div class="retired"><span><strong>Historical archive through dev.11</strong> · Results and commands are retired.</span><a href="#current">Aiv today →</a></div>`;
-  return asset('history.html').replaceAll('{{retired}}', retired)
+  return asset('history.html')
+    .replace(/(id="|href="#)([a-z_-]+)(")/g, (original, start, id, end) =>
+      byId.has(id) && id !== 'current' ? start + 'legacy-' + id + end : original)
+    .replaceAll('{{retired}}', retired)
     .replace(/\{\{(tests|changes)-(\d+)\}\}/g, (_, field, id) => {
       const entry = releases.get(Number(id));
       if (field === 'tests') return '<ol>' + entry.tests.map(test => `<li>${escape(test)}</li>`).join('') + '</ol>';
@@ -152,17 +237,25 @@ function history() {
 }
 
 function navigation(archive) {
-  let menu = `<section><h2>Current edition</h2><a href="#current">Aiv today<i>${version}</i></a><a href="#archive">Source and evidence</a>`;
-  let previousGroup;
-  for (const [, id, title, group] of archive.matchAll(/<article id="([^"]+)" data-label="([^"]+)" data-group="([^"]+)"/g)) {
+  let menu = '', previousGroup;
+  for (const {id, group, label} of chapters) {
     if (group !== previousGroup) {
-      menu += `</section><section><h2 class="archive-title">Archive · ${group.replace('Research archive', 'Research')}</h2>`;
+      menu += (previousGroup ? '</section>' : '') + `<section><h2>${group}</h2>`;
       previousGroup = group;
     }
-    const play = id === 'scenario' ? '<i class="play" aria-hidden="true">▷</i>' : '';
-    menu += `<a href="#${id}">${title}${play}</a>\n`;
+    menu += `<a href="#${id}">${label}${id === 'current' ? '<i>' + version + '</i>' : ''}</a>`;
   }
-  return menu + '</section>';
+  const old = [...archive.matchAll(/<article id="([^"]+)" data-label="([^"]+)" data-group="([^"]+)"/g)];
+  menu += `<a href="#archive">Source and evidence</a></section><details id="legacy"><summary>Through dev.11 · ${old.length} chapters</summary>`;
+  previousGroup = null;
+  for (const [, id, title, group] of old) {
+    if (group !== previousGroup) {
+      menu += `<h2 class="archive-title">${group}</h2>`;
+      previousGroup = group;
+    }
+    menu += `<a href="#${id}">${title}</a>\n`;
+  }
+  return menu + '</details>';
 }
 
 // These are the historical inputs consumed by the interactive exhibits.
@@ -176,11 +269,21 @@ const trials = [
 ];
 const lab = name => data(`${docs}/lab/${name}`);
 const archive = history();
+const releases = [...read('CHANGELOG.md').matchAll(/^## ([0-9][\w.-]*)$/gm)].map(m=>m[1]);
+if (releases[0] !== version || new Set(releases).size !== releases.length || !read(docs + '/roadmap.md').includes(version))
+  throw Error('Sync roadmap and changelog with Cargo.toml before publication.');
+for (const id of ['status', 'language', 'access', 'setup']) {
+  if (!read(byId.get(id).file).includes(version)) throw Error('Review the version in ' + id);
+}
+for (const release of [...releases, ...data(docs + '/releases').entries.map(entry => entry.version)]) {
+  if (!releases.includes(release) || !selectSection(read('CHANGELOG.md'), release)?.startsWith('## ' + release + '\n'))
+    throw Error('Expected one changelog chapter for ' + release);
+}
 const page = {
   version,
-  summary: json({document: 'Aiv product guide', source_version: version, start: '#current', files: paths.length, archived_through: '0.2.0-dev.11'}),
+  summary: json({document: 'Aiv product guide', source_version: version, start: '#current', briefing: intro, chapters, files: paths.length, archived_through: '0.2.0-dev.11'}),
   menu: navigation(archive),
-  body: [currentChapter(), archive, sourceChapter()].join('\n'),
+  body: [...chapters.map(chapterPage), archive, sourceChapter()].join('\n'),
   css: ['style', 'diagrams', 'review', 'guide', 'benchmarks'].map(name => asset(name + '.css')).join('\n'),
   src: ['app', 'diagrams', 'review', 'guide', 'benchmarks', 'delivery', 'trials'].map(name => asset(name + '.js')).join('\n'),
   benchdata: json(Object.fromEntries(trials.map(name => [name, data('bench/' + name)]))),
@@ -193,6 +296,16 @@ const html = asset('base.html').replace(/\{\{(\w+)\}\}/g, (_, key) => {
   if (!Object.hasOwn(page, key)) throw Error(`Unknown template field: ${key}`);
   return page[key];
 });
+// Parse without executing the bundled client. Check the same entry points
+// used by a reader opening an old bookmark or selecting a single chapter.
+new Script(page.src, {filename: 'Aiv.html'});
+const liveMenu = page.menu.split('<details id="legacy">')[0];
+for (const {id} of chapters) {
+  if (!liveMenu.includes('href="#' + id + '"') || !page.body.includes('<article id="' + id + '" data-live '))
+    throw Error('Chapter missing from live navigation: ' + id);
+}
+if (!selectSection(read(byId.get('roadmap').file), '0.2') || !archive.includes('id="legacy-roadmap"'))
+  throw Error('Missing current or historical roadmap');
 const ids = new Set();
 for (const [, id] of html.matchAll(/<[^<>]+?\sid="([^"]+)"/g)) {
   if (ids.has(id)) throw Error(`Duplicate HTML id: ${id}`);
@@ -208,14 +321,8 @@ if (mode === '--check') {
   if (!matches(checksum, digest) || (existsSync(output) && !matches(output, html))) {
     throw Error('Guide differs from the checkout. Run node docs/research/portal/pack.mjs and review the changes.');
   }
-} else if (mode === '--brief') {
-  if (!existsSync(output)) writeFileSync(output, html);
-  const intro = markdown.split(/^```diagram\b/m, 1)[0].trimEnd();
-  console.log(intro + '\n\nRead docs/research/current.md for the complete current guide.');
 } else {
   if (!matches(output, html)) writeFileSync(output, html);
   if (!matches(checksum, digest)) writeFileSync(checksum, digest);
 }
-if (mode !== '--brief') {
-  console.log(`Aiv ${version} · ${paths.length} files · ${mode === '--check' ? 'verified' : 'built'}\n${digest.trim()}`);
-}
+console.log(`Aiv ${version} · ${chapters.length} live chapters · ${releases.length} versions · ${paths.length} files · ${mode === '--check' ? 'verified' : 'built'}\n${digest.trim()}`);

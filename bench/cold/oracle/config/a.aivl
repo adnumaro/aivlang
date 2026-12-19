@@ -1,0 +1,1 @@
+main r = #{result:candidate.window(r@duration(0),r@start(0),r@stop(0),r@resume(0))}

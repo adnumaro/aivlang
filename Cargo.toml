@@ -34,9 +34,10 @@ debug = 0
 strip = true
 
 [workspace.package]
-version = "0.2.0-dev.14"
+version = "0.2.0-dev.15"
 
 [workspace]
+exclude = ["bench/cold/oracle"]
 default-members = ["."]
 members = [
     "core/compiler",

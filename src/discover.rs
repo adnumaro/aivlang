@@ -23,7 +23,7 @@ pub(crate) struct Query {
     /// Match a function or inspect a named constructor with ordered fields.
     #[arg(long)]
     name: Option<String>,
-    /// List all authorized first-order calls instead of matching the caller's parameters.
+    /// List all authorized direct calls instead of matching the caller's parameters.
     #[arg(long, conflicts_with_all = ["from", "to", "args", "name"])]
     all: bool,
 }
@@ -227,6 +227,20 @@ pub(crate) fn show(
             continue;
         }
         let (path, member) = key.split_once('.').expect("qualified function");
+        if path == crate::protocol::MODULE {
+            let vote = matches!(
+                member,
+                "begin" | "borrow" | "read" | "inspect" | "commit" | "cancel"
+            );
+            if !app.effects[operation].is_empty()
+                || vote
+                    && (app.mode != crate::project::Entry::Transaction
+                        || caller != app.entry
+                        || !operation.ends_with(".main"))
+            {
+                continue;
+            }
+        }
         let Some(spelling) = scope.spelling(&key, path, member) else {
             continue;
         };
@@ -239,7 +253,7 @@ pub(crate) fn show(
         let ast = scope.module(path).expect("checked dependency");
         let ty = &ast.type_info.values[member].type_;
         let mut emit = |ty: &type_::Type| {
-            if !filter.matches(ty) {
+            if !filter.matches_call(ty, &key) {
                 return;
             }
             let signature = Printer::new(&app.modules[caller].names).print_type(ty);

@@ -20,7 +20,27 @@ core-test:
     INSTA_UPDATE=no {{ CARGO }} test --workspace --locked --exclude aivlang
 
 aiv-check:
-    {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test teaching --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens
+    {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test teaching --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test impact --test protocol
+
+# Run the compiler and local-only Kit suites with cached crates and no database or sockets.
+offline:
+    #!/bin/sh
+    set -eu
+    export INSTA_UPDATE=no
+    {{ CARGO }} test --workspace --locked --offline --exclude aivlang
+    set -- --lib --bins
+    for file in tests/*.rs; do
+        name=$(basename "$file" .rs)
+        case "$name" in
+            infra_*|access_postgres|dispatch|entity_storage|native_host|privacy_postgres|history_import) continue ;;
+        esac
+        set -- "$@" --test "$name"
+    done
+    {{ CARGO }} test -p aivlang --locked --offline "$@"
+
+# Repeat both cold authoring tasks with their published answers.
+cold-check: build
+    sh bench/cold/replay.sh
 
 # Replay immutable answers. Requires stock Gleam, Go and OTP.
 bench-check:
@@ -53,11 +73,22 @@ postgres-migration-bench: driver
 demo: build
     ./bin/aivk run examples/intent
 
+# Print the current agent briefing without compiling or opening the book.
 brief:
     @node docs/research/portal/pack.mjs --brief
 
+# List the live reading paths and IDs.
+chapters:
+    @node docs/research/portal/pack.mjs --list
+
+# Read one chapter or a single section, such as chapter roadmap 0.2.
+chapter id section="":
+    @node docs/research/portal/pack.mjs --read {{quote(id)}} {{quote(section)}}
+
+# Generate the standalone product book and its digest.
 docs:
     node docs/research/portal/pack.mjs
 
+# Check the chapter registry, changelog, internal links and saved digest.
 docs-check:
     node docs/research/portal/pack.mjs --check

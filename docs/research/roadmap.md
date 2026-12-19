@@ -1,99 +1,87 @@
 # Aiv roadmap
 
-**Our first goal is to fulfill a real request without anyone writing code by hand.** We will start with chapter publication and a second task with different rules. Starting with 0.2, each release must demonstrate which error it prevents, how much it costs the AI and what the product engineer can observe.
+**Current development build · 0.2.0-dev.15 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
-## 0.1.0 · Working compiler
+**The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
-**Delivered.** A Rust compiler with Gleam types, explicit architecture, effect analysis, Aiv Kit and Erlang code generation. The [record for this release](changelog.md) contains 30 passing tests. The publishing demo runs in memory.
-
-**Limitations.** An AI that controls the manifest can grant itself broader permissions. A generic write cannot distinguish a chapter from a membership. A well-typed program can still misrepresent its outcome.
-
-### Before 0.2 · Test the case for a language
-
-**First pilot complete.** [Six agent attempts](evaluation.md) tied on three tasks. All six deliberate defects compiled and the external observer found every one. These observations justify further checks on storage. They provide no evidence that one syntax is better. The larger comparison will follow a working request contract in both implementations.
-
-## 0.2 · Authority, requirements and acceptance
-
-**In development.** Named stores arrived in 0.2.0-dev.1. The [0.2.0-dev.2 preview](status.md) adds an optional library that binds a publication to the original request, checks the current revision and recovers the first receipt on retry. It reuses the existing type system, contracts and call permissions.
-
-**Measured in 0.2.0-dev.3.** [Six languages](benchmarks.md) passed the application trial after at most one repair each. With a shared dictionary, six new Aiv and Gleam submissions all passed immediately. The contracts improved two specific rejections. That trace establishes a baseline for the later paired study.
-
-**Decision in 0.2.0-dev.4.** Use checked ordinary Gleam as the baseline. The [paired workflow and recovery trials](delivery.md) produced no advantage for separate syntax. Maintain the local core for compatibility and analysis. At this point we held further grammar changes pending a more specific comparison.
-
-**Experiment in 0.2.0-dev.5.** The editor now handles both profiles. [Thirteen author trials](teaching.md) and a separate change replay warrant an opt-in transfer grammar for further study. The independent [native compiler](native.md) exercises the same typed plan. It currently has no actor, storage or supervision runtime of its own. Keep the existing BEAM path. Require a second application and a test of integrated latency before expanding the native target.
-
-**Trial in 0.2.0-dev.6.** A [headless backend](service.md) runs with a pure Aiv decision layer and a trusted host. A mechanical port to checked Gleam produced the same rule-token count and passed the same host trials. Next, measure an independently specified change on both sides. Count adapter work and failed attempts. Include held-out cases.
-
-**Next.** Protect the issuer, manifest and acceptance cases outside the editable service. Check the original requirement against the actual write and the response. A service that omits the write, a wrong target chosen at issuance or a caller that prints success after rejection must fail the acceptance check. Verify editorial approval at execution time before expanding the example to notifications.
-
-| Status | Deliverable | Exit criterion |
+| Milestone | Evidence available | What still decides it |
 |---|---|---|
-| Model only | Original request, positive and adversarial examples, rules PUB-01 through PUB-03, version and external observations | A change that only prints “published” fails even if it compiles |
-| External check only | Protect the input to the [working comparison tool](lab/policy.py) outside the patch | Reject both a direct expansion of authority and removing a call restriction when it widens access. Allow equivalent policies |
-| Available in preview | Distinct key types, scoped permissions and delegated calls | A helper cannot write memberships with chapter authority. The interface can invoke the operation without acquiring access to the store |
-| Available on one node | Bind receipts to requests and commit against the current draft | A retry retrieves its original receipt, including after an edit. A different request cannot claim it. The [observer](../../tests/intent.rs) detects repeated writes |
-| Local experiment | Check one pure decision against a trusted SQLite host | Four process exits, four race shapes and six faulty responses tested per full implementation. Recheck under protected execution |
-| Pending | Record pending notifications with publication and recover after an interruption | The change and pending notification become visible together. Recovery avoids a second dispatch |
-| Next | Give a low-effort model a new feature with a compiler-selected edit boundary | Preserve prior behavior and reduce total work per accepted change, counting all failures |
+| 0.1 | Working compiler and in-memory example | Preserve the baseline on every change |
+| 0.2 | Scoped authority, typed votes and local receipts | Independently verify the requirement against the actual change |
+| 0.3 | One generated service and a limited rule change | Complete an unseen request and a revision autonomously |
+| 0.4 | Local protocol checks and executable controls | Justify the added cost and test freshness beyond one invocation |
+| 0.5 | Recoverable delivery to a local inbox | Bound recovery and queue growth under sustained failures |
+| 0.6 | Local HTTP, PostgreSQL, migration and restore experiments | Demonstrate a safe rollout and recovery across deployments |
 
-**Next product trial.** Freeze a second domain and the language version before running the authors. Use protected evaluation, the same low-effort model, one repair per stage, at least one unannounced change, and independent review. Meter actual input, output, tool traffic, elapsed time and billing.
+## 0.1 Working compiler
 
-**Decision at the end of this stage.** Promote syntax only when the complete change gets cheaper or the compiler excludes a required defect. Compare competing Aiv lessons on identical tasks. Historical source compatibility does not determine the design.
+The [first snapshot](releases.json) records 30 tests for version 0.1.0. The compiler checked module boundaries, types and effects and generated code for BEAM. Keep running a [valid program](../../examples/hello/src/main.aivl) and checking that the [forbidden operation](../../examples/rejected/src/main.aivl) fails before execution.
 
-**Trial in 0.2.0-dev.7.** [Typed infrastructure](infra.md) removes authored SQL and Python from a small read service and reduces both in the larger trial. The reusable implementation costs more than the first service saved. Before expanding its vocabulary, price real edits across unrelated services. Include a migration, a failed rollout, authorization changes, cold readers, live traffic and both language controls. Require independent cases and a rollback plan.
+The [original experiment](results.md) found two programs with the same permissions that reported different outcomes after a denial. This is why later acceptance checks compare stored state and receipts as well as replies.
 
-**Trial in 0.2.0-dev.8.** [Equation modules](equations.md) shipped. [Luna](luna.md) completed all three changes with a presence lesson after three initial repairs. Reduce the size of the replacement requested from the agent. Treat the results as exploratory until the task and compiler are frozen in advance.
+## 0.2 Authority and acceptance
 
-**Trial in 0.2.0-dev.11.** [Contract inference and layout](topics.md) preserved the measured interfaces. Shorter matches helped slightly. Half of the nominal submissions used an unavailable function. Next compare a single compiler-supplied list of approved callable signatures with a plain equation on a new task. Freeze the available API, evaluator and repair budget before authoring. Charge for the initial contract, lookups, retries and every failed attempt. Do not silently grant a dependency to rescue a score.
+**Decision.** Keep the application vote pure. A trusted host owns the proposed record, the live authorization check and the write. [Nominal resources](../../tests/resources.rs) distinguish stores. A [protected access contract](../../src/access.rs) binds the publication field and read roles to a typed record. SQL visibility requires its own approval. The separate [protected email entry](../../tests/privacy.rs) restricts how a stored address can be released. General information flow after arbitrary decryption remains open.
 
-**Trial in 0.2.0-dev.10.** [Typed inputs and inferred returns](equations.md) now have executable approval checks. [Reading without lessons](topics.md) identified two compiler defects and a separate sigil comparison found no reduction in total text. Retain the single declaration form. Next, hold the compiler fixed while testing nominal record changes on unseen requirements. Keep failure codes stable and compare the value of trace events with their effect and runtime costs.
+The original [publication requirements](specification.md) still govern the test.
 
-**Trial in 0.2.0-dev.9.** [Lesson selection](topics.md) and compact data syntax now have paired model trials. The costs depend strongly on the author and the instructions. Next, freeze an unseen requirement and compare scoped edits with whole programs at fixed effort. Measure provider usage and tool traffic before choosing a cheaper delivery strategy.
+| Requirement | Evidence in the current design | Remaining failure to rule out |
+|---|---|---|
+| PUB-01 · Current approvals | The [host](../../runtime/access.hrl) checks the revision, intersects distinct reviewers with active editors and excludes both the stored author and the current owner. The [HTTP tests](../../tests/access_postgres.rs) transfer ownership and revoke authority during a blocked write. | Close the interval between the final directory lookup and SQL commit. Require non-reassigned local identities from the issuer. |
+| PUB-02 · One publication | The host derives the published value from the stored draft. Only the same currently authorized subject can replay a receipt, including after a quorum change. [Independent observations](../../tests/intent.rs) distinguish replay from another write. | Race different request IDs against the same revision and observe both clients and durable state. Verify behavior during an overlapping policy rollout. |
+| PUB-03 · Recoverable work | The authenticated commit is itself the source of [pending work](dispatch.md). A later scan can recover it. | Prove delivery to the intended audience. An opaque local marker only establishes local materialization. |
 
-## 0.3 · Autonomous development in a test environment
+**Exit test.** Put the issuer, approved policy and acceptance cases outside the author's write access. Reject omitted writes, a substituted target, widened authority and false success after denial. Accept equivalent policy representations within the declared comparison. If a valid receipt and the observed history disagree, stop delivery and preserve the discrepancy for review.
 
-Test the full experience for the first time. A person provides free-form text and answers questions that affect behavior. The AI produces the interpretation, plan, contracts, program, tests, canonical formatting and delivery report. A separate tool evaluates the result against held-out cases and cost budgets.
+## 0.3 Autonomous changes
 
-- Retrieve context for the pending outcome even when another part of the project has errors. Identify unknowns and the source revision.
-- Save only the differences when revising requirements and dependencies. Recheck the patch against the current policy.
-- Return structured diagnostics identifying the obligation and the path that violates it. Limit retries, time and repair costs.
-- Link the requirement, artifact version, test and operational signal. The person reviewing the evidence must be able to do so without reading technical logs.
+**Decision.** Generate only what a reviewed requirement determines. The [review example](../../examples/review/product.toml) separates prose from explicit product choices. Before application code exists, `aivk advise` can report questionable account linking, password handling, email exposure or voting rules with a concrete case and a suggested action. These [checks](../../tests/advice.rs) examine declarations. They cannot certify an identity provider, password service or live deployment.
 
-**Exit criterion.** Run the publication flow, change the minimum approval count with a sentence and preserve the validity of past publications. Also handle the reopened screen. A business question is acceptable. A manual code edit disqualifies the run from counting as autonomous.
+[Derivation](../../src/derive.rs) supports one document profile and a narrow English or Spanish quorum change. It previews the changed decision, binds the approved revision and checks the resulting files for drift. The executable change from two to three approvals preserves the earlier receipt. A digest alone cannot establish that an independent reviewer approved the interpretation.
 
-## 0.4 · Type system and lifetimes
+Try the preview after `just build`. These commands require no database and write no service files. With two independent current approvals, a fresh publication changes from allowed to denied.
 
-Incorporate only mechanisms that have passed the trials. Explore effects in function types, higher-order functions, captures, consumable permissions, borrowed resources, cancellation and finite protocols. Continue to reject unverifiable calls conservatively in restricted areas.
+```sh
+bin/aivk advise examples/review --strict --json
+bin/aivk derive examples/review --change "Require 3 approvals."
+```
 
-**Exit criterion.** Reject a transaction used twice, a borrow that escapes through a closure and a response to an expired view. Accept the corresponding legitimate uses and measure false rejections and compilation costs. Reopen the earlier compatibility decision only if a measured guarantee requires it.
+For an existing operation, use `discover` to find authorized calls, `teach` for missing syntax and `ticket` for a scoped edit. The [impact experiment](impact.md) selected every function with an observed change among 32 candidate signatures in four finite comparisons. It also selected an unreachable case. Keep full verification even when the reading list shrinks. A changed policy requires broader review. Work on a partly broken tree and reliable explanations of missing context remain open.
 
-## 0.5 · Concurrency, supervision and recovery
+**Exit test.** Give an agent a new requirement followed by an unannounced change, including the quorum revision and a response to a reopened view. Require a plan, checked implementation, tests, formatted artifact and a report connecting each requirement to an observation. A business clarification is allowed. A manual code repair disqualifies the run. A confidently generated service that contradicts the prose must fail independent acceptance.
 
-Use BEAM for actors with typed messages, isolation and supervision. Define per-process authority, protocols, queue backpressure, cancellation, retry limits and external recovery. Record when ownership of an operation changes.
+## 0.4 Types and lifetimes
 
-**Exit criterion.** Interrupt a process before and after commit. Recover responsibility for pending work, prevent a second publication and explain the outcome without relying on a single volatile record. Reproduce interleavings with a test scheduler. Measure under real load as well.
+**Decision.** Keep [single-use votes and view requests](protocol.md) optional. The local checker rejects a second vote, a borrowed handle escaping through a closure and an old request applied to a reopened view. Correct cancellations and matched replies run on BEAM. A named callback now appears on the operation card without satisfying a requirement to call it directly.
 
-## 0.6 · Production adapters and performance
+The [controls](../../tests/protocol.rs) also expose two safe patterns the checker rejects, moving a handle and delegating a final vote. In one debug run the direct vote grew from 60 to 69 source tokens and the median check from 10.16 to 13.83 ms. A supplied current generation still needs a trustworthy owner.
 
-Specify typed serialization, persistence, networking, HTTP and a limited interface to Rust. Evaluate copying, blocking, ownership, cancellation and telemetry cost per operation. Test gradual rollouts, compatible migrations and version retirement.
+**Exit test.** Repeat valid and invalid transfers on unseen code. Apply a delayed reply already waiting when the view closed. Require the current owner to check freshness at application time. Expand the type system only when a measured reduction in escaped errors warrants the added rejections, compilation time and author effort.
 
-**Exit criterion.** Verify that a provider change preserves the guarantees or blocks delivery with an explanation of the incompatibility. Compare latency percentiles, memory usage and observability costs with a reference implementation. Native code needs checks at its own boundary.
+## 0.5 Concurrency and recovery
 
-## 1.0 · Stable contract and distribution
+**Decision.** Use monitored BEAM workers with bounded admission, expiring leases and a retry limit. The [dispatcher tests](../../tests/dispatch.rs) interrupt workers before and after the local inbox commit, force reassignment and reject late acknowledgements. Two dispatchers produced 128 distinct inbox rows for 128 eligible commits in one run. The ownership trail survives process loss.
 
-Publish a versioned specification of the language and its guarantees, format compatibility rules, testing tools, generated documentation, incident diagnostics, dependency management and reproducible distribution. The formatter, language server and extensions serve agents and anyone who needs to inspect the system. Product engineers must be able to complete the entire workflow without an editor.
+The [dispatcher](dispatch.md) runs in batches and scans the entire source history. Persistent history grows. A recipient outside the database needs its own duplicate handling. The current scheduler exercises selected interleavings. General typed actor messaging and supervision remain open.
 
-**Exit criterion.** Take a new request and a change to an existing application through interpretation, implementation, external review, authorized deployment, observation and recovery without human programming. The system must recognize an incompatible goal and explain which decision it requires. Set quality criteria before the trial.
+**Exit test.** Reproduce failures on both sides of publication and delivery. Explain every pending, completed and exhausted job from durable evidence. Under continuous load, measure backlog, age of the oldest job, retries, memory and recovery time. Any lost obligation, second publication or unauthorized completion blocks expansion. Replace the full scan if it cannot keep up while preserving recovery after a crash.
 
-## How we will decide whether the investment is worthwhile
+## 0.6 Adapters and deployment
 
-| Metric | Calculation and condition |
-|---|---|
-| Autonomy | Accepted deliveries without manual code edits divided by all requests in the held-out set. Report clarifications and justified blocks separately |
-| Fidelity | Cases that meet the agreed behavior, missed contradictions and later corrections to the interpretation |
-| Reliability | Violations that pass checks and valid solutions rejected, classified by severity. A critical violation rules out claiming that guarantee for the system |
-| AI cost | Total tokens and spending, including failures, divided by valid deliveries. If none succeed, report spending and zero successes |
-| Performance | Time to make a change, execution latency, memory, incremental compilation and overhead with observability enabled |
-| Operations | Incidents traceable to a rule, time to containment, gaps in evidence and recurring cases |
+**Decision.** Continue pre-1.0 work on the existing BEAM and PostgreSQL boundary. Local authenticated HTTP, [mandatory encryption settings](../../tests/storage_policy.rs), [key and cipher changes](../../tests/access_postgres.rs) and [transport measurements](../../bench/postgres/combined.json) cover parts of this milestone. A [logical restore](../../bench/postgres/restore.sh) recovered a receipt in a second database on the same cluster. The [native experiment](native.md) covers a pure integer transfer. It does not establish an application speedup.
 
-Use the same behavioral contract, model and repair budget across independent implementations. Charge for the scaffolding and tools each needs. Preserve the earlier paired data as historical evidence. Reassess the new syntax against Python and Go on unfamiliar tasks before claiming a delivery advantage.
+**Exit test.** Change a provider or storage format while old and new clients overlap. Preserve each guarantee or block rollout with a specific incompatibility. Rehearse independent restoration of keys, identities, source and inbox together. Exercise interrupted migration, rollback and cluster failover. Test non-local clients with authenticated transport and bounded revocation. Measure latency percentiles, memory, copying, blocking, cancellation and tracing against a matched reference. Keep native calls isolated until equivalent checks hold across their boundary.
+
+## Later 0.x work
+
+Version the language specification, format compatibility rules, dependency resolution, diagnostics and reproducible packages. A new request and an update to an existing application must each survive independent review, authorized deployment, observation and recovery. An incompatible request should surface the product decision it requires before any write. Stable distribution remains a future decision.
+
+## What would change the investment
+
+Two local trials used synthetic data for a small bilingual publication service and a larger graph editor. Both exercised versioned publication and authorization. The graph trial also highlighted the cost of translating nested variants into the narrower [storage types](../../tests/typed_records.rs). The trial applications are outside this repository. Treat these observations as design feedback until independently reproducible application tests cover the same workflows.
+
+The [earlier author data](../../bench/discovery/results.json) show why a smaller prompt is insufficient. On one sorter, a type query led to two correct Aiv edits in three attempts. A complete inventory led to three. Go with equivalent helpers also delivered three at lower visible token cost. These were small samples without complete provider billing.
+
+1. Freeze a small service and a larger application with interacting rules. Protect independent cases and capture the agent's prediction before revealing the change. Compare Aiv with an established language using equivalent helpers and the same host. Include a control that isolates what the compiler adds.
+2. Hold model, effort, authority, repair budget and workload constant within each comparison. Count failures, setup, lessons, tool traffic, billed usage and elapsed time per accepted delivery. Report zero deliveries explicitly. Record clarifications, unintended behavior, false rejections, operational incidents and time to recovery.
+3. Set acceptance and cost limits before authoring. A critical escaped violation rules out the corresponding guarantee. Keep a language feature when it removes a required failure or lowers total delivery cost at matched quality. If a library and the same host do as well for less, move the mechanism there. Use the [research controls](innovation.md) to challenge that decision on new cases.

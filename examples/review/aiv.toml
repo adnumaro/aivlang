@@ -1,0 +1,22 @@
+edition = 3
+entry = "review"
+
+[modules.review]
+exports = ["main"]
+imports = ["domain", "aiv/protocol"]
+
+[modules.domain]
+exports = []
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_EDITORIAL_KEY"
+
+[postgres]
+role = "aiv_review"
+
+[access]
+publish = "status"
+minimum = 2
+read = { status = "member Exp", title = "member", content = "editor" }

@@ -1,0 +1,125 @@
+#!/usr/bin/env escript
+%% No sockets or database. Keep the actual authorization, vote boundary,
+%% receipt, wire parser and frame codec in the tested command path.
+-mode(compile).
+-compile(nowarn_unused_function).
+-define(AIV_GATED,true).
+-include("../../runtime/ledger.hrl").
+-include("../../runtime/identity.hrl").
+-include("../../runtime/access.hrl").
+-include("../../runtime/seal.hrl").
+
+main([Path]) ->
+    process_flag(sensitive,true),
+    {ok,#file_info{uid=Uid}} = file:read_file_info(Path),
+    Source = {Path,Uid},
+    People = [<<"a">>,<<"b">>,<<"c">>,<<"d">>,<<"e">>],
+    Tokens = maps:from_list([{token(P),P} || P <- People]),
+    Keys = {key(<<"aes-256-gcm">>),key(<<"chacha20-poly1305">>)},
+    Drafts = [draft(P,Keys) || P <- People],
+    Rows = [group(Source,People,Tokens,Owner,Mask,Drafts,Keys)
+            || Owner <- People, Mask <- lists:seq(0,31)],
+    ok = file:write(standard_io,Rows).
+
+group({File,_}=Source,People,Tokens,Owner,Mask,Drafts,Keys) ->
+    Voters = [P || {P,I} <- lists:zip(People,lists:seq(0,4)), Mask band (1 bsl I) =/= 0],
+    Grant = #{<<"owner">>=>Owner,<<"members">>=>People,<<"editors">>=>lists:sublist(People,4),
+              <<"revision">>=>1,<<"approvals">>=>Voters ++ Voters},
+    Directory = #{<<"namespace">>=><<"example">>,<<"policy">>=><<"sample">>,
+                  <<"tokens">>=>Tokens,<<"records">>=>#{<<"doc">>=>Grant}},
+    ok = file:write_file(File,json:encode(Directory)),
+    Scopes = [gate_actor(Source,<<"example">>,token(P),<<"doc">>) || P <- People],
+    [begin
+        %% Try the same receipt from a second genuinely authorized editor.
+        Other = hd([S || {Id,editor,_}=S <- Scopes, Id =/= Actor]),
+        [publish_case(Scope,Other,Draft,Keys) || Draft <- Drafts]
+    end || {Actor,_,_}=Scope <- Scopes].
+
+draft(Writer,Keys) ->
+    Input = #{<<"id">>=><<"save">>,<<"key">>=><<"doc">>,<<"version">>=>0,
+              <<"value">>=>#{<<"status">>=><<"Draft">>,<<"title">>=><<"sample">>}},
+    {write,Input} = gate_parse(iolist_to_binary(json:encode(Input))),
+    Stored = Input#{<<"actor">>=>gate_ref(<<"example">>,<<"doc">>,Writer)},
+    Bytes = iolist_to_binary(json:encode(Stored)),
+    invalid = try gate_parse(Bytes) catch error:{badmatch,Stored} -> invalid end,
+    gate_persist(Stored,{postgres,unused,Keys}),
+    Stored = erase(inserted),
+    Saved = {postgres,#{receipt=>Stored},Keys},
+    replay = check(Stored,Saved),
+    conflict = check(Stored#{<<"actor">>:=gate_ref(<<"example">>,<<"doc">>,<<"other">>)},Saved),
+    Stored.
+
+publish_case(Scope,Other,Draft,Keys) ->
+    Live = {postgres,#{receipt=>none,draft=>Draft},Keys},
+    case attempt(Scope,Live) of
+        denied ->
+            undefined = erase(inserted),
+            <<"deny\n">>;
+        {Receipt,commit} ->
+            #{<<"actor">>:=Actor,<<"value">>:=Value} = Stored = erase(inserted),
+            {Actor,editor,Grant} = Scope,
+            #{<<"value">>:=Old} = Draft,
+            Value = Old#{<<"status">>:=<<"Published">>},
+            Expected = #{<<"commit">>=>true,<<"id">>=><<"publish">>,<<"key">>=><<"doc">>,<<"version">>=>2},
+            Expected = Receipt,
+            %% An otherwise valid publication cannot reuse a stale approval
+            %% or apply its grant to a different draft revision.
+            denied = attempt({Actor,editor,Grant#{<<"revision">>:=0}},Live),
+            denied = attempt(Scope,Live,2),
+            %% A lost response must be recoverable without the old approvals.
+            %% Only the recovered frame is available. Another write is a failure.
+            Restart = {postgres,#{receipt=>Stored},Keys},
+            Changed = Grant#{<<"approvals">>:=[]},
+            {Receipt,replay} = attempt({Actor,editor,Changed},Restart),
+            denied = attempt({Actor,member,Grant},Restart),
+            denied = attempt(Scope,Restart,2),
+            denied = attempt(Other,Restart),
+            undefined = erase(inserted),
+            <<"commit\n">>
+    end.
+
+attempt(Scope,Live) -> attempt(Scope,Live,1).
+attempt(Scope,Live,Revision) ->
+    try gate_publish(Scope,<<"example">>,<<"doc">>,<<"publish">>,Revision,Live)
+    catch
+        error:function_clause when element(2,Scope) =/= editor -> denied;
+        error:{badmatch,false} -> denied;
+        error:{badmatch,#{<<"revision">>:=0}} -> denied;
+        error:{badmatch,{1,#{<<"status">>:=<<"Draft">>}}} when Revision =:= 2 -> denied;
+        error:{case_clause,#{<<"actor">>:=_}} -> denied
+    end.
+
+%% Each insert is opened, resealed and opened again with a different key
+%% and algorithm. The process dictionary is only a single-write spy.
+pg_insert(_, {Old,New}, Command, Bytes) ->
+    {Command,Bytes} = open_frame(Old,0,seal_frame(Old,0,Command,Bytes)),
+    {Reopened,Bytes} = open_frame(New,0,seal_frame(New,0,Command,Bytes)),
+    Command = Reopened,
+    undefined = put(inserted,Reopened).
+
+pg_prior(#{receipt:=Receipt},_,_,_) -> Receipt.
+pg_current_command(#{draft:=Draft},_,_) -> Draft.
+pg_value(Key,#{<<"key">>:=Key,<<"version">>:=V,<<"value">>:=Value}) -> {V+1,Value}.
+
+%% Vote yes only on the ordinary four-field envelope.
+invoke(#{<<"intent">>:=Command,<<"state">>:=Previous}) ->
+    4 = map_size(Command),
+    false = maps:is_key(<<"actor">>,Command),
+    false = maps:is_key(<<"actor">>,Previous),
+    #{<<"commit">>=>true}.
+
+gate_policy() -> {<<"sample">>,<<"status">>,2,#{}}.
+token(P) -> binary:encode_hex(crypto:hash(sha256,P),lowercase).
+aiv_shape() -> <<"offline-access-v2">>.
+key(Cipher) ->
+    Env = "AIV_OFFLINE_DISPOSABLE",
+    true = os:putenv(Env,binary_to_list(binary:encode_hex(crypto:strong_rand_bytes(32)))),
+    try seal_keys(<<"example">>,{Cipher,<<"sample">>,Env,unused})
+    after true = os:unsetenv(Env) end.
+
+field(K,V,Acc) -> false = maps:is_key(K,Acc), Acc#{K=>V}.
+pg_open(_) -> error(unexpected).
+pg_authorize(_,_) -> error(unexpected).
+pg_row(_,_,_) -> error(unexpected).
+pg_read(_,_,_) -> error(unexpected).
+aiv_storage() -> error(unexpected).

@@ -1,0 +1,101 @@
+import domain
+import aiv/tx
+
+main key:String next:domain.Document prior:Result(domain.Document,Nil) =
+  validProposal(key,next) ->
+    case prior {
+      Error(Nil) ->
+        initial(next) -> tx.Commit
+        _ -> tx.Reject("transition")
+      Ok(previous) ->
+        allowed(previous,next) -> tx.Commit
+        _ -> tx.Reject("transition")
+      _ -> tx.Reject("transition")
+    }
+  _ -> tx.Reject("invalid")
+
+validProposal key:String next:domain.Document =
+  emptyString(key) -> False
+  _ -> validDocument(next)
+
+validDocument next:domain.Document =
+  case next {
+    domain.Document(owner,edition,_,title) ->
+      emptyString(owner) -> False
+      _ -> positiveAndTitled(edition,title)
+  }
+
+positiveAndTitled edition:Int title:String =
+  edition < 1 -> False
+  _ -> nonemptyString(title)
+
+emptyString value:String =
+  case value {
+    "" -> True
+    _ -> False
+  }
+
+nonemptyString value:String =
+  emptyString(value) -> False
+  _ -> True
+
+initial next:domain.Document =
+  case next {
+    domain.Document(_,1,domain.Draft,_) -> True
+    _ -> False
+  }
+
+allowed previous:domain.Document next:domain.Document =
+  case previous {
+    domain.Document(owner,edition,domain.Draft,title) ->
+      draftTransition(owner,edition,title,next)
+    domain.Document(owner,edition,domain.Released,title) ->
+      releasedTransition(owner,edition,title,next)
+    _ -> False
+  }
+
+draftTransition owner:String edition:Int title:String next:domain.Document =
+  case next {
+    domain.Document(nextOwner,nextEdition,domain.Draft,nextTitle) ->
+      draftEditAllowed(owner,nextOwner,edition,nextEdition,title,nextTitle)
+    domain.Document(nextOwner,nextEdition,domain.Released,nextTitle) ->
+      sameIdentity(owner,nextOwner,edition,nextEdition,title,nextTitle)
+    _ -> False
+  }
+
+releasedTransition owner:String edition:Int title:String next:domain.Document =
+  case next {
+    domain.Document(nextOwner,nextEdition,domain.Withdrawn,nextTitle) ->
+      sameIdentity(owner,nextOwner,edition,nextEdition,title,nextTitle)
+    _ -> False
+  }
+
+draftEditAllowed owner:String nextOwner:String edition:Int nextEdition:Int title:String nextTitle:String =
+  sameOwnerAndNextEdition(owner,nextOwner,edition,nextEdition) ->
+    titleChanged(title,nextTitle)
+  _ -> False
+
+sameOwnerAndNextEdition owner:String nextOwner:String edition:Int nextEdition:Int =
+  sameString(owner,nextOwner) ->
+    sameInt(nextEdition,edition + 1)
+  _ -> False
+
+sameIdentity owner:String nextOwner:String edition:Int nextEdition:Int title:String nextTitle:String =
+  sameOwnerAndEdition(owner,nextOwner,edition,nextEdition) ->
+    sameString(title,nextTitle)
+  _ -> False
+
+sameOwnerAndEdition owner:String nextOwner:String edition:Int nextEdition:Int =
+  sameString(owner,nextOwner) ->
+    sameInt(edition,nextEdition)
+  _ -> False
+
+titleChanged title:String nextTitle:String =
+  sameString(title,nextTitle) -> False
+  _ -> True
+
+sameString left:String right:String =
+  left == right
+
+sameInt left:Int right:Int =
+  left == right

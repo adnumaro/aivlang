@@ -1,0 +1,123 @@
+# Aiv changelog
+
+This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
+
+## 0.2.0-dev.15
+
+**Development preview.** The experiments below cover parts of the roadmap through 0.5. The package remains in the 0.2 development series.
+
+- Review a structured product specification with `aivk advise` before writing code. Each finding identifies a decision, a risk, an example and a recommended action. `--strict` also blocks on warnings. Compare the [reviewed example](examples/review/product.toml) and the [unsafe fixture](examples/review/unsafe.toml). The advisor checks declared choices. It cannot certify an identity provider or infer arbitrary product intent from prose.
+- Preview a document service with `aivk derive`, pin the approved revision and generate or verify its inputs. A supported English or Spanish change sentence can adjust the approval count. The [generator](src/derive.rs) reports the change and a distinguishing case. Keep the approved revision and behavioral acceptance checks outside the editable project.
+- Use `[access]` on a typed PostgreSQL transaction to restrict reads by field and writes by role. A publication request identifies the stored draft revision. The host checks current approvals and applies the change without asking the editor to resubmit private fields. Approved `Exp` columns share the encrypted write's transaction. The [access tests](tests/access_postgres.rs) cover the trusted local identity directory. Ordinary services still require trusted clients.
+- Write a single-record Boolean vote when the access contract supplies the remaining decisions. Inspect [affected callers](docs/research/impact.md) with `aivk impact`. The report prioritizes review while the full application still needs verification.
+- Opt into [single-use votes and view lifetimes](docs/research/protocol.md) with `aiv/protocol`. The compiler checks consumption, local borrows and replies bound to the correct view. A runtime check handles the supplied current generation.
+- Recover a [local notification inbox](docs/research/dispatch.md) with `aivk dispatch`. Monitored workers claim bounded batches, fence stale owners and retain delivery or cancellation records. The delivery guarantee ends at the local inbox. The [recovery tests](tests/dispatch.rs) exercise process exits, retries, contention and a change of encryption keys.
+- Bind the writer to each encrypted revision. After ownership changes, neither the draft writer nor the current owner may approve or publish it. A retry must come from the same authorized subject. Guarded histories created during early development without writer evidence cannot be upgraded by guessing the writer. Existing unguarded storage is unchanged.
+- List SQL plaintext fields in inspection and audit reports. Include named callbacks in operation cards. Invalidate [outstanding edits](tests/compose.rs) on product or generation-evidence drift without sending these files to the author.
+- Read the live book by topic with `just chapters` and `just chapter roadmap 0.2`. Replay [ten original submissions](bench/cold/README.md) with `just cold-check`. The [application results](docs/research/evidence.md) cover two representative workflows.
+
+## 0.2.0-dev.14
+
+19 December 2026 · `df97c83`
+
+- Added [entity projections](examples/entities/infra/entities.aivl) with visible primary and foreign keys, explicit `Exp` plaintext fields, bounded strings, integer widths and enums. `Id` defaults to UUIDv7. Unmarked fields are absent from this projection. The [storage measurements](bench/postgres/types.json) compare key and index sizes.
+- Added an [owner-only email entry](examples/privacy/src/main.aivl) with opaque principal, email and reply types. Only a deployment owner can provision a record. The protected reader uses a separate SELECT-only login and rechecks authorization before replying on a private pipe.
+- The [protected read trial](bench/postgres/dev14.json) checked 1,536 successful reads and 1,536 cross-owner denials. Denials stopped before the database read, leaving a timing difference.
+
+## 0.2.0-dev.13
+
+19 December 2026 · `e482716`
+
+- Required an explicit encryption contract and a separate PostgreSQL service role for transaction histories. The manifest names the key variable. The key stays outside the database. Existing plaintext PostgreSQL histories require a reviewed offline import.
+- Added `aivk deploy` for generated permissions and row security, `aivk audit --deep` for catalog and history checks, and `aivk migrate` for offline key and cipher changes. Retained [migration observations](bench/postgres/migration.json) and a [logical restore rehearsal](bench/postgres/restore.sh).
+- Compared [encrypted and earlier service builds](bench/postgres/combined.json) on the same local transaction workload. Those observations cover that service and machine.
+
+## 0.2.0-dev.12
+
+19 December 2026 · `5f25510`
+
+- Derived PostgreSQL services from a [typed transaction signature](examples/booking/src/reserve.aivl). The host checks the record shape, persists the exact proposal after acceptance and returns the original receipt on retry. This snapshot stored plaintext histories.
+- Added `aivk discover` to find authorized calls by input, field or result type. Added T004 for discarded results and shortened equation sigils to `~p`, `~t` and `~e`. [Typed error examples](examples/errors/src/main.aivl) show positional construction.
+- The [sorter trial](bench/discovery/results.json) found that a type query improved Aiv delivery over the unassisted condition. Both controls with prewritten helpers still used fewer visible tokens per successful edit. In the [missing-helper trial](bench/absence/results.json) some authors invented a function even after seeing a negative lookup.
+
+## 0.2.0-dev.11
+
+19 December 2026 · `8e8b70b`
+
+- Bound ordered nominal input types to the approved contract, accepted aligned `case` arms and exposed one-line operation signatures.
+- In [twelve edits without lessons](docs/research/topics.md), all six traversals passed. Three parameter-task submissions used an unavailable helper. Swapping only the headers in replay preserved their outcomes.
+
+## 0.2.0-dev.10
+
+19 December 2026 · `9f87680` and `63940ca`
+
+- Checked nominal inputs and implicit returns. Added Boolean spellings, case subjects in objects and equation sigils for printing, tracing and errors. The trace requires authority and omits the payload.
+- Limited operation cards and tickets to the [direct parameter fields](tests/scoped.rs) used by the equation. Excluded shadowed names and repeated fields. The initial sigil comparison found no token saving.
+
+## 0.2.0-dev.9
+
+19 December 2026 · `ab58ea3`
+
+- Added compact JSON field access, object construction and interpolated strings. The [Kit lessons](tests/teaching.rs) could combine ordered, filtered examples and show one checked operation.
+- Measured author submissions across model and effort settings. The results depended on the instructions as well as the author.
+
+## 0.2.0-dev.8
+
+19 December 2026 · `dba5813`
+
+- Made [edition 3 equations](docs/research/equations.md) the default for new projects. Added inferred signatures, checked decision rows, typed intent and single-program execution.
+- Distinguished missing JSON keys from explicit null. The [author trial](docs/research/luna.md) counted repairs across an initial task and a requirement change.
+
+## 0.2.0-dev.7
+
+19 December 2026 · `9107f08`
+
+- Generated local storage, mapping, refresh, document and HTTP adapters from [typed infrastructure declarations](docs/research/infra.md). Bound operation tickets to those inputs.
+- Closed an indirect draft read through reverse-link existence checks. Required absence responses to match the declared HTTP shape. The historical local database adapter has since been retired.
+
+## 0.2.0-dev.6
+
+19 December 2026 · `491ef02`
+
+- Added pure service entries and a [transaction host](docs/research/service.md) that could commit the submitted record or reject it. A vote could not substitute another value.
+- Linked only required BEAM dependencies and removed the unused site generator. Local trials covered cancellation, contention and recovery.
+
+## 0.2.0-dev.5
+
+19 December 2026 · `fba2c49`
+
+- Introduced `aivk teach` and composition of scoped edits sharing one checked revision.
+- Added an [independent compiler for closed transitions](docs/research/native.md), checked native code generation and behavioral witnesses. A fixed transfer constrained the destination. Product acceptance still required an external check.
+
+## 0.2.0-dev.4
+
+19 December 2026 · `27ed556`
+
+- Added checks for ordinary Gleam sources, scoped Aiv edits, a shared typed retry library and optional grouping syntax.
+- Both [checked workflow profiles](docs/research/delivery.md) rejected seven of eight seeded controls. Preserving reachable effects alone could not prove that the required write happened.
+
+## 0.2.0-dev.3
+
+19 December 2026 · `c1db93a` and `22b22de`
+
+- Brought the editable Gleam-derived compiler into the workspace as `aiv-core`. The test command began counting inherited compiler and support-crate tests alongside Kit tests.
+- Serialized conditional writes on one BEAM node and added typed dictionaries, type context and checked grouping suggestions. The [six-language application trial](docs/research/benchmarks.md) left the value of separate syntax unresolved.
+
+## 0.2.0-dev.2
+
+19 December 2026 · `8b7e982`
+
+- Bound conditional writes to an [opaque request](examples/intent/aiv.toml). The runtime checked the current revision and recovered a successful receipt on retry without repeating the write. The issuer and final confirmation remained trusted.
+
+## 0.2.0-dev.1
+
+19 December 2026 · `343cab1`
+
+- Scoped read and write authority by [named store](tests/resources.rs). A publisher could update chapters without membership access. Callers received an opaque receipt, but it could still refer to a different request.
+
+## 0.1.0
+
+19 December 2026 · `b566616`, `871a37f` and `78318b3`
+
+- Recorded the first verified Aiv compiler with module policies, transitive effect checks, source diagnostics and BEAM execution. The [first snapshot](docs/status-0.1.0.md) had 30 passing tests.
+- Published the English guide and switched project tasks to `just`. The [paired Gleam pilot](docs/research/evaluation.md) compared three tasks. Submitted files used 259 Aiv tokens and 261 Gleam tokens. An external observer found six faulty writes that passed static checks.

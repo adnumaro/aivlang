@@ -27,6 +27,17 @@ pub(crate) fn schema(
             "Expected main(String, T, Result(T, Nil)) with the same nominal T.",
         ));
     }
+    record(next, modules)
+}
+
+pub(crate) fn predicate(
+    f: &TypedFunction,
+    modules: &BTreeMap<String, TypedModule>,
+) -> Result<String, Diagnostic> {
+    record(Ty::of(&f.arguments[0].type_, &mut BTreeMap::new()), modules)
+}
+
+fn record(next: Ty, modules: &BTreeMap<String, TypedModule>) -> Result<String, Diagnostic> {
     let body = shape(&next, modules, &mut 256, 0)?;
     if !body.starts_with("{record,") {
         return Err(invalid("T must be a non-empty public record."));

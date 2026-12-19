@@ -1,6 +1,6 @@
 # Aiv design principles and feature admission
 
-All three principles still guide the design. The [store and request reviews](decisions.md) apply these principles to the current preview. The quotations below are English translations of the original principles. Each proposal should identify the principle it applies, where it stops working and which test could change the decision.
+All three principles still guide the design. The [roadmap](roadmap.md) applies them to the current preview. The quotations below are English translations of the original principles. Each proposal should identify the principle it applies, where it stops working and which test could change the decision.
 
 ## 1. Bound what the AI needs to understand
 
@@ -32,7 +32,7 @@ The [architecture experiment](../architecture-by-goal.md) expanded a list of ope
 
 **Working rule.** Product engineering sets the behavior and acceptable authority. The AI chooses the implementation. Aiv checks what it can prove and requires an identified owner for conditions that depend on the outside world.
 
-Today Aiv [rejects a query that writes through a helper](status.md). The generic `Write` permission still allows a service to switch its target from a chapter to a membership. In the [conditional example](../../examples/intent/), the service can only commit the supplied request. Even with this boundary, an editor could lose permission between reading and committing. The component that owns the change must check authorization at commit time.
+Aiv [rejects a query that writes through a helper](../../examples/rejected/src/main.aivl). [Resource-specific effects](../../tests/resources.rs) distinguish the target store. In the [conditional example](../../examples/intent/), the service can only commit the supplied request. In the [document service](access.md), the host rechecks authorization inside the transaction. An external directory can still change before commit.
 
 **Test.** Try a permitted solution, an attempt to expand authority and a revocation mid-operation. Verify responses and actual changes externally. In the [local acceptance model](scenario.md), checking responses alone caught 8 of 13 deliberate faults. Including writes, notifications, receipts, intermediate state and recipients caught all 13. This finding applies only to that in-memory model.
 
@@ -68,4 +68,4 @@ A violation of a required guarantee blocks adoption of that solution. When infor
 
 **Mandatory directories for every program.** Defer a universal requirement. Moving files to `domain/` and `ops/` increased the original example from 472 to 483 tokens. The English rerun went from 461 to 472. Another variant with three roles and an opaque type still allowed writes to a membership. Try an Aiv Kit template first. Require roles in a profile only if they reduce errors or lookups under the same permissions without exposing protected constructors. That comparison remains open.
 
-Each review must record the chosen destination, evidence, version, limits and test that would justify reconsideration in the [decision record](decisions.md). The [roadmap](roadmap.md) distinguishes available capabilities from proposed work.
+Record the decision, version, evidence, limits and test that would justify reconsideration in the [changelog](../../CHANGELOG.md) and the affected chapter. The [roadmap](roadmap.md) distinguishes available capabilities from proposed work.

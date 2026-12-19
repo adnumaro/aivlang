@@ -1,3 +1,27 @@
+%% A public projection is in the same INSERT as its authenticated source.
+%% Recompute it from the opened frame on every read, audit and rotation.
+-ifdef(AIV_PROJECTED).
+-define(AIV_COLUMNS, "request_id, entity_key, revision, frame, visible").
+-define(AIV_LATEST, "latest.request_id, latest.entity_key, latest.revision, latest.frame, latest.visible").
+-define(AIV_VALUES, "VALUES ($1,$2,$3,$4,$5)").
+
+pg_projection(#{<<"value">> := Value}) ->
+    Pairs = [{K, maps:get(K, Value)} || K <- ?AIV_PROJECTED],
+    iolist_to_binary(json:encode_key_value_list(Pairs, fun json:encode_value/2)).
+pg_parameters(Seal, Command, Bytes) ->
+    seal_frame(Seal, 0, Command, Bytes) ++ [pg_projection(Command)].
+pg_auth_frame(Seal, [I,K,V,F,Visible]) ->
+    {Command, _} = Pair = open_frame(Seal, 0, [I,K,V,F]),
+    Visible = pg_projection(Command),
+    Pair.
+-else.
+-define(AIV_COLUMNS, "request_id, entity_key, revision, frame").
+-define(AIV_LATEST, "latest.request_id, latest.entity_key, latest.revision, latest.frame").
+-define(AIV_VALUES, "VALUES ($1,$2,$3,$4)").
+pg_parameters(Seal, Command, Bytes) -> seal_frame(Seal, 0, Command, Bytes).
+pg_auth_frame(Seal, Frame) -> open_frame(Seal, 0, Frame).
+-endif.
+
 %% A checked transaction uses one approved PostgreSQL namespace per pool.
 %% The service only reads its contract and reads/appends encrypted frames.
 pg_namespace(Name) ->
@@ -139,7 +163,7 @@ pg_prior(Conn, {Schema, Seal}, Id, Key) ->
         "SELECT pg_catalog.pg_advisory_xact_lock(1095325202, key_lock) FROM request_lock"
     >>, [IdLock, KeyLock]),
     case pg_load(Conn, Seal, <<"aiv_by_id">>, <<
-        "SELECT request_id, entity_key, revision, frame FROM ", Schema/binary,
+        "SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
         ".ledger WHERE request_id=$1"
     >>, [Request]) of
         none -> none;
@@ -147,7 +171,7 @@ pg_prior(Conn, {Schema, Seal}, Id, Key) ->
     end.
 
 pg_latest(Schema) ->
-    <<"SELECT request_id, entity_key, revision, frame FROM ", Schema/binary,
+    <<"SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
       ".ledger WHERE entity_key=$1 ORDER BY revision DESC LIMIT 1">>.
 
 %% Standalone reads use one SELECT and one snapshot for both the contract
@@ -157,22 +181,25 @@ pg_read(Pool, {Schema, Seal}, Key) ->
     Entity = seal_index(Seal, <<"entity">>, Key),
     #{rows := [Row]} = pg_cached(Pool, <<"aiv_read">>, <<
         "SELECT ", (pg_contract_fields())/binary, ", "
-        "latest.request_id, latest.entity_key, latest.revision, latest.frame "
+        ?AIV_LATEST " "
         "FROM ", Schema/binary, ".contract LEFT JOIN LATERAL (",
         (pg_latest(Schema))/binary, ") AS latest ON true WHERE singleton"
     >>, [Entity]),
     {_, _, _, Role} = aiv_storage(),
     {Role, Frame} = pg_check_binding(Seal, <<"read committed">>, Row),
     case Frame of
-        [nil, nil, nil, nil] -> {0, #{}};
+        [nil, nil, nil, nil | _] -> {0, #{}};
         _ ->
-            {Command, _} = open_frame(Seal, 0, Frame),
+            {Command, _} = pg_auth_frame(Seal, Frame),
             pg_value(Key, Command)
     end.
 
-pg_row(Conn, {Schema, Seal}, Key) ->
+pg_current_command(Conn, {Schema, Seal}, Key) ->
     Entity = seal_index(Seal, <<"entity">>, Key),
-    pg_value(Key, pg_load(Conn, Seal, <<"aiv_by_key">>, pg_latest(Schema), [Entity])).
+    pg_load(Conn, Seal, <<"aiv_by_key">>, pg_latest(Schema), [Entity]).
+
+pg_row(Conn, Storage, Key) ->
+    pg_value(Key, pg_current_command(Conn, Storage, Key)).
 
 pg_value(_, none) -> {0, #{}};
 pg_value(Key, #{<<"key">> := Key, <<"version">> := V, <<"value">> := Value}) -> {V + 1, Value}.
@@ -181,15 +208,15 @@ pg_load(Conn, Seal, Name, Sql, Params) ->
     case pg_cached(Conn, Name, Sql, Params) of
         #{rows := []} -> none;
         #{rows := [Row]} ->
-            {Command, _} = open_frame(Seal, 0, Row),
+            {Command, _} = pg_auth_frame(Seal, Row),
             Command
     end.
 
 pg_insert(Conn, {Schema, Seal}, Command, Bytes) ->
     #{num_rows := 1} = pg_cached(Conn, <<"aiv_insert">>, <<
-        "INSERT INTO ", Schema/binary, ".ledger(request_id, entity_key, revision, frame) "
-        "VALUES ($1,$2,$3,$4)"
-    >>, seal_frame(Seal, 0, Command, Bytes)),
+        "INSERT INTO ", Schema/binary, ".ledger(" ?AIV_COLUMNS ") "
+        ?AIV_VALUES
+    >>, pg_parameters(Seal, Command, Bytes)),
     ok.
 
 %% Administrative path. DDL for a new namespace, history conversion, index
@@ -236,7 +263,7 @@ pg_rotate(Conn, Ns, Schema, Old, New) ->
 pg_cursor(Conn, Schema) ->
     pg_query(Conn, <<
         "DECLARE aiv_history NO SCROLL CURSOR FOR "
-        "SELECT request_id, entity_key, revision, frame FROM ", Schema/binary,
+        "SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
         ".ledger ORDER BY entity_key, revision"
     >>, []).
 
@@ -301,7 +328,7 @@ pg_convert(Conn, Schema, Old, New) ->
     pg_walk(Conn, Old, fun(Id, Command, Bytes) ->
         Params = seal_frame(New, 0, Command, Bytes),
         #{rows := [Saved]} = pg_replace(Conn, Schema, Old, Id, Params),
-        {Command, Bytes} = open_frame(New, 0, Saved),
+        {Command, Bytes} = pg_auth_frame(New, Saved),
         ok
     end).
 
@@ -329,7 +356,7 @@ pg_original(legacy, [Id, Key, Revision, Bytes, Checksum]) ->
     #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V} = Command,
     Revision = V + 1,
     {Command, Bytes};
-pg_original(Old, Row) -> open_frame(Old, 0, Row).
+pg_original(Old, Row) -> pg_auth_frame(Old, Row).
 
 pg_replace(Conn, Schema, legacy, _, Params) ->
     pg_cached(Conn, <<"aiv_copy">>, <<
@@ -339,5 +366,5 @@ pg_replace(Conn, Schema, legacy, _, Params) ->
 pg_replace(Conn, Schema, _, Id, Params) ->
     pg_cached(Conn, <<"aiv_rekey">>, <<
         "UPDATE ", Schema/binary, ".ledger SET request_id=$1, entity_key=$2, revision=$3, "
-        "frame=$4 WHERE request_id=$5 RETURNING request_id, entity_key, revision, frame"
+        "frame=$4 WHERE request_id=$5 RETURNING " ?AIV_COLUMNS
     >>, Params ++ [Id]).

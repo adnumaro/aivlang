@@ -4,6 +4,15 @@
 -include_lib("kernel/include/file.hrl").
 -define(MAX_FRAME, 1048576).
 -define(LOCAL, {127,0,0,1}).
+-ifdef(AIV_GATED).
+-define(INIT_GUARD(State), gate_start(State)).
+-define(TRANSACT(Input,State), gate_transact(Input,State)).
+-define(HTTP_BODY(Headers,Bytes), {http, maps:get(<<"authorization">>, Headers, <<>>), Bytes}).
+-else.
+-define(INIT_GUARD(State), State).
+-define(TRANSACT(Input,State), transact(Input,State)).
+-define(HTTP_BODY(Headers,Bytes), Bytes).
+-endif.
 -record(ledger, {dir, seal, ids = #{}, rows = #{}}).
 
 ledger(Backend, [Location]) -> host(Backend, Location, pipe);
@@ -38,9 +47,10 @@ run_host(Mode, State) ->
     {_, _, Env, _} = aiv_storage(),
     true = os:unsetenv(Env),
     true = os:unsetenv("AIV_DATABASE_URL"),
+    Ready = ?INIT_GUARD(State),
     case Mode of
-        pipe -> pipe(State);
-        Port -> listen(Port, State)
+        pipe -> pipe(Ready);
+        Port -> listen(Port, Ready)
     end.
 
 %% A persistent exclusive loopback binding is a process lease for one host.
@@ -128,12 +138,14 @@ parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
         case Input of
             #{<<"key">> := K} when map_size(Input) =:= 1 ->
                 identifier(K), {read, K};
-            #{<<"id">> := Id, <<"key">> := K, <<"version">> := V, <<"value">> := Value}
-                    when map_size(Input) =:= 4, is_map(Value), is_integer(V), V >= 0, V < 9223372036854775807 ->
-                identifier(Id), identifier(K), {write, Input}
+            _ -> validate_write(Input)
         end
     catch _:_ -> invalid end;
 parse(_) -> invalid.
+
+validate_write(#{<<"id">> := Id, <<"key">> := K, <<"version">> := V, <<"value">> := Value} = Input)
+        when map_size(Input) =:= 4, is_map(Value), is_integer(V), V >= 0, V < 9223372036854775807 ->
+    identifier(Id), identifier(K), {write, Input}.
 
 row(Key, #ledger{rows = Rows}) -> maps:get(Key, Rows, {0, #{}});
 row(Key, {postgres, Conn, Storage}) -> pg_row(Conn, Storage, Key).
@@ -180,7 +192,7 @@ persist(Bytes, Command, {postgres, Conn, Storage} = State) ->
 
 request(Bytes, State) ->
     Start = erlang:monotonic_time(microsecond),
-    {Code, Reply, Next, Outcome} = transact(Bytes, State),
+    {Code, Reply, Next, Outcome} = ?TRANSACT(Bytes, State),
     %% Report only after the driver returns. No key, id, fields or rejection text.
     case os:getenv("AIV_TRACE") of
         "1" ->
@@ -316,7 +328,7 @@ body(Socket, Host, Deadline) ->
     Size = integer_to_binary(N),
     true = N > 0 andalso N =< ?MAX_FRAME,
     ok = inet:setopts(Socket, [{packet, raw}]),
-    recv(Socket, N, Deadline).
+    ?HTTP_BODY(Headers,recv(Socket, N, Deadline)).
 
 headers(Socket, Deadline, Acc) when map_size(Acc) =< 32 ->
     case recv(Socket, 0, Deadline) of
@@ -331,6 +343,7 @@ respond(Socket, Code, Reply) ->
     Status = case Code of
         200 -> <<"200 OK">>;
         400 -> <<"400 Bad Request">>;
+        403 -> <<"403 Forbidden">>;
         503 -> <<"503 Service Unavailable">>
     end,
     Json = encode_reply(Reply),

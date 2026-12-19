@@ -1,0 +1,20 @@
+requirement = "Let staff log in through an identity provider and send a notification after one approval."
+
+[identity]
+provider = "oidc"
+login = "provider"
+account_key = "email"
+link = "email"
+email = "plain"
+purpose = "contact"
+verified = false
+require_email = true
+password = "none"
+
+[publication]
+minimum = 1
+distinct = true
+current = false
+author_vote = true
+delivery = "external"
+exactly_once = true

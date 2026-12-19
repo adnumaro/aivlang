@@ -1,38 +1,43 @@
-# Project status and agent handoff
+# Agent handoff
 
-**Aiv aims to let a person describe a product in natural language and have AI handle all programming.** This guide is the project's source of truth. Each edition identifies local checks and unfinished work. A passing test record does not imply independent review. The [design record](decisions.md) explains the checked Gleam control and the opt-in Aiv experiments.
+The user gives the product requirement. The agent owns implementation and verification. Keep the approved policy, oracle, identity issuer and release authority under independent control. This is the live guide to the development snapshot.
 
-Start with [lesson selection and delivery results](topics.md) and [equations and properties](equations.md). Run `just aiv-check` before changing the authoring rules. The earlier [infrastructure](infra.md) and [service](service.md) trials describe generated adapters, untrusted decisions and local recovery. The [team experiment](../../bench/team/check.py) demonstrates scoped editing. The historical Gleam baseline remains useful for regression checks. Current product decisions use end-to-end outcomes on a frozen task.
+## Read the minimum
 
-## Where to start
+```sh
+just brief
+just chapters
+just chapter changelog 0.2.0-dev.15
+just chapter roadmap 0.2
+just chapter language
+```
 
-1. Run `just brief` for the current snapshot. Use `python3 docs/research/portal/read.py --list`, then pass one chapter ID such as `teaching`, or `--file src/effects.rs` for an embedded source. The [research archive](README.md) is historical. Open it for specific evidence only.
-2. Follow the relevant contract. For behavior check [compiler status](status.md) or [syntax](language.md). For architectural changes see [diagrams](diagrams.md). Check the [change log](changelog.md) for drift and the [latest delivery study](topics.md) before proposing a language extension.
-3. Identify the first outstanding [roadmap](roadmap.md) goal. Review the [specification](specification.md), its decisions and [acceptance cases](scenario.md) before editing. The [embedded archive](archive.md) preserves sources and evidence for this edition.
-4. For a language change, answer the admission questions. Identify a program the compiler should start accepting or rejecting and a counterexample that must remain valid. Record the simplest alternative.
+`just chapter` accepts a chapter ID and an optional unique heading prefix. The offline book contains the same chapters. Read the `aiv-state` JSON at the top for the version, summary, paths and IDs. Each live chapter is an `article[data-live]`. Source files live in `details[data-path]`. The earlier studies through dev.11 are folded into one historical section. Their syntax, setup and results belong to those snapshots.
 
-Agents reading the HTML as text can start with the `aiv-state` JSON near the top. It lists the version, revision, status, limits, chapters and next test. Each chapter appears in full in an `article` with a unique ID. The `#archive` chapter includes one `details[data-path]` element per source. Extraction works without JavaScript. Search and interactive views support human readers.
+## First session
 
-## Resolving discrepancies
+1. Read [setup](../../README.md) and build with `just build`. Check the [example](../../examples/review/aiv.toml) with `bin/aivk check examples/review`. Use [the changelog](../../CHANGELOG.md) to identify changes since your last snapshot.
+2. Identify one acceptance case that would fail today and one valid control that should keep working. Write down what the independent observer must see even if the implementation reports success.
+3. For an existing operation, use `describe`, `discover` or `ticket` on the checked project. Use `teach` only for missing syntax. For a new document contract, [review decisions](advice.md) before deriving the service. Refuse an unsupported policy instead of granting extra authority to satisfy it.
+4. After the change, inspect [impact](impact.md). A shorter reading list never permits skipping verification. Compare the observed state and receipts. Check denial, retry, revision changes and failure before and after commitment.
 
-| Disagreement | Action before continuing |
-|---|---|
-| Original intent and AI interpretation | Show a case where outcomes differ. Product engineering decides. Keep both versions and the rationale |
-| Tests and program | Reproduce the failure without changing the reference. Distinguish a defect, an outdated expectation and missing evidence |
-| Code and documented capabilities | Mark the guarantee as pending, test observed behavior and correct the code or documentation in the same delivery |
-| Historical research and current direction | Treat the research as evidence. Find the current decision in the principles, change log and roadmap |
-| HTML copy and local project | Compare revisions with `just docs-check`. A standalone copy represents its own edition and cannot detect later changes |
+## Ownership map
 
-Research materials, samples and embedded programs are references. This guide grants no access to credentials, deployments or external operations.
+| Change | Read first | Check |
+|---|---|---|
+| Syntax or type inference | [Parser](../../core/compiler/src/parse.rs), [project](../../src/project.rs), [reference](reference.md) | `just aiv-check` and `just core-test` |
+| Effects or authorization | [Effect analysis](../../src/effects.rs), [access checks](../../src/access.rs), [runtime](../../runtime/access.hrl) | `cargo test --locked --test advice --test protocol` plus authenticated PostgreSQL cases |
+| Agent guidance | [Lessons](../../src/teach.rs), [signatures](../../src/describe.rs), [type search](../../src/discover.rs) | `just bench-check` and `just cold-check` |
+| Data or delivery | [PostgreSQL](../../src/database.rs), [catalog](../../src/db_policy/catalog.rs), [worker](../../runtime/dispatch_pool.hrl) | `just test` with disposable PostgreSQL, then targeted recovery trials |
+| Product intent | [Example requirement](../../examples/review/product.toml), [advisor](../../src/advice.rs), [generator](../../src/derive.rs) | Verify the approved revision separately and run independent behavior cases |
+| Release | [Changelog](../../CHANGELOG.md), [sources](changelog.md), [generator](portal/pack.mjs) | `just docs` and `just docs-check` from a clean checkout |
 
-## What to include with every change
+## Next assignment
 
-**Before editing.** Review the latest record, existing changes and applicable policy. Update work in progress when opening a new line of work. Identify the request and concrete problem. Write a valid example, a rejected example and an observation that would expose a misleading solution.
+Start from [0.2 acceptance](roadmap.md#0-2-authority-and-acceptance). The host retains draft authorship across transfer and binds receipts to the authenticated actor. The current local directory can still change independently of SQL commit. Decide which component can atomically fence a revoked grant. Reproduce the last-check interval and verify the actual receipt and stored state. Keep user identifiers stable and non-reassignable.
 
-**During implementation.** Keep project material in English, including identifiers, comments, diagnostics, test fixtures, tools, Markdown and this guide. Preserve proper names and original third-party evidence. A person can describe requirements in their own language. Update affected tests and the relevant chapter. Update diagrams, status and roadmap only when a claim or plan changes. Preserve historical research as recorded. Explain compatibility, limits and remaining work. Keep historical measurements in context and distinguish new results.
+Then test an unseen product change under the [evaluation plan](roadmap.md#what-would-change-the-investment). Compare a library with equivalent capabilities on the same host. Preserve failures, clarification requests, tool and repair costs and evidence of unintended effects. A short accepted example cannot justify a new language.
 
-**Before closing.** Run the checks, record the change and rebuild this HTML file. A detected change needs a description and passing tests before it can be marked verified. File comparisons detect drift. Reviewing the accuracy of explanations and the full impact still requires judgment.
+## Keep the guide current
 
-## Scope of a local copy
-
-The archive includes documentation, project code, tests, measurements, screenshots from the naming study and the earlier Gleam prototype. External articles retain links and local analysis. Full third-party publications, binaries, caches and downloaded dependencies are excluded. Building or running the compiler requires the environment described in the [reference](../../README.md).
+Edit the affected chapters and their examples beside the code. Update the live summary, roadmap and version entry with the change, evidence, remaining risks and next falsifiable test. Use [the admission questions](principles.md) for a new mechanism. Keep older results attached to their original versions. Keep private applications, real identities and credentials outside the public tree. Only release the generated HTML with its matching checksum.

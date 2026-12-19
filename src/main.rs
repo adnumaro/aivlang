@@ -1,21 +1,28 @@
+mod access;
+mod advice;
 mod backend;
 mod case_layout;
 mod compose;
 mod context;
 mod database;
 mod db_policy;
+mod derive;
 mod describe;
 mod discover;
+mod dispatch;
 mod effects;
 mod equations;
+mod evidence;
 mod field_syntax;
 mod gleam;
+mod impact;
 mod infra;
 mod inputs;
 mod object_syntax;
 mod once;
 mod operation;
 mod project;
+mod protocol;
 mod resources;
 mod runtime;
 mod sigils;
@@ -131,6 +138,28 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Review business decisions before writing code. Use --strict to fail on warnings.
+    Advise(advice::Args),
+    /// Preview, derive or verify a pinned document service from a product specification.
+    Derive(derive::Args),
+    /// List calls affected by a change without skipping whole-project verification.
+    Impact {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[arg(long)]
+        baseline: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Verify affine resources and generation-bound replies in a project.
+    Protocol {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover pending deliveries from a typed encrypted history.
+    Dispatch(dispatch::Args),
     /// Check or run a closed edition 3 console program from stdin.
     Single {
         #[arg(long)]
@@ -368,6 +397,15 @@ fn execute(
 ) -> Result<(), Diagnostic> {
     use Action::*;
     let root = match cmd {
+        Advise(opts) => return advice::run(opts),
+        Derive(opts) => return derive::run(opts),
+        Impact {
+            path,
+            baseline,
+            json,
+        } => return impact::run(path, baseline, *json),
+        Protocol { path, json } => return protocol::run(path, *json, sources),
+        Dispatch(opts) => &opts.db.path,
         CheckGleam { path } | Generate { path, .. } => {
             let inputs = infra::inputs(path)?;
             let stock = !matches!(cmd, Generate { gleam: false, .. });
@@ -485,13 +523,18 @@ fn execute(
     let app = project::check(root, sources)?;
     let bundle = infra::compile(&infra::inputs(root)?, &app)?;
     let n = app.policies.len();
-    if matches!(cmd, Deploy { .. } | Audit { .. } | Migrate { .. }) && !bundle.files.is_empty() {
+    if matches!(
+        cmd,
+        Deploy { .. } | Audit { .. } | Migrate { .. } | Dispatch(_)
+    ) && !bundle.files.is_empty()
+    {
         return Err(Diagnostic::project(
             "P401",
             "Database lifecycle commands require an isolated transaction project.",
         ));
     }
     match cmd {
+        Dispatch(opts) => dispatch::run(&app, opts)?,
         Deploy { db, dry_run } => db.deploy(&app, *dry_run)?,
         Audit { db, deep, json } => db.audit(&app, *deep, *json)?,
         Migrate { db, from, .. } => db.migrate(&app, from.as_deref())?,
@@ -507,7 +550,11 @@ fn execute(
             signature,
             ..
         } => describe::show(&app, operation, *json, *signature)?,
-        Single { .. }
+        Impact { .. }
+        | Derive(_)
+        | Advise(_)
+        | Protocol { .. }
+        | Single { .. }
         | New { .. }
         | Teach { .. }
         | Suggest { .. }
@@ -540,11 +587,14 @@ fn execute(
             if app.mode == project::Entry::Private {
                 info["privacy"] = json!({"principal":"authenticated","release":"owner","value":"Email","output":"Reply","effects":[]});
             }
-            if let Some(schema) = &app.vote_shape {
-                info["transaction"] = json!({"namespace_shape": runtime::shape_id(schema), "entry":"typed", "writes":"exact_value", "storage":"postgres"});
+            if let Some(gate) = &app.gate {
+                info["access"] = gate.report();
             }
-            if let Some(storage) = &app.storage {
-                info["storage"] = storage.report();
+            if app.vote_shape.is_some() {
+                info["transaction"] = json!({"namespace_shape": runtime::storage_shape(&app), "entry":"typed", "writes":"exact_value", "storage":"postgres"});
+            }
+            if let Some(storage) = database::storage_report(&app) {
+                info["storage"] = storage;
             }
             if !bundle.files.is_empty() {
                 info["infrastructure"] = bundle.report();
@@ -594,6 +644,7 @@ fn execute(
                 namespace,
                 *port,
                 &database::contract(&app)?.0.key_env,
+                app.gate.is_some(),
             )?;
         }
         Serve { port, workers, .. } => bundle.serve(root, &app, *port, *workers)?,
@@ -620,7 +671,11 @@ fn main() -> ExitCode {
             &sources,
             matches!(
                 args.cmd,
-                Action::Audit { json: true, .. }
+                Action::Impact { json: true, .. }
+                    | Action::Derive(_)
+                    | Action::Advise(advice::Args { json: true, .. })
+                    | Action::Protocol { json: true, .. }
+                    | Action::Audit { json: true, .. }
                     | Action::Single { json: true, .. }
                     | Action::Describe { json: true, .. }
                     | Action::Discover { json: true, .. }

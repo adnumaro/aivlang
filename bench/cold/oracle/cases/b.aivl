@@ -1,0 +1,56 @@
+main r =
+  let n = r@n(0)
+  let phase = stage(n % 3)
+  let revision = n / 3 % 6 - 1
+  let owner = person(n / 18 % 4)
+  let title = subject(n / 72 % 4)
+  let previous = n / 288 % 13
+  let empty = n / 3744 == 1
+  frame(empty,owner,revision,phase,title,previous)
+
+stage n = case n
+  0 -> "Draft"
+  1 -> "Released"
+  _ -> "Withdrawn"
+
+person n = case n
+  0 -> ""
+  1 -> "a"
+  2 -> "b"
+  _ -> " "
+
+subject n = case n
+  0 -> ""
+  1 -> "First"
+  2 -> "Título"
+  _ -> " "
+
+base n = case n
+  0 -> #("a",1,"First")
+  1 -> #("a",3,"First")
+  2 -> #("b",2,"Título")
+  _ -> #(" ",3," ")
+
+frame empty owner revision phase title previous =
+  case base((previous - 1) / 3)
+    #(who,count,name) -> details(empty,owner,revision,phase,title,previous,who,count,name)
+
+details empty owner revision phase title previous who count name =
+  let past = stage((previous - 1) % 3)
+  let before = #{owner:who,edition:count,stage:past,title:name}
+  let next = #{owner:owner,edition:revision,stage:phase,title:title}
+  let operation = decide(empty,owner,revision,phase,title,previous,who,count,name,past)
+  #{empty:empty,existing:previous != 0,prior:before,next:next,result:operation}
+
+decide empty owner revision phase title previous who count name past =
+  empty || owner == "" || title == "" || revision < 1 -> "invalid"
+  previous == 0 -> choice(revision == 1 && phase == "Draft")
+  owner != who -> "transition"
+  phase == "Draft" -> choice(past == "Draft" && title != name && revision == count + 1)
+  revision != count || title != name -> "transition"
+  phase == "Released" -> choice(past == "Draft")
+  _ -> choice(past == "Released")
+
+choice valid =
+  valid -> "commit"
+  _ -> "transition"

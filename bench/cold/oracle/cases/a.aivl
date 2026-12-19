@@ -1,0 +1,32 @@
+main r =
+  let n = r@n(0)
+  let d = tick(n % 13)
+  let a = tick(n / 13 % 13)
+  let b = tick(n / 169 % 13)
+  let cursor = tick(n / 2197 % 13)
+  #{input: #{duration:d,start:a,stop:b,resume:cursor}, result:select_position(d,a,b,cursor)}
+
+tick n = case n
+  0 -> -2
+  1 -> -1
+  2 -> 0
+  3 -> 1
+  4 -> 2
+  5 -> 3
+  6 -> 4
+  7 -> 7
+  8 -> 9
+  9 -> 10
+  10 -> 11
+  11 -> 2147483648
+  _ -> 2147483649
+
+select_position duration start stop resume =
+  let position = later(start,resume)
+  !(0 <= start && start < stop && stop <= duration) -> -2
+  position < stop -> position
+  _ -> -1
+
+later x y =
+  x > y -> x
+  _ -> y

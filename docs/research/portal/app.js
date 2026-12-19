@@ -155,6 +155,7 @@ function route(){
     if(target.matches('details'))target.open=true;
   }
   chapters.forEach(el=>{el.hidden=el!==chapter});
+  get('legacy').open = chapter.hasAttribute('data-archived');
   nav.forEach(a=>a.hash==='#'+chapter.id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   document.title=chapter.dataset.label+' · Aiv';
   closePopups();
@@ -197,7 +198,7 @@ chapters.forEach(article=>{
     }else if(node.matches('h1,h2')){
       const title=node.textContent.replace(/§$/,'').trim();
       const label=(article.hasAttribute('data-archived')?'Retired · ':'')+article.dataset.label;
-      section={id:node.id||article.id,title,label,full:'',first:node.tagName==='H1'};
+      section={live:article.hasAttribute('data-live'),id:node.id||article.id,title,label,full:'',first:node.tagName==='H1'};
       index.push(section);
     }else if(section&&!node.matches('footer,.original,.routes')){
       section.full+=' '+node.textContent.replace(/\s+/g,' ').trim();
@@ -210,11 +211,11 @@ const q=get('q'), modal=get('lookup');
 function search(){
   const term=normal(q.value.trim()), words=term.split(/\s+/);
   const results=index.map(s=>{
-    if(!term)return {...s,score:s.first?1:0};
+    if(!term)return {...s,score:s.first&&s.live?1:0};
     const title=normal(s.title), text=s.text, group=normal(s.label);
     if(!words.every(w=>title.includes(w)||text.includes(w)||(s.first&&group.includes(w))))return {...s,score:0};
     const pos=text.indexOf(words[0]);
-    const score=(s.first&&group.includes(term)?12:0)+(title.includes(term)?8:0)+(text.includes(term)?4:0)+1;
+    const score=(s.live?25:0)+(s.first&&group.includes(term)?12:0)+(title.includes(term)?8:0)+(text.includes(term)?4:0)+1;
     return {...s,score,pos};
   }).filter(s=>s.score).sort((a,b)=>b.score-a.score);
   get('hits').replaceChildren();

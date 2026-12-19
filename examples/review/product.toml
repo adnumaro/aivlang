@@ -1,0 +1,30 @@
+requirement = "Only publish an unchanged draft with two distinct, current reviews from people other than its author. Record one local inbox item per publication. Members may read titles and states. Editors may read content. SQL may expose only the status. Titles and content must be nonempty."
+
+[identity]
+provider = "oidc"
+login = "provider"
+account_key = "issuer_subject"
+link = "never"
+email = "encrypted"
+purpose = "contact"
+verified = true
+password = "none"
+generic_errors = true
+rate_limit = true
+
+[document]
+title = "member"
+content = "editor"
+status = "member"
+status_exp = true
+local_inbox = true
+nonempty_title = true
+nonempty_content = true
+
+[publication]
+minimum = 2
+distinct = true
+current = true
+author_vote = false
+delivery = "inbox"
+exactly_once = true

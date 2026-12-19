@@ -10,6 +10,7 @@ pub const TX: &str = include_str!("../runtime/tx.gleam");
 pub const JSON: &str = include_str!("../runtime/json.gleam");
 
 pub const BUILTINS: &[(&str, &str)] = &[
+    (crate::protocol::MODULE, crate::protocol::LIBRARY),
     ("aiv/privacy", include_str!("../runtime/privacy.gleam")),
     ("aiv/tx", TX),
     ("aiv/json", JSON),
@@ -73,6 +74,15 @@ pub(crate) fn storage_shape(app: &Checked) -> String {
     if app.mode == Entry::Private {
         // Never allow an unrestricted transaction reader to open this history.
         shape_id("aiv/privacy.Email owner-only v1")
+    } else if let Some(gate) = &app.gate {
+        // A new quorum does not invalidate historical receipts. A changed
+        // disclosure layout needs an explicit data migration. V1 contains
+        // no revision author. Never infer one from a mutable directory.
+        shape_id(&format!(
+            "aiv/access v2 {:?} {}",
+            gate.exposed,
+            app.vote_shape.as_ref().unwrap()
+        ))
     } else {
         app.vote_shape
             .as_deref()
@@ -81,9 +91,21 @@ pub(crate) fn storage_shape(app: &Checked) -> String {
     }
 }
 
-fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
+pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
     let (seal, role) = crate::database::contract(app)?;
-    let policy = crate::database::policy_template(role, app.mode == Entry::Private)?;
+    let mut policy =
+        crate::database::policy_template(role, app.mode == Entry::Private, app.projected())?;
+    if let Some(gate) = &app.gate
+        && !gate.exposed.is_empty()
+    {
+        let keys = gate
+            .exposed
+            .iter()
+            .map(|k| format!("<<\"{k}\">>"))
+            .collect::<Vec<_>>()
+            .join(",");
+        policy.push_str(&format!("\n-define(AIV_PROJECTED, [{keys}]).\n"));
+    }
     Ok(format!(
         "{policy}\naiv_storage() -> {{<<\"{}\">>,<<\"{}\">>,\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}",
         seal.cipher,
@@ -98,7 +120,12 @@ fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
 pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
     let entry = app.modules[&app.entry].erlang_name();
     let wrapper = if app.mode == Entry::Private {
-        let service = include_str!("../runtime/privacy.erl").replace("$entry", &entry);
+        let service = concat!(
+            include_str!("../runtime/privacy.erl"),
+            "\n",
+            include_str!("../runtime/identity.hrl")
+        )
+        .replace("$entry", &entry);
         format!(
             "{service}\naiv_shape() -> <<\"{}\">>.\n{}\n{}",
             storage_shape(app),
@@ -108,9 +135,14 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
     } else if app.mode != Entry::Console {
         let typed;
         let (mode, call) = if let Some(schema) = &app.vote_shape {
-            let id = shape_id(schema);
+            let id = storage_shape(app);
+            let vote = if app.gate.as_ref().is_some_and(|g| g.unary) {
+                r#"aiv_vote(_,Next,_) -> case '$entry':main(Next) of true -> commit; false -> {reject,<<"invalid">>} end."#
+            } else {
+                "aiv_vote(Key,Next,Prior) -> '$entry':main(Key,Next,Prior)."
+            };
             typed = format!(
-                "{}\naiv_schema() -> {schema}.\naiv_shape() -> <<\"{id}\">>.\n",
+                "{}\n{vote}\naiv_schema() -> {schema}.\naiv_shape() -> <<\"{id}\">>.\n",
                 include_str!("../runtime/typed.hrl")
             );
             ("[\"--transaction\"]", typed.as_str())
@@ -132,16 +164,40 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
         if app.mode == Entry::Transaction {
             // Only a checked pure transaction may opt into hosting its own ledger.
             let storage = storage_host(app)?;
+            let guarded = if app.gate.is_some() {
+                "-define(AIV_GATED,true)."
+            } else {
+                ""
+            };
+            let access = app
+                .gate
+                .as_ref()
+                .map(|g| {
+                    format!(
+                        "{}\n{}\n{}",
+                        g.host(),
+                        include_str!("../runtime/identity.hrl"),
+                        include_str!("../runtime/access.hrl")
+                    )
+                })
+                .unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
+            let modes = if app.gate.is_some() {
+                // A guarded program has neither a raw decision channel nor a file host.
+                head.split_once("main(").expect("worker entry").0.to_owned()
+            } else {
+                format!(
+                    "{head}main([\"--ledger\" | Args]) -> ledger(files, Args);\n\
+                         main([\"--import-v1\",Name]) -> seal_import(Name);\n"
+                )
+            };
             format!(
-                "{head}main([\"--ledger\" | Args]) -> ledger(files, Args);\n\
-                 main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
+                "{modes}main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
-                 main([\"--import-v1\",Name]) -> seal_import(Name);\n\
-                 {fallback}{tail}\n{}\n{storage}",
+                 {fallback}{tail}\n{guarded}\n{}\n{access}\n{storage}",
                 include_str!("../runtime/ledger.hrl")
             )
         } else {
@@ -206,15 +262,16 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
 
 pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<(), Diagnostic> {
     let protected = app.mode == Entry::Private;
-    if namespace.is_some() != protected || (provision && !protected) {
+    let guarded = app.gate.is_some();
+    if namespace.is_some() != (protected || guarded) || (provision && !protected) {
         return Err(Diagnostic::project(
             "P410",
-            "Use --postgres NAME only with an encrypted protected email entry. No plaintext fallback is available.",
+            "Use --postgres NAME only with a protected email or access-controlled entry. No plaintext fallback is available.",
         ));
     }
     let tmp = tempfile::tempdir()?;
     let program = compile(app, tmp.path())?;
-    let inputs = if protected {
+    let inputs = if protected || guarded {
         let key = crate::database::contract(app)?.0.key_env.as_str();
         if provision {
             vec![key, "AIV_ADMIN_DATABASE_URL"]
@@ -231,16 +288,16 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
             if provision {
                 "--provision"
             } else {
-                "--protected"
+                if guarded { "--postgres" } else { "--protected" }
             },
             ns,
         ]);
     }
-    if app.mode == Entry::Transaction {
+    if app.mode == Entry::Transaction && !guarded {
         command.arg("--transaction");
     }
     let status = command.status()?;
-    if protected && !status.success() {
+    if (protected || guarded) && !status.success() {
         let message = if provision {
             "Provisioning did not confirm a commit. Check the owner connection, key, revision and input. Retry the same envelope."
         } else {
@@ -270,6 +327,7 @@ pub(crate) fn serve(
     namespace: &str,
     port: u16,
     key_env: &str,
+    guarded: bool,
 ) -> Result<(), Diagnostic> {
     if std::env::var_os("AIV_DATABASE_URL").is_none() {
         return Err(Diagnostic::project(
@@ -277,7 +335,11 @@ pub(crate) fn serve(
             "Set AIV_DATABASE_URL for a loopback PostgreSQL database.",
         ));
     }
-    let mut cmd = aivlang::beam_command("escript", &["AIV_TRACE", "AIV_DATABASE_URL", key_env]);
+    let mut inputs = vec!["AIV_TRACE", "AIV_DATABASE_URL", key_env];
+    if guarded {
+        inputs.push("AIV_IDENTITY_FILE");
+    }
+    let mut cmd = aivlang::beam_command("escript", &inputs);
     cmd.arg(program)
         .args(["--postgres", namespace, "--port", &port.to_string()]);
     #[cfg(unix)]

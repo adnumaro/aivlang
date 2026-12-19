@@ -390,3 +390,44 @@ fn comment_only_replies_cannot_become_implicit_abort_bodies() {
         "C004",
     );
 }
+
+#[test]
+fn product_and_decision_drift_invalidate_tickets_without_expanding_author_context() {
+    let dir = project();
+    let root = dir.path();
+    let original = ticket(root, "app.main");
+    let submit = |prior: &Value| {
+        compose(
+            root,
+            &["app.main"],
+            json!([propose(&prior["base"], "app.main", "42")]),
+        )
+    };
+    let spec = include_str!("../examples/review/product.toml");
+    let product = root.join("product.toml");
+    let evidence = root.join("decision.json");
+    fs::write(&product, spec).unwrap();
+    let one = ticket(root, "app.main");
+    assert_eq!(one["markdown"], original["markdown"]);
+    rejected(submit(&original), "C006");
+    fs::write(&product, spec.replace("Only publish", "Never publish")).unwrap();
+    rejected(submit(&one), "C006");
+    let two = ticket(root, "app.main");
+    fs::write(&evidence, r#"{"revision":"prior-private-evidence"}"#).unwrap();
+    rejected(submit(&two), "C006");
+    let three = ticket(root, "app.main");
+    assert_eq!(three["markdown"], original["markdown"]);
+    assert!(!three.to_string().contains("prior-private-evidence"));
+    success(&submit(&three));
+    fs::write(&evidence, r#"{"revision":"later"}"#).unwrap();
+    rejected(submit(&three), "C006");
+    let four = ticket(root, "app.main");
+    fs::remove_file(&evidence).unwrap();
+    rejected(submit(&four), "C006");
+    fs::write(&evidence, "null").unwrap();
+    rejected(submit(&two), "D005");
+    fs::remove_file(&evidence).unwrap();
+    fs::write(&product, "incomplete").unwrap();
+    rejected(submit(&two), "S001");
+    unchanged(root);
+}

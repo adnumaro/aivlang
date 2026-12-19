@@ -40,12 +40,18 @@ seal_frame(#{algorithm := Cipher, data := Key} = Seal, Position, Command, Bytes)
     {Body, Tag} = crypto:crypto_one_time_aead(Cipher, Key, Nonce, Bytes, AAD, 16, true),
     [Request, Entity, Revision, <<Nonce/binary, Tag/binary, Body/binary>>].
 
+-ifdef(AIV_GATED).
+-define(PARSE_STORED(Bytes), gate_stored(Bytes)).
+-else.
+-define(PARSE_STORED(Bytes), parse(Bytes)).
+-endif.
+
 open_frame(#{algorithm := Cipher, data := Key} = Seal, Position,
            [Request, Entity, Revision, <<Nonce:12/binary, Tag:16/binary, Body/binary>>])
         when byte_size(Body) > 0, byte_size(Body) =< ?MAX_FRAME ->
     AAD = seal_aad(Seal, Position, Request, Entity, Revision),
     Bytes = crypto:crypto_one_time_aead(Cipher, Key, Nonce, Body, AAD, Tag, false),
     true = is_binary(Bytes),
-    {write, Command} = parse(Bytes),
+    {write, Command} = ?PARSE_STORED(Bytes),
     [Request, Entity, Revision] = seal_metadata(Seal, Command),
     {Command, Bytes}.

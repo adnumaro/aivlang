@@ -187,11 +187,16 @@ impl Filter {
     }
 
     pub(super) fn matches(&self, ty: &Type) -> bool {
+        self.matches_call(ty, "")
+    }
+
+    pub(super) fn matches_call(&self, ty: &Type, key: &str) -> bool {
         let Ty::Fn(args, ret) = Ty::of(ty, &mut BTreeMap::new()) else {
             return false;
         };
-        // The flow callback form is outside the direct, first-order inventory.
-        if args.iter().any(|a| matches!(a, Ty::Fn(..))) {
+        // Only this resolved callback is a direct synchronous inspection.
+        // Keep arbitrary higher-order functions out of the inventory.
+        if key != "aiv/protocol.inspect" && args.iter().any(|a| matches!(a, Ty::Fn(..))) {
             return false;
         }
         let mut bound = Bindings::new();

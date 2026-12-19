@@ -82,16 +82,10 @@
  pg_authorize(Conn, {Schema, _} = Storage) ->
      pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
      pg_service(Conn, Storage, <<"read committed">>).
-@@ -144,39 +139,18 @@
-     >>, [Request]) of
-         none -> none;
-         #{<<"id">> := Id} = Command -> Command
--    end.
--
--pg_latest(Schema) ->
--    <<"SELECT request_id, entity_key, revision, frame FROM ", Schema/binary,
--      ".ledger WHERE entity_key=$1 ORDER BY revision DESC LIMIT 1">>.
--
+@@ -174,26 +169,6 @@
+     <<"SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
+       ".ledger WHERE entity_key=$1 ORDER BY revision DESC LIMIT 1">>.
+
 -%% Standalone reads use one SELECT and one snapshot for both the contract
 -%% and the latest frame. A missing contract yields no row and fails closed.
 -%% Only an authenticated contract with no matching entity yields version 0.
@@ -99,33 +93,19 @@
 -    Entity = seal_index(Seal, <<"entity">>, Key),
 -    #{rows := [Row]} = pg_cached(Pool, <<"aiv_read">>, <<
 -        "SELECT ", (pg_contract_fields())/binary, ", "
--        "latest.request_id, latest.entity_key, latest.revision, latest.frame "
+-        ?AIV_LATEST " "
 -        "FROM ", Schema/binary, ".contract LEFT JOIN LATERAL (",
 -        (pg_latest(Schema))/binary, ") AS latest ON true WHERE singleton"
 -    >>, [Entity]),
 -    {_, _, _, Role} = aiv_storage(),
 -    {Role, Frame} = pg_check_binding(Seal, <<"read committed">>, Row),
 -    case Frame of
--        [nil, nil, nil, nil] -> {0, #{}};
+-        [nil, nil, nil, nil | _] -> {0, #{}};
 -        _ ->
--            {Command, _} = open_frame(Seal, 0, Frame),
+-            {Command, _} = pg_auth_frame(Seal, Frame),
 -            pg_value(Key, Command)
-     end.
-
- pg_row(Conn, {Schema, Seal}, Key) ->
-     Entity = seal_index(Seal, <<"entity">>, Key),
--    pg_value(Key, pg_load(Conn, Seal, <<"aiv_by_key">>, pg_latest(Schema), [Entity])).
-+    case pg_load(Conn, Seal, <<"aiv_by_key">>, <<
-+        "SELECT request_id, entity_key, revision, frame FROM ", Schema/binary,
-+        ".ledger WHERE entity_key=$1 ORDER BY revision DESC LIMIT 1"
-+    >>, [Entity]) of
-+        none -> {0, #{}};
-+        #{<<"key">> := Key, <<"version">> := V, <<"value">> := Value} -> {V + 1, Value}
-+    end.
-
--pg_value(_, none) -> {0, #{}};
--pg_value(Key, #{<<"key">> := Key, <<"version">> := V, <<"value">> := Value}) -> {V + 1, Value}.
+-    end.
 -
- pg_load(Conn, Seal, Name, Sql, Params) ->
-     case pg_cached(Conn, Name, Sql, Params) of
-         #{rows := []} -> none;
+ pg_current_command(Conn, {Schema, Seal}, Key) ->
+     Entity = seal_index(Seal, <<"entity">>, Key),
+     pg_load(Conn, Seal, <<"aiv_by_key">>, pg_latest(Schema), [Entity]).

@@ -32,6 +32,18 @@ fn snapshot(
     field(VERSION);
     field(extension);
     field(&config);
+    // Keep product prose and operator evidence out of author cards. A change to
+    // either still invalidates an outstanding edit, even with identical code.
+    if !is_gleam {
+        if let Some(product) = crate::evidence::product(root)? {
+            field("product.toml");
+            field(&product);
+        }
+        if let Some(decision) = crate::evidence::decision(root)? {
+            field("decision.json");
+            field(&decision);
+        }
+    }
     let inputs = crate::infra::inputs(root)?;
     if !inputs.is_empty() {
         let app = operation::check(&config, is_gleam, sources)?;

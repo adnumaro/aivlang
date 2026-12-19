@@ -1,83 +1,89 @@
-# Observability · From a requirement to what happened
+# Observability in Aiv
 
-> “Revision 7 was published once. The first response did not arrive in time. On retry we recovered the confirmation. The notification entered the queue. We still don't know how many followers received it.”
+**Edition 3 · 0.2.0-dev.15.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
 
-A product engineer should be able to get this explanation without reading code. Each claim should expose its source and limits. **This is a simulation of a proposed capability.** [Aiv 0.1.0](../status-0.1.0.md) already explains call paths at compile time. In 0.2.0-dev.3 the [conditional store](../../runtime/aiv_rt.erl) shares an owner between callers. Run `AIV_TRACE=1 ./bin/aivk run examples/intent` to see operation, outcome and write evidence on standard error. Draft values are excluded. The [concurrency trial](benchmarks.md) measured the separate in-memory listener. Traces come from the same trusted runtime and can be lost. They cannot establish persistence, approval or delivery.
+## What each signal establishes
 
-**Observed in dev.4.** The [reservation experiment](delivery.md) compares status, event kind, write flag and loaded module digest with a separate read of both SQL tables after each request. When both response and trace falsely indicate success, only the database reveals the missing write or wrong account. The trace is volatile. Receipts retain identifiers. This is a separate host experiment.
-
-## 1. What product engineering should see
-
-For each approved sentence, Aiv would retain the requirement version, acceptance example and source for operational verification. The person responsible could ask “What happened to this publication?” or “Which change made this more frequent?” The AI would consult only the data authorized for that person and project.
-
-| Commitment | What can be checked | What remains open |
+| Signal | What it establishes | What remains unknown |
 |---|---|---|
-| PUB-01 · At least two different people approved the current revision | The commit record refers to the revision and the approval decisions valid at that instant | Whether the identities represent different people depends on how the product verifies them |
-| PUB-02 · One publication per revision | Exactly one transition committed for that project, chapter and revision. Both attempts refer to the same receipt | An incomplete history for the requested scope leaves the count unverified |
-| PUB-03 · Notify followers | The transaction included a recoverable job for those following the chapter at publication time | Opt-outs must still be checked before dispatch. Individual delivery requires channel evidence |
+| `inspect`, `describe` and `protocol` | Checked grants, reachable effects, direct calls and possible protocol steps | Which path executed |
+| `aiv_trace` | A particular expression evaluated and produced a result shape | Its value, the business reason or a stored change |
+| `aiv_once` | A local owner reported an operation, outcome and write flag | Durability after a VM restart |
+| `transaction` | The ledger host returned an outcome, status and elapsed time | Whether the caller received the reply |
+| `audit --deep` | The selected ledger passed the current history checks | Whether a rule was correct, a complete history was retained or a recipient was reached |
+| Dispatch report | Work observed during a scan and worker activity | An external consumer's final outcome |
 
-The dashboard would distinguish **confirmed**, **violated** and **insufficient evidence**. For each status it would show the observation window, last update and any gaps in coverage. An absence of errors in traces cannot certify compliance.
+## Trace one expression
 
-## 2. Following a request across processes
+Run these examples from the repository root after `just build`. They need no database.
 
-Consider the [publication acceptance case](specification.md). In this reconstruction, alias S4 represents test request `r17` for chapter 42. The rows show client, service and storage perspectives. The times are illustrative.
-
-| Time | Source | Observation | Link |
-|---|---|---|---|
-| 0 ms | Client | Sends intent S4, attempt 1 | Trace A |
-| 8 ms | Service | Checks two distinct approvals for revision 7 | A · PUB-01 |
-| 12 ms | Store | Confirms current revision, authorizations, publication, receipt R2 and notification Q8 in one transaction | S4 · PUB-01, 02 and 03 |
-| 500 ms | Client | Times out without a response. Displays “Checking publication” | A · S4 |
-| 840 ms | Client | Repeats intent S4, attempt 2 | Trace B |
-| 851 ms | Service | Verifies the request scope and returns R2 without publishing again | B · PUB-02 |
-| 900 ms | Dispatcher | Q8 is still pending in the queue | Q8 · PUB-03 |
-
-At timeout, the client does not know the outcome. A later reconstruction reveals what happened. Committed versions and causal links take precedence when establishing order. Clocks on different machines can disagree.
-
-**Request identity must survive a change of trace.** The adapter would maintain a protected link between request, attempts, receipt and pending work. For interoperability, Aiv could use [W3C Trace Context](https://www.w3.org/TR/trace-context/) in transport and [OpenTelemetry span links](https://opentelemetry.io/docs/specs/otel/trace/api/#specifying-links) on retries and asynchronous tasks. A tracing header would never grant permissions or determine whether two requests were equivalent.
-
-## 3. What Aiv would generate
-
-At build time the compiler would emit a map searchable in both directions. A signal would lead to the requirement in effect when the event occurred. When editing a sentence, the AI could find the operations, tests and metrics to revisit. This excerpt illustrates the internal format.
-
-```text
-publish@1  → PUB-02 · lost_response scenario
-           → Publish.commit / Publish.recover
-           → build B17 · policy P5 · adapter A2
-           → narrative/publish.aivl · symbol run · branches 4 and 6
-           → tests retry_same_request and two_request_race
-           → signals confirmed, uncertain, recovered
+```sh
+bin/aivk inspect examples/sigils --json
+bin/aivk describe main.main examples/sigils --json
+bin/aivk run examples/sigils
+AIV_TRACE=1 bin/aivk run examples/sigils
 ```
 
-Each generated step would retain the rule's origin, source span and template version. If several rules merge, keep all mappings. An explanation of a past incident would use the map for the deployed binary. If that map is missing, flag the gap.
+The [checked entry](../../examples/sigils/src/main.aivl) calls a pure validator, observes its result, translates that result into a message and prints it.
 
-The runtime would observe operation entry and exit, adapter boundaries, cancellations and transfers of responsibility between processes. Pure functions would still lack permission to print or read the clock. Where the profile allows it, the runtime would measure their calls from outside.
+```aiv
+main!Print,Trace = ~p(render(~t(validate(0))))
+```
 
-## 4. What to retain and how much it costs
+Both runs print `rejected` on standard output. With tracing enabled, standard error also receives one JSON line.
 
-**Business record.** Preserve all evidence required by contract without sampling, with restricted access, defined retention and independent change control. If required evidence is missing inside a transaction, abort it. When the commit outcome is unknown, keep the request pending and query before retrying. An audit would also record which AI version proposed each change, which policy authorized deployment and which tests accepted it.
+```json
+{"event":"aiv_trace","site":"main.main@29","shape":"error"}
+```
 
-**Operational diagnostics.** Emit schema, requirement, operation, deployed version, typed outcome, duration and permitted correlation references. The [OpenTelemetry logs data model](https://opentelemetry.io/docs/specs/otel/logs/data-model/) distinguishes event time from observation time. That distinction reveals delayed reports. Exclude chapter text, original instructions, names, credentials, retry keys and free-form error messages by default. Apply a field allowlist before export, including in external libraries. See the [sensitive data guide](https://opentelemetry.io/docs/security/handling-sensitive-data/).
+- `~t(expr)` evaluates its argument once and returns the same typed value. The [runtime](../../runtime/aiv_rt.erl) reports `ok`, `error` or `value`. Neither the payload nor an error message appears in this event.
+- `~e"empty"` constructs an error value. It emits no event by itself. `~p(s)` prints the supplied string verbatim and returns `Nil`. Never use printing to inspect a protected field.
+- The [manifest](../../examples/sigils/aiv.toml) grants `Trace` and `Print` and approves their imports. Turning tracing off leaves the compiler's effect checks in force. [Tests](../../tests/sigils.rs) check evaluation count, unexecuted branches and rejected attempts to choose a site.
 
-**Bounded cost.** Count every operation locally and [sample traces](https://opentelemetry.io/docs/concepts/sampling/) within a memory and time budget. Prioritize anomalies if their details are still available. During a collector outage, drop optional diagnostics once the queue fills, count losses and mark the interval incomplete. Keep mandatory evidence on a separate path. In audio or XR, test preallocated counters with export outside the critical loop.
+The [compiler](../../src/sigils.rs) assigns `module.function@byte_offset` at the sigil. Keep the matching source revision with a capture. Moving earlier code can change that offset. Each execution of the same expression shares the site.
 
-| Question | Proposed measurement |
-|---|---|
-| Was it published twice? | Revisions with more than one committed transition, verified in the business record |
-| How long does uncertainty last? | Time to resolve an uncertain request and age of requests still open |
-| Is distribution stuck? | Number of pending notifications and age of the oldest |
-| Can we trust the dashboard? | Last reconciliation with the store, dropped signals and gaps in coverage |
-| How much does observation cost? | Differences in p95 and p99 latency, CPU, memory and bytes per operation against the same trial without optional diagnostics |
+## Distinguish a write from a retry
 
-Use a limited set of metric labels such as operation and outcome. Keep individual identifiers in restricted records. Set a cost budget per profile and measure it on the target device.
+```sh
+AIV_TRACE=1 bin/aivk run examples/intent
+bin/aivk protocol examples/protocol --json
+```
 
-## 5. Turning an anomaly into a fix
+The first command produces four `aiv_once` records for `chapters`. The [local observer tests](../../tests/intent.rs) check this sequence and exercise concurrent callers and owner loss.
 
-If the same revision appears to have been published twice, the AI would first distinguish a duplicated trace from two actual commits. It would then reconstruct a minimal case using synthetic data, the deployed version and the observed order. The [concurrency and lost response trial](results.md) provides a local starting point.
+| Operation | Outcome | Wrote |
+|---|---|---|
+| stage | applied | true |
+| commit | applied | true |
+| commit | replayed | false |
+| confirm | confirmed | false |
 
-1. Reproduce the failure before patching. When evidence is missing, report the uncertainty and limit additional diagnostics to the authorized budget.
-2. Add the case to the independent tests. Also simulate collector failure, event redelivery and exhaustion of the diagnostic queue.
-3. Require one publication, one notification, the same receipt on retry and zero prohibited fields in exports. Verify equivalent behavior with and without tracing.
-4. Roll out gradually within the granted authority. If the violation recurs or the observations needed for evaluation become unavailable, halt expansion. Roll back the binary where compatible. Correcting completed external effects requires a specific decision.
+Only one commit wrote a publication. The other write staged the draft. The second command lists both commit and cancellation sites in a [different checked operation](protocol.md). It executes neither branch.
 
-The repair agent would lack the authority to weaken the requirement, disable its check or erase the incident. The closing report would explain what was reproduced, what was fixed and what remains pending.
+For these two traced examples, the sigil emitted 60 bytes and the local store emitted 393 bytes on standard error including line endings. With `AIV_TRACE` unset both emitted zero diagnostic bytes. Their ordinary output was unchanged. These observations measure output volume only.
+
+## Observe a hosted transaction
+
+A pure vote can return `{"commit":true}` without touching persistent state. For instance, `bin/aivk run examples/booking` reads proposed decisions from stdin. A durable transaction event comes from the [ledger host](../../runtime/ledger.hrl) after its handler returns. In a configured PostgreSQL deployment, `aivk serve` forwards `AIV_TRACE`. The Kit omits that variable for guarded and protected `run --postgres` pipes. The [protected contact reader](../../runtime/privacy.erl) also clears it.
+
+A `transaction` event has four fields, `event`, `status`, `outcome` and `duration_us`. The monotonic timer covers host handling through the driver response. It excludes delivery of the reply and tracing output. In the [PostgreSQL test](../../tests/native_host.rs), `commit`, `replay`, `reject`, `read` and `stale` all returned status 200. Count outcomes separately. The [guarded host](../../runtime/access.hrl) deliberately collapses several failures into `403 denied`. A malformed HTTP request can fail before the handler runs.
+
+## Reconcile a disputed publication
+
+1. Preserve the approved rule, deployed build, observation window and authorized request reference outside the agent's editable workspace. Compare expected permissions with the [access contract](access.md). A current grant alone cannot reconstruct past membership.
+2. After an uncertain reply, recover the original receipt under the same authorized actor and request identity. Check the target, version and published value through an independently authorized reader. Confirm that retry added no revision. The [access tests](../../tests/access_postgres.rs) compare replies with actual database state.
+3. Compare `storage.sql_plaintext` in `inspect --json` and `audit --json`. This lists fields the contract allows in plaintext. `storage.visible` still lists visible ledger metadata. A catalog check leaves `history_rows` null. A [deep audit](storage.md) authenticates frames, checks revision continuity and recomputes selected projections.
+4. Reconcile eligible publications with [local inbox markers](dispatch.md). Review backlog, pending and active jobs, exhausted attempts and cancellations. Counters can change during a scan. A successful dispatch command can leave work outstanding. Require evidence from the receiving system before claiming external delivery.
+
+If these observations disagree or a required source is missing, report the outcome as unresolved. Keep the original evidence for investigation. Missing traces cannot establish that an operation never ran.
+
+## Keep diagnostics within their audience
+
+```sh
+bin/aivk check examples/rejected --json
+bin/aivk teach --error E201
+```
+
+The first command intentionally exits unsuccessfully with `E201`. The diagnostic identifies the path `main.main → main.remember → aiv/store.put`. The second explains the obligation without reading application code. [Human diagnostics](../../src/main.rs) can include an entire source line. JSON omits that excerpt but can still reveal paths, names and message text. Restrict access to both. Keep credentials, raw requests, private replies and bearer tokens out of prompts and shared logs.
+
+Runtime events omit request identifiers, so concurrent attempts cannot be paired reliably by log order. Site names, resource names, timing, event counts and result shapes may reveal behavior. The logging paths tolerate write errors but provide no durable collector, loss counter or bounded export latency. Measure tail latency, memory and missing events with tracing on and off under the same workload before relying on it in production.

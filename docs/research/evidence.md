@@ -1,0 +1,56 @@
+# What the trials establish
+
+These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
+
+## A small bilingual publication service
+
+A reviewer can publish an approved draft without sending hidden fields. One Aiv rule checked required translations, text lengths, ordered steps and ranges. A separate Aiv application produced expected decisions. A harness operated local BEAM processes, PostgreSQL and failure timing.
+
+| Probe | Observed outcome |
+|---|---|
+| Two runs with fresh identities and schemas | Each matched 135 HTTP responses, including 20 denials |
+| Same draft request submitted 48 times | One stored draft revision |
+| Same publication requested 48 times | One new published revision |
+| Raise required reviews from two to three | An existing receipt survived. A fresh publication required the extra approval |
+| Kill after observing commitment without consuming the reply | A retry recovered the original receipt |
+| Rotate encryption and recover pending work | Five audited revisions, two publications and two distinct local inbox markers |
+
+With o200k_base the application rule fell from 351 to 298 tokens. The manifest grew from 122 to 155. The domain stayed at 108. The combined source fell from 581 to 561, about 3.4%. This excludes setup, implementation attempts, host development, deployment and independent tests. The observed end-to-end benefit is still unknown.
+
+## A larger graph editor
+
+The editor exercised graph editing, diagnostics, undo, playback and publication. Persistence required a separate typed representation because nested payload unions exceeded the storage codec. The earlier 48 checks passed. Eleven of 15 existing modules stayed unchanged. The new project used 16 modules and 113 functions. Source plus manifest grew from 9,770 to 9,966 tokens, about 2%.
+
+- A 50,000-node chain ran **in memory**. A separate 2,000-node chain with 1,999 edges was persisted, published and read back for full equality.
+- Twenty-four matching publications across two processes returned one distinct receipt. A new process recovered it. Revocation then denied reads and replay.
+- Forty-three denials covered malformed values, stale or repeated reviews, substitution and unauthorized access. The final deep audit counted five revisions.
+- A named synchronous callback was missing from an operation card. [The fix](../../src/describe.rs) added its checked signature. The corrected card cost nine more tokens. Omitting a required dependency would have produced a misleading saving.
+
+| Modules | Card bytes | Ticket bytes | Discovery bytes | Median debug check |
+|---:|---:|---:|---:|---:|
+| 16 | 441 | 593 | 693 | 76.644 ms |
+| 48 | 441 | 593 | 693 | 87.808 ms |
+| 272 | 441 | 593 | 693 | 176.861 ms |
+
+At 16 modules those artifacts used 102, 163 and 146 visible tokens respectively. The growth trial added unrelated modules. The full ticket fingerprint changed. Compilation work increased. This supports a bounded reading surface for that operation, without demonstrating bounded compilation cost or coverage of all relevant context.
+
+## Public evidence and its limits
+
+| Claim | Reproducible evidence | Boundary |
+|---|---|---|
+| A risk can be reported before code exists | [Product review and derivation](../../tests/advice.rs) | Declared choices and a limited decision model |
+| Access can survive retries and deny stale requests | [Authenticated service](../../tests/access_postgres.rs) | Trusted issuer and local requests |
+| Local work can recover after interruption | [Dispatch](../../tests/dispatch.rs) | Marker delivery within one database |
+| Some double use can be rejected without running the program | [Protocol](../../tests/protocol.rs) | Conservative analysis of local lifetimes |
+| An agent sometimes benefits from a targeted lesson | [Ten submissions](../../bench/cold/README.md) | One session per condition, no monetary usage record |
+| A small change can narrow review | [Impact](impact.md) | Full verification still required |
+
+The private applications and fixtures are excluded. The public cases above exercise the same mechanisms and cannot reproduce the private measurements. The [earlier measurements](measurements.md) retain the failed trials and comparator results. The [roadmap](roadmap.md) defines the next independent test. A new model task must use unseen requirements and its own protected acceptance cases.
+
+## Verification for this snapshot
+
+The dev.15 workspace run with disposable PostgreSQL passed **4,095 tests** with zero failures. Of these, 392 cover the Kit and transition packages and 3,703 cover the compiler core and supporting crates, including inherited tests. Four tests are skipped by the default command. The held-out replay ran separately. The three historical timing experiments were not repeated for this snapshot. No new speed claim follows from these checks.
+
+We then added a separate [offline regression](../../tests/access_offline.rs). A [pure Aiv decision](../../tests/fixtures/access_oracle.aivl) and the [production host with in-memory I/O](../../tests/fixtures/access_host.escript) agreed on all 4,000 combinations of writer, owner, publisher and approvals. The host allowed 856 publications and denied 3,144. The runner reopens each successful command under the other cipher and tests receipt identity after a grant change. A fixed positive application vote isolates authorization. The live SQL tests cover separate failure modes. These are 4,000 comparisons in one additional test, not 4,000 separate tests.
+
+Use `just offline` for compiler and local-only checks, `just test` for the full workspace with PostgreSQL, `just bench-check` for earlier saved answers and `just cold-check` for the ten recent ones. The full suite includes inherited compiler tests. The [changelog](../../CHANGELOG.md) distinguishes releases from milestone experiments.

@@ -1,0 +1,23 @@
+main!Print = emit(0)
+
+emit n!Print =
+  n == 4000 -> Nil
+  _ -> row(n)
+
+row n!Print =
+  let owner = n / 800
+  let votes = n / 25 % 32
+  let publisher = n / 5 % 5
+  let writer = n % 5
+  let printed = ~p(decide(writer,owner,publisher,votes))
+  emit(n + 1)
+
+decide writer owner publisher votes =
+  publisher >= 4 || publisher == writer || publisher == owner -> "deny"
+  eligible(writer,owner,votes,0) < 2 -> "deny"
+  _ -> "commit"
+
+eligible writer owner votes person =
+  person == 4 -> 0
+  person == writer || person == owner -> eligible(writer,owner,votes / 2,person + 1)
+  _ -> votes % 2 + eligible(writer,owner,votes / 2,person + 1)

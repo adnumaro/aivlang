@@ -51,9 +51,19 @@ pub enum Encryption {
     Projection { visible: BTreeMap<String, String> },
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Access {
+    pub publish: Option<String>,
+    pub minimum: Option<u8>,
+    #[serde(default)]
+    pub read: BTreeMap<String, String>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
+    pub access: Option<Access>,
     pub encryption: Option<Encryption>,
     pub postgres: Option<Postgres>,
     pub edition: Option<u8>,

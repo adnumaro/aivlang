@@ -12,7 +12,7 @@ invoke(#{<<"intent">> := #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V,
             {0, _} -> throw(bad_record);
             _ -> {ok, decode_record(Shape, State)}
         end,
-        case '$entry':main(Key, Next, Prior) of
+        case aiv_vote(Key, Next, Prior) of
             commit -> #{<<"commit">> => true};
             {reject, Reason} -> #{<<"reject">> => Reason}
         end

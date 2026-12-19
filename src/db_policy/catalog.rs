@@ -16,12 +16,17 @@ fn compare(message: &str, actual: &str, expected: &str) -> String {
     )
 }
 
-pub(super) fn issues(schema: &str, role: &str, read_only: bool) -> String {
+pub(super) fn issues(schema: &str, role: &str, read_only: bool, projected: bool) -> String {
     let mut columns = vec![];
     let mut constraints = vec![];
     let mut indexes = vec![];
     for &(table, fields) in TABLES {
-        for (i, &(column, ty, check)) in fields.iter().enumerate() {
+        for (i, (column, ty, check)) in fields
+            .iter()
+            .copied()
+            .chain(super::projections(projected && table == "ledger"))
+            .enumerate()
+        {
             let collation = if ty == "text" { "C" } else { "" };
             columns.push(format!(
                 "('{table}', {}, '{column}', '{ty}', '{collation}')",
@@ -40,6 +45,7 @@ pub(super) fn issues(schema: &str, role: &str, read_only: bool) -> String {
         ));
     }
 
+    let column_count = columns.len();
     let service = service(role);
     // A grant or a policy alone is drift, even if the other layer still
     // prevents writes. Match the exact set for each mode independently.
@@ -198,7 +204,7 @@ pub(super) fn issues(schema: &str, role: &str, read_only: bool) -> String {
            OR EXISTS (SELECT FROM relations r JOIN pg_attribute a ON r.oid = a.attrelid
                      WHERE a.attnum < 0 AND a.attacl IS NOT NULL)
            OR (SELECT count(*) FROM relations r JOIN pg_attribute a ON r.oid = a.attrelid
-               WHERE r.relkind = 'r' AND a.attnum > 0) <> 9
+               WHERE r.relkind = 'r' AND a.attnum > 0) <> {column_count}
         UNION ALL
         {checks}"
     )

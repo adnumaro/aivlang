@@ -1,0 +1,2 @@
+pub type Stage { Draft Released Withdrawn }
+pub type Document { Document(owner: String, edition: Int, stage: Stage, title: String) }

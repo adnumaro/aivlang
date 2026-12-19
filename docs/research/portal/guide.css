@@ -36,3 +36,9 @@
   [data-archived] :is(h2,h3,section,.entry){scroll-margin-top:85px}
 }
 @media print{.retired{position:static}}
+
+#legacy{border-top:1px solid #ffffff30;margin:20px 0 0;padding-top:12px}
+#legacy summary{font-size:13px;color:#ecc8a8;padding:7px 10px}
+#legacy a{color:#cbdbd7;font-size:13px}
+[data-live] .entry{padding:14px 18px}
+[data-live] .entry pre{white-space:pre-wrap}

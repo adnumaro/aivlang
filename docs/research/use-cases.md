@@ -1,12 +1,12 @@
 # Use cases that guide design decisions
 
-The first case requires preserving an operation. The second requires discarding a result that was once valid. These opposing demands help determine which concepts belong in Aiv.
+The first case requires preserving an operation. The second requires discarding a result that was once valid. Both have executable experiments. Cases 03 through 05 are research scenarios. They describe future acceptance tests and confer no runtime guarantees.
 
 ## 01 · Publishing a chapter
 
 **Request.** “Publish the current revision of a chapter only once when two different people have approved it. Notify its followers.”
 
-The product engineer must clarify the trigger, how long votes remain valid and what counts as notification. The AI builds the rule, the commit operation and recovery after a lost response. An evaluator rereads the record and checks the selected audience. The [interactive case](scenario.md) reproduces twelve situations. Only the simple publication example runs in Aiv today. The actual transaction and delivery mechanism are separate design tasks.
+The [worked specification](specification.md) defines a supported subset. The [guarded service](access.md) publishes a stored revision after the configured quorum. The [dispatcher](dispatch.md) materializes a local marker. The missing decision is what counts as notification for a particular recipient. The original [interactive case](scenario.md) covers twelve situations in a model. A local marker cannot establish receipt by followers.
 
 ## 02 · Search on a mobile screen
 
@@ -14,7 +14,7 @@ The product engineer must clarify the trigger, how long votes remain valid and w
 
 A search for “sun” finishes after a search for “sunday”. The user has also closed and reopened the screen. The AI can discard the old response at the point of application if the contract identifies the session, screen, generation and query. Comparing only the text fails if the user types “sun” again. The product engineer must decide whether to show cached results offline and how old they may be.
 
-The test opens another instance between queuing the result and applying it. Stale data must make zero changes to the new screen. The [interleaving trial](interaction.md) explains why checking too early fails. An aggregate signal counts discarded responses without logging the search text.
+The [view example](../../examples/protocol/view/src/main.aivl) checks generation and request identity without rendering a UI. The [protocol checker](protocol.md) rejects reuse after reopening. The caller still supplies the current generation. The [interleaving trial](interaction.md) explains why checking too early fails. The future acceptance test must observe zero stale applications and count discarded responses without logging the query.
 
 ## 03 · Offline collaborative editing
 

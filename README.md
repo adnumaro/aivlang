@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.14** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The new optional entity contract selects plaintext columns. A separate protected service lets the signed-in owner retrieve a stored email. See the [current guide](docs/research/current.md).
+**Aiv 0.2.0-dev.15** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 ## Run a program without a project
 
@@ -51,9 +51,24 @@ These commands need no database or secrets.
 ./bin/aivk discover main.main examples/privacy --all
 ```
 
-Read the [entity contract](examples/entities/infra/entities.aivl) beside `examples/entities/build/aiv_infra/schema.sql`. IDs and references are visible. `Exp` adds a plaintext column. Other fields are omitted from this projection. See [types and sizes](docs/research/current.md#entity-projections).
+Read the [entity contract](examples/entities/infra/entities.aivl) beside `examples/entities/build/aiv_infra/schema.sql`. IDs and references are visible. `Exp` adds a plaintext column. Other fields are omitted from this projection. See [types and sizes](docs/research/storage.md#entity-projections).
 
-The [email operation](examples/privacy/src/main.aivl) can return a bound reply or deny access. It cannot print, trace or extract the address. Running it requires a dedicated encrypted history, a read-only login and a private identity file. Follow [the protected read setup](docs/research/current.md#reproduce-a-protected-read). It runs over a local pipe. The ordinary HTTP service below still trusts its clients.
+The [email operation](examples/privacy/src/main.aivl) can return a bound reply or deny access. It cannot print, trace or extract the address. Running it requires a dedicated encrypted history, a read-only login and a private identity file. Follow [the protected read setup](docs/research/storage.md#reproduce-a-protected-read). It runs over a local pipe. The ordinary HTTP service below still trusts its clients.
+
+## Review a product rule before implementation
+
+Try these after [building the Kit](#build-and-run). They need no database.
+
+```sh
+bin/aivk advise examples/review --strict
+bin/aivk advise --explain ID02
+bin/aivk derive examples/review --change "Require 3 approvals."
+bin/aivk inspect examples/review --json
+```
+
+Compare the [product choices](examples/review/product.toml) with the [unsafe example](examples/review/unsafe.toml). The advisor checks declared choices. The preview shows the decision that changes with two reviewers. Follow the [decision workflow](docs/research/advice.md) to generate a service and check it against an approved revision.
+
+The [document service](docs/research/access.md) checks an operator-issued credential and live grants. [Single-use votes](docs/research/protocol.md) constrain what a function can do with a proposal. [Delivery](docs/research/dispatch.md) records opaque local inbox items. All three are opt-in experiments.
 
 ## Run a PostgreSQL service
 
@@ -101,7 +116,7 @@ For a separate public read projection, use a different test database with its ow
 
 Back up and test recovery first. Stop the service and keep the previous manifest. Update `key_id`, `key_env` and optionally `cipher`. Supply both keys under distinct variable names and the deployment URL. Run `./bin/aivk migrate examples/booking --postgres reservations --from previous.toml`. This rewrites all revisions and receipts for one namespace under an exclusive lock in one transaction. Other namespaces and arbitrary tables stay untouched. For trusted dev.12 PostgreSQL histories use `--import-v1` instead of `--from`, with all old services stopped and their credentials retired.
 
-Switch to the service URL and the new key alone. Run `audit --deep` before restarting. Retain the old key while backups require it. Read [recovery and limitations](docs/research/current.md#changing-keys-and-algorithms) before using either migration command.
+Switch to the service URL and the new key alone. Run `audit --deep` before restarting. Retain the old key while backups require it. Read [recovery and limitations](docs/research/storage.md#changing-keys-and-algorithms) before using either migration command.
 
 ## Return a domain error
 
@@ -244,10 +259,11 @@ Aiv trusts the manifest, the code that issues requests and the runtime. An issue
 - `./bin/aivk context narrative/publish examples/intent --types --json` includes the public types visible to a service.
 - `./bin/aivk suggest examples/intent` checks a possible grouping repair in memory. A valid program returns no edits.
 - `AIV_TRACE=1 ./bin/aivk run examples/intent` writes conditional operations to standard error without draft text.
+- `just offline` runs the compiler and Kit suites that need no sockets using cached dependencies. `just cold-check` replays the saved Luna and Astra programs with Aiv and OTP.
 - `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` for a disposable database or let Docker start a temporary PostgreSQL 19 container. `just bench-check` also needs Go and stock Gleam.
 
 Use `just postgres-restore` to rehearse recovery with an encrypted logical backup in a temporary PostgreSQL 19 cluster. This exercise needs Docker, Bash, openssl and jq. See the [performance procedure](bench/README.md) to compare the algorithms and the previous release.
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/language.md), explore the [roadmap](docs/research/current.md) or download the [interactive guide](https://github.com/adnumaro/aivlang/releases/download/v0.2.0-dev.14/Aiv.html) and open it locally. Run `just docs` to generate `docs/research/Aiv.html` at any revision. The repository tracks its sources and digest. A release attaches the standalone HTML separately.
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.15` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).

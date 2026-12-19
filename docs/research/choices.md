@@ -1,0 +1,40 @@
+# Design decisions
+
+The [original design record](decisions.md) explains why Aiv moved beyond its first verifier. These decisions apply to the current edition. Each one has a cheaper alternative and an observation that could change the decision.
+
+## What goes into the language
+
+| Decision | Current evidence | Revisit when |
+|---|---|---|
+| Maintain a local compiler core | [Upstream origin and local ownership](../../core/README.md) allow direct changes to syntax and checking | A simpler library achieves the same guarantees and lower total delivery cost |
+| Keep nominal parameters and a final expression | [Type tests](../../tests/typed_records.rs) reject equal-shape substitutions and malformed records | An unseen task exposes frequent attribution mistakes or a lower-cost equally strong alternative |
+| Retain compact equations and one spelling per sigil | [Saved attempts](../../bench/cold/README.md) include conditionals an unfamiliar author invented. Earlier trials found no general sigil savings | A matched experiment lowers repair effort or requires a new distinction |
+| Enforce authority in the typed call graph | [Tests](../../tests/resources.rs) distinguish approved stores and indirect effects | A rule rejects legitimate code without preventing the corresponding failure |
+| Keep local single-use handles opt-in | [Checks](protocol.md) catch duplicate consumption but also reject valid delegation | Representative workflows justify more control-flow analysis |
+| Keep general architecture out of folder names | A directory cannot attest to a commit or decide who may read a record | A specific profile removes material ambiguity without expanding grants |
+
+## What the Kit can derive
+
+Product intent is an input. An agent may translate it into structured decisions but cannot use its own translation to establish correctness. The [advisor](advice.md) can surface a concrete counterexample before code exists. The generator expands one approved contract. Proposed general state tables remain in [research](innovation.md). The dense representation grew faster than conventional code on larger synthetic tables.
+
+The Kit binds an edit to checked inputs. [Composition tests](../../tests/compose.rs) invalidate a ticket when only the product text or generated evidence changes. No requirement or credential is added to the author card. The controller checks each proposed body, then the batch. A successful type check still allows a constant function with the correct signature.
+
+## How much context to send
+
+For one missing call, start with the argument types and the required result. If a guessed name has no match, remove only the name. An empty answer can mean missing authority. Never infer permission from a requested name. Check process success before parsing `--json`. Review a proposed function's behavior even when its type is unique.
+
+One exploratory inventory used `main.main` in the [intent](../../examples/intent/) and [errors](../../examples/errors/) examples and `main.route` in the [sorter](../../bench/discovery/project/). We took each of the 44 visible signatures, withheld its name and queried the known argument types with and without the known result type. These queries measure the best case when the types are already known.
+
+| Search | One match | Signatures returned across 44 lookups | Visible response tokens |
+|---|---:|---:|---:|
+| Arguments | 10 | 134 | 1,188 |
+| Arguments and result | 26 | 80 | 742 |
+| Repeat the full list each time | 0 | 1,330 | 11,529 |
+
+The useful control is caching. Across a whole inventory the same signatures can be read once in three requests for 433 visible tokens. Repeated searches are an inappropriate baseline for that task. A cache needs the project revision and authority. Seven of 15 sample entry signatures shared their spelling with another project. All 22 swaps of tickets within these groups failed with C006. These are local o200k_base observations with no author or provider billing.
+
+## What the runtime must own
+
+The host can attest a committed revision or an existing receipt. A pure application function can vote on a proposal. A separate [local inbox](dispatch.md) can attest materialization. None of these by itself establishes receipt by a remote user.
+
+The [guarded host](access.md) uses the approved role map on disclosure. Its SQL projection needs distinct permission. PostgreSQL can enforce the service's grants and revision constraints. It cannot evaluate private business fields it cannot read. External identity and live revocation remain explicit dependencies. See [the next exit tests](roadmap.md).

@@ -1,5 +1,7 @@
 # Architecture and syntax
 
+This is the historical long-form reference through dev.11. Start with the [current language reference](reference.md), [typed operations](operations.md) and [agent handoff](handoff.md) for executable instructions.
+
 Aiv checks two questions separately. What effects can a function cause, including through its callees? Which resources can its module access directly?
 
 ## Edition 3

@@ -24,18 +24,34 @@ pub(crate) enum Storage {
     Visible(BTreeMap<String, String>),
 }
 
-impl Storage {
-    pub fn report(&self) -> Value {
-        match self {
-            Self::Transaction(seal, role, read_only) => json!({
-                "encryption":seal, "role":role, "policy":if *read_only {"read-only"} else {"append-only"},
-                "visible":["schema","contract","revision","size","equality indexes"]
-            }),
-            Self::Visible(fields) => {
-                json!({"encryption":"explicit SQL visibility","visible":fields})
-            }
+// Keep the original visible metadata separate from plaintext application fields.
+// The projection uses this exact order when authenticating each stored frame.
+const LEDGER_METADATA: [&str; 5] = ["schema", "contract", "revision", "size", "equality indexes"];
+
+fn ledger_fields(app: &Checked) -> &[String] {
+    app.gate
+        .as_ref()
+        .map_or(&[], |gate| gate.exposed.as_slice())
+}
+
+pub(crate) fn storage_report(app: &Checked) -> Option<Value> {
+    Some(match app.storage.as_ref()? {
+        Storage::Transaction(seal, role, read_only) => json!({
+            "encryption":seal, "role":role, "policy":if *read_only {"read-only"} else {"append-only"},
+            "visible":LEDGER_METADATA, "sql_plaintext":ledger_fields(app)
+        }),
+        Storage::Visible(fields) => {
+            let columns: Vec<_> = fields
+                .iter()
+                .flat_map(|(table, names)| {
+                    names
+                        .split_ascii_whitespace()
+                        .map(move |name| format!("{table}.{name}"))
+                })
+                .collect();
+            json!({"encryption":"explicit SQL visibility","visible":fields,"sql_plaintext":columns})
         }
-    }
+    })
 }
 
 fn invalid(message: impl Into<String>) -> Diagnostic {
@@ -137,13 +153,14 @@ pub(crate) fn contract(app: &Checked) -> Result<(&Seal, &str)> {
 /// Keep the generated service's catalog gate identical to the CLI audit.
 /// The only substitution is a validated identifier. The developer's role
 /// may not collide with the schema placeholder (longer than a role).
-pub(crate) fn policy_template(role: &str, read_only: bool) -> Result<String> {
+pub(crate) fn policy_template(role: &str, read_only: bool, projected: bool) -> Result<String> {
     let placeholder = "namespace_for_aiv_generated_policy_000000";
     let token = format!("aiv_tx_{placeholder}");
-    let query = db_policy::guard(placeholder, role, read_only).map_err(invalid)?;
+    let query = db_policy::guard(placeholder, role, read_only, projected).map_err(invalid)?;
     let plan = Plan {
         namespace: placeholder,
         read_only,
+        projected,
         role,
         shape: "",
         cipher: "",
@@ -301,6 +318,7 @@ impl Target {
         Ok(Plan {
             namespace: &self.postgres,
             read_only: app.mode == Entry::Private,
+            projected: app.projected(),
             role,
             shape,
             cipher: &seal.cipher,
@@ -364,7 +382,7 @@ impl Target {
                 None
             };
             if machine {
-                let storage = app.storage.as_ref().expect("checked storage").report();
+                let storage = storage_report(app).expect("checked storage");
                 println!(
                     "{}",
                     json!({
@@ -378,8 +396,18 @@ impl Target {
                     "OK · {} · {} · {} · {} · catalog, RLS, grants and key binding",
                     plan.namespace, plan.role, plan.cipher, plan.key_id
                 );
+                let fields = ledger_fields(app);
+                let names = if fields.is_empty() {
+                    "none".to_owned()
+                } else {
+                    fields.join(", ")
+                };
+                println!("SQL plaintext fields (contract) · {names}");
+                println!("Visible ledger metadata · {}", LEDGER_METADATA.join(", "));
                 if let Some(n) = rows {
                     println!("Verified {n} authenticated frames and revision continuity.");
+                } else {
+                    println!("History contents unchecked. Use --deep to verify stored frames.");
                 }
             }
             Ok(())
@@ -388,10 +416,8 @@ impl Target {
 
     pub fn migrate(&self, app: &Checked, from: Option<&Path>) -> Result<()> {
         let (new, role) = contract(app)?;
-        if app.mode == Entry::Private && from.is_none() {
-            return Err(invalid(
-                "Protected email histories have no plaintext v1 format.",
-            ));
+        if (app.mode == Entry::Private || app.gate.is_some()) && from.is_none() {
+            return Err(invalid("Protected histories have no plaintext v1 format."));
         }
         let old = if let Some(path) = from {
             if path.is_symlink() || !path.is_file() {

@@ -28,6 +28,7 @@ pub struct Checked {
     pub entry: String,
     pub mode: Entry,
     pub vote_shape: Option<String>,
+    pub gate: Option<crate::access::Gate>,
     pub storage: Option<crate::database::Storage>,
     pub manifest_hash: String,
     pub modules: BTreeMap<String, TypedModule>,
@@ -39,8 +40,14 @@ pub struct Checked {
     pub intent: BTreeMap<String, aiv_transition::Intent>,
 }
 
+impl Checked {
+    pub fn projected(&self) -> bool {
+        self.gate.as_ref().is_some_and(|g| !g.exposed.is_empty())
+    }
+}
+
 pub enum Profile {
-    Aiv(u8, crate::inputs::Contracts),
+    Aiv(u8, crate::inputs::Contracts, bool),
     Gleam(Effects),
 }
 
@@ -191,6 +198,7 @@ pub fn check_config(
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
     let Manifest {
+        access,
         edition,
         entry,
         modules,
@@ -200,7 +208,9 @@ pub fn check_config(
         postgres,
         encryption,
     } = manifest(config)?;
+    let guarded = access.is_some();
     let bind = |app: &mut Checked| -> Result<(), Diagnostic> {
+        app.gate = access.map(|a| crate::access::check(app, a)).transpose()?;
         app.storage = crate::database::storage(&app.mode, encryption, postgres)?;
         app.manifest_hash = runtime::shape_id(config);
         Ok(())
@@ -208,6 +218,7 @@ pub fn check_config(
     let profile = Profile::Aiv(
         edition.unwrap_or(1),
         crate::inputs::parse(inputs, &modules)?,
+        guarded,
     );
     if transitions.is_empty() {
         let mut app = check_modules(entry, modules, sources, profile)?;
@@ -249,19 +260,20 @@ pub fn check_modules(
             "The protected reply entry requires the Aiv host.",
         ));
     }
-    let equations = matches!(profile, Profile::Aiv(3, _));
+    let equations = matches!(profile, Profile::Aiv(3, ..));
+    let guarded = matches!(profile, Profile::Aiv(3, _, true));
     let mut inputs = crate::inputs::Contracts::new();
     let parse_application = match profile {
         Profile::Gleam(sidecar) => {
             contracts = sidecar;
             gleam::parse
         }
-        Profile::Aiv(1, _) => backend::parse,
-        Profile::Aiv(2 | 3, contracts) => {
+        Profile::Aiv(1, ..) => backend::parse,
+        Profile::Aiv(2 | 3, contracts, _) => {
             inputs = contracts;
             backend::parse_aiv
         }
-        Profile::Aiv(n, _) => {
+        Profile::Aiv(n, ..) => {
             return Err(Diagnostic::project(
                 "A000",
                 format!("Unsupported edition {n}. Choose 1, 2 or 3."),
@@ -325,8 +337,13 @@ pub fn check_modules(
         parsed.insert(name.to_string(), backend::parse(name, src)?);
         sources.insert(name.to_string(), src.to_string());
     }
+    let uses_protocol = policies
+        .values()
+        .any(|p| p.imports.contains(crate::protocol::MODULE));
     for (name, src) in runtime::BUILTINS {
-        if !policies.values().any(|p| p.imports.contains(*name)) {
+        if !(policies.values().any(|p| p.imports.contains(*name))
+            || uses_protocol && *name == "aiv/tx")
+        {
             continue;
         }
         sources.insert(name.to_string(), src.to_string());
@@ -408,6 +425,10 @@ pub fn check_modules(
             Entry::Private
         }
         Some(f) if f.arguments.is_empty() => Entry::Console,
+        Some(f) if guarded && pure && f.arguments.len() == 1 && f.return_type.is_bool() => {
+            vote_shape = Some(crate::typed_vote::predicate(f, &modules)?);
+            Entry::Transaction
+        }
         Some(f)
             if pure
                 && f.arguments.len() == 3
@@ -445,10 +466,14 @@ pub fn check_modules(
             ));
         }
     };
+    if builtins.contains_key(crate::protocol::MODULE) {
+        crate::protocol::verify(&entry, &modules, &effects)?;
+    }
     Ok(Checked {
         entry,
         mode,
         vote_shape,
+        gate: None,
         storage: None,
         manifest_hash: String::new(),
         modules,

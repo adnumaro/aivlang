@@ -1,0 +1,212 @@
+#!/usr/bin/env escript
+%% The Kit appends the checked ledger shape, catalog guard and storage host.
+-mode(compile).
+-compile(nowarn_unused_function).
+-define(MAX_FRAME, 1048576).
+
+main([Name, Selector | Args]) ->
+    process_flag(sensitive, true),
+    ok = logger:set_primary_config(level, none),
+    try
+        Ns = pg_namespace(Name),
+        [Field, Tag] = binary:split(list_to_binary(Selector), <<"=">>),
+        Schema = <<"aiv_events_",Ns/binary>>,
+        {_, _, Env, Service} = aiv_storage(),
+        Seal = pg_keys(Ns, aiv_storage()),
+        <<Key:32/binary>> = binary:decode_hex(list_to_binary(os:getenv("AIV_DISPATCH_KEY"))),
+        true = Key =/= binary:decode_hex(list_to_binary(os:getenv(Env))),
+        %% Dispatch identity survives a ledger key or cipher change. Never mix
+        %% the deduplication key with a frame key or persist either in SQL.
+        Scope = [<<"aiv/inbox/1">>,0,Ns,0,aiv_shape(),0,Field,0,Tag,0],
+        Proof = crypto:mac(hmac,sha256,Key,[Scope,<<"binding">>]),
+        true = os:unsetenv(Env),
+        true = os:unsetenv("AIV_DISPATCH_KEY"),
+        Report = case Args of
+            ["install", Role] ->
+                Admin = pg_connect("AIV_ADMIN_DATABASE_URL"),
+                true = os:unsetenv("AIV_ADMIN_DATABASE_URL"),
+                install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof);
+            _ ->
+                Source = pg_options("AIV_DATABASE_URL"),
+                Sink = pg_options("AIV_DISPATCH_DATABASE_URL"),
+                true = endpoint(Source) =:= endpoint(Sink),
+                Reader = pg_connect("AIV_DATABASE_URL"),
+                Writer = pg_connect("AIV_DISPATCH_DATABASE_URL"),
+                true = os:unsetenv("AIV_DATABASE_URL"),
+                true = os:unsetenv("AIV_DISPATCH_DATABASE_URL"),
+                Sender = proplists:get_value(username,Sink),
+                check_queue(Writer,Schema,Service,Sender,Proof),
+                execute(Args,Reader,Ns,Seal,{Field,Tag,Key,Scope},Writer,Schema)
+        end,
+        ok = file:write(standard_io,[json:encode(Report#{ok=>true}),$\n])
+    catch _:_ -> halt(74) end.
+
+endpoint(Options) ->
+    [proplists:get_value(Field,Options) || Field <- [hostname,port,database]].
+
+%% Only authenticated transaction frames reach this parser. The write host
+%% already checked the complete record before committing it.
+parse(Bytes) ->
+    #{<<"value">> := Value} = Command = json:decode(Bytes),
+    true = is_map(Value),
+    {write,Command}.
+
+%% This login must have neither ledger access nor rights to other inboxes.
+restricted(Conn,Schema,Service,Sender) ->
+    true = Sender =/= Service,
+    #{rows := [[true]]} = pg_query(Conn, <<
+        "SELECT a.rolcanlogin AND NOT (a.rolsuper OR a.rolbypassrls OR a.rolcreatedb OR "
+        "a.rolcreaterole OR a.rolreplication OR has_database_privilege(a.oid,current_database(),'CREATE')) "
+        "AND has_database_privilege(a.oid,current_database(),'TEMP') "
+        "AND NOT EXISTS (SELECT FROM pg_auth_members WHERE a.oid IN (member,roleid)) "
+        "AND NOT EXISTS (SELECT FROM pg_namespace n WHERE n.nspname !~ '^pg_(toast_)?temp_' AND "
+        "(n.nspowner=a.oid OR has_schema_privilege(a.oid,n.oid,'CREATE') OR "
+        "(n.nspname ~ '^aiv_(tx|events)_' AND n.nspname<>$2 AND has_schema_privilege(a.oid,n.oid,'USAGE')))) "
+        "AND NOT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+        "WHERE c.relpersistence<>'t' AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast',$2) "
+        "AND (c.relowner=a.oid OR (c.relkind IN ('r','p','v','m','f') AND "
+        "(has_table_privilege(a.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN') "
+        "OR has_any_column_privilege(a.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))))) "
+        "AND NOT EXISTS (SELECT FROM pg_proc p JOIN pg_namespace n ON p.pronamespace=n.oid "
+        "WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND (p.proowner=a.oid OR "
+        "(p.prosecdef AND has_schema_privilege(a.oid,n.oid,'USAGE') "
+        "AND has_function_privilege(a.oid,p.oid,'EXECUTE')))) "
+        "FROM pg_roles a WHERE a.rolname=$1"
+    >>,[Sender,Schema]),
+    ok.
+
+install(Admin,Ns,Seal,S,Service,Sender,Proof) ->
+    tx(Admin, fun(Conn) ->
+        Ledger = pg_schema(Ns),
+        pg_query(Conn,<<"LOCK TABLE ",Ledger/binary,".contract IN ACCESS SHARE MODE">>,[]),
+        pg_audit(Conn,Ns),
+        Owner = pg_contract(Conn,Ledger,Seal,<<"read committed">>),
+        #{rows := [[Owner]]} = pg_query(Conn,
+            <<"SELECT pg_get_userbyid(nspowner)::text FROM pg_namespace WHERE nspname=$1">>,[Ledger]),
+        true = Owner =/= Sender,
+        restricted(Conn,S,Service,Sender),
+        Role = <<$",Sender/binary,$">>,
+        %% One namespace has one immutable selector. Reinstallation cannot
+        %% silently reset tombstones, change the filter or replace the key.
+        lists:foreach(fun(SQL) -> pg_query(Conn,SQL,[]) end, [
+            <<"CREATE SCHEMA ",S/binary>>,
+            <<"REVOKE ALL ON SCHEMA ",S/binary," FROM PUBLIC">>,
+            <<"CREATE TABLE ",S/binary,".binding("
+              "singleton boolean PRIMARY KEY CHECK(singleton),sender name NOT NULL,proof bytea NOT NULL)">>,
+            <<"CREATE TABLE ",S/binary,".jobs("
+              "ticket bytea PRIMARY KEY CHECK(octet_length(ticket)=32),"
+              "state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','active','sent','cancelled','dead')),"
+              "attempt smallint NOT NULL DEFAULT 0 CHECK(attempt BETWEEN 0 AND 3),"
+              "owner bytea, expires timestamptz,"
+              "CHECK((state='active')=(expires IS NOT NULL)),"
+              "CHECK(owner IS NULL OR octet_length(owner)=16))">>,
+            <<"CREATE INDEX ON ",S/binary,".jobs(state,ticket) WHERE state IN ('pending','active')">>,
+            <<"CREATE TABLE ",S/binary,".ownership("
+              "ticket bytea REFERENCES ",S/binary,".jobs(ticket),attempt smallint NOT NULL,"
+              "owner bytea NOT NULL CHECK(octet_length(owner)=16),started timestamptz NOT NULL DEFAULT clock_timestamp(),"
+              "PRIMARY KEY(ticket,attempt),UNIQUE(ticket,owner))">>,
+            <<"CREATE TABLE ",S/binary,".inbox("
+              "ticket bytea PRIMARY KEY,owner bytea NOT NULL,received timestamptz NOT NULL DEFAULT clock_timestamp(),"
+              "FOREIGN KEY(ticket,owner) REFERENCES ",S/binary,".ownership(ticket,owner))">>,
+            <<"REVOKE ALL ON ALL TABLES IN SCHEMA ",S/binary," FROM PUBLIC">>,
+            <<"GRANT USAGE ON SCHEMA ",S/binary," TO ",Role/binary>>,
+            <<"GRANT SELECT ON ALL TABLES IN SCHEMA ",S/binary," TO ",Role/binary>>,
+            <<"GRANT INSERT(ticket), UPDATE(state,attempt,owner,expires) ON ",S/binary,".jobs TO ",Role/binary>>,
+            <<"GRANT INSERT(ticket,attempt,owner) ON ",S/binary,".ownership TO ",Role/binary>>,
+            <<"GRANT INSERT(ticket,owner) ON ",S/binary,".inbox TO ",Role/binary>>
+        ]),
+        pg_query(Conn,<<"INSERT INTO ",S/binary,".binding VALUES(true,$1,$2)">>,[Sender,Proof]),
+        pg_audit(Conn,Ns),
+        #{installed=>true}
+    end).
+
+check_queue(Pool,S,Service,Sender,Proof) ->
+    tx(Pool,fun(Conn) ->
+        restricted(Conn,S,Service,Sender),
+        #{rows := [[Sender,Sender,Sender,Proof,true]]} = pg_query(Conn, <<
+            "SELECT current_user::text,session_user::text,sender::text,proof,"
+            "current_setting('synchronous_commit')='on' AND "
+            "NOT has_schema_privilege($1::name,$2::text,'USAGE') AND "
+            "(SELECT count(*)=4 AND bool_and(c.relpersistence='p' AND c.relowner=n.nspowner "
+            " AND NOT c.relrowsecurity AND NOT c.relhasrules "
+            " AND NOT EXISTS (SELECT FROM pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal) "
+            " AND NOT has_table_privilege(c.oid,'DELETE,TRUNCATE,TRIGGER,REFERENCES,MAINTAIN') "
+            " AND (c.relname='jobs' OR NOT has_any_column_privilege(c.oid,'UPDATE')) "
+            " AND (c.relname<>'binding' OR NOT has_any_column_privilege(c.oid,'INSERT'))) "
+            " FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+            " WHERE n.nspname=$2 AND c.relkind='r') "
+            "FROM ",S/binary,".binding WHERE singleton"
+        >>,[Service,S]),
+        ok
+    end).
+
+execute(["cancel",Hex],Reader,Ns,Seal,_,Writer,S) ->
+    tx(Reader,fun(Conn) -> pg_start(Conn,Ns,{pg_schema(Ns),Seal}) end),
+    <<Ticket:32/binary>> = binary:decode_hex(list_to_binary(Hex)),
+    #{num_rows:=N} = pg_query(Writer, <<
+        "UPDATE ",S/binary,".jobs SET state='cancelled',expires=NULL "
+        "WHERE ticket=$1 AND state IN ('pending','active')"
+    >>,[Ticket]),
+    #{cancelled=>N =:= 1};
+execute([Action,Capacity,Concurrency],Reader,Ns,Seal,Selection,Writer,S) ->
+    Limit = list_to_integer(Capacity),
+    Workers = list_to_integer(Concurrency),
+    Scan = reconcile(Reader,Ns,Seal,Selection,Writer,S,Limit),
+    Counters = case Action of
+        "stage" -> #{};
+        "deliver" -> supervise(Writer,S,Workers,Limit,#{claims=>0,worker_failures=>0})
+    end,
+    maps:merge(maps:merge(Scan,Counters),status(Writer,S)).
+
+%% The committed frame itself is the durable pending fact. A crash between
+%% commit and this scan cannot lose work. A discarded scan publishes no jobs.
+%% Scan a complete snapshot before exposing any new ticket. Only keyed opaque
+%% identifiers ever enter the temporary table, with a fixed 16-frame cursor.
+reconcile(Reader,Ns,Seal,{Field,Tag,Key,Scope},Writer,S,Limit) ->
+    tx(Writer,fun(Queue) ->
+        pg_query(Queue,<<"SELECT pg_advisory_xact_lock(1095325204,hashtext($1))">>,[S]),
+        pg_query(Queue,<<"CREATE TEMP TABLE aiv_selection(ticket bytea PRIMARY KEY) ON COMMIT DROP">>,[]),
+        Read = tx(Reader,fun(Conn) ->
+            Schema = pg_schema(Ns),
+            pg_start(Conn,Ns,{Schema,Seal}),
+            pg_cursor(Conn,Schema),
+            Count = pg_walk(Conn,Seal,fun(_,#{<<"value">>:=Value},Bytes) ->
+                case maps:get(Field,Value) of
+                    Tag ->
+                        Ticket = crypto:mac(hmac,sha256,Key,[Scope,<<"event">>,0,Bytes]),
+                        pg_query(Queue,<<"INSERT INTO pg_temp.aiv_selection VALUES($1)">>,[Ticket]),
+                        ok;
+                    _ -> ok
+                end
+            end),
+            pg_count(Conn,Schema,Count)
+        end),
+        %% Counterpart to replay deduplication. Never dispatch orphaned jobs
+        %% after restoring an older or inconsistent source database.
+        #{rows := [[true,Matched,Available,Existing]]} = pg_query(Queue, <<
+            "SELECT NOT EXISTS(SELECT ticket FROM ",S/binary,".jobs EXCEPT SELECT ticket FROM pg_temp.aiv_selection),"
+            "(SELECT count(*) FROM pg_temp.aiv_selection),"
+            "greatest($1::bigint-count(*) FILTER(WHERE state IN ('pending','active')),0),count(*) "
+            "FROM ",S/binary,".jobs"
+        >>,[Limit]),
+        #{num_rows := Added} = pg_query(Queue, <<
+            "INSERT INTO ",S/binary,".jobs(ticket) SELECT ticket FROM pg_temp.aiv_selection a "
+            "WHERE NOT EXISTS (SELECT FROM ",S/binary,".jobs b WHERE b.ticket=a.ticket) "
+            "ORDER BY ticket LIMIT $1"
+        >>,[Available]),
+        #{scanned=>Read,matched=>Matched,staged=>Added,backlog=>Matched-Existing-Added}
+    end).
+
+status(Pool,S) ->
+    #{rows := [[Pending,Active,Sent,Cancelled,Dead,Sent]]} = pg_query(Pool, <<
+        "SELECT count(*) FILTER(WHERE state='pending'),count(*) FILTER(WHERE state='active'),"
+        "count(*) FILTER(WHERE state='sent'),count(*) FILTER(WHERE state='cancelled'),"
+        "count(*) FILTER(WHERE state='dead'),(SELECT count(*) FROM ",S/binary,".inbox) "
+        "FROM ",S/binary,".jobs"
+    >>,[]),
+    #{rows := Tickets} = pg_query(Pool, <<
+        "SELECT encode(ticket,'hex') FROM ",S/binary,".jobs "
+        "WHERE state IN ('pending','active') ORDER BY ticket LIMIT 32"
+    >>,[]),
+    #{pending=>Pending,active=>Active,sent=>Sent,cancelled=>Cancelled,dead=>Dead,
+      tickets=>[Id || [Id] <- Tickets]}.

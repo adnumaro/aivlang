@@ -1,0 +1,7 @@
+Start with main. Imports implicit. Use this body shape, && || !, no if:
+  let ok = case prior
+    Error(Nil) -> next.n == 1
+    Ok(old) -> old.n < next.n
+  key == "" -> tx.Reject("key")
+  !ok -> tx.Reject("order")
+  _ -> tx.Commit

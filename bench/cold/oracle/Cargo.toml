@@ -1,0 +1,10 @@
+[package]
+name = "aiv_eval"
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[dependencies]
+serde_json = "1"
+tempfile = "3"
+tiktoken-rs = "=0.12.1"

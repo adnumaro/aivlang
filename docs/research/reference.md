@@ -1,0 +1,97 @@
+# Aiv language reference
+
+**Edition 3 · 0.2.0-dev.15.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+
+## Run one program
+
+```sh
+printf '%s\n' 'main!Print = ~p(greeting("Aiv"))' 'greeting name = f"Hello, $name!"' | bin/aivk single
+```
+
+This prints `Hello, Aiv!`. Add `--check --json` to check without executing. [Single input](../../tests/single.rs) accepts one UTF-8 equation module up to 65,536 bytes, with a zero-argument `main` and only the console import and `Print` grant. It cannot inherit a nearby project's authority.
+
+## Functions and decisions
+
+```aiv
+main!Print = ~p(label(sum([1,2],0)))
+
+sum xs total = case xs
+  [] -> total
+  [x, ..rest] -> sum(rest,total+x)
+
+label n =
+  n < 0 -> "negative"
+  n == 0 -> "zero"
+  _ -> "positive"
+```
+
+- Start snake_case equations in column one. Indent continuations with spaces. Separate parameters by spaces and call with parentheses, including `ready()` for zero arguments. The last expression sets the result. A function ending in `~p(s)` returns `Nil`.
+- Use `let name = expression` once per line before the result. A binding may start an indented `case`. An explicit block like `{ let n = 2 n + 1 }` groups multiple expressions.
+- [Decision rows](../../tests/decision_rows.rs) evaluate Boolean conditions in order. The first true row wins. End with `_ -> result`. Use `&&`, `||` and `!`. Repeated conditions and literal Booleans are rejected as decision rows.
+- [Pattern matching](../../tests/case_layout.rs) uses exhaustive `case` with aligned arms. `case n { 0 -> False _ -> True }` is also valid. A guard such as `x if x > 0 -> x` refines a pattern. Use recursion for iteration.
+- [Equation limits](../../src/equations.rs) include eight leading bindings and sixteen decision conditions plus the fallback. Factor larger bodies into typed helpers. Keep comments and explicit imports out of [equation modules](../../tests/equations.rs).
+
+## Types and authority
+
+A project has `aiv.toml` and `src/*.aivl` modules. The manifest selects `edition = 3`, the entry, exports, allowed imports, effects and any call restrictions. Equations use the final component of each authorized module path. Ambiguous names fail. Keep the approved policy separate from body edits.
+
+```aiv
+allowed chapter policy = distinct_count(chapter.approvers) >= policy.minimum
+```
+
+The [approval manifest](../../examples/approval/aiv.toml) supplies `["chapter:domain.Chapter", "policy:domain.Policy"]` under `[inputs]` for `"main.allowed"`. The [operation](../../examples/approval/src/main.aivl) returns `Bool`. Names, order and [nominal identities](../../tests/input_contracts.rs) must agree. Outside that contract use annotations such as `chapter:domain.Chapter` when inference needs help.
+
+| Need | Accepted form |
+|---|---|
+| Shared data | [Domain declaration](../../examples/approval/src/domain.aivl) such as `pub type Policy { Policy(minimum: Int) }`. Construct with `domain.Policy(minimum: 2)` and read `policy.minimum`. |
+| Local alternatives | [Private variants](../../tests/variants.rs) such as `Signal = Idle | Sample(Int)`. Match `Idle` and `Sample(n)`. |
+| Strings | `"Hello " <> name` or `f"Hello $name"`. [Interpolation](../../tests/string_syntax.rs) requires a string binding. |
+| Structured values | `#(x,y)` is a tuple. `#{ok:True,count:n}` builds a [JSON object](../../tests/object_syntax.rs) with the authorized `aiv/json` import. |
+| JSON input | `r@user@id` reads a raw value. A [path](../../tests/field_syntax.rs) has at most 16 keys and one optional final literal default, such as `r@qty(0)`. Missing or wrong types use the default without coercion. Use `json.has(r,"qty")` to distinguish absence from null. |
+
+## Effects and failures
+
+An equation without an effect row is pure. An effectful caller declares its effects after the parameters, as in `main!Print,Trace`. Its module must also have the required imports and grants. [Checked example](../../examples/sigils/src/main.aivl) and [manifest](../../examples/sigils/aiv.toml).
+
+| Expression | Result and permission |
+|---|---|
+| `~p"Hello $name!"` or `~p(s)` | Prints a string and returns `Nil`. Requires `aiv/console` and `Print`. |
+| `~t(expr)` | Evaluates once and preserves the value and type. Requires `aiv/observe` and `Trace`. Enable site and shape events with `AIV_TRACE=1`. |
+| `~e"missing"` or `~e(domain.Error("Username","reserved"))` | Constructs a typed `Error` value. It neither throws nor logs. Pair with `Ok(value)` and match both cases. |
+
+[Typed errors](../../examples/errors/src/main.aivl) accept positional payloads in constructor order. Two swapped strings can still type-check. Use distinct nominal types when the distinction matters. [T004](../../tests/sigils.rs) rejects discarded direct results. It cannot verify the product meaning of a handler.
+
+## Find permitted calls
+
+```sh
+bin/aivk check examples/approval --json
+bin/aivk describe main.allowed examples/approval --signature
+bin/aivk discover main.allowed examples/approval --args chapter.approvers --to Int
+bin/aivk discover reserve.main examples/booking --from next.items --to Bool
+bin/aivk discover main.username examples/errors --name domain.Error
+```
+
+The three searches return `distinct_count(List(a))->Int`, `valid(List(domain.Item))->Bool` and the ordered fields of `domain.Error`. Choose `--args` for the entire argument list in order, or `--from` for any position. Add `--to` for the result. Quote type selectors containing parentheses. Use `--all` alone for the full inventory.
+
+[Discovery](../../tests/discovery_types.rs) needs a checked project. Limit output by field, type or name. There is no `--limit` flag. `none` means no permitted match in this scope. Do not invent a helper or widen the policy. A matching signature cannot establish business meaning.
+
+## Ask for one lesson or edit
+
+```sh
+bin/aivk teach --function --conditions=guard,case --loops=list
+bin/aivk teach --field=int,string
+bin/aivk teach --error E201
+bin/aivk teach main.allowed examples/approval
+bin/aivk ticket main.allowed examples/approval
+printf '%s\n' 'distinct_count(chapter.approvers) >= policy.minimum' | bin/aivk fill main.allowed examples/approval
+```
+
+Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are `tail` and `list`. Keep a diagnostic or operation query separate. A scoped card lists checked dependencies, including a named inspection callback. Request `--reference` only when a wider interface is needed.
+
+`fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
+
+## Choose a service boundary
+
+- [Booking](../../examples/booking/src/reserve.aivl) receives a key, a typed proposal and prior state. `Error(Nil)` denotes absence. The host owns the write. The operation returns `tx.Commit` or `tx.Reject(reason)`.
+- [Protocols](protocol.md) add local single-use votes and view requests. An opted-in transaction binds `let t = protocol.begin(next)` and ends every returning path with `protocol.commit(t)` or `protocol.cancel(t,"reason")`.
+- [Review](../../examples/review/aiv.toml) separates read roles from SQL exposure. `Exp` allows plaintext projection. Omitted read roles default to owner. [Product advice](../../tests/advice.rs) examines declared rules before generation. [Delivery](dispatch.md) covers a local inbox.

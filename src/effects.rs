@@ -22,7 +22,7 @@ pub(crate) enum Primitive {
 
 pub(crate) fn primitive(name: &str) -> Option<Primitive> {
     // This reserved, compiler-supplied module only constructs or inspects values.
-    if name.starts_with("aiv/json.") {
+    if name.starts_with("aiv/json.") || name.starts_with("aiv/protocol.") {
         return Some(Primitive::Pure);
     }
     if let Some(path) = name.strip_prefix(resources::PREFIX) {
@@ -185,20 +185,31 @@ impl<'ast> Visit<'ast> for Body {
                             self.invalid_json.get_or_insert(arg.value.location().start);
                         }
                     }
-                    if name == "aiv/flow.run" {
-                        // Only the four function positions of this exact, resolved
-                        // library call allow a direct reference to a named function.
+                    if name == "aiv/flow.run" || name == "aiv/protocol.inspect" {
+                        // Only resolved callback positions of compiler-owned
+                        // functions can receive a direct reference to a pure step.
+                        let callbacks = if name == "aiv/flow.run" { 2..=5 } else { 1..=1 };
                         for (index, arg) in arguments.iter().enumerate() {
-                            if (2..=5).contains(&index) {
+                            if callbacks.contains(&index) {
                                 let at = arg.value.location().start;
+                                // inspect calls this literal immediately, once. Attribute all
+                                // effects, call grants and discarded results to its caller.
+                                // The lifetime pass also requires this whole caller to be pure.
+                                if name == "aiv/protocol.inspect"
+                                    && let TypedExpr::Fn { body, .. } = &arg.value
+                                {
+                                    self.results(body);
+                                    visit::visit_typed_expr(self, &arg.value);
+                                    continue;
+                                }
                                 let Some(target) = function_name(&arg.value) else {
-                                    self.reject(at, "Flow requires a named pure function.");
+                                    self.reject(at, "Use a named pure function as a callback.");
                                     continue;
                                 };
                                 if primitive(&target).is_some() {
                                     self.reject(
                                         at,
-                                        "Use a named application function for a flow step.",
+                                        "Use a named application function as a callback.",
                                     );
                                     continue;
                                 }
@@ -458,7 +469,7 @@ pub fn analyze(
                     "E207",
                     function.module,
                     *at,
-                    format!("Flow step {callee} must be pure. Its effects are {effects:?}."),
+                    format!("Callback {callee} must be pure. Its effects are {effects:?}."),
                 ));
             }
         }
