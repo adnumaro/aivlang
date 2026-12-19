@@ -2,9 +2,9 @@
   const panel = document.getElementById('diagram2');
   if (!panel) return;
   const details = {
-    both: ['Delegated access', 'All three modules import aiv/store/chapters. Only narrative/publish can call chapters.get or chapters.put.'],
-    grants: ['Direct permissions', 'The service’s grants also allow it to import aiv/store/chapters. Constructing a key or inspecting a receipt needs no grant.'],
-    effects: ['Possible effects', 'main.main declares Read<chapters> and Write<chapters> because it calls narrative/publish.run. A duplicate request can return without writing.']
+    both: ['Separate roles', 'The entry point chooses chapter 42. The service can commit the supplied request but cannot issue a replacement for chapter 43.'],
+    grants: ['Direct permissions', 'Only aiv/once/chapters holds the read and write grants. The manifest limits which operations each caller can use.'],
+    effects: ['Possible effects', 'Both calls to publish.run allow a write. The first records the publication. The retry retrieves the original receipt without writing again.']
   };
   const buttons = panel.querySelectorAll('button[data-view]');
   const note = document.getElementById('aivmap-detail');

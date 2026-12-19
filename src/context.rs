@@ -2,6 +2,7 @@
 use crate::{
     Diagnostic,
     effects::{Primitive, primitive},
+    once,
     project::Checked,
     resources,
 };
@@ -27,9 +28,16 @@ pub fn show(app: &Checked, module: &str, as_json: bool) -> Result<(), Diagnostic
     // Gleam abbreviates unimported types to the final path segment. An alias
     // in the caller can already occupy that name. Keep the full path until
     // the caller actually imports the store and chooses a local name.
-    let mut names = app.modules[module].names.clone();
+    let mut names = app
+        .modules
+        .get(module)
+        .unwrap_or_else(|| &app.builtins[module])
+        .names
+        .clone();
     for path in app.builtins.keys() {
-        if path.starts_with(resources::PREFIX) && !names.is_imported(path) {
+        if (path.starts_with(resources::PREFIX) || path.starts_with(once::PREFIX))
+            && !names.is_imported(path)
+        {
             names.imported_module(
                 path.as_str().into(),
                 path.as_str().into(),
@@ -48,7 +56,7 @@ pub fn show(app: &Checked, module: &str, as_json: bool) -> Result<(), Diagnostic
             let Some((_, name)) = &fun.name else {
                 continue;
             };
-            if !own && !fun.publicity.is_public() {
+            if (!own || dep.starts_with(once::PREFIX)) && !fun.publicity.is_public() {
                 continue;
             }
             let key = format!("{dep}.{name}");

@@ -1,7 +1,7 @@
 //! First-order effect checking on Gleam's typed syntax tree.
 //! Grants authorize local use of primitives. A function's effects
 //! also include the effects of the operations it calls.
-use crate::{Diagnostic, Policy, resources};
+use crate::{Diagnostic, Policy, once, resources};
 use gleam_core::{
     ast::{
         AssignmentKind, Constant, TypedAssert, TypedAssignment, TypedConstant, TypedExpr,
@@ -186,6 +186,22 @@ pub fn analyze(
     stores: &BTreeSet<String>,
 ) -> Result<Summary, Diagnostic> {
     let mut functions = BTreeMap::new();
+    // The compiler owns these library modules. Their public contracts propagate
+    // to callers through the same edges and allow lists as application calls.
+    for (module, policy) in policies {
+        if module.starts_with(once::PREFIX) {
+            for name in &policy.exports {
+                functions.insert(
+                    format!("{module}.{name}"),
+                    Function {
+                        module,
+                        public: true,
+                        body: Body::default(),
+                    },
+                );
+            }
+        }
+    }
     for (module, ast) in modules {
         let policy = policies.get(module).ok_or_else(|| {
             Diagnostic::at("A001", module, 0, "The module has no architecture policy.")

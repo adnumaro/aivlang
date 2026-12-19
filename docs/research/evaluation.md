@@ -20,13 +20,13 @@ Six fresh agents each received one brief, without conversation history, tools or
 
 **Coverage cost.** A valid sensor implementation using a local closure passed all 16 calls in native Gleam. Both Aiv and Gleam under the shared checker rejected it with `E203`. This isolates a cost of the analysis shared by both checked conditions.
 
-**Replay.** From the project root run `just pilot` with the [build prerequisites](../../README.md), Gleam 1.19.2 and Erlang/OTP 29. This checks the current compiler version against Cargo.toml, then compares every outcome and count against the [0.1.0 record](lab/pilot/results.json) with Gleam held at 1.19.2. The 0.2.0-dev.1 compatibility replay matched. It used the original unscoped API. It does not call an AI model. The six [briefs](lab/pilot/briefs/) and source responses are available in the archive. Run only reviewed submissions on a trusted host.
+**Replay.** From the project root run `just pilot` with the [build prerequisites](../../README.md), Gleam 1.19.2 and Erlang/OTP 29. This checks the current compiler version against Cargo.toml, then compares every outcome and count against the [0.1.0 record](lab/pilot/results.json) with Gleam held at 1.19.2. Compatibility replays with 0.2.0-dev.1 and 0.2.0-dev.2 matched. It used the original unscoped API. It does not call an AI model. The six [briefs](lab/pilot/briefs/) and source responses are available in the archive. Run only reviewed submissions on a trusted host.
 
 ### Can a patch grant itself more authority?
 
 The [external check](lab/policy.py) runs the same `aivk inspect --json` on two stable snapshots. It compares resolved calls, permissions, exports, public effects and entry points. Run `python3 docs/research/lab/policy.py REFERENCE CANDIDATE`. Exit 0 means no observed expansion, 1 reports additional authority and 2 means the check failed.
 
-[Eight tests](lab/test_policy.py) exercise the tool. Removing `calls` is allowed when all imported operations were already available. If it exposes a second service operation, the guard rejects the change even before that operation is used. Renaming an import does not conceal it. Changing a chapter key to a membership key still passes under generic `Write`. The eighth case adds `Write<memberships>` and verifies that the guard reports both the new grant and the implied import.
+[Nine tests](lab/test_policy.py) exercise the tool. Removing `calls` is allowed when all imported operations were already available. If it exposes a second service operation, the guard rejects the change even before that operation is used. Renaming an import does not conceal it. Changing a chapter key to a membership key still passes under generic `Write`. The eighth case adds `Write<memberships>` and verifies that the guard reports both the new grant and the implied import. The ninth case adds permission to issue requests to a service that can only commit them. The guard reports the new call even if no code uses it.
 
 Git records a reference. The caller must independently supply and protect that revision, the checker, the compiler and the evaluator. This pilot does not enforce branch protection. The larger comparison is deferred until both implementations support the same resource boundaries and request checks. It needs fresh, externally controlled tests on changes to existing applications. The [preview](status.md) addresses a concrete storage error. This pilot supplies no evidence about the new syntax or its cost.
 
@@ -56,9 +56,29 @@ The [local confirmation test](lab/confirmation.py) changes only the result retur
 
 By extending the HumanEval tests, [EvalPlus](https://proceedings.neurips.cc/paper_files/paper/2023/file/43e9d647ccd3e4b7b5baab53f0368686-Paper-Conference.pdf) detected incorrect solutions that passed the originals. Tests can also reject valid solutions. The [OpenAI audit](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/) found defects in the task descriptions or tests of 59.4% of 138 problems selected for their difficulty for o3. This selection prevents extrapolating the figure to the entire set. Validate each exercise with two distinct correct implementations and deliberately flawed variants before showing it to an agent.
 
+## Does binding the target require more tokens?
+
+**Observed in two examples.** Run `just intent-cost` to check the [saved counts](lab/intent_cost.json) with the [measurement script](lab/intent_cost.py). Both examples use Aiv 0.2.0-dev.2. The tokenizer is `o200k_base` from tiktoken 0.14.0. Each source file, manifest and complete `context --json` response is counted separately, including its final newline.
+
+| Input | [Raw store](../../examples/publishing/) | [Request library](../../examples/intent/) | Change |
+|---|---:|---:|---:|
+| Publication service source | 100 | 47 | −53 |
+| Service context | 272 | 107 | −165 |
+| **Local edit, service and context** | **372** | **154** | **−58.6%** |
+| Entry point context | 198 | 218 | +20 |
+| All application source | 311 | 239 | −72 |
+| Manifest | 122 | 121 | −1 |
+| **Application with manifest** | **433** | **360** | **−16.9%** |
+| One context query per application module | 619 | 325 | −294 |
+| Application, manifest and all those queries | 1,052 | 685 | −34.9% |
+
+**Why the difference?** The service previously read, chose a key and wrote directly. Its context listed eight operations. Now it receives a request and has one permitted operation. The entry point takes on staging, issuance and confirmation. The shared implementation lives in [the compiler](../../src/once.rs), [the generated library](../../runtime/once.gleam) and [the runtime](../../runtime/aiv_rt.erl).
+
+**Limits.** The old demo has a separate domain module and returns a duplicate error on its second call. The new demo stages the sample directly and replays a successful request. These are different workflows. The measurements count visible inputs under a fixed reading pattern. They omit the shared library, model reasoning, retries, generated output, tests, setup and maintenance. They cannot establish a saving per accepted AI task or an advantage over Gleam.
+
 ## Proposed larger trial
 
-1. **Prepare equivalent projects.** The [Gleam example](precursor/README.md) simulates sessions, revocation, and revisions. The [Aiv preview](../../examples/publishing/src/narrative/publish.aivl) publishes a sample using named storage and detects duplicates. Build parallel versions with the same inputs, storage primitives, initial data, and observable effects on the BEAM. Verify that their reference solutions produce identical traces.
+1. **Prepare equivalent projects.** The [Gleam example](precursor/README.md) simulates sessions, revocation, and revisions. The [Aiv preview](../../examples/intent/src/narrative/publish.aivl) binds a request to a staged revision and replays a successful receipt. Build parallel versions with the same inputs, storage primitives, initial data, and observable effects on the BEAM. Verify that their reference solutions produce identical traces.
 
 2. **Separate four conditions.** Test Gleam with an opaque library, Gleam with that library and the local checker, Gleam with the proposed full analysis, and Aiv with inline contracts. The last two would share restrictions, diagnostics, and queries. Repeat both with only the context summary disabled. Keep file search available in all conditions.
 

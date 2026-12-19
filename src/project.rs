@@ -1,5 +1,5 @@
 use crate::{
-    Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, resources, runtime, syntax,
+    Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, once, resources, runtime, syntax,
 };
 use gleam_core::{
     ast::{TypedModule, UntypedModule},
@@ -156,7 +156,13 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
         modules: mut policies,
     } = toml::from_str(&config)
         .map_err(|e| Diagnostic::project("A000", format!("{MANIFEST} · {e}")))?;
-    let stores = resources::expand(&mut policies)?;
+    if let Some(name) = policies.keys().find(|name| name.starts_with("aiv/")) {
+        return Err(Diagnostic::project(
+            "A005",
+            format!("Missing or reserved module · {name}"),
+        ));
+    }
+    let mut stores = resources::expand(&mut policies)?;
     let mut contracts = Effects::new();
     let mut parsed = BTreeMap::new();
     for (name, src) in sources.iter() {
@@ -202,8 +208,14 @@ pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Chec
             format!("Entry point {entry} is missing from modules."),
         ));
     }
+    for resource in once::install(&mut policies, &mut contracts, &mut stores)? {
+        let name = format!("{}{resource}", once::PREFIX);
+        let source = once::source(&resource);
+        parsed.insert(name.clone(), backend::parse(&name, &source)?);
+        sources.insert(name, source);
+    }
     for (name, policy) in &policies {
-        if !parsed.contains_key(name) || name.starts_with("aiv/") {
+        if !parsed.contains_key(name) {
             return Err(Diagnostic::project(
                 "A005",
                 format!("Missing or reserved module · {name}"),

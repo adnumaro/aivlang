@@ -2,31 +2,64 @@
 
 Aiv checks two questions separately. What effects can a function cause, including through its callees? Which resources can its module access directly?
 
-## Publishing a chapter in 0.2.0-dev.1
+## Retrying a publication in 0.2.0-dev.2
 
-The [publishing example](../../examples/publishing/) tries to publish the same reviewed revision twice. The [domain module](../../examples/publishing/src/narrative/chapter.aivl) supplies a sample with key `42:7`. The [service](../../examples/publishing/src/narrative/publish.aivl) returns a write receipt on the first call and `Error(AlreadyPublished)` on the second.
+In the [intent example](../../examples/intent/), the [entry point](../../examples/intent/src/main.aivl) stages chapter `42` at revision `7`, issues request `publish-1` and submits it twice. Both calls return equal receipts. Confirming the retry returns `The Threshold`. The [service](../../examples/intent/src/narrative/publish.aivl) has one available operation and no direct grants.
 
 ```gleam
-import aiv/store/chapters
-import narrative/chapter
+import aiv/once/chapters
 
-pub type PublishError {
-  AlreadyPublished
-}
-
-pub command run() -> Result(chapters.Receipt, PublishError) ! {Read<chapters>, Write<chapters>} {
-  let item = chapter.sample()
-  let key = chapter.key(item)
-  case chapters.get(key) {
-    Ok(_) -> Error(AlreadyPublished)
-    Error(Nil) -> Ok(chapters.put(key, chapter.title(item)))
-  }
+pub command run(request: chapters.Request) -> Result(chapters.Receipt, chapters.Failure) ! {Read<chapters>, Write<chapters>} {
+  chapters.commit(request)
 }
 ```
 
-## Named stores and receipts
+The [manifest](../../examples/intent/aiv.toml) separates issuing a request from committing it. The [compiler](../../src/once.rs) supplies the `aiv/once/chapters` library and its effect contracts. Each resource has distinct opaque `Request` and `Receipt` types.
 
-Aiv [generates a module](../../src/resources.rs) for each store named in the manifest. Use one lowercase identifier such as `chapters`. Each module has its own opaque `Key` and `Receipt` types and the same [five operations](../../runtime/scoped_store.gleam).
+```toml
+entry = "main"
+
+[modules.main]
+imports = ["aiv/console", "aiv/once/chapters", "narrative/publish"]
+calls = ["aiv/once/chapters.stage", "aiv/once/chapters.request", "aiv/once/chapters.confirm", "narrative/publish.run"]
+exports = ["main"]
+grants = ["Print"]
+
+[modules."narrative/publish"]
+imports = ["aiv/once/chapters"]
+calls = ["aiv/once/chapters.commit"]
+exports = ["run"]
+```
+
+Every module importing `aiv/once/chapters` must specify `calls`, even for the pure `request` function. Use `calls = []` for types only. Omitting the list or calling an excluded operation fails with `A010`. Adding `aiv/store/chapters` to any manifest import list or granting direct `Read<chapters>` or `Write<chapters>` in this project fails with `A008`. Function signatures still declare the indirect effects.
+
+## Request ledger and failures
+
+| [Library operation](../../runtime/once.gleam) | Result | Effects |
+|---|---|---|
+| `stage(key, revision, value)` | `Result(Nil, Failure)` | `Read<chapters>`, `Write<chapters>` |
+| `request(key: "42", revision: 7, id: "publish-1")` | `Request` | None |
+| `commit(request)` | `Result(Receipt, Failure)` | `Read<chapters>`, `Write<chapters>` |
+| `confirm(request, receipt)` | `Result(String, Failure)` | `Read<chapters>` |
+
+`stage` compares the supplied revision with the current draft and keeps the latest revision per key. Repeating the same draft leaves it unchanged. For a new request ID, `commit` requires the current revision and publishes the staged value. Only a successful commit reserves the ID. The [runtime](../../runtime/aiv_rt.erl) records the publication and receipt in one process dictionary update. It checks successful IDs before checking the draft, so a retry with the original key, revision and ID returns the original receipt even after a later edit. The [runtime test](../../tests/intent.rs) traces dictionary writes to check that retries and rejections make none.
+
+| Failure | When it occurs |
+|---|---|
+| `Invalid` | `stage` or `commit` sees an empty key or nonpositive revision, or `commit` sees an empty ID |
+| `Missing` | A new request targets a key with no draft |
+| `Stale` | A staged revision is older than the draft, or a new request names a different revision from the current draft |
+| `Duplicate` | A new ID targets the already published current revision |
+| `Conflict` | The current revision is staged with different content, or a successful ID is reused for another key or revision |
+| `Mismatch` | `confirm` cannot match the request and receipt to each other and to the recorded value |
+
+**Scope and trust.** The ledger retains successful IDs and values for one resource in one BEAM process. It grows until exit, with no recovery after a restart or coordination across processes. The caller trusts the modules choosing the draft and request. To verify a result, call `confirm` with the original request and the returned receipt. Aiv leaves this check to the caller. The compiler cannot enforce either editorial approval or an honest response. It trusts the library, runtime and manifest.
+
+## Named stores and receipts since 0.2.0-dev.1
+
+The [publishing example](../../examples/publishing/) uses `aiv/store/chapters` for direct key-value access. Its [service](../../examples/publishing/src/narrative/publish.aivl) returns a receipt for the first write and `Error(AlreadyPublished)` for a second attempt. The service implements this duplicate check itself.
+
+Aiv [generates a module](../../src/resources.rs) for each raw store named in the manifest. Use one lowercase identifier such as `chapters`. Each module has its own opaque `Key` and `Receipt` types and the same [five operations](../../runtime/scoped_store.gleam).
 
 | Operation on `aiv/store/chapters` | Result | Direct grant required |
 |---|---|---|
@@ -39,6 +72,10 @@ Aiv [generates a module](../../src/resources.rs) for each store named in the man
 `put` writes the value before issuing a receipt for that key and value. The [type checks](../../tests/resources.rs) reject a raw string or a `memberships.Key` passed to `chapters.put`, a `memberships.Receipt` returned as a `chapters.Receipt`, and direct construction of a receipt (`T001`).
 
 **A receipt identifies a past write.** Code can reuse an earlier receipt or choose the wrong chapter ID. Overwriting that ID leaves the old receipt unchanged. The [runtime](../../runtime/aiv_rt.erl) separates stores even for identical IDs, and all data disappears when the BEAM process exits.
+
+This example’s [manifest](../../examples/publishing/aiv.toml) grants the service direct access to `chapters`. Either named grant also permits the corresponding source import. Listing the module in `imports` alone gives access to the types and pure functions.
+
+The [entry point](../../examples/publishing/src/main.aivl) declares `Read<chapters>`, `Write<chapters>` and `Print`. Its only direct grant is `Print`. It can call `publish.run` and display `chapters.value(receipt)`. Calling `chapters.put` directly fails with `E301`, even through an import alias.
 
 ## Function contracts
 
@@ -55,30 +92,7 @@ A contract is an upper bound. Callers account for the entire public contract eve
 
 ## Module permissions
 
-The [manifest](../../examples/publishing/aiv.toml) grants the service direct access to `chapters`. Either named grant also permits the corresponding source import. Listing the module in `imports` alone gives access to the types and pure functions.
-
-```toml
-entry = "main"
-
-[modules.main]
-imports = ["aiv/console", "aiv/store/chapters", "narrative/publish"]
-calls = ["narrative/publish.run"]
-exports = ["main"]
-grants = ["Print"]
-
-[modules."narrative/publish"]
-imports = ["narrative/chapter"]
-exports = ["run"]
-grants = ["Read<chapters>", "Write<chapters>"]
-
-[modules."narrative/chapter"]
-imports = ["aiv/store/chapters"]
-exports = ["sample", "key", "title"]
-```
-
-The [entry point](../../examples/publishing/src/main.aivl) declares `Read<chapters>`, `Write<chapters>` and `Print`. Its only direct grant is `Print`. It can call `publish.run` and display `chapters.value(receipt)`. Calling `chapters.put` directly fails with `E301`, even through an import alias.
-
-`calls` restricts calls to other application modules. Omit it to allow all exported functions of permitted imports, or set `calls = []` to forbid those calls. `imports`, `exports` and `grants` default to empty lists. Exports must match public functions. Types and constants follow Gleam visibility rules. The entry module needs a public `main()` with no arguments.
+`calls` restricts calls to other application modules. For modules without an `aiv/once` import, omitting it allows all exported functions of permitted imports. Set `calls = []` to forbid those calls. `imports`, `exports` and `grants` default to empty lists. Exports must match public functions. Types and constants follow Gleam visibility rules. The entry module needs a public `main()` with no arguments.
 
 An invalid resource in a grant or import fails with `A008`. A contract can refer to any store declared in the project, including one accessed through a service. An unknown store name fails with `E206`.
 
@@ -91,21 +105,21 @@ Aiv trusts the manifest. An agent allowed to change it can expand its own permis
 Follow the [build instructions](../../README.md) and run these from the repository root.
 
 ```sh
-./bin/aivk context main examples/publishing --json
-./bin/aivk inspect examples/publishing --json
-./bin/aivk check examples/publishing --json
-./bin/aivk run examples/publishing
-./bin/aivk build examples/publishing
-escript examples/publishing/build/main.escript
+./bin/aivk context narrative/publish examples/intent --json
+./bin/aivk inspect examples/intent --json
+./bin/aivk check examples/intent --json
+./bin/aivk run examples/intent
+./bin/aivk build examples/intent
+escript examples/intent/build/main.escript
 ```
 
-`context` shows local signatures, effects, grants and available operations. It uses the full module path for a store that the source has yet to import, so an alias cannot hide the distinction between keys. For `main`, it lists `chapters.value` and omits `chapters.put`. `inspect` reports project-wide policies and effects. Both need a valid project. With `--json`, success goes to standard output and the first diagnostic goes to standard error. `run` uses a temporary directory. `build` keeps the executable.
+`context` shows local signatures, effects, grants and available operations. It uses the full module path for a store that the source has yet to import, so an alias cannot hide the distinction between keys. For this service it lists only `aiv/once/chapters.commit` under `available`. `inspect` reports project-wide policies and effects. Both need a valid project. Here `check` counts three modules, including the generated library. With `--json`, success goes to standard output and the first diagnostic goes to standard error. `run` uses a temporary directory. `build` keeps the executable.
 
 The [front end](../../src/syntax.rs) preserves source positions, [project validation](../../src/project.rs) orders dependencies and the [backend](../../src/backend.rs) uses [Gleam 1.19.2](https://github.com/gleam-lang/gleam/tree/ed41eace2dd89054eb2d744c33925261d1eff32e) under its [Apache 2.0 license](https://github.com/gleam-lang/gleam/blob/ed41eace2dd89054eb2d744c33925261d1eff32e/LICENCE). [Effects](../../src/effects.rs), [context](../../src/context.rs) and [packaging](../../src/runtime.rs) operate on typed modules.
 
 ## Proposed operation syntax
 
-The remaining sketches are outside 0.2.0-dev.1. A durable publishing adapter would need to bind the receipt to the exact chapter, project, revision and request. It would also need to handle a lost confirmation after a successful commit.
+The remaining sketches are proposals beyond 0.2.0-dev.2. A durable adapter would need to bind the request to a project, preserve evidence across crashes and recover from a lost confirmation.
 
 ```text
 operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)
@@ -117,7 +131,7 @@ operation Publish(chapter: ChapterId, expected: Revision, key: RequestId)
   returns Published | Denied | Conflict | Pending
 ```
 
-`stage` records a notification obligation in the same commit. Delivery to the recipient is a separate operation. The [proposed outcome contract](proposal.md) covers adapter requirements, the validity of authorization and the evidence required on each branch. Before introducing this syntax, we need to test whether a library and a tool could derive the same structure.
+In this sketch, `stage` would record a notification obligation in the same commit. The current `chapters.stage` only saves a draft. Delivery to the recipient is a separate operation. The [proposed outcome contract](proposal.md) covers adapter requirements, the validity of authorization and the evidence required on each branch. Before introducing this syntax, we need to test whether a library and a tool could derive the same structure.
 
 ## Proposed workflow for a product decision
 

@@ -1,6 +1,7 @@
 mod backend;
 mod context;
 mod effects;
+mod once;
 mod project;
 mod resources;
 mod runtime;
@@ -162,7 +163,7 @@ fn execute(cmd: &Action, sources: &mut BTreeMap<String, String>) -> Result<(), D
     };
     *sources = project::load(root)?;
     let app = project::check(root, sources)?;
-    let n = app.modules.len();
+    let n = app.policies.len();
     match cmd {
         New { .. } => unreachable!(),
         Context { module, json, .. } => context::show(&app, module, *json)?,

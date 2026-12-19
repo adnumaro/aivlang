@@ -251,3 +251,147 @@ pub command main() ! {Read, Write, Print, Read<chapters>, Write<chapters>, Read<
     assert!(output.status.success(), "{output:?}");
     assert_eq!(output.stdout, b"live|active|legacy\nlive\n");
 }
+
+const COMMIT_ONLY: &str = r#"imports = ["aiv/once/chapters"]
+calls = ["aiv/once/chapters.commit"]"#;
+
+#[test]
+fn the_publisher_cannot_issue_or_retarget_a_request_even_through_an_alias() {
+    for (body, code) in [
+        (r#"apply(issue("43", 7, "other"))"#, "A010"),
+        (
+            r#"let _ = chapters.stage("43", 7, "other")
+  apply(req)"#,
+            "A010",
+        ),
+        (r#"apply(chapters.Request("43", 7, "other"))"#, "T001"),
+        (r#"apply("43:7")"#, "T001"),
+        (r#"Ok(chapters.Receipt(req, "other"))"#, "T001"),
+        (r#"Ok("published")"#, "T001"),
+        (
+            r#"chapters.commit_once("chapters", "43", 7, "other")"#,
+            "T001",
+        ),
+    ] {
+        let dir = project(
+            COMMIT_ONLY,
+            &format!(
+                r#"import aiv/once/chapters.{{commit as apply, request as issue}}
+pub pure main() {{ Nil }}
+command publish(req: chapters.Request) -> Result(chapters.Receipt, chapters.Failure) ! {{Read<chapters>, Write<chapters>}} {{
+  {body}
+}}"#
+            ),
+        );
+        let error = report(&dir, &["check"], Some(code));
+        if code == "A010" {
+            assert!(
+                error["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains("aiv/once/chapters.commit")
+            );
+        }
+    }
+}
+
+#[test]
+fn conditional_stores_require_explicit_calls_and_exclude_raw_access() {
+    for (policy, code) in [
+        (r#"imports = ["aiv/once/chapters"]"#, "A010"),
+        (
+            r#"imports = ["aiv/once/chapters"]
+calls = ["aiv/once/chapters.commit_once"]"#,
+            "A010",
+        ),
+        (
+            r#"imports = ["aiv/once/chapters"]
+calls = []
+grants = ["Write<chapters>"]"#,
+            "A008",
+        ),
+        (
+            r#"imports = ["aiv/once/chapters", "aiv/store/chapters"]
+calls = []"#,
+            "A008",
+        ),
+        (
+            r#"imports = ["aiv/once/invalid/path"]
+calls = []"#,
+            "A008",
+        ),
+        (
+            r#"[modules."aiv/once/chapters"]
+exports = ["request"]"#,
+            "A005",
+        ),
+    ] {
+        let dir = project(policy, "pub pure main() { Nil }");
+        report(&dir, &["check"], Some(code));
+    }
+    let dir = project(
+        COMMIT_ONLY,
+        "import aiv/store/chapters\npub pure main() { Nil }",
+    );
+    report(&dir, &["check"], Some("A002"));
+}
+
+#[test]
+fn conditional_store_effects_and_context_follow_exact_permissions() {
+    let dir = project(
+        COMMIT_ONLY,
+        r#"import aiv/once/chapters
+pub pure main() { Nil }"#,
+    );
+    let response = report(&dir, &["context", "main"], None);
+    assert_eq!(response["grants"], json!([]));
+    let available = response["available"].as_object().unwrap();
+    assert_eq!(available.len(), 1);
+    let budget = json!(["Read<chapters>", "Write<chapters>"]);
+    assert_eq!(available["aiv/once/chapters.commit"]["effects"], budget);
+    let library = report(&dir, &["context", "aiv/once/chapters"], None);
+    assert_eq!(library["local"].as_object().unwrap().len(), 4);
+    let info = report(&dir, &["inspect"], None);
+    let effects = &info["effects"];
+    assert_eq!(effects["aiv/once/chapters.stage"], budget);
+    assert_eq!(effects["aiv/once/chapters.request"], json!([]));
+    assert_eq!(
+        effects["aiv/once/chapters.confirm"],
+        json!(["Read<chapters>"])
+    );
+    let restricted = project(
+        COMMIT_ONLY,
+        r#"import aiv/once/chapters
+pub pure main() { Nil }
+query peek(req: chapters.Request) ! {Read<chapters>} { chapters.commit(req) }"#,
+    );
+    let error = report(&restricted, &["check"], Some("E201"));
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("Write<chapters>")
+    );
+}
+
+#[test]
+fn requests_and_receipts_are_distinct_between_conditional_stores() {
+    for body in ["members.commit(req)", "members.confirm(other, receipt)"] {
+        let dir = project(
+            r#"imports = ["aiv/once/chapters", "aiv/once/members"]
+calls = ["aiv/once/members.commit", "aiv/once/members.confirm"]"#,
+            &format!(
+                r#"import aiv/once/chapters
+import aiv/once/members
+pub pure main() {{ Nil }}
+fn mix(req: chapters.Request, other: members.Request, receipt: chapters.Receipt) {{ {body} }}"#
+            ),
+        );
+        let error = report(&dir, &["check"], Some("T001"));
+        let message = error["message"].as_str().unwrap();
+        assert!(
+            message.contains("chapters.") && message.contains("members."),
+            "{message}"
+        );
+    }
+}

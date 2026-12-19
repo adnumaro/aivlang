@@ -100,6 +100,16 @@ class PolicyTest(unittest.TestCase):
             ["imports", "narrative/publish", "aiv/store/memberships"]])
         self.check(0, reverse=True)
 
+    def test_publisher_cannot_silently_acquire_request_issuance(self):
+        self.base = CHAPTERS.with_name("intent")
+        self.patch = self.patch.with_name("intent-patch")
+        shutil.copytree(self.base, self.patch, ignore=shutil.ignore_patterns("build"))
+        replace(self.patch / "aiv.toml", '["aiv/once/chapters.commit"]',
+                '["aiv/once/chapters.commit", "aiv/once/chapters.request"]')
+        self.assertEqual(self.check(1)["added"], [
+            ["calls", "narrative/publish", "aiv/once/chapters.request"]])
+        self.check(0, reverse=True)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,7 +15,11 @@ test: docs && docs-check
 
 # Build and run the chapter publication example.
 demo: build
-    ./bin/aivk run examples/publishing
+    ./bin/aivk run examples/intent
+
+# Check token counts for the two publishing examples with one compiler.
+intent-cost: build
+    {{ UV }} run docs/research/lab/intent_cost.py --check
 
 # Read the current project briefing without rebuilding the guide.
 brief:

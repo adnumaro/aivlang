@@ -1,0 +1,22 @@
+import aiv/console
+import aiv/once/chapters
+import narrative/publish
+
+pub fn main() -> Nil ! {Read<chapters>, Write<chapters>, Print} {
+  case chapters.stage("42", 7, "The Threshold") {
+    Error(_) -> console.println("Revision rejected.")
+    Ok(_) -> {
+      let request = chapters.request(key: "42", revision: 7, id: "publish-1")
+      let first = publish.run(request)
+      let retry = publish.run(request)
+      case first, retry {
+        Ok(a), Ok(b) if a == b ->
+          case chapters.confirm(request, b) {
+            Ok(title) -> console.println("Chapter published: " <> title <> "\nRetry confirmed the same receipt.")
+            Error(_) -> console.println("Unverified receipt.")
+          }
+        _, _ -> console.println("Publication or retry failed.")
+      }
+    }
+  }
+}

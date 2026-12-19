@@ -1,0 +1,41 @@
+{
+  "aiv": "aivk 0.2.0-dev.2",
+  "tiktoken": "0.14.0",
+  "encoding": "o200k_base",
+  "module": "narrative/publish",
+  "tokens": {
+    "publishing": {
+      "source": 311,
+      "manifest": 122,
+      "application": 433,
+      "service": 100,
+      "context_json": 272,
+      "local_edit": 372,
+      "entry_context": 198,
+      "all_contexts": 619,
+      "application_with_contexts": 1052
+    },
+    "intent": {
+      "source": 239,
+      "manifest": 121,
+      "application": 360,
+      "service": 47,
+      "context_json": 107,
+      "local_edit": 154,
+      "entry_context": 218,
+      "all_contexts": 325,
+      "application_with_contexts": 685
+    },
+    "intent_minus_publishing": {
+      "source": -72,
+      "manifest": -1,
+      "application": -73,
+      "service": -53,
+      "context_json": -165,
+      "local_edit": -218,
+      "entry_context": 20,
+      "all_contexts": -294,
+      "application_with_contexts": -367
+    }
+  }
+}

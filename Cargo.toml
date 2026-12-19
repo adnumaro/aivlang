@@ -1,6 +1,6 @@
 [package]
 name = "aivlang"
-version = "0.2.0-dev.1"
+version = "0.2.0-dev.2"
 edition = "2024"
 publish = false
 description = "Experimental BEAM compiler with enforced module boundaries and checked effects"

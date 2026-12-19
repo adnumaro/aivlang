@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-The research question is whether these checks make it easier for AI to write correct software from product requirements. **The 0.2.0-dev.1 preview adds permissions and key types for individual stores.** It does not turn a natural language request into an application.
+The research question is whether these checks make it easier for AI to write correct software from product requirements. **The 0.2.0-dev.2 preview adds a library for retrying the same request without repeating a write.** It does not turn a natural language request into an application.
 
 ## What does Aiv catch?
 
@@ -36,15 +36,15 @@ We tested with Rust 1.100.1, OTP 29 and just 1.25.2 on macOS. If you use rustup,
 git clone https://github.com/adnumaro/aivlang.git
 cd aivlang
 just build
-./bin/aivk check examples/publishing
-./bin/aivk run examples/publishing
+./bin/aivk check examples/intent
+./bin/aivk run examples/intent
 ```
 
-The [example](examples/publishing) tries to publish the same revision twice in one process. Its in-memory store resets on each run.
+The [example](examples/intent) publishes a chapter and repeats the request as if the first response had been lost. The in-memory store resets on each run.
 
 ```text
 Chapter published: The Threshold
-This revision has already been published.
+Retry confirmed the same receipt.
 ```
 
 To reproduce the error above, run `./bin/aivk check examples/rejected`. It should exit with status 1.
@@ -62,14 +62,25 @@ From the repository root, `just --list` shows the available tasks. Use `just dem
 
 ## Two independent checks
 
-- **Module permissions** control direct access. The [example policy](examples/publishing/aiv.toml) lets the entry point print and call the publication service. Only the service can write to `chapters`.
-- **Function contracts** include indirect effects. The [entry point](examples/publishing/src/main.aivl) declares `Read<chapters>`, `Write<chapters>` and `Print` because it invokes the service and prints its result.
+The [entry point](examples/intent/src/main.aivl) supplies the draft and creates a request for chapter 42, revision 7. The [service](examples/intent/src/narrative/publish.aivl) receives that request as a single opaque value.
 
-The [publication service](examples/publishing/src/narrative/publish.aivl) returns `Ok(chapters.put(key, title))`. The store issues a `chapters.Receipt` after writing the value. Passing a membership key or replacing the receipt with the string `"published"` fails type checking. Run `./bin/aivk context main examples/publishing --json` to see which operations the entry point can use.
+```gleam
+import aiv/once/chapters
+
+pub command run(request: chapters.Request) -> Result(chapters.Receipt, chapters.Failure) ! {Read<chapters>, Write<chapters>} {
+  chapters.commit(request)
+}
+```
+
+**At compile time**, the [policy](examples/intent/aiv.toml) lets the service call only `commit`. It cannot issue a request for another chapter or change the draft. Its contract records the read and write effects of calling the library.
+
+**At execution time**, the store checks the current revision, records a successful request once and returns the same receipt on retry. The entry point checks the receipt against its original request.
+
+Run `./bin/aivk context narrative/publish examples/intent --json` to see the service's complete list of available calls. Run `just intent-cost` to compare the example's source and context sizes with the [earlier implementation](examples/publishing).
 
 ## Scope of the prototype
 
-Aiv trusts the manifest. A program can still choose the wrong chapter, reuse an earlier receipt or print a misleading message. The original, unscoped `aiv/store` remains available for compatibility and has separate storage. Closures and functions passed as values are currently restricted.
+Aiv trusts the manifest, the code that issues requests and the runtime. An issuer can choose the wrong target. A caller can skip confirmation or print a misleading message. The request history lives in one BEAM process and disappears on exit. Closures and functions passed as values are currently restricted.
 
 In a [small comparison with Gleam](docs/research/evaluation.md), both approaches passed all three tasks on the first attempt. The results do not establish an advantage for Aiv.
 

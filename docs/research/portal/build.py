@@ -178,7 +178,7 @@ def compile_pages(ed):
             pre.wrap(shell)
             pre.insert_before(html(f'<div class="codehead">{escape(title)}<button class="copy js">Copy</button></div>'))
         if key == 'language':
-            sample = ROOT/'../../examples/publishing'
+            sample = ROOT/'../../examples/intent'
             for language, file in [('gleam','src/narrative/publish.aivl'), ('toml','aiv.toml')]:
                 if (not (sample/file).is_file() or doc.select_one('code.language-'+language).get_text().strip() != (sample/file).read_text().strip()):
                     ed.warnings.append(f"Review the language example in {file}.")

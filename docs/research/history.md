@@ -2,7 +2,7 @@
 
 We began by trying to prevent a web module from writing directly to a store. That exposed a second problem. A program can respect the architecture and report “published” without publishing anything. The distinction between **having permission to act and being able to prove the outcome** explains how the project evolved.
 
-This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.1. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
+This timeline reconstructs the documented milestones through Aiv 0.2.0-dev.2. Their order explains the decisions and their rationale. The trials that followed the first successful build still belong to the same experimental stage.
 
 ## 1. Checking architecture outside Gleam
 
@@ -54,12 +54,17 @@ The [SQLite reference](results.md) tested twenty races between two participants 
 
 The [first paired pilot](evaluation.md) tied on all three tasks. We deferred a broader comparison to implement a distinction missing from both the old contract and the old runtime. A chapter operation could write `"membership:42"` and announce success twice. The [new example](../../examples/publishing/) keeps its chapter key and its write receipt separate from those of every other store. The [resource tests](../../tests/resources.rs) cover static rejection and independent values for the same ID in three stores. A [wrong chapter within one store](status.md) still passes. The syntax remains experimental.
 
+## 0.2.0-dev.2 · From resource to request
+
+The [earlier example](../../examples/publishing/) allowed an accidental write to chapter 43 after reading chapter 42. The [new service](../../examples/intent/src/narrative/publish.aivl) receives an opaque request and can call only `commit`. Its caller supplies the target once and checks the result. The [library](../../runtime/once.gleam) adds no syntax. The [runtime observer](../../tests/intent.rs) traced actual writes during retries, conflicts and later edits. The [token comparison](evaluation.md) found a smaller service and a larger entry point context. The manifest, issuing code and draft remain trusted.
+
 ## Where to make changes to the language
 
 | Change | Files to review together | Required verification |
 |---|---|---|
 | Declaration or contract | [Syntax](../../src/syntax.rs), [known effects and diagnostics](../../src/main.rs), [effect analysis](../../src/effects.rs) | One valid declaration, one invalid declaration and correct source positions across comments and Unicode text |
-| Modules and permissions | [Project loading](../../src/project.rs), [example policy](../../examples/publishing/aiv.toml), [context](../../src/context.rs) and effect analysis | An allowed operation, a prohibited attempt through an alias and agreement between the displayed context and what compiles |
+| Modules and permissions | [Project loading](../../src/project.rs), [example policy](../../examples/intent/aiv.toml), [context](../../src/context.rs) and effect analysis | An allowed operation, a prohibited attempt through an alias and agreement between the displayed context and what compiles |
+| Conditional operations | [Library contract](../../src/once.rs), [opaque values](../../runtime/once.gleam), [runtime](../../runtime/aiv_rt.erl) and [observer](../../tests/intent.rs) | Deny reissuance in the service, compare receipts and trace writes for new, stale and repeated requests |
 | Types and code generation | [Gleam integration](../../src/backend.rs), [dependencies](../../Cargo.toml), [pinned versions](../../Cargo.lock) | Type diagnostics and execution of the resulting program |
 | New primitive | [Store generation](../../src/resources.rs), [signatures](../../runtime/scoped_store.gleam), [compilation](../../src/runtime.rs), [Erlang implementation](../../runtime/aiv_rt.erl), effect analysis and context | Denial without permission, authorized use and effect propagation to the caller |
 | Commands and distribution | [Aiv Kit entry point](../../src/main.rs), [packaging](../../runtime/package.escript), [justfile](../../justfile) | [CLI tests](../../tests/cli.rs), [BEAM tests](../../tests/beam.rs) and a reproducible example from the [reference](../../README.md) |

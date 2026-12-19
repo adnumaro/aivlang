@@ -1,6 +1,6 @@
 # Design decisions and open questions
 
-This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.1. The record explains why a feature enters the language, stays in a library or is rejected.
+This page distinguishes product direction, mechanisms under evaluation and technical choices in Aiv 0.2.0-dev.2. The record explains why a feature enters the language, stays in a library or is rejected.
 
 ## Product direction
 
@@ -36,6 +36,27 @@ This page distinguishes product direction, mechanisms under evaluation and techn
 | What does it cost? | A named grant implies the module permission. Source code still names the resource in public effects. Net token, compilation, runtime and repair costs are unmeasured. |
 | Who verifies it? | The compiler checks grants and nominal types. [BEAM tests](../../tests/resources.rs) read back independent values. The receipt records one past write. A separate observer must check which request was fulfilled and how often. |
 | How can it evolve? | Keep unscoped storage isolated for existing programs. Replay the [original submissions](evaluation.md) unchanged. Prefer an equivalent library if it provides the same guarantees at equal or lower total cost. |
+
+## How to bind intent to execution in 0.2.0-dev.2
+
+**Decision.** Add an optional generated library, `aiv/once/<store>`. Keep the grammar, types of effects and manifest fields unchanged. The issuer chooses the target, expected revision and request ID. The service receives one opaque request. The runtime alone resolves the value and writes the publication.
+
+| Alternative | Trade-off |
+|---|---|
+| Repeat the key in a read and a write, then compare receipts | The previous [42 → 43 counterexample](status.md) still compiles. Detecting the discrepancy after the write is too late. |
+| Require annotations proving that two expressions identify the same target | More information to maintain in source. Neither static equality nor a fresh read by the caller establishes the revision at commit time. |
+| Pass an opaque request through a restricted library | Uses existing call permissions to prevent retargeting. The library must guard the write, remember successful requests and validate receipts. |
+
+| Admission question | Decision and evidence |
+|---|---|
+| Which problem and who experiences it? | An editor may get success for the wrong chapter or repeat an action after losing the response. |
+| Which guarantee? | The demo service cannot choose a second target. A trusted issuer could still choose the wrong one, or pass multiple requests to a different service. The compiler does not prove that a call happened. |
+| How can the AI repair it? | `A010` identifies the forbidden call and permitted operation. Pass the original request to `commit`. On `Stale`, obtain a new review. On a lost response, retry the same request. |
+| Which decisions belong to product engineering? | Product engineering chooses what identifies a request and when a revision needs fresh approval. The library derives the target and staged value from that approved input. |
+| Why a library? | Existing opaque types and call lists express the boundary. The compiler instantiates a library, requires explicit calls for it and rejects mixing raw access with the same resource. There is no new declaration syntax. |
+| What does it cost? | [Measured inputs](evaluation.md) shrink for the service and grow at the entry point. Successful IDs and values occupy memory until process exit. End-to-end AI cost remains open. |
+| Who verifies execution? | The runtime records the change and receipt together. The caller confirms the result against its original request. A [BEAM observer](../../tests/intent.rs) checks the physical writes. Production verification remains open. |
+| How can this evolve? | Keep existing stores and examples intact. Evaluate a durable adapter and an equivalent protected Gleam library before introducing more compiler rules. |
 
 ## Questions that shape the next versions
 

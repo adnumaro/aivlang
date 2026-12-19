@@ -1,6 +1,6 @@
 # Aiv design principles and feature admission
 
-All three principles still guide the design. The [scoped store review](decisions.md) applies these principles to the current preview. The quotations below are English translations of the original principles. Each proposal should identify the principle it applies, where it stops working and which test could change the decision.
+All three principles still guide the design. The [store and request reviews](decisions.md) apply these principles to the current preview. The quotations below are English translations of the original principles. Each proposal should identify the principle it applies, where it stops working and which test could change the decision.
 
 ## 1. Bound what the AI needs to understand
 
@@ -32,7 +32,7 @@ The [architecture experiment](../architecture-by-goal.md) expanded a list of ope
 
 **Working rule.** Product engineering sets the behavior and acceptable authority. The AI chooses the implementation. Aiv checks what it can prove and requires an identified owner for conditions that depend on the outside world.
 
-Today Aiv [rejects a query that writes through a helper](status.md). The generic `Write` permission still allows a service to switch its target from a chapter to a membership. Even after distinguishing those resources, an editor could lose permission between reading and committing. The component that owns the change must check authorization at commit time.
+Today Aiv [rejects a query that writes through a helper](status.md). The generic `Write` permission still allows a service to switch its target from a chapter to a membership. In the [conditional example](../../examples/intent/), the service can only commit the supplied request. Even with this boundary, an editor could lose permission between reading and committing. The component that owns the change must check authorization at commit time.
 
 **Test.** Try a permitted solution, an attempt to expand authority and a revocation mid-operation. Verify responses and actual changes externally. In the [local acceptance model](scenario.md), checking responses alone caught 8 of 13 deliberate faults. Including writes, notifications, receipts, intermediate state and recipients caught all 13. This finding applies only to that in-memory model.
 

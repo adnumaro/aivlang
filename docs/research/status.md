@@ -1,6 +1,6 @@
 # What works in Aiv today
 
-**Aiv 0.2.0-dev.1 checks which store an operation may use.** A write to a named store returns a receipt that belongs to that store. This development preview covers one part of 0.2. Autonomous generation from natural language, independent acceptance checks and production monitoring are development goals.
+**Aiv 0.2.0-dev.2 binds a write to a request in the new publishing example.** The compiler limits the service to one operation. At execution time a library checks the requested revision, returns the original receipt on retry and verifies which request it belongs to. This preview covers one BEAM process.
 
 ## Product inventory
 
@@ -13,10 +13,10 @@
 | Module architecture | Available | Allowed modules, imports, cycles, exports and explicit calls |
 | Effects and capabilities | Partial | First-order analysis, direct grants, named read and write effects and transitive contracts |
 | AI tooling | Partial | `context`, `inspect` and JSON diagnostics for a local project |
-| Data and runtime | Partial | Console, clock, separate in-memory stores and opaque keys and receipts per named store |
-| External experiments | Pilot | [Six one-attempt submissions and observed writes](evaluation.md). [Eight policy tests](lab/test_policy.py) compare two snapshots outside the compiler |
+| Data and runtime | Partial | Console, clock, raw and conditional stores, opaque requests and receipts, process-local history |
+| External experiments | Pilot | [Six one-attempt submissions and observed writes](evaluation.md). [Nine policy tests](lab/test_policy.py) compare two snapshots outside the compiler |
 | Autonomous development | Proposed | Interpreting intent, resolving ambiguity, generating code and repairing it |
-| Observability | Proposed | Tracing a rule through execution. Compile-time diagnostics are available today |
+| Observability | Partial | [Test-only write traces](../../tests/intent.rs) are available. Connecting product rules to production events is future work |
 | Concurrency and ownership | Pending | Typed actors, supervision, consumable permissions and borrowing |
 | Ecosystem and performance | Pending | Native interoperability for applications, standard library, packages, editor tools and distribution |
 
@@ -26,7 +26,7 @@ The compiler is written in Rust. Aiv programs cannot yet call arbitrary external
 
 The manifest informs checks both before and after type analysis. Aiv can reject a forbidden import before inferring types. Detecting a write hidden behind a helper requires analyzing resolved calls.
 
-1. [Load the project](../../src/project.rs) and check the manifest. [Generate one module per named store](../../src/resources.rs). The entry module must expose `main()`.
+1. [Load the project](../../src/project.rs) and check the manifest. Generate [raw stores](../../src/resources.rs) or [conditional libraries](../../src/once.rs) from approved imports. The entry module must expose `main()`.
 2. Process [Aiv syntax](../../src/syntax.rs), retaining contracts and the original source locations for diagnostics.
 3. Use [Gleam core](../../src/backend.rs) to parse the underlying language, infer types and resolve symbols.
 4. [Check effects and capabilities](../../src/effects.rs) against the typed syntax tree and policy, including verifiable indirect calls.
@@ -34,15 +34,16 @@ The manifest informs checks both before and after type analysis. Aiv can reject 
 
 ## Local verification
 
-On December 19, 2026, `cargo test --locked` passed 42 tests. They cover 10 unit cases, 20 [CLI cases](../../tests/cli.rs), 3 [BEAM cases](../../tests/beam.rs) and 9 [resource cases](../../tests/resources.rs). The [change log](changelog.md) identifies the exact revision and test names. Reproduce the example with the current binary.
+The [test record](changelog.md) for December 19, 2026 lists 47 passing tests. They include 10 unit cases, 20 [CLI cases](../../tests/cli.rs), 3 [BEAM cases](../../tests/beam.rs), 13 [resource cases](../../tests/resources.rs) and 1 [write observer](../../tests/intent.rs). Reproduce the example from the repository root.
 
 ```sh
-./bin/aivk check examples/publishing --json
-./bin/aivk run examples/publishing
+just demo
+./bin/aivk check examples/intent --json
+./bin/aivk context narrative/publish examples/intent --json
 ./bin/aivk check examples/rejected --json
 ```
 
-The first command reports three modules. The second publishes “The Threshold” and rejects the second attempt in the same process. The third command must fail. In [the rejected program](../../examples/rejected/src/main.aivl), a query calls a private function that writes to the store.
+The demo publishes “The Threshold” once and verifies the retry. The compiler reports three modules including the generated library. The service has no direct grants. Its context lists only `aiv/once/chapters.commit`. The last command must fail. In [the rejected program](../../examples/rejected/src/main.aivl), a query calls a private function that writes to the store.
 
 ```gleam
 import aiv/store
@@ -66,25 +67,29 @@ The [getting started guide](../../README.md) explains how to reproduce these run
 
 ## Which errors still get through?
 
-| Attempt in the publishing example | Observed result |
+The [entry point](../../examples/intent/src/main.aivl) supplies the draft and creates the request. The [service](../../examples/intent/src/narrative/publish.aivl) can commit that request. The [manifest](../../examples/intent/aiv.toml) gives it no other source of requests. The [library](../../runtime/once.gleam) accepts a single request instead of a second key or a replacement value.
+
+| Attempt | Enforced outcome |
 |---|---|
-| Import an unlisted module from the interface | Rejected · `A002` |
-| Call `chapters.put` from the entry point even though it may call `publish.run` | Rejected · `E301` |
-| Write indirectly from a query | Rejected · `E201` |
-| Grant additional permissions by editing the local manifest | Accepted · no protected baseline |
-| Write to memberships with only chapter authority, even through an alias | Rejected · `E301` when the module is imported |
-| Pass a membership key, a plain string or an invented receipt | Rejected · `T001` |
-| Return `Ok("published")` from the service | Rejected · the signature requires a `chapters.Receipt` |
-| Read one chapter and write another or reuse a receipt for an earlier write | Accepted · no link to this request |
-| Print a false message from the entry point | Accepted · printing is authorized |
+| Inside the service, replace `chapters.commit(request)` with `chapters.commit(chapters.request("43", 7, "other"))` | Compiler rejects the call to `request` with `A010`, including through an alias |
+| Construct a request or receipt by hand, swap resources or return a string for success | Compiler rejects the value with `T001` |
+| Enable raw storage or raw grants for the same resource | Compiler rejects the manifest with `A008` |
+| Commit an outdated revision with a new request ID | Runtime returns `Stale` without writing |
+| Retry a successful ID with the original key and revision | Original receipt, even after a later edit. No new write |
+| Change the key or revision of a successful ID | Runtime returns `Conflict` without writing |
+| Publish the current revision again with a fresh ID | Runtime returns `Duplicate` without writing |
+| Confirm a different request's receipt | Runtime returns `Mismatch` |
+| Omit the call, issue the wrong request in trusted code, skip confirmation or print a misleading message | Still possible. Verify against the original requirement outside the patch |
 
-**Reproduce the boundary in a disposable copy.** In the [publication service](../../examples/publishing/src/narrative/publish.aivl), keep `chapters.get(key)` and change only the first argument of `chapters.put`. Replacing it with `"membership:42"` fails type checking. Replacing it with `chapters.key("43:7")` compiles. The sample reads `42:7` twice, writes `43:7` twice and prints “Chapter published” twice. This is the next failure to address.
+**Observed writes.** The [observer](../../tests/intent.rs) loads the packaged BEAM code and traces `erlang:put/2` independently of the response. Across six staging attempts, twelve service calls and seven confirmations, two new drafts and two publications caused exactly four dictionary updates. The other 21 operations produced none. The test compares complete states after each write. This is an automated regression check with public inputs.
 
-In [the older project](../../examples/chapters/src/narrative/publish.aivl), `store.put("membership:42", ...)` still compiles because the original store accepts any string key. The [runtime](../../runtime/aiv_rt.erl) keeps that store separate from all named stores. None of these examples enforce persistent commits or current user authorization.
+**What changed.** In [the previous sample](../../examples/publishing/src/narrative/publish.aivl), keeping the read of `42:7` and changing the write key to `chapters.key("43:7")` still compiles and produces two success messages. The optional library removes that second choice from the service. Raw stores retain their original semantics. Request IDs are reserved on success only. History grows until process exit. Authorization, notifications, concurrent publication and restart recovery remain open.
 
 ## How much context does the agent need?
 
-**Historical figures for 0.1.0 only.** We have not measured the new example, its context cost or its effect on repairs. The original Spanish revision of `chapters` was measured with `o200k_base`, counting the manifest and each source file separately. We compared the full project with the file being edited plus the JSON returned by `context`.
+**Current preview.** The [source and context measurement](evaluation.md) compares both examples with the same compiler. The service plus one context query falls from 372 to 154 tokens. The entry point query grows from 198 to 218. These counts exclude agent decisions, repairs and implementation of the shared library.
+
+**Historical figures for 0.1.0 only.** The original Spanish revision of `chapters` was measured with `o200k_base`, counting the manifest and each source file separately. We compared the full project with the file being edited plus the JSON returned by `context`.
 
 | Input | Tokens | Reduction from full project |
 |---|---:|---:|

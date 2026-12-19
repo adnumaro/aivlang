@@ -14,16 +14,17 @@
 
 ## 0.2 · Authority, requirements and acceptance
 
-**In development.** The [0.2.0-dev.1 preview](status.md) brings resource isolation forward. A change to a string key had redirected a publication with identical permissions. The preview also adds opaque receipts. The remaining work is organized by guarantee.
+**In development.** Named stores arrived in 0.2.0-dev.1. The [0.2.0-dev.2 preview](status.md) adds an optional library that binds a publication to the original request, checks the current revision and recovers the first receipt on retry. It reuses the existing type system, contracts and call permissions.
 
-**Next.** Bind the write to the requested key and expected revision. Reproduce the 42 → 43 error, then check an outdated revision, a repeated request and a receipt from a different request. Start with a library operation and an external observer. Preserve the original natural-language requirement and the acceptance cases outside the editable patch.
+**Next.** Protect the issuer, manifest and acceptance cases outside the editable service. Check the original requirement against the actual write and the response. A service that omits the write, a wrong target chosen at issuance or a caller that prints success after rejection must fail the acceptance check. Verify editorial approval at execution time before expanding the example to notifications.
 
 | Status | Deliverable | Exit criterion |
 |---|---|---|
 | Model only | Original request, positive and adversarial examples, rules PUB-01 through PUB-03, version and external observations | A change that only prints “published” fails even if it compiles |
 | External check only | Protect the input to the [working comparison tool](lab/policy.py) outside the patch | Reject both a direct expansion of authority and removing a call restriction when it widens access. Allow equivalent policies |
 | Available in preview | Distinct key types, scoped permissions and delegated calls | A helper cannot write memberships with chapter authority. The interface can invoke the operation without acquiring access to the store |
-| Receipt only | Bind receipts to requests, commit conditionally and record pending notifications | The same request retrieves its receipt. A different request cannot claim it. The change and pending notification become visible together |
+| Available in one process | Bind receipts to requests and commit against the current draft | A retry retrieves its original receipt, including after an edit. A different request cannot claim it. The [observer](../../tests/intent.rs) detects repeated writes |
+| Pending | Record pending notifications with publication and recover after an interruption | The change and pending notification become visible together. Recovery avoids a second dispatch |
 | Deferred | Repeat the paired comparison for a complete product change, with equivalent opaque storage APIs in Gleam and Aiv | Trace a failure to the requirement and actual outcome. Record cost, attempts, interventions, errors that passed checks and failed tasks |
 
 **Decision at the end of this stage.** If an opaque module and a local check preserve the guarantees, keep that operation in a library. Extend the compiler when a real execution path can break those guarantees or the cost of repeating the checks warrants it. The local test leaves the choice of production database open.
