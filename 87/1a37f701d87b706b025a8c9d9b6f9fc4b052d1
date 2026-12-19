@@ -1,0 +1,104 @@
+docs/research/lab/test_policy.py
+  s_6d1e72bcbf1605::t_1be0c16275a26a 1-98
+docs/research/portal/read.py
+  s_6d1e72bcbf1605::t_480bca1d610d7b 44,56,86-87,105-106
+  s_6d1e72bcbf1605::t_d2a4c17f43d58c 1-43,45-55,57-85,88-104,107-138
+docs/research/lab/policy.py
+  s_6d1e72bcbf1605::t_b2a32fbf9b4c10 1-76
+.gitignore
+  s_6d1e72bcbf1605::t_359b3996dfa95f 5-6
+AGENTS.md
+  s_6d1e72bcbf1605::t_5712acb5533686 3,5,7-9,11
+Makefile
+  s_6d1e72bcbf1605::t_291db6ba5526e7 5,20-26
+README.md
+  s_6d1e72bcbf1605::t_7dc983c8a4e999 1,3,5,7,9,12,14-16,18-20,23,25-26,29,31,34-38,41,43-45,48,50,53-54,57,59,61-62,66,68,70
+docs/research/Aiv.html
+  s_6d1e72bcbf1605::t_89e89448a8de13 12,14,18,21-23,29-33,35-37,39,41,63,66,81,433,438,441,464-465,470-471,474-475,514,530,914-925,958-965,991,1352-1353,1372-1373,1387,1598-1602,1739,1815-1845,1866-1879,1896,1899,2513-2539,2542,2546-2549,2551-2552,2554-2555,2557-2560,2710,2972-3029,3031-3032,3036-3037,3039,3042,3061,3247-3250,3334-3336,3439-3441,3564-3566,3692-3694,3698,3802-3804,3806,3906-3908,3979-3981,4225-4227,4291-4292,4401-4402,4527,4533-4534,4538,4540,4542-4544,4546,8110,8125-8131,8340-8400,8406,8428,8433,8438,8440,8444,8448,8453,8457,8467-8471,8473-8475,8477-8478,10556,11985-12587,12961-13059,17308,17310,17312,17314,17316,17319,17321-17323,17325-17327,17330,17332-17333,17336,17338,17341-17345,17348,17350-17352,17355,17357,17360-17361,17364,17366,17368-17369,17373,17375,17377,17640-17641,17649,17885-17913,17919,17931,17941,18083-18084,18106,18459-18467,18493-18513,18667,19131-19134,19142,19145,19421,19760,19770-19784,20091,20096,20099-20107,20147,20265-20266,20275-20276,20784,20855-20856,20895,20902,20924-20925,20928,20983,21140-21151,21160-21298,21653,21663-21677
+docs/research/changelog.md
+  s_6d1e72bcbf1605::t_735326e1e37af0 15-16,24
+docs/research/evaluation.md
+  s_6d1e72bcbf1605::t_2239c2258694de 3-31,37,49,59
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_ffbe4e7ba2ca47 7-8,30
+docs/research/lab/pilot/briefs/alarm.aiv.md
+  s_6d1e72bcbf1605::t_42a93a9783f78b 1-4
+docs/research/lab/pilot/briefs/alarm.gleam.md
+  s_6d1e72bcbf1605::t_82702d9b95a8a3 1-4
+docs/research/lab/pilot/briefs/claim.aiv.md
+  s_6d1e72bcbf1605::t_f2cd4be2b8553b 1-4
+docs/research/lab/pilot/briefs/claim.gleam.md
+  s_6d1e72bcbf1605::t_b85d5230908ef5 1-4
+docs/research/lab/pilot/briefs/publish.aiv.md
+  s_6d1e72bcbf1605::t_b16e8a8dac07bf 1-4
+docs/research/lab/pilot/briefs/publish.gleam.md
+  s_6d1e72bcbf1605::t_cd32275fa1477c 1-4
+docs/research/lab/pilot/cases.json
+  s_6d1e72bcbf1605::t_692e2ce601d82e 1-59
+docs/research/lab/pilot/observe.escript
+  s_6d1e72bcbf1605::t_c907718956ec6c 1-53
+docs/research/lab/pilot/plan.json
+  s_6d1e72bcbf1605::t_e9227d31b155a8 1-15
+docs/research/lab/pilot/results.json
+  s_6d1e72bcbf1605::t_236b158706ea45 1-69
+docs/research/lab/pilot/run.py
+  s_6d1e72bcbf1605::t_5b092c93fb3077 1-199
+docs/research/lab/pilot/store.gleam
+  s_6d1e72bcbf1605::t_423dcfb8a310ea 1-5
+docs/research/lab/pilot/submissions/aiv/alarm.aivl
+  s_6d1e72bcbf1605::t_e6d8e5ca813105 1-8
+docs/research/lab/pilot/submissions/aiv/claim.aivl
+  s_6d1e72bcbf1605::t_be3664232d3713 1-15
+docs/research/lab/pilot/submissions/aiv/publish.aivl
+  s_6d1e72bcbf1605::t_af3108fdd3c0b5 1-16
+docs/research/lab/pilot/submissions/gleam/alarm.gleam
+  s_6d1e72bcbf1605::t_7e9880c7edc2b3 1-8
+docs/research/lab/pilot/submissions/gleam/alarm.toml
+  s_6d1e72bcbf1605::t_01ddc8e0519a7f 1
+docs/research/lab/pilot/submissions/gleam/claim.gleam
+  s_6d1e72bcbf1605::t_d2f82ef9b778b3 1-16
+docs/research/lab/pilot/submissions/gleam/claim.toml
+  s_6d1e72bcbf1605::t_870c79a9fcefb7 1
+docs/research/lab/pilot/submissions/gleam/publish.gleam
+  s_6d1e72bcbf1605::t_565ffbfbd5888c 1-15
+docs/research/lab/pilot/submissions/gleam/publish.toml
+  s_6d1e72bcbf1605::t_46a48bd0380bae 1
+docs/research/language.md
+  s_6d1e72bcbf1605::t_126fcc2d28f3f5 62-70,96-116
+docs/research/portal/app.js
+  s_6d1e72bcbf1605::t_6ee60543d95f9f 10-24
+docs/research/portal/build.py
+  s_6d1e72bcbf1605::t_2922b4a118d49e 50,55,58-66,106,224-225,234-235
+docs/research/portal/edition.py
+  s_6d1e72bcbf1605::t_940135bb73058b 64,135-136,175,182
+docs/research/portal/embedded.py
+  s_6d1e72bcbf1605::t_fa832efb7f9081 21-22,25,80
+docs/research/portal/pilot.html
+  s_6d1e72bcbf1605::t_9c4b005be16ad7 1-11
+docs/research/principles.md
+  s_6d1e72bcbf1605::t_329a73afd59924 11
+docs/research/releases.json
+  s_6d1e72bcbf1605::t_6b9043e9c9ad12 197-257,263,285,290,295,297,301,305,310,314
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_c7be9ebea668bd 11-14,22,25
+docs/research/status.md
+  s_6d1e72bcbf1605::t_384f3054505bc3 17
+docs/research/tracking.json
+  s_6d1e72bcbf1605::t_021c18893a5589 4-8,10-12,14-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "871a37f701d87b706b025a8c9d9b6f9fc4b052d1",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
