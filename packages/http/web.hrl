@@ -5,6 +5,12 @@
 -error("Web routes require guarded access").
 -endif.
 
+-ifdef(AIV_SSR).
+-define(UI_STREAM(Socket, Reply), ssr_stream_handoff(Socket, Reply)).
+-else.
+-define(UI_STREAM(_Socket, _Reply), error(invalid_reply)).
+-endif.
+
 http_request(Socket, Owner, Host, Deadline) ->
     Start = erlang:monotonic_time(microsecond),
     {Kind, Status, Reply, Head} = try web_dispatch(Socket, Owner, Host, Deadline)
@@ -14,15 +20,19 @@ http_request(Socket, Owner, Host, Deadline) ->
     %% query or a failed worker. Only record the final HTTP status here.
     case Reply of
         {stream, _, _, _, _} ->
-            Result = live_handoff(Socket, Reply),
-            Admission = case Result of handed_off -> 200; _ -> 503 end,
-            request_trace(http, route, Kind, Admission, Start),
-            Result;
+            web_admission(live_handoff(Socket, Reply), Kind, Start);
+        {ssr_stream, _} ->
+            web_admission(?UI_STREAM(Socket, Reply), Kind, Start);
         _ ->
             Code = case Status of {405, _} -> 405; _ -> Status end,
             request_trace(http, route, Kind, Code, Start),
             web_respond(Socket, Status, Reply, Head)
     end.
+
+web_admission(Result, Kind, Start) ->
+    Admission = case Result of handed_off -> 200; _ -> 503 end,
+    request_trace(http, route, Kind, Admission, Start),
+    Result.
 
 -ifdef(AIV_RECORDS).
 -define(RESOURCE(Key,Rest), rec_route(Key,Rest)).
