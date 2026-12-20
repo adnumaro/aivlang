@@ -1,0 +1,22 @@
+packages/postgres/test.sh
+  s_42796af6be6179::t_1a5d63395542e7 82
+tools/cli/tests/access_postgres/recipient.rs
+  s_42796af6be6179::t_40b1aa45aad37a 1-19,25-29,31-33,44-48,52-55,58,60-64,73-78,92-97,102-106
+  s_42796af6be6179::t_23acb05ae6d0d3 20-24,30,34-43,49-51,56-57,59,65-72,79-91,98-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4d6474489083466690d392cb11e30d8c74b26f66",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
