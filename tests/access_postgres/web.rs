@@ -1,6 +1,8 @@
 //! Exercise the task service through its real loopback listener and PostgreSQL.
 use super::*;
 
+#[path = "collection.rs"]
+mod collection;
 #[path = "query.rs"]
 mod query;
 
@@ -72,10 +74,10 @@ fn request(url: &str, token: &str, method: &str, path: &str, body: &str, status:
     assert!(header("Content-Type: application/json"));
     assert!(header(&format!("Content-Length: {}", text.len())));
     if status == 405 {
-        assert!(header(if path == TASK {
-            "Allow: GET, PUT"
-        } else {
-            "Allow: POST"
+        assert!(header(match path {
+            TASK => "Allow: GET, PUT",
+            "/tasks" => "Allow: GET",
+            _ => "Allow: POST",
         }));
     }
     let reply: Value = serde_json::from_str(text).unwrap();
@@ -86,6 +88,9 @@ fn request(url: &str, token: &str, method: &str, path: &str, body: &str, status:
 }
 
 fn check_routes(url: &str, owner: &str) {
+    for path in ["/tasks", "/tasks?limit=1"] {
+        request(url, owner, "GET", path, "", 404);
+    }
     for path in [
         "/",
         "/tasks/a/publish",
@@ -106,25 +111,26 @@ fn check_routes(url: &str, owner: &str) {
 
 // Hold the authorized read inside the transaction, then replace the directory.
 // A result built from the earlier grant must not leave the host.
-fn revoke_during_estimate(f: &Fixture, project: &Path, policy: &Value, url: &str) {
+fn replace_during_read(
+    f: &Fixture,
+    attempt: impl FnOnce() -> Value + Send,
+    replace: impl FnOnce(),
+) {
     let mut blocker = Client::connect(&f.admin_url, NoTls).unwrap();
     let mut lock = blocker.transaction().unwrap();
     let table = format!("aiv_tx_{}.ledger", f.ns);
     lock.batch_execute(&format!("LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE"))
         .unwrap();
-    let token = f.editor.as_str();
     thread::scope(|scope| {
-        let pending = scope.spawn(|| request(url, token, "POST", ESTIMATE, CAPACITY, 403));
+        let pending = scope.spawn(attempt);
         blocked(
             &mut lock,
             &format!("relation='{table}'::regclass AND mode='AccessShareLock'"),
         );
-        f.directory(policy, 0, &[], true);
+        replace();
         lock.commit().unwrap();
         pending.join().unwrap();
     });
-    f.activate(project, 1);
-    request(url, token, "POST", ESTIMATE, CAPACITY, 403);
 }
 
 #[test]
@@ -186,7 +192,11 @@ fn task_routes_filter_fields_check_typed_requests_and_preserve_receipts() {
             json!({"key":"a","version":1,"value":{"days":3,"completed":false}})
         );
     }
-    revoke_during_estimate(&f, &project, &policy, url);
+    let editor = f.editor.as_str();
+    let estimate = || request(url, editor, "POST", ESTIMATE, CAPACITY, 403);
+    replace_during_read(&f, estimate, || f.directory(&policy, 0, &[], true));
+    f.activate(&project, 1);
+    estimate();
     drop(host);
 
     let restarted = f.start(&project);
@@ -244,7 +254,7 @@ fn article_publish_is_a_status_only_operation_bound_to_current_access() {
         .append(true)
         .open(project.join("aiv.toml"))
         .unwrap();
-    writeln!(manifest, "\n[web]\nbase = \"/articles\"").unwrap();
+    writeln!(manifest, "\n[web]\nbase = \"/articles\"\ncollection = true").unwrap();
     let policy = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
         true,
@@ -301,6 +311,10 @@ fn article_publish_is_a_status_only_operation_bound_to_current_access() {
         json!({"title":"First","status":"Published"})
     );
     assert_eq!(
+        request(url, &f.member, "GET", "/articles", "", 200),
+        json!({"items":[{"key":"a","version":2}],"next":null})
+    );
+    assert_eq!(
         request(url, &f.owner, "GET", ARTICLE, "", 200)["value"]["content"],
         PRIVATE
     );
@@ -308,4 +322,12 @@ fn article_publish_is_a_status_only_operation_bound_to_current_access() {
     f.activate(&project, 2);
     request(url, &f.editor, "POST", PUBLISH, SUBMIT, 403);
     assert_eq!(f.count(), 2);
+    // The projected ledger must authenticate the SQL copy even though
+    // the collection response omits all application fields.
+    let sql = format!(
+        "UPDATE aiv_tx_{}.ledger SET visible='{{}}' WHERE revision=2",
+        f.ns
+    );
+    assert_eq!(f.admin.execute(&sql, &[]).unwrap(), 1);
+    request(url, &f.member, "GET", "/articles", "", 403);
 }

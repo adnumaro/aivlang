@@ -10,6 +10,9 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
+const COLLECTION_DEFAULT: usize = 20;
+const COLLECTION_MAX: usize = 100;
+
 pub(crate) struct Service {
     pub report: Value,
     spec: Value,
@@ -166,14 +169,26 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
     let mut dispatch = format!(
         "web_base() -> <<\"{base}\">>.\n{names}web_query_name(_) -> false.\n{calls}web_query(_,_,_) -> throw(bad_record).\n"
     );
-    let policy = runtime::shape_id(&format!("aiv/web v1\n{}\n{dispatch}", gate.digest));
+    let mut authority = format!("aiv/web v1\n{}\n{dispatch}", gate.digest);
+    let mut report = json!({"base":base,"transport":"loopback","authentication":"bearer",
+        "get":"filtered","put":"owner","publish":published,"queries":routes});
+    let collection = format!(
+        "web_collection() -> {}.\nweb_collection_default() -> {COLLECTION_DEFAULT}.\nweb_collection_max() -> {COLLECTION_MAX}.\n",
+        config.collection
+    );
+    // Keep existing directory grants valid when the base has no GET route.
+    if config.collection {
+        authority.push_str(&collection);
+        report["collection"] = json!({"method":"GET","path":base,"read":["key","version"],
+            "default_limit":COLLECTION_DEFAULT,"max_limit":COLLECTION_MAX});
+        spec["paths"][base] = json!({"get":openapi::collection()});
+    }
+    dispatch.push_str(&collection);
     // The checked projection in web_query already binds every field. Copy
     // only those fields into the worker without changing the grant identity.
     dispatch.push_str(&selectors);
     dispatch.push_str("web_query_fields(_) -> throw(bad_record).\n");
-    app.gate.as_mut().unwrap().digest = policy;
-    let report = json!({"base":base,"transport":"loopback","authentication":"bearer",
-        "get":"filtered","put":"owner","publish":published,"queries":routes});
+    app.gate.as_mut().unwrap().digest = runtime::shape_id(&authority);
     Ok(Service {
         report,
         spec,
