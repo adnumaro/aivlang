@@ -74,4 +74,6 @@ Run `just standby-check` to stream a [physical standby](../../runtime/postgres/s
 
 From the repository root with Docker available, run `just shards-check`. The [launcher](../../runtime/postgres/shards.sh) creates two disposable PostgreSQL 19 containers. The [tests](../../tests/shards.rs) compare predicted placement with physical writes, overlap project creation with pagination and check replay, cursors and revision streams across hosts. They also rotate the key on both servers, detect a frame copied between primaries and exercise stale grants and loss of one login.
 
+One check holds an exclusive table lock on the east contract. It observes the blocked service process in `pg_locks`. The west write commits and its retry returns the same receipt while that process still waits. After release both writes replay without adding rows. This checks independent progress for these two projects. It establishes no general latency bound.
+
 The [load comparison](../../tests/shard_load.rs) uses the same eight project IDs on a single server, evenly divided between two servers and concentrated on one of two servers. Run it separately with `just shards-bench`. Both servers share a machine in these checks. See [measurements](evidence.md#document-pages-and-placement) for the rotation order and outcomes.

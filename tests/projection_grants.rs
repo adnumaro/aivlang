@@ -170,3 +170,55 @@ fn adding_a_member_field_and_renaming_its_nested_type_each_require_new_grants() 
     assert_ne!(added["transaction"], changed["transaction"]);
     verify(root, &added, &changed);
 }
+
+#[test]
+fn extending_a_selected_nested_record_requires_new_grants() {
+    let dir = workshop();
+    let root = dir.path();
+    let path = root.join("workshop/aiv.toml");
+    let mut config: toml::Table = fs::read_to_string(&path).unwrap().parse().unwrap();
+    config["access"]["member"]
+        .as_array_mut()
+        .unwrap()
+        .push("events".into());
+    config["web"]["queries"]["estimate"]
+        .as_array_mut()
+        .unwrap()
+        .push("events".into());
+    fs::write(path, config.to_string()).unwrap();
+    let domain = root.join("workshop/src/domain.aivl");
+    let initial = fs::read_to_string(&domain).unwrap().replace(
+        "notes: String",
+        "notes: String, events: List(Result(Scan, Nil))",
+    ) + "pub type Scan { Scan(time: Int) }\n";
+    fs::write(&domain, &initial).unwrap();
+    let before = inspect(root);
+
+    // The owner-only label at the root does not restrict a field of Scan.
+    fs::write(
+        &domain,
+        initial.replace("time: Int", "time: Int, notes: String"),
+    )
+    .unwrap();
+    let after = inspect(root);
+    assert_eq!(before["access"]["read"], after["access"]["read"]);
+    assert_eq!(after["access"]["read"]["notes"], "owner");
+    assert_eq!(before["web"]["queries"], after["web"]["queries"]);
+    assert_eq!(
+        after["web"]["queries"]["estimate"]["read"],
+        json!(["effort", "events", "status"])
+    );
+    let api: Value = serde_json::from_slice(&kit(root, &["inspect", "workshop", "--web"])).unwrap();
+    let schema = &api["paths"]["/tasks/{key}"]["get"]["responses"]["200"]["content"]["application/json"]
+        ["schema"];
+    let member = &schema["properties"]["value"]["anyOf"][0];
+    assert_eq!(member["x-aiv-role"], "member");
+    assert!(member["properties"].get("notes").is_none());
+    let scan = &member["properties"]["events"]["items"]["anyOf"][0];
+    assert_eq!(scan["properties"]["notes"]["type"], "string");
+    assert_ne!(
+        before["transaction"]["namespace_shape"],
+        after["transaction"]["namespace_shape"]
+    );
+    verify(root, &before, &after);
+}

@@ -441,6 +441,8 @@ Changing the nested type in `List(Result(Scan, Nil))` to an identically shaped `
 
 Adding an already readable field to a query can leave OpenAPI and storage unchanged. The [scoped edit](../../tests/compose.rs) cannot read `title` in the original task query (T001). Widening the manifest invalidates its ticket (C006). A fresh ticket permits that edit. On Unix the [packaged directory test](../../tests/projection_grants.rs) adds `title` to the task selection. The resulting executable rejects the old directory with `--grant-check` and accepts the corresponding new one. Independent custody of the manifest and directory remains essential. Regenerating both automatically would bypass human review.
 
+A second packaged check keeps the selection and top-level roles fixed. It extends the selected `Scan` record with `notes`. The member schema now contains `events[].notes` inside the successful result while the root `notes` stays owner-only. The namespace shape changes and the executable rejects the old grants. Review the types reachable through each selected field when changing a domain record.
+
 ## Deriving a transaction signature
 
 The original [starter measurement](../../tests/starter.rs) concatenated the manifest, domain and application modules with their original line endings. Both o200k_base and cl100k_base gave the following counts. With a generated query record and a flat access map, the same comparison gave 333 and 325. The current starter repeats it with grouped read roles, giving 326 and 318. Run `cargo test --locked --test starter count_the_request -- --nocapture`.

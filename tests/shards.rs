@@ -326,6 +326,87 @@ fn revoked_or_unreachable_owner_cannot_redirect_reads_writes_or_return_partial_l
 }
 
 #[test]
+#[ignore = "requires two disposable PostgreSQL primaries and loopback HTTP"]
+fn a_locked_contract_does_not_block_writes_on_another_primary() {
+    let cluster = Cluster::start();
+    let web = cluster.start_web();
+    web.seed();
+    let [east, west] = cluster.primaries.as_slice() else {
+        unreachable!()
+    };
+    let [east_key, west_key] = [east, west].map(|db| {
+        PROJECTS
+            .into_iter()
+            .find(|key| placement(&cluster.ns, key) == db.id)
+            .unwrap()
+    });
+    let counts = || [east.count(), west.count()];
+    let [before_east, before_west] = counts();
+    let write = |key: &str| {
+        web.call(
+            "POST",
+            &format!("/projects/{key}/flows/main/changes"),
+            edit("line", 1),
+        )
+    };
+    let receipt = |key: &str| {
+        (
+            200,
+            json!({"key":key,"commit":true,"id":"line","version":2}),
+        )
+    };
+
+    thread::scope(|scope| {
+        let mut admin = east.db();
+        let mut hold = admin.transaction().unwrap();
+        let contract = format!("aiv_tx_{}.contract", cluster.ns);
+        hold.batch_execute(&format!("LOCK TABLE {contract} IN ACCESS EXCLUSIVE MODE"))
+            .unwrap();
+        let waiting = scope.spawn(|| write(east_key));
+        // Identify the service transaction blocked by this exact session.
+        let sql = format!(
+            "SELECT pid FROM pg_locks WHERE relation='{contract}'::regclass
+             AND mode='AccessShareLock' AND NOT granted
+             AND pg_backend_pid()=ANY(pg_blocking_pids(pid))"
+        );
+        let mut waiter = || {
+            hold.query_opt(&sql, &[])
+                .unwrap()
+                .map(|row| row.get::<_, i32>(0))
+        };
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let pid = loop {
+            if let Some(pid) = waiter() {
+                break pid;
+            }
+            assert!(
+                !waiting.is_finished(),
+                "east write returned without waiting"
+            );
+            assert!(Instant::now() < deadline, "no waiter on the east contract");
+            thread::sleep(Duration::from_millis(10));
+        };
+
+        let west_receipt = write(west_key);
+        assert_eq!(west_receipt, receipt(west_key));
+        assert_eq!(counts(), [before_east, before_west + 1]);
+        assert_eq!(write(west_key), west_receipt);
+        assert_eq!(counts(), [before_east, before_west + 1]);
+        assert_eq!(waiter(), Some(pid), "east stopped waiting before release");
+        assert!(!waiting.is_finished());
+        hold.commit().unwrap();
+        assert_eq!(waiting.join().unwrap(), receipt(east_key));
+    });
+
+    let committed = [before_east + 1, before_west + 1];
+    assert_eq!(counts(), committed);
+    for key in [east_key, west_key] {
+        assert_eq!(write(key), receipt(key));
+    }
+    assert_eq!(counts(), committed);
+}
+
+#[test]
 #[ignore = "holds a temporary membership lock on one disposable primary"]
 fn a_page_retains_earlier_membership_until_the_last_owner_is_read() {
     let cluster = Cluster::start();
