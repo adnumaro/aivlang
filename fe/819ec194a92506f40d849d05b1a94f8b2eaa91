@@ -1,0 +1,32 @@
+packages/http/ssr_stream.hrl
+  s_da098396aa7296::t_184019d9daab84 89,114-116,118,121
+  s_da098396aa7296::t_baae549f999f5b 67
+  s_da098396aa7296::t_8a29ae0222aa7d 1-66,68-88,90-113,117,119-120,122-140
+packages/http/web.hrl
+  s_da098396aa7296::t_1e8e5da5e28221 8-13,23-25,32-35
+  s_42796af6be6179::t_4d9b3a4652d815 36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fe819ec194a92506f40d849d05b1a94f8b2eaa91",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_da098396aa7296": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940e-a302-7081-a05c-e05f8fbd9db7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
