@@ -1,0 +1,19 @@
+---
+source: core/compiler/src/erlang/tests/bit_arrays.rs
+expression: "\npub fn go() {\n  <<\"a\\u{fffe}b\":utf16-little, \"\\u{ffff}\\u{fffe}\":utf32-big>>\n}\n"
+---
+----- SOURCE CODE
+
+pub fn go() {
+  <<"a\u{fffe}b":utf16-little, "\u{ffff}\u{fffe}":utf32-big>>
+}
+
+
+----- COMPILED ERLANG
+-module(my@mod).
+-compile([no_auto_import, nowarn_ignored, nowarn_unused_vars, nowarn_unused_function, nowarn_nomatch, inline]).
+-export([go/0]).
+
+-spec go() -> bitstring().
+go() ->
+    <<"a"/utf16-little, 65534/utf16-little, "b"/utf16-little, 65535/utf32-big, 65534/utf32-big>>.

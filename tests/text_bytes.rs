@@ -92,3 +92,57 @@ fn text_bytes_counts_utf8_without_normalizing_or_counting_scalars() {
     let error: Value = serde_json::from_slice(&invalid.stderr).unwrap();
     assert_eq!(error["code"], "T001", "{error}");
 }
+
+#[test]
+fn literal_and_decoded_noncharacters_agree_in_edition_four() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(
+        root.join("aiv.toml"),
+        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json','aiv/text']\n",
+    )
+    .unwrap();
+    let source = r#"main row =
+  let s = row@value("")
+  let pair = "\u{fffe}\u{ffff}"
+  #{same:s == pair,width:text.bytes(pair),result:tag(s),escaped:"\\u{ffff}"}
+
+tag s:String = case s
+  "\u{fffe}\u{ffff}" -> "pair"
+  "\u{ffff}" as prefix <> tail if prefix <> tail == s -> "last"
+  "X" as prefix <> tail if prefix <> tail == s -> "ascii"
+  "中" as prefix <> tail if tail <> prefix == "x中" -> prefix
+  _ -> "other"
+"#;
+    fs::write(root.join("src/main.aivl"), source).unwrap();
+    let mut child = aivlang::beam_command(env!("CARGO_BIN_EXE_aivk"), &[])
+        .current_dir(root)
+        .env("ERL_FLAGS", "+S 1:1 +A 1")
+        .arg("run")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let input = br#"{"value":"\ufffe\uffff"}
+{"value":"\uffff"}
+{"value":"\\u{ffff}"}
+{"value":"Xabc"}
+{"value":"\uffffa"}
+{"value":"\u4e2dx"}
+{"value":"\u4e2dy"}
+"#;
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let rows = String::from_utf8(output.stdout).unwrap();
+    let replies: Vec<Value> = rows
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let expected = ["pair", "last", "other", "ascii", "last", "中", "other"].map(
+        |result| json!({"same": result=="pair", "width":6, "result":result, "escaped":r"\u{ffff}"}),
+    );
+    assert_eq!(replies, expected);
+}

@@ -229,6 +229,49 @@ false
 }
 
 #[test]
+fn erlang_literals_preserve_noncharacters_from_json() {
+    let source = r#"pub pure main(v: j.Value) -> j.Value {
+        let input = j.text(v, "")
+        let expected = "e\u{301}\u{00FfFf}RAW!"
+        let rest = case input {
+            "e\u{301}\u{ffff}" <> tail if tail == "\u{fffe}!" -> tail
+            _ -> ""
+        }
+        let matched = case <<"\u{ffff}":utf8>> {
+            <<"\u{ffff}" as part:utf8>> if { part } <> input == "\u{ffff}" <> input -> True
+            _ -> False
+        }
+        j.array([j.str(expected), j.flag(input == expected), j.str(rest), j.flag(matched),
+                 j.str("\\u{ffff}"), j.str("\\\u{ffff}"), j.str(input <> "\u{fffe}x")])
+    }"#
+    .replace("RAW", "\u{fffe}");
+    let dir = project(&source);
+    let mut program = build(dir.path());
+    let literal = "e\u{301}\u{ffff}\u{fffe}!";
+    let composed = "é\u{ffff}\u{fffe}!";
+    let wire = format!("\"e\\u0301\\uffff\\ufffe!\"\n\"{composed}\"\n");
+    let reply = |input: &str, equal: bool, rest: &str| {
+        let appended = format!("{input}\u{fffe}x");
+        json!([
+            literal,
+            equal,
+            rest,
+            true,
+            r"\u{ffff}",
+            "\\\u{ffff}",
+            appended
+        ])
+    };
+    assert_eq!(
+        lines(&mut program, wire.as_bytes()),
+        vec![
+            reply(literal, true, "\u{fffe}!"),
+            reply(composed, false, ""),
+        ]
+    );
+}
+
+#[test]
 fn value_helpers_keep_types_and_unicode_distinct() {
     let dir = project(
         r#"pub pure main(v: j.Value) -> j.Value {

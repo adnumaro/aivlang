@@ -22,6 +22,7 @@ const DOCUMENT_MAX_USES: usize = 1024;
 
 pub(crate) struct Service {
     pub records: Option<String>,
+    pub record_sources: BTreeMap<String, String>,
     pub shards: Vec<String>,
     pub rebalance: bool,
     pub report: Value,
@@ -293,7 +294,20 @@ pub(crate) fn check(
     if !config.collaborate.is_empty() {
         dispatch.push_str("-define(AIV_ROOMS, true).\n");
     }
-    let records = if let Some(rule) = rule {
+    let mut record_sources = BTreeMap::new();
+    let records = if let Some(mut rule) = rule {
+        // Bind a behavior change only when the emitter actually used it.
+        // Package these same modules so the policy and the worker agree.
+        let mut guard_alias_utf8 = false;
+        for (name, module) in &app.modules {
+            let (source, features) = backend::generate_with_features(module);
+            record_sources.insert(name.clone(), source);
+            guard_alias_utf8 |= features.guard_alias_utf8;
+        }
+        if guard_alias_utf8 {
+            rule = runtime::shape_id(&format!("aiv/records/guard-alias-utf8/v1 {rule}"));
+            report["rule_features"] = json!(["guard_alias_utf8"]);
+        }
         let family = records::check(app, &config, &state, &rule, &mut spec)?;
         authority.push_str(&family.dispatch);
         dispatch.push_str(&family.dispatch);
@@ -309,6 +323,7 @@ pub(crate) fn check(
     gate.related = related.map(|layout| layout.shape);
     Ok(Service {
         records,
+        record_sources,
         rebalance: config.rebalance,
         shards: config.shards.into_iter().collect(),
         report,

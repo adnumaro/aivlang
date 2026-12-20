@@ -1,10 +1,12 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.33 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.34 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.33` before comparing a local binary to a published one.
+The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.34` before comparing a local binary to a published one.
 
 ## What runs now
+
+The [BEAM emitter](evidence.md#literal-emission-and-string-guards) identifies the use of corrected literal aliases during generation. For [record services](records.md#activate-a-new-rule) the host binds that change to deployment authority. This check covers one known compiler behavior change. It cannot certify two arbitrary compiler outputs as equivalent.
 
 [Text measurements](reference.md#measure-text) distinguish byte limits from code point limits. The Kit exposes both through the existing pure text module. The experimental machine target remains separate.
 

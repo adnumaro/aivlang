@@ -1548,6 +1548,9 @@ enum ErlangSourceBuilderPosition {
     /// We're generating code for a segment of a bit array, like `10:1/signed`.
     BitArraySegment {
         expected: ExpectedBitArraySegmentItem,
+        // A literal split around scalars rejected by erl_scan needs the
+        // original encoding and byte order on each of its segments.
+        extra_literals: Vec<String>,
         /// This is `true` if the value of the bit array segment needs to be wrapped
         /// in parentheses. For example function calls need to be wrapped, or they
         /// would result in invalid Erlang being produced.
@@ -2323,6 +2326,7 @@ impl ErlangBuilder<String> for ErlangSourceBuilder {
         self.position
             .push(ErlangSourceBuilderPosition::BitArraySegment {
                 expected: ExpectedBitArraySegmentItem::Value { kind },
+                extra_literals: Vec::new(),
                 // We assume all values are going to have to be wrapped, better
                 // be safe than sorry!
                 // We will turn this off only for certain expressions we know
@@ -2339,6 +2343,7 @@ impl ErlangBuilder<String> for ErlangSourceBuilder {
             expected: expected @ ExpectedBitArraySegmentItem::Size,
             segment_value_needs_wrapping,
             segment_size_needs_wrapping,
+            ..
         }) = self.position.last_mut()
         {
             // We are now expecting to see the specifiers list
@@ -2365,6 +2370,7 @@ impl ErlangBuilder<String> for ErlangSourceBuilder {
             expected: ExpectedBitArraySegmentItem::Specifiers,
             segment_value_needs_wrapping,
             segment_size_needs_wrapping,
+            extra_literals,
         }) = self.position.last_mut()
         else {
             invalid_code_for_position!(self, "bit array segment specifier");
@@ -2378,6 +2384,7 @@ impl ErlangBuilder<String> for ErlangSourceBuilder {
             *segment_size_needs_wrapping = false;
         }
 
+        let specifier_start = self.code.len();
         let mut first_specifier = true;
         let specifiers = specifiers.into_iter().sorted_by(|one, other| {
             if let BitArraySegmentSpecifier::Unit(_) = one {
@@ -2414,6 +2421,14 @@ impl ErlangBuilder<String> for ErlangSourceBuilder {
             self.code.push_str(string);
         }
 
+        if !extra_literals.is_empty() {
+            let suffix = self.code[specifier_start..].to_owned();
+            for literal in extra_literals {
+                self.code.push_str(", ");
+                self.code.push_str(literal);
+                self.code.push_str(&suffix);
+            }
+        }
         self.position.pop();
     }
 
@@ -2805,6 +2820,7 @@ impl ErlangSourceBuilder {
                 expected: expected @ ExpectedBitArraySegmentItem::Size,
                 segment_value_needs_wrapping,
                 segment_size_needs_wrapping,
+                ..
             } => {
                 if *segment_value_needs_wrapping {
                     self.code.push(')');
@@ -3028,6 +3044,7 @@ impl ErlangSourceBuilder {
                     expected @ ExpectedBitArraySegmentItem::Value {
                         kind: BitArrayKind::Pattern,
                     },
+                ..
             } => {
                 if *segment_value_needs_wrapping {
                     self.code.push('(');
@@ -3467,6 +3484,7 @@ impl ErlangSourceBuilder {
     /// pattern or an expression!
     fn do_print_string_content(&mut self, content: &str) {
         let content = self.escape_string_content(content);
+        let segments = split_erlang_noncharacters(&content);
         // If we're generating a string as a bit array segment value we want to
         // output slightly different code: rather than a bit array we want to
         // output a regular string with no modifiers which are going to be added
@@ -3480,13 +3498,23 @@ impl ErlangSourceBuilder {
             // first thing we do, so we check to see if the size if the next
             // thing we're expecting to see.
             expected: ExpectedBitArraySegmentItem::Size,
-            segment_value_needs_wrapping: _,
-            segment_size_needs_wrapping: _,
-        }) = self.position.last()
+            extra_literals,
+            ..
+        }) = self.position.last_mut()
         {
-            self.code.push('"');
-            self.code.push_str(&content);
-            self.code.push('"');
+            let mut segments = segments.into_iter();
+            if let Some(first) = segments.next() {
+                self.code.push_str(&first);
+                extra_literals.extend(segments);
+            } else {
+                self.code.push('"');
+                self.code.push_str(&content);
+                self.code.push('"');
+            }
+        } else if !segments.is_empty() {
+            self.code.push_str("<<");
+            self.code.push_str(&segments.join("/utf8, "));
+            self.code.push_str("/utf8>>");
         } else {
             self.code.push_str("~\"");
             self.code.push_str(&content);
@@ -3722,6 +3750,39 @@ impl ErlangSourceBuilder {
 }
 
 static UNICODE_ESCAPE_SEQUENCE_PATTERN: OnceLock<Regex> = OnceLock::new();
+
+/// Erlang's scanner rejects U+FFFE and U+FFFF even as hexadecimal escapes.
+/// A numeric segment can encode either scalar in expressions and patterns.
+/// Work on escaped literal content only. Consume pairs of backslashes first
+/// so a literal backslash followed by escape-like text stays intact.
+fn split_erlang_noncharacters(content: &str) -> Vec<String> {
+    static TOKENS: OnceLock<Regex> = OnceLock::new();
+    let mut parts = Vec::new();
+    if !content.contains(['\u{fffe}', '\u{ffff}']) && !content.contains(r"\x{") {
+        return parts;
+    }
+    let tokens = TOKENS.get_or_init(|| {
+        Regex::new(r"\\\\|\\x\{0*[fF]{3}[eEfF]\}|[\u{fffe}\u{ffff}]").expect("literal tokens")
+    });
+    let mut start = 0;
+    for token in tokens.find_iter(content) {
+        let scalar = match token.as_str() {
+            r"\\" => continue,
+            "\u{fffe}" => 0xfffe,
+            "\u{ffff}" => 0xffff,
+            hex => u32::from_str_radix(&hex[3..hex.len() - 1], 16).expect("matched hex escape"),
+        };
+        if start < token.start() {
+            parts.push(format!("\"{}\"", &content[start..token.start()]));
+        }
+        parts.push(scalar.to_string());
+        start = token.end();
+    }
+    if start != 0 && start < content.len() {
+        parts.push(format!("\"{}\"", &content[start..]));
+    }
+    parts
+}
 
 /// This takes the content of a literal string and escapes it to something
 /// suitable to be used in an Erlang literal string.

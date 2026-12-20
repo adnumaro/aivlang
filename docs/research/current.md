@@ -1,6 +1,10 @@
 # Aiv today
 
-**0.2.0-dev.33 · Edition 4 · 20 December 2026**
+**0.2.0-dev.34 · Edition 4 · 20 December 2026**
+
+**[What the measurements support](evidence.md#which-objectives-have-evidence)** · Run `just guard-check` to test decisions and deliberately incorrect programs. The evidence still leaves total delivery cost and general throughput open.
+
+**Dev.34** · The [string guard correction](evidence.md#literal-emission-and-string-guards) restores 39 missed matches in the shared comparison. U+FFFE and U+FFFF work both in source and in JSON input. For record services, check `aivk inspect PROJECT --json` for `.web.rule_features` and compare the policy before upgrading. [Activate the corrected rule](records.md#activate-a-new-rule) when it differs, even with unchanged application source.
 
 **Dev.33** · [Measure UTF-8 bytes](reference.md#measure-text) with `text.bytes(s)` when a contract limits storage or input size. [Record writes](records.md#read-a-batch) need fewer database queries without changing the application. The host reads up to eight child revisions together. Use `just records-contention` to [compare one busy project with eight separate projects](evidence.md#project-contention) on two services.
 

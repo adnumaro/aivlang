@@ -133,6 +133,8 @@ A 300-item batch takes 38 statements to read the current entity revisions. Autho
 
 ## Activate a new rule
 
+**Upgrading from dev.33 or earlier.** Compare `.access.policy` on both Kits with the same application. If `.web.rule_features` contains `guard_alias_utf8`, the emitter used the [corrected string guard](evidence.md#literal-emission-and-string-guards) in an application module. The correction changes the policy even if you have edited nothing. Follow the activation steps below. The storage layout stays the same. Exact authorized retries still recover the decision made at commit time. Review earlier accepted records separately if your business rule previously relied on the affected guard. Activation cannot undo them.
+
 For persistent deployments, follow the [PostgreSQL setup](../../README.md#run-a-postgresql-service) and [directory format](access.md#prepare-the-identity-file). The example uses login `aiv_records` and key variable `AIV_RECORDS_KEY`. Use a new namespace such as `work` and grant project `demo`. Deploy once and activate the initial directory at epoch 0. Keep deployment credentials out of the service.
 
 1. Keep two program snapshots, `$old` and `$next`. Review `bin/aivk inspect "$next" --json`. The rule fingerprint under `.web.records.tasks.rule` includes the exact manifest and every application source, including helpers. Even whitespace changes require a new policy. Use `.access.policy` for the directory.

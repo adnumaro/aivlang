@@ -406,9 +406,15 @@ pub(crate) fn compile_with_admin(
     // public operations even when main does not. The packager links builtins
     // separately, using the imports left after Erlang code generation.
     let mut files = vec!["+deterministic".into(), "aiv_entry.erl".into()];
-    for module in app.modules.values() {
+    for (name, module) in &app.modules {
         let file = format!("{}.erl", backend::beam_name(&module.name));
-        fs::write(dir.join(&file), backend::generate(module))?;
+        if let Some(web) = &app.web
+            && web.records.is_some()
+        {
+            fs::write(dir.join(&file), &web.record_sources[name])?;
+        } else {
+            fs::write(dir.join(&file), backend::generate(module))?;
+        }
         files.push(file);
     }
     tool(app, "erlc", dir, &files)?;

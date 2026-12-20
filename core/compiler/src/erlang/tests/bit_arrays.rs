@@ -443,6 +443,17 @@ pub fn go(wibble: String) {
 }
 
 #[test]
+fn literal_noncharacters_preserve_segment_encoding() {
+    assert_erl!(
+        r#"
+pub fn go() {
+  <<"a\u{fffe}b":utf16-little, "\u{ffff}\u{fffe}":utf32-big>>
+}
+"#,
+    );
+}
+
+#[test]
 fn literal_utf16_little_string() {
     assert_erl!(
         r#"

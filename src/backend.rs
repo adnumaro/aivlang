@@ -158,7 +158,13 @@ pub fn beam_name(logical: &str) -> String {
 }
 
 pub fn generate(module: &TypedModule) -> String {
-    aiv_core::erlang::module_with_names(
+    generate_with_features(module).0
+}
+
+pub fn generate_with_features(
+    module: &TypedModule,
+) -> (String, aiv_core::erlang::EmissionFeatures) {
+    aiv_core::erlang::module_with_features(
         ErlangSourceBuilder::default(),
         module,
         &module.type_info.line_numbers,

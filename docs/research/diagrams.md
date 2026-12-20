@@ -53,7 +53,8 @@ Compiler core | Parse, infer and resolve nominal records, tags and function sign
 Resolved calls | Check labels and primitive identity after inference. Keep compiler-owned effects behind sigils
 Project checker | Enforce allowed imports, calls, transitive effects and mandatory result handling
 Optional checks | Verify protocol use, privacy, typed vote and field disclosure
-Runtime generation | Emit BEAM modules and include the necessary trusted host components
+Runtime generation | Emit BEAM modules and record when a string guard needs the alias correction
+Record deployment | Bind the correction to the write policy and package the same emitted modules
 Execution | Run the application with only the inputs required by this profile
 ```
 

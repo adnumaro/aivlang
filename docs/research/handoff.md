@@ -4,6 +4,8 @@ The user gives the product requirement. The agent owns implementation and verifi
 
 ## Read the minimum
 
+Start with the [claim and its control](evidence.md#which-objectives-have-evidence). For a compiler change, try to distinguish the published compiler and an incorrect variant using a fixed expectation. Check both directions of error. For a live service, compare private outcomes and durable changes with the expected HTTP response. A 403 alone does not establish why a request failed.
+
 For a performance change, use [the contention procedure](evidence.md#project-contention). Distinguish fewer database statements from fewer rows or less time. Recheck a stale version near the end of a shuffled batch and replay on the other listener.
 
 For a capacity requirement, decide whether it limits records or the sum of one field. Read [the two contracts](records.md#count-records-or-units) before deployment. Review `x-aiv-requires` as a necessary condition on new updates. Test actual access and recovery on the live service. Omitted metadata means unknown.
@@ -23,7 +25,7 @@ For foreign calls, use `aivk teach --beam` and inspect the [release policy](exte
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.33
+just chapter changelog 0.2.0-dev.34
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language

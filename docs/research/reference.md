@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 4 · 0.2.0-dev.33.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 4 · 0.2.0-dev.34.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 See [record operations](records.md) for host context and sealed replies. Select `aivk teach --records=start,types,context,capacity,clock,request,batch,evolve` with only the required topics.
 
@@ -80,7 +80,7 @@ fits s:String = text.bytes(s) <= 4096
 
 A precomposed é takes two bytes. An e followed by a combining acute accent takes three. Both functions preserve the original representation. Neither counts user-perceived characters or JSON escape syntax. The BEAM implementation uses the size of the existing binary. No external call capability is granted to the application. Only use a byte limit where the product or the destination requires it.
 
-The [current limits](evidence.md#utf-8-input-budgets) include one literal rejected by the OTP source compiler before any function runs.
+[Literal strings and guards](evidence.md#literal-emission-and-string-guards) preserve U+FFFE and U+FFFF, including their escaped forms. A doubled backslash before an escape keeps the text literal. A prefix alias used in a guard has the same UTF-8 bytes as the matched prefix.
 
 Run `aivk teach --text=bytes` for one signature. Use `--text=length` for code points. [Tests](../../tests/text_bytes.rs) check both units, discovery, teaching and the type error for an integer.
 

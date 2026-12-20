@@ -386,3 +386,40 @@ fn units_bind_the_original_weight_and_capacity_fields_to_the_storage_contract() 
         reject(&bad, &domain, &program, "H001");
     }
 }
+
+#[test]
+fn only_emitted_alias_guards_change_the_source_based_rule_version() {
+    use sha2::{Digest, Sha256};
+    let baseline = inspect(MANIFEST, DOMAIN, PROJECT);
+    for (guard, changed) in [
+        ("prefix <> tail == s", true),
+        ("tail <> prefix == s", true),
+        (r#"prefix == "X" && tail != """#, false),
+        (r#""X" <> tail == s && prefix == "X""#, false),
+    ] {
+        let program = format!(
+            "{}\nallowed s:String = case s\n  \"X\" as prefix <> tail if {guard} -> False\n  _ -> True\n",
+            PROJECT.replacen(r#"input.title != """#, "allowed(input.title)", 1)
+        );
+        let report = inspect(MANIFEST, DOMAIN, &program);
+        // Recreate the dev.33 fingerprint with the same manifest and raw source bytes.
+        let sources = json!({"domain": DOMAIN, "project": program});
+        let bytes = serde_json::to_vec(&("aiv/records/v1", MANIFEST, sources)).unwrap();
+        let previous: String = Sha256::digest(bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let rule = &report["web"]["records"]["tasks"]["rule"];
+        assert_eq!(rule != &previous, changed, "{guard} {rule} {previous}");
+        let features = &report["web"]["rule_features"];
+        if changed {
+            assert_eq!(features, &json!(["guard_alias_utf8"]));
+        } else {
+            assert!(features.is_null());
+        }
+        assert_eq!(
+            report["transaction"]["namespace_shape"],
+            baseline["transaction"]["namespace_shape"]
+        );
+    }
+}

@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.33 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.34 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -15,7 +15,9 @@
 
 ## Independent web applications
 
-**Dev.33.** [Byte length](reference.md#measure-text) lets application rules check explicit input limits. Require equivalence on multi-byte inputs and recovery after repeated refusals before accepting a new runtime target. Check the [OTP literal limitation](evidence.md#utf-8-input-budgets) in expressions, prefix patterns and explicitly encoded byte segments before changing emission. The [contention trial](evidence.md#project-contention) compares creation under a shared quota with independent projects. The host [groups current reads](records.md#read-a-batch) without changing the rule. Next measure time waiting for a project lock separately from time waiting for a database connection. Include a cold project while another project retries. Require recovery and a bounded memory measurement before widening the read window.
+**Dev.34.** The compiler [reports a change in emitted guard behavior](evidence.md#literal-emission-and-string-guards) to the record policy. The first release check uses the same source with two Kits, a fresh command, a stored receipt and a matching storage layout. Extend this test when another compiler correction can change a decision. A general proof that two releases have equivalent behavior remains open.
+
+**Dev.33.** [Byte length](reference.md#measure-text) lets application rules check explicit input limits. Require equivalence on multi-byte inputs and recovery after repeated refusals before accepting a new runtime target. The [contention trial](evidence.md#project-contention) compares creation under a shared quota with independent projects. The host [groups current reads](records.md#read-a-batch) without changing the rule. Next measure time waiting for a project lock separately from time waiting for a database connection. Include a cold project while another project retries. Require recovery and a bounded memory measurement before widening the read window.
 
 **Dev.32.** The compiler [derives a weighted limit](records.md#count-records-or-units) using the final accepted values, and [reports simple author requirements](records.md#discover-who-can-act). Test the next proposed invariant against concurrent requests, partial failure and exact retries. Independent limits for several pools, overlapping time ranges and converting a populated count-only namespace remain open.
 

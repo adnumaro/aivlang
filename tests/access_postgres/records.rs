@@ -5,6 +5,8 @@ use super::*;
 mod chunks;
 #[path = "records_contention.rs"]
 mod contention;
+#[path = "records_guard.rs"]
+mod guard;
 #[path = "records_scale.rs"]
 mod scale;
 #[path = "records_units.rs"]

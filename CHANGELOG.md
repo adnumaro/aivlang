@@ -2,6 +2,13 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.34
+
+- Fix a wrong branch in BEAM guards that join an alias of a literal prefix or string segment to another string. Even ASCII prefixes could silently fall through. [Check affected record deployments](docs/research/records.md#activate-a-new-rule) before routing traffic.
+- Derive a record policy change directly from the emitted code when it uses this correction. The same source can now require reactivation. Existing storage and authorized retry receipts stay valid. Other record policies keep their previous identity.
+- Run `just guard-check` to compare compiled decisions with Unicode scalar sequences and require detection of six intentionally incorrect programs. The [objective review](docs/research/evidence.md#which-objectives-have-evidence) distinguishes observed results from unresolved product goals.
+- Preserve U+FFFE and U+FFFF in [literal strings, matches and encoded segments](docs/research/evidence.md#literal-emission-and-string-guards) without adding syntax or normalizing input.
+
 ## 0.2.0-dev.33
 
 - Use [`text.bytes`](docs/research/reference.md#measure-text) to check a UTF-8 byte limit. The pure function preserves the input representation. The typed call menu and `aivk teach --text=bytes` describe it without a new keyword.

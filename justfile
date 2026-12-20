@@ -76,7 +76,11 @@ vote-host: build
     cd bench/vote_host && sh run.sh
 
 aiv-check:
-    {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test text_bytes --test teaching --test repair_catalog --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test review_delta --test impact --test protocol
+    {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test text_bytes --test guard_behavior --test teaching --test repair_catalog --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test review_delta --test impact --test protocol
+
+# Verify string decisions and require six deliberately wrong programs to be detected.
+guard-check:
+    {{ CARGO }} test --locked --offline --test guard_behavior -- --nocapture
 
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:

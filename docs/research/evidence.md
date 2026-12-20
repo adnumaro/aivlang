@@ -2,13 +2,69 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## Which objectives have evidence
+
+A passing release check says which behaviors survived the exercise. Assess each product claim against a control capable of exposing a wrong implementation. Record both false admissions and false rejections. Count a missing trace, failed comparison or incomplete delivery as missing evidence.
+
+| Objective | Check and current result | Limit or reason to stop |
+|---|---|---|
+| Execute the specified decision | [Guard experiment](#literal-emission-and-string-guards) compares scalar sequences with compiled results. The old Kit missed 39 expected matches. All six incorrect programs were detected. | Any wrong answer blocks this correction. These cases test a known defect family. |
+| Prevent unintended edits | [Delete one step](#can-a-shorter-chain-hide-a-missing-step). Both spellings leave six valid but wrong programs. Distinct intermediate types reject all six. | A shorter program can still be wrong. Check omitted steps and extra effects separately. |
+| Preserve authority after a compiler change | [Two live listeners](#literal-emission-and-string-guards), private transaction outcomes and stored history agree across activation. | A stale operation, new row on retry or ambiguous outcome invalidates this guarantee. Only the record profile has this marker. |
+| Bound the context needed to edit a rule | [Three versus 67 modules](#decisions-without-an-author-body) produce the same 26-token brief for a single change. | Measure what a new agent actually reads and whether it misses obligations outside that brief. |
+| Sustain useful throughput | [Paired runs](#project-contention) reduce latest-revision reads for a 300-item batch from 302 to 38. Shared-project throughput moved in both directions. | Do not claim a general speedup. Any lost acknowledgement or excess grant blocks rollout. Specify a latency target for each workload. |
+| Lower cost per accepted delivery | The [filter](#utf-8-input-budgets) used fewer source tokens. [Gleam and Aiv](#replacing-one-vote-under-the-same-host) agreed on 288 decisions under one host. | **Unproven.** Count unsuccessful attempts, tools, lessons, repairs and billed usage on the [two independent application trials](roadmap.md#what-would-change-the-investment). An equally effective cheaper library weakens the case for a separate language. |
+
+The expected outcome of each new case should be fixed before running the candidate. Keep a release that fails the case or a deliberate defect, plus a working control. Separate regression checks from unseen evaluation by a different author. A previously observed input cannot serve as a blind test again.
+
 ## UTF-8 input budgets
 
 The [text checks](../../tests/text_bytes.rs) exercise a single worker, type discovery, narrowly scoped teaching and invalid input types. Three values have 4,095 code points each and occupy 4,095, 4,096 and 4,097 bytes respectively. A [typed transaction](../../tests/typed_records.rs) checks the byte limit separately from the code point count. These checks use the ordinary BEAM backend.
 
 A separate local experiment compared a manual byte limit with `text.bytes(s) > 4096` in a request filter. An unchanged caller made 39 decisions per implementation. The responses matched, including a hit and a miss after 20 consecutive oversized requests. The filter source went from 384 to 93 tokens with o200k_base and from 382 to 92 with cl100k_base. Both counts exclude a generated character table used by the earlier implementation. The two programs are experimental fixtures outside the public suite. This measures a particularly expensive workaround. It gives no estimate of the cost of a new author session.
 
-A separate probe reproduced B002 on OTP 29.0.6 when the source contained the escaped U+FFFF literal. The same value supplied as JSON returned three bytes and the next request worked. This is a source emission limitation.
+In dev.33 a probe reproduced B002 on OTP 29.0.6 when the source contained the escaped U+FFFF literal. The same value supplied as JSON returned three bytes and the next request worked. Dev.34 corrects this source emission issue.
+
+## Literal emission and string guards
+
+An edition 4 function selected its fallback for both `Xb` and U+FFFF followed by `a` in dev.33. The following reduced example should return true for `Xb`.
+
+```aiv
+starts s:String = case s
+  "X" as prefix <> tail if prefix <> tail == s -> True
+  _ -> False
+```
+
+The [compiler](../../core/compiler/src/erlang.rs) substitutes the literal value of the prefix inside the guard before the local variable is bound. Treating it as a dynamic binary caused the guard to fail. The correction emits a UTF-8 segment for the substituted string. The [source builder](../../core/erlang-generation/src/lib.rs) emits numeric segments for U+FFFE and U+FFFF while retaining the specified encoding and byte order. It leaves escaped backslashes intact. The [edition 4 worker](../../tests/text_bytes.rs), [encoded segment checks](../../tests/worker.rs) and [compiler snapshot](../../core/compiler/src/erlang/tests/bit_arrays.rs) cover separate parts of this path.
+
+The [policy check](../../tests/records_compiler.rs) uses a marker produced by that same emission step. A record rule can acquire a different identity with byte-identical application code. Ordinary concatenation and using an alias in an equality comparison keep the previous fingerprint. The marker covers emitted code, even when a particular input never reaches that branch.
+
+In a [two-version trial](../../tests/access_postgres/records_guard.rs) on PostgreSQL 19, dev.33 accepted a title starting with X. Before activation the corrected listener had no write authority. After activation the previous listener was denied, a new request with the forbidden title failed, and a valid title received position two. The original request still recovered its original receipt and stored value. The deep audit counted exactly seven history rows at grant epoch two. This tests the record profile. Other services need a separate rollout review.
+
+### Reproduce the comparison
+
+Run `just guard-check` with cached dependencies and OTP. The [four predicates](../../bench/guards/src/main.aivl) consume JSON in a compiled Aiv worker. The [test harness](../../tests/guard_behavior.rs) derives expected matches from Unicode scalar sequences independently of the Aiv emitter. It checks every result, including denied matches. An incomplete reply or compilation failure also fails the test, even for an intentionally wrong program.
+
+| Run | Expected matches | Missed matches | Unexpected matches |
+|---|---:|---:|---:|
+| Released dev.33, common source | 52 | 39 | 0 |
+| Dev.34, same source and inputs | 52 | 0 | 0 |
+| Dev.34, including the U+FFFF branch | 65 | 0 | 0 |
+
+Each run uses 1,032 distinct input and target pairs. Three predicates use both values. The first uses only the input, so it contributes 111 distinct decisions and must be stable when the target changes. This gives **3,207 distinct decisions per run**. The first two runs omit the branch that would stop dev.33 at source compilation. The full run and the mutations reuse the inputs. These counts describe the selected cases, and cannot estimate an error rate on arbitrary applications.
+
+The six changed programs invert a condition, swap operands, ignore the target, omit the last prefix, substitute another branch's prefix or keep the entire input in place of its suffix. Each compiled, returned all replies and disagreed only on its changed predicate. The program ignoring the target produced 103 unexpected matches. A test with only successful examples could miss that error.
+
+To include the original compiler, supply an absolute path to the trusted dev.33 binary. The first command works offline. For the second, configure a [disposable PostgreSQL database and the driver](../../README.md#run-a-postgresql-service).
+
+```sh
+export AIV_TEST_LEGACY_KIT=/path/to/dev.33/bin/aivk
+cargo test --locked --offline --test guard_behavior -- --include-ignored --nocapture
+. runtime/postgres/env
+cargo test --locked --test access_postgres -- --ignored --exact web::records::guard::corrected_alias_guard_retires_dev33_but_preserves_its_receipts
+```
+
+The two listeners returned the same public 403 for two different reasons. The test required six private `stale_directory` outcomes across both listeners and one `reject` for the newly forbidden request. It also checked the exact order of commits, reads and replays. An infrastructure failure returning the same public status would fail the check.
 
 ## Project contention
 
@@ -506,6 +562,10 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+Dev.34 passed **4,386** tests in the workspace run on disposable PostgreSQL 19, with zero failures and 34 optional tests excluded. The run covered **682** Kit and transition tests and **3,704** compiler core and supporting crate tests. The new [guard matrix](#literal-emission-and-string-guards) was added while that run was in progress and passed separately. The optional old compiler comparison and the expanded two-version PostgreSQL test with private traces were run separately too. The unmodified count-only application also passed its mixed dev.31 and dev.34 trial.
+
+The [public observer](#testing-the-observer) passed all four cases with 21 declared steps. The [same-host control](#replacing-one-vote-under-the-same-host) with Gleam 1.19.2 reproduced 288 agreements and ten disagreements with the incomplete vote. The [finite decision replay](#a-fresh-decision-edit) found one wrong result in 256 for the saved first attempt of the second author, then all 256 matched after the recorded repair. None of these are new blind trials. The 10,000-record upgrade and throughput measurements below belong to dev.33.
 
 Dev.33 passed **4,382** workspace tests on disposable PostgreSQL 19 with zero failures, including **679** Kit and transition tests and **3,703** compiler core and supporting crate tests. The default run excluded 33 optional cases. Separate runs passed the three starter checks, a mixed dev.31 and dev.33 deployment, seven two-primary transfer checks, the three-service TLS address change and the upgrade and contention experiments. The focused Kit and acceptance commands passed 304 overlapping checks. The recorded cold replay reproduced five accepted and five rejected programs without new model calls.
 

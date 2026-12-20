@@ -106,6 +106,12 @@ enum FunctionCall<'a> {
     BuildRecord { name: &'a str },
 }
 
+/// Changes to generated behavior that a host may need to fence at deployment.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct EmissionFeatures {
+    pub guard_alias_utf8: bool,
+}
+
 /// This is a structure used to generate code for an Erlang module.
 #[derive(Debug)]
 pub struct Generator<'a> {
@@ -121,6 +127,7 @@ pub struct Generator<'a> {
     /// Wether `echo` has been used in this module, we're gonna need to know
     /// this in order to add the code needed by the pretty printing.
     echo_used: bool,
+    features: EmissionFeatures,
 }
 
 /// This is a generator that takes care of generating the code for a single
@@ -216,6 +223,7 @@ impl<'a> Generator<'a> {
             module_source_path,
             line_numbers,
             echo_used: false,
+            features: EmissionFeatures::default(),
             logical_name: ErlangModuleName::new,
         }
     }
@@ -3235,20 +3243,21 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         guard: &'a TypedClauseGuard,
         assignments: &HashMap<EcoString, AliasedLiteral>,
     ) {
-        // String concatenation is basically building a bit array with two
-        // elements. Anything is going to be simply added as a `/binary` segment
-        // with one exception: if we're dealing with a literal string that needs
-        // the `/utf8` specifier instead!
-        // In both cases the size is alwaus automatic, so we generate the
-        // `default` atom.
+        // The specifier must agree with the value emitted by clause_guard.
+        // Pattern aliases can become literals before their local binding exists.
         builder.bit_array_segment(guard.location());
         self.clause_guard(builder, guard, assignments);
         builder.bit_array_segment_default_size();
-        builder.bit_array_segment_specifiers(if guard_produces_literal_string(guard) {
-            [BitArraySegmentSpecifier::Utf8]
+        let specifier = if guard_produces_literal_string(
+            guard,
+            assignments,
+            &mut self.module_generator.features,
+        ) {
+            BitArraySegmentSpecifier::Utf8
         } else {
-            [BitArraySegmentSpecifier::Binary]
-        });
+            BitArraySegmentSpecifier::Binary
+        };
+        builder.bit_array_segment_specifiers([specifier]);
     }
 
     /// Given a record name and the number of arguments it accepts, this outputs
@@ -3608,16 +3617,27 @@ pub fn module<'a, Output>(
 
 /// Keep source identities intact when a host needs its own BEAM namespace.
 pub fn module_with_names<'a, Output>(
-    mut builder: impl ErlangBuilder<Output>,
+    builder: impl ErlangBuilder<Output>,
     module: &'a TypedModule,
     line_numbers: &'a LineNumbers,
     root: &'a Utf8Path,
     logical_name: fn(&str) -> ErlangModuleName,
 ) -> Output {
+    module_with_features(builder, module, line_numbers, root, logical_name).0
+}
+
+/// Return the features used by this emission alongside the code they describe.
+pub fn module_with_features<'a, Output>(
+    mut builder: impl ErlangBuilder<Output>,
+    module: &'a TypedModule,
+    line_numbers: &'a LineNumbers,
+    root: &'a Utf8Path,
+    logical_name: fn(&str) -> ErlangModuleName,
+) -> (Output, EmissionFeatures) {
     let mut generator = Generator::new(module, line_numbers, root);
     generator.logical_name = logical_name;
     generator.module(&mut builder);
-    builder.into_output()
+    (builder.into_output(), generator.features)
 }
 
 /// If the given function should be exported from the current Erlang module then
@@ -3743,13 +3763,21 @@ fn constant_produces_literal_string(constant: &Constant<Arc<Type>>) -> bool {
     }
 }
 
-/// This returns true if the given guard is going to be compiled to a
-/// single literal Erlang string.
-/// This is not only true for literal Gleam strings like `"abc"`, but also for
-/// variables referencing string constants (as those are inlined)
-fn guard_produces_literal_string(guard: &ClauseGuard<Arc<Type>>) -> bool {
+/// Literal segments, including inlined constants and aliases, need UTF-8.
+fn guard_produces_literal_string(
+    guard: &TypedClauseGuard,
+    assignments: &HashMap<EcoString, AliasedLiteral>,
+    features: &mut EmissionFeatures,
+) -> bool {
     match guard {
-        ClauseGuard::Block { value, .. } => guard_produces_literal_string(value),
+        ClauseGuard::Block { value, .. } => {
+            guard_produces_literal_string(value, assignments, features)
+        }
+        ClauseGuard::Var { name, .. } => {
+            let alias = matches!(assignments.get(name), Some(AliasedLiteral::String { .. }));
+            features.guard_alias_utf8 |= alias;
+            alias
+        }
 
         ClauseGuard::ModuleSelect {
             literal: constant, ..
@@ -3758,7 +3786,6 @@ fn guard_produces_literal_string(guard: &ClauseGuard<Arc<Type>>) -> bool {
 
         ClauseGuard::BinaryOperator { .. }
         | ClauseGuard::Not { .. }
-        | ClauseGuard::Var { .. }
         | ClauseGuard::TupleIndex { .. }
         | ClauseGuard::FieldAccess { .. }
         | ClauseGuard::Invalid { .. } => false,
