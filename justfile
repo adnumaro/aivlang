@@ -32,6 +32,12 @@ kit:
     mkdir -p bin
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
 
+# Optional operator process, kept outside all application Kits.
+issuer:
+    {{ CARGO }} build --release --locked -p aiv-postgres --bin aiv-issuer
+    mkdir -p bin/operator
+    install -m 755 "${CARGO_TARGET_DIR:-target}/release/aiv-issuer" bin/operator/aiv-issuer
+
 # Install the pinned BEAM driver for typed PostgreSQL services.
 driver:
     sh packages/postgres/install-driver.sh
