@@ -1,6 +1,9 @@
-//! Exercise the guarded task service with a separate, verifying TLS client.
+//! Exercise guarded web services with a separate, verifying TLS client.
 use super::*;
 use std::{os::unix::fs::PermissionsExt, process::Output};
+
+#[path = "ssr.rs"]
+mod ssr;
 
 // Bound both the client and startup refusal checks. Replies fit in a pipe.
 fn finish(mut child: Child) -> Output {
@@ -37,6 +40,30 @@ fn openssl(dir: &Path, args: &str, input: &str) -> Vec<u8> {
     let out = finish(child);
     assert!(out.status.success(), "OpenSSL failed");
     out.stdout
+}
+
+fn https_exchange(dir: &Path, addr: &str, request: &str) -> (u16, String, String) {
+    let response = openssl(
+        dir,
+        &format!(
+            "s_client -quiet -connect {addr} -tls1_3 -verify_return_error \
+             -verify_hostname localhost -servername localhost -CAfile cert.pem"
+        ),
+        request,
+    );
+    let (head, text) = std::str::from_utf8(&response)
+        .unwrap()
+        .split_once("\r\n\r\n")
+        .expect("missing HTTPS envelope");
+    let status = head
+        .strip_prefix("HTTP/1.1 ")
+        .unwrap()
+        .split_ascii_whitespace()
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    (status, head.to_owned(), text.to_owned())
 }
 
 fn https_config(f: &Fixture) -> (PathBuf, Value) {
@@ -164,28 +191,9 @@ fn verify_https(bundled: bool) {
     let member = format!("Authorization: Bearer {}\r\n", f.member);
 
     let send = |request: &str, expected: u16| {
-        let response = openssl(
-            f.root.path(),
-            &format!(
-                "s_client -quiet -connect {addr} -tls1_3 -verify_return_error \
-                -verify_hostname localhost -servername localhost -CAfile cert.pem"
-            ),
-            request,
-        );
-        let (head, text) = std::str::from_utf8(&response)
-            .unwrap()
-            .split_once("\r\n\r\n")
-            .expect("missing HTTPS envelope");
-        let status: u16 = head
-            .strip_prefix("HTTP/1.1 ")
-            .unwrap()
-            .split_ascii_whitespace()
-            .next()
-            .unwrap()
-            .parse()
-            .unwrap();
+        let (status, _, text) = https_exchange(f.root.path(), addr, request);
         assert_eq!(status, expected);
-        serde_json::from_str::<Value>(text).unwrap()
+        serde_json::from_str::<Value>(&text).unwrap()
     };
     let get =
         |headers: &str, expected| send(&format!("GET {TASK} HTTP/1.1\r\n{headers}\r\n"), expected);
