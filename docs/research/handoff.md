@@ -7,7 +7,7 @@ The user gives the product requirement. The agent owns implementation and verifi
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.18
+just chapter changelog 0.2.0-dev.19
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language
@@ -37,6 +37,8 @@ For a change of compiler, keep the exact binary under reviewer control. The [sou
 | Release | [Changelog](../../CHANGELOG.md), [sources](changelog.md), [generator](portal/pack.mjs) | `just docs` and `just docs-check` from a clean checkout |
 
 ## Next assignment
+
+Before editing a Boolean decision, ask the reviewer to fix the baseline and [expected rows](reference.md#authorize-one-exact-change) independently. Verify the approved change and compare invariant behavior to a separate reference. A green change check alone preserved eight bad approvals in the [finite control](evidence.md#what-an-approved-change-can-miss).
 
 For a pure Boolean edit, use [`witness`](reference.md#compare-a-boolean-decision) on frozen projects. Check both directions. Keep a separate expected outcome. For a service, [collect evidence](evidence.md#collect-a-record) with a retained base. A missing live check must remain visible. Inspect [the inbox](dispatch.md#inspect-without-delivery) without advancing work before any repair.
 

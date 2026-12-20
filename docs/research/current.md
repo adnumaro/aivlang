@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.18 · Edition 3 · 20 December 2026**
+**0.2.0-dev.19 · Edition 3 · 20 December 2026**
+
+**Dev.19** · [Authorize only the requested decisions](reference.md#authorize-one-exact-change) and [check inherited mistakes separately](evidence.md#what-an-approved-change-can-miss). [Replay two new submissions](evidence.md#a-fresh-decision-edit) with `just decision-check`. [Transfer a handle](protocol.md#move-a-handle) with an ordinary local binding. The compiler tracks the current owner without additional annotations.
 
 **Dev.18** · [Compare a decision](reference.md#compare-a-boolean-decision) across compiled projects. [Collect a record](evidence.md#collect-a-record) of the compiler, product, storage and optional live controls. [Inspect delivery](dispatch.md#inspect-without-delivery) without advancing the queue. No new application syntax is required.
 

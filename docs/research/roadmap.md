@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.18 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.19 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -49,6 +49,8 @@ The original [publication requirements](specification.md) still govern the test.
 
 ## 0.3 Autonomous changes
 
+**Dev.19 checkpoint.** [Exact decision changes](reference.md#authorize-one-exact-change) catch a one-row substitution even when the number of additions is correct. The [five-input experiment](evidence.md#what-an-approved-change-can-miss) also preserves eight inherited errors until a second reference checks the whole rule. Next test an independently authored invariant and a new requested change on the same operation.
+
 **Dev.18 experiment.** [Decision witnesses](reference.md#compare-a-boolean-decision) compare actual compiled pure functions across the complete domain of up to eight Boolean inputs. Next, require a separately controlled list of the exact authorized changes. Reject any missing or unexpected decision even if the total number of changes matches.
 
 **First measurement tools.** Compare [compiled decisions](evidence.md#comparing-actual-votes) in both directions. Use [the review observer](../../bench/observer/README.md) to freeze an executable before revealing case bytes. Four public cases calibrate the runner. Before scoring a change, require a witness that distinguishes the old implementation or a deliberate omission from the intended behavior. The next trial needs a new requirement, an independent observer and a separate disclosure process. Score the first submission before repairs. Classify disagreements about the requirement separately.
@@ -72,9 +74,11 @@ For an existing operation, use `discover` to find authorized calls, `teach` for 
 
 ## 0.4 Types and lifetimes
 
+**Dev.19 checkpoint.** [Direct local moves](protocol.md#move-a-handle) now work with live loans and requests. The compiler rejects references hidden inside guarded containers and values exported through a nested final binding. Future delegation needs proof that every path in the callee consumes exactly the transferred authority.
+
 **Decision.** Keep [single-use votes and view requests](protocol.md) optional. The local checker rejects a second vote, a borrowed handle escaping through a closure and an old request applied to a reopened view. Correct cancellations and matched replies run on BEAM. A named callback now appears on the operation card without satisfying a requirement to call it directly.
 
-The [controls](../../tests/protocol.rs) also expose two safe patterns the checker rejects, moving a handle and delegating a final vote. In one debug run the direct vote grew from 60 to 69 source tokens and the median check from 10.16 to 13.83 ms. A supplied current generation still needs a trustworthy owner.
+The original [controls](../../tests/protocol.rs) exposed two safe patterns the checker rejected. Dev.19 admits the local move. Delegating a final vote is still excluded. In one debug run the direct vote grew from 60 to 69 source tokens and the median check from 10.16 to 13.83 ms. A supplied current generation still needs a trustworthy owner.
 
 **Exit test.** Repeat valid and invalid transfers on unseen code. Apply a delayed reply already waiting when the view closed. Require the current owner to check freshness at application time. Expand the type system only when a measured reduction in escaped errors warrants the added rejections, compilation time and author effort.
 

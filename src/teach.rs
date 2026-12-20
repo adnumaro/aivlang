@@ -73,6 +73,7 @@ topics! {
     spec => "product.toml\nrequirement='Publish reviewed drafts.'\n[publication]\nminimum=2\ndistinct=true\ncurrent=true\nauthor_vote=false\ndelivery='inbox'\nReview decisions with aivk advise . --strict.",
     identity => "[identity]\nprovider='oidc'\nlogin='provider'\naccount_key='issuer_subject'\nlink='never'\nemail='omit'\npurpose='none'\npassword='none'\ngeneric_errors=true\nrate_limit=true\nDescribe decisions only. Never include credentials.",
     protocol => "Import aiv/protocol. let t = protocol.begin(next) then resolve each path once with protocol.commit(t) or protocol.cancel(t, \"reason\"). Borrow locally with protocol.borrow(t).",
+    transfer => "let owner = t moves a live protocol handle. Use only owner next. Loans and requests follow their owner. No containers, helper transfers or return.",
     dispatch => "aivk dispatch PROJECT --postgres NS. Use --install ROLE once as operator. Without access, add --on status=Published. --status checks the local inbox without staging or delivering.",
     ids => "id Id = UUIDv7. id Id(UUID) = UUIDv4. id Id(Incremental) = BIGINT identity. owner UserId references entity User. IDs are visible.",
     columns => "String String(n) Bool Bytes Int16 Int32 Int64 or Draft | Published. Append Exp for SQL visibility. n counts Unicode characters.",
@@ -81,7 +82,8 @@ topics! {
     encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
     audit => "aivk audit PROJECT --postgres NS --json. --deep verifies history. --active checks AIV_IDENTITY_FILE against enabled grants.",
     evidence => "aivk evidence PROJECT --out FILE [--require-base BASE] [--postgres NS] [--profile soc2]. Keep stdout separately. aivk evidence --verify FILE --sha256 PIN. A point check only.",
-    witness => "aivk witness MODULE.FUNCTION PROJECT --against BASE. Public pure Bool decision, 0-8 Bool inputs. Keep the signature and policy fixed. Compare false to true and true to false.",
+    witness => "aivk witness MODULE.FUNCTION PROJECT --against BASE [--expect FILE]. Public pure Bool decision, 0-8 Bool inputs. Keep signature and policy fixed.",
+    expect => r#"Reviewer JSON for witness --expect FILE. {"baseline_base":"TICKET_BASE","operation":"main.allow","parameters":["owner","member"],"allow":[[false,true]],"deny":[]}. Every listed row must flip in that direction. All others must stay unchanged."#,
     grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all.",
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
@@ -591,7 +593,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Bind each handle directly with let. Keep it local. Pass the inspected value to helpers."
         }
         "L003" => {
-            "Use a live handle once. After reopening a view, request a new ticket from that view."
+            "Use only the current binding after a move. Resolve each handle once. After reopening a view, request a new ticket from that view."
         }
         "L004" => {
             "Finish each handle on every branch. Commit or cancel the vote and close each view."
@@ -608,6 +610,18 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "W003" => {
             "Check OTP and termination on every Boolean input. A failed or incomplete observation cannot establish agreement."
+        }
+        "W004" => {
+            "Use a regular JSON file up to 64 KiB with baseline_base, operation, parameters, allow and deny. List each complete Boolean row once in parameter order."
+        }
+        "W005" => {
+            "Check the reviewed baseline ticket, operation and ordered parameter names. Have the reviewer resolve stale expectations before continuing."
+        }
+        "W006" => {
+            "Each allow row must be false on the baseline and each deny row true. Ask the reviewer to check the direction and baseline."
+        }
+        "W007" => {
+            "Reproduce first_missing and first_unexpected with the listed parameters. Fix the rule, keeping the reviewer's file fixed."
         }
         "Q503" => {
             "Inspect exhausted jobs with dispatch --status. Preserve the ledger and ownership trail. Escalate undelivered work for review."

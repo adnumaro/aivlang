@@ -1,8 +1,8 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.18 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.19 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.18 changes](../../CHANGELOG.md) add a [redacted evidence record](evidence.md#collect-a-record), [Boolean decision witnesses](reference.md#compare-a-boolean-decision) and [inbox reconciliation](dispatch.md#inspect-without-delivery). Use `just acceptance` to exercise the [local comparisons](evidence.md#what-counts-as-text) and [revised queue policy](../../bench/priority/README.md). Run `just chapter changelog 0.2.0-dev.18` before comparing a local binary to a published one.
+The [dev.19 changes](../../CHANGELOG.md) add [exact decision checks](reference.md#authorize-one-exact-change) and [local transfers](protocol.md#move-a-handle). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` to exercise the [local comparisons](evidence.md#what-counts-as-text) and [revised queue policy](../../bench/priority/README.md). Run `just chapter changelog 0.2.0-dev.19` before comparing a local binary to a published one.
 
 ## What runs now
 

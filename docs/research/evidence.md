@@ -2,6 +2,36 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## A fresh decision edit
+
+Two new GPT-5.6 Luna sessions at xhigh edited an eight-argument gallery rule from a [natural-language request](../../bench/decisions/requirement.md). Both programs compiled. A separately authored Aiv reference and a separately enumerated change list agreed on all 256 inputs. The first submission matched every case. The second matched 255. It let a paying nonmember with an invitation and a curator role see a preview. One W007 example was enough for that session to correct the rule in its next attempt.
+
+The repair added 1,070 model output tokens. The trial had no group receiving a second attempt without feedback. It cannot isolate the value of the example or compare languages. The [saved programs and limitations](../../bench/decisions/README.md) include all first submissions. `just decision-check` replays the original error and both successful results without a model.
+
+## What an approved change can miss
+
+The [five-parameter exercise](../../tests/witness_cost.rs) combines owner, membership, invitation, verification and blocking. The product requires a block to take precedence even over ownership. The original implementation already lets blocked owners through. The reviewer requests one new permission for an invited, verified, unblocked member who is not an owner.
+
+The [exact change check](reference.md#authorize-one-exact-change) accepts the one intended change across all 32 inputs. A separate Aiv reference puts the block first. Comparing the same executable behavior to this reference identifies **eight** erroneous approvals that were present before the edit. The first is `[true,false,false,false,true]`. A second fixture changes one wrong row in place of the intended one. The total still equals one. W007 identifies both the missing permission and the unexpected one.
+
+| Representation | o200k_base | cl100k_base |
+|---|---:|---:|
+| Approved single change, ordered inputs | 72 | 71 |
+| Named change with no repeated parameter header | 73 | 72 |
+| 32 ordered output bits | 73 | 72 |
+| Aiv body with the common header | 82 | 81 |
+| 32 ordered Boolean outputs | 94 | 93 |
+| Nine changes from an all-false baseline | 120 | 119 |
+| Explicit input and output on all 32 rows | 287 | 286 |
+
+These are source tokens on synthetic fixtures, including a fixed-length sample pin. Only ordered change lists are a supported review-file format. The standalone Aiv predicate costs 36 tokens without the review header in either encoding. The bit string is compact but depends on exactly the same ordering. A complete reference can cost less than listing many changes. The same author wrote these fixtures. No conclusion about independent reviewer accuracy or billed model cost follows. Replay with `cargo test --locked --offline --test witness_cost -- --nocapture`.
+
+## Generate the finite function without a model
+
+The [test-only generator](../../tests/witness_synthesis.rs) partitions a complete five-input truth table into Aiv guard rows, collapsing identical branches. It runs without a model. Both compiled predicates reproduce their input tables exactly, including an intentionally wrong table with the same nine approvals. A separately written Aiv reference agrees with the first output and finds two discrepancies in the second. The first unexpected approval is `[false,false,true,true,false]`.
+
+The generated predicates cost 45 and 46 o200k_base source tokens with the signature and newline. The handwritten reference costs 36 on that basis. Each raw bit string costs 11 without the legend. This test separates deterministic implementation from the work of deciding what the correct table should be. The table grows exponentially with arity. There is no general synthesis command or measured reduction in billed use.
+
 ## Checking the reported change
 
 **Dev.16, offline.** `just acceptance` replays the following public fixtures with a cached compiler toolchain and local OTP. All checks use synthetic inputs.
@@ -156,6 +186,8 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+The dev.19 run passed **4,161 tests** with zero failures on disposable PostgreSQL 19. **458** belong to the Kit and transition packages and **3,703** to compiler core and supporting crates. All six optional jobs passed separately. The [new gallery replay](../../bench/decisions/README.md) verified the saved reference and reproduced the missed row and the correction. The older cold replay still accepts five of ten submissions. Compiler checks, saved answers and fresh authorship are separate measures.
 
 The dev.18 workspace run passed **4,151 tests** on disposable PostgreSQL 19. **448** cover the Kit and transition packages and **3,703** belong to the compiler core and supporting crates. Six opt-in jobs are outside the total. The acceptance and benchmark commands passed 60 overlapping checks. Replaying the ten saved cold answers still accepted five. The new operator and decision checks do not repair earlier model submissions.
 

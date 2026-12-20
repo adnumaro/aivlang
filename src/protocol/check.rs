@@ -1,11 +1,11 @@
-//! A handle has exactly one local binding site. The checker only admits
+//! A live handle has exactly one current binding site. The checker only admits
 //! state changes at sequenced evaluation points and joins equal live sets.
 use super::MODULE;
 use crate::{Diagnostic, Effects, effects::function_name, operation::InterfaceType};
 use aiv_core::{
     ast::{
-        AssignmentKind, Pattern, Statement, TypedAssignment, TypedClauseGuard, TypedExpr as Expr,
-        TypedFunction, TypedModule, TypedStatement,
+        AssignmentKind, Pattern, Statement, TypedAssignment, TypedClauseGuard, TypedConstant,
+        TypedExpr as Expr, TypedFunction, TypedModule, TypedStatement,
         visit::{self, Visit},
     },
     type_::{Type, TypedCallArg},
@@ -15,8 +15,8 @@ use std::collections::BTreeMap;
 
 type Result<T> = std::result::Result<T, Diagnostic>;
 
-// Use resolved definition offsets, not source names. Shadowing creates a new
-// capability, and reopening a view with identical data never revives a ticket.
+// Resolved definition offsets distinguish bindings even under shadowing.
+// Reopening a view with identical data never revives a ticket.
 type Site = u32;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -74,14 +74,18 @@ fn literal(e: &Expr) -> Option<i64> {
     }
 }
 
-fn action(mut e: &Expr) -> Option<(String, &[TypedCallArg])> {
+fn ungroup(mut e: &Expr) -> &Expr {
     // Edition 3 groups each let initializer. Strip only transparent groups.
     while let Expr::Block { statements, .. } = e
         && let [Statement::Expression(inner)] = statements.as_slice()
     {
         e = inner;
     }
-    let Expr::Call { fun, arguments, .. } = e else {
+    e
+}
+
+fn action(e: &Expr) -> Option<(String, &[TypedCallArg])> {
+    let Expr::Call { fun, arguments, .. } = ungroup(e) else {
         return None;
     };
     let identity = function_name(fun)?;
@@ -105,12 +109,12 @@ impl Checker<'_> {
     fn origin(&self, e: &Expr) -> Result<(Site, Handle)> {
         let at = e.location().start;
         let site = local(e)
-            .ok_or_else(|| self.error("L002", at, "Use the original named handle directly."))?;
+            .ok_or_else(|| self.error("L002", at, "Use the current named handle directly."))?;
         let item = self.state.get(&site).copied().ok_or_else(|| {
             self.error(
                 "L003",
                 at,
-                "The handle was consumed or invalidated. Use a live handle from this scope.",
+                "The handle was moved, consumed or invalidated. Use its live binding.",
             )
         })?;
         Ok((site, item))
@@ -125,6 +129,33 @@ impl Checker<'_> {
                 "Bind each handle at a distinct source location.",
             ));
         }
+        Ok(())
+    }
+
+    fn move_handle(&mut self, source: &Expr, to: Site) -> Result<()> {
+        let at = source.location().start;
+        let (from, kind) = self.origin(source)?;
+        self.bind(Some(to), at, kind)?;
+        self.state.remove(&from);
+        // A move changes the binding of the same owner. Its outstanding
+        // loans and requests remain valid until that owner is consumed.
+        if matches!(kind, Handle::Transaction | Handle::View(_)) {
+            for h in self.state.values_mut() {
+                if let Handle::Loan(owner) | Handle::Request(owner) = h
+                    && *owner == from
+                {
+                    *owner = to;
+                }
+            }
+        }
+        self.steps.push(Step {
+            operation: self.key.to_string(),
+            offset: at,
+            action: "move".to_string(),
+            origin: Some(from),
+            binds: Some(to),
+            ticket: None,
+        });
         Ok(())
     }
 
@@ -256,10 +287,22 @@ impl Checker<'_> {
             match s {
                 Statement::Expression(e) => self.expr(e, None, last)?,
                 Statement::Assignment(a) => {
+                    // A final assignment also returns its value from a nested
+                    // block, even when the block is not in tail position.
                     let binding = match &a.pattern {
-                        Pattern::Variable { location, .. } if !last => Some(location.start),
+                        Pattern::Variable { location, .. } if i + 1 < stmts.len() => {
+                            Some(location.start)
+                        }
                         _ => None,
                     };
+                    if let Some(to) = binding
+                        && matches!(a.kind, AssignmentKind::Let)
+                        && let source @ Expr::Var { .. } = ungroup(&a.value)
+                        && handle(&source.type_())
+                    {
+                        self.move_handle(source, to)?;
+                        continue;
+                    }
                     self.expr(&a.value, binding, last)?;
                     if let AssignmentKind::Assert {
                         message: Some(message),
@@ -398,6 +441,16 @@ struct Passive<'a, 'b> {
     error: Option<Diagnostic>,
 }
 impl Passive<'_, '_> {
+    fn guard_variable(&mut self, at: Site, ty: &Type) {
+        if self.error.is_none() && handle(ty) {
+            self.error = Some(self.checker.error(
+                "L002",
+                at,
+                "A guard cannot retain a handle. Inspect its data first.",
+            ));
+        }
+    }
+
     fn finish(self) -> Result<()> {
         self.error.map_or(Ok(()), Err)
     }
@@ -421,16 +474,24 @@ impl<'s> Visit<'s> for Passive<'_, '_> {
         if let TypedClauseGuard::Var {
             location, type_, ..
         } = g
-            && handle(type_)
         {
-            self.error = Some(self.checker.error(
-                "L002",
-                location.start,
-                "A guard cannot retain a handle. Inspect its data first.",
-            ));
+            self.guard_variable(location.start, type_);
         }
         visit::visit_typed_clause_guard(self, g);
     }
+
+    fn visit_typed_constant(&mut self, c: &'s TypedConstant) {
+        // A variable inside a guard's list, tuple or constructor is a
+        // constant node, even when it refers to a local binding.
+        if let TypedConstant::Var {
+            location, type_, ..
+        } = c
+        {
+            self.guard_variable(location.start, type_);
+        }
+        visit::visit_typed_constant(self, c);
+    }
+
     fn visit_typed_expr(&mut self, e: &'s Expr) {
         if self.error.is_some() {
             return;

@@ -19,6 +19,21 @@ main key:String next:domain.Reservation prior:Result(domain.Reservation,Nil) =
 
 The [embedded library](../../src/protocol.rs) supplies nominal opaque types. The [lifetime pass](../../src/protocol/check.rs) keys handles by resolved binding locations and compares remaining live sets at branch joins. Compiler-inferred identities survive import aliases and shadowing. State changes belong in sequenced bindings, direct statements or case subjects. A helper can operate on data. It cannot consume the caller's authority. Merely returning `tx.Commit` leaves the obligation unresolved. An always-affirmative rule that consumes its handle legally can still violate the product requirement.
 
+## Move a handle
+
+An ordinary non-final local `let` can move a transaction, loan, view or request into one new binding. This is a static transfer. The earlier name loses authority. The compiler tracks outstanding loans and requests across a move of their owner, even under shadowing. In a typed transaction, the following body moves the transaction while a loan is live.
+
+```aiv
+  let t = protocol.begin(next)
+  let b = protocol.borrow(t)
+  let owner = t
+  let data = b
+  key != "" && valid(protocol.read(data)) -> protocol.commit(owner)
+  _ -> protocol.cancel(owner,"invalid")
+```
+
+Reusing `t` or `b` now fails with L003. A move cannot create a second binding through a pattern, give authority to a helper or hide a handle inside a nested block's returned binding. Guard expressions reject handles inside lists, tuples and constructors. A request still needs the view that issued it. Closing or reopening the moved view invalidates earlier requests. The static `protocol --json` inventory records a `move` with its source binding, destination and operation offset. No new runtime representation or move keyword is needed.
+
 ## A reopened view
 
 The [executable view](../../examples/protocol/view/src/main.aivl) models two revisions of the same screen. Each view is a distinct local capability. Each request belongs to exactly one view.
@@ -58,7 +73,7 @@ The report is a static inventory, including alternative paths. Byte offsets poin
 | L004 | Resolve all obligations at return and leave equal live sets at joins |
 | L005 | Keep functions holding protocol handles pure |
 
-Earlier type, effect and result checks may reject a program before the lifetime pass. The [test suite](../../tests/protocol.rs) exercises 35 invalid variants across transaction binding, loan escapes, effects, stale or reused requests and unequal paths. All were rejected, including a borrowed handle inside a generic helper's tuple and a nested callback guard. Four valid implementations produced identical decisions for seat counts 0, 1, 8 and 9 on BEAM. Further tests cover authorized discovery, import aliases, scoped edits and explicit cancellation. Two deliberately safe transfers also failed, moving a handle to another variable and delegating the terminal vote to a pure helper. They remain conservative exclusions. These hand-selected cases give no population-level error rate.
+Earlier type, effect and result checks may reject a program before the lifetime pass. The [test suite](../../tests/protocol.rs) exercises 35 invalid variants across transaction binding, loan escapes, effects, stale or reused requests and unequal paths. All were rejected, including a borrowed handle inside a generic helper's tuple and a nested callback guard. Four valid implementations produced identical decisions for seat counts 0, 1, 8 and 9 on BEAM. Further tests cover authorized discovery, import aliases, scoped edits and explicit cancellation. The original check also rejected two valid transfers. In dev.19, moving a handle to another local variable works and a fifth implementation reproduces those four votes. Delegating the terminal vote to a helper is still excluded. Another 27 invalid variants cover moved names, branch and view lifetime, nested final bindings and container guards. Nine were accepted before hardening those last two paths. These hand-selected cases give no population-level error rate.
 
 ## What the author sees
 

@@ -1,5 +1,13 @@
 # Can a small set of examples prevent a large class of mistakes?
 
+## Can an approved change replace a model call?
+
+An agent can implement a decision from product prose and still mistake a paid account for a paying member. In the [gallery experiment](evidence.md#a-fresh-decision-edit) a single counterexample identified that difference. For a finite rule, the reviewer can instead supply a complete table. The [deterministic experiment](evidence.md#generate-the-finite-function-without-a-model) compiles that table to ordinary Aiv without model inference. This transfers work to the reviewer. An incorrect approved table produced an equally incorrect program.
+
+The next test should freeze six new requests, with two sparse edits, two dense edits and two that conflict with an inherited decision. Have a separate reviewer decide the expected outcomes before assigning authors. Compare Aiv, a second language with the same evaluator and deterministic generation. Track review minutes, paid model usage, failed attempts, verification time and independently accepted results. A safe escalation on contradictory inputs is a separate outcome. Reject any release gate that accepts a forbidden behavior. If a shared tool performs equally well at the same or lower total cost, credit the tool and keep the language claim open.
+
+## Earlier experiments
+
 **Research note · 20 December 2026 · Aiv 0.2.0-dev.14 baseline.** The first two measurements used the existing Kit. Later sections identify an intermediate dev.15 snapshot. The proposed integration spans roadmap stages 0.2 through 0.5. It makes no claim about production adapters, exclusivity or superiority over another language.
 
 ## Can an obsolete rule pass with a fresh ticket?

@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 3 · 0.2.0-dev.18.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 3 · 0.2.0-dev.19.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -111,6 +111,23 @@ The [compiled comparison](../../tests/witness.rs) finds two changes among four c
 
 W001 rejects an unsupported operation. W002 refuses contract drift. W003 withholds the comparison when packaging or execution fails. The [worker](../../runtime/witness.escript) gets a heap limit of one million BEAM words and two seconds for a whole table. The Kit limits each observer VM to eight seconds after packaging. These limits exclude compilation and do not bound total VM memory.
 
+## Authorize one exact change
+
+The reviewer chooses the baseline and keeps a separate file describing the expected change. To add members while preserving owner access, replace `owner` with `owner || member` in the previous example. Use the baseline ticket's actual `base` in place of `BASE`.
+
+```json
+{"baseline_base":"BASE","operation":"main.allow","parameters":["owner","member"],"allow":[[false,true]],"deny":[]}
+```
+
+```sh
+bin/aivk ticket main.allow baseline
+bin/aivk witness main.allow candidate --against baseline --expect review.json
+```
+
+Only the non-owner member row can change. Every unlisted input must keep its earlier answer. An empty pair of lists requests unchanged behavior. Each row is a complete tuple in parameter order. The [checker](../../src/witness.rs) accepts a regular JSON object up to 64 KiB with exactly the five named fields. W004 rejects malformed, repeated or conflicting rows. W005 rejects stale pins, a different operation or parameter drift. W006 rejects a direction that would keep an old result. W007 reports how many changes are missing and how many were unexpected, with the first concrete example in each category. A mismatch fails even when the totals agree.
+
+Both a successful `--expect` check and a W007 mismatch include the SHA-256 of the review file and both project bases. Keep the approved file and baseline under separate control. A reviewer can require an exact change while preserving an unsafe baseline. Compare the candidate separately with a reference operation for rules that must always hold. See [the eight inherited errors](evidence.md#what-an-approved-change-can-miss). The Kit enforces an expectation once supplied. It cannot establish who approved it.
+
 ## Collect operator evidence
 
 `aivk evidence PROJECT` emits a redacted point check. `--profile soc2` adds operator review areas. `--require-base` pins the project and Kit, `--postgres` requests live history and `--inbox` adds local delivery reconciliation. [Collection and verification](evidence.md#collect-a-record) cover failure records, custody and limits.
@@ -120,6 +137,8 @@ W001 rejects an unsupported operation. W002 refuses contract drift. W003 withhol
 ```sh
 bin/aivk teach --function --conditions=guard,case --loops=list
 bin/aivk teach --field=int,string
+bin/aivk teach --witness --expect
+bin/aivk teach --transfer
 bin/aivk teach --error E201
 bin/aivk teach main.allowed examples/approval
 bin/aivk ticket main.allowed examples/approval
@@ -128,7 +147,7 @@ printf '%s\n' 'distinct_count(chapter.approvers) >= policy.minimum' | bin/aivk f
 
 Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are `tail` and `list`. Keep a diagnostic or operation query separate. A scoped card lists checked dependencies, including a named inspection callback. Request `--reference` only when a wider interface is needed.
 
-`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 126 lessons took at most 84 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
+`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 130 lessons took at most 84 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
 
 `fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
 

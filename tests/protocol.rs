@@ -168,7 +168,7 @@ fn transactions_are_bound_to_the_actual_proposal_and_one_terminal_vote() {
             "let early = protocol.cancel(t,\"x\")\n  let b =",
             "L003",
         ),
-        ("let b =", "let alias = t\n  let b =", "L002"),
+        ("let b =", "let alias = t\n  let b =", "L003"),
         ("protocol.commit(t)", "main(key,next,prior)", "L001"),
         (
             "protocol.inspect(t,valid)",
@@ -246,9 +246,11 @@ fn synchronous_callbacks_do_not_expand_effect_grants() {
 
 #[test]
 fn reopened_view_rejects_late_answers_in_the_actual_vm() {
-    let out = kit("run", Path::new("examples/protocol/view"))
-        .output()
-        .unwrap();
+    run_view(Path::new("examples/protocol/view"));
+}
+
+fn run_view(path: &Path) {
+    let out = kit("run", path).output().unwrap();
     assert!(out.status.success(), "{out:?}");
     assert_eq!(out.stdout, b"applied\n");
     assert!(out.stderr.is_empty());
@@ -288,7 +290,7 @@ fn tickets_are_affine_and_distinguish_views_even_with_identical_keys() {
             "L003",
         ),
         ("let closed = protocol.close(fresh)\n  ", "", "L004"),
-        ("let ticket =", "let copy = fresh\n  let ticket =", "L002"),
+        ("let ticket =", "let copy = fresh\n  let ticket =", "L003"),
         (
             "let ticket = protocol.ask(fresh)",
             "let ticket = protocol.ask(old)",
@@ -522,12 +524,16 @@ fn scoped_body_replacements_cannot_bypass_the_lifetime_pass() {
     for (body, expected) in [
         ("let t = protocol.begin(next)\nprotocol.commit(t)", None),
         (
+            "let t = protocol.begin(next)\nlet moved = t\nprotocol.commit(moved)",
+            None,
+        ),
+        (
             "let t = protocol.begin(next)\nlet early = protocol.commit(t)\nprotocol.commit(t)",
             Some("L003"),
         ),
         (
             "let t = protocol.begin(next)\nlet copy = t\nprotocol.commit(t)",
-            Some("L002"),
+            Some("L003"),
         ),
     ] {
         let mut child = Command::new(KIT)
@@ -577,11 +583,179 @@ pub pure main(key:String,next:domain.Reservation,prior:Result(domain.Reservation
         ),
         "L003",
     );
-    // These otherwise valid programs require reasoning outside the closed
-    // profile. Count both refusals when evaluating compiler ergonomics.
     let moved = regular.replace("life.commit(t)", "let moved = t life.commit(moved)");
-    expect(&manifest, &moved, "L002");
+    expect(&manifest, &moved, "");
+    expect(
+        &manifest,
+        &moved.replace("let moved = t", "let moved as alias = t"),
+        "L002",
+    );
+    // Delegating a vote to a helper still requires interprocedural reasoning.
     let forwarded = regular.replace("life.commit(t)", "decide(t)")
         + "pure decide(t:life.Transaction(domain.Reservation))->tx.Decision { life.commit(t) }";
     expect(&manifest, &forwarded, "L002");
+}
+
+#[test]
+fn guards_cannot_hide_live_moved_or_consumed_handles_in_containers() {
+    let src = loan();
+    let prefix = src.split("  key !=").next().unwrap();
+    let guard = |value: &str| {
+        format!(
+            "{prefix}  let owner = t\n  let active = b\n  case key {{
+    _ if {value} == {value} -> protocol.commit(owner)
+    _ -> protocol.cancel(owner,\"invalid\")
+  }}\n"
+        )
+    };
+    expect(TX_MANIFEST, &guard("[Ok(#(key))]"), "");
+    for value in ["[t]", "#(b)", "Ok(owner)", "[Ok(#(active))]"] {
+        expect(TX_MANIFEST, &guard(value), "L002");
+    }
+    let callback = src
+        .replace("  key !=", "  let active = b\n  key !=")
+        .replace(
+            "protocol.inspect(t,valid)",
+            "protocol.inspect(t,fn(row){ case row { _ if [b] == [b] -> True _ -> False } })",
+        );
+    expect(TX_MANIFEST, &callback, "L002");
+    let consumed = VIEW.replace(
+        "protocol.close(fresh)",
+        "case current { _ if [ticket] == [ticket] -> protocol.close(fresh) _ -> protocol.close(fresh) }",
+    );
+    expect(VIEW_MANIFEST, &consumed, "L002");
+}
+
+#[test]
+fn nested_final_bindings_cannot_export_loans_or_requests() {
+    let loan = VOTE.replace(
+        "  key !=",
+        "  let leaked = { let hidden = protocol.borrow(t) }\n  key !=",
+    );
+    let subject = VOTE.replace(
+        "protocol.commit(t)",
+        "case { let hidden = protocol.borrow(t) } { x as y -> protocol.commit(t) }",
+    );
+    let ticket = VIEW.replace(
+        "let ticket =",
+        "let leaked = { let hidden = protocol.ask(fresh) }\n  let ticket =",
+    );
+    expect(TX_MANIFEST, &loan, "L002");
+    expect(TX_MANIFEST, &subject, "L002");
+    expect(VIEW_MANIFEST, &ticket, "L002");
+}
+
+#[test]
+fn local_moves_preserve_loans_and_terminal_votes_on_beam() {
+    let moved = loan()
+        .replace(
+            "  key !=",
+            "  let owner = t\n  let data = b\n  let t = owner\n  key !=",
+        )
+        .replace("protocol.inspect(t,valid)", "valid(protocol.read(data))");
+    vote(&moved);
+    for (before, after, code) in [
+        ("let data =", "let again = t\n  let data =", "L003"),
+        ("read(data)", "read(b)", "L003"),
+        ("commit(t)", "commit(owner)", "L003"),
+        (
+            "let t = owner",
+            "let escaped = [data]\n  let t = owner",
+            "L002",
+        ),
+        ("let data = b", "let data = case key { _ -> b }", "L002"),
+        ("let data = b", "let data = { let hidden = b }", "L002"),
+        (
+            "valid(protocol.read(data))",
+            "protocol.inspect(t,fn(row){ let copy = data valid(row) })",
+            "L002",
+        ),
+    ] {
+        expect(TX_MANIFEST, &moved.replace(before, after), code);
+    }
+}
+
+#[test]
+fn moved_requests_keep_their_issuing_view_and_expiry() {
+    let moved = VIEW
+        .replace(
+            "let outcome =",
+            "let screen = fresh\n  let pending = ticket\n  let outcome =",
+        )
+        .replace("reply(fresh,ticket", "reply(screen,pending")
+        .replace("close(fresh)", "close(screen)");
+    let dir = fixture(VIEW_MANIFEST, &moved);
+    run_view(dir.path());
+    let report = checked("protocol", dir.path(), "");
+    let steps = report["steps"].as_array().unwrap();
+    let names = steps
+        .iter()
+        .map(|s| s["action"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        names,
+        ["open", "reopen", "ask", "move", "move", "reply", "close"]
+    );
+    assert_eq!(steps[3]["origin"], steps[1]["binds"]);
+    assert_eq!(steps[4]["origin"], steps[2]["binds"]);
+    assert_eq!(steps[5]["origin"], steps[3]["binds"]);
+    assert_eq!(steps[5]["ticket"], steps[4]["binds"]);
+    assert_eq!(steps[3]["offset"], moved.find("fresh\n").unwrap());
+    assert_eq!(steps[4]["offset"], moved.find("ticket\n").unwrap());
+
+    let joined = moved.replace(
+        "protocol.close(screen)",
+        "case current == generation { True -> { let v = screen protocol.close(v) } False -> protocol.close(screen) }",
+    );
+    expect(VIEW_MANIFEST, &joined, "");
+
+    for (before, after, code) in [
+        ("reply(screen,pending", "reply(fresh,pending", "L003"),
+        ("reply(screen,pending", "reply(screen,ticket", "L003"),
+        (
+            "let outcome =",
+            "let ignored = protocol.drop(pending)\n  let outcome =",
+            "L003",
+        ),
+        (
+            "let closed =",
+            "let ignored = protocol.drop(pending)\n  let closed =",
+            "L003",
+        ),
+        (
+            "let closed =",
+            "let reused = pending\n  let closed =",
+            "L003",
+        ),
+        (
+            "let outcome = protocol.reply(screen",
+            "let other = protocol.open(\"screen\",generation+1)\n  let outcome = protocol.reply(other",
+            "L003",
+        ),
+        (
+            "let outcome =",
+            "let skipped = case current == generation { True -> { let moved = pending Nil } False -> Nil }\n  let outcome =",
+            "L004",
+        ),
+    ] {
+        expect(VIEW_MANIFEST, &moved.replace(before, after), code);
+    }
+    // Both operations must invalidate the request itself, before the next
+    // reply can fail on the expired view.
+    for end in ["close", "reopen"] {
+        let retired = format!(
+            "let ended = protocol.{end}(screen)\n  let ignored = protocol.drop(pending)\n  let outcome ="
+        );
+        let expired = moved
+            .replace("  let closed = protocol.close(screen)\n", "")
+            .replace("let outcome =", &retired);
+        let dir = fixture(VIEW_MANIFEST, &expired);
+        assert_eq!(checked("check", dir.path(), "L003")["line"], 8);
+    }
+    let known = moved.replace("open(\"screen\",generation)", "open(\"screen\",4)");
+    expect(
+        VIEW_MANIFEST,
+        &known.replace("pending,current", "pending,4"),
+        "L003",
+    );
 }

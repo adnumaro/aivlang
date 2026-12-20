@@ -34,7 +34,7 @@ debug = 0
 strip = true
 
 [workspace.package]
-version = "0.2.0-dev.18"
+version = "0.2.0-dev.19"
 
 [workspace]
 exclude = ["bench/cold/oracle"]

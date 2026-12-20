@@ -1,0 +1,4 @@
+main = Nil
+
+visible owner:Bool member:Bool invited:Bool curator:Bool preview:Bool paid:Bool archived:Bool paused:Bool =
+  !archived && ((paused && owner && preview) || (!paused && (owner || (preview && ((invited && !curator) || (!invited && curator) || (member && paid && (invited || curator)))) || (!preview && ((member && paid) || (invited && curator && (member || paid)))))))

@@ -62,7 +62,8 @@ Dispatcher | Scans durable causes, leases work and materializes an opaque marker
 ```diagram
 Reviewer | Keeps the expected ticket base and independent acceptance cases outside the editable project
 Compiler | Binds raw sources and declarations to a Kit and counts visible SQL fields
-Decision witness | Executes the selected pure function on every supported Boolean tuple before and after the edit
+Decision witness | Executes the selected pure function on all supported tuples and checks the exact authorized changes when supplied
+Independent reference | Detects mistakes shared by both versions and untouched by the change
 Service login | Verifies catalog policy, key binding, retained frames and guarded directory at observation time
 Sender login | Reconciles source, ownership and local inbox without advancing delivery
 Collector | Writes counts, fixed statuses and failure codes to a new private file

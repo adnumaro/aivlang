@@ -27,11 +27,16 @@ fn project(rule: &str) -> TempDir {
 }
 
 fn compare(old: &Path, new: &Path, op: &str, code: Option<&str>) -> Value {
-    let output = Command::new(KIT)
-        .args(["witness", op])
-        .arg(new)
-        .arg("--against")
-        .arg(old)
+    witness(old, new, op, None, code)
+}
+
+fn witness(old: &Path, new: &Path, op: &str, review: Option<&Path>, code: Option<&str>) -> Value {
+    let mut cmd = Command::new(KIT);
+    cmd.args(["witness", op]).arg(new).arg("--against").arg(old);
+    if let Some(file) = review {
+        cmd.arg("--expect").arg(file);
+    }
+    let output = cmd
         .env("AIV_TRACE", "1")
         .env("ERL_FLAGS", "+S 1:1 +A 1")
         .output()
@@ -60,6 +65,7 @@ fn the_same_operation_observes_a_changed_helper_in_both_directions() {
     let report = compare(old.path(), new.path(), "main.allow", None);
     assert_eq!(report["scope"], "compiled_boolean_operation");
     assert_eq!(report["exhaustive"], true);
+    assert!(report.get("expectation").is_none());
     assert_eq!(report["parameters"], json!(["owner", "member"]));
     assert_ne!(report["baseline_base"], report["current_base"]);
     assert_eq!(report["cases"], 4);
@@ -186,4 +192,186 @@ fn a_timeout_after_a_completed_case_never_returns_a_partial_comparison() {
     let old = project("allow x:Bool = x");
     let new = project("allow x:Bool = x && allow(x)");
     compare(old.path(), new.path(), "main.allow", Some("W003"));
+}
+
+// The reviewer derives a pin from the old tree and chooses rows independently.
+// Never fill this list from a candidate's observed changes.
+fn reviewed(old: &Path, parameters: &[&str]) -> Value {
+    let output = Command::new(KIT)
+        .args(["ticket", "main.allow"])
+        .arg(old)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let ticket: Value = serde_json::from_slice(&output.stdout).unwrap();
+    json!({"baseline_base":ticket["base"], "operation":"main.allow",
+        "parameters":parameters,"allow":[], "deny":[]})
+}
+
+#[test]
+fn one_invited_member_exception_does_not_authorize_another_person() {
+    let make = |body: &str| {
+        project(&format!(
+            "allow owner:Bool member:Bool invited:Bool verified:Bool blocked:Bool = {body}"
+        ))
+    };
+    let old = make("owner && !blocked");
+    let file = tempdir().unwrap();
+    let path = file.path().join("review.json");
+    let mut review = reviewed(
+        old.path(),
+        &["owner", "member", "invited", "verified", "blocked"],
+    );
+    review["allow"] = json!([[false, true, true, true, false]]);
+    let text = review.to_string();
+    fs::write(&path, &text).unwrap();
+    let check = |body, code| {
+        witness(
+            old.path(),
+            make(body).path(),
+            "main.allow",
+            Some(&path),
+            code,
+        )
+    };
+    let matching = check(
+        "!blocked && { owner || { member && invited && verified } }",
+        None,
+    );
+    assert_eq!(matching["expectation"]["status"], "match");
+    assert_eq!(matching["cases"], 32);
+    assert_eq!(matching["changed"], 1);
+    use sha2::{Digest, Sha256};
+    assert_eq!(
+        matching["expectation"]["sha256"],
+        Sha256::digest(&text)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    );
+
+    let widened = check(
+        "!blocked && { owner || { invited && verified } }",
+        Some("W007"),
+    );
+    let d = &widened["details"];
+    assert_eq!(d["baseline_base"].as_str().unwrap().len(), 64);
+    assert_ne!(d["current_base"], d["baseline_base"]);
+    assert_eq!(d["current_base"].as_str().unwrap().len(), 64);
+    assert_eq!(d["missing"], 0);
+    assert_eq!(d["unexpected"], 1);
+    assert!(d["first_missing"].is_null());
+    assert_eq!(
+        d["first_unexpected"],
+        json!({
+            "inputs":[false,false,true,true,false],"before":false,"expected":false,"after":true
+        })
+    );
+
+    // Same total change count and direction, wrong membership.
+    let replacement = check(
+        "!blocked && { owner || { !member && invited && verified } }",
+        Some("W007"),
+    );
+    let d = &replacement["details"];
+    assert_eq!(d["missing"], 1);
+    assert_eq!(d["unexpected"], 1);
+    assert_eq!(
+        d["first_missing"],
+        json!({
+            "inputs":[false,true,true,true,false],"before":false,"expected":true,"after":false
+        })
+    );
+    assert_eq!(
+        d["first_unexpected"],
+        widened["details"]["first_unexpected"]
+    );
+}
+
+#[test]
+fn both_directions_are_required_and_a_redundant_change_is_an_error() {
+    let old = project("allow owner:Bool member:Bool = owner");
+    let new = project("allow owner:Bool member:Bool = member");
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("review.json");
+    let mut review = reviewed(old.path(), &["owner", "member"]);
+    let run = |data: &Value, code| {
+        fs::write(&path, data.to_string()).unwrap();
+        witness(old.path(), new.path(), "main.allow", Some(&path), code)
+    };
+    let frozen = run(&review, Some("W007"));
+    assert_eq!(frozen["details"]["unexpected"], 2);
+    review["allow"] = json!([[false, true]]);
+    review["deny"] = json!([[true, false]]);
+    assert_eq!(run(&review, None)["changed"], 2);
+    review["allow"] = json!([[true, true]]);
+    run(&review, Some("W006"));
+    review["allow"] = json!([]);
+    review["deny"] = json!([[false, false]]);
+    run(&review, Some("W006"));
+}
+
+#[test]
+fn reject_ambiguous_malformed_or_stale_reviews_before_execution() {
+    let old = project("allow a:Bool b:Bool = a && allow(a,b)");
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("review.json");
+    let valid = reviewed(old.path(), &["a", "b"]);
+    let reject = |text: &str, code| {
+        fs::write(&path, text).unwrap();
+        let error = witness(
+            old.path(),
+            old.path(),
+            "main.allow",
+            Some(&path),
+            Some(code),
+        );
+        assert!(!error.to_string().contains("secret_marker"));
+    };
+    for (field, invalid, code) in [
+        ("extra", json!("secret_marker"), "W004"),
+        ("operation", json!("main.typo"), "W005"),
+        ("baseline_base", json!("0".repeat(64)), "W005"),
+        ("parameters", json!(["b", "a"]), "W005"),
+        ("parameters", json!(["a", "c"]), "W005"),
+        ("allow", json!([[false, true], [false, true]]), "W004"),
+        ("deny", json!([[false]]), "W004"),
+        ("allow", json!([[false, true, false]]), "W004"),
+        ("allow", json!([[0, 1]]), "W004"),
+        ("deny", json!([["false", true]]), "W004"),
+        ("deny", Value::Null, "W004"),
+    ] {
+        let mut bad = valid.clone();
+        bad[field] = invalid;
+        reject(&bad.to_string(), code);
+    }
+    let mut both = valid.clone();
+    both["allow"] = json!([[false, true]]);
+    both["deny"] = both["allow"].clone();
+    reject(&both.to_string(), "W004");
+    let mut missing = valid.clone();
+    missing.as_object_mut().unwrap().remove("deny");
+    reject(&missing.to_string(), "W004");
+    reject(
+        &valid.to_string().replacen('{', r#"{"allow":[],"#, 1),
+        "W004",
+    );
+    reject(
+        &json!([valid["baseline_base"], "main.allow", ["a", "b"], [], []]).to_string(),
+        "W004",
+    );
+    reject(&format!("{valid}{}", " ".repeat(65536)), "W004");
+    #[cfg(unix)]
+    {
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+        fs::write(&path, valid.to_string()).unwrap();
+        witness(
+            old.path(),
+            old.path(),
+            "main.allow",
+            Some(&link),
+            Some("W004"),
+        );
+    }
 }

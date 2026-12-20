@@ -62,6 +62,7 @@ impl From<aiv_transition::Diagnostic> for Diagnostic {
 pub struct Diagnostic {
     grouping: bool,
     issues: Option<Box<[String]>>,
+    details: Option<Box<serde_json::Value>>,
     code: String,
     module: String,
     offset: u32,
@@ -72,6 +73,7 @@ impl Diagnostic {
         Self {
             grouping: false,
             issues: None,
+            details: None,
             code: code.into(),
             module: module.into(),
             offset,
@@ -103,6 +105,9 @@ impl Diagnostic {
             let mut value = json!({"ok":false,"code":self.code,"file":file,"line":line,"column":col,"message":self.message});
             if let Some(issues) = &self.issues {
                 value["issues"] = json!(issues);
+            }
+            if let Some(details) = &self.details {
+                value["details"] = json!(details);
             }
             if let Some(text) = hint {
                 value["hint"] = json!(text);
@@ -151,6 +156,9 @@ enum Action {
         path: PathBuf,
         #[arg(long)]
         against: PathBuf,
+        /// Require exactly the changes listed in the reviewer's JSON file.
+        #[arg(long, value_name = "FILE")]
+        expect: Option<PathBuf>,
     },
     /// List calls affected by a change without skipping whole-project verification.
     Impact {
@@ -433,7 +441,8 @@ fn execute(
             operation,
             path,
             against,
-        } => return witness::run(operation, path, against),
+            expect,
+        } => return witness::run(operation, path, against, expect.as_deref()),
         Impact {
             path,
             baseline,

@@ -1,6 +1,6 @@
 # Observability in Aiv
 
-**Edition 3 · 0.2.0-dev.18.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
+**Edition 3 · 0.2.0-dev.19.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
 
 ## What each signal establishes
 
@@ -16,6 +16,10 @@
 | `transaction` | The ledger host returned an outcome, status and elapsed time | Whether the caller received the reply |
 | `audit --deep` | The selected ledger passed the current history checks | Whether a rule was correct, a complete history was retained or a recipient was reached |
 | Dispatch report | Work observed during a scan and worker activity | An external consumer's final outcome |
+
+## Inspect a changed decision
+
+For a decision change, [pin a separate expectation](reference.md#authorize-one-exact-change). The W007 JSON diagnostic includes `details.missing`, `details.unexpected` and the first input in each category. Keep the reviewed file fixed during repair. Count unchanged mistakes separately by comparing to a complete reference.
 
 ## Trace one expression
 

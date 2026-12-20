@@ -2,6 +2,14 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.19
+
+- [Two new gallery edits](bench/decisions/README.md) passed compilation. One differed on a single input out of 256. The saved first response and repair replay with `just decision-check`.
+- [Exact decision checks](docs/research/reference.md#authorize-one-exact-change) accept a separately reviewed change list for a bounded Boolean operation. Every requested change must happen and every unlisted decision must stay fixed. W007 identifies missing and unexpected changes even when totals agree.
+- [A five-input experiment](docs/research/evidence.md#what-an-approved-change-can-miss) measures alternative review formats and shows how a correct change can retain eight earlier mistakes. The tests compare the candidate to a separately written Aiv rule.
+- A [test-only generator](tests/witness_synthesis.rs) builds a finite Aiv function directly from a truth table. A separate reference catches a deliberately incorrect table with an identical approval count.
+- [Local moves](docs/research/protocol.md#move-a-handle) retain the original loan and request relationships across an ordinary `let`. The previous binding becomes unusable. Nested final bindings and guard containers can no longer hide handles. Delegating a vote to a helper is still rejected.
+
 ## 0.2.0-dev.18
 
 - [Operator evidence](docs/research/evidence.md#collect-a-record) binds compiler inputs, strict product review, SQL visibility and optional live PostgreSQL checks to a ticket base. A separate receipt checks retained bytes, including failed observations. The optional SOC 2 view lists work that still belongs to the operator.
