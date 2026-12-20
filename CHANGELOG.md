@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Add experimental [`text.bytes`](docs/research/arm64.md#utf-8-byte-length) on OTP and ARM64. Use the UTF-8 byte count for recoverable input rejection and [measure memory](docs/research/arm64.md#memory-comparison) against the earlier scan.
+
 - Exercise [recoverable UTF-8 size checks](docs/research/arm64.md#recoverable-input-check) in a pure Edition 4 worker and an ARM64 replay. Reuse the original native string when `json.split` finds no separator.
 
 - Report [native matcher limits](docs/research/arm64.md#pattern-limits) on Linux ARM64 with a fixed `R118` diagnostic and exit 118. Keep OTP's 1,024-byte pattern policy on both targets.

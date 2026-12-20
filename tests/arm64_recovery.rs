@@ -10,7 +10,7 @@ fn rejected_text_does_not_end_the_worker() {
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     let fixture = std::path::Path::new("bench/arm64/pattern/recovery");
-    for name in ["aiv.toml", "src/gate.aivl", "src/widths.aivl"] {
+    for name in ["aiv.toml", "src/gate.aivl"] {
         fs::copy(fixture.join(name), root.join(name)).unwrap();
     }
     let build = Command::new(env!("CARGO_BIN_EXE_aivk"))
@@ -52,6 +52,9 @@ fn rejected_text_does_not_end_the_worker() {
         // Every one- and two-byte scalar, including the control characters.
         (json!({"text": alphabet.clone() + &"a".repeat(128)}), "hit"),
         (json!({"text": alphabet + &"a".repeat(129)}), "too_long"),
+        (json!({"text": "a".repeat(4093) + "e\u{301}"}), "miss"),
+        (json!({"text": "a".repeat(4094) + "e\u{301}"}), "too_long"),
+        (json!({"text": "a".repeat(4094) + "é"}), "miss"),
         (json!({"text": 12}), "invalid"),
         (json!({"text": "a", "bytes": 8192, "length": 8192}), "hit"),
         (json!({"text": "b"}), "miss"),

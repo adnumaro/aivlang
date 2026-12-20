@@ -68,6 +68,16 @@ On OTP 29.0.6 and Linux ARM64 all ten rows matched byte for byte. The check veri
 
 Both builds rejected surrogate escapes U+D800 and U+DFFF and the out-of-range U+110000 escape with `P001`. Overlong UTF-8, a truncated sequence, an encoded surrogate and an encoding above U+10FFFF failed source loading with `IO01`. These are shared front-end rejections. They say nothing about an arbitrary buffer supplied through raw memory.
 
+### UTF-8 byte length
+
+`text.bytes(s: String) -> Int` returns the exact byte count of the current UTF-8 representation. It counts embedded NULs and excludes the private string header and terminator. It does not normalize or copy the text. For composed é, decomposed e followed by U+0301 and the emoji 🌍 the results are 2, 3 and 4. `text.length` counts Unicode scalars and `json.utf16` counts UTF-16 code units.
+
+This branch adds one [pure operation](../../src/effects.rs) to `aiv/text`. The [OTP binding](../../src/runtime.rs) calls `erlang:byte_size/1`. The [ARM64 emitter](../../src/arm64/emit.rs) loads the first word of the checked String with `ldr x0,[x0]`. No machine grant, new syntax or JSON alias is involved. Run `bin/aivk discover gate.main bench/arm64/pattern/recovery --from String --to Int` to inspect the available measurements.
+
+The [differential check](../../bench/arm64/bytes/check.sh) compares 25 byte and scalar counts against independent expected values on both targets. ASCII, Latin, CJK, emoji and decomposed accents each cross 4,095, 4,096 and 4,097 bytes. Additional cases include an empty string, NUL, a combining mark across a concatenation boundary, a joiner and U+10FFFF.
+
+One separate source limitation remains on OTP 29.0.6. An escaped U+FFFF literal in `text.bytes("\u{ffff}")` failed during Erlang compilation with `B002`. ARM64 returned 3. Supplying the same scalar as decoded JSON to a running OTP worker also returned 3. The literal failure happens before the byte count runs.
+
 ### Regression cases
 
 Replaying `b88734f` reproduced three differences. The portable check now fails on any of them.
@@ -114,7 +124,7 @@ A separate syntax probe still differs. `json.matches("1","^\\d$")` returned `Tru
 
 ### Recoverable input check
 
-An existing Edition 4 [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) can check the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity.
+An Edition 4 [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) checks `text.bytes(s) > 4096` on the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity.
 
 | Decoded text | UTF-8 bytes | Worker response |
 | --- | --- | --- |
@@ -124,12 +134,26 @@ An existing Edition 4 [JSON worker](../../bench/arm64/pattern/recovery/src/gate.
 | 2,047 copies of é followed by 中 | 4,097 | `too_long` |
 | Next request containing a | 1 | `hit` |
 
-The last two long strings have the same scalar count `S` and UTF-16 unit count `U`. For valid Unicode there are `U − S` supplementary scalars and `2S − U` scalars in the basic multilingual plane. Charging four bytes for each supplementary scalar and three for the rest gives an upper bound of `2S + U`. Subtract two for each one-byte scalar and one for each two-byte scalar to get the exact byte count. The check stops as soon as either bound settles the answer. In ambiguous cases it counts occurrences using `json.split` and [generated lists](../../bench/arm64/pattern/recovery/widths.sh) of every scalar from U+0000 through U+07FF. This uses the existing operations without a new primitive.
+The last two long strings have identical scalar and UTF-16 counts. Their UTF-8 lengths differ by one byte.
 
-- [Worker test](../../tests/arm64_recovery.rs) · `cargo test --locked --test arm64_recovery` sends 18 requests to one OTP worker over a private pipe, reading each reply before sending the next. Cases include escaped JSON, false length claims, embedded NUL, all one- and two-byte scalars, and a wrong field type. The existing [worker frame limit](../../runtime/worker.erl) still applies before this rule runs.
+- [Worker test](../../tests/arm64_recovery.rs) · `cargo test --locked --test arm64_recovery` sends 21 requests to one OTP worker over a private pipe, reading each reply before sending the next. Cases include escaped JSON, false length claims, embedded NUL, all one- and two-byte scalars, and a wrong field type. The existing [worker frame limit](../../runtime/worker.erl) still applies before this rule runs.
 - [Native replay](../../bench/arm64/pattern/recovery/check.sh) · `bash bench/arm64/pattern/recovery/check.sh` compares 39 ordered calls to the same rule on OTP and in one ARM64 ELF. Twenty consecutive oversize rejections are followed by a hit and a miss. The freestanding target only supports a console entry. The replay supplies decoded values in memory and grants `Print` only to its test harness.
 
-This establishes bounded recovery. It does not establish suitability for a critical loop. At `289cc61` a stress run with 1,366 copies of 中 per input exhausted the 128 MiB arena after 15 complete rejections. [Native split](../../runtime/arm64/codec.aivl) now reuses the original string if a separator is absent. All 20 rejections completed after that change. A worst case still needs 2,048 scans and allocates temporary lists. A critical process would need a cheap trusted byte count and a way to reclaim per-request storage. No general worker support was added to ARM64.
+### Memory comparison
+
+Run [`bash bench/arm64/pattern/recovery/memory.sh`](../../bench/arm64/pattern/recovery/memory.sh) with the pinned Linux ARM64 image cached and commit `00098a3` available locally. It builds both gates using one Kit. The old gate computed bounds from scalar and UTF-16 counts and could scan the text 2,048 times with `json.split`. The current gate checks `text.bytes(s) > 4096` directly. The old lookup tables are only needed for the comparison and come from that commit.
+
+Each fresh process reuses the same 4,098-byte string (1,366 copies of 中) and checks every reply, then verifies a short hit and a miss. The [harness](../../bench/arm64/pattern/recovery/pressure.aivl) prints a marker and writes a fixed literal until the output pipe fills. The parent samples the guest process's `/proc/PID/smaps_rollup` before draining the pipe and checking clean exit. The table shows resident memory at that point across two runs, in KiB.
+
+| Rejections before the two valid requests | Previous RSS | Current RSS | Previous anonymous | Current anonymous |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 220 | 76 | 164 | 36 |
+| 20 | 2,668–2,684 | 92–96 | 2,612–2,628 | 52–56 |
+| 64 | 8,316–8,320 | 108–112 | 8,260–8,264 | 68–72 |
+
+At 64 rejections the anonymous footprint fell by 8 MiB in both runs. These are endpoint measurements of the guest process. They exclude the container supervisor and do not measure peak usage. The 128 MiB arena reservation remains unchanged. Building requests and replies still allocates memory. Critical processes need per-request reclamation even with the constant-time size check.
+
+An earlier pre-optimization run at `289cc61` exhausted the arena after 15 complete rejections. [Native split](../../runtime/arm64/codec.aivl) began reusing the original string for absent separators in `00098a3`, before the measurements above.
 
 ## Local Qwen inference
 

@@ -562,6 +562,11 @@ impl Code {
             }
             "aiv/console" if name == "println" => symbol(true, "mem", "println"),
             "aiv/list" if name == "length" => symbol(true, "mem", "length"),
+            "aiv/text" if name == "bytes" => {
+                // A checked String starts with its UTF-8 byte count.
+                op!(self, "ldr x0,[x0]");
+                return Ok(());
+            }
             "aiv/json" | "aiv/text" => match name {
                 "value" => {
                     let t = args[0].type_();

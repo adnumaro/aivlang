@@ -2,8 +2,5 @@ edition = 4
 entry = "gate"
 
 [modules.gate]
-imports = ["aiv/json","aiv/list","aiv/text","widths"]
+imports = ["aiv/json","aiv/text"]
 exports = ["main"]
-
-[modules.widths]
-exports = ["one","two"]

@@ -5,7 +5,6 @@ source bench/arm64/strings/common.sh
 dir=$(mktemp -d "$PWD/target/recovery.XXXXXX")
 echo "Recovery captures in $dir"
 gate=bench/arm64/pattern/recovery
-bash "$gate/widths.sh" | cmp - "$gate/src/widths.aivl"
 mkdir -p "$dir/src"
 cp "$gate"/src/*.aivl "$gate/replay.aivl" "$dir/src/"
 sed 's/^entry = "gate"/entry = "replay"/' "$gate/aiv.toml" > "$dir/aiv.toml"
