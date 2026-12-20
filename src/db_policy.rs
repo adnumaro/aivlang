@@ -283,7 +283,28 @@ pub(crate) fn audit(db: &mut Client, plan: &Plan<'_>) -> Result<Vec<String>, Str
 
 pub(crate) struct Audit {
     pub issues: Vec<String>,
-    pub grants: Option<(i64, bool)>,
+    pub grants: Option<GrantState>,
+}
+
+// Keep the directory fingerprint out of diagnostics and external reports.
+#[derive(PartialEq, Eq)]
+pub(crate) struct GrantState {
+    pub epoch: i64,
+    digest: String,
+}
+
+impl GrantState {
+    pub fn new(epoch: i64, digest: String) -> Self {
+        Self { epoch, digest }
+    }
+
+    pub fn enabled(&self) -> bool {
+        self.epoch > 0 && !self.digest.is_empty()
+    }
+
+    pub fn matches(&self, fingerprint: &str) -> bool {
+        self.enabled() && self.digest == fingerprint
+    }
 }
 
 pub(crate) fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, String> {
@@ -312,11 +333,10 @@ pub(crate) fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, Str
     }
     let issues = findings(&mut tx, plan, &schema)?;
     let grants = if plan.guarded && issues.is_empty() {
-        let query = format!(
-            "SELECT grant_epoch, grant_epoch > 0 AND grant_digest <> '' FROM {schema}.contract WHERE singleton"
-        );
+        let query =
+            format!("SELECT grant_epoch, grant_digest FROM {schema}.contract WHERE singleton");
         let row = tx.query_one(&query, &[]).map_err(failure)?;
-        Some((row.get(0), row.get(1)))
+        Some(GrantState::new(row.get(0), row.get(1)))
     } else {
         None
     };

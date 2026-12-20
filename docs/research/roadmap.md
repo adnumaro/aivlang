@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.16 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.17 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -22,6 +22,8 @@ The [first snapshot](releases.json) records 30 tests for version 0.1.0. The comp
 The [original experiment](results.md) found two programs with the same permissions that reported different outcomes after a denial. This is why later acceptance checks compare stored state and receipts as well as replies.
 
 ## 0.2 Authority and acceptance
+
+**Dev.17 checkpoint.** The observer can remove one membership and restore it during a case. [Directory checks](access.md#verify-the-local-directory) make a stale local copy observable to the service login. The independent trial still requires a separate evaluator and a frozen requirement. Monitoring other hosts and retaining access review records remain operator responsibilities.
 
 **Dev.16 checkpoint.** The local revocation order is exercised on PostgreSQL 19, including independently running hosts and both lock orders. [The observer](evidence.md#testing-the-observer) caught a deliberately missing check only after adding a third case. Retain the independent product acceptance gate and repeat the experiment on an unseen change.
 

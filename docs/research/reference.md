@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 3 · 0.2.0-dev.16.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 3 · 0.2.0-dev.17.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -107,6 +107,8 @@ Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are
 `fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
 
 ## Choose a service boundary
+
+Use `aivk audit PROJECT --postgres NAME --active --json` to check the private directory of a guarded service. [P422 and the matching rule](access.md#verify-the-local-directory) cover ordinary and deep audits.
 
 - [Booking](../../examples/booking/src/reserve.aivl) receives a key, a typed proposal and prior state. `Error(Nil)` denotes absence. The host owns the write. The operation returns `tx.Commit` or `tx.Reject(reason)`.
 - [Protocols](protocol.md) add local single-use votes and view requests. An opted-in transaction binds `let t = protocol.begin(next)` and ends every returning path with `protocol.commit(t)` or `protocol.cancel(t,"reason")`.

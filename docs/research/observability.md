@@ -1,11 +1,12 @@
 # Observability in Aiv
 
-**Edition 3 · 0.2.0-dev.16.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
+**Edition 3 · 0.2.0-dev.17.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
 
 ## What each signal establishes
 
 | Signal | What it establishes | What remains unknown |
 |---|---|---|
+| [`audit --active`](access.md#verify-the-local-directory) | The validated local file matched the enabled grant binding at the check | Other servers, earlier membership, external issuer state and reviewer identity |
 | `inspect`, `describe` and `protocol` | Checked grants, reachable effects, direct calls and possible protocol steps | Which path executed |
 | `aiv_trace` | A particular expression evaluated and produced a result shape | Its value, the business reason or a stored change |
 | `aiv_once` | A local owner reported an operation, outcome and write flag | Durability after a VM restart |

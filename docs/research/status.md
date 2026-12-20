@@ -1,12 +1,12 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.16 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.17 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.16 changes](../../CHANGELOG.md) extend diagnostic help, comparisons with a baseline and the generated document predicate. They also isolate application modules from OTP. Use `just acceptance` to exercise the [local comparisons](evidence.md#what-counts-as-text) and [revised queue policy](../../bench/priority/README.md). Run `just chapter changelog 0.2.0-dev.16` before comparing a local binary to a published one.
+The [dev.17 changes](../../CHANGELOG.md) add an opt-in directory check and record-level membership changes to the observer. Use `just acceptance` to exercise the [local comparisons](evidence.md#what-counts-as-text) and [revised queue policy](../../bench/priority/README.md). Run `just chapter changelog 0.2.0-dev.17` before comparing a local binary to a published one.
 
 ## What runs now
 
-[Live controls](evidence.md#verification-for-this-snapshot) include a two-host grant change, a sealed-history upgrade and per-request evidence for the three public review cases. Issuer latency and the independence of the next trial remain open.
+[Live controls](evidence.md#verification-for-this-snapshot) include a two-host grant change, a sealed-history upgrade and per-request evidence for the four public review cases. Issuer latency and the independence of the next trial remain open.
 
 The [review observer](../../bench/observer/README.md) accepts sequential decisions for one guarded profile. A public calibration and a precommitted trial have different evidentiary value. Billable cost, independent requirements and protected evaluation remain open.
 

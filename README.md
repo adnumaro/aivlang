@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.16** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
+**Aiv 0.2.0-dev.17** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 ## Run a program without a project
 
@@ -256,6 +256,8 @@ Aiv trusts the manifest, the code that issues requests and the runtime. An issue
 
 ## Inspect and test
 
+For a guarded service, [check the identity file](docs/research/access.md#verify-the-local-directory) in the service environment with `bin/aivk audit examples/review --postgres chapters --active --json`. Add `--deep` to authenticate the retained history. See [what operators still need to verify](docs/research/evidence.md#evidence-for-a-service-operator).
+
 - `./bin/aivk context narrative/publish examples/intent --types --json` includes the public types visible to a service.
 - `./bin/aivk suggest examples/intent` checks a possible grouping repair in memory. A valid program returns no edits.
 - `AIV_TRACE=1 ./bin/aivk run examples/intent` writes conditional operations to standard error without draft text.
@@ -269,4 +271,4 @@ Use `just postgres-grants-bench` to time authorized reads and disable the active
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.16` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.17` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).

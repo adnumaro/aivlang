@@ -438,6 +438,112 @@ fn guarded_http_revalidates_current_authority_replays_receipts_and_rotates_proje
 }
 
 #[test]
+fn active_audit_requires_a_guarded_entry_before_connecting() {
+    let response = Command::new(KIT)
+        .args([
+            "audit",
+            "examples/booking",
+            "--postgres",
+            "chapters",
+            "--active",
+            "--json",
+        ])
+        .env_remove("AIV_DATABASE_URL")
+        .env_remove("AIV_IDENTITY_FILE")
+        .output()
+        .unwrap();
+    assert!(!response.status.success() && response.stdout.is_empty());
+    let error: Value = serde_json::from_slice(&response.stderr).unwrap();
+    assert_eq!(error["code"], "P422");
+}
+
+#[test]
+fn active_audit_requires_the_exact_enabled_directory_and_redacts_both_streams() {
+    let mut f = Fixture::new();
+    let (project, policy) = f.generate(2);
+    output(&mut f.cli(&project, "deploy"), true);
+    let directory = f.root.path().join("directory");
+    f.directory(&policy, 1, &[], false);
+    let first = fingerprint(&fs::read(&directory).unwrap());
+    f.activate(&project, 0);
+    let host = f.start(&project);
+    post(&host.address, &f.owner, &draft("a"), 200);
+    drop(host);
+
+    f.directory(&policy, 1, &[], true);
+    let second = fingerprint(&fs::read(&directory).unwrap());
+    assert!(first != second);
+    let check = |epoch: Option<u64>, deep: bool| {
+        let mut command = f.cli(&project, "audit");
+        command
+            .args(["--active", "--json"])
+            .env("AIV_IDENTITY_FILE", &directory);
+        if deep {
+            command.arg("--deep");
+        }
+        let result = command.output().unwrap();
+        for bytes in [&result.stdout, &result.stderr] {
+            let text = String::from_utf8_lossy(bytes);
+            for private in [
+                &first,
+                &second,
+                &f.owner,
+                &f.editor,
+                &f.member,
+                &digest(&f.owner),
+                &digest(&f.editor),
+                &digest(&f.member),
+                &f.key,
+                &f.admin_url,
+                &f.db,
+            ] {
+                assert!(!text.contains(private.as_str()), "private audit output");
+            }
+            assert!(!text.contains(f.root.path().to_str().unwrap()) && !text.contains(PRIVATE));
+        }
+        if let Some(epoch) = epoch {
+            assert!(result.status.success() && result.stderr.is_empty());
+            let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+            assert!(report["ok"] == true && report["active_directory_match"] == true);
+            assert!(report["grants"] == json!({"epoch":epoch,"enabled":true}));
+            if deep {
+                assert!(report["history_rows"] == 1);
+            }
+        } else {
+            assert!(!result.status.success() && result.stdout.is_empty());
+            let error: Value = serde_json::from_slice(&result.stderr).unwrap();
+            assert!(error["code"] == "P422");
+        }
+    };
+
+    // Both files are valid. Only the exact bytes activated for this epoch can match.
+    check(None, false);
+    f.activate(&project, 1);
+    check(Some(2), false);
+    check(Some(2), true);
+    f.directory(&policy, 1, &[], false);
+    assert!(fingerprint(&fs::read(&directory).unwrap()) == first);
+    check(None, true);
+    fs::rename(&directory, f.root.path().join("unavailable")).unwrap();
+    check(None, false);
+    f.replace_directory(&json!({"namespace":f.ns}));
+    check(None, true);
+    f.assert_grants(&project, 2, true);
+
+    f.directory(&policy, 1, &[], true);
+    check(Some(2), false);
+    output(
+        f.grants(&project, 2)
+            .arg("--disable")
+            .env_remove("AIV_IDENTITY_FILE"),
+        true,
+    );
+    check(None, true);
+    f.assert_grants(&project, 3, false);
+    assert_eq!(f.count(), 1);
+}
+
+#[test]
 fn operator_activation_serializes_with_publication_and_rejects_stale_copies() {
     let mut f = Fixture::new();
     let (project, policy) = f.generate(2);

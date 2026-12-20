@@ -330,6 +330,9 @@ enum Action {
         /// Authenticate every stored frame and check revision continuity.
         #[arg(long)]
         deep: bool,
+        /// Require the local identity file to match the enabled grant directory.
+        #[arg(long)]
+        active: bool,
         #[arg(long)]
         json: bool,
     },
@@ -563,7 +566,12 @@ fn execute(
             expect,
             disable,
         } => db.grants(&app, *expect, *disable)?,
-        Audit { db, deep, json } => db.audit(&app, *deep, *json)?,
+        Audit {
+            db,
+            deep,
+            active,
+            json,
+        } => db.audit(&app, *deep, *active, *json)?,
         Migrate { db, from, .. } => db.migrate(&app, from.as_deref())?,
         Discover {
             operation,

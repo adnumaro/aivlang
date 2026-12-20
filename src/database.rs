@@ -299,6 +299,45 @@ fn host(program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
     Ok(output.stdout)
 }
 
+fn directory_fingerprint(program: &Path, seal: &Seal, namespace: &str) -> Result<String> {
+    let bytes = host(program, seal, &["--grant-check", namespace])?;
+    let fingerprint = String::from_utf8(bytes).unwrap_or_default();
+    if fingerprint.len() != 64 || !fingerprint.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(Diagnostic::project("P421", "Invalid grant confirmation."));
+    }
+    Ok(fingerprint)
+}
+
+fn unconfirmed_directory() -> Diagnostic {
+    Diagnostic::project(
+        "P422",
+        "Active grants unconfirmed. Check the guarded namespace, epoch and private identity file.",
+    )
+}
+
+// Enclose every file observation in one stable database epoch. Never hold a
+// PostgreSQL lock while waiting for the local validator or history scan.
+fn audit_samples(
+    mut catalog: impl FnMut() -> Result<Option<db_policy::GrantState>>,
+    directory: Option<impl Fn() -> Result<String>>,
+    history: impl FnOnce() -> Result<Option<u64>>,
+) -> Result<(Option<db_policy::GrantState>, Option<u64>)> {
+    let grants = catalog()?;
+    let Some(read) = directory else {
+        return Ok((grants, history()?));
+    };
+    let state = grants.as_ref().ok_or_else(unconfirmed_directory)?;
+    let matches = || read().is_ok_and(|fingerprint| state.matches(&fingerprint));
+    if !matches() {
+        return Err(unconfirmed_directory());
+    }
+    let rows = history()?;
+    if (rows.is_some() && !matches()) || catalog()? != grants {
+        return Err(unconfirmed_directory());
+    }
+    Ok((grants, rows))
+}
+
 fn count(bytes: &[u8]) -> Result<u64> {
     serde_json::from_slice::<Value>(bytes)
         .ok()
@@ -401,16 +440,7 @@ impl Target {
             let digest = if disable {
                 String::new()
             } else {
-                let bytes = host(
-                    program,
-                    contract(app)?.0,
-                    &["--grant-check", plan.namespace],
-                )?;
-                let fingerprint = String::from_utf8(bytes).unwrap_or_default();
-                if fingerprint.len() != 64 || !fingerprint.bytes().all(|b| b.is_ascii_hexdigit()) {
-                    return Err(Diagnostic::project("P421", "Invalid grant confirmation."));
-                }
-                fingerprint
+                directory_fingerprint(program, contract(app)?.0, plan.namespace)?
             };
             let mut db = connect(true, plan.role)?;
             let epoch = db_policy::activate(&mut db, plan, expect, &digest).map_err(|_| {
@@ -427,21 +457,26 @@ impl Target {
         })
     }
 
-    pub fn audit(&self, app: &Checked, deep: bool, machine: bool) -> Result<()> {
+    pub fn audit(&self, app: &Checked, deep: bool, active: bool, machine: bool) -> Result<()> {
+        if active && app.gate.is_none() {
+            return Err(unconfirmed_directory());
+        }
         self.execute(app, |program, plan| {
+            let seal = contract(app)?.0;
             let mut db = connect(false, plan.role)?;
-            let audit = db_policy::audit_state(&mut db, plan)
-                .map_err(|e| Diagnostic::project("P404", e))?;
-            reject(audit.issues)?;
-            let rows = if deep {
-                Some(count(&host(
-                    program,
-                    contract(app)?.0,
-                    &["--verify", plan.namespace],
-                )?)?)
-            } else {
-                None
-            };
+            let (grants, rows) = audit_samples(
+                || {
+                    let audit = db_policy::audit_state(&mut db, plan)
+                        .map_err(|e| Diagnostic::project("P404", e))?;
+                    reject(audit.issues)?;
+                    Ok(audit.grants)
+                },
+                active.then_some(|| directory_fingerprint(program, seal, plan.namespace)),
+                || {
+                    deep.then(|| count(&host(program, seal, &["--verify", plan.namespace])?))
+                        .transpose()
+                },
+            )?;
             if machine {
                 let storage = storage_report(app).expect("checked storage");
                 let mut report = json!({
@@ -449,8 +484,11 @@ impl Target {
                     "cipher": plan.cipher, "key_id": plan.key_id, "issues": [],
                     "history_rows": rows, "scope":"transaction ledger", "storage":storage,
                 });
-                if let Some((epoch, enabled)) = audit.grants {
-                    report["grants"] = json!({"epoch":epoch,"enabled":enabled});
+                if let Some(state) = grants {
+                    report["grants"] = json!({"epoch":state.epoch,"enabled":state.enabled()});
+                }
+                if active {
+                    report["active_directory_match"] = json!(true);
                 }
                 println!("{report}");
             } else {
@@ -466,8 +504,15 @@ impl Target {
                 };
                 println!("SQL plaintext fields (contract) · {names}");
                 println!("Visible ledger metadata · {}", LEDGER_METADATA.join(", "));
-                if let Some((epoch, enabled)) = audit.grants {
-                    println!("Identity grants · epoch {epoch} · enabled {enabled}");
+                if let Some(state) = grants {
+                    println!(
+                        "Identity grants · epoch {} · enabled {}",
+                        state.epoch,
+                        state.enabled()
+                    );
+                }
+                if active {
+                    println!("Private identity file matches active grants.");
                 }
                 if let Some(n) = rows {
                     println!("Verified {n} authenticated frames and revision continuity.");
@@ -530,5 +575,71 @@ impl Target {
             }));
             Ok(())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{audit_samples, db_policy::GrantState};
+    use std::cell::{Cell, RefCell};
+
+    #[test]
+    fn file_reads_are_inside_the_catalog_samples_even_without_history() {
+        for deep in [false, true] {
+            let events = RefCell::new(Vec::new());
+            let result = audit_samples(
+                || {
+                    events.borrow_mut().push("catalog");
+                    Ok(Some(GrantState::new(1, "current".into())))
+                },
+                Some(|| {
+                    events.borrow_mut().push("file");
+                    Ok("current".into())
+                }),
+                || {
+                    if deep {
+                        events.borrow_mut().push("history");
+                    }
+                    Ok(deep.then_some(0))
+                },
+            );
+            assert!(result.is_ok());
+            let events = events.into_inner();
+            if deep {
+                assert_eq!(events, ["catalog", "file", "history", "file", "catalog"]);
+            } else {
+                assert_eq!(events, ["catalog", "file", "catalog"]);
+            }
+        }
+    }
+
+    #[test]
+    fn changing_the_epoch_even_to_the_same_bytes_invalidates_active_audit() {
+        for deep in [false, true] {
+            let epoch = Cell::new(1);
+            let result = audit_samples(
+                || Ok(Some(GrantState::new(epoch.get(), "same".into()))),
+                Some(|| {
+                    epoch.set(3);
+                    Ok("same".into())
+                }),
+                || Ok(deep.then_some(1)),
+            );
+            assert!(result.is_err_and(|e| e.code == "P422"));
+        }
+    }
+
+    #[test]
+    fn local_file_drift_during_a_deep_scan_fails_at_the_same_epoch() {
+        let contents = Cell::new("initial");
+        let result = audit_samples(
+            || Ok(Some(GrantState::new(1, "initial".into()))),
+            Some(|| Ok(contents.get().into())),
+            || {
+                contents.set("changed");
+                Ok(Some(0))
+            },
+        );
+        assert!(result.is_err_and(|e| e.code == "P422"));
     }
 }

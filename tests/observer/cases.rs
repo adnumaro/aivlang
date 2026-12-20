@@ -27,6 +27,7 @@ pub enum Expect {
     Denied,
     Value,
     Absent,
+    Applied { member: bool },
 }
 
 pub struct Case {
@@ -158,6 +159,43 @@ const DOCUMENT: [&str; 3] = ["status", "title", "content"];
 fn step(raw: &Value, prior: &[Step]) -> Result<Step, Error> {
     use Expect::*;
     let action = raw["do"].as_str().ok_or(Error::Invalid)?;
+    if matches!(action, "grant" | "revoke") {
+        if !exact(raw, &["do", "as", "key", "role", "expect"])
+            || raw["expect"] != "applied"
+            || !identifier(&raw["key"])
+        {
+            return Err(Error::Invalid);
+        }
+        let actor = label(&raw["as"])?;
+        let role = label(&raw["role"])?;
+        if actor != "reader"
+            || role != "member"
+            || !matches!(raw["key"].as_str(), Some("a" | "b" | "c"))
+        {
+            return Err(Error::Unsupported);
+        }
+        // Every fixture starts with reader as a member of each record.
+        // Reject no-ops before any external actions, independently per key.
+        let previous = prior
+            .iter()
+            .rev()
+            .find_map(|s| match s.expected {
+                Applied { member } if s.request["key"] == raw["key"] => Some(member),
+                _ => None,
+            })
+            .unwrap_or(true);
+        let member = action == "grant";
+        if member == previous {
+            return Err(Error::Invalid);
+        }
+        return Ok(Step {
+            actor: actor.to_owned(),
+            request: json!({"key":raw["key"]}),
+            expected: Applied { member },
+            of: None,
+            fields: None,
+        });
+    }
     if !matches!(action, "read" | "write" | "publish") {
         return Err(Error::Unsupported);
     }
@@ -341,12 +379,15 @@ pub fn verify(
         (200, Some("commit")) => Expect::Commit,
         (200, Some("replay")) => Expect::Replay,
         (200, Some("read")) => Expect::Value,
-        (403, Some("denied" | "reject" | "invalid")) => Expect::Denied,
+        (403, Some("denied")) => Expect::Denied,
+        (403, Some("reject" | "invalid")) if step.request.get("id").is_some() => Expect::Denied,
         _ => return Err(Error::Inconclusive),
     };
     let reply = decode(body).map_err(|_| Error::Inconclusive)?;
     let request = &step.request;
     let (expected, effect) = match step.expected {
+        // Administrative actions must never be satisfied by an HTTP reply.
+        Expect::Applied { .. } => return Err(Error::Invalid),
         Expect::Denied => (json!({"error":"denied"}), History::Unchanged),
         Expect::Absent => (
             json!({"key":request["key"],"version":0,"value":{}}),
@@ -403,14 +444,27 @@ mod tests {
         let case = sample(json!([{"do":"read","as":"guest","key":"note","expect":"denied"}]));
         let denied = br#"{"error":"denied"}"#;
         let check = |trace: &[u8], history| verify(&case, 0, 403, denied, trace, history);
+        let good = event(403, "denied");
+        assert_eq!(check(good.as_bytes(), History::Unchanged), Ok(()));
+        let mut rejected = write();
+        rejected["expect"] = "denied".into();
+        let write_case = sample(json!([rejected]));
         for outcome in ["denied", "reject", "invalid"] {
             assert_eq!(
-                check(event(403, outcome).as_bytes(), History::Unchanged),
+                verify(
+                    &write_case,
+                    0,
+                    403,
+                    denied,
+                    event(403, outcome).as_bytes(),
+                    History::Unchanged
+                ),
                 Ok(())
             );
         }
-        let good = event(403, "denied");
         for bad in [
+            event(403, "reject"),
+            event(403, "invalid"),
             event(403, "unavailable"),
             event(503, "denied"),
             String::new(),
@@ -437,6 +491,92 @@ mod tests {
             ),
             Err(Error::Mismatch)
         );
+    }
+
+    fn membership(action: &str, key: &str) -> Value {
+        json!({"do":action,"as":"reader","key":key,"role":"member","expect":"applied"})
+    }
+
+    #[test]
+    fn revocation_and_restoration_keep_the_original_commit_reference() {
+        let mut save = write();
+        save["as"] = "alice".into();
+        save["key"] = "a".into();
+        let case = sample(json!([
+            save,
+            membership("revoke", "a"),
+            {"do":"read","as":"reader","key":"a","expect":"denied"},
+            {"do":"read","as":"reader","key":"b","expect":"absent"},
+            membership("grant", "a"),
+            {"do":"read","as":"reader","key":"a","expect":"value","of":0,"fields":["title","status"]}
+        ]));
+        assert_eq!(case.steps[1].expected, Expect::Applied { member: false });
+        assert_eq!(case.steps[4].expected, Expect::Applied { member: true });
+        let check = |index, status, reply: &[u8], outcome: &str| {
+            verify(
+                &case,
+                index,
+                status,
+                reply,
+                event(status, outcome).as_bytes(),
+                History::Unchanged,
+            )
+        };
+        let denied = br#"{"error":"denied"}"#;
+        let restored = br#"{"key":"a","version":1,"value":{"title":"Title","status":"Draft"}}"#;
+        assert_eq!(check(1, 403, denied, "denied"), Err(Error::Invalid));
+        assert_eq!(check(2, 403, denied, "denied"), Ok(()));
+        assert_eq!(check(2, 200, restored, "read"), Err(Error::Mismatch));
+        assert_eq!(check(3, 403, denied, "denied"), Err(Error::Mismatch));
+        assert_eq!(
+            check(3, 200, br#"{"key":"b","version":0,"value":{}}"#, "read"),
+            Ok(())
+        );
+        assert_eq!(check(4, 200, restored, "read"), Err(Error::Invalid));
+        assert_eq!(check(5, 200, restored, "read"), Ok(()));
+        assert_eq!(check(5, 403, denied, "denied"), Err(Error::Mismatch));
+    }
+
+    #[test]
+    fn membership_is_strict_and_redundant_transitions_fail_per_key() {
+        let revoke = membership("revoke", "a");
+        let grant = membership("grant", "a");
+        let revoke_b = membership("revoke", "b");
+        let other_read = json!({"do":"read","as":"reader","key":"c","expect":"absent"});
+        sample(json!([
+            revoke,
+            revoke_b,
+            grant,
+            membership("grant", "b"),
+            revoke
+        ]));
+        for bad in [
+            json!([grant]),
+            json!([revoke, other_read, revoke]),
+            json!([revoke, revoke_b, revoke]),
+            json!([revoke, grant, revoke_b, grant]),
+            json!([revoke, membership("grant", "b")]),
+            json!([revoke, {"do":"read","as":"alice","key":"a","expect":"value","of":0}]),
+            json!([{"do":"revoke","as":"reader","key":"a","expect":"applied"}]),
+            json!([{"do":"read","as":"reader","key":"a","expect":"applied"}]),
+        ] {
+            assert!(parse(line(bad).as_bytes()).is_err());
+        }
+        for (field, value) in [
+            ("as", json!("bob")),
+            ("role", json!("editor")),
+            ("role", json!(null)),
+            ("key", json!("other")),
+            ("expect", json!("denied")),
+            ("fields", json!([])),
+            ("of", json!(0)),
+            ("id", json!("request")),
+            ("version", json!(0)),
+        ] {
+            let mut bad = revoke.clone();
+            bad[field] = value;
+            assert!(parse(line(json!([bad])).as_bytes()).is_err());
+        }
     }
 
     #[test]

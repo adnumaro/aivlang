@@ -5,7 +5,7 @@ mod cases;
 use super::fingerprint;
 use super::{Fixture, Host, KIT, exchange, output};
 use cases::{Case, Error, Expect, History};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     fs,
@@ -41,6 +41,78 @@ fn delta(old: &Rows, new: &Rows) -> History {
         return History::Appended { revision: row.1 };
     }
     History::Changed
+}
+
+// Keep reader's token valid. Removing the actor would deny every key and
+// would not exercise the record-scoped membership check.
+fn set_membership(directory: &mut Value, key: &str, member: bool) -> Result<(), Error> {
+    let members = directory
+        .get_mut("records")
+        .and_then(|records| records.get_mut(key))
+        .and_then(|record| record.get_mut("members"))
+        .and_then(Value::as_array_mut)
+        .ok_or(Error::Inconclusive)?;
+    if members.iter().any(|name| name == "reader") == member {
+        return Err(Error::Mismatch);
+    }
+    if member {
+        members.push(json!("reader"));
+    } else {
+        members.retain(|name| name != "reader");
+    }
+    Ok(())
+}
+
+fn activate_membership(
+    f: &mut Fixture,
+    project: &Path,
+    epoch: &mut u64,
+    key: &str,
+    member: bool,
+) -> Result<(), Error> {
+    let bytes = fs::read(f.root.path().join("directory")).map_err(|_| Error::Inconclusive)?;
+    let mut directory = serde_json::from_slice(&bytes).map_err(|_| Error::Inconclusive)?;
+    set_membership(&mut directory, key, member)?;
+    let expected = fingerprint(&serde_json::to_vec(&directory).map_err(|_| Error::Inconclusive)?);
+    f.replace_directory(&directory);
+    f.activate(project, *epoch);
+    *epoch += 1;
+    // Independently confirm the exact directory the administrator activated.
+    let query = format!(
+        "SELECT grant_epoch,grant_digest FROM aiv_tx_{}.contract WHERE singleton",
+        f.ns
+    );
+    let row = f
+        .admin
+        .query_one(&query, &[])
+        .map_err(|_| Error::Inconclusive)?;
+    if row.get::<_, i64>(0) != *epoch as i64 || row.get::<_, String>(1) != expected {
+        return Err(Error::Mismatch);
+    }
+    Ok(())
+}
+
+#[test]
+fn membership_changes_only_the_selected_record_and_never_replaces_the_actor() {
+    let record = json!({"owner":"alice","members":["sam","reader"],"editors":["bob","cam"],
+        "revision":1,"approvals":["bob","cam"]});
+    let original = json!({"namespace":"scope","policy":"review","tokens":{"token":"reader"},
+        "records":{"a":record,"b":record}});
+    let mut directory = original.clone();
+    assert_eq!(
+        set_membership(&mut directory, "a", true),
+        Err(Error::Mismatch)
+    );
+    assert_eq!(set_membership(&mut directory, "a", false), Ok(()));
+    let mut revoked = original.clone();
+    revoked["records"]["a"]["members"] = json!(["sam"]);
+    assert_eq!(directory, revoked);
+    assert_eq!(
+        set_membership(&mut directory, "a", false),
+        Err(Error::Mismatch)
+    );
+    assert_eq!(set_membership(&mut directory, "a", true), Ok(()));
+    assert_eq!(directory, original);
 }
 
 fn events(pipe: ChildStderr) -> Receiver<Vec<u8>> {
@@ -97,6 +169,8 @@ fn start(f: &Fixture, program: &Path) -> (Host, Receiver<Vec<u8>>) {
 
 fn exercise(
     f: &mut Fixture,
+    project: &Path,
+    epoch: &mut u64,
     host: &Host,
     logs: &Receiver<Vec<u8>>,
     case: &mut Case,
@@ -106,6 +180,16 @@ fn exercise(
     assert!(before.is_empty());
     for index in 0..steps {
         let step = &case.steps[index];
+        if let Expect::Applied { member } = step.expected {
+            let key = step.request["key"]
+                .as_str()
+                .ok_or((index, Error::Invalid))?;
+            activate_membership(f, project, epoch, key, member).map_err(|e| (index, e))?;
+            if before != snapshot(f) {
+                return Err((index, Error::Mismatch));
+            }
+            continue;
+        }
         let token = match step.actor.as_str() {
             "alice" => f.owner.clone(),
             "bob" => f.editor.clone(),
@@ -134,9 +218,7 @@ fn exercise(
             } else {
                 step.request["value"]["status"].as_str().unwrap()
             };
-            if serde_json::from_str::<serde_json::Value>(visible).ok()
-                != Some(json!({"status":status}))
-            {
+            if serde_json::from_str::<Value>(visible).ok() != Some(json!({"status":status})) {
                 return Err((index, Error::Mismatch));
             }
             let probes = [
@@ -230,8 +312,9 @@ fn run_cases() {
         output(&mut f.cli(project, "deploy"), true);
         f.directory(&policy, 1, &["bob", "cam"], false);
         f.activate(project, 0);
+        let mut epoch = 1;
         let (host, logs) = start(&f, &program);
-        let observation = exercise(&mut f, &host, &logs, case);
+        let observation = exercise(&mut f, project, &mut epoch, &host, &logs, case);
         drop(host);
         assert!(
             matches!(
@@ -240,13 +323,19 @@ fn run_cases() {
             ),
             "ambiguous evidence"
         );
-        let audit = output(f.cli(project, "audit").args(["--deep", "--json"]), true);
+        let audit = output(
+            f.cli(project, "audit")
+                .args(["--active", "--deep", "--json"])
+                .env("AIV_IDENTITY_FILE", f.root.path().join("directory")),
+            true,
+        );
+        assert_eq!(audit["active_directory_match"], true);
         assert_eq!(audit["storage"]["sql_plaintext"], json!(["status"]));
-        assert_eq!(audit["grants"], json!({"epoch":1,"enabled":true}));
+        assert_eq!(audit["grants"], json!({"epoch":epoch,"enabled":true}));
         let result = match observation {
             Ok(rows) => {
                 assert_eq!(audit["history_rows"], rows);
-                json!({"case":case.id,"steps":case.steps.len(),"rows":rows,"accepted":true})
+                json!({"case":case.id,"steps":case.steps.len(),"rows":rows,"epoch":epoch,"accepted":true})
             }
             Err((index, error)) => {
                 json!({"case":case.id,"step":index,"accepted":false,"error":format!("{error:?}")})

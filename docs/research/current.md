@@ -1,8 +1,10 @@
 # Aiv today
 
-**0.2.0-dev.16 · Edition 3 · 20 December 2026**
+**0.2.0-dev.17 · Edition 3 · 20 December 2026**
 
-**Dev.16** · [Grant activation](access.md#activate-a-directory), [Ticket validity](reference.md#which-kit-issued-a-ticket), [diagnostic lessons](reference.md#ask-for-one-lesson-or-edit), [email, approval and access changes](advice.md#distinguish-two-policies), [BEAM module names](reference.md#module-names-on-beam) and [queue priority](../../bench/priority/README.md). Run `just acceptance` for local cases and `just chapter changelog 0.2.0-dev.16` for changes since the [published preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.15).
+**Dev.17** · [Verify the local directory](access.md#verify-the-local-directory) with `audit --active`. The [observer](../../bench/observer/README.md) can revoke and restore membership for one document while the same host is running.
+
+**Dev.16** · [Grant activation](access.md#activate-a-directory), [Ticket validity](reference.md#which-kit-issued-a-ticket), [diagnostic lessons](reference.md#ask-for-one-lesson-or-edit), [email, approval and access changes](advice.md#distinguish-two-policies), [BEAM module names](reference.md#module-names-on-beam) and [queue priority](../../bench/priority/README.md). Run `just acceptance` for local cases and `just chapter changelog 0.2.0-dev.16` for changes since the [dev.15 preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.15).
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven.
 

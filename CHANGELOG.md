@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.17
+
+- [`audit --active`](docs/research/access.md#verify-the-local-directory) compares a validated local identity file with the enabled PostgreSQL directory as the service login. With `--deep` the two checks surrounding the history scan must agree on the epoch. The flag is optional. Ordinary audit output is unchanged.
+- [P422](src/teach.rs) describes an unconfirmed local directory. [PostgreSQL tests](tests/access_postgres.rs) cover stale, invalid, missing, disabled and matching directories and check both output streams for sensitive values.
+- [The observer](bench/observer/README.md) can remove and restore one document membership. A denied read now requires a private authorization denial. The fourth [public case](bench/observer/public.jsonl) checks that the original token still works on a second document.
+
 ## 0.2.0-dev.16
 
 - The first observer calibration missed a vote that allowed an empty body. [Three cases](bench/observer/public.jsonl) now distinguish the incomplete vote from the reference. The [evidence](docs/research/evidence.md#testing-the-observer) retains both outcomes.

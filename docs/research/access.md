@@ -1,6 +1,6 @@
 # Authenticated document access
 
-In the 0.2.0-dev.16 preview, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted PostgreSQL on loopback.
+In the 0.2.0-dev.17 preview, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted PostgreSQL on loopback.
 
 ## What the compiler checks
 
@@ -77,9 +77,22 @@ bin/aivk grants examples/review --postgres chapters --expect 1 --disable
 bin/aivk audit examples/review --postgres chapters --json
 ```
 
-`grants` returns the new epoch and enabled flag. A stale expectation fails. After a timeout or missing reply, check `audit --json` and coordinate with the operator before retrying. Audit reports state at its snapshot. It does not identify which file is active. Re-enabling requires a validated file and the latest epoch. Rotating a key preserves both grant columns.
+`grants` returns the new epoch and enabled flag. A stale expectation fails. After a timeout or missing reply, check `audit --json` and coordinate with the operator before retrying. The default audit reports the enabled flag and epoch at its snapshot without inspecting a local file. Re-enabling requires a validated file and the latest epoch. Rotating a key preserves both grant columns.
 
 **Upgrading a dev.15 guarded namespace.** Stop old hosts and workers, back up the ledger and keys, verify the old history and retain the same manifest. Run `bin/aivk deploy examples/review --postgres chapters --upgrade-access` as owner. This checks the old catalog and key, adds the two columns disabled, and changes the SQL protocol binding in one transaction. Old services expect the previous binding. The sealed frames and inbox identity are unchanged. Verify with `audit --deep`, activate with `--expect 0` and restart matching hosts. [Upgrade test](../../tests/grant_upgrade.rs). This procedure cannot convert an earlier history without authorship.
+
+## Verify the local directory
+
+After activation, run this check in the intended service environment with `AIV_DATABASE_URL`, the configured key and the same private `AIV_IDENTITY_FILE` the host will read.
+
+```sh
+bin/aivk audit examples/review --postgres chapters --active --json
+bin/aivk audit examples/review --postgres chapters --active --deep --json
+```
+
+`--active` asks the same validator used by `grants` to check this file. Its exact bytes must match the enabled binding for this namespace. Success adds `active_directory_match: true`. The report keeps the epoch and enabled state and omits the fingerprint. P422 means the match could not be established. Check the epoch without `--active` and confirm which copy the operator approved. Never activate a local file just to clear the error.
+
+The Kit checks the catalog before reading the file and again afterwards. Both bindings must match and the grant epoch must stay fixed. With `--deep` the Kit reads the file on both sides of the history scan, inside these catalog checks. A rotation back to the original bytes still advances the epoch. The Kit does not hold a database lock across the scan. These samples cannot detect a file temporarily swapped between reads, check other processes, prove who approved the file or predict future changes.
 
 ## Reproduce the review
 
