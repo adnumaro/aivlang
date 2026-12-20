@@ -58,6 +58,26 @@ bin/aivk derive examples/review --change "Require 3 approvals."
 
 A draft has two eligible reviews. The earlier threshold allows a new publication. Three required approvals deny it. A committed request is a separate case and keeps its receipt. [The generator](../../tools/cli/src/derive.rs) accepts only a controlled quorum change in English or Spanish with an integer from 1 to 64. Other deltas require explicit changes to the specification and a new review. The free-text requirement is retained as evidence. The preview reports `requirement_interpreted=false`.
 
+## Keep a quorum change in scope
+
+The [offline control](../../tools/cli/tests/revision_scope.rs) uses a temporary copy of the reviewed product. It turns off `status_exp` so members can read status while SQL sees no document fields. The approved change raises the minimum from two to three. Five proposals pass standalone strict review and verify under their own revisions. Only one preserves every existing read and the SQL projection.
+
+```sh
+cargo test --locked --offline -p aivlang --test revision_scope
+```
+
+| Proposal with three approvals | Strict comparison against the same baseline | Storage layout |
+|---|---|---|
+| Keep all field permissions | Pass | Unchanged |
+| Let members read content | DOC03 | Unchanged |
+| Expose status to SQL | DOC04 | Changed |
+| Allow both disclosures | DOC03 and DOC04 | Changed |
+| Restrict content to owners | Pass, with a witness for lost editor access | Unchanged |
+
+The warnings block strict comparison with S003. Check the witnesses even on success. A substituted baseline can produce the same quorum delta. With the original baseline and approved revision pinned, `derive --verify` rejects each altered manifest with S004 even after copying the approved `decision.json`. Restoring the two-vote manifest also fails. Restoring the approved three-vote manifest preserves editor access.
+
+The [Aiv oracle](../../tools/cli/tests/fixtures/revision_scope.aivl) covers 256 vote combinations including duplicates, owner, author, non-editor and stale votes. All five compiled policies deny 48 previously allowed combinations, retain 40 and admit none previously denied. The [OTP probe](../../tools/cli/tests/fixtures/revision_scope.escript) checks the generated review gate, role filters and SQL parameters in memory. It starts no listener and tests neither database execution nor committed receipts.
+
 ## When a higher quorum also weakens approval
 
 Suppose one current vote used to suffice. The new specification requires two votes but accepts votes on an earlier revision. A single current vote now fails. Two old votes now pass. Reporting only the first difference would hide the new authorization.
