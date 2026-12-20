@@ -1,0 +1,44 @@
+bench/arm64/strings/cases.aivl
+  s_a6077da2705782::t_54ba70439c05f5 1-8,10,12-15,17
+  s_a6077da2705782::t_fa15250d3aac69 9,11,16,19-23
+  s_a6077da2705782::t_cdf98344742370 18
+docs/research/Aiv.sha256
+  s_a6077da2705782::t_bff81d08f6bb33 1
+bench/arm64/strings/main.aivl
+  s_a6077da2705782::t_68757f05862ac8 1-13
+bench/arm64/strings.sh
+  s_a6077da2705782::t_086bbb0bf73aa9 1-128
+  s_a6077da2705782::t_d7fee3f5eb84e3 129-153
+bench/arm64/strings/prefix.aivl
+  s_a6077da2705782::t_0dfe4e3b651c84 1-7
+docs/research/arm64.md
+  s_a6077da2705782::t_eab666d69b9d53 48-78
+CHANGELOG.md
+  s_a6077da2705782::t_f87520be2c5858 7-8
+bench/arm64/strings/aiv.toml
+  s_a6077da2705782::t_b91549aafce652 1-11
+bench/arm64/strings/lab.aivl
+  s_a6077da2705782::t_0ffbd23fe70704 1-13
+docs/research/current.md
+  s_a6077da2705782::t_4dba4cfbbeca89 5
+docs/research/roadmap.md
+  s_a6077da2705782::t_f0337744e2081c 5
+docs/research/status.md
+  s_a6077da2705782::t_9d9c0de87c96da 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b88734ff800751ff04cb4adae74bd709eca6b83c",
+  "prompts": {},
+  "sessions": {
+    "s_a6077da2705782": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a292da-e05c-7cb2-849a-2d6f027b8b71",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
