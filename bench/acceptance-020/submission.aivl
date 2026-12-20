@@ -1,0 +1,5 @@
+main key:String next:domain.Document prior:Result(domain.Document,Nil) =
+  let t = protocol.begin(next)
+  next.title == "" || next.content == "" -> protocol.cancel(t,"empty")
+  next.title == next.content && next.title != "Index" -> protocol.cancel(t,"duplicate")
+  _ -> protocol.commit(t)
