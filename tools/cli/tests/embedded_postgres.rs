@@ -117,7 +117,14 @@ fn scram_parameters_transactions_and_verified_tls() {
         .parse()
         .unwrap();
     let password = secret();
+    let operator = secret();
     // Separate setup and service logins. No credentials in command arguments.
+    db.provision(
+        br"\getenv pw ROLE_SECRET
+        CREATE ROLE installer LOGIN NOINHERIT PASSWORD :'pw';
+        GRANT CREATE ON DATABASE postgres TO installer;",
+        &operator,
+    );
     db.provision(
         br"\getenv pw ROLE_SECRET
         CREATE ROLE writer LOGIN NOINHERIT PASSWORD :'pw';
@@ -132,6 +139,11 @@ fn scram_parameters_transactions_and_verified_tls() {
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("ERL_FLAGS", "+S 1:1 +A 1")
+            .env("ERL_CRASH_DUMP_SECONDS", "0")
+            .env(
+                "DDL_DATABASE",
+                format!("postgresql://installer:{operator}@{endpoint}"),
+            )
             .env(
                 "DATABASE",
                 format!("postgresql://writer:{password}@{endpoint}"),
@@ -139,6 +151,14 @@ fn scram_parameters_transactions_and_verified_tls() {
             .args(["probe", phase])
             .output()
             .unwrap();
+        for value in [&password, &operator] {
+            for bytes in [&out.stdout, &out.stderr] {
+                assert!(
+                    !String::from_utf8_lossy(bytes).contains(value),
+                    "credential disclosed"
+                );
+            }
+        }
         assert!(
             out.status.success(),
             "{phase} failed {}",
