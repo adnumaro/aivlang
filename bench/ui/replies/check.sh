@@ -50,6 +50,7 @@ check wrong-request 's/t != m.ticket/state.Ticket(..t,serial: m.ticket.serial) !
 check restore-focus 's/!m.pending || t != m.ticket -> m/!m.pending -> state.Model(..m,focus: t.key)\
   t != m.ticket -> m/' late-failed
 check duplicate 's/!m.pending || //' duplicate-failed
+check pending-edit '/^edit /s/,pending: False//' pending-edit-failed
 check still-mounted '' closed-failed 's/!owner.mounted || //'
 check reused-callback '' remount-failed 's/ || callback.generation != owner.generation//'
 check crossed-reply '' route-failed '' 's/ if port == box.port//'

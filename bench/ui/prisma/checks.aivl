@@ -8,7 +8,16 @@ main =
   !screen(space,1120,764) -> "space-wide-failed"
   !edit(paper,412,915) -> "mobile-edits-failed"
   !edit(paper,1120,764) -> "wide-edits-failed"
+  !activation(space,app.draw(space,412,915),points.samples()) -> "activation-failed"
   _ -> "prisma-ok"
+
+activation space items probes:List(#(Int,Int,design.Hit,Bool,Int)) = case probes
+  [] -> True
+  [#(x,y,expected,night,edition), ..rest] -> case layout.hit(items,x,y)
+    hit if hit != expected -> False
+    design.Miss -> activation(space,items,rest)
+    design.Press(name,key,value) -> case app.receive(space,name,key,value)
+      next -> next.edition == edition && next.night == night && activation(space,items,rest)
 
 screen m w h =
   let tree = app.view(m,w)

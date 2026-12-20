@@ -1,0 +1,47 @@
+main = start(0)
+
+start initial:Int = "Ready"
+
+receive current:String name:String key:Int value:String =
+  name == "pick" -> value
+  _ -> current
+
+action token label key = compose.button(token,label,"pick",key,label,False,[])
+
+view current:String width:Int =
+  let slot = compose.group("slot",[action("flex","Flex",1)])
+  let empty = compose.group("empty",[action("flex","Empty",2)])
+  let thin = compose.group("thin",[action("flex","Thin",7)])
+  let outside = action("outside","Outside",3)
+  let back = action("back","Back",4)
+  let front = action("front","Front",5)
+  let edge = action("edge","Edge",6)
+  compose.group("page",[slot,empty,thin,outside,back,front,edge,compose.text("status",current)])
+
+box token x y w h =
+  let base = compose.rule(token)
+  design.Rule(..base,dx: x,dy: y,width: w,height: h,fill: 14540253,align: design.Center)
+
+draw current:String w:Int h:Int =
+  let base = compose.rule("page")
+  let page = design.Rule(..base,axis: design.Layer,fill: 16777215)
+  let slot = box("slot",20,10,100,60)
+  let empty = box("empty",150,10,12,14)
+  let thin = box("thin",190,10,20,60)
+  let front = box("front",40,100,120,40)
+  let fixed = [box("outside",w,0,80,40),box("back",20,80,200,80),design.Rule(..front,radius: 20),box("edge",w-40,170,80,40),box("status",20,220,180,40)]
+  let rules = [page,design.Rule(..slot,pad: padding(w)),design.Rule(..empty,pad: 10),design.Rule(..thin,pad: 10),compose.rule("flex"), ..fixed]
+  layout.project(view(current,w),rules,w,h)
+
+padding width =
+  width < 412 -> 30
+  _ -> 10
+
+keyboard step:Int focus:String value:String =
+  step == 0 -> focus == "Flex" && value == "Ready"
+  step == 1 -> focus == "" && value == "Ready"
+  step == 2 -> focus == "Back" && value == "Back"
+  step == 3 -> focus == "Edge" && value == "Edge"
+  step == 4 -> focus == "Flex" && value == "Flex"
+  step == 5 -> value == "Front"
+  _ -> False

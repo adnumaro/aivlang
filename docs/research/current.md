@@ -6,7 +6,7 @@
 
 **Unreleased UI experiment** · [Aiv UI 0.1.0](ui.md) shares components, geometry and colors across two targets. Run `just ui` for two standalone Prisma pages and `just ui-native` for Linux ARM64 pixels. Run `just savia` and open `examples/savia/build/index.html` to try the [Savia task manager](savia.md) with synthetic data.
 
-With an existing Kit and OTP, use `just ui-equivalence` to [compare retained controls with a fresh view](ui.md#replay-a-moving-control) and `just ui-replies` to [check delayed replies](ui.md#replay-out-of-order-replies) across project changes, editor remounts and concurrent owners.
+Use `just ui-chromium` with a local browser to [test keyboard access and rounded corners](ui.md#check-activation). With an existing Kit and OTP, use `just ui-equivalence` to [compare retained controls with a fresh view](ui.md#replay-a-moving-control) and `just ui-replies` to [check delayed replies](ui.md#replay-out-of-order-replies) during editing, remounts and concurrent sessions.
 
 **[What the measurements support](evidence.md#which-objectives-have-evidence)** · Run `just guard-check` to test decisions and deliberately incorrect programs. The evidence still leaves total delivery cost and general throughput open.
 

@@ -76,7 +76,7 @@ Supply one rule per token used by the tree, including the four segment and capti
 
 `layout.project(tree,rules,width,height)` returns a flat list of panels, captions and controls. Invalid inputs and an empty view both yield an empty list. The [rejection check](../../bench/ui/reject.sh) injects a missing style. The packer refuses to write HTML and the native process exits with status 3 before writing a frame. Check validity before sending a tree to a native host. The root occupies the viewport. In a row or column the parent applies padding and gaps. Zero-sized children share the remaining length and fill the cross axis. Empty children use no space. Layers use offsets relative to the padded origin. A fill of −1 is transparent. A control without visible children gets a caption from its label.
 
-`layout.hit(items,x,y)` returns the last control covering that point. The left and top edges are included. The bottom and right edges are excluded. Both hosts deliver the same name, key and payload to [app.receive](../../examples/prisma/src/app.aivl). Shared layout gives the hosts the same rectangles at the same size. A bitmap font and the browser's system font have different glyph metrics.
+`layout.hit(items,x,y)` returns the last control whose rectangle contains the point. The left and top edges are included. The bottom and right edges are excluded. A radius rounds the paint only. Hosts restrict input to the canvas and deliver the name, key and payload to [app.receive](../../examples/prisma/src/app.aivl). Shared layout gives the hosts the same rectangles at the same size. A bitmap font and the browser's system font have different glyph metrics.
 
 ## Choose a presenter
 
@@ -93,6 +93,20 @@ node runtime/ui/web/pack.mjs PROJECT PROFILE.json CUSTOM.html ./presenter.mjs
 The optional last argument selects a trusted, build-time JavaScript adapter for a configured scene. It exports a default function taking the root and scene settings, returning an update function that receives the projected rows and a map from row ID to element. See the [Three.js presenter](../../runtime/ui/web/discs.mjs). Only hide the underlying drawing after successful initialization. Restore it on context loss. Include notices for any dependencies added by a custom presenter. A profile cannot supply executable module paths.
 
 The [DOM host](../../runtime/ui/web/browser.mjs) reuses the initial HTML. Each change recomputes the Aiv projection and writes only the DOM differences. It retains buttons by action identity and restores surviving focus across moves. Non-interactive layers use positional identity. The native presenter draws a complete frame. Neither renderer asks an application author to predict which elements changed.
+
+## Check activation
+
+The browser draws a rounded fill on a button's `::before` layer. Its real target stays rectangular, including over a second button. A control with zero width, zero height or no intersection with the root canvas keeps its identity but has no event binding. The [web projection](../../runtime/ui/web/project.mjs) marks it disabled and inert in both generated HTML and live updates. It can receive focus again when space returns. The host does not steal focus back. A partially visible control stays usable. Clipping the canvas prevents keyboard focus from scrolling the drawing out of alignment.
+
+Run `just ui-chromium` with Node 20 or newer and a local Playwright Chromium headless shell. Alternatively set `AIV_CHROMIUM` to an absolute Chromium executable path. The recipe installs the [locked browser driver](../../bench/ui/activation/package-lock.json) separately from the web build. Use `npm_config_offline=true` to require cached packages. The [observer](../../bench/ui/activation/observe.mjs) opens local HTML files, sends pointer and keyboard input and reads actual focus and output. Keep this browser test and the Docker-backed native replay outside `just offline`.
+
+At 412 × 915, start Prisma in Espacio. On the earlier browser surface, clicking (19, 848) left Eco selected. The native surface advanced to Órbita. The same discrepancy at (217, 23) prevented switching to Papel in the browser. The [shared samples](../../bench/ui/activation/src/points.aivl) include each corner, its center and a miss at (17, 847). The [Prisma oracle](../../bench/ui/prisma/checks.aivl) checks the selected action. `just ui-native` also compares entire ARM64 frame streams for corner and center taps. A miss must leave the image unchanged and each activation must change it.
+
+The [keyboard fixture](../../bench/ui/activation/src/app.aivl) includes a 12 × 14 box with padding 10. Its button formerly accepted Tab and Enter at 0 × 0. On the old adapter, shrinking a focused button to zero height and pressing Enter changed the value from `Ready` to `Flex`. In Chromium 160.0.8195.19 the corrected adapter kept `Ready`, skipped the collapsed and off-canvas controls and let a partially visible button accept Enter. A separate load with scripting disabled checked the initial HTML.
+
+The portable page clipped the Prisma wordmark at a viewport width of 320. The narrow [header](../../examples/prisma/src/theme.aivl) now gives the label 90 pixels instead of 81 by taking three pixels from each gap. Both pages showed the complete label at widths 320, 360, 390, 412, 899, 900 and 1120 in the same Chromium run. Other fonts can change text metrics. Custom CSS can still hide a control, change its target or obscure another layer.
+
+The corner and center streams matched byte for byte on Linux ARM64 under Docker. Both surfaces reached Órbita 02 after the first corner press. The native surface uses a bitmap font and has no keyboard or accessibility bridge. This replay covers taps and output frames on a fixed canvas. Physical devices remain untested.
 
 ## Replay a moving control
 
@@ -127,6 +141,8 @@ The [independent oracle](../../bench/ui/replies/src/checks.aivl) supplies explic
 
 The [runner](../../bench/ui/replies/check.sh) removes one guard at a time or restores old focus in temporary copies. The original expected failures are `scope-failed`, `visit-failed`, `order-failed`, `late-failed` and `duplicate-failed`. The unmodified model returns `replies-ok`. Use `bash bench/ui/replies/check.sh --js` or `--arm64` with the experimental backends. Only the latter may require a local Docker socket.
 
+The duplicate case consumed the pending ticket before editing. Removing cancellation from `client.edit` still passed that check. The new `pending_edit` case edits first, delivers the matching old ticket and then requests again. The draft must keep focus 12 with no pending request. Only the next reply may replace it. The mutation now returns `pending-edit-failed`.
+
 ### Closing and reopening the editor
 
 Calling `client.start` twice on project 1, key 7 produces the same first ticket twice, including visit 1 and serial 1. The oracle reproduces the failure directly. Passing the old reply to the reopened model writes `Old` and consumes the new request. It leaves logical focus at 12 because the client owns focus.
@@ -147,7 +163,7 @@ The [routing oracle](../../bench/ui/replies/src/routing.aivl) gives two active o
 
 This trace needs no global identifier. A destination must distinguish all producers that can still deliver to it. Reuse requires discarding existing entries **and** preventing further delivery from prior producers. The route belongs to a trusted local dispatcher. Its illustrative names are neither credentials nor a persistent identity scheme. Real transport teardown, server authorization and DOM focus remain untested.
 
-The final two mutations report `route-failed` and `queue-failed`. The model, client, lifetime and inbox total 557 o200k_base source tokens. The oracles total 1,481, excluding wrappers, repairs and review.
+The final two mutations report `route-failed` and `queue-failed`. All ten mutations produced their expected diagnostics on OTP, JavaScript and Linux ARM64. The model, client, lifetime and inbox total 557 o200k_base source tokens. The two oracles grew from 1,481 to 1,624 with the pending edit check, excluding wrappers, repairs and review.
 
 ## Evidence and limits
 
@@ -155,8 +171,9 @@ The final two mutations report `route-failed` and `queue-failed`. The model, cli
 - [Selector checks](../../bench/ui/selector/checks.aivl) compare the expected trees and transitions on OTP, JavaScript and ARM64, including a reversed row and invalid or stale events.
 - [Prisma checks](../../bench/ui/prisma/checks.aivl) verify 19 controls, both themes, 412 × 915 and 1120 × 764 layouts, visible edits and state preservation on all three targets. Copies with frozen artwork, lost edits or the wrong wide ordering failed.
 - Run `AIV_UI_AUDIT=1 just ui` for an instrumented build. After every change, it compares the ordered tags, attributes and text with freshly generated HTML before enhancement. A local browser run matched 11 enhanced projections and four portable projections, including reordering, a resize and a layer count change. This comparison excludes canvas pixels and native text rendering. Run `just ui` again for normal output.
-- At this snapshot the portable and enhanced pages measured 58,938 and 689,434 bytes respectively, including notices. The optional libraries account for most of the difference. The ARM64 executable measured 269,912 bytes. These are build sizes, not response time or memory measurements.
+- The activation change took the portable page from 58,938 to 59,257 bytes and the enhanced page from 689,434 to 689,746 bytes, including notices. The ARM64 executable remained at 269,912 bytes. These measurements cover build size only.
 - The four library sources cost 2,287 o200k_base tokens. Prisma's five Aiv files cost 4,171 and the selector cost 406, measured per file with tiktoken 0.14.0. These counts exclude manifests, adapters, tests, repairs and review. No fresh model trial or cost comparison was run.
+- A separate per-file o200k_base count with tiktoken-rs 0.12.1 found Prisma still at 4,171 tokens. The new keyboard fixture uses 583 Aiv source tokens and the shared points use 93. The Prisma and layout checks grew by 135 and five respectively. The first points module mixed a type declaration and a function and failed with `P001`. The working version uses tuples and the existing hit type. Counts cover final Aiv source only.
 - Early attempts exposed a multiline function parse error, a shadowed label helper and an untyped equality unsupported on ARM64. Compiling a model-returning client directly as a native entry also failed. The machine adapter now supplies the integer exit status. The historical benchmark replay required a readable local Gleam 1.19.2 binary after an empty tool placeholder produced three mismatches.
 
 This is a small-tree experiment. Duplicate checks and style lookup can take quadratic time. Native drawing uses a finite arena, fixed dimensions, a limited Latin font and a 64-tap session. Editable text, platform accessibility integration, persistence, complex shaping, native 3D and WebAssembly remain open. No syntax change or new compiler privilege was needed. Revisit the library boundary when a second independent product needs a capability that the current contracts cannot express.

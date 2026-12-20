@@ -12,6 +12,7 @@ stage=$(mktemp -d "$PWD/target/prisma.XXXXXXXX")
 trap 'rm -r "$stage"' EXIT
 bash bench/ui/stage.sh "$stage"
 cp bench/ui/prisma/checks.aivl "$stage/src/"
+cp bench/ui/activation/src/points.aivl "$stage/src/"
 entry=checks
 if [[ ${1:-} != --js ]]; then
     entry=runner
@@ -28,8 +29,12 @@ sed "s/^entry = \"app\"$/entry = \"$entry\"/" "$stage/aiv.toml" > "$stage/checke
 mv "$stage/checked" "$stage/aiv.toml"
 cat >> "$stage/aiv.toml" <<'MANIFEST'
 
+[modules.points]
+imports = ["design"]
+exports = ["samples"]
+
 [modules.checks]
-imports = ["app", "domain", "layout", "design"]
+imports = ["app", "domain", "layout", "design", "points"]
 exports = ["main"]
 MANIFEST
 case ${1:-} in

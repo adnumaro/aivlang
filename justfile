@@ -324,6 +324,11 @@ ui-equivalence-dom:
     bash bench/ui/equivalence/check.sh --js
     bash bench/ui/equivalence/check.sh --dom
 
+# Opt-in real input checks. Requires a local Chromium installation and browser automation.
+ui-chromium: ui
+    npm ci --prefix bench/ui/activation --ignore-scripts --include=dev --no-audit --no-fund --prefer-offline
+    bash bench/ui/activation/check.sh
+
 # Native oracle and pixel comparison. Requires Linux ARM64 or local Docker.
 ui-equivalence-native:
     bash bench/ui/equivalence/check.sh --arm64

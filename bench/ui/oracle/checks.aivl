@@ -32,7 +32,7 @@ across base:design.Rule =
 
 overlay base:design.Rule =
   let root = design.Rule(..base, axis: design.Layer, pad: 5, gap: 8)
-  let top = design.Rule(..base, token: "top", width: 20, height: 12, dx: 0-2, dy: 7, pad: 1)
+  let top = design.Rule(..base, token: "top", width: 20, height: 12, dx: 0-2, dy: 7, pad: 1, radius: 6)
   let back = ui.Action("back","Back","pick",1,"a",False,[ui.Empty])
   let front = ui.Action("top","Next","pick",2,"b",True,[ui.Text("text","→")])
   let rules = [root,compose.rule("back"),top,compose.rule("text")]

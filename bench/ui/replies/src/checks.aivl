@@ -12,6 +12,7 @@ main =
   !ordered(again,current) -> "order-failed"
   !settled(current,first,second,again) -> "late-failed"
   !duplicate(current) -> "duplicate-failed"
+  !pending_edit(first) -> "pending-edit-failed"
   _ -> reopen(first)
 
 reopen first:state.Model =
@@ -67,3 +68,12 @@ duplicate current:state.Model =
   let final = client.receive(next,next.ticket,"Next")
   let expected = state.Model(state.Ticket(1,7,3,3),False,"Next",12)
   replay == state.Model(state.Ticket(1,7,3,2),False,"Local",12) && final == expected && client.receive(final,current.ticket,"Latest") == expected
+
+pending_edit first:state.Model =
+  let edited = client.edit(first,"Draft",12)
+  let late = client.receive(edited,first.ticket,"Old")
+  let next = client.request(late)
+  let accepted = client.receive(next,next.ticket,"New")
+  let draft = state.Model(state.Ticket(1,7,1,1),False,"Draft",12)
+  let fresh = state.Ticket(1,7,1,2)
+  edited == draft && late == draft && next == state.Model(fresh,True,"Draft",12) && accepted == state.Model(fresh,False,"New",12)

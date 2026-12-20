@@ -1,0 +1,10 @@
+edition = 4
+entry = "app"
+
+[modules.app]
+imports = ["ui", "compose", "design", "layout"]
+exports = ["main", "start", "view", "draw", "receive", "keyboard"]
+
+[modules.points]
+imports = ["design"]
+exports = ["samples"]

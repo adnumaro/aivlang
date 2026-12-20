@@ -26,10 +26,10 @@ box token axis w h gap pad r bg = design.Rule(token,axis,w,h,pad,gap,r,bg,0,14,d
 label token w h ink size align weight = design.Rule(token,design.Down,w,h,0,0,0,0-1,ink,size,align,0,0,weight)
 
 mast t:domain.Theme =
-  let bar = box("header",design.Across,0,44,choose(t.wide,14,7),0,0,0-1)
+  let bar = box("header",design.Across,0,44,choose(t.wide,14,4),0,0,0-1)
   let mark = box("mark",design.Across,39,44,2,5,0,0-1)
   let logo = [bar,mark,stripe("red",compose.rgb(252,74,38)),stripe("gold",compose.rgb(255,180,28)),stripe("blue",compose.rgb(91,91,251))]
-  let brand = label("brand",choose(t.wide,105,81),0,t.ink,choose(t.wide,29,25),design.Start,800)
+  let brand = label("brand",choose(t.wide,105,90),0,t.ink,choose(t.wide,29,25),design.Start,800)
   let sub = label("subtitle",190,0,t.muted,15,design.Start,450)
   let modes = box("modes",design.Across,choose(t.wide,212,182),44,2,4,t.radius+3,t.soft)
   identity(logo,[brand,sub,compose.rule("space"),modes,mode(t,False),mode(t,True),label("mode.text",0,0,t.ink,14,design.Center,500),label("mode.on.text",0,0,t.contrast,14,design.Center,650)])
