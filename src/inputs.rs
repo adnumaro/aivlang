@@ -7,6 +7,7 @@ use aiv_core::{
     },
     parse::lexer::string_to_keyword,
 };
+use src_span::SrcSpan;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) type Contracts = BTreeMap<String, ModuleInputs>;
@@ -24,6 +25,58 @@ fn identifier(name: &str) -> bool {
 
 fn qualifier(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
+}
+
+fn prelude(name: &str, location: SrcSpan, arguments: Vec<TypeAst>) -> TypeAst {
+    TypeAst::Constructor(TypeAstConstructor {
+        name: TypeAstConstructorName::Unqualified {
+            name: name.into(),
+            location,
+        },
+        location,
+        arguments,
+        start_parentheses: None,
+    })
+}
+
+// The only public main/3 entry is a transaction. The author selects T once.
+// Never infer T from field uses, change explicit types, or add an import.
+// The ordinary effect, tx.Decision and typed_vote checks still apply.
+// Return the span of a mixed header and body for a local repair if inference
+// fails. Older programs can already infer an omitted type from the body.
+pub(crate) fn bind_vote(ast: &mut UntypedModule) -> Option<SrcSpan> {
+    for item in &mut ast.definitions {
+        let Definition::Function(fun) = &mut item.definition else {
+            continue;
+        };
+        if !fun.publicity.is_public() || fun.name.as_ref().is_none_or(|(_, n)| n != "main") {
+            continue;
+        }
+        let [key, next, prior] = fun.arguments.as_mut_slice() else {
+            return None;
+        };
+        let Some(TypeAst::Constructor(record)) = &next.annotation else {
+            return None;
+        };
+        if !record.name.is_qualified() || !record.arguments.is_empty() {
+            return None;
+        }
+        match (&key.annotation, &prior.annotation) {
+            (None, None) => (),
+            (Some(_), Some(_)) => return None,
+            _ => return Some(SrcSpan::new(fun.location.start, fun.end_position)),
+        }
+        key.annotation = Some(prelude("String", key.location, vec![]));
+        prior.annotation = Some(prelude(
+            "Result",
+            prior.location,
+            vec![
+                TypeAst::Constructor(record.clone()),
+                prelude("Nil", prior.location, vec![]),
+            ],
+        ));
+    }
+    None
 }
 
 pub(crate) fn parse(
@@ -192,4 +245,41 @@ pub(crate) fn verify(
         }
     }
     Ok(())
+}
+
+#[test]
+fn generated_vote_matches_explicit_erlang_and_keeps_source_offsets() {
+    let task = include_str!("../examples/tasks/src/task.aivl");
+    let explicit = task.replacen(
+        "main key next:domain.Task prior =",
+        "main key:String next:domain.Task prior:Result(domain.Task,Nil) =",
+        1,
+    );
+    assert_ne!(explicit, task);
+    let compiled = |source: &str| {
+        let mut sources = BTreeMap::from([
+            ("task".into(), source.into()),
+            (
+                "domain".into(),
+                include_str!("../examples/tasks/src/domain.aivl").into(),
+            ),
+        ]);
+        let app =
+            crate::project::check_config(include_str!("../examples/tasks/aiv.toml"), &mut sources)
+                .unwrap();
+        let module = &app.modules["task"];
+        assert_eq!(sources["task"], source);
+        assert_eq!(
+            module.definitions.functions[0].body_start,
+            Some(source.find('=').unwrap() as u32),
+        );
+        (
+            crate::backend::generate(module),
+            app.vote_shape,
+            app.web.unwrap().host(),
+        )
+    };
+    let first = compiled(task);
+    assert_eq!(first, compiled(&explicit));
+    assert_eq!(first, compiled(task));
 }

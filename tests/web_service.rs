@@ -388,7 +388,7 @@ fn compare_complete_programs_with_identical_sources() {
     let o = tiktoken_rs::o200k_base_singleton();
     let c = tiktoken_rs::cl100k_base_singleton();
     for (root, service, config, expected) in [
-        ("examples/tasks", "task", TASKS, ((395, 395), (359, 359))),
+        ("examples/tasks", "task", TASKS, ((371, 371), (335, 335))),
         (
             "bench/web/parcels",
             "parcel",

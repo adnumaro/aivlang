@@ -426,9 +426,34 @@ pub fn check_modules(
     }
 
     let order = order(&parsed)?;
+    let mixed = if canonical
+        && !private
+        && contracts
+            .get(&format!("{entry}.main"))
+            .is_some_and(BTreeSet::is_empty)
+    {
+        parsed.get_mut(&entry).and_then(crate::inputs::bind_vote)
+    } else {
+        None
+    };
+    let explain_vote = |mut error: Diagnostic| {
+        if let Some(span) = mixed
+            && (error.code == "D004" || (error.module == entry && span.contains(error.offset)))
+        {
+            if error.module.is_empty() {
+                error.module = entry.clone();
+                error.offset = span.start;
+            }
+            error.message.push_str(
+                "\nTo derive the key and previous value types, annotate only the second parameter of main.",
+            );
+        }
+        error
+    };
     // The loader reserves aiv/ for the compiler, including generated stores.
     let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) =
-        backend::infer(&order, parsed, sources)?
+        backend::infer(&order, parsed, sources)
+            .map_err(explain_vote)?
             .into_iter()
             .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
@@ -469,7 +494,7 @@ pub fn check_modules(
                     .named_type_name()
                     .is_some_and(|(m, n)| m == "aiv/tx" && n == "Decision") =>
         {
-            vote_shape = Some(crate::typed_vote::schema(f, &modules)?);
+            vote_shape = Some(crate::typed_vote::schema(f, &modules).map_err(explain_vote)?);
             Entry::Transaction
         }
         Some(f)

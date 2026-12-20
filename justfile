@@ -76,7 +76,7 @@ aiv-check:
 
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
-    {{ CARGO }} test --locked --offline --test starter --test web --test web_service --test pipes --test canonical --test chains --test chain_failures
+    {{ CARGO }} test --locked --offline --test starter --test web --test web_service --test task_update --test typed_records --test pipes --test canonical --test chains --test chain_failures
     {{ CARGO }} test --locked --offline --bin aivk advice::comparison
     {{ CARGO }} test --locked --offline --bin aivk decision::
     {{ CARGO }} test --locked --offline --test decision --test decision_scale --test review_cover --test seal_lookup -- --nocapture

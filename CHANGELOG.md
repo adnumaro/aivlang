@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.26
+
+- [Declare the transaction record once](docs/research/operations.md#derive-the-vote-signature) in edition 4. The compiler supplies the types of the key and previous value before inference. The existing checks still require a pure decision, the same nominal record on both sides and a closed transport shape.
+- [Generate a task service](docs/research/starter.md) that accepts only the reviewed status change. [Extending the record](tests/task_update.rs) with an extra field exposed a missed check in the earlier example. The generated vote now preserves that field automatically.
+- [Measure the change](docs/research/evidence.md#deriving-a-transaction-signature) separately from the service declaration. The task starter shrank from 359 to 335 tokens. The [teaching test](tests/teaching.rs) compiles the service shown to an author.
+
 ## 0.2.0-dev.25
 
 - [Call Elixir Decimal and Gleam strings](docs/research/external.md) through edition 4 console adapters. Discover the typed signatures with `aivk teach --beam` and `aivk discover`. Install the pinned modules with `just beam-libs` or use the [Linux image](docs/research/linux.md).

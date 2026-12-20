@@ -47,6 +47,10 @@ fn count_the_request_separately_from_the_generated_program() {
     let source = ["aiv.toml", "src/domain.aivl", "src/task.aivl"]
         .map(|name| fs::read_to_string(dir.path().join("workshop").join(name)).unwrap())
         .concat();
+    let explicit = source.replace(
+        "main key next:domain.Task prior =",
+        "main key:String next:domain.Task prior:Result(domain.Task,Nil) =",
+    );
     for (name, encoder) in [
         ("o200k_base", tiktoken_rs::o200k_base_singleton()),
         ("cl100k_base", tiktoken_rs::cl100k_base_singleton()),
@@ -54,8 +58,9 @@ fn count_the_request_separately_from_the_generated_program() {
         let generate = encoder.encode_ordinary("aivk new workshop --web\n").len();
         let start = encoder.encode_ordinary("aivk dev workshop\n").len();
         let generated = encoder.encode_ordinary(&source).len();
-        println!("{name} new={generate} dev={start} generated={generated}");
-        assert_eq!((generate, start, generated), (8, 6, 359));
+        let annotated = encoder.encode_ordinary(&explicit).len();
+        println!("{name} new={generate} dev={start} explicit={annotated} generated={generated}");
+        assert_eq!((generate, start, annotated, generated), (8, 6, 343, 335));
     }
 }
 

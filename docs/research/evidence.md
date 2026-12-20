@@ -53,16 +53,32 @@ Removing any one function name preserves the String type in both programs. Group
 
 Run `cargo test --locked --test chain_failures -- --nocapture`. These are exhaustive single deletions in two specific source expressions. Lexer tokens differ from model tokens. The test does not model an author's error distribution, stage reordering, substitution or incorrect helper logic. The next design question is whether an independently approved contract can generate these checks without requiring the author to write the wrappers.
 
+## Deriving a transaction signature
+
+The [starter measurement](../../tests/starter.rs) concatenates the manifest, domain and application modules with their original line endings. Both o200k_base and cl100k_base give the following counts. Run `cargo test --locked --test starter count_the_request -- --nocapture`.
+
+| Generated task service | Source tokens | Reduction from previous row |
+|---|---:|---:|
+| Dev.25, enumerated field checks and full signature | 359 | — |
+| Exact change from the previous record and full signature | 343 | 16 |
+| Exact change and derived signature | 335 | 8 |
+
+The [type comparison](../../src/inputs.rs) compiles the last two versions to identical Erlang for the vote, identical transport shape and identical web dispatch. [API and author checks](../../tests/web.rs) compare the exposed contract. Source tickets still distinguish the edits.
+
+The [transition test](../../tests/task_update.rs) evaluates two starting statuses, two proposed statuses and every subset of changes to three other fields. All 32 outcomes agree. Adding an `audit` string then distinguishes the implementations. Both let the owner keep its value. Only the exact-change rule rejects changing it while closing the task. This test runs the decoder and vote without HTTP or persistence. It proves no general equivalence of arbitrary rules.
+
+The [lesson comparison](../../tests/teaching.rs) measures `teach --service --encryption` against the [saved teaching example](../../bench/web/stock-d/card.txt). The full lesson drops from 235 to 233 tokens on o200k_base and from 233 to 231 on cl100k_base. The lesson teaches an exact update even when only one other field needs protection. These are counts of text. A starter request still takes eight source tokens, and the controller can keep the generated files out of the model context. No fresh author cost follows from this measurement.
+
 ## Generating a service module graph
 
 The [controlled comparison](../../tests/web_service.rs) replaces only the manifest wiring in two existing services. Both forms give identical `check --json`, `inspect --json` and `inspect --web` results. The storage and grant identities are part of those results. The manifest text and its own fingerprint change. Removing a named query changes the grant policy and keeps the storage identity. Adding a source module, private field or print call without permission still fails.
 
 | Complete project | Explicit o200k | Derived o200k | Explicit cl100k | Derived cl100k |
 |---|---:|---:|---:|---:|
-| Tasks (edition 4) | 395 | 359 | 395 | 359 |
+| Tasks (edition 4, dev.26) | 371 | 335 | 371 | 335 |
 | Parcels | 320 | 287 | 319 | 286 |
 
-Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Each count includes the manifest, domain file and service file in that order. On o200k_base the manifests alone fall from 126 to 90 and from 118 to 85. The savings across each whole application are 9.1% and 10.3%. These figures exclude tool calls, errors, reasoning and instructions. The final `teach --service --encryption` lesson takes 235 o200k_base or 233 cl100k_base tokens. [Fresh inventory attempts](../../bench/web/stock.md) document earlier lesson versions. Even a single lesson can cost more than the saved source tokens. The dev.22 edition 3 task service measured 397 and 361 tokens. The new comparison keeps both task manifests on edition 4 and the saved parcel program on its original edition.
+Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Each count includes the manifest, domain file and service file in that order. On o200k_base the manifests alone fall from 126 to 90 and from 118 to 85. The savings across each whole application are 9.7% and 10.3%. These figures exclude tool calls, errors, reasoning and instructions. [Fresh inventory attempts](../../bench/web/stock.md) document earlier lesson versions. Even a single lesson can cost more than the saved source tokens. The dev.22 edition 3 task service measured 397 and 361 tokens. The new comparison keeps both task manifests on edition 4 and the saved parcel program on its original edition.
 
 [Inventory](../../bench/web/stock.md) provided a further small domain. Across five fresh first attempts with changing lesson budgets, one unedited program passed 23 HTTP probes and an independent count of three revisions. The [first failed delivery](../../bench/web/stock-first/) also passed after three controller corrections. The final canned lesson plus D's unedited project total 517 o200k_base tokens before the requirement, reasoning, tool protocol or any evaluation. This does not measure total spend.
 
@@ -276,6 +292,10 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+The dev.26 workspace passed **4,290 tests** against disposable PostgreSQL 19 with zero failures. **587** cover the Kit and transition packages and **3,703** cover the compiler core and supporting crates. All 131 focused acceptance checks passed and overlap that total. The workspace skips 13 opt-in checks. We ran both out-of-tree web starter checks and the cross-language discovery replay separately. `just bench-check` and `just cold-check` reproduced the saved successes and failures. Replays use existing answers. They do not measure a new author's productivity.
+
+### Previous snapshot
 
 The final dev.25 workspace run against disposable PostgreSQL 19 passed **4,283 tests** with zero failures. **580** cover the Kit and transition packages and **3,703** cover the compiler core and supporting crates. All 119 focused acceptance tests also passed. They overlap the workspace count. The [Linux matrix](https://github.com/adnumaro/aivlang/actions/runs/50613030628) passed on native AMD64 and ARM64 at `2d24eab`.
 

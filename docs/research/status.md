@@ -1,10 +1,12 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.25 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.26 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.25` before comparing a local binary to a published one.
+The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.26` before comparing a local binary to a published one.
 
 ## What runs now
+
+The [edition 4 transaction entry](operations.md#derive-the-vote-signature) derives the key and prior types from its host contract and the proposed record. The compiler checks the completed signature. The task template protects unlisted fields by comparing the proposal with the old record after one allowed update. Other programs still choose their own transition rules.
 
 The [optional adapter set](external.md) exposes three operations in edition 4 console programs. The `External` grant covers an imported adapter, with a matching effect on each caller. Strict builds require complete, clear Hex metadata. An unverified release cannot produce a passing external evidence control. A protected transaction cannot import this set.
 

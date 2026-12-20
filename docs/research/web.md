@@ -89,7 +89,7 @@ Use the [directory protocol](access.md#activate-a-directory) for a persistent te
 
 `just tasks-check` issued eight concurrent identical PUTs for the initial task. Every response confirmed the same first version. An independent SQL count found one row in the encrypted ledger. A member read omitted private notes and estimated three days. This is a retry check under contention on a disposable host. It provides no sustained throughput estimate.
 
-The two Aiv sources and manifest occupy 1,423 bytes and 395 tokens using either o200k_base or cl100k_base, including newlines. The earlier edition 3 program used 397 tokens. The shorter body removes a line break and its indentation. Exported OpenAPI costs 1,266 and 1,209 tokens respectively. Keep the generated document with the controller unless the author needs to inspect it. These counts exclude product prose, deliberation, tools and repairs.
+The two Aiv sources and explicit manifest occupy 1,330 bytes and 371 tokens using either o200k_base or cl100k_base, including newlines. [The derived manifest](evidence.md#generating-a-service-module-graph) reduces the total to 335. The previous edition 4 example used 395 and 359 respectively. The earlier OpenAPI measurement was 1,266 and 1,209 tokens on the two encoders. Keep the generated document with the controller unless the author needs to inspect it. These counts exclude product prose, deliberation, tools and repairs.
 
 Swagger Parser 12.1.0 accepted the document. Hyperjump 1.18.1 accepted its structure against the [OpenAPI 3.1 schema](https://spec.openapis.org/oas/3.1/schema/2025-09-15). Six representative request and response instances passed their schemas and six mutations failed. An earlier direct Ajv 8.17.1 run with that meta-schema required a parameter object inside its own `schema` attribute. The two independent tools accepted the original document unchanged. This check covers a sample of the transport, with authorization and domain rules still enforced at execution.
 
@@ -98,7 +98,7 @@ Swagger Parser 12.1.0 accepted the document. Hyperjump 1.18.1 accepted its struc
 The [parcel delivery trial](../../bench/web/README.md) used the same compiler and host. Run `just parcels-check` to replay it. To change the domain, review these names together.
 
 1. The manifest `entry` names the module containing `main`. List the domain module too. Export `main` and the named query. Grant the vote module imports for `domain` and `aiv/tx` if it uses `tx.Commit`.
-2. Keep the vote signature `main key:String next:domain.Parcel prior:Result(domain.Parcel,Nil)`. Use an indented `case prior` with branches for `Error(Nil)` and `Ok(old)`. Extract a helper if a branch has several decision rows.
+2. In edition 4 write `main key next:domain.Parcel prior =`. The saved edition 3 trial has a fully annotated header. Use an indented `case prior` with branches for `Error(Nil)` and `Ok(old)`. Extract a helper if a branch has several decision rows.
 3. Keep the allowed fields, route bindings and deployment identity under separate review. Check with `aivk inspect PROJECT --json`. Only then activate an identity directory. The [private operator setup](access.md#activate-a-directory) and the [disposable launcher](../../runtime/postgres/web-demo.sh) serve different purposes.
 
 ## An inventory service

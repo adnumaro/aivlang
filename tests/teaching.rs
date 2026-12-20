@@ -108,6 +108,22 @@ fn web_lifecycle_cards_are_separate_and_composable() {
 }
 
 #[test]
+fn service_guidance_counts_the_whole_lesson_with_the_same_encryption_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    let lesson = success(dir.path(), &["teach", "--service", "--encryption"]);
+    let old = include_str!("../bench/web/stock-d/card.txt");
+    for (name, encoder) in [
+        ("o200k_base", tiktoken_rs::o200k_base_singleton()),
+        ("cl100k_base", tiktoken_rs::cl100k_base_singleton()),
+    ] {
+        let before = encoder.encode_ordinary(old).len();
+        let after = encoder.encode_ordinary(&lesson).len();
+        println!("{name} service lesson: {before} -> {after}");
+        assert!(after <= before);
+    }
+}
+
+#[test]
 fn service_and_encryption_cards_build_a_checked_two_module_project() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
@@ -120,6 +136,14 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     assert!(web.contains("service=") && web.contains("queries="));
     assert!(!web.contains("[web.post]"));
     let (domain, service) = sources.split_once("src/item.aivl\n").unwrap();
+    let header = "main key next:domain.Item prior =";
+    assert!(service.starts_with(header));
+    for args in [
+        vec!["teach", "--transaction"],
+        vec!["teach", "--error", "D004"],
+    ] {
+        assert!(success(root, &args).contains(header));
+    }
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("aiv.toml"), format!("{manifest}{encryption}")).unwrap();
     fs::write(root.join("src/domain.aivl"), domain).unwrap();

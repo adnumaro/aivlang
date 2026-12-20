@@ -70,7 +70,7 @@ topics! {
     vote => "Start with main. Imports implicit. Use this body shape, && || !, no if:\n  let ok = case prior\n    Error(Nil) -> next.n == 1\n    Ok(old) -> old.n < next.n\n  key == \"\" -> tx.Reject(\"key\")\n  !ok -> tx.Reject(\"order\")\n  _ -> tx.Commit",
     access => "[access]\npublish='status'\nminimum=2\nread={status='member Exp',title='member',content='editor'}\nOwner writes. Omitted fields owner only. Exp is SQL plaintext. Publish by id, key, version, publish:true.",
     document => "[document]\n# Review read roles. status_exp exposes status to SQL.\ntitle='member'\ncontent='editor'\nstatus='member'\nstatus_exp=true\nlocal_inbox=true\nnonempty_title=true\nnonempty_content=true\n# Nonempty accepts spaces. To reject whitespace-only values:\n# reject_blank=['title','content']",
-    transaction => "main key:String next:domain.Item prior:Result(domain.Item,Nil) = tx.Commit\nError(Nil) = absent. Return tx.Reject(reason) to refuse.",
+    transaction => "main key next:domain.Item prior = tx.Commit\nError(Nil) = absent. Return tx.Reject(reason) to refuse.",
     entity => "infra/entities.aivl\nentity Document\n  id Id\n  title String(160) Exp\n  body String\nExp = SQL plaintext. Unmarked data omitted. No access rules.",
     spec => "product.toml\nrequirement='Publish reviewed drafts.'\n[publication]\nminimum=2\ndistinct=true\ncurrent=true\nauthor_vote=false\ndelivery='inbox'\nReview decisions with aivk advise . --strict.",
     identity => "[identity]\nprovider='oidc'\nlogin='provider'\naccount_key='issuer_subject'\nlink='never'\nemail='omit'\npurpose='none'\npassword='none'\ngeneric_errors=true\nrate_limit=true\nDescribe decisions only. Never include credentials.",
@@ -112,10 +112,10 @@ pub type Item { Item(n: Int, note: String) }
 pub type View { View(n: Int) }
 pub type Issue { Issue(field: String) }
 src/item.aivl
-main key:String next:domain.Item prior:Result(domain.Item,Nil) =
+main key next:domain.Item prior =
   let ok = case prior
     Error(Nil) -> True
-    Ok(old) -> old.n < next.n && old.note == next.note
+    Ok(old) -> old.n < next.n && next == domain.Item(..old, n: next.n)
   !ok -> tx.Reject("order")
   _ -> tx.Commit
 add view:domain.View body:domain.View =
@@ -615,7 +615,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk discover MODULE.FUNCTION --from arg.field or --args arg,Int --to Bool. none means no authorized match."
         }
         "D004" => {
-            "main key:String next:domain.Item prior:Result(domain.Item,Nil) = ... Return tx.Commit or tx.Reject(reason). Use a public record with labelled fields. Error(Nil) means absent."
+            "Edition 4 · main key next:domain.Item prior = tx.Commit or tx.Reject(reason). Use a public labelled record. Key is String. Prior is Ok(old) or Error(Nil) when absent."
         }
         "D005" => {
             "Validate each snapshot locally. Check product.toml and decision.json if present. A failed comparison requires full review."

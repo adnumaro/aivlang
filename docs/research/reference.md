@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 4 · 0.2.0-dev.25.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 4 · 0.2.0-dev.26.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -231,6 +231,8 @@ Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are
 `fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
 
 ## Choose a service boundary
+
+In edition 4 use `main key next:domain.Item prior =` for a [typed vote](operations.md#derive-the-vote-signature). The entry supplies `String` and `Result(domain.Item,Nil)` for the first and last arguments. The author still chooses the record, valid changes and refusal reasons. See `aivk teach --transaction`.
 
 For a [two-module service](web.md#start-with-two-modules), read `aivk teach --service --encryption`. H003 rejects conflicting declarations. H004 rejects an unsupported `access.write` field. With explicit modules, read `aivk teach --web` for custom route names. `aivk inspect examples/tasks --web` emits OpenAPI without keys or a database. H001 rejects an invalid route or missing policy. H002 requires a view of member fields with their original types. D004 rejects a type without a closed wire representation.
 

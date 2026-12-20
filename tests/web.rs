@@ -1,7 +1,12 @@
 //! No database, directory or keys required to prove the public surface.
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{fs, path::Path, process::Command};
+use std::{
+    fs,
+    io::Write,
+    path::Path,
+    process::{Command, Stdio},
+};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const MANIFEST: &str = include_str!("../examples/tasks/aiv.toml");
@@ -39,6 +44,159 @@ fn error(config: &str, domain: &str, task: &str, code: &str) {
     let dir = project(config, domain, task);
     let issue = read(dir.path(), &["check", "--json"], false);
     assert_eq!(issue["code"], code, "{issue}");
+}
+
+const HEADER: &str = "main key next:domain.Task prior =";
+const EXPLICIT: &str = "main key:String next:domain.Task prior:Result(domain.Task,Nil) =";
+
+fn vote_config() -> String {
+    MANIFEST
+        .split_once("[web]")
+        .unwrap()
+        .0
+        .replace(", \"estimate\"", "")
+}
+
+#[test]
+fn vote_header_preserves_the_public_contract_and_scoped_edit_boundary() {
+    let short = project(MANIFEST, DOMAIN, TASK);
+    let full = project(MANIFEST, DOMAIN, &TASK.replacen(HEADER, EXPLICIT, 1));
+    for args in [
+        &["inspect", "--json"][..],
+        &["inspect", "--web"],
+        &["describe", "task.main", "--json"],
+        &["teach", "task.main", "--json"],
+    ] {
+        assert_eq!(
+            read(short.path(), args, true),
+            read(full.path(), args, true)
+        );
+    }
+    let ticket = |path| read(path, &["ticket", "task.main"], true);
+    let current = ticket(short.path());
+    let previous = ticket(full.path());
+    assert_eq!(current["markdown"], previous["markdown"]);
+    assert_ne!(current["base"], previous["base"]);
+    assert!(current["markdown"].as_str().unwrap().starts_with(
+        "main(key:String,next:domain.Task,prior:Result(domain.Task,Nil))->tx.Decision\n"
+    ));
+
+    let mut child = Command::new(KIT)
+        .current_dir(short.path())
+        .env_clear()
+        .args(["fill", "task.main", "--emit"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"tx.Commit\n")
+        .unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert!(result.status.success(), "{result:?}");
+    let (_, neighbor) = TASK.split_once("\n\n").unwrap();
+    assert_eq!(
+        result.stdout,
+        format!("{HEADER} tx.Commit\n\n{neighbor}").as_bytes()
+    );
+    assert_eq!(
+        fs::read_to_string(short.path().join("src/task.aivl")).unwrap(),
+        TASK
+    );
+}
+
+#[test]
+fn vote_types_never_come_from_argument_names_fields_or_extra_authority() {
+    let config = &vote_config();
+    let simple = format!("{HEADER} tx.Commit");
+    let check = |code: &str, task: &str| error(config, DOMAIN, task, code);
+    check("D004", "main key next prior = tx.Commit");
+    check("D004", &simple.replace("domain.Task", "domain.Status"));
+    check(
+        "D004",
+        &format!("{} tx.Commit", EXPLICIT.replace("key:String", "key:Int")),
+    );
+    check(
+        "D004",
+        &format!(
+            "{} tx.Commit",
+            EXPLICIT.replace("Result(domain.Task", "Result(domain.Summary")
+        ),
+    );
+    check("A009", &format!("{HEADER} True"));
+    check("T001", &format!("{HEADER} tx.Reject(key + 1)"));
+    check("T001", &format!("{HEADER} tx.Reject(prior)"));
+    error(
+        &config.replace("edition = 4", "edition = 3"),
+        DOMAIN,
+        &simple,
+        "D004",
+    );
+    error(
+        &config.replace("\"domain\"", "\"domain\", \"other/domain\""),
+        DOMAIN,
+        &simple,
+        "P003",
+    );
+    error(&config.replace(", \"domain\"", ""), DOMAIN, &simple, "T001");
+    error(
+        config,
+        &format!("{DOMAIN}\npub type Alias = Task"),
+        &simple.replace("domain.Task", "domain.Alias"),
+        "P007",
+    );
+
+    let helper = format!("{simple}\nother key next:domain.Task prior = key + prior");
+    let dir = project(config, DOMAIN, &helper);
+    let desc = read(dir.path(), &["describe", "task.other", "--json"], true);
+    assert_eq!(
+        desc["inferred"]["params"],
+        json!(["key:Int", "next:domain.Task", "prior:Int"])
+    );
+}
+
+#[test]
+fn mixed_annotations_still_require_independent_inference() {
+    let config = &vote_config();
+    for header in [
+        "main key:String next:domain.Task prior =",
+        "main key next:domain.Task prior:Result(domain.Task,Nil) =",
+    ] {
+        let unresolved = project(config, DOMAIN, &format!("{header} tx.Commit"));
+        let error = read(unresolved.path(), &["check", "--json"], false);
+        assert_eq!(error["code"], "D004", "{error}");
+        assert_eq!(error["line"], 1);
+        assert!(
+            error["message"]
+                .as_str()
+                .unwrap()
+                .contains("annotate only the second")
+        );
+        // Existing programs can fix both outer types through ordinary expressions.
+        let resolved = format!(
+            "{header}\n  key == \"\" || prior == ~e(Nil) || prior == Ok(next) -> tx.Reject(\"same\")\n  _ -> tx.Commit"
+        );
+        let dir = project(config, DOMAIN, &resolved);
+        read(dir.path(), &["check", "--json"], true);
+    }
+    let partial = project(
+        MANIFEST,
+        DOMAIN,
+        &TASK.replace("main key ", "main key:String "),
+    );
+    let error = read(partial.path(), &["check", "--json"], false);
+    assert_eq!(error["code"], "T001", "{error}");
+    assert_eq!(error["line"], 4);
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("annotate only the second")
+    );
 }
 
 #[test]

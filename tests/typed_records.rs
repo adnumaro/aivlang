@@ -98,6 +98,50 @@ fn reservation(status: &str) -> Value {
 }
 
 #[test]
+fn positional_vote_types_reach_the_packaged_transaction_without_access_or_web() {
+    let rule = r#"main id value:domain.Data previous =
+  let allowed = case previous
+    Error(Nil) -> value.n == 1
+    Ok(old) -> value.n == old.n + 1
+  id != "r" -> tx.Reject("key")
+  !allowed -> tx.Reject("order")
+  _ -> tx.Commit"#;
+    let first = json!({"n":1});
+    let second = json!({"n":2});
+    let cases = [
+        frame(0, &first, &json!({})),
+        frame(0, &second, &json!({})),
+        frame(1, &second, &first),
+        frame(1, &first, &first),
+        frame(1, &second, &json!({"n":"1"})),
+        frame(1, &second, &first).replace("\"key\":\"r\"", "\"key\":\"s\""),
+    ];
+    let explicit = rule.replace(
+        "id value:domain.Data previous",
+        "id:String value:domain.Data previous:Result(domain.Data,Nil)",
+    );
+    for source in [rule, &explicit] {
+        let dir = fixture("pub type Data { Data(n:Int) }", source);
+        let manifest = dir.path().join("aiv.toml");
+        let config = fs::read_to_string(&manifest)
+            .unwrap()
+            .replace("edition = 3", "edition = 4");
+        fs::write(manifest, config).unwrap();
+        assert_eq!(
+            probe(&dir, &cases),
+            [
+                json!({"commit":true}),
+                json!({"reject":"order"}),
+                json!({"commit":true}),
+                json!({"reject":"order"}),
+                json!({"reject":"invalid_record"}),
+                json!({"reject":"key"}),
+            ]
+        );
+    }
+}
+
+#[test]
 fn booking_votes_follow_the_aiv_rule_and_cannot_replace_the_write() {
     let held = reservation("Held");
     let paid = reservation("Paid");

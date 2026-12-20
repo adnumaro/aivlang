@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.25 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.26 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -14,6 +14,10 @@
 | 0.6 | Local HTTP, PostgreSQL, migration and restore experiments | Demonstrate a safe rollout and recovery across deployments |
 
 ## Independent web applications
+
+**Dev.26.** The compiler derives the two fixed transaction parameter types. The [task template](starter.md) states the allowed change and compares the entire resulting record. A [schema extension test](../../tests/task_update.rs) distinguishes this rule from a list of checks that silently becomes incomplete.
+
+**Next generation experiment.** Let the author select only the fields needed by a typed query. Check whether the compiler can supply their nominal types while preserving a review boundary on type changes. Adding a readable field to the domain must never add it to a query. Measure the effect on full edits, diagnostics and the generated API before adopting a new declaration.
 
 **Dev.24.** The [starter](starter.md) removes the application-specific setup script. The operator still chooses the deployment policy, identity source and storage credentials. A local demo uses a temporary database with synthetic identities and grants.
 
@@ -58,6 +62,8 @@ The original [publication requirements](specification.md) still govern the test.
 **Exit test.** Put the issuer, approved policy and acceptance cases outside the author's write access. Reject omitted writes, a substituted target, widened authority and false success after denial. Accept equivalent policy representations within the declared comparison. If a valid receipt and the observed history disagree, stop delivery and preserve the discrepancy for review.
 
 ## 0.3 Autonomous changes
+
+**Finite results.** A Boolean summary can miss a change between two different outcomes on the same side of a decision. For an operation returning a closed enum, try generating a test-only equality check against each constructor, then compare the two revisions with `witness`. Keep this check outside the shipped application. Compare the number of cases, changed inputs and author cost with a direct result comparison. The existing limit of 256 combinations applies to the complete test signature. Require an independent specification to decide which changes are correct.
 
 **Dev.23 checkpoint.** [The compiler and the generator](reference.md#functions-and-decisions) share a project-wide edition. A scoped edit can switch between expressions, matches and decisions without the agent reproducing the header or choosing indentation after it. Next, compare unseen tasks with fixed models, contracts and semantics. Record first-pass failures, P007 repairs and all input and output tokens. A source-token improvement alone cannot justify a new spelling.
 

@@ -1,10 +1,12 @@
 # Aiv today
 
-**0.2.0-dev.25 · Edition 4 · 20 December 2026**
+**0.2.0-dev.26 · Edition 4 · 20 December 2026**
+
+**Dev.26** · [Declare the proposed record once](operations.md#derive-the-vote-signature) with `main key next:domain.Task prior =`. The compiler supplies the other two types. The [web starter](starter.md) checks an exact status change, including fields added later. [Source measurements](evidence.md#deriving-a-transaction-signature) distinguish the eight tokens saved by the compiler from the sixteen saved by the rule.
 
 **Dev.25** · [Use Gleam and Elixir packages](external.md) from an Aiv console program with `just beam-libs` and `bin/aivk run examples/external`. The Kit pins two releases, checks Hex by default and enforces Aiv types and effects in all modes. Web services can [create private records](owned.md) for preauthorized owners.
 
-**Verified** · [Native Linux checks](linux.md#verify-amd64) passed on ARM64 and AMD64. [Workspace and opt-in results](evidence.md#verification-for-this-snapshot) separate the Kit, inherited core and optional jobs. See the [cost of two advisory lookups](evidence.md#cost-of-checking-two-releases) before running them repeatedly.
+**Verification** · [Workspace and opt-in results](evidence.md#verification-for-this-snapshot) separate the Kit, inherited core and optional jobs. [Linux checks](linux.md#verify-amd64) identify the exact tested snapshot. See the [cost of two advisory lookups](evidence.md#cost-of-checking-two-releases) before running them repeatedly.
 
 **Dev.24** · [Start a web application](starter.md) with `aivk new workshop --web` and `aivk dev workshop`. [Build on Linux](linux.md), publish a [collection](collection.md) explicitly and [package the service](bundle.md) to run on OTP without a separate application host. `just beam-check` tests [which values cross languages](../../bench/beam/README.md).
 

@@ -2,7 +2,7 @@
 
 **Publish the current revision of a chapter only once when two different people have approved it. Notify its followers.**
 
-In 0.2.0-dev.25 the [review example](../../examples/review/product.toml) can publish an unchanged document through an authenticated local service and recover one local inbox item. **Follower notification remains open.** The current implementation has no audience snapshot, opt-out check or evidence from a delivery provider. Keep the original request intact when testing the smaller executable contract.
+In 0.2.0-dev.26 the [review example](../../examples/review/product.toml) can publish an unchanged document through an authenticated local service and recover one local inbox item. **Follower notification remains open.** The current implementation has no audience snapshot, opt-out check or evidence from a delivery provider. Keep the original request intact when testing the smaller executable contract.
 
 ## Decide what a user would notice
 

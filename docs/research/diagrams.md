@@ -48,8 +48,9 @@ The [development controller](../../src/dev.rs) keeps the deployment login away f
 ```diagram
 Edition 4 | Enforce one source grammar per project and resolve ordered parameter contracts
 Chain | Feed all inputs to the first stage. Each later stage takes the result first and any fixed arguments next.
-Resolved calls | Check labels and primitive identity after inference. Keep compiler-owned effects behind sigils
+Transaction entry | Derive the key and prior types from the host contract and the declared proposal type
 Compiler core | Parse, infer and resolve nominal records, tags and function signatures
+Resolved calls | Check labels and primitive identity after inference. Keep compiler-owned effects behind sigils
 Project checker | Enforce allowed imports, calls, transitive effects and mandatory result handling
 Optional checks | Verify protocol use, privacy, typed vote and field disclosure
 Runtime generation | Emit BEAM modules and include the necessary trusted host components

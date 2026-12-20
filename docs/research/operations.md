@@ -2,9 +2,27 @@
 
 Use this page for signatures, calls, failure paths and result handling. See the [complete language reference](reference.md) for the other forms and [guarded operations](access.md) for authority checks.
 
+## Derive the vote signature
+
+In edition 4, name the record in the second parameter of the public, pure transaction entry. The [task starter](../../examples/tasks/src/task.aivl) uses this form.
+
+```aiv
+main key next:domain.Task prior =
+  let allowed = case prior
+    Error(Nil) -> next.status == domain.Open
+    Ok(old) -> old.status == domain.Open && next == domain.Task(..old, status: domain.Done)
+  next.title == "" || next.effort <= 0 -> tx.Reject("invalid_task")
+  !allowed -> tx.Reject("bad_transition")
+  _ -> tx.Commit
+```
+
+[The compiler](../../src/inputs.rs) supplies `String` for the key and `Result(domain.Task,Nil)` for the prior. It uses parameter positions in the transaction contract. Parameter names, field names and examples do not select a record. `Error(Nil)` represents absence. `Ok(old)` contains the previous value. The proposed record must be a qualified concrete type. Helpers and old editions keep their ordinary typing rules. A fully annotated existing signature is checked as written.
+
+The equality checks every field against a copy of the prior record with one change. The rule still specifies the source and destination statuses. Building the copy from `next` would let a proposal alter unrelated fields. [The regression test](../../tests/task_update.rs) shows why the choice of baseline matters. The host can persist only the submitted proposal.
+
 ## What the agent writes
 
-The last expression determines the return type. A function ending in a print returns Nil. Named arguments can be inferred from approved `[inputs]` or annotated in a header. A typed transaction uses one public record type for the proposal and any existing state.
+The last expression determines the return type. A function ending in a print returns Nil. Named arguments can be inferred from approved `[inputs]` or annotated in a header. The earlier edition 3 booking example spells out the three types.
 
 ```aiv
 main key:String next:domain.Reservation prior:Result(domain.Reservation,Nil) =
