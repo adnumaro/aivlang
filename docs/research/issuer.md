@@ -113,7 +113,7 @@ An earlier design let a previously local ledger acquire qualified subjects. Revi
 
 ## Publication under contention
 
-Run `just issuer-load` for the isolated contention trial on a disposable primary. The shorter `just publication-check` skips this measurement.
+Run `just issuer-load` for the isolated contention trial on a disposable primary. The shorter `just publication-check` skips this measurement. The initial wrapper split the nested Rust filter at the last colon and selected a nonexistent Cargo target. Splitting at the first separator preserves the full module path.
 
 The [bounded load test](../../tools/cli/tests/access_postgres/issuer/load.rs) runs the same review program in two processes, `aivk serve` and a packaged `app.escript`. Both use one external issuer and one disposable PostgreSQL 19 primary. Run it from the workspace root with the driver, issuer binary and loopback test URL prepared as above. It is ignored by default and excluded from `just offline`.
 

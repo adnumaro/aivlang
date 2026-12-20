@@ -89,7 +89,7 @@ if [ "$mode" = publication ] || [ "$mode" = issuer_load ]; then
         set -- --include-ignored --skip issuer::load::
     fi
     for suite in $suites; do
-        binary=${suite%:*}
+        binary=${suite%%:*}
         prefix=${suite#*:}::
         tests=$("${CARGO:-cargo}" test -p aivlang --locked --test "$binary" -- --list "$@" "$prefix")
         echo "$tests" | grep -q "^${prefix}.*: test$" || { echo "No tests for $suite" >&2; exit 1; }
