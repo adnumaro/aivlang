@@ -200,6 +200,10 @@ pub(crate) fn clear(s: &Spec) -> bool {
     collect(s).is_empty()
 }
 
+pub(crate) fn finding_codes(s: &Spec) -> Vec<&'static str> {
+    collect(s).into_iter().map(|rule| rule.code).collect()
+}
+
 // Short lessons use the exact same approved action as the full finding.
 // The witness and motivation remain available through advise --explain.
 pub(crate) fn repair(code: &str) -> Option<String> {

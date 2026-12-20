@@ -140,6 +140,8 @@ check_queue(Pool,S,Service,Sender,Proof) ->
         ok
     end).
 
+execute(["status"],Reader,Ns,Seal,Selection,Writer,S) ->
+    reconcile(Reader,Ns,Seal,Selection,Writer,S,status);
 execute(["cancel",Hex],Reader,Ns,Seal,_,Writer,S) ->
     tx(Reader,fun(Conn) -> pg_start(Conn,Ns,{pg_schema(Ns),Seal}) end),
     <<Ticket:32/binary>> = binary:decode_hex(list_to_binary(Hex)),
@@ -181,8 +183,38 @@ reconcile(Reader,Ns,Seal,{Field,Tag,Key,Scope},Writer,S,Limit) ->
             end),
             pg_count(Conn,Schema,Count)
         end),
-        %% Counterpart to replay deduplication. Never dispatch orphaned jobs
-        %% after restoring an older or inconsistent source database.
+        reconcile_queue(Queue,S,Read,Limit)
+    end).
+
+%% Status uses the same authenticated selection but never stages a job, sweeps
+%% an expired lease or retrieves a ticket. One statement observes queue state
+%% while a concurrent worker may still be completing a delivery.
+reconcile_queue(Queue,S,Read,status) ->
+    #{rows := [[true,true,true,Matched,Existing,Pending,Active,Expired,Sent,Cancelled,Dead,Retries]]} =
+        pg_query(Queue, <<
+            "WITH trail AS (SELECT ticket,count(*) n,min(attempt) lo,max(attempt) hi "
+            "FROM ",S/binary,".ownership GROUP BY ticket) "
+            "SELECT NOT EXISTS(SELECT ticket FROM ",S/binary,".jobs EXCEPT SELECT ticket FROM pg_temp.aiv_selection),"
+            "NOT EXISTS(SELECT 1 FROM ",S/binary,".jobs j FULL JOIN ",S/binary,".inbox i USING(ticket) "
+            "WHERE (j.state='sent') IS DISTINCT FROM (i.ticket IS NOT NULL) "
+            "OR (i.ticket IS NOT NULL AND j.owner IS DISTINCT FROM i.owner)),"
+            "NOT EXISTS(SELECT 1 FROM ",S/binary,".jobs j LEFT JOIN trail t USING(ticket) "
+            "LEFT JOIN ",S/binary,".ownership o ON o.ticket=j.ticket AND o.attempt=j.attempt "
+            "WHERE coalesce(t.n,0)<>j.attempt OR t.lo<>1 OR t.hi<>j.attempt "
+            "OR j.owner IS DISTINCT FROM o.owner OR (j.state IN ('active','sent') AND j.attempt=0) "
+            "OR (j.state='dead' AND j.attempt<>3) OR (j.state='pending' AND j.attempt=3)),"
+            "(SELECT count(*) FROM pg_temp.aiv_selection),count(*),"
+            "count(*) FILTER(WHERE state='pending'),count(*) FILTER(WHERE state='active'),"
+            "count(*) FILTER(WHERE state='active' AND expires<=statement_timestamp()),"
+            "count(*) FILTER(WHERE state='sent'),count(*) FILTER(WHERE state='cancelled'),"
+            "count(*) FILTER(WHERE state='dead'),coalesce(sum(greatest(attempt-1,0)),0) "
+            "FROM ",S/binary,".jobs"
+        >>,[]),
+    #{scanned=>Read,matched=>Matched,backlog=>Matched-Existing,pending=>Pending,
+      active=>Active,expired=>Expired,sent=>Sent,cancelled=>Cancelled,dead=>Dead,retries=>Retries};
+%% Counterpart to replay deduplication. Never dispatch orphaned jobs
+%% after restoring an older or inconsistent source database.
+reconcile_queue(Queue,S,Read,Limit) ->
         #{rows := [[true,Matched,Available,Existing]]} = pg_query(Queue, <<
             "SELECT NOT EXISTS(SELECT ticket FROM ",S/binary,".jobs EXCEPT SELECT ticket FROM pg_temp.aiv_selection),"
             "(SELECT count(*) FROM pg_temp.aiv_selection),"
@@ -194,8 +226,7 @@ reconcile(Reader,Ns,Seal,{Field,Tag,Key,Scope},Writer,S,Limit) ->
             "WHERE NOT EXISTS (SELECT FROM ",S/binary,".jobs b WHERE b.ticket=a.ticket) "
             "ORDER BY ticket LIMIT $1"
         >>,[Available]),
-        #{scanned=>Read,matched=>Matched,staged=>Added,backlog=>Matched-Existing-Added}
-    end).
+        #{scanned=>Read,matched=>Matched,staged=>Added,backlog=>Matched-Existing-Added}.
 
 status(Pool,S) ->
     #{rows := [[Pending,Active,Sent,Cancelled,Dead,Sent]]} = pg_query(Pool, <<

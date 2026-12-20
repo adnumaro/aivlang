@@ -2,6 +2,13 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.18
+
+- [Operator evidence](docs/research/evidence.md#collect-a-record) binds compiler inputs, strict product review, SQL visibility and optional live PostgreSQL checks to a ticket base. A separate receipt checks retained bytes, including failed observations. The optional SOC 2 view lists work that still belongs to the operator.
+- [Decision witnesses](docs/research/reference.md#compare-a-boolean-decision) run both compiled implementations over every input of a public pure Boolean operation with up to eight Boolean arguments. The Kit reports the first change in each direction and refuses incomplete results.
+- [Inbox reconciliation](docs/research/dispatch.md#inspect-without-delivery) verifies the ledger selection, ownership attempts and actual delivered pairs without staging work. An exhausted job fails requested inbox evidence even when its history is consistent.
+- [Regression cases](tests/assurance.rs) include eight visible projection columns initially missed by manifest-only inspection. A [changed rule](tests/advice.rs) keeps its old decision file and passes compilation but loses its pinned base. [Live tests](tests/dispatch.rs) detect inconsistent owners despite matching totals.
+
 ## 0.2.0-dev.17
 
 - [`audit --active`](docs/research/access.md#verify-the-local-directory) compares a validated local identity file with the enabled PostgreSQL directory as the service login. With `--deep` the two checks surrounding the history scan must agree on the epoch. The flag is optional. Ordinary audit output is unchanged.

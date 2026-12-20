@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 3 · 0.2.0-dev.17.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 3 · 0.2.0-dev.18.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -89,6 +89,32 @@ The fingerprint covers selected source files under `src` and `core`, runtime tem
 
 The [historical fixture](../../tests/kit_revision.rs) loses both previous identifiers while the generated application artifact stays the same. The source fingerprint does not identify a specific binary, build flags, the installed VM or an approving person. Record the exact executable separately for release. Running services are not stopped by this change.
 
+## Compare a Boolean decision
+
+`aivk witness MODULE.FUNCTION PROJECT --against BASE` checks two source trees and runs their compiled functions in separate BEAM processes. No application entry point is started. It enumerates up to 256 ordered input tuples. Every parameter and the result must be `Bool`. The operation must be exported, pure and have zero to eight parameters. A zero-argument decision has one case. Both projects keep the same manifest, product, decision file, infrastructure, parameter names, labels and order.
+
+For example, take two versions of an exported decision in `main`. Keep `main` and its manifest identical. Replace only the body below in the candidate.
+
+```aiv
+allow owner:Bool member:Bool = owner
+```
+
+```aiv
+allow owner:Bool member:Bool = member
+```
+
+```sh
+bin/aivk witness main.allow candidate --against baseline
+```
+
+The [compiled comparison](../../tests/witness.rs) finds two changes among four cases. A member who is not the owner gains access. An owner who is not a member loses it. `first_newly_allowed` has inputs `[false,true]` and `first_newly_denied` has `[true,false]`. It also detects changes inside a helper. The report includes both ticket bases. Success means every row completed, including when decisions changed. Only the selected function over these finite inputs was observed. It says nothing about which version the owner intended, which callers reach those inputs or what is running in production.
+
+W001 rejects an unsupported operation. W002 refuses contract drift. W003 withholds the comparison when packaging or execution fails. The [worker](../../runtime/witness.escript) gets a heap limit of one million BEAM words and two seconds for a whole table. The Kit limits each observer VM to eight seconds after packaging. These limits exclude compilation and do not bound total VM memory.
+
+## Collect operator evidence
+
+`aivk evidence PROJECT` emits a redacted point check. `--profile soc2` adds operator review areas. `--require-base` pins the project and Kit, `--postgres` requests live history and `--inbox` adds local delivery reconciliation. [Collection and verification](evidence.md#collect-a-record) cover failure records, custody and limits.
+
 ## Ask for one lesson or edit
 
 ```sh
@@ -102,7 +128,7 @@ printf '%s\n' 'distinct_count(chapter.approvers) >= policy.minimum' | bin/aivk f
 
 Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are `tail` and `list`. Keep a diagnostic or operation query separate. A scoped card lists checked dependencies, including a named inspection callback. Request `--reference` only when a wider interface is needed.
 
-`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 118 lessons took at most 84 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
+`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 126 lessons took at most 84 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
 
 `fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
 

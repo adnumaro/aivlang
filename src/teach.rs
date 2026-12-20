@@ -73,13 +73,15 @@ topics! {
     spec => "product.toml\nrequirement='Publish reviewed drafts.'\n[publication]\nminimum=2\ndistinct=true\ncurrent=true\nauthor_vote=false\ndelivery='inbox'\nReview decisions with aivk advise . --strict.",
     identity => "[identity]\nprovider='oidc'\nlogin='provider'\naccount_key='issuer_subject'\nlink='never'\nemail='omit'\npurpose='none'\npassword='none'\ngeneric_errors=true\nrate_limit=true\nDescribe decisions only. Never include credentials.",
     protocol => "Import aiv/protocol. let t = protocol.begin(next) then resolve each path once with protocol.commit(t) or protocol.cancel(t, \"reason\"). Borrow locally with protocol.borrow(t).",
-    dispatch => "aivk dispatch PROJECT --postgres NS. Use --install ROLE once as operator. Without access, add --on status=Published. Local inbox only.",
+    dispatch => "aivk dispatch PROJECT --postgres NS. Use --install ROLE once as operator. Without access, add --on status=Published. --status checks the local inbox without staging or delivering.",
     ids => "id Id = UUIDv7. id Id(UUID) = UUIDv4. id Id(Incremental) = BIGINT identity. owner UserId references entity User. IDs are visible.",
     columns => "String String(n) Bool Bytes Int16 Int32 Int64 or Draft | Published. Append Exp for SQL visibility. n counts Unicode characters.",
     provision => "aivk provision PROJECT --postgres NS. Deployment owner only. One stdin line {\"id\":\"r1\",\"key\":\"alice\",\"version\":0,\"value\":{\"email\":\"a@example.invalid\"}} then EOF.",
     privacy => "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)\nImport aiv/privacy. Owner only. privacy.deny() refuses. No effects.",
     encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
     audit => "aivk audit PROJECT --postgres NS --json. --deep verifies history. --active checks AIV_IDENTITY_FILE against enabled grants.",
+    evidence => "aivk evidence PROJECT --out FILE [--require-base BASE] [--postgres NS] [--profile soc2]. Keep stdout separately. aivk evidence --verify FILE --sha256 PIN. A point check only.",
+    witness => "aivk witness MODULE.FUNCTION PROJECT --against BASE. Public pure Bool decision, 0-8 Bool inputs. Keep the signature and policy fixed. Compare false to true and true to false.",
     grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all.",
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
@@ -597,6 +599,27 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "L005" => "Keep the handle owner pure. Move effects outside its function.",
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."
+        }
+        "W001" => {
+            "Select an exported pure top-level function with up to eight Bool parameters and a Bool result."
+        }
+        "W002" => {
+            "Keep parameter names, order, labels, manifest, product, decision and infrastructure fixed across both projects."
+        }
+        "W003" => {
+            "Check OTP and termination on every Boolean input. A failed or incomplete observation cannot establish agreement."
+        }
+        "Q503" => {
+            "Inspect exhausted jobs with dispatch --status. Preserve the ledger and ownership trail. Escalate undelivered work for review."
+        }
+        "V001" => {
+            "Save evidence to a new file under a protected existing directory. Keep the receipt separately."
+        }
+        "V002" => {
+            "Check the complete evidence file against a SHA-256 pin from the original trusted collector."
+        }
+        "V003" => {
+            "Review changes to the Kit and project against the approved ticket base before collecting live evidence."
         }
         "P422" => {
             "Check the grant epoch with audit --json. Use the approved private AIV_IDENTITY_FILE for this guarded namespace. Retry audit --active."

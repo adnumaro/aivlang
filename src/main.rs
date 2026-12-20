@@ -1,5 +1,6 @@
 mod access;
 mod advice;
+mod assurance;
 mod backend;
 mod case_layout;
 mod compose;
@@ -33,6 +34,7 @@ mod syntax;
 mod teach;
 mod typed_vote;
 mod variants;
+mod witness;
 pub use aiv_transition::Policy;
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
@@ -142,6 +144,14 @@ enum Action {
     Advise(advice::Args),
     /// Preview, derive or verify a pinned document service from a product specification.
     Derive(derive::Args),
+    /// Compare a pure Boolean decision over every input of its bounded signature.
+    Witness {
+        operation: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[arg(long)]
+        against: PathBuf,
+    },
     /// List calls affected by a change without skipping whole-project verification.
     Impact {
         #[arg(default_value = ".")]
@@ -323,6 +333,8 @@ enum Action {
         #[arg(long)]
         disable: bool,
     },
+    /// Collect a redacted engineering record or verify a separately retained digest.
+    Evidence(assurance::Args),
     /// Compare the installed PostgreSQL catalog and key binding with the checked contract.
     Audit {
         #[command(flatten)]
@@ -414,8 +426,14 @@ fn execute(
 ) -> Result<(), Diagnostic> {
     use Action::*;
     let root = match cmd {
+        Evidence(_) => unreachable!("evidence owns both output streams"),
         Advise(opts) => return advice::run(opts),
         Derive(opts) => return derive::run(opts),
+        Witness {
+            operation,
+            path,
+            against,
+        } => return witness::run(operation, path, against),
         Impact {
             path,
             baseline,
@@ -586,6 +604,8 @@ fn execute(
             ..
         } => describe::show(&app, operation, *json, *signature)?,
         Impact { .. }
+        | Evidence(_)
+        | Witness { .. }
         | Derive(_)
         | Advise(_)
         | Protocol { .. }
@@ -689,6 +709,9 @@ fn execute(
 fn main() -> ExitCode {
     let parsed = Cli::command().get_matches();
     let args = Cli::from_arg_matches(&parsed).unwrap_or_else(|e| e.exit());
+    if let Action::Evidence(options) = &args.cmd {
+        return assurance::run(options);
+    }
     let (_, matches) = parsed.subcommand().expect("required command");
     let mut sources = BTreeMap::new();
     if let Err(d) = execute(&args.cmd, matches, &mut sources) {
@@ -707,6 +730,7 @@ fn main() -> ExitCode {
             matches!(
                 args.cmd,
                 Action::Impact { json: true, .. }
+                    | Action::Witness { .. }
                     | Action::Derive(_)
                     | Action::Advise(advice::Args { json: true, .. })
                     | Action::Protocol { json: true, .. }

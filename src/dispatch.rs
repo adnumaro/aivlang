@@ -15,6 +15,9 @@ pub(crate) struct Args {
     /// Stage eligible work without delivering it.
     #[arg(long, conflicts_with = "cancel")]
     stage_only: bool,
+    /// Compare the ledger, attempts and inbox without staging or delivering work.
+    #[arg(long, conflicts_with_all = ["install","cancel","stage_only","workers","limit"])]
+    status: bool,
     /// Cancel one pending ticket before local delivery.
     #[arg(long, value_name = "TICKET")]
     cancel: Option<String>,
@@ -72,6 +75,32 @@ fn selector(app: &Checked, expression: &str) -> Option<()> {
 }
 
 pub(crate) fn run(app: &Checked, opts: &Args) -> Result<(), Diagnostic> {
+    let report = execute(app, opts)?;
+    println!("{report}");
+    Ok(())
+}
+
+pub(crate) fn observe(
+    app: &Checked,
+    db: database::Target,
+    on: Option<String>,
+) -> Result<serde_json::Value, Diagnostic> {
+    execute(
+        app,
+        &Args {
+            db,
+            on,
+            install: None,
+            stage_only: false,
+            status: true,
+            cancel: None,
+            workers: 0,
+            limit: 0,
+        },
+    )
+}
+
+fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> {
     use crate::{project::Entry, runtime};
     use std::{fs, process::Stdio};
     let on = if let Some(gate) = &app.gate {
@@ -154,7 +183,9 @@ pub(crate) fn run(app: &Checked, opts: &Args) -> Result<(), Diagnostic> {
         args.extend(["install".into(), role.clone()]);
     } else {
         inputs.extend(["AIV_DATABASE_URL", "AIV_DISPATCH_DATABASE_URL"]);
-        if let Some(ticket) = &opts.cancel {
+        if opts.status {
+            args.push("status".into());
+        } else if let Some(ticket) = &opts.cancel {
             args.extend(["cancel".into(), ticket.clone()]);
         } else {
             args.extend([
@@ -184,6 +215,5 @@ pub(crate) fn run(app: &Checked, opts: &Args) -> Result<(), Diagnostic> {
     if report["ok"] != true {
         return Err(error());
     }
-    println!("{report}");
-    Ok(())
+    Ok(report)
 }

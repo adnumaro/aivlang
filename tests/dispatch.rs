@@ -139,6 +139,7 @@ impl Fixture {
 
     #[track_caller]
     fn exec(&self, mut c: Command, success: bool) -> Output {
+        let is_evidence = c.get_args().next().is_some_and(|s| s == "evidence");
         let out = c.output().unwrap();
         for stream in [&out.stdout, &out.stderr] {
             let text = String::from_utf8_lossy(stream);
@@ -162,7 +163,7 @@ impl Fixture {
             "{}",
             String::from_utf8_lossy(&out.stderr)
         );
-        if success {
+        if success || is_evidence {
             assert!(
                 out.stderr.is_empty(),
                 "{}",
@@ -183,6 +184,16 @@ impl Fixture {
         let report: Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(report["ok"], true);
         report
+    }
+    fn evidence(&self, ok: bool) -> Value {
+        let mut c = self.cmd("evidence");
+        c.args(["--inbox", "--on", "status=Published", "--profile", "soc2"]);
+        let out = self.exec(c, ok);
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(report["ok"], ok);
+        assert_eq!(report["controls"]["postgres"]["status"], "pass");
+        assert!(!report.to_string().contains(&self.ns));
+        report["controls"]["inbox"].clone()
     }
     #[track_caller]
     fn install(&self) {
@@ -241,6 +252,42 @@ impl Fixture {
         drop(input);
         assert!(host.wait().unwrap().success());
     }
+}
+
+#[test]
+fn inbox_observation_never_stages_and_checks_delivery_identity_beyond_counts() {
+    let f = Fixture::new();
+    f.install();
+    f.publish(3);
+    let before = f.dispatch(&["--status"]);
+    assert_eq!(before["backlog"], 3);
+    assert_eq!(before["pending"], 0);
+    assert!(before.get("tickets").is_none());
+    assert_eq!(f.count("SELECT count(*) FROM jobs"), 0);
+    let staged = f.dispatch(&["--stage-only", "--limit", "1"]);
+    let ticket = staged["tickets"][0].as_str().unwrap();
+    let partial = f.evidence(true);
+    assert_eq!(partial["pending"], 1);
+    assert_eq!(partial["backlog"], 2);
+    assert!(!partial.to_string().contains(ticket));
+    assert_eq!(f.count("SELECT count(*) FROM jobs"), 1);
+    assert_eq!(f.dispatch(&["--cancel", ticket])["cancelled"], true);
+    f.dispatch(&[]);
+    let done = f.evidence(true);
+    assert_eq!(done["sent"], 2);
+    assert_eq!(done["backlog"], 0);
+    assert_eq!(done["cancelled"], 1);
+    // Simulate an inconsistent restore. The two totals still agree.
+    f.owner()
+        .batch_execute("UPDATE jobs SET owner=decode(repeat('00',16),'hex') WHERE state='sent'")
+        .unwrap();
+    assert_eq!(f.count("SELECT count(*) FROM jobs WHERE state='sent'"), 2);
+    assert_eq!(f.count("SELECT count(*) FROM inbox"), 2);
+    f.exec(f.run(&["--status"]), false);
+    let bad = f.evidence(false);
+    assert_eq!(bad["code"], "Q502");
+    assert!(bad.get("sent").is_none());
+    assert_eq!(f.count("SELECT count(*) FROM inbox"), 2);
 }
 
 #[test]
@@ -398,6 +445,10 @@ fn interrupted_leases_and_lost_acknowledgements_preserve_one_materialization() {
             "UPDATE jobs SET expires=clock_timestamp()-interval '1 second' WHERE state='active'",
         )
         .unwrap();
+    let expired = f.dispatch(&["--status"]);
+    assert_eq!(expired["expired"], 1);
+    assert_eq!(expired["active"], 1);
+    assert_eq!(expired["retries"], 0);
     interrupt(&f, "after");
     assert_eq!(f.count("SELECT count(*) FROM inbox"), 1);
     assert_eq!(
@@ -410,6 +461,11 @@ fn interrupted_leases_and_lost_acknowledgements_preserve_one_materialization() {
     let report = f.dispatch(&[]);
     assert_eq!(report["sent"], 3);
     assert_eq!(report["dead"], 1);
+    let reviewed = f.evidence(false);
+    assert_eq!(reviewed["code"], "Q503");
+    assert_eq!(reviewed["dead"], 1);
+    assert_eq!(reviewed["retries"], 4);
+    assert_eq!(reviewed["sent"], 3);
     assert_eq!(report["claims"], 0);
     assert_eq!(f.count("SELECT count(*) FROM ownership"), 8);
     assert_eq!(f.count("SELECT count(DISTINCT owner) FROM ownership"), 8);

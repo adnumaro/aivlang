@@ -208,6 +208,12 @@ pub(crate) struct Target {
     pub(crate) postgres: String,
 }
 
+/// Expose only the verified count and grant status outside the database check.
+pub(crate) struct Observation {
+    pub history_rows: Option<u64>,
+    pub grants: Option<(i64, bool)>,
+}
+
 fn connect(admin: bool, role: &str) -> Result<Client> {
     let var = if admin {
         "AIV_ADMIN_DATABASE_URL"
@@ -380,11 +386,11 @@ impl Target {
         })
     }
 
-    fn execute(
+    fn execute<T>(
         &self,
         app: &Checked,
-        run: impl FnOnce(&Path, &Plan<'_>) -> Result<()>,
-    ) -> Result<()> {
+        run: impl FnOnce(&Path, &Plan<'_>) -> Result<T>,
+    ) -> Result<T> {
         let shape = runtime::contract_shape(app);
         self.plan(app, &shape, "")?;
         let temp = tempfile::tempdir()?;
@@ -457,14 +463,14 @@ impl Target {
         })
     }
 
-    pub fn audit(&self, app: &Checked, deep: bool, active: bool, machine: bool) -> Result<()> {
+    pub(crate) fn observe(&self, app: &Checked, deep: bool, active: bool) -> Result<Observation> {
         if active && app.gate.is_none() {
             return Err(unconfirmed_directory());
         }
         self.execute(app, |program, plan| {
             let seal = contract(app)?.0;
             let mut db = connect(false, plan.role)?;
-            let (grants, rows) = audit_samples(
+            let (grants, history_rows) = audit_samples(
                 || {
                     let audit = db_policy::audit_state(&mut db, plan)
                         .map_err(|e| Diagnostic::project("P404", e))?;
@@ -477,51 +483,59 @@ impl Target {
                         .transpose()
                 },
             )?;
-            if machine {
-                let storage = storage_report(app).expect("checked storage");
-                let mut report = json!({
-                    "ok": true, "namespace": plan.namespace, "role": plan.role,
-                    "cipher": plan.cipher, "key_id": plan.key_id, "issues": [],
-                    "history_rows": rows, "scope":"transaction ledger", "storage":storage,
-                });
-                if let Some(state) = grants {
-                    report["grants"] = json!({"epoch":state.epoch,"enabled":state.enabled()});
-                }
-                if active {
-                    report["active_directory_match"] = json!(true);
-                }
-                println!("{report}");
-            } else {
-                println!(
-                    "OK · {} · {} · {} · {} · catalog, RLS, grants and key binding",
-                    plan.namespace, plan.role, plan.cipher, plan.key_id
-                );
-                let fields = ledger_fields(app);
-                let names = if fields.is_empty() {
-                    "none".to_owned()
-                } else {
-                    fields.join(", ")
-                };
-                println!("SQL plaintext fields (contract) · {names}");
-                println!("Visible ledger metadata · {}", LEDGER_METADATA.join(", "));
-                if let Some(state) = grants {
-                    println!(
-                        "Identity grants · epoch {} · enabled {}",
-                        state.epoch,
-                        state.enabled()
-                    );
-                }
-                if active {
-                    println!("Private identity file matches active grants.");
-                }
-                if let Some(n) = rows {
-                    println!("Verified {n} authenticated frames and revision continuity.");
-                } else {
-                    println!("History contents unchecked. Use --deep to verify stored frames.");
-                }
-            }
-            Ok(())
+            Ok(Observation {
+                history_rows,
+                grants: grants.map(|state| (state.epoch, state.enabled())),
+            })
         })
+    }
+
+    pub fn audit(&self, app: &Checked, deep: bool, active: bool, machine: bool) -> Result<()> {
+        let Observation {
+            history_rows,
+            grants,
+        } = self.observe(app, deep, active)?;
+        let (seal, role) = contract(app)?;
+        if machine {
+            let storage = storage_report(app).expect("checked storage");
+            let mut report = json!({
+                "ok": true, "namespace": self.postgres, "role": role,
+                "cipher": seal.cipher, "key_id": seal.key_id, "issues": [],
+                "history_rows": history_rows, "scope":"transaction ledger", "storage":storage,
+            });
+            if let Some((epoch, enabled)) = grants {
+                report["grants"] = json!({"epoch":epoch,"enabled":enabled});
+            }
+            if active {
+                report["active_directory_match"] = json!(true);
+            }
+            println!("{report}");
+        } else {
+            println!(
+                "OK · {} · {} · {} · {} · catalog, RLS, grants and key binding",
+                self.postgres, role, seal.cipher, seal.key_id
+            );
+            let fields = ledger_fields(app);
+            let names = if fields.is_empty() {
+                "none".to_owned()
+            } else {
+                fields.join(", ")
+            };
+            println!("SQL plaintext fields (contract) · {names}");
+            println!("Visible ledger metadata · {}", LEDGER_METADATA.join(", "));
+            if let Some((epoch, enabled)) = grants {
+                println!("Identity grants · epoch {epoch} · enabled {enabled}");
+            }
+            if active {
+                println!("Private identity file matches active grants.");
+            }
+            if let Some(n) = history_rows {
+                println!("Verified {n} authenticated frames and revision continuity.");
+            } else {
+                println!("History contents unchecked. Use --deep to verify stored frames.");
+            }
+        }
+        Ok(())
     }
 
     pub fn migrate(&self, app: &Checked, from: Option<&Path>) -> Result<()> {

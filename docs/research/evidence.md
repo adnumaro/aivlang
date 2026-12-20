@@ -121,7 +121,43 @@ For example, `aivk audit PROJECT --postgres NAME --deep --json` checks the insta
 
 For a period review, retain the deployed revision, control owner, time, target, sanitized result and any exception with its follow-up in a separate protected system. Check for missing runs and retain the review decisions. The service operator must establish which controls actually operated during the period under examination. See the [AICPA illustrative Type 2 report](https://www.aicpa-cima.com/resources/download/illustrative-service-auditors-soc-2-r-type-2-report).
 
+## Collect a record
+
+The [collector](../../src/assurance.rs) emits one `aiv.evidence.v1` JSON object. Start without a database. Choose a new output file in a protected directory. Replace `PIN` with the SHA-256 from the receipt, retrieved from a separate trusted record.
+
+```sh
+bin/aivk evidence examples/review --profile soc2
+bin/aivk evidence examples/review --out review-record.json
+bin/aivk evidence --verify review-record.json --sha256 PIN
+```
+
+The collector reads the actual project inputs before expansion. It uses the same [base calculation](../../src/compose.rs) as `ticket`. This binds the Kit sources, manifest, program, infrastructure, product and decision file when present. The separate `inputs_sha256` covers only the manifest, modules and infrastructure. Host timestamps are Unix milliseconds. A source comment changes both input identifiers. Replacing only a product declaration changes the base and product fingerprint while the program fingerprint stays fixed.
+
+| Control | Successful observation | Remaining work |
+|---|---|---|
+| Compiler | The project and its infrastructure compile under this Kit | Execute independent cases against the actual deployed artifact |
+| Product | If present, `product.toml` passes strict review. A warning also blocks success | Compare the explicit decisions with the original requirement |
+| Decision | A bounded JSON object is present, or the file is absent | Run [pinned verification](advice.md). A file can survive an unauthorized rule change |
+| Baseline | `--require-base BASE` matches a separately retained input identity | Protect the source of the expected base and review each authorized change |
+| Storage | Declared transaction cipher and explicit plaintext field count, or all visible SQL projection columns | Review metadata, other systems, backups and key custody |
+| PostgreSQL | `--postgres NAME` checks the live catalog, key binding and retained history. A guarded service also requires the active directory | Identify the target independently and check every serving host |
+| Inbox | `--inbox` also verifies [delivery identity](dispatch.md#inspect-without-delivery) and requires zero exhausted jobs | Review waiting, expired and cancelled work and confirm any external delivery |
+
+With the restricted service environment, a reviewed ticket base and an installed sender, a guarded collection looks like this. Remove `--inbox` if the deployment has no local delivery contract. For an unguarded transaction using the inbox, also provide its original `--on field=Tag`.
+
+```sh
+bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbox --profile soc2 --out collection.json
+```
+
+**Result semantics.** `ok` refers to requested checks only. Missing optional declarations are `not_declared` and omitted probes are `not_requested`. Neither counts as a successful observation. A failing check or a requested check blocked by an earlier error makes the process exit unsuccessfully. A stale base produces V003 before database access. A stale directory produces P422. If a probe cannot establish the count, the report omits it. Catalog, history, file and delivery observations occur in separate samples. Use a frozen checkout and record the actual target outside the report.
+
+**Retention.** With `--out`, the Kit saves both successful and failed records using a new private file and prints its receipt. It refuses to overwrite a file or add a project input. V001 means the record could not be saved. Protect the directory from concurrent writers and retain the digest separately. `--verify` needs no source or database. It compares exact bytes against that pin and keeps an original failure unsuccessful even when integrity matches. V002 means the record could not be confirmed. A digest alone establishes neither authorship nor completeness.
+
+**Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
+
 ## Verification for this snapshot
+
+The dev.18 workspace run passed **4,151 tests** on disposable PostgreSQL 19. **448** cover the Kit and transition packages and **3,703** belong to the compiler core and supporting crates. Six opt-in jobs are outside the total. The acceptance and benchmark commands passed 60 overlapping checks. Replaying the ten saved cold answers still accepted five. The new operator and decision checks do not repair earlier model submissions.
 
 The dev.17 run passed **4,134 tests** with zero failures on disposable PostgreSQL 19. Of these, **431** are Kit and transition tests and **3,703** belong to compiler core and supporting crates. Six opt-in jobs are excluded from this total. An earlier run detected an edit to the Kit while the suite was in flight. We froze the input files, rebuilt and repeated the entire suite.
 

@@ -7,7 +7,7 @@ The user gives the product requirement. The agent owns implementation and verifi
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.17
+just chapter changelog 0.2.0-dev.18
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language
@@ -37,6 +37,8 @@ For a change of compiler, keep the exact binary under reviewer control. The [sou
 | Release | [Changelog](../../CHANGELOG.md), [sources](changelog.md), [generator](portal/pack.mjs) | `just docs` and `just docs-check` from a clean checkout |
 
 ## Next assignment
+
+For a pure Boolean edit, use [`witness`](reference.md#compare-a-boolean-decision) on frozen projects. Check both directions. Keep a separate expected outcome. For a service, [collect evidence](evidence.md#collect-a-record) with a retained base. A missing live check must remain visible. Inspect [the inbox](dispatch.md#inspect-without-delivery) without advancing work before any repair.
 
 Start from [0.2 acceptance](roadmap.md#0-2-authority-and-acceptance). The host retains draft authorship across transfer and binds receipts to the authenticated actor. Activate [the private directory](access.md#activate-a-directory) with `grants --expect 0` on a new guarded ledger. Existing dev.15 guarded ledgers require `deploy --upgrade-access` while stopped. Audit the epoch. Test an issuer disconnect and a change of policy across two hosts. Keep user identifiers stable and non-reassignable.
 

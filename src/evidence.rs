@@ -6,9 +6,13 @@ use std::{io::Read, path::Path};
 const MAX_DECISION_BYTES: u64 = 4096;
 
 pub(crate) fn product(path: &Path) -> Result<Option<String>, Diagnostic> {
+    Ok(declaration(path)?.map(|(_, revision)| revision))
+}
+
+pub(crate) fn declaration(path: &Path) -> Result<Option<(advice::Spec, String)>, Diagnostic> {
     let spec = path.join("product.toml");
     Ok(match spec.symlink_metadata() {
-        Ok(meta) if meta.is_file() => Some(advice::load(&spec)?.1),
+        Ok(meta) if meta.is_file() => Some(advice::load(&spec)?),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         _ => {
             return Err(Diagnostic::project(

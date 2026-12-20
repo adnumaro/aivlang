@@ -200,10 +200,25 @@ fn pinned_generation_rejects_stale_approval_drift_and_unresolved_changes() {
     let created = parsed(&make, true);
     assert_eq!(created["phase"], "generated");
     run(&make, false);
+    let evidence = || {
+        let report = parsed(&["evidence", path], true);
+        assert_eq!(report["ok"], true);
+        assert_eq!(report["controls"]["compiler"]["status"], "pass");
+        assert_eq!(report["assurance"]["approval"], "unverified");
+        assert_eq!(report["assurance"]["deployed_behavior"], "unverified");
+        for field in ["base", "inputs_sha256", "decision_sha256"] {
+            let digest = report[field].as_str().unwrap();
+            assert_eq!(digest.len(), 64);
+            assert!(digest.bytes().all(|b| b.is_ascii_hexdigit()));
+        }
+        report
+    };
+    let generated = evidence();
     let file = root.join("aiv.toml");
     let original = fs::read_to_string(&file).unwrap();
     fs::write(&file, format!("# whitespace\n{original}")).unwrap();
     parsed(&verify, true);
+    let commented = evidence();
     for bad in [
         original.replace("minimum = 2", "minimum = 1"),
         original.replace("member\"", "member Exp\""),
@@ -216,6 +231,17 @@ fn pinned_generation_rejects_stale_approval_drift_and_unresolved_changes() {
     fs::write(root.join("src/review.aivl"), "main next = True\n").unwrap();
     run(&["check", path], true);
     run(&verify, false);
+    let changed = evidence();
+    // Both edits move the input fingerprints. Only the changed rule fails verification.
+    for edit in [&commented, &changed] {
+        assert_ne!(edit["base"], generated["base"]);
+        assert_ne!(edit["inputs_sha256"], generated["inputs_sha256"]);
+        assert_eq!(edit["decision_sha256"], generated["decision_sha256"]);
+    }
+    let original_base = generated["base"].as_str().unwrap();
+    let stale = parsed(&["evidence", path, "--require-base", original_base], false);
+    assert_eq!(stale["ok"], false);
+    assert_eq!(stale["controls"]["baseline"]["code"], "V003");
     assert_eq!(parsed(&base, true)["revision"], pin);
     fs::write(root.join("src/domain.aivl"), "broken unrelated code").unwrap();
     assert_eq!(parsed(&base, true)["operation"], "review.main");

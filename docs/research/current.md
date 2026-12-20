@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.17 · Edition 3 · 20 December 2026**
+**0.2.0-dev.18 · Edition 3 · 20 December 2026**
+
+**Dev.18** · [Compare a decision](reference.md#compare-a-boolean-decision) across compiled projects. [Collect a record](evidence.md#collect-a-record) of the compiler, product, storage and optional live controls. [Inspect delivery](dispatch.md#inspect-without-delivery) without advancing the queue. No new application syntax is required.
 
 **Dev.17** · [Verify the local directory](access.md#verify-the-local-directory) with `audit --active`. The [observer](../../bench/observer/README.md) can revoke and restore membership for one document while the same host is running.
 
@@ -19,9 +21,11 @@ Product owner | Defines outcomes, authority, permitted visibility and independen
 Product advisor | Finds contradictions in explicit choices and shows a concrete case
 Aiv agent | Implements an operation or asks the Kit to derive a supported contract
 Compiler | Checks syntax, imports, nominal types, transitive effects and selected lifetime rules
+Decision witness | Compares both compiled decisions for every Boolean input in the supported signature
 BEAM host | Authenticates guarded requests, checks current state and runs the pure Aiv vote
 PostgreSQL | Stores an encrypted proposal with its revision and any approved plaintext fields
 Dispatcher | Reconstructs local obligations after interruption
+Operator | Retains a redacted point check and a separate receipt for later verification
 Independent observer | Compares actual replies, writes, receipts and delivery with the original expectation
 ```
 

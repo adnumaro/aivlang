@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.17 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.18 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -22,6 +22,8 @@ The [first snapshot](releases.json) records 30 tests for version 0.1.0. The comp
 The [original experiment](results.md) found two programs with the same permissions that reported different outcomes after a denial. This is why later acceptance checks compare stored state and receipts as well as replies.
 
 ## 0.2 Authority and acceptance
+
+**Dev.18 checkpoint.** [Operator evidence](evidence.md#collect-a-record) records strict declarations, compiler checks, intended storage and optional live probes. A previously retained ticket can block drift before a live check. The next control must bind an independent acceptance result to the artifact actually served. Keep target identity, collection gaps and human review separate.
 
 **Dev.17 checkpoint.** The observer can remove one membership and restore it during a case. [Directory checks](access.md#verify-the-local-directory) make a stale local copy observable to the service login. The independent trial still requires a separate evaluator and a frozen requirement. Monitoring other hosts and retaining access review records remain operator responsibilities.
 
@@ -47,7 +49,9 @@ The original [publication requirements](specification.md) still govern the test.
 
 ## 0.3 Autonomous changes
 
-**First measurement tools.** Compare [compiled decisions](evidence.md#comparing-actual-votes) in both directions. Use [the review observer](../../bench/observer/README.md) to freeze an executable before revealing case bytes. Three public cases calibrate the runner. Before scoring a change, require a witness that distinguishes the old implementation or a deliberate omission from the intended behavior. The next trial needs a new requirement, an independent observer and a separate disclosure process. Score the first submission before repairs. Classify disagreements about the requirement separately.
+**Dev.18 experiment.** [Decision witnesses](reference.md#compare-a-boolean-decision) compare actual compiled pure functions across the complete domain of up to eight Boolean inputs. Next, require a separately controlled list of the exact authorized changes. Reject any missing or unexpected decision even if the total number of changes matches.
+
+**First measurement tools.** Compare [compiled decisions](evidence.md#comparing-actual-votes) in both directions. Use [the review observer](../../bench/observer/README.md) to freeze an executable before revealing case bytes. Four public cases calibrate the runner. Before scoring a change, require a witness that distinguishes the old implementation or a deliberate omission from the intended behavior. The next trial needs a new requirement, an independent observer and a separate disclosure process. Score the first submission before repairs. Classify disagreements about the requirement separately.
 
 **Current experiment.** Distinguish an empty title from a whitespace-only title before writing a rule. The [independent cases](evidence.md#what-counts-as-text) found 16 disagreements in 36 combinations with the default rule. Explicitly rejecting blank values in both fields closed those cases. The [field comparison](advice.md#distinguish-two-policies) also separates the quorum from newly disclosed information. The exit test still needs external cases and a running deployment. An earlier writer can retain the old vote during a rollout.
 
@@ -75,6 +79,8 @@ The [controls](../../tests/protocol.rs) also expose two safe patterns the checke
 **Exit test.** Repeat valid and invalid transfers on unseen code. Apply a delayed reply already waiting when the view closed. Require the current owner to check freshness at application time. Expand the type system only when a measured reduction in escaped errors warrants the added rejections, compilation time and author effort.
 
 ## 0.5 Concurrency and recovery
+
+**Dev.18 experiment.** [Inbox inspection](dispatch.md#inspect-without-delivery) checks actual ownership and delivery pairs. It identifies exhausted jobs, expired leases and retries without making progress on behalf of a worker. Queue age and behavior under sustained contention still need measurement.
 
 **Decision.** Use monitored BEAM workers with bounded admission, expiring leases and a retry limit. The [dispatcher tests](../../tests/dispatch.rs) interrupt workers before and after the local inbox commit, force reassignment and reject late acknowledgements. Two dispatchers produced 128 distinct inbox rows for 128 eligible commits in one run. The ownership trail survives process loss.
 

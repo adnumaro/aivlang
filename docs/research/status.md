@@ -1,8 +1,8 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.17 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.18 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.17 changes](../../CHANGELOG.md) add an opt-in directory check and record-level membership changes to the observer. Use `just acceptance` to exercise the [local comparisons](evidence.md#what-counts-as-text) and [revised queue policy](../../bench/priority/README.md). Run `just chapter changelog 0.2.0-dev.17` before comparing a local binary to a published one.
+The [dev.18 changes](../../CHANGELOG.md) add a [redacted evidence record](evidence.md#collect-a-record), [Boolean decision witnesses](reference.md#compare-a-boolean-decision) and [inbox reconciliation](dispatch.md#inspect-without-delivery). Use `just acceptance` to exercise the [local comparisons](evidence.md#what-counts-as-text) and [revised queue policy](../../bench/priority/README.md). Run `just chapter changelog 0.2.0-dev.18` before comparing a local binary to a published one.
 
 ## What runs now
 
@@ -16,6 +16,8 @@ The [review observer](../../bench/observer/README.md) accepts sequential decisio
 | Core maintenance | Removed redundant copies in the compiler. Strict Clippy check on the core library. | `cargo clippy --locked --offline -p aiv-core --lib --no-deps -- -D warnings` |
 | Revision tracking | Scoped edits and document approvals bind [Kit source inputs](reference.md#which-kit-issued-a-ticket) at build time | [Old and new identifiers](../../tests/kit_revision.rs) and [input selection](../../tests/kit_sources.rs) |
 | Author workflow | Focused lessons, type-directed discovery, scoped tickets and batch checks | [Typed operations](operations.md), [ticket tests](../../tests/compose.rs) |
+| Change review | Finite Boolean comparisons with actual compiled functions | [Witness tests](../../tests/witness.rs) |
+| Operator review | Pinned input, storage, product, optional database and delivery checks | [Record tests](../../tests/assurance.rs) and [live delivery checks](../../tests/dispatch.rs) |
 | Product review | 20 standalone findings and 6 additional checks against an earlier specification | [Unsafe fixture](../../examples/review/unsafe.toml), `advise --explain ID02` and [comparison tests](../../tests/review_delta.rs) |
 | Service generation | One approved document profile, quorum delta and pinned verification | [Decision workflow](advice.md) |
 | Runtime | Typed vote, encrypted PostgreSQL history, retry, key changes and audit | [Persistence](storage.md) and `just test` |

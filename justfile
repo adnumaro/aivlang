@@ -33,7 +33,7 @@ aiv-check:
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
     {{ CARGO }} test --locked --offline --bin aivk advice::comparison
-    {{ CARGO }} test --locked --offline --test kit_revision --test kit_sources --test review_delta --test role_filter --test derived_text --test vote_delta --test priority --test access_offline -- --nocapture
+    {{ CARGO }} test --locked --offline --test kit_revision --test kit_sources --test review_delta --test role_filter --test derived_text --test vote_delta --test priority --test access_offline --test assurance --test witness -- --nocapture
 
 # Run the compiler and local-only Kit suites with cached crates and no database or sockets.
 offline:

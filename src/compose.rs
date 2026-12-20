@@ -24,6 +24,39 @@ fn snapshot(
     let extension = if is_gleam { gleam::EXT } else { EXT };
     let config = operation::config(root, is_gleam)?;
     *sources = project::load_sources(root, extension)?;
+    let (product, decision) = if is_gleam {
+        (None, None)
+    } else {
+        (
+            crate::evidence::product(root)?,
+            crate::evidence::decision(root)?,
+        )
+    };
+    let inputs = crate::infra::inputs(root)?;
+    if !inputs.is_empty() {
+        let app = operation::check(&config, is_gleam, sources)?;
+        crate::infra::compile(&inputs, &app)?;
+    }
+    let base = input_base(
+        extension,
+        &config,
+        product.as_deref(),
+        decision.as_deref(),
+        &inputs,
+        sources,
+    );
+    Ok((config, base))
+}
+
+/// Both author tickets and operator observations bind exactly the inputs checked.
+pub(crate) fn input_base(
+    extension: &str,
+    config: &str,
+    product: Option<&str>,
+    decision: Option<&str>,
+    inputs: &crate::infra::Inputs,
+    sources: &Sources,
+) -> String {
     let mut hash = Sha256::new();
     let mut field = |text: &str| {
         hash.update((text.len() as u64).to_be_bytes());
@@ -32,27 +65,20 @@ fn snapshot(
     field(VERSION);
     field(env!("AIV_KIT_SOURCES"));
     field(extension);
-    field(&config);
+    field(config);
     // Keep product prose and operator evidence out of author cards. A change to
     // either still invalidates an outstanding edit, even with identical code.
-    if !is_gleam {
-        if let Some(product) = crate::evidence::product(root)? {
-            field("product.toml");
-            field(&product);
-        }
-        if let Some(decision) = crate::evidence::decision(root)? {
-            field("decision.json");
-            field(&decision);
-        }
+    if let Some(product) = product {
+        field("product.toml");
+        field(product);
     }
-    let inputs = crate::infra::inputs(root)?;
-    if !inputs.is_empty() {
-        let app = operation::check(&config, is_gleam, sources)?;
-        crate::infra::compile(&inputs, &app)?;
-        for (path, contract) in inputs {
-            field(&format!("infra/{path}"));
-            field(&contract);
-        }
+    if let Some(decision) = decision {
+        field("decision.json");
+        field(decision);
+    }
+    for (path, contract) in inputs {
+        field(&format!("infra/{path}"));
+        field(contract);
     }
     for (name, source) in sources.iter() {
         field(name);
@@ -62,7 +88,7 @@ fn snapshot(
     for byte in hash.finalize() {
         write!(base, "{byte:02x}").unwrap();
     }
-    Ok((config, base))
+    base
 }
 
 pub fn ticket(

@@ -206,6 +206,35 @@ impl Fixture {
         let result = output(self.cli(project, "audit").arg("--json"), true);
         assert_eq!(result["grants"], json!({"epoch":epoch, "enabled":enabled}));
     }
+    fn assert_redacted(&self, bytes: &[u8], first: &str, second: &str) {
+        let text = String::from_utf8_lossy(bytes);
+        let password = self
+            .db
+            .split_once('@')
+            .unwrap()
+            .0
+            .rsplit_once(':')
+            .unwrap()
+            .1;
+        for private in [
+            first,
+            second,
+            &self.owner,
+            &self.editor,
+            &self.member,
+            &digest(&self.owner),
+            &digest(&self.editor),
+            &digest(&self.member),
+            &self.key,
+            &self.admin_url,
+            &self.db,
+            password,
+            self.root.path().to_str().unwrap(),
+            PRIVATE,
+        ] {
+            assert!(!text.contains(private), "private observation output");
+        }
+    }
     fn start(&self, path: &Path) -> Host {
         self.start_with_trace(path, false)
     }
@@ -483,23 +512,7 @@ fn active_audit_requires_the_exact_enabled_directory_and_redacts_both_streams() 
         }
         let result = command.output().unwrap();
         for bytes in [&result.stdout, &result.stderr] {
-            let text = String::from_utf8_lossy(bytes);
-            for private in [
-                &first,
-                &second,
-                &f.owner,
-                &f.editor,
-                &f.member,
-                &digest(&f.owner),
-                &digest(&f.editor),
-                &digest(&f.member),
-                &f.key,
-                &f.admin_url,
-                &f.db,
-            ] {
-                assert!(!text.contains(private.as_str()), "private audit output");
-            }
-            assert!(!text.contains(f.root.path().to_str().unwrap()) && !text.contains(PRIVATE));
+            f.assert_redacted(bytes, &first, &second);
         }
         if let Some(epoch) = epoch {
             assert!(result.status.success() && result.stderr.is_empty());
@@ -540,6 +553,56 @@ fn active_audit_requires_the_exact_enabled_directory_and_redacts_both_streams() 
     );
     check(None, true);
     f.assert_grants(&project, 3, false);
+    assert_eq!(f.count(), 1);
+}
+
+#[test]
+fn evidence_checks_history_and_rejects_a_previously_active_directory() {
+    let mut f = Fixture::new();
+    let (project, policy) = f.generate(2);
+    output(&mut f.cli(&project, "deploy"), true);
+    let directory = f.root.path().join("directory");
+    f.directory(&policy, 1, &[], false);
+    let first = fingerprint(&fs::read(&directory).unwrap());
+    f.activate(&project, 0);
+    let host = f.start(&project);
+    post(&host.address, &f.owner, &draft("a"), 200);
+    drop(host);
+
+    f.directory(&policy, 1, &[], true);
+    let second = fingerprint(&fs::read(&directory).unwrap());
+    assert!(first != second);
+    f.activate(&project, 1);
+    for (name, current) in [("active.json", true), ("stale.json", false)] {
+        if !current {
+            f.directory(&policy, 1, &[], false);
+            assert!(fingerprint(&fs::read(&directory).unwrap()) == first);
+        }
+        let path = f.root.path().join(name);
+        let out = f
+            .cli(&project, "evidence")
+            .args(["--profile", "soc2", "--out"])
+            .arg(&path)
+            .env("AIV_IDENTITY_FILE", &directory)
+            .output()
+            .unwrap();
+        let bytes = fs::read(&path).expect("missing evidence file");
+        for stream in [&bytes, &out.stdout, &out.stderr] {
+            f.assert_redacted(stream, &first, &second);
+        }
+        assert_eq!(out.status.success(), current);
+        let report: Value = serde_json::from_slice(&bytes).unwrap();
+        assert!(report["schema"] == "aiv.evidence.v1" && report["ok"] == current);
+        let pg = &report["controls"]["postgres"];
+        if current {
+            assert!(pg["status"] == "pass" && pg["active_directory_match"] == true);
+            assert!(pg["history_rows"] == 1 && pg["grant_epoch"] == 2);
+        } else {
+            assert!(pg["status"] == "fail" && pg["code"] == "P422");
+            assert!(pg["active_directory_match"] != true);
+        }
+    }
+    f.assert_grants(&project, 2, true);
     assert_eq!(f.count(), 1);
 }
 

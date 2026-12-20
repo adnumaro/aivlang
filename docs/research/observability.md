@@ -1,11 +1,14 @@
 # Observability in Aiv
 
-**Edition 3 · 0.2.0-dev.17.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
+**Edition 3 · 0.2.0-dev.18.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
 
 ## What each signal establishes
 
 | Signal | What it establishes | What remains unknown |
 |---|---|---|
+| [`evidence`](evidence.md#collect-a-record) | Which project, declaration and optional live checks were sampled and which failed | Deployment identity, independent approval and operation between samples |
+| [`witness`](reference.md#compare-a-boolean-decision) | Every changed input of a bounded Boolean operation is counted and the first example in each direction retained | Calling context and whether the change is intended |
+| [`dispatch --status`](dispatch.md#inspect-without-delivery) | Local delivery and owner pairs match, with a count of retries and expired leases | External delivery and future recovery |
 | [`audit --active`](access.md#verify-the-local-directory) | The validated local file matched the enabled grant binding at the check | Other servers, earlier membership, external issuer state and reviewer identity |
 | `inspect`, `describe` and `protocol` | Checked grants, reachable effects, direct calls and possible protocol steps | Which path executed |
 | `aiv_trace` | A particular expression evaluated and produced a result shape | Its value, the business reason or a stored change |

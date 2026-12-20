@@ -57,7 +57,21 @@ Dispatcher | Scans durable causes, leases work and materializes an opaque marker
 
 [Dispatcher tests](../../tests/dispatch.rs) exercise cancellation, interruption, lost acknowledgements and contention. A person receiving a notification is a different observation. No external delivery guarantee follows from one inbox row.
 
-## 5. How to investigate a discrepancy
+## 5. Evidence boundaries
+
+```diagram
+Reviewer | Keeps the expected ticket base and independent acceptance cases outside the editable project
+Compiler | Binds raw sources and declarations to a Kit and counts visible SQL fields
+Decision witness | Executes the selected pure function on every supported Boolean tuple before and after the edit
+Service login | Verifies catalog policy, key binding, retained frames and guarded directory at observation time
+Sender login | Reconciles source, ownership and local inbox without advancing delivery
+Collector | Writes counts, fixed statuses and failure codes to a new private file
+External custodian | Retains the pin, schedule, target, reviewer and exception record separately
+```
+
+The [record](evidence.md#collect-a-record) and [decision comparison](reference.md#compare-a-boolean-decision) are separate commands linked by the same ticket base. A working tree, an approved interpretation and a deployed binary require separate checks.
+
+## 6. How to investigate a discrepancy
 
 | Observation | Evidence to inspect | Remaining blind spot |
 |---|---|---|

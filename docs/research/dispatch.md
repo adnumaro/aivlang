@@ -13,6 +13,14 @@ Use the [review example](../../examples/review/aiv.toml) and a fresh loopback Po
 
 With `[access]`, the Kit derives the selector from `publish` and the `Published` tag. A different selector or the absence of an approved publication is an error. For other typed transactions, supply `--on stage=Paid` or another declared top-level enum tag on every invocation. The selector matches **each committed record** carrying that tag. To emit once per transition, enforce the transition in the Aiv rule. A raw JSON worker, a protected email lookup and an unknown field or tag cannot activate this path.
 
+## Inspect without delivery
+
+`aivk dispatch PROJECT --postgres NAME --status` uses the same selector, keys and restricted logins as delivery. For an unguarded transaction add `--on field=Tag`. The [observer](../../runtime/dispatch.escript) authenticates the retained source in one scan, stores opaque keys in a transaction-local temporary table and takes the admission lock. It writes no persistent job, ownership or inbox row. Long scans can delay admission. Workers may complete concurrently. This is a separate observation of the queue after the ledger snapshot.
+
+One SQL statement checks that every job has a source, each recorded attempt is contiguous from one to the current owner, and each sent ticket and owner pair agrees with exactly one inbox row. It reports eligible commits, unstaged backlog, pending and active jobs, expired leases within active jobs, sent, cancelled, dead and cumulative retries. The response omits ticket values. An inconsistency returns Q502 without counts. The [equal totals test](../../tests/dispatch.rs) changes the owner while preserving both counts.
+
+An inspection can succeed with dead work because the observed state is consistent. [`evidence --postgres NAME --inbox`](evidence.md#collect-a-record) explicitly fails on exhausted work with Q503 and retains the counts. Waiting work or a cancellation still needs review. Neither command retries a failed job or establishes the state of a recipient outside the local database.
+
 ## Guarantees and limits
 
 - The [compiler](../../src/dispatch.rs) checks the nominal field and packages a trusted dispatcher separately. No application code runs with the dispatch credentials. Q501 reports a contract problem. Q502 withholds unconfirmed results when storage, identity or the key binding fails.
