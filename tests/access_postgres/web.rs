@@ -5,6 +5,8 @@ use super::*;
 mod collection;
 #[path = "query.rs"]
 mod query;
+#[path = "transport.rs"]
+mod transport;
 
 const TASK: &str = "/tasks/a";
 const ESTIMATE: &str = "/tasks/a/estimate";

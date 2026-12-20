@@ -17,12 +17,22 @@
 
 ledger(Backend, [Location]) -> host(Backend, Location, pipe);
 ledger(Backend, [Location, "--port", Number]) ->
+    ledger_port(Backend, Location, Number, fun http_listener/3);
+ledger(postgres, [Location, "--port", Number, "--https", File]) ->
+    ledger_port(postgres, Location, Number, https_listener(File));
+ledger(_, _) -> halt(64).
+
+%% Only the checked [web] wrapper includes the HTTPS implementation.
+-ifndef(AIV_WEB).
+https_listener(_) -> halt(64).
+-endif.
+
+ledger_port(Backend, Location, Number, Open) ->
     try list_to_integer(Number) of
-        Port when is_integer(Port), Port >= 0, Port =< 65535 -> host(Backend, Location, Port);
+        Port when Port >= 0, Port =< 65535 -> host(Backend, Location, {Port, Open});
         _ -> halt(64)
     catch error:badarg -> halt(64)
-    end;
-ledger(_, _) -> halt(64).
+    end.
 
 host(Backend, Location, Mode) ->
     true = os:putenv("ERL_CRASH_DUMP_SECONDS", "0"),
@@ -50,7 +60,7 @@ run_host(Mode, State) ->
     Ready = ?INIT_GUARD(State),
     case Mode of
         pipe -> pipe(Ready);
-        Port -> listen(Port, Ready)
+        {Port, Open} -> listen(Port, Open, Ready)
     end.
 
 %% A persistent exclusive loopback binding is a process lease for one host.
@@ -275,17 +285,21 @@ pipe(State) ->
 
 %% Files have one serialized owner. PostgreSQL serializes conflicting votes
 %% across all processes. A fixed number of acceptors bounds the queue.
-listen(Port, State) ->
-    {ok, L} = gen_tcp:listen(Port, [
-        binary, {ip, ?LOCAL}, {active, false}, {reuseaddr, true}, {backlog, 128},
+listen(Port, Open, State) ->
+    Options = [
+        binary, {active, false}, {reuseaddr, true}, {backlog, 128},
         {packet, http_bin}, {packet_size, 4096}, {send_timeout, 5000}
-    ]),
-    {ok, Actual} = inet:port(L),
-    Host = <<"127.0.0.1:", (integer_to_binary(Actual))/binary>>,
+    ],
+    {L, Scheme, Host} = Open(Port, Options, State),
     Owner = case State of #ledger{} -> self(); _ -> State end,
     [spawn_link(fun() -> accept(L, Owner, Host) end) || _ <- lists:seq(1, 16)],
-    ok = file:write(standard_io, [<<"http://">>, Host, <<"/\n">>]),
+    ok = file:write(standard_io, [Scheme, Host, <<"/\n">>]),
     serve(State).
+
+http_listener(Port, Options, _) ->
+    {ok, L} = gen_tcp:listen(Port, [{ip, ?LOCAL} | Options]),
+    {ok, Actual} = inet:port(L),
+    {{gen_tcp, L}, <<"http://">>, <<"127.0.0.1:", (integer_to_binary(Actual))/binary>>}.
 
 dispatch(Owner, Bytes) when is_pid(Owner) ->
     Ref = make_ref(),
@@ -304,18 +318,46 @@ serve(State) ->
     end.
 
 accept(L, Owner, Host) ->
-    {ok, Socket} = gen_tcp:accept(L),
-    try
-        Deadline = erlang:monotonic_time(millisecond) + 5000,
-        http_request(Socket, Owner, Host, Deadline)
-    catch _:_ -> respond(Socket, 400, #{<<"error">> => <<"invalid">>})
-    after gen_tcp:close(Socket) end,
+    case accept_socket(L) of
+        {ok, Socket} ->
+            try
+                Deadline = erlang:monotonic_time(millisecond) + 5000,
+                http_request(Socket, Owner, Host, Deadline)
+            catch _:_ ->
+                %% The peer may have disappeared while we were reading.
+                catch respond(Socket, 400, #{<<"error">> => <<"invalid">>})
+            after close_socket(Socket) end;
+        rejected -> ok
+    end,
     accept(L, Owner, Host).
 
-recv(Socket, Count, Deadline) ->
+accept_socket({Transport, L}) ->
+    Accepted = case Transport of
+        gen_tcp -> gen_tcp:accept(L);
+        ssl -> ssl:transport_accept(L)
+    end,
+    case Accepted of
+        {ok, S} when Transport =:= gen_tcp -> {ok, {gen_tcp, S}};
+        {ok, S} -> handshake(S);
+        {error, econnaborted} -> rejected;
+        {error, econnreset} -> rejected;
+        {error, _} -> exit(listener_unavailable)
+    end.
+
+handshake(S) ->
+    %% A failed handshake is never an HTTP connection, even for an error reply.
+    try ssl:handshake(S, 5000) of
+        {ok, Tls} -> {ok, {ssl, Tls}};
+        {error, _} -> close_socket({ssl, S}), rejected
+    catch _:_ -> close_socket({ssl, S}), rejected end.
+
+close_socket({gen_tcp, S}) -> gen_tcp:close(S);
+close_socket({ssl, S}) -> catch ssl:close(S, 1000).
+
+recv({Transport, Socket}, Count, Deadline) ->
     Remaining = Deadline - erlang:monotonic_time(millisecond),
     true = Remaining > 0,
-    {ok, Packet} = gen_tcp:recv(Socket, Count, Remaining),
+    {ok, Packet} = Transport:recv(Socket, Count, Remaining),
     Packet.
 
 -ifndef(AIV_WEB).
@@ -341,13 +383,19 @@ json_body(Socket, Deadline, Headers) ->
     N = binary_to_integer(Size),
     Size = integer_to_binary(N),
     true = N > 0 andalso N =< ?MAX_FRAME,
-    ok = inet:setopts(Socket, [{packet, raw}]),
+    ok = raw_body(Socket),
     recv(Socket, N, Deadline).
+
+raw_body({gen_tcp, S}) -> inet:setopts(S, [{packet, raw}]);
+raw_body({ssl, S}) -> ssl:setopts(S, [{packet, raw}]).
 
 headers(Socket, Deadline, Acc) when map_size(Acc) =< 32 ->
     case recv(Socket, 0, Deadline) of
         http_eoh -> Acc;
         {http_header, _, _, Name, Value} ->
+            %% http_bin retains folded lines inside the preceding value.
+            %% No second authority or credential may hide in a continuation.
+            nomatch = binary:match(Value, [<<"\r">>, <<"\n">>, <<0>>]),
             Key = string:lowercase(Name),
             false = maps:is_key(Key, Acc),
             headers(Socket, Deadline, Acc#{Key => Value})
@@ -364,9 +412,9 @@ respond(Socket, Code, Reply) ->
     http_send(Socket, Status, [], encode_reply(Reply), false).
 -endif.
 
-http_send(Socket, Status, Extra, Json, Head) ->
+http_send({Transport, Socket}, Status, Extra, Json, Head) ->
     Body = case Head of true -> <<>>; false -> Json end,
-    gen_tcp:send(Socket, [
+    Transport:send(Socket, [
         <<"HTTP/1.1 ">>, Status, <<"\r\nContent-Type: application/json\r\nContent-Length: ">>,
         integer_to_binary(iolist_size(Json)), <<"\r\n">>, Extra, <<"Connection: close\r\n\r\n">>, Body
     ]).

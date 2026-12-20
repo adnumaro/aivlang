@@ -401,7 +401,7 @@ enum Action {
         #[arg(long)]
         import_v1: bool,
     },
-    /// Serve generated reads or a typed transaction on loopback.
+    /// Serve generated reads or a typed transaction. Defaults to loopback HTTP.
     Serve {
         #[arg(default_value = ".")]
         path: PathBuf,
@@ -410,6 +410,9 @@ enum Action {
         /// Transaction namespace in AIV_DATABASE_URL. Uses the BEAM connection pool.
         #[arg(long, conflicts_with = "workers")]
         postgres: Option<String>,
+        /// Private HTTPS deployment file (absolute path). Only for guarded [web] services.
+        #[arg(long, requires = "postgres", value_name = "FILE")]
+        https: Option<PathBuf>,
         #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(1..=64))]
         workers: u8,
     },
@@ -747,12 +750,21 @@ fn execute(
         Serve {
             postgres: Some(namespace),
             port,
+            https,
             ..
         } => {
             if app.mode != project::Entry::Transaction || !bundle.files.is_empty() {
                 return Err(Diagnostic::project(
                     "I004",
                     "--postgres requires a transaction entry without separate HTTP plans.",
+                ));
+            }
+            if let Some(path) = https
+                && (app.web.is_none() || !path.is_absolute())
+            {
+                return Err(Diagnostic::project(
+                    "I004",
+                    "--https requires a guarded [web] service and an absolute deployment file path.",
                 ));
             }
             let artifact = bundle.build(root, &app)?;
@@ -762,6 +774,7 @@ fn execute(
                 *port,
                 &database::contract(&app)?.0.key_env,
                 app.gate.is_some(),
+                https.as_deref(),
             )?;
         }
         Serve { port, workers, .. } => bundle.serve(root, &app, *port, *workers)?,
