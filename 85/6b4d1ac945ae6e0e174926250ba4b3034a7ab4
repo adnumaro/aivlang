@@ -1,0 +1,49 @@
+CHANGELOG.md
+  s_1262371cc23234::t_fd2505686b957c 7,9
+docs/research/status.md
+  s_1262371cc23234::t_fd2505686b957c 7
+README.md
+  s_1262371cc23234::t_fd2505686b957c 21
+justfile
+  s_1262371cc23234::t_fd2505686b957c 30-31
+docs/research/workspace.md
+  s_1262371cc23234::t_50e864ae585914 91-96
+  s_1262371cc23234::t_fd2505686b957c 12-13,23
+  s_1262371cc23234::t_c757cd346084f9 90
+docs/research/arm64.md
+  s_1262371cc23234::t_fd2505686b957c 15-16
+tests/native-kit.sh
+  s_1262371cc23234::t_fd2505686b957c 1-28
+docs/research/ui.md
+  s_1262371cc23234::t_689884bc4f0bd8 44
+docs/research/Aiv.sha256
+  s_1262371cc23234::t_2753324e4fb4dd 1
+docs/research/current.md
+  s_1262371cc23234::t_fd2505686b957c 11
+tests/workspace.sh
+  s_1262371cc23234::t_689884bc4f0bd8 118
+  s_1262371cc23234::t_fd2505686b957c 52
+packaging/kit.sh
+  s_1262371cc23234::t_fd2505686b957c 32,35-36,44-74,76-83
+  s_1262371cc23234::t_cba0ffa3e4add6 26-27,30-31,33-34,75
+docs/research/roadmap.md
+  s_1262371cc23234::t_fd2505686b957c 7
+tests/javascript-kit.sh
+  s_1262371cc23234::t_096ee0da7f7ef0 28-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "856b4d1ac945ae6e0e174926250ba4b3034a7ab4",
+  "prompts": {},
+  "sessions": {
+    "s_1262371cc23234": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29409-6900-75b0-b9d9-467937b99721",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
