@@ -1,0 +1,106 @@
+docs/research/records.md
+  s_6d1e72bcbf1605::t_1f9cfd64399da9 3,76-84,91-92,94-103,105-108
+  s_6d1e72bcbf1605::t_e3d89ef568add7 14,85-90,93
+  s_6d1e72bcbf1605::t_d6fef956825497 104
+  s_6d1e72bcbf1605::t_37fb61672d12d0 109
+core/transition/src/manifest.rs
+  s_6d1e72bcbf1605::t_546e83c1c38142 102
+src/starter.rs
+  s_6d1e72bcbf1605::t_065048f3a161f8 70-72,74-76,78,81
+  s_6d1e72bcbf1605::t_41e35fe1b7739c 73,77
+src/teach.rs
+  s_6d1e72bcbf1605::t_065048f3a161f8 267,270
+  s_6d1e72bcbf1605::t_546e83c1c38142 271
+docs/research/choices.md
+  s_6d1e72bcbf1605::t_e3d89ef568add7 8
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_55b83de57d72d6 1
+docs/research/status.md
+  s_6d1e72bcbf1605::t_1f9cfd64399da9 9-10
+  s_6d1e72bcbf1605::t_3589a106b8068d 3,5
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_1f9cfd64399da9 7-8
+  s_6d1e72bcbf1605::t_bf57634227e580 24
+src/web/records.rs
+  s_6d1e72bcbf1605::t_065048f3a161f8 3-4,72-77,79,160-163,261,267-270
+  s_6d1e72bcbf1605::t_546e83c1c38142 222-232,255-258,287-294,298-304
+docs/research/reference.md
+  s_6d1e72bcbf1605::t_1f9cfd64399da9 5
+  s_6d1e72bcbf1605::t_a924039364f00e 3
+runtime/records.hrl
+  s_6d1e72bcbf1605::t_88eb1a63136077 106-113,115-124,127-128,130,132,135,138-142,180,182-185,189-201,230-235,239
+tests/starter.rs
+  s_6d1e72bcbf1605::t_065048f3a161f8 165-166
+tests/record_authority.rs
+  s_6d1e72bcbf1605::t_10b14a85540c2d 1-72,81-88,97-103,112-115
+  s_6d1e72bcbf1605::t_8973332eda4aa0 73-80,89-96,104-111
+tests/access_postgres/records.rs
+  s_6d1e72bcbf1605::t_fd9e2695942a04 70-113,116-118,123-132,137-149
+  s_6d1e72bcbf1605::t_1b8983e7ad87da 6-7,30-33
+  s_6d1e72bcbf1605::t_c946b3f1042b83 35-38,114-115,119-122,133-136
+  s_6d1e72bcbf1605::t_12887e04926212 150
+docs/research/diagrams.md
+  s_6d1e72bcbf1605::t_1f9cfd64399da9 98
+docs/research/evidence.md
+  s_6d1e72bcbf1605::t_50393762f429f5 476-477
+  s_6d1e72bcbf1605::t_1f9cfd64399da9 5-8,15-16
+  s_6d1e72bcbf1605::t_d6fef956825497 29,478-480
+  s_6d1e72bcbf1605::t_e3d89ef568add7 9-14,27
+  s_6d1e72bcbf1605::t_b71c7aa0032577 28,481
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_1f9cfd64399da9 5-10
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_1f9cfd64399da9 18-19
+  s_6d1e72bcbf1605::t_307c0f41fb0c7a 3
+justfile
+  s_6d1e72bcbf1605::t_53fcfae7a8be1f 83
+tests/access_postgres/records_units.rs
+  s_6d1e72bcbf1605::t_c7230958d27c97 46-50,90-91,108-109
+  s_6d1e72bcbf1605::t_c4557c94c12bbd 144-147
+  s_6d1e72bcbf1605::t_e5171c7c4d22b1 1-45,51-89,92-107,110-143,148-165
+src/web/records/authority.rs
+  s_6d1e72bcbf1605::t_b53497a4ef9a32 17-20,36-41,44-49,52-60,67-70,91-102,124-127
+  s_6d1e72bcbf1605::t_0b500b2fa20516 105-109
+  s_6d1e72bcbf1605::t_561842889e0e4f 1-16,21-35,42-43,50-51,61-66,71-90,103-104,110-123,128-133
+src/web/openapi.rs
+  s_6d1e72bcbf1605::t_065048f3a161f8 503,539-540,553-569
+README.md
+  s_6d1e72bcbf1605::t_1f9cfd64399da9 11
+  s_6d1e72bcbf1605::t_40c979bf305fc9 5,333
+docs/research/current.md
+  s_6d1e72bcbf1605::t_1f9cfd64399da9 5
+  s_6d1e72bcbf1605::t_fdd2d874d45167 3-4
+tests/records_compiler.rs
+  s_6d1e72bcbf1605::t_cb1b9515837d23 369
+  s_6d1e72bcbf1605::t_065048f3a161f8 341-344
+  s_6d1e72bcbf1605::t_546e83c1c38142 295,298-305,307,309,324
+  s_6d1e72bcbf1605::t_4fff474af59dba 306,345-368,370-387
+Cargo.lock
+  s_6d1e72bcbf1605::t_134e254629b608 108,166,177
+Cargo.toml
+  s_6d1e72bcbf1605::t_df6616b07858b3 40
+docs/research/README.md
+  s_6d1e72bcbf1605::t_4cb2aebf15b517 19
+docs/research/access.md
+  s_6d1e72bcbf1605::t_37060fa644d2cd 3
+docs/research/linux.md
+  s_6d1e72bcbf1605::t_82ee23af395b6c 13,55
+docs/research/specification.md
+  s_6d1e72bcbf1605::t_94483b5a97f196 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "210d0219c67a7d39a163a01d81c58ac596c840b4",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
