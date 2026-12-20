@@ -1,0 +1,43 @@
+docs/research/roadmap.md
+  s_313371c771904a::t_03a9fea512ddb9 22
+bench/ui/replies/aiv.toml
+  s_313371c771904a::t_d07ae29a8bbfd4 15-22,24
+bench/ui/replies/src/mailbox.aivl
+  s_313371c771904a::t_d07ae29a8bbfd4 1-9
+docs/research/current.md
+  s_313371c771904a::t_03a9fea512ddb9 9
+docs/research/status.md
+  s_313371c771904a::t_03a9fea512ddb9 9
+bench/ui/replies/src/routing.aivl
+  s_313371c771904a::t_d07ae29a8bbfd4 1-31
+bench/ui/replies/src/checks.aivl
+  s_313371c771904a::t_d07ae29a8bbfd4 37
+docs/research/Aiv.sha256
+  s_313371c771904a::t_61f7cfaace37c7 1
+docs/research/ui.md
+  s_313371c771904a::t_03a9fea512ddb9 136-150
+justfile
+  s_313371c771904a::t_03a9fea512ddb9 266
+bench/ui/replies/check.sh
+  s_313371c771904a::t_d07ae29a8bbfd4 31,55-56
+bench/ui/replies/src/state.aivl
+  s_313371c771904a::t_d07ae29a8bbfd4 5-7
+CHANGELOG.md
+  s_313371c771904a::t_03a9fea512ddb9 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d56760c5dcb5eec1d6a0dbbaf24c4cdad007ff13",
+  "prompts": {},
+  "sessions": {
+    "s_313371c771904a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29370-ba9c-72c3-a9a5-bbd6fb740d79",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
