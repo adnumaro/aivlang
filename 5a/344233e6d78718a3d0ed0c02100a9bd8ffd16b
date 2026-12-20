@@ -1,0 +1,19 @@
+runtime/ledger.hrl
+  s_fa114f5f7331b4::t_7f2fcfc738cfbd 328-329,356-357
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5a344233e6d78718a3d0ed0c02100a9bd8ffd16b",
+  "prompts": {},
+  "sessions": {
+    "s_fa114f5f7331b4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a292e0-bcab-75c0-bd88-98703cf843c9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
