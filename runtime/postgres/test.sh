@@ -1,6 +1,13 @@
 #!/bin/sh
 # Use a caller-designated test database or a disposable loopback-only cluster.
 set -eu
+if [ "$#" -ne 0 ]; then
+    if [ "$#" -ne 4 ] || [ "$1" != "--observe" ]; then
+        echo 'Expected --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
+        exit 64
+    fi
+    unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL
+fi
 . runtime/postgres/env
 if [ -z "${AIV_TEST_DATABASE_URL:-}" ]; then
     export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
@@ -20,4 +27,11 @@ if [ -z "${AIV_TEST_DATABASE_URL:-}" ]; then
 fi
 export AIV_DATABASE_URL="$AIV_TEST_DATABASE_URL"
 export INSTA_UPDATE=no
+if [ "$#" -ne 0 ]; then
+    export AIV_OBSERVER_CASES="$2"
+    export AIV_OBSERVER_PROGRAM_SHA="$3"
+    export AIV_OBSERVER_CASE_SHA="$4"
+    "${CARGO:-cargo}" test --workspace --locked --test access_postgres -- --ignored --exact observer::run_cases --nocapture
+    exit
+fi
 "${CARGO:-cargo}" test --workspace --locked --no-fail-fast

@@ -43,6 +43,8 @@ The original [publication requirements](specification.md) still govern the test.
 
 ## 0.3 Autonomous changes
 
+**First measurement tools.** Compare [compiled decisions](evidence.md#comparing-actual-votes) in both directions. Use [the review observer](../../bench/observer/README.md) to freeze an executable before revealing case bytes. Two cases supplied with the repository calibrate the runner. The next trial needs a new requirement, an independent observer and a separate disclosure process. Score the first submission before repairs. Classify disagreements about the requirement separately.
+
 **Current experiment.** Distinguish an empty title from a whitespace-only title before writing a rule. The [independent cases](evidence.md#what-counts-as-text) found 16 disagreements in 36 combinations with the default rule. Explicitly rejecting blank values in both fields closed those cases. The [field comparison](advice.md#distinguish-two-policies) also separates the quorum from newly disclosed information. The exit test still needs external cases and a running deployment. An earlier writer can retain the old vote during a rollout.
 
 **Decision.** Generate only what a reviewed requirement determines. The [review example](../../examples/review/product.toml) separates prose from explicit product choices. Before application code exists, `aivk advise` can report questionable account linking, password handling, email exposure or voting rules with a concrete case and a suggested action. These [checks](../../tests/advice.rs) examine declarations. They cannot certify an identity provider, password service or live deployment.

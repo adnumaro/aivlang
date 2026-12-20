@@ -1,6 +1,7 @@
 //! Independent observations for a protected document profile. Credentials are
 //! ephemeral, mutually distinct and never logged or committed to a fixture.
 #![cfg(unix)]
+mod observer;
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -27,7 +28,10 @@ fn secret() -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 fn digest(s: &str) -> String {
-    Sha256::digest(s.as_bytes())
+    fingerprint(s.as_bytes())
+}
+fn fingerprint(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect()
@@ -58,6 +62,9 @@ impl Drop for Fixture {
 }
 impl Fixture {
     fn new() -> Self {
+        Self::with_review_role(false)
+    }
+    fn with_review_role(fixed: bool) -> Self {
         let admin_url = std::env::var("AIV_TEST_DATABASE_URL").unwrap();
         let (_, endpoint) = admin_url.split_once('@').unwrap();
         assert!(
@@ -66,7 +73,11 @@ impl Fixture {
         );
         let mut admin = Client::connect(&admin_url, NoTls).unwrap();
         let ns = format!("doc_{}", &secret()[..12]);
-        let login = format!("reader_{ns}");
+        let login = if fixed {
+            "aiv_review".to_owned()
+        } else {
+            format!("reader_{ns}")
+        };
         let password = secret();
         admin
             .batch_execute(&format!(
@@ -262,6 +273,16 @@ impl Drop for Host {
     }
 }
 fn post(address: &str, token: &str, body: &Value, code: u16) -> Value {
+    let (status, bytes) = exchange(address, token, body);
+    assert_eq!(status, code);
+    let out: Value = serde_json::from_slice(&bytes).unwrap();
+    if code == 403 {
+        assert_eq!(out, json!({"error":"denied"}));
+    }
+    out
+}
+
+fn exchange(address: &str, token: &str, body: &Value) -> (u16, Vec<u8>) {
     let mut s = TcpStream::connect(address).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
     let auth = if token.is_empty() {
@@ -273,17 +294,19 @@ fn post(address: &str, token: &str, body: &Value, code: u16) -> Value {
     write!(s,"POST / HTTP/1.1\r\nHost: {address}\r\n{auth}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{text}",text.len()).unwrap();
     let mut response = String::new();
     s.read_to_string(&mut response).unwrap();
-    assert!(
-        response.starts_with(&format!("HTTP/1.1 {code} ")),
-        "Unexpected status {}",
-        response.lines().next().unwrap_or("EOF")
-    );
+    let (header, bytes) = response
+        .split_once("\r\n\r\n")
+        .expect("missing HTTP envelope");
+    let status = header
+        .strip_prefix("HTTP/1.1 ")
+        .unwrap()
+        .split_ascii_whitespace()
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
     assert!(token.is_empty() || !response.contains(token));
-    let out: Value = serde_json::from_str(response.split_once("\r\n\r\n").unwrap().1).unwrap();
-    if code == 403 {
-        assert_eq!(out, json!({"error":"denied"}));
-    }
-    out
+    (status, bytes.as_bytes().to_vec())
 }
 fn draft(k: &str) -> Value {
     json!({"id":format!("draft-{k}"),"key":k,"version":0,"value":{"title":"First","content":PRIVATE,"status":"Draft"}})

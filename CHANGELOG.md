@@ -4,6 +4,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## 0.2.0-dev.16
 
+- [The review observer](bench/observer/README.md) checks an independent JSONL sequence against HTTP, private events and PostgreSQL. `just observe` runs the public calibration. A revealed trial requires the precommitted program and case digests.
+- `just vote-host` substitutes a [stock Gleam vote](bench/vote_host/README.md) without changing the other package entries. It includes a deliberately incomplete vote to check the sensitivity of the comparison.
+
 Guarded PostgreSQL ledgers start disabled. [Activate the directory](docs/research/access.md#activate-a-directory) with `aivk grants PROJECT --postgres NAME --expect 0`. Existing guarded ledgers require a stopped upgrade with `deploy --upgrade-access` before activation. Ordinary transactions and owner-only contact storage keep their existing formats.
 
 - [The host](runtime/access.hrl) compares the validated file bytes with the active digest in its existing contract query. A committed grant change orders reads, writes, publication and receipt replay. The service keeps its read-only contract privileges. Provider revocation and packet delivery are outside the transaction.

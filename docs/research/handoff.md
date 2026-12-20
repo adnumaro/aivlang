@@ -40,7 +40,7 @@ For a change of compiler, keep the exact binary under reviewer control. The [sou
 
 Start from [0.2 acceptance](roadmap.md#0-2-authority-and-acceptance). The host retains draft authorship across transfer and binds receipts to the authenticated actor. Activate [the private directory](access.md#activate-a-directory) with `grants --expect 0` on a new guarded ledger. Existing dev.15 guarded ledgers require `deploy --upgrade-access` while stopped. Audit the epoch. Test an issuer disconnect and a change of policy across two hosts. Keep user identifiers stable and non-reassignable.
 
-Then test an unseen product change under the [evaluation plan](roadmap.md#what-would-change-the-investment). Compare a library with equivalent capabilities on the same host. Preserve failures, clarification requests, tool and repair costs and evidence of unintended effects. A short accepted example cannot justify a new language.
+Calibrate the [observer](../../bench/observer/README.md) with `just observe` and the [shared host](../../bench/vote_host/README.md) with `just vote-host`. Then test an unseen product change under the [evaluation plan](roadmap.md#what-would-change-the-investment). Freeze the package before revealing cases. Preserve failures, clarification requests, tool and repair costs and evidence of unintended effects. A short accepted example cannot justify a new language.
 
 ## Keep the guide current
 

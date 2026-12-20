@@ -15,6 +15,24 @@ These are development observations from 20 December 2026. The strongest result c
 | Can a ticket carry the previous queue policy? | [Four real entry points](../../bench/priority/README.md) with the same wrapper gave 0, 11, 10 and 1 disagreements over 322 cases. | Public regression fixtures with a locally pinned reference. |
 | Do retries and grants interact as expected? | [An Aiv reference](../../tests/access_offline.rs) and the guarded path agree on 4,000 in-memory decisions. | No SQL lock, process crash or revocation timing in this test. |
 
+## Comparing actual votes
+
+The [compiled comparison](../../tests/vote_delta.rs) reads the constructor descriptions and loads each generated package into a separate BEAM instance. It tests two status tags and all 36 pairs of text representatives per package. A bidirectional comparison records where the new vote opens or closes a case. Moving the blank check between title and content can do both. The first witness follows enumeration order.
+
+Two negative controls limit any conclusion. Raising the quorum changes the access policy outside the vote. Rejecting only the title `"Z"` changes a decision outside this finite grid. Both can preserve every observed vote. A matching grid never approves a change.
+
+## Replacing one vote under the same host
+
+The [paired control](../../bench/vote_host/README.md) compiles four predicates with stock Gleam and adapts only the module name expected by the package. It reopens each package and checks the launch options and every other module byte for byte. It checks the original and adapted Gleam decisions separately. The three whitespace-aware controls use the same runtime text helper as Aiv.
+
+The first development run used Gleam 1.19.2, OTP 29 and an intermediate dev.16 Kit with SHA-256 `9ace0f9a15eca0102ac5c4cd6ac0eb0f60d3228fd054ef2226a6c24a1d40d051`. It compared 72 cases for each predicate. The four acceptance counts were 50 for nonempty fields, 30 for a nonblank title, 30 for nonblank content and 18 for both nonblank. There were no disagreements across the 288 pairs. A control that dropped the content check accepted 10 extra inputs.
+
+This makes the competing explanation stronger. For these decisions the host can use either implementation. `just vote-host` calls pure functions directly. It measures neither safety under arbitrary user code nor the success rate or cost of independent authors. Keep the host fixed when testing an unseen requirement.
+
+## Testing the observer
+
+The [public calibration](../../bench/observer/README.md) compares wire response, private outcome and exact encrypted ledger changes. `just observe` uses a fresh PostgreSQL 19 cluster. Across 11 declared steps, the review case ended with two authenticated rows and the reset case with zero. Each commit also triggered an immediate full read and retry. The [negative controls](../../tests/observer/cases.rs) include a spurious write on replay, a response with an extra private field, a denial caused by an unavailable host and malformed evidence. The public cases remain visible to the implementer. Keep the next requirement and its acceptance cases under independent custody.
+
 ## Checking both directions of an approval change
 
 The [comparison](../../src/advice/comparison.rs) looks for an approval that becomes allowed and one that becomes denied. For each direction it examines only the vote count required by the rule that allows the draft. Remove any votes that this rule ignores, then drop surplus votes. Keep one independent voter while repetitions remain. At fixed freshness, removing votes cannot turn a denial into approval in this model.

@@ -16,8 +16,16 @@ driver:
 test: driver docs-check
     sh runtime/postgres/test.sh
 
+# Evaluate the public guarded profile or a revealed JSONL file on a fresh PostgreSQL 19 cluster.
+observe cases="bench/observer/public.jsonl" program_sha="" case_sha="": driver
+    env -u AIV_TEST_DATABASE_URL -u AIV_DATABASE_URL -u AIV_ADMIN_DATABASE_URL sh runtime/postgres/test.sh --observe {{quote(cases)}} {{quote(program_sha)}} {{quote(case_sha)}}
+
 core-test:
     INSTA_UPDATE=no {{ CARGO }} test --workspace --locked --exclude aivlang
+
+# Substitute a stock Gleam predicate while preserving the other package entries.
+vote-host: build
+    cd bench/vote_host && sh run.sh
 
 aiv-check:
     {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test teaching --test repair_catalog --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test review_delta --test impact --test protocol

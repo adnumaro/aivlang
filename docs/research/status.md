@@ -6,6 +6,8 @@ The [dev.16 changes](../../CHANGELOG.md) extend diagnostic help, comparisons wit
 
 ## What runs now
 
+The [review observer](../../bench/observer/README.md) accepts sequential decisions for one guarded profile. A public calibration and a precommitted trial have different evidentiary value. Billable cost, independent requirements and protected evaluation remain open.
+
 | Area | Available | How to check |
 |---|---|---|
 | Compiler | Nominal types, parameter contracts, import restrictions, transitive effects, discarded result checks | [Language examples](reference.md) and `just aiv-check` |

@@ -1,0 +1,39 @@
+# Guarded review observer
+
+This is a fixed profile for [the review application](../../examples/review/aiv.toml). Run `just observe` from the repository root with the [PostgreSQL prerequisites](../../README.md#run-a-postgresql-service) and Docker. It creates a fresh loopback PostgreSQL 19 cluster even when the shell has a different database configured. The [public calibration](public.jsonl) is visible to the author. A successful calibration says nothing about hidden requirements.
+
+## Freeze before revealing cases
+
+1. Agree on a requirement and fixture. Record every clarification with the requirement. A separate observer commits to the SHA-256 of the UTF-8 JSONL bytes and supplies the case count. No user data, passwords, bearer values or real service URLs belong in a trial.
+2. With the cases still hidden, fix the source revision, evaluator, compiler and exact service artifact. Record predictions, tool use, attempts and billed cost if available. Use a fresh checkout for the release candidate. Keep the executable from this build.
+
+```sh
+just build
+bin/aivk build examples/review
+git rev-parse HEAD
+shasum -a 256 bin/aivk examples/review/build/review.escript
+```
+
+3. After the observer reveals the file, pass the **previously recorded** program digest and plaintext case digest in that order. Keep the reveal outside the repository. Only run trusted, locally built artifacts. A hash provides an identity check. It cannot establish authorship, confidentiality or isolation from another process under the same account.
+
+```sh
+just observe "$REVEALED_JSONL" "$PROGRAM_SHA256" "$CASES_SHA256"
+```
+
+The [runner](../../tests/observer/mod.rs) verifies the program before reading the cases. It copies the committed bytes into its temporary directory, uses one package for all cases and runs each service against a newly deployed empty ledger. The Kit used for test administration is the Cargo test binary. Its digest is reported separately from the service artifact. New builds need not have identical archive bytes. A custom file requires both digests. The default public path instead builds a temporary copy of the example.
+
+## JSONL v1
+
+Each line has a unique `case` label, a nonempty `why` tied to the requirement and a nonempty `steps` array. At most 64 cases, 128 steps per case and 1 MiB per file. Use synthetic labels, since case labels appear in reports. Unknown fields, duplicate object keys and unsupported steps invalidate the run.
+
+- Use `as` with `alice` (owner), `bob` (editor) or `reader` (member). Keys are `a`, `b` or `c`. The pinned directory grants approval to the first revision from Bob and Cam. Only the operator can change it. This version excludes grant changes and issuer operations.
+- A `write` carries `id`, `key`, `version` and `value` with the string fields `title`, `content` and `status` (`Draft` or `Published`). A `publish` carries `id`, `key` and `version`. A `read` carries only `key`. Use `do` for the operation name.
+- Every step has `expect`. Use `commit` for a new receipt, `replay` for an existing receipt, `value` for a read, `absent` for an empty record or `denied` for the opaque guarded refusal. For `replay` and `value` set `of` to the zero-based index of an earlier committed step on that record. For a partial `value` add `fields` listing exactly the keys the observer expects. Without it the entire document is required.
+
+## Acceptance boundary
+
+The harness sends one operation at a time. Only the credential and wire request go to the server. [Expected outcomes](../../tests/observer/cases.rs) stay in the test process. Compare the exact HTTP response and one private trace with the difference between complete ordered sets of encrypted ledger rows. A commit must append one revision, keep every prior row unchanged, expose only the status and survive an immediate owner read and retry. Even if the case ends at that receipt, these probes are mandatory. Other operations must leave every row unchanged.
+
+A `403` matches the broad refusal class only with a deliberate `denied`, `reject` or `invalid` event. This profile does not distinguish *why* the product required a refusal. A stale directory, unavailable service, unknown outcome or missing trace cannot satisfy it. The final deep audit must confirm the count, SQL exposure and grant state. Unexpected exits, extra events, transport errors or missing reports invalidate the run. Require a zero command exit **and** a complete successful report. Preserve the first failure for each case. Classify disagreements independently as an implementation defect, case defect or requirement ambiguity before repairing anything.
+
+The two cases do not measure simultaneous requests, external delivery, model tokens, recovery across a restart or third-party identity. The SQL observer has privileged access to this disposable fixture. Never deploy it as a production endpoint.
