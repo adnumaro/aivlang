@@ -78,7 +78,10 @@ fn the_same_ticket_identifies_code_without_claiming_unobserved_controls() {
     assert_eq!(plain["controls"]["baseline"]["status"], "not_requested");
     assert_eq!(plain["inputs_sha256"], r["inputs_sha256"]);
     let wrong = read(root, &["evidence", "--postgres", PRIVATE], false);
+    #[cfg(feature = "server")]
     assert_eq!(wrong["controls"]["postgres"]["code"], "P401");
+    #[cfg(not(feature = "server"))]
+    assert_eq!(wrong["controls"]["compiler"]["code"], "X107");
     let stale = read(
         root,
         &["evidence", "--require-base", PRIVATE, "--postgres", PRIVATE],

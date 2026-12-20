@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! A new project must serve real requests outside the checkout with no operator setup.
 #![cfg(unix)]
 

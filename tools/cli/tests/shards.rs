@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Opt in with `sh packages/postgres/shards.sh check`. The two independent
 //! PostgreSQL 19 servers are disposable and receive the same namespace.
 #![cfg(unix)]

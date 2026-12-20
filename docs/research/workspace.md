@@ -85,9 +85,13 @@ cargo tree --locked -p aivlang --edges normal,build --no-default-features --feat
 cargo tree --locked -p aivlang --edges normal,build
 cargo tree --locked -p aivlang --edges normal,build --no-default-features --features javascript
 just workspace-check
+just console-test
+just javascript-check
 ```
 
-The [cross-profile check](../../tests/workspace.sh) inspects all four dependency graphs, moves just the executables and examples to an empty directory, compares console and worker results and tests preparation with an empty tool path. `just arm64-check` also [selects the native Kit](../../tests/native-kit.sh), checks its notices and builds the example with an empty tool path. See [measurements and limitations](evidence.md#selecting-optional-components).
+The [cross-profile check](../../tests/workspace.sh) inspects the console, server, native and JavaScript dependency graphs. It copies the console and server binaries and examples to an empty directory, compares console and worker results and tests preparation with an empty tool path. `just console-test` uses a separate Cargo target directory to avoid replacing the executable under a concurrent server test.
+
+`just javascript-check` [checks client selection](../../tests/javascript-kit.sh) with and without an explicit target. `just arm64-check` [selects the native Kit](../../tests/native-kit.sh), checks its notices and builds the example with an empty tool path. See [measurements and limitations](evidence.md#selecting-optional-components).
 
 In a local release test with both optional backends enabled, a concurrent `kit-for` build replaced `target/release/aivk` with the console binary during the test run. Seven ARM64 tests then reported an unknown `--target`. Repeating the same command without a concurrent build passed all 23 tests. Use separate Cargo target directories for concurrent profile checks or run them in sequence.
 

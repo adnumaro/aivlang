@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Room identities and subscriptions across an online ownership change.
 #![cfg(unix)]
 #[path = "shards/continuity.rs"]

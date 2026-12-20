@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Exercise the generated refresh boundary with two isolated PostgreSQL schemas.
 mod infra_support;
 use std::{fs, process::Command};

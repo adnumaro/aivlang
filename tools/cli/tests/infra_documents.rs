@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Use the same statements against a database and reject incorrect column roles.
 mod infra_support;
 use std::{fs, process::Command};

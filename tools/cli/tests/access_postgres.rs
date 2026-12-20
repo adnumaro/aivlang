@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Independent observations for a protected document profile. Credentials are
 //! ephemeral, mutually distinct and never logged or committed to a fixture.
 #![cfg(unix)]

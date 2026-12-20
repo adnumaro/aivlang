@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Inspect the generated projection and its visibility boundary without a database.
 use aivlang::Plans;
 use serde_json::{Value, json};

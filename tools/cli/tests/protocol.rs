@@ -110,6 +110,7 @@ fn loan() -> String {
     VOTE.replace("  key !=", "  let b = protocol.borrow(t)\n  key !=")
 }
 
+#[cfg(feature = "server")]
 fn vote(src: &str) {
     let dir = fixture(TX_MANIFEST, src);
     let mut child = kit("run", dir.path())
@@ -138,6 +139,7 @@ fn vote(src: &str) {
 }
 
 #[test]
+#[cfg(feature = "server")]
 fn named_predicate_and_bounded_closure_cast_the_same_real_votes() {
     vote(VOTE);
     let callback = VOTE.replace(
@@ -653,6 +655,7 @@ fn local_moves_preserve_loans_and_terminal_votes_on_beam() {
             "  let owner = t\n  let data = b\n  let t = owner\n  key !=",
         )
         .replace("protocol.inspect(t,valid)", "valid(protocol.read(data))");
+    #[cfg(feature = "server")]
     vote(&moved);
     for (before, after, code) in [
         ("let data =", "let again = t\n  let data =", "L003"),

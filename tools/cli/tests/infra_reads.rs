@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Compile generic read plans and exercise the emitted adapter on a PostgreSQL schema.
 use serde_json::Value;
 mod infra_support;

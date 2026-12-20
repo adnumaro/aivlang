@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Exercise the real Kit commands and apply the result to a disposable database.
 mod infra_support;
 use serde_json::Value;

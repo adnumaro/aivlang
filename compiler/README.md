@@ -10,7 +10,8 @@ The implementation in this directory defines Aiv. Change it in place when a lang
 | Component | Responsibility |
 |---|---|
 | [transition](transition/Cargo.toml) | Independent scanner, typed plan, policy, BEAM lowering and checked native C++23 emitter. Its standalone CLI is `aivc` |
-| [compiler](core/Cargo.toml) | `aiv-core` owns parsing, the AST, type inference, diagnostics and code generation |
+| [frontend](frontend/Cargo.toml) | Lower Aiv field reads, object syntax, sigils and interpolation while retaining original offsets |
+| [core](core/Cargo.toml) | `aiv-core` owns parsing, the AST, type inference, diagnostics and code generation |
 | [erlang-generation](../backends/beam/Cargo.toml) | Erlang source generation |
 | [erlang-term-format](erlang-term-format/Cargo.toml) | Erlang external term encoding |
 | [src-span](src-span/Cargo.toml) | Source locations |
@@ -30,7 +31,7 @@ just core-test
 just test
 ```
 
-`just core-test` isolates these crates. `just test` runs the whole workspace, including the compiler fixtures. For changed behavior, add a focused regression and a corresponding Aiv program when it affects the public interface. Review changes in expected diagnostics and generated output. Keep the [language reference](../docs/research/reference.md) and [interactive guide](../docs/research/README.md) current.
+`just core-test` runs workspace tests outside the CLI, including official packages. Use `cargo test --locked -p aiv-frontend` to isolate the equation frontend. `just test` runs the whole workspace, including the compiler fixtures. For changed behavior, add a focused regression and a corresponding Aiv program when it affects the public interface. Review changes in expected diagnostics and generated output. Keep the [language reference](../docs/research/reference.md) and [interactive guide](../docs/research/README.md) current.
 
 ## Origin and modifications
 
