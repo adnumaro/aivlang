@@ -1,6 +1,6 @@
 # PUB-02 · One publication across HTTP processes
 
-The [publication requirement](specification.md#cases-to-keep-pending) uses one
+The [publication requirement](specification.md#publication-and-acceptance-controls) uses one
 PostgreSQL namespace per project. Chapter `42` is terminal once published.
 The [public tests](../../tools/cli/tests/access_postgres/publication.rs) check
 the generated [review service](../../examples/review/product.toml) with separate
