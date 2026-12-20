@@ -37,6 +37,18 @@ for package in postgres rustls ctrlc aws-lc-rs aiv-postgres aiv-server aiv-http;
     fi
 done
 
+# A console installation never needs the server build. A fresh destination
+# gets a single binary and notices, even on a full build host.
+fresh="$work/selected kit"
+CARGO=false sh packaging/kit.sh examples/hello "$fresh" >"$work/installed"
+cmp "$root/bin/console/aivk" "$fresh/bin/aivk"
+test -f "$fresh/notices/core/LICENCE"
+test -z "$(find "$fresh/bin" ! -path "$fresh/bin" ! -path "$fresh/bin/aivk" -print)"
+if CARGO=false sh packaging/kit.sh examples/hello "$fresh" >/dev/null 2>&1; then
+    echo 'An existing Kit was overwritten.' >&2
+    exit 1
+fi
+
 # Copy only the executables and project sources. No sibling libraries, build
 # products or development checkout should be needed to run either binary.
 cd "$work"
@@ -89,6 +101,7 @@ erl -noshell -eval '
     Plan("hello", <<"console">>, []),
     Plan("tasks", <<"server">>, [<<"postgres">>]),
     Plan("entities", <<"server">>, []),
+    #{<<"ok">> := true, <<"required">> := [], <<"installed">> := []} = Read("installed"),
     #{<<"ok">> := true, <<"installed">> := []} = Read("prepared"),
     #{<<"code">> := <<"X107">>, <<"message">> := Message} = Read("issue"),
     {_, _} = binary:match(Message, <<"server">>),

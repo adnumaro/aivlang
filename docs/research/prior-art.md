@@ -6,7 +6,7 @@ The hypothesis worth testing in Aiv is that **one description of an operation co
 
 ## From permission to confirmation
 
-[Long, Liu, and Rajan](https://lab-design.github.io/papers/OOPSLA16/TR.pdf#page=2) already represent effects using two bounds. The upper bound captures possible effects and the lower bound captures guaranteed effects. Their calculus also allows runtime inspection of effects. [Aiv's](../../src/effects.rs) current effect propagation provides a basis for the upper bound. Adding the lower bound would require preserving the relationship between each result and the paths that produce it.
+[Long, Liu, and Rajan](https://lab-design.github.io/papers/OOPSLA16/TR.pdf#page=2) already represent effects using two bounds. The upper bound captures possible effects and the lower bound captures guaranteed effects. Their calculus also allows runtime inspection of effects. [Aiv's](../../tools/cli/src/effects.rs) current effect propagation provides a basis for the upper bound. Adding the lower bound would require preserving the relationship between each result and the paths that produce it.
 
 Suppose one branch denies the request before touching storage while another commits the change and returns success. The intersection of their write sets is empty. A global obligation to write would reject that legitimate denial. Grouping paths by result lets us require **a valid receipt on every path that returns success**. What matters is a confirmation tied to the request. A retry can recover the receipt without performing another write.
 
@@ -61,7 +61,7 @@ For dynamic data, we could start by comparing resolved identities and requiring 
 
 ## What plan could the AI receive?
 
-[Mishra and Jagannathan](https://aegis-iisc.github.io/assets/pdf/OOPSLA23.pdf) already synthesize compositions of effectful operations by searching from both the preconditions and the desired result. [Hazel and ChatLSP](https://arxiv.org/abs/2409.00921) use the expected type and names in scope at a program hole to select useful context even in the presence of errors. In Aiv, [`context`](../../src/context.rs) works on a checked project. The [local probe](lab/context.py) found that an error outside the queried module [blocked all eight queries tested](lab/context.json).
+[Mishra and Jagannathan](https://aegis-iisc.github.io/assets/pdf/OOPSLA23.pdf) already synthesize compositions of effectful operations by searching from both the preconditions and the desired result. [Hazel and ChatLSP](https://arxiv.org/abs/2409.00921) use the expected type and names in scope at a program hole to select useful context even in the presence of errors. In Aiv, [`context`](../../tools/cli/src/context.rs) works on a checked project. The [local probe](lab/context.py) found that an error outside the queried module [blocked all eight queries tested](lab/context.json).
 
 We could test a representation that tracks authorized operations, established facts, and outstanding obligations per outcome at each program point. Permissions and facts would propagate forward from the entry point. Working backward from each exit would reveal what evidence is still missing. For chapter 42, revision 7, and request X, the compiler could generate the confirmation, conflict, and uncertainty branches and leave a hole for the editorial rule. The AI would receive the data that rule can inspect, its expected result, and a case it must reject. All information derived from an incomplete check would be marked provisional.
 

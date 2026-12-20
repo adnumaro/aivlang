@@ -271,8 +271,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             storage_host(app)?
         )
     } else {
-        let typed;
-        let (mode, call) = if let Some(schema) = &app.vote_shape {
+        let call = if let Some(schema) = &app.vote_shape {
             let id = storage_shape(app);
             let vote = if app.gate.as_ref().is_some_and(|g| g.unary) {
                 r#"aiv_vote(_,Next,_) -> case '$entry':main(Next) of true -> commit; false -> {reject,<<"invalid">>} end."#
@@ -284,22 +283,18 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             } else {
                 r#"#{<<"reject">> => <<"invalid_record">>}"#
             };
-            typed = format!(
+            format!(
                 "{}\n{vote}\naiv_invalid_record() -> {invalid}.\naiv_schema() -> {schema}.\naiv_shape() -> <<\"{id}\">>.\n",
                 aiv_server::TYPED
-            );
-            ("[\"--transaction\"]", typed.as_str())
-        } else if app.mode == Entry::Transaction {
-            typed = format!("{}\naiv_shape() -> <<\"raw\">>.\n", aiv_server::TRANSACTION);
-            ("[\"--transaction\"]", typed.as_str())
+            )
         } else {
-            ("[]", "invoke(Input) -> '$entry':main(Input).")
+            format!("{}\naiv_shape() -> <<\"raw\">>.\n", aiv_server::TRANSACTION)
         };
         let worker = aiv_runtime::WORKER
-            .replace("$args", mode)
-            .replace("$invoke", call)
+            .replace("$args", r#"["--transaction"]"#)
+            .replace("$invoke", &call)
             .replace("$entry", entry);
-        if app.mode == Entry::Transaction {
+        {
             // Only a checked pure transaction may opt into hosting its own ledger.
             let storage = storage_host(app)?;
             let (topology, routing) = if app.shards().is_empty() {
@@ -394,8 +389,6 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                  {fallback}{tail}\n{topology}{guarded}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
                 aiv_server::LEDGER
             )
-        } else {
-            worker
         }
     };
     Ok(wrapper)

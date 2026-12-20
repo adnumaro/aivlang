@@ -21,7 +21,7 @@ Read [equations and properties](equations.md) for the grammar and [lesson select
 ./bin/aivk describe main.main examples/equations --json
 ```
 
-For a short type query, `describe --signature` prints only the inferred signature including effects. It can inspect private helpers without authorizing edits. Use `--json` separately for the full graph and intent. Optional `[inputs]` in `aiv.toml` ties a specific equation to ordered nominal parameters. The [input checks](../../src/inputs.rs) run before and after type inference. Use `aivk teach --error D002` for a mismatch. A layout match uses a single header line and aligned arm rows with spaces. See `aivk teach --error P006` for indentation errors.
+For a short type query, `describe --signature` prints only the inferred signature including effects. It can inspect private helpers without authorizing edits. Use `--json` separately for the full graph and intent. Optional `[inputs]` in `aiv.toml` ties a specific equation to ordered nominal parameters. The [input checks](../../tools/cli/src/inputs.rs) run before and after type inference. Use `aivk teach --error D002` for a mismatch. A layout match uses a single header line and aligned arm rows with spaces. See `aivk teach --error P006` for indentation errors.
 
 A function returns its last expression. Named fields require a known record type. The [approval rule](../../examples/approval/src/main.aivl) accepts distinct nominal input types even when another record has identical fields. [The sigil example](../../examples/sigils/src/main.aivl) returns a recoverable `Result`, handles it with `case` and optionally records its shape. See [equations](equations.md) for permissions and failure modes.
 
@@ -39,7 +39,7 @@ pub command run(request: chapters.Request) -> Result(chapters.Receipt, chapters.
 }
 ```
 
-The [manifest](../../examples/intent/aiv.toml) separates issuing a request from committing it. The [compiler](../../src/once.rs) supplies the `aiv/once/chapters` library and its effect contracts. Each resource has distinct opaque `Request` and `Receipt` types.
+The [manifest](../../examples/intent/aiv.toml) separates issuing a request from committing it. The [compiler](../../tools/cli/src/once.rs) supplies the `aiv/once/chapters` library and its effect contracts. Each resource has distinct opaque `Request` and `Receipt` types.
 
 ```toml
 entry = "main"
@@ -60,14 +60,14 @@ Every module importing `aiv/once/chapters` must specify `calls`, even for the pu
 
 ## Request ledger and failures
 
-| [Library operation](../../runtime/once.gleam) | Result | Effects |
+| [Library operation](../../packages/core/once.gleam) | Result | Effects |
 |---|---|---|
 | `stage(key, revision, value)` | `Result(Nil, Failure)` | `Read<chapters>`, `Write<chapters>` |
 | `request(key: "42", revision: 7, id: "publish-1")` | `Request` | None |
 | `commit(request)` | `Result(Receipt, Failure)` | `Read<chapters>`, `Write<chapters>` |
 | `confirm(request, receipt)` | `Result(String, Failure)` | `Read<chapters>` |
 
-`stage` keeps the latest revision per key. Repeating the same draft leaves it unchanged. A new request must target the current revision. A successful `commit` records the publication and receipt in one update and reserves the request ID within the resource. The [runtime](../../runtime/aiv_rt.erl) looks up successful IDs first. Retrying the same key, revision and ID retrieves the original result even after a later edit.
+`stage` keeps the latest revision per key. Repeating the same draft leaves it unchanged. A new request must target the current revision. A successful `commit` records the publication and receipt in one update and reserves the request ID within the resource. The [runtime](../../runtime/beam/aiv_rt.erl) looks up successful IDs first. Retrying the same key, revision and ID retrieves the original result even after a later edit.
 
 | Failure | When it occurs |
 |---|---|
@@ -78,7 +78,7 @@ Every module importing `aiv/once/chapters` must specify `calls`, even for the pu
 | `Conflict` | The current revision is staged with different content, or a successful ID is reused for another key or revision |
 | `Mismatch` | `confirm` cannot match the request and receipt to each other and to the recorded value |
 
-**Concurrent callers.** In 0.2.0-dev.2 each calling process kept its own ledger. Since 0.2.0-dev.3 one Erlang `gen_server` serializes all `aiv/once` operations that touch state on a BEAM node. Each resource has a separate ledger. The [runtime tests](../../tests/intent.rs) trace actual dictionary writes. When 16 callers race with distinct IDs for one current revision, one publishes and 15 receive `Duplicate`. When one ID races for two targets, the winning target can replay its receipt and the other gets `Conflict`.
+**Concurrent callers.** In 0.2.0-dev.2 each calling process kept its own ledger. Since 0.2.0-dev.3 one Erlang `gen_server` serializes all `aiv/once` operations that touch state on a BEAM node. Each resource has a separate ledger. The [runtime tests](../../tools/cli/tests/intent.rs) trace actual dictionary writes. When 16 callers race with distinct IDs for one current revision, one publishes and 15 receive `Duplicate`. When one ID races for two targets, the winning target can replay its receipt and the other gets `Conflict`.
 
 **Lifetime.** The owner starts on demand and can outlive its initiating caller. Selecting one owner requires Erlang/OTP 28.4 or newer for `persistent_term:put_new/2`. Successful requests accumulate in memory. If the owner dies, later ledger calls exit with `aiv_once_unavailable` for the rest of that VM’s lifetime. This prevents a second owner from accepting the same write against an empty ledger. Each VM starts empty and has an independent ledger.
 
@@ -97,7 +97,7 @@ The draft also writes once. Confirmation reads the receipt. Events omit keys, re
 
 The [publishing example](../../examples/publishing/) uses `aiv/store/chapters` for direct key-value access. Its [service](../../examples/publishing/src/narrative/publish.aivl) returns a receipt for the first write and `Error(AlreadyPublished)` for a second attempt. The service implements this duplicate check itself.
 
-Aiv [generates a module](../../src/resources.rs) for each raw store named in the manifest. Use one lowercase identifier such as `chapters`. Each module has its own opaque `Key` and `Receipt` types and the same [five operations](../../runtime/scoped_store.gleam).
+Aiv [generates a module](../../tools/cli/src/resources.rs) for each raw store named in the manifest. Use one lowercase identifier such as `chapters`. Each module has its own opaque `Key` and `Receipt` types and the same [five operations](../../packages/core/scoped_store.gleam).
 
 | Operation on `aiv/store/chapters` | Result | Direct grant required |
 |---|---|---|
@@ -107,9 +107,9 @@ Aiv [generates a module](../../src/resources.rs) for each raw store named in the
 | `key_of(Receipt)` | `Key` | None |
 | `value(Receipt)` | `String` | None |
 
-`put` writes the value before issuing a receipt for that key and value. The [type checks](../../tests/resources.rs) reject a raw string or a `memberships.Key` passed to `chapters.put`, a `memberships.Receipt` returned as a `chapters.Receipt`, and direct construction of a receipt (`T001`).
+`put` writes the value before issuing a receipt for that key and value. The [type checks](../../tools/cli/tests/resources.rs) reject a raw string or a `memberships.Key` passed to `chapters.put`, a `memberships.Receipt` returned as a `chapters.Receipt`, and direct construction of a receipt (`T001`).
 
-**A receipt identifies a past write.** Code can reuse an earlier receipt or choose the wrong chapter ID. Overwriting that ID leaves the old receipt unchanged. The [runtime](../../runtime/aiv_rt.erl) keeps raw `aiv/store` data private to the calling process, including named stores. Its data disappears when that process exits. Only `aiv/once` shares a ledger across callers.
+**A receipt identifies a past write.** Code can reuse an earlier receipt or choose the wrong chapter ID. Overwriting that ID leaves the old receipt unchanged. The [runtime](../../runtime/beam/aiv_rt.erl) keeps raw `aiv/store` data private to the calling process, including named stores. Its data disappears when that process exits. Only `aiv/once` shares a ledger across callers.
 
 This example’s [manifest](../../examples/publishing/aiv.toml) grants the service direct access to `chapters`. Either named grant also permits the corresponding source import. Listing the module in `imports` alone gives access to the types and pure functions.
 
@@ -170,9 +170,9 @@ The [infrastructure reference](infra.md) covers the optional `infra/` directory,
 
 ### Public type context
 
-`aivk context MODULE PATH --types` adds [public type definitions](../../src/context.rs) for the module and its direct manifest imports, including imports with `calls = []`. It works even when a module exports no functions. Without the flag, the existing output is unchanged.
+`aivk context MODULE PATH --types` adds [public type definitions](../../tools/cli/src/context.rs) for the module and its direct manifest imports, including imports with `calls = []`. It works even when a module exports no functions. Without the flag, the existing output is unchanged.
 
-With `--json`, the additional `types` map uses full module paths. Nonempty `parameters` preserve the declared order. Each entry has one of `constructors`, `alias` or `opaque`. Constructor signatures retain labels and type annotations as named in the defining module. The [CLI tests](../../tests/context_types.rs) cover aliases, generic parameters and hidden fields. The intent service sees this map.
+With `--json`, the additional `types` map uses full module paths. Nonempty `parameters` preserve the declared order. Each entry has one of `constructors`, `alias` or `opaque`. Constructor signatures retain labels and type annotations as named in the defining module. The [CLI tests](../../tools/cli/tests/context_types.rs) cover aliases, generic parameters and hidden fields. The intent service sees this map.
 
 ```json
 {
@@ -186,7 +186,7 @@ The map omits private type declarations and opaque constructors. Function bodies
 
 ### Immutable dictionaries
 
-Allow `"aiv/dict"` in the module's `imports` and import it in the source. It needs no grants. The [library](../../runtime/dict.gleam) exposes a typed, immutable Erlang map with no public constructor. Callers use `new`, `insert`, `delete`, `size` and `get`. Key lookup returns `Error(Nil)` for a missing key. A stored error is distinguishable as `Ok(Error(Nil))`.
+Allow `"aiv/dict"` in the module's `imports` and import it in the source. It needs no grants. The [library](../../packages/collections/dict.gleam) exposes a typed, immutable Erlang map with no public constructor. Callers use `new`, `insert`, `delete`, `size` and `get`. Key lookup returns `Error(Nil)` for a missing key. A stored error is distinguishable as `Ok(Error(Nil))`.
 
 ```gleam
 import aiv/dict
@@ -198,13 +198,13 @@ pub pure main() {
 }
 ```
 
-This returns `#(Ok("draft"), 0)`. Replacing the tuple key in the lookup with a string fails with `T001`. An unapproved import fails with `A002`. The [tests](../../tests/dict.rs) check immutability, hidden operations, nested results and the API exposed to agents. No history is persisted by this library.
+This returns `#(Ok("draft"), 0)`. Replacing the tuple key in the lookup with a string fails with `T001`. An unapproved import fails with `A002`. The [tests](../../tools/cli/tests/dict.rs) check immutability, hidden operations, nested results and the API exposed to agents. No history is persisted by this library.
 
 ### Editions and grouping
 
 Omitting `edition` or setting `edition = 1` in the top level of `aiv.toml` selects the stable grammar of this preview. New projects specify 1. Any unsupported value fails with `A000`. Experimental edition 2 accepts a single parenthesized expression in a body or clause guard, including nested groups. For example, `(5 - 2) * 4` evaluates to 12. Tuples retain `#(x, y)`. Empty groups, comma groups and statement sequences in parentheses produce `P001`. Grouping cannot conceal a forbidden effect or change type checking.
 
-In edition 2, put the opening parenthesis of a call on the same line as the callee. A group on the next line starts a new expression, so a binding such as `let x = 1` can precede `(x + 2) * 3`. Recheck multi-line calls before opting in. The [standard Gleam parser](../../core/compiler/src/parse.rs) remains available unchanged through its original entry point. The [archived first-draft replay](../../bench/edition/README.md) measures the limited benefit.
+In edition 2, put the opening parenthesis of a call on the same line as the callee. A group on the next line starts a new expression, so a binding such as `let x = 1` can precede `(x + 2) * 3`. Recheck multi-line calls before opting in. The [standard Gleam parser](../../compiler/core/src/parse.rs) remains available unchanged through its original entry point. The [archived first-draft replay](../../bench/edition/README.md) measures the limited benefit.
 
 ### Checked grouping suggestions in edition 1
 
@@ -216,7 +216,7 @@ In edition 2, put the opening parenthesis of a call on the same line as the call
 
 Each `start` is a zero-based UTF-8 byte offset in the original file. Verify `from` before applying an edit. A valid project yields an empty `edits` list.
 
-The [implementation](../../src/suggestions.rs) handles up to 16 groups per invocation. Each must fit on one line with an arithmetic, comparison, equality or Boolean operator. The parser must identify each opening delimiter as a grouping error. Real call and tuple parentheses remain intact, including inside a condition. If any error remains after the supported edits, the command returns a diagnostic on standard error and withholds all edits. The [tests](../../tests/suggestions.rs) include a later type error and a forbidden effect. Passing the checks does not prove that the calculation matches the requirement.
+The [implementation](../../tools/cli/src/suggestions.rs) handles up to 16 groups per invocation. Each must fit on one line with an arithmetic, comparison, equality or Boolean operator. The parser must identify each opening delimiter as a grouping error. Real call and tuple parentheses remain intact, including inside a condition. If any error remains after the supported edits, the command returns a diagnostic on standard error and withholds all edits. The [tests](../../tools/cli/tests/suggestions.rs) include a later type error and a forbidden effect. Passing the checks does not prove that the calculation matches the requirement.
 
 ### Edit one operation
 
@@ -226,7 +226,7 @@ echo 'chapters.commit(request)' | ./bin/aivk fill narrative/publish.run examples
 echo 'Error(chapters.Invalid)' | ./bin/aivk fill narrative/publish.run examples/intent
 ```
 
-[The editor](../../src/operation.rs) reads the valid base project. `focus` returns the selected declaration and body, module imports, permitted calls, grants and public effects. `fill` reads a body from standard input. It keeps the surrounding source and policy fixed in memory, inserts a newline on either side, rechecks the full program and compares the parsed body span to the edited bytes. It returns a short JSON acknowledgement. With `--emit`, it returns the checked module to a trusted caller. Neither command modifies files.
+[The editor](../../tools/cli/src/operation.rs) reads the valid base project. `focus` returns the selected declaration and body, module imports, permitted calls, grants and public effects. `fill` reads a body from standard input. It keeps the surrounding source and policy fixed in memory, inserts a newline on either side, rechecks the full program and compares the parsed body span to the edited bytes. It returns a short JSON acknowledgement. With `--emit`, it returns the checked module to a trusted caller. Neither command modifies files.
 
 | Diagnostic | Cause |
 |---|---|
@@ -235,13 +235,13 @@ echo 'Error(chapters.Invalid)' | ./bin/aivk fill narrative/publish.run examples/
 | C004 | Empty or comment-only body, or a replacement escapes the selected declaration |
 | C005 | The effects reachable from a public operation changed. The last example removes the only call to commit |
 
-`C008` rejects a public signature change, including one caused indirectly through mutual recursion. For example, a new recursive group can narrow an untouched polymorphic identity function from `fn(a) -> a` to `fn(Int) -> Int`. [The regression test](../../tests/compose.rs) covers both profiles. The checker compares nominal types and variable relationships after inference.
+`C008` rejects a public signature change, including one caused indirectly through mutual recursion. For example, a new recursive group can narrow an untouched polymorphic identity function from `fn(a) -> a` to `fn(Int) -> Int`. [The regression test](../../tools/cli/tests/compose.rs) covers both profiles. The checker compares nominal types and variable relationships after inference.
 
 Ordinary syntax, type and permission checks also apply. The second command passes. Keeping a commit in a branch that never executes can still satisfy the graph check. Run the independent behavioral tests before accepting the change. The caller must pin the revision between commands and protect the reference and policy. A read-only CLI alone cannot constrain a process with repository write access.
 
 ### In-memory workflows
 
-Run `./bin/aivk run examples/stream` for [ten checked observations](../../examples/stream/src/main.aivl). Import `aiv/flow` with manifest permission. The [implementation](../../runtime/flow.gleam) is ordinary Gleam shared by both profiles.
+Run `./bin/aivk run examples/stream` for [ten checked observations](../../examples/stream/src/main.aivl). Import `aiv/flow` with manifest permission. The [implementation](../../packages/core/flow.gleam) is ordinary Gleam shared by both profiles.
 
 ```gleam
 flow.run(events, initial, key, gate, change, render, flow.Codes(0, 11, 12))
@@ -265,7 +265,7 @@ exports = ["main"]
 main = []
 ```
 
-Run `aivk check-gleam .` and then `gleam build --target erlang` in the package. The [checker](../../src/gleam.rs) emits JSON and reads the original source. Supply an effect row for each exported function. An empty list requires purity. Keep the manifest outside proposed patches. The profile admits only the checked subset, with no edition selector, foreign attributes, application FFI, arbitrary dependencies or Aiv resource libraries. For dictionaries copy [dict.gleam](../../runtime/dict.gleam) to `src/aiv/dict.gleam`. For workflows also copy [flow.gleam](../../runtime/flow.gleam) to `src/aiv/flow.gleam`. The verifier compares both files against its built-in bytes. Drift fails with `A004`. Use a trusted build directory and fixed inputs since this source check does not attest package settings, dependencies or build outputs.
+Run `aivk check-gleam .` and then `gleam build --target erlang` in the package. The [checker](../../tools/cli/src/gleam.rs) emits JSON and reads the original source. Supply an effect row for each exported function. An empty list requires purity. Keep the manifest outside proposed patches. The profile admits only the checked subset, with no edition selector, foreign attributes, application FFI, arbitrary dependencies or Aiv resource libraries. For dictionaries copy [dict.gleam](../../packages/collections/dict.gleam) to `src/aiv/dict.gleam`. For workflows also copy [flow.gleam](../../packages/core/flow.gleam) to `src/aiv/flow.gleam`. The verifier compares both files against its built-in bytes. Drift fails with `A004`. Use a trusted build directory and fixed inputs since this source check does not attest package settings, dependencies or build outputs.
 
 ### Teach and exchange an edit
 
@@ -279,7 +279,7 @@ Run `aivk check-gleam .` and then `gleam build --target erlang` in the package. 
   ./bin/aivk compose examples/intent --allow narrative/publish.run
 ```
 
-[The revision](../../src/compose.rs) covers the compiler version, profile extension, manifest and every loaded source in sorted module order. Each field is length-prefixed. The controller must also pin the compiler build, dependencies and independent test suite. `compose` requires an exact set of operations selected by repeated `--allow` options. It accepts a JSON array, checks each change on its own and then checks the combined project. Standard output contains `ok`, `base` and a map of full changed modules. Any failure withholds the entire result. `C006` means the input revision changed. `C007` covers an invalid batch, including missing or duplicated operations. The [station example](../../bench/team/check.py) illustrates a behavior check after composition. For checked Gleam, pass `--gleam` to both commands.
+[The revision](../../tools/cli/src/compose.rs) covers the compiler version, profile extension, manifest and every loaded source in sorted module order. Each field is length-prefixed. The controller must also pin the compiler build, dependencies and independent test suite. `compose` requires an exact set of operations selected by repeated `--allow` options. It accepts a JSON array, checks each change on its own and then checks the combined project. Standard output contains `ok`, `base` and a map of full changed modules. Any failure withholds the entire result. `C006` means the input revision changed. `C007` covers an invalid batch, including missing or duplicated operations. The [station example](../../bench/team/check.py) illustrates a behavior check after composition. For checked Gleam, pass `--gleam` to both commands.
 
 ### Experimental closed integer transitions
 
@@ -322,7 +322,7 @@ by = "action"
 routes = {1 = ["free", "held"], 2 = ["held", "free"], 3 = ["held", "sent"]}
 ```
 
-Replace the move and route lines with `move invalid 10 short 12`. The two fields must be distinct inputs. Routes use canonical unsigned decimal keys. [Both forms](../../tests/transitions.rs) pass the same executable checks. The fixed form rejects a quantity expression, changing the selector and an inline route. The caller still owns input values and the trusted manifest must describe the intended destinations correctly.
+Replace the move and route lines with `move invalid 10 short 12`. The two fields must be distinct inputs. Routes use canonical unsigned decimal keys. [Both forms](../../tools/cli/tests/transitions.rs) pass the same executable checks. The fixed form rejects a quantity expression, changing the selector and an inline route. The caller still owns input values and the trusted manifest must describe the intended destinations correctly.
 
 | Code | Why compilation stops |
 |---|---|
@@ -351,11 +351,11 @@ See the [native experiment](native.md) for reproduction. `aivc check`, `aivc cpp
 
 Kit selects the entry mode for `run`. A standalone transaction archive requires `--transaction`. Sending that argument to an ordinary worker or console exits with status 64. Calling a clock through a pure helper fails with E201. Even a declared Clock effect with a matching direct grant is inadmissible on a worker entry and fails with A009.
 
-The [source-only Gleam profile](../../src/gleam.rs) also checks these two signatures. Use stock `pub fn` and declare `effects.main = []` in the module policy. Omit the edition selector. Each imported service library requires an exact file under `src/aiv/` from [json.gleam](../../runtime/json.gleam) or [tx.gleam](../../runtime/tx.gleam). Altering even an unused copy fails with A004. Run `check-gleam` before the trusted builder stages any Erlang adapter. The [paired build](../../bench/service/paired/run.py) demonstrates that order. The checker cannot attest changes made to the package after verification.
+The [source-only Gleam profile](../../tools/cli/src/gleam.rs) also checks these two signatures. Use stock `pub fn` and declare `effects.main = []` in the module policy. Omit the edition selector. Each imported service library requires an exact file under `src/aiv/` from [json.gleam](../../packages/json/json.gleam) or [tx.gleam](../../packages/core/tx.gleam). Altering even an unused copy fails with A004. Run `check-gleam` before the trusted builder stages any Erlang adapter. The [paired build](../../bench/service/paired/run.py) demonstrates that order. The checker cannot attest changes made to the package after verification.
 
 ### Compiler sources
 
-The [front end](../../src/syntax.rs) preserves source positions, [project validation](../../src/project.rs) orders dependencies and the [backend](../../src/backend.rs) uses the `aiv-core` crate in `core/compiler/` and its five support crates. Aiv builds its parser, type checker and Erlang generator from those local sources. The [core guide](../../core/README.md) identifies the Gleam 1.19.2 revision, manifest changes, [Apache 2.0 license](../../core/LICENCE) and test commands. [Effect analysis](../../src/effects.rs) and [packaging](../../src/runtime.rs) remain in Aiv.
+The [front end](../../tools/cli/src/syntax.rs) preserves source positions, [project validation](../../tools/cli/src/project.rs) orders dependencies and the [backend](../../tools/cli/src/backend.rs) uses the `aiv-core` crate in `core/compiler/` and its five support crates. Aiv builds its parser, type checker and Erlang generator from those local sources. The [core guide](../../compiler/README.md) identifies the Gleam 1.19.2 revision, manifest changes, [Apache 2.0 license](../../compiler/LICENCE) and test commands. [Effect analysis](../../tools/cli/src/effects.rs) and [packaging](../../tools/cli/src/runtime.rs) remain in Aiv.
 
 ## Proposed operation syntax
 

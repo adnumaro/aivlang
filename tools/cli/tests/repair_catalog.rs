@@ -81,6 +81,12 @@ fn each_diagnostic_has_a_short_project_independent_repair() {
     for code in ["R010", "N003", "N004"] {
         assert!(codes.contains(code), "missed transition diagnostic {code}");
     }
+    let mut frontend = BTreeSet::new();
+    collect_codes(Path::new("../../compiler/frontend/src"), &mut frontend);
+    for code in ["P003", "P004", "P005", "A002"] {
+        assert!(frontend.contains(code), "missed frontend diagnostic {code}");
+    }
+    codes.extend(frontend);
     collect_codes(Path::new("src"), &mut codes);
     for code in ["E201", "IO01", "ID01", "DOC01", "PUB01"] {
         assert!(codes.contains(code), "missed Kit diagnostic {code}");

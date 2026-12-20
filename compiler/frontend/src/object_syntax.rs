@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+
 //! Lower edition 3 object literals to ordinary typed calls. Retain the
 //! original string spelling for code generation and compare decoded keys.
 use crate::{Diagnostic, field_syntax::call};

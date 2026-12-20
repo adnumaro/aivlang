@@ -2,7 +2,7 @@
 
 An application reconstructs motion from simulator samples, runs a computation on a GPU, and saves the estimated trajectory. When can it trust that trajectory? A sample could belong to a different step, the GPU might still have work queued, or the numerical method might have reached its iteration limit. Each case calls for a different response. The same write permission lets the application save an accepted trajectory or a diagnostic report from a failed computation.
 
-In Aiv 0.1, the first step would be to distinguish these outcomes in the signatures the agent sees. [Effect analysis](../../src/effects.rs) checks calls on the typed syntax tree, and [`aivk context`](../../src/context.rs) reports types, effects, and permitted operations. The [`Reviewed` example](../../examples/chapters/src/narrative/chapter.aivl) already shows how to restrict value construction to one module. The scientific interfaces below are proposals. The [prototype](../../README.md#scope-of-the-prototype) still restricts calls to external code.
+In Aiv 0.1, the first step would be to distinguish these outcomes in the signatures the agent sees. [Effect analysis](../../tools/cli/src/effects.rs) checks calls on the typed syntax tree, and [`aivk context`](../../tools/cli/src/context.rs) reports types, effects, and permitted operations. The [`Reviewed` example](../../examples/chapters/src/narrative/chapter.aivl) already shows how to restrict value construction to one module. The scientific interfaces below are proposals. The [prototype](../../README.md#scope-of-the-prototype) still restricts calls to external code.
 
 ## From file to physical model
 
@@ -30,7 +30,7 @@ A configuration checker could flag the specific pair that fails in a declared to
 
 Gazebo Sim 8 grants write access to the world during `PreUpdate` and `Update`. Systems read the result in `PostUpdate`. A controller can observe the final state and apply its response at the start of the next step. The value of `simTime` indicates the time the simulation will have reached at the end of the step. During a pause, updates can run without advancing that clock. [Gazebo system interfaces](https://gazebosim.org/api/sim/8/createsystemplugins.html).
 
-A pure rule could take a finalized snapshot and return a proposal. The simulator would retain the identifiers of the run and step the proposal targets. It would check both before applying the proposal, including after a simulation restart. This would allow an observation to be logged during a pause without integrating the same interval twice. The [Aiv clock](../../runtime/aiv_rt.erl) reports system time in seconds and knows nothing about these phases.
+A pure rule could take a finalized snapshot and return a proposal. The simulator would retain the identifiers of the run and step the proposal targets. It would check both before applying the proposal, including after a simulation restart. This would allow an observation to be logged during a pause without integrating the same interval twice. The [Aiv clock](../../runtime/beam/aiv_rt.erl) reports system time in seconds and knows nothing about these phases.
 
 ## From dispatch to numerical result
 
