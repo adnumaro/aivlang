@@ -2,6 +2,8 @@
 
 Use this page for signatures, calls, failure paths and result handling. See the [complete language reference](reference.md) for the other forms and [guarded operations](access.md) for authority checks.
 
+Choose [record handlers](records.md) when the operation constructs a child value from typed input. The rule sees only the declared context. The following vote form accepts or rejects an already constructed proposal.
+
 ## Derive the vote signature
 
 In edition 4, name the record in the second parameter of the public, pure transaction entry. The [task starter](../../examples/tasks/src/task.aivl) uses this form.

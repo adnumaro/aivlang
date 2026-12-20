@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.30 · Edition 4 · 20 December 2026**
+**0.2.0-dev.31 · Edition 4 · 20 December 2026**
+
+**Dev.31** · [Build a project with independently stored tasks](records.md). Specify what an operation accepts and how it decides. The host derives allocation, actor binding, time, atomic batches, replay and the rule change boundary. Start with `aivk new app --records`. Use `aivk teach --records=types,context` and [check the measurements](evidence.md#record-commands). This profile uses one PostgreSQL primary.
 
 **Dev.30** · [Deploy across hosts](transport.md) using a DNS name in the PostgreSQL URL and an absolute CA file in `AIV_PG_CA_FILE`. The client-facing HTTPS authority is a separate setting. Run `just remote-check` for the [three-instance network trial](evidence.md#database-address-changes).
 

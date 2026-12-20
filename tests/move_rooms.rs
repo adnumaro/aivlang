@@ -1,5 +1,7 @@
 //! Room identities and subscriptions across an online ownership change.
 #![cfg(unix)]
+#[path = "shards/continuity.rs"]
+mod continuity;
 #[path = "shards/support.rs"]
 mod support;
 
@@ -15,6 +17,10 @@ struct Events(Lines<BufReader<TcpStream>>);
 
 impl Events {
     fn open(web: &Web, key: &str) -> Self {
+        Self::open_as(web, key, &web.owner)
+    }
+
+    fn open_as(web: &Web, key: &str, token: &str) -> Self {
         let mut socket = TcpStream::connect(&web.address).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(5)))
@@ -22,7 +28,7 @@ impl Events {
         write!(
             socket,
             "GET /projects/{key}/flows/main/events HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {}\r\n\r\n",
-            web.address, web.owner
+            web.address, token
         )
         .unwrap();
         let mut lines = BufReader::new(socket).lines();
@@ -31,7 +37,14 @@ impl Events {
     }
 
     fn next(&mut self) -> Option<Value> {
-        let deadline = Instant::now() + Duration::from_secs(5);
+        self.next_before(Instant::now() + Duration::from_secs(5))
+    }
+
+    fn next_before(&mut self, deadline: Instant) -> Option<Value> {
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for a room event"
+        );
         for line in self.0.by_ref() {
             assert!(Instant::now() < deadline, "only keepalives received");
             if let Some(data) = line.unwrap().strip_prefix("data: ") {

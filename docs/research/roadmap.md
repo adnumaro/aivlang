@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.30 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.31 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -14,6 +14,10 @@
 | 0.6 | Local HTTP, PostgreSQL, migration and restore experiments | Demonstrate a safe rollout and recovery across deployments |
 
 ## Independent web applications
+
+**Dev.31.** [Record operations](records.md) introduce context-bound decisions, parent-scoped batches and additive readers. The [scale trial](evidence.md#record-commands) checks the number of rows touched by one edit. Next compare contention on one hot project with the same work across projects. Evaluate support for independent child edits only if a design preserves the archive, quota, replay and activation tests. Preserve the separate document placement contract.
+
+**Dev.30.** [Verified network connections](transport.md) support address changes for the same database. Recovery still depends on the network and primary.
 
 **Dev.27.** [Related lists](related.md) cover atomic changes across resource types within one aggregate. [Independent documents](documents.md) separate revisions when votes can stay local. An editor can change a sibling document while the first is locked. [Room updates](collaboration.md) share the same grant and revision boundary. These are opt-in profiles of the existing service contract.
 

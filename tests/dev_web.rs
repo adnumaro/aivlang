@@ -18,8 +18,15 @@ struct Ready {
     url: String,
     owner: PathBuf,
     member: Option<PathBuf>,
+    editor: Option<PathBuf>,
     second_owner: Option<PathBuf>,
     disposable: bool,
+}
+
+enum Starter {
+    Web,
+    Owned,
+    Records,
 }
 
 fn kit(root: &Path) -> Command {
@@ -124,7 +131,7 @@ fn request(
     serde_json::from_str(reply).unwrap()
 }
 
-fn launch(root: &Path, owned: bool) -> (Service, Ready) {
+fn launch(root: &Path, starter: Starter) -> (Service, Ready) {
     let reject = if Path::new("/usr/bin/false").exists() {
         "/usr/bin/false"
     } else {
@@ -132,16 +139,21 @@ fn launch(root: &Path, owned: bool) -> (Service, Ready) {
     };
     symlink(reject, root.join("mix")).unwrap();
     let app = root.join("my tasks");
+    let (flag, suffix) = match starter {
+        Starter::Web => ("--web", "/tasks/demo"),
+        Starter::Owned => ("--web", "/tasks"),
+        Starter::Records => ("--records", "/projects/demo"),
+    };
     assert!(
         kit(root)
             .arg("new")
             .arg(&app)
-            .arg("--web")
+            .arg(flag)
             .status()
             .unwrap()
             .success()
     );
-    if owned {
+    if matches!(starter, Starter::Owned) {
         let manifest = app.join("aiv.toml");
         let config = fs::read_to_string(&manifest)
             .unwrap()
@@ -163,14 +175,18 @@ fn launch(root: &Path, owned: bool) -> (Service, Ready) {
         .url
         .strip_prefix("http://127.0.0.1:")
         .unwrap()
-        .strip_suffix(if owned { "/tasks" } else { "/tasks/demo" })
+        .strip_suffix(suffix)
         .unwrap();
     assert!(port.parse::<u16>().unwrap() > 0);
-    let secondary = match (owned, &info.member, &info.second_owner) {
-        (false, Some(path), None) | (true, None, Some(path)) => path,
+    let others = match (starter, &info.member, &info.editor, &info.second_owner) {
+        (Starter::Web, Some(member), None, None) => vec![member],
+        (Starter::Owned, None, None, Some(second)) => vec![second],
+        (Starter::Records, Some(member), Some(editor), None) => vec![member, editor],
         _ => panic!("unexpected development credentials"),
     };
-    for path in [&info.owner, secondary] {
+    let mut seen = std::collections::BTreeSet::new();
+    for path in std::iter::once(&info.owner).chain(others) {
+        assert!(seen.insert(path), "two roles share a credential file");
         assert!(path.is_absolute() && !path.starts_with(&app));
         let file = path.symlink_metadata().unwrap();
         assert!(file.is_file() && file.permissions().mode() & 0o077 == 0);
@@ -184,7 +200,7 @@ fn launch(root: &Path, owned: bool) -> (Service, Ready) {
 #[ignore = "requires Docker and PostgreSQL"]
 fn fresh_project_serves_private_tasks_and_removes_credentials_on_term() {
     let dir = tempfile::tempdir().unwrap();
-    let (mut service, info) = launch(dir.path(), false);
+    let (mut service, info) = launch(dir.path(), Starter::Web);
     let owner = Some(info.owner.as_path());
     let member = info.member.as_deref();
     let url = &info.url;
@@ -243,7 +259,7 @@ fn fresh_project_serves_private_tasks_and_removes_credentials_on_term() {
 #[ignore = "requires Docker and PostgreSQL"]
 fn owned_project_starts_two_private_collections_with_separate_quotas() {
     let dir = tempfile::tempdir().unwrap();
-    let (mut service, info) = launch(dir.path(), true);
+    let (mut service, info) = launch(dir.path(), Starter::Owned);
     let first = Some(info.owner.as_path());
     let second = info.second_owner.as_deref();
     let base = &info.url;
@@ -276,4 +292,72 @@ fn owned_project_starts_two_private_collections_with_separate_quotas() {
     }
     assert!(service.terminate(), "aivk dev did not exit cleanly on TERM");
     assert!(!info.owner.try_exists().unwrap() && !second.unwrap().try_exists().unwrap());
+}
+
+#[test]
+#[ignore = "requires Docker and PostgreSQL"]
+fn fresh_records_project_checks_authorship_and_replays_the_creation_receipt() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut service, info) = launch(dir.path(), Starter::Records);
+    let owner = Some(info.owner.as_path());
+    let editor = info.editor.as_deref();
+    let member = info.member.as_deref();
+    let url = &info.url;
+    let tasks = format!("{url}/tasks");
+    let init = json!({"id":"init","version":0,"value":{
+        "archived":false,"quota":10,"closes_at":4102444800_i64
+    }});
+    let denied = json!({"error":"denied"});
+    assert_eq!(request(editor, "PUT", url, Some(&init), 403), denied);
+    assert_eq!(
+        request(owner, "PUT", url, Some(&init), 200),
+        json!({"id":"init","commit":true,"key":"demo","version":1})
+    );
+    let create = json!({"id":"first","input":{"title":"Draft"}});
+    assert_eq!(request(member, "POST", &tasks, Some(&create), 403), denied);
+    let first = request(editor, "POST", &tasks, Some(&create), 200);
+    let key = first["key"].as_str().unwrap();
+    assert!(key.parse::<u128>().unwrap() > 0);
+    let created = first["created"].as_u64().unwrap();
+    assert!(created > 0);
+    let receipt = |id: &str, version: u64| {
+        json!({"id":id,"commit":true,"key":key,
+               "created":created,"position":1,"version":version})
+    };
+    assert_eq!(first, receipt("first", 1));
+    let item = format!("{tasks}/{key}");
+    assert_eq!(request(None, "GET", &item, None, 403), denied);
+    assert_eq!(request(member, "GET", &item, None, 403), denied);
+    let edit = format!("{item}/edit");
+    let rename = json!({"id":"edit1","version":1,"input":{"title":"Review"}});
+    assert_eq!(request(owner, "POST", &edit, Some(&rename), 403), denied);
+    assert_eq!(
+        request(editor, "POST", &edit, Some(&rename), 200),
+        receipt("edit1", 2)
+    );
+    let record = |version: u64, approved: bool| {
+        json!({"key":key,"created":created,"position":1,"version":version,
+               "value":{"title":"Review","approved":approved}})
+    };
+    assert_eq!(request(editor, "GET", &item, None, 200), record(2, false));
+    let approve = format!("{item}/approve");
+    let approval = json!({"id":"approve1","version":2,"input":{"confirm":true}});
+    assert_eq!(
+        request(editor, "POST", &approve, Some(&approval), 403),
+        denied
+    );
+    assert_eq!(
+        request(owner, "POST", &approve, Some(&approval), 200),
+        receipt("approve1", 3)
+    );
+    let changed = json!({"id":"first","input":{"title":"Different"}});
+    assert_eq!(request(editor, "POST", &tasks, Some(&changed), 403), denied);
+    assert_eq!(request(editor, "POST", &tasks, Some(&create), 200), first);
+    assert_eq!(request(owner, "GET", &item, None, 200), record(3, true));
+
+    assert!(service.terminate(), "aivk dev did not exit cleanly on TERM");
+    for path in [info.owner.as_path(), member.unwrap(), editor.unwrap()] {
+        assert!(!path.try_exists().unwrap());
+        assert!(!path.parent().unwrap().try_exists().unwrap());
+    }
 }

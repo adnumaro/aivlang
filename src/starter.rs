@@ -21,6 +21,23 @@ service = "task"
 queries = ["estimate"]
 "#;
 
+pub(crate) enum Profile {
+    Tasks,
+    Records,
+}
+
+const RECORDS: &[(&str, &str)] = &[
+    (MANIFEST, include_str!("../examples/records/aiv.toml")),
+    (
+        "src/domain.aivl",
+        include_str!("../examples/records/src/domain.aivl"),
+    ),
+    (
+        "src/project.aivl",
+        include_str!("../examples/records/src/project.aivl"),
+    ),
+];
+
 const FILES: &[(&str, &str)] = &[
     (
         "src/domain.aivl",
@@ -30,6 +47,10 @@ const FILES: &[(&str, &str)] = &[
         "src/task.aivl",
         include_str!("../examples/tasks/src/task.aivl"),
     ),
+    (MANIFEST, WEB),
+];
+
+const COMMON: &[(&str, &str)] = &[
     (
         ".gitignore",
         "/build/\n.env\n.env.*\n*.curl\nidentity.json\nerl_crash.dump\n",
@@ -37,18 +58,21 @@ const FILES: &[(&str, &str)] = &[
     ("AGENTS.md", teach::BOOTSTRAP),
     ("CLAUDE.md", "@AGENTS.md\n"),
     ("GEMINI.md", "@AGENTS.md\n"),
-    (MANIFEST, WEB),
 ];
 
-pub(crate) fn web(path: &Path, edition: u8) -> Result<(), Diagnostic> {
+pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diagnostic> {
     if edition != 4 {
         return Err(Diagnostic::project(
             "A000",
             "The web starter requires edition 4. Omit --edition.",
         ));
     }
-    install(path, FILES)?;
-    println!("Created a task service. Inside the project, run aivk inspect --web or aivk dev.");
+    let (files, name) = match profile {
+        Profile::Tasks => (FILES, "task"),
+        Profile::Records => (RECORDS, "record"),
+    };
+    install(path, files)?;
+    println!("Created a {name} service. Inside the project, run aivk inspect --web or aivk dev.");
     Ok(())
 }
 
@@ -66,7 +90,7 @@ fn install(root: &Path, files: &[(&str, &str)]) -> Result<(), Diagnostic> {
     }
     let mut installed = Vec::new();
     let result = (|| {
-        for (name, contents) in files {
+        for (name, contents) in files.iter().chain(COMMON) {
             let path = root.join(name);
             let mut file = fs::File::create_new(&path)?;
             installed.push(path);

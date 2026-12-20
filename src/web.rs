@@ -1,6 +1,7 @@
 //! Guarded HTTP resources. Only the manifest can expose a named query.
 //! A query receives a member projection and a separate, closed request.
 mod openapi;
+mod records;
 mod related;
 use crate::{
     Diagnostic, backend, operation::InterfaceType as Ty, project::Checked, runtime, typed_vote,
@@ -20,6 +21,7 @@ const DOCUMENT_MAX_TARGETS: usize = 64;
 const DOCUMENT_MAX_USES: usize = 1024;
 
 pub(crate) struct Service {
+    pub records: Option<String>,
     pub shards: Vec<String>,
     pub rebalance: bool,
     pub report: Value,
@@ -67,7 +69,11 @@ fn segment(s: &str) -> bool {
     valid_name(s) && !s.contains('/') && s.len() <= 64
 }
 
-pub(crate) fn check(app: &mut Checked, mut config: Web) -> Result<Service, Diagnostic> {
+pub(crate) fn check(
+    app: &mut Checked,
+    mut config: Web,
+    rule: Option<String>,
+) -> Result<Service, Diagnostic> {
     let Some(gate) = &app.gate else {
         return Err(invalid(
             "Web routes require edition 3 or 4, a typed transaction and [access].",
@@ -287,12 +293,22 @@ pub(crate) fn check(app: &mut Checked, mut config: Web) -> Result<Service, Diagn
     if !config.collaborate.is_empty() {
         dispatch.push_str("-define(AIV_ROOMS, true).\n");
     }
+    let records = if let Some(rule) = rule {
+        let family = records::check(app, &config, &state, &rule, &mut spec)?;
+        authority.push_str(&family.dispatch);
+        dispatch.push_str(&family.dispatch);
+        report["records"] = family.report;
+        Some(family.shape)
+    } else {
+        None
+    };
     let gate = app.gate.as_mut().unwrap();
     gate.digest = runtime::shape_id(&authority);
     gate.owned = config.owned;
     gate.documents = !config.documents.is_empty();
     gate.related = related.map(|layout| layout.shape);
     Ok(Service {
+        records,
         rebalance: config.rebalance,
         shards: config.shards.into_iter().collect(),
         report,

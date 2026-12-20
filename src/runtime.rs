@@ -149,6 +149,12 @@ fn local_storage_shape(app: &Checked) -> String {
         // Never allow an unrestricted transaction reader to open this history.
         shape_id("aiv/privacy.Email owner-only v1")
     } else if let Some(gate) = &app.gate {
+        if let Some(base) = app.web.as_ref().and_then(|web| web.records.as_ref()) {
+            return shape_id(&format!(
+                "aiv/records/v1 {base} {}",
+                app.vote_shape.as_ref().unwrap()
+            ));
+        }
         if let Some(related) = &gate.related {
             // Only admit frames committed under the same ID, reference,
             // capacity and root allocation rules. Roles can change live.
@@ -320,7 +326,10 @@ pub(crate) fn compile_with_admin(
             } else {
                 "main([\"--repartition\" | Args]) -> repartition(Args);\n"
             };
-            let guarded = if app.web.is_some() {
+            let records = app.web.as_ref().is_some_and(|web| web.records.is_some());
+            let guarded = if records {
+                "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_RECORD_HOST,true)."
+            } else if app.web.is_some() {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true)."
             } else if app.gate.is_some() {
                 "-define(AIV_GATED,true)."
@@ -342,14 +351,32 @@ pub(crate) fn compile_with_admin(
             let web = app
                 .web
                 .as_ref()
-                .map(|web| format!("{}\n{}", web.host(), include_str!("../runtime/https.hrl")))
+                .map(|web| {
+                    format!(
+                        "{}\n{}\n{}",
+                        web.host(),
+                        include_str!("../runtime/https.hrl"),
+                        if records {
+                            include_str!("../runtime/records.hrl")
+                        } else {
+                            ""
+                        }
+                    )
+                })
                 .unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
             let modes = if app.gate.is_some() {
                 // A guarded program has neither a raw decision channel nor a file host.
                 let start = head.split_once("main(").expect("worker entry").0;
-                format!("{start}main([\"--grant-check\",Name]) -> gate_check(Name);\n")
+                let record_grants = if records {
+                    "main([\"--record-activate\",Name,Epoch]) -> rec_activate(Name,Epoch);\n"
+                } else {
+                    ""
+                };
+                format!(
+                    "{start}{record_grants}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
+                )
             } else {
                 format!(
                     "{head}main([\"--ledger\" | Args]) -> ledger(files, Args);\n\
@@ -541,6 +568,9 @@ pub(crate) fn serve(
     inputs.extend(urls.iter().map(String::as_str));
     if app.gate.is_some() {
         inputs.push("AIV_IDENTITY_FILE");
+    }
+    if app.web.as_ref().is_some_and(|web| web.records.is_some()) {
+        inputs.push("AIV_TEST_RECORD_TIME");
     }
     let mut cmd = driver_command(&inputs);
     cmd.arg(program)

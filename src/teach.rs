@@ -258,6 +258,29 @@ step rest n v =
         bool => "r@active(False)",
         path => "r@user@id",
     },
+    records {
+        start => "aivk new app --records\naivk dev app\nDocker, temporary PostgreSQL. Read url, owner, editor and member from stdout. Stop resets data.",
+        types => r#"[web.records.tasks]
+create='project.create'
+write='editor'
+capacity='quota'
+update={edit='project.edit'}
+Edition 4, explicit modules, [access], web.base only. Export pure create(ctx,parent,input) and edit(ctx,parent,old,input) returning Result(Task,Nil). Use public records. Parent matches main. Writer reads parent and tasks. quota is a parent Int."#,
+        context => r#"pub type Review { Review(now: Int, actor: String, author: String) }
+Select only needed context fields. actor, author, key are String. now, created, position are Int. Compare ctx.actor == ctx.author for creator edits. Keep context out of client input."#,
+        clock => "ctx.now is Unix seconds, fixed per batch. For an isolated fixture set test_clock=true under [web.records.tasks], activate its own grants and serve with AIV_TEST_RECORD_TIME=64800. Omit both settings in production.",
+        request => r#"POST /projects/{key}/tasks {"id":"a","input":{"title":"First"}}
+GET /projects/{key}/tasks/{record}
+POST /projects/{key}/tasks/{record}/edit {"id":"b","version":1,"input":{"title":"Second"}}
+Copy the returned key as a string. Retry with the identical ID and payload. Parent and child share IDs per actor and project."#,
+        batch => r#"POST /projects/{key}/tasks {"id":"a","items":[{"title":"First"},{"title":"Next"}]}
+POST /projects/{key}/tasks/edit {"id":"b","items":[{"key":"7","version":1,"input":{"title":"Edited"}}]}
+One atomic operation for 1–512 items. Update each key once. Use returned keys and current child versions."#,
+        evolve => r#"Extend [web.records.tasks]
+nullable=['note']
+defaults={priority=3}
+Add note: Result(String, Nil) and priority: Int to Task. Supply both in new constructors. Activate the new policy with grants. Keep every previously adopted addition and default."#,
+    },
 }
 
 // Include just the direct parameter fields already read by this operation.

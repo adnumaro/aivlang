@@ -77,6 +77,7 @@ COPY core/licences/ /opt/aiv/notices/core/licences/
 COPY examples/equations/ /opt/aiv/examples/equations/
 COPY examples/external/ /opt/aiv/examples/external/
 COPY examples/tasks/ /opt/aiv/examples/tasks/
+COPY examples/records/ /opt/aiv/examples/records/
 COPY examples/transfer/ /opt/aiv/examples/transfer/
 # A local checkout may create source files with mode 0600.
 RUN --network=none chmod -R a+rX /opt/aiv/examples

@@ -8,6 +8,7 @@ Use the [web starter](starter.md) to create a new application. Add [collection a
 |---|---|---|
 | Discover permitted keys and revisions | [Collection](collection.md) | Live record grants |
 | Allocate private records under a quota | [Private creation](owned.md) | Owner directory and host keys |
+| Reserve positions and apply typed commands to child records | [Records](records.md) | Parent lock, child revisions and actor-bound receipts |
 | Change several lists atomically | [Related lists](related.md) | One project revision and vote |
 | Edit sibling documents independently | [Documents](documents.md) | One vote per local revision and checked cross-document links |
 | Share presence and signal a new revision | [Collaboration](collaboration.md) | Checked reread of the project or document |

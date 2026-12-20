@@ -12,7 +12,8 @@ mod witness;
 use expression::{Boolean, Integer};
 use lexer::{Spanned, Token};
 pub use manifest::{
-    Access, Encryption, Intent, Manifest, Policy, Postgres, Seal, Web, manifest, valid_name,
+    Access, Encryption, Intent, Manifest, Policy, Postgres, Records, Seal, Web, manifest,
+    valid_name,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};

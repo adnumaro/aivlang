@@ -32,6 +32,9 @@
 !examples/tasks/aiv.toml
 !examples/tasks/src/domain.aivl
 !examples/tasks/src/task.aivl
+!examples/records/aiv.toml
+!examples/records/src/domain.aivl
+!examples/records/src/project.aivl
 !examples/transfer/aiv.toml
 !examples/transfer/src/main.aivl
 !examples/transfer/src/inventory.aivl

@@ -4,7 +4,7 @@ use super::{Checked, Diagnostic, Ty, Web, fields, invalid, runtime, segment, typ
 use aiv_core::type_::PRELUDE_MODULE_NAME;
 use std::collections::BTreeMap;
 
-fn builtin<'a>(ty: &'a Ty, name: &str) -> Option<&'a [Ty]> {
+pub(super) fn builtin<'a>(ty: &'a Ty, name: &str) -> Option<&'a [Ty]> {
     match ty {
         Ty::Named(_, m, t, args) if m == PRELUDE_MODULE_NAME && t == name => Some(args),
         _ => None,

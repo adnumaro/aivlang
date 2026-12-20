@@ -42,6 +42,7 @@ const chapters = [
   ['Build', 'protocol', 'Single-use handles'],
   ['Run', 'access', 'Identity and access'],
   ['Run', 'web', 'Typed HTTP services'],
+  ['Run', 'record-operations', 'Typed record operations', docs + '/records.md'],
   ['Run', 'collection', 'List accessible records'],
   ['Run', 'owned', 'Create private records'],
   ['Run', 'related', 'Related collections'],

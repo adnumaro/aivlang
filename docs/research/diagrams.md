@@ -33,7 +33,7 @@ The [worked policy](reference.md#generate-a-finite-decision) resolves twelve com
 ### Start a local service
 
 ```diagram
-Project | aivk new creates the edition 4 domain, operation and manifest
+Project | aivk new with --web or --records creates the edition 4 domain, operation and manifest
 Compiler | aivk dev checks the source, derives codecs and compiles one BEAM program
 Development database | The Kit provisions separate logins on disposable loopback PostgreSQL
 Access | A deployment login activates the private directory. The service login checks the installed policy
@@ -86,6 +86,19 @@ Room | Notify subscribers after commit and recheck permission when refreshing th
 ```
 
 The [aggregate](related.md) can enforce a business rule across all lists. In [document mode](documents.md) a change affects one root item and its children. The host maintains inbound references to other roots. A vote cannot count those other roots. Keep a project-wide rule in one aggregate or redesign the rule before splitting the data.
+
+### One typed command under a project
+
+```diagram
+Compiler | Bind the operation, typed input, permitted context fields and output record
+Listener | Check the active directory, actor and operation before replay
+Transaction | Lock the project and look up this actor's request ID
+Prior receipt | Return only the matching command's original result under current access
+Fresh command | Read the parent, allocate positions or check child versions, then apply the pure rule
+Commit | Persist children, counter when needed and sealed evidence together, or roll back all changes
+```
+
+[Record operations](records.md) serialize on a parent even when two edits touch different children. A separate activation transaction takes the exclusive contract lock. It checks prior defaults and switches the active policy together. The old policy loses access at commit. A failed activation preserves the existing policy and data.
 
 ### Placing and reading a project
 

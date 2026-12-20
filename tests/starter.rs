@@ -10,6 +10,7 @@ fn run(dir: &Path, args: &[&str], success: bool) -> String {
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap())
         .env("AIV_TASKS_KEY", CANARY)
+        .env("AIV_RECORDS_KEY", CANARY)
         .env("AIV_DATABASE_URL", CANARY)
         .env("AIV_ADMIN_DATABASE_URL", CANARY)
         .env("AIV_IDENTITY_FILE", CANARY)
@@ -146,4 +147,45 @@ fn web_starter_refuses_symlinks_even_if_the_target_is_missing() {
     fs::create_dir(root.join("target")).unwrap();
     assert!(run(root, &["new", "app", "--web"], false).contains("IO02"));
     assert_eq!(fs::read_dir(root.join("target")).unwrap().count(), 0);
+}
+
+#[test]
+fn record_starter_installs_checked_sources_and_one_policy() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for flags in [
+        &["--web", "--records"][..],
+        &["--records", "--edition", "3"][..],
+    ] {
+        let mut args = vec!["new", "app"];
+        args.extend_from_slice(flags);
+        run(root, &args, false);
+        assert!(!root.join("app").exists());
+    }
+    run(root, &["new", "app", "--records"], true);
+    let app = root.join("app");
+    let reference = Path::new("examples/records").canonicalize().unwrap();
+    let mut source = String::new();
+    for file in ["aiv.toml", "src/domain.aivl", "src/project.aivl"] {
+        let text = fs::read_to_string(app.join(file)).unwrap();
+        assert_eq!(text, fs::read_to_string(reference.join(file)).unwrap());
+        source.push_str(&text);
+    }
+    assert_eq!(inspect(&app, "--web"), inspect(&reference, "--web"));
+    assert_eq!(
+        inspect(&app, "--json")["access"]["policy"],
+        inspect(&reference, "--json")["access"]["policy"]
+    );
+    assert!(!source.contains(CANARY));
+    assert!(app.join("AGENTS.md").is_file());
+    assert!(run(root, &["new", "app", "--records"], false).contains("IO02"));
+    for (name, encoder) in [
+        ("o200k_base", tiktoken_rs::o200k_base_singleton()),
+        ("cl100k_base", tiktoken_rs::cl100k_base_singleton()),
+    ] {
+        let create = encoder.encode_ordinary("aivk new app --records\n").len();
+        let launch = encoder.encode_ordinary("aivk dev app\n").len();
+        let template = encoder.encode_ordinary(&source).len();
+        println!("{name} records new={create} dev={launch} generated={template}");
+    }
 }

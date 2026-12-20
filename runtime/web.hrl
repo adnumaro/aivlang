@@ -24,11 +24,20 @@ http_request(Socket, Owner, Host, Deadline) ->
             web_respond(Socket, Status, Reply, Head)
     end.
 
+-ifdef(AIV_RECORDS).
+-define(RESOURCE(Key,Rest), rec_route(Key,Rest)).
+-define(RECORD_CALL(Action,Headers,Body,Call), rec_http(Action,Headers,Body,Call)).
+-else.
+-define(RESOURCE(Key,Rest), web_resource(Key,Rest)).
+-define(RECORD_CALL(Action,Headers,Body,Call), web_missing()).
+-endif.
+
 web_dispatch(Socket, Owner, Host, Deadline) ->
     {http_request, Method, {abs_path, Path}, {1,1}} = recv(Socket, 0, Deadline),
     Headers = http_headers(Socket, Host, Deadline),
     Body = fun() -> decode(json_body(Socket, Deadline, Headers)) end,
     Call = fun
+        ({record_op,_,_} = Action) -> dispatch(Owner, ?HTTP_BODY(Headers, Action));
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
         ({create,_,_} = Create) -> dispatch(Owner, ?HTTP_BODY(Headers, Create));
         ({changes,_,_,_,_} = Changes) -> dispatch(Owner, ?HTTP_BODY(Headers, Changes));
@@ -61,7 +70,7 @@ web_route(Path) ->
             try web_key(Key) of
                 match ->
                     case Rest =:= [] orelse map_size(web_documents()) =:= 0 of
-                        true -> web_resource(Key, Rest);
+                        true -> ?RESOURCE(Key, Rest);
                         false -> doc_route(Key, Rest)
                     end
             catch error:_ -> missing end;
@@ -111,6 +120,8 @@ web_resource(Key, [Name, Id | Tail]) ->
 web_resource(_, _) -> missing.
 
 web_handle(missing, _, _, _, _) -> web_missing();
+web_handle({record_op, _Key, _Route}, _Method, _Headers, _Body, _Call) ->
+    ?RECORD_CALL({_Key,_Route,_Method},_Headers,_Body,_Call);
 web_handle({document, Key, Root, Op}, Method, Headers, Body, Call) ->
     doc_handle(Op, Method, Headers, Body, fun(Action) ->
         Call({document, Key, Root, Action})

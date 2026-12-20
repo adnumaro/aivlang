@@ -290,6 +290,9 @@ enum Action {
         /// Start a typed, guarded PostgreSQL service using edition 4.
         #[arg(long)]
         web: bool,
+        /// Start a project with typed child operations and host-assigned keys.
+        #[arg(long, conflicts_with = "web")]
+        records: bool,
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
         edition: u8,
     },
@@ -610,13 +613,17 @@ fn execute(
         New {
             path,
             edition,
-            web: true,
-        } => return starter::web(path, *edition),
-        New {
-            path,
-            edition,
-            web: false,
-        } => return create(path, *edition),
+            web,
+            records,
+        } => {
+            return if *records {
+                starter::web(path, *edition, starter::Profile::Records)
+            } else if *web {
+                starter::web(path, *edition, starter::Profile::Tasks)
+            } else {
+                create(path, *edition)
+            };
+        }
         Dev { path } => return dev::run(path, sources),
         Repartition(args) => return args.run(),
         Single { check, json } => return single::run(sources, *check, *json),
@@ -744,7 +751,7 @@ fn execute(
                 info["web"] = web.report.clone();
             }
             if app.vote_shape.is_some() {
-                info["transaction"] = json!({"namespace_shape": runtime::storage_shape(&app), "entry":"typed", "writes":"exact_value", "storage":"postgres"});
+                info["transaction"] = json!({"namespace_shape": runtime::storage_shape(&app), "entry":"typed", "writes":if app.web.as_ref().is_some_and(|web|web.records.is_some()) {"parent_vote_and_record_operations"} else {"exact_value"}, "storage":"postgres"});
             }
             if let Some(storage) = database::storage_report(&app) {
                 info["storage"] = storage;

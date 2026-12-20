@@ -1,0 +1,266 @@
+%% A request locks exactly one parent, using the same advisory key as a
+%% replacement. Keep that lock and the active grant through the final INSERT.
+%% Only the HTTP parser can construct a record_op tuple.
+rec_root(<<"r:",_/binary>>) -> throw(aiv_denied);
+rec_root(_) -> ok.
+
+rec_set_clock() ->
+    case {rec_test_clock(),os:getenv("AIV_TEST_RECORD_TIME")} of
+        {false,false} -> ok;
+        {true,Text} when is_list(Text) ->
+            N = list_to_integer(Text),
+            Text = integer_to_list(N),
+            true = N >= 0 andalso N =< 253402300799,
+            true = os:unsetenv("AIV_TEST_RECORD_TIME"),
+            persistent_term:put({?MODULE,test_time}, N)
+    end.
+
+rec_now() ->
+    case persistent_term:get({?MODULE,test_time}, real) of
+        real -> {erlang:system_time(second),false};
+        Fixed -> {Fixed,true}
+    end.
+
+rec_route(Project,[Family|Tail]=Rest) ->
+    case Family =:= rec_family() of
+        false -> web_resource(Project,Rest);
+        true ->
+            case Tail of
+                [] -> {record_op,Project,{create,<<"create">>}};
+                [Name] ->
+                    case rec_updatable(Name) of
+                        true -> {record_op,Project,{batch,Name}};
+                        false -> {record_op,Project,{read,rec_id(Name)}}
+                    end;
+                [Key,Op] ->
+                    true = rec_updatable(Op),
+                    {record_op,Project,{edit,rec_id(Key),Op}};
+                _ -> missing
+            end
+    end;
+rec_route(Project,[]) -> web_resource(Project,[]).
+
+rec_id(Key) when is_binary(Key), byte_size(Key) =< 39 ->
+    N = binary_to_integer(Key),
+    true = N > 0 andalso N < (1 bsl 128),
+    Key = integer_to_binary(N).
+
+rec_http({Project,{read,Key},'GET'},Headers,_,Call) ->
+    <<"0">> = maps:get(<<"content-length">>,Headers,<<"0">>),
+    Call({record_op,Project,{read,Key}});
+rec_http({_,{read,_},_},_,_,_) -> {{405,<<"GET">>},#{<<"error">> => <<"method">>}};
+rec_http({Project,Route,'POST'},_,Body,Call) ->
+    #{<<"id">> := Id} = Input = Body(),
+    match = identifier(Id),
+    {Op,Mode,Items} = rec_parse(Route,maps:remove(<<"id">>,Input)),
+    true = length(Items) > 0 andalso length(Items) =< 512,
+    Call({record_op,Project,{write,Id,Op,Mode,Items}});
+rec_http(_,_,_,_) -> {{405,<<"POST">>},#{<<"error">> => <<"method">>}}.
+
+rec_parse({create,Op},#{<<"input">> := I}=M) when map_size(M)=:=1, is_map(I) ->
+    {Op,one,[I]};
+rec_parse({create,Op},#{<<"items">> := Items}=M) when map_size(M)=:=1, is_list(Items) ->
+    true = lists:all(fun is_map/1,Items),
+    {Op,many,Items};
+rec_parse({edit,Key,Op},#{<<"version">> := _,<<"input">> := _}=Item) when map_size(Item)=:=2 ->
+    {Op,one,[rec_edit(Item#{<<"key">> => Key})]};
+rec_parse({batch,Op},#{<<"items">> := Items}=M) when map_size(M)=:=1, is_list(Items) ->
+    Keys = [maps:get(<<"key">>,I) || I <- Items],
+    true = length(lists:usort(Keys)) =:= length(Items),
+    {Op,many,[rec_edit(I) || I <- Items]}.
+
+rec_edit(#{<<"version">> := V,<<"key">> := Key,<<"input">> := In}=Item)
+        when map_size(Item)=:=3, is_map(In), is_integer(V), V > 0, V < 9223372036854775807 ->
+    Key = rec_id(Key),
+    Item.
+
+rec_input({record_op,Project,Intent}) ->
+    fun(Directory,Ns,Digest,Live) ->
+        rec_root(Project),
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Project),
+        gate_require(Role =:= owner orelse Role =:= rec_role()),
+        rec_execute(Project,Actor,Intent,Live)
+    end;
+rec_input(Input) -> gate_action(Input).
+
+%% This prefix is reserved in this profile, including the authenticated pipe.
+%% PostgreSQL sees only the ledger's keyed indexes and sealed frames.
+rec_key(Parts) ->
+    Bytes = term_to_binary({records_v1,Parts}, [deterministic]),
+    Hash = binary:encode_hex(crypto:hash(sha256,Bytes),lowercase),
+    <<"r:", Hash/binary>>.
+
+rec_store(Key,Id,V,Value,Actor,Live) ->
+    gate_persist(#{<<"id">> => Id, <<"key">> => Key, <<"actor">> => Actor,
+                   <<"version">> => V, <<"value">> => Value},Live).
+
+%% Bind additions to the entire namespace at the same commit as the grants.
+%% Even projects not yet opened by a new worker retain their default values.
+rec_additions() ->
+    {record,_,_,Fields} = rec_schema(),
+    maps:map(fun(Name,Default) ->
+        {Name,Type} = lists:keyfind(Name,1,Fields),
+        rec_key({Type,Default})
+    end,rec_defaults()).
+
+rec_head(Project,Live) ->
+    Key = rec_key({head,Project}),
+    {V,Meta} = row(Key,Live),
+    {V,maps:get(<<"count">>,Meta,0)}.
+
+rec_parent(#{<<"key">> := Project, <<"value">> := Parent},Live) ->
+    {_,Count} = rec_head(Project,Live),
+    rec_quota(Parent,Count).
+
+rec_quota(Parent,Count) ->
+    case rec_capacity() of
+        <<>> -> ok;
+        Field ->
+            Max = maps:get(Field,Parent),
+            gate_require(is_integer(Max) andalso Max >= Count)
+    end.
+
+rec_upgrade(Old) ->
+    Row = maps:merge(rec_defaults(),Old),
+    _ = decode_record(rec_schema(),Row),
+    Row.
+
+rec_item(Project,Key,Live) ->
+    Physical = rec_key({child,Project,Key}),
+    {V,Row} = row(Physical,Live),
+    {Physical,V,Row}.
+
+rec_execute(Project,_,{read,Key},Live) ->
+    case rec_item(Project,Key,Live) of
+        {_,0,_} -> {#{<<"error">> => <<"missing">>},missing};
+        {_,V,#{<<"value">> := Value}=Row} ->
+            Public = maps:with([<<"created">>,<<"position">>],Row),
+            {Public#{<<"key">> => Key,<<"version">> => V,
+                     <<"value">> => rec_upgrade(Value)},read}
+    end;
+rec_execute(Project,Actor,{write,Id,Op,Mode,Items},Live) ->
+    Request = rec_key({request,Actor,Id}),
+    Intent = #{<<"op">> => Op,<<"batch">> => Mode =:= many,<<"items">> => Items},
+    %% Root writes share the request namespace. Only the receipt row
+    %% can answer a child retry, regardless of the shape of the parent.
+    Receipt = rec_key({receipt,Request}),
+    case prior(Request,Project,Live) of
+        #{<<"key">> := Receipt,<<"version">> := 0,<<"actor">> := Actor,
+          <<"value">> := #{<<"intent">> := Intent,<<"reply">> := Reply}} ->
+            {Reply,replay};
+        none ->
+            rec_write(Project,Actor,Id,Request,Intent,Live);
+        _ -> throw(aiv_denied)
+    end.
+
+rec_write(Project,Actor,Id,Request,#{<<"op">> := Op,<<"items">> := Items,
+                                    <<"batch">> := Batch}=Intent,Live) ->
+    {PV,Parent} = row(Project,Live),
+    gate_require(PV > 0),
+    {V,Count} = rec_head(Project,Live),
+    NewCount = case Op of <<"create">> -> Count+length(Items); _ -> Count end,
+    rec_quota(Parent,NewCount),
+    {Now,Test} = rec_now(),
+    Evidence = #{<<"now">> => Now, <<"rule">> => rec_rule(), <<"test">> => Test,
+                 <<"project_version">> => PV},
+    Results = lists:zipwith(fun(Item,I) ->
+        rec_change(Project,Actor,Op,Item,Parent,Count+I,Request,I,Evidence,Live)
+    end,Items,lists:seq(1,length(Items))),
+    case NewCount =/= Count of
+        true ->
+            Header = #{<<"count">> => NewCount},
+            rec_store(rec_key({head,Project}),rec_key({advance,Request}),V,Header,Actor,Live);
+        false -> ok
+    end,
+    Output = case Batch of true -> #{<<"items">> => Results}; false -> hd(Results) end,
+    Reply = Output#{<<"id">> => Id,<<"commit">> => true},
+    Decision = Evidence#{<<"intent">> => Intent,<<"reply">> => Reply},
+    rec_store(rec_key({receipt,Request}),Request,0,Decision,Actor,Live),
+    {Reply,commit}.
+
+rec_change(Project,Actor,Op,Item,Parent,Next,Request,I,#{<<"now">> := Now}=Evidence,Live) ->
+    {Physical,V,Key,Created,Position,Author,Old,Input} = case Op of
+        <<"create">> ->
+            <<Random:128>> = crypto:strong_rand_bytes(16),
+            Fresh = rec_id(integer_to_binary(Random)),
+            {New,0,_} = rec_item(Project,Fresh,Live),
+            {New,0,Fresh,Now,Next,Actor,#{},Item};
+        _ ->
+            #{<<"key">> := K,<<"version">> := Base,<<"input">> := Body} = Item,
+            {P,Rev,Record} = rec_item(Project,K,Live),
+            gate_require(Rev =:= Base),
+            #{<<"value">> := Previous,<<"created">> := At,<<"position">> := Pos,
+              <<"author">> := Origin} = Record,
+            {P,Rev,K,At,Pos,Origin,rec_upgrade(Previous),Body}
+    end,
+    Public = #{<<"key">> => Key,<<"created">> => Created,<<"position">> => Position},
+    Context = Public#{<<"actor">> => Actor,<<"author">> => Author,<<"now">> => Now},
+    Value = rec_decide(Op,Context,Parent,Old,Input),
+    Stored = maps:merge(Evidence,Public#{<<"author">> => Author,<<"value">> => Value,
+                                        <<"request">> => Request}),
+    rec_store(Physical,rec_key({item,Request,I}),V,Stored,Actor,Live),
+    Public#{<<"version">> => V+1}.
+
+%% Evaluate only pure Aiv code in a bounded worker, never in the connection
+%% owner. Failure at any item aborts the same PostgreSQL transaction.
+rec_decide(Op,Context,Parent,Old,Input) ->
+    {Pid,Ref} = spawn_opt(fun() ->
+        process_flag(sensitive,true),
+        Result = try {ok,rec_apply(Op,Context,Parent,Old,Input)}
+                 catch throw:aiv_rejected -> rejected;
+                       throw:bad_record -> invalid;
+                       _:_ -> failed end,
+        exit({record_vote,Result})
+    end,[monitor,{max_heap_size,#{size=>4000000,kill=>true,error_logger=>false}}]),
+    receive
+        {'DOWN',Ref,process,Pid,{record_vote,{ok,Value}}} -> Value;
+        {'DOWN',Ref,process,Pid,{record_vote,rejected}} -> throw(aiv_rejected);
+        {'DOWN',Ref,process,Pid,{record_vote,invalid}} -> throw(aiv_invalid);
+        {'DOWN',Ref,process,Pid,_} -> error(record_vote_failed)
+    after 1000 ->
+        exit(Pid,kill),
+        demonitor(Ref,[flush]),
+        error(record_vote_timeout)
+    end.
+
+%% Same contract lock order as deployment, key changes and directory disable.
+%% Source and directory fingerprints stay inside the deployment process.
+rec_activate(Name,Epoch) ->
+    seal_admin(fun() ->
+        Ns = pg_namespace(Name),
+        Expected = list_to_integer(Epoch),
+        true = Expected >= 0 andalso Expected < 9223372036854775807,
+        {Digest,_,Records} = gate_directory(gate_source(),Ns),
+        gate_validate(Records),
+        Schema = pg_schema(Ns),
+        Seal = pg_keys(Ns,aiv_storage()),
+        Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
+        {ok,Next} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
+            pg_query(Conn,<<"SET TRANSACTION ISOLATION LEVEL READ COMMITTED">>,[]),
+            pg_query(Conn,<<"SET LOCAL lock_timeout = '5s'">>,[]),
+            pg_query(Conn,<<"SELECT pg_catalog.pg_advisory_xact_lock(1095325200, pg_catalog.hashtext($1))">>,[Ns]),
+            pg_query(Conn,<<"LOCK TABLE ONLY ",Schema/binary,".contract IN ACCESS EXCLUSIVE MODE">>,[]),
+            pg_audit(Conn,Ns),
+            Admin = pg_contract(Conn,Schema,Seal,<<"read committed">>),
+            {_,_,_,Service} = aiv_storage(),
+            true = Admin =/= Service,
+            %% The shape check and any new sealed descriptor roll back along
+            %% with this update if a prior field has changed or disappeared.
+            #{rows := [[Seq]]} = pg_query(Conn, <<
+                "UPDATE ONLY ",Schema/binary,".contract SET grant_epoch=grant_epoch+1, grant_digest=$1 "
+                "WHERE singleton AND grant_epoch=$2 RETURNING grant_epoch"
+            >>, [Digest,Expected]),
+            Live = {postgres,Conn,{Schema,Seal}},
+            Identity = rec_key(schema),
+            {Version,Old} = row(Identity,Live),
+            Added = rec_additions(),
+            Old = maps:with(maps:keys(Old),Added),
+            case Old =:= Added of
+                true -> ok;
+                false ->
+                    rec_store(Identity,rec_key({schema,Seq}),Version,Added,rec_rule(),Live)
+            end,
+            Seq
+        end,[{timeout,15000}]),
+        json:encode(#{ok => true,namespace => Ns,epoch => Next,enabled => true})
+    end).

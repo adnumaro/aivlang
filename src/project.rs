@@ -223,12 +223,18 @@ pub fn check_config(
         encryption,
     } = manifest(config)?;
     let guarded = access.is_some();
+    // Bind all modules (including helpers) before lowering equations. The
+    // byte-exact manifest and sorted source map make a rule change a new
+    // explicit deployment decision, independently of storage compatibility.
+    let rule = web.as_ref().filter(|w| !w.records.is_empty()).map(|_| {
+        runtime::shape_id(&serde_json::to_string(&("aiv/records/v1", config, &*sources)).unwrap())
+    });
     let bind = |app: &mut Checked| -> Result<(), Diagnostic> {
         app.gate = access.map(|a| crate::access::check(app, a)).transpose()?;
         let distributed = web.as_ref().is_some_and(|web| !web.shards.is_empty());
         app.storage = crate::database::storage(&app.mode, encryption, postgres, distributed)?;
         if let Some(web) = web {
-            app.web = Some(crate::web::check(app, web)?);
+            app.web = Some(crate::web::check(app, web, rule)?);
         }
         app.manifest_hash = runtime::shape_id(config);
         app.external = crate::external::validate(

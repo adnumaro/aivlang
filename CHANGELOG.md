@@ -2,6 +2,14 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.31
+
+- Create a checked service with `aivk new app --records` and start it with `aivk dev app`. Use `aivk teach --records=start` for the two commands.
+- Declare one [typed child family](docs/research/records.md) under a project. Pure Aiv rules choose values. The host supplies the requested context, allocates a key, time and position and seals a receipt with the decision. Retry an accepted command on another listener.
+- Serialize child commands with parent changes. Apply up to 512 items atomically on one primary. Run `just records-bench` to check a 10,000-record upgrade, edits and receipt recovery.
+- Activate a new rule and an additive schema together. An old instance loses access when activation commits. Pin optional fields and required defaults across the namespace. Project, family and original field types stay fixed.
+- Exercise references, separate actors' receipts and revoked subscriptions after an online document move with `just moves-check`.
+
 ## 0.2.0-dev.30
 
 - Connect a PostgreSQL service to a [DNS endpoint with verified TLS](docs/research/transport.md). Use the same private trust configuration for the Kit and the deployed service. A remote URL requires a trusted CA file. Local test URLs continue working without one.

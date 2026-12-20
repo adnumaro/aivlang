@@ -2,6 +2,20 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## Record commands
+
+The [starter measurement](../../tests/starter.rs) counts eight tokens for `aivk new app --records` and six for `aivk dev app`, including newlines, with both o200k_base and cl100k_base. The generated manifest and two Aiv sources total 440 and 441 tokens respectively. The [outside-checkout trial](../../tests/dev_web.rs) used a fresh folder and a disabled Mix executable. It created a project, checked author-only editing and independent approval, recovered the exact original receipt and removed the private credentials on shutdown. Run `just dev-check`. This measures a fixed template. It excludes selecting the profile, reading generated code, adapting business rules, model reasoning and repairs.
+
+Run `just test` with PostgreSQL 19 for the [actor and receipt controls](../../tests/access_postgres/records.rs) and [concurrent changes](../../tests/access_postgres/records_scale.rs). The example accepts creation at 17:59:59 UTC and denies it at 18:00:00 and 18:00:01. The client cannot choose the context. A parent record containing fields named `intent` and `reply` cannot serve as a child receipt. The host checks both the physical receipt key and the original command.
+
+Ten simultaneous requests across two listeners filled ten and nine places respectively. In a 300-item edit the test paused after 150 writes. The other listener saw the old values. The rule refused item 151. All changes rolled back. Another test discarded a creation response with an archive and a policy change queued. The new listener recovered the original receipt. The old one lost access.
+
+Run `just records-bench` separately. The [scale trial](../../tests/access_postgres/records_scale.rs) seeds 40 batches of 250 children. A shape change adds an optional note and a required priority with a declared default. The trial reads, edits and reads every child, replays all 40 creation receipts and authenticates 20,250 ledger frames. The activation adds one namespace descriptor. Older frames stay sealed in their original form.
+
+For 32 edits at each size, PostgreSQL reported 128 ledger index scans, 96 index-fetched tuples, zero sequential tuples and 64 inserted frames both at 500 and 10,000 children. On a shared Mac with concurrent checks, median and p95 request times were 7.43 and 11.45 ms at 500, then 66.97 and 231.70 ms at 10,000. A separate earlier trial on this host had faster median times at 10,000. The load varied within both trials. The database counters support bounded access to records in this workload. They cannot establish constant latency or a speedup.
+
+The [document continuity tests](../../tests/shards/continuity.rs) run under `just moves-check` with two disposable primaries. They verify the final linked document and actor-specific receipts, deny a foreign reference, close a stream on revocation and check reconnects on a restarted process. These tests cover the distributed document profile. The [record service](records.md) uses one primary.
+
 ## Database address changes
 
 The [network test](../../runtime/postgres/remote.sh) ran the dev.30 release build with PostgreSQL 19 and three separate Linux service containers on a local Docker network. A TCP proxy forwarded HTTPS without terminating it. PostgreSQL saw three different client addresses using TLS. Each backend served traffic before and after the database container was replaced at a different IP, retaining its data and certified DNS name. No application process restarted. The recovered API read the original task, accepted an update and returned the original creation receipt on retry. A deep audit found exactly two revisions.

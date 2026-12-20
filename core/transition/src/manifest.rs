@@ -88,11 +88,32 @@ fn owner() -> String {
     "owner".into()
 }
 
+/// One family of child records managed by pure operations on a project.
+/// Defaults extend stored rows. They must never relax request decoding.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Records {
+    pub create: String,
+    #[serde(default)]
+    pub test_clock: bool,
+    #[serde(default = "owner")]
+    pub write: String,
+    pub capacity: Option<String>,
+    #[serde(default)]
+    pub update: BTreeMap<String, String>,
+    #[serde(default)]
+    pub defaults: BTreeMap<String, toml::Value>,
+    #[serde(default)]
+    pub nullable: Vec<String>,
+}
+
 /// Opt in to a resource listener. Exporting an operation alone never gives it a route.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Web {
     pub base: String,
+    #[serde(default)]
+    pub records: BTreeMap<String, Records>,
     #[serde(default)]
     pub collection: bool,
     /// Maximum host-assigned records per preauthorized owner.
@@ -175,6 +196,7 @@ struct Source {
 #[serde(deny_unknown_fields)]
 struct WebSource {
     base: String,
+    records: Option<BTreeMap<String, Records>>,
     #[serde(default)]
     collection: bool,
     owned: Option<u8>,
@@ -241,6 +263,25 @@ fn select_collections(
 
 impl Source {
     fn expand_web(&mut self, web: WebSource) -> Result<Web, Diagnostic> {
+        if let Some(records) = &web.records
+            && (self.edition != Some(4)
+                || records.len() != 1
+                || web.collection
+                || web.owned.is_some()
+                || web.collections.is_some()
+                || web.documents.is_some()
+                || web.collaborate.is_some()
+                || web.shards.is_some()
+                || web.rebalance.is_some()
+                || web.post.is_some()
+                || web.queries.is_some()
+                || web.service.is_some())
+        {
+            return Err(Diagnostic::project(
+                "H001",
+                "Declare one [web.records.name] family with edition 4, explicit modules and a web base. Keep collections, queries and shards separate.",
+            ));
+        }
         if let Some(quota) = web.owned
             && (!web.collection || !(1..=64).contains(&quota))
         {
@@ -303,6 +344,7 @@ impl Source {
             }
             return Ok(Web {
                 base: web.base,
+                records: web.records.unwrap_or_default(),
                 collection: web.collection,
                 owned: web.owned,
                 collections,
@@ -356,6 +398,7 @@ impl Source {
         self.entry = Some(service);
         Ok(Web {
             base: web.base,
+            records: BTreeMap::new(),
             collection: web.collection,
             owned: web.owned,
             collections,

@@ -1,5 +1,19 @@
 %% The enclosing transaction owns the read, vote, write and final check.
 %% Credentials never become part of a vote, seal, SQL query or diagnostic.
+-ifdef(AIV_RECORD_HOST).
+-define(CHECK_ROOT(Key), rec_root(Key)).
+-define(CHECK_CAPACITY(Cmd,Live), rec_parent(Cmd, Live)).
+-define(ACTION(Payload), rec_input(Payload)).
+-define(SET_CLOCK(), rec_set_clock()).
+-define(ROOT_ID(Actor,Id), rec_key({request,Actor,Id})).
+-else.
+-define(CHECK_ROOT(Key), ok).
+-define(CHECK_CAPACITY(Cmd,Live), ok).
+-define(ACTION(Payload), gate_action(Payload)).
+-define(SET_CLOCK(), ok).
+-define(ROOT_ID(Actor,Id), gate_request(Actor,Id)).
+-endif.
+
 gate_source() ->
     Path = os:getenv("AIV_IDENTITY_FILE"),
     true = os:unsetenv("AIV_IDENTITY_FILE"),
@@ -10,6 +24,7 @@ gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}=Db) -> gate_start(Ns,Db);
 gate_start({shards,Ns,_}=Db) -> gate_start(Ns,Db).
 
 gate_start(Ns,Db) ->
+    ok = ?SET_CLOCK(),
     Source = gate_source(),
     _ = gate_directory(Source,Ns),
     {guarded,Source,Ns,Db}.
@@ -34,7 +49,7 @@ gate_directory(Source,Ns) ->
 
 gate_validate({owners,_}) -> ok; %% Fully validated by owned_directory.
 gate_validate(Records) ->
-    maps:foreach(fun(Key,Grant) -> identifier(Key), gate_grant(Grant) end,Records).
+    maps:foreach(fun(Key,Grant) -> identifier(Key), ?CHECK_ROOT(Key), gate_grant(Grant) end,Records).
 
 gate_records(#{<<"tokens">> := Tokens, <<"records">> := Records}) ->
     true = is_map(Records),
@@ -191,7 +206,7 @@ gate_input(Input) ->
     try
         {Token,Payload} = gate_packet(Input),
         hex(Token),
-        {Token,gate_action(Payload)}
+        {Token,?ACTION(Payload)}
     catch error:_ -> throw(aiv_invalid) end.
 
 %% Select both the directory grammar and every operation from the same
@@ -270,6 +285,7 @@ gate_record(Bytes) ->
         {write,#{<<"key">> := K}} -> K
     end,
     fun(Directory,Ns,Digest,Live) ->
+        ?CHECK_ROOT(Key),
         {Actor,Role,_} = Scope = gate_actor(Directory,Ns,Digest,Key),
         case Parsed of
             {read,_} ->
@@ -278,7 +294,7 @@ gate_record(Bytes) ->
                    <<"value">> => gate_read(Role,Stored)},read};
             {publish,Key,Id,Revision} -> gate_publish(Scope,Ns,Key,Id,Revision,Live);
             {write,#{<<"id">> := Id} = Command} ->
-                Bound = Command#{<<"actor">> => Actor, <<"id">> := gate_request(Actor,Id)},
+                Bound = Command#{<<"actor">> => Actor, <<"id">> := ?ROOT_ID(Actor,Id)},
                 gate_write(Role,Command,Bound,Live)
         end
     end.
@@ -297,6 +313,7 @@ gate_write(Role,Command,Bound,Live) ->
     end.
 
 gate_commit(Command,Bound,Previous,Live) ->
+    ?CHECK_CAPACITY(Command,Live),
     ok = gate_integrity(Command),
     ok = gate_vote(Command,Previous),
     _ = gate_persist(Bound,Live),

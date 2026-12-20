@@ -118,6 +118,7 @@ pub(crate) fn storage(
                     "AIV_ADMIN_DATABASE_URL"
                         | "AIV_DATABASE_URL"
                         | "AIV_PG_CA_FILE"
+                        | "AIV_TEST_RECORD_TIME"
                         | "AIV_TEST_DATABASE_URL"
                         | "AIV_TRACE"
                         | "AIV_IDENTITY_FILE"
@@ -341,7 +342,12 @@ fn host(app: &Checked, program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec
 fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -> Result<Vec<u8>> {
     let key_check = args[0] == "--key-check";
     let error = || {
-        if args[0] == "--grant-check" {
+        if args[0] == "--record-activate" {
+            Diagnostic::project(
+                "P421",
+                "Record activation unconfirmed. Verify the epoch, grants, storage identity and previously adopted field defaults before retrying.",
+            )
+        } else if args[0] == "--grant-check" {
             Diagnostic::project(
                 "P421",
                 "Check the private identity file, namespace, policy and grant records.",
@@ -369,6 +375,9 @@ fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -
     }
     match args {
         ["--grant-check", _] => inputs = vec!["AIV_IDENTITY_FILE"],
+        ["--record-activate", _, _] => {
+            inputs.extend(["AIV_ADMIN_DATABASE_URL", "AIV_IDENTITY_FILE"])
+        }
         ["--key-check", _] => (),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
         ["--import-v1", _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
@@ -731,6 +740,21 @@ impl Target {
             ));
         }
         self.execute(app, |program, plan| {
+            if !disable && app.web.as_ref().is_some_and(|web| web.records.is_some()) {
+                let summary = host(
+                    app,
+                    program,
+                    contract(app)?.0,
+                    &["--record-activate", plan.namespace, &expect.to_string()],
+                )?;
+                let expected =
+                    json!({"ok":true,"namespace":plan.namespace,"epoch":expect + 1,"enabled":true});
+                if serde_json::from_slice::<Value>(&summary).ok().as_ref() != Some(&expected) {
+                    return Err(unconfirmed_directory());
+                }
+                println!("{expected}");
+                return Ok(());
+            }
             let digest = if disable {
                 String::new()
             } else {

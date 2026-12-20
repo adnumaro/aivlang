@@ -80,7 +80,7 @@ aiv-check:
 
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
-    {{ CARGO }} test --locked --offline --test related --test documents --test document_api --test collaboration
+    {{ CARGO }} test --locked --offline --test records_compiler --test related --test documents --test document_api --test collaboration
     {{ CARGO }} test --locked --offline --test starter --test web --test web_service --test task_update --test typed_records --test pipes --test canonical --test chains --test chain_failures
     {{ CARGO }} test --locked --offline --bin aivk advice::comparison
     {{ CARGO }} test --locked --offline --bin aivk decision::
@@ -122,6 +122,10 @@ bench-check:
     cd bench/errors && shasum -a 256 -c frozen.sha256 positional.sha256
     {{ CARGO }} test --locked --test discovery_trials -- --ignored --nocapture
     {{ CARGO }} test --locked --test sigils --test error_forms --test error_values -- --nocapture
+
+# Verify online record evolution and measure single-edit work at two sizes.
+records-bench: driver
+    sh runtime/postgres/test.sh --records
 
 # Measure authorized reads and disable the directory while two hosts are active.
 postgres-grants-bench: driver

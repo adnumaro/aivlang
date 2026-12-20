@@ -45,12 +45,22 @@ pub(crate) fn web_record(
     record(ty, modules, true)
 }
 
+/// Generate the stored baseline only after validating the complete current
+/// record. Omit additions at the root, never fields on nested records.
+pub(crate) fn record_baseline(
+    ty: &Ty,
+    modules: &BTreeMap<String, TypedModule>,
+    added: impl Fn(&str) -> bool,
+) -> Result<String, Diagnostic> {
+    shape(ty, modules, &mut 256, 0, true, Some(&added))
+}
+
 fn record(
     next: &Ty,
     modules: &BTreeMap<String, TypedModule>,
     round_trip: bool,
 ) -> Result<String, Diagnostic> {
-    let body = shape(next, modules, &mut 256, 0, round_trip)?;
+    let body = shape(next, modules, &mut 256, 0, round_trip, None)?;
     if !body.starts_with("{record,") {
         return Err(invalid("T must be a non-empty public record."));
     }
@@ -63,6 +73,7 @@ fn shape(
     budget: &mut usize,
     depth: usize,
     round_trip: bool,
+    added: Option<&dyn Fn(&str) -> bool>,
 ) -> Result<String, Diagnostic> {
     if depth > 16 || *budget == 0 {
         return Err(invalid(
@@ -77,7 +88,7 @@ fn shape(
         return match (name.as_str(), &args[..]) {
             ("Int" | "String" | "Bool", []) => Ok(name.to_lowercase()),
             ("Result", [item, Ty::Named(_, m, n, _)]) if m == PRELUDE_MODULE_NAME && n == "Nil" => {
-                let child = shape(item, modules, budget, depth + 1, round_trip)?;
+                let child = shape(item, modules, budget, depth + 1, round_trip, None)?;
                 if child.starts_with("{nullable,") {
                     return Err(invalid("Nested nullable fields are ambiguous."));
                 }
@@ -85,7 +96,7 @@ fn shape(
             }
             ("List", [item]) => Ok(format!(
                 "{{list,{}}}",
-                shape(item, modules, budget, depth + 1, round_trip)?
+                shape(item, modules, budget, depth + 1, round_trip, None)?
             )),
             _ => Err(invalid(
                 "Use Int, String, Bool, List, a public record or a fieldless enum.",
@@ -135,10 +146,13 @@ fn shape(
             .label
             .as_ref()
             .ok_or_else(|| invalid("Every record field must be named."))?;
+        if added.is_some_and(|is_new| is_new(key)) {
+            continue;
+        }
         let child = Ty::of(&field.type_, &mut BTreeMap::new());
         fields.push(format!(
             "{{<<\"{key}\">>,{}}}",
-            shape(&child, modules, budget, depth + 1, round_trip)?
+            shape(&child, modules, budget, depth + 1, round_trip, None)?
         ));
     }
     Ok(format!(

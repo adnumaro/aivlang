@@ -7,12 +7,14 @@ if [ "$#" -ne 0 ]; then
         mode=load
     elif [ "$#" -eq 1 ] && [ "$1" = "--dispatch-load" ]; then
         mode=dispatch
+    elif [ "$#" -eq 1 ] && [ "$1" = "--records" ]; then
+        mode=records
     elif [ "$#" -eq 1 ] && [ "$1" = "--cutover" ]; then
         mode=cutover
     elif [ "$#" -eq 4 ] && [ "$1" = "--observe" ]; then
         mode=observe
     else
-        echo 'Expected --grant-load, --dispatch-load, --cutover or --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
+        echo 'Expected --grant-load, --dispatch-load, --cutover, --records or --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
         exit 64
     fi
     unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL
@@ -36,6 +38,10 @@ if [ -z "${AIV_TEST_DATABASE_URL:-}" ]; then
 fi
 export AIV_DATABASE_URL="$AIV_TEST_DATABASE_URL"
 export INSTA_UPDATE=no
+if [ "$mode" = records ]; then
+    "${CARGO:-cargo}" test -p aivlang --locked --test access_postgres -- --ignored --exact web::records::scale::ten_thousand_records_retain_values_and_receipts_after_additive_change --nocapture
+    exit
+fi
 if [ "$mode" = cutover ]; then
     "${CARGO:-cargo}" test -p aivlang --locked --test access_postgres -- --ignored --exact web::related::repartition::timed_cutover --nocapture
     exit

@@ -4,6 +4,8 @@ The user gives the product requirement. The agent owns implementation and verifi
 
 ## Read the minimum
 
+For [record operations](records.md), read `examples/records` and ask only for the relevant `aivk teach --records` topics. Check both the current actor and the prior author. Freeze the parent contract, rule snapshot and defaults. Run `just test` for the races and `just records-bench` for evolution. Existing [document moves](rebalance.md) apply to a different profile.
+
 For [network deployments](transport.md), verify both the client-facing authority and the upstream PostgreSQL certificate. Exercise the restart path with `just remote-check`.
 
 For [online moves](rebalance.md) read `runtime/move.hrl` for local authority, `runtime/rebalance.hrl` for the restart protocol and `runtime/transfer.hrl` for the authenticated copy. Keep the primary set fixed. Run `just moves-check` and inspect `audit --active` before trusting an assignment. A release with an unactivated destination needs the controller to resume.
@@ -17,7 +19,7 @@ For foreign calls, use `aivk teach --beam` and inspect the [release policy](exte
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.30
+just chapter changelog 0.2.0-dev.31
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language

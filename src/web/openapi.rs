@@ -493,6 +493,76 @@ pub(super) fn query(
     op
 }
 
+pub(super) fn record_paths(
+    app: &Checked,
+    paths: &mut Value,
+    base: &str,
+    family: &str,
+    role: &str,
+    item: &Ty,
+    inputs: &std::collections::BTreeMap<&str, Ty>,
+) {
+    let path = format!("{base}/{{key}}/{family}");
+    let parent = project_key();
+    let record = json!({"type":"string","pattern":"^[1-9][0-9]{0,38}$",
+        "description":"Host-assigned positive unsigned 128-bit integer, in canonical decimal form."});
+    let created = json!({"type":"integer","description":"Creation time in Unix seconds."});
+    let metadata =
+        json!({"key":record,"created":created,"position":revision(),"version":revision()});
+    let mut snapshot = metadata.clone();
+    snapshot["value"] = schema(app, item);
+    let mut receipt = metadata.clone();
+    receipt["commit"] = json!({"const":true});
+    receipt["id"] = id();
+    let receipt = object(receipt);
+    let batch = |item: &Value| json!({"type":"array","minItems":1,"maxItems":512,"items":item});
+    let multiple =
+        object(json!({"commit":{"const":true},"id":id(),"items":batch(&object(metadata))}));
+    let route = |body: Option<Value>, answer: Value, by_id: bool| {
+        let mut op = operation(Some(&parent), body, answer);
+        op["x-aiv-read"] = json!(role);
+        if by_id {
+            op["parameters"].as_array_mut().unwrap().push(json!({
+                "in":"path","name":"record","required":true,"schema":record
+            }));
+        }
+        if op.get("requestBody").is_some() {
+            op["x-aiv-write"] = json!(role);
+            op["x-aiv-request-scope"] = json!("per_actor_and_project");
+            op["description"] = json!(
+                "All items commit together. Replay the same payload and request ID to recover the original receipt."
+            );
+        }
+        op
+    };
+    paths[format!("{path}/{{record}}")]["get"] = route(None, object(snapshot), true);
+    for (&name, input) in inputs {
+        let input = schema(app, input);
+        if name == "create" {
+            let one = object(json!({"id":id(),"input":input}));
+            let many = object(json!({"id":id(),"items":batch(&input)}));
+            paths[&path]["post"] = route(
+                Some(json!({"oneOf":[one,many]})),
+                json!({"oneOf":[receipt,multiple]}),
+                false,
+            );
+        } else {
+            let one = object(json!({"id":id(),"version":version(1),"input":input}));
+            let row = object(json!({"key":record,"version":version(1),"input":input}));
+            let many = object(json!({"id":id(),"items":batch(&row)}));
+            paths[format!("{path}/{{record}}/{name}")]["post"] =
+                route(Some(one), receipt.clone(), true);
+            paths[format!("{path}/{name}")]["post"] = route(Some(many), multiple.clone(), false);
+        }
+    }
+}
+
+fn project_key() -> Value {
+    let mut parent = key(None);
+    parent["not"] = json!({"anyOf":[{"enum":[".",".."]},{"pattern":"^r:"}]});
+    parent
+}
+
 pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
     let base = &config.base;
     let path = format!("{base}/{{key}}");
@@ -514,7 +584,11 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
             reference["x-aiv-ref"] = json!(target);
         }
     }
-    let key = key(config.owned);
+    let key = if config.records.is_empty() {
+        key(config.owned)
+    } else {
+        project_key()
+    };
     let access = app.gate.as_ref().unwrap();
     let documents = !config.documents.is_empty();
     let mut paths = json!({});

@@ -17,6 +17,9 @@ pub(crate) const FILES: &[&str] = &[
     "examples/equations/src/main.aivl",
     "examples/tasks/src/task.aivl",
     "examples/tasks/src/domain.aivl",
+    "examples/records/aiv.toml",
+    "examples/records/src/domain.aivl",
+    "examples/records/src/project.aivl",
 ];
 
 fn sources(root: &Path, dir: &str, paths: &mut Vec<String>) -> io::Result<()> {

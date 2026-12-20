@@ -69,6 +69,9 @@ impl Clients {
         }
         // Strict batches can grant editor writes even without live rooms.
         if web.report.get("collaborate").is_some()
+            || web.report["records"]
+                .as_object()
+                .is_some_and(|records| records.values().any(|family| family["write"] == "editor"))
             || web.report["collections"]
                 .as_object()
                 .is_some_and(|lists| lists.values().any(|list| list["write"] == "editor"))
@@ -300,6 +303,16 @@ mod tests {
             );
         }
         assert!(identity(home.path(), "new", Clients::Record).is_err());
+    }
+
+    #[test]
+    fn editor_operations_issue_a_distinct_demo_actor() {
+        let root = Path::new("examples/records");
+        let app = project::check(root, &mut project::load(root).unwrap()).unwrap();
+        assert_eq!(
+            Clients::for_service(app.gate.as_ref().unwrap(), app.web.as_ref().unwrap()),
+            Clients::WithEditor
+        );
     }
 
     #[test]

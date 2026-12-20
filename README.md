@@ -2,11 +2,13 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.30** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
+**Aiv 0.2.0-dev.31** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 ## Try a web service
 
 The local preview keeps HTTP on loopback. Configure [HTTPS](docs/research/transport.md) for an explicit network binding. Collection discovery requires [separate approval](docs/research/collection.md). Each service has one resource family and operator-managed identities. Choose fixed keys or [private records created by the owner](docs/research/owned.md).
+
+To let the service allocate keys and enforce deadlines, create [project tasks](docs/research/records.md) with `aivk new app --records` and run `aivk dev app`. The [Aiv rules](examples/records/src/project.aivl) decide who can edit or approve. The generated service handles retries and atomic batches on one PostgreSQL primary.
 
 Use the [Linux Kit](docs/research/linux.md) to build on Linux, or use the source checkout below. The [bundle command](docs/research/bundle.md) produces a single service executable for a compatible OTP installation. Its dependencies are built into the archive. The application needs PostgreSQL and operator credentials.
 
@@ -328,4 +330,4 @@ Use `just postgres-grants-bench` to time authorized reads and disable the active
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.30` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.31` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
