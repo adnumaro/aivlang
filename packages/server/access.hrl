@@ -105,7 +105,15 @@ gate_ref(Ns,Key,Actor) ->
 gate_stored(Bytes) ->
     #{<<"actor">> := Actor} = Stored = decode(Bytes),
     hex(Actor),
-    {write,_} = validate_write(gate_unpatch(maps:remove(<<"actor">>,Stored))),
+    %% Keep older frames readable. Only the protected publication path
+    %% can attach this intent. Never accept it on the application wire.
+    Command = case maps:take(<<"publication">>,Stored) of
+        error -> Stored;
+        {Field,Rest} when is_binary(Field) ->
+            #{<<"value">> := #{Field := <<"Published">>}} = Rest,
+            Rest
+    end,
+    {write,_} = validate_write(gate_unpatch(maps:remove(<<"actor">>,Command))),
     {write,Stored}.
 
 gate_persist(Stored,Live) ->
@@ -174,11 +182,13 @@ gate_parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
     end.
 
 %% An authorized retry by the same subject precedes the new quorum check.
+%% Unmarked history is readable, but does not prove a publish intent. A
+%% previous owner-only policy could have written exactly the same payload.
 gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) ->
     {_,Field,Minimum,_} = gate_policy(),
     gate_require(Field =/= <<>>),
     case prior(Id,Key,Live) of
-        #{<<"key">> := Key, <<"version">> := V, <<"actor">> := Publisher,
+        #{<<"key">> := Key, <<"version">> := V, <<"actor">> := Publisher, <<"publication">> := Field,
           <<"value">> := #{Field := <<"Published">>}} = Saved ->
             {receipt(Saved),replay};
         none ->
@@ -193,7 +203,7 @@ gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) 
             Next = Previous#{Field := <<"Published">>},
             Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => V, <<"value">> => Next},
             ok = gate_vote(Command,Previous),
-            _ = gate_persist(Command#{<<"actor">> => Publisher},Live),
+            _ = gate_persist(Command#{<<"actor">> => Publisher, <<"publication">> => Field},Live),
             {receipt(Command),commit};
         _ -> throw(aiv_denied)
     end;
