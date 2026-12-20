@@ -1,0 +1,123 @@
+bench/ui/frame/build.sh
+  s_313371c771904a::t_0fa81d5bf31eb7 10
+  s_313371c771904a::t_fe57d9dd30f141 1-2,4-9,11-45
+  s_313371c771904a::t_cd04b72bbcb6e9 3
+bench/ui/prisma/runner.aivl
+  s_313371c771904a::t_0b30d068c99cac 1
+runtime/ui/web/browser.mjs
+  s_313371c771904a::t_1d261fc9fd9536 1-75
+docs/research/Aiv.sha256
+  s_313371c771904a::t_93bbde5d4f35e2 1
+bench/ui/reject.sh
+  s_313371c771904a::t_559d7aaca841c1 1-30
+justfile
+  s_313371c771904a::t_29377fd23ffffc 236,249
+  s_313371c771904a::t_17328c1b95a38e 217-226,233,235,237-248
+  s_313371c771904a::t_7e0da41ca1b21d 227-232,234
+examples/prisma/src/screen.aivl
+  s_313371c771904a::t_3e5d5b5644daee 1-69
+runtime/ui/web/package.json
+  s_313371c771904a::t_17328c1b95a38e 1-11
+bench/ui/frame/surface.aivl
+  s_313371c771904a::t_29377fd23ffffc 9-13
+  s_313371c771904a::t_fe57d9dd30f141 1,3-8,14-31,33-37,42-74,76-89,92-105,111-119
+  s_313371c771904a::t_a22a9f58bf934a 2
+  s_313371c771904a::t_cd04b72bbcb6e9 32,38-41,75,90-91,109
+  s_6d1e72bcbf1605::t_5b259a17e5dabc 106-108,110,120-137
+docs/research/roadmap.md
+  s_313371c771904a::t_fb6ac2c9868b30 20
+bench/ui/oracle/check.sh
+  s_313371c771904a::t_7e0da41ca1b21d 5-6,16,30-32
+examples/prisma/src/domain.aivl
+  s_313371c771904a::t_865e1fe74ea725 1-3
+examples/prisma/src/print.aivl
+  s_313371c771904a::t_035f04922d6b96 1-75
+examples/prisma/web.json
+  s_313371c771904a::t_a2790bcaa8a0d3 5-6
+  s_313371c771904a::t_37c027a4c6ca0f 1-4,7-20
+runtime/ui/web/discs.mjs
+  s_313371c771904a::t_a2790bcaa8a0d3 10,12,26,52,57
+  s_313371c771904a::t_03c784747443c9 1-9,11,13-25,27-51,53-56,58-73
+CHANGELOG.md
+  s_313371c771904a::t_fb6ac2c9868b30 7-8
+examples/prisma/src/theme.aivl
+  s_313371c771904a::t_34b779e093a0fa 1-3,5-31,33-44,47-48,50-52,54-99,101-110,113
+  s_313371c771904a::t_a2790bcaa8a0d3 4,32,45-46,100,111-112
+  s_313371c771904a::t_6e526aee1b3960 49,53
+bench/ui/frame/README.md
+  s_313371c771904a::t_0fa81d5bf31eb7 22
+  s_313371c771904a::t_29377fd23ffffc 27
+  s_6d1e72bcbf1605::t_9847bb3824bcce 1-21,23-26,28-34
+docs/research/README.md
+  s_313371c771904a::t_fb6ac2c9868b30 7
+docs/research/savia.md
+  s_313371c771904a::t_fb6ac2c9868b30 7-8
+bench/ui/build.sh
+  s_313371c771904a::t_90c9b1d62e1dbd 1-28
+docs/research/current.md
+  s_313371c771904a::t_fb6ac2c9868b30 5-6
+bench/savia/frame/font.aivl
+  s_313371c771904a::t_5c17272eff1e88 56,62-65,89,155-161
+docs/research/status.md
+  s_313371c771904a::t_fb6ac2c9868b30 9-10
+bench/ui/frame/run.sh
+  s_313371c771904a::t_fe57d9dd30f141 1-15
+docs/research/ui.md
+  s_313371c771904a::t_8a25b86c452e10 77,103
+  s_313371c771904a::t_dd5a081d838f30 1-25,28-76,78-102,104-107
+  s_313371c771904a::t_f3a3e947cb58a7 26-27
+runtime/ui/web/project.mjs
+  s_313371c771904a::t_9529e5ca2d54d8 1-6,24,26,29-38,40-41,47-48,50-56
+  s_313371c771904a::t_1d261fc9fd9536 7-23,25,27-28,39,42-46,49
+examples/prisma/src/app.aivl
+  s_313371c771904a::t_3e5d5b5644daee 1-20
+bench/ui/web.sh
+  s_313371c771904a::t_3030656f261e24 1-41
+docs/research/portal/pack.mjs
+  s_313371c771904a::t_fb6ac2c9868b30 38
+bench/ui/stage.sh
+  s_313371c771904a::t_9cd8d9c7c2a97c 1-8
+bench/ui/prisma.sh
+  s_313371c771904a::t_0b30d068c99cac 1-54
+examples/prisma/aiv.toml
+  s_313371c771904a::t_3c98c7b8b6142f 1-21
+bench/ui/prisma/checks.aivl
+  s_313371c771904a::t_4aa8d8fecefecc 45-48
+  s_313371c771904a::t_fbfa885b40f371 73-94
+  s_313371c771904a::t_5f15f06fb246b1 1-44,49-72
+runtime/ui/web/pack.mjs
+  s_313371c771904a::t_9436574d70c3d5 1-14,16,18-25,28-57,59,61,63-72,78-87
+  s_313371c771904a::t_1d261fc9fd9536 15,17,26-27,58,60,62,73-77
+bench/ui/frame/check.sh
+  s_313371c771904a::t_c3f69f15d52d6b 1-32
+runtime/ui/web/.gitignore
+  s_313371c771904a::t_713531d52925b8 1
+runtime/ui/web/base.css
+  s_313371c771904a::t_8b0e7fee54fe3c 1-11
+runtime/ui/web/package-lock.json
+  s_313371c771904a::t_4afa5824aeffab 1-546
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d932611b7588682630bc02e48a150c69f2112dd5",
+  "prompts": {},
+  "sessions": {
+    "s_313371c771904a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29370-ba9c-72c3-a9a5-bbd6fb740d79",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
