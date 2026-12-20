@@ -91,6 +91,8 @@ topics! {
     grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all.",
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
+    pipe => "out x y = x |> f(y) |> g\nSame as g(f(x,y)).",
+    web => "[web]\nbase = \"/tasks\"\n[web.post]\nestimate = \"task.estimate\"\nPure (member view, request) -> reply or Result(reply,reason). Public records. Keep [access]. aivk inspect PROJECT --web.",
     print => r#"show name!Print = ~p"Hello $name!""#,
     trace => "run x!Trace = ~t(x)",
     failure => r#"fail = ~e"missing""#,
@@ -603,6 +605,12 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Finish each handle on every branch. Commit or cancel the vote and close each view."
         }
         "L005" => "Keep the handle owner pure. Move effects outside its function.",
+        "H001" => {
+            "Map [web.post] names to exported pure two-record operations returning a record. Use one guarded /resource base. See aivk teach --web."
+        }
+        "H002" => {
+            "Use a view containing only member-readable fields with their original types. Keep access policy fixed."
+        }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."
         }

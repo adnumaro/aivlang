@@ -1,5 +1,21 @@
 # Can a small set of examples prevent a large class of mistakes?
 
+## Call order and token cost
+
+The [spelling test](../../tests/pipes.rs) counts complete equations in o200k_base and cl100k_base. Both agree. Costs include the final newline. The existing nested and piped forms were executed on BEAM for two and five named operations followed by printing.
+
+| Form | Two operations | Five operations |
+|---|---:|---:|
+| Nested calls inside `~p(...)` | 15 | 22 |
+| Ordinary pipes inside `~p(...)` | 19 | 25 |
+| Ordinary pipes ending in `console.println` | 20 | 26 |
+| Prototype with one separator and a trailing sigil | 16 | 19 |
+| Unimplemented prefix spelling with an explicit innermost call | 15 | 18 |
+
+The [experimental parser](../../bench/pipes/compact.patch) accepts `main!Print = [1,2],0 |> sum label ~p`. In a separate disposable copy, run `git apply bench/pipes/compact.patch` and `cargo test --locked --test chains`. It inserts ordinary calls, with the first stage consuming the positional inputs and each later stage taking one result. Eight checks exercise effects, arity, source edits, order, diagnostics and compatibility. Without a trailing newline the two-stage line costs 15, exactly the nested cost. All three proposed brace forms with repeated separators cost 18 before the newline. A single `>` would conflict with comparison.
+
+Long chains can benefit. The small public examples mostly print the result of one call. Keep the experiment outside the default grammar until more representative code shows lower total costs, including errors and edits. The existing pipeline passes one value to the next function. Pattern matching independently selects a branch.
+
 ## Can an approved change replace a model call?
 
 **Dev.20 result.** [Finite generation](evidence.md#decisions-without-an-author-body) removed the authoring step for one pre-specified change. A separate [compression experiment](../../tests/review_cover.rs) grouped the authorized rows. It reduced one review and increased the size of another. Keep the explicit review format authoritative until a new trial compares reviewer errors and effort.

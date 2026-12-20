@@ -63,7 +63,7 @@ fn identifier(name: &str) -> bool {
         && string_to_keyword(name).is_none()
         && !matches!(
             name,
-            "domain" | "main" | "module_info" | "true" | "false" | "pure" | "query" | "command"
+            "domain" | "main" | "true" | "false" | "pure" | "query" | "command"
         )
 }
 
@@ -461,7 +461,6 @@ Role = ["Guest", "Member", "Editor"]
             "domain",
             "fn",
             "true",
-            "module_info",
             "x/y",
             "_",
             "Bad",

@@ -1,0 +1,199 @@
+//! No database, directory or keys required to prove the public surface.
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{fs, path::Path, process::Command};
+
+const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+const MANIFEST: &str = include_str!("../examples/tasks/aiv.toml");
+const DOMAIN: &str = include_str!("../examples/tasks/src/domain.aivl");
+const TASK: &str = include_str!("../examples/tasks/src/task.aivl");
+
+fn project(config: &str, domain: &str, task: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path();
+    fs::create_dir(path.join("src")).unwrap();
+    fs::write(path.join("aiv.toml"), config).unwrap();
+    fs::write(path.join("src/domain.aivl"), domain).unwrap();
+    fs::write(path.join("src/task.aivl"), task).unwrap();
+    dir
+}
+
+fn read(root: &Path, args: &[&str], success: bool) -> Value {
+    let result = Command::new(KIT)
+        .current_dir(root)
+        .env_clear()
+        .args(args)
+        .output()
+        .unwrap();
+    assert_eq!(result.status.success(), success, "{result:?}");
+    let (json, empty) = if success {
+        (result.stdout, result.stderr)
+    } else {
+        (result.stderr, result.stdout)
+    };
+    assert!(empty.is_empty());
+    serde_json::from_slice(&json).unwrap()
+}
+
+fn error(config: &str, domain: &str, task: &str, code: &str) {
+    let dir = project(config, domain, task);
+    let issue = read(dir.path(), &["check", "--json"], false);
+    assert_eq!(issue["code"], code, "{issue}");
+}
+
+#[test]
+fn routes_are_opt_in_and_the_directory_is_bound_to_the_exposed_contract() {
+    let manifest = |config: &str| {
+        let project = project(config, DOMAIN, TASK);
+        read(project.path(), &["inspect", "--json"], true)
+    };
+    let original = manifest(MANIFEST);
+    assert_eq!(
+        original["web"]["queries"],
+        json!({"estimate":{"operation":"task.estimate","read":["effort","status"]}})
+    );
+    for config in [
+        MANIFEST.split("[web]").next().unwrap().to_string(),
+        MANIFEST.split("[web.post]").next().unwrap().to_string(),
+        MANIFEST.replace("/tasks", "/issues"),
+        MANIFEST.replace("estimate =", "capacity ="),
+    ] {
+        let other = manifest(&config);
+        assert_ne!(other["access"]["policy"], original["access"]["policy"]);
+        assert_eq!(
+            other["transaction"]["namespace_shape"],
+            original["transaction"]["namespace_shape"]
+        );
+    }
+    let project = project(MANIFEST.split("[web]").next().unwrap(), DOMAIN, TASK);
+    assert_eq!(
+        read(project.path(), &["inspect", "--web", "--json"], false)["code"],
+        "H001"
+    );
+}
+
+#[test]
+fn web_document_is_derived_from_the_nominal_types_and_evidence_uses_only_a_digest() {
+    let root = Path::new("examples/tasks");
+    let doc = read(root, &["inspect", "--web"], true);
+    assert_eq!(doc["openapi"], "3.1.1");
+    assert_eq!(doc["security"], json!([{"bearer":[]}]));
+    assert_eq!(doc["paths"].as_object().unwrap().len(), 2);
+    let schema = |v: &Value| v["content"]["application/json"]["schema"].clone();
+    let resource = &doc["paths"]["/tasks/{key}"];
+    let put = schema(&resource["put"]["requestBody"]);
+    assert_eq!(put["required"], json!(["id", "value", "version"]));
+    assert_eq!(
+        put["properties"]["value"]["properties"]["status"]["enum"],
+        json!(["Open", "Done"])
+    );
+    let get = schema(&resource["get"]["responses"]["200"]);
+    let views = &get["properties"]["value"]["anyOf"];
+    assert_eq!(views[0]["required"], json!(["effort", "status", "title"]));
+    assert_eq!(views[2]["properties"]["notes"]["type"], "string");
+    let estimate = &doc["paths"]["/tasks/{key}/estimate"]["post"];
+    assert_eq!(estimate["x-aiv-operation"], "task.estimate");
+    let input = schema(&estimate["requestBody"]);
+    assert_eq!(input["required"], json!(["hours_per_day"]));
+    assert_eq!(input["additionalProperties"], false);
+    assert_eq!(input["properties"]["hours_per_day"]["type"], "integer");
+    let output = schema(&estimate["responses"]["200"]);
+    let rejected = schema(&estimate["responses"]["422"]);
+    assert_eq!(
+        rejected["properties"]["error"]["title"],
+        "domain.InvalidCapacity"
+    );
+    assert_eq!(
+        output["properties"]["value"]["properties"]["completed"]["type"],
+        "boolean"
+    );
+    let proof = read(root, &["evidence"], true);
+    let contract = &proof["controls"]["compiler"]["web"];
+    assert_eq!(contract["queries"], 1);
+    assert_eq!(
+        contract["contract_sha256"],
+        Sha256::digest(doc.to_string())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    );
+    assert!(!proof.to_string().contains("hours_per_day"));
+}
+
+#[test]
+fn reject_implicit_exposure_reserved_routes_and_missing_or_wrong_handlers() {
+    for s in [
+        "tasks",
+        "/tasks/",
+        "/tasks/%61",
+        "/x?y",
+        "/../x",
+        "/a.b",
+        "//nested",
+    ] {
+        error(&MANIFEST.replace("/tasks", s), DOMAIN, TASK, "H001");
+    }
+    for config in [
+        MANIFEST.replace("estimate =", "publish ="),
+        MANIFEST.replace("task.estimate", "task.missing"),
+        MANIFEST.replace("task.estimate", "task.main"),
+        MANIFEST.replace("\"main\", \"estimate\"", "\"main\""),
+        MANIFEST.split("[access]").next().unwrap().to_owned() + "[web]\nbase='/tasks'",
+    ] {
+        error(&config, DOMAIN, TASK, "H001");
+    }
+    error(
+        MANIFEST,
+        DOMAIN,
+        &(TASK.split("  let hours").next().unwrap().to_owned()
+            + "  request.hours_per_day > task.effort\n"),
+        "D004",
+    );
+}
+
+#[test]
+fn query_projection_rejects_nonmember_fields_and_different_nominal_types() {
+    for role in ["editor", "owner"] {
+        error(
+            &MANIFEST.replace("effort = \"member\"", &format!("effort = \"{role}\"")),
+            DOMAIN,
+            TASK,
+            "H002",
+        );
+    }
+    for field in ["notes: String", "other: String"] {
+        error(
+            MANIFEST,
+            &DOMAIN.replace("Summary(effort:", &format!("Summary({field}, effort:")),
+            TASK,
+            "H002",
+        );
+    }
+    let domain = DOMAIN.replace(
+        "Summary(effort: Int, status: Status)",
+        "Summary(effort: Int, status: Copy)",
+    ) + "\npub type Copy { Start End }\n";
+    error(
+        MANIFEST,
+        &domain,
+        &TASK.replace("task.status == domain.Done", "task.status == domain.End"),
+        "H002",
+    );
+}
+
+#[test]
+fn guarded_queries_cannot_add_side_effects_even_via_a_helper() {
+    let config = MANIFEST
+        .replace("\"aiv/tx\"", "\"aiv/tx\", \"aiv/console\"")
+        .replace("[modules.domain]", "grants=['Print']\n[modules.domain]");
+    let task =
+        TASK.replace(
+            "request:domain.Estimate =",
+            "request:domain.Estimate!Print =",
+        )
+        .replace(
+            "let hours = request.hours_per_day",
+            "let hours = log(request.hours_per_day)",
+        ) + "\nlog hours!Print = { ~p\"unexpected\" hours }\n";
+    error(&config, DOMAIN, &task, "P420");
+}

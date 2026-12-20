@@ -1,16 +1,10 @@
 # Aiv today
 
-**0.2.0-dev.20 · Edition 3 · 20 December 2026**
+**0.2.0-dev.21 · Edition 3 · 20 December 2026**
+
+**Dev.21** · [Run the task service](web.md) using `just tasks` or run `just tasks-check` for a disposable HTTP and PostgreSQL exercise. Generate its API with `bin/aivk inspect examples/tasks --web`. [Compare pipe spellings](innovation.md#call-order-and-token-cost) and see why the shortest two-stage program still uses nested calls.
 
 **Dev.20** · [Generate a typed decision](reference.md#generate-a-finite-decision) or [apply a reviewed change](reference.md#generate-an-exact-change) with `aivk decide`. The Kit compiles the result and runs every supported input. It reports separately how many outcomes have additional obligations. [Check what that saved](evidence.md#decisions-without-an-author-body) and [what survives a worker transfer](dispatch.md#transfer-and-recovery-under-load).
-
-**Dev.19** · [Authorize only the requested decisions](reference.md#authorize-one-exact-change) and [check inherited mistakes separately](evidence.md#what-an-approved-change-can-miss). [Replay two new submissions](evidence.md#a-fresh-decision-edit) with `just decision-check`. [Transfer a handle](protocol.md#move-a-handle) with an ordinary local binding. The compiler tracks the current owner without additional annotations.
-
-**Dev.18** · [Compare a decision](reference.md#compare-a-boolean-decision) across compiled projects. [Collect a record](evidence.md#collect-a-record) of the compiler, product, storage and optional live controls. [Inspect delivery](dispatch.md#inspect-without-delivery) without advancing the queue. No new application syntax is required.
-
-**Dev.17** · [Verify the local directory](access.md#verify-the-local-directory) with `audit --active`. The [observer](../../bench/observer/README.md) can revoke and restore membership for one document while the same host is running.
-
-**Dev.16** · [Grant activation](access.md#activate-a-directory), [Ticket validity](reference.md#which-kit-issued-a-ticket), [diagnostic lessons](reference.md#ask-for-one-lesson-or-edit), [email, approval and access changes](advice.md#distinguish-two-policies), [BEAM module names](reference.md#module-names-on-beam) and [queue priority](../../bench/priority/README.md). Run `just acceptance` for local cases and `just chapter changelog 0.2.0-dev.16` for changes since the [dev.15 preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.15).
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven.
 
@@ -45,6 +39,7 @@ In the [worked example](advice.md), the owner requests three approvals for futur
 | Goal | Start with | What it establishes |
 |---|---|---|
 | Run your first program | [Setup](../../README.md), [syntax](reference.md) | Build, check and execute an Aiv operation |
+| Run a typed HTTP service | [Task tracker](web.md), [second author trial](../../bench/web/README.md) | Exercise permissions, retries, projections and typed calculations with PostgreSQL |
 | Review one requirement | [Product decisions](advice.md), [change impact](impact.md) | Find explicit risks and affected callers |
 | Understand the design | [Principles](principles.md), [architecture](diagrams.md), [decisions](choices.md) | Boundaries, evidence owners and alternatives |
 | Evaluate a promise | [Use cases](use-cases.md), [requirements](specification.md), [observability](observability.md) | Supported behavior, counterexamples and evidence still needed |
@@ -52,6 +47,16 @@ In the [worked example](advice.md), the owner requests three approvals for futur
 | Operate a service | [Identity](access.md), [storage](storage.md), [delivery](dispatch.md) | Trust assumptions, key changes, audit and local recovery |
 | Decide what to build next | [Roadmap](roadmap.md), [research](innovation.md) | Open tests, tradeoffs and criteria for removing a feature |
 | Judge the results | [Applications](evidence.md), [authors](../../bench/cold/README.md), [baselines](measurements.md) | Replays, observed failures, sample sizes and missing comparisons |
+
+## Recent milestones
+
+**Dev.19** · [Authorize only the requested decisions](reference.md#authorize-one-exact-change) and [check inherited mistakes separately](evidence.md#what-an-approved-change-can-miss). [Replay two new submissions](evidence.md#a-fresh-decision-edit) with `just decision-check`. [Transfer a handle](protocol.md#move-a-handle) with an ordinary local binding. The compiler tracks the current owner without additional annotations.
+
+**Dev.18** · [Compare a decision](reference.md#compare-a-boolean-decision) across compiled projects. [Collect a record](evidence.md#collect-a-record) of the compiler, product, storage and optional live controls. [Inspect delivery](dispatch.md#inspect-without-delivery) without advancing the queue. No new application syntax is required.
+
+**Dev.17** · [Verify the local directory](access.md#verify-the-local-directory) with `audit --active`. The [observer](../../bench/observer/README.md) can revoke and restore membership for one document while the same host is running.
+
+**Dev.16** · [Grant activation](access.md#activate-a-directory), [Ticket validity](reference.md#which-kit-issued-a-ticket), [diagnostic lessons](reference.md#ask-for-one-lesson-or-edit), [email, approval and access changes](advice.md#distinguish-two-policies), [BEAM module names](reference.md#module-names-on-beam) and [queue priority](../../bench/priority/README.md). Run `just acceptance` for local cases and `just chapter changelog 0.2.0-dev.16` for changes since the [dev.15 preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.15).
 
 ## Limits that matter
 

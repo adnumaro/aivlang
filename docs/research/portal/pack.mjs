@@ -38,6 +38,7 @@ const chapters = [
   ['Build', 'impact', 'Review a change'],
   ['Build', 'protocol', 'Single-use handles'],
   ['Run', 'access', 'Identity and access'],
+  ['Run', 'web', 'Typed HTTP services'],
   ['Run', 'storage', 'Storage and audit'],
   ['Run', 'dispatch', 'Delivery and recovery'],
   ['Run', 'observability', 'Observability'],

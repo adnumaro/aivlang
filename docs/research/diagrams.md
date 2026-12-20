@@ -41,6 +41,19 @@ Execution | Run the application with only the inputs required by this profile
 
 The [core](../../core/README.md) is in this repository. [Input inference](../../src/inputs.rs) cannot grant a new dependency. [Authority](../../src/effects.rs) and [protocol rules](protocol.md) apply to the typed project. An ordinary pure function can still contain the wrong business decision. The [native transition](../../core/transition/src/lib.rs) covers a narrower integer subset.
 
+### From a typed query to an HTTP result
+
+```diagram
+Manifest | Explicitly bind a single HTTP path to an exported pure operation
+Compiler | Prove its first argument contains only permitted names and exact domain types
+Generated host | Validate the actor and read a sealed PostgreSQL snapshot
+Projection | Copy just the declared fields and decode the independent request
+Aiv worker | Return an answer or typed domain refusal within the query budget
+HTTP | Encode versioned data and record only the route category, status and elapsed time
+```
+
+The [web service](web.md) releases the database transaction before running this pure query. A write uses the separate vote and commit path below.
+
 ## 3. Who sees a private document
 
 ```diagram

@@ -1,6 +1,6 @@
 # Authenticated document access
 
-In the 0.2.0-dev.20 preview, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted PostgreSQL on loopback.
+In the 0.2.0-dev.21 preview, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted PostgreSQL on loopback.
 
 ## What the compiler checks
 
@@ -180,6 +180,8 @@ bin/aivk audit examples/review --postgres chapters --deep --json
 Expect version 1 for the draft, a member response without `content` and `{"error":"denied"}` for duplicate approvals. The final two publications return the same version 2 receipt. Deep audit should report two history rows.
 
 ### Use the same grants over HTTP
+
+The following protocol describes a service without `[web]`. Opting into [resource routes](web.md) replaces the HTTP path and requires a newly activated directory matching the new policy digest.
 
 Run `bin/aivk serve examples/review --postgres chapters --port 0` with the same service environment. Use the printed loopback address and exact port. An authenticated client sends HTTP/1.1 `POST /` with `Host: 127.0.0.1:PORT`, `Content-Type: application/json`, the byte count in `Content-Length` and `Authorization: Bearer TOKEN`. The body contains just the JSON request. The [transport](../../runtime/ledger.hrl) accepts at most 1 MiB and closes the connection after each response. This local connection carries plaintext.
 

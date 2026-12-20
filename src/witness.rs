@@ -205,7 +205,8 @@ fn snapshot(path: &Path, operation: &str) -> Result<Snapshot, Diagnostic> {
             *name = to_snake_case(name).to_string();
         }
     }
-    let request = json!([backend::beam_name(module), name, arguments]).to_string();
+    let target = aiv_core::erlang::escape_erlang_existing_name(name);
+    let request = json!([backend::beam_name(module), target, arguments]).to_string();
     Ok(Snapshot {
         app,
         contract: Contract {

@@ -190,7 +190,9 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
         if app.mode == Entry::Transaction {
             // Only a checked pure transaction may opt into hosting its own ledger.
             let storage = storage_host(app)?;
-            let guarded = if app.gate.is_some() {
+            let guarded = if app.web.is_some() {
+                "-define(AIV_GATED,true).\n-define(AIV_WEB,true)."
+            } else if app.gate.is_some() {
                 "-define(AIV_GATED,true)."
             } else {
                 ""
@@ -207,6 +209,7 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
                     )
                 })
                 .unwrap_or_default();
+            let web = app.web.as_ref().map(|web| web.host()).unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
             let modes = if app.gate.is_some() {
@@ -224,7 +227,7 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
-                 {fallback}{tail}\n{guarded}\n{}\n{access}\n{storage}",
+                 {fallback}{tail}\n{guarded}\n{}\n{access}\n{web}\n{storage}",
                 include_str!("../runtime/ledger.hrl")
             )
         } else {

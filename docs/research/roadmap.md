@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.20 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.21 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -50,6 +50,8 @@ The original [publication requirements](specification.md) still govern the test.
 **Exit test.** Put the issuer, approved policy and acceptance cases outside the author's write access. Reject omitted writes, a substituted target, widened authority and false success after denial. Accept equivalent policy representations within the declared comparison. If a valid receipt and the observed history disagree, stop delivery and preserve the discrepancy for review.
 
 ## 0.3 Autonomous changes
+
+The [parcel author](../../bench/web/README.md) needed six repairs to deliver a second small application. Next, derive the entry, exports, required imports and request codecs from a reviewed resource contract. Measure first-pass compilation and behavior on a fresh domain. Keep the credential source, permitted fields and permitted writes explicit. Never infer a permission from the implementation that requests it.
 
 **Dev.20 checkpoint.** The [generator](reference.md#generate-an-exact-change) accepts a policy or a reviewed change. It reproduced 256 gallery decisions without a model writing the function. Updating a nominal domain forces review of generated patterns. The [cost comparison](evidence.md#decisions-without-an-author-body) still charges for the input specification. Test new product requests where the cost of obtaining those decisions is observable.
 
@@ -101,6 +103,11 @@ The [dispatcher](dispatch.md) runs in batches and scans the entire source histor
 **Exit test.** Reproduce failures on both sides of publication and delivery. Explain every pending, completed and exhausted job from durable evidence. Under continuous load, measure backlog, age of the oldest job, retries, memory and recovery time. Any lost obligation, second publication or unauthorized completion blocks expansion. Replace the full scan if it cannot keep up while preserving recovery after a crash.
 
 ## 0.6 Adapters and deployment
+
+**Dev.21 checkpoint.** The [task service](web.md) demonstrates one guarded record family, generated HTTP routing, typed query results and offline OpenAPI output. Compare the next two changes against [Phoenix routing](https://hexdocs.pm/phoenix/routing.html) and [Wisp on Mist](https://hexdocs.pm/wisp/wisp/wisp_mist.html) using the same product cases. Count the code and operational setup outside the language too.
+
+1. Let an authorized editor finish a task without reading or resending its private fields. Start with a declared transition, a pure predicate, a host-owned copy and a receipt bound to the exact operation, actor, inputs and revision. Reject changes outside the one authorized field and verify replay through an upgrade. This needs a reviewed change to the stored intent.
+2. Add related resource families and paginated collections. Prove that cursors, counts and joins reveal only authorized rows. Stress restart, concurrent writes and revocation across instances before adding a network ingress. Lifecycle deletion, secret provisioning, public transport, operational monitoring and deployment failover remain separate work.
 
 **Decision.** Continue pre-1.0 work on the existing BEAM and PostgreSQL boundary. Local authenticated HTTP, [mandatory encryption settings](../../tests/storage_policy.rs), [key and cipher changes](../../tests/access_postgres.rs) and [transport measurements](../../bench/postgres/combined.json) cover parts of this milestone. A [logical restore](../../bench/postgres/restore.sh) recovered a receipt in a second database on the same cluster. The [native experiment](native.md) covers a pure integer transfer. It does not establish an application speedup.
 

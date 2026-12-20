@@ -1,0 +1,189 @@
+//! Guarded HTTP resources. Only the manifest can expose a named query.
+//! A query receives a member projection and a separate, closed request.
+mod openapi;
+use crate::{
+    Diagnostic, backend, operation::InterfaceType as Ty, project::Checked, runtime, typed_vote,
+};
+use aiv_core::ast::TypedFunction;
+use aiv_transition::{Web, valid_name};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::fmt::Write;
+
+pub(crate) struct Service {
+    pub report: Value,
+    spec: Value,
+    dispatch: String,
+}
+
+fn invalid(reason: impl Into<String>) -> Diagnostic {
+    Diagnostic::project("H001", reason)
+}
+
+fn exported<'a>(app: &'a Checked, module: &str, name: &str) -> Option<&'a TypedFunction> {
+    app.modules
+        .get(module)?
+        .definitions
+        .functions
+        .iter()
+        .find(|f| f.publicity.is_public() && f.name.as_ref().is_some_and(|(_, n)| n == name))
+}
+
+// Only called on records already accepted by the wire shape checker.
+fn fields(app: &Checked, record: &Ty) -> BTreeMap<String, Ty> {
+    let Ty::Named(_, module, name, _) = record else {
+        unreachable!()
+    };
+    let def = app.modules[module]
+        .definitions
+        .custom_types
+        .iter()
+        .find(|t| t.name == name.as_str())
+        .unwrap();
+    def.constructors[0]
+        .arguments
+        .iter()
+        .map(|field| {
+            (
+                field.label.as_ref().unwrap().1.to_string(),
+                Ty::of(&field.type_, &mut BTreeMap::new()),
+            )
+        })
+        .collect()
+}
+
+fn segment(s: &str) -> bool {
+    valid_name(s) && !s.contains('/') && s.len() <= 64
+}
+
+pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnostic> {
+    let Some(gate) = &app.gate else {
+        return Err(invalid(
+            "Web routes require edition 3, a typed transaction and [access].",
+        ));
+    };
+    let base = &config.base;
+    if !base.strip_prefix('/').is_some_and(segment) || config.post.len() > 32 {
+        return Err(invalid(
+            "Use one /resource base and at most 32 named POST queries.",
+        ));
+    }
+    let entry = exported(app, &app.entry, "main").unwrap();
+    let state = Ty::of(
+        &entry.arguments[usize::from(!gate.unary)].type_,
+        &mut BTreeMap::new(),
+    );
+    typed_vote::web_record(&state, &app.modules)?;
+    let visible: BTreeMap<_, _> = fields(app, &state)
+        .into_iter()
+        .filter(|(k, _)| gate.can_read("member", k))
+        .collect();
+    let published = gate.policy.publish.is_some();
+    let mut spec = openapi::resource(app, &state, base, published);
+    let mut routes = BTreeMap::new();
+    let mut names = String::new();
+    let mut calls = String::new();
+    for (name, operation) in &config.post {
+        if !segment(name) || name == "publish" {
+            return Err(invalid(
+                "Use a lowercase route name of up to 64 characters. Reserve publish for the approved publication policy.",
+            ));
+        }
+        let missing = || {
+            invalid(format!(
+                "Route {name} requires an exported pure operation (view, request) -> response or Result(response, reason). Use public records."
+            ))
+        };
+        let (module, function) = operation.split_once('.').ok_or_else(missing)?;
+        // The access checker already rejects effects anywhere in a guarded
+        // service. Keep the route requirement explicit if that changes.
+        if !valid_name(module)
+            || !valid_name(function)
+            || function.contains('/')
+            || !app.effects.get(operation).is_some_and(|row| row.is_empty())
+        {
+            return Err(missing());
+        }
+        let handler = exported(app, module, function).ok_or_else(missing)?;
+        let [view, body] = handler.arguments.as_slice() else {
+            return Err(missing());
+        };
+        let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
+        let view = ty(&view.type_);
+        let body = ty(&body.type_);
+        let output = ty(&handler.return_type);
+        let (answer, rejected) = match &output {
+            Ty::Named(_, m, t, parts)
+                if m == aiv_core::type_::PRELUDE_MODULE_NAME && t == "Result" =>
+            {
+                (&parts[0], Some(&parts[1]))
+            }
+            _ => (&output, None),
+        };
+        let wire = |t| typed_vote::web_record(t, &app.modules);
+        let (projection, request, response) = (wire(&view)?, wire(&body)?, wire(answer)?);
+        let target = aiv_core::erlang::escape_erlang_existing_name(function);
+        let callee = format!("'{}':'{target}'(View, Body)", backend::beam_name(module));
+        let result = if let Some(reason) = rejected {
+            let failure = wire(reason)?;
+            format!(
+                "case {callee} of\n        {{ok,V}} -> web_encode({response},V);\n        {{error,E}} -> {{rejected,web_encode({failure},E)}}\n    end"
+            )
+        } else {
+            format!("web_encode({response}, {callee})")
+        };
+        let selected = fields(app, &view);
+        for (field, t) in &selected {
+            if visible.get(field) != Some(t) {
+                return Err(Diagnostic::project(
+                    "H002",
+                    format!(
+                        "Route {name} cannot select {field}. Use a member field with the same nominal type as the stored record."
+                    ),
+                ));
+            }
+        }
+        let path = format!("{base}/{{key}}/{name}");
+        let mut post = openapi::query(app, &body, answer, rejected);
+        post["x-aiv-operation"] = json!(operation);
+        spec["paths"][&path] = json!({"post":post});
+        routes.insert(
+            name,
+            json!({"operation":operation,"read":selected.keys().collect::<Vec<_>>()}),
+        );
+        writeln!(names, "web_query_name(<<\"{name}\">>) -> true;").unwrap();
+        writeln!(calls, "web_query(<<\"{name}\">>, Value, Request) ->\n    View = web_project({projection}, Value),\n    Body = decode_record({request}, Request),\n    {result};").unwrap();
+    }
+    // A changed HTTP authority surface needs a new directory activation.
+    // Keep storage and the grant identity of non-web projects unchanged.
+    let dispatch = format!(
+        "web_base() -> <<\"{base}\">>.\n{names}web_query_name(_) -> false.\n{calls}web_query(_,_,_) -> throw(bad_record).\n"
+    );
+    let policy = runtime::shape_id(&format!("aiv/web v1\n{}\n{dispatch}", gate.digest));
+    app.gate.as_mut().unwrap().digest = policy;
+    let report = json!({"base":base,"transport":"loopback","authentication":"bearer",
+        "get":"filtered","put":"owner","publish":published,"queries":routes});
+    Ok(Service {
+        report,
+        spec,
+        dispatch,
+    })
+}
+
+pub(crate) fn document(app: &Checked) -> Result<&Value, Diagnostic> {
+    app.web
+        .as_ref()
+        .map(|service| &service.spec)
+        .ok_or_else(|| invalid("No [web] resource in this project."))
+}
+
+impl Service {
+    pub fn host(&self) -> String {
+        format!(
+            "{}\n{}\n{}",
+            self.dispatch,
+            include_str!("../runtime/web_codec.hrl"),
+            include_str!("../runtime/web.hrl")
+        )
+    }
+}

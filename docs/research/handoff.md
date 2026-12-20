@@ -7,7 +7,7 @@ The user gives the product requirement. The agent owns implementation and verifi
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.20
+just chapter changelog 0.2.0-dev.21
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language
@@ -34,6 +34,7 @@ For a change of compiler, keep the exact binary under reviewer control. The [sou
 | Syntax or type inference | [Parser](../../core/compiler/src/parse.rs), [project](../../src/project.rs), [reference](reference.md) | `just aiv-check` and `just core-test` |
 | Effects or authorization | [Effect analysis](../../src/effects.rs), [access checks](../../src/access.rs), [runtime](../../runtime/access.hrl) | `cargo test --locked --test advice --test protocol` plus authenticated PostgreSQL cases |
 | Agent guidance | [Lessons](../../src/teach.rs), [signatures](../../src/describe.rs), [type search](../../src/discover.rs) | `just bench-check` and `just cold-check` |
+| HTTP applications | [Service](web.md), [compiler](../../src/web.rs), [transport](../../runtime/web.hrl) | `just tasks-check` and the live [query tests](../../tests/access_postgres/query.rs) |
 | Data or delivery | [PostgreSQL](../../src/database.rs), [catalog](../../src/db_policy/catalog.rs), [worker](../../runtime/dispatch_pool.hrl) | `just test` with disposable PostgreSQL, then targeted recovery trials |
 | Product intent | [Example requirement](../../examples/review/product.toml), [advisor](../../src/advice.rs), [generator](../../src/derive.rs) | Run `just acceptance` for public controls. Verify the approved revision separately and run independent behavior cases |
 | Release | [Changelog](../../CHANGELOG.md), [sources](changelog.md), [generator](portal/pack.mjs) | `just docs` and `just docs-check` from a clean checkout |

@@ -119,6 +119,12 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
 }
 
 impl Gate {
+    pub(crate) fn can_read(&self, role: &str, field: &str) -> bool {
+        self.roles.get(field).is_some_and(|label| {
+            role == "owner" || label == "member" || (role == "editor" && label == "editor")
+        })
+    }
+
     pub fn report(&self) -> Value {
         json!({"policy":self.digest,"vote":if self.unary {"predicate"}else{"decision"},"read":self.roles,"sql_plaintext":self.exposed,"write":"owner","publish":self.policy.publish,"minimum":self.policy.minimum,"identity":"operator_directory","delivery":"filtered","writer":"sealed_per_revision","receipts":"same_actor"})
     }

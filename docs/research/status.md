@@ -1,10 +1,12 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.20 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.21 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.20` before comparing a local binary to a published one.
+The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.21` before comparing a local binary to a published one.
 
 ## What runs now
+
+The [dev.21 web service](web.md) binds one resource to a protected PostgreSQL history. Aiv defines the vote and each typed read-only calculation. The host generates HTTP dispatch, filters fields, distinguishes typed rejections and bounds each calculation. The service listens only on loopback.
 
 [Live controls](evidence.md#verification-for-this-snapshot) include a two-host grant change, a sealed-history upgrade and per-request evidence for the four public review cases. Issuer latency and the independence of the next trial remain open.
 
@@ -22,6 +24,7 @@ The [review observer](../../bench/observer/README.md) accepts sequential decisio
 | Product review | 20 standalone findings and 6 additional checks against an earlier specification | [Unsafe fixture](../../examples/review/unsafe.toml), `advise --explain ID02` and [comparison tests](../../tests/review_delta.rs) |
 | Service generation | One approved document profile, quorum delta and pinned verification | [Decision workflow](advice.md) |
 | Runtime | Typed vote, encrypted PostgreSQL history, retry, key changes and audit | [Persistence](storage.md) and `just test` |
+| Guarded HTTP | Typed resources, pure POST queries, offline OpenAPI generation, redacted HTTP status | [Task application](../../examples/tasks/), `just tasks-check` |
 | Evaluation | Operation-level rejection, saved author trials and replay of failed attempts | [Author experiments](../../bench/cold/README.md), `just bench-check` and `just cold-check` |
 
 ## Opt-in boundaries

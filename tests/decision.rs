@@ -49,6 +49,21 @@ fn generate(args: &[&str], output: &Path) -> Value {
 }
 
 #[test]
+fn observe_generated_name_that_the_beam_backend_escapes() {
+    let dir = tempdir().unwrap();
+    let policy = dir.path().join("decision.toml");
+    fs::write(
+        &policy,
+        "operation='module_info'\ninputs=['member:Bool']\nallow=[{member=true}]\ndefault=false\n",
+    )
+    .unwrap();
+    let report = run(&["decide", path(&policy)], "");
+    assert_eq!(report["compiled"], true);
+    assert_eq!(report["cases"], 2);
+    assert_eq!(report["allowed"], 1);
+}
+
+#[test]
 fn pin_covers_obligations_bytes_and_the_checked_artifact() {
     let dir = tempdir().unwrap();
     let out = dir.path().join("service");

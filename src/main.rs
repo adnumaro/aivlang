@@ -35,6 +35,7 @@ mod syntax;
 mod teach;
 mod typed_vote;
 mod variants;
+mod web;
 mod witness;
 pub use aiv_transition::Policy;
 
@@ -306,6 +307,9 @@ enum Action {
         /// Probe the selected storage cipher with a disposable key. Returns JSON.
         #[arg(long)]
         crypto: bool,
+        /// Emit the checked OpenAPI document for the guarded HTTP listener.
+        #[arg(long, conflicts_with = "crypto")]
+        web: bool,
         #[arg(long)]
         json: bool,
     },
@@ -654,6 +658,7 @@ fn execute(
             println!("OK · {n} {modules} · {count} {functions} · types, architecture, and effects");
         }
         Inspect { crypto: true, .. } => database::probe_cipher(&app)?,
+        Inspect { web: true, .. } => println!("{}", web::document(&app)?),
         Inspect { json: true, .. } => {
             let mut info =
                 json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects});
@@ -662,6 +667,9 @@ fn execute(
             }
             if let Some(gate) = &app.gate {
                 info["access"] = gate.report();
+            }
+            if let Some(web) = &app.web {
+                info["web"] = web.report.clone();
             }
             if app.vote_shape.is_some() {
                 info["transaction"] = json!({"namespace_shape": runtime::storage_shape(&app), "entry":"typed", "writes":"exact_value", "storage":"postgres"});

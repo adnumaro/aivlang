@@ -1,6 +1,6 @@
 %% A transaction worker can also own one private, local, append-only ledger.
 %% This host alone installs the exact value submitted to the pure Aiv voter.
-%% Loopback clients are trusted, including for reads. No remote or shared disk.
+%% Unguarded loopback clients are trusted even for reads. No remote or shared disk.
 -include_lib("kernel/include/file.hrl").
 -define(MAX_FRAME, 1048576).
 -define(LOCAL, {127,0,0,1}).
@@ -194,15 +194,18 @@ request(Bytes, State) ->
     Start = erlang:monotonic_time(microsecond),
     {Code, Reply, Next, Outcome} = ?TRANSACT(Bytes, State),
     %% Report only after the driver returns. No key, id, fields or rejection text.
+    request_trace(transaction, outcome, Outcome, Code, Start),
+    {Code, Reply, Next}.
+
+request_trace(Type, Field, Label, Code, Start) when is_atom(Label) ->
     case os:getenv("AIV_TRACE") of
         "1" ->
-            Event = #{event => transaction, status => Code, outcome => Outcome,
+            Event = #{event => Type, status => Code, Field => Label,
                       duration_us => erlang:monotonic_time(microsecond) - Start},
             try file:write(standard_error, [json:encode(Event), $\n])
             catch _:_ -> ok end;
         _ -> ok
-    end,
-    {Code, Reply, Next}.
+    end.
 
 transact(Bytes, {postgres, Pool, Storage} = State) ->
     try
@@ -304,9 +307,7 @@ accept(L, Owner, Host) ->
     {ok, Socket} = gen_tcp:accept(L),
     try
         Deadline = erlang:monotonic_time(millisecond) + 5000,
-        Bytes = body(Socket, Host, Deadline),
-        {Code, Reply} = dispatch(Owner, Bytes),
-        respond(Socket, Code, Reply)
+        http_request(Socket, Owner, Host, Deadline)
     catch _:_ -> respond(Socket, 400, #{<<"error">> => <<"invalid">>})
     after gen_tcp:close(Socket) end,
     accept(L, Owner, Host).
@@ -317,19 +318,31 @@ recv(Socket, Count, Deadline) ->
     {ok, Packet} = gen_tcp:recv(Socket, Count, Remaining),
     Packet.
 
-body(Socket, Host, Deadline) ->
+-ifndef(AIV_WEB).
+http_request(Socket, Owner, Host, Deadline) ->
     {http_request, 'POST', {abs_path, <<"/">>}, {1,1}} = recv(Socket, 0, Deadline),
+    Headers = http_headers(Socket, Host, Deadline),
+    Bytes = json_body(Socket, Deadline, Headers),
+    {Code, Reply} = dispatch(Owner, ?HTTP_BODY(Headers, Bytes)),
+    respond(Socket, Code, Reply).
+-endif.
+
+http_headers(Socket, Host, Deadline) ->
     Headers = headers(Socket, Deadline, #{}),
-    #{<<"host">> := Host, <<"content-type">> := Type, <<"content-length">> := Size} = Headers,
+    #{<<"host">> := Host} = Headers,
     false = maps:is_key(<<"transfer-encoding">>, Headers),
     false = maps:is_key(<<"content-encoding">>, Headers),
+    Headers.
+
+json_body(Socket, Deadline, Headers) ->
+    #{<<"content-type">> := Type, <<"content-length">> := Size} = Headers,
     <<"application/json">> = string:lowercase(Type),
     true = byte_size(Size) =< 7,
     N = binary_to_integer(Size),
     Size = integer_to_binary(N),
     true = N > 0 andalso N =< ?MAX_FRAME,
     ok = inet:setopts(Socket, [{packet, raw}]),
-    ?HTTP_BODY(Headers,recv(Socket, N, Deadline)).
+    recv(Socket, N, Deadline).
 
 headers(Socket, Deadline, Acc) when map_size(Acc) =< 32 ->
     case recv(Socket, 0, Deadline) of
@@ -340,6 +353,7 @@ headers(Socket, Deadline, Acc) when map_size(Acc) =< 32 ->
             headers(Socket, Deadline, Acc#{Key => Value})
     end.
 
+-ifndef(AIV_WEB).
 respond(Socket, Code, Reply) ->
     Status = case Code of
         200 -> <<"200 OK">>;
@@ -347,8 +361,12 @@ respond(Socket, Code, Reply) ->
         403 -> <<"403 Forbidden">>;
         503 -> <<"503 Service Unavailable">>
     end,
-    Json = encode_reply(Reply),
+    http_send(Socket, Status, [], encode_reply(Reply), false).
+-endif.
+
+http_send(Socket, Status, Extra, Json, Head) ->
+    Body = case Head of true -> <<>>; false -> Json end,
     gen_tcp:send(Socket, [
         <<"HTTP/1.1 ">>, Status, <<"\r\nContent-Type: application/json\r\nContent-Length: ">>,
-        integer_to_binary(iolist_size(Json)), <<"\r\nConnection: close\r\n\r\n">>, Json
+        integer_to_binary(iolist_size(Json)), <<"\r\n">>, Extra, <<"Connection: close\r\n\r\n">>, Body
     ]).

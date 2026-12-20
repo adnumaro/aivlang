@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 3 · 0.2.0-dev.20.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 3 · 0.2.0-dev.21.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -30,6 +30,10 @@ label n =
 - [Decision rows](../../tests/decision_rows.rs) evaluate Boolean conditions in order. The first true row wins. End with `_ -> result`. Use `&&`, `||` and `!`. Repeated conditions and literal Booleans are rejected as decision rows.
 - [Pattern matching](../../tests/case_layout.rs) uses exhaustive `case` with aligned arms. `case n { 0 -> False _ -> True }` is also valid. A guard such as `x if x > 0 -> x` refines a pattern. Use recursion for iteration.
 - [Equation limits](../../src/equations.rs) include eight leading bindings and sixteen decision conditions plus the fallback. Factor larger bodies into typed helpers. Keep comments and explicit imports out of [equation modules](../../tests/equations.rs).
+
+### Pass a result forward
+
+`main!Print = ~p([1,2] |> sum(0) |> label)` gives the same answer as the first line above. A pipe supplies the first argument of the next call. `[1,2] |> sum(0)` calls `sum([1,2],0)`. The two list patterns inside `sum` choose the case. Use `bin/aivk teach --pipe --matching` for just these operations. The [compact chain experiment](innovation.md#call-order-and-token-cost) is outside the default grammar.
 
 ## Types and authority
 
@@ -206,11 +210,13 @@ printf '%s\n' 'distinct_count(chapter.approvers) >= policy.minimum' | bin/aivk f
 
 Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are `tail` and `list`. Keep a diagnostic or operation query separate. A scoped card lists checked dependencies, including a named inspection callback. Request `--reference` only when a wider interface is needed.
 
-`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 143 lessons took at most 84 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
+`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 145 lessons took at most 84 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
 
 `fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
 
 ## Choose a service boundary
+
+For an [authenticated HTTP resource](web.md), read `aivk teach --web`. `aivk inspect examples/tasks --web` emits OpenAPI without keys or a database. H001 rejects an invalid route or missing policy. H002 requires a view of member fields with their original types. D004 rejects a type without a closed wire representation.
 
 Use `aivk audit PROJECT --postgres NAME --active --json` to check the private directory of a guarded service. [P422 and the matching rule](access.md#verify-the-local-directory) cover ordinary and deep audits.
 

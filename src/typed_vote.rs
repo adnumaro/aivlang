@@ -6,7 +6,7 @@ use aiv_core::{
     strings::to_snake_case,
     type_::PRELUDE_MODULE_NAME,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn invalid(reason: &str) -> Diagnostic {
     Diagnostic::project("D004", format!("Typed transaction · {reason}"))
@@ -27,18 +27,30 @@ pub(crate) fn schema(
             "Expected main(String, T, Result(T, Nil)) with the same nominal T.",
         ));
     }
-    record(next, modules)
+    record(&next, modules, false)
 }
 
 pub(crate) fn predicate(
     f: &TypedFunction,
     modules: &BTreeMap<String, TypedModule>,
 ) -> Result<String, Diagnostic> {
-    record(Ty::of(&f.arguments[0].type_, &mut BTreeMap::new()), modules)
+    let input = Ty::of(&f.arguments[0].type_, &mut BTreeMap::new());
+    record(&input, modules, false)
 }
 
-fn record(next: Ty, modules: &BTreeMap<String, TypedModule>) -> Result<String, Diagnostic> {
-    let body = shape(&next, modules, &mut 256, 0)?;
+pub(crate) fn web_record(
+    ty: &Ty,
+    modules: &BTreeMap<String, TypedModule>,
+) -> Result<String, Diagnostic> {
+    record(ty, modules, true)
+}
+
+fn record(
+    next: &Ty,
+    modules: &BTreeMap<String, TypedModule>,
+    round_trip: bool,
+) -> Result<String, Diagnostic> {
+    let body = shape(next, modules, &mut 256, 0, round_trip)?;
     if !body.starts_with("{record,") {
         return Err(invalid("T must be a non-empty public record."));
     }
@@ -50,6 +62,7 @@ fn shape(
     modules: &BTreeMap<String, TypedModule>,
     budget: &mut usize,
     depth: usize,
+    round_trip: bool,
 ) -> Result<String, Diagnostic> {
     if depth > 16 || *budget == 0 {
         return Err(invalid(
@@ -64,7 +77,7 @@ fn shape(
         return match (name.as_str(), &args[..]) {
             ("Int" | "String" | "Bool", []) => Ok(name.to_lowercase()),
             ("Result", [item, Ty::Named(_, m, n, _)]) if m == PRELUDE_MODULE_NAME && n == "Nil" => {
-                let child = shape(item, modules, budget, depth + 1)?;
+                let child = shape(item, modules, budget, depth + 1, round_trip)?;
                 if child.starts_with("{nullable,") {
                     return Err(invalid("Nested nullable fields are ambiguous."));
                 }
@@ -72,7 +85,7 @@ fn shape(
             }
             ("List", [item]) => Ok(format!(
                 "{{list,{}}}",
-                shape(item, modules, budget, depth + 1)?
+                shape(item, modules, budget, depth + 1, round_trip)?
             )),
             _ => Err(invalid(
                 "Use Int, String, Bool, List, a public record or a fieldless enum.",
@@ -95,12 +108,20 @@ fn shape(
         })?;
     let id = format!("<<\"{path}.{name}\">>");
     if t.constructors.iter().all(|c| c.arguments.is_empty()) {
-        let options = t
-            .constructors
-            .iter()
-            .map(|c| format!("{{<<\"{}\">>,'{}'}}", c.name, to_snake_case(&c.name)))
-            .collect::<Vec<_>>()
-            .join(",");
+        // A web response must recover exactly one spelling from each BEAM atom.
+        let mut tags = BTreeSet::new();
+        let mut options = Vec::new();
+        for c in &t.constructors {
+            let tag = to_snake_case(&c.name);
+            if round_trip && !tags.insert(tag.clone()) {
+                return Err(Diagnostic::project(
+                    "D004",
+                    format!("Web record · Ambiguous BEAM enum tag {tag} in {path}.{name}."),
+                ));
+            }
+            options.push(format!("{{<<\"{}\">>,'{tag}'}}", c.name));
+        }
+        let options = options.join(",");
         return Ok(format!("{{enum,{id},[{options}]}}"));
     }
     let [constructor] = &t.constructors[..] else {
@@ -117,7 +138,7 @@ fn shape(
         let child = Ty::of(&field.type_, &mut BTreeMap::new());
         fields.push(format!(
             "{{<<\"{key}\">>,{}}}",
-            shape(&child, modules, budget, depth + 1)?
+            shape(&child, modules, budget, depth + 1, round_trip)?
         ));
     }
     Ok(format!(

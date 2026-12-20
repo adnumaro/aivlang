@@ -2,6 +2,15 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.21
+
+- [Run an authenticated task API](docs/research/web.md) with `just tasks`. The compiler builds guarded resource routes, a typed request and response codec for each Aiv query and a local OpenAPI 3.1.1 document. HTTP clients cannot select arbitrary functions.
+- [Replay a second service](bench/web/README.md) with `just parcels-check`. A fresh author reported six repairs before delivery. The resulting program passed twelve HTTP probes and a separate row count.
+- [Check a projection](tests/web.rs) against member-readable names and nominal types. New web contracts require a matching identity directory. Transaction receipts and storage remain on the existing encrypted PostgreSQL history.
+- Route dispatch and finite comparisons use the [same function naming rule](core/compiler/src/erlang.rs) as the BEAM backend. A function named `module_info` can be checked, generated and invoked.
+- [Exercise the listener](tests/access_postgres/web.rs) through process restarts, grant changes and typed refusals. [Nested lists and nullable values](tests/access_postgres/query.rs) test recovery after a query deadline. HTTP events record the final status separately from the authorized read.
+- [Compare nested calls and pipes](docs/research/innovation.md#call-order-and-token-cost) with two tokenizers. `aivk teach --pipe --matching` gives the two existing forms. The compact parser remains an isolated experiment.
+
 ## 0.2.0-dev.20
 
 - [Generate a finite predicate](docs/research/reference.md#generate-a-finite-decision) from typed selectors or an exact reviewed edit. The Kit rejects contradictory or incomplete rules, checks separate invariants, compiles the result, runs every tuple and pins the exact compiler inputs. `--brief` returns progress counts without approval data.

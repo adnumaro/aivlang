@@ -60,10 +60,20 @@ pub struct Access {
     pub read: BTreeMap<String, String>,
 }
 
+/// Opt in to a resource listener. Exporting an operation alone never gives it a route.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Web {
+    pub base: String,
+    #[serde(default)]
+    pub post: BTreeMap<String, String>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     pub access: Option<Access>,
+    pub web: Option<Web>,
     pub encryption: Option<Encryption>,
     pub postgres: Option<Postgres>,
     pub edition: Option<u8>,
@@ -96,6 +106,12 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             Diagnostic::project("A000", format!("aiv.toml · {e}"))
         }
     })?;
+    if m.web.is_some() && (m.edition != Some(3) || m.access.is_none()) {
+        return Err(Diagnostic::project(
+            "H001",
+            "Web routes require edition 3 and a guarded [access] contract.",
+        ));
+    }
     if !m.inputs.is_empty() && m.edition != Some(3) {
         return Err(Diagnostic::project(
             "D002",

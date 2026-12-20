@@ -1,0 +1,86 @@
+# Typed HTTP services
+
+## Run the task tracker
+
+Run `just tasks` with the [local toolchain](../../README.md#build-and-run), Docker, jq, curl and openssl. Copy the printed commands into a second terminal. The [launcher](../../runtime/postgres/tasks.sh) creates an empty PostgreSQL 19 cluster on loopback. It provisions the service login, encryption key and separate owner and member credentials in a disposable environment. Keep the two curl configuration files private. Ctrl-C removes the process, containers and temporary files. A machine crash or forced termination of the wrapper can interrupt cleanup. Use `just tasks-check` for the automated run.
+
+| Request | What to expect |
+|---|---|
+| Owner `PUT /tasks/demo` | The first accepted write returns a receipt for version 1. Repeat the same command to recover the receipt. |
+| Owner `GET /tasks/demo` | The response includes the private notes. |
+| Member `GET /tasks/demo` | Only title, status and effort are visible. |
+| Member `POST /tasks/demo/estimate` with `{"hours_per_day":4}` | Nine hours of work take three days. The result names the record revision. |
+| Same POST with a string in place of the integer | The record decoder returns 400. |
+| Same POST with zero capacity | The Aiv function returns a typed error. HTTP returns 422 and identifies the field. |
+
+## From a function to a route
+
+The [manifest](../../examples/tasks/aiv.toml) selects one base and explicitly names every application query. Exporting another function will never publish it.
+
+```toml
+[web]
+base = "/tasks"
+
+[web.post]
+estimate = "task.estimate"
+```
+
+The [domain](../../examples/tasks/src/domain.aivl) gives the function a `Summary` containing only `effort` and `status`. The [operation](../../examples/tasks/src/task.aivl) does not handle HTTP, authorize a token, load the task, decide which fields to hide or write a serializer.
+
+```aiv
+estimate task:domain.Summary request:domain.Estimate =
+  let hours = request.hours_per_day
+  hours <= 0 -> ~e(domain.InvalidCapacity("hours_per_day"))
+  task.status == domain.Done -> Ok(domain.Plan(0, True))
+  _ -> Ok(domain.Plan((task.effort + hours - 1) / hours, False))
+```
+
+The Kit derives a closed decoder and encoder from the inferred types. A handler takes two public records and returns a public record or a `Result` with separate success and rejection records. A missing field is invalid even for a nullable field. Provide explicit JSON null for absence. Reject extra or duplicate keys, unknown enum values and ambiguous BEAM tags. Aiv lists, nested records, Booleans, integers, strings, fieldless enums and nullable values use the [same shape checker](../../src/typed_vote.rs) as the transaction. Rejections are public data for the caller. Never return credentials in an application error.
+
+```sh
+bin/aivk teach --web
+bin/aivk check examples/tasks
+bin/aivk inspect examples/tasks --json
+bin/aivk inspect examples/tasks --web
+bin/aivk evidence examples/tasks
+```
+
+`--json` includes static routes and their permitted field sets. `--web` emits a local [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) document. It describes the accepted bodies, each role's read projection and the typed success and rejection responses. It is an operator artifact and includes field names across roles. The listener serves no documentation route. The evidence command records a digest of the compact JSON document without the trailing newline and a query count. Neither proves which binary is running.
+
+## Authority and recovery
+
+[H001](../../src/web.rs) rejects a missing access contract, a reserved route such as `publish`, an invalid name or a handler outside the exported surface. Choose one lowercase base segment of up to 64 characters, starting with a letter, followed by letters, digits or underscores. The same restriction applies to each of up to 32 query names. [H002](../../tests/web.rs) rejects private fields, unknown fields and mismatched nominal types in the view. Even the owner gets the same restricted view inside a query. The [access checker](../../src/access.rs) requires the entire application to be pure. The [host](../../runtime/web.hrl) resolves only generated routes and never turns user text into an Erlang atom.
+
+```diagram
+HTTP request | Match method and exact path, reject ambiguous framing and duplicate keys
+Authenticated snapshot | Check actor and active directory, open the sealed row and filter fields
+Query | Project only the declared member fields, decode the request and call pure Aiv
+Result | Return the snapshot revision and a typed response or refusal
+Trace | Record the final HTTP status separately from the authorized storage read
+```
+
+A write takes a request ID, expected version and exact proposed value. The path supplies the sole key. Owner writes pass through the existing guarded PostgreSQL transaction, including receipt checks and grant revalidation. The task vote permits creation in `Open` and only the change to `Done`, preserving title, effort and notes. A project with a reviewed publication rule also gets `POST /base/{key}/publish` using only ID and version. The host applies the [existing quorum](access.md#who-can-publish). The old HTTP `POST /` handler is absent on a web resource. The separate authenticated pipe remains available.
+
+Use the [directory protocol](access.md#activate-a-directory) for a persistent test database. Changing routes, their handler bindings, wire shapes or access policy requires a matching directory and activation. Changing only a handler body still requires application review. The storage identity stays stable for a route-only change. The authenticated read finishes before query execution. A later update or revocation cannot recall that snapshot. Its version is included so the client can detect stale results.
+
+## Measured boundaries
+
+`just tasks-check` issued eight concurrent identical PUTs for the initial task. Every response confirmed the same first version. An independent SQL count found one row in the encrypted ledger. A member read omitted private notes and estimated three days. This is a retry check under contention on a disposable host. It provides no sustained throughput estimate.
+
+The two Aiv sources and manifest occupy 1,429 bytes and 397 tokens using either o200k_base or cl100k_base, including newlines. The web sections account for 19 tokens and `teach --web` adds 49 if requested. Exported OpenAPI costs 1,266 and 1,209 tokens respectively. Keep the generated document with the controller unless the author needs to inspect it. These counts exclude product prose, deliberation, tools and repairs.
+
+Swagger Parser 12.1.0 accepted the document. Hyperjump 1.18.1 accepted its structure against the [OpenAPI 3.1 schema](https://spec.openapis.org/oas/3.1/schema/2025-09-15). Six representative request and response instances passed their schemas and six mutations failed. An earlier direct Ajv 8.17.1 run with that meta-schema required a parameter object inside its own `schema` attribute. The two independent tools accepted the original document unchanged. This check covers a sample of the transport, with authorization and domain rules still enforced at execution.
+
+## Build a different service
+
+The [parcel delivery trial](../../bench/web/README.md) used the same compiler and host. Run `just parcels-check` to replay it. To change the domain, review these names together.
+
+1. The manifest `entry` names the module containing `main`. List the domain module too. Export `main` and the named query. Grant the vote module imports for `domain` and `aiv/tx` if it uses `tx.Commit`.
+2. Keep the vote signature `main key:String next:domain.Parcel prior:Result(domain.Parcel,Nil)`. Use an indented `case prior` with branches for `Error(Nil)` and `Ok(old)`. Extract a helper if a branch has several decision rows.
+3. Keep the allowed fields, route bindings and deployment identity under separate review. Check with `aivk inspect PROJECT --json`. Only then activate an identity directory. The [private operator setup](access.md#activate-a-directory) and the [disposable launcher](../../runtime/postgres/web-demo.sh) serve different purposes.
+
+## What this preview covers
+
+[Live tests](../../tests/access_postgres/web.rs) exercise authenticated reads, receipt replay after restart, revoked grants, owner-only transitions, editorial publication and method rejection. A [second query](../../tests/access_postgres/query.rs) checks nested nullable lists, the worker deadline and recovery. Queries get a monitored BEAM worker with a one-second wait and four million heap words. The HTTP listener caps incoming bodies and generated query replies at 1 MiB. Execution limits do not bound total VM memory.
+
+The current target is one guarded resource family per listener on loopback, with operator-issued tokens and a preapproved set of record keys. This example has no account signup, arbitrary record discovery, collection pagination, deletion, multiple related stores, streaming or public TLS listener. Do not expose it directly to the Internet. The [roadmap](roadmap.md) tracks the next steps toward a general application service.

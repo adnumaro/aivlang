@@ -29,6 +29,7 @@ pub struct Checked {
     pub mode: Entry,
     pub vote_shape: Option<String>,
     pub gate: Option<crate::access::Gate>,
+    pub web: Option<crate::web::Service>,
     pub storage: Option<crate::database::Storage>,
     pub manifest_hash: String,
     pub modules: BTreeMap<String, TypedModule>,
@@ -199,6 +200,7 @@ pub fn check_config(
 ) -> Result<Checked, Diagnostic> {
     let Manifest {
         access,
+        web,
         edition,
         entry,
         modules,
@@ -212,6 +214,9 @@ pub fn check_config(
     let bind = |app: &mut Checked| -> Result<(), Diagnostic> {
         app.gate = access.map(|a| crate::access::check(app, a)).transpose()?;
         app.storage = crate::database::storage(&app.mode, encryption, postgres)?;
+        if let Some(web) = web {
+            app.web = Some(crate::web::check(app, web)?);
+        }
         app.manifest_hash = runtime::shape_id(config);
         Ok(())
     };
@@ -474,6 +479,7 @@ pub fn check_modules(
         mode,
         vote_shape,
         gate: None,
+        web: None,
         storage: None,
         manifest_hash: String::new(),
         modules,

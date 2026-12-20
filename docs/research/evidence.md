@@ -2,6 +2,14 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## A web operation with a filtered input
+
+The [task exercise](web.md#measured-boundaries) moves the API and wire representation into the compiler. [Tests](../../tests/web.rs) reject a query requesting owner-only notes even when the caller can see those notes through the owner read. A second negative case changes a stored field's nominal type without changing its name. Both fail with H002.
+
+Two initial test defects were corrected. A helper used an invalid discarded binding and failed syntax checks before the effect check. The replacement accepts an integer and returns it after printing, which reaches the required P420 rejection. A second fixture queried the public SQL projection of a fully sealed resource and failed because that column does not exist. It now uses the deep audit.
+
+The first witness of a Boolean `module_info` failed with W003 even though the program compiled. The BEAM generator renames that export. The observer and HTTP generator now use the same mapping. A [generated operation](../../tests/decision.rs) and a [live route](../../tests/access_postgres/query.rs) cover both paths.
+
 ## Decisions without an author body
 
 The [generator regression](../../tests/decision.rs) uses the frozen gallery baseline and review described below. The test rebinds the review to the current Kit for replay. `decide` changed 25 decisions, opened 24 and closed one. The other 231 retained their earlier value. A second check compared the emitted code to the separately written Aiv reference on all 256 inputs. There were zero mismatches. Generation required no model call once the review existed. The generated main module took 105 o200k_base tokens against 86 for the reference module, including the header. Generation removes the need to author those tokens. It does not imply smaller generated code or cheaper requirements.
@@ -204,6 +212,8 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+The final dev.21 workspace run passed **4,199 tests**, including **496** in the Kit and transition packages and **3,703** in compiler core and supporting crates. All seven opt-in jobs ran separately during development. The first complete run passed 4,198 checks before the reserved-name fix and additional generator case. The [task replay](web.md#measured-boundaries) and [parcel exercise](../../bench/web/README.md) are additional end-to-end checks. A separate disposable copy with the compact syntax experiment passed 46 focused checks including eight specific to the prototype. Those are outside the default suite.
 
 The dev.20 workspace run passed **4,187 tests** with zero failures on disposable PostgreSQL 19. **484** belong to the Kit and transition packages and **3,703** to compiler core and supporting crates. All seven opt-in jobs ran separately and passed, including the [interrupted queue](dispatch.md#transfer-and-recovery-under-load). The acceptance and replay commands passed 91 overlapping checks. The saved gallery response that missed one decision still misses it before repair. No model was invoked to repeat that trial.
 

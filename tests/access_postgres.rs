@@ -3,6 +3,8 @@
 #![cfg(unix)]
 mod grant_load;
 mod observer;
+#[path = "access_postgres/web.rs"]
+mod web;
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

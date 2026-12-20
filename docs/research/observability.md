@@ -1,6 +1,6 @@
 # Observability in Aiv
 
-**Edition 3 · 0.2.0-dev.20.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
+**Edition 3 · 0.2.0-dev.21.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
 
 ## What each signal establishes
 
@@ -16,6 +16,10 @@
 | `transaction` | The ledger host returned an outcome, status and elapsed time | Whether the caller received the reply |
 | `audit --deep` | The selected ledger passed the current history checks | Whether a rule was correct, a complete history was retained or a recipient was reached |
 | Dispatch report | Work observed during a scan and worker activity | An external consumer's final outcome |
+
+## Separate a read from its HTTP result
+
+On a [web resource](web.md), `AIV_TRACE=1` adds an `http` event with route category, status and duration in microseconds. The status describes the selected response. It cannot confirm delivery to the client. A successful transaction read can precede a missing record, a 400 input failure, a 422 application rejection or a 503 worker timeout. The [live fixture](../../tests/access_postgres/query.rs) checks that the next request can succeed and that neither event contains a key, credential, field value or URL. With concurrent clients, event order alone cannot pair a particular response and read.
 
 ## Inspect a changed decision
 

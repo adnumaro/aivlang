@@ -168,6 +168,13 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
         "infrastructure_files":inputs.len(),
     });
     controls["storage"] = storage(&app, &bundle);
+    if let Some(web) = &app.web {
+        controls["compiler"]["web"] = json!({
+            "guarded": true,
+            "queries":web.report["queries"].as_object().unwrap().len(),
+            "contract_sha256":crate::runtime::shape_id(&crate::web::document(&app)?.to_string())
+        });
+    }
     if let Some(namespace) = &args.postgres {
         if !valid_metadata || controls["baseline"]["status"] == "fail" {
             return Ok(());

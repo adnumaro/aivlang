@@ -106,6 +106,12 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
         }
         return Ok(bundle);
     }
+    if app.web.is_some() {
+        return Err(Diagnostic::project(
+            "H001",
+            "Keep guarded web routes separate from other infrastructure plans.",
+        ));
+    }
     if app.mode == Entry::Private {
         return Err(Diagnostic::project(
             "P410",

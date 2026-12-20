@@ -1,0 +1,19 @@
+pub type Parcel {
+  Parcel(weight: Int, destination: String, notes: String)
+}
+
+pub type ParcelView {
+  ParcelView(weight: Int, destination: String)
+}
+
+pub type QuoteRequest {
+  QuoteRequest(rate: Int)
+}
+
+pub type Quote {
+  Quote(price: Int)
+}
+
+pub type FieldError {
+  FieldError(field: String)
+}

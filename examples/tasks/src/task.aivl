@@ -1,0 +1,14 @@
+main key:String next:domain.Task prior:Result(domain.Task,Nil) =
+  let allowed = case prior
+    Error(Nil) -> next.status == domain.Open
+    Ok(old) -> old.status == domain.Open && next.status == domain.Done
+      && old.title == next.title && old.notes == next.notes && old.effort == next.effort
+  next.title == "" || next.effort <= 0 -> tx.Reject("invalid_task")
+  !allowed -> tx.Reject("bad_transition")
+  _ -> tx.Commit
+
+estimate task:domain.Summary request:domain.Estimate =
+  let hours = request.hours_per_day
+  hours <= 0 -> ~e(domain.InvalidCapacity("hours_per_day"))
+  task.status == domain.Done -> Ok(domain.Plan(0, True))
+  _ -> Ok(domain.Plan((task.effort + hours - 1) / hours, False))
