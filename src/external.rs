@@ -116,5 +116,5 @@ pub(crate) fn link(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
         root.to_str().ok_or_else(missing)?.into(),
     ];
     args.extend(packages.iter().map(|a| a.package.to_owned()));
-    crate::runtime::tool("escript", dir, &args)
+    crate::runtime::tool(app, "escript", dir, &args)
 }

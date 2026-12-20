@@ -92,19 +92,24 @@ pub fn matches(s: String, regex: String) -> Bool
     ),
 ];
 
-pub(crate) fn tool(program: &str, dir: &Path, args: &[String]) -> Result<(), Diagnostic> {
-    let out = aivlang::beam_command(program, &[])
-        .env_remove("ERL_LIBS")
-        .env_remove("ERL_FLAGS")
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .map_err(|e| {
-            Diagnostic::project(
-                "B001",
-                format!("Could not run {program}. Check that Erlang/OTP is on PATH. {e}"),
-            )
-        })?;
+pub(crate) fn tool(
+    app: &Checked,
+    program: &str,
+    dir: &Path,
+    args: &[String],
+) -> Result<(), Diagnostic> {
+    let mut command = aivlang::beam_command(program, &[]);
+    // Foreign modules must never resolve to the Postgrex installation or
+    // additional code paths. Other Kit workflows can request debug_info.
+    if !app.external.is_empty() {
+        command.env_remove("ERL_LIBS").env_remove("ERL_FLAGS");
+    }
+    let out = command.args(args).current_dir(dir).output().map_err(|e| {
+        Diagnostic::project(
+            "B001",
+            format!("Could not run {program}. Check that Erlang/OTP is on PATH. {e}"),
+        )
+    })?;
     if !out.status.success() {
         return Err(Diagnostic::project(
             "B002",
@@ -307,7 +312,7 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
         fs::write(dir.join(&file), backend::generate(module))?;
         files.push(file);
     }
-    tool("erlc", dir, &files)?;
+    tool(app, "erlc", dir, &files)?;
     for module in app.builtins.values() {
         let file = format!("{}.erl", backend::beam_name(&module.name));
         fs::write(dir.join(file), backend::generate(module))?;
@@ -325,7 +330,7 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
         include_str!("../runtime/package.escript"),
     )?;
     crate::external::link(app, dir)?;
-    tool("escript", dir, &["package.escript".into()])?;
+    tool(app, "escript", dir, &["package.escript".into()])?;
     Ok(dir.join("program.escript"))
 }
 
