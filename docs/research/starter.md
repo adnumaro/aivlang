@@ -1,9 +1,10 @@
 # Start a web application
 
-Use the Kit with its PostgreSQL driver and OTP tools. From a [source checkout](../../README.md#build-and-run), run `just build driver` and add `bin/` to your path. Start the local Docker engine. Choose a new directory and run the task service on a disposable PostgreSQL database.
+Use the Kit with its PostgreSQL driver and OTP tools. From a [source checkout](../../README.md#build-and-run), run `just kit` and add `bin/` to your path. Start the local Docker engine. Choose a new directory and run the task service on a disposable PostgreSQL database.
 
 ```sh
 aivk new workshop --web
+aivk prepare workshop
 aivk dev workshop
 ```
 
@@ -17,9 +18,9 @@ curl -q --config "$member" "$url"
 curl -q --config "$member" --data '{"hours_per_day":4}' "$url/estimate"
 ```
 
-Ask the Kit for only the step you need. `aivk teach --starter` gives the two creation commands. `aivk teach --collection --bundle` combines the pagination contract with the deployment command. `aivk teach --beam` reports import restrictions.
+Ask the Kit for only the step you need. `aivk teach --starter` includes [component preparation](external.md#prepare-a-project). `aivk teach --collection --bundle` combines the pagination contract with the deployment command. `aivk teach --beam` reports import restrictions.
 
-For host-assigned keys, deadlines, parent quotas and atomic child edits, start with [record operations](records.md). `aivk teach --records=start` prints only the creation and launch instructions for that profile.
+For host-assigned keys, deadlines, parent quotas and atomic child edits, start with [record operations](records.md). `aivk teach --records=start` prints the creation, preparation and launch instructions for that profile.
 
 ## What to change
 

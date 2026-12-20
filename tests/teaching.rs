@@ -159,7 +159,7 @@ fn web_lifecycle_cards_are_separate_and_composable() {
     let dir = tempfile::tempdir().unwrap();
     let read = |args: &[&str]| success(dir.path(), args);
     let starter = read(&["teach", "--starter"]);
-    assert!(starter.starts_with("aivk new app --web\naivk dev app\n"));
+    assert!(starter.starts_with("aivk new app --web\naivk prepare app\naivk dev app\n"));
     assert!(!starter.contains("bundle") && !starter.contains("collection"));
     let pages = read(&["teach", "--collection"]);
     assert!(pages.contains("collection") && !pages.contains("aivk dev"));

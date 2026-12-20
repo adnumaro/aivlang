@@ -6,6 +6,8 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## What runs now
 
+The unreleased [preparation command](external.md#prepare-a-project) installs verified optional components beside a trusted Kit. The [Linux targets](linux.md#choose-an-image) separate console and server builders. The compiler still includes server templates and Rust database dependencies.
+
 The [BEAM emitter](evidence.md#literal-emission-and-string-guards) identifies the use of corrected literal aliases during generation. For [record services](records.md#activate-a-new-rule) the host binds that change to deployment authority. This check covers one known compiler behavior change. It cannot certify two arbitrary compiler outputs as equivalent.
 
 [Text measurements](reference.md#measure-text) distinguish byte limits from code point limits. The Kit exposes both through the existing pure text module. The experimental machine target remains separate.

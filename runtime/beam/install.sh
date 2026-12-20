@@ -1,12 +1,12 @@
 #!/bin/sh
-# Install only the two reviewed Hex releases. Never read project package names,
+# Install one or both reviewed Hex releases. Never read project metadata,
 # compile a project, or resolve dependencies in this step.
 set -eu
 
 decimal=d965b1477e3265351fa10f545c318b057254873bee9b86b26e9ed5c474483c75
 stdlib=7c69c71d8c493ae11a5184828a77110eb05a7786ebf8b25b36a72f879c3ee107
 target="$PWD/bin/aiv-beam"
-unset ERL_LIBS ERL_FLAGS ERL_AFLAGS ERL_ZFLAGS ELIXIR_ERL_OPTIONS
+unset ERL_LIBS ERL_FLAGS ERL_AFLAGS ERL_ZFLAGS ERL_COMPILER_OPTIONS ELIXIR_ERL_OPTIONS
 export ERL_CRASH_DUMP_SECONDS=0
 
 sha256() {
@@ -37,15 +37,11 @@ index() (
 )
 
 check() (
-    printf '%s\n' "$decimal" | cmp - "$1/decimal/source.sha256"
-    printf '%s\n' "$stdlib" | cmp - "$1/gleam_stdlib/source.sha256"
-    for package in decimal gleam_stdlib; do
-        index "$1/$package" | cmp - "$1/$package/SHA256SUMS"
-    done
-    # Start plain OTP without Mix, Elixir, Gleam or the database driver.
-    cd "$work"
-    erl +S 2:2 +A 1 -noshell -noinput -no_dot_erlang \
-        -pa "$1/decimal/ebin" "$1/gleam_stdlib/ebin" -eval "$(cat <<'ERLANG'
+    dir="$1/$2"
+    case "$2" in
+        decimal)
+            expected=$decimal
+            probe=$(cat <<'ERLANG'
 D = 'Elixir.Decimal',
 C = 'Elixir.Decimal.Context',
 ok = C:set((C:get())#{precision := 70}),
@@ -53,34 +49,32 @@ ok = C:set((C:get())#{precision := 70}),
 <<"-3.2">> = D:to_string(D:add(D:new(<<"2.8">>), D:new(<<"-6">>)), normal),
 <<"10000000000000000000000000000000000.00000000000000000000000000000001">> =
     D:to_string(D:add(D:new(<<"9999999999999999999999999999999999">>), D:new(<<"1.00000000000000000000000000000001">>)), normal),
-<<"ba", 16#301/utf8>> = 'gleam@string':reverse(<<"a", 16#301/utf8, "b">>),
-<<"STRASSE">> = 'gleam@string':uppercase(<<"stra", 16#DF/utf8, "e">>),
-io:format("Decimal 3.2.1 and gleam_stdlib 0.65.0 passed on OTP ~s~n", [erlang:system_info(otp_release)]),
+io:format("Decimal 3.2.1 passed on OTP ~s~n", [erlang:system_info(otp_release)]),
 halt().
 ERLANG
-)"
+)
+            ;;
+        gleam_stdlib)
+            expected=$stdlib
+            probe=$(cat <<'ERLANG'
+<<"ba", 16#301/utf8>> = 'gleam@string':reverse(<<"a", 16#301/utf8, "b">>),
+<<"STRASSE">> = 'gleam@string':uppercase(<<"stra", 16#DF/utf8, "e">>),
+io:format("gleam_stdlib 0.65.0 passed on OTP ~s~n", [erlang:system_info(otp_release)]),
+halt().
+ERLANG
+)
+            ;;
+        *) exit 1 ;;
+    esac
+    printf '%s\n' "$expected" | cmp - "$dir/source.sha256"
+    index "$dir" | cmp - "$dir/SHA256SUMS"
+    # Each package must work on plain OTP without the other adapter or driver.
+    cd "$work"
+    erl +S 2:2 +A 1 -noshell -noinput -no_dot_erlang -pa "$dir/ebin" -eval "$probe"
 )
 
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-if [ "$#" -eq 1 ] && [ "$1" = --check ]; then
-    check "$target"
-    exit
-elif [ "$#" -ne 0 ]; then
-    echo "Usage: sh runtime/beam/install.sh [--check]" >&2
-    exit 2
-fi
-
-mkdir -p bin
-stage=$(mktemp -d "$PWD/bin/.aiv-beam.XXXXXXXX")
-trap 'rm -rf "$work" "$stage"' EXIT
-dest="$stage/new"
-mkdir -p "$dest/decimal/ebin" "$dest/gleam_stdlib/ebin"
-(
-    cd "$work"
+compile_decimal() {
     fetch decimal-3.2.1 "$decimal"
-    fetch gleam_stdlib-0.65.0 "$stdlib"
-    export ERL_COMPILER_OPTIONS='[deterministic]'
     (
         cd decimal-3.2.1
         elixirc --no-debug-info --no-docs -o ../out lib/decimal.ex lib/decimal/*.ex
@@ -96,20 +90,62 @@ mkdir -p "$dest/decimal/ebin" "$dest/gleam_stdlib/ebin"
 Decimal 3.2.1, Copyright 2013 Eric Meadows-Jönsson
 Elixir.Process, Copyright 2012 Plataformatec, Copyright 2021 The Elixir Team
 NOTICE
+    printf '%s\n' "$decimal" > "$dest/decimal/source.sha256"
+}
+
+compile_gleam_stdlib() {
+    fetch gleam_stdlib-0.65.0 "$stdlib"
     mkdir empty
     gleam compile-package --target erlang --no-dev --package "$work/gleam_stdlib-0.65.0" \
         --out "$work/gleam_out" --lib "$work/empty"
     cp gleam_out/ebin/gleam@string.beam gleam_out/ebin/gleam_stdlib.beam "$dest/gleam_stdlib/ebin/"
     cp gleam_stdlib-0.65.0/LICENCE "$dest/gleam_stdlib/"
-    printf '%s\n' "$decimal" > "$dest/decimal/source.sha256"
     printf '%s\n' "$stdlib" > "$dest/gleam_stdlib/source.sha256"
-    for package in decimal gleam_stdlib; do
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+case "$#:${1-}" in
+    0:) set -- decimal gleam_stdlib ;;
+    1:decimal|1:gleam_stdlib) ;;
+    1:--check)
+        check "$target" decimal
+        check "$target" gleam_stdlib
+        exit ;;
+    *) echo "Usage: sh runtime/beam/install.sh [--check|decimal|gleam_stdlib]" >&2; exit 2 ;;
+esac
+
+if [ -L "$PWD/bin" ] || [ -L "$target" ]; then
+    echo "The Kit adapter directory must not be a symbolic link." >&2
+    exit 1
+fi
+mkdir -p bin
+stage=$(mktemp -d "$PWD/bin/.aiv-beam.XXXXXXXX")
+trap 'rm -rf "$work" "$stage"' EXIT
+dest="$stage/new"
+(
+    cd "$work"
+    export ERL_COMPILER_OPTIONS='[deterministic]'
+    for package do
+        mkdir -p "$dest/$package/ebin"
+        case "$package" in
+            decimal) compile_decimal ;;
+            gleam_stdlib) compile_gleam_stdlib ;;
+        esac
         index "$dest/$package" > "$dest/$package/SHA256SUMS"
     done
 )
-check "$dest"
+for package do
+    check "$dest" "$package"
+done
 
-if [ -e "$target" ]; then
+# A single-package update leaves the sibling directory untouched.
+if [ "$#" -eq 1 ]; then
+    mkdir -p "$target"
+    target="$target/$1"
+    dest="$dest/$1"
+fi
+if [ -e "$target" ] || [ -L "$target" ]; then
     mv "$target" "$stage/previous"
 fi
 if ! mv "$dest" "$target"; then

@@ -95,7 +95,7 @@ topics! {
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
     pipe => "main!Print = [1,2],0 |> sum label ~p\nWhole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p.",
-    starter => "aivk new app --web\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
+    starter => "aivk new app --web\naivk prepare app\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
     bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime.",
     collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. Lists: --related. Rooms: --collaborate. Independent revisions: --documents.",
     related => r#"[web]
@@ -262,7 +262,7 @@ step rest n v =
         length => "aiv/text · text.length(String)->Int counts Unicode code points.",
     },
     records {
-        start => "aivk new app --records\naivk dev app\nDocker, temporary PostgreSQL. Read url, owner, editor and member from stdout. Stop resets data.",
+        start => "aivk new app --records\naivk prepare app\naivk dev app\nDocker, temporary PostgreSQL. Read url, owner, editor and member from stdout. Stop resets data.",
         types => r#"[web.records.tasks]
 create='project.create'
 write='editor'
@@ -668,7 +668,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Use aivk teach --beam. Only edition 4 console programs with approved imports and External grants can link these adapters."
         }
         "X106" => {
-            "Install and check the pinned adapters in the trusted Kit with just beam-libs. Never load a project-supplied BEAM."
+            "Run aivk prepare PROJECT to install missing adapters in the trusted Kit. Never load a project-supplied BEAM."
+        }
+        "X107" => {
+            "Run aivk prepare PROJECT --plan. Check the trusted Kit directory and required build tools. Repair an invalid installation separately before retrying."
         }
         "A000" | "A001" | "A004" | "A005" => {
             "Check edition, source names and manifest declarations. Aiv uses .aivl and checked Gleam uses .gleam."
