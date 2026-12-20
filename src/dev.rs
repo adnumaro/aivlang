@@ -55,15 +55,25 @@ fn credential(path: &Path) -> Result<String> {
     Ok(runtime::shape_id(&token))
 }
 
-fn identity(dir: &Path, policy: &str) -> Result<()> {
+fn identity(dir: &Path, policy: &str, owned: bool) -> Result<()> {
     let owner = credential(&dir.join("owner.curl"))?;
-    let member = credential(&dir.join("member.curl"))?;
-    let binding = json!({
-        "namespace": NAMESPACE, "policy": policy,
-        "tokens": { (owner): "alice", (member): "bob" },
-        "records": { "demo": { "owner":"alice", "members":["bob"], "editors":[],
-                                "revision":0, "approvals":[] } }
-    });
+    let binding = if owned {
+        let second = credential(&dir.join("second_owner.curl"))?;
+        // Subject identifiers are independent of the two bearer credentials.
+        let (a, b) = (devdb::random_hex(32)?, devdb::random_hex(32)?);
+        json!({
+            "namespace": NAMESPACE, "policy": policy,
+            "tokens": { (owner): a, (second): b }, "owners": [a,b]
+        })
+    } else {
+        let member = credential(&dir.join("member.curl"))?;
+        json!({
+            "namespace": NAMESPACE, "policy": policy,
+            "tokens": { (owner): "alice", (member): "bob" },
+            "records": { "demo": { "owner":"alice", "members":["bob"], "editors":[],
+                                    "revision":0, "approvals":[] } }
+        })
+    };
     private(&dir.join("identity.json"), &binding.to_string())
 }
 
@@ -84,7 +94,7 @@ fn bound_address(line: &str) -> Option<String> {
     (port > 0).then(|| format!("http://127.0.0.1:{port}"))
 }
 
-fn serve(mut server: Server, dir: &Path, base: &str) -> Result<()> {
+fn serve(mut server: Server, dir: &Path, base: &str, owned: bool) -> Result<()> {
     let output = server.0.stdout.take().expect("piped server stdout");
     let (send, ready) = mpsc::sync_channel(1);
     thread::spawn(move || {
@@ -114,9 +124,14 @@ fn serve(mut server: Server, dir: &Path, base: &str) -> Result<()> {
         }
         match ready.recv_timeout(Duration::from_millis(100)) {
             Ok(address) => {
+                let (suffix, client) = if owned {
+                    ("", "second_owner")
+                } else {
+                    ("/demo", "member")
+                };
                 let info = json!({
-                    "disposable": true, "url":format!("{address}{base}/demo"),
-                    "owner":dir.join("owner.curl"), "member":dir.join("member.curl")
+                    "disposable": true, "url":format!("{address}{base}{suffix}"),
+                    "owner":dir.join("owner.curl"), (client):dir.join(format!("{client}.curl"))
                 });
                 writeln!(std::io::stdout().lock(), "{info}")?;
                 listening = true;
@@ -159,7 +174,8 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
     let dir = work.path().canonicalize()?;
     let program = runtime::compile(&app, &dir)?;
     let service = crate::bundle::link(&dir)?;
-    identity(&dir, &gate.digest)?;
+    let owned = gate.owned.is_some();
+    identity(&dir, &gate.digest, owned)?;
     let file = dir.join("identity.json");
     let key = devdb::random_hex(32)?;
     if stopped() {
@@ -187,7 +203,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
             .stdout(Stdio::piped());
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
-        serve(Server(cmd.spawn()?), &dir, base)
+        serve(Server(cmd.spawn()?), &dir, base, owned)
     })();
     db.close()?;
     work.close()?;
@@ -213,25 +229,56 @@ mod tests {
         }
     }
 
+    fn client_digest(dir: &Path, role: &str, directory: &str) -> String {
+        let config = std::fs::read_to_string(dir.join(format!("{role}.curl"))).unwrap();
+        let token = config
+            .split_once("Bearer ")
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap();
+        assert!(!directory.contains(token));
+        runtime::shape_id(token)
+    }
+
     #[test]
     fn private_directory_contains_digests_and_unique_clients() {
         let home = tempfile::tempdir().unwrap();
-        identity(home.path(), "policy").unwrap();
+        identity(home.path(), "policy", false).unwrap();
         let contents = std::fs::read_to_string(home.path().join("identity.json")).unwrap();
         let doc: serde_json::Value = serde_json::from_str(&contents).unwrap();
         assert_eq!(doc["tokens"].as_object().unwrap().len(), 2);
         for (role, actor) in [("owner", "alice"), ("member", "bob")] {
-            let config = std::fs::read_to_string(home.path().join(format!("{role}.curl"))).unwrap();
-            let token = config
-                .split_once("Bearer ")
-                .unwrap()
-                .1
-                .split('"')
-                .next()
-                .unwrap();
-            assert!(!contents.contains(token));
-            assert_eq!(doc["tokens"][runtime::shape_id(token)], actor);
+            assert_eq!(
+                doc["tokens"][client_digest(home.path(), role, &contents)],
+                actor
+            );
         }
-        assert!(identity(home.path(), "new").is_err());
+        assert!(identity(home.path(), "new", false).is_err());
+    }
+
+    #[test]
+    fn owned_directory_authorizes_two_independent_subjects_without_record_grants() {
+        let home = tempfile::tempdir().unwrap();
+        identity(home.path(), "policy", true).unwrap();
+        let contents = std::fs::read_to_string(home.path().join("identity.json")).unwrap();
+        let doc: serde_json::Value = serde_json::from_str(&contents).unwrap();
+        assert!(doc.get("records").is_none());
+        assert_eq!(doc["tokens"].as_object().unwrap().len(), 2);
+        let owners = doc["owners"].as_array().unwrap();
+        assert_eq!(owners.len(), 2);
+        assert!(owners[0] != owners[1]);
+        for (i, role) in ["owner", "second_owner"].iter().enumerate() {
+            let subject = owners[i].as_str().unwrap();
+            assert_eq!(subject.len(), 64);
+            assert!(
+                subject
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            );
+            let digest = client_digest(home.path(), role, &contents);
+            assert!(digest != subject && doc["tokens"][digest] == subject);
+        }
     }
 }

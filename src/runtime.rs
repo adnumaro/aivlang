@@ -123,6 +123,15 @@ pub(crate) fn storage_shape(app: &Checked) -> String {
         // Never allow an unrestricted transaction reader to open this history.
         shape_id("aiv/privacy.Email owner-only v1")
     } else if let Some(gate) = &app.gate {
+        if let Some(quota) = gate.owned {
+            // These frames have host-assigned slots and subject-scoped
+            // request IDs. Never open them with per-record grants or a
+            // smaller slot range that would hide existing receipts.
+            return shape_id(&format!(
+                "aiv/owned v1 {quota} {}",
+                app.vote_shape.as_ref().unwrap()
+            ));
+        }
         // A new quorum does not invalidate historical receipts. A changed
         // disclosure layout needs an explicit data migration. V1 contains
         // no revision author. Never infer one from a mutable directory.

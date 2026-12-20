@@ -1,5 +1,5 @@
-%% Only the authenticated PostgreSQL host can expose these routes. The key
-%% comes from the exact request path. No client chooses a module or function.
+%% Only the authenticated PostgreSQL host can expose these routes. Keys
+%% come from exact paths or the host's private collection allocator.
 -ifdef(AIV_WEB).
 -ifndef(AIV_GATED).
 -error("Web routes require guarded access").
@@ -22,6 +22,7 @@ web_dispatch(Socket, Owner, Host, Deadline) ->
     Body = fun() -> decode(json_body(Socket, Deadline, Headers)) end,
     Call = fun
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
+        ({create,_,_} = Create) -> dispatch(Owner, ?HTTP_BODY(Headers, Create));
         (Command) ->
             Bytes = iolist_to_binary(json:encode(Command)),
             true = byte_size(Bytes) =< ?MAX_FRAME,
@@ -87,8 +88,18 @@ web_handle({collection, Args}, 'GET', Headers, _, Call) ->
     Params = lists:foldl(fun web_param/2, #{}, Args),
     Call({collection, maps:get('after', Params, <<>>),
           maps:get(limit, Params, web_collection_default())});
-web_handle({collection, _}, _, _, _, _) ->
-    {{405, <<"GET">>}, #{<<"error">> => <<"method">>}};
+web_handle({collection, Args}, Method, _, Body, Call) ->
+    case {web_owned(),Method} of
+        {0,_} -> {{405, <<"GET">>}, #{<<"error">> => <<"method">>}};
+        {_, 'POST'} ->
+            [] = Args,
+            #{<<"id">> := Id, <<"value">> := Value} = Input = Body(),
+            2 = map_size(Input),
+            match = identifier(Id),
+            true = is_map(Value),
+            Call({create, Id, Value});
+        _ -> {{405, <<"GET, POST">>}, #{<<"error">> => <<"method">>}}
+    end;
 web_handle({record, Key}, 'GET', Headers, _, Call) ->
     <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
     web_read(Key, Call);
@@ -126,10 +137,13 @@ web_read(Key, Call) ->
 
 %% Resolve the bearer even for an empty page. The directory is bounded
 %% by snapshot/1. Apply the same role check as a record read before SQL.
-web_page({_,Tokens,Records}, Digest, After, Limit, {postgres,Conn,{Schema,Seal}}) ->
+web_page({_,Tokens,Records}, Digest, After, Limit, Live) ->
     Actor = gate_lookup(Digest, Tokens),
     Keys = lists:sort([Key || Key := Grant <- Records, Key > After,
                       Key =/= <<".">>, Key =/= <<"..">>, gate_role(Actor,Grant) =/= denied]),
+    web_page_keys(Keys, Limit, Live).
+
+web_page_keys(Keys, Limit, {postgres,Conn,{Schema,Seal}}) ->
     Indexes = [seal_index(Seal, <<"entity">>, Key) || Key <- Keys],
     %% Send only keyed indexes in byte-sorted key order. Select the latest
     %% request per existing key in one snapshot, then load at most Limit+1

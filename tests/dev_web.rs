@@ -17,7 +17,8 @@ use std::{
 struct Ready {
     url: String,
     owner: PathBuf,
-    member: PathBuf,
+    member: Option<PathBuf>,
+    second_owner: Option<PathBuf>,
     disposable: bool,
 }
 
@@ -123,11 +124,7 @@ fn request(
     serde_json::from_str(reply).unwrap()
 }
 
-#[test]
-#[ignore = "requires Docker and PostgreSQL"]
-fn fresh_project_serves_private_tasks_and_removes_credentials_on_term() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
+fn launch(root: &Path, owned: bool) -> (Service, Ready) {
     let reject = if Path::new("/usr/bin/false").exists() {
         "/usr/bin/false"
     } else {
@@ -144,6 +141,13 @@ fn fresh_project_serves_private_tasks_and_removes_credentials_on_term() {
             .unwrap()
             .success()
     );
+    if owned {
+        let manifest = app.join("aiv.toml");
+        let config = fs::read_to_string(&manifest)
+            .unwrap()
+            .replace("[web]", "[web]\ncollection = true\nowned = 1");
+        fs::write(manifest, config).unwrap();
+    }
     let log = root.join("readiness");
     let mut service = Service(
         kit(root)
@@ -159,18 +163,30 @@ fn fresh_project_serves_private_tasks_and_removes_credentials_on_term() {
         .url
         .strip_prefix("http://127.0.0.1:")
         .unwrap()
-        .strip_suffix("/tasks/demo")
+        .strip_suffix(if owned { "/tasks" } else { "/tasks/demo" })
         .unwrap();
     assert!(port.parse::<u16>().unwrap() > 0);
-    for path in [&info.owner, &info.member] {
+    let secondary = match (owned, &info.member, &info.second_owner) {
+        (false, Some(path), None) | (true, None, Some(path)) => path,
+        _ => panic!("unexpected development credentials"),
+    };
+    for path in [&info.owner, secondary] {
         assert!(path.is_absolute() && !path.starts_with(&app));
         let file = path.symlink_metadata().unwrap();
         assert!(file.is_file() && file.permissions().mode() & 0o077 == 0);
         let parent = path.parent().unwrap().symlink_metadata().unwrap();
         assert!(parent.is_dir() && parent.permissions().mode() & 0o777 == 0o700);
     }
+    (service, info)
+}
+
+#[test]
+#[ignore = "requires Docker and PostgreSQL"]
+fn fresh_project_serves_private_tasks_and_removes_credentials_on_term() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut service, info) = launch(dir.path(), false);
     let owner = Some(info.owner.as_path());
-    let member = Some(info.member.as_path());
+    let member = info.member.as_deref();
     let url = &info.url;
     let task = json!({"title":"Build shelves","status":"Open","effort":9,"notes":"Owner only"});
     let create = json!({"id":"create","version":0,"value":task});
@@ -213,6 +229,51 @@ fn fresh_project_serves_private_tasks_and_removes_credentials_on_term() {
         json!({"key":"demo","version":1,"error":{"field":"hours_per_day"}})
     );
     assert!(service.terminate(), "aivk dev did not exit cleanly on TERM");
-    assert!(!info.owner.try_exists().unwrap() && !info.member.try_exists().unwrap());
-    assert_eq!(fs::read_to_string(log).unwrap().lines().count(), 1);
+    assert!(!info.owner.try_exists().unwrap() && !member.unwrap().try_exists().unwrap());
+    assert_eq!(
+        fs::read_to_string(dir.path().join("readiness"))
+            .unwrap()
+            .lines()
+            .count(),
+        1
+    );
+}
+
+#[test]
+#[ignore = "requires Docker and PostgreSQL"]
+fn owned_project_starts_two_private_collections_with_separate_quotas() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut service, info) = launch(dir.path(), true);
+    let first = Some(info.owner.as_path());
+    let second = info.second_owner.as_deref();
+    let base = &info.url;
+    let create = json!({"id":"same","value":{
+        "title":"Build shelves","status":"Open","effort":9,"notes":"Private"
+    }});
+    let a = request(first, "POST", base, Some(&create), 200);
+    let path = format!("{base}/{}", a["key"].as_str().unwrap());
+    assert_eq!(
+        request(second, "GET", base, None, 200),
+        json!({"items":[],"next":null})
+    );
+    assert_eq!(
+        request(second, "GET", &path, None, 403),
+        json!({"error":"denied"})
+    );
+    let b = request(second, "POST", base, Some(&create), 200);
+    assert_ne!(a["key"], b["key"]);
+    let overflow = json!({"id":"overflow","value":create["value"]});
+    for (client, receipt) in [(first, a), (second, b)] {
+        assert_eq!(
+            request(client, "GET", base, None, 200),
+            json!({"items":[{"key":receipt["key"],"version":1}],"next":null})
+        );
+        assert_eq!(request(client, "POST", base, Some(&create), 200), receipt);
+        assert_eq!(
+            request(client, "POST", base, Some(&overflow), 403),
+            json!({"error":"denied"})
+        );
+    }
+    assert!(service.terminate(), "aivk dev did not exit cleanly on TERM");
+    assert!(!info.owner.try_exists().unwrap() && !second.unwrap().try_exists().unwrap());
 }
