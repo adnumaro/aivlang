@@ -190,6 +190,7 @@ name = "aiv-postgres"
 version = "0.2.0"
 dependencies = [
  "aiv-runtime",
+ "libc",
  "postgres",
  "rustls",
  "serde_json",

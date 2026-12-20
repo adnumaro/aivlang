@@ -2,6 +2,7 @@
 //! select frames. Transaction services can also append them. Only the deployer
 //! can rewrite history during rotation. No key material belongs in the DDL.
 mod catalog;
+mod issuer;
 
 use postgres::{Client, IsolationLevel, Transaction};
 
@@ -385,6 +386,7 @@ fn lock_grants<'a>(
         &[&plan.namespace],
     )
     .map_err(failure)?;
+    issuer::fence(&mut tx, plan.namespace)?;
     tx.batch_execute(&format!(
         "LOCK TABLE ONLY {schema}.contract IN ACCESS EXCLUSIVE MODE"
     ))
@@ -398,11 +400,41 @@ pub fn activate(
     expected: i64,
     digest: &str,
 ) -> Result<i64, String> {
+    activate_directory(db, plan, expected, digest, None)
+}
+
+/// A deployment-owned registration pins this single-primary namespace.
+/// Disabling grants remains possible even during an issuer outage.
+pub fn activate_directory(
+    db: &mut Client,
+    plan: &Plan<'_>,
+    expected: i64,
+    digest: &str,
+    issuer: Option<&str>,
+) -> Result<i64, String> {
     let schema = plan.schema()?;
     let mut tx = lock_grants(db, plan, &schema)?;
     let issues = findings(&mut tx, plan, &schema)?;
     if !issues.is_empty() {
         return Err(issues.join(" "));
+    }
+    if !digest.is_empty() {
+        issuer::require(&mut tx, &schema, issuer)?;
+        if let Some(role) = issuer {
+            let current = tx
+                .query_opt(
+                    &format!(
+                        "SELECT 1 FROM ONLY aiv_issuer_{}.authority
+                          WHERE singleton AND issuer=$1 AND serial>0 AND digest=$2",
+                        plan.namespace
+                    ),
+                    &[&role, &digest],
+                )
+                .map_err(failure)?;
+            if current.is_none() {
+                return Err("The issuer has not enabled this directory.".into());
+            }
+        }
     }
     let sql = format!(
         "UPDATE ONLY {schema}.contract SET grant_epoch=grant_epoch+1, grant_digest=$1
@@ -486,6 +518,14 @@ fn legacy(tx: &mut Transaction<'_>, namespace: &str) -> Result<bool, String> {
 }
 
 pub fn deploy(db: &mut Client, plan: &Plan<'_>) -> Result<(), String> {
+    deploy_with_issuer(db, plan, None)
+}
+
+pub fn deploy_with_issuer(
+    db: &mut Client,
+    plan: &Plan<'_>,
+    issuer: Option<&str>,
+) -> Result<(), String> {
     let schema = plan.schema()?;
     let mut tx = db.transaction().map_err(failure)?;
     configure(&mut tx)?;
@@ -534,6 +574,13 @@ pub fn deploy(db: &mut Client, plan: &Plan<'_>) -> Result<(), String> {
         .map_err(failure)?;
         tx.execute(&insert(&schema, plan.guarded), &plan.contract())
             .map_err(failure)?;
+        if let Some(role) = issuer {
+            issuer::install(&mut tx, plan, role)?;
+        } else if plan.guarded {
+            issuer::require(&mut tx, &schema, None)?;
+        }
+    } else if plan.guarded {
+        issuer::require(&mut tx, &schema, issuer)?;
     }
     let issues = findings(&mut tx, plan, &schema)?;
     if !issues.is_empty() {
