@@ -137,8 +137,8 @@ aiv_pg_query_rows(Conn, Sql, Columns, Rows, N, Remaining) ->
                 N < ?AIV_PG_ITEMS, byte_size(Data) =< ?AIV_PG_ROW ->
             Left = Remaining - max(64 + Fields * 32, byte_size(Data)),
             true = Left >= 0,
-            Row = aiv_pg_query_row(Columns, Data),
-            aiv_pg_query_rows(Conn, Sql, Columns, [Row|Rows], N + 1, Left);
+            {Row, Budget} = aiv_pg_query_row(Columns, Data, Left),
+            aiv_pg_query_rows(Conn, Sql, Columns, [Row|Rows], N + 1, Budget);
         {$C, Tag} when byte_size(Tag) =< 64 ->
             {$Z, <<State>>} = aiv_pg_query_recv(Conn),
             true = State =:= $I orelse State =:= $T,
@@ -147,11 +147,22 @@ aiv_pg_query_rows(Conn, Sql, Columns, Rows, N, Remaining) ->
             #{rows => lists:reverse(Rows), num_rows => Count}
     end.
 
-aiv_pg_query_row([], <<>>) -> [];
-aiv_pg_query_row([_|Types], <<-1:32/signed, More/binary>>) ->
-    [nil | aiv_pg_query_row(Types, More)];
-aiv_pg_query_row([Type|Types], <<Size:32, Field:Size/binary, More/binary>>) when Size =< ?AIV_PG_FIELD ->
-    [aiv_pg_query_decode(Type, Field) | aiv_pg_query_row(Types, More)].
+aiv_pg_query_row([], <<>>, Budget) -> {[], Budget};
+aiv_pg_query_row([Type|Types], Data, Budget) ->
+    {Value, Rest, Left} = case Data of
+        <<-1:32/signed, More/binary>> -> {nil, More, Budget};
+        <<Size:32, Field:Size/binary, More/binary>> when Size =< ?AIV_PG_FIELD ->
+            %% Array elements occupy list cells even for a four-byte NULL.
+            %% Charge the declared count before constructing any of them.
+            Cost = case {Type, Field} of
+                {{array,_}, <<1:32,_:64,N:32,_/binary>>} -> 64 * N;
+                _ -> 0
+            end,
+            true = Cost =< Budget,
+            {aiv_pg_query_decode(Type, Field), More, Budget - Cost}
+    end,
+    {Tail, Remaining} = aiv_pg_query_row(Types, Rest, Left),
+    {[Value | Tail], Remaining}.
 
 aiv_pg_query_decode(bool, <<0>>) -> false;
 aiv_pg_query_decode(bool, <<1>>) -> true;
