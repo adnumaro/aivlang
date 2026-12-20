@@ -1,9 +1,9 @@
 # CPU kernel comparison
 
-Use the Aiv Kit from commit `162970c` as the first argument. The second argument names a new results directory. The current executable defaults to `bin/aivk` and can be overridden with `AIVK`.
+Use the Aiv Kit from commit `162970c` as the first argument. The second argument names a new results directory. The current executable defaults to `bin/native/aivk` and can be overridden with `AIVK`. Use a Kit built with the default `native` Cargo feature.
 
 ```sh
-just build
+just native-kit
 bash bench/arm64/kernels.sh /path/to/previous/aivk target/arm64-timings
 ```
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+
 //! Expand edition 3 reads into ordinary calls to the authorized JSON module.
 //! Keep the receiver, keys and fallback at their original source positions.
 use crate::Diagnostic;

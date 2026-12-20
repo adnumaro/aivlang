@@ -194,6 +194,10 @@ name = "aiv-json"
 version = "0.2.0-dev.34"
 
 [[package]]
+name = "aiv-native"
+version = "0.2.0-dev.34"
+
+[[package]]
 name = "aiv-postgres"
 version = "0.2.0-dev.34"
 dependencies = [
@@ -240,6 +244,7 @@ dependencies = [
  "aiv-http",
  "aiv-javascript",
  "aiv-json",
+ "aiv-native",
  "aiv-postgres",
  "aiv-runtime",
  "aiv-server",

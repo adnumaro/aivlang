@@ -19,16 +19,22 @@ kit_tree() {
 }
 kit_tree >"$work/server.tree"
 kit_tree --no-default-features >"$work/console.tree"
+kit_tree --no-default-features --features native >"$work/native.tree"
 kit_tree --no-default-features --features javascript >"$work/javascript.tree"
-grep -q '^aivlang ' "$work/console.tree"
 grep -q '^aiv-javascript ' "$work/javascript.tree"
-if grep -q '^aiv-javascript ' "$work/console.tree" "$work/server.tree"; then
-    echo 'The JavaScript backend must be explicitly enabled.' >&2
+if grep -q '^aiv-javascript ' "$work/console.tree" "$work/server.tree" "$work/native.tree"; then
+    echo 'Only the JavaScript Kit should link the JavaScript backend.' >&2
+    exit 1
+fi
+grep -q '^aivlang ' "$work/console.tree"
+grep -q '^aiv-native ' "$work/native.tree"
+if grep -q '^aiv-native ' "$work/console.tree" "$work/server.tree" "$work/javascript.tree"; then
+    echo 'Only the native Kit should link the AArch64 backend.' >&2
     exit 1
 fi
 for package in postgres rustls ctrlc aws-lc-rs aiv-postgres aiv-server aiv-http; do
-    if grep -q "^$package " "$work/console.tree" "$work/javascript.tree"; then
-        echo "Unexpected dependency without the server feature: $package" >&2
+    if grep -q "^$package " "$work/console.tree" "$work/native.tree" "$work/javascript.tree"; then
+        echo "Unexpected dependency outside the server Kit: $package" >&2
         exit 1
     fi
     if ! grep -q "^$package " "$work/server.tree"; then
@@ -36,6 +42,18 @@ for package in postgres rustls ctrlc aws-lc-rs aiv-postgres aiv-server aiv-http;
         exit 1
     fi
 done
+
+# A console installation never needs the server build. A fresh destination
+# gets a single binary and notices, even on a full build host.
+fresh="$work/selected kit"
+CARGO=false sh packaging/kit.sh examples/hello "$fresh" >"$work/installed"
+cmp "$root/bin/console/aivk" "$fresh/bin/aivk"
+test -f "$fresh/notices/core/LICENCE"
+test -z "$(find "$fresh/bin" ! -path "$fresh/bin" ! -path "$fresh/bin/aivk" -print)"
+if CARGO=false sh packaging/kit.sh examples/hello "$fresh" >/dev/null 2>&1; then
+    echo 'An existing Kit was overwritten.' >&2
+    exit 1
+fi
 
 # Copy only the executables and project sources. No sibling libraries, build
 # products or development checkout should be needed to run either binary.
@@ -89,6 +107,7 @@ erl -noshell -eval '
     Plan("hello", <<"console">>, []),
     Plan("tasks", <<"server">>, [<<"postgres">>]),
     Plan("entities", <<"server">>, []),
+    #{<<"ok">> := true, <<"required">> := [], <<"installed">> := []} = Read("installed"),
     #{<<"ok">> := true, <<"installed">> := []} = Read("prepared"),
     #{<<"code">> := <<"X107">>, <<"message">> := Message} = Read("issue"),
     {_, _} = binary:match(Message, <<"server">>),

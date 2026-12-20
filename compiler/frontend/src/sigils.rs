@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+
 //! Equation sigils expand before import resolution and type checking.
 //! Only the compiler generates the zero-width trace callee and site literal.
 use crate::{Diagnostic, declarations};

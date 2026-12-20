@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+
 //! Edition 3 f-strings. Only variable names cross from text into expressions.
 use crate::Diagnostic;
 use aiv_core::parse::{

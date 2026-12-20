@@ -6,7 +6,6 @@ if [[ $# -gt 1 || ( $# -eq 1 && $1 != --js && $1 != --arm64 ) ]]; then
     exit 2
 fi
 cd "$(dirname "$0")/../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
 mkdir -p target
 stage=$(mktemp -d "$PWD/target/selector.XXXXXXXX")
 trap 'rm -r "$stage"' EXIT
@@ -40,7 +39,7 @@ case ${1:-} in
         actual=$(cd "$stage/build/js" && node --input-type=module -e 'import {main} from "./checks.mjs"; console.log(main())')
         ;;
     --arm64)
-        "$kit" build "$stage" --target aarch64-linux --freestanding
+        "${AIVK:-$PWD/bin/native/aivk}" build "$stage" --target aarch64-linux --freestanding
         if [[ $(uname -sm) == 'Linux aarch64' ]]; then
             actual=$("$stage/build/runner.elf")
         else
@@ -50,7 +49,7 @@ case ${1:-} in
                 --entrypoint /entry rust@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819)
         fi
         ;;
-    *) actual=$("$kit" run "$stage") ;;
+    *) actual=$("${AIVK:-$PWD/bin/aivk}" run "$stage") ;;
 esac
 printf '%s\n' "$actual"
 test "$actual" = selector-ok

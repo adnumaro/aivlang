@@ -2,7 +2,7 @@
 # Compile identical Edition 4 sources for OTP and freestanding Linux ARM64.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
+kit=${AIVK:-"$PWD/bin/native/aivk"}
 export ERL_FLAGS=${ERL_FLAGS:-'+S 2:2'}
 mkdir -p target
 stage=$(mktemp -d "$PWD/target/aiv-portable.XXXXXX")

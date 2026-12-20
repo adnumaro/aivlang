@@ -4,10 +4,10 @@ The terminal is a second renderer for the [Savia screen](../../../examples/savia
 
 ## Try it
 
-From the repository root with a stable Rust build of the Kit, run these commands.
+From the repository root, use stable Rust to build `bin/native/aivk` and run the terminal.
 
 ```sh
-just build
+just native-kit
 bash bench/savia/native/run.sh
 bash bench/savia/native/run.sh --interactive
 ```

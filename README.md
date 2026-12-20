@@ -14,11 +14,11 @@ From the [multi-project workspace](docs/research/workspace.md), run `just kit-fo
 
 [Aiv UI](packages/ui/INSTALL.md) is a standalone Edition 4 source package. Run `bash packages/ui/install.sh PROJECT` in a checkout to install the library offline. The console and server Kits can check the model on OTP.
 
-Run `just javascript-kit` to build a separate Kit with the optional [JavaScript backend](backends/javascript/README.md). Compile a client with `bin/javascript/aivk build PROJECT --target javascript`. For the [Prisma browser demo](docs/research/ui.md#try-prisma), `just ui` builds this Kit and packages the pages with Node and npm.
+Run `just kit-for examples/savia /tmp/aiv-savia-kit javascript` to [prepare a browser client](docs/research/workspace.md#build-a-browser-client) in a fresh Kit directory. For local development, run `just javascript-kit` to build a separate Kit with the optional [JavaScript backend](backends/javascript/README.md). Compile a client with `bin/javascript/aivk build PROJECT --target javascript`. For the [Prisma browser demo](docs/research/ui.md#try-prisma), `just ui` builds this Kit and packages the pages with Node and npm.
 
 ## Build for Linux ARM64
 
-The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. Run `bin/aivk build examples/arm64 --target aarch64-linux --freestanding`. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.
+The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. Use `just native-kit` to build the optional compiler. The console and server Kits omit this backend. Run `bin/native/aivk build examples/arm64 --target aarch64-linux --freestanding`. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.
 
 ## Try a web service
 
@@ -356,7 +356,7 @@ For a guarded service, [check the identity file](docs/research/access.md#verify-
 - `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` for a disposable database or let Docker start a temporary PostgreSQL 19 container. `just bench-check` also needs Go and stock Gleam.
 - `just guard-check` runs the [string decision comparison](docs/research/evidence.md#literal-emission-and-string-guards) with six deliberately incorrect programs. See the [limits of each measurement](docs/research/evidence.md#which-objectives-have-evidence).
 - `just records-bench` exercises the 10,000-record upgrade. `just records-contention` compares eight clients writing to one or eight projects. Both create isolated PostgreSQL clusters. See [measurements](docs/research/evidence.md#project-contention).
-- `just observe` runs three [public document cases](bench/observer/README.md) on a fresh PostgreSQL 19 cluster with Docker. It compares responses, private traces, encrypted rows and retries. The same runner accepts a precommitted package and revealed cases.
+- `just observe` runs four [public document cases](bench/observer/README.md) on a fresh PostgreSQL 19 cluster with Docker. It compares responses, private traces, encrypted rows and retries. The same runner accepts a precommitted package and revealed cases.
 - `just vote-host` compares Aiv and stock Gleam decisions in [otherwise identical service packages](bench/vote_host/README.md). It exercises the vote directly without a database.
 
 Use `just postgres-grants-bench` to time authorized reads and disable the active directory with two servers on a disposable cluster. Use `just postgres-restore` to rehearse recovery with an encrypted logical backup in a temporary PostgreSQL 19 cluster. This exercise needs Docker, Bash, openssl and jq. See the [performance procedure](bench/README.md) to compare the algorithms and the previous release.

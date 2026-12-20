@@ -5,6 +5,9 @@ edition = "2024"
 publish = false
 description = "JavaScript emission and prelude linking for checked Aiv client modules"
 
+[lib]
+path = "src/lib.rs"
+
 [dependencies]
 aiv-core = { path = "../../compiler/core" }
 camino.workspace = true

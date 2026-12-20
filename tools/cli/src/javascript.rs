@@ -1,10 +1,8 @@
 //! Experimental whole-project emitter for purpose-built, pure edition 4 clients.
 //! All source modules are distributed, including private helpers in those files.
 //! Never build a client by stripping effects or access checks from a service.
-use crate::{Diagnostic, infra, project, runtime};
-use aiv_core::build::Target;
+use crate::{Diagnostic, project, runtime};
 use aiv_javascript as javascript;
-use aiv_transition::Manifest;
 use std::{
     collections::BTreeMap,
     fs,
@@ -13,51 +11,8 @@ use std::{
 
 type Result<T> = std::result::Result<T, Diagnostic>;
 
-// Check the declared boundary before resolving any external dependency.
-pub(crate) fn validate(spec: &Manifest) -> Result<()> {
-    if spec.edition != Some(4)
-        || spec.access.is_some()
-        || spec.web.is_some()
-        || spec.postgres.is_some()
-        || spec.encryption.is_some()
-        || spec.external.is_some()
-        || !spec.transitions.is_empty()
-    {
-        return Err(Diagnostic::project(
-            "J001",
-            "JavaScript requires a standalone edition 4 client. Keep services, transitions and external adapters in a separate project.",
-        ));
-    }
-    for (name, policy) in &spec.modules {
-        if !policy.grants.is_empty() || policy.imports.iter().any(|i| i.starts_with("aiv/")) {
-            return Err(Diagnostic::project(
-                "J001",
-                format!(
-                    "Client module {name} must use only pure project modules without grants or aiv/ imports."
-                ),
-            ));
-        }
-    }
-    Ok(())
-}
-
 pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<PathBuf> {
-    if !infra::inputs(root)?.is_empty() {
-        return Err(Diagnostic::project(
-            "J001",
-            "Keep infrastructure plans out of the JavaScript client.",
-        ));
-    }
-    let app = project::check_target(&project::config(root)?, sources, Target::JavaScript)?;
-    if app.mode != project::Entry::Console
-        || !app.builtins.is_empty()
-        || app.effects.values().any(|row| !row.is_empty())
-    {
-        return Err(Diagnostic::project(
-            "J001",
-            "Export main() and keep every client function pure.",
-        ));
-    }
+    let app = project::check_client(root, sources)?;
     let dir = root.join("build");
     let dest = dir.join("js");
     if dir.is_symlink() || dest.is_symlink() {

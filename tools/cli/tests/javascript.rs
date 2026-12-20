@@ -57,6 +57,53 @@ fn refused(out: Output, why: &str) {
     );
 }
 
+#[test]
+fn plan_a_pure_client_without_installing_a_backend_or_emitting_files() {
+    let dir = client();
+    let root = dir.path();
+    let prepare = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_aivk"))
+            .arg("prepare")
+            .arg(root)
+            .args(args)
+            .env("PATH", "")
+            .output()
+            .unwrap()
+    };
+    let report = |out: Output| {
+        assert!(out.status.success(), "{out:?}");
+        serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap()
+    };
+    assert_eq!(report(prepare(&["--plan"]))["kit"], "console");
+    let plan = || prepare(&["--target", "javascript", "--plan"]);
+    assert_eq!(
+        report(plan()),
+        serde_json::json!({"ok":true,"kit":"javascript","plan":true,"required":[],"installed":[]})
+    );
+    let out = prepare(&["--target", "javascript"]);
+    if cfg!(feature = "javascript") {
+        assert_eq!(
+            report(out),
+            serde_json::json!({"ok":true,"plan":false,"required":[],"installed":[]})
+        );
+    } else {
+        refused(out, "X107");
+    }
+    for spec in [
+        CLIENT.replace("imports=", "grants=['Machine']\nimports="),
+        format!("{CLIENT}[external]\npolicy='strict'\n"),
+        include_str!("../../../examples/tasks/aiv.toml").to_string(),
+    ] {
+        fs::write(root.join("aiv.toml"), spec).unwrap();
+        refused(plan(), "J001");
+    }
+    fs::write(root.join("aiv.toml"), CLIENT).unwrap();
+    fs::create_dir(root.join("infra")).unwrap();
+    fs::write(root.join("infra/http.toml"), "").unwrap();
+    refused(plan(), "J001");
+    assert!(!root.join("build").exists());
+}
+
 #[cfg(not(feature = "javascript"))]
 #[test]
 fn default_kit_omits_javascript_and_rejects_it_before_emitting_anything() {
@@ -69,7 +116,7 @@ fn default_kit_omits_javascript_and_rejects_it_before_emitting_anything() {
     assert!(!String::from_utf8_lossy(&help.stdout).contains("javascript"));
     let output = build(dir.path()).output().unwrap();
     assert_eq!(output.status.code(), Some(2));
-    refused(output, "javascript");
+    refused(output, "--target");
     assert!(!dir.path().join("build").exists());
 }
 

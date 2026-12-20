@@ -2,7 +2,6 @@
 # Keep the expected snapshots and all state transitions in Aiv.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
 src=bench/ui/replies
 mkdir -p target
 dir=$(mktemp -d "$PWD/target/replies.XXXXXXXX")
@@ -35,10 +34,10 @@ check() {
             actual=$(cd "$dir/build/js" && node --input-type=module -e 'import {main} from "./checks.mjs"; console.log(main())')
             ;;
         --arm64)
-            "$kit" build "$dir" --target aarch64-linux --freestanding >/dev/null
+            "${AIVK:-$PWD/bin/native/aivk}" build "$dir" --target aarch64-linux --freestanding >/dev/null
             actual=$(bash bench/ui/frame/run.sh "$dir/build/runner.elf" </dev/null)
             ;;
-        *) actual=$("$kit" run "$dir") ;;
+        *) actual=$("${AIVK:-$PWD/bin/aivk}" run "$dir") ;;
     esac
     printf '%s: %s\n' "$1" "$actual"
     test "$actual" = "$3"

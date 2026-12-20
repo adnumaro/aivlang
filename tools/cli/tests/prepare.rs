@@ -64,7 +64,7 @@ fn plans_come_from_checked_types_and_storage_without_installing() {
             json!({"ok":true,"plan":true,"kit":"server","required":[],"installed":[]})
         );
     }
-    for name in ["approval", "worker", "hello", "intent", "arm64", "qwen"] {
+    for name in ["approval", "worker", "hello", "intent"] {
         let project = PathBuf::from("../../examples").join(name);
         assert_eq!(
             report(prepare(&binary, &project, true)),
@@ -144,7 +144,91 @@ fn console_kit_reports_server_requirements_before_installing_or_bundling() {
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
 }
 
-#[cfg(feature = "server")]
+#[cfg(feature = "native")]
+#[test]
+fn native_programs_need_no_installed_components() {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = kit(dir.path());
+    for name in ["arm64", "qwen"] {
+        let project = PathBuf::from("../../examples").join(name);
+        assert_eq!(
+            report(prepare(&binary, &project, true)),
+            json!({"ok":true,"plan":true,"kit":"native","required":[],"installed":[]})
+        );
+        assert_eq!(
+            report(prepare(&binary, &project, false)),
+            json!({"ok":true,"plan":false,"required":[],"installed":[]})
+        );
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[cfg(feature = "native")]
+#[test]
+fn unused_machine_grants_still_require_a_standalone_native_target() {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = kit(dir.path());
+    let project = tempfile::tempdir().unwrap();
+    let app = project.path();
+    adapter(app, "main = 0\n");
+    let manifest = app.join("aiv.toml");
+    let mixed = fs::read_to_string(&manifest)
+        .unwrap()
+        .replace("\"External\"", "\"External\", \"Machine\"");
+    fs::write(&manifest, mixed).unwrap();
+    for plan in [true, false] {
+        let out = prepare(&binary, app, plan);
+        assert!(!out.status.success(), "{out:?}");
+        let err: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(err["code"], "N001", "{err}");
+        assert!(err["message"].as_str().unwrap().contains("adapters"));
+    }
+
+    let pure = include_str!("../../../examples/arm64/aiv.toml")
+        .replace("\"aiv/console\",\"aiv/machine\"", "");
+    fs::write(manifest, pure).unwrap();
+    assert_eq!(report(prepare(&binary, app, true))["kit"], "native");
+    let out = Command::new(&binary)
+        .arg("build")
+        .arg(app)
+        .output()
+        .unwrap();
+    assert!(!out.status.success(), "{out:?}");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("N001"));
+    assert!(!app.join("build/main.escript").exists());
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+#[cfg(not(feature = "native"))]
+fn minimal_kit_rejects_machine_and_never_falls_back_to_an_escript() {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = kit(dir.path());
+    let project = tempfile::tempdir().unwrap();
+    let app = project.path();
+    fs::create_dir(app.join("src")).unwrap();
+    fs::write(app.join("src/main.aivl"), "main = 0\n").unwrap();
+    let manifest = "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
+    fs::write(app.join("aiv.toml"), manifest).unwrap();
+    let out = Command::new(&binary)
+        .arg("build")
+        .arg(app)
+        .args(["--target", "aarch64-linux", "--freestanding"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--target"));
+    assert!(!app.join("build").exists());
+    for declaration in ["imports = [\"aiv/machine\"]", "grants = [\"Machine\"]"] {
+        fs::write(app.join("aiv.toml"), format!("{manifest}{declaration}\n")).unwrap();
+        let out = prepare(&binary, app, true);
+        assert!(!out.status.success(), "{out:?}");
+        let err: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(err["code"], "N001");
+        assert!(err["message"].as_str().unwrap().contains("native feature"));
+    }
+}
+
 #[test]
 fn service_checks_reject_even_unused_machine_declarations_before_prepare() {
     let dir = tempfile::tempdir().unwrap();

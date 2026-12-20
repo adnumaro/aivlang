@@ -17,6 +17,8 @@ cargo test --locked -p aivlang --no-default-features --features javascript --tes
 cargo test --locked -p aivlang --test javascript --test kit_sources
 ```
 
+To [prepare a client Kit](../../docs/research/workspace.md#build-a-browser-client) in a fresh directory, use `just kit-for PROJECT DESTINATION javascript`. The console Kit can check the plan with `prepare PROJECT --target javascript --plan`. Only a Kit built with the emitter can prepare or build for that target.
+
 The last command checks a default Kit. It omits the optional dependency, rejects the JavaScript target before producing output and has a distinct compiler fingerprint. The shared core still contains the upstream generator.
 
 `just javascript-kit` installs `bin/javascript/aivk` separately from the server Kit at `bin/aivk` and the console Kit at `bin/console/aivk`. Check the active targets with `bin/javascript/aivk build --help`. The [Savia example](../../docs/research/savia.md#build-boundary) packages generated modules for a browser in a separate step.

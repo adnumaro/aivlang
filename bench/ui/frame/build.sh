@@ -7,7 +7,7 @@ fi
 project=$1
 output=$2
 root=$(cd "$(dirname "$0")/../../.." && pwd -P)
-kit=${AIVK:-"$root/bin/aivk"}
+kit=${AIVK:-"$root/bin/native/aivk"}
 dir=$(dirname "$output")
 mkdir -p "$dir"
 stage=$(mktemp -d "$dir/.frame.XXXXXXXX")

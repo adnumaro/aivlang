@@ -4,10 +4,10 @@ The [frame adapter](frame.aivl) draws Savia in Aiv. It uses the same five [appli
 
 ## Build and check
 
-From the repository root, build the Kit with stable Rust, then run the opt-in check.
+From the repository root, build `bin/native/aivk` with stable Rust, then run the opt-in check.
 
 ```sh
-just build
+just native-kit
 bash bench/savia/frame/check.sh
 ```
 

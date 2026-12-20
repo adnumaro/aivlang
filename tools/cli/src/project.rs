@@ -43,6 +43,12 @@ pub struct Checked {
     pub intent: BTreeMap<String, aiv_transition::Intent>,
 }
 
+pub(crate) fn declares_machine(policies: &BTreeMap<String, Policy>) -> bool {
+    policies
+        .values()
+        .any(|p| p.imports.contains("aiv/machine") || p.grants.contains("Machine"))
+}
+
 impl Checked {
     pub fn shards(&self) -> &[String] {
         self.web.as_ref().map_or(&[], |web| &web.shards)
@@ -222,20 +228,66 @@ pub fn check_config(
     check_target(config, sources, Target::Erlang)
 }
 
-pub(crate) fn check_target(
+// Check the declared boundary before resolving any external dependency.
+fn validate_client(spec: &Manifest) -> Result<(), Diagnostic> {
+    if spec.edition != Some(4)
+        || spec.access.is_some()
+        || spec.web.is_some()
+        || spec.postgres.is_some()
+        || spec.encryption.is_some()
+        || spec.external.is_some()
+        || !spec.transitions.is_empty()
+    {
+        return Err(Diagnostic::project(
+            "J001",
+            "JavaScript requires a standalone edition 4 client. Keep services, transitions and external adapters in a separate project.",
+        ));
+    }
+    for (name, policy) in &spec.modules {
+        if !policy.grants.is_empty() || policy.imports.iter().any(|i| i.starts_with("aiv/")) {
+            return Err(Diagnostic::project(
+                "J001",
+                format!(
+                    "Client module {name} must use only pure project modules without grants or aiv/ imports."
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Planning and emission use the same checked boundary, even in a console Kit.
+pub(crate) fn check_client(
+    root: &Path,
+    sources: &mut BTreeMap<String, String>,
+) -> Result<Checked, Diagnostic> {
+    if !crate::infra::inputs(root)?.is_empty() {
+        return Err(Diagnostic::project(
+            "J001",
+            "Keep infrastructure plans out of the JavaScript client.",
+        ));
+    }
+    let app = check_target(&config(root)?, sources, Target::JavaScript)?;
+    if app.mode != Entry::Console
+        || !app.builtins.is_empty()
+        || app.effects.values().any(|row| !row.is_empty())
+    {
+        return Err(Diagnostic::project(
+            "J001",
+            "Export main() and keep every client function pure.",
+        ));
+    }
+    Ok(app)
+}
+
+fn check_target(
     config: &str,
     sources: &mut BTreeMap<String, String>,
     target: Target,
 ) -> Result<Checked, Diagnostic> {
     let spec = manifest(config)?;
     if target.is_javascript() {
-        #[cfg(feature = "javascript")]
-        crate::javascript::validate(&spec)?;
-        #[cfg(not(feature = "javascript"))]
-        return Err(Diagnostic::project(
-            "J001",
-            "This Kit was built without the javascript feature.",
-        ));
+        validate_client(&spec)?;
     }
     let Manifest {
         external,
@@ -329,11 +381,23 @@ pub(crate) fn check_modules_inner(
         ));
     }
     let canonical = matches!(profile, Profile::Aiv(4, ..));
-    if !canonical
-        && policies
-            .values()
-            .any(|p| p.imports.iter().any(|i| i.starts_with("aiv/external/")))
-    {
+    let needs_machine = declares_machine(&policies);
+    if !cfg!(feature = "native") && needs_machine {
+        return Err(Diagnostic::project(
+            "N001",
+            "Machine requires a Kit built with the native feature.",
+        ));
+    }
+    let has_adapters = policies
+        .values()
+        .any(|p| p.imports.iter().any(|i| i.starts_with("aiv/external/")));
+    if needs_machine && has_adapters {
+        return Err(Diagnostic::project(
+            "N001",
+            "Machine programs cannot import BEAM adapters.",
+        ));
+    }
+    if !canonical && has_adapters {
         return Err(Diagnostic::project(
             "X105",
             "External adapters require Aiv edition 4.",
@@ -426,9 +490,10 @@ pub(crate) fn check_modules_inner(
         .any(|p| p.imports.contains(crate::protocol::MODULE));
     // The unexported primitive namespace is reserved for embedded Aiv source.
     // Application code can only use the explicitly effect-checked module.
+    #[cfg(feature = "native")]
     if compiler_runtime {
         let name = "aiv/internal/machine";
-        let src = include_str!("../../../runtime/arm64/machine.gleam");
+        let src = include_str!("../../../runtime/native/machine.gleam");
         parsed.insert(name.into(), backend::parse(name, src)?);
         sources.insert(name.into(), src.into());
     }
@@ -597,9 +662,7 @@ pub(crate) fn check_modules_inner(
     // Reject even unused declarations before prepare can select any service components.
     if !compiler_runtime
         && (!canonical || mode != Entry::Console || guarded || web.is_some())
-        && policies
-            .values()
-            .any(|p| p.imports.contains("aiv/machine") || p.grants.contains("Machine"))
+        && needs_machine
     {
         return Err(Diagnostic::project(
             "N001",

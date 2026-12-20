@@ -1,4 +1,5 @@
 //! Native builds require only the Kit, including on hosts without a cross toolchain.
+#![cfg(feature = "native")]
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
@@ -6,7 +7,7 @@ const FLAGS: &[&str] = &["--target", "aarch64-linux", "--freestanding"];
 
 fn example(src: &str, grants: bool) -> TempDir {
     let dir = tempdir().unwrap();
-    let mut manifest = fs::read_to_string("../../examples/arm64/aiv.toml").unwrap();
+    let mut manifest = include_str!("../../../examples/arm64/aiv.toml").to_owned();
     if !grants {
         manifest = manifest.replace("\"Machine\",", "");
     }

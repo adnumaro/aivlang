@@ -2,7 +2,7 @@
 # Explicit Linux execution check. No Docker or OTP in the target executable.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
+kit=${AIVK:-"$PWD/bin/native/aivk"}
 mkdir -p target
 stage=$(mktemp -d "$PWD/target/aiv-arm64.XXXXXX")
 trap 'rm -r "$stage"' EXIT

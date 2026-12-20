@@ -33,13 +33,15 @@ To check compatibility with a service Kit, run `AIVK=/absolute/path/to/aivk just
 | Check the model on OTP | Run `just kit ui-otp` with local OTP. For the console Kit, run `just console-kit` and then `AIVK="$PWD/bin/console/aivk" just ui-otp`. |
 | Emit browser modules | Install the [JavaScript Kit](../../backends/javascript/README.md) with `just javascript-kit`. For a Cargo build, use `cargo build --locked -p aivlang --no-default-features --features javascript`. |
 | Package Prisma for a browser | `just ui` builds the JavaScript Kit and uses the optional [web tools](../../packages/ui/web/package.json). |
-| Draw native pixels | `just ui-native` adds a separate machine entry to a temporary copy and exercises the Linux ARM64 adapter. |
+| Draw native pixels | `just ui-native` uses the [native Kit](arm64.md#build-a-program), adds a machine entry to a temporary copy and exercises the Linux ARM64 adapter. |
 
-The [console and server Kits](workspace.md#select-a-kit) omit the JavaScript backend. `just javascript-kit` installs `bin/javascript/aivk` separately. Use `bin/javascript/aivk build --help` to check its targets. Installing UI adds only the selected Aiv modules to the client. A normal service needs none of these UI files or host adapters.
+To select a separate Kit for a prepared client source tree, run `just kit-for PROJECT DESTINATION javascript`. [The plan](workspace.md#build-a-browser-client) depends on the explicit target. Installing UI alone retains the default selection.
+
+The [console and server Kits](workspace.md#select-a-kit) omit both optional backends. `just javascript-kit` installs `bin/javascript/aivk`. `just native-kit` installs `bin/native/aivk`. Use `build --help` on either executable to check its targets. Installing UI adds only the selected Aiv modules to the client. A normal service needs none of these UI files or host adapters.
 
 Run `bash bench/ui/install.sh` to check a detached installation. The [test](../../bench/ui/install.sh) copies just the source package, restricts the available tools and compares the installed project with the result from a full checkout.
 
-After the workspace split, all three Kits checked a fresh Prisma installation with an empty executable search path. Each reported a console plan with no extra components. Only the JavaScript Kit accepted `--target javascript`. Its complete `build/js` directory matched the one produced by the previous Kit byte for byte. Both standalone pages, the ARM64 executable and the captured pixel buffer also matched their earlier SHA-256 digests.
+In the first workspace comparison, the console, server and JavaScript Kits checked a fresh Prisma installation with an empty executable search path. Each reported a console plan with no extra components. Only the JavaScript Kit accepted `build --target javascript`. Its complete `build/js` directory matched the one produced by the previous Kit byte for byte. Both standalone pages, the ARM64 executable and the captured pixel buffer also matched their earlier SHA-256 digests.
 
 In the original comparison, Kit builds with and without the JavaScript feature issued different tickets for the same synthetic edit. For [Hello](../../examples/hello/src/main.aivl), both plans required zero optional components. Comparing the complete escripts found differences in the archive metadata. Extracting the archives yielded the same three byte-identical BEAM files in each case, `aiv_entry.beam`, `aiv_rt.beam` and `aivapp@@main.beam`.
 

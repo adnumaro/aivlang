@@ -7,7 +7,6 @@ if [[ $# -gt 1 || ( $# -eq 1 && $1 != --js && $1 != --arm64 && $1 != --otp ) ]];
     exit 2
 fi
 cd "$(dirname "$0")/../../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
 mkdir -p target
 stage=$(mktemp -d "$PWD/target/ui-check.XXXXXXXX")
 trap 'rm -r "$stage"' EXIT
@@ -28,9 +27,9 @@ else
 fi
 bash packages/ui/install.sh "$stage"
 if [[ ${1:-} == --otp ]]; then
-    actual=$("$kit" run "$stage")
+    actual=$("${AIVK:-$PWD/bin/aivk}" run "$stage")
 elif [[ ${1:-} == --arm64 ]]; then
-    "$kit" build "$stage" --target aarch64-linux --freestanding
+    "${AIVK:-$PWD/bin/native/aivk}" build "$stage" --target aarch64-linux --freestanding
     if [[ $(uname -sm) == 'Linux aarch64' ]]; then
         actual=$("$stage/build/runner.elf")
     else

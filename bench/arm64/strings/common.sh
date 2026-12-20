@@ -1,5 +1,5 @@
 # Shared by the portable checks and the separate, opt-in NFC control.
-kit=${AIVK:-"$PWD/bin/aivk"}
+kit=${AIVK:-"$PWD/bin/native/aivk"}
 export ERL_FLAGS=${ERL_FLAGS:-'+S 2:2'}
 mkdir -p target
 fixture=bench/arm64/strings

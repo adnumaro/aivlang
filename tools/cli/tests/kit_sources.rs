@@ -34,7 +34,6 @@ const COMMON: &[&str] = &[
     "packages/collections/src/lib.rs",
     "runtime/beam/worker.erl",
     "runtime/beam/package.escript",
-    "runtime/arm64/pattern.aivl",
     "backends/beam/src/lib.rs",
 ];
 
@@ -51,6 +50,15 @@ const JAVASCRIPT: &[&str] = &[
     "backends/javascript/src/lib.rs",
 ];
 
+const NATIVE: &[&str] = &[
+    "backends/native/Cargo.toml",
+    "backends/native/src/encode.rs",
+    "runtime/native/machine.gleam",
+    "runtime/native/mem.aivl",
+    "runtime/native/pattern.aivl",
+    "tools/cli/src/arm64/emit.rs",
+];
+
 #[test]
 fn each_kit_tracks_only_its_enabled_packages() {
     let dir = tempfile::tempdir().unwrap();
@@ -58,14 +66,36 @@ fn each_kit_tracks_only_its_enabled_packages() {
     for path in kit::FILES.iter().chain(COMMON) {
         write(root, path, "baseline");
     }
-    let digest = |server, js| kit::fingerprint_for(root, server, js, |_| {}).unwrap();
-    let console = digest(false, false);
-    for path in kit::SERVER_FILES.iter().chain(SERVER).chain(JAVASCRIPT) {
+    let digest = |(server, javascript, native)| {
+        kit::fingerprint_for(root, server, javascript, native, |_| {}).unwrap()
+    };
+    let console = digest((false, false, false));
+    let optional = kit::SERVER_FILES
+        .iter()
+        .chain(SERVER)
+        .chain(JAVASCRIPT)
+        .chain(NATIVE);
+    for path in optional.clone() {
         write(root, path, "baseline");
     }
-    assert_eq!(console, digest(false, false));
-    let profiles = [(false, false), (true, false), (false, true), (true, true)];
-    let signatures = profiles.map(|(server, js)| digest(server, js));
+    assert_eq!(console, digest((false, false, false)));
+    let profiles = [
+        (false, false, false),
+        (false, false, true),
+        (false, true, false),
+        (false, true, true),
+        (true, false, false),
+        (true, false, true),
+        (true, true, false),
+        (true, true, true),
+    ];
+    let signatures = profiles.map(digest);
+    let current = (
+        cfg!(feature = "server"),
+        cfg!(feature = "javascript"),
+        cfg!(feature = "native"),
+    );
+    assert_eq!(fingerprint(root), digest(current));
     assert_eq!(
         signatures
             .iter()
@@ -73,18 +103,21 @@ fn each_kit_tracks_only_its_enabled_packages() {
             .len(),
         profiles.len()
     );
-    for path in kit::SERVER_FILES.iter().chain(SERVER).chain(JAVASCRIPT) {
+    for path in optional {
         write(root, path, "changed");
-        for ((server, js), initial) in profiles.into_iter().zip(&signatures) {
+        for (profile, initial) in profiles.into_iter().zip(&signatures) {
+            let (server, javascript, native) = profile;
             let enabled = if JAVASCRIPT.contains(path) {
-                js
+                javascript
+            } else if NATIVE.contains(path) {
+                native
             } else {
                 server
             };
             assert_eq!(
-                initial != &digest(server, js),
+                initial != &digest(profile),
                 enabled,
-                "{path} server={server}, javascript={js}"
+                "{path} server={server}, javascript={javascript}, native={native}"
             );
         }
         write(root, path, "baseline");
@@ -96,7 +129,7 @@ fn each_kit_tracks_only_its_enabled_packages() {
     ] {
         write(root, path, "presentation");
     }
-    assert_eq!(signatures, profiles.map(|(server, js)| digest(server, js)));
+    assert_eq!(signatures, profiles.map(digest));
 }
 
 #[test]
@@ -110,6 +143,9 @@ fn source_identity_tracks_inputs_but_ignores_cache_and_review_files() {
     }
     if cfg!(feature = "javascript") {
         files.extend_from_slice(JAVASCRIPT);
+    }
+    if cfg!(feature = "native") {
+        files.extend_from_slice(NATIVE);
     }
     for path in &files {
         write(first.path(), path, "baseline");

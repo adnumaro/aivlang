@@ -1,8 +1,8 @@
 #!/usr/bin/env escript
 %%! +S 2:2
 %% Derive the exceptions from OTP's binary trim, not a generic grapheme splitter.
-%% Unicode 17.0, see runtime/arm64/UNICODE-LICENSE.txt.
-%% Replace the last three equations of runtime/arm64/grapheme.aivl with stdout.
+%% Unicode 17.0, see runtime/native/UNICODE-LICENSE.txt.
+%% Replace the last three equations of runtime/native/grapheme.aivl with stdout.
 -mode(compile).
 
 main(Args) ->

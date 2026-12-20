@@ -7,8 +7,8 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 | Which Kit and release should I use? | [Workspace](workspace.md), [release readiness](release.md) |
 | How do I share components and styles while giving a product its own design? | [Aiv UI and Prisma](ui.md) |
 | Can I use one view for web, native pixels and a terminal? | [Savia task manager](savia.md) |
-| How do I generate a static executable? | [Freestanding Linux ARM64](arm64.md) |
 | How do I ship a service? | [Starter](starter.md), [Linux](linux.md), [collections](collection.md), [deployment](bundle.md), [BEAM compatibility](../../bench/beam/README.md) |
+| How can I build a standalone program? | [Freestanding Linux ARM64](arm64.md), [optional inference example](../../examples/qwen/README.md) |
 | How can a service reserve a key, apply a deadline and evolve a task? | [Typed commands](records.md), [transaction boundaries](web.md), [scale and recovery](evidence.md#record-commands) |
 | What must change together? | [Related lists](related.md), [independent documents](documents.md), [collaboration](collaboration.md) |
 | How are documents stored and moved? | [Authenticated pages](indexes.md), [split and rollback](repartition.md), [project placement](shards.md), [online moves](rebalance.md) |

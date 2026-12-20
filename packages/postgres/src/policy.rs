@@ -419,11 +419,7 @@ pub fn activate(
 
 // This changes only the SQL protocol binding. Existing sealed frames,
 // request indexes and dispatch identities deliberately keep their format.
-pub fn upgrade_access(
-    db: &mut Client,
-    plan: &Plan<'_>,
-    old_shape: &str,
-) -> Result<(), String> {
+pub fn upgrade_access(db: &mut Client, plan: &Plan<'_>, old_shape: &str) -> Result<(), String> {
     let schema = plan.schema()?;
     let mut tx = lock_grants(db, plan, &schema)?;
     tx.batch_execute(&format!(

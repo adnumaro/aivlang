@@ -6,6 +6,8 @@
 !tools/cli/Cargo.toml
 !tools/cli/build.rs
 !tools/cli/src/**/*.rs
+tools/cli/src/arm64/**
+tools/cli/src/javascript.rs
 !compiler/*/Cargo.toml
 !compiler/*/src/**/*.rs
 !compiler/hexpm/build.rs
@@ -16,13 +18,10 @@
 !compiler/LICENCE
 !compiler/README.md
 !compiler/licences/*.txt
-!backends/javascript/Cargo.toml
-!backends/javascript/src/**/*.rs
-!runtime/arm64/*.gleam
-!runtime/arm64/*.aivl
-!runtime/arm64/UNICODE-LICENSE.txt
 !backends/beam/Cargo.toml
 !backends/beam/src/**/*.rs
+!backends/native/Cargo.toml
+!backends/javascript/Cargo.toml
 !runtime/beam/Cargo.toml
 !runtime/beam/src/**/*.rs
 !runtime/beam/*.erl

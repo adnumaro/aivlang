@@ -20,6 +20,7 @@ members = [
     "compiler/transition",
     "backends/beam",
     "backends/javascript",
+    "backends/native",
     "compiler/erlang-term-format",
     "compiler/hexpm",
     "compiler/pretty-arena",

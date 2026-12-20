@@ -7,6 +7,7 @@
 From the repository root, use a fresh staging directory.
 
 ```sh
+just native-kit
 mkdir -p target/ui
 project=$(mktemp -d "$PWD/target/ui/client.XXXXXXXX")
 bash bench/ui/stage.sh "$project"
@@ -19,7 +20,7 @@ bash bench/ui/frame/run.sh target/ui/prisma.elf 1 </dev/null > target/ui/alterna
 
 The example writes five frames. The first shows the initial design. Taps select Espacio, Órbita, Duna and Otra combinación. The final command starts directly in Espacio.
 
-[build.sh](build.sh) takes an installed project and output path. It copies the sources and manifest into a temporary directory, changes the entry and grants only the new adapter modules machine access. It uses `bin/aivk` and accepts `AIVK` as an override. The output is a static Linux ARM64 ELF. Execution on other hosts needs Docker and the cached image from the [ARM64 check](../../arm64/check.sh). The container runs read-only with no network or elevated capabilities.
+[build.sh](build.sh) takes an installed project and output path. It copies the sources and manifest into a temporary directory, changes the entry and grants only the new adapter modules machine access. It uses `bin/native/aivk` and accepts `AIVK` as an override. The output is a static Linux ARM64 ELF. Execution on other hosts needs Docker and the cached image from the [ARM64 check](../../arm64/check.sh). The container runs read-only with no network or elevated capabilities.
 
 ## Host contract
 

@@ -20,15 +20,29 @@ just kit-for examples/tasks /tmp/aiv-tasks-kit
 | [Hello](../../examples/hello/aiv.toml) or a [worker](../../examples/worker/aiv.toml) | Console | None |
 | [Infrastructure](../../examples/entities/aiv.toml) using the Rust database client | Server | None |
 | [Transaction service](../../examples/tasks/aiv.toml) | Server | Locked PostgreSQL driver and its runtime dependencies |
+| Pure Edition 4 client with an explicit `javascript` target | JavaScript | None |
 | Typed references to external functions | As above | Only the referenced adapters, including references in helper bodies |
 
 `aivk prepare PROJECT --plan` reports `kit` and `required`. A console Kit can plan a service. Preparing it requires a server Kit and otherwise stops with X107 before installing anything. Strict advisory policy can still request Hex metadata during checking. The operator's machine needs the corresponding [build tools](external.md#prepare-a-project) for a cold installation. Application code supplies no download URL or installer.
 
 `just console-kit` builds `bin/console/aivk` without the server feature. `just kit` builds the service-capable `bin/aivk`. `just build` also installs `aivc`. The [Linux targets](linux.md#choose-an-image) separate these distributions. Building the compiler from source uses the workspace checkout, a shared lockfile and a Rust cache. Application developers with a matching binary and OTP need none of those inputs. The repository does not run a binary registry or an automatic installer for missing compiler profiles.
 
+For the [freestanding ARM64 experiment](arm64.md), opt in with `just native-kit`. This builds `bin/native/aivk` without the server dependencies. The console and server Kits reject Machine imports and grants. Use `bin/native/aivk prepare examples/arm64 --plan` to see the `native` profile and its empty installation list. Neither building this Kit nor preparing the [inference example](../../examples/qwen/README.md) fetches a model.
+
 ## Build a browser client
 
-`just kit-for` selects a console or server Kit for OTP. To emit browser modules, build the [JavaScript Kit](../../backends/javascript/README.md) separately. It enables the `javascript` feature with default features disabled and leaves both OTP installations in place.
+The same pure program can run on OTP or become a browser client. Choose JavaScript explicitly. Preparing a client checks its Edition 4 manifest, imports, types and effects. Services, infrastructure plans, external adapters and grants are rejected before installation. Emission checks JavaScript integer precision when you build.
+
+```sh
+just console-kit
+bin/console/aivk prepare examples/savia --target javascript --plan
+just kit-for examples/savia /tmp/aiv-savia-kit javascript
+/tmp/aiv-savia-kit/bin/aivk build examples/savia --target javascript
+```
+
+The plan reports `"kit":"javascript"` and empty component lists. Without the target, Savia selects the console Kit. A Kit without the emitter can plan a JavaScript client but returns X107 if asked to prepare it. Run `just javascript-check` to [check both selections](../../tests/javascript-kit.sh) on one client with a minimal UI installation.
+
+For local development, build the [JavaScript Kit](../../backends/javascript/README.md) separately. It enables the `javascript` feature with default features disabled and leaves both OTP installations in place.
 
 ```sh
 just javascript-kit
@@ -48,7 +62,9 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 | [compiler/transition](../../compiler/transition/Cargo.toml) | Checked transition plans, shared diagnostics and standalone transition tooling |
 | [backends/beam](../../backends/beam/Cargo.toml) | Erlang generation support |
 | [backends/javascript](../../backends/javascript/Cargo.toml) | Optional Rust library for client module emission and prelude linking |
+| [backends/native](../../backends/native/Cargo.toml) | Optional ARM64 encoder, instruction layout and static ELF writer |
 | [runtime/beam](../../runtime/beam/Cargo.toml) | OTP invocation, workers and execution templates |
+| [runtime/native](../../runtime/native/mem.aivl) | Freestanding runtime written in Aiv and embedded by the native Kit |
 | [packages/core](../../packages/core/Cargo.toml), [collections](../../packages/collections/Cargo.toml) and [json](../../packages/json/Cargo.toml) | Built-in language modules and codecs |
 | [packages/adapters](../../packages/adapters/Cargo.toml) | External signatures, pins, linking and installer |
 | [packages/http](../../packages/http/Cargo.toml) and [server](../../packages/server/Cargo.toml) | Optional listener, request, transaction and maintenance templates |
@@ -56,12 +72,13 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 | [packages/ui](../../packages/ui/INSTALL.md) | Standalone Edition 4 source library with optional browser and native adapters |
 | [tools/cli](../../tools/cli/Cargo.toml) | Project checks, effect analysis, planning, generation, commands and integration tests |
 
-The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server and JavaScript package sources independently. Each change affects only Kits that enable the corresponding feature. The UI library and browser packers stay outside the compiler fingerprint. Refresh scoped approvals when changing profiles. The independent native target and browser experiments remain outside this release.
+The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected `server`, `native` and `javascript` features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server, native and JavaScript sources independently across eight feature combinations. Each change affects only Kits that enable the corresponding feature. The UI library and browser packers stay outside the compiler fingerprint. Refresh scoped approvals when changing profiles. The independent native target and browser experiments remain outside this release.
 
 ## Check the boundary
 
 ```sh
 cargo tree --locked -p aivlang --edges normal,build --no-default-features
+cargo tree --locked -p aivlang --edges normal,build --no-default-features --features native
 cargo tree --locked -p aivlang --edges normal,build
 cargo tree --locked -p aivlang --edges normal,build --no-default-features --features javascript
 just workspace-check

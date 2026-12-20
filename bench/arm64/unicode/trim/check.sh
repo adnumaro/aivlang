@@ -7,7 +7,7 @@ dir=$(mktemp -d "$PWD/target/trim-check.XXXXXX")
 trap 'rm -r "$dir"' EXIT
 mkdir -p "$dir/src"
 escript bench/arm64/unicode/trim/generate.escript "$dir/src/probes.aivl" > "$dir/equations"
-tail -n 3 runtime/arm64/grapheme.aivl | cmp "$dir/equations" -
+tail -n 3 runtime/native/grapheme.aivl | cmp "$dir/equations" -
 cp bench/arm64/unicode/trim/check.aivl "$dir/src/"
 cat > "$dir/aiv.toml" <<'END'
 edition = 4

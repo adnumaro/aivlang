@@ -2,7 +2,7 @@
 
 The local image includes native `aivk` and `aivc` executables, Erlang/OTP 29, Clang 19 and the compiled Postgrex driver. Build it from a clean checkout with a local Docker Engine, Buildx and a POSIX shell. The first build downloads dependencies. The host needs neither Rust nor Mix.
 
-The [experimental ARM64 target](arm64.md) emits a standalone ELF directly from the Kit. The image targets and Kit export include the Unicode notice for the embedded runtime. The optional inference program, its tokenizer and its weights stay outside the image build context.
+The [experimental ARM64 target](arm64.md) uses a separate `just native-kit` build. The `kit`, `kit-files`, `server` and full `aiv` images omit the ARM64 emitter, the native backend and its runtime. Cargo reads the backend manifest during workspace resolution. The optional inference program, its tokenizer and its weights stay outside the image build context.
 
 ## Choose an image
 

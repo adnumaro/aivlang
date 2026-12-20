@@ -4,7 +4,7 @@ An Aiv program can call selected functions from two Hex packages on BEAM. The co
 
 ## Prepare a project
 
-Keep one trusted Kit on the build machine. An application can live outside the Aiv checkout. Copy the `aivk` executable to its own directory on a compatible host before preparing any projects. Keep the directory writable only by the operator. With a source checkout, `just kit` builds that executable alone. Use `just build` when you also need the separate `aivc` transition compiler.
+Keep one trusted Kit on the build machine. An application can live outside the Aiv checkout. Copy the `aivk` executable to its own directory on a compatible host before preparing any projects. Keep the directory writable only by the operator. With a source checkout, `just kit` builds that executable alone. Use `just build` when you also need the separate `aivc` transition compiler. For the [ARM64 experiment](arm64.md), `just native-kit` builds a separate executable without service support.
 
 ```sh
 aivk new workshop --web

@@ -90,6 +90,8 @@ The JavaScript backend uses `Number`. J002 rejects integer literals the core ide
 
 ## Try the terminal
 
+The terminal and pixel adapter use the [native Kit](arm64.md#build-a-program) at `bin/native/aivk`.
+
 ```sh
 just savia-native
 bash bench/savia/native/run.sh --interactive

@@ -2,7 +2,6 @@
 # OTP by default. Never mutate the library or application in place.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
 here=bench/ui/equivalence
 mkdir -p target
 dir=$(mktemp -d "$PWD/target/equivalence.XXXXXXXX")
@@ -37,10 +36,10 @@ run() {
             (cd "$dir/build/js" && node --input-type=module -e 'import {main} from "./checks.mjs"; console.log(main())')
             ;;
         --arm64)
-            "$kit" build "$dir" --target aarch64-linux --freestanding >&2 || return 1
+            "${AIVK:-$PWD/bin/native/aivk}" build "$dir" --target aarch64-linux --freestanding >&2 || return 1
             bash bench/ui/frame/run.sh "$dir/build/runner.elf" </dev/null
             ;;
-        *) "$kit" run "$dir" ;;
+        *) "${AIVK:-$PWD/bin/aivk}" run "$dir" ;;
     esac
 }
 actual=$(run "$@")

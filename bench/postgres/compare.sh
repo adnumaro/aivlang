@@ -1,5 +1,7 @@
 #!/bin/sh
-# Usage from the dev.13 project root: sh bench/postgres/compare.sh DEV12_TREE NEW_DIRECTORY
+# Compare the current workspace with dev.12 from the repository root.
+# Use the original script in the dev.13 checkout to replay that comparison.
+# sh bench/postgres/compare.sh DEV12_TREE NEW_DIRECTORY
 # Every arm uses the same server, driver and process flags. Use a disposable DB.
 set -eu
 : "${AIV_TEST_DATABASE_URL:?Set an isolated test database URL}"

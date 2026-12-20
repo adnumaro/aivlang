@@ -2,7 +2,7 @@
 # Full, opt-in, CPU-only differential test. Nothing here is linked into Aiv.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
+kit=${AIVK:-"$PWD/bin/native/aivk"}
 suite="$PWD/bench/qwen/parity"
 cache=${QWEN_CACHE:-"$PWD/target/qwen-cache"}
 examples/qwen/fetch.sh "$cache"

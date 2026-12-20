@@ -1,9 +1,6 @@
 //! Direct AArch64 code generation for the checked, first-order Aiv subset.
-//! Instruction encoding and static ELF layout are internal to the Kit.
-mod elf;
+//! The aiv-native crate owns instruction encoding and static ELF layout.
 mod emit;
-mod encode;
-mod layout;
 
 use crate::{
     Diagnostic, Policy,
@@ -23,37 +20,37 @@ fn runtime() -> Result<Checked> {
     for (name, body, imports) in [
         (
             "casefold",
-            include_str!("../../../../runtime/arm64/casefold.aivl"),
+            include_str!("../../../../runtime/native/casefold.aivl"),
             "",
         ),
         (
             "grapheme",
-            include_str!("../../../../runtime/arm64/grapheme.aivl"),
+            include_str!("../../../../runtime/native/grapheme.aivl"),
             "",
         ),
         (
             "mem",
-            include_str!("../../../../runtime/arm64/mem.aivl"),
+            include_str!("../../../../runtime/native/mem.aivl"),
             "",
         ),
         (
             "numeric",
-            include_str!("../../../../runtime/arm64/numeric.aivl"),
+            include_str!("../../../../runtime/native/numeric.aivl"),
             "",
         ),
         (
             "codec",
-            include_str!("../../../../runtime/arm64/codec.aivl"),
+            include_str!("../../../../runtime/native/codec.aivl"),
             "mem grapheme",
         ),
         (
             "compare",
-            include_str!("../../../../runtime/arm64/compare.aivl"),
+            include_str!("../../../../runtime/native/compare.aivl"),
             "codec",
         ),
         (
             "pattern",
-            include_str!("../../../../runtime/arm64/pattern.aivl"),
+            include_str!("../../../../runtime/native/pattern.aivl"),
             "codec mem casefold",
         ),
     ] {
@@ -122,7 +119,7 @@ pub(super) fn build(root: &Path, app: &Checked) -> Result<PathBuf> {
     fs::create_dir_all(&dir)?;
     let tmp = tempfile::tempdir_in(&dir)?;
     let work = tmp.path();
-    let bytes = layout::assemble(&assembly).map_err(|err| Diagnostic::project("N004", err))?;
+    let bytes = aiv_native::assemble(&assembly).map_err(|err| Diagnostic::project("N004", err))?;
     fs::write(work.join("program.s"), assembly)?;
     fs::write(work.join("program"), bytes)?;
     #[cfg(unix)]

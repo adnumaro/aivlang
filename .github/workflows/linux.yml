@@ -15,10 +15,17 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      - name: Check both Kit profiles in their isolated stages
+        run: |
+          for profile in kit server; do
+            docker buildx build --platform linux/${{ matrix.arch }} --target "$profile" \
+              --load -t "aiv:$profile" -f packaging/linux/Dockerfile .
+            docker run --rm --network none "aiv:$profile" --version
+          done
       - name: Build and verify the image with PostgreSQL 19
         run: packaging/linux/build.sh ${{ matrix.arch }} --service

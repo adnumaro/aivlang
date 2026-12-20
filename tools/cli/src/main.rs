@@ -1,5 +1,6 @@
 mod access;
 mod advice;
+#[cfg(feature = "native")]
 mod arm64;
 mod assurance;
 mod backend;
@@ -171,6 +172,18 @@ struct Cli {
     #[command(subcommand)]
     cmd: Action,
 }
+
+#[cfg(any(feature = "native", feature = "javascript"))]
+#[derive(Clone, clap::ValueEnum)]
+enum BuildTarget {
+    #[cfg(feature = "native")]
+    #[value(name = "aarch64-linux")]
+    Aarch64Linux,
+    /// Emit the entire pure Edition 4 client. Keep service code separate.
+    #[cfg(feature = "javascript")]
+    Javascript,
+}
+
 #[derive(Subcommand)]
 enum Action {
     /// Review business decisions before writing code. Use --strict to fail on warnings.
@@ -370,20 +383,20 @@ enum Action {
         /// List requirements without downloading or installing components.
         #[arg(long)]
         plan: bool,
+        /// Request a JavaScript client explicitly. UI sources alone do not select a target.
+        #[arg(long, value_parser = ["javascript"])]
+        target: Option<String>,
     },
-    /// Generate an escript or compile for an enabled target in build/.
+    /// Generate an executable in build/. The default output is an escript.
     Build {
         #[arg(default_value = ".")]
         path: PathBuf,
-        /// Select an output target. The default is an OTP escript.
-        #[cfg_attr(feature = "javascript", arg(long, value_parser = ["aarch64-linux", "javascript"]))]
-        #[cfg_attr(not(feature = "javascript"), arg(long, value_parser = ["aarch64-linux"]))]
-        #[cfg_attr(
-            feature = "javascript",
-            doc = "JavaScript emits the entire pure Edition 4 client. Keep service code separate."
-        )]
-        target: Option<String>,
-        /// Use the native Aiv runtime without libc or OTP. Required only for aarch64-linux.
+        /// Select an optional output target.
+        #[cfg(any(feature = "native", feature = "javascript"))]
+        #[arg(long, value_enum)]
+        target: Option<BuildTarget>,
+        /// Use the native Aiv runtime without libc or OTP.
+        #[cfg(feature = "native")]
         #[arg(long, requires = "target", required_if_eq("target", "aarch64-linux"))]
         freestanding: bool,
     },
@@ -688,15 +701,29 @@ fn execute(
         | Context { path, .. } => path,
     };
     *sources = project::load(root)?;
-    #[cfg(feature = "javascript")]
-    if let Build {
-        target: Some(target),
-        freestanding,
+    if let Prepare {
+        target: Some(_),
+        plan,
         ..
     } = cmd
-        && target == "javascript"
     {
-        if *freestanding {
+        project::check_client(root, sources)?;
+        return prepare::javascript(*plan);
+    }
+    #[cfg(feature = "javascript")]
+    if let Build {
+        target: Some(BuildTarget::Javascript),
+        ..
+    } = cmd
+    {
+        #[cfg(feature = "native")]
+        if matches!(
+            cmd,
+            Build {
+                freestanding: true,
+                ..
+            }
+        ) {
             return Err(Diagnostic::project(
                 "J001",
                 "Omit --freestanding for JavaScript.",
@@ -863,8 +890,10 @@ fn execute(
                 }
             }
         }
+        #[cfg(feature = "native")]
         Build {
-            target: Some(_), ..
+            target: Some(BuildTarget::Aarch64Linux),
+            ..
         } => {
             if !bundle.files.is_empty() {
                 return Err(Diagnostic::project(

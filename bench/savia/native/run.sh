@@ -2,7 +2,7 @@
 # This opt-in test only needs Docker on a non-Linux/ARM64 host.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
+kit=${AIVK:-"$PWD/bin/native/aivk"}
 case "$*" in
     ""|--interactive|--build) ;;
     *) echo "Usage: bash bench/savia/native/run.sh [--interactive|--build]" >&2; exit 2 ;;

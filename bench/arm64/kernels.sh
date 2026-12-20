@@ -4,7 +4,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 before=${1:?pass an aivk from 162970c}
-after=${AIVK:-"$root/bin/aivk"}
+after=${AIVK:-"$root/bin/native/aivk"}
 out=${2:?pass a new output directory}
 image=rust@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819
 expected=825b82f3afaf4aa909a6724453bc5ec3da8e61c82695123f76e71a9421be007a

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
+kit=${AIVK:-"$PWD/bin/native/aivk"}
 case "$*" in
     ""|--stream|--build) ;;
     *) echo "Usage: bash bench/savia/frame/check.sh [--stream|--build]" >&2; exit 2 ;;

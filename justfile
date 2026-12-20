@@ -20,13 +20,57 @@ javascript-kit:
     mkdir -p bin/javascript
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/javascript/aivk
 
+# Cross-compile standalone programs without the database client or server templates.
+native-kit:
+    {{ CARGO }} build --release --locked -p aivlang --bin aivk --no-default-features --features native
+    mkdir -p bin/native
+    install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/native/aivk
+
+# Cross-build and execute the isolated Linux ARM64 fixtures.
+arm64-check: native-kit
+    {{ CARGO }} test --locked -p aiv-native
+    {{ CARGO }} test --locked -p aivlang --no-default-features --features native --test arm64 --test kit_sources --test prepare
+    {{ CARGO }} test --locked -p aivlang --no-default-features --test prepare --test kit_sources
+    bash bench/arm64/check.sh
+    bash bench/qwen/numeric.sh
+
+# Compare portable Aiv strings on OTP and Linux ARM64. NFC stays opt-in.
+arm64-strings: native-kit
+    bash bench/arm64/strings.sh
+    bash bench/arm64/bytes/check.sh
+    bash bench/arm64/pattern/check.sh
+    {{ CARGO }} test --locked -p aivlang --no-default-features --features native --test arm64_recovery
+    bash bench/arm64/pattern/recovery/check.sh
+    bash bench/arm64/unicode/trim/check.sh
+    bash bench/arm64/unicode/fold/check.sh
+
+# Fetch the pinned checkpoint once, then run the native engine without a network.
+qwen-check: native-kit
+    bash bench/qwen/check.sh
+
+# Unicode NFC conformance on the native tokenizer, without model weights.
+qwen-nfc-check: native-kit
+    bash bench/qwen/nfc/check.sh
+
+# Full local 60-case differential test using a separate Rust/Candle workspace.
+qwen-parity: native-kit
+    bash bench/qwen/parity/check.sh
+
+# Run the same untraced ARM64 workload on a saved ELF and the current build.
+qwen-bench baseline: native-kit
+    bash bench/qwen/performance.sh "{{baseline}}"
+
 # Select a Kit for a checked project and prepare it outside the source tree.
-kit-for project destination: console-kit
-    sh packaging/kit.sh {{quote(project)}} {{quote(destination)}}
+kit-for project destination target="": console-kit
+    sh packaging/kit.sh {{quote(project)}} {{quote(destination)}} {{quote(target)}}
 
 # Check distribution boundaries without sockets or downloads.
 workspace-check: build console-kit
     sh tests/workspace.sh
+
+# Exercise explicit client selection without browser tools or downloads.
+javascript-check: console-kit
+    CARGO_NET_OFFLINE=true sh tests/javascript-kit.sh
 
 # Install a service-capable Kit without the separate transition CLI.
 kit:
@@ -101,39 +145,6 @@ core-test:
 vote-host: build
     cd bench/vote_host && sh run.sh
 
-# Cross-build and execute the isolated Linux ARM64 fixtures.
-arm64-check: build
-    {{ CARGO }} test --locked --test arm64
-    {{ CARGO }} test --locked --bin aivk arm64::
-    bash bench/arm64/check.sh
-    bash bench/qwen/numeric.sh
-
-# Compare portable Aiv strings on OTP and Linux ARM64. NFC stays opt-in.
-arm64-strings: build
-    bash bench/arm64/strings.sh
-    bash bench/arm64/bytes/check.sh
-    bash bench/arm64/pattern/check.sh
-    {{ CARGO }} test --locked --test arm64_recovery
-    bash bench/arm64/pattern/recovery/check.sh
-    bash bench/arm64/unicode/trim/check.sh
-    bash bench/arm64/unicode/fold/check.sh
-
-# Fetch the pinned checkpoint once, then run the native engine without a network.
-qwen-check: build
-    bash bench/qwen/check.sh
-
-# Unicode NFC conformance on the native tokenizer, without model weights.
-qwen-nfc-check: build
-    bash bench/qwen/nfc/check.sh
-
-# Full local 60-case differential test using a separate Rust/Candle workspace.
-qwen-parity: build
-    bash bench/qwen/parity/check.sh
-
-# Run the same untraced ARM64 workload on a saved ELF and the current build.
-qwen-bench baseline: build
-    bash bench/qwen/performance.sh "{{baseline}}"
-
 aiv-check:
     {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test text_bytes --test guard_behavior --test teaching --test repair_catalog --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test review_delta --test impact --test protocol
 
@@ -166,7 +177,7 @@ offline:
         set -- "$@" --test "$name"
     done
     {{ CARGO }} test -p aivlang --locked --offline "$@"
-    {{ CARGO }} test -p aivlang --locked --offline --no-default-features --features javascript --test javascript --test kit_sources
+    {{ CARGO }} test -p aivlang --locked --offline --no-default-features --features javascript --test javascript --test kit_sources --test prepare
 
 # Replay the gallery decision trial, including the first failed answer.
 decision-check: build
@@ -300,13 +311,13 @@ savia-check: build savia
     bash bench/savia/oracle/check.sh
 
 # Optional Linux ARM64 runtime. Other hosts use a local Docker socket and cached image.
-savia-native: build
+savia-native: native-kit
     bash bench/savia/oracle/check.sh --arm64
     bash bench/savia/native/run.sh
     bash bench/savia/frame/check.sh
 
 # Independent native graphics pilot. No browser, web assets or npm required.
-savia-frame: build
+savia-frame: native-kit
     bash bench/savia/frame/check.sh
 
 # Install the pinned browser build tools and optional renderers.
@@ -335,7 +346,7 @@ ui-check: build ui ui-otp
     bash bench/ui/prisma.sh --js
 
 # Linux ARM64, or a local Docker socket and cached image. No web toolchain.
-ui-native: build
+ui-native: native-kit
     bash bench/ui/oracle/check.sh --arm64
     bash bench/ui/selector.sh --arm64
     bash bench/ui/prisma.sh --arm64
@@ -358,7 +369,7 @@ ui-chromium: ui
     bash bench/ui/activation/check.sh
 
 # Native oracle and pixel comparison. Requires Linux ARM64 or local Docker.
-ui-equivalence-native:
+ui-equivalence-native: native-kit
     bash bench/ui/equivalence/check.sh --arm64
     bash bench/ui/equivalence/check.sh --pixels
 

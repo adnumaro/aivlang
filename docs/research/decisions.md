@@ -14,7 +14,7 @@ This page distinguishes product direction, mechanisms under evaluation and techn
 
 ## Engineering proposals
 
-**Keep Aiv core in the workspace.** The [core crates](../../core/README.md) provide the shared checker and the independent compiler for closed transitions. Aiv owns the implementation and tests. The original revision remains available for attribution and comparison. A structural compiler change must justify its cost against an equivalent library. The [prior art review](prior-art.md) identifies techniques we can reuse.
+**Keep Aiv core in the workspace.** The [core crates](../../compiler/README.md) provide the shared checker and the independent compiler for closed transitions. Aiv owns the implementation and tests. The original revision remains available for attribution and comparison. A structural compiler change must justify its cost against an equivalent library. The [prior art review](prior-art.md) identifies techniques we can reuse.
 
 **Separate intent from editing permissions.** The AI can propose new conditions. A proposal cannot itself change the baseline that judges it. An evaluator must receive the original policy and expectations outside the editable area. For sensitive operations, check current authorization again at execution time.
 
@@ -24,7 +24,7 @@ This page distinguishes product direction, mechanisms under evaluation and techn
 
 ## Why try named stores in 0.2.0-dev.1?
 
-**Decision.** Implement the smallest enforceable resource boundary in a preview. Keep the receipt in the [generated store library](../../runtime/scoped_store.gleam). The [eight admission questions](principles.md) still leave two experiments open.
+**Decision.** Implement the smallest enforceable resource boundary in a preview. Keep the receipt in the [generated store library](../../packages/core/scoped_store.gleam). The [eight admission questions](principles.md) still leave two experiments open.
 
 | Question | Evidence and decision |
 |---|---|
@@ -34,7 +34,7 @@ This page distinguishes product direction, mechanisms under evaluation and techn
 | What is derivable? | From a declared store the compiler generates its module, types and isolated address. Product engineering decides the permitted store, request identity and retry behavior. |
 | Why involve the compiler? | Gleam can hide constructors. Wrapping a shared string store alone still leaves direct callers with broad write access. Compare with a protected Gleam library and the same external checker before committing to this syntax. |
 | What does it cost? | A named grant implies the module permission. Source code still names the resource in public effects. Net token, compilation, runtime and repair costs are unmeasured. |
-| Who verifies it? | The compiler checks grants and nominal types. [BEAM tests](../../tests/resources.rs) read back independent values. The receipt records one past write. A separate observer must check which request was fulfilled and how often. |
+| Who verifies it? | The compiler checks grants and nominal types. [BEAM tests](../../tools/cli/tests/resources.rs) read back independent values. The receipt records one past write. A separate observer must check which request was fulfilled and how often. |
 | How can it evolve? | Keep unscoped storage isolated for existing programs. Replay the [original submissions](evaluation.md) unchanged. Prefer an equivalent library if it provides the same guarantees at equal or lower total cost. |
 
 ## How to bind intent to execution in 0.2.0-dev.2
@@ -55,7 +55,7 @@ This page distinguishes product direction, mechanisms under evaluation and techn
 | Which decisions belong to product engineering? | Product engineering chooses what identifies a request and when a revision needs fresh approval. The library derives the target and staged value from that approved input. |
 | Why a library? | Existing opaque types and call lists express the boundary. The compiler instantiates a library, requires explicit calls for it and rejects mixing raw access with the same resource. There is no new declaration syntax. |
 | What does it cost? | [Measured inputs](evaluation.md) shrink for the service and grow at the entry point. Successful IDs and values occupy memory until process exit. End-to-end AI cost remains open. |
-| Who verifies execution? | The runtime records the change and receipt together. The caller confirms the result against its original request. A [BEAM observer](../../tests/intent.rs) checks the physical writes. Production verification remains open. |
+| Who verifies execution? | The runtime records the change and receipt together. The caller confirms the result against its original request. A [BEAM observer](../../tools/cli/tests/intent.rs) checks the physical writes. Production verification remains open. |
 | How can this evolve? | Keep existing stores and examples intact. Evaluate a durable adapter and an equivalent protected Gleam library before introducing more compiler rules. |
 
 ## Questions that shape the next versions
@@ -84,7 +84,7 @@ The [six-language trials](benchmarks.md) and [implementation reference](language
 |---|---|
 | What broke? | Agents wrote invalid groups, saw no information for a type-only module and hand-built indexes. Independent callers could previously publish the same revision in separate processes. |
 | What is enforced? | Checked edits must compile, opaque constructors stay hidden, dictionary keys share a type and only one caller can record a revision. A valid program can still choose a poor algorithm or issue the wrong request. |
-| What can an agent do? | Inspect public variants on request, apply byte-checked edits, choose a keyed collection and distinguish a duplicate from a replay. See the [failure cases](../../tests/intent.rs). |
+| What can an agent do? | Inspect public variants on request, apply byte-checked edits, choose a keyed collection and distinguish a duplicate from a replay. See the [failure cases](../../tools/cli/tests/intent.rs). |
 | Who decides? | The parser identifies invalid delimiters. The product specifies identity, visibility, acceptable latency and retry semantics. The compiler cannot pick a safe retention period or a business key. |
 | Where does it belong? | Type context and edit suggestions live in Kit. Dictionaries and retry behavior live in libraries and their trusted runtime. The core retains typed effect analysis. |
 | What did it cost? | A richer context costs extra only on request. The first hand-built index grew with history. Three new submissions per language used a shared library. The single owner adds coordination and retains all successful IDs. |
@@ -116,7 +116,7 @@ The broad grammar hold still applies to general application code. The [transfer 
 | What is enforced? | Checked names and expressions, distinct balances, equal debit and credit, unchanged state on reported failure, optionally fixed quantity and routing. A composition checks the same base, exact operation set, scope and reachable effects. Native arithmetic rejects overflow. |
 | What can an agent do? | Request one compiler card, return one body, learn from a specific error and exhibit a difference between two candidate transitions. Agents can hand off separate bodies without preparing file patches. |
 | Who decides? | The controller chooses the assignment, accepts a policy and owns evaluation. The author chooses domain conditions and precedence. The compiler constructs the tuple, performs the movement and stages updates. |
-| Where does it belong? | General edits stay in Kit. The [independent transition frontend](../../core/transition/src/lib.rs) has one typed plan. Its native and BEAM emitters have different integer domains. Concurrency, recovery and acceptance stay in the host or runner. |
+| Where does it belong? | General edits stay in Kit. The [independent transition frontend](../../compiler/transition/src/lib.rs) has one typed plan. Its native and BEAM emitters have different integer domains. Concurrency, recovery and acceptance stay in the host or runner. |
 | What did it cost? | On two selected transfers, guided rules cost 916 visible tokens versus 1,154 for ordinary guided Aiv. The system also needs policy, a new parser, a second emitter, a build tool, checks and supervision. Native timings exclude I/O and storage. |
 | Who checks? | Independent reference functions, proposed edits checked singly and jointly, generated programs, full-output comparisons, overflow controls and an ordered stream replay. Test sets are public. No result grants authority to deploy. |
 | How can it change? | Keep checked Gleam and ordinary Aiv available. Drop the extra grammar when an equally equipped library matches end-to-end results. Hold a general-purpose compiler rewrite until another shape and a complete application demonstrate a gain. |

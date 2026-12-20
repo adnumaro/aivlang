@@ -7,8 +7,9 @@ COPY Cargo.toml Cargo.lock ./
 COPY tools/cli/ tools/cli/
 COPY compiler/ compiler/
 COPY backends/beam/ backends/beam/
-COPY backends/javascript/ backends/javascript/
-COPY runtime/arm64/ runtime/arm64/
+# Cargo resolves both optional manifests even when the backends are disabled.
+COPY backends/javascript/Cargo.toml backends/javascript/
+COPY backends/native/Cargo.toml backends/native/
 COPY packages/ packages/
 COPY runtime/beam/ runtime/beam/
 COPY examples/ examples/
@@ -41,7 +42,6 @@ RUN useradd --uid 10001 --user-group --create-home aiv && \
     install -d -o aiv -g aiv /work
 COPY compiler/LICENCE compiler/README.md /opt/aiv/notices/core/
 COPY compiler/licences/ /opt/aiv/notices/core/licences/
-COPY runtime/arm64/UNICODE-LICENSE.txt /opt/aiv/notices/arm64/
 
 FROM otp AS kit
 COPY --from=kit-compiler /out/aivk /usr/local/bin/
