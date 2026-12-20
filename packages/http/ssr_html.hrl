@@ -360,6 +360,118 @@ ssr_css() ->
     .conflict a { color: #593001; text-underline-offset: .18em }
     .editor fieldset { border: 0; margin: 0; padding: 0; min-width: 0 }
     .editor :disabled { color: var(--ink); opacity: 1 }
+    .aiv-live:not([hidden]), .aiv-peers {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .5rem;
+    }
+    #aiv-status {
+      flex: 1 1 14rem;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      color: var(--muted);
+      background: transparent;
+      font-size: .875rem;
+      font-weight: 600;
+    }
+    #aiv-status:not(:empty):not([hidden]) {
+      display: flex;
+      align-items: center;
+      gap: .7rem;
+      padding: .7rem 1rem;
+      margin-bottom: 1rem;
+      min-height: 2.875rem;
+    }
+    #aiv-status:not(:empty)::before {
+      content: "";
+      flex: 0 0 .55rem;
+      height: .55rem;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 4px #ffffff90;
+    }
+    #aiv-status[data-state=online] { background: #d7f0e5; color: #0c5845 }
+    #aiv-status[data-state=pending] { background: #dfedfb; color: #1c4981 }
+    #aiv-status[data-state=restored] { background: #ece7fc; color: #523398 }
+    #aiv-status[data-state=offline], #aiv-status[data-state=review] {
+      background: #fff1ce;
+      color: #704305;
+    }
+    #aiv-status[data-state=denied] { background: #ffede6; color: #86271e }
+    #aiv-status[data-state=pending]::before, #aiv-status[data-state=offline]::before {
+      background: transparent;
+      border: 2px solid currentColor;
+    }
+    #aiv-discard {
+      margin: 0 0 1rem auto;
+      padding-inline: 1rem;
+      border-color: #b47d72;
+      background: #fff;
+      color: #842e20;
+      font-size: .875rem;
+    }
+    #aiv-discard:hover { background: #ffede6 }
+    .aiv-peers {
+      position: relative;
+      margin-top: .8rem;
+      pointer-events: none;
+      user-select: none;
+    }
+    .aiv-color-0 { --aiv-peer: #7044c1 }
+    .aiv-color-1 { --aiv-peer: #b22761 }
+    .aiv-color-2 { --aiv-peer: #076790 }
+    .aiv-color-3 { --aiv-peer: #a04b0b }
+    .aiv-color-4 { --aiv-peer: #006657 }
+    .aiv-color-5 { --aiv-peer: #344cbb }
+    .aiv-peer-label {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      padding: .3rem .65rem;
+      border: 1px solid var(--edge);
+      border-radius: .75rem;
+      background: #fff;
+      color: var(--ink);
+      font-size: .8125rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .aiv-peer-label::before {
+      content: "";
+      flex: 0 0 .6rem;
+      height: .6rem;
+      border-radius: 50%;
+      background: var(--aiv-peer);
+    }
+    .aiv-cursors {
+      position: absolute;
+      z-index: 1;
+      contain: strict;
+      overflow: hidden;
+      border-radius: .55rem;
+      pointer-events: none;
+    }
+    .aiv-mirror {
+      position: absolute;
+      inset: 0 0 auto;
+      visibility: hidden;
+      unicode-bidi: plaintext;
+      overflow-wrap: break-word;
+    }
+    .aiv-cursor, .aiv-selection { position: absolute; background: var(--aiv-peer) }
+    .aiv-cursor { z-index: 1; box-shadow: 0 0 0 1px #ffffffb3 }
+    .aiv-cursor::before {
+      content: "";
+      position: absolute;
+      left: -3px;
+      top: -6px;
+      width: 8px;
+      height: 7px;
+      border-radius: 3px 3px 50% 50%;
+      background: inherit;
+    }
+    .aiv-selection { opacity: .18 }
     .comparison {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -388,9 +500,15 @@ ssr_css() ->
       .primary { width: 100% }
       .panel, .login { padding: 1.25rem 1rem; border-radius: 1rem }
       details, .conflict { padding-inline: .75rem }
+      .aiv-live:not([hidden]) { gap: 0 }
+      #aiv-discard { width: 100% }
     }
     @media (forced-colors: active) {
       :focus-visible { outline-color: Highlight }
       button { border-color: ButtonText }
+      .aiv-cursor, .aiv-selection, .aiv-peer-label::before {
+        forced-color-adjust: none;
+        background: Highlight;
+      }
     }
     """>>.
