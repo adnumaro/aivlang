@@ -1,0 +1,239 @@
+bench/pipes/first/expanded-lesson.txt
+  s_6d1e72bcbf1605::t_f1e8f918b8a843 1-8
+tests/decision.rs
+  s_6d1e72bcbf1605::t_15730d5cede137 133-137,338-342,399-402
+  s_6d1e72bcbf1605::t_3bad49c5efb138 67-95,128,335-337,343,376,398,403
+  s_6d1e72bcbf1605::t_f07e761e1ff9cf 421-425,439-442
+  s_6d1e72bcbf1605::t_c9ba3bdf02499a 408-420,426-438,443-450
+  s_6d1e72bcbf1605::t_62ec770dcbd96a 66,407
+tests/web_service.rs
+  s_6d1e72bcbf1605::t_f5d77f71e278d3 5,129,177
+docs/research/current.md
+  s_6d1e72bcbf1605::t_6314c63182b28e 16
+  s_6d1e72bcbf1605::t_89c032f5b6c7d8 3-4
+  s_6d1e72bcbf1605::t_166af1a8b2a75e 5
+  s_6d1e72bcbf1605::t_c29172fd47d8c2 17
+src/discover.rs
+  s_6d1e72bcbf1605::t_ac40e5444a859b 161,209-210
+  s_6d1e72bcbf1605::t_2ed96e57d11191 162
+  s_6d1e72bcbf1605::t_400fffd49b7090 245,248-250
+  s_6d1e72bcbf1605::t_f464b61bdd9982 295
+tests/chain_failures.rs
+  s_6d1e72bcbf1605::t_cba164e6583e24 1-152
+src/context.rs
+  s_6d1e72bcbf1605::t_6b80e2a3a4a59e 215
+  s_6d1e72bcbf1605::t_249fc5e87fceba 216-223
+docs/research/observability.md
+  s_6d1e72bcbf1605::t_89c032f5b6c7d8 3
+README.md
+  s_6d1e72bcbf1605::t_89c032f5b6c7d8 29,34-35
+  s_6d1e72bcbf1605::t_33b00fee37cbf0 5,295
+  s_6d1e72bcbf1605::t_c29172fd47d8c2 36
+bench/pipes/first/focused-lesson.txt
+  s_6d1e72bcbf1605::t_7971fcc453c165 1-5
+src/project.rs
+  s_6d1e72bcbf1605::t_ade427c6054578 28,269-271,279,286,310-311,315-316,418-422
+  s_6d1e72bcbf1605::t_cd18476972c73d 423-424,489
+src/effects.rs
+  s_6d1e72bcbf1605::t_9c781329b63d19 452-455,477,519
+  s_6d1e72bcbf1605::t_cecd7d5a1435db 636
+  s_6d1e72bcbf1605::t_d23a7ae09467bb 315-324,330,581-584
+docs/research/choices.md
+  s_6d1e72bcbf1605::t_166af1a8b2a75e 11
+AGENTS.md
+  s_6d1e72bcbf1605::t_166af1a8b2a75e 7
+src/describe.rs
+  s_6d1e72bcbf1605::t_33b00fee37cbf0 40
+  s_6d1e72bcbf1605::t_a9eb500af88bba 101-107,136,168
+src/operation.rs
+  s_6d1e72bcbf1605::t_ade427c6054578 179-183,224,243-251,459,461-466
+src/equations.rs
+  s_6d1e72bcbf1605::t_f046ef250454d8 1,3-4,153-160,176,202,444,512,518,539,594,608-612,722,821-823
+  s_6d1e72bcbf1605::t_ade427c6054578 207-208,232-237,256,513-517,642-646
+bench/pipes/first/focused.txt
+  s_6d1e72bcbf1605::t_b908af5014aee6 1-11
+tests/single.rs
+  s_6d1e72bcbf1605::t_ade427c6054578 74
+  s_6d1e72bcbf1605::t_ac40e5444a859b 37-38,72-73,76,79,81
+justfile
+  s_6d1e72bcbf1605::t_940f99f09b3c51 78-81
+  s_6d1e72bcbf1605::t_de17ce5948a838 52
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_4f3da1a413752c 1
+docs/research/innovation.md
+  s_6d1e72bcbf1605::t_77b6e98bdf02f9 5,12,15,17,115
+  s_6d1e72bcbf1605::t_166af1a8b2a75e 19-28
+  s_6d1e72bcbf1605::t_6e67a40f069186 18
+src/equations/chain.rs
+  s_6d1e72bcbf1605::t_35c39bd6f0df5d 8,54-74,124,127-130,138,145-151,155,169,183-199,207-208
+  s_6d1e72bcbf1605::t_d67974b6fd0c92 77,79-80,90-92,94-95,102,105
+  s_6d1e72bcbf1605::t_1daa3b1345a873 1-7,9-29,31-53,75-76,78,81-84,86-89,93,96-101,103-104,106-111,113-123,125-126,131,133-135,139-144,152-154,156-168,170-173,175-182,200-206,209-235
+  s_6d1e72bcbf1605::t_635af99537296b 30,85,112,132,136-137,174
+docs/research/evidence.md
+  s_6d1e72bcbf1605::t_89c032f5b6c7d8 42,45
+  s_6d1e72bcbf1605::t_77b6e98bdf02f9 5-8
+  s_6d1e72bcbf1605::t_0242b2f0e4029e 260-265
+  s_6d1e72bcbf1605::t_c29172fd47d8c2 9-22
+  s_6d1e72bcbf1605::t_6314c63182b28e 23-35
+bench/pipes/first/expanded.txt
+  s_6d1e72bcbf1605::t_20043320ad515e 1-7
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_6314c63182b28e 56-57
+  s_6d1e72bcbf1605::t_89c032f5b6c7d8 3,54
+  s_6d1e72bcbf1605::t_cdf60360119cd4 55
+tests/chains.rs
+  s_6d1e72bcbf1605::t_7d6842b14563e6 15-17,25,94,96-97,133-142,157,169,172-173,204-211,213-220,232,235,241,243-245,247-252
+  s_6d1e72bcbf1605::t_1daa3b1345a873 1-14,18-24,26-72,74,91-93,95,98-104,106-132,143-156,158-168,170-171,174-203,221-231,233-234,236-240,242,246,253-254
+  s_6d1e72bcbf1605::t_d67974b6fd0c92 105,212
+  s_6d1e72bcbf1605::t_2a7f9548116f82 73,75-90
+  s_6d1e72bcbf1605::t_5583d1c1b6373f 255-324
+src/equations/canonical.rs
+  s_6d1e72bcbf1605::t_02d916299948a6 1-2,4,14-15,17-22,25,34,45,74,77-80,87,98-100,107-108,113,150,152,197-198,203-205,207-208,215-216,222-224,230-233,239,242,251-255,306-307,328-329,331,333,344-345,365-366,375,378,380-382,402-404
+  s_6d1e72bcbf1605::t_575db87119998e 3,16,23-24,46-48,54-55,65-66,72-73,75,147-149,154-157,159-163,165,168,195-196,258-260,267-268,279-281,299,304,319,321,356-357
+  s_6d1e72bcbf1605::t_484d427dc748a5 12,282-296,305,394
+  s_6d1e72bcbf1605::t_ade427c6054578 6-7,49-53,56-64,67-71,76,114-125,128-130,158,164,166-167,169-191,193-194,261-266,269-278,297-298,300-303,309-318,320,354-355,393,395-400
+  s_6d1e72bcbf1605::t_f464b61bdd9982 126-127,141-146,192,389-392
+  s_6d1e72bcbf1605::t_d47dd7520985ba 5,8-11,13,26-33,35-44,81-86,88-97,101-106,109-112,131-140,151,153,199-202,206,209-214,217-221,225-229,234-238,240-241,243-250,256-257,308,322-327,330,332,334-343,346-353,358-364,367-374,376-377,379,383-388,401
+docs/research/web.md
+  s_6d1e72bcbf1605::t_89c032f5b6c7d8 23,90
+tests/description.rs
+  s_6d1e72bcbf1605::t_fecd30287caaf6 136
+docs/research/diagrams.md
+  s_6d1e72bcbf1605::t_166af1a8b2a75e 35
+  s_6d1e72bcbf1605::t_89c032f5b6c7d8 34,36
+bench/pipes/replay.sh
+  s_6d1e72bcbf1605::t_d65b131bf66598 1-35
+src/decision.rs
+  s_6d1e72bcbf1605::t_f4160c1d502c1f 1,94,96,231-232
+src/single.rs
+  s_6d1e72bcbf1605::t_f046ef250454d8 13,27,36,83,87
+  s_6d1e72bcbf1605::t_ade427c6054578 29-33
+src/derive.rs
+  s_6d1e72bcbf1605::t_f4160c1d502c1f 83
+tests/derived_text.rs
+  s_6d1e72bcbf1605::t_3bad49c5efb138 46-47
+tests/grouping.rs
+  s_6d1e72bcbf1605::t_fecd30287caaf6 79,113,121,132-135
+  s_6d1e72bcbf1605::t_b3fb77276c93f5 128-131
+docs/research/specification.md
+  s_6d1e72bcbf1605::t_33b00fee37cbf0 5
+tests/pipes.rs
+  s_6d1e72bcbf1605::t_e6a4b57a40ae99 3,9,36,102-117,150
+  s_6d1e72bcbf1605::t_8b7cc7e9bf6cfe 118-133
+  s_6d1e72bcbf1605::t_fecd30287caaf6 1,61-91
+  s_6d1e72bcbf1605::t_9e51ec8cf6cf76 58-59,92-101,151-153,155,166,172-176,181-214
+docs/research/reference.md
+  s_6d1e72bcbf1605::t_77b6e98bdf02f9 3,16,28-29,31,40-46,50,60,62,64,68,76,137
+  s_6d1e72bcbf1605::t_166af1a8b2a75e 36-38
+  s_6d1e72bcbf1605::t_7125c4a3276cec 39
+bench/postgres/dev23.json
+  s_6d1e72bcbf1605::t_a9035e7846bdb9 1-254
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_6314c63182b28e 12
+  s_6d1e72bcbf1605::t_166af1a8b2a75e 7,9
+  s_6d1e72bcbf1605::t_c29172fd47d8c2 13
+  s_6d1e72bcbf1605::t_89c032f5b6c7d8 5-6,8,10-11,14
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_89c032f5b6c7d8 20-21,40
+  s_6d1e72bcbf1605::t_33b00fee37cbf0 10
+docs/research/principles.md
+  s_6d1e72bcbf1605::t_6314c63182b28e 47
+  s_6d1e72bcbf1605::t_166af1a8b2a75e 3,39-46,48-50,62
+tests/teaching.rs
+  s_6d1e72bcbf1605::t_bfb739bea8f70a 190-193,265-268,275-276,278
+  s_6d1e72bcbf1605::t_6eb43d7ecb3dcb 189,194,269,290
+  s_6d1e72bcbf1605::t_cbf2a2469d4a6f 106-109
+  s_6d1e72bcbf1605::t_84961c30330733 424-432
+  s_6d1e72bcbf1605::t_b3fb77276c93f5 172-184,197-200
+  s_6d1e72bcbf1605::t_3e9ac8e09c0572 78-79,92-95,164-171,187-188,195-196,201-204,262-264,417,442,488,518-521,523
+  s_6d1e72bcbf1605::t_f464b61bdd9982 274,277,279-280,284
+  s_6d1e72bcbf1605::t_021d6c60c0d886 270-273,281-283,285-289
+  s_6d1e72bcbf1605::t_24826604f2e5ea 163,185-186
+  s_6d1e72bcbf1605::t_576a6d5bb7e1f6 162
+docs/research/access.md
+  s_6d1e72bcbf1605::t_33b00fee37cbf0 3
+tests/canonical.rs
+  s_6d1e72bcbf1605::t_6873144742a04b 81-84,86,90-91,96-97,99,216-220,251,258-263,267
+  s_6d1e72bcbf1605::t_7363d212fbd5c9 74
+  s_6d1e72bcbf1605::t_d11afe39c3fe33 117-138
+  s_6d1e72bcbf1605::t_15139ded5cf681 223,227-228
+  s_6d1e72bcbf1605::t_1aae202cd2e16a 236-239
+  s_6d1e72bcbf1605::t_ca6c753435a2d8 95,235,240-250,323-358,360
+  s_6d1e72bcbf1605::t_90288644ff9f39 289,292-299,303-322,359,361-363
+  s_6d1e72bcbf1605::t_8d8131b0263433 1-27,29-73,75-78,85,87-89,93-94,98,100-113,151-158,160-200,207,213-215,221-222,224-225,229-234,264-266,268-273,275-280,282-288,364-375,377,379-389
+  s_6d1e72bcbf1605::t_31f04256d6dfe2 79,114-116,139-150
+  s_6d1e72bcbf1605::t_3d05d7542436ec 80,92,208-212,290-291,300-302
+  s_6d1e72bcbf1605::t_5f69c795b05eb1 201-206
+  s_6d1e72bcbf1605::t_b3cef6e62adfbe 252-254,256-257
+  s_6d1e72bcbf1605::t_7f07dba2aa8fab 28,159,226,255,274,281,376,378
+bench/pipes/first/no-lesson.txt
+  s_6d1e72bcbf1605::t_edcba1064c2cd2 1-28
+Cargo.toml
+  s_6d1e72bcbf1605::t_33b00fee37cbf0 37
+src/main.rs
+  s_6d1e72bcbf1605::t_de52b972b2b6d8 185,281,426
+docs/research/status.md
+  s_6d1e72bcbf1605::t_89c032f5b6c7d8 3,9
+  s_6d1e72bcbf1605::t_33b00fee37cbf0 5
+  s_6d1e72bcbf1605::t_70a531bef3ac1b 10
+src/teach.rs
+  s_6d1e72bcbf1605::t_de52b972b2b6d8 19,77,83,97,99,126,139,144-148,150-155,157-160,163,167,171
+  s_6d1e72bcbf1605::t_6eb43d7ecb3dcb 16-17,308-318,450,480
+  s_6d1e72bcbf1605::t_b3fb77276c93f5 512-514
+  s_6d1e72bcbf1605::t_24826604f2e5ea 794
+  s_6d1e72bcbf1605::t_bf1ce72bdedc24 143,446
+  s_6d1e72bcbf1605::t_3a50d565368966 67,779
+  s_6d1e72bcbf1605::t_e6a4b57a40ae99 96
+  s_6d1e72bcbf1605::t_4b24f7b05c3656 130,479,481-482,517,575,590,602,642,648,773,776-778,782,797
+  s_6d1e72bcbf1605::t_ff70ac1e0e9dc1 408-411
+  s_6d1e72bcbf1605::t_786765a5a0ff54 141-142
+src/decision/emit.rs
+  s_6d1e72bcbf1605::t_303122e1f8427d 100-104
+  s_6d1e72bcbf1605::t_6539aae0a4b8b0 36-41,46-54,56-66,74,86,98-99,112-114,131,139,141,178-179,186,189,213,217-220
+  s_6d1e72bcbf1605::t_c9ba3bdf02499a 42-45,156-157,162-164,192
+  s_6d1e72bcbf1605::t_654ab52a095aaf 55
+  s_6d1e72bcbf1605::t_f07e761e1ff9cf 143,147-153,155,158-161
+examples/tasks/aiv.toml
+  s_6d1e72bcbf1605::t_ac40e5444a859b 1
+examples/equations/aiv.toml
+  s_6d1e72bcbf1605::t_ac40e5444a859b 1
+  s_6d1e72bcbf1605::t_fa09d4bf9d9ff5 14
+docs/research/README.md
+  s_6d1e72bcbf1605::t_33b00fee37cbf0 15
+tests/access_postgres/query.rs
+  s_6d1e72bcbf1605::t_f5d77f71e278d3 33
+Cargo.lock
+  s_6d1e72bcbf1605::t_8e272c95f9f358 108,166,177
+core/transition/src/manifest.rs
+  s_6d1e72bcbf1605::t_2f8cb0e5fc19f6 86,245-246,249,252,255,258,261
+examples/approval/aiv.toml
+  s_6d1e72bcbf1605::t_9734e454e825b3 1
+examples/approval/src/main.aivl
+  s_6d1e72bcbf1605::t_c6654e4b8495f0 4-5,16-17
+examples/equations/src/main.aivl
+  s_6d1e72bcbf1605::t_5b206d98d06529 1-2
+examples/tasks/src/task.aivl
+  s_6d1e72bcbf1605::t_8860896be185cf 4
+src/web.rs
+  s_6d1e72bcbf1605::t_d33829230aa0ac 62
+tests/approval.rs
+  s_6d1e72bcbf1605::t_7daa289b5f4d4a 69-73,77
+tests/web.rs
+  s_6d1e72bcbf1605::t_1e2f48e39c6787 148-149,197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c6e0227f4ad279862b5b716b313d33275e6afb04",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
