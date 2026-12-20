@@ -12,7 +12,7 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 | Who controls the result? | [Local handles](protocol.md), [identity](access.md), [storage](storage.md), [delivery](dispatch.md) |
 | Does it work on real tasks? | [Applications](evidence.md), [authors](../../bench/cold/README.md), [earlier measurements](measurements.md), [verification](changelog.md) |
 
-Use `just chapters` to list the live chapters and `just chapter changelog 0.2.0-dev.21` to read one version. Run `just docs-check` after editing. The interactive page embeds the Markdown, project sources, tests, results and historical exhibits. Its source inventory excludes build output, credentials and private applications.
+Use `just chapters` to list the live chapters and `just chapter changelog 0.2.0-dev.22` to read one version. Run `just docs-check` after editing. The interactive page embeds the Markdown, project sources, tests, results and historical exhibits. Its source inventory excludes build output, credentials and private applications.
 
 ## Research history
 

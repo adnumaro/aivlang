@@ -1,0 +1,14 @@
+edition=3
+[web]
+service='stock'
+base='/stock'
+queries=['quote']
+[access]
+read={n='member'}
+write={n='owner'}
+[encryption]
+cipher='aes-256-gcm'
+key_id='v1'
+key_env='AIV_STOCK_KEY'
+[postgres]
+role='aiv_stock'

@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.21 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.22 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -51,7 +51,7 @@ The original [publication requirements](specification.md) still govern the test.
 
 ## 0.3 Autonomous changes
 
-The [parcel author](../../bench/web/README.md) needed six repairs to deliver a second small application. Next, derive the entry, exports, required imports and request codecs from a reviewed resource contract. Measure first-pass compilation and behavior on a fresh domain. Keep the credential source, permitted fields and permitted writes explicit. Never infer a permission from the implementation that requests it.
+The [parcel author](../../bench/web/README.md) needed six repairs to deliver a second small application. The [two-module form](web.md#start-with-two-modules) derives the entry, exports, imports and route targets. Types determine the codecs. Test generalization across independently specified domains and measure total cost. Keep the credential source, permitted fields and permitted writes explicit. Never infer a permission from the implementation that requests it.
 
 **Dev.20 checkpoint.** The [generator](reference.md#generate-an-exact-change) accepts a policy or a reviewed change. It reproduced 256 gallery decisions without a model writing the function. Updating a nominal domain forces review of generated patterns. The [cost comparison](evidence.md#decisions-without-an-author-body) still charges for the input specification. Test new product requests where the cost of obtaining those decisions is observable.
 
@@ -103,6 +103,8 @@ The [dispatcher](dispatch.md) runs in batches and scans the entire source histor
 **Exit test.** Reproduce failures on both sides of publication and delivery. Explain every pending, completed and exhausted job from durable evidence. Under continuous load, measure backlog, age of the oldest job, retries, memory and recovery time. Any lost obligation, second publication or unauthorized completion blocks expansion. Replace the full scan if it cannot keep up while preserving recovery after a crash.
 
 ## 0.6 Adapters and deployment
+
+**Dev.22 checkpoint.** The [inventory change](../../bench/web/stock.md) still requires the owner to supply every protected field on an update. A smaller request should name the operation, include the expected version and carry only the fields it can change. Bind the operation and its exact input to the authenticated receipt. Keep the existing host in charge of all unchanged values. Exercise collisions between an old replacement and a new command, including identical final states, and close alternate update paths before granting a narrower role.
 
 **Dev.21 checkpoint.** The [task service](web.md) demonstrates one guarded record family, generated HTTP routing, typed query results and offline OpenAPI output. Compare the next two changes against [Phoenix routing](https://hexdocs.pm/phoenix/routing.html) and [Wisp on Mist](https://hexdocs.pm/wisp/wisp/wisp_mist.html) using the same product cases. Count the code and operational setup outside the language too.
 

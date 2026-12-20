@@ -28,6 +28,11 @@ tasks-check: build driver
 parcels-check: build driver
     sh bench/web/replay.sh
 
+# Test a fresh author's inventory vote, projection and price confidentiality.
+stock-check: build driver
+    sh bench/web/stock.sh
+    sh bench/web/stock.sh --first-pass
+
 # Evaluate the public guarded profile or a revealed JSONL file on a fresh PostgreSQL 19 cluster.
 observe cases="bench/observer/public.jsonl" program_sha="" case_sha="": driver
     env -u AIV_TEST_DATABASE_URL -u AIV_DATABASE_URL -u AIV_ADMIN_DATABASE_URL sh runtime/postgres/test.sh --observe {{quote(cases)}} {{quote(program_sha)}} {{quote(case_sha)}}
@@ -44,7 +49,7 @@ aiv-check:
 
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
-    {{ CARGO }} test --locked --offline --test web --test pipes
+    {{ CARGO }} test --locked --offline --test web --test web_service --test pipes
     {{ CARGO }} test --locked --offline --bin aivk advice::comparison
     {{ CARGO }} test --locked --offline --bin aivk decision::
     {{ CARGO }} test --locked --offline --test decision --test decision_scale --test review_cover --test seal_lookup -- --nocapture

@@ -77,7 +77,8 @@ web_handle({query, Key, Name}, 'POST', _, Body, Call) ->
     true = is_map(Request),
     case web_read(Key, Call) of
         {200, #{<<"version">> := V, <<"value">> := Value}} ->
-            web_evaluate(Name, Key, V, Value, Request);
+            %% Reduce the caller's read to the query's fields before spawn.
+            web_evaluate(Name, Key, V, maps:with(web_query_fields(Name), Value), Request);
         Other -> Other
     end;
 web_handle({record, _}, _, _, _, _) ->

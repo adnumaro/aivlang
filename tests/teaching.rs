@@ -80,6 +80,28 @@ fn index_only_lists_selectors_without_loading_a_project() {
 }
 
 #[test]
+fn service_and_encryption_cards_build_a_checked_two_module_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let lesson = success(root, &["teach", "--service"]);
+    let encryption = success(root, &["teach", "--encryption"]);
+    let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
+    let (manifest, sources) = card.split_once("src/domain.aivl\n").unwrap();
+    let (domain, service) = sources.split_once("src/item.aivl\n").unwrap();
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(root.join("aiv.toml"), format!("{manifest}{encryption}")).unwrap();
+    fs::write(root.join("src/domain.aivl"), domain).unwrap();
+    fs::write(root.join("src/item.aivl"), service).unwrap();
+    let schema = success(root, &["inspect", "--web"]);
+    let document: Value = serde_json::from_str(&schema).unwrap();
+    let add = &document["paths"]["/items/{key}/add"]["post"];
+    assert_eq!(add["x-aiv-operation"], "item.add");
+    assert!(add["responses"]["422"].is_object());
+    assert!(success(root, &["teach", "--error", "H003"]).contains("--service"));
+    assert!(success(root, &["teach", "--error", "H004"]).contains("owner-only"));
+}
+
+#[test]
 fn selectors_are_additive_in_request_order_and_examples_check_together() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

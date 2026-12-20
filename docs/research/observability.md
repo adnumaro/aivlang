@@ -1,6 +1,6 @@
 # Observability in Aiv
 
-**Edition 3 · 0.2.0-dev.21.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
+**Edition 3 · 0.2.0-dev.22.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
 
 ## What each signal establishes
 

@@ -1,0 +1,21 @@
+main key:String next:domain.Item prior:Result(domain.Item,Nil) =
+  let valid = case prior
+    Error(Nil) -> case next.name == ""
+      True -> False
+      _ -> case next.units < 0
+        True -> False
+        _ -> next.cost > 0
+    Ok(old) -> case next.name == old.name
+      False -> False
+      _ -> case next.cost == old.cost
+        False -> False
+        _ -> case next.units < 0
+          True -> False
+          _ -> next.cost > 0
+  !valid -> tx.Reject("invalid")
+  _ -> tx.Commit
+quote view:domain.View body:domain.QuoteRequest =
+  body.amount <= 0 -> ~e(domain.Issue("amount"))
+  _ -> Ok(domain.Quote(view.units >= body.amount, case view.units >= body.amount
+    True -> view.units - body.amount
+    _ -> view.units))

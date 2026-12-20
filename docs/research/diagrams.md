@@ -44,11 +44,12 @@ The [core](../../core/README.md) is in this repository. [Input inference](../../
 ### From a typed query to an HTTP result
 
 ```diagram
-Manifest | Explicitly bind a single HTTP path to an exported pure operation
-Compiler | Prove its first argument contains only permitted names and exact domain types
+Manifest | Declare the service, routes, read roles and deployment settings
+Module graph | Derive the two modules or check the explicit entry, exports and imports
+Compiler | Prove each query view contains only permitted names and exact domain types
 Generated host | Validate the actor and read a sealed PostgreSQL snapshot
-Projection | Copy just the declared fields and decode the independent request
-Aiv worker | Return an answer or typed domain refusal within the query budget
+Projection | Select the query fields before starting the process
+Aiv worker | Decode the view and request, return an answer or typed refusal within the budget
 HTTP | Encode versioned data and record only the route category, status and elapsed time
 ```
 

@@ -13,6 +13,26 @@ Run `just tasks` with the [local toolchain](../../README.md#build-and-run), Dock
 | Same POST with a string in place of the integer | The record decoder returns 400. |
 | Same POST with zero capacity | The Aiv function returns a typed error. HTTP returns 422 and identifies the field. |
 
+## Start with two modules
+
+Run `bin/aivk teach --service --encryption` for an example. Append the encryption and PostgreSQL sections to `aiv.toml`, replacing the example key reference and role with operator-approved settings. Keep the actual key out of the project. The [lesson check](../../tests/teaching.rs) compiles the printed sections and inspects the generated contract.
+
+For the task service, keep its existing `[access]`, `[encryption]` and `[postgres]` sections and replace the rest of the manifest with these lines.
+
+```toml
+edition = 3
+[web]
+service = "task"
+base = "/tasks"
+queries = ["estimate"]
+```
+
+The compiler expects `src/domain.aivl` and `src/task.aivl`. The entry is `task.main`. Only `main` and `estimate` are exported by `task`. Its imports are `domain` and `aiv/tx`. No effect grants are added. The query maps to `task.estimate` and can see only fields authorized for members. Omit `queries` to expose no custom calculation. Read and owner write routes still exist. A publication route still requires explicit approval in `[access]`.
+
+H003 rejects combining the short form with `entry`, `modules` or `web.post`. The [manifest parser](../../core/transition/src/manifest.rs) expands the short form before the ordinary checks. A file in `src/` cannot add a module, route or permission by existing. Use explicit modules when the service needs other helpers or a distinct public route name. Keep the policy under independent review in either form.
+
+The short and explicit forms produce [identical API and access reports](evidence.md#generating-a-service-module-graph). Read the explicit version when moving beyond the fixed pair of modules.
+
 ## From a function to a route
 
 The [manifest](../../examples/tasks/aiv.toml) selects one base and explicitly names every application query. Exporting another function will never publish it.
@@ -78,6 +98,14 @@ The [parcel delivery trial](../../bench/web/README.md) used the same compiler an
 1. The manifest `entry` names the module containing `main`. List the domain module too. Export `main` and the named query. Grant the vote module imports for `domain` and `aiv/tx` if it uses `tx.Commit`.
 2. Keep the vote signature `main key:String next:domain.Parcel prior:Result(domain.Parcel,Nil)`. Use an indented `case prior` with branches for `Error(Nil)` and `Ok(old)`. Extract a helper if a branch has several decision rows.
 3. Keep the allowed fields, route bindings and deployment identity under separate review. Check with `aivk inspect PROJECT --json`. Only then activate an identity directory. The [private operator setup](access.md#activate-a-directory) and the [disposable launcher](../../runtime/postgres/web-demo.sh) serve different purposes.
+
+## An inventory service
+
+The [inventory trial](../../bench/web/stock.md) exercises owner-only creation and updates, a private cost field, and a typed quote for an order that may exceed current stock. Run `just stock-check` to exercise the repaired application and [an independent submission that worked on the first attempt](../../bench/web/stock-d/src/stock.aivl). Four of the five original submissions failed to compile. H002 caught the use of an entire stored record as a quote input. H004 now flags an unsupported `access.write` declaration without printing its value. Stop and review the requirement if owner-only writes are insufficient.
+
+The [HTTP worker](../../runtime/web.hrl) now receives only the fields in the checked projection. Previously the authenticated read could copy additional fields into the worker before filtering them for the Aiv function. The [generated selector](../../src/web.rs) filters before starting the process. The worker still validates the closed shape. The task grant fingerprint stays the same because the visible field set and the operation have not changed.
+
+The [additional contention test](../../bench/web/stock.md#additional-contention-check) uses eight distinct requests for the same version. Both inventory implementations recorded one additional revision. A different actor or proposed value could not recover the winning receipt. An identical retry by the same actor could.
 
 ## What this preview covers
 

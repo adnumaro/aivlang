@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 3 · 0.2.0-dev.21.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 3 · 0.2.0-dev.22.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -216,7 +216,7 @@ Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are
 
 ## Choose a service boundary
 
-For an [authenticated HTTP resource](web.md), read `aivk teach --web`. `aivk inspect examples/tasks --web` emits OpenAPI without keys or a database. H001 rejects an invalid route or missing policy. H002 requires a view of member fields with their original types. D004 rejects a type without a closed wire representation.
+For a [two-module service](web.md#start-with-two-modules), read `aivk teach --service --encryption`. H003 rejects conflicting declarations. H004 rejects an unsupported `access.write` field. With explicit modules, read `aivk teach --web` for custom route names. `aivk inspect examples/tasks --web` emits OpenAPI without keys or a database. H001 rejects an invalid route or missing policy. H002 requires a view of member fields with their original types. D004 rejects a type without a closed wire representation.
 
 Use `aivk audit PROJECT --postgres NAME --active --json` to check the private directory of a guarded service. [P422 and the matching rule](access.md#verify-the-local-directory) cover ordinary and deep audits.
 

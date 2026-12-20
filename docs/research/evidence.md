@@ -2,6 +2,19 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## Generating a service module graph
+
+The [controlled comparison](../../tests/web_service.rs) replaces only the manifest wiring in two existing services. Both forms give identical `check --json`, `inspect --json` and `inspect --web` results. The storage and grant identities are part of those results. The manifest text and its own fingerprint change. Removing a named query changes the grant policy and keeps the storage identity. Adding a source module, private field or print call without permission still fails.
+
+| Complete project | Explicit o200k | Derived o200k | Explicit cl100k | Derived cl100k |
+|---|---:|---:|---:|---:|
+| Tasks | 397 | 361 | 397 | 361 |
+| Parcels | 320 | 287 | 319 | 286 |
+
+Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Each count includes the manifest, domain file and service file in that order. On o200k_base the manifests alone fall from 126 to 90 and from 118 to 85. The savings across each whole application are 9.1% and 10.3%. These figures exclude tool calls, errors, reasoning and instructions. The final `teach --service --encryption` lesson takes 235 o200k_base or 233 cl100k_base tokens. [Fresh inventory attempts](../../bench/web/stock.md) document earlier lesson versions. Even a single lesson can cost more than the saved source tokens.
+
+[Inventory](../../bench/web/stock.md) provided a further small domain. Across five fresh first attempts with changing lesson budgets, one unedited program passed 23 HTTP probes and an independent count of three revisions. The [first failed delivery](../../bench/web/stock-first/) also passed after three controller corrections. The final canned lesson plus D's unedited project total 517 o200k_base tokens before the requirement, reasoning, tool protocol or any evaluation. This does not measure total spend.
+
 ## A web operation with a filtered input
 
 The [task exercise](web.md#measured-boundaries) moves the API and wire representation into the compiler. [Tests](../../tests/web.rs) reject a query requesting owner-only notes even when the caller can see those notes through the owner read. A second negative case changes a stored field's nominal type without changing its name. Both fail with H002.
@@ -212,6 +225,12 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+All seven opt-in jobs ran separately from the dev.22 workspace suite. The cross-language replay passed. The [six PostgreSQL checks](../../bench/postgres/dev22.json) verified the four public observer cases, denied all 16 reads started after disable, recovered 1,040 inbox items after four process kills, verified 1,024 migrated receipts and exercised both the transaction HTTP transport and the privacy pipe. Part of this run overlapped other tests. Use the timings as local observations. They cannot establish a speedup or predict typed web query throughput.
+
+The dev.22 workspace run passed **4,210 tests** with zero failures on disposable PostgreSQL 19. **507** belong to the Kit and transition packages and **3,703** to compiler core and supporting crates. An earlier run passed 4,208 before the selected-field worker test and the inventory repair regression. Formatting and Clippy passed. Acceptance and replay passed 105 overlapping checks. The cold replay still accepts five of ten archived answers. None of those replays is a new author session.
+
+The [task service](web.md#measured-boundaries) replayed one receipt under eight identical writes. [Both inventory implementations](../../bench/web/stock.md#additional-contention-check) accepted one of eight different writes competing for a single revision. Each passed all 23 original HTTP probes before the separate contention test. [Parcels](../../bench/web/README.md) passed 12 HTTP probes. Each service also passed direct history checks.
 
 The final dev.21 workspace run passed **4,199 tests**, including **496** in the Kit and transition packages and **3,703** in compiler core and supporting crates. All seven opt-in jobs ran separately during development. The first complete run passed 4,198 checks before the reserved-name fix and additional generator case. The [task replay](web.md#measured-boundaries) and [parcel exercise](../../bench/web/README.md) are additional end-to-end checks. A separate disposable copy with the compact syntax experiment passed 46 focused checks including eight specific to the prototype. Those are outside the default suite.
 

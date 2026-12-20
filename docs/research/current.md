@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.21 · Edition 3 · 20 December 2026**
+**0.2.0-dev.22 · Edition 3 · 20 December 2026**
+
+**Dev.22** · [Build a two-module service](web.md#start-with-two-modules) with `bin/aivk teach --service --encryption`. Declare which operations to publish. The compiler derives the module graph from that declaration. [One of five inventory authors](../../bench/web/stock.md) delivered working code on the first attempt. Run `just stock-check` to replay the successful delivery and a separate repair.
 
 **Dev.21** · [Run the task service](web.md) using `just tasks` or run `just tasks-check` for a disposable HTTP and PostgreSQL exercise. Generate its API with `bin/aivk inspect examples/tasks --web`. [Compare pipe spellings](innovation.md#call-order-and-token-cost) and see why the shortest two-stage program still uses nested calls.
 

@@ -1,0 +1,255 @@
+{
+  "version": "0.2.0-dev.22",
+  "database": "PostgreSQL 19",
+  "scope": "Supplementary local checks on a disposable cluster. Earlier workspace tests ran concurrently during part of this run. HTTP timings measure the existing transaction transport, not typed web queries.",
+  "measurements": {
+    "grant_load::postgres_grant_measurement": [
+      {
+        "after": {
+          "denied": 16,
+          "requests": 16,
+          "unexpected_200": 0
+        },
+        "disable_cli_us": 1148518,
+        "during": {
+          "denied": 2,
+          "late_200": 0,
+          "requests": 221
+        },
+        "history_rows": 1,
+        "member": {
+          "denied": 0,
+          "p50_us": 3565,
+          "p95_us": 4866,
+          "p99_us": 6161,
+          "requests": 128,
+          "warmup": 8
+        },
+        "poll_ms": 1,
+        "readers": 2,
+        "transport": "http"
+      }
+    ],
+    "observer::run_cases": [
+      {
+        "format": 1,
+        "ok": true,
+        "cases": [
+          {
+            "accepted": true,
+            "case": "review",
+            "epoch": 1,
+            "rows": 2,
+            "steps": 8
+          },
+          {
+            "accepted": true,
+            "case": "reset",
+            "epoch": 1,
+            "rows": 0,
+            "steps": 3
+          },
+          {
+            "accepted": true,
+            "case": "required_content",
+            "epoch": 1,
+            "rows": 1,
+            "steps": 3
+          },
+          {
+            "accepted": true,
+            "case": "member_restore",
+            "epoch": 3,
+            "rows": 1,
+            "steps": 7
+          }
+        ]
+      }
+    ],
+    "dispatch_sustained_recovery": [
+      {
+        "attempts": 1056,
+        "batch": 260,
+        "committed_per_kill": 4,
+        "interrupted_per_kill": 4,
+        "process_kills": 4,
+        "rounds": [
+          {
+            "drain": {
+              "claims_each": 126,
+              "max_sampled_pair_child_rss_kib": 187824,
+              "pair_ms": 1132,
+              "paired_rss_samples": 18,
+              "scanned": [
+                304,
+                360
+              ]
+            },
+            "kill_to_tail_confirmation_ms": 2693,
+            "oldest_unstaged_ack_before_stage_ms": 617,
+            "retries": 4,
+            "round": 1,
+            "sent": 260,
+            "unstaged_after": 260
+          },
+          {
+            "drain": {
+              "claims_each": 126,
+              "max_sampled_pair_child_rss_kib": 187744,
+              "pair_ms": 1340,
+              "paired_rss_samples": 21,
+              "scanned": [
+                644,
+                551
+              ]
+            },
+            "kill_to_tail_confirmation_ms": 2781,
+            "oldest_unstaged_ack_before_stage_ms": 3002,
+            "retries": 8,
+            "round": 2,
+            "sent": 520,
+            "unstaged_after": 260
+          },
+          {
+            "drain": {
+              "claims_each": 126,
+              "max_sampled_pair_child_rss_kib": 188144,
+              "pair_ms": 1549,
+              "paired_rss_samples": 24,
+              "scanned": [
+                811,
+                943
+              ]
+            },
+            "kill_to_tail_confirmation_ms": 2832,
+            "oldest_unstaged_ack_before_stage_ms": 3173,
+            "retries": 12,
+            "round": 3,
+            "sent": 780,
+            "unstaged_after": 260
+          },
+          {
+            "drain": {
+              "claims_each": 126,
+              "max_sampled_pair_child_rss_kib": 188656,
+              "pair_ms": 1761,
+              "paired_rss_samples": 24,
+              "scanned": [
+                1041,
+                1041
+              ]
+            },
+            "kill_to_tail_confirmation_ms": 3008,
+            "oldest_unstaged_ack_before_stage_ms": 3368,
+            "retries": 16,
+            "round": 4,
+            "sent": 1040,
+            "unstaged_after": 0
+          }
+        ]
+      }
+    ],
+    "postgres_http_measurement": [
+      {
+        "cipher": "aes-256-gcm",
+        "clients": 1,
+        "operation": "commit",
+        "p50_us": 2323,
+        "p95_us": 3959,
+        "p99_us": 5627,
+        "requests": 512,
+        "rps": 390
+      },
+      {
+        "cipher": "aes-256-gcm",
+        "clients": 1,
+        "operation": "replay",
+        "p50_us": 1237,
+        "p95_us": 1725,
+        "p99_us": 1934,
+        "requests": 512,
+        "rps": 774
+      },
+      {
+        "cipher": "aes-256-gcm",
+        "clients": 1,
+        "operation": "read",
+        "p50_us": 377,
+        "p95_us": 524,
+        "p99_us": 729,
+        "requests": 512,
+        "rps": 2446
+      },
+      {
+        "cipher": "aes-256-gcm",
+        "clients": 8,
+        "operation": "commit",
+        "p50_us": 6582,
+        "p95_us": 9093,
+        "p99_us": 11119,
+        "requests": 512,
+        "rps": 1161
+      },
+      {
+        "cipher": "aes-256-gcm",
+        "clients": 8,
+        "operation": "replay",
+        "p50_us": 3534,
+        "p95_us": 4103,
+        "p99_us": 4396,
+        "requests": 512,
+        "rps": 2246
+      },
+      {
+        "cipher": "aes-256-gcm",
+        "clients": 8,
+        "operation": "read",
+        "p50_us": 719,
+        "p95_us": 1038,
+        "p99_us": 1215,
+        "requests": 512,
+        "rps": 10429
+      }
+    ],
+    "postgres_migration_measurement": [
+      {
+        "deep_audit_ms": 1103,
+        "entity_key_bytes": 32768,
+        "frame_bytes": 1133396,
+        "from": "aes-256-gcm",
+        "lookup_bytes": 65536,
+        "migration_ms": 1298,
+        "plaintext_frame_bytes": 1104724,
+        "receipts_verified": 1024,
+        "request_id_bytes": 32768,
+        "rows": 1024,
+        "to": "chacha20-poly1305",
+        "value_bytes": 1024
+      }
+    ],
+    "postgres_privacy_measurement": [
+      {
+        "cipher": "aes-256-gcm",
+        "clients": 1,
+        "operation": "owner",
+        "p50_us": 2271,
+        "p95_us": 3703,
+        "p99_us": 5979,
+        "requests": 512,
+        "transport": "pipe",
+        "warmup": 32
+      },
+      {
+        "cipher": "aes-256-gcm",
+        "clients": 1,
+        "operation": "cross_owner_denied",
+        "p50_us": 546,
+        "p95_us": 747,
+        "p99_us": 936,
+        "requests": 512,
+        "transport": "pipe",
+        "warmup": 32
+      }
+    ]
+  }
+}

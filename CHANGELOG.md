@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.22
+
+- [Describe a two-module service](docs/research/web.md#start-with-two-modules) with its module name, resource path and authorized queries. The compiler derives the entry, imports, exports and handler names. Access, encryption and the service login stay explicit.
+- Combine `aivk teach --service --encryption` for a [checked example](tests/teaching.rs). H003 rejects conflicting declarations. Existing explicit services keep their module contracts.
+- [Replay inventory](bench/web/stock.md) with `just stock-check`. One of five initial submissions compiled and passed all 23 HTTP probes. The command also checks the controller's repair of the first attempt. H004 diagnoses an unsupported write policy without showing supplied values. A query process now receives only the fields in the approved view, even on an owner request.
+
 ## 0.2.0-dev.21
 
 - [Run an authenticated task API](docs/research/web.md) with `just tasks`. The compiler builds guarded resource routes, a typed request and response codec for each Aiv query and a local OpenAPI 3.1.1 document. HTTP clients cannot select arbitrary functions.

@@ -83,6 +83,7 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
     let mut routes = BTreeMap::new();
     let mut names = String::new();
     let mut calls = String::new();
+    let mut selectors = String::new();
     for (name, operation) in &config.post {
         if !segment(name) || name == "publish" {
             return Err(invalid(
@@ -152,14 +153,24 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
             json!({"operation":operation,"read":selected.keys().collect::<Vec<_>>()}),
         );
         writeln!(names, "web_query_name(<<\"{name}\">>) -> true;").unwrap();
+        let keys = selected
+            .keys()
+            .map(|field| format!("<<\"{field}\">>"))
+            .collect::<Vec<_>>()
+            .join(",");
+        writeln!(selectors, "web_query_fields(<<\"{name}\">>) -> [{keys}];").unwrap();
         writeln!(calls, "web_query(<<\"{name}\">>, Value, Request) ->\n    View = web_project({projection}, Value),\n    Body = decode_record({request}, Request),\n    {result};").unwrap();
     }
     // A changed HTTP authority surface needs a new directory activation.
     // Keep storage and the grant identity of non-web projects unchanged.
-    let dispatch = format!(
+    let mut dispatch = format!(
         "web_base() -> <<\"{base}\">>.\n{names}web_query_name(_) -> false.\n{calls}web_query(_,_,_) -> throw(bad_record).\n"
     );
     let policy = runtime::shape_id(&format!("aiv/web v1\n{}\n{dispatch}", gate.digest));
+    // The checked projection in web_query already binds every field. Copy
+    // only those fields into the worker without changing the grant identity.
+    dispatch.push_str(&selectors);
+    dispatch.push_str("web_query_fields(_) -> throw(bad_record).\n");
     app.gate.as_mut().unwrap().digest = policy;
     let report = json!({"base":base,"transport":"loopback","authentication":"bearer",
         "get":"filtered","put":"owner","publish":published,"queries":routes});
@@ -186,4 +197,24 @@ impl Service {
             include_str!("../runtime/web.hrl")
         )
     }
+}
+
+#[test]
+fn worker_selection_matches_the_checked_projection_without_changing_grants() {
+    let root = std::path::Path::new("examples/tasks");
+    let mut sources = crate::project::load(root).unwrap();
+    let app = crate::project::check(root, &mut sources).unwrap();
+    // The dev.21 service allowed owners to read notes and members to read
+    // title. Neither field belongs in the estimate worker.
+    assert_eq!(
+        app.gate.unwrap().digest,
+        "bda139ec3b344c5d5737194ad39def67a03ebdb0224a731b1480c40904b1316b"
+    );
+    let host = app.web.unwrap().host();
+    assert!(host.contains(r#"web_query_fields(<<"estimate">>) -> [<<"effort">>,<<"status">>];"#));
+    assert!(
+        host.contains(
+            "web_evaluate(Name, Key, V, maps:with(web_query_fields(Name), Value), Request)"
+        )
+    );
 }

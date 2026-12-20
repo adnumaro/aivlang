@@ -6,6 +6,137 @@ use super::*;
 const MOVE: &str = "move units by action invalid 10 short 11\n";
 const TRANSFER: &str = "move units by action invalid 10 short 11\n1: free -> queued\n";
 
+const SERVICE: &str = "edition=3\n[access]\n[web]\nbase='/tasks'\nservice='task'\n";
+
+fn manifest_error(config: &str, code: &str) -> Diagnostic {
+    let error = manifest(config)
+        .err()
+        .expect("expected an invalid manifest");
+    assert_eq!(error.code, code, "{error:?}");
+    error
+}
+
+#[test]
+fn service_declares_exactly_two_modules_and_only_named_routes() {
+    for (queries, names) in [
+        ("", vec![]),
+        ("queries=[]", vec![]),
+        (
+            "queries=['estimate','module_info']",
+            vec!["estimate", "module_info"],
+        ),
+    ] {
+        let m = manifest(&format!("{SERVICE}{queries}")).unwrap();
+        assert_eq!(m.entry, "task");
+        assert_eq!(m.modules.len(), 2);
+        assert!(m.access.unwrap().read.is_empty());
+        assert!(m.encryption.is_none() && m.postgres.is_none());
+        let domain = &m.modules["domain"];
+        assert!(domain.imports.is_empty() && domain.exports.is_empty() && domain.grants.is_empty());
+        let policy = &m.modules["task"];
+        assert!(policy.grants.is_empty());
+        assert_eq!(
+            policy.imports,
+            BTreeSet::from(["domain".into(), "aiv/tx".into()])
+        );
+        assert_eq!(
+            policy.exports,
+            std::iter::once("main")
+                .chain(names.iter().copied())
+                .map(str::to_string)
+                .collect()
+        );
+        let web = m.web.unwrap();
+        assert_eq!(web.base, "/tasks");
+        assert_eq!(
+            web.post,
+            names
+                .into_iter()
+                .map(|name| (name.into(), format!("task.{name}")))
+                .collect()
+        );
+    }
+}
+
+#[test]
+fn service_wiring_cannot_override_or_merge_explicit_configuration() {
+    for config in [
+        format!("entry='task'\n{SERVICE}"),
+        format!("modules={{}}\n{SERVICE}"),
+        format!("{SERVICE}[modules.other]\ngrants=['Print']"),
+        format!("{SERVICE}[web.post]"),
+        format!("{SERVICE}post={{estimate='task.estimate'}}"),
+        SERVICE.replace("service='task'", "queries=[]"),
+        format!(
+            "entry='task'\nmodules={{}}\n{}",
+            SERVICE.replace("service='task'", "queries=['estimate']")
+        ),
+    ] {
+        manifest_error(&config, "H003");
+    }
+    manifest_error(&SERVICE.replace("[access]", ""), "H001");
+    manifest_error(&SERVICE.replace("edition=3", "edition=2"), "H001");
+    manifest_error("edition=3\n[access]\n[web]\nbase='/tasks'", "A000");
+    manifest_error("edition=3\n[modules.task]", "A000");
+    manifest_error("edition=3\nentry='task'", "A000");
+}
+
+#[test]
+fn service_identifiers_are_bounded_and_queries_must_be_unique() {
+    for name in [
+        "domain",
+        "aiv",
+        "gleam",
+        "aiv_json",
+        "aiv_rt",
+        "aiv_entry",
+        "case",
+        "x/y",
+        "Task",
+        "",
+        &"a".repeat(65),
+    ] {
+        manifest_error(&SERVICE.replace("'task'", &format!("'{name}'")), "H003");
+    }
+    for name in [
+        "main",
+        "publish",
+        "case",
+        "x/y",
+        ".quote",
+        "",
+        "a-b",
+        &"a".repeat(65),
+    ] {
+        manifest_error(&format!("{SERVICE}queries=['{name}']"), "H003");
+    }
+    manifest_error(&format!("{SERVICE}queries=['quote','quote']"), "H003");
+    let names = (0..32)
+        .map(|id| format!("'q{id}'"))
+        .collect::<Vec<_>>()
+        .join(",");
+    assert!(manifest(&format!("{SERVICE}queries=[{names}]")).is_ok());
+    manifest_error(&format!("{SERVICE}queries=[{names},'extra']"), "H003");
+}
+
+#[test]
+fn invalid_service_fields_and_values_do_not_echo_credentials() {
+    let m = "credential-marker";
+    let writing = SERVICE.replace("[access]", &format!("[access]\nwrite='{m}'"));
+    let issue = manifest_error(&writing, "H004");
+    assert!(!issue.message.contains(m));
+    for (extra, code) in [
+        (format!("secret='{m}'"), "A000"),
+        (format!("queries='{m}'"), "A000"),
+        (format!("queries=['{m}']"), "H003"),
+        (format!("[encryption]\nkey='{m}'"), "A000"),
+        (format!("[postgres]\npassword='{m}'"), "A000"),
+    ] {
+        let issue = manifest_error(&format!("{SERVICE}{extra}"), code);
+        assert!(!issue.message.contains(m));
+    }
+}
+
 fn schema() -> Schema {
     Schema {
         transfer: None,

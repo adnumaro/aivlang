@@ -1,12 +1,13 @@
 #!/bin/sh
-# Sourced only by the two local demos. Keep all authority and test credentials
+# Sourced only by the local demos. Keep all authority and test credentials
 # temporary. Use a fixed allowlist for the role interpolated into setup SQL.
 case "$demo" in
     examples/tasks) role=aiv_tasks; binding=AIV_TASKS_KEY ;;
     bench/web/parcels) role=aiv_parcels; binding=AIV_PARCELS_KEY ;;
+    bench/web/stock|bench/web/stock-d) role=aiv_stock; binding=AIV_STOCK_KEY ;;
     *) exit 64 ;;
 esac
-unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_IDENTITY_FILE AIV_TASKS_KEY AIV_PARCELS_KEY AIV_TRACE
+unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_IDENTITY_FILE AIV_TASKS_KEY AIV_PARCELS_KEY AIV_STOCK_KEY AIV_TRACE
 . runtime/postgres/env
 kit=bin/aivk
 engine=$(docker context inspect --format '{{.Endpoints.docker.Host}}')

@@ -1,0 +1,4 @@
+pub type Item { Item(name: String, units: Int, cost: Int) }
+pub type Issue { Issue(field: String) }
+pub type QuoteBody { QuoteBody(amount: Int) }
+pub type Quote { Quote(available: Bool, left: Int) }

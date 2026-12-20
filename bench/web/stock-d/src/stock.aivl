@@ -1,0 +1,10 @@
+main key:String next:domain.Stock prior:Result(domain.Stock,Nil) =
+  let ok = case prior
+    Error(Nil) -> next.name != "" && next.units >= 0 && next.cost > 0
+    Ok(old) -> next.name == old.name && next.cost == old.cost && next.units >= 0 && next.cost > 0
+  !ok -> tx.Reject("invalid")
+  _ -> tx.Commit
+quote view:domain.View body:domain.Amount =
+  body.amount <= 0 -> ~e(domain.Issue("amount"))
+  view.units >= body.amount -> Ok(domain.Quote(True, view.units - body.amount))
+  _ -> Ok(domain.Quote(False, view.units))

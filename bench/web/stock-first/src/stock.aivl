@@ -1,0 +1,12 @@
+main key:String next:domain.Stock prior:Result(domain.Stock,Nil) =
+  next.name == "" || next.units < 0 || next.cost <= 0 -> tx.Reject("invalid")
+  case prior
+    Error(Nil) -> tx.Commit
+    Ok(prev) ->
+      next.name != prev.name || next.cost != prev.cost -> tx.Reject("immutable")
+      _ -> tx.Commit
+
+quote view:domain.Stock body:domain.QuoteRequest =
+  body.amount <= 0 -> ~e(domain.Issue("amount"))
+  body.amount <= view.units -> Ok(domain.QuoteReply(true, view.units - body.amount))
+  _ -> Ok(domain.QuoteReply(false, view.units))

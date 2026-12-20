@@ -93,6 +93,28 @@ topics! {
     call => "add(2,3)",
     pipe => "out x y = x |> f(y) |> g\nSame as g(f(x,y)).",
     web => "[web]\nbase = \"/tasks\"\n[web.post]\nestimate = \"task.estimate\"\nPure (member view, request) -> reply or Result(reply,reason). Public records. Keep [access]. aivk inspect PROJECT --web.",
+    service => r#"aiv.toml (+ --encryption)
+edition=3
+[web]
+service='item'
+base='/items'
+queries=['add']
+[access]
+read={n='member'} # Use actual fields. Omitted=owner. Owner writes. No write key.
+src/domain.aivl
+pub type Item { Item(n: Int, note: String) }
+pub type View { View(n: Int) }
+pub type Issue { Issue(field: String) }
+src/item.aivl
+main key:String next:domain.Item prior:Result(domain.Item,Nil) =
+  let ok = case prior
+    Error(Nil) -> True
+    Ok(old) -> old.n < next.n && old.note == next.note
+  !ok -> tx.Reject("order")
+  _ -> tx.Commit
+add view:domain.View body:domain.View =
+  body.n < 0 -> ~e(domain.Issue("n"))
+  _ -> Ok(domain.View(view.n + body.n))"#,
     print => r#"show name!Print = ~p"Hello $name!""#,
     trace => "run x!Trace = ~t(x)",
     failure => r#"fail = ~e"missing""#,
@@ -610,6 +632,12 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "H002" => {
             "Use a view containing only member-readable fields with their original types. Keep access policy fixed."
+        }
+        "H003" => {
+            "Choose [web] service with distinct queries and no entry, modules or post. Or keep the explicit module graph. Preserve the approved access policy. See aivk teach --service."
+        }
+        "H004" => {
+            "Owner writes are built in. Remove access.write only if this matches the requirement. Use access.read with actual field names. Omitted fields are owner-only."
         }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."

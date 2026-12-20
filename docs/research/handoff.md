@@ -7,7 +7,7 @@ The user gives the product requirement. The agent owns implementation and verifi
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.21
+just chapter changelog 0.2.0-dev.22
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language
@@ -16,6 +16,8 @@ just chapter language
 `just chapter` accepts a chapter ID and an optional unique heading prefix. The offline book contains the same chapters. Read the `aiv-state` JSON at the top for the version, summary, paths and IDs. Each live chapter is an `article[data-live]`. Source files live in `details[data-path]`. The earlier studies through dev.11 are folded into one historical section. Their syntax, setup and results belong to those snapshots.
 
 ## First session
+
+For one resource with a pure write vote and named calculations, ask for `bin/aivk teach --service --encryption`. The [short form](web.md#start-with-two-modules) derives the module graph. Compare the generated API, access policy and stored shape before activation.
 
 For a finite decision begin with `bin/aivk teach --decide`. Prefer a [reviewed change](reference.md#generate-an-exact-change) over asking an agent to reproduce the truth table by hand. Keep `--invariants FILE` fixed. A controller needs the complete preview. A model checking progress can request `--brief`. Check the first uncovered case and run an independent reference before trusting a retained rule.
 
@@ -28,6 +30,8 @@ For a change of compiler, keep the exact binary under reviewer control. The [sou
 5. After the change, inspect [impact](impact.md). A shorter reading list never permits skipping verification. Compare the observed state and receipts. Check denial, retry, revision changes and failure before and after commitment.
 
 ## Ownership map
+
+For service manifest changes, use `aiv_transition::manifest`. It checks declarations and normalizes both forms before any project or migration checks. Deserializing the normalized Rust `Manifest` directly only understands the explicit shape and skips those checks. All current production callers go through the checked parser.
 
 | Change | Read first | Check |
 |---|---|---|

@@ -97,15 +97,151 @@ pub fn valid_name(name: &str) -> bool {
     })
 }
 
-pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
-    let m: Manifest = toml::from_str(config).map_err(|e| {
-        // TOML excerpts can contain a mistakenly pasted credential.
-        if config.contains("encryption") || config.contains("postgres") {
-            Diagnostic::project("A000", "Invalid aiv.toml. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material.")
-        } else {
-            Diagnostic::project("A000", format!("aiv.toml · {e}"))
+// Preserve the distinction between absent and empty tables until the two
+// mutually exclusive wiring forms have been checked.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Source {
+    access: Option<Access>,
+    web: Option<WebSource>,
+    encryption: Option<Encryption>,
+    postgres: Option<Postgres>,
+    edition: Option<u8>,
+    entry: Option<String>,
+    modules: Option<BTreeMap<String, Policy>>,
+    #[serde(default)]
+    transitions: BTreeMap<String, Schema>,
+    #[serde(default)]
+    intent: BTreeMap<String, Intent>,
+    #[serde(default)]
+    inputs: BTreeMap<String, Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WebSource {
+    base: String,
+    post: Option<BTreeMap<String, String>>,
+    service: Option<String>,
+    queries: Option<Vec<String>>,
+}
+
+fn service_name(name: &str) -> bool {
+    name.len() <= 64 && valid_name(name) && !name.contains('/') && !super::lexer::reserved(name)
+}
+
+impl Source {
+    fn expand_web(&mut self, web: WebSource) -> Result<Web, Diagnostic> {
+        let Some(service) = web.service else {
+            if web.queries.is_some() {
+                return Err(Diagnostic::project(
+                    "H003",
+                    "web.queries requires web.service.",
+                ));
+            }
+            return Ok(Web {
+                base: web.base,
+                post: web.post.unwrap_or_default(),
+            });
+        };
+        if self.entry.is_some() || self.modules.is_some() || web.post.is_some() {
+            return Err(Diagnostic::project(
+                "H003",
+                "With web.service omit entry, modules and web.post. Use web.queries for named routes.",
+            ));
         }
-    })?;
+        if !service_name(&service)
+            || matches!(
+                service.as_str(),
+                "domain" | "aiv" | "gleam" | "aiv_entry" | "aiv_rt" | "aiv_json"
+            )
+        {
+            return Err(Diagnostic::project(
+                "H003",
+                "Use a non-reserved service module name of up to 64 characters. Keep domain separate.",
+            ));
+        }
+        let mut policy = Policy {
+            imports: BTreeSet::from(["domain".into(), "aiv/tx".into()]),
+            exports: BTreeSet::from(["main".into()]),
+            ..Policy::default()
+        };
+        let mut post = BTreeMap::new();
+        for name in web.queries.unwrap_or_default() {
+            if post.len() == 32
+                || !service_name(&name)
+                || name == "publish"
+                || !policy.exports.insert(name.clone())
+            {
+                return Err(Diagnostic::project(
+                    "H003",
+                    "Use up to 32 distinct query names of up to 64 characters. Omit main, publish and keywords.",
+                ));
+            }
+            post.insert(name.clone(), format!("{service}.{name}"));
+        }
+        self.modules = Some(BTreeMap::from([
+            ("domain".into(), Policy::default()),
+            (service.clone(), policy),
+        ]));
+        self.entry = Some(service);
+        Ok(Web {
+            base: web.base,
+            post,
+        })
+    }
+
+    fn normalize(mut self) -> Result<Manifest, Diagnostic> {
+        let web = self
+            .web
+            .take()
+            .map(|web| self.expand_web(web))
+            .transpose()?;
+        let (Some(entry), Some(modules)) = (self.entry, self.modules) else {
+            return Err(Diagnostic::project(
+                "A000",
+                "Declare entry and modules in aiv.toml or select web.service.",
+            ));
+        };
+        Ok(Manifest {
+            access: self.access,
+            web,
+            encryption: self.encryption,
+            postgres: self.postgres,
+            edition: self.edition,
+            entry,
+            modules,
+            transitions: self.transitions,
+            intent: self.intent,
+            inputs: self.inputs,
+        })
+    }
+}
+
+pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
+    let m = toml::from_str::<Source>(config)
+        .map_err(|error| {
+            // Diagnose a repeated policy mistake without quoting any user values.
+            if let Ok(table) = config.parse::<toml::Table>()
+                && table.contains_key("web")
+                && table.get("access").and_then(|a| a.get("write")).is_some()
+            {
+                return Diagnostic::project(
+                    "H004",
+                    "Unsupported access.write. The owner writes by default. List actual member fields in access.read. Do not silently drop a different write requirement.",
+                );
+            }
+            // Escaped table names can hide a sensitive section from a text search.
+            if ["encryption", "postgres", "web", "\\"].iter().any(|key| config.contains(key)) {
+                let location = error.span().map(|s| format!(" near byte {}", s.start)).unwrap_or_default();
+                Diagnostic::project("A000", format!(
+                    "Invalid aiv.toml{location}. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material."
+                ))
+            } else {
+                Diagnostic::project("A000", format!("aiv.toml · {error}"))
+            }
+        })?
+        .normalize()?;
     if m.web.is_some() && (m.edition != Some(3) || m.access.is_none()) {
         return Err(Diagnostic::project(
             "H001",
