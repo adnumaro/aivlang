@@ -1,0 +1,45 @@
+main r:json.Value =
+  let e = r@events
+  let cases = r@controls
+  let exact = origins(e) && audience(e,r@cells) && r@rows(99) == 6
+  let swapped = audience(e,cases@swapped) || audience(e,cases@leaked)
+  let counts = audience(e,cases@duplicate) || audience(e,cases@missing)
+  let retained = r@original(99) == 2 && r@survived(False) && r@unchanged(False)
+  #{ok:exact && !(swapped || counts) && retained && resume(r)}
+
+origins e:json.Value =
+  let k = e@k@publication("")
+  let east = e@east@publication("")
+  let west = e@west@publication("")
+  let separate = k != east && k != west && east != west
+  separate && source(e@k,"r2",2) && source(e@east,"issue-east",3) && source(e@west,"issue-west",2)
+
+source e:json.Value request:String revision:Int =
+  let marked = e@field("") == "status" && e@status("") == "Published"
+  marked && e@request("") == request && e@revision(0) == revision && e@publication("") != ""
+
+audience e:json.Value cells:json.Value =
+  let none = #{copies:0,receipt:#{ok:True,delivered:False}}
+  let k = inbox(e@k,1)
+  let east = inbox(e@east,2)
+  let west = inbox(e@west,1)
+  let first = cells@k == #{ash:k,bea:k,cy:none,dee:none}
+  let second = cells@east == #{ash:east,bea:none,cy:none,dee:east}
+  let third = cells@west == #{ash:none,bea:west,cy:west,dee:none}
+  first && second && third
+
+inbox e:json.Value reviewed:Int =
+  let event = e@publication("")
+  let v = reviewed + 1
+  let notice = #{ok:True,delivered:True,status:"Published",publication:event,reviewed:reviewed,revision:v}
+  #{copies:1,publication:event,revision:v,receipt:notice}
+
+resume r:json.Value =
+  let initial = r@initial == report(1,2,0,0,2)
+  let queued = r@queued == report(3,2,4,2,0)
+  let sent = report(3,6,0,2,4)
+  let idle = report(3,6,0,2,0)
+  let race = (r@a == sent && r@b == idle) || (r@a == idle && r@b == sent)
+  initial && queued && race && r@retry == idle && r@final == idle
+
+report matched:Int sent:Int pending:Int withdrawn:Int inserted:Int = #{ok:True,matched:matched,sent:sent,pending:pending,withdrawn:withdrawn,inserted:inserted}
