@@ -26,6 +26,8 @@ composed 2 1
 decomposed 3 2
 joined 3 2
 widths 15 6
+noncharacter-fffe 3 1
+noncharacter-ffff 3 1
 supplementary 4 1
 max-scalar 4 1
 emoji-zwj 11 3
@@ -52,7 +54,7 @@ escript "$dir/build/main.escript" > "$dir/otp"
 run_arm "$dir/build/main.elf" > "$dir/arm"
 diff -u "$dir/expected" "$dir/otp"
 diff -u "$dir/expected" "$dir/arm"
-echo 'OTP and ARM64 passed 25 UTF-8 byte and scalar checks including 4095, 4096 and 4097 bytes.'
+echo 'OTP and ARM64 passed 27 UTF-8 byte and scalar checks including 4095, 4096 and 4097 bytes.'
 
 # Check the public spelling and type on both targets with no grants.
 mkdir -p "$dir/rejected/src"

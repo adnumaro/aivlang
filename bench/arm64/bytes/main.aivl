@@ -17,6 +17,8 @@ literals!Print =
 
 widths!Print =
   let _ = show("widths","\u{7f}\u{80}\u{7ff}\u{800}\u{fffd}\u{10000}")
+  let _ = show("noncharacter-fffe","\u{fffe}")
+  let _ = show("noncharacter-ffff","\u{ffff}")
   let _ = show("supplementary","\u{10000}")
   let _ = show("max-scalar","\u{10ffff}")
   show("emoji-zwj","👩\u{200d}💻")

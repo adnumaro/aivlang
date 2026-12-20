@@ -74,9 +74,15 @@ Both builds rejected surrogate escapes U+D800 and U+DFFF and the out-of-range U+
 
 This branch adds one [pure operation](../../src/effects.rs) to `aiv/text`. The [OTP binding](../../src/runtime.rs) calls `erlang:byte_size/1`. The [ARM64 emitter](../../src/arm64/emit.rs) loads the first word of the checked String with `ldr x0,[x0]`. No machine grant, new syntax or JSON alias is involved. Run `bin/aivk discover gate.main bench/arm64/pattern/recovery --from String --to Int` to inspect the available measurements.
 
-The [differential check](../../bench/arm64/bytes/check.sh) compares 25 byte and scalar counts against independent expected values on both targets. ASCII, Latin, CJK, emoji and decomposed accents each cross 4,095, 4,096 and 4,097 bytes. Additional cases include an empty string, NUL, a combining mark across a concatenation boundary, a joiner and U+10FFFF.
+The [differential check](../../bench/arm64/bytes/check.sh) compares 27 byte and scalar counts against independent expected values on both targets. ASCII, Latin, CJK, emoji and decomposed accents each cross 4,095, 4,096 and 4,097 bytes. Additional cases include an empty string, NUL, a combining mark across a concatenation boundary, a joiner and U+10FFFF.
 
-One separate source limitation remains on OTP 29.0.6. An escaped U+FFFF literal in `text.bytes("\u{ffff}")` failed during Erlang compilation with `B002`. ARM64 returned 3. Supplying the same scalar as decoded JSON to a running OTP worker also returned 3. The literal failure happens before the byte count runs.
+### Erlang string literals
+
+At `6ac2646`, `main!Print = ~p"\u{ffff}"` failed with `B002` on OTP 29.0.6. The failure preceded any call to `text.bytes`. The Erlang scanner rejected U+FFFE and U+FFFF in both raw and escaped strings. A worker could already read both from JSON.
+
+The [source emitter](../../core/erlang-generation/src/lib.rs) writes `<<65534/utf8>>` and `<<65535/utf8>>` for the two scalars. Each yields three bytes, `ef bf be` and `ef bf bf` respectively. Surrounding text keeps its original encoding. A doubled backslash before `u{ffff}` still denotes literal text. Neither the grammar nor the JSON decoder changed.
+
+Run `cargo test --locked --offline --test worker erlang_literals_preserve` for the [worker regression](../../tests/worker.rs). It compares literals with JSON values, checks a prefix, a guard and concatenation, and distinguishes decomposed and composed accents. Run `bash bench/arm64/bytes/check.sh` after `just build` for the separate byte and scalar counts on both targets.
 
 ### Regression cases
 

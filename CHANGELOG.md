@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Preserve [U+FFFE and U+FFFF in string literals](docs/research/arm64.md#erlang-string-literals) when compiling to Erlang. The emitted UTF-8 bytes agree with decoded JSON and Linux ARM64.
+
 - Add experimental [`text.bytes`](docs/research/arm64.md#utf-8-byte-length) on OTP and ARM64. Use the UTF-8 byte count for recoverable input rejection and [measure memory](docs/research/arm64.md#memory-comparison) against the earlier scan.
 
 - Exercise [recoverable UTF-8 size checks](docs/research/arm64.md#recoverable-input-check) in a pure Edition 4 worker and an ARM64 replay. Reuse the original native string when `json.split` finds no separator.
