@@ -19,7 +19,7 @@ offline -i --entrypoint sh "$image" -es -- "$1" "$version" <<'CHECK'
 test "$(id -u)" -ne 0
 test "$(dpkg --print-architecture)" = "$1"
 test "$(aivc --version)" = "aivc $2"
-if command -v mix || command -v cargo; then
+if command -v mix || command -v cargo || command -v gleam || command -v elixir; then
     echo 'Unexpected build tool in the runtime image.' >&2
     exit 1
 fi
@@ -38,6 +38,29 @@ erl -noshell -eval '{ok, _} = application:ensure_all_started(postgrex), halt().'
 cp -R /opt/aiv/examples/equations .
 aivk single --check --json < equations/src/main.aivl | grep '"edition":4'
 test "$(aivk run equations)" = 'Hello, Aiv!'
+# Exercise the exact same program under every advisory decision with networking
+# disabled. The operator's copy stays strict. Only this test copy can change.
+cp -R /opt/aiv/examples/external .
+if aivk check external --json > report 2> diagnosis; then
+    echo 'Strict external check accepted missing Hex metadata.' >&2
+    exit 1
+fi
+test ! -s report
+grep -q '"code":"X103"' diagnosis
+for policy in warn skip; do
+    case "$policy" in
+        warn) expected=unknown ;;
+        skip) expected=skipped ;;
+    esac
+    sed "s/^policy = \"strict\"$/policy = \"$policy\"/" /opt/aiv/examples/external/aiv.toml > external/aiv.toml
+    aivk inspect external --json > report 2> diagnosis
+    test "$(grep -c '^WARNING ' diagnosis)" -eq 2
+    test "$(grep -o "\"status\":\"$expected\"" report | wc -l)" -eq 2
+    test "$(aivk run external 2> diagnosis)" = 'STRASSE 0.3 cba'
+    test "$(grep -c '^WARNING ' diagnosis)" -eq 2
+done
+grep -q '^policy = "strict"$' /opt/aiv/examples/external/aiv.toml
+echo 'External release policies passed without network access.'
 aivc build inventory.step /opt/aiv/examples/transfer -o inventory
 check_elf ./inventory
 test "$(echo '10 0 0 9 2 1 4 9' | ./inventory)" = '6 4 0 10 9 0'
