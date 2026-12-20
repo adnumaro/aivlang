@@ -1,0 +1,25 @@
+main r =
+  let action = decide(r,r@phase(1))
+  #{action:action}
+
+decide r phase = case r@operation("")
+  "reply" -> response(r,phase)
+  "publish" -> publication(r,phase)
+  _ -> "deny"
+
+response r phase =
+  r@request(0) != r@latest(0) -> "discard"
+  phase == 2 && r@view(0) != r@open(0) -> "discard"
+  _ -> "apply"
+
+publication r phase =
+  !r@editor(False) -> "deny"
+  r@receipt("") == "own" -> "recover"
+  r@receipt("") != "none" -> "deny"
+  r@revision(0) != r@current(0) -> "deny"
+  r@approvals(0) < quorum(phase) -> "deny"
+  _ -> "publish"
+
+quorum phase =
+  phase == 1 -> 2
+  _ -> 3

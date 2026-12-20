@@ -4,7 +4,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## 0.3.0-dev.1
 
-- Start the autonomous revision trials on the [0.2.0 base](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0). Preserve edition 4, approved release inputs and original failed attempts. Compare new publication decisions with previous receipts and replies to reopened views.
+- Start the autonomous revision trials on the [0.2.0 base](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0). Preserve edition 4, approved release inputs and original failed attempts. Compare new publication decisions with previous receipts and replies to reopened views. Run `just revision-check` to replay the [two author submissions](bench/revision/README.md) and four rejected alternatives.
 
 ## 0.2.0
 

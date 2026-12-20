@@ -6,7 +6,7 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## What runs now
 
-The stable release is [0.2.0](release.md). The 0.3 development cycle tests autonomous revision, issuer contention, recovery and recipient isolation.
+The stable release is [0.2.0](release.md). The [revision trial](../../bench/revision/README.md) exercises decisions over a fixed domain. Separate live tests address issuer contention, recovery and recipient isolation.
 
 The [multi-project workspace](workspace.md) builds a console Kit without database and service dependencies. A checked plan selects the profile and optional libraries. The [release review](release.md) tracks independent acceptance, current authority, publication and delivery.
 

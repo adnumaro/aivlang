@@ -2,7 +2,7 @@
 
 **0.3.0-dev.1 · Edition 4 · 20 December 2026**
 
-**Development build** · [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) is the stable release. This branch starts the [autonomous revision trials](roadmap.md#0-3-autonomous-changes). No 0.3 exit result is implied.
+**Development build** · [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) is the stable release. This branch starts the [autonomous revision trials](roadmap.md#0-3-autonomous-changes). Run `just revision-check` for the [two-stage decision trial](../../bench/revision/README.md). Both answers matched the reference. The wider 0.3 exit test remains open.
 
 [Choose a Kit](workspace.md) with `just kit-for PROJECT DESTINATION`. The [0.2 release record](release.md) connects a [blind change](../../bench/acceptance-020/README.md) to [independent acceptance](independent.md).
 
