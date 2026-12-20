@@ -4,6 +4,10 @@ Aiv is an experimental, statically typed programming language for the Erlang VM 
 
 **Aiv 0.2.0-dev.27** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
+## Build for Linux ARM64
+
+The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. With the new Kit, a Clang assembler and LLD installed, run `bin/aivk build examples/arm64 --target aarch64-linux --freestanding`. Only the build host needs those tools. Reserve the raw `Machine` grant for trusted system code.
+
 ## Try a web service
 
 The local preview keeps HTTP on loopback. Configure [HTTPS](docs/research/transport.md) for an explicit network binding. Collection discovery requires [separate approval](docs/research/collection.md). Each service has one resource family and operator-managed identities. Choose fixed keys or [private records created by the owner](docs/research/owned.md).

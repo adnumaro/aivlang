@@ -1,5 +1,6 @@
 mod access;
 mod advice;
+mod arm64;
 mod assurance;
 mod backend;
 mod bundle;
@@ -58,7 +59,7 @@ use std::{
 pub const EXT: &str = "aivl";
 const MANIFEST: &str = "aiv.toml";
 const KNOWN: &[&str] = &[
-    "Read", "Write", "Print", "Trace", "Clock", "Abort", "External",
+    "Read", "Write", "Print", "Trace", "Clock", "Abort", "External", "Machine",
 ];
 type Effects = BTreeMap<String, BTreeSet<String>>;
 
@@ -340,10 +341,16 @@ enum Action {
         #[arg(long)]
         json: bool,
     },
-    /// Generate an escript executable in build/.
+    /// Generate an escript or a freestanding Linux ARM64 executable in build/.
     Build {
         #[arg(default_value = ".")]
         path: PathBuf,
+        /// Select the experimental freestanding AArch64 emitter.
+        #[arg(long, value_parser = ["aarch64-linux"], requires = "freestanding")]
+        target: Option<String>,
+        /// Use the native Aiv runtime without libc or OTP.
+        #[arg(long, requires = "target")]
+        freestanding: bool,
     },
     /// Package a PostgreSQL service and its precompiled driver for OTP.
     Bundle {
@@ -610,7 +617,7 @@ fn execute(
         | Describe { path, .. }
         | Run { path, .. }
         | Serve { path, .. }
-        | Build { path }
+        | Build { path, .. }
         | Bundle { path, .. }
         | Check { path, .. }
         | Inspect { path, .. }
@@ -744,6 +751,18 @@ fn execute(
                     }
                 }
             }
+        }
+        Build {
+            target: Some(_), ..
+        } => {
+            if !bundle.files.is_empty() {
+                return Err(Diagnostic::project(
+                    "N001",
+                    "Native builds cannot include infrastructure plans.",
+                ));
+            }
+            let dest = arm64::build(root, &app)?;
+            println!("Built Linux ARM64 · {}", dest.display());
         }
         Build { .. } => {
             let dest = bundle.build(root, &app)?;

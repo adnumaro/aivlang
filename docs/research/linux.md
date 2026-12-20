@@ -2,6 +2,8 @@
 
 The local image includes native `aivk` and `aivc` executables, Erlang/OTP 29, Clang 19 and the compiled Postgrex driver. Build it from a clean checkout with a local Docker Engine, Buildx and a POSIX shell. The first build downloads dependencies. The host needs neither Rust nor Mix.
 
+For a standalone application executable without an OTP installation, see the [experimental ARM64 target](arm64.md). Its build host needs a separate assembler and linker.
+
 ## Install and run
 
 The image includes [two pinned adapters](external.md) and curl for the HTTPS advisory check. Run `docker run --rm "$image" run /opt/aiv/examples/external` after setting `image` below. The packaged example uses strict policy and requires access to Hex. The build also runs a temporary copy offline with advisory lookup explicitly skipped.

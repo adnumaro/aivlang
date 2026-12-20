@@ -6,6 +6,8 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## What runs now
 
+The unreleased [Linux ARM64 target](arm64.md) accepts standalone Edition 4 programs. It emits machine instructions for calls, cases, integer operations, memory access and Linux system calls. The embedded runtime implements value operations in Aiv. Its memory arena and machine grant require trusted code. Server features and general OTP compatibility remain separate.
+
 The [collections preview](related.md) supports a single aggregate with checked links and atomic batches. [Independent documents](documents.md) use the same project grants and separate encrypted histories. A write protects external references and can update one document. Each vote sees only immutable project metadata and the local lists. [Live rooms](collaboration.md) announce revisions and temporary presence. Additional servers can share one PostgreSQL primary.
 
 Existing applications must keep their current storage shape. A [key migration](storage.md) cannot repartition a project, rebuild derived indexes or transfer old receipts into a different contract. Cross-document votes, multi-primary storage and durable replay of cursor movements remain outside this preview.

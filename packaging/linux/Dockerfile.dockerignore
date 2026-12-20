@@ -17,6 +17,8 @@
 !runtime/*.erl
 !runtime/*.hrl
 !runtime/*.gleam
+!runtime/arm64/*.gleam
+!runtime/arm64/*.aivl
 !runtime/*.escript
 !runtime/beam/install.sh
 !runtime/beam/aiv_bridge.erl

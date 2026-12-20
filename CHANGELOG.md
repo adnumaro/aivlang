@@ -2,6 +2,10 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- Add an experimental [freestanding Linux ARM64 target](docs/research/arm64.md) for a subset of Edition 4. The Kit generates AArch64 assembly from typed modules, checks access to raw machine primitives and embeds a small Aiv runtime. The default build still packages programs for OTP.
+
 ## 0.2.0-dev.27
 
 - [Publish typed lists](docs/research/related.md) with ordered atomic changes, checked references, filtered reverse lookups and receipts scoped to authorized writers. Existing services keep their storage and grant identities when these features are absent.

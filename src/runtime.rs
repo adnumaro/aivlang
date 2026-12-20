@@ -41,6 +41,10 @@ pub(crate) fn driver_command(inputs: &[&str]) -> std::process::Command {
 
 pub const BUILTINS: &[(&str, &str)] = &[
     (
+        "aiv/machine",
+        include_str!("../runtime/arm64/machine.gleam"),
+    ),
+    (
         "aiv/external/decimal",
         r#"@external(erlang, "aiv_bridge", "decimal_add")
 pub fn add(left: String, right: String) -> Result(String, Nil)
@@ -208,6 +212,12 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
 }
 
 pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
+    if app.builtins.contains_key("aiv/machine") {
+        return Err(Diagnostic::project(
+            "N001",
+            "Machine requires build --target aarch64-linux --freestanding.",
+        ));
+    }
     let entry = backend::beam_name(&app.entry);
     let wrapper = if app.mode == Entry::Private {
         let service = concat!(

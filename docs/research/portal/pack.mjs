@@ -35,6 +35,7 @@ const chapters = [
   ['Build', 'setup', 'Get started', 'README.md'],
   ['Build', 'starter', 'Start a web application'],
   ['Build', 'linux', 'Linux distribution'],
+  ['Build', 'arm64', 'Freestanding Linux ARM64'],
   ['Build', 'external', 'Gleam and Elixir packages'],
   ['Build', 'language', 'Language reference', docs + '/reference.md'],
   ['Build', 'operations', 'Typed operations'],

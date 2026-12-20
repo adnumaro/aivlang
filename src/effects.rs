@@ -21,6 +21,12 @@ pub(crate) enum Primitive {
 }
 
 pub(crate) fn primitive(name: &str) -> Option<Primitive> {
+    if name.starts_with("aiv/machine.") {
+        return Some(Primitive::Effect("Machine".into()));
+    }
+    if name.starts_with("aiv/internal/machine.") {
+        return Some(Primitive::Pure);
+    }
     // This reserved, compiler-supplied module only constructs or inspects values.
     if name.starts_with("aiv/json.") || name.starts_with("aiv/protocol.") {
         return Some(Primitive::Pure);

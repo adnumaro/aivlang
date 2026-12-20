@@ -258,9 +258,19 @@ pub fn check_config(
 
 pub fn check_modules(
     entry: String,
+    policies: BTreeMap<String, Policy>,
+    sources: &mut BTreeMap<String, String>,
+    profile: Profile,
+) -> Result<Checked, Diagnostic> {
+    check_modules_inner(entry, policies, sources, profile, false)
+}
+
+pub(crate) fn check_modules_inner(
+    entry: String,
     mut policies: BTreeMap<String, Policy>,
     sources: &mut BTreeMap<String, String>,
     profile: Profile,
+    compiler_runtime: bool,
 ) -> Result<Checked, Diagnostic> {
     let mut contracts = Effects::new();
     let is_gleam = matches!(profile, Profile::Gleam(_));
@@ -367,8 +377,18 @@ pub fn check_modules(
     let uses_protocol = policies
         .values()
         .any(|p| p.imports.contains(crate::protocol::MODULE));
+    // The unexported primitive namespace is reserved for embedded Aiv source.
+    // Application code can only use the explicitly effect-checked module.
+    if compiler_runtime {
+        let name = "aiv/internal/machine";
+        let src = include_str!("../runtime/arm64/machine.gleam");
+        parsed.insert(name.into(), backend::parse(name, src)?);
+        sources.insert(name.into(), src.into());
+    }
+    let machine = compiler_runtime || policies.values().any(|p| p.imports.contains("aiv/machine"));
     for (name, src) in runtime::BUILTINS {
         if !(policies.values().any(|p| p.imports.contains(*name))
+            || machine && *name == "aiv/json"
             || uses_protocol && *name == "aiv/tx")
         {
             continue;
