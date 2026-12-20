@@ -228,6 +228,7 @@ gate_web_action({collection,After,Limit}) ->
     true = web_collection(),
     fun(Directory,_Ns,Digest,Live) -> web_page(Directory,Digest,After,Limit,Live) end;
 gate_web_action({changes,Key,Id,_,_}=Intent) ->
+    0 = map_size(web_documents()),
     fun(Directory,Ns,Digest,Live) ->
         {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
         related_changes(Intent,Actor,Role,gate_request(Actor,Id),Live)
@@ -237,7 +238,16 @@ gate_web_action({presence,Key,Name,Id,Action}) ->
         {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
         live_action(Key,Name,Id,Action,Actor,Role,Live)
     end;
-gate_web_action(Bytes) -> gate_record(Bytes).
+gate_web_action({document,Key,Root,Operation}) ->
+    fun(Directory,Ns,Digest,Live) ->
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
+        doc_action(Key,Root,Operation,Actor,Role,Live)
+    end;
+gate_web_action(Bytes) ->
+    case map_size(web_documents()) of
+        0 -> gate_record(Bytes);
+        _ -> doc_project(Bytes)
+    end.
 -else.
 gate_unpatch(Stored) -> Stored.
 gate_integrity(_) -> ok.
@@ -293,7 +303,7 @@ gate_transact(Input, State) ->
         {Token,Action} = gate_input(Input),
         Digest = binary:encode_hex(crypto:hash(sha256,Token),lowercase),
         {Result,Outcome} = gate_authorized(Digest, Action, State),
-        Status = case Outcome of conflict -> 409; capacity -> 503; _ -> 200 end,
+        Status = case Outcome of conflict -> 409; capacity -> 503; missing -> 404; _ -> 200 end,
         {Status,Result,State,Outcome}
     catch
         throw:aiv_invalid -> gate_refusal(State,invalid);

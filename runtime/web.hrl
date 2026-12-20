@@ -27,6 +27,7 @@ web_dispatch(Socket, Owner, Host, Deadline) ->
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
         ({create,_,_} = Create) -> dispatch(Owner, ?HTTP_BODY(Headers, Create));
         ({changes,_,_,_,_} = Changes) -> dispatch(Owner, ?HTTP_BODY(Headers, Changes));
+        ({document,_,_,_} = Operation) -> dispatch(Owner, ?HTTP_BODY(Headers, Operation));
         ({presence,_,_,_,_} = Presence) -> dispatch(Owner, ?HTTP_BODY(Headers, Presence));
         (Command) ->
             Bytes = iolist_to_binary(json:encode(Command)),
@@ -53,7 +54,11 @@ web_route(Path) ->
         <<Base:N/binary, "/", Tail/binary>> ->
             [Key|Rest] = binary:split(Tail, <<"/">>, [global]),
             try web_key(Key) of
-                match -> web_resource(Key, Rest)
+                match ->
+                    case Rest =:= [] orelse map_size(web_documents()) =:= 0 of
+                        true -> web_resource(Key, Rest);
+                        false -> doc_route(Key, Rest)
+                    end
             catch error:_ -> missing end;
         _ -> missing
     end.
@@ -101,6 +106,10 @@ web_resource(Key, [Name, Id | Tail]) ->
 web_resource(_, _) -> missing.
 
 web_handle(missing, _, _, _, _) -> web_missing();
+web_handle({document, Key, Root, Op}, Method, Headers, Body, Call) ->
+    doc_handle(Op, Method, Headers, Body, fun(Action) ->
+        Call({document, Key, Root, Action})
+    end);
 web_handle({Kind, Key, Name, Id}, Method, Headers, Body, Call)
         when Kind =:= presence; Kind =:= events ->
     live_handle(Kind, Method, Headers, Body, fun(Action) ->
@@ -181,8 +190,12 @@ web_page({_,Tokens,Records}, Digest, After, Limit, Live) ->
                       Key =/= <<".">>, Key =/= <<"..">>, gate_role(Actor,Grant) =/= denied]),
     web_page_keys(Keys, Limit, Live).
 
-web_page_keys(Keys, Limit, {postgres,Conn,{Schema,Seal}}) ->
-    Indexes = [seal_index(Seal, <<"entity">>, Key) || Key <- Keys],
+web_page_keys(Keys, Limit, Live) ->
+    web_page_keys(Keys, Limit, fun doc_project_key/1, Live).
+
+web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}}) ->
+    Pairs = [{Key, StorageKey(Key)} || Key <- Keys],
+    Indexes = [seal_index(Seal, <<"entity">>, Physical) || {_, Physical} <- Pairs],
     %% Send only keyed indexes in byte-sorted key order. Select the latest
     %% request per existing key in one snapshot, then load at most Limit+1
     %% frames. The catalog check binds ledger column order including visible.
@@ -197,7 +210,7 @@ web_page_keys(Keys, Limit, {postgres,Conn,{Schema,Seal}}) ->
         "SELECT page.ord, l.* FROM page JOIN ", Schema/binary,
         ".ledger AS l USING (request_id) ORDER BY page.ord"
     >>, [Indexes, Limit + 1]),
-    Rows = web_fetch(Conn, Seal, list_to_tuple(Keys), []),
+    Rows = web_fetch(Conn, Seal, list_to_tuple(Pairs), []),
     pg_query(Conn, <<"CLOSE aiv_web_page">>, []),
     {Items, Next} = case length(Rows) of
         Count when Count > Limit ->
@@ -214,9 +227,9 @@ web_fetch(Conn, Seal, Keys, Acc) ->
         #{rows := []} -> lists:reverse(Acc);
         #{rows := Rows} ->
             Next = lists:foldl(fun([Pos|Frame], Items) ->
-                Key = element(Pos, Keys),
+                {Key, Physical} = element(Pos, Keys),
                 {Command, _} = pg_auth_frame(Seal, Frame),
-                {Version, _} = pg_value(Key, Command),
+                {Version, _} = pg_value(Physical, Command),
                 [#{<<"key">> => Key, <<"version">> => Version}|Items]
             end, Acc, Rows),
             web_fetch(Conn, Seal, Keys, Next)

@@ -3,6 +3,8 @@ use super::*;
 
 #[path = "collaboration.rs"]
 mod collaboration;
+#[path = "documents.rs"]
+mod documents;
 
 const ROOT: &str = "/projects/a";
 const COLLABORATE: &str = r#"collaborate = ["flows", "scenes"]"#;
@@ -11,23 +13,37 @@ const CAPTAIN_USES: &str = "/projects/a/sheets/captain/references";
 const NODE_USES: &str = "/projects/a/nodes/a/references";
 
 fn deploy_narrative(f: &Fixture, private: bool) -> (PathBuf, Value) {
-    let source = Path::new("examples/narrative");
-    let project = f.root.path().join("narrative");
+    deploy_with(f, "narrative", |config| {
+        if private {
+            config
+                .replace(COLLABORATE, "")
+                .replace("[web]", "[web]\nowned = 1")
+                .replace("write = \"editor\"", "write = \"owner\"")
+        } else {
+            config
+        }
+    })
+}
+
+fn deploy_with(
+    f: &Fixture,
+    example: &str,
+    configure: impl FnOnce(String) -> String,
+) -> (PathBuf, Value) {
+    let source = Path::new("examples").join(example);
+    let project = f.root.path().join(example);
     fs::create_dir_all(project.join("src")).unwrap();
     for file in ["src/domain.aivl", "src/project.aivl"] {
         fs::copy(source.join(file), project.join(file)).unwrap();
     }
-    let mut config = fs::read_to_string(source.join("aiv.toml"))
+    let config = fs::read_to_string(source.join("aiv.toml"))
         .unwrap()
-        .replace("aiv_narrative", &f.login)
-        .replace("AIV_NARRATIVE_KEY", "AIV_EDITORIAL_KEY");
-    if private {
-        config = config
-            .replace(COLLABORATE, "")
-            .replace("[web]", "[web]\nowned = 1")
-            .replace("write = \"editor\"", "write = \"owner\"");
-    }
-    fs::write(project.join("aiv.toml"), config).unwrap();
+        .replace(&format!("aiv_{example}"), &f.login)
+        .replace(
+            &format!("AIV_{}_KEY", example.to_ascii_uppercase()),
+            "AIV_EDITORIAL_KEY",
+        );
+    fs::write(project.join("aiv.toml"), configure(config)).unwrap();
     let policy = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
         true,
@@ -39,6 +55,10 @@ fn deploy_narrative(f: &Fixture, private: bool) -> (PathBuf, Value) {
 
 fn narrative(f: &Fixture) -> (PathBuf, Value) {
     let (project, policy) = deploy_narrative(f, false);
+    activate_narrative(f, project, policy)
+}
+
+fn activate_narrative(f: &Fixture, project: PathBuf, policy: Value) -> (PathBuf, Value) {
     let grants = json!({
         "namespace":f.ns, "policy":policy["access"]["policy"],
         "tokens":{(digest(&f.owner)):"alice", (digest(&f.editor)):"bob", (digest(&f.member)):"reader"},

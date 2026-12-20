@@ -10,6 +10,8 @@ The [example](../../examples/narrative/aiv.toml) needs no cursor handlers in app
 
 For a short authoring guide run `aivk teach --collaborate`. Check the normalized declaration with `aivk inspect examples/narrative --json` and generate the complete OpenAPI contract with `aivk inspect examples/narrative --web`.
 
+The example below uses one revision for the whole project. With [independent documents](documents.md), a room tracks only the selected document's version. Send edits to its own `/changes` route and refresh just that document when its version advances.
+
 ## Try two editors
 
 Run [the local trial](related.md#try-it-locally) through creation of the graph at version 2. Keep the development process running. Use the private owner, editor and member curl files printed by `aivk dev examples/narrative`. Subscribe with the member credential in another terminal. Repeat the command to reconnect after curl's development timeout.

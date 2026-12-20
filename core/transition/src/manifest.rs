@@ -69,6 +69,19 @@ pub struct Collection {
     pub write: String,
     #[serde(default)]
     pub refs: BTreeMap<String, String>,
+    /// A required reference to the document that owns each child item.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub within: Option<String>,
+}
+
+impl Collection {
+    /// In a checked document contract every child has a declared parent reference.
+    pub fn document_root<'a>(&'a self, name: &'a str) -> &'a str {
+        match &self.within {
+            Some(field) => &self.refs[field],
+            None => name,
+        }
+    }
 }
 
 fn owner() -> String {
@@ -86,6 +99,9 @@ pub struct Web {
     pub owned: Option<u8>,
     #[serde(default)]
     pub collections: BTreeMap<String, Collection>,
+    /// Each item of these lists gets an independent revision and transaction.
+    #[serde(default)]
+    pub documents: BTreeSet<String>,
     /// One room per existing item in each selected shared list.
     #[serde(default)]
     pub collaborate: BTreeSet<String>,
@@ -157,6 +173,7 @@ struct WebSource {
     collection: bool,
     owned: Option<u8>,
     collections: Option<BTreeMap<String, Collection>>,
+    documents: Option<Vec<String>>,
     collaborate: Option<Vec<String>>,
     post: Option<BTreeMap<String, String>>,
     service: Option<String>,
@@ -165,6 +182,53 @@ struct WebSource {
 
 fn service_name(name: &str) -> bool {
     name.len() <= 64 && valid_name(name) && !name.contains('/') && !super::lexer::reserved(name)
+}
+
+fn select_collections(
+    field: &str,
+    names: Option<Vec<String>>,
+    collections: &BTreeMap<String, Collection>,
+    owned: Option<u8>,
+) -> Result<BTreeSet<String>, Diagnostic> {
+    let mut selected = BTreeSet::new();
+    let Some(names) = names else {
+        return Ok(selected);
+    };
+    if owned.is_some() {
+        return Err(Diagnostic::project(
+            "H001",
+            format!("web.{field} requires shared records. Omit {field} for web.owned."),
+        ));
+    }
+    if names.is_empty() || collections.is_empty() {
+        return Err(Diagnostic::project(
+            "H001",
+            format!(
+                "List at least one declared web.collections field in web.{field} or omit {field}."
+            ),
+        ));
+    }
+    for (i, name) in names.into_iter().enumerate() {
+        if !collections.contains_key(&name) {
+            return Err(Diagnostic::project(
+                "H001",
+                format!(
+                    "Entry {} in web.{field} must name a declared web.collections field. Use the field name without a path.",
+                    i + 1
+                ),
+            ));
+        }
+        if !selected.insert(name) {
+            return Err(Diagnostic::project(
+                "H001",
+                format!(
+                    "Remove the duplicate at entry {} in web.{field}. List each collection once.",
+                    i + 1
+                ),
+            ));
+        }
+    }
+    Ok(selected)
 }
 
 impl Source {
@@ -186,40 +250,14 @@ impl Source {
             ));
         }
         let collections = web.collections.unwrap_or_default();
-        let mut collaborate = BTreeSet::new();
-        if let Some(rooms) = web.collaborate {
-            if web.owned.is_some() {
-                return Err(Diagnostic::project(
-                    "H001",
-                    "web.collaborate requires shared records. Omit collaborate for web.owned.",
-                ));
-            }
-            if rooms.is_empty() || collections.is_empty() {
-                return Err(Diagnostic::project(
-                    "H001",
-                    "List at least one declared web.collections field in web.collaborate. Omit collaborate to disable rooms and partial edits.",
-                ));
-            }
-            for (i, room) in rooms.into_iter().enumerate() {
-                if !collections.contains_key(&room) {
-                    return Err(Diagnostic::project(
-                        "H001",
-                        format!(
-                            "Entry {} in web.collaborate must name a declared web.collections field. Use the field name without a path.",
-                            i + 1
-                        ),
-                    ));
-                }
-                if !collaborate.insert(room) {
-                    return Err(Diagnostic::project(
-                        "H001",
-                        format!(
-                            "Remove the duplicate at entry {} in web.collaborate. List each room collection once.",
-                            i + 1
-                        ),
-                    ));
-                }
-            }
+        let documents = select_collections("documents", web.documents, &collections, web.owned)?;
+        let collaborate =
+            select_collections("collaborate", web.collaborate, &collections, web.owned)?;
+        if !documents.is_empty() && !collaborate.is_subset(&documents) {
+            return Err(Diagnostic::project(
+                "H001",
+                "With independent documents, select only document roots from web.documents in web.collaborate.",
+            ));
         }
         let Some(service) = web.service else {
             if web.queries.is_some() {
@@ -233,6 +271,7 @@ impl Source {
                 collection: web.collection,
                 owned: web.owned,
                 collections,
+                documents,
                 collaborate,
                 post: web.post.unwrap_or_default(),
             });
@@ -283,6 +322,7 @@ impl Source {
             collection: web.collection,
             owned: web.owned,
             collections,
+            documents,
             collaborate,
             post,
         })
@@ -341,6 +381,20 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                         "web.owned requires an integer quota from 1 to 64. Omit it for per-record grants.",
                     );
                 }
+                if web.get("documents").is_some_and(|v|
+                    !v.as_array().is_some_and(|names| names.iter().all(|n| n.as_str().is_some()))
+                ) {
+                    return Diagnostic::project(
+                        "A000",
+                        "web.documents requires an array of collection names. Use documents = ['flows', 'scenes'] under [web] or omit it.",
+                    );
+                }
+                if web.get("within").is_some() {
+                    return Diagnostic::project(
+                        "A000",
+                        "Set within on a child [web.collections.name] table. Use the field name of a reference to a root from web.documents.",
+                    );
+                }
                 if web.get("collaborate").is_some_and(|v|
                     !v.as_array().is_some_and(|names| names.iter().all(|n| n.as_str().is_some()))
                 ) {
@@ -350,6 +404,18 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                     );
                 }
                 if let Some(raw) = web.get("collections") {
+                    if raw.as_table().is_some_and(|fields| fields.values().any(|entry| entry.get("documents").is_some())) {
+                        return Diagnostic::project(
+                            "A000",
+                            "Move documents to [web] before the collection tables. List all document roots in one array.",
+                        );
+                    }
+                    if raw.as_table().is_some_and(|fields| fields.values().any(|entry| entry.get("within").is_some_and(|v| !v.is_str()))) {
+                        return Diagnostic::project(
+                            "A000",
+                            "web.collections.name.within requires the field name of a reference to a document root. Use a string such as within = 'flow'.",
+                        );
+                    }
                     if raw.as_table().is_some_and(|fields| fields.values().any(|entry| entry.get("collaborate").is_some())) {
                         return Diagnostic::project(
                             "A000",

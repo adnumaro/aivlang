@@ -336,13 +336,13 @@ fn presence_is_transient_room_scoped_and_tracks_sessions_across_hosts() {
 // Keep the stream open while sending writes through the other host. Read
 // event boundaries, including comments and repeated heartbeats, under one
 // deadline so even a stream of unrelated events cannot stall the test.
-struct Events {
+pub(super) struct Events {
     reader: BufReader<TcpStream>,
     last: Option<Value>,
 }
 
 impl Events {
-    fn open(url: &str, token: &str) -> Self {
+    pub(super) fn open(url: &str, token: &str) -> Self {
         let mut socket =
             TcpStream::connect_timeout(&url.parse().unwrap(), Duration::from_secs(3)).unwrap();
         write!(socket, "GET {EVENTS} HTTP/1.1\r\nHost: {url}\r\nAuthorization: Bearer {token}\r\nAccept: text/event-stream\r\n\r\n").unwrap();
@@ -412,7 +412,7 @@ impl Events {
         None
     }
 
-    fn expect(&mut self, target: &Value) {
+    pub(super) fn expect(&mut self, target: &Value) {
         self.expect_before(target, Instant::now() + Duration::from_secs(6));
     }
 
@@ -427,7 +427,7 @@ impl Events {
         }
     }
 
-    fn expect_closed(&mut self) {
+    pub(super) fn expect_closed(&mut self) {
         let deadline = Instant::now() + Duration::from_secs(6);
         while let Some(pending) = self.snapshot(deadline) {
             assert_eq!(

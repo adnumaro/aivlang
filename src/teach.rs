@@ -96,7 +96,33 @@ topics! {
     pipe => "main!Print = [1,2],0 |> sum label ~p\nWhole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p.",
     starter => "aivk new app --web\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
     bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime.",
-    collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. For shared lists see aivk teach --collaborate.",
+    collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. For shared lists see aivk teach --collaborate. For independent revisions see --documents.",
+    documents => r#"aiv.toml (+ --encryption)
+edition=4
+[access]
+read={flows='member',nodes='member',sheets='member'}
+[web]
+service='project'
+base='/projects'
+collection=true
+documents=['flows','sheets']
+collaborate=['flows']
+[web.collections.flows]
+limit=64
+write='editor'
+[web.collections.nodes]
+limit=128
+write='editor'
+refs={flow='flows',speaker='sheets'}
+[web.collections.sheets]
+limit=64
+write='editor'
+
+Use a new namespace. Each root item has its own version. Each list item has id: String. A single required reference to a root determines ownership. With several, set within='flow' on the child list. Use identical roles inside each document. Keep optional links like speaker: Result(String, Nil) in refs.
+PUT /projects/demo once as owner at version 0 with metadata only. Omit lists. main checks metadata plus one document at a time. Other lists are empty.
+POST /projects/demo/flows/main/changes
+{"id":"create","version":0,"changes":[{"collection":"flows","put":{"id":"main","name":"Opening"}},{"collection":"nodes","put":{"id":"a","flow":"main","text":"Hello","speaker":null}}]}
+GET the document before editing. On 409 reload just that document. GET /projects/demo/sheets/captain/references lists visible links from other documents. See examples/documents and aivk inspect --web."#,
     collaborate => r#"aiv.toml (+ --encryption)
 edition=4
 [access]
@@ -688,7 +714,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "L005" => "Keep the handle owner pure. Move effects outside its function.",
         "H001" => {
-            "Map each query to an exported pure operation on a member view and request. Return a public record or Result(reply,reason). Keep one guarded /resource base. See aivk teach --web or --collaborate."
+            "Map each query to an exported pure operation on a member view and request. Return a public record or Result(reply,reason). Keep one guarded /resource base. See aivk teach --web, --collaborate or --documents."
         }
         "H002" => {
             "Use a view containing only member-readable fields with their original types. Keep access policy fixed."

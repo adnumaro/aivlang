@@ -1,5 +1,5 @@
-//! A collection is a list on the one typed transaction record. The manifest
-//! selects relationships, never a second copy of the item schema.
+//! The manifest selects relationships and transaction boundaries. Item
+//! schemas always come from the typed Aiv record.
 use super::{Checked, Diagnostic, Ty, Web, fields, invalid, runtime, segment, typed_vote};
 use aiv_core::type_::PRELUDE_MODULE_NAME;
 use std::collections::BTreeMap;
@@ -21,11 +21,94 @@ fn reference(ty: &Ty) -> bool {
             if string(value) && matches!(builtin(nil, "Nil"), Some([])))
 }
 
+// Root -> local collection -> required parent reference. The root's own
+// reference is empty. Field names are checked before emitting host code.
+type Documents = BTreeMap<String, BTreeMap<String, String>>;
+
+pub(super) struct Related {
+    pub(super) shape: String,
+    pub(super) documents: Documents,
+}
+
+// Keep document visibility uniform. A sole revision and a deletion conflict
+// would otherwise leak changes to siblings with a stricter read role.
+fn document_member(
+    documents: &mut Documents,
+    web: &Web,
+    gate: &crate::access::Gate,
+    name: &str,
+    item: &BTreeMap<String, Ty>,
+) -> Result<(), Diagnostic> {
+    let collection = &web.collections[name];
+    let mut within = collection.within.as_ref();
+    if within.is_none() && !web.documents.is_empty() && !web.documents.contains(name) {
+        // A nullable link cannot identify the owner of every row. Do not
+        // choose between multiple possible owners using names or roles.
+        let mut candidates = collection.refs.iter().filter_map(|(field, target)| {
+            (web.documents.contains(target) && item.get(field).is_some_and(string)).then_some(field)
+        });
+        within = candidates.next();
+        if candidates.next().is_some() {
+            return Err(invalid(format!(
+                "Several required references on {name} point to document roots. Set web.collections.{name}.within to the field that owns the item."
+            )));
+        }
+    }
+    let mut parent = name;
+    if let Some(field) = within {
+        if web.documents.is_empty() {
+            return Err(invalid(format!(
+                "Set web.documents before using web.collections.{name}.within or omit within for one shared revision."
+            )));
+        }
+        if web.documents.contains(name) {
+            return Err(invalid(format!(
+                "Remove web.collections.{name}.within. A root in web.documents owns its own revision."
+            )));
+        }
+        let Some(root) = collection
+            .refs
+            .get(field)
+            .filter(|target| web.documents.contains(*target))
+        else {
+            return Err(invalid(format!(
+                "Set web.collections.{name}.within to the name of a refs field pointing directly to a root in web.documents."
+            )));
+        };
+        if !item.get(field).is_some_and(string) {
+            return Err(invalid(format!(
+                "web.collections.{name}.within requires a non-null String reference on the item."
+            )));
+        }
+        parent = root;
+        if collection.write != web.collections[root].write
+            || ["member", "editor"]
+                .iter()
+                .any(|role| gate.can_read(role, name) != gate.can_read(role, root))
+        {
+            return Err(invalid(format!(
+                "Use identical access.read and write roles for {name} and its document root {root}. Keep differently protected data in another document."
+            )));
+        }
+    } else if !web.documents.is_empty() && !web.documents.contains(name) {
+        return Err(invalid(format!(
+            "Set web.collections.{name}.within to a reference field or declare {name} as a root in web.documents."
+        )));
+    }
+    if !web.documents.is_empty() {
+        documents
+            .entry(parent.to_owned())
+            .or_default()
+            .insert(name.to_owned(), within.cloned().unwrap_or_default());
+    }
+    Ok(())
+}
+
 pub(super) fn check(
     app: &Checked,
     state: &BTreeMap<String, Ty>,
     web: &Web,
-) -> Result<Option<String>, Diagnostic> {
+) -> Result<Option<Related>, Diagnostic> {
     if web.collections.is_empty() {
         return Ok(None);
     }
@@ -38,6 +121,21 @@ pub(super) fn check(
     if web.post.contains_key("changes") {
         return Err(invalid("Reserve changes for collection writes."));
     }
+    if !web.documents.is_empty() {
+        if !web.post.is_empty() {
+            return Err(invalid(
+                "Omit named web.queries and web.post for web.documents. A project view cannot select a document revision.",
+            ));
+        }
+        for (field, ty) in state {
+            if builtin(ty, "List").is_some() && !web.collections.contains_key(field) {
+                return Err(invalid(format!(
+                    "Declare the list {field} in web.collections. Each list must be a root in web.documents or belong to one through within."
+                )));
+            }
+        }
+    }
+    let mut documents = Documents::new();
     let mut structure = BTreeMap::new();
     for (name, collection) in &web.collections {
         if !segment(name)
@@ -78,6 +176,7 @@ pub(super) fn check(
                 "Collection {name} requires owner writes or an editor who can read the field. Use owner with web.owned."
             )));
         }
+        document_member(&mut documents, web, gate, name, &item)?;
         for (field, target) in &collection.refs {
             if !segment(field)
                 || matches!(field.as_str(), "id" | "limit" | "after")
@@ -111,8 +210,41 @@ pub(super) fn check(
     }
     // The policy also binds write roles. Keep those out of the storage identity
     // so operators can revoke a write grant without migrating the record.
-    let shape = serde_json::to_string(&structure).unwrap();
-    Ok(Some(runtime::shape_id(&format!("aiv/related v1\n{shape}"))))
+    let shape = if documents.is_empty() {
+        let shape = serde_json::to_string(&structure).unwrap();
+        runtime::shape_id(&format!("aiv/related v1\n{shape}"))
+    } else {
+        for members in documents.values() {
+            for name in members.keys() {
+                for (field, target) in &web.collections[name].refs {
+                    if !web.documents.contains(target) && !members.contains_key(target) {
+                        return Err(invalid(format!(
+                            "Reference {name}.{field} points to a child of another document. Reference a document root or a list in the same document."
+                        )));
+                    }
+                }
+            }
+        }
+        let shape = serde_json::to_string(&(structure, &documents)).unwrap();
+        runtime::shape_id(&format!("aiv/documents v1\n{shape}"))
+    };
+    Ok(Some(Related { shape, documents }))
+}
+
+pub(super) fn document_dispatch(documents: &Documents) -> String {
+    let entries = documents
+        .iter()
+        .map(|(root, members)| {
+            let fields = members
+                .iter()
+                .map(|(name, reference)| format!("<<\"{name}\">> => <<\"{reference}\">>"))
+                .collect::<Vec<_>>()
+                .join(",");
+            format!("<<\"{root}\">> => #{{{fields}}}")
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    format!("web_documents() -> #{{{entries}}}.\n")
 }
 
 pub(super) fn dispatch(web: &Web) -> String {

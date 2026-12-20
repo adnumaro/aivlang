@@ -43,19 +43,20 @@ live_room(Seal, Root, Name, Id) ->
 
 live_action(Key, Name, Id, Action, Actor, Role, {postgres, Conn, {_, Seal}} = Live) ->
     gate_require(is_map_key(Name, web_rooms())),
+    Physical = doc_room_key(Key, Name, Id),
     case Action of
         read -> ok;
         {update, _, _} ->
             %% Serialize cursor publication against item deletion and reuse.
             %% Readers and other cursor writers can still proceed together.
-            <<Lock:32/signed, _/binary>> = seal_index(Seal, <<"entity">>, Key),
+            <<Lock:32/signed, _/binary>> = seal_index(Seal, <<"entity">>, Physical),
             pg_cached(Conn, <<"aiv_live_shared">>,
                 <<"SELECT pg_catalog.pg_advisory_xact_lock_shared(1095325202, $1)">>, [Lock])
     end,
-    {V, State} = row(Key, Live),
+    {V, State} = row(Physical, Live),
     Rows = gate_lookup(Name, gate_read(Role, State)),
     gate_require(lists:any(fun(#{<<"id">> := I}) -> I =:= Id end, Rows)),
-    Root = live_root(Seal, Key),
+    Root = live_root(Seal, Physical),
     Room = live_room(Seal, Root, Name, Id),
     Peer = seal_index(Seal, <<"live/peer">>, <<Room/binary, Actor/binary>>),
     Ref = binary:encode_hex(Peer, lowercase),
@@ -85,7 +86,7 @@ live_commit(#{<<"key">> := Key, <<"value">> := Value, <<"version">> := V}, Prior
             Root = live_root(Seal, Key),
             Resets = lists:flatmap(fun(Name) ->
                 Old = [I || #{<<"id">> := I} <- maps:get(Name, Prior, [])],
-                New = [I || #{<<"id">> := I} <- maps:get(Name, Value)],
+                New = [I || #{<<"id">> := I} <- maps:get(Name, Value, [])],
                 [live_room(Seal, Root, Name, Id) || Id <- Old -- New]
             end, maps:keys(Rooms)),
             %% A split notification cannot prove delivery of all deletions.
@@ -322,6 +323,7 @@ live_peers(Root, Room, V) ->
 %% The root and room include the active grant epoch. All readers receive
 %% identical public room data within that epoch. A change cuts the stream.
 live_reader(Owner, Headers, {events, Key, Name, Id}) ->
+    Physical = doc_room_key(Key, Name, Id),
     {Token, Action} = gate_input(?HTTP_BODY(Headers, {presence, Key, Name, Id, read})),
     Digest = binary:encode_hex(crypto:hash(sha256, Token), lowercase),
     fun(Previous) ->
@@ -332,7 +334,7 @@ live_reader(Owner, Headers, {events, Key, Name, Id}) ->
             %% across deletion and reuse. Reconnect if the gap is too large.
             gate_require(Current >= Previous andalso Current - Previous =< web_edit_window()),
             gate_require(lists:all(fun(V) ->
-                Rows = maps:get(Name, related_revision(Key, V, Live)),
+                Rows = maps:get(Name, related_revision(Physical, V, Live)),
                 lists:any(fun(#{<<"id">> := I}) -> I =:= Id end, Rows)
             end, lists:seq(Previous + 1, max(Previous, Current - 1)))),
             Result

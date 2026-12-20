@@ -104,6 +104,9 @@ related_page(Entries, Params, Reply) ->
 %% lists. A forward reference can be satisfied later in the same batch.
 related_validate(Value, Spec) ->
     ok = related_capacity(Value, Spec),
+    related_local_links(Value, Spec).
+
+related_local_links(Value, Spec) ->
     Indexes = maps:map(fun(Name, {Limit, _, _}) ->
         Rows = gate_lookup(Name, Value),
         gate_require(is_list(Rows) andalso length(Rows) =< Limit),
@@ -148,6 +151,10 @@ related_capacity(Value, Spec) ->
 %% to reapply a deletion or assume the root still has its old version.
 related_changes({changes, Key, Id, V, Changes}, Actor, Role, StoredId, Live) ->
     Spec = web_collections(),
+    Ops = related_ops(Changes, Role, Spec),
+    related_write(Key, Id, V, Changes, Ops, Actor, StoredId, Live).
+
+related_ops(Changes, Role, Spec) ->
     {Ops, _} = lists:mapfoldl(fun(Change, Seen) ->
         {Name, Item, Action} = related_op(Change),
         {_, Writer, _} = gate_lookup(Name, Spec),
@@ -156,6 +163,9 @@ related_changes({changes, Key, Id, V, Changes}, Actor, Role, StoredId, Live) ->
         gate_require(not is_map_key({Name, Item}, Seen)),
         {{Name, Item, Action}, Seen#{{Name, Item} => true}}
     end, #{}, Changes),
+    Ops.
+
+related_write(Key, Id, V, Changes, Ops, Actor, StoredId, Live) ->
     %% A rebased receipt stores the actual prior revision. Bind its original
     %% base to the intent as well. Preserve existing strict batch receipts.
     HasEdit = lists:any(fun({_, _, Op}) -> is_tuple(Op) end, Ops),

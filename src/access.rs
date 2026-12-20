@@ -11,6 +11,7 @@ pub(crate) struct Gate {
     pub unary: bool,
     pub owned: Option<u8>,
     pub related: Option<String>,
+    pub documents: bool,
     pub exposed: Vec<String>,
     roles: BTreeMap<String, String>,
 }
@@ -116,6 +117,7 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
         digest,
         owned: None,
         related: None,
+        documents: false,
         exposed,
         roles,
         unary,
@@ -142,6 +144,9 @@ impl Gate {
             } else {
                 "per_actor_and_record"
             });
+            if self.documents {
+                report["document_request_ids"] = json!("per_actor_project_and_document");
+            }
         }
         report
     }

@@ -6,6 +6,8 @@ Use this for small graphs that fit in a single encrypted record and benefit from
 
 The same example enables [collaborative rooms](collaboration.md) for flows and scenes. Omit `web.collaborate` to use only strict whole-item changes.
 
+For projects that need separate storage and revisions for each flow, scene or sheet, see [independent documents](documents.md). This requires a new namespace and a vote that can validate each document in isolation.
+
 ## Try it locally
 
 With the Kit, its PostgreSQL driver and local Docker installed, run these commands from the repository root.

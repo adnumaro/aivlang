@@ -592,3 +592,36 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
     fs::write(root.join("src/main.aivl"), source).unwrap();
     success(root, &["check", "--json"]);
 }
+
+#[test]
+fn document_card_infers_the_root_and_routes_the_create_to_its_own_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let lesson = teaching(root, &["teach", "--documents", "--json"], None);
+    let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
+    let (manifest, usage) = card.split_once("\n\n").unwrap();
+    let encryption = success(root, &["teach", "--encryption"]);
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(root.join("aiv.toml"), format!("{manifest}\n{encryption}")).unwrap();
+    fs::write(root.join("src/domain.aivl"),
+        "pub type Flow { Flow(id: String, name: String) }\n\
+         pub type Sheet { Sheet(id: String, name: String) }\n\
+         pub type Node { Node(id: String, flow: String, text: String, speaker: Result(String, Nil)) }\n\
+         pub type Project { Project(flows: List(Flow), nodes: List(Node), sheets: List(Sheet)) }\n"
+    ).unwrap();
+    fs::write(
+        root.join("src/project.aivl"),
+        "main next:domain.Project = True\n",
+    )
+    .unwrap();
+    let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();
+    assert_eq!(report["web"]["collections"]["nodes"]["within"], "flow");
+    let body = usage
+        .split_once("POST /projects/demo/flows/main/changes\n")
+        .unwrap()
+        .1;
+    let batch: Value = serde_json::from_str(body.lines().next().unwrap()).unwrap();
+    assert_eq!(batch["version"], 0);
+    assert_eq!(batch["changes"][0]["put"]["id"], "main");
+    assert_eq!(batch["changes"][1]["put"]["flow"], "main");
+}

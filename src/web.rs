@@ -16,6 +16,8 @@ const COLLECTION_MAX: usize = 100;
 const ROOM_TTL_SECONDS: usize = 15;
 const ROOM_MAX_PEERS: usize = 64;
 const EDIT_WINDOW: usize = 16;
+const DOCUMENT_MAX_TARGETS: usize = 64;
+const DOCUMENT_MAX_USES: usize = 1024;
 
 pub(crate) struct Service {
     pub report: Value,
@@ -63,7 +65,7 @@ fn segment(s: &str) -> bool {
     valid_name(s) && !s.contains('/') && s.len() <= 64
 }
 
-pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnostic> {
+pub(crate) fn check(app: &mut Checked, mut config: Web) -> Result<Service, Diagnostic> {
     let Some(gate) = &app.gate else {
         return Err(invalid(
             "Web routes require edition 3 or 4, a typed transaction and [access].",
@@ -87,7 +89,15 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
     );
     typed_vote::web_record(&state, &app.modules)?;
     let state_fields = fields(app, &state);
-    let related_shape = related::check(app, &state_fields, &config)?;
+    let related = related::check(app, &state_fields, &config)?;
+    // Use the verified layout everywhere, including inferred parent fields.
+    if let Some(layout) = &related {
+        for (name, field) in layout.documents.values().flatten() {
+            if !field.is_empty() {
+                config.collections.get_mut(name).unwrap().within = Some(field.clone());
+            }
+        }
+    }
     let visible: BTreeMap<_, _> = state_fields
         .into_iter()
         .filter(|(k, _)| gate.can_read("member", k))
@@ -204,11 +214,27 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
     }
     dispatch.push_str(&owned);
     let collections = related::dispatch(&config);
-    if related_shape.is_some() {
+    if related.is_some() {
         authority.push_str(&collections);
         report["collections"] = json!(config.collections);
     }
     dispatch.push_str(&collections);
+    if let Some(related) = &related
+        && !related.documents.is_empty()
+    {
+        let documents = related::document_dispatch(&related.documents);
+        authority.push_str(&documents);
+        dispatch.push_str(&documents);
+        report["put"] = json!("owner_create");
+        report["documents"] = json!({"roots":config.documents,"fields":related.documents});
+    } else {
+        dispatch.push_str("web_documents() -> #{}.\n");
+    }
+    writeln!(
+        dispatch,
+        "web_doc_targets() -> {DOCUMENT_MAX_TARGETS}.\nweb_doc_uses() -> {DOCUMENT_MAX_USES}."
+    )
+    .unwrap();
     let entries = config
         .collaborate
         .iter()
@@ -238,7 +264,8 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
     let gate = app.gate.as_mut().unwrap();
     gate.digest = runtime::shape_id(&authority);
     gate.owned = config.owned;
-    gate.related = related_shape;
+    gate.documents = !config.documents.is_empty();
+    gate.related = related.map(|layout| layout.shape);
     Ok(Service {
         report,
         spec,
@@ -256,13 +283,14 @@ pub(crate) fn document(app: &Checked) -> Result<&Value, Diagnostic> {
 impl Service {
     pub fn host(&self) -> String {
         format!(
-            "{}\n{}\n{}\n{}\n{}\n{}",
+            "{}\n{}\n{}\n{}\n{}\n{}\n{}",
             self.dispatch,
             include_str!("../runtime/web_codec.hrl"),
             include_str!("../runtime/web.hrl"),
             include_str!("../runtime/owned.hrl"),
             include_str!("../runtime/related.hrl"),
-            include_str!("../runtime/collaboration.hrl")
+            include_str!("../runtime/collaboration.hrl"),
+            include_str!("../runtime/documents.hrl")
         )
     }
 }

@@ -1,0 +1,238 @@
+//! Offline checks for document boundaries, authority and storage identities.
+use serde_json::{Value, json};
+use std::{fs, process::Command};
+
+const DOMAIN: &str = include_str!("../examples/narrative/src/domain.aivl");
+const PROJECT: &str = include_str!("../examples/narrative/src/project.aivl");
+const MANIFEST: &str = include_str!("../examples/narrative/aiv.toml");
+const ROOTS: &str = r#"documents = ["flows", "scenes", "sheets", "notes"]"#;
+
+fn config() -> String {
+    let mut config = MANIFEST.replace(r#"queries = ["dialogue"]"#, ROOTS);
+    for (name, field) in [
+        ("nodes", "flow"),
+        ("connections", "flow"),
+        ("layers", "scene"),
+        ("pins", "scene"),
+    ] {
+        let table = format!("[web.collections.{name}]");
+        config = config.replace(&table, &format!("{table}\nwithin = '{field}'"));
+    }
+    config
+}
+
+fn inspect(manifest: &str, ok: bool) -> Value {
+    let home = tempfile::tempdir().unwrap();
+    let src = home.path().join("src");
+    fs::create_dir(&src).unwrap();
+    fs::write(home.path().join("aiv.toml"), manifest).unwrap();
+    fs::write(src.join("domain.aivl"), DOMAIN).unwrap();
+    fs::write(src.join("project.aivl"), PROJECT).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
+        .env_clear()
+        .current_dir(home.path())
+        .args(["inspect", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.success(), ok, "{out:?}\n{manifest}");
+    serde_json::from_slice(if ok { &out.stdout } else { &out.stderr }).unwrap()
+}
+
+fn reject(config: &str, code: &str, hint: &str) {
+    let issue = inspect(config, false);
+    assert_eq!(issue["code"], code, "{issue}\n{config}");
+    assert!(issue["message"].as_str().unwrap().contains(hint), "{issue}");
+    assert!(!issue.to_string().contains("private_marker"));
+}
+
+#[test]
+fn service_and_explicit_modules_derive_one_layout_including_local_and_remote_references() {
+    let config = config();
+    let report = inspect(&config, true);
+    assert_eq!(report["web"]["put"], "owner_create");
+    assert_eq!(
+        report["access"]["document_request_ids"],
+        "per_actor_project_and_document"
+    );
+    assert_eq!(
+        report["web"]["documents"],
+        json!({
+            "roots":["flows","notes","scenes","sheets"],
+            "fields":{
+                "flows":{"flows":"","nodes":"flow","connections":"flow"},
+                "scenes":{"scenes":"","layers":"scene","pins":"scene"},
+                "sheets":{"sheets":""},
+                "notes":{"notes":""}
+            }
+        })
+    );
+    assert_eq!(report["web"]["collections"]["nodes"]["within"], "flow");
+    assert_eq!(report["web"]["collections"]["notes"]["write"], "owner");
+    assert_eq!(
+        report["web"]["collections"]["pins"]["refs"],
+        json!({"layer":"layers","scene":"scenes","flow":"flows","sheet":"sheets"})
+    );
+    let reordered = config.replace(ROOTS, "documents = ['sheets','flows','scenes','notes']");
+    assert_eq!(inspect(&reordered, true), report);
+    let inferred = config.replace("within = 'flow'", "").replace(
+        "[web.collections.layers]\nwithin = 'scene'",
+        "[web.collections.layers]",
+    );
+    assert_eq!(inspect(&inferred, true), report);
+    let explicit = config.replace("service = \"project\"", "").replace(
+        "edition = 4",
+        "edition = 4\nentry = 'project'\n[modules.domain]\n[modules.project]\nimports = ['domain', 'aiv/tx']\nexports = ['main']",
+    );
+    assert_eq!(inspect(&explicit, true), report);
+}
+
+#[test]
+fn changing_document_ownership_rebinds_storage_but_role_and_room_changes_only_rebind_grants() {
+    let config = config();
+    let report = inspect(&config, true);
+    let aggregate = MANIFEST.replace(r#"queries = ["dialogue"]"#, "");
+    let original = inspect(&aggregate, true);
+    assert!(original["web"].get("documents").is_none());
+    assert!(original["access"].get("document_request_ids").is_none());
+    assert!(
+        original["web"]["collections"]["nodes"]
+            .get("within")
+            .is_none()
+    );
+    // Drop the link to a scene child in both cases. Both choices of
+    // parent now point to a valid root with identical types and refs.
+    let moved = config.replace("layer = \"layers\", ", "");
+    let alternate = moved.replace(
+        "[web.collections.pins]\nwithin = 'scene'",
+        "[web.collections.pins]\nwithin = 'sheet'",
+    );
+    for (before, after) in [
+        (original, report.clone()),
+        (inspect(&moved, true), inspect(&alternate, true)),
+    ] {
+        assert_ne!(before["transaction"], after["transaction"]);
+        assert_ne!(before["access"]["policy"], after["access"]["policy"]);
+    }
+    for changed in [
+        config.replace("write = \"editor\"", "write = \"owner\""),
+        config.replace(" = \"member\"", " = \"editor\""),
+        config.replace(r#"collaborate = ["flows", "scenes"]"#, ""),
+    ] {
+        let next = inspect(&changed, true);
+        assert_eq!(report["transaction"], next["transaction"]);
+        assert_ne!(report["access"]["policy"], next["access"]["policy"]);
+    }
+}
+
+#[test]
+fn document_selection_is_explicit_closed_and_incompatible_with_private_allocation_and_queries() {
+    let config = config();
+    reject(
+        config.split("[web.collections.").next().unwrap(),
+        "H001",
+        "web.collections",
+    );
+    for (value, hint) in [
+        ("[]", "at least one"),
+        ("['flows', 'flows']", "duplicate"),
+        ("['private_marker']", "declared"),
+        ("['*']", "declared"),
+    ] {
+        reject(
+            &config.replace(ROOTS, &format!("documents = {value}")),
+            "H001",
+            hint,
+        );
+    }
+    for (from, to, hint) in [
+        (ROOTS, "", "web.documents"),
+        (
+            "collection = true",
+            "collection = false",
+            "collection = true",
+        ),
+        ("[web]", "[web]\nowned = 2", "web.owned"),
+        ("[web]", "[web]\nqueries = ['dialogue']", "web.queries"),
+        (
+            r#"collaborate = ["flows", "scenes"]"#,
+            "collaborate = ['nodes']",
+            "web.collaborate",
+        ),
+        ("title = \"member\"", "title = \"member Exp\"", "Exp"),
+    ] {
+        reject(&config.replace(from, to), "H001", hint);
+    }
+    for value in ["true", "'private_marker'", "['flows', 7]"] {
+        reject(
+            &config.replace(ROOTS, &format!("documents = {value}")),
+            "A000",
+            "array",
+        );
+    }
+    reject(
+        &config.replace("within = 'flow'", "within = 9"),
+        "A000",
+        "within",
+    );
+    reject(&format!("{config}\ndocuments = ['notes']"), "A000", "Move");
+    reject(
+        &config.replace("[web]", "[web]\nwithin = 'private_marker'"),
+        "A000",
+        "within",
+    );
+}
+
+#[test]
+fn every_child_requires_one_nonnullable_local_owner_and_matching_read_and_write_roles() {
+    let config = config();
+    for (from, to, hint) in [
+        (
+            "[web.collections.flows]",
+            "[web.collections.flows]\nwithin = 'flow'",
+            "root",
+        ),
+        ("within = 'scene'", "", "web.collections.pins.within"),
+        (
+            "within = 'flow'\nlimit = 64\nwrite = \"editor\"\nrefs = { flow = \"flows\", speaker = \"sheets\" }",
+            "limit = 64\nwrite = \"editor\"\nrefs = { speaker = \"sheets\" }",
+            "web.collections.nodes.within",
+        ),
+        ("within = 'flow'", "within = 'private_marker'", "within"),
+        (
+            "[web.collections.nodes]\nwithin = 'flow'",
+            "[web.collections.nodes]\nwithin = 'speaker'",
+            "non-null String",
+        ),
+        (
+            "[web.collections.connections]\nwithin = 'flow'",
+            "[web.collections.connections]\nwithin = 'source'",
+            "directly",
+        ),
+        (
+            "speaker = \"sheets\"",
+            "speaker = \"layers\"",
+            "another document",
+        ),
+        (
+            "speaker = \"sheets\"",
+            "speaker = \"notes\"",
+            "must also be able to read",
+        ),
+        ("pins = \"member\"", "pins = \"editor\"", "identical"),
+        (
+            "[web.collections.flows]\nlimit = 64\nwrite = \"editor\"",
+            "[web.collections.flows]\nlimit = 64",
+            "identical",
+        ),
+    ] {
+        reject(&config.replace(from, to), "H001", hint);
+    }
+    let undeclared = config.split("[web.collections.notes]").next().unwrap();
+    reject(&undeclared.replace(", \"notes\"]", "]"), "H001", "notes");
+    // A conflicting deletion would reveal an otherwise hidden note.
+    reject(
+        &format!("{config}\nrefs = {{ text = 'sheets' }}"),
+        "H001",
+        "Editors who can remove",
+    );
+}

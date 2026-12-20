@@ -102,8 +102,8 @@ fn operation(key: Option<&Value>, body: Option<Value>, answer: Value) -> Value {
     op
 }
 
-fn collection(record_key: &Value, owned: Option<u8>) -> Value {
-    let item = object(json!({"key":record_key,"version":revision()}));
+fn collection(record_key: &Value, owned: Option<u8>, version: &Value) -> Value {
+    let item = object(json!({"key":record_key,"version":version}));
     let max = owned
         .map_or(COLLECTION_MAX, usize::from)
         .min(COLLECTION_MAX);
@@ -148,7 +148,7 @@ fn item_operation(parent: &Value, reader: &str, body: Option<Value>, answer: Val
     op
 }
 
-fn room_paths(paths: &mut Value, route: &str, parent: &Value, reader: &str) {
+fn room_paths(paths: &mut Value, route: &str, parent: &Value, reader: &str, document: bool) {
     let peer = json!({"type":"string","pattern":"^[0-9a-f]{64}$"});
     let coordinate = json!({"type":"integer","minimum":-1_000_000,"maximum":1_000_000});
     let point = object(json!({"x":coordinate,"y":coordinate}));
@@ -179,8 +179,6 @@ fn room_paths(paths: &mut Value, route: &str, parent: &Value, reader: &str) {
         op["responses"]["405"]["headers"]["Allow"]["schema"] =
             json!({"type":"string","const":"GET, POST"});
     }
-    paths[format!("{route}/{{item}}/presence")] = json!({"get":get,"post":post});
-
     // OpenAPI 3.1 describes the event stream as text. Publish the exact
     // schema for each JSON data field alongside the wire representation.
     let mut events = item_operation(parent, reader, None, Value::Null);
@@ -194,6 +192,12 @@ fn room_paths(paths: &mut Value, route: &str, parent: &Value, reader: &str) {
             "schema":{"type":"string"},"x-aiv-event":"snapshot","x-aiv-data-schema":presence
         }}
     });
+    if document {
+        for op in [&mut get, &mut post, &mut events] {
+            op["x-aiv-revision-scope"] = json!("document");
+        }
+    }
+    paths[format!("{route}/{{item}}/presence")] = json!({"get":get,"post":post});
     paths[format!("{route}/{{item}}/events")] = json!({"get":events});
 }
 
@@ -223,6 +227,49 @@ fn references(parent: &Value, reader: &str) -> Value {
     get
 }
 
+fn reader(web: &Web, access: &crate::access::Gate, name: &str) -> &'static str {
+    ["member", "editor", "owner"]
+        .into_iter()
+        .find(|role| (web.owned.is_none() || *role == "owner") && access.can_read(role, name))
+        .unwrap()
+}
+
+// Generate changes from the same closed lists that can be read at the
+// selected revision boundary. A document has no operations on sibling lists.
+fn batch(web: &Web, record: &Value, min: u64) -> (Value, bool) {
+    let item_id = key(None);
+    let mut changes = Vec::new();
+    let mut has_edits = false;
+    for (name, collection) in &web.collections {
+        let Some(list) = record["properties"].get(name) else {
+            continue;
+        };
+        let item = &list["items"];
+        for (action, schema) in [("put", item), ("remove", &item_id)] {
+            let mut change = object(json!({"collection":{"const":name}, (action):schema}));
+            change["x-aiv-write"] = json!(collection.write);
+            changes.push(change);
+        }
+        // An ID-only record can have a room but no editable fields.
+        if !web.collaborate.is_empty() && item["properties"].as_object().unwrap().len() > 1 {
+            has_edits = true;
+            let mut props = item["properties"].clone();
+            props.as_object_mut().unwrap().remove("id");
+            let set = json!({
+                "type":"object","properties":props,"additionalProperties":false,"minProperties":1
+            });
+            let mut edit = object(json!({"collection":{"const":name},"edit":item_id,"set":set}));
+            edit["x-aiv-write"] = json!(collection.write);
+            changes.push(edit);
+        }
+    }
+    let body = object(json!({
+        "id":id(),"version":version(min),
+        "changes":{"type":"array","minItems":1,"maxItems":64,"items":{"oneOf":changes}}
+    }));
+    (body, has_edits)
+}
+
 fn related_paths(
     paths: &mut Value,
     path: &str,
@@ -232,14 +279,9 @@ fn related_paths(
     access: &crate::access::Gate,
 ) {
     let item_id = key(None);
-    let mut changes = Vec::new();
-    let mut has_edits = false;
     for (name, collection) in &web.collections {
         let route = format!("{path}/{name}");
-        let reader = ["member", "editor", "owner"]
-            .into_iter()
-            .find(|role| (web.owned.is_none() || *role == "owner") && access.can_read(role, name))
-            .unwrap();
+        let reader = reader(web, access, name);
         let item = &full["properties"][name]["items"];
         let max = COLLECTION_MAX.min(usize::from(collection.limit));
         let page = object(json!({
@@ -265,31 +307,10 @@ fn related_paths(
         paths[format!("{route}/{{item}}")] = json!({"get":get});
         paths[format!("{route}/{{item}}/references")] = json!({"get":references(parent, reader)});
         if web.collaborate.contains(name) {
-            room_paths(paths, &route, parent, reader);
-        }
-
-        for (action, schema) in [("put", item), ("remove", &item_id)] {
-            let mut change = object(json!({"collection":{"const":name}, (action):schema}));
-            change["x-aiv-write"] = json!(collection.write);
-            changes.push(change);
-        }
-        // An ID-only record can have a room but no editable fields.
-        if !web.collaborate.is_empty() && item["properties"].as_object().unwrap().len() > 1 {
-            has_edits = true;
-            let mut props = item["properties"].clone();
-            props.as_object_mut().unwrap().remove("id");
-            let set = json!({
-                "type":"object","properties":props,"additionalProperties":false,"minProperties":1
-            });
-            let mut edit = object(json!({"collection":{"const":name},"edit":item_id,"set":set}));
-            edit["x-aiv-write"] = json!(collection.write);
-            changes.push(edit);
+            room_paths(paths, &route, parent, reader, false);
         }
     }
-    let body = object(json!({
-        "id":id(),"version":version(1),
-        "changes":{"type":"array","minItems":1,"maxItems":64,"items":{"oneOf":changes}}
-    }));
+    let (body, has_edits) = batch(web, full, 1);
     let mut updated = revision();
     updated["minimum"] = json!(2);
     let mut post = operation(Some(parent), Some(body), receipt(parent, updated));
@@ -313,6 +334,142 @@ fn related_paths(
         "per_actor_and_record"
     });
     paths[format!("{path}/changes")] = json!({"post":post});
+}
+
+fn document_list(parent: &Value, reader: &str, limit: u16) -> Value {
+    let item = object(json!({"id":key(None),"version":revision()}));
+    let page = object(json!({
+        "items":{"type":"array","maxItems":COLLECTION_MAX.min(usize::from(limit)),"items":item},
+        "next":{"anyOf":[key(None),{"type":"null"}]}
+    }));
+    let mut list = operation(Some(parent), None, page);
+    list["x-aiv-read"] = json!(reader);
+    list["x-aiv-document-limit"] = json!(limit);
+    list["description"] = json!(
+        "List active documents in ascending ID byte order. Each item reports its own version. Use the last returned ID in next to request the next page."
+    );
+    list["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .extend(key_parameters());
+    list
+}
+
+fn document_references(parent: &Value, reader: &str) -> Value {
+    let name = json!({"type":"string","pattern":"^[a-z][a-z0-9_]{0,63}$"});
+    let cursor =
+        json!({"type":"string","pattern":"^[A-Za-z0-9_-]+$","minLength":12,"maxLength":604});
+    let usage = object(json!({
+        "document":name,"item":key(None),"collection":name,"field":name,"id":key(None)
+    }));
+    // The total of the visible index revisions may exceed a single counter.
+    let page = object(json!({
+        "key":parent,"version":{"type":"integer","minimum":0},
+        "items":{"type":"array","maxItems":COLLECTION_MAX,"items":usage},
+        "next":{"anyOf":[cursor,{"type":"null"}]}
+    }));
+    let mut get = item_operation(parent, reader, None, page);
+    get["x-aiv-revision-scope"] = json!("references");
+    get["description"] = json!(format!(
+        "List visible inbound references from other documents in this project. The version belongs to the visible reference index. Read the source document using document and item. The collection, id and field identify its referring value. Each source root collection can contribute up to {} references to this target.",
+        super::DOCUMENT_MAX_USES
+    ));
+    get["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .extend(page_parameters(
+            cursor,
+            "Use the opaque cursor returned in next, encoded as unpadded URL-safe base64.",
+        ));
+    get
+}
+
+fn document_record(web: &Web, full: &Value, root: &str) -> Value {
+    let mut fields = json!({});
+    for (name, collection) in &web.collections {
+        if collection.document_root(name) != root {
+            continue;
+        }
+        let mut list = full["properties"][name].clone();
+        if let Some(field) = &collection.within {
+            list["x-aiv-within"] = json!(field);
+            list["description"] = json!(format!(
+                "Each {field} must match the document ID. Item IDs are unique in this document's {name} list."
+            ));
+        } else {
+            list["minItems"] = json!(1);
+            list["maxItems"] = json!(1);
+            list["description"] = json!("One root item with the ID from the path.");
+        }
+        fields[name] = list;
+    }
+    object(fields)
+}
+
+fn document_changes(web: &Web, parent: &Value, reader: &str, root: &str, record: &Value) -> Value {
+    let (mut body, has_edits) = batch(web, record, 0);
+    // At creation all lists start empty. Require exactly one root and
+    // prevent the client from editing or removing a nonexistent item.
+    body["if"] = json!({"properties":{"version":{"const":0}}});
+    body["then"] = json!({"properties":{"changes":{
+        "items":{"required":["put"]},
+        "contains":{"properties":{"collection":{"const":root}}},
+        "minContains":1,"maxContains":1
+    }}});
+    let mut post = item_operation(parent, reader, Some(body), receipt(parent, revision()));
+    post["x-aiv-write"] = json!(web.collections[root].write);
+    post["x-aiv-request-scope"] = json!("per_actor_project_and_document");
+    post["x-aiv-max-changed-targets"] = json!(super::DOCUMENT_MAX_TARGETS);
+    post["x-aiv-max-uses-per-source-root"] = json!(super::DOCUMENT_MAX_USES);
+    post["x-aiv-revision-scope"] = json!("document");
+    let mut description = format!(
+        "Apply one atomic batch to this document. To create it, use version 0 and put one {root} item matching the path ID. For later writes use the current document version. Use each collection and ID pair at most once. Removing the root requires an empty result and no inbound references. Removed document IDs stay retired."
+    );
+    if has_edits {
+        post["x-aiv-edit-window"] = json!(EDIT_WINDOW);
+        description.push_str(&format!(
+            " An edit-only batch may rebase across up to {EDIT_WINDOW} document revisions if each selected field remained unchanged."
+        ));
+    }
+    post["description"] = json!(description);
+    let mut version = revision();
+    version["minimum"] = json!(0);
+    let conflict = object(json!({"error":{"const":"conflict"},"version":version}));
+    post["responses"]["409"] = json!({
+        "description":"Document version conflict. Reconcile the draft with this document's current state.",
+        "content":{"application/json":{"schema":conflict}}
+    });
+    post
+}
+
+fn document_paths(
+    paths: &mut Value,
+    path: &str,
+    parent: &Value,
+    full: &Value,
+    web: &Web,
+    access: &crate::access::Gate,
+) {
+    for root in &web.documents {
+        let route = format!("{path}/{root}");
+        let detail = format!("{route}/{{item}}");
+        let reader = reader(web, access, root);
+        let list = document_list(parent, reader, web.collections[root].limit);
+        paths[&route] = json!({"get":list});
+
+        let record = document_record(web, full, root);
+        let post = document_changes(web, parent, reader, root, &record);
+        paths[format!("{detail}/changes")] = json!({"post":post});
+        let mut get = item_operation(parent, reader, None, snapshot(parent, record));
+        get["x-aiv-revision-scope"] = json!("document");
+        get["description"] = json!("Read this document's lists and independent version.");
+        paths[&detail] = json!({"get":get});
+        paths[format!("{detail}/references")] = json!({"get":document_references(parent, reader)});
+
+        if web.collaborate.contains(root) {
+            room_paths(paths, &route, parent, reader, true);
+        }
+    }
 }
 
 pub(super) fn query(
@@ -359,6 +516,18 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
     }
     let key = key(config.owned);
     let access = app.gate.as_ref().unwrap();
+    let documents = !config.documents.is_empty();
+    let mut paths = json!({});
+    if documents {
+        document_paths(&mut paths, &path, &key, &full, config, access);
+        // The host supplies the empty lists for the metadata vote.
+        let mut metadata = full["properties"].take();
+        metadata
+            .as_object_mut()
+            .unwrap()
+            .retain(|name, _| !config.collections.contains_key(name));
+        full = object(metadata);
+    }
     let views: Vec<_> = ["member", "editor", "owner"]
         .into_iter()
         .filter(|role| config.owned.is_none() || *role == "owner")
@@ -374,25 +543,32 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
         })
         .collect();
     let min = u64::from(config.owned.is_some());
-    let write = object(json!({"id":id(),"version":version(min),"value":full}));
+    let mut write = object(json!({"id":id(),"version":version(min),"value":full}));
+    let mut read = snapshot(&key, json!({"anyOf":views}));
     let mut updated = revision();
     updated["minimum"] = json!(min + 1);
+    if documents {
+        write["properties"]["version"] = json!({"type":"integer","const":0});
+        updated = json!({"type":"integer","const":1});
+        read["properties"]["version"] = updated.clone();
+    }
+    if config.collection {
+        paths[base] = json!({"get":collection(&key, config.owned, &read["properties"]["version"])});
+    }
+    paths[&path] = json!({
+        "get":operation(Some(&key),None,read),
+        "put":operation(Some(&key),Some(write),receipt(&key, updated))
+    });
     let mut doc = json!({
         "openapi":"3.1.1","info":{"title":format!("Aiv {base}"),"version":env!("CARGO_PKG_VERSION")},
         "components":{"securitySchemes":{"bearer":{"type":"http","scheme":"bearer"}}},
         "security":[{"bearer":[]}],
-        "paths":{(&path):{
-            "get":operation(Some(&key),None,snapshot(&key,json!({"anyOf":views}))),
-            "put":operation(Some(&key),Some(write),receipt(&key, updated))
-        }}
+        "paths":paths
     });
     if access.policy.publish.is_some() {
         let request = object(json!({"id":id(),"version":version(1)}));
         doc["paths"][format!("{path}/publish")] =
             json!({"post":operation(Some(&key),Some(request),receipt(&key, revision()))});
-    }
-    if config.collection {
-        doc["paths"][base] = json!({"get":collection(&key, config.owned)});
     }
     if let Some(quota) = config.owned {
         let create = object(json!({"id":id(),"value":full}));
@@ -410,13 +586,38 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
             "Update an existing private record using its current positive version. Request IDs share the owner's creation and update scope."
         );
     }
-    if !config.collections.is_empty() {
+    if documents {
+        let project = &mut doc["paths"][&path];
+        project["get"]["description"] =
+            json!("Read the authorized project metadata. Read each document at its own path.");
+        project["put"]["description"] = json!(
+            "Create immutable project metadata as owner at version 0. Omit all collection fields."
+        );
+        project["put"]["x-aiv-write"] = json!("owner");
+        project["put"]["x-aiv-request-scope"] = json!("per_actor_and_record");
+        for methods in doc["paths"].as_object_mut().unwrap().values_mut() {
+            let methods = methods.as_object_mut().unwrap();
+            let allowed = methods
+                .keys()
+                .map(|name| name.to_ascii_uppercase())
+                .collect::<Vec<_>>()
+                .join(", ");
+            for op in methods.values_mut() {
+                op["responses"]["405"]["headers"]["Allow"]["schema"]["const"] = json!(allowed);
+            }
+        }
+    } else if !config.collections.is_empty() {
         related_paths(&mut doc["paths"], &path, &key, &full, config, access);
-        if config.collections.values().any(|c| c.write == "editor") {
-            doc["x-aiv-record-limits"] = json!({
-                "editor_visible_json_bytes": 511 * 1024,
-                "owner_only_json_bytes": 511 * 1024
-            });
+    }
+    if config.collections.values().any(|c| c.write == "editor") {
+        let limits = json!({
+            "editor_visible_json_bytes": 511 * 1024,
+            "owner_only_json_bytes": 511 * 1024
+        });
+        if documents {
+            doc["paths"][&path]["put"]["x-aiv-record-limits"] = limits;
+        } else {
+            doc["x-aiv-record-limits"] = limits;
         }
     }
     doc
