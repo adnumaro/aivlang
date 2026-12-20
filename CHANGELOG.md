@@ -2,6 +2,11 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- [Group approved reads](docs/research/access.md#group-approved-reads-by-role) under `member`, `editor` and `owner` in edition 4. The Kit expands only listed fields. SQL plaintext needs separate approval. P427 rejects conflicting lists. Existing maps and collection writers still work. For services using `web.records`, changing the manifest requires [rule activation](docs/research/records.md#activate-a-new-rule). [Measure the change](docs/research/evidence.md#grouping-read-approvals) on four services.
+- [Generate nominal query records](docs/research/web.md#generate-the-query-record) from ordered member fields in the edition 4 service manifest. The starter and service lesson omit the duplicate declarations. [Tasks and shipments](docs/research/evidence.md#generating-query-records) retain the same API and grants and save 10 and 31–32 tokens respectively. H005 rejects conflicting names and invalid selections. Review a new policy before activating type or field changes.
+
 ## 0.2.0-dev.34
 
 - Fix a wrong branch in BEAM guards that join an alias of a literal prefix or string segment to another string. Even ASCII prefixes could silently fall through. [Check affected record deployments](docs/research/records.md#activate-a-new-rule) before routing traffic.

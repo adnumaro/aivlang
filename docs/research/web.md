@@ -32,14 +32,14 @@ Run `just tasks` with the [local toolchain](../../README.md#build-and-run), Dock
 
 Run `bin/aivk teach --service --encryption` for an example. Append the encryption and PostgreSQL sections to `aiv.toml`, replacing the example key reference and role with operator-approved settings. Keep the actual key out of the project. The [lesson check](../../tests/teaching.rs) compiles the printed sections and inspects the generated contract.
 
-For the task service, keep its existing `[access]`, `[encryption]` and `[postgres]` sections and replace the rest of the manifest with these lines.
+For the [explicit task service](../../examples/tasks/aiv.toml), keep the `[access]`, `[encryption]` and `[postgres]` sections and replace the rest of the manifest with these lines. Remove the `pub type Summary` line from the domain. The [starter](starter.md) already makes both changes.
 
 ```toml
 edition = 4
 [web]
 service = "task"
 base = "/tasks"
-queries = ["estimate"]
+queries.estimate = ["effort", "status"]
 ```
 
 The compiler expects `src/domain.aivl` and `src/task.aivl`. The entry is `task.main`. Only `main` and `estimate` are exported by `task`. Its imports are `domain` and `aiv/tx`. No effect grants are added. The query maps to `task.estimate` and can see only fields authorized for members. Omit `queries` to expose no custom calculation. Read and owner write routes still exist. A publication route still requires explicit approval in `[access]`.
@@ -47,6 +47,34 @@ The compiler expects `src/domain.aivl` and `src/task.aivl`. The entry is `task.m
 H003 rejects combining the short form with `entry`, `modules` or `web.post`. The [manifest parser](../../core/transition/src/manifest.rs) expands the short form before the ordinary checks. A file in `src/` cannot add a module, route or permission by existing. Use explicit modules when the service needs other helpers or a distinct public route name. Keep the policy under independent review in either form.
 
 The short and explicit forms produce [identical API and access reports](evidence.md#generating-a-service-module-graph). Read the explicit version when moving beyond the fixed pair of modules.
+
+## Generate the query record
+
+In edition 4, `queries.estimate` fixes the ordered fields for one route. The proposal in `main` names the stored type `domain.Task`. The first parameter of `estimate` names a fresh type `domain.Summary`. Keep the [function](../../examples/tasks/src/task.aivl) unchanged.
+
+```aiv
+estimate task:domain.Summary request:domain.Estimate =
+  let hours = request.hours_per_day
+  hours <= 0 -> ~e(domain.InvalidCapacity("hours_per_day"))
+  task.status == domain.Done -> Ok(domain.Plan(0, True))
+  _ -> Ok(domain.Plan((task.effort + hours - 1) / hours, False))
+```
+
+The [compiler](../../src/web/projection.rs) copies the selected field annotations into a new domain record before inference. Its constructor follows selection order, even when the stored record lists `status` first. The ordinary web checker then verifies the exact field set, nominal types and member access. See the [two independent queries](../../examples/shipments/aiv.toml) for nested records, lists and nullable values.
+
+```sh
+bin/aivk teach shipment.track examples/shipments
+bin/aivk discover shipment.track examples/shipments --name domain.History
+bin/aivk inspect examples/shipments --json
+bin/aivk inspect examples/shipments --web
+```
+
+- Each route gets a distinct nominal type, even for equal field lists. A normal annotation or an existing `[inputs]` contract supplies its name. H005 rejects a missing type, a name collision, an empty selection or repeated fields. Keep generated names out of the domain source. The existing limit of 256 wire nodes includes the record itself.
+- Select top-level fields only. Each selection includes the entire nested value. Adding a new member field leaves every selection unchanged. H002 rejects missing fields and fields restricted to an editor or owner. Accessing an unselected field in the body fails type checking.
+- Use the table with `web.service` for all generated views in the service. Existing `queries = ["estimate"]` projects supply their own records. Keep that contract for shared or hand-written views. Explicit module graphs use `web.post`. Neither form can override a generated record. If a request or reply reuses the generated type, a selection change also affects the HTTP contract.
+- Protect the manifest, domain, signature and identity directory independently of body edits. A compatible change of nominal type can pass compilation. Check `access.policy` and the field lists in `inspect --json` against the approved snapshot. Changing the selection, its order, a nested type or visibility requires [directory approval](access.md#activate-a-directory). OpenAPI alone can miss a change to an internal view. A retained ticket also allows `aivk evidence PROJECT --require-base BASE` to reject changed inputs with V003. The disposable development directory is regenerated on each run.
+
+[Two controlled comparisons](evidence.md#generating-query-records) cover migration, rejected edits and the limits of these checks.
 
 ## From a function to a route
 
@@ -60,15 +88,7 @@ base = "/tasks"
 estimate = "task.estimate"
 ```
 
-The [domain](../../examples/tasks/src/domain.aivl) gives the function a `Summary` containing only `effort` and `status`. The [operation](../../examples/tasks/src/task.aivl) does not handle HTTP, authorize a token, load the task, decide which fields to hide or write a serializer.
-
-```aiv
-estimate task:domain.Summary request:domain.Estimate =
-  let hours = request.hours_per_day
-  hours <= 0 -> ~e(domain.InvalidCapacity("hours_per_day"))
-  task.status == domain.Done -> Ok(domain.Plan(0, True))
-  _ -> Ok(domain.Plan((task.effort + hours - 1) / hours, False))
-```
+Here the [domain](../../examples/tasks/src/domain.aivl) declares `Summary` explicitly. The same [operation](../../examples/tasks/src/task.aivl) runs with either contract. The host handles HTTP, authorization, loading and field filtering.
 
 The Kit derives a closed decoder and encoder from the inferred types. A handler takes two public records and returns a public record or a `Result` with separate success and rejection records. A missing field is invalid even for a nullable field. Provide explicit JSON null for absence. Reject extra or duplicate keys, unknown enum values and ambiguous BEAM tags. Aiv lists, nested records, Booleans, integers, strings, fieldless enums and nullable values use the [same shape checker](../../src/typed_vote.rs) as the transaction. Rejections are public data for the caller. Never return credentials in an application error.
 
@@ -102,7 +122,7 @@ Use the [directory protocol](access.md#activate-a-directory) for a persistent te
 
 `just tasks-check` issued eight concurrent identical PUTs for the initial task. Every response confirmed the same first version. An independent SQL count found one row in the encrypted ledger. A member read omitted private notes and estimated three days. This is a retry check under contention on a disposable host. It provides no sustained throughput estimate.
 
-The two Aiv sources and explicit manifest occupy 1,330 bytes and 371 tokens using either o200k_base or cl100k_base, including newlines. [The derived manifest](evidence.md#generating-a-service-module-graph) reduces the total to 335. The previous edition 4 example used 395 and 359 respectively. The earlier OpenAPI measurement was 1,266 and 1,209 tokens on the two encoders. Keep the generated document with the controller unless the author needs to inspect it. These counts exclude product prose, deliberation, tools and repairs.
+The two Aiv sources and explicit manifest occupy 1,330 bytes and 371 tokens using either o200k_base or cl100k_base, including newlines. [The derived manifest](evidence.md#generating-a-service-module-graph) reduces the total to 335. [Generating the query record](evidence.md#generating-query-records) reduces it to 325. [Grouping the approved reads](evidence.md#grouping-read-approvals) brings it to 318. OpenAPI costs 1,266 and 1,209 tokens on the two encoders. Keep the generated document with the controller unless the author needs to inspect it. These counts exclude product prose, deliberation, tools and repairs.
 
 Swagger Parser 12.1.0 accepted the document. Hyperjump 1.18.1 accepted its structure against the [OpenAPI 3.1 schema](https://spec.openapis.org/oas/3.1/schema/2025-09-15). Six representative request and response instances passed their schemas and six mutations failed. An earlier direct Ajv 8.17.1 run with that meta-schema required a parameter object inside its own `schema` attribute. The two independent tools accepted the original document unchanged. This check covers a sample of the transport, with authorization and domain rules still enforced at execution.
 

@@ -1,6 +1,7 @@
 //! Guarded HTTP resources. Only the manifest can expose a named query.
 //! A query receives a member projection and a separate, closed request.
 mod openapi;
+mod projection;
 mod records;
 mod related;
 use crate::{
@@ -8,6 +9,7 @@ use crate::{
 };
 use aiv_core::ast::TypedFunction;
 use aiv_transition::{Web, valid_name};
+pub(crate) use projection::project;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -167,6 +169,15 @@ pub(crate) fn check(
             format!("web_encode({response}, {callee})")
         };
         let selected = fields(app, &view);
+        if let Some(approved) = config.projections.get(name)
+            && (selected.len() != approved.len()
+                || approved.iter().any(|field| !selected.contains_key(field)))
+        {
+            return Err(Diagnostic::project(
+                "H005",
+                format!("Route {name} must match the exact field set in web.queries.{name}."),
+            ));
+        }
         for (field, t) in &selected {
             if visible.get(field) != Some(t) {
                 return Err(Diagnostic::project(
@@ -351,6 +362,44 @@ impl Service {
             include_str!("../runtime/collaboration.hrl"),
             include_str!("../runtime/documents.hrl")
         )
+    }
+}
+
+#[test]
+fn regrouping_preserves_the_compiled_gate_and_worker_selectors() {
+    use crate::project;
+    for (name, members) in [
+        ("tasks", "['effort','status','title']"),
+        (
+            "shipments",
+            "['reference','origin','destination','weight','size','fragile','priority','events','delivery']",
+        ),
+        (
+            "narrative",
+            "['title','sheets','flows','nodes','connections','scenes','layers','pins']",
+        ),
+        (
+            "documents",
+            "['title','sheets','flows','nodes','connections','scenes','layers','pins']",
+        ),
+    ] {
+        let root = std::path::Path::new("examples").join(name);
+        let flat = project::config(&root).unwrap();
+        let mut grouped: toml::Table = flat.parse().unwrap();
+        grouped["access"] = format!("owner=['notes']\nmember={members}")
+            .parse::<toml::Table>()
+            .unwrap()
+            .into();
+        let compile =
+            |config| project::check_config(config, &mut project::load(&root).unwrap()).unwrap();
+        let old = compile(&flat);
+        let new = compile(&grouped.to_string());
+        assert_ne!(old.manifest_hash, new.manifest_hash);
+        let (a, b) = (old.gate.unwrap(), new.gate.unwrap());
+        assert_eq!(a.policy.read, b.policy.read, "{name}");
+        assert_eq!(a.host(), b.host(), "{name}");
+        assert_eq!(a.exposed, b.exposed, "{name}");
+        assert!(old.web.unwrap().host() == new.web.unwrap().host(), "{name}");
     }
 }
 

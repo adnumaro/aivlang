@@ -189,6 +189,23 @@ fn web_lifecycle_cards_are_separate_and_composable() {
 }
 
 #[test]
+fn charge_the_short_web_hint_against_the_smallest_project_saving() {
+    let dir = tempfile::tempdir().unwrap();
+    let current = success(dir.path(), &["teach", "--web"]);
+    let previous = "[web]\nservice='task'\nbase='/tasks'\nqueries=['estimate']\nPure (member view, request) -> reply or Result(reply,reason). Public records. Keep [access]. aivk inspect PROJECT --web.\n";
+    let first = "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nEdition 4 generates the first parameter's domain record from these member fields. Keep [access] fixed. Pure (view, request) -> reply or Result(reply,reason). aivk inspect PROJECT --web.\n";
+    for (encoder, expected) in [
+        (tiktoken_rs::o200k_base_singleton(), 53),
+        (tiktoken_rs::cl100k_base_singleton(), 52),
+    ] {
+        let counts = [previous, first, &current].map(|s| encoder.encode_ordinary(s).len());
+        println!("web hint, previous / first / current {counts:?}");
+        assert_eq!(counts, [45, 63, expected]);
+        assert!(counts[2] + 325 < counts[0] + 335);
+    }
+}
+
+#[test]
 fn service_guidance_counts_the_whole_lesson_with_the_same_encryption_settings() {
     let dir = tempfile::tempdir().unwrap();
     let lesson = success(dir.path(), &["teach", "--service", "--encryption"]);
@@ -253,7 +270,7 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     let (manifest, sources) = card.split_once("src/domain.aivl\n").unwrap();
     assert!(manifest.starts_with("edition=4\n"));
     let web = success(root, &["teach", "--web"]);
-    assert!(web.contains("service=") && web.contains("queries="));
+    assert!(web.contains("service=") && web.contains("queries.estimate="));
     assert!(!web.contains("[web.post]"));
     let (domain, service) = sources.split_once("src/item.aivl\n").unwrap();
     let header = "main key next:domain.Item prior =";
@@ -279,6 +296,7 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     );
     assert!(success(root, &["teach", "--error", "H003"]).contains("--service"));
     assert!(success(root, &["teach", "--error", "H004"]).contains("owner-only"));
+    assert!(success(root, &["teach", "--error", "H005"]).contains("approved field list"));
 }
 
 #[test]

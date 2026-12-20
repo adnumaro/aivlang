@@ -22,9 +22,42 @@ read = { status = "member Exp", title = "member", content = "editor" }
 
 These read rules apply to drafts and publications alike. A grant covers the whole top-level field, including any nested values. Avoid placing private data inside a member-readable object.
 
+An edition 4 service can further restrict each query to an [explicit field selection](web.md#generate-the-query-record). A grant to read a field does not add it to a query. Check both `access.policy` and `web.queries` before activation. A changed nominal type or selection can invalidate the directory even if the request and response still look the same.
+
 The [access checker](../../src/access.rs) requires a [typed transaction](../../src/typed_vote.rs) and pure application modules. It checks field names, role labels and the exact two tags `Draft` and `Published` for the publication field. Pair `publish` with a `minimum` from 1 to 64. Omit both to allow owner writes without a publication transition. Invalid access contracts produce `P420`. Type or effect checks can fail earlier.
 
 A guarded entry can use a Boolean predicate such as `main next:domain.Document = next.title != "" && next.content != ""`. The review example uses the three-argument vote and [single-use transaction handle](protocol.md) so the rule can also inspect the key and previous value. The host supplies the complete typed record to the rule. It keeps credentials and grants out of the rule and filters read replies itself. This limits direct outputs. An observable vote or its timing can still reveal information.
+
+## Group approved reads by role
+
+For a new edition 4 project, put each approved top-level field under its least privileged reader. The [web starter](starter.md) uses this contract.
+
+```toml
+[access]
+member = ["title", "status", "effort"]
+owner = ["notes"]
+```
+
+An editor can also read member fields. An owner can read all fields. Omit unused lists. Unlisted fields stay owner-only. Keep an explicit owner decision when converting a reviewed map. Removing it changes the policy fingerprint even though the current reader set stays the same.
+
+The [review example](../../examples/review/aiv.toml) uses an edition 3 map. Its edition 4 equivalent keeps the quorum and the separate approval for a plaintext copy of the status.
+
+```toml
+[access]
+publish = "status"
+minimum = 2
+member = ["status", "title"]
+editor = ["content"]
+sql_plaintext = ["status"]
+```
+
+The [manifest parser](../../core/transition/src/manifest.rs) expands the lists to the existing field map before checking any application code. A name in `sql_plaintext` must also have an explicit role. The resulting entry carries `Exp`. Omit this list to keep every field encrypted. A new field, a query selection, a room or a read in an Aiv function can never supply an approval.
+
+Keep existing `read` maps or replace the entire map in one reviewed change. P427 rejects mixed forms, empty lists, paths, wildcards, duplicates, overlaps and unbound SQL fields. Run `aivk teach --error P427` and restore the approved lists. P420 still checks the record and exposure types. Invalid TOML or unknown keys can fail earlier with A000.
+
+Use `aivk inspect PROJECT --json` to compare `access.read`, `access.sql_plaintext`, `access.policy`, the transaction shape and the web contract. Reordering a role list preserves the read map. The raw input changes, so refresh scoped tickets after review. [Paired checks](evidence.md#grouping-read-approvals) cover the activation boundary. An operator must retain the approved snapshot and directory separately from the service author.
+
+**Record services** bind the exact manifest bytes to each write rule. Under `web.records`, even regrouping the same reads or reordering a list changes the rule and directory policy. [Activate the new rule](records.md#activate-a-new-rule) before serving requests with the revised manifest.
 
 ## Who can publish
 

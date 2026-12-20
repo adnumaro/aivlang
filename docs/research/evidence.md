@@ -323,9 +323,127 @@ Removing any one function name preserves the String type in both programs. Group
 
 Run `cargo test --locked --test chain_failures -- --nocapture`. These are exhaustive single deletions in two specific source expressions. Lexer tokens differ from model tokens. The test does not model an author's error distribution, stage reordering, substitution or incorrect helper logic. The next design question is whether an independently approved contract can generate these checks without requiring the author to write the wrappers.
 
+## Grouping read approvals
+
+In the [shipment contract](../../examples/shipments/aiv.toml) the author repeats the member role nine times. Edition 4 can expand one [approved list per role](access.md#group-approved-reads-by-role). The Kit consumes only manifest declarations. It needs no new Aiv expression, driver, runtime representation or policy version. Existing field maps still work. An empty map and a list together are an error.
+
+Run these deterministic controls with cached dependencies and local OTP.
+
+```sh
+cargo test --locked --offline --test access_roles --test collection_roles --test projection_grants -- --nocapture
+cargo test --locked --offline --bin aivk web::
+```
+
+The [paired replay](../../tests/access_roles.rs) fixes each service, domain, query shape and operator model. The task control already uses a generated query. The two collection controls retain the original sources and queries from dev.28. They share the same nine-field policy so they count as one policy size. Each cell gives o200k_base / cl100k_base with ordinary encoding from tiktoken-rs. The policy includes the header and last LF. A project concatenates manifest, domain and application in that order, preserving each final LF.
+
+| Service | Flat policy | Role lists | Flat project | Grouped project | Saved |
+|---|---:|---:|---:|---:|---:|
+| Tasks | 27 / 27 | 20 / 20 | 325 / 325 | 318 / 318 | 7 / 7 |
+| Shipments | 57 / 57 | 38 / 38 | 507 / 506 | 488 / 487 | 19 / 19 |
+| Narrative | 52 / 52 | 36 / 34 | 1,218 / 1,211 | 1,202 / 1,193 | 16 / 18 |
+| Documents | 52 / 52 | 36 / 34 | 739 / 730 | 723 / 712 | 16 / 18 |
+
+Removing spaces and using single quotes in both policies still saves six task tokens and eighteen shipment tokens on either encoder. The optional `teach --access` reply grows from 51 / 51 to 52 / 53. Charging it once with the task changes the sum from 376 / 376 to 370 / 371. **A case that costs more** is the single `title = "member Exp"` approval. Its entire flat policy costs 13 / 13. Separate reader and SQL lists cost 15 / 16. Keep the two decisions explicit and leave existing policies readable. A blanket migration would increase some inputs.
+
+The normalized policy below counts compact JSON serialization of the compiler's access structure with no trailing newline. The other columns count complete CLI responses including the newline. These outputs are identical for both inputs. They cost context only when supplied to an author.
+
+| Service | Normalized policy | inspect --json | inspect --web |
+|---|---:|---:|---:|
+| Tasks | 28 / 28 | 327 / 319 | 1,266 / 1,209 |
+| Shipments | 52 / 52 | 396 / 383 | 2,714 / 2,571 |
+| Narrative | 49 / 47 | 650 / 619 | 25,163 / 24,354 |
+| Documents | 49 / 47 | 675 / 635 | 16,172 / 15,659 |
+
+### Cost of conflicting approvals
+
+Insert `notes` as a member field while retaining its explicit owner declaration. TOML rejects the duplicate key in the flat map with A000. The grouped input reaches P427. An initial 34 / 34 token diagnostic gave no location. The current 42 / 42 token diagnostic names both roles and the entry index without echoing any field values. Restore the originally approved line including its LF. Each total counts one rejected project, the complete JSON diagnostic and that repair.
+
+| Input | Rejected project | Diagnostic | Repair | Total |
+|---|---:|---:|---:|---:|
+| Tasks map | 330 / 330 | 62 / 61 | 24 / 24 | 416 / 415 |
+| Tasks lists | 321 / 321 | 42 / 42 | 12 / 12 | 375 / 375 |
+| Shipments map | 512 / 511 | 62 / 61 | 54 / 54 | 628 / 626 |
+| Shipments lists | 491 / 490 | 42 / 42 | 30 / 30 | 563 / 562 |
+| Narrative map | 1,223 / 1,216 | 62 / 61 | 49 / 49 | 1,334 / 1,326 |
+| Narrative lists | 1,205 / 1,196 | 42 / 42 | 28 / 26 | 1,275 / 1,264 |
+| Documents map | 744 / 735 | 62 / 61 | 49 / 49 | 855 / 845 |
+| Documents lists | 726 / 715 | 42 / 42 | 28 / 26 | 796 / 783 |
+
+Both were rejected attempts to add a second role. Replacing the existing role with a single different valid one can pass compilation. The directory check below is essential in that case.
+
+### Authority checks on dev.28
+
+For an independent baseline, we saved both inspection outputs from the unmodified dev.28 compiler at `b2331df` on tasks, narrative and documents. The release-mode build with grouped approvals matched all six files byte for byte. Tasks used the generated starter. Narrative also replaced its manual `Script` with the ordered selection. Documents retained its local vote and independent revisions. The shipment fixture belongs to the query generation experiment and has no separate upstream snapshot.
+
+A separate [parser control](../../tests/access_roles.rs) enumerates 2,401 policies over four fields named `member`, `editor`, `owner` and `sql_plaintext`. Each field is omitted or has one of three explicit roles with or without a SQL copy. Both inputs must yield the exact expected map in every case. This tests normalization. Whether a field exists and its type permits exposure are separate compiler checks.
+
+The [host comparison](../../src/web.rs) checks the compiled gate, SQL selection and complete web dispatch including worker selectors. The paired replay also compares signatures, effective roles, grants, storage, OpenAPI and the independent publication policy. A regrouping changes the ticket base. For these four services, it preserves the approved directory if the map, including explicit owner labels, is the same. The [packaged executable](../../tests/projection_grants.rs) rejects a stale directory and accepts the matching one after each of five changes. They widen a query, move a field from editor to member, expose an owner field to SQL, authorize a newly added field for members or rename a nested type while retaining its constructor. The new field defaults to owner before explicit approval and stays out of the query.
+
+The [revision controls](../../tests/collection_roles.rs) load the actual aggregate and document applications. The aggregate can generate its dialogue view from nodes and sheets. The document service rejects that request before type generation. A child must match its root's grants. A room cannot make its readers writers. Private collections prohibit editor writes. The checker rejects an editor's right to delete an item if doing so could expose a hidden inbound link.
+
+On disposable loopback PostgreSQL 19, the [aggregate](../../tests/access_postgres/related.rs) and [document](../../tests/access_postgres/documents.rs) tests deploy and activate a flat policy before serving with grouped reads. They exercise member denials, editor updates, private notes, filtered reverse references, retries and revocation. The [two-primary control](../../tests/shards.rs) keeps the first listener on the map and starts the second with lists. Both use the same directory. It compares role-filtered pages, exact retries, room snapshots, revision changes and per-primary history.
+
+Run `just driver` and set `AIV_TEST_DATABASE_URL` to a [disposable local PostgreSQL instance](../../README.md#inspect-and-test) for the focused HTTP cases. Use `just shards-check` for two disposable primaries.
+
+```sh
+. runtime/postgres/env
+cargo test --locked --test access_postgres -- connected_edits_are_atomic grants_filter_documents --test-threads=1
+```
+
+These replays measure fixed text and behavior on public fixtures. They exclude product discussion, model reasoning, review, tool protocol and deployment cost. They establish no fresh model success rate. Changing a protected manifest and approving a matching directory remain separate human decisions.
+
+### Record services on dev.34
+
+A [separate compiler test](../../tests/records_compiler.rs) regroups the three editor fields in the [record service](../../examples/records/aiv.toml). The effective read roles and storage shape stay the same. The rule fingerprint covers the exact manifest bytes, so the rule and directory policy both change. [Activate the revised rule](records.md#activate-a-new-rule) before deployment.
+
+## Generating query records
+
+The [starter](starter.md) and [shipment service](../../examples/shipments/aiv.toml) put each route's ordered selection in the protected manifest. Repeating the types in a generated source file would still leave two editable definitions. Deriving fields from the query body would let a body edit request more data. The [compiler](../../src/web/projection.rs) instead builds a nominal record in memory from the stored type and the approved selection. The author chooses the type name once. The existing grant fingerprint already includes the nominal wire shapes.
+
+Run these checks with cached Rust dependencies and local OTP. They need no credentials, database or listener.
+
+```sh
+cargo test --locked --offline -p aiv-transition --lib selected_queries
+cargo test --locked --offline --test projections --test projection_grants --test starter --test teaching -- --nocapture
+cargo test --locked --offline --test compose a_query_body
+cargo test --locked --offline --bin aivk web::
+```
+
+The [paired test](../../tests/projections.rs) keeps the edition, service graph, access roles, operator directory model, encryption, application logic and requests fixed. Its reference uses a route list and manually typed records. It counts the complete manifest, domain and application in that order, concatenated with original LF endings using `tiktoken-rs` ordinary encoding. Each cell gives o200k_base / cl100k_base. The declaration count includes all query bindings plus any manual view records.
+
+| Service | Manual declarations | Selected fields | Manual project | Generated project | OpenAPI in both |
+|---|---:|---:|---:|---:|---:|
+| Tasks, 1 query, 2 fields | 21 / 21 | 11 / 11 | 335 / 335 | 325 / 325 | 1,266 / 1,209 |
+| Shipments, 2 queries, 6 and 3 fields | 66 / 66 | 35 / 34 | 538 / 538 | 507 / 506 | 2,714 / 2,571 |
+
+**A failed guidance budget.** Including one `teach --web` response changes the small comparison. The previous hint cost 45 / 45. The first explanation cost 63 / 63, raising the sum of hint and task project from 380 / 380 to 388 / 388. The shorter hint marks the generated parameter in the signature, retains the access reminder and inspection command and costs 53 / 52. The revised sum is 378 / 377. The [teaching test](../../tests/teaching.rs) retains all three hints. The longer `--service --encryption` lesson is a separate alternative.
+
+Both pairs produced byte-identical check results, inspection reports, OpenAPI documents, operation descriptions and author guidance. Ticket text matched while the base changed. Tasks still selects only `effort` and `status`, with grant fingerprint `bda139ec…`. Shipments keeps nine member fields and one owner field. The carrier query sees six fields and tracking sees the other three. Both versions use policy `3ab2b173…`. [The BEAM probe](../../src/web/projection.rs) calls the generated private selectors and codecs in a test VM. It checks carrier acceptance and refusal, a nullable delivery before and after a scan and a mismatched reference. It bypasses HTTP and storage.
+
+### Cost of a rejected selection
+
+The same test inserts owner-only `notes` into the first view of each program. Both forms return the same H002 diagnostic, 44 tokens on each encoder including JSON framing and LF. The repair restores the approved declaration in one complete line. The visible sum counts the rejected project once, that diagnostic and that replacement line separately.
+
+| Service and form | Rejected project | Replacement | Visible sum |
+|---|---:|---:|---:|
+| Tasks manual | 337 / 338 | 16 / 16 | 397 / 398 |
+| Tasks generated | 328 / 328 | 11 / 11 | 383 / 383 |
+| Shipments manual | 542 / 543 | 30 / 30 | 616 / 617 |
+| Shipments generated | 510 / 509 | 23 / 22 | 577 / 575 |
+
+These are deterministic edits on public examples. They exclude product discussion, model reasoning, tool protocol, reviewer work and billing. The trigger for a fixed starter still costs eight tokens. No fresh author trial, latency comparison, live activation or general cost advantage follows.
+
+### Where review happens
+
+Adding a readable top-level field leaves both query inputs closed. The checker rejects selecting an editor or owner field and rejects passing two generated records of identical shape as each other. In an early implementation a query named its view `domain.String` and changed the meaning of unrelated strings. An unresolved `List(Summary)` in the stored record could also acquire a meaning from the generated view. The policy changed in both experiments. H005 now reserves prelude names, domain declarations and references inside annotations before generation.
+
+Changing the nested type in `List(Result(Scan, Nil))` to an identically shaped `Receipt` makes the stale manual view fail with H002. The generated view follows the new type. Both the storage shape and grant policy change and a retained base fails with V003. A separate rename preserves the original constructor tag and fields and still changes both identities. Selecting a whole nested record includes future fields inside it, so review nested changes too. Adding SQL exposure changes the policy even when the member role stays constant.
+
+Adding an already readable field to a query can leave OpenAPI and storage unchanged. The [scoped edit](../../tests/compose.rs) cannot read `title` in the original task query (T001). Widening the manifest invalidates its ticket (C006). A fresh ticket permits that edit. On Unix the [packaged directory test](../../tests/projection_grants.rs) adds `title` to the task selection. The resulting executable rejects the old directory with `--grant-check` and accepts the corresponding new one. Independent custody of the manifest and directory remains essential. Regenerating both automatically would bypass human review.
+
 ## Deriving a transaction signature
 
-The [starter measurement](../../tests/starter.rs) concatenates the manifest, domain and application modules with their original line endings. Both o200k_base and cl100k_base give the following counts. Run `cargo test --locked --test starter count_the_request -- --nocapture`.
+The original [starter measurement](../../tests/starter.rs) concatenated the manifest, domain and application modules with their original line endings. Both o200k_base and cl100k_base gave the following counts. With a generated query record and a flat access map, the same comparison gave 333 and 325. The current starter repeats it with grouped read roles, giving 326 and 318. Run `cargo test --locked --test starter count_the_request -- --nocapture`.
 
 | Generated task service | Source tokens | Reduction from previous row |
 |---|---:|---:|
@@ -337,7 +455,7 @@ The [type comparison](../../src/inputs.rs) compiles the last two versions to ide
 
 The [transition test](../../tests/task_update.rs) evaluates two starting statuses, two proposed statuses and every subset of changes to three other fields. All 32 outcomes agree. Adding an `audit` string then distinguishes the implementations. Both let the owner keep its value. Only the exact-change rule rejects changing it while closing the task. This test runs the decoder and vote without HTTP or persistence. It proves no general equivalence of arbitrary rules.
 
-The [lesson comparison](../../tests/teaching.rs) measures `teach --service --encryption` against the [saved teaching example](../../bench/web/stock-d/card.txt). The full lesson drops from 235 to 233 tokens on o200k_base and from 233 to 231 on cl100k_base. The lesson teaches an exact update even when only one other field needs protection. These are counts of text. A starter request still takes eight source tokens, and the controller can keep the generated files out of the model context. No fresh author cost follows from this measurement.
+The [lesson comparison](../../tests/teaching.rs) measures `teach --service --encryption` against the [saved teaching example](../../bench/web/stock-d/card.txt). The saved, derived-signature and generated-view lessons use 235, 233 and 224 tokens on o200k_base and 233, 231 and 222 on cl100k_base. With grouped reads the lesson costs 222 and 220 respectively. The lesson teaches an exact update even when only one other field needs protection. These are counts of text. A starter request still takes eight source tokens, and the controller can keep the generated files out of the model context. No fresh author cost follows from this measurement.
 
 ## Generating a service module graph
 

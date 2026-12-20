@@ -334,6 +334,14 @@ fn grants_filter_documents_and_reverse_indexes_before_pagination_and_replay() {
         }
         config
     });
+    regroup(
+        &project,
+        json!({
+            "member": ["title", "sheets", "flows", "nodes", "connections"],
+            "editor": ["scenes", "layers", "pins"],
+            "owner": ["notes"]
+        }),
+    );
     let host = f.start(&project);
     let url = &host.address;
     init(&f, url, "a");

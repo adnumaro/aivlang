@@ -2,6 +2,8 @@
 
 **0.2.0-dev.34 · Edition 4 · 20 December 2026**
 
+**Unreleased work** · [Group approved reads by role](access.md#group-approved-reads-by-role) and [select each query's fields](web.md#generate-the-query-record) separately. The compiler builds the field map and nominal views. The [two changes](evidence.md#grouping-read-approvals) bring the task starter from 335 to 325 to 318 source tokens. Check policy identities even when OpenAPI stays identical.
+
 **[What the measurements support](evidence.md#which-objectives-have-evidence)** · Run `just guard-check` to test decisions and deliberately incorrect programs. The evidence still leaves total delivery cost and general throughput open.
 
 **Dev.34** · The [string guard correction](evidence.md#literal-emission-and-string-guards) restores 39 missed matches in the shared comparison. U+FFFE and U+FFFF work both in source and in JSON input. For record services, check `aivk inspect PROJECT --json` for `.web.rule_features` and compare the policy before upgrading. [Activate the corrected rule](records.md#activate-a-new-rule) when it differs, even with unchanged application source.
