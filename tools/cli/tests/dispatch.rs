@@ -11,6 +11,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 use tempfile::{TempDir, tempdir};
 
+#[path = "dispatch/followers.rs"]
+mod followers;
+#[path = "dispatch/follower_recovery.rs"]
+mod followers_recovery;
 #[path = "dispatch/ownership.rs"]
 mod ownership;
 #[path = "dispatch/recovery.rs"]
@@ -518,6 +522,26 @@ fn interrupted_leases_and_lost_acknowledgements_preserve_one_materialization() {
     assert_eq!(f.count("SELECT count(*) FROM jobs WHERE state='active'"), 0);
 }
 
+fn rotate(f: &mut Fixture) {
+    let manifest = f.project.path().join("aiv.toml");
+    let previous = f.project.path().join("previous.toml");
+    let old = fs::read_to_string(&manifest).unwrap();
+    fs::write(&previous, old.replace("AIV_SECRET", "AIV_PREVIOUS_SECRET")).unwrap();
+    fs::write(
+        &manifest,
+        old.replace("aes-256-gcm", "chacha20-poly1305")
+            .replace("v1", "v2"),
+    )
+    .unwrap();
+    let old_key = std::mem::replace(&mut f.key, random());
+    let mut migrate = f.cmd("migrate");
+    migrate
+        .arg("--from")
+        .arg(&previous)
+        .env("AIV_PREVIOUS_SECRET", &old_key);
+    f.ok(migrate);
+}
+
 #[test]
 fn two_independent_dispatchers_share_one_inbox_and_rotation_preserves_tickets() {
     let mut f = Fixture::new();
@@ -556,23 +580,7 @@ fn two_independent_dispatchers_share_one_inbox_and_rotation_preserves_tickets() 
     invalid_selector.args(["--on", "text=Draft"]);
     let failure = f.exec(invalid_selector, false);
     assert!(String::from_utf8_lossy(&failure.stderr).contains("Q501"));
-    let manifest = f.project.path().join("aiv.toml");
-    let previous = f.project.path().join("previous.toml");
-    let old = fs::read_to_string(&manifest).unwrap();
-    fs::write(&previous, old.replace("AIV_SECRET", "AIV_PREVIOUS_SECRET")).unwrap();
-    fs::write(
-        &manifest,
-        old.replace("aes-256-gcm", "chacha20-poly1305")
-            .replace("v1", "v2"),
-    )
-    .unwrap();
-    let old_key = std::mem::replace(&mut f.key, random());
-    let mut migrate = f.cmd("migrate");
-    migrate
-        .arg("--from")
-        .arg(&previous)
-        .env("AIV_PREVIOUS_SECRET", &old_key);
-    f.ok(migrate);
+    rotate(&mut f);
     let rotated = f.dispatch(&[]);
     assert_eq!(rotated["matched"], N);
     assert_eq!(rotated["sent"], N);
