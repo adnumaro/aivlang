@@ -182,7 +182,7 @@ enum Action {
     },
     /// Recover pending deliveries from a typed encrypted history.
     Dispatch(dispatch::Args),
-    /// Check or run a closed edition 3 console program from stdin.
+    /// Check or run a closed edition 4 console program from stdin.
     Single {
         #[arg(long)]
         check: bool,
@@ -278,7 +278,7 @@ enum Action {
     /// Create a project in a new directory.
     New {
         path: PathBuf,
-        #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u8).range(1..=3))]
+        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
         edition: u8,
     },
     /// Check types, architecture, and effects without running the program.
@@ -423,7 +423,7 @@ fn create(path: &Path, edition: u8) -> Result<(), Diagnostic> {
     )?;
     fs::write(
         path.join("src/main.aivl"),
-        if edition == 3 {
+        if edition >= 3 {
             include_str!("../examples/equations/src/main.aivl")
         } else {
             include_str!("../examples/hello/src/main.aivl")

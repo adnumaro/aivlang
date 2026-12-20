@@ -1,0 +1,8 @@
+main!Print = ~p"ok"
+add x y = x + y
+main!Print = [1,2],0 |> sum label ~p
+Whole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p.
+abs n =
+  n < 0 -> 0 - n
+  _ -> n
+show name!Print = ~p"Hello $name!"

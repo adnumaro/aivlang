@@ -1,4 +1,4 @@
-edition = 3
+edition = 4
 entry = "main"
 
 [modules.main]
@@ -11,4 +11,4 @@ goal = "Welcome a reader."
 params.name = "Display name"
 
 [intent."main.main"]
-via = "aiv/console.println"
+via = "~p"

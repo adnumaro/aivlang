@@ -13,8 +13,10 @@ use std::fmt::Write;
 use std::path::Path;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+const PRINT_SIGIL: &str = "~p(String)->Nil\n";
+const TRACE_SIGIL: &str = "~t(a)->a\n";
 
-pub const BOOTSTRAP: &str = "Keep policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test behavior.\n";
+pub const BOOTSTRAP: &str = "Keep the edition, policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test behavior.\n";
 
 // Define each selector and its example together. Clap validates the entire
 // request before we print anything, even when only the last filter is invalid.
@@ -62,7 +64,7 @@ macro_rules! topics {
 }
 
 topics! {
-    layout => "Aiv syntax examples only. Start snake_case functions in column 1. Indent continuations. No comments or imports.",
+    layout => "Start snake_case equations in column 1. Keep a lone expression or case header on the = line. Indent let bindings and their result, Boolean rows and case arms two spaces. No comments, explicit imports or block braces.",
     function => "add x y = x + y",
     discover => "aivk discover MODULE.FUNCTION --from arg.field | --args arg,Int --to Bool. none = no authorized match.",
     vote => "Start with main. Imports implicit. Use this body shape, && || !, no if:\n  let ok = case prior\n    Error(Nil) -> next.n == 1\n    Ok(old) -> old.n < next.n\n  key == \"\" -> tx.Reject(\"key\")\n  !ok -> tx.Reject(\"order\")\n  _ -> tx.Commit",
@@ -72,13 +74,13 @@ topics! {
     entity => "infra/entities.aivl\nentity Document\n  id Id\n  title String(160) Exp\n  body String\nExp = SQL plaintext. Unmarked data omitted. No access rules.",
     spec => "product.toml\nrequirement='Publish reviewed drafts.'\n[publication]\nminimum=2\ndistinct=true\ncurrent=true\nauthor_vote=false\ndelivery='inbox'\nReview decisions with aivk advise . --strict.",
     identity => "[identity]\nprovider='oidc'\nlogin='provider'\naccount_key='issuer_subject'\nlink='never'\nemail='omit'\npurpose='none'\npassword='none'\ngeneric_errors=true\nrate_limit=true\nDescribe decisions only. Never include credentials.",
-    protocol => "Import aiv/protocol. let t = protocol.begin(next) then resolve each path once with protocol.commit(t) or protocol.cancel(t, \"reason\"). Borrow locally with protocol.borrow(t).",
+    protocol => "Requires aiv/protocol in the manifest. let t = protocol.begin(next) then resolve each path once with protocol.commit(t) or protocol.cancel(t, \"reason\"). Borrow locally with protocol.borrow(t).",
     transfer => "let owner = t moves a live protocol handle. Use only owner next. Loans and requests follow their owner. No containers, helper transfers or return.",
     dispatch => "aivk dispatch PROJECT --postgres NS. Use --install ROLE once as operator. Without access, add --on status=Published. --status checks the local inbox without staging or delivering.",
     ids => "id Id = UUIDv7. id Id(UUID) = UUIDv4. id Id(Incremental) = BIGINT identity. owner UserId references entity User. IDs are visible.",
     columns => "String String(n) Bool Bytes Int16 Int32 Int64 or Draft | Published. Append Exp for SQL visibility. n counts Unicode characters.",
     provision => "aivk provision PROJECT --postgres NS. Deployment owner only. One stdin line {\"id\":\"r1\",\"key\":\"alice\",\"version\":0,\"value\":{\"email\":\"a@example.invalid\"}} then EOF.",
-    privacy => "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)\nImport aiv/privacy. Owner only. privacy.deny() refuses. No effects.",
+    privacy => "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)\nRequires aiv/privacy in the manifest. Owner only. privacy.deny() refuses. No effects.",
     encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
     audit => "aivk audit PROJECT --postgres NS --json. --deep verifies history. --active checks AIV_IDENTITY_FILE against enabled grants.",
     crypto => "aivk inspect PROJECT --crypto. Local provider and frame checks with a disposable key. Use audit --deep for stored data.",
@@ -91,10 +93,10 @@ topics! {
     grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all.",
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
-    pipe => "out x y = x |> f(y) |> g\nSame as g(f(x,y)).",
-    web => "[web]\nbase = \"/tasks\"\n[web.post]\nestimate = \"task.estimate\"\nPure (member view, request) -> reply or Result(reply,reason). Public records. Keep [access]. aivk inspect PROJECT --web.",
+    pipe => "main!Print = [1,2],0 |> sum label ~p\nWhole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p.",
+    web => "[web]\nservice='task'\nbase='/tasks'\nqueries=['estimate']\nPure (member view, request) -> reply or Result(reply,reason). Public records. Keep [access]. aivk inspect PROJECT --web.",
     service => r#"aiv.toml (+ --encryption)
-edition=3
+edition=4
 [web]
 service='item'
 base='/items'
@@ -121,11 +123,11 @@ add view:domain.View body:domain.View =
     constructor => "aivk discover MODULE.FUNCTION --name domain.Error\n~e(domain.Error(\"Username\",\"reserved\"))",
     payload => "Issue = Missing | Invalid(String)\nparse s =\n  s == \"\" -> ~e(Missing)\n  s == \"?\" -> ~e(Invalid(s))\n  _ -> Ok(s)",
     returns => "Last expression sets return type. Ending in ~p(s) returns Nil.",
-    boolean => "flip b = case b { true -> false false -> true }",
+    boolean => "flag b =\n  b -> False\n  _ -> True",
     parameter => "identity x:String = x",
     bind => "twice x =\n  let y = x + 1\n  y * 2",
     variant => "Signal = Idle | Sample(Int)",
-    effect => "show s!Print = console.println(s)",
+    effect => "log s!Print = ~p(s)",
     string => r#"greet name = f"Hello, $name!""#,
     presence => r#"json.has(r,"id") is True even for null."#,
     object => r#"result n:Int s:String = #{ok:True,count:n,label:s}"#,
@@ -134,51 +136,39 @@ add view:domain.View body:domain.View =
     kind => r#"json.kind(v) == "array""#,
     size => "json.size(r@items)",
     items => "json.items(r@items) converts json.Value to List(json.Value). Pattern match lists. json.size and json.kind need raw JSON.",
-    single => r#"main!Print = console.println("ok")"#,
+    single => r#"main!Print = ~p"ok""#,
     worker => "main r:json.Value = r",
-    decode => r#"text v k = json.text(json.get(v,k),"")
-number v k = json.integer(json.get(v,k),-1)
-json.get returns json.Value, absent is null. text and integer use strict literal defaults."#,
-    array => r#"main req = {
-  let raw = json.get(req,"rows")
-  case json.kind(raw) == "array" && json.size(raw) > 0 {
-    True -> sum(json.items(raw),0)
-    False -> error("empty")
-  }
-}
-error s:String = #{error:s}
-sum xs n:Int = case xs {
+    decode => r#"text v k = v,k |> json.get json.text("")
+number v k = v,k |> json.get json.integer(-1)
+Use json.get for dynamic keys and v@key for literal fields. Missing yields null. text and integer use strict defaults."#,
+    array => r#"main req =
+  let raw = req@rows
+  json.kind(raw) == "array" && json.size(raw) > 0 -> sum(json.items(raw),0)
+  _ -> #{error:"empty"}
+sum xs n:Int = case xs
   [] -> #{total:n}
-  [x, ..rest] -> {
-    let v = json.integer(json.get(x,"value"),-1)
-    case v < 0 {
-      True -> error("invalid")
-      False -> sum(rest,n+v)
-    }
-  }
-}"#,
-    batch => r#"main r = total(json.items(r@rows),0)
-total xs n:Int = case xs {
+  [x, ..rest] -> step(rest,n,x@value(-1))
+step rest n v =
+  v < 0 -> #{error:"invalid"}
+  _ -> sum(rest,n+v)"#,
+    batch => r#"main r = r@rows |> json.items total(0)
+total xs n:Int = case xs
   [] -> #{total:n}
-  [x, ..rest] -> {
-    let v = x@value(-1)
-    case v < 0 {
-      True -> #{error:"invalid"}
-      False -> total(rest,n+v)
-    }
-  }
-}"#,
+  [x, ..rest] -> step(rest,n,x@value(-1))
+step rest n v =
+  v < 0 -> #{error:"invalid"}
+  _ -> total(rest,n+v)"#,
     fallback => r#"r@key is json.Value, missing becomes null. Only r@key(-1) Int, r@key("") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults."#,
     matching => "first xs = case xs\n  [] -> 0\n  [x, .._] -> x",
-    branch => "Use exhaustive case only. No commas between arms. One expression per arm. Group let lines and their result in braces. Move complex arms to helpers.",
+    branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
         guard => "abs n =\n  n < 0 -> 0 - n\n  _ -> n",
-        case => "bit n = case n { 0 -> False _ -> True }",
+        case => "bit n = case n\n  0 -> False\n  _ -> True",
     },
     loops {
         tail => "advance n limit =\n  n < limit -> advance(n+1,limit)\n  _ -> n",
-        list => "sum xs total = case xs { [] -> total [x, ..rest] -> sum(rest,total+x) }",
+        list => "sum xs total = case xs\n  [] -> total\n  [x, ..rest] -> sum(rest,total+x)",
     },
     field {
         raw => "r@id",
@@ -315,6 +305,17 @@ fn scoped(
         }
     }
     let interface = context::interface(app, module, false)?;
+    if app.canonical && (row.contains("Print") || row.contains("Trace")) {
+        // Generated sigil callees have zero-width spans, so written_calls
+        // omits them. Show only direct uses, never a helper's permissions.
+        let calls = crate::describe::calls(fun);
+        if calls.contains("aiv/console.println") {
+            text.push_str(PRINT_SIGIL);
+        }
+        if calls.contains("aiv/observe.tap") {
+            text.push_str(TRACE_SIGIL);
+        }
+    }
     for (key, spelling) in crate::describe::written_calls(fun) {
         if key == op {
             continue;
@@ -404,6 +405,10 @@ pub(crate) fn checked_card(
     let mut text = format!("# {language} · Kit {VERSION} · {op}\n");
     let equation = matches!(&signature, operation::Signature::Equation(_));
     match signature {
+        operation::Signature::Equation(header) if app.canonical => writeln!(
+            text,
+            "Checked signature · {header}\nBody only. Preserve types. No leading =, comments or declarations. Optional let bindings, then one expression or Boolean rows. Use positional constructors and aligned case arms. Indent two spaces per level. Whole chains take one line, as in x,y |> f g. First matching row wins. End with a fallback.\n```\nn < 0 -> 0\n_ -> n\n```"
+        ),
         operation::Signature::Equation(header) => writeln!(
             text,
             "Checked signature · {header}\nReturn only a single expression or decision rows. No comment, declaration or leading =. Indent continuation lines. Preserve all function types. {grouping} No closures. First match wins. End with a fallback.\n```\nn < 0 -> 0\n_ -> n\n```"
@@ -438,10 +443,11 @@ pub(crate) fn checked_card(
             continue;
         };
         if equation && import.module == "aiv/json" {
-            writeln!(text, "Use {alias}.has(v,k) for key presence. {alias}.get(v,k) returns null for missing keys. {alias}.int also accepts numeric strings. Use {alias}.kind for strict inputs.").unwrap();
+            writeln!(text, "Read v@field for literal fields and {alias}.get(v,k) for dynamic keys. Missing yields null. Use {alias}.has(v,k) for presence and {alias}.kind for strict inputs. {alias}.int also accepts numeric strings.").unwrap();
             continue;
         }
         match import.module.as_str() {
+            "aiv/observe" if app.canonical && row.contains("Trace") => text.push_str(TRACE_SIGIL),
             "aiv/tx" => writeln!(text, "Return {alias}.Commit or {alias}.Reject(reason). The host checks expected revision and can apply only the original intent.").unwrap(),
             "aiv/json" => writeln!(text, "Missing fields return null. Check {alias}.kind(v) for string, number, boolean, array, object or null. int also accepts decimal strings.").unwrap(),
             _ => {}
@@ -470,6 +476,10 @@ pub(crate) fn checked_card(
         if let Some(spelling) = spelling
             && info.effects.is_subset(row)
         {
+            if app.canonical && symbol == "aiv/console.println" {
+                text.push_str(PRINT_SIGIL);
+                continue;
+            }
             if dep == "aiv/json" {
                 // Use the spelling in scope once. Retain the checked type and
                 // argument order, including unqualified or renamed imports.
@@ -499,11 +509,12 @@ pub(crate) fn checked_card(
 /// Hints are fixed compiler text. Never splice source or product prose into a lesson.
 pub fn hint(code: &str, message: &str) -> Option<&'static str> {
     match code {
-        "P003" if message.contains("decision") || message.contains("condition") => Some(
-            "Use Boolean rows ending in _ -> result. Match a list with case xs { [] -> 0 [x, ..rest] -> x }.",
-        ),
+        "P003" if message.contains("decision") || message.contains("condition") => {
+            Some("Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.")
+        }
         "P003" => Some("Run aivk teach --error P003 for equation syntax."),
         "P006" => Some("Align arms with spaces. See aivk teach --matching."),
+        "P007" => Some("Keep edition 4. See aivk teach --error P007 for canonical syntax."),
         "D002" => {
             Some("Match the ordered input contract in aiv.toml. See aivk teach --error D002.")
         }
@@ -561,7 +572,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Provide every parameter type and the return type explicitly. Inferred holes cannot fix an editing boundary."
         }
         "C004" => {
-            "Supply just the nonempty body on stdin. Leave the declaration, enclosing braces and neighboring functions alone."
+            "Supply just the nonempty body on stdin. Leave the declaration and neighboring functions alone."
         }
         "C005" => {
             "Restore reachable effects, including delegated writes. Test the actual outcome. A matching effect set alone cannot prove execution."
@@ -576,7 +587,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Submit exactly one body per authorized operation. Keep the ticket base fixed and omit extra fields."
         }
         "D002" => {
-            "In edition 3 match each parameter by name and order in [inputs]. Use name:module.Type with a granted, unambiguous module and a concrete nominal type. Omit matching annotations or spell them exactly. Keep the approved contract fixed."
+            "Match each parameter by name and order in [inputs]. Use name:module.Type with a granted, unambiguous module and a concrete nominal type. Omit redundant annotations. Keep the approved contract fixed."
         }
         "D003" => {
             "aivk discover MODULE.FUNCTION --from arg.field or --args arg,Int --to Bool. none means no authorized match."
@@ -588,7 +599,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Validate each snapshot locally. Check product.toml and decision.json if present. A failed comparison requires full review."
         }
         "D001" => {
-            "Check the edition 3 intent in aiv.toml against the approved specification. Name an existing module.function and supply at least one property. Match params to parameter names and via to a required direct call. Give goal and each parameter a nonempty single line of at most 240 characters. Review stale properties with the owner before changing policy."
+            "Check intent in aiv.toml against the approved specification. Name an existing module.function and supply at least one property. Match params to parameter names and via to a required direct call. Give goal and each parameter a nonempty single line of at most 240 characters. Review stale properties with the owner before changing policy."
         }
         "N001" => {
             "Use decimal constants up to 9223372036854775807 or choose BEAM for larger integers."
@@ -628,13 +639,13 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "L005" => "Keep the handle owner pure. Move effects outside its function.",
         "H001" => {
-            "Map [web.post] names to exported pure two-record operations returning a record. Use one guarded /resource base. See aivk teach --web."
+            "Map each query to an exported pure operation on a member view and request. Return a public record or Result(reply,reason). Keep one guarded /resource base. See aivk teach --web."
         }
         "H002" => {
             "Use a view containing only member-readable fields with their original types. Keep access policy fixed."
         }
         "H003" => {
-            "Choose [web] service with distinct queries and no entry, modules or post. Or keep the explicit module graph. Preserve the approved access policy. See aivk teach --service."
+            "Use [web] service with distinct queries and no entry, modules or post. Preserve the approved access policy. See aivk teach --service."
         }
         "H004" => {
             "Owner writes are built in. Remove access.write only if this matches the requirement. Use access.read with actual field names. Omitted fields are owner-only."
@@ -759,13 +770,16 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Check deployment permissions and the approved login. Existing plaintext needs an explicit offline import."
         }
         "P001" => {
-            "Check delimiters. Use #(a, b) for tuples, {a + b} for grouping and f(x) for calls. Try aivk suggest on an Aiv project."
+            "Check delimiters and commas. Use #(a,b) for tuples and f(x) for calls. Try aivk suggest on an Aiv project."
         }
         "P006" => {
-            "Indent all pattern -> result rows farther than the case header and align them with spaces. Indent a continued result again. Use braces for split patterns."
+            "Indent pattern -> result rows two spaces under case and align them. Keep each pattern on one line. Move complex arms to helpers."
+        }
+        "P007" => {
+            "Edition 4 starts equations in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, positional constructors, True/False and ~p, ~t, ~e."
         }
         "P005" => {
-            r#"Use ~p"Hello $name!" or ~p(s), ~t(value), ~e"missing" or ~e(domain.Missing). See aivk teach --payload."#
+            r#"Print literals with ~p"Hello $name!" and variables with ~p(s). Trace with ~t(value). Use ~e"missing" for a code and ~e(domain.Missing) for a typed payload."#
         }
         "P004" => {
             "Write r@id or r@qty(0) without spaces. Use one literal fallback on the last field. Separate unique object keys with commas, as in #{id:r@id,ok:True}. In f\"$name\", use a String variable or $$ for a dollar."
@@ -777,10 +791,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Object fields accept String, Int, Bool or json.Value. Type unresolved parameters, as in n:Int. Wrap a List(json.Value) with json.array(xs)."
         }
         "P003" => {
-            "Write name x y = expression. Indent continuation lines. Place bindings before decisions. One guard per line, then _ -> value. Never nest rows inside a case arm."
+            "Write name x y = expression on one line. Indent continuation lines for case arms, leading let bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm."
         }
         "P002" | "E202" | "E205" => {
-            "Match the approved public contract. Use pub pure for no effects. Queries cannot write. Declare command effects after ! in braces."
+            "Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = ~p\"ok\"."
         }
         "T001" | "T002" => {
             "Compare argument order and result types with the checked interface. Verify every case branch returns the same type."

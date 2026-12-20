@@ -20,7 +20,7 @@ Run `bin/aivk teach --service --encryption` for an example. Append the encryptio
 For the task service, keep its existing `[access]`, `[encryption]` and `[postgres]` sections and replace the rest of the manifest with these lines.
 
 ```toml
-edition = 3
+edition = 4
 [web]
 service = "task"
 base = "/tasks"
@@ -87,7 +87,7 @@ Use the [directory protocol](access.md#activate-a-directory) for a persistent te
 
 `just tasks-check` issued eight concurrent identical PUTs for the initial task. Every response confirmed the same first version. An independent SQL count found one row in the encrypted ledger. A member read omitted private notes and estimated three days. This is a retry check under contention on a disposable host. It provides no sustained throughput estimate.
 
-The two Aiv sources and manifest occupy 1,429 bytes and 397 tokens using either o200k_base or cl100k_base, including newlines. The web sections account for 19 tokens and `teach --web` adds 49 if requested. Exported OpenAPI costs 1,266 and 1,209 tokens respectively. Keep the generated document with the controller unless the author needs to inspect it. These counts exclude product prose, deliberation, tools and repairs.
+The two Aiv sources and manifest occupy 1,423 bytes and 395 tokens using either o200k_base or cl100k_base, including newlines. The earlier edition 3 program used 397 tokens. The shorter body removes a line break and its indentation. Exported OpenAPI costs 1,266 and 1,209 tokens respectively. Keep the generated document with the controller unless the author needs to inspect it. These counts exclude product prose, deliberation, tools and repairs.
 
 Swagger Parser 12.1.0 accepted the document. Hyperjump 1.18.1 accepted its structure against the [OpenAPI 3.1 schema](https://spec.openapis.org/oas/3.1/schema/2025-09-15). Six representative request and response instances passed their schemas and six mutations failed. An earlier direct Ajv 8.17.1 run with that meta-schema required a parameter object inside its own `schema` attribute. The two independent tools accepted the original document unchanged. This check covers a sample of the transport, with authorization and domain rules still enforced at execution.
 

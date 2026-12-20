@@ -75,6 +75,8 @@ fn index_only_lists_selectors_without_loading_a_project() {
     let matching = success(dir.path(), &["teach", "--matching"]);
     assert_eq!(matching, "first xs = case xs\n  [] -> 0\n  [x, .._] -> x\n");
     assert!(success(dir.path(), &["teach", "--error", "P006"]).contains("align"));
+    let style = success(dir.path(), &["teach", "--error", "P007"]);
+    assert!(style.contains("Edition 4") && style.contains("direct f(x)"));
     assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("[inputs]"));
     assert!(fs::read_dir(dir.path()).unwrap().next().is_none());
 }
@@ -87,6 +89,10 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     let encryption = success(root, &["teach", "--encryption"]);
     let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
     let (manifest, sources) = card.split_once("src/domain.aivl\n").unwrap();
+    assert!(manifest.starts_with("edition=4\n"));
+    let web = success(root, &["teach", "--web"]);
+    assert!(web.contains("service=") && web.contains("queries="));
+    assert!(!web.contains("[web.post]"));
     let (domain, service) = sources.split_once("src/item.aivl\n").unwrap();
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("aiv.toml"), format!("{manifest}{encryption}")).unwrap();
@@ -97,6 +103,10 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     let add = &document["paths"]["/items/{key}/add"]["post"];
     assert_eq!(add["x-aiv-operation"], "item.add");
     assert!(add["responses"]["422"].is_object());
+    assert_eq!(
+        success(root, &["discover", "item.add", "--name", "domain.Issue"]),
+        "domain.Issue(String)->domain.Issue\n"
+    );
     assert!(success(root, &["teach", "--error", "H003"]).contains("--service"));
     assert!(success(root, &["teach", "--error", "H004"]).contains("owner-only"));
 }
@@ -147,6 +157,49 @@ fn selectors_are_additive_in_request_order_and_examples_check_together() {
     )
     .unwrap();
     success(root, &["check", "sample", "--json"]);
+}
+
+#[test]
+fn canonical_sigil_cards_compose_in_one_checked_module() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(
+        root.join("aiv.toml"),
+        "edition=4\nentry='main'\n[modules.main]\nexports=['main','run']\nimports=['aiv/console','aiv/observe']\ngrants=['Print','Trace']\n",
+    )
+    .unwrap();
+    let card = success(
+        root,
+        &[
+            "teach",
+            "--single",
+            "--print",
+            "--effect",
+            "--trace",
+            "--boolean",
+            "--payload",
+            "--failure",
+        ],
+    );
+    assert!(!card.contains("console.println"));
+    fs::write(root.join("src/main.aivl"), card).unwrap();
+    success(root, &["check", "--json"]);
+    for (op, sigil, hidden) in [("main.main", "~p(", "~t("), ("main.run", "~t(", "~p(")] {
+        let focused = success(root, &["teach", op]);
+        assert!(
+            focused.contains(sigil) && !focused.contains(hidden),
+            "{focused}"
+        );
+        assert!(!focused.contains("console.println") && !focused.contains("observe.tap"));
+        let reference = success(root, &["teach", "--reference", op]);
+        assert!(reference.contains("Aiv edition 4"));
+        assert!(
+            reference.contains(sigil) && !reference.contains(hidden),
+            "{reference}"
+        );
+        assert!(!reference.contains("console.println") && !reference.contains("observe.tap"));
+    }
 }
 
 #[test]
@@ -206,6 +259,35 @@ fn new_installs_one_bootstrap_and_leaves_existing_instructions_alone() {
         assert_eq!(fs::read_to_string(app.join(name)).unwrap(), "@AGENTS.md\n");
     }
     success(&app, &["teach", "main.main"]);
+    let reference = success(&app, &["teach", "--reference", "main.main"]);
+    assert!(reference.contains("Aiv edition 4"));
+    assert!(reference.contains("~p(") && !reference.contains("console.println"));
+    let discover = success(
+        &app,
+        &["discover", "main.main", "--args", "String", "--to", "Nil"],
+    );
+    assert_eq!(discover, "~p(String)->Nil!Print\n");
+    assert_eq!(
+        success(&app, &["discover", "main.main", "--name", "~p"]),
+        discover
+    );
+    for query in ["println", "console.println"] {
+        assert_eq!(
+            success(&app, &["discover", "main.main", "--name", query]),
+            "none\n"
+        );
+    }
+    for command in [
+        &["context", "main", "--json"][..],
+        &["discover", "main.main", "--all", "--json"],
+        &["describe", "main.main", "--json"],
+    ] {
+        let report = success(&app, command);
+        assert!(
+            report.contains("~p") && !report.contains("console.println"),
+            "{report}"
+        );
+    }
     fs::write(&agents, "Owner instructions").unwrap();
     let out = run(root, &["new", "sample"]);
     assert!(!out.status.success(), "{out:?}");
@@ -332,13 +414,22 @@ fn worker_lesson_uses_the_checked_json_surface() {
     fs::write(root.join("src/main.aivl"), code).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
     )
     .unwrap();
     success(root, &["check", "--json"]);
     let local = success(root, &["teach", "main.main"]);
     assert!(!local.contains("json.has"));
     assert!(!local.contains("aiv/clock"));
+    let decode = success(root, &["teach", "--decode"]);
+    let (helpers, notes) = decode.trim_end().rsplit_once('\n').unwrap();
+    assert!(notes.contains("dynamic keys") && notes.contains("v@key"));
+    fs::write(
+        root.join("src/main.aivl"),
+        format!("main r = #{{name:text(r,\"name\"),n:number(r,\"n\")}}\n{helpers}\n"),
+    )
+    .unwrap();
+    success(root, &["check", "--json"]);
 }
 
 #[test]
@@ -348,7 +439,7 @@ fn missing_fallback_includes_a_local_repair_in_the_diagnostic() {
     success(root, &["new", "sample"]);
     fs::write(
         root.join("sample/src/main.aivl"),
-        "main = cost(4)\ncost n = n > 0 -> 1\n",
+        "main = cost(4)\ncost n =\n  n > 0 -> 1\n",
     )
     .unwrap();
     let out = run(root, &["check", "--json", "sample"]);
@@ -394,7 +485,7 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
     fs::create_dir(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
+        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
     )
     .unwrap();
     for flags in [
@@ -424,12 +515,12 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
     for (i, expression) in expressions.lines().enumerate() {
         let argument = match expression {
             "add(2,3)" => "",
-            s if s.starts_with("json.matches") => "s",
-            s if s.starts_with("json.kind") => "v:json.Value",
-            s if s.starts_with("x ") => "x",
-            _ => "r:json.Value",
+            s if s.starts_with("json.matches") => " s",
+            s if s.starts_with("json.kind") => " v:json.Value",
+            s if s.starts_with("x ") => " x",
+            _ => " r:json.Value",
         };
-        source.push_str(&format!("value_{i} {argument} = {expression}\n"));
+        source.push_str(&format!("value_{i}{argument} = {expression}\n"));
     }
     fs::write(root.join("src/main.aivl"), source).unwrap();
     success(root, &["check", "--json"]);

@@ -2,16 +2,47 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## Checking one syntax per project
+
+The [paired corpus](../../tests/canonical.rs) selects 29 specific alternative spellings accepted by edition 3. The same programs under edition 4 must report P007. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
+
+### First use of a parameterized chain
+
+Three new author sessions received the same small task and had no project history. Each returned one program. The controller selected the lesson budget. Two sessions could run exactly one `teach` command. One received no syntax examples. No session could compile or retry its submission. The task explicitly required a single chain.
+
+> Write a complete single-input console program. Define five functions. inc(n) gives n+1, scale(n,k) gives n*k, add(n,k) gives n+k, label(n) gives the string "ok" when n == 17 and "bad" otherwise, and the entry main. The entry must use a single linear chain starting with 3, then inc, scale with factor 4, add with increment 1, label, and finally print the result. No helpers beyond those five, no hardcoding the answer.
+
+| Syntax guide | Lesson tokens | Source tokens | Total visible | First outcome |
+|---|---:|---:|---:|---|
+| None | 0 | 118 | 118 | [P007 on line one](../../bench/pipes/first/no-lesson.txt) |
+| [Pipe and Boolean rows](../../bench/pipes/first/focused-lesson.txt) | 73 | 62 | 135 | [Executed](../../bench/pipes/first/focused.txt) |
+| [Five topics](../../bench/pipes/first/expanded-lesson.txt) | 102 | 62 | 164 | [Executed](../../bench/pipes/first/expanded.txt) |
+
+Run `just chain-check`. The [replay](../../bench/pipes/replay.sh) checks the exact lessons, the original rejection and the successful outputs. Both successful submissions returned `ok`. Changing the initial input to 0 and 9 returned `bad` each time. The successful sources differed only in empty lines. Counts include final LF. The o200k_base and cl100k_base tokenizers agree. The focused guide removed 29 visible tokens. These totals exclude instructions, tool protocol, reasoning, evaluation and billed cost. One attempt per condition on a prompted example cannot establish comparative accuracy or independent discovery of the required topics.
+
+### Can a shorter chain hide a missing step?
+
+The [omission test](../../tests/chain_failures.rs) starts at `"0"`. Six functions append one digit each. The independent expected output is `0123456` followed by LF. Delete one lexer token at a time from the computation. Keep the header and the printing operation fixed. Compile each candidate and run every survivor on BEAM. Count wrong outputs before and after requiring a direct call to `main.three` with `intent.via`.
+
+| Spelling | Source omissions | Rejected | Wrong output | Wrong with one required step |
+|---|---:|---:|---:|---:|
+| Edition 3 nested calls | 19 | 13 | 6 | 5 |
+| Edition 4 linear chain | 8 | 2 | 6 | 5 |
+
+Removing any one function name preserves the String type in both programs. Grouping parentheses are legal in edition 3. The chain removes eleven opportunities to make a syntactic mistake. It leaves all six stage omissions possible. The one required call catches its own omission. Replacing the intermediate Strings with five distinct private variants rejects all six stage omissions with T001. First the unmodified typed program must produce the same output. The helper definitions grow from 49 to 120 o200k_base tokens, including the leading and trailing line breaks in the fixture.
+
+Run `cargo test --locked --test chain_failures -- --nocapture`. These are exhaustive single deletions in two specific source expressions. Lexer tokens differ from model tokens. The test does not model an author's error distribution, stage reordering, substitution or incorrect helper logic. The next design question is whether an independently approved contract can generate these checks without requiring the author to write the wrappers.
+
 ## Generating a service module graph
 
 The [controlled comparison](../../tests/web_service.rs) replaces only the manifest wiring in two existing services. Both forms give identical `check --json`, `inspect --json` and `inspect --web` results. The storage and grant identities are part of those results. The manifest text and its own fingerprint change. Removing a named query changes the grant policy and keeps the storage identity. Adding a source module, private field or print call without permission still fails.
 
 | Complete project | Explicit o200k | Derived o200k | Explicit cl100k | Derived cl100k |
 |---|---:|---:|---:|---:|
-| Tasks | 397 | 361 | 397 | 361 |
+| Tasks (edition 4) | 395 | 359 | 395 | 359 |
 | Parcels | 320 | 287 | 319 | 286 |
 
-Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Each count includes the manifest, domain file and service file in that order. On o200k_base the manifests alone fall from 126 to 90 and from 118 to 85. The savings across each whole application are 9.1% and 10.3%. These figures exclude tool calls, errors, reasoning and instructions. The final `teach --service --encryption` lesson takes 235 o200k_base or 233 cl100k_base tokens. [Fresh inventory attempts](../../bench/web/stock.md) document earlier lesson versions. Even a single lesson can cost more than the saved source tokens.
+Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Each count includes the manifest, domain file and service file in that order. On o200k_base the manifests alone fall from 126 to 90 and from 118 to 85. The savings across each whole application are 9.1% and 10.3%. These figures exclude tool calls, errors, reasoning and instructions. The final `teach --service --encryption` lesson takes 235 o200k_base or 233 cl100k_base tokens. [Fresh inventory attempts](../../bench/web/stock.md) document earlier lesson versions. Even a single lesson can cost more than the saved source tokens. The dev.22 edition 3 task service measured 397 and 361 tokens. The new comparison keeps both task manifests on edition 4 and the saved parcel program on its original edition.
 
 [Inventory](../../bench/web/stock.md) provided a further small domain. Across five fresh first attempts with changing lesson budgets, one unedited program passed 23 HTTP probes and an independent count of three revisions. The [first failed delivery](../../bench/web/stock-first/) also passed after three controller corrections. The final canned lesson plus D's unedited project total 517 o200k_base tokens before the requirement, reasoning, tool protocol or any evaluation. This does not measure total spend.
 
@@ -225,6 +256,12 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+The final dev.23 workspace run on disposable PostgreSQL 19 passed **4,238 tests** with zero failures. Of these, **535** belong to the Kit and transition packages and **3,703** to the compiler core and supporting crates. All seven opt-in jobs passed separately. The [six database exercises](../../bench/postgres/dev23.json) include 16 denials after disable, 1,040 confirmed deliveries across four process kills, 1,024 verified receipts after migration, privacy and HTTP observations, and four public observer cases. Other jobs overlapped the timing window.
+
+The saved cross-language comparison ran in an isolated copy with the same compiler sources. Its first attempt lacked Go on the search path. With the installed tools on the path it reproduced the expected results, including saved failures. The cold and decision replays also matched. The task service confirmed eight retries against a single revision. Both stock variants passed 23 HTTP probes each and the parcel service passed 12. The [chain replay](../../bench/pipes/replay.sh) reproduced all three first attempts.
+
+During development a change to the effect checker left a test caller on the prior signature. Expanding the chain rule also invalidated two JSON lessons. The updated tests compile the examples under the same edition as a new project. These counts describe the final snapshot.
 
 All seven opt-in jobs ran separately from the dev.22 workspace suite. The cross-language replay passed. The [six PostgreSQL checks](../../bench/postgres/dev22.json) verified the four public observer cases, denied all 16 reads started after disable, recovered 1,040 inbox items after four process kills, verified 1,024 migrated receipts and exercised both the transaction HTTP transport and the privacy pipe. Part of this run overlapped other tests. Use the timings as local observations. They cannot establish a speedup or predict typed web query throughput.
 

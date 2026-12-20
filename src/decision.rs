@@ -1,4 +1,4 @@
-//! Generate an ordinary edition 3 project or change one existing predicate.
+//! Generate a canonical project or change a predicate in its original edition.
 //! Always compile and run the entire reviewed domain before publishing files.
 mod contract;
 mod emit;
@@ -91,9 +91,9 @@ impl Project {
             header.push_str(&input.ty);
         }
         let mut manifest = format!(
-            "edition = 3\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"{op}\"]\n"
+            "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"{op}\"]\n"
         );
-        let body = emit::body(plan, None);
+        let body = emit::body(plan, None, 4);
         let mut sources =
             BTreeMap::from([("main".into(), format!("main = Nil\n\n{header} = {body}\n"))]);
         if !types.is_empty() {
@@ -228,11 +228,8 @@ fn revised(
     if target.changed > 0 {
         let app = operation::check(&project.manifest, false, &project.sources)?;
         let edit = operation::select(&app, &project.sources, op)?;
-        let mut body = emit::body(&plan, Some(&app.modules[edit.module]));
-        if project::contract(&project.manifest, op)?.0 == 1 {
-            // This emitter uses parentheses only to group expressions.
-            body = body.replace('(', "{ ").replace(')', " }");
-        }
+        let edition = project::contract(&project.manifest, op)?.0;
+        let body = emit::body(&plan, Some(&app.modules[edit.module]), edition);
         operation::apply(
             &app,
             &project.manifest,

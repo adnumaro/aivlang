@@ -25,6 +25,7 @@ pub enum Entry {
 }
 
 pub struct Checked {
+    pub canonical: bool,
     pub entry: String,
     pub mode: Entry,
     pub vote_shape: Option<String>,
@@ -265,8 +266,9 @@ pub fn check_modules(
             "The protected reply entry requires the Aiv host.",
         ));
     }
-    let equations = matches!(profile, Profile::Aiv(3, ..));
-    let guarded = matches!(profile, Profile::Aiv(3, _, true));
+    let canonical = matches!(profile, Profile::Aiv(4, ..));
+    let equations = matches!(profile, Profile::Aiv(3 | 4, ..));
+    let guarded = matches!(profile, Profile::Aiv(3 | 4, _, true));
     let mut inputs = crate::inputs::Contracts::new();
     let parse_application = match profile {
         Profile::Gleam(sidecar) => {
@@ -274,14 +276,14 @@ pub fn check_modules(
             gleam::parse
         }
         Profile::Aiv(1, ..) => backend::parse,
-        Profile::Aiv(2 | 3, contracts, _) => {
+        Profile::Aiv(2..=4, contracts, _) => {
             inputs = contracts;
             backend::parse_aiv
         }
         Profile::Aiv(n, ..) => {
             return Err(Diagnostic::project(
                 "A000",
-                format!("Unsupported edition {n}. Choose 1, 2 or 3."),
+                format!("Unsupported edition {n}. Use 4 for new projects."),
             ));
         }
     };
@@ -305,10 +307,13 @@ pub fn check_modules(
         let ast = if is_gleam {
             parse_application(name, src)?
         } else if equations
-            && let Some((ast, rows)) = crate::equations::parse(name, src, policy, inputs.get(name))?
+            && let Some((ast, rows)) =
+                crate::equations::parse(name, src, policy, inputs.get(name), canonical)?
         {
             contracts.extend(rows);
             ast
+        } else if canonical {
+            crate::equations::canonical::data_module(name, src)?
         } else {
             let (lowered, rows) = syntax::lower(name, src)?;
             contracts.extend(rows);
@@ -410,7 +415,13 @@ pub fn check_modules(
             .into_iter()
             .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
-    let (effects, reachable) = effects::analyze(&modules, &policies, &contracts, &stores)?;
+    if canonical {
+        for (name, ast) in &modules {
+            crate::equations::canonical::typed(name, &sources[name], ast)?;
+        }
+    }
+    let (effects, reachable) =
+        effects::analyze(&modules, &policies, &contracts, &stores, canonical)?;
     let main = modules[&entry]
         .definitions
         .functions
@@ -475,6 +486,7 @@ pub fn check_modules(
         crate::protocol::verify(&entry, &modules, &effects)?;
     }
     Ok(Checked {
+        canonical,
         entry,
         mode,
         vote_shape,

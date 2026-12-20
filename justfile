@@ -49,7 +49,7 @@ aiv-check:
 
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
-    {{ CARGO }} test --locked --offline --test web --test web_service --test pipes
+    {{ CARGO }} test --locked --offline --test web --test web_service --test pipes --test canonical --test chains --test chain_failures
     {{ CARGO }} test --locked --offline --bin aivk advice::comparison
     {{ CARGO }} test --locked --offline --bin aivk decision::
     {{ CARGO }} test --locked --offline --test decision --test decision_scale --test review_cover --test seal_lookup -- --nocapture
@@ -74,6 +74,10 @@ offline:
 # Replay the gallery decision trial, including the first failed answer.
 decision-check: build
     sh bench/decisions/replay.sh
+
+# Replay one unguided answer and two independently guided answers.
+chain-check: build
+    sh bench/pipes/replay.sh
 
 # Repeat both cold authoring tasks with their published answers.
 cold-check: build

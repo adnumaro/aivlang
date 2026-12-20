@@ -66,17 +66,15 @@ fn nominal_inputs_cannot_be_substituted_by_identical_shapes() {
 #[test]
 fn malformed_fields_do_not_coerce_or_default() {
     for (before, after) in [
-        ("minimum: 2", r#"minimum: "2""#),
-        ("minimum: 2", "minimum: 2.0"),
-        ("minimum: 2", "minimum: Nil"),
-        ("minimum: 2", ""),
-        ("minimum: 2", "limit: 2"),
-        ("minimum: 2", "minimum: 2, extra: 1"),
-        ("minimum: 2", "minimum: 2, minimum: 3"),
+        ("Policy(2)", r#"Policy("2")"#),
+        ("Policy(2)", "Policy(2.0)"),
+        ("Policy(2)", "Policy(Nil)"),
+        ("Policy(2)", "Policy()"),
+        ("Policy(2)", "Policy(2, 1)"),
         ("[a, a, b]", "[1, 1, 2]"),
         ("[a, a, b]", r#"["a", "a", "b"]"#),
         ("[a, a, b]", r#"[a, "b"]"#),
-        ("policy.minimum", "true"),
+        ("policy.minimum", "True"),
     ] {
         rejected(before, after);
     }

@@ -1,8 +1,7 @@
 main key:String next:domain.Task prior:Result(domain.Task,Nil) =
   let allowed = case prior
     Error(Nil) -> next.status == domain.Open
-    Ok(old) -> old.status == domain.Open && next.status == domain.Done
-      && old.title == next.title && old.notes == next.notes && old.effort == next.effort
+    Ok(old) -> old.status == domain.Open && next.status == domain.Done && old.title == next.title && old.notes == next.notes && old.effort == next.effort
   next.title == "" || next.effort <= 0 -> tx.Reject("invalid_task")
   !allowed -> tx.Reject("bad_transition")
   _ -> tx.Commit

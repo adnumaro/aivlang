@@ -2,19 +2,30 @@
 
 ## Call order and token cost
 
-The [spelling test](../../tests/pipes.rs) counts complete equations in o200k_base and cl100k_base. Both agree. Costs include the final newline. The existing nested and piped forms were executed on BEAM for two and five named operations followed by printing.
+The [spelling test](../../tests/pipes.rs) counts complete equations in o200k_base and cl100k_base. Both agree. Costs include the final newline. The edition 3 alternatives are saved controls. The [edition 4 tests](../../tests/chains.rs) check execution, scoped edits, effects and type errors.
 
 | Form | Two operations | Five operations |
 |---|---:|---:|
 | Nested calls inside `~p(...)` | 15 | 22 |
 | Ordinary pipes inside `~p(...)` | 19 | 25 |
 | Ordinary pipes ending in `console.println` | 20 | 26 |
-| Prototype with one separator and a trailing sigil | 16 | 19 |
+| Edition 4 chain with a trailing sigil | 16 | 19 |
 | Unimplemented prefix spelling with an explicit innermost call | 15 | 18 |
 
-The [experimental parser](../../bench/pipes/compact.patch) accepts `main!Print = [1,2],0 |> sum label ~p`. In a separate disposable copy, run `git apply bench/pipes/compact.patch` and `cargo test --locked --test chains`. It inserts ordinary calls, with the first stage consuming the positional inputs and each later stage taking one result. Eight checks exercise effects, arity, source edits, order, diagnostics and compatibility. Without a trailing newline the two-stage line costs 15, exactly the nested cost. All three proposed brace forms with repeated separators cost 18 before the newline. A single `>` would conflict with comparison.
+The [dev.21 prototype](../../bench/pipes/compact.patch) preceded the [edition 4 implementation](../../src/equations/chain.rs). The live grammar uses `main!Print = [1,2],0 |> sum label ~p`. A single physical separator starts a series of two or more named functions. Grouping and stage order are deterministic. The Kit lowers the expression to checked calls. The final sigil still needs the Print capability.
 
-Long chains can benefit. The small public examples mostly print the result of one call. Keep the experiment outside the default grammar until more representative code shows lower total costs, including errors and edits. The existing pipeline passes one value to the next function. Pattern matching independently selects a branch.
+The short chain ties the nested form before LF and costs one more token with LF. Five functions save three with LF. Edition 4 chooses a stable rule across both lengths. Keep a single stage as a direct call. Line breaks delimit bindings and decisions. No experiment here establishes that a model would implement or repair the program faster. Compare fresh authors on unseen cases before claiming a net gain.
+
+### How much nesting disappears?
+
+The [source fixtures](../../tests/pipes.rs) keep function names, input names and literals identical within each pair. With LF included, o200k_base and cl100k_base agree on all four counts. Depth counts open call parentheses in the written expression, excluding quoted text.
+
+| Operation shape | Nested tokens | Chain tokens | Peak depth before | Peak depth after |
+|---|---:|---:|---:|---:|
+| Normalize a title in six stages | 21 | 20 | 6 | 0 |
+| Decode and transform a value with two parameterized stages | 24 | 23 | 5 | 1 |
+
+The difference in nesting is much larger than the token saving. Both are properties of the source. Neither estimates the number of errors a model will make. Stage names in the measurements are illustrative. No regex, HTML or decimal library is implied. [Executable checks](../../tests/chains.rs) use typed arithmetic and text functions, including extra arguments and failed arity checks. The [admission rule](principles.md#4-prefer-one-concise-spelling) also requires preserving the original obligations.
 
 ## Can an approved change replace a model call?
 
@@ -101,7 +112,7 @@ The selected rows saved 204 visible tokens (81%) in this table. No author model 
 
 ### Reproduce the measurement
 
-After `just build`, pipe this edition 3 program into `bin/aivk single`. The baseline emits 56 lines. Each contains the input, the expected result and the seven alternatives in table order. The first draft used an unsupported discard binding and then exceeded the eight-binding limit. Naming the binding and extracting the result substitution solved both diagnostics without a grammar change.
+For this archived edition 3 program, use the dev.22 Kit with `bin/aivk single` or an explicit edition 3 console project. The baseline emits 56 lines. Each contains the input, the expected result and the seven alternatives in table order. The first draft used an unsupported discard binding and then exceeded the eight-binding limit. Naming the binding and extracting the result substitution solved both diagnostics without a grammar change.
 
 ```aiv
 main!Print = rows(0)

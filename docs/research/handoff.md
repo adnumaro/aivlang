@@ -7,7 +7,7 @@ The user gives the product requirement. The agent owns implementation and verifi
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.22
+just chapter changelog 0.2.0-dev.23
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language
@@ -16,6 +16,8 @@ just chapter language
 `just chapter` accepts a chapter ID and an optional unique heading prefix. The offline book contains the same chapters. Read the `aiv-state` JSON at the top for the version, summary, paths and IDs. Each live chapter is an `article[data-live]`. Source files live in `details[data-path]`. The earlier studies through dev.11 are folded into one historical section. Their syntax, setup and results belong to those snapshots.
 
 ## First session
+
+Read `edition` in `aiv.toml` first. Keep the approved edition. [Edition 4](reference.md#functions-and-decisions) is the default for new work. Check a scoped reply with `aivk fill`. Use `aivk teach --error P007` for rejected spellings and `aivk teach --pipe` only for a complete chain.
 
 For one resource with a pure write vote and named calculations, ask for `bin/aivk teach --service --encryption`. The [short form](web.md#start-with-two-modules) derives the module graph. Compare the generated API, access policy and stored shape before activation.
 
@@ -35,7 +37,7 @@ For service manifest changes, use `aiv_transition::manifest`. It checks declarat
 
 | Change | Read first | Check |
 |---|---|---|
-| Syntax or type inference | [Parser](../../core/compiler/src/parse.rs), [project](../../src/project.rs), [reference](reference.md) | `just aiv-check` and `just core-test` |
+| Syntax or type inference | [Canonical forms](../../src/equations/canonical.rs), [chains](../../src/equations/chain.rs), [parser](../../core/compiler/src/parse.rs), [project](../../src/project.rs), [reference](reference.md) | `just aiv-check` and `just core-test` |
 | Effects or authorization | [Effect analysis](../../src/effects.rs), [access checks](../../src/access.rs), [runtime](../../runtime/access.hrl) | `cargo test --locked --test advice --test protocol` plus authenticated PostgreSQL cases |
 | Agent guidance | [Lessons](../../src/teach.rs), [signatures](../../src/describe.rs), [type search](../../src/discover.rs) | `just bench-check` and `just cold-check` |
 | HTTP applications | [Service](web.md), [compiler](../../src/web.rs), [transport](../../runtime/web.hrl) | `just tasks-check` and the live [query tests](../../tests/access_postgres/query.rs) |

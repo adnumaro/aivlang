@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.22** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
+**Aiv 0.2.0-dev.23** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 ## Try a web service
 
@@ -26,12 +26,14 @@ After [building the Kit](#build-and-run), pipe a program to the fixed console pr
 
 ```sh
 ./bin/aivk single <<'AIV'
-main!Print = console.println(greeting("Aiv"))
+main!Print = ~p(greeting("Aiv"))
 greeting name = f"Hello, $name!"
 AIV
 ```
 
-This prints `Hello, Aiv!`. Use `./bin/aivk single --check --json` to validate stdin without execution. Only printing is available. You can inspect the equivalent concatenation in project mode with `./bin/aivk describe main.greeting examples/equations`.
+This prints `Hello, Aiv!`. Use `./bin/aivk single --check --json` to validate stdin without execution. Only printing is available. Inspect the same program in project mode with `./bin/aivk describe main.greeting examples/equations`.
+
+New projects use [edition 4](docs/research/reference.md#functions-and-decisions). Keep one expression on a line. Indent pattern arms, bindings and decision rows by two spaces. Write a whole chain with a single `|>`. Try `./bin/aivk teach --pipe`. A saved project keeps its manifest edition. Run `just chain-check` to replay [three first attempts](docs/research/evidence.md#first-use-of-a-parameterized-chain).
 
 ## Check a rule and observe a result
 
@@ -290,4 +292,4 @@ Use `just postgres-grants-bench` to time authorized reads and disable the active
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.22` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.23` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).

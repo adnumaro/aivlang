@@ -2,6 +2,16 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.23
+
+- [Prefer one concise spelling](docs/research/principles.md#4-prefer-one-concise-spelling) when guarantees agree. Track source tokens, nesting and cost per correct delivery separately.
+- [Edition 4](docs/research/reference.md#functions-and-decisions) is the default for new projects, single input and generated projects. One project selects one edition. Earlier projects retain their declared parser.
+- [Write a chain](tests/chains.rs) with one separator. The first stage receives the positional inputs. Later stages receive the prior result first and can take extra literals or variables. A final `~p` prints it with the existing permission checks.
+- [P007](tests/canonical.rs) rejects competing spellings including braced control flow, repeated contract types, named constructor arguments and long-form printing. The Kit chooses the indentation when an operation changes shape. [Teaching](tests/teaching.rs) and [discovery](src/discover.rs) show the accepted forms.
+- [Generate decisions](tests/decision.rs) with aligned exhaustive matches. The [task API](examples/tasks/src/task.aivl) and [approval rule](examples/approval/src/main.aivl) now use edition 4. [Source counts](docs/research/innovation.md#call-order-and-token-cost) vary with chain length. Total agent cost remains unmeasured for this edition.
+- [Delete each computation token](tests/chain_failures.rs) in two equivalent programs. All six same-type stage omissions change the output without a compile error. Five private intermediate types make all six fail type checking.
+- [Replay three first attempts](bench/pipes/replay.sh) with `just chain-check`. Two authors used different lesson budgets and passed. One tried unsupported syntax without a lesson.
+
 ## 0.2.0-dev.22
 
 - [Describe a two-module service](docs/research/web.md#start-with-two-modules) with its module name, resource path and authorized queries. The compiler derives the entry, imports, exports and handler names. Access, encryption and the service login stay explicit.

@@ -83,7 +83,7 @@ pub struct Manifest {
     pub transitions: BTreeMap<String, Schema>,
     #[serde(default)]
     pub intent: BTreeMap<String, Intent>,
-    /// Ordered, nominal parameters for an edition 3 equation.
+    /// Ordered, nominal parameters for an equation.
     #[serde(default)]
     pub inputs: BTreeMap<String, Vec<String>>,
 }
@@ -242,22 +242,23 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             }
         })?
         .normalize()?;
-    if m.web.is_some() && (m.edition != Some(3) || m.access.is_none()) {
+    let equations = matches!(m.edition, Some(3 | 4));
+    if m.web.is_some() && (!equations || m.access.is_none()) {
         return Err(Diagnostic::project(
             "H001",
-            "Web routes require edition 3 and a guarded [access] contract.",
+            "Web routes require edition 3 or 4 and a guarded [access] contract.",
         ));
     }
-    if !m.inputs.is_empty() && m.edition != Some(3) {
+    if !m.inputs.is_empty() && !equations {
         return Err(Diagnostic::project(
             "D002",
-            "Input contracts require edition 3.",
+            "Input contracts require edition 3 or 4.",
         ));
     }
-    if !m.intent.is_empty() && m.edition != Some(3) {
+    if !m.intent.is_empty() && !equations {
         return Err(Diagnostic::project(
             "D001",
-            "Operation properties require edition 3.",
+            "Operation properties require edition 3 or 4.",
         ));
     }
     for (operation, schema) in &m.transitions {

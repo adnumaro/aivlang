@@ -158,8 +158,8 @@ impl<'a> Scope<'a> {
                 .map(|(f, ty)| {
                     let ty = printer.print_type(ty);
                     match &f.label {
-                        Some((_, label)) => format!("{label}:{ty}"),
-                        None => ty.to_string(),
+                        Some((_, label)) if !self.app.canonical => format!("{label}:{ty}"),
+                        _ => ty.to_string(),
                     }
                 })
                 .collect::<Vec<_>>();
@@ -206,7 +206,8 @@ pub(crate) fn show(
         };
         constructor = member.starts_with(|c: char| c.is_ascii_uppercase())
             && member.bytes().all(|b| b.is_ascii_alphanumeric());
-        if !constructor && !plain(member) {
+        let sigil = app.canonical && name == "~p";
+        if !constructor && !sigil && !plain(member) {
             return Err(invalid("Expected a callable name or qualifier.name."));
         }
     }
@@ -241,9 +242,12 @@ pub(crate) fn show(
                 continue;
             }
         }
-        let Some(spelling) = scope.spelling(&key, path, member) else {
+        let Some(mut spelling) = scope.spelling(&key, path, member) else {
             continue;
         };
+        if app.canonical && key == "aiv/console.println" {
+            spelling = "~p".into();
+        }
         if let Some(name) = &query.name
             && name != &spelling
             && spelling.rsplit('.').next() != Some(name.as_str())
@@ -288,7 +292,7 @@ pub(crate) fn show(
     if machine {
         let functions: Vec<_> = matches
             .iter()
-            .map(|(signature, key)| serde_json::json!({"operation":key,"signature":signature}))
+            .map(|(signature, key)| serde_json::json!({"operation":crate::effects::public_name(key,app.canonical),"signature":signature}))
             .collect();
         println!(
             "{}",

@@ -133,5 +133,5 @@ fn single_card_matches_published_bytes() {
         .output()
         .unwrap();
     assert!(output.status.success());
-    assert_eq!(output.stdout, b"main!Print = console.println(\"ok\")\n");
+    assert_eq!(output.stdout, b"main!Print = ~p\"ok\"\n");
 }

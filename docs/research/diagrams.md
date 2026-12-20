@@ -31,7 +31,9 @@ The [worked policy](reference.md#generate-a-finite-decision) resolves twelve com
 ## 2. Source to executable
 
 ```diagram
-Edition 3 | Resolve equations, row boundaries and approved parameter annotations
+Edition 4 | Enforce one source grammar per project and resolve ordered parameter contracts
+Chain | Feed all inputs to the first stage. Each later stage takes the result first and any fixed arguments next.
+Resolved calls | Check labels and primitive identity after inference. Keep compiler-owned effects behind sigils
 Compiler core | Parse, infer and resolve nominal records, tags and function signatures
 Project checker | Enforce allowed imports, calls, transitive effects and mandatory result handling
 Optional checks | Verify protocol use, privacy, typed vote and field disclosure

@@ -37,7 +37,7 @@ impl<'ast, F: FnMut(String, &'ast TypedExpr, &'ast [TypedCallArg])> Visit<'ast> 
     }
 }
 
-fn calls(fun: &TypedFunction) -> BTreeSet<String> {
+pub(crate) fn calls(fun: &TypedFunction) -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
     Calls(|key, _, _| {
         keys.insert(key);
@@ -98,6 +98,13 @@ pub(crate) fn find<'a>(app: &'a Checked, key: &str) -> Result<&'a TypedFunction,
     ))
 }
 
+fn source_calls(app: &Checked, fun: &TypedFunction) -> BTreeSet<String> {
+    calls(fun)
+        .into_iter()
+        .map(|key| crate::effects::public_name(&key, app.canonical).to_string())
+        .collect()
+}
+
 pub fn validate(app: &Checked) -> Result<(), Diagnostic> {
     for (key, intent) in &app.intent {
         let fun = find(app, key)?;
@@ -126,7 +133,7 @@ pub fn validate(app: &Checked) -> Result<(), Diagnostic> {
             }
         }
         if let Some(required) = &intent.via
-            && !calls(fun).contains(required)
+            && !source_calls(app, fun).contains(required)
         {
             return Err(error(format!("Expected a direct call to {required:?}.")));
         }
@@ -158,7 +165,7 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
         println!("{line}");
         return Ok(());
     }
-    let direct = calls(fun);
+    let direct = source_calls(app, fun);
     let mut callers = BTreeSet::new();
     for (path, ast) in &app.modules {
         for f in &ast.definitions.functions {

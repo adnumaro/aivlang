@@ -312,11 +312,22 @@ struct Function<'a> {
     body: Body,
 }
 
+// Use source-level identities for diagnostics and agent-facing contracts.
+// Keep resolved module identities inside the compiler and code generator.
+pub(crate) fn public_name(key: &str, canonical: bool) -> &str {
+    match (canonical, key) {
+        (true, "aiv/console.println") => "~p",
+        (true, "aiv/observe.tap") => "~t",
+        _ => key,
+    }
+}
+
 pub fn analyze(
     modules: &BTreeMap<String, TypedModule>,
     policies: &BTreeMap<String, Policy>,
     annotations: &Summary,
     stores: &BTreeSet<String>,
+    canonical: bool,
 ) -> Result<(Summary, Summary), Diagnostic> {
     let mut functions = BTreeMap::new();
     // The compiler owns these library modules. Their public contracts propagate
@@ -438,7 +449,10 @@ pub fn analyze(
                         "E301",
                         module,
                         *at,
-                        format!("{module} needs the {effect} capability to use {origin} in {key}."),
+                        format!(
+                            "{module} needs the {effect} capability to use {} in {key}.",
+                            public_name(origin, canonical)
+                        ),
                     ));
                 }
             }
@@ -460,7 +474,7 @@ pub fn analyze(
             ));
         }
     }
-    let (summary, reachable) = infer(&functions, annotations)?;
+    let (summary, reachable) = infer(&functions, annotations, canonical)?;
     for function in functions.values() {
         for (callee, at) in &function.body.callbacks {
             let effects = &summary[callee];
@@ -502,6 +516,7 @@ pub fn analyze(
 fn infer(
     functions: &BTreeMap<String, Function<'_>>,
     annotations: &Summary,
+    canonical: bool,
 ) -> Result<(Summary, Summary), Diagnostic> {
     let mut callers = BTreeMap::<&str, Vec<(&str, u32)>>::new();
     let mut work = VecDeque::new();
@@ -563,7 +578,10 @@ fn infer(
                     at,
                     format!(
                         "{effect} exceeds the contract of {name} ({}).",
-                        path.join(" → ")
+                        path.into_iter()
+                            .map(|name| public_name(name, canonical))
+                            .collect::<Vec<_>>()
+                            .join(" → ")
                     ),
                 ));
             }
@@ -615,6 +633,7 @@ mod tests {
             &BTreeMap::from([(name, policy)]),
             &annotations,
             &BTreeSet::new(),
+            false,
         )
     }
 

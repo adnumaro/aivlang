@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.22 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.23 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -50,6 +50,10 @@ The original [publication requirements](specification.md) still govern the test.
 **Exit test.** Put the issuer, approved policy and acceptance cases outside the author's write access. Reject omitted writes, a substituted target, widened authority and false success after denial. Accept equivalent policy representations within the declared comparison. If a valid receipt and the observed history disagree, stop delivery and preserve the discrepancy for review.
 
 ## 0.3 Autonomous changes
+
+**Dev.23 checkpoint.** [The compiler and the generator](reference.md#functions-and-decisions) share a project-wide edition. A scoped edit can switch between expressions, matches and decisions without the agent reproducing the header or choosing indentation after it. Next, compare unseen tasks with fixed models, contracts and semantics. Record first-pass failures, P007 repairs and all input and output tokens. A source-token improvement alone cannot justify a new spelling.
+
+**Open experiment.** [Six missing transformations](evidence.md#can-a-shorter-chain-hide-a-missing-step) survived ordinary String typing. Try generating ordered type obligations from an independently approved sequence. Test omissions, reordering, duplicated steps and an implementation that returns its input unchanged. A compiler cannot infer the need for a transformation from a candidate that omitted it.
 
 The [parcel author](../../bench/web/README.md) needed six repairs to deliver a second small application. The [two-module form](web.md#start-with-two-modules) derives the entry, exports, imports and route targets. Types determine the codecs. Test generalization across independently specified domains and measure total cost. Keep the credential source, permitted fields and permitted writes explicit. Never infer a permission from the implementation that requests it.
 

@@ -59,7 +59,7 @@ fn segment(s: &str) -> bool {
 pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnostic> {
     let Some(gate) = &app.gate else {
         return Err(invalid(
-            "Web routes require edition 3, a typed transaction and [access].",
+            "Web routes require edition 3 or 4, a typed transaction and [access].",
         ));
     };
     let base = &config.base;

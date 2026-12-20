@@ -34,8 +34,8 @@ fn reject(dir: &TempDir, source: &[u8], code: &str) -> Value {
 #[test]
 fn single_runs_one_source_and_check_never_executes() {
     let dir = tempdir().unwrap();
-    let source = r#"main!Print = console.println(greeting("Aiv"))
-greeting name = "Hello, " <> name <> "!""#
+    let source = r#"main!Print = ~p(greeting("Aiv"))
+greeting name = f"Hello, $name!""#
         .as_bytes();
     let checked = single(&dir, &["--check", "--json"], source);
     assert!(checked.status.success(), "{checked:?}");
@@ -69,18 +69,16 @@ fn single_never_adopts_project_authority_or_sibling_code() {
         ("main!Clock = clock.now()", "E301"),
         ("main = Nil\nunused!Write = Nil", "E301"),
         ("main!Abort = 1", "E301"),
-        ("main = console.println(\"no\")", "E201"),
-        (
-            "main = other()\nother!Print = console.println(\"no\")",
-            "E201",
-        ),
+        ("main = ~p\"no\"", "E201"),
+        ("main!Print = console.println(\"no\")", "P007"),
+        ("main = other()\nother!Print = ~p\"no\"", "E201"),
         ("main = panic", "E301"),
-        ("main = 1 } fn helper() { 2", "P003"),
+        ("main = 1 } fn helper() { 2", "P007"),
         (
             "import aiv/console\npub command main() ! {Print} { console.println(\"no\") }",
-            "P003",
+            "P007",
         ),
-        ("pub pure main() { 42 }", "P003"),
+        ("pub pure main() { 42 }", "P007"),
         ("helper = 42", "A006"),
         ("main x = x", "A009"),
         ("", "P003"),

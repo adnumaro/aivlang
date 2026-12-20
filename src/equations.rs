@@ -1,5 +1,7 @@
-//! Edition 3 equation headers. The ordinary parser still owns every expression.
+//! Equation headers. The ordinary parser still owns every expression.
 //! Inserted punctuation occupies zero bytes, except the opening brace at '='.
+pub(crate) mod canonical;
+mod chain;
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
 use aiv_core::{
     ast::{Definition, Publicity, Statement, UntypedModule},
@@ -148,6 +150,14 @@ fn parameter_end(module: &str, header: &[Spanned], start: usize) -> Result<usize
 // The RHS may be a regular expression containing its own case clauses.
 // Never treat an arrow inside a delimiter as a decision separator.
 fn arrows(module: &str, body: &[Spanned]) -> Result<Vec<usize>, Diagnostic> {
+    positions(module, body, |token| *token == Token::RArrow)
+}
+
+fn positions(
+    module: &str,
+    body: &[Spanned],
+    select: impl Fn(&Token) -> bool,
+) -> Result<Vec<usize>, Diagnostic> {
     use Token::*;
     let mut stack = Vec::new();
     let mut found = Vec::new();
@@ -163,7 +173,7 @@ fn arrows(module: &str, body: &[Spanned]) -> Result<Vec<usize>, Diagnostic> {
                 }
                 continue;
             }
-            RArrow if stack.is_empty() => {
+            token if stack.is_empty() && select(token) => {
                 found.push(i);
                 continue;
             }
@@ -189,12 +199,13 @@ fn grouped(out: &mut Vec<Spanned>, expression: &[Spanned]) {
     out.push((end, Token::RightParen, end));
 }
 
-pub(crate) fn binding_line(line: &[Spanned]) -> bool {
+pub(crate) fn binding_line(line: &[Spanned], canonical: bool) -> bool {
     use Token::*;
     matches!(
         line,
         [(_, Let, _), (_, Name { .. }, _), (_, Equal, _), _, ..]
-    )
+    ) || canonical
+        && matches!(line, [(_, Let, _), (_, DiscardName{name}, _), (_, Equal, _), _, ..] if name == "_")
 }
 
 // A single layout match can span physical lines. Only its synthetic brace
@@ -218,7 +229,12 @@ fn binding_end(rest: &[Spanned]) -> usize {
 // Keep the entire sequence inside one block expression. Group each value
 // separately so a second statement cannot hide on the same line, and keep
 // real newlines so the final group cannot become a call on the last value.
-fn equation_body(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<(), Diagnostic> {
+fn equation_body(
+    module: &str,
+    body: &[Spanned],
+    out: &mut Vec<Spanned>,
+    canonical: bool,
+) -> Result<(), Diagnostic> {
     use Token::*;
     let Some(first) = body.iter().position(|t| t.1 != NewLine) else {
         return Err(error(module, body[0].0, "Expected an expression."));
@@ -237,7 +253,7 @@ fn equation_body(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Resu
         }
         let split = binding_end(rest);
         let (line, after) = rest.split_at(split);
-        if !binding_line(line) || !arrows(module, &line[3..])?.is_empty() {
+        if !binding_line(line, canonical) || !arrows(module, &line[3..])?.is_empty() {
             return Err(error(
                 module,
                 line[0].0,
@@ -425,6 +441,7 @@ fn lower<'a>(
     mut bound: BTreeSet<&'static str>,
     out: &mut Vec<Spanned>,
     effects: &mut Effects,
+    canonical: bool,
 ) -> Result<Equation<'a>, Diagnostic> {
     use Token::*;
     let (start, Name { name }, name_end) = &line[0] else {
@@ -492,6 +509,13 @@ fn lower<'a>(
                 return Err(error(module, at, "Expected an effect name."));
             }
             let effect = syntax::parse_effect(module, &line[..split], &mut i)?;
+            if canonical && row.last().is_some_and(|prev| prev > &effect) {
+                return Err(canonical::error(
+                    module,
+                    at,
+                    "List effects in alphabetical order.",
+                ));
+            }
             if let Some(duplicate) = row.replace(effect) {
                 return Err(error(module, at, format!("Duplicate effect {duplicate}.")));
             }
@@ -512,7 +536,7 @@ fn lower<'a>(
         ));
     }
     out.extend([(equal, RightParen, equal), (equal, LeftBrace, after)]);
-    equation_body(module, &normalize_booleans(body, bound), out)?;
+    equation_body(module, &normalize_booleans(body, bound), out, canonical)?;
     out.push((end, RightBrace, end));
     Ok(Equation {
         name,
@@ -567,6 +591,7 @@ pub fn parse(
     source: &str,
     policy: &Policy,
     inputs: Option<&crate::inputs::ModuleInputs>,
+    canonical: bool,
 ) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
     let tokens = make_equation_tokenizer(source)
         .map(|token| {
@@ -580,7 +605,11 @@ pub fn parse(
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    if ordinary(&tokens) {
+    let data = ordinary(&tokens);
+    if canonical {
+        canonical::surface(module, source, &tokens, data)?;
+    }
+    if data {
         if inputs.is_some() {
             return Err(Diagnostic::project(
                 "D002",
@@ -610,6 +639,11 @@ pub fn parse(
         ));
     }
     let tokens = crate::case_layout::lower(module, source, tokens)?;
+    let tokens = if canonical {
+        chain::lower(module, source, tokens)?
+    } else {
+        tokens
+    };
     let (tokens, error_sigil) = crate::sigils::lower(module, source, tokens, policy)?;
     let tokens = crate::string_syntax::lower(module, source, tokens)?;
     let compact = tokens
@@ -685,6 +719,7 @@ pub fn parse(
                 functions.clone(),
                 &mut out,
                 &mut effects,
+                canonical,
             )?));
         }
     }
@@ -783,6 +818,9 @@ pub fn parse(
         ));
     }
     if let Some(inputs) = inputs {
+        if canonical {
+            canonical::contract_parameters(module, &ast, inputs)?;
+        }
         crate::inputs::bind(module, &mut ast, inputs)?;
     }
     Ok(Some((ast, effects)))

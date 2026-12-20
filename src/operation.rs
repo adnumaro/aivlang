@@ -176,7 +176,11 @@ fn require_body(body: &str) -> Result<(), Diagnostic> {
     Ok(())
 }
 
-fn equation_body<'a>(text: &'a str, prefix: &str) -> Result<Cow<'a, str>, Diagnostic> {
+fn equation_body<'a>(
+    text: &'a str,
+    prefix: &str,
+    canonical: bool,
+) -> Result<Cow<'a, str>, Diagnostic> {
     // Accept one newline from a pipe. Check before trimming so a blank
     // first or last line cannot silently become part of a valid submission.
     let text = text
@@ -217,7 +221,7 @@ fn equation_body<'a>(text: &'a str, prefix: &str) -> Result<Cow<'a, str>, Diagno
         .filter(|line| !line.is_empty())
     {
         if depth == 0 {
-            leading = leading && crate::equations::binding_line(line);
+            leading = leading && crate::equations::binding_line(line, canonical);
             align |= leading;
         }
         for (i, (_, token, _)) in line.iter().enumerate() {
@@ -235,6 +239,15 @@ fn equation_body<'a>(text: &'a str, prefix: &str) -> Result<Cow<'a, str>, Diagno
     }
     if depth != 0 {
         return Err(invalid());
+    }
+    if canonical {
+        // A scoped reply contains only the expression. The Kit owns the
+        // whitespace after '=' so an edit can change the body shape.
+        return Ok(if align {
+            Cow::Owned(format!("\n  {}", text.replace('\n', "\n  ")))
+        } else {
+            Cow::Owned(format!(" {text}"))
+        });
     }
     // A standalone layout match starts at column one in the reply. Restore
     // the original base indentation when the body follows '=' on a new line.
@@ -443,9 +456,14 @@ pub(crate) fn apply(
                 return Err(Diagnostic::project("C007", "Overlapping operation bodies."));
             }
             next.push_str(&source[cursor..edit.body.start]);
-            let start = next.len();
+            let mut start = next.len();
             if edit.equation.is_some() {
-                next.push_str(&equation_body(text, &next)?);
+                let body = equation_body(text, &next, original.canonical)?;
+                if original.canonical {
+                    next.truncate(next.trim_end().len());
+                    start = next.len() + body.len() - body.trim_start().len();
+                }
+                next.push_str(&body);
             } else if edit.body.start == 0 {
                 // A transition owns the entire module, without enclosing braces.
                 next.push_str(text);

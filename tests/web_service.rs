@@ -2,7 +2,7 @@
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 
-const TASKS: &str = r#"edition = 3
+const TASKS: &str = r#"edition = 4
 
 [encryption]
 cipher = "aes-256-gcm"
@@ -126,7 +126,7 @@ fn service_never_infers_authority_from_application_code() {
         (
             "task.aivl",
             "let hours =",
-            "~p\"leak\"\n  let hours =",
+            "let _ = ~p\"leak\"\n  let hours =",
             "A002",
         ),
     ] {
@@ -174,7 +174,7 @@ fn compare_complete_programs_with_identical_sources() {
     let o = tiktoken_rs::o200k_base_singleton();
     let c = tiktoken_rs::cl100k_base_singleton();
     for (root, service, config, expected) in [
-        ("examples/tasks", "task", TASKS, ((397, 397), (361, 361))),
+        ("examples/tasks", "task", TASKS, ((395, 395), (359, 359))),
         (
             "bench/web/parcels",
             "parcel",

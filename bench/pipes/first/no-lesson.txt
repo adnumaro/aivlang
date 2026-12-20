@@ -1,0 +1,28 @@
+fn inc(n: Int) -> Int {
+    n + 1
+}
+
+fn scale(n: Int, k: Int) -> Int {
+    n * k
+}
+
+fn add(n: Int, k: Int) -> Int {
+    n + k
+}
+
+fn label(n: Int) -> String {
+    if n == 17 {
+        "ok"
+    } else {
+        "bad"
+    }
+}
+
+fn main() {
+    3
+        |> inc
+        |> scale(4)
+        |> add(1)
+        |> label
+        |> print
+}

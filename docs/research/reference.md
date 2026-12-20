@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 3 · 0.2.0-dev.22.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 4 · 0.2.0-dev.23.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -13,7 +13,7 @@ This prints `Hello, Aiv!`. Add `--check --json` to check without executing. [Sin
 ## Functions and decisions
 
 ```aiv
-main!Print = ~p(label(sum([1,2],0)))
+main!Print = [1,2],0 |> sum label ~p
 
 sum xs total = case xs
   [] -> total
@@ -25,19 +25,29 @@ label n =
   _ -> "positive"
 ```
 
-- Start snake_case equations in column one. Indent continuations with spaces. Separate parameters by spaces and call with parentheses, including `ready()` for zero arguments. The last expression sets the result. A function ending in `~p(s)` returns `Nil`.
-- Use `let name = expression` once per line before the result. A binding may start an indented `case`. An explicit block like `{ let n = 2 n + 1 }` groups multiple expressions.
+- Start a declaration in column one. Write `name arg1 arg2 = expression`. Use spaces between parameters and positional calls such as `add(x,y)`. Call a nullary function as `ready()`. Keep a single expression on the header line. Its value and type are the result.
+- For local bindings, put the first `let name = expression` on the next line, indented by two spaces. Keep each binding and final expression on its own line. A binding can open a `case` with arms another two spaces deeper. Use `let _ = ~p"one"` to sequence a print. Discarding a `Result` still fails with T004.
 - [Decision rows](../../tests/decision_rows.rs) evaluate Boolean conditions in order. The first true row wins. End with `_ -> result`. Use `&&`, `||` and `!`. Repeated conditions and literal Booleans are rejected as decision rows.
-- [Pattern matching](../../tests/case_layout.rs) uses exhaustive `case` with aligned arms. `case n { 0 -> False _ -> True }` is also valid. A guard such as `x if x > 0 -> x` refines a pattern. Use recursion for iteration.
+- [Pattern matching](../../tests/case_layout.rs) uses an exhaustive `case` with aligned arms. Write the subject beside `=` and indent arms by two spaces. The guard `x if x > 0 -> x` refines a pattern. Use recursion for iteration.
 - [Equation limits](../../src/equations.rs) include eight leading bindings and sixteen decision conditions plus the fallback. Factor larger bodies into typed helpers. Keep comments and explicit imports out of [equation modules](../../tests/equations.rs).
 
 ### Pass a result forward
 
-`main!Print = ~p([1,2] |> sum(0) |> label)` gives the same answer as the first line above. A pipe supplies the first argument of the next call. `[1,2] |> sum(0)` calls `sum([1,2],0)`. The two list patterns inside `sum` choose the case. Use `bin/aivk teach --pipe --matching` for just these operations. The [compact chain experiment](innovation.md#call-order-and-token-cost) is outside the default grammar.
+A [chain](../../src/equations/chain.rs) occupies the whole right side of a one-line equation. Write `|>` once, then at least two named functions separated by spaces. The first takes all comma-separated inputs. Each later function takes the previous result as its first argument. Put extra variables or literal numbers, strings and Booleans in parentheses directly after that stage. An optional final `~p` prints a String and returns Nil. Above, `sum` receives the list and zero. Its list patterns choose the branch. `label` receives the sum and returns the string that `~p` prints.
+
+`adjust price fee = price,fee |> add scale(2) cap(100)` calls `add` with two inputs, doubles its result using `scale`, then sends that value and 100 to `cap`. The names refer to application functions. The compiler checks their real signatures. Omit empty parentheses on a stage. Supply all initial arguments before the marker. Extra computed arguments belong in a binding or a helper.
+
+Use a direct call for just one stage. When a complete result fits the chain grammar, the compiler rejects nested calls for the same linear sequence. Inside branches, arithmetic and arguments, use direct calls. A nullary producer keeps its parentheses. Parenthesize operators in a chain input. Check `bin/aivk teach --pipe` or run the [chain examples](../../tests/chains.rs).
+
+### Edition boundaries
+
+`new`, `single` and new generated projects select edition 4. A checked change preserves the target project’s edition. One manifest governs all its modules. A [data module](../../examples/approval/src/domain.aivl) holds public types and plain imports. Function declarations use equations. Braces delimit record declarations and JSON objects only. The compiler rejects explicit instruction blocks, repeated pipe markers, lowercase Boolean literals, named call arguments, redundant contract types and direct calls to the print primitive. Use `aivk teach --error P007` for repair guidance.
+
+The [paired checks](../../tests/canonical.rs) compare with edition 3. They cover syntax and a bounded set of equivalent calls. The checker cannot decide whether arbitrary algorithms are equivalent. Spaces around operators and empty lines can still differ. The Kit owns the whitespace after `=` during a scoped edit. Preserve the project edition when replaying earlier work.
 
 ## Types and authority
 
-A project has `aiv.toml` and `src/*.aivl` modules. The manifest selects `edition = 3`, the entry, exports, allowed imports, effects and any call restrictions. Equations use the final component of each authorized module path. Ambiguous names fail. Keep the approved policy separate from body edits.
+A project has `aiv.toml` and `src/*.aivl` modules. The manifest selects `edition = 4`, the entry, exports, allowed imports, effects and any call restrictions. Equations use the final component of each authorized module path. Ambiguous names fail. Keep the approved policy separate from body edits.
 
 ```aiv
 allowed chapter policy = distinct_count(chapter.approvers) >= policy.minimum
@@ -47,15 +57,15 @@ The [approval manifest](../../examples/approval/aiv.toml) supplies `["chapter:do
 
 | Need | Accepted form |
 |---|---|
-| Shared data | [Domain declaration](../../examples/approval/src/domain.aivl) such as `pub type Policy { Policy(minimum: Int) }`. Construct with `domain.Policy(minimum: 2)` and read `policy.minimum`. |
+| Shared data | [Domain declaration](../../examples/approval/src/domain.aivl) such as `pub type Policy { Policy(minimum: Int) }`. Construct with `domain.Policy(2)` and read `policy.minimum`. |
 | Local alternatives | [Private variants](../../tests/variants.rs) such as `Signal = Idle | Sample(Int)`. Match `Idle` and `Sample(n)`. |
-| Strings | `"Hello " <> name` or `f"Hello $name"`. [Interpolation](../../tests/string_syntax.rs) requires a string binding. |
+| Strings | Write `"Aiv"` for a literal, `f"Hello $name"` for [interpolation](../../tests/string_syntax.rs) and `<>` to join expressions. An interpolated binding must be a String. |
 | Structured values | `#(x,y)` is a tuple. `#{ok:True,count:n}` builds a [JSON object](../../tests/object_syntax.rs) with the authorized `aiv/json` import. |
-| JSON input | `r@user@id` reads a raw value. A [path](../../tests/field_syntax.rs) has at most 16 keys and one optional final literal default, such as `r@qty(0)`. Missing or wrong types use the default without coercion. Use `json.has(r,"qty")` to distinguish absence from null. |
+| JSON input | `r@user@id` reads a raw value. A [path](../../tests/field_syntax.rs) has at most 16 keys and one optional final literal default, such as `r@qty(0)`. Missing or wrong types use the default without coercion. Use bare keys when possible and `json.get` for dynamic keys. Use `json.has(r,"qty")` to distinguish absence from null. |
 
 ## Effects and failures
 
-An equation without an effect row is pure. An effectful caller declares its effects after the parameters, as in `main!Print,Trace`. Its module must also have the required imports and grants. [Checked example](../../examples/sigils/src/main.aivl) and [manifest](../../examples/sigils/aiv.toml).
+An equation without an effect row is pure. An effectful caller declares required effects in alphabetical order, as in `main!Print,Trace`. Its module needs the corresponding imports and grants. [Checked example](../../tests/canonical.rs). An intent can require `via = "~p"`. The same spelling appears in discovery, context, descriptions and effect errors.
 
 | Expression | Result and permission |
 |---|---|
@@ -63,7 +73,7 @@ An equation without an effect row is pure. An effectful caller declares its effe
 | `~t(expr)` | Evaluates once and preserves the value and type. Requires `aiv/observe` and `Trace`. Enable site and shape events with `AIV_TRACE=1`. |
 | `~e"missing"` or `~e(domain.Error("Username","reserved"))` | Constructs a typed `Error` value. It neither throws nor logs. Pair with `Ok(value)` and match both cases. |
 
-[Typed errors](../../examples/errors/src/main.aivl) accept positional payloads in constructor order. Two swapped strings can still type-check. Use distinct nominal types when the distinction matters. [T004](../../tests/sigils.rs) rejects discarded direct results. It cannot verify the product meaning of a handler.
+[Typed errors](../../tests/canonical.rs) accept positional payloads in constructor order. Two swapped strings can still type-check. Use distinct nominal types when the distinction matters. [T004](../../tests/sigils.rs) rejects discarded direct results. It cannot verify the product meaning of a handler.
 
 ## Module names on BEAM
 
@@ -124,7 +134,7 @@ bin/aivk decide examples/decisions/visibility.toml --invariants examples/decisio
 
 Add `--brief` for an agent that only needs the outcome counts. It performs the same compilation and verification and preserves full failure diagnostics. The complete preview is required to obtain the controller's revision.
 
-The preview creates a temporary edition 3 project, compiles it, loads its packaged function in an isolated VM and checks the answers on every input. It never runs `main`. Five rows return true. Three obligations cover nine distinct rows. `first_unprotected` is the first row outside those obligations. The reviewer can decide whether a guest who owns a document should see it during normal operation. G908 identifies an invalid obligation or reports the first offending input and expected result.
+The preview creates a temporary edition 4 project, compiles it, loads its packaged function in an isolated VM and checks the answers on every input. It never runs `main`. Five rows return true. Three obligations cover nine distinct rows. `first_unprotected` is the first row outside those obligations. The reviewer can decide whether a guest who owns a document should see it during normal operation. G908 identifies an invalid obligation or reports the first offending input and expected result.
 
 Have the controller retain the reviewed `revision` outside the editable project. Replace `PIN` below with that revision. Use a fresh directory under an existing, trusted parent. For an edit, keep it outside the baseline tree.
 

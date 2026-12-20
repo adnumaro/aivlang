@@ -212,6 +212,15 @@ pub fn show(
         available,
         types,
     } = interface(app, module, include_types)?;
+    let available: BTreeMap<_, _> = available
+        .into_iter()
+        .map(|(key, value)| {
+            (
+                crate::effects::public_name(&key, app.canonical).to_owned(),
+                value,
+            )
+        })
+        .collect();
     let policy = &app.policies[module];
     if as_json {
         let mut report = serde_json::json!({

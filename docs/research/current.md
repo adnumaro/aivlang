@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.22 · Edition 3 · 20 December 2026**
+**0.2.0-dev.23 · Edition 4 · 20 December 2026**
+
+**Dev.23** · [Prefer one concise spelling](principles.md#4-prefer-one-concise-spelling) for each [operation shape](reference.md#functions-and-decisions). New projects, generated code and `single` use edition 4. Try `bin/aivk teach --pipe`. Run `just acceptance` for [canonical spelling checks](../../tests/canonical.rs), [executable chains](../../tests/chains.rs) and replay of the previous edition. [Two tokenizers](innovation.md#call-order-and-token-cost) show a one-token cost on the short example and three saved on the longer one. Two further examples remove six and four levels of nested calls respectively.
 
 **Dev.22** · [Build a two-module service](web.md#start-with-two-modules) with `bin/aivk teach --service --encryption`. Declare which operations to publish. The compiler derives the module graph from that declaration. [One of five inventory authors](../../bench/web/stock.md) delivered working code on the first attempt. Run `just stock-check` to replay the successful delivery and a separate repair.
 
@@ -11,6 +13,8 @@
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven.
 
 - **Working today** · A checked operation can become a typed PostgreSQL service. The host owns the exact write, encryption, revision checks and retry receipt.
+- **Syntax evidence** · [Deleting a function name](evidence.md#can-a-shorter-chain-hide-a-missing-step) silently changed six outputs in each spelling. Distinct intermediate types caught all six omissions, at a cost of 71 additional tokens in the helper definitions.
+- **First use** · [Two new sessions](evidence.md#first-use-of-a-parameterized-chain) passed the same small task with 73 and 102 tokens of guidance. The unguided answer failed on line one. Run `just chain-check`.
 - **New evidence** · [Two hosts](evidence.md#verification-for-this-snapshot) denied 48 of 48 probes started after disable. [One missing rule](evidence.md#testing-the-observer) survived the first 11 public steps. A third case detected it. [Gleam matched 288 vote decisions](evidence.md#replacing-one-vote-under-the-same-host) under the same packaged host.
 - **First open decision** · Can an independent observer reject a plausible implementation that contradicts the request even when all generated checks pass? [Calibrate the runner](../../bench/observer/README.md) with `just observe`.
 - **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL.

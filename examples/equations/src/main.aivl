@@ -1,2 +1,2 @@
-main!Print = console.println(greeting("Aiv"))
-greeting name = "Hello, " <> name <> "!"
+main!Print = ~p(greeting("Aiv"))
+greeting name = f"Hello, $name!"

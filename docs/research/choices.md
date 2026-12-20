@@ -8,7 +8,7 @@ The [original design record](decisions.md) explains why Aiv moved beyond its fir
 |---|---|---|
 | Maintain a local compiler core | [Upstream origin and local ownership](../../core/README.md) allow direct changes to syntax and checking | A simpler library achieves the same guarantees and lower total delivery cost |
 | Keep nominal parameters and a final expression | [Type tests](../../tests/typed_records.rs) reject equal-shape substitutions and malformed records | An unseen task exposes frequent attribution mistakes or a lower-cost equally strong alternative |
-| Retain compact equations and one spelling per sigil | [Saved attempts](../../bench/cold/README.md) include conditionals an unfamiliar author invented. Earlier trials found no general sigil savings | A matched experiment lowers repair effort or requires a new distinction |
+| [Prefer one concise spelling](principles.md#4-prefer-one-concise-spelling) per edition | [Paired programs](../../tests/canonical.rs) and [call-depth measurements](innovation.md#call-order-and-token-cost) check syntax and source length | Unseen tasks require more explanation or repairs than the rule saves |
 | Enforce authority in the typed call graph | [Tests](../../tests/resources.rs) distinguish approved stores and indirect effects | A rule rejects legitimate code without preventing the corresponding failure |
 | Keep local single-use handles opt-in | [Checks](protocol.md) catch duplicate consumption but also reject valid delegation | Representative workflows justify more control-flow analysis |
 | Keep general architecture out of folder names | A directory cannot attest to a commit or decide who may read a record | A specific profile removes material ambiguity without expanding grants |

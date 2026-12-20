@@ -10,7 +10,7 @@ use std::{
 
 const LIMIT: usize = 64 * 1024;
 const CONFIG: &str = r#"
-edition = 3
+edition = 4
 entry = "main"
 [modules.main]
 exports = ["main"]
@@ -24,12 +24,16 @@ calls = []
 fn require_profile(source: &str) -> Result<(), Diagnostic> {
     let manifest = aiv_transition::manifest(CONFIG)?;
     let policy = &manifest.modules["main"];
-    let Some((module, rows)) = equations::parse("main", source, policy, None)? else {
+    let Some((module, rows)) = equations::parse("main", source, policy, None, true)? else {
         return Err(Diagnostic::at(
-            "P003",
+            if source.trim().is_empty() {
+                "P003"
+            } else {
+                "P007"
+            },
             "main",
             0,
-            "Single input requires edition 3 equations. Start with main = 1.",
+            "Single input requires edition 4 equations. Start with main = 1.",
         ));
     };
     for def in &module.definitions {
@@ -76,11 +80,11 @@ pub fn run(
         if json {
             println!(
                 "{}",
-                json!({"ok":true,"profile":"single","edition":3,"entry":app.entry,
+                json!({"ok":true,"profile":"single","edition":4,"entry":app.entry,
                                  "modules":app.modules.len(),"effects":app.effects})
             );
         } else {
-            println!("OK · single · edition 3 · main · Print ceiling");
+            println!("OK · single · edition 4 · main · Print ceiling");
         }
         return Ok(());
     }

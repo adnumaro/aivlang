@@ -64,6 +64,36 @@ fn observe_generated_name_that_the_beam_backend_escapes() {
 }
 
 #[test]
+fn nested_domain_matches_and_boolean_branches_are_checked_on_every_input() {
+    let dir = tempdir().unwrap();
+    let policy = dir.path().join("decision.toml");
+    let out = dir.path().join("service");
+    fs::write(
+        &policy,
+        r#"operation = "visible"
+inputs = ["left:Bool", "role:Role", "right:Bool", "state:State"]
+allow = [
+  {role="Editor", state="Open", left=true, right=false},
+  {role="Editor", state="Open", left=false, right=true},
+  {role="Guest", state="Shut"}
+]
+default = false
+[types]
+Role = ["Guest", "Editor"]
+State = ["Open", "Shut"]
+"#,
+    )
+    .unwrap();
+    let made = generate(&["decide", path(&policy)], &out);
+    assert_eq!(made["cases"], 16);
+    assert_eq!(made["allowed"], 6);
+    let source = fs::read_to_string(out.join("src/main.aivl")).unwrap();
+    assert!(source.contains(" -> case "), "{source}");
+    assert!(source.contains("\n    domain."), "{source}");
+    assert!(!source.contains(['{', '}']), "{source}");
+}
+
+#[test]
 fn pin_covers_obligations_bytes_and_the_checked_artifact() {
     let dir = tempdir().unwrap();
     let out = dir.path().join("service");
@@ -95,10 +125,16 @@ fn pin_covers_obligations_bytes_and_the_checked_artifact() {
     check("--output", "G909");
     let main = out.join("src/main.aivl");
     let saved = fs::read_to_string(&main).unwrap();
+    assert!(saved.contains(" = case role\n  domain."), "{saved}");
     fs::write(&main, format!("{saved}\n")).unwrap();
     check("--verify", "G911");
     fs::write(&main, saved).unwrap();
     let manifest = out.join("aiv.toml");
+    assert!(
+        fs::read_to_string(&manifest)
+            .unwrap()
+            .starts_with("edition = 4\n")
+    );
     fs::write(
         &manifest,
         fs::read_to_string(&manifest)
@@ -296,6 +332,15 @@ fn mixed_inputs_preserve_neighbors_and_obligations_detect_inherited_errors() {
         nested(&link.join("other"));
     }
     assert!(!out.join("unrelated.txt").exists());
+    assert_eq!(
+        fs::read(out.join("aiv.toml")).unwrap(),
+        fs::read(root.join("aiv.toml")).unwrap()
+    );
+    assert!(
+        fs::read_to_string(out.join("src/main.aivl"))
+            .unwrap()
+            .contains("case role {")
+    );
     assert!(
         fs::read_to_string(out.join("src/main.aivl"))
             .unwrap()
@@ -328,7 +373,7 @@ fn no_op_preserves_bytes_and_simplification_keeps_inferred_types() {
     fs::create_dir_all(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        include_str!("../bench/decisions/old/aiv.toml"),
+        "edition=4\nentry='main'\n[modules.main]\nexports=['main','visible']\n",
     )
     .unwrap();
     let original = "main = Nil\nvisible owner paid = owner && paid\n";
@@ -350,7 +395,57 @@ fn no_op_preserves_bytes_and_simplification_keeps_inferred_types() {
         );
         let s = fs::read_to_string(out.join("src/main.aivl")).unwrap();
         assert_eq!(s == original, name == "same");
+        if name == "simplified" {
+            assert!(
+                s.contains("case paid\n  False | True -> owner == True"),
+                "{s}"
+            );
+        }
     }
+}
+
+#[test]
+fn match_returning_bare_parameters_keeps_their_inferred_boolean_type() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("baseline");
+    let out = dir.path().join("candidate");
+    let file = dir.path().join("delta.json");
+    let op = "main.visible";
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(
+        root.join("aiv.toml"),
+        "edition=4\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/domain.aivl"),
+        "pub type Role { Guest Editor }\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/main.aivl"),
+        "main = Nil\nvisible role:domain.Role left right = left && right\n",
+    )
+    .unwrap();
+    review(
+        &root,
+        op,
+        json!({
+            "parameters": ["role", "left", "right"],
+            "allow": [["Editor", false, true], ["Guest", true, false]],
+            "deny": []
+        }),
+        &file,
+    );
+    let made = generate(
+        &["decide", op, "--from", path(&root), "--expect", path(&file)],
+        &out,
+    );
+    assert_eq!(made["cases"], 8);
+    assert_eq!(made["allowed"], 4);
+    let source = fs::read_to_string(out.join("src/main.aivl")).unwrap();
+    assert!(source.contains("case role\n  domain."), "{source}");
+    assert_eq!(source.matches(" == True").count(), 1);
 }
 
 #[test]

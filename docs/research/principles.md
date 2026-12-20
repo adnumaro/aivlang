@@ -1,6 +1,6 @@
 # Aiv design principles and feature admission
 
-All three principles still guide the design. The [roadmap](roadmap.md) applies them to the current preview. The quotations below are English translations of the original principles. Each proposal should identify the principle it applies, where it stops working and which test could change the decision.
+Four principles guide the design. The [roadmap](roadmap.md) applies them to the current preview. Each proposal should identify the principle it applies, where it stops working and which test could change the decision.
 
 ## 1. Bound what the AI needs to understand
 
@@ -36,6 +36,18 @@ Aiv [rejects a query that writes through a helper](../../examples/rejected/src/m
 
 **Test.** Try a permitted solution, an attempt to expand authority and a revocation mid-operation. Verify responses and actual changes externally. In the [local acceptance model](scenario.md), checking responses alone caught 8 of 13 deliberate faults. Including writes, notifications, receipts, intermediate state and recipients caught all 13. This finding applies only to that in-memory model.
 
+## 4. Prefer one concise spelling
+
+> **For the same operation with the same guarantees, minimize the number of valid spellings and the tokens required to produce a correct change.**
+
+**Working rule.** When two spellings express the same checked operation, choose one for the project edition. Teach it, generate it and enforce it on both complete files and scoped edits. Prefer a shorter form that keeps inputs, order, effects and failure handling explicit. Count the cost of the rule itself. An author should never have to choose a syntax by running a tokenizer.
+
+**Example.** A sequence of named functions has one direction of evaluation. In `x |> clean scale(2)` the compiler supplies the previous result as the first argument of `scale`. A single call stays `clean(x)`. The [paired measurements](innovation.md#call-order-and-token-cost) track source length and how many calls the author must keep open at once.
+
+**Limit.** Fewer tokens can remove opportunities for mismatched delimiters. They can also conceal a missing check or a swapped argument. A shorter program that drops an obligation fails admission. The compiler can reject specific alternative spellings. General equivalence of arbitrary implementations lies outside this rule. The [single-deletion experiment](evidence.md#can-a-shorter-chain-hide-a-missing-step) kept the same six wrong outputs after removing eleven syntactic deletion sites.
+
+**Test.** Submit equivalent and invalid examples to the same edition. Require the accepted form to run and the alternatives to produce a local repair. Compare token counts with a declared tokenizer and newline policy. For fresh author trials, include instructions, tool responses, errors and retries. Track syntax failures separately from wrong behavior that compiled.
+
 ## Questions for admitting a feature
 
 The [initial criterion](../architecture-by-goal.md) required a concrete error, a useful diagnostic and a simple valid alternative. These questions extend it to a system where the AI also writes the tests and maintains the product.
@@ -47,7 +59,7 @@ The [initial criterion](../architecture-by-goal.md) required a concrete error, a
 | How will the AI know what to fix? | Diagnostic with the failing path, outstanding obligation and a repair that preserves permissions |
 | What can be derived and what must product engineering decide? | Two interpretations with different outcomes or a verifiable derivation from approved decisions |
 | Would a library, profile or Aiv Kit suffice? | Smallest alternative tested with the same permissions, inputs and acceptance criteria |
-| How much context and work does it actually save? | [Cost per accepted delivery](evaluation.md), including failed attempts, plus compilation, runtime, memory and maintenance costs |
+| How many spellings, tokens and repairs does the feature remove? | Equivalent forms removed, maximum call depth, source tokens and [cost per accepted delivery](evaluation.md), including failed attempts, compilation, runtime, memory and maintenance |
 | Who verifies the outcome when something fails? | Static check, runtime owner, independent signal and behavior when evidence is missing |
 | How will the feature evolve or be retired? | Version change, historical compatibility, regression test and condition for revisiting the decision |
 
