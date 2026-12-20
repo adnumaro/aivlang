@@ -133,7 +133,21 @@ Calling `client.start` twice on project 1, key 7 produces the same first ticket 
 
 The [lifetime fixture](../../bench/ui/replies/src/lifetime.aivl) keeps a generation outside the editor. Capture it when issuing the request. Unmounting invalidates delivery immediately. A fresh mount advances the generation and fails closed at the integer limit. At delivery, read the current owner and check the captured generation before changing any state. A mounted flag alone becomes true again after reopening. Unsubscribing alone can also leave a callback already in the queue.
 
-Two more mutations produce `closed-failed` and `remount-failed`. The protected trace keeps `Reopened`, focus 12 and a pending request, then accepts `New` once. This suffices for a serialized in-memory owner that survives teardown and gates every delivery. Persisted replies surviving loss of that owner need a separate non-reused session identity or a guarantee that the old queue is discarded. The test makes no claim about real network cancellation, server authorization or DOM focus. Model, client and lifetime sources cost 370 o200k_base tokens and the oracle 1,048, excluding wrappers, repairs and review.
+Two more mutations produce `closed-failed` and `remount-failed`. The protected trace keeps `Reopened`, focus 12 and a pending request, then accepts `New` once. This suffices for a serialized in-memory owner that survives teardown and gates every delivery.
+
+### Two owners with identical local tickets
+
+The [routing oracle](../../bench/ui/replies/src/routing.aivl) gives two active owners the same generation 1 and ticket (project 1, key 7, visit 1, request 1). The old guard accepts a crossed response, writes the left value into the right editor and consumes its pending request. A [single-message inbox](../../bench/ui/replies/src/mailbox.aivl) retains the locally assigned destination at dispatch. With separate routes the two editors reject each other's replies and accept their own.
+
+| Rebuild experiment | Result |
+|---|---|
+| Empty the inbox after the reply arrived | The replacement keeps its pending request, value and focus. |
+| Let the old producer deliver again to the reused route | The old reply overwrites the replacement and consumes the new request. |
+| Retire the route and give the replacement a fresh local destination | The old reply is ignored. The new response succeeds. |
+
+This trace needs no global identifier. A destination must distinguish all producers that can still deliver to it. Reuse requires discarding existing entries **and** preventing further delivery from prior producers. The route belongs to a trusted local dispatcher. Its illustrative names are neither credentials nor a persistent identity scheme. Real transport teardown, server authorization and DOM focus remain untested.
+
+The final two mutations report `route-failed` and `queue-failed`. The model, client, lifetime and inbox total 557 o200k_base source tokens. The oracles total 1,481, excluding wrappers, repairs and review.
 
 ## Evidence and limits
 

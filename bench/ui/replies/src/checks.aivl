@@ -34,7 +34,7 @@ remounted owner:state.Owner queued:state.Callback pending:state.Model =
   let expected = state.Model(state.Ticket(1,7,1,1),False,"New",12)
   ignored != state.Model(state.Ticket(1,7,1,1),True,"Reopened",12) -> "remount-failed"
   accepted != expected || lifetime.deliver(owner,queued,accepted,"Old") != expected -> "fresh-failed"
-  _ -> "replies-ok"
+  _ -> routing.check(client.request(client.start(1,7,"Alpha")))
 
 isolated first:state.Model =
   let expected = state.Model(state.Ticket(1,7,1,1),True,"Alpha",7)

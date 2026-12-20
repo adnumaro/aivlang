@@ -12,6 +12,14 @@ exports = ["start", "visit", "request", "move", "edit", "receive"]
 imports = ["state", "client"]
 exports = ["mount", "unmount", "bind", "deliver"]
 
+[modules.mailbox]
+imports = ["state", "lifetime"]
+exports = ["open", "capture", "rebuild", "drain"]
+
+[modules.routing]
+imports = ["state", "client", "lifetime", "mailbox"]
+exports = ["check"]
+
 [modules.checks]
-imports = ["state", "client", "lifetime"]
+imports = ["state", "client", "lifetime", "routing"]
 exports = ["main"]

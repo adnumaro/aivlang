@@ -19,7 +19,7 @@ The [freestanding compiler experiment](arm64.md) has its own acceptance tests. R
 
 **Shared UI experiment.** [Savia](savia.md) drives three presenters. [Aiv UI 0.1.0](ui.md) extracts the contract and adds shared components and styles. The [moving selector](ui.md#replay-a-moving-control) now checks retained identity, stale presses, DOM focus and final frame equivalence. Prisma demonstrates a responsive web layout, native pixels and an optional 3D presentation of the same layers. Next, carry one editable field through keyboard focus, composition, reordering and restoration on both targets. Require native accessibility semantics, diagnostics that locate failed rules, and bounded memory and redraw cost over long sessions. Measure complete edits before claiming lower authoring cost.
 
-The [reply replay](ui.md#replay-out-of-order-replies) covers one pending editor in memory and remounts under a surviving owner. Before generalizing it, check independent editors, transport cancellation and reconnection without reusing request identities after owner loss.
+The [reply replay](ui.md#two-owners-with-identical-local-tickets) covers two concurrent editors, discarded queues and late deliveries in memory. Before generalizing it, check whether a real transport retires the old route and prevents delivery into a replacement after reconnecting.
 
 **Dev.27.** [Related lists](related.md) cover atomic changes across resource types within one aggregate. [Independent documents](documents.md) separate revisions when votes can stay local. An editor can change a sibling document while the first is locked. [Room updates](collaboration.md) share the same grant and revision boundary. These are opt-in profiles of the existing service contract.
 

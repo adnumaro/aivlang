@@ -28,6 +28,7 @@ check() {
     local actual
     sed "$2" "$src/src/client.aivl" > "$dir/src/client.aivl"
     sed "${4:-}" "$src/src/lifetime.aivl" > "$dir/src/lifetime.aivl"
+    sed "${5:-}" "$src/src/mailbox.aivl" > "$dir/src/mailbox.aivl"
     case "$target" in
         --js)
             "$kit" build "$dir" --target javascript >/dev/null
@@ -51,3 +52,5 @@ check restore-focus 's/!m.pending || t != m.ticket -> m/!m.pending -> state.Mode
 check duplicate 's/!m.pending || //' duplicate-failed
 check still-mounted '' closed-failed 's/!owner.mounted || //'
 check reused-callback '' remount-failed 's/ || callback.generation != owner.generation//'
+check crossed-reply '' route-failed '' 's/ if port == box.port//'
+check retained-queue '' queue-failed '' 's/queued: state.Empty/queued: box.queued/'

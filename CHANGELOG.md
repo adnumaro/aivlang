@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Extend `just ui-replies` with [two concurrent owners](docs/research/ui.md#two-owners-with-identical-local-tickets). Distinguish a discarded queue from a late delivery to a reused local route.
+
 - Reproduce a [request collision after reopening an editor](docs/research/ui.md#closing-and-reopening-the-editor) and check callback invalidation in the isolated Aiv reply fixture.
 
 - Add `just ui-replies` to [replay delayed and duplicate completions](docs/research/ui.md#replay-out-of-order-replies) against a synthetic Aiv editor, including two projects with the same local key.
