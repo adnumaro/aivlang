@@ -52,7 +52,7 @@ const chapters = [
   ['Run', 'shards', 'PostgreSQL placement'],
   ['Run', 'rebalance', 'Online project moves'],
   ['Run', 'bundle', 'Deploy a single executable'],
-  ['Run', 'transport', 'HTTPS deployment'],
+  ['Run', 'transport', 'HTTPS and PostgreSQL TLS'],
   ['Run', 'storage', 'Storage and audit'],
   ['Run', 'dispatch', 'Delivery and recovery'],
   ['Run', 'observability', 'Observability'],

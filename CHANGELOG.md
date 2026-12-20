@@ -2,6 +2,11 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.30
+
+- Connect a PostgreSQL service to a [DNS endpoint with verified TLS](docs/research/transport.md). Use the same private trust configuration for the Kit and the deployed service. A remote URL requires a trusted CA file. Local test URLs continue working without one.
+- Exercise three packaged listeners behind a proxy with `just remote-check`. Test both a database address change and certificate rejection before using a new deployment.
+
 ## 0.2.0-dev.29
 
 - Opt in to [online project moves](docs/research/rebalance.md) with `web.rebalance = true` in a fresh distributed document service. The generated host tracks ownership and records changes during a copy. Existing deployments keep fixed placement.

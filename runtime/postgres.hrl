@@ -64,20 +64,46 @@ pg_connect(Env, Service) ->
     {ok, Pool} = 'Elixir.Postgrex':start_link(Options),
     Pool.
 
-%% Local test service. Never silently downgrade or discard URL parameters.
+%% Only literal loopback endpoints work without a trust file. With one,
+%% every pool connection (including reconnects) verifies its DNS name.
+pg_transport(Host, false) when Host =:= <<"localhost">>; Host =:= <<"127.0.0.1">> ->
+    [{hostname, <<"127.0.0.1">>}];
+pg_transport(Host, Path) when is_list(Path), byte_size(Host) =< 253 ->
+    absolute = filename:pathtype(Path),
+    Labels = binary:split(Host, <<".">>, [global]),
+    lists:foreach(fun(Label) ->
+        match = re:run(Label, <<"\\A[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\z">>, [{capture, none}])
+    end, Labels),
+    <<First, _/binary>> = lists:last(Labels),
+    true = First >= $a andalso First =< $z,
+    %% Keep a snapshot of the deployment roots for the pool lifetime.
+    %% Postgrex otherwise loads the system roots with ssl=true.
+    true = filelib:is_regular(Path),
+    {ok, Pem} = file:read_file(Path),
+    [_|_] = Roots = lists:map(fun({'Certificate', Der, not_encrypted}) ->
+        _ = public_key:pkix_decode_cert(Der, otp),
+        Der
+    end, public_key:pem_decode(Pem)),
+    {ok, _} = application:ensure_all_started(ssl),
+    Address = case Host of <<"localhost">> -> <<"127.0.0.1">>; _ -> Host end,
+    [{hostname, Address},
+     {ssl, [{verify, verify_peer}, {server_name_indication, binary_to_list(Host)},
+            {cacerts, Roots}, {versions, ['tlsv1.3', 'tlsv1.2']}, {log_level, none}]}].
+
+%% Never silently downgrade or discard URL parameters.
 pg_options(Env) ->
     Url = unicode:characters_to_binary(os:getenv(Env)),
     #{scheme := Scheme, host := Host, userinfo := Info, path := <<"/", Database/binary>>} =
         Parts = uri_string:parse(Url),
     true = Scheme =:= <<"postgresql">> orelse Scheme =:= <<"postgres">>,
-    true = Host =:= <<"127.0.0.1">> orelse Host =:= <<"localhost">>,
     false = maps:is_key(query, Parts) orelse maps:is_key(fragment, Parts),
     Port = maps:get(port, Parts, 5432),
     true = is_integer(Port) andalso Port > 0 andalso Port =< 65535,
     [User | Rest] = binary:split(Info, <<":">>),
     true = byte_size(User) > 0 andalso byte_size(Database) > 0,
     Password = case Rest of [] -> <<>>; [P] -> uri_string:percent_decode(P) end,
-    [{hostname, <<"127.0.0.1">>}, {port, Port}, {database, uri_string:percent_decode(Database)},
+    pg_transport(Host, os:getenv("AIV_PG_CA_FILE")) ++
+    [{port, Port}, {database, uri_string:percent_decode(Database)},
      {username, uri_string:percent_decode(User)}, {password, Password},
      {parameters, [{search_path, <<"pg_catalog,pg_temp">>},
                    {default_transaction_isolation, <<"read committed">>},

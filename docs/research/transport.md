@@ -1,6 +1,25 @@
-# HTTPS for a guarded web service
+# Network deployment with HTTPS and PostgreSQL TLS
 
 Aiv can terminate TLS in the same BEAM process tree that runs the [task service](web.md). Existing `serve` commands still select HTTP on `127.0.0.1`. Only a checked `[web]` service with its access contract and PostgreSQL host can select HTTPS. The file ledger, other transaction entries, generated read plans and the authenticated pipe gain no network authority.
+
+## Connect to a PostgreSQL host
+
+The database connection and the public HTTP listener have separate identities. A service listening as `tasks.example.test` can connect to PostgreSQL as a client of `db.example.test`. Configure credentials and trust at deployment. The Aiv source, policy, encrypted storage shape and grant directory stay unchanged.
+
+1. Enable TLS at PostgreSQL. Issue a valid server certificate with a DNS subject alternative name matching the database URL. Mount the issuing CA certificates in a trusted, operator-controlled PEM file. Use only root certificates needed for this deployment. The server supplies the leaf and required intermediates.
+2. Supply `AIV_PG_CA_FILE=/run/aiv/database-ca.pem` in each process that connects. Inject the connection URL through the existing private variable. Its format is `postgresql://USER:$PASSWORD@db.example.test:5432/DB`. Percent-encode reserved characters in credentials. Use one lowercase ASCII DNS name with a letter starting the final label. Omit query parameters, fragments and additional hosts. The certificate check uses the URL hostname, including on reconnect.
+3. Use `AIV_ADMIN_DATABASE_URL` for deployment, grants and migration. Supply only `AIV_DATABASE_URL` to an ordinary service or audit. A [distributed service](shards.md) uses one URL per primary and one CA bundle covering them all. The [dispatcher](dispatch.md) also uses `AIV_DISPATCH_DATABASE_URL` for its sender. Supply the trust file to standalone [bundles](bundle.md) too. Rebuild older bundles first.
+4. Verify the restricted login with `aivk audit examples/tasks --postgres tasks --active --deep --json` using the active directory and storage key for that deployment. See `aivk teach --postgres` for the short connection card. Keep administrator credentials out of the service and its image.
+
+| Deployment input | Behavior |
+|---|---|
+| CA file supplied | TLS 1.2 or 1.3 required. Verify the peer against these roots and its DNS name. Numeric addresses are rejected. |
+| CA file omitted | Only `127.0.0.1` and `localhost` are accepted. Use plaintext only for trusted local connections. |
+| `localhost` with a CA file | Connect to `127.0.0.1` and require a certificate for `localhost`. |
+
+The [Kit administrative client](../../src/database/endpoint.rs) uses Rustls. The [service, verification and maintenance hosts](../../runtime/postgres.hrl) use [Postgrex](https://hexdocs.pm/postgrex/Postgrex.html) with OTP peer verification. Both require the chain and hostname checks described in [PostgreSQL server identity verification](https://www.postgresql.org/docs/19/libpq-ssl.html). Neither consults the system root store for this connection. The Kit reads the CA file for each administrative connection. A running pool keeps a snapshot of the trust roots. Restart the service after a CA change. Client certificates and online trust rotation are outside this preview. The separate native read projection prototype and local `aivk dev` launcher remain loopback-only.
+
+Keep the DNS name stable across address changes. Reconnecting pool workers resolve that name again. Requests during the outage can fail, including a request whose commit succeeded before its response was lost. Retry the original intent with its original request ID. Recovery requires the same database state, credentials and trusted server identity. DNS propagation, timeouts and reconnect backoff affect recovery time. This mechanism neither promotes a standby nor restores a lost database.
 
 ## Start the listener
 
@@ -38,9 +57,11 @@ The [bundled service](bundle.md) accepts the same deployment file in this argume
 
 A deployment or binding failure stops startup before printing a URL. Check paths, permissions, certificate name, key pairing and the address if the host reports `Aiv HTTPS unavailable`. A failed TLS handshake never reaches HTTP parsing. There is no plaintext fallback or redirect. The listener accepts TLS 1.3 and serves one HTTP/1.1 request per connection. Its 16 acceptors allow five seconds for each handshake, then five seconds total for request reads. The socket send timeout is five seconds and TLS close uses one second. These limits do not bound database work, application execution, total memory or aggregate load.
 
-This is a controlled-network preview. There is no certificate provisioning, hot reload, client certificate identity, IPv6 listener, rate limiter or protection against sustained connection exhaustion. The database connection still uses the local PostgreSQL path. No public Internet deployment or production capacity was validated.
+This is a controlled-network preview. There is no certificate provisioning, hot reload, client certificate identity, IPv6 listener, rate limiter or protection against sustained connection exhaustion. No public Internet deployment or production capacity was validated.
 
 ## Reproduce the checks
+
+Run `just remote-check` for the [isolated network trial](../../runtime/postgres/remote.sh). Three bundled applications serve HTTPS through a TCP proxy. The trial uses disposable certificates, checks a mismatched database name and an untrusted issuer, and restarts the database on another IP with the same volume. It uses its own Docker network and ignores ambient database credentials.
 
 The [CLI and artifact checks](../../tests/web.rs) run without sockets. The [transport tests](../../tests/access_postgres/transport.rs) use a disposable PostgreSQL instance, temporary OpenSSL credentials and real sockets. Use the existing test database setup with `AIV_TEST_DATABASE_URL` restricted to a disposable local cluster and OpenSSL 3 available on PATH.
 

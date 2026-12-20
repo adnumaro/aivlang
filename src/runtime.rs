@@ -28,6 +28,13 @@ pub(crate) fn kit_bin() -> std::io::Result<PathBuf> {
 /// Kit. Never search the application directory for executable driver code.
 pub(crate) fn driver_command(inputs: &[&str]) -> std::process::Command {
     let mut cmd = aivlang::beam_command("escript", inputs);
+    if inputs.iter().any(|name| {
+        matches!(*name, "AIV_DATABASE_URL" | "AIV_ADMIN_DATABASE_URL")
+            || name.starts_with("AIV_DATABASE_URL_")
+    }) && let Some(file) = std::env::var_os("AIV_PG_CA_FILE")
+    {
+        cmd.env("AIV_PG_CA_FILE", file);
+    }
     if std::env::var_os("ERL_LIBS").is_none()
         && let Ok(bin) = kit_bin()
     {
@@ -527,7 +534,7 @@ pub(crate) fn serve(
     {
         return Err(Diagnostic::project(
             "I004",
-            format!("Set {missing} for a loopback PostgreSQL database."),
+            format!("Set {missing} for PostgreSQL. See aivk teach --postgres."),
         ));
     }
     let mut inputs = vec!["AIV_TRACE", &crate::database::contract(app)?.0.key_env];

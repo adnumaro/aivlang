@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.29 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.30 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -20,6 +20,8 @@
 **Dev.28.** A [reversible split](repartition.md) preserves the source and its receipts while deriving a fresh set of documents, catalogs and incoming links. [Page proofs](indexes.md) bound the frame data required to verify indexed revisions. [Placement](shards.md) distributes new projects across a fixed set of PostgreSQL primaries. See [measurements](evidence.md#document-pages-and-placement) for the controls and operating limits.
 
 **Dev.29.** An opt-in [online controller](rebalance.md) moves existing projects and resumes interrupted transfers. It uses the approved directory to balance project counts across a fixed primary set. [The crash trial](evidence.md#online-project-moves) checks acknowledged writes, old receipts and availability by owner.
+
+**Dev.30.** [Database transport](transport.md) separates PostgreSQL identity and trust from the public listener. Validate a move to a new address under the same certified name, in addition to loopback recovery.
 
 **Next storage experiment.** Bound the bytes read per move without exposing project membership to SQL. Compare the full scan with a sealed per-project inventory. Include deleted records, a very large project, unequal write rates, multiple network delays and a primary restart during catch-up. Require evidence before adding automatic load-based weights, a change to the primary set or a replica promotion protocol. A separate open question is which edits can safely be reassembled after a split.
 

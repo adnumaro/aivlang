@@ -82,6 +82,7 @@ topics! {
     provision => "aivk provision PROJECT --postgres NS. Deployment owner only. One stdin line {\"id\":\"r1\",\"key\":\"alice\",\"version\":0,\"value\":{\"email\":\"a@example.invalid\"}} then EOF.",
     privacy => "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)\nRequires aiv/privacy in the manifest. Owner only. privacy.deny() refuses. No effects.",
     encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
+    postgres => "Inject AIV_DATABASE_URL for the service or AIV_ADMIN_DATABASE_URL for deployment. postgresql://USER:$PASSWORD@db.example.org:5432/DB\nDNS requires AIV_PG_CA_FILE=/absolute/ca.pem. TLS verifies that name. No URL options. Without CA only 127.0.0.1 or localhost.",
     audit => "aivk audit PROJECT --postgres NS --json. --deep verifies history. --active checks AIV_IDENTITY_FILE against enabled grants.",
     crypto => "aivk inspect PROJECT --crypto. Local provider and frame checks with a disposable key. Use audit --deep for stored data.",
     evidence => "aivk evidence PROJECT --out FILE [--require-base BASE] [--postgres NS] [--profile soc2]. Keep stdout separately. aivk evidence --verify FILE --sha256 PIN. A point check only.",
@@ -862,7 +863,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Transactions need an approved key reference and dedicated role. See aivk teach --encryption. Existing SQL plans require explicit per-column visibility."
         }
         "P402" => {
-            "Use the restricted app login for audit and serving. Use a separate deployment login for deploy and migrate."
+            "Use the restricted app login for audit and serving. Use a separate deployment login for deploy and migrate. See aivk teach --postgres."
         }
         "P403" => {
             "Resolve key_env from a secret manager. Supply 32 random bytes as 64 hex digits. Never print key material."

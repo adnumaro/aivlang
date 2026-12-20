@@ -31,6 +31,10 @@ test: driver docs-check
 tasks: build driver
     sh runtime/postgres/tasks.sh
 
+# Verify three bundled listeners through a proxy and a database address change.
+remote-check: build driver
+    sh runtime/postgres/remote.sh
+
 # Exercise the same temporary service and remove the test cluster.
 tasks-check: build driver
     sh runtime/postgres/tasks.sh --check

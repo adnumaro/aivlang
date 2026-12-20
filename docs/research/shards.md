@@ -28,7 +28,7 @@ The [router](../../runtime/shards.hrl) hashes the literal `aiv/shards/v1`, names
 
 ## Deploy and verify
 
-Use a fresh namespace with the same spelling on each PostgreSQL server. The [storage policy](storage.md) requires separate deployment and restricted service logins. Use the same checked service role name on each server. Connections use the existing loopback-only PostgreSQL driver. External infrastructure must supply any secure forwarding to remote servers.
+Use a fresh namespace with the same spelling on each PostgreSQL server. The [storage policy](storage.md) requires separate deployment and restricted service logins. Use the same checked service role name on each server. For [PostgreSQL over TLS](transport.md#connect-to-a-postgresql-host), set `AIV_PG_CA_FILE` for each process and give each primary its own DNS name matching its certificate. The single trust file must cover all primaries contacted by that process. Without a CA file, every connection must use loopback.
 
 Set the configured key variable and an absolute `AIV_IDENTITY_FILE` privately. Use one key and the same approved directory bytes for the whole deployment. The file names the namespace and policy digest reported by this build and contains grants for all projects. See [directory activation](access.md#activate-a-directory).
 

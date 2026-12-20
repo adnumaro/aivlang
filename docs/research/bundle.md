@@ -28,7 +28,7 @@ Copy `app.escript` to a separate directory, preserving execute permission. Use a
 
 `OK` confirms that the packaged entry loads and Postgrex starts under the target OTP. The check opens no database connection or listener. Match the builder's OTP release and available crypto providers. Guarded services also use the system executable `/usr/bin/id` to check the identity file owner.
 
-Provision the PostgreSQL role and schema separately with the Kit. For the task tracker, [activate the directory](access.md#activate-a-directory) for namespace `tasks` and audit the installation. Keep the deployment login on the administrator's machine. Supply the service with `AIV_DATABASE_URL` for the loopback service login, `AIV_TASKS_KEY` and the absolute `AIV_IDENTITY_FILE` path to the owner-only file with mode `0600`. Then run the copy.
+Provision the PostgreSQL role and schema separately with the Kit. For the task tracker, [activate the directory](access.md#activate-a-directory) for namespace `tasks` and audit the installation. Keep the deployment login on the administrator's machine. Supply the service with `AIV_DATABASE_URL` for the restricted service login (also set `AIV_PG_CA_FILE` for [DNS and TLS](transport.md)), `AIV_TASKS_KEY` and the absolute `AIV_IDENTITY_FILE` path to the owner-only file with mode `0600`. Then run the copy.
 
 ```sh
 ./app.escript --postgres tasks --port 9186

@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.29 · Edition 4 · 20 December 2026**
+**0.2.0-dev.30 · Edition 4 · 20 December 2026**
+
+**Dev.30** · [Deploy across hosts](transport.md) using a DNS name in the PostgreSQL URL and an absolute CA file in `AIV_PG_CA_FILE`. The client-facing HTTPS authority is a separate setting. Run `just remote-check` for the [three-instance network trial](evidence.md#database-address-changes).
 
 **Dev.29** · [Rebalance a live service](rebalance.md) across the declared PostgreSQL primaries. Add `rebalance = true` beside `shards` before deploying a fresh document service. Run `aivk teach --rebalance` for the operator command. Only the active owner can serve a project. A handoff can delay requests. A primary outage can still interrupt its projects. See the [sustained load and crash trials](evidence.md#online-project-moves).
 

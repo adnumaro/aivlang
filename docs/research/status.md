@@ -1,8 +1,8 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.29 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.30 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.29` before comparing a local binary to a published one.
+The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.30` before comparing a local binary to a published one.
 
 ## What runs now
 
@@ -10,7 +10,7 @@ The [collections preview](related.md) supports a single aggregate with checked l
 
 The host [authenticates revisions](indexes.md) separately from document bodies. A [key migration](storage.md) rotates an existing history. A distinct [offline split](repartition.md) checks both votes and reconstructs document membership and inbound links on one primary. Original receipts stay with the aggregate. A database constraint blocks reactivation of the retired namespace. Rollback transfers this constraint after verifying an untouched copy.
 
-A new deployment can [distribute projects](shards.md) across 2–8 local PostgreSQL endpoints. The compiler fixes the topology and derives the initial placement. The optional [controller](rebalance.md) moves projects while the application runs. It balances grant counts, including keys without data. [Cluster audit](shards.md#deploy-and-verify) checks each endpoint. Active audit also checks current ownership in the movable profile. Operators must coordinate grant changes. Changing the server set online, replica promotion, cross-document votes and durable replay of cursors remain open.
+A new deployment can [distribute projects](shards.md) across 2–8 PostgreSQL endpoints. The compiler fixes the topology and derives the initial placement. The optional [controller](rebalance.md) moves projects while the application runs. It balances grant counts, including keys without data. [Cluster audit](shards.md#deploy-and-verify) checks each endpoint. Active audit also checks current ownership in the movable profile. Operators must coordinate grant changes. Changing the server set online, replica promotion, cross-document votes and durable replay of cursors remain open.
 
 The [edition 4 transaction entry](operations.md#derive-the-vote-signature) derives the key and prior types from its host contract and the proposed record. The compiler checks the completed signature. The task template protects unlisted fields by comparing the proposal with the old record after one allowed update. Other programs still choose their own transition rules.
 
@@ -18,7 +18,7 @@ The [optional adapter set](external.md) exposes three operations in edition 4 co
 
 [Private collections](owned.md) let an authenticated owner create up to 64 records per namespace without a grant file edit for each new key. The operator still provisions the subject and fixes the quota. There is no public signup, reassignment, deletion or quota migration.
 
-The [HTTPS listener](transport.md) uses OTP TLS 1.3 when a deployment explicitly supplies an address, certificate and host. Plain HTTP stays on loopback. This is a controlled-network preview with operator-managed identities. The storage connection still requires local PostgreSQL.
+The [HTTPS listener](transport.md) uses OTP TLS 1.3 when a deployment explicitly supplies an address, certificate and host. Plain HTTP stays on loopback. This is a controlled-network preview with operator-managed identities. PostgreSQL supports loopback or a DNS endpoint with a private trust file and verified TLS.
 
 The [Linux image](linux.md) compiles and runs Aiv. A [service bundle](bundle.md) carries the Postgrex driver and Elixir runtime modules inside one OTP archive. The application author writes the rules in Aiv. [A shared VM](../../bench/beam/README.md) does not make arbitrary packages importable. A new [collection route](collection.md) requires explicit approval and filters discovery by the caller's current grants.
 

@@ -2,6 +2,12 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## Database address changes
+
+The [network test](../../runtime/postgres/remote.sh) ran the dev.30 release build with PostgreSQL 19 and three separate Linux service containers on a local Docker network. A TCP proxy forwarded HTTPS without terminating it. PostgreSQL saw three different client addresses using TLS. Each backend served traffic before and after the database container was replaced at a different IP, retaining its data and certified DNS name. No application process restarted. The recovered API read the original task, accepted an update and returned the original creation receipt on retry. A deep audit found exactly two revisions.
+
+The administrative client rejected a different trust root. The bundled Postgrex host rejected both an untrusted issuer and a DNS alias missing from the certificate. An incorrect HTTP authority returned 400. Run `just remote-check` with Docker, OpenSSL 3, jq and curl. These observations cover reconnection after the new endpoint becomes ready. They do not measure interruption duration, replication or recovery from volume loss.
+
 ## Online project moves
 
 The [online controller](rebalance.md) counts approved projects on a fixed set of PostgreSQL primaries. The [live test](../../tests/shard_moves.rs) starts eight projects on east, keeps two application processes running, balances to four each and kills one PostgreSQL server. The first timed phase uses the movable profile with all grants on east. Absolute rates depend on local load and include authorization and HTTP overhead.
@@ -438,6 +444,10 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+The dev.30 [network trial](#database-address-changes) runs separately from the ordinary workspace suite.
+
+### Dev.29
 
 The dev.29 workspace passed **4,354 tests** on disposable PostgreSQL 19 with zero failures. The Kit and transition packages account for **651**, the compiler core and supporting crates for **3,703**. The 158 acceptance and 129 language checks also passed and overlap that total. The [planner fixture](../../tests/fixtures/placement.escript) runs the operator's Erlang functions on 2,275 assignments across 2–8 logical primaries. It checks the minimum number of moves, the final balance and a second pass with zero moves. The three-primary cold route and mixed audit observation use simulated lookups. Live project handoffs used two physical PostgreSQL processes on one computer.
 

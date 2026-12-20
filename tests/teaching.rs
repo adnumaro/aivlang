@@ -67,6 +67,7 @@ fn index_only_lists_selectors_without_loading_a_project() {
         "--documents",
         "--repartition",
         "--shards",
+        "--postgres",
         "--rebalance",
         "--collaborate",
         "--matching",
@@ -92,6 +93,9 @@ fn storage_lessons_stay_separate_and_predict_the_document_owner() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let placement = success(root, &["teach", "--shards"]);
+    let pg = success(root, &["teach", "--postgres"]);
+    assert!(pg.contains("AIV_PG_CA_FILE") && pg.contains("TLS"));
+    assert!(!placement.contains("AIV_PG_CA_FILE") && !pg.contains("--shards"));
     let split = success(root, &["teach", "--repartition"]);
     assert_eq!(
         success(root, &["teach", "--shards", "--repartition"]),

@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 4 · 0.2.0-dev.29.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 4 · 0.2.0-dev.30.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -213,6 +213,7 @@ Use the same invariant file at every step of `decide` when it formed part of the
 ## Ask for one lesson or edit
 
 ```sh
+bin/aivk teach --postgres
 bin/aivk teach --function --conditions=guard,case --loops=list
 bin/aivk teach --field=int,string
 bin/aivk teach --witness --expect

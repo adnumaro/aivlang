@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.29** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
+**Aiv 0.2.0-dev.30** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 ## Try a web service
 
@@ -29,6 +29,8 @@ Run `just tasks-check` for the automated version. For a new service, `bin/aivk t
 Use [one revision](docs/research/related.md) if a rule needs the whole project. Use [independent documents](docs/research/documents.md) when each document can be checked in isolation. Both examples support [shared editing](docs/research/collaboration.md). Run `bin/aivk dev examples/narrative` or `bin/aivk dev examples/documents` on disposable data.
 
 [Document pages](docs/research/indexes.md) authenticate IDs and revisions without loading each indexed body. [Split an aggregate](docs/research/repartition.md) with the application stopped and PostgreSQL online and roll back before accepting new writes. A fresh service can [distribute projects across PostgreSQL servers](docs/research/shards.md). Run `just shards-check` for a two-server exercise and see the [benchmark results](docs/research/evidence.md#document-pages-and-placement).
+
+For a separate database host, use its DNS name in the PostgreSQL URL and give the Kit and each instance an absolute path to the CA bundle via `AIV_PG_CA_FILE`. See [network deployment](docs/research/transport.md) and run `just remote-check` to test reconnection on a disposable network.
 
 For [online moves](docs/research/rebalance.md), add `rebalance = true` alongside `shards` before deploying a fresh document service. Run `bin/aivk rebalance workshop --postgres studio --watch-seconds 30` with its service credentials. This balances project counts across the declared primaries. Keep backups and a recovery plan for each primary.
 
@@ -212,7 +214,7 @@ The [Aiv core](core/README.md) is maintained here. The [parser](core/compiler/sr
 
 ## Build and run
 
-Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/) and [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) for compilation. Use Elixir, Mix and Hex for Postgrex, Node.js 22 for the guide and Docker or a disposable local PostgreSQL database for integration tests. Check that `erlc` and `escript` are on your path. The first build downloads Rust dependencies. The parser, type checker and Erlang generator live in [Aiv core](core/README.md).
+Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/) and [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) for compilation. Use Elixir, Mix and Hex for Postgrex, Node.js 22 for the guide and Docker or a disposable local PostgreSQL database for integration tests. Check that `erlc` and `escript` are on your path. The first build downloads Rust dependencies. Install a C toolchain for the TLS provider. Apple Command Line Tools supply one on macOS. The parser, type checker and Erlang generator live in [Aiv core](core/README.md).
 
 We tested with Rust 1.100.1, OTP 29 and just 1.25.2 on macOS. If you use rustup, run `rustup update stable` to update Rust. Install Gleam 1.19.2 to build stock Gleam packages or reproduce comparisons. Aiv compilation and source checks run without the Gleam CLI.
 
@@ -326,4 +328,4 @@ Use `just postgres-grants-bench` to time authorized reads and disable the active
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.29` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.30` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).

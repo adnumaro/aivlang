@@ -7,7 +7,7 @@ use crate::{
     runtime,
 };
 use aiv_transition::{Encryption, Postgres, Seal};
-use postgres::{Client, NoTls, config::Host};
+use postgres::Client;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -18,6 +18,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Diagnostic>;
+mod endpoint;
 
 pub(crate) enum Storage {
     Transaction(Seal, String, bool),
@@ -116,6 +117,7 @@ pub(crate) fn storage(
                     seal.key_env.as_str(),
                     "AIV_ADMIN_DATABASE_URL"
                         | "AIV_DATABASE_URL"
+                        | "AIV_PG_CA_FILE"
                         | "AIV_TEST_DATABASE_URL"
                         | "AIV_TRACE"
                         | "AIV_IDENTITY_FILE"
@@ -287,30 +289,26 @@ fn connect(admin: bool, role: &str) -> Result<Client> {
 }
 
 fn connect_url(admin: bool, role: &str, url: &str) -> Result<Client> {
+    let ca = std::env::var_os("AIV_PG_CA_FILE");
+    connect_with_roots(admin, role, url, ca.as_deref().map(Path::new))
+}
+
+fn connect_with_roots(admin: bool, role: &str, url: &str, ca: Option<&Path>) -> Result<Client> {
     let var = url_name(admin);
     let bad = || {
         Diagnostic::project(
             "P402",
-            format!("Set {var} to a loopback PostgreSQL URL with the correct login."),
+            format!(
+                "Check {var}, the login and PostgreSQL trust settings. See aivk teach --postgres."
+            ),
         )
     };
-    if !(url.starts_with("postgresql://") || url.starts_with("postgres://"))
-        || url.contains(['?', '#'])
-    {
-        return Err(bad());
+    let (config, tls) = endpoint::parse(url, role, admin, ca).ok_or_else(bad)?;
+    let mut client = match tls {
+        Some(connector) => config.connect(connector),
+        None => config.connect(postgres::NoTls),
     }
-    let mut config = url.parse::<postgres::Config>().map_err(|_| bad())?;
-    if !matches!(config.get_hosts(),[Host::Tcp(addr)] if addr=="127.0.0.1" || addr=="localhost")
-        || !config.get_hostaddrs().is_empty()
-        || !matches!(config.get_user(),Some(user) if (user != role) == admin)
-        || config.get_dbname().is_none_or(str::is_empty)
-    {
-        return Err(bad());
-    }
-    // Match Postgrex even when localhost also resolves to IPv6.
-    config.hostaddr(std::net::Ipv4Addr::LOCALHOST.into());
-    config.connect_timeout(Duration::from_secs(5));
-    let mut client = config.connect(NoTls).map_err(|_| bad())?;
+    .map_err(|_| bad())?;
     let row = client
         .query_one("SELECT current_user::text, session_user::text", &[])
         .map_err(|_| bad())?;
@@ -638,10 +636,10 @@ impl Target {
         )?)?;
         let shape = runtime::contract_shape(app);
         let plan = self.plan(app, &shape, check_proof(&proof)?)?;
-        let mut client = connect_url(true, role, db.admin_url())?;
+        let mut client = connect_with_roots(true, role, db.admin_url(), None)?;
         db_policy::deploy(&mut client, &plan).map_err(|e| Diagnostic::project("P407", e))?;
         db_policy::activate(&mut client, &plan, 0, &digest).map_err(|_| unconfirmed_directory())?;
-        let mut service = connect_url(false, role, db.service_url())?;
+        let mut service = connect_with_roots(false, role, db.service_url(), None)?;
         let audit = db_policy::audit_state(&mut service, &plan).map_err(invalid)?;
         reject(audit.issues)?;
         if !audit.grants.is_some_and(|grant| grant.matches(&digest)) {

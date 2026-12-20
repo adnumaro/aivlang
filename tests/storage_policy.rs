@@ -43,6 +43,7 @@ fn transaction_encryption_is_mandatory_and_configuration_is_closed() {
             text.replace("aes-256-gcm", "none"),
             text.replace("aes-256-gcm", "aes-128-gcm"),
             text.replace("AIV_SECRET", "AIV_ADMIN_DATABASE_URL"),
+            text.replace("AIV_SECRET", "AIV_PG_CA_FILE"),
             text.replace("AIV_SECRET", "HOME"),
             text.replace("AIV_SECRET", "not an environment reference"),
             text.replace("v1", "invalid:key"),
@@ -142,7 +143,7 @@ fn build_tools_and_key_check_receive_only_their_required_inputs() {
 set -eu
 bin=${0%/*}
 tool=${0##*/}
-test -z "${OTHER_SERVICE_SECRET+x}${AIV_ADMIN_DATABASE_URL+x}${AIV_DATABASE_URL+x}${AIV_TEST_DATABASE_URL+x}"
+test -z "${OTHER_SERVICE_SECRET+x}${AIV_ADMIN_DATABASE_URL+x}${AIV_DATABASE_URL+x}${AIV_TEST_DATABASE_URL+x}${AIV_PG_CA_FILE+x}"
 if [ "${2-}" = "--key-check" ]; then
   test "${#BOOKING_PRIVATE_KEY}" -eq 64
   echo checked > "$bin/key_seen"
@@ -174,6 +175,7 @@ exec "$tool" "$@"
         .env("AIV_ADMIN_DATABASE_URL", "fake")
         .env("AIV_DATABASE_URL", "fake")
         .env("AIV_TEST_DATABASE_URL", "fake")
+        .env("AIV_PG_CA_FILE", "fake")
         .output()
         .unwrap();
     assert!(!out.status.success());
