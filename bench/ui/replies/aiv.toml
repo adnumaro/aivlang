@@ -1,0 +1,13 @@
+edition = 4
+entry = "checks"
+
+[modules.state]
+exports = []
+
+[modules.client]
+imports = ["state"]
+exports = ["start", "visit", "request", "move", "edit", "receive"]
+
+[modules.checks]
+imports = ["state", "client"]
+exports = ["main"]

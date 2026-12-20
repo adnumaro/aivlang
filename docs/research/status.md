@@ -6,6 +6,8 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## What runs now
 
+A [synthetic single-editor check](ui.md#replay-out-of-order-replies) compares full Aiv snapshots after delayed or duplicated replies. It exercises logical focus and unsaved edits. No transport, service or UI component uses this experiment.
+
 The [incremental update check](ui.md#replay-a-moving-control) reorders the same four controls, drops a stale press and removes conditional content. The pure oracle detects positional identity, key-only identity and a skipped write. A separate browser replay exercises the actual adapter, including keyboard focus. The native check compares complete frames.
 
 [Aiv UI 0.1.0](ui.md) is an opt-in source package for Edition 4. A calendar selector uses the component layer and checks the revision of each action. Prisma also uses portable rules, layout and hit testing. Its Aiv tests cover 19 controls, two designs and two display sizes on OTP, JavaScript and Linux ARM64. The browser derives DOM updates. The generic pixel adapter accepts 64 taps per session. The portable subset covers containers, single-line text and actions. Native text editing, accessibility services, general font shaping and GPU scenes are open.

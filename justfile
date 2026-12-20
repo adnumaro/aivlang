@@ -262,3 +262,7 @@ ui-equivalence-dom:
 ui-equivalence-native:
     bash bench/ui/equivalence/check.sh --arm64
     bash bench/ui/equivalence/check.sh --pixels
+
+# Offline synthetic replies, with one active editor and no service.
+ui-replies:
+    bash bench/ui/replies/check.sh

@@ -1,0 +1,2 @@
+pub type Ticket { Ticket(project: Int, key: Int, visit: Int, serial: Int) }
+pub type Model { Model(ticket: Ticket, pending: Bool, value: String, focus: Int) }

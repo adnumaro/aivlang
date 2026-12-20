@@ -117,6 +117,16 @@ The [trace](../../bench/ui/equivalence/journey.aivl) drives the production selec
 
 During development a multiline chain needed an explicit binding and the native checker required concrete integer types on positional equality. The first browser fixture moved the order button when details appeared, catching the positional defect at step 1. Placing that button first isolated the reversal at step 2. The new Aiv sources measured 1,617 o200k_base tokens for the pure trace and checks, 290 for the browser driver and 81 for the native shim. This excludes repairs, wrappers and the existing library.
 
+## Replay out-of-order replies
+
+`just ui-replies` runs offline with an existing Kit and OTP. The earlier selector checked a stale **press**. This experiment starts with valid requests and varies the order of their **replies**. There is no service or new UI component.
+
+The [client](../../bench/ui/replies/src/client.aivl) tracks one active editor. Only a pending ticket matching project, local key, visit and request serial can replace its value. Acceptance consumes the ticket. Logical focus belongs to the client and a reply cannot set it. A local edit cancels the wait.
+
+The [independent oracle](../../bench/ui/replies/src/checks.aivl) supplies explicit expected snapshots. Start a request in A, switch to B with the same key 7, request there, return to A and issue two requests. Move focus to 9. Accept the newest response, move focus to 11 and deliver the older replies and a duplicate separately. The value stays `Latest` and focus stays at 11. After an edit, the same duplicate must preserve `Local` and focus 12. A new valid request must still be accepted. A separate collision case holds every ticket field constant except the project.
+
+The [runner](../../bench/ui/replies/check.sh) removes one guard at a time or restores old focus in temporary copies. The expected failures are `scope-failed`, `visit-failed`, `order-failed`, `late-failed` and `duplicate-failed`. The unmodified model returns `replies-ok`. Use `bash bench/ui/replies/check.sh --js` or `--arm64` with the experimental backends. Only the latter may require a local Docker socket. No real network scheduling, server authorization, DOM focus or cross-session identity is tested. The model and client cost 227 o200k_base source tokens and the oracle 728, excluding wrappers, repairs and review.
+
 ## Evidence and limits
 
 - [Layout checks](../../bench/ui/oracle/checks.aivl) cover eight groups including boundaries, empty children, layering, bad styles and duplicate identities. A temporary mutation that included the right edge failed the hit check.
