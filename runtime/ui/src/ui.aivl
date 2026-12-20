@@ -1,0 +1,22 @@
+pub type Option { Option(value: String, label: String) }
+
+pub type Node {
+  Box(style: String, children: List(Node))
+  Text(style: String, value: String)
+  Icon(name: String)
+  Action(style: String, label: String, name: String, key: Int, value: String, pressed: Bool, children: List(Node))
+  Field(style: String, name: String, label: String, value: String, hint: String)
+  Select(style: String, name: String, label: String, value: String, options: List(Option))
+  Date(style: String, day: Int, label: String)
+  Meter(completed: Int, total: Int)
+  Picture(name: String)
+  Empty
+}
+
+pub type Plan {
+  Redraw
+  Patches(steps: List(Node))
+}
+
+pub type Input { Input(name: String, value: String, number: Int) }
+pub type Document { Document(title: String, locale: String, storage: String, storage_warning: String, conflict: String, no_script: String) }
