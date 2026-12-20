@@ -84,7 +84,7 @@ pg_cached(Conn, Name, Sql, Params) ->
     Result.
 
 pg_binding(#{cipher := Cipher, key_id := KeyId, proof := Proof}) ->
-    [aiv_shape(), Cipher, KeyId, Proof].
+    [aiv_contract_shape(), Cipher, KeyId, Proof].
 
 %% The pool configures durability and default isolation on every connection,
 %% including reconnects. Verify the effective settings in the same round trip.
@@ -125,6 +125,24 @@ pg_start(Conn, Ns, {Schema, _} = Storage) ->
 pg_authorize(Conn, {Schema, _} = Storage) ->
     pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
     pg_service(Conn, Storage, <<"read committed">>).
+
+-ifdef(AIV_GATED).
+%% Wait for any operator first, then read the current grant in a fresh
+%% READ COMMITTED snapshot. Keep the lock until the outer transaction ends.
+pg_authorize(Conn, {Schema, Seal}, Fingerprint) ->
+    pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
+    #{rows := [Row]} = pg_cached(Conn, <<"aiv_grant">>, <<
+        "SELECT ", (pg_contract_fields())/binary, ", grant_epoch, grant_digest "
+        "FROM ", Schema/binary, ".contract WHERE singleton"
+    >>, []),
+    {_, _, _, Role} = aiv_storage(),
+    {Role, [Epoch,Active]} = pg_check_binding(Seal, <<"read committed">>, Row),
+    case Active of
+        <<>> -> throw(aiv_denied);
+        Fingerprint when is_integer(Epoch), Epoch > 0 -> ok;
+        _ -> throw(aiv_stale_directory)
+    end.
+-endif.
 
 pg_service(Conn, {Schema, Seal}, Isolation) ->
     {_, _, _, Role} = aiv_storage(),

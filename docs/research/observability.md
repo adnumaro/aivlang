@@ -1,6 +1,6 @@
 # Observability in Aiv
 
-**Edition 3 · 0.2.0-dev.15.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
+**Edition 3 · 0.2.0-dev.16.** A client submits a publication, loses the reply and tries again. Two successful replies could refer to one change. To answer “Was it published twice?”, inspect the committed revisions and receipts. To answer “Who received it?”, look for separate delivery evidence.
 
 ## What each signal establishes
 
@@ -67,6 +67,12 @@ For these two traced examples, the sigil emitted 60 bytes and the local store em
 A pure vote can return `{"commit":true}` without touching persistent state. For instance, `bin/aivk run examples/booking` reads proposed decisions from stdin. A durable transaction event comes from the [ledger host](../../runtime/ledger.hrl) after its handler returns. In a configured PostgreSQL deployment, `aivk serve` forwards `AIV_TRACE`. The Kit omits that variable for guarded and protected `run --postgres` pipes. The [protected contact reader](../../runtime/privacy.erl) also clears it.
 
 A `transaction` event has four fields, `event`, `status`, `outcome` and `duration_us`. The monotonic timer covers host handling through the driver response. It excludes delivery of the reply and tracing output. In the [PostgreSQL test](../../tests/native_host.rs), `commit`, `replay`, `reject`, `read` and `stale` all returned status 200. Count outcomes separately. The [guarded host](../../runtime/access.hrl) deliberately collapses several failures into `403 denied`. A malformed HTTP request can fail before the handler runs.
+
+### Why a 403 cannot pass an acceptance test on its own
+
+A guarded response hides the reason. Private `AIV_TRACE=1` events distinguish policy decisions (`denied`), a negative vote (`reject`), malformed input or a failed record decoder (`invalid`), a different activated file (`stale_directory`) and failures such as a missing file, database error or vote timeout (`unavailable`). Status stays 403. No field, bearer, actor, request ID, key or reason text is emitted. Keep traces in the trusted operator environment.
+
+The [test](../../tests/access_postgres.rs) sends the same forbidden request twice, once while the identity file is missing. Both clients see the same reply. Only the first private outcome establishes a denial. An evaluator must also observe no durable change. With one request in flight, require one matching host event. Missing evidence, a stale host, an unknown commit outcome or a transport failure makes that experiment inconclusive. The event has no correlation ID for concurrent clients. Compare the whole concurrent group against the durable ledger instead.
 
 ## Reconcile a disputed publication
 

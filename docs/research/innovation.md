@@ -4,7 +4,7 @@
 
 ## Can an obsolete rule pass with a fresh ticket?
 
-**Unreleased.** A synthetic waiting list used to skip parties too large for the available seats. The new policy skips only inactive parties. With one seat and two active parties of sizes two and one, the result must change from inviting the second party to inviting nobody.
+A synthetic waiting list used to skip parties too large for the available seats. The new policy skips only inactive parties. With one seat and two active parties of sizes two and one, the result must change from inviting the second party to inviting nobody.
 
 - All twelve proposed bodies passed composition with the current ticket. The old ticket itself failed with C006. Ten bodies disagreed with the ordered-list reference within 320 cases. One more failed only when the grid grew to 322.
 - Comparing the new result to a transformed input of the earlier program worked when the earlier program was correct. Changing one boundary in that program rejected the correct implementation 32 times and accepted the same inherited mistake. An independent example on the exact boundary exposed this error.

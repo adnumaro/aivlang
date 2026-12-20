@@ -252,6 +252,7 @@ vote(Command, Previous) ->
     end, [monitor, {max_heap_size, #{size => 4000000, kill => true, error_logger => false}}]),
     receive
         {'DOWN', Ref, process, Pid, {vote, #{<<"commit">> := true}}} -> commit;
+        {'DOWN', Ref, process, Pid, {vote, invalid_record}} -> invalid_record;
         {'DOWN', Ref, process, Pid, {vote, #{<<"reject">> := Reason}}}
                 when is_binary(Reason), byte_size(Reason) =< ?MAX_FRAME -> {reject, Reason};
         {'DOWN', Ref, process, Pid, _} -> failed

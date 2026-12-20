@@ -16,7 +16,13 @@ fn compare(message: &str, actual: &str, expected: &str) -> String {
     )
 }
 
-pub(super) fn issues(schema: &str, role: &str, read_only: bool, projected: bool) -> String {
+pub(super) fn issues(
+    schema: &str,
+    role: &str,
+    read_only: bool,
+    projected: bool,
+    guarded: bool,
+) -> String {
     let mut columns = vec![];
     let mut constraints = vec![];
     let mut indexes = vec![];
@@ -25,6 +31,7 @@ pub(super) fn issues(schema: &str, role: &str, read_only: bool, projected: bool)
             .iter()
             .copied()
             .chain(super::projections(projected && table == "ledger"))
+            .chain(super::grants(guarded && table == "contract"))
             .enumerate()
         {
             let collation = if ty == "text" { "C" } else { "" };

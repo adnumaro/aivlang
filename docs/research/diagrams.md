@@ -32,11 +32,12 @@ The [core](../../core/README.md) is in this repository. [Input inference](../../
 
 ```diagram
 Caller | Requests a record by key with a bearer issued outside Aiv
-Trusted host | Resolves current identity and role for this namespace and policy
+Trusted host | Reads a validated local directory for this namespace and policy
+PostgreSQL | Locks the contract and verifies the active digest before the host resolves the actor
 Database | Returns a sealed frame and any deliberately public SQL projection
 Trusted host | Authenticates the frame and verifies its projection before release
 Field filter | Includes only approved top-level fields for this role
-Final check | Reopens the operator directory before returning from the transaction
+Final check | Rechecks the same bytes and holds the shared SQL lock through transaction end
 ```
 
 The [role filter](access.md) handles application disclosure. [Database permissions](storage.md) limit the service login. Plaintext `Exp` fields remain visible to a reader of the database. The separately protected contact service has a stricter, opaque email reply type. Ordinary services use trusted clients.
@@ -45,7 +46,8 @@ The [role filter](access.md) handles application disclosure. [Database permissio
 
 ```diagram
 Editor | Supplies the exact draft revision, key, stable request ID and publication intent
-Transaction | Locks request and record and checks existing receipts before a fresh vote
+Operator | Activates the reviewed directory under an exclusive contract lock
+Transaction | Checks the active digest under a shared lock, locks request and record, then looks for a receipt
 Host | Checks the grant, live editor set, revision, quorum and stored draft
 Aiv rule | Can reject the complete proposal. Only the host can append it
 PostgreSQL | Commits one encrypted revision and approved projection together

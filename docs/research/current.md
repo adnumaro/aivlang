@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.15 · Edition 3 · 20 December 2026**
+**0.2.0-dev.16 · Edition 3 · 20 December 2026**
 
-**Unreleased work after dev.15** · [Ticket validity](reference.md#which-kit-issued-a-ticket), [diagnostic lessons](reference.md#ask-for-one-lesson-or-edit), [email, approval and access changes](advice.md#distinguish-two-policies), [BEAM module names](reference.md#module-names-on-beam) and [queue priority](../../bench/priority/README.md). Run `just acceptance` for local cases and `just chapter changelog Unreleased` for changes since the [published preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.15).
+**Dev.16** · [Grant activation](access.md#activate-a-directory), [Ticket validity](reference.md#which-kit-issued-a-ticket), [diagnostic lessons](reference.md#ask-for-one-lesson-or-edit), [email, approval and access changes](advice.md#distinguish-two-policies), [BEAM module names](reference.md#module-names-on-beam) and [queue priority](../../bench/priority/README.md). Run `just acceptance` for local cases and `just chapter changelog 0.2.0-dev.16` for changes since the [published preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.15).
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven.
 
@@ -44,6 +44,6 @@ In the [worked example](advice.md), the owner requests three approvals for futur
 
 ## Limits that matter
 
-The guarded service uses a trusted local directory. Ordinary transaction services trust their clients. The owner-only email profile prevents a narrow class of leaks. There is no general confidentiality guarantee for arbitrary strings. The inbox records a local marker. Delivery to a real recipient, online schema evolution, failover and independently protected acceptance remain open.
+The guarded service requires an activated local directory. SQL orders local changes. External identity changes can lag. Ordinary transaction services trust their clients. The owner-only email profile prevents a narrow class of leaks. There is no general confidentiality guarantee for arbitrary strings. The inbox records a local marker. Delivery to a real recipient, online schema evolution, failover and independently protected acceptance remain open.
 
 The examples exercise parts of milestones 0.3 through 0.6. The release series is still 0.2. The [version history](../../CHANGELOG.md) tracks delivered changes. The [roadmap](roadmap.md) tracks what would justify advancing.

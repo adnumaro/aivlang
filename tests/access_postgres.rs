@@ -165,7 +165,7 @@ impl Fixture {
             .env_remove("AIV_ADMIN_DATABASE_URL")
             .env_remove("AIV_TEST_DATABASE_URL")
             .env_remove("AIV_IDENTITY_FILE");
-        if matches!(action, "deploy" | "migrate") {
+        if matches!(action, "deploy" | "migrate" | "grants") {
             c.env("AIV_ADMIN_DATABASE_URL", &self.admin_url);
         } else {
             c.env("AIV_DATABASE_URL", &self.db);
@@ -176,9 +176,31 @@ impl Fixture {
         }
         c
     }
+    fn grants(&self, project: &Path, expect: u64) -> Command {
+        let mut cmd = self.cli(project, "grants");
+        cmd.arg("--expect")
+            .arg(expect.to_string())
+            .env("AIV_IDENTITY_FILE", self.root.path().join("directory"));
+        cmd
+    }
+    fn activate(&self, project: &Path, expect: u64) {
+        let result = output(&mut self.grants(project, expect), true);
+        assert_eq!(
+            result,
+            json!({"ok":true,"namespace":self.ns,"epoch":expect + 1,"enabled":true})
+        );
+    }
+    fn assert_grants(&self, project: &Path, epoch: u64, enabled: bool) {
+        let result = output(self.cli(project, "audit").arg("--json"), true);
+        assert_eq!(result["grants"], json!({"epoch":epoch, "enabled":enabled}));
+    }
     fn start(&self, path: &Path) -> Host {
+        self.start_with_trace(path, false)
+    }
+    fn start_with_trace(&self, path: &Path, trace: bool) -> Host {
         let mut child = self
             .cli(path, "serve")
+            .env("AIV_TRACE", if trace { "1" } else { "0" })
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -270,6 +292,24 @@ fn publish(k: &str) -> Value {
     json!({"id":format!("publish-{k}"),"key":k,"version":1,"publish":true})
 }
 
+// Observe the actual lock queue. Each filter uses only fixture-created
+// schema names, PostgreSQL process IDs and fixed lock names.
+fn blocked(tx: &mut postgres::Transaction<'_>, filter: &str) -> i32 {
+    wait_for_lock(tx, filter, Duration::from_secs(4))
+}
+
+fn wait_for_lock(tx: &mut postgres::Transaction<'_>, filter: &str, budget: Duration) -> i32 {
+    let start = Instant::now();
+    let sql = format!("SELECT pid FROM pg_locks WHERE NOT granted AND {filter} LIMIT 1");
+    loop {
+        if let Some(row) = tx.query_opt(&sql, &[]).unwrap() {
+            return row.get(0);
+        }
+        assert!(start.elapsed() < budget, "No waiting lock for {filter}");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
 #[test]
 fn guarded_http_revalidates_current_authority_replays_receipts_and_rotates_projection() {
     let mut f = Fixture::new();
@@ -278,6 +318,7 @@ fn guarded_http_revalidates_current_authority_replays_receipts_and_rotates_proje
     assert_eq!(two["history"], three["history"]);
     output(&mut f.cli(&a, "deploy"), true);
     f.directory(&two, 1, &["bob", "bob", "alice"], false);
+    f.activate(&a, 0);
     let old = f.start(&a);
     let url = &old.address;
     let read = json!({"key":"a"});
@@ -300,8 +341,10 @@ fn guarded_http_revalidates_current_authority_replays_receipts_and_rotates_proje
     post(url, &f.owner, &publish("a"), 403);
     post(url, &f.editor, &publish("a"), 403);
     f.directory(&two, 0, &["bob", "cam"], false);
+    f.activate(&a, 1);
     post(url, &f.editor, &publish("a"), 403);
     f.directory(&two, 1, &["bob", "cam"], false);
+    f.activate(&a, 2);
     let mut rewrite = publish("a");
     rewrite["value"] = draft("b")["value"].clone();
     post(url, &f.editor, &rewrite, 403);
@@ -314,45 +357,45 @@ fn guarded_http_revalidates_current_authority_replays_receipts_and_rotates_proje
     assert_eq!(f.count(), 4);
     // Activating a new policy invalidates old hosts. The old receipt is still valid.
     f.directory(&three, 1, &["bob", "cam"], false);
+    f.activate(&b, 3);
     post(url, &f.editor, &publish("b"), 403);
     let current = f.start(&b);
     let url = &current.address;
     assert_eq!(post(url, &f.editor, &publish("a"), 200), receipt);
     post(url, &f.editor, &publish("b"), 403);
     f.directory(&three, 1, &["bob", "cam", "dan"], false);
+    f.activate(&b, 4);
     assert_eq!(post(url, &f.editor, &publish("b"), 200)["version"], 2);
     assert_eq!(f.count(), 5);
-    // Pause a real insert after the initial permission check. Revoke the
-    // session before unblocking the query, then observe rollback externally.
+    // Stage a replacement while the insert is blocked. The final file
+    // check must roll back before the operator activates this directory.
     let mut blocker = Client::connect(&f.admin_url, NoTls).unwrap();
     let mut lock = blocker.transaction().unwrap();
     lock.batch_execute(&format!("LOCK TABLE aiv_tx_{}.ledger IN SHARE MODE", f.ns))
         .unwrap();
     let pending = thread::scope(|scope| {
         let attempt = scope.spawn(|| post(url, &f.editor, &publish("c"), 403));
-        let start = Instant::now();
-        let query = format!(
-            "SELECT EXISTS(SELECT FROM pg_locks WHERE relation='aiv_tx_{}.ledger'::regclass AND mode='RowExclusiveLock' AND NOT granted)",
-            f.ns
+        blocked(
+            &mut lock,
+            &format!(
+                "relation='aiv_tx_{}.ledger'::regclass AND mode='RowExclusiveLock'",
+                f.ns
+            ),
         );
-        while !lock.query_one(&query, &[]).unwrap().get::<_, bool>(0) {
-            assert!(
-                start.elapsed() < Duration::from_secs(4),
-                "No insert reached the barrier"
-            );
-            thread::sleep(Duration::from_millis(10));
-        }
         f.directory(&three, 1, &["bob", "cam", "dan"], true);
         lock.commit().unwrap();
         attempt.join().unwrap()
     });
     assert_eq!(pending["error"], "denied");
     assert_eq!(f.count(), 5);
+    f.activate(&b, 5);
     post(url, &f.editor, &publish("a"), 403);
     drop(old);
     drop(current);
     f.rotate_and_audit(&b, 5);
+    f.assert_grants(&b, 6, true);
     f.directory(&three, 1, &["bob", "cam", "dan"], false);
+    f.activate(&b, 6);
     let new = f.start(&b);
     assert_eq!(post(&new.address, &f.editor, &publish("a"), 200), receipt);
     assert_eq!(
@@ -371,14 +414,245 @@ fn guarded_http_revalidates_current_authority_replays_receipts_and_rotates_proje
 }
 
 #[test]
+fn operator_activation_serializes_with_publication_and_rejects_stale_copies() {
+    let mut f = Fixture::new();
+    let (project, policy) = f.generate(2);
+    output(&mut f.cli(&project, "deploy"), true);
+    f.assert_grants(&project, 0, false);
+
+    // A malformed grant cannot enable an initially disabled namespace.
+    f.replace_directory(
+        &json!({"namespace":f.ns,"policy":policy["access"]["policy"],
+        "tokens":{(digest(&f.owner)):"alice"},"records":{"a":{"owner":"alice"}}}),
+    );
+    output(&mut f.grants(&project, 0), false);
+    f.directory(&policy, 1, &["bob", "cam"], false);
+    f.activate(&project, 0);
+    let mut host = f.start_with_trace(&project, true);
+    let address = &host.address;
+    let read = json!({"key":"a"});
+    let editor = &f.editor;
+    let schema = format!("aiv_tx_{}", f.ns);
+    for key in ["a", "b"] {
+        post(address, &f.owner, &draft(key), 200);
+    }
+
+    // Writer first. Pause the winner at INSERT. A different request for
+    // the same revision must wait for that record, then fail. Disabling
+    // grants must wait for the guarded transactions to finish.
+    let mut other = publish("a");
+    other["id"] = json!("another-publication");
+    let mut disable = f.grants(&project, 1);
+    disable.arg("--disable").env_remove("AIV_IDENTITY_FILE");
+    let mut barrier = Client::connect(&f.admin_url, NoTls).unwrap();
+    // Let the operator finish compilation and key validation before the
+    // service starts its five-second transaction. Hold only its namespace
+    // lock on a separate connection until both writers are observable.
+    let mut setup = Client::connect(&f.admin_url, NoTls).unwrap();
+    let mut ready = setup.transaction().unwrap();
+    ready
+        .query_one(
+            "SELECT pg_advisory_xact_lock(1095325200, hashtext($1))",
+            &[&f.ns],
+        )
+        .unwrap();
+    let mut lock = barrier.transaction().unwrap();
+    lock.batch_execute(&format!("LOCK TABLE {schema}.ledger IN SHARE MODE"))
+        .unwrap();
+    let receipt = thread::scope(|scope| {
+        let change = scope.spawn(move || output(&mut disable, true));
+        wait_for_lock(
+            &mut ready,
+            "locktype='advisory' AND pg_backend_pid()=ANY(pg_blocking_pids(pid))",
+            Duration::from_secs(90),
+        );
+        let winner = scope.spawn(|| post(address, editor, &publish("a"), 200));
+        let writer = blocked(
+            &mut lock,
+            &format!("relation='{schema}.ledger'::regclass AND mode='RowExclusiveLock'"),
+        );
+        let contender = scope.spawn(|| post(address, editor, &other, 403));
+        blocked(
+            &mut lock,
+            &format!("locktype='advisory' AND {writer}=ANY(pg_blocking_pids(pid))"),
+        );
+        ready.commit().unwrap();
+        blocked(
+            &mut lock,
+            &format!(
+                "relation='{schema}.contract'::regclass AND mode='AccessExclusiveLock' AND {writer}=ANY(pg_blocking_pids(pid))"
+            ),
+        );
+        lock.commit().unwrap();
+        let receipt = winner.join().unwrap();
+        contender.join().unwrap();
+        assert_eq!(
+            change.join().unwrap(),
+            json!({"ok":true,"namespace":f.ns,"epoch":2,"enabled":false})
+        );
+        receipt
+    });
+    assert_eq!(
+        receipt,
+        json!({"commit":true,"id":"publish-a","key":"a","version":2})
+    );
+    f.assert_grants(&project, 2, false);
+    assert_eq!(f.count(), 3);
+    post(address, &f.owner, &read, 403);
+    post(address, &f.owner, &draft("c"), 403);
+    post(address, &f.editor, &publish("a"), 403);
+    post(address, &f.editor, &publish("b"), 403);
+
+    // A stale operator cannot undo the disable. A fresh enable can reuse
+    // the previous directory and the original actor's durable receipt.
+    output(&mut f.grants(&project, 1), false);
+    f.assert_grants(&project, 2, false);
+    f.activate(&project, 2);
+    assert_eq!(post(address, &f.editor, &publish("a"), 200), receipt);
+    post(address, &f.editor, &other, 403);
+    assert_eq!(f.count(), 3);
+
+    // Operator first. Prepare a different snapshot out of band. Keep the
+    // host on a valid but stale copy even after activation commits.
+    let directory = f.root.path().join("directory");
+    let revoked = f.root.path().join("revoked");
+    f.directory(&policy, 1, &["bob", "cam"], true);
+    fs::rename(&directory, &revoked).unwrap();
+    f.directory(&policy, 1, &["bob", "cam"], false);
+    assert_eq!(post(address, &f.editor, &publish("a"), 200), receipt);
+    let mut revoke = f.grants(&project, 3);
+    revoke.env("AIV_IDENTITY_FILE", &revoked);
+    let mut lock = barrier.transaction().unwrap();
+    lock.batch_execute(&format!(
+        "LOCK TABLE {schema}.contract IN ACCESS SHARE MODE"
+    ))
+    .unwrap();
+    let editor = &f.editor;
+    thread::scope(|scope| {
+        let change = scope.spawn(move || output(&mut revoke, true));
+        let operator = wait_for_lock(
+            &mut lock,
+            &format!("relation='{schema}.contract'::regclass AND mode='AccessExclusiveLock'"),
+            Duration::from_secs(90),
+        );
+        let attempt = scope.spawn(|| post(address, editor, &publish("b"), 403));
+        blocked(
+            &mut lock,
+            &format!(
+                "relation='{schema}.contract'::regclass AND mode='AccessShareLock' AND {operator}=ANY(pg_blocking_pids(pid))"
+            ),
+        );
+        lock.commit().unwrap();
+        assert_eq!(
+            change.join().unwrap(),
+            json!({"ok":true,"namespace":f.ns,"epoch":4,"enabled":true})
+        );
+        attempt.join().unwrap();
+    });
+    f.assert_grants(&project, 4, true);
+    post(address, &f.editor, &publish("a"), 403);
+    post(address, &f.owner, &draft("c"), 403);
+    post(address, &f.owner, &read, 403);
+    fs::rename(revoked, directory).unwrap();
+    assert_eq!(post(address, &f.owner, &read, 200)["version"], 2);
+    assert_eq!(
+        post(address, &f.owner, &json!({"key":"b"}), 200)["version"],
+        1
+    );
+    post(address, &f.editor, &publish("a"), 403);
+    assert_eq!(f.count(), 3);
+    let trace = host.child.stderr.take().unwrap();
+    drop(host);
+    let mut outcomes = BufReader::new(trace)
+        .lines()
+        .map(|line| {
+            let event: Value = serde_json::from_str(&line.unwrap()).unwrap();
+            event["outcome"].as_str().unwrap().to_owned()
+        })
+        .collect::<Vec<_>>();
+    // Both clients may finish tracing in either order. A timeout cannot
+    // stand in for the losing publication or the stale-directory result.
+    outcomes[2..4].sort();
+    assert_eq!(
+        outcomes,
+        [
+            "commit",
+            "commit",
+            "commit",
+            "denied",
+            "denied",
+            "denied",
+            "denied",
+            "denied",
+            "replay",
+            "denied",
+            "replay",
+            "stale_directory",
+            "stale_directory",
+            "stale_directory",
+            "stale_directory",
+            "read",
+            "read",
+            "denied",
+        ]
+    );
+    f.admin
+        .batch_execute(&format!("UPDATE {schema}.contract SET grant_epoch=0"))
+        .unwrap();
+    output(f.cli(&project, "audit").arg("--json"), false);
+}
+
+#[test]
 fn catalog_and_history_audits_report_the_same_plaintext_contract_without_values() {
-    let f = Fixture::new();
+    let mut f = Fixture::new();
     let (project, policy) = f.generate(2);
     output(&mut f.cli(&project, "deploy"), true);
     f.directory(&policy, 1, &[], false);
-    let service = f.start(&project);
+    f.activate(&project, 0);
+    // Same public response, different evidence. Losing the local directory
+    // must never satisfy an observer expecting a deliberate denial.
+    let mut service = f.start_with_trace(&project, true);
+    let directory = f.root.path().join("directory");
+    let hidden = f.root.path().join("staged");
+    post(&service.address, &f.member, &draft("a"), 403);
+    fs::rename(&directory, &hidden).unwrap();
+    post(&service.address, &f.member, &draft("a"), 403);
+    fs::rename(&hidden, &directory).unwrap();
+    let mut invalid = draft("a");
+    invalid["value"].as_object_mut().unwrap().remove("status");
+    post(&service.address, &f.owner, &invalid, 403);
+    let mut wrong_type = draft("a");
+    wrong_type["value"]["title"] = json!(false);
+    post(&service.address, &f.owner, &wrong_type, 403);
+    let mut blank = draft("a");
+    blank["value"]["title"] = json!("");
+    post(&service.address, &f.owner, &blank, 403);
     post(&service.address, &f.owner, &draft("a"), 200);
+    post(&service.address, &f.owner, &draft("a"), 200);
+    post(&service.address, &f.member, &json!({"key":"a"}), 200);
+    let trace = service.child.stderr.take().unwrap();
     drop(service);
+    let mut lines = BufReader::new(trace).lines();
+    for (status, outcome) in [
+        (403, "denied"),
+        (403, "unavailable"),
+        (403, "invalid"),
+        (403, "invalid"),
+        (403, "reject"),
+        (200, "commit"),
+        (200, "replay"),
+        (200, "read"),
+    ] {
+        let line = lines.next().expect("missing host evidence").unwrap();
+        let event: Value = serde_json::from_str(&line).expect("invalid host evidence");
+        assert_eq!(event.as_object().unwrap().len(), 4);
+        assert_eq!(event["event"], "transaction");
+        assert_eq!(event["status"], status);
+        assert_eq!(event["outcome"], outcome);
+        assert!(event["duration_us"].is_u64());
+    }
+    assert!(lines.next().is_none());
+    assert_eq!(f.count(), 1);
 
     let mut command = Command::new(KIT);
     command.arg("inspect").arg(&project).arg("--json");
@@ -395,6 +669,7 @@ fn catalog_and_history_audits_report_the_same_plaintext_contract_without_values(
         };
         let report = output(audit().arg("--json"), true);
         assert_eq!(&report["storage"], storage);
+        assert_eq!(report["grants"], json!({"epoch":1, "enabled":true}));
         assert_eq!(
             report["history_rows"],
             if deep { json!(1) } else { Value::Null }
@@ -421,6 +696,7 @@ fn authorship_survives_transfer_and_rotation_and_receipts_follow_the_actor() {
     let (project, policy) = f.generate(2);
     output(&mut f.cli(&project, "deploy"), true);
     f.directory(&policy, 0, &[], false);
+    f.activate(&project, 0);
     let host = f.start(&project);
     let url = &host.address;
     let (alice, bob, dana, cam) = (f.owner.clone(), f.editor.clone(), secret(), secret());
@@ -446,14 +722,17 @@ fn authorship_survives_transfer_and_rotation_and_receipts_follow_the_actor() {
         "records":{"a":grant,"b":grant}
     });
     f.replace_directory(&directory);
+    f.activate(&project, 1);
     post(url, &dana, &draft("a"), 403); // A new owner cannot collect Alice's receipt.
     post(url, &alice, &draft("a"), 403); // The original actor also needs the current grant.
     post(url, &bob, &publish("a"), 403); // Alice authored this draft.
     directory["records"]["a"]["approvals"] = json!(["dana", "bob"]);
     f.replace_directory(&directory);
+    f.activate(&project, 2);
     post(url, &bob, &publish("a"), 403); // Dana currently owns it.
     directory["records"]["a"]["approvals"] = json!(["bob", "cam"]);
     f.replace_directory(&directory);
+    f.activate(&project, 3);
     let mut forged = publish("a");
     forged["actor"] = json!(digest("cam"));
     post(url, &bob, &forged, 403);
@@ -470,6 +749,7 @@ fn authorship_survives_transfer_and_rotation_and_receipts_follow_the_actor() {
     post(url, &alice, &publish_b, 403); // Reviews still target revision 1.
     directory["records"]["b"]["revision"] = json!(2);
     f.replace_directory(&directory);
+    f.activate(&project, 4);
     let receipt_b = post(url, &alice, &publish_b, 200);
     assert_eq!(
         receipt_b,
@@ -488,6 +768,7 @@ fn authorship_survives_transfer_and_rotation_and_receipts_follow_the_actor() {
     });
     directory["records"]["b"]["approvals"] = json!([]);
     f.replace_directory(&directory);
+    f.activate(&project, 5);
     let host = f.start(&project);
     let url = &host.address;
     post(url, &alice, &publish_b, 403);
@@ -508,6 +789,7 @@ fn authorship_survives_transfer_and_rotation_and_receipts_follow_the_actor() {
 
     directory["records"].as_object_mut().unwrap().remove("a");
     f.replace_directory(&directory);
+    f.activate(&project, 6);
     post(url, &bob, &publish("a"), 403);
     post(url, &bob, &json!({"key":"a"}), 403);
     assert_eq!(post(url, &renewed_alice, &publish_b, 200), receipt_b);

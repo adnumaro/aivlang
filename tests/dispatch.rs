@@ -111,12 +111,13 @@ impl Fixture {
             .env_remove("AIV_DATABASE_URL")
             .env_remove("AIV_ADMIN_DATABASE_URL")
             .env_remove("AIV_DISPATCH_DATABASE_URL")
+            .env_remove("AIV_IDENTITY_FILE")
             .env("AIV_SECRET", &self.key)
             .env("AIV_DISPATCH_KEY", &self.dispatch_key);
         if !matches!(action, "build" | "inspect") {
             cmd.args(["--postgres", &self.ns]);
         }
-        if matches!(action, "deploy" | "migrate") {
+        if matches!(action, "deploy" | "migrate" | "grants") {
             cmd.env("AIV_ADMIN_DATABASE_URL", &self.owner_url);
         } else {
             cmd.env("AIV_DATABASE_URL", &self.service_url)
@@ -497,17 +498,6 @@ fn protected_publication_derives_its_selector_and_rechecks_quorum_at_execution()
     use std::os::unix::fs::OpenOptionsExt;
     let f =
         Fixture::configure("[access]\npublish='status'\nminimum=2\nread={status='member Exp'}\n");
-    let mut install = f.cmd("dispatch");
-    install
-        .args(["--install", &f.sender])
-        .env_remove("AIV_DATABASE_URL")
-        .env_remove("AIV_DISPATCH_DATABASE_URL")
-        .env("AIV_ADMIN_DATABASE_URL", &f.owner_url);
-    f.ok(install);
-    let mut other = f.cmd("dispatch");
-    other.args(["--on", "status=Draft"]);
-    let denied = f.exec(other, false);
-    assert!(String::from_utf8_lossy(&denied.stderr).contains("Q501"));
     let mut inspect = f.cmd("inspect");
     inspect.arg("--json");
     let details: Value = serde_json::from_slice(&f.ok(inspect).stdout).unwrap();
@@ -535,7 +525,27 @@ fn protected_publication_derives_its_selector_and_rechecks_quorum_at_execution()
         })).unwrap();
         fs::rename(pending, &file).unwrap();
     };
+    let activate = |expected: &str| {
+        let mut command = f.cmd("grants");
+        command
+            .args(["--expect", expected])
+            .env("AIV_IDENTITY_FILE", &file)
+            .env_remove("AIV_DISPATCH_KEY");
+        f.ok(command);
+    };
     grant(["bob", "bob"]);
+    activate("0");
+    let mut install = f.cmd("dispatch");
+    install
+        .args(["--install", &f.sender])
+        .env_remove("AIV_DATABASE_URL")
+        .env_remove("AIV_DISPATCH_DATABASE_URL")
+        .env("AIV_ADMIN_DATABASE_URL", &f.owner_url);
+    f.ok(install);
+    let mut other = f.cmd("dispatch");
+    other.args(["--on", "status=Draft"]);
+    let denied = f.exec(other, false);
+    assert!(String::from_utf8_lossy(&denied.stderr).contains("Q501"));
     let mut host = f
         .cmd("run")
         .env("AIV_IDENTITY_FILE", &file)
@@ -562,6 +572,9 @@ fn protected_publication_derives_its_selector_and_rechecks_quorum_at_execution()
     let dispatch = || serde_json::from_slice::<Value>(&f.ok(f.cmd("dispatch")).stdout).unwrap();
     assert_eq!(dispatch()["matched"], 0);
     grant(["bob", "cam"]);
+    // Replacing the file alone must not grant access to the pending publication.
+    assert_eq!(request(&editor, &publish)["error"], "denied");
+    activate("1");
     let saved = request(&editor, &publish);
     assert_eq!(saved["commit"], true);
     assert_eq!(request(&editor, &publish), saved);

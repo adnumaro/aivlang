@@ -7,7 +7,7 @@ The user gives the product requirement. The agent owns implementation and verifi
 ```sh
 just brief
 just chapters
-just chapter changelog Unreleased
+just chapter changelog 0.2.0-dev.16
 just chapter changelog 0.2.0-dev.15
 just chapter roadmap 0.2
 just chapter language
@@ -38,7 +38,7 @@ For a change of compiler, keep the exact binary under reviewer control. The [sou
 
 ## Next assignment
 
-Start from [0.2 acceptance](roadmap.md#0-2-authority-and-acceptance). The host retains draft authorship across transfer and binds receipts to the authenticated actor. The current local directory can still change independently of SQL commit. Decide which component can atomically fence a revoked grant. Reproduce the last-check interval and verify the actual receipt and stored state. Keep user identifiers stable and non-reassignable.
+Start from [0.2 acceptance](roadmap.md#0-2-authority-and-acceptance). The host retains draft authorship across transfer and binds receipts to the authenticated actor. Activate [the private directory](access.md#activate-a-directory) with `grants --expect 0` on a new guarded ledger. Existing dev.15 guarded ledgers require `deploy --upgrade-access` while stopped. Audit the epoch. Test an issuer disconnect and a change of policy across two hosts. Keep user identifiers stable and non-reassignable.
 
 Then test an unseen product change under the [evaluation plan](roadmap.md#what-would-change-the-investment). Compare a library with equivalent capabilities on the same host. Preserve failures, clarification requests, tool and repair costs and evidence of unintended effects. A short accepted example cannot justify a new language.
 

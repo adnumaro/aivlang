@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.15 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.16 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -23,7 +23,7 @@ The [original experiment](results.md) found two programs with the same permissio
 
 ## 0.2 Authority and acceptance
 
-**Unreleased evidence.** `just acceptance` compares [declared changes to observed behavior](evidence.md#checking-the-reported-change). The queue exercise passes the same typed operation through four executables and reveals an obsolete rule despite a fresh ticket. The next requirement is to protect the evaluator and bind release to the artifact that passed on independent cases. A public regression test cannot meet that criterion on its own.
+**Dev.16 evidence.** `just acceptance` compares [declared changes to observed behavior](evidence.md#checking-the-reported-change). The queue exercise passes the same typed operation through four executables and reveals an obsolete rule despite a fresh ticket. The next requirement is to protect the evaluator and bind release to the artifact that passed on independent cases. A public regression test cannot meet that criterion on its own.
 
 The [approval comparison](evidence.md#checking-both-directions-of-an-approval-change) now looks in both directions. Its finite reference covers 520 voting policies. An email comparison also identifies new collection and changes of purpose. Future work must check the actual identity provider, storage and release path against those declarations.
 
@@ -35,8 +35,8 @@ The original [publication requirements](specification.md) still govern the test.
 
 | Requirement | Evidence in the current design | Remaining failure to rule out |
 |---|---|---|
-| PUB-01 · Current approvals | The [host](../../runtime/access.hrl) checks the revision, intersects distinct reviewers with active editors and excludes both the stored author and the current owner. The [HTTP tests](../../tests/access_postgres.rs) transfer ownership and revoke authority during a blocked write. | Close the interval between the final directory lookup and SQL commit. Require non-reassigned local identities from the issuer. |
-| PUB-02 · One publication | The host derives the published value from the stored draft. Only the same currently authorized subject can replay a receipt, including after a quorum change. [Independent observations](../../tests/intent.rs) distinguish replay from another write. | Race different request IDs against the same revision and observe both clients and durable state. Verify behavior during an overlapping policy rollout. |
+| PUB-01 · Current approvals | The [host](../../runtime/access.hrl) checks the revision, intersects distinct reviewers with active editors and excludes both the stored author and the current owner. The [HTTP tests](../../tests/access_postgres.rs) cover transfer, staged file changes and both orders of [local activation](access.md#activate-a-directory) against a transaction. | Define an external issuer cutoff under delay and disconnection. Require non-reassigned subjects. Measure the effect of namespace-wide activation on tail latency. |
+| PUB-02 · One publication | The host derives the published value from the stored draft. Only the same currently authorized subject can replay a receipt, including after a quorum change. [Independent observations](../../tests/intent.rs) distinguish replay from another write. | Repeat the [two-ID race](../../tests/access_postgres.rs) across independent hosts, restart and inspect both ledger and inbox. Verify overlapping policy rollout. |
 | PUB-03 · Recoverable work | The authenticated commit is itself the source of [pending work](dispatch.md). A later scan can recover it. | Prove delivery to the intended audience. An opaque local marker only establishes local materialization. |
 
 **Exit test.** Put the issuer, approved policy and acceptance cases outside the author's write access. Reject omitted writes, a substituted target, widened authority and false success after denial. Accept equivalent policy representations within the declared comparison. If a valid receipt and the observed history disagree, stop delivery and preserve the discrepancy for review.

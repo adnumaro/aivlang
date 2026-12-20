@@ -2,9 +2,14 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.2.0-dev.16
 
-These local changes follow [the dev.15 preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.15). The published artifact is a separate snapshot.
+Guarded PostgreSQL ledgers start disabled. [Activate the directory](docs/research/access.md#activate-a-directory) with `aivk grants PROJECT --postgres NAME --expect 0`. Existing guarded ledgers require a stopped upgrade with `deploy --upgrade-access` before activation. Ordinary transactions and owner-only contact storage keep their existing formats.
+
+- [The host](runtime/access.hrl) compares the validated file bytes with the active digest in its existing contract query. A committed grant change orders reads, writes, publication and receipt replay. The service keeps its read-only contract privileges. Provider revocation and packet delivery are outside the transaction.
+- [Private transaction traces](docs/research/observability.md) distinguish a failed operation, stale directory, invalid input, explicit denial and negative vote behind the same guarded HTTP response. Two publication IDs race for one revision in the [live tests](tests/access_postgres.rs).
+- A [compiled vote comparison](tests/vote_delta.rs) records changed decisions and two controls where agreement hides a real difference.
+- [Audit](src/database.rs) reports the grant epoch and active state. `grants --disable` advances the epoch without a file. Key rotation preserves activation. [Upgrade checks](tests/grant_upgrade.rs) cover the old SQL layout, sealed history and retry identity.
 
 - Ask `aivk teach --error CODE` for a compact response to Kit and product findings. The [coverage check](tests/repair_catalog.rs) scans literal codes in the Kit and transition sources. Product lessons reuse the same field and action as `advise --explain`.
 - Compare specifications with `aivk advise NEW --against OLD --strict --json`. Review [changed fields](tests/review_delta.rs) independently from approval counts. Wider reads (DOC03), newly visible SQL status (DOC04) and removed decision sections (SPEC01) now block a strict comparison.

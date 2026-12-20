@@ -80,6 +80,7 @@ topics! {
     privacy => "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)\nImport aiv/privacy. Owner only. privacy.deny() refuses. No effects.",
     encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
     audit => "aivk audit PROJECT --postgres NS --json. Add --deep for authenticated history.",
+    grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all.",
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
     print => r#"show name!Print = ~p"Hello $name!""#,
@@ -594,6 +595,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Finish each handle on every branch. Commit or cancel the vote and close each view."
         }
         "L005" => "Keep the handle owner pure. Move effects outside its function.",
+        "P421" => {
+            "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."
+        }
         "P420" => {
             "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."
         }

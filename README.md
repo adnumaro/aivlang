@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.15** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
+**Aiv 0.2.0-dev.16** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 ## Run a program without a project
 
@@ -68,7 +68,7 @@ bin/aivk inspect examples/review --json
 
 Compare the [product choices](examples/review/product.toml) with the [unsafe example](examples/review/unsafe.toml). The advisor checks declared choices. The preview shows the decision that changes with two reviewers. Follow the [decision workflow](docs/research/advice.md) to generate a service and check it against an approved revision.
 
-The [document service](docs/research/access.md) checks an operator-issued credential and live grants. [Single-use votes](docs/research/protocol.md) constrain what a function can do with a proposal. [Delivery](docs/research/dispatch.md) records opaque local inbox items. All three are opt-in experiments.
+The [document service](docs/research/access.md) checks an operator-issued credential and [activated grants](docs/research/access.md#activate-a-directory). Fresh gated ledgers deny all requests until the operator activates a directory. [Single-use votes](docs/research/protocol.md) constrain what a function can do with a proposal. [Delivery](docs/research/dispatch.md) records opaque local inbox items. All three are opt-in experiments.
 
 ## Run a PostgreSQL service
 
@@ -267,4 +267,4 @@ Use `just postgres-restore` to rehearse recovery with an encrypted logical backu
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.15` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.16` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).

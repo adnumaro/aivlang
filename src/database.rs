@@ -153,14 +153,21 @@ pub(crate) fn contract(app: &Checked) -> Result<(&Seal, &str)> {
 /// Keep the generated service's catalog gate identical to the CLI audit.
 /// The only substitution is a validated identifier. The developer's role
 /// may not collide with the schema placeholder (longer than a role).
-pub(crate) fn policy_template(role: &str, read_only: bool, projected: bool) -> Result<String> {
+pub(crate) fn policy_template(
+    role: &str,
+    read_only: bool,
+    projected: bool,
+    guarded: bool,
+) -> Result<String> {
     let placeholder = "namespace_for_aiv_generated_policy_000000";
     let token = format!("aiv_tx_{placeholder}");
-    let query = db_policy::guard(placeholder, role, read_only, projected).map_err(invalid)?;
+    let query =
+        db_policy::guard(placeholder, role, read_only, projected, guarded).map_err(invalid)?;
     let plan = Plan {
         namespace: placeholder,
         read_only,
         projected,
+        guarded,
         role,
         shape: "",
         cipher: "",
@@ -247,7 +254,12 @@ fn connect(admin: bool, role: &str) -> Result<Client> {
 fn host(program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
     let key_check = args[0] == "--key-check";
     let error = || {
-        if key_check {
+        if args[0] == "--grant-check" {
+            Diagnostic::project(
+                "P421",
+                "Check the private identity file, namespace, policy and grant records.",
+            )
+        } else if key_check {
             Diagnostic::project(
                 "P403",
                 "Key confirmation failed. Supply a random 32-byte key as 64 hex digits through the configured variable.",
@@ -266,6 +278,7 @@ fn host(program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
     };
     let mut inputs = vec![seal.key_env.as_str()];
     match args {
+        ["--grant-check", _] => inputs = vec!["AIV_IDENTITY_FILE"],
         ["--key-check", _] => (),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
         ["--import-v1", _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
@@ -319,6 +332,7 @@ impl Target {
             namespace: &self.postgres,
             read_only: app.mode == Entry::Private,
             projected: app.projected(),
+            guarded: app.gate.is_some(),
             role,
             shape,
             cipher: &seal.cipher,
@@ -332,7 +346,7 @@ impl Target {
         app: &Checked,
         run: impl FnOnce(&Path, &Plan<'_>) -> Result<()>,
     ) -> Result<()> {
-        let shape = runtime::storage_shape(app);
+        let shape = runtime::contract_shape(app);
         self.plan(app, &shape, "")?;
         let temp = tempfile::tempdir()?;
         let program = runtime::compile(app, temp.path())?;
@@ -344,7 +358,12 @@ impl Target {
         run(&program, &self.plan(app, &shape, proof)?)
     }
 
-    pub fn deploy(&self, app: &Checked, dry: bool) -> Result<()> {
+    pub fn deploy(&self, app: &Checked, dry: bool, upgrade: bool) -> Result<()> {
+        if upgrade && app.gate.is_none() {
+            return Err(invalid(
+                "--upgrade-access requires an existing [access] ledger.",
+            ));
+        }
         if dry {
             print!(
                 "{}",
@@ -354,7 +373,12 @@ impl Target {
         }
         self.execute(app, |_, plan| {
             let mut db = connect(true, plan.role)?;
-            db_policy::deploy(&mut db, plan).map_err(|e| Diagnostic::project("P407", e))?;
+            if upgrade {
+                db_policy::upgrade_access(&mut db, plan, &runtime::storage_shape(app))
+            } else {
+                db_policy::deploy(&mut db, plan)
+            }
+            .map_err(|e| Diagnostic::project("P407", e))?;
             println!(
                 "{}",
                 json!({
@@ -366,12 +390,49 @@ impl Target {
         })
     }
 
+    pub fn grants(&self, app: &Checked, expect: i64, disable: bool) -> Result<()> {
+        if app.gate.is_none() || !(0..i64::MAX).contains(&expect) {
+            return Err(Diagnostic::project(
+                "P421",
+                "Use a guarded ledger and its current nonnegative grant epoch.",
+            ));
+        }
+        self.execute(app, |program, plan| {
+            let digest = if disable {
+                String::new()
+            } else {
+                let bytes = host(
+                    program,
+                    contract(app)?.0,
+                    &["--grant-check", plan.namespace],
+                )?;
+                let fingerprint = String::from_utf8(bytes).unwrap_or_default();
+                if fingerprint.len() != 64 || !fingerprint.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err(Diagnostic::project("P421", "Invalid grant confirmation."));
+                }
+                fingerprint
+            };
+            let mut db = connect(true, plan.role)?;
+            let epoch = db_policy::activate(&mut db, plan, expect, &digest).map_err(|_| {
+                Diagnostic::project(
+                    "P421",
+                    "Grant change unconfirmed. Audit the binding and epoch before retrying.",
+                )
+            })?;
+            println!(
+                "{}",
+                json!({"ok":true,"namespace":plan.namespace,"epoch":epoch,"enabled":!disable})
+            );
+            Ok(())
+        })
+    }
+
     pub fn audit(&self, app: &Checked, deep: bool, machine: bool) -> Result<()> {
         self.execute(app, |program, plan| {
             let mut db = connect(false, plan.role)?;
-            let issues =
-                db_policy::audit(&mut db, plan).map_err(|e| Diagnostic::project("P404", e))?;
-            reject(issues)?;
+            let audit = db_policy::audit_state(&mut db, plan)
+                .map_err(|e| Diagnostic::project("P404", e))?;
+            reject(audit.issues)?;
             let rows = if deep {
                 Some(count(&host(
                     program,
@@ -383,14 +444,15 @@ impl Target {
             };
             if machine {
                 let storage = storage_report(app).expect("checked storage");
-                println!(
-                    "{}",
-                    json!({
-                        "ok": true, "namespace": plan.namespace, "role": plan.role,
-                        "cipher": plan.cipher, "key_id": plan.key_id, "issues": [],
-                        "history_rows": rows, "scope":"transaction ledger", "storage":storage,
-                    })
-                );
+                let mut report = json!({
+                    "ok": true, "namespace": plan.namespace, "role": plan.role,
+                    "cipher": plan.cipher, "key_id": plan.key_id, "issues": [],
+                    "history_rows": rows, "scope":"transaction ledger", "storage":storage,
+                });
+                if let Some((epoch, enabled)) = audit.grants {
+                    report["grants"] = json!({"epoch":epoch,"enabled":enabled});
+                }
+                println!("{report}");
             } else {
                 println!(
                     "OK · {} · {} · {} · {} · catalog, RLS, grants and key binding",
@@ -404,6 +466,9 @@ impl Target {
                 };
                 println!("SQL plaintext fields (contract) · {names}");
                 println!("Visible ledger metadata · {}", LEDGER_METADATA.join(", "));
+                if let Some((epoch, enabled)) = audit.grants {
+                    println!("Identity grants · epoch {epoch} · enabled {enabled}");
+                }
                 if let Some(n) = rows {
                     println!("Verified {n} authenticated frames and revision continuity.");
                 } else {

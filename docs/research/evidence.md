@@ -4,7 +4,7 @@ These are development observations from 20 December 2026. The strongest result c
 
 ## Checking the reported change
 
-**Unreleased, offline.** `just acceptance` replays the following public fixtures with a cached compiler toolchain and local OTP. All checks use synthetic inputs.
+**Dev.16, offline.** `just acceptance` replays the following public fixtures with a cached compiler toolchain and local OTP. All checks use synthetic inputs.
 
 | Question | Check | Limit |
 |---|---|---|
@@ -23,7 +23,7 @@ The [reference check](../../src/advice/comparison/tests.rs) independently enumer
 
 ## What counts as text
 
-**Unreleased, offline.** The same request asked for a nonblank title and terms. Four structured specifications passed generation and verification. The [test](../../tests/derived_text.rs) then ran each generated rule against a [separate Aiv model](../../tests/fixtures/derived_text_oracle.aivl). It used all 36 pairs drawn from the empty string, one and two spaces, `"A"`, `" A "` and `"0"`.
+**Dev.16, offline.** The same request asked for a nonblank title and terms. Four structured specifications passed generation and verification. The [test](../../tests/derived_text.rs) then ran each generated rule against a [separate Aiv model](../../tests/fixtures/derived_text_oracle.aivl). It used all 36 pairs drawn from the empty string, one and two spaces, `"A"`, `" A "` and `"0"`.
 
 | Fields in `reject_blank` | Disagreements with the request in 36 pairs |
 |---|---:|

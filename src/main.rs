@@ -308,6 +308,20 @@ enum Action {
         /// Print parameterized SQL for review without connecting or reading keys.
         #[arg(long)]
         dry_run: bool,
+        /// Upgrade a stopped pre-epoch guarded ledger. Grants start disabled.
+        #[arg(long, conflicts_with = "dry_run")]
+        upgrade_access: bool,
+    },
+    /// Activate a validated private grant directory or disable all guarded requests.
+    Grants {
+        #[command(flatten)]
+        db: database::Target,
+        /// Current grant epoch reported by audit.
+        #[arg(long)]
+        expect: i64,
+        /// Disable without reading the identity directory.
+        #[arg(long)]
+        disable: bool,
     },
     /// Compare the installed PostgreSQL catalog and key binding with the checked contract.
     Audit {
@@ -509,7 +523,11 @@ fn execute(
         }
         New { path, edition } => return create(path, *edition),
         Single { check, json } => return single::run(sources, *check, *json),
-        Deploy { db, .. } | Audit { db, .. } | Migrate { db, .. } | Provision { db } => &db.path,
+        Deploy { db, .. }
+        | Grants { db, .. }
+        | Audit { db, .. }
+        | Migrate { db, .. }
+        | Provision { db } => &db.path,
         Discover { path, .. }
         | Describe { path, .. }
         | Run { path, .. }
@@ -525,7 +543,7 @@ fn execute(
     let n = app.policies.len();
     if matches!(
         cmd,
-        Deploy { .. } | Audit { .. } | Migrate { .. } | Dispatch(_)
+        Deploy { .. } | Grants { .. } | Audit { .. } | Migrate { .. } | Dispatch(_)
     ) && !bundle.files.is_empty()
     {
         return Err(Diagnostic::project(
@@ -535,7 +553,16 @@ fn execute(
     }
     match cmd {
         Dispatch(opts) => dispatch::run(&app, opts)?,
-        Deploy { db, dry_run } => db.deploy(&app, *dry_run)?,
+        Deploy {
+            db,
+            dry_run,
+            upgrade_access,
+        } => db.deploy(&app, *dry_run, *upgrade_access)?,
+        Grants {
+            db,
+            expect,
+            disable,
+        } => db.grants(&app, *expect, *disable)?,
         Audit { db, deep, json } => db.audit(&app, *deep, *json)?,
         Migrate { db, from, .. } => db.migrate(&app, from.as_deref())?,
         Discover {

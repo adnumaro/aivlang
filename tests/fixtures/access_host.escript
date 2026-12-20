@@ -28,7 +28,8 @@ group({File,_}=Source,People,Tokens,Owner,Mask,Drafts,Keys) ->
     Directory = #{<<"namespace">>=><<"example">>,<<"policy">>=><<"sample">>,
                   <<"tokens">>=>Tokens,<<"records">>=>#{<<"doc">>=>Grant}},
     ok = file:write_file(File,json:encode(Directory)),
-    Scopes = [gate_actor(Source,<<"example">>,token(P),<<"doc">>) || P <- People],
+    Snapshot = gate_directory(Source,<<"example">>),
+    Scopes = [gate_actor(Snapshot,<<"example">>,token(P),<<"doc">>) || P <- People],
     [begin
         %% Try the same receipt from a second genuinely authorized editor.
         Other = hd([S || {Id,editor,_}=S <- Scopes, Id =/= Actor]),
@@ -82,11 +83,7 @@ attempt(Scope,Live) -> attempt(Scope,Live,1).
 attempt(Scope,Live,Revision) ->
     try gate_publish(Scope,<<"example">>,<<"doc">>,<<"publish">>,Revision,Live)
     catch
-        error:function_clause when element(2,Scope) =/= editor -> denied;
-        error:{badmatch,false} -> denied;
-        error:{badmatch,#{<<"revision">>:=0}} -> denied;
-        error:{badmatch,{1,#{<<"status">>:=<<"Draft">>}}} when Revision =:= 2 -> denied;
-        error:{case_clause,#{<<"actor">>:=_}} -> denied
+        throw:aiv_denied -> denied
     end.
 
 %% Each insert is opened, resealed and opened again with a different key
@@ -120,6 +117,7 @@ key(Cipher) ->
 field(K,V,Acc) -> false = maps:is_key(K,Acc), Acc#{K=>V}.
 pg_open(_) -> error(unexpected).
 pg_authorize(_,_) -> error(unexpected).
+pg_authorize(_,_,_) -> error(unexpected).
 pg_row(_,_,_) -> error(unexpected).
 pg_read(_,_,_) -> error(unexpected).
 aiv_storage() -> error(unexpected).

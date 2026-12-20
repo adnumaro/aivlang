@@ -93,10 +93,29 @@ pub(crate) fn storage_shape(app: &Checked) -> String {
     }
 }
 
+// Older services compare this binding on every request. Keep the seal and
+// inbox identities stable while retiring the old authorization protocol.
+pub(crate) fn contract_shape(app: &Checked) -> String {
+    let shape = storage_shape(app);
+    if app.gate.is_some() {
+        shape_id(&format!("aiv/access grants v1 {shape}"))
+    } else {
+        shape
+    }
+}
+
 pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
     let (seal, role) = crate::database::contract(app)?;
-    let mut policy =
-        crate::database::policy_template(role, app.mode == Entry::Private, app.projected())?;
+    let mut policy = crate::database::policy_template(
+        role,
+        app.mode == Entry::Private,
+        app.projected(),
+        app.gate.is_some(),
+    )?;
+    policy.push_str(&format!(
+        "\naiv_contract_shape() -> <<\"{}\">>.\n",
+        contract_shape(app)
+    ));
     if let Some(gate) = &app.gate
         && !gate.exposed.is_empty()
     {
@@ -143,8 +162,13 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
             } else {
                 "aiv_vote(Key,Next,Prior) -> '$entry':main(Key,Next,Prior)."
             };
+            let invalid = if app.gate.is_some() {
+                "invalid_record"
+            } else {
+                r#"#{<<"reject">> => <<"invalid_record">>}"#
+            };
             typed = format!(
-                "{}\n{vote}\naiv_schema() -> {schema}.\naiv_shape() -> <<\"{id}\">>.\n",
+                "{}\n{vote}\naiv_invalid_record() -> {invalid}.\naiv_schema() -> {schema}.\naiv_shape() -> <<\"{id}\">>.\n",
                 include_str!("../runtime/typed.hrl")
             );
             ("[\"--transaction\"]", typed.as_str())
@@ -187,7 +211,8 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
             let modes = if app.gate.is_some() {
                 // A guarded program has neither a raw decision channel nor a file host.
-                head.split_once("main(").expect("worker entry").0.to_owned()
+                let start = head.split_once("main(").expect("worker entry").0;
+                format!("{start}main([\"--grant-check\",Name]) -> gate_check(Name);\n")
             } else {
                 format!(
                     "{head}main([\"--ledger\" | Args]) -> ledger(files, Args);\n\

@@ -1,8 +1,8 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.15 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.16 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [unreleased changes](../../CHANGELOG.md#unreleased) extend diagnostic help, comparisons with a baseline and the generated document predicate. They also isolate application modules from OTP. Use `just acceptance` to exercise the [local comparisons](evidence.md#what-counts-as-text) and [revised queue policy](../../bench/priority/README.md). Run `just chapter changelog Unreleased` before comparing a local binary to a published one.
+The [dev.16 changes](../../CHANGELOG.md) extend diagnostic help, comparisons with a baseline and the generated document predicate. They also isolate application modules from OTP. Use `just acceptance` to exercise the [local comparisons](evidence.md#what-counts-as-text) and [revised queue policy](../../bench/priority/README.md). Run `just chapter changelog 0.2.0-dev.16` before comparing a local binary to a published one.
 
 ## What runs now
 
@@ -21,7 +21,7 @@ The [unreleased changes](../../CHANGELOG.md#unreleased) extend diagnostic help, 
 
 | Selected feature | Enforced here | Outside that guarantee |
 |---|---|---|
-| [Guarded records](access.md) | Top-level field access, author per revision, live actor for retries, deliberate SQL exposure | Identity proof, non-reassigned subjects, instantaneous revocation across providers |
+| [Guarded records](access.md) | Top-level field access, author per revision, current actor on retries, SQL-ordered grant activation, deliberate SQL exposure | Identity proof, non-reassigned subjects, instantaneous revocation across providers |
 | [Protected email](storage.md#owner-only-email-replies) | One opaque reply to the verified owner on a private pipe | Arbitrary decrypted values in generic programs |
 | [Local handles](protocol.md) | Single-use votes and view-bound requests | Freshness across arbitrary processes and remote sessions |
 | [Dispatcher](dispatch.md) | Bounded admission, leases, local marker recovery | External recipient acknowledgement and sustained-load recovery |

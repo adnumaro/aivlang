@@ -2,7 +2,7 @@
 
 **Publish the current revision of a chapter only once when two different people have approved it. Notify its followers.**
 
-In 0.2.0-dev.15 the [review example](../../examples/review/product.toml) can publish an unchanged document through an authenticated local service and recover one local inbox item. **Follower notification remains open.** The current implementation has no audience snapshot, opt-out check or evidence from a delivery provider. Keep the original request intact when testing the smaller executable contract.
+In 0.2.0-dev.16 the [review example](../../examples/review/product.toml) can publish an unchanged document through an authenticated local service and recover one local inbox item. **Follower notification remains open.** The current implementation has no audience snapshot, opt-out check or evidence from a delivery provider. Keep the original request intact when testing the smaller executable contract.
 
 ## Decide what a user would notice
 
@@ -55,7 +55,7 @@ Compare four identities before changing anything. The approved `revision` pins t
 ```diagram
 Controller | Approve the reviewed revision and verify the generated files.
 Owner | Submit a full Draft. The host seals the actor reference with that revision.
-Operator | Supply the matching record grant and eligible approvals.
+Operator | Activate the matching directory with eligible approvals and the current expected epoch.
 Editor | Request publication by ID, key and current version.
 Host | Check authority and prior receipt, authenticate the draft, validate quorum and run the Aiv vote.
 Transaction | Append the encrypted publication. The host rechecks the live grant before PostgreSQL commits.
@@ -66,7 +66,7 @@ Follow [generation and verification](advice.md), [authenticated setup](access.md
 
 1. Alice submits the first request. The stored draft becomes version 1. A member reads its title and state. Only the owner and editors can read its content.
 2. With two copies of Bob's approval, Bob's publish request receives HTTP 403 and `{"error":"denied"}`. The draft stays at version 1. A dispatch scan finds no eligible publication.
-3. Replace the grant with Bob and Cam's approvals for revision 1. Bob retries the publish request. The host derives the next value from the stored draft, changing only `status`. The receipt confirms version 2.
+3. Activate a directory with Bob and Cam's approvals for revision 1. Bob retries the publish request. The host derives the next value from the stored draft, changing only `status`. The receipt confirms version 2.
 4. Repeat the publish request as Bob. Expect the same receipt and no new ledger row. Run dispatch and then run it again. Expect one inbox item and zero new claims on the repeat.
 
 ```jsonl
@@ -112,13 +112,13 @@ GROUP BY j.state;
 
 After the successful retry and drain expect one `Draft` row at 1, one `Published` row at 2 and one `sent` job with one local item. Before the first scan a committed publication can have no job row yet. Compare the source and inbox together. The projection alone cannot prove the encrypted contents. Compare the owner's read before and after publication and run `audit --deep --json` on the same service and namespace. A member's reply must omit `content`. Store no tokens or private values in the evaluation report.
 
-The suites also block an insert, revoke the editor and observe rollback. They rotate an encrypted history, recheck receipt ownership and reject a changed SQL projection. Separate dispatch tests interrupt workers on either side of the inbox commit and check the durable result. These are reproducible public tests. A protected evaluator still needs cases that the implementing agent cannot edit or anticipate.
+The suites also block an insert, stage a directory without the editor and observe rollback. [Both orders of a grant change](../../tests/access_postgres.rs) exercise a separate SQL lock that spans the whole operation. They rotate an encrypted history, recheck receipt ownership and reject a changed SQL projection. Separate dispatch tests interrupt workers on either side of the inbox commit and check the durable result. These are reproducible public tests. A protected evaluator still needs cases that the implementing agent cannot edit or anticipate.
 
 ## Cases to keep pending
 
 - **Lost publication response.** Prepare chapter 42 at revision 7 with Ana and Luis's eligible approvals. Pause dispatch. Eva sends `{"id":"r17","key":"42","version":7,"publish":true}`. Drop the reply after commit, restart and retry as Eva. Expect an uncertain client state followed by a receipt for version 8, one publication of revision 7 and one recoverable local item. Run the complementary interruption before commit. The inbox worker interruption tests cover a different boundary.
 - **Racing editors.** Send two different IDs for the same revision from independent eligible editors. Observe both responses and the ledger after restart. Require one winner. A reused ID with different data must disclose no prior receipt. Repeat with chapter 42 in a different project to check isolation. The [in-memory race](../../tests/intent.rs) is a separate control.
-- **Last-moment revocation.** Revoke after the final directory lookup but before SQL commit. A blocked insert exercises an earlier interval. Define the required cutoff and prove it with the identity authority.
+- **Issuer revocation.** Local changes take effect at the [operator commit](access.md#activate-a-directory). Delay the external signal and partition the issuer. Define which new operations must stop and how to bound in-flight work.
 - **Eligible recipients.** Add a late follower, an opt-out, a provider outage and an accepted send whose acknowledgement is lost. Count each intended recipient independently. Keep delivery uncertain until the channel can establish its result.
 - **A wrong interpretation that passes checks.** The [generation tests](../../tests/advice.rs) replace “Only publish” with “Never publish”. The approval pin changes while the generated artifact stays identical. Challenge a separately approved implementation with the original sentence and an eligible draft. Under “Never publish”, any successful publication fails acceptance.
 

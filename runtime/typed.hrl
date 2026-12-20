@@ -16,7 +16,7 @@ invoke(#{<<"intent">> := #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V,
             commit -> #{<<"commit">> => true};
             {reject, Reason} -> #{<<"reject">> => Reason}
         end
-    catch throw:bad_record -> #{<<"reject">> => <<"invalid_record">>}
+    catch throw:bad_record -> aiv_invalid_record()
     end.
 
 decode_record({nullable, _}, null) -> {error, nil};

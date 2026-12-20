@@ -1,37 +1,66 @@
 %% The enclosing transaction owns the read, vote, write and final check.
 %% Credentials never become part of a vote, seal, SQL query or diagnostic.
-gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}=Db) ->
+gate_source() ->
     Path = os:getenv("AIV_IDENTITY_FILE"),
     true = os:unsetenv("AIV_IDENTITY_FILE"),
     absolute = filename:pathtype(Path),
-    Source = {Path, effective_uid()},
+    {Path, effective_uid()}.
+
+gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}=Db) ->
+    Source = gate_source(),
     _ = gate_directory(Source,Ns),
     {guarded,Source,Ns,Db}.
 
+%% The operator validates every record before activating the exact bytes.
+%% Only the commitment crosses the private pipe to the deployment process.
+gate_check(Name) ->
+    process_flag(sensitive,true),
+    try
+        {Fingerprint,_,Records} = gate_directory(gate_source(),list_to_binary(Name)),
+        maps:foreach(fun(Key,Grant) -> identifier(Key), gate_grant(Grant) end,Records),
+        io:put_chars(Fingerprint)
+    catch _:_ -> halt(1) end.
+
 gate_directory(Source,Ns) ->
     {Policy,_,_,_} = gate_policy(),
+    Bytes = snapshot(Source),
     #{<<"namespace">> := Ns, <<"policy">> := Policy,
-      <<"tokens">> := Tokens, <<"records">> := Records} = Map = decode(snapshot(Source)),
+      <<"tokens">> := Tokens, <<"records">> := Records} = Map = decode(Bytes),
     4 = map_size(Map),
     true = is_map(Records),
     maps:foreach(fun(Digest,Person) -> hex(Digest),identifier(Person) end,Tokens),
-    {Tokens,Records}.
+    {binary:encode_hex(crypto:hash(sha256,Bytes),lowercase),Tokens,Records}.
 
-gate_actor(Source,Ns,Digest,Key) ->
-    {Tokens,Records} = gate_directory(Source,Ns),
-    Actor = maps:get(Digest,Tokens),
+gate_grant(Grant) ->
     #{<<"owner">> := Owner, <<"members">> := Members, <<"editors">> := Editors,
-      <<"revision">> := Revision, <<"approvals">> := Reviews} = Grant = maps:get(Key,Records),
+      <<"revision">> := Revision, <<"approvals">> := Reviews} = Grant,
     5 = map_size(Grant),
     identifier(Owner),
     true = is_integer(Revision) andalso Revision >= 0,
     [begin true = is_list(Group), lists:foreach(fun identifier/1,Group) end
         || Group <- [Members,Editors,Reviews]],
+    {Owner,Members,Editors}.
+
+%% Only an explicit policy decision may produce a denial in private traces.
+%% Runtime failures still receive the same opaque response on the wire.
+gate_require(true) -> ok;
+gate_require(false) -> throw(aiv_denied).
+
+gate_lookup(Key,Map) ->
+    case maps:find(Key,Map) of
+        {ok,Value} -> Value;
+        error -> throw(aiv_denied)
+    end.
+
+gate_actor({_,Tokens,Records},Ns,Digest,Key) ->
+    Actor = gate_lookup(Digest,Tokens),
+    Grant = gate_lookup(Key,Records),
+    {Owner,Members,Editors} = gate_grant(Grant),
     Editor = lists:member(Actor,Editors),
     Role = case Actor of
         Owner -> owner;
         _ when Editor -> editor;
-        _ -> true = lists:member(Actor,Members), member
+        _ -> gate_require(lists:member(Actor,Members)), member
     end,
     {gate_ref(Ns,Key,Actor),Role,Grant}.
 
@@ -65,28 +94,41 @@ gate_read(Role,Value) ->
 gate_writer(owner,#{<<"value">> := Value}) ->
     case gate_policy() of
         {_,<<>>,_,_} -> ok;
-        {_,Field,_,_} -> <<"Draft">> = maps:get(Field,Value)
-    end.
+        {_,Field,_,_} ->
+            case maps:find(Field,Value) of
+                {ok,<<"Draft">>} -> ok;
+                {ok,<<"Published">>} -> throw(aiv_denied);
+                _ -> throw(aiv_invalid)
+            end
+    end;
+gate_writer(_,_) -> throw(aiv_denied).
 
 gate_draft(#{<<"version">> := V},Previous) ->
     case gate_policy() of
         {_,<<>>,_,_} -> ok;
         {_,Field,_,_} ->
-            true = V =:= 0 orelse maps:get(Field,Previous) =:= <<"Draft">>,
-            ok
+            gate_require(V =:= 0 orelse maps:get(Field,Previous) =:= <<"Draft">>)
     end.
 
 %% Ownership may have changed since this exact revision was written.
 %% Neither the live owner nor the original author supplies a review.
 gate_reviews(Grant,Ns,Key,V,Minimum,Author) ->
-    #{<<"owner">> := Owner, <<"editors">> := Editors, <<"revision">> := V,
+    #{<<"owner">> := Owner, <<"editors">> := Editors, <<"revision">> := Revision,
       <<"approvals">> := Reviews} = Grant,
+    gate_require(Revision =:= V),
     Active = sets:intersection(sets:from_list(Reviews),sets:from_list(Editors)),
     Independent = sets:filter(fun(Person) ->
         Person =/= Owner andalso gate_ref(Ns,Key,Person) =/= Author
     end,Active),
-    true = sets:size(Independent) >= Minimum,
-    ok.
+    gate_require(sets:size(Independent) >= Minimum).
+
+gate_vote(Command,Previous) ->
+    case vote(Command,Previous) of
+        commit -> ok;
+        invalid_record -> throw(aiv_invalid);
+        {reject,_} -> throw(aiv_rejected);
+        failed -> error(vote_failed)
+    end.
 
 %% Publication is a typed intent. The caller never resubmits hidden fields.
 gate_parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
@@ -104,7 +146,7 @@ gate_parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
 %% An authorized retry by the same subject precedes the new quorum check.
 gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) ->
     {_,Field,Minimum,_} = gate_policy(),
-    true = Field =/= <<>>,
+    gate_require(Field =/= <<>>),
     case prior(Id,Key,Live) of
         #{<<"key">> := Key, <<"version">> := V, <<"actor">> := Publisher,
           <<"value">> := #{Field := <<"Published">>}} = Saved ->
@@ -112,35 +154,44 @@ gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) 
         none ->
             %% pg_prior locked the request and document. Open the author
             %% and the value from one authenticated version of that row.
-            #{<<"actor">> := Author} = Draft = pg_current_command(Conn,Storage,Key),
-            {V,Previous} = pg_value(Key,Draft),
-            <<"Draft">> = maps:get(Field,Previous),
-            true = Publisher =/= Author,
+            Draft = pg_current_command(Conn,Storage,Key),
+            {Current,Previous} = pg_value(Key,Draft),
+            gate_require(V =:= Current andalso maps:get(Field,Previous) =:= <<"Draft">>),
+            #{<<"actor">> := Author} = Draft,
+            gate_require(Publisher =/= Author),
             ok = gate_reviews(Grant,Ns,Key,V,Minimum,Author),
             Next = Previous#{Field := <<"Published">>},
             Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => V, <<"value">> => Next},
-            commit = vote(Command,Previous),
+            ok = gate_vote(Command,Previous),
             _ = gate_persist(Command#{<<"actor">> => Publisher},Live),
-            {receipt(Command),commit}
-    end.
+            {receipt(Command),commit};
+        _ -> throw(aiv_denied)
+    end;
+gate_publish(_,_,_,_,_,_) -> throw(aiv_denied).
 
 gate_packet({http,<<"Bearer ",Token/binary>>,Bytes}) -> {Token,Bytes};
 gate_packet(<<Token:64/binary," ",Bytes/binary>>) -> {Token,Bytes}.
 
-gate_transact(Input, {guarded,Source,Ns,{postgres,Pool,Storage}}=State) ->
+gate_input(Input) ->
     try
         {Token,Bytes} = gate_packet(Input),
         hex(Token),
+        {Token,gate_parse(Bytes)}
+    catch error:_ -> throw(aiv_invalid) end.
+
+gate_transact(Input, {guarded,Source,Ns,{postgres,Pool,Storage}}=State) ->
+    try
+        {Token,Parsed} = gate_input(Input),
         Digest = binary:encode_hex(crypto:hash(sha256,Token),lowercase),
-        Parsed = gate_parse(Bytes),
         Key = case Parsed of
             {read,K} -> K;
             {publish,K,_,_} -> K;
             {write,#{<<"key">> := K}} -> K
         end,
-        {Actor,Role,_} = Scope = gate_actor(Source,Ns,Digest,Key),
+        {Fingerprint,_,_} = Directory = gate_directory(Source,Ns),
         {ok,{Result,Outcome}} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
-            pg_authorize(Conn,Storage),
+            ok = pg_authorize(Conn,Storage,Fingerprint),
+            {Actor,Role,_} = Scope = gate_actor(Directory,Ns,Digest,Key),
             Live = {postgres,Conn,Storage},
             Answer = case Parsed of
                 {read,_} ->
@@ -155,16 +206,28 @@ gate_transact(Input, {guarded,Source,Ns,{postgres,Pool,Storage}}=State) ->
                         replay -> {receipt(Command),replay};
                         {new,Previous} ->
                             ok = gate_draft(Command,Previous),
-                            commit = vote(Command,Previous),
+                            ok = gate_vote(Command,Previous),
                             _ = gate_persist(Bound,Live),
                             {receipt(Command),commit};
-                        _ -> error(denied)
+                        stale -> throw(aiv_denied);
+                        conflict -> throw(aiv_denied)
                     end
             end,
             %% Re-read authorization *inside* the database transaction.
             %% A stale grant rolls back even an INSERT that has completed.
-            Scope = gate_actor(Source,Ns,Digest,Key),
+            case gate_directory(Source,Ns) of
+                {Fingerprint,_,_} -> ok;
+                _ -> throw(aiv_stale_directory)
+            end,
             Answer
         end,[{timeout,5000}]),
         {200,Result,State,Outcome}
-    catch _:_ -> {403,#{<<"error">> => <<"denied">>},State,denied} end.
+    catch
+        throw:aiv_invalid -> gate_refusal(State,invalid);
+        throw:aiv_denied -> gate_refusal(State,denied);
+        throw:aiv_rejected -> gate_refusal(State,reject);
+        throw:aiv_stale_directory -> gate_refusal(State,stale_directory);
+        _:_ -> gate_refusal(State,unavailable)
+    end.
+
+gate_refusal(State,Outcome) -> {403,#{<<"error">> => <<"denied">>},State,Outcome}.
