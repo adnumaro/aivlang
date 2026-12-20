@@ -13,6 +13,9 @@ bindings!Print =
   let _ = ~p(discard("Ωx"))
   let _ = ~p(alias("Ω!"))
   let _ = ~p(alias("Ω?"))
+  let _ = ~p(guarded("Ωx"))
+  let _ = ~p(guarded("中x"))
+  let _ = ~p(guarded("中y"))
   ~p(empty("💻"))
 
 suffix text:String = case text
@@ -30,6 +33,11 @@ discard text:String = case text
 alias text:String = case text
   "Ω" as first <> rest if rest == "!" -> rest <> first
   "Ω" <> rest -> rest
+  _ -> "none"
+
+guarded text:String = case text
+  "Ω" as first <> rest if first <> rest == text -> first
+  "中" as first <> rest if rest <> first == "x中" -> first
   _ -> "none"
 
 empty text:String = case text

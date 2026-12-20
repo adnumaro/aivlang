@@ -3244,11 +3244,12 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         builder.bit_array_segment(guard.location());
         self.clause_guard(builder, guard, assignments);
         builder.bit_array_segment_default_size();
-        builder.bit_array_segment_specifiers(if guard_produces_literal_string(guard) {
-            [BitArraySegmentSpecifier::Utf8]
+        let specifier = if guard_produces_literal_string(guard, assignments) {
+            BitArraySegmentSpecifier::Utf8
         } else {
-            [BitArraySegmentSpecifier::Binary]
-        });
+            BitArraySegmentSpecifier::Binary
+        };
+        builder.bit_array_segment_specifiers([specifier]);
     }
 
     /// Given a record name and the number of arguments it accepts, this outputs
@@ -3743,13 +3744,18 @@ fn constant_produces_literal_string(constant: &Constant<Arc<Type>>) -> bool {
     }
 }
 
-/// This returns true if the given guard is going to be compiled to a
-/// single literal Erlang string.
-/// This is not only true for literal Gleam strings like `"abc"`, but also for
-/// variables referencing string constants (as those are inlined)
-fn guard_produces_literal_string(guard: &ClauseGuard<Arc<Type>>) -> bool {
+/// Guards inline string constants and literal aliases before the clause body
+/// binds them. Their segments require the same UTF-8 encoding as literals.
+fn guard_produces_literal_string(
+    guard: &TypedClauseGuard,
+    assignments: &HashMap<EcoString, AliasedLiteral>,
+) -> bool {
     match guard {
-        ClauseGuard::Block { value, .. } => guard_produces_literal_string(value),
+        ClauseGuard::Block { value, .. } => guard_produces_literal_string(value, assignments),
+
+        ClauseGuard::Var { name, .. } => {
+            matches!(assignments.get(name), Some(AliasedLiteral::String { .. }))
+        }
 
         ClauseGuard::ModuleSelect {
             literal: constant, ..
@@ -3758,7 +3764,6 @@ fn guard_produces_literal_string(guard: &ClauseGuard<Arc<Type>>) -> bool {
 
         ClauseGuard::BinaryOperator { .. }
         | ClauseGuard::Not { .. }
-        | ClauseGuard::Var { .. }
         | ClauseGuard::TupleIndex { .. }
         | ClauseGuard::FieldAccess { .. }
         | ClauseGuard::Invalid { .. } => false,

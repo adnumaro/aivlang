@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Fix [guard concatenation](docs/research/arm64.md#regression-cases) on BEAM when a literal prefix has an alias. Check both operand positions against Linux ARM64.
+
 - Preserve [U+FFFE and U+FFFF in string literals](docs/research/arm64.md#erlang-string-literals) when compiling to Erlang. The emitted UTF-8 bytes agree with decoded JSON and Linux ARM64.
 
 - Add experimental [`text.bytes`](docs/research/arm64.md#utf-8-byte-length) on OTP and ARM64. Use the UTF-8 byte count for recoverable input rejection and [measure memory](docs/research/arm64.md#memory-comparison) against the earlier scan.

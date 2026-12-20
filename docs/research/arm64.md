@@ -78,7 +78,7 @@ The [differential check](../../bench/arm64/bytes/check.sh) compares 27 byte and 
 
 ### Erlang string literals
 
-At `6ac2646`, `main!Print = ~p"\u{ffff}"` failed with `B002` on OTP 29.0.6. The failure preceded any call to `text.bytes`. The Erlang scanner rejected U+FFFE and U+FFFF in both raw and escaped strings. A worker could already read both from JSON.
+At `6ac2646`, `main!Print = ~p"\u{ffff}"` failed with `B002` on OTP 28.4.1 and 29.0.6. The failure preceded any call to `text.bytes`. The Erlang scanner rejected U+FFFE and U+FFFF in both raw and escaped strings. A worker could already read both from JSON.
 
 The [source emitter](../../core/erlang-generation/src/lib.rs) writes `<<65534/utf8>>` and `<<65535/utf8>>` for the two scalars. Each yields three bytes, `ef bf be` and `ef bf bf` respectively. Surrounding text keeps its original encoding. A doubled backslash before `u{ffff}` still denotes literal text. Neither the grammar nor the JSON decoder changed.
 
@@ -98,7 +98,11 @@ The [trim generator](../../bench/arm64/unicode/trim/generate.escript) derives th
 
 The [fold generator](../../bench/arm64/unicode/fold/data.rs) packs the 1,484 common and simple mappings from [Unicode 16](https://www.unicode.org/Public/16.0.0/ucd/CaseFolding.txt) into 210 ranges. On this host OTP uses PCRE2 10.47. Its Unicode regex mode matched all those pairs in both directions and excluded all 28 additional simple pairs in [Unicode 17](https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt). The [same Aiv checks](../../bench/arm64/unicode/fold/check.aivl) cover positive and negative brackets, case-sensitive literals, final sigma, sharp S, Turkish I and ASCII word boundaries. Word boundaries use the original scalars. No multi-scalar expansion or locale tailoring occurs. Both data tables ship under the [Unicode license](../../runtime/arm64/UNICODE-LICENSE.txt).
 
-The 16 prefix cases include empty and discarded suffixes, multibyte strings, interior NULs, aliases, failed guards, alternatives, lists and tuples. The [native comparison](../../runtime/arm64/compare.aivl) checks length before reading any prefix bytes. A match with a nonempty prefix and a bound nonempty suffix copies the suffix into the arena. A later guard failure leaves that allocation in place until reset. `just arm64-check` also exercises [unaligned storage and allocation sizes](../../tests/fixtures/arm64/prefix_bounds.aivl) and [arena exhaustion](../../tests/fixtures/arm64/prefix_exhaust.aivl), which exits with status 120 before output.
+The 19 prefix cases include empty and discarded suffixes, multibyte strings, interior NULs, aliases, failed guards, alternatives, lists and tuples. At `6ac2646`, the guard in `"Ω" as first <> rest if first <> rest == text` failed on BEAM for `Ωx`. ARM64 matched. The [Erlang generator](../../core/compiler/src/erlang.rs) substitutes literal aliases inside guards and now uses `/utf8` for those segments. The [regression](../../tests/string_syntax.rs) exercises an alias on either side of concatenation.
+
+The guard and JSON regressions passed on macOS with OTP 28.4.1 and 29.0.6. A separate mixed input with a decomposed prefix ending in U+FFFF gave the same bytes on both versions, on Linux ARM64 with OTP 29.2 running the packaged script, and in the native ARM64 ELF.
+
+The [native comparison](../../runtime/arm64/compare.aivl) checks length before reading any prefix bytes. A match with a nonempty prefix and a bound nonempty suffix copies the suffix into the arena. A later guard failure leaves that allocation in place until reset. `just arm64-check` also exercises [unaligned storage and allocation sizes](../../tests/fixtures/arm64/prefix_bounds.aivl) and [arena exhaustion](../../tests/fixtures/arm64/prefix_exhaust.aivl), which exits with status 120 before output.
 
 ### Explicit NFC control
 

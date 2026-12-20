@@ -74,11 +74,12 @@ END
 "$kit" build "$prefix"
 escript "$prefix/build/main.escript" > "$prefix/otp"
 {
-    printf '\xf0\x9f\x92\xbb\nnone\n\nnone\n\xe6\x9d\xb1\x00\xe4\xba\xac\xf0\x9f\x92\xbb\nnone\nnone\nyes\n!\xce\xa9\n?\n\xf0\x9f\x92\xbb\n'
+    printf '\xf0\x9f\x92\xbb\nnone\n\nnone\n\xe6\x9d\xb1\x00\xe4\xba\xac\xf0\x9f\x92\xbb\nnone\nnone\nyes\n!\xce\xa9\n?\n'
+    printf '\xce\xa9\n\xe4\xb8\xad\nnone\n\xf0\x9f\x92\xbb\n'
     printf '\xf0\x9f\xab\xa7\xce\xa9\xc3\xa9\n!a\x00\n\xce\xa9\xc3\xa9\nempty\n?!\n'
 } | cmp - "$prefix/otp"
 "$kit" build "$prefix" "${flags[@]}"
 run_arm "$prefix/build/main.elf" > "$prefix/arm"
 cmp "$prefix/otp" "$prefix/arm"
-echo 'All 16 prefix pattern cases match OTP.'
+echo 'All 19 prefix pattern cases match OTP.'
 (cd "$dir" && shasum -a 256 otp.raw arm.raw prefix/otp prefix/arm)

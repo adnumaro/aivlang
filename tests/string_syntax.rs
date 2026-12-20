@@ -70,6 +70,17 @@ join first_name second2 =
 }
 
 #[test]
+fn guards_concatenate_inlined_prefixes_as_utf8() {
+    run(
+        r#"main!Print = console.println(label("Ωx"))
+label input = case input
+  "Ω" as prefix <> tail if prefix <> tail == input && tail <> prefix == "xΩ" -> prefix
+  _ -> "miss""#,
+        "Ω\n",
+    );
+}
+
+#[test]
 fn punctuation_after_a_name_is_text_and_many_names_stay_shallow() {
     run(
         r#"main!Print = console.println(label("Ada"))
