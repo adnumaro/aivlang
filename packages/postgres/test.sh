@@ -79,7 +79,7 @@ if [ "$mode" = publication ]; then
         *) AIV_TEST_ISSUER="$PWD/$AIV_TEST_ISSUER" ;;
     esac
     test -x "$AIV_TEST_ISSUER"
-    for suite in access_postgres:issuer access_postgres:publication dispatch:followers; do
+    for suite in access_postgres:issuer access_postgres:publication dispatch:followers dispatch:follower_recovery; do
         binary=${suite%:*}
         prefix=${suite#*:}::
         tests=$("${CARGO:-cargo}" test -p aivlang --locked --test "$binary" -- --list "$prefix")
