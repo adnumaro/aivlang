@@ -31,6 +31,8 @@ An explicit `within` names the field on the child. An ambiguous choice produces 
 - The profile requires per-project grants, `collection = true` and a new storage namespace. A changed partition or reference layout cannot reinterpret an existing ledger. For an existing aggregate, review the [migration procedure](repartition.md). Role and room changes require a matching grant activation and retain the same storage layout.
 - This profile excludes private parent allocation, publication approvals, plaintext SQL fields and project-wide named queries. Omitting `documents` preserves previous services.
 
+The [grouped reads](related.md#group-list-readers) in the narrative example also cover the document example. Keep every child in the same read role as its root. To restrict scenes to editors, move `scenes`, `layers` and `pins` together from `member` to `editor` and review the new policy. The separate `write` settings must still agree. H001 rejects a named query across document revisions, including a generated view.
+
 ## Try it locally
 
 Run `aivk dev examples/documents` from the repository root with the Kit driver and local Docker ready. In another terminal set `url`, `owner`, `editor` and `member` from the readiness JSON. The URL ends with `/projects/demo`. The credentials are private curl configuration files. Stop the development process after the trial.

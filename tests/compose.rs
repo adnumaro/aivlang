@@ -431,3 +431,40 @@ fn product_and_decision_drift_invalidate_tickets_without_expanding_author_contex
     rejected(submit(&two), "S001");
     unchanged(root);
 }
+
+#[test]
+fn a_query_body_cannot_expand_its_view_or_follow_a_changed_selection() {
+    let dir = tempfile::tempdir().unwrap();
+    let created = run(dir.path(), &["new", "tasks", "--web"], "");
+    assert!(created.status.success(), "{created:?}");
+    let root = dir.path().join("tasks");
+    let op = "task.estimate";
+    let card = ticket(&root, op);
+    let submit = |body: &str| compose(&root, &[op], json!([propose(&card["base"], op, body)]));
+    let body = "task.effort == 0 -> ~e(domain.InvalidCapacity(\"effort\"))\n_ -> Ok(domain.Plan(1, False))";
+    let ok = success(&submit(body));
+    assert_eq!(ok["modules"].as_object().unwrap().len(), 1);
+    assert!(
+        ok["modules"]["task"]
+            .as_str()
+            .unwrap()
+            .contains("task:domain.Summary")
+    );
+    let wider = body.replace("task.effort == 0", "task.title == \"\"");
+    rejected(submit(&wider), "T001");
+
+    let manifest = root.join("aiv.toml");
+    let data = fs::read_to_string(&manifest).unwrap();
+    fs::write(
+        &manifest,
+        data.replace("[\"effort\",", "[\"title\", \"effort\","),
+    )
+    .unwrap();
+    rejected(submit(&wider), "C006");
+    let fresh = ticket(&root, op);
+    success(&compose(
+        &root,
+        &[op],
+        json!([propose(&fresh["base"], op, &wider)]),
+    ));
+}

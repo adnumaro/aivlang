@@ -60,6 +60,16 @@ fn narrative(f: &Fixture) -> (PathBuf, Value) {
     activate_narrative(f, project, policy)
 }
 
+// Keep the directory and database deployed from the flat contract. Serve
+// the same grants from independently specified lists without reactivation.
+fn regroup(project: &Path, lists: Value) {
+    let path = project.join("aiv.toml");
+    let mut config: Value = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(config["access"]["read"].is_object());
+    config["access"] = lists;
+    fs::write(path, toml::to_string(&config).unwrap()).unwrap();
+}
+
 fn activate_narrative(f: &Fixture, project: PathBuf, policy: Value) -> (PathBuf, Value) {
     let grants = json!({
         "namespace":f.ns, "policy":policy["access"]["policy"],
@@ -242,6 +252,13 @@ fn check_references(url: &str, member: &str) {
 fn connected_edits_are_atomic_local_to_one_project_and_recoverable() {
     let f = Fixture::new();
     let (project, _) = narrative(&f);
+    regroup(
+        &project,
+        json!({
+            "member": ["title", "sheets", "flows", "nodes", "connections", "scenes", "layers", "pins"],
+            "owner": ["notes"]
+        }),
+    );
     let host = f.start(&project);
     let url = &host.address;
     let create = json!({"id":"start","version":0,"value":seed()});

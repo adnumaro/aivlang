@@ -54,6 +54,18 @@ The two commits return versions 1 and 2. The first page ends at node `a`. The re
 
 The dialogue query resolves the character name from the sheet, keeping a narrator's speaker null. It receives only nodes and sheets. The final request for private notes returns 403.
 
+## Group list readers
+
+To try the [edition 4 role lists](access.md#group-approved-reads-by-role), replace the complete `[access]` table in a working copy of the narrative example. Keep the individual `write` settings, references and rooms fixed.
+
+```toml
+[access]
+member = ["title", "sheets", "flows", "nodes", "connections", "scenes", "layers", "pins"]
+owner = ["notes"]
+```
+
+The [collection control](../../tests/collection_roles.rs) also replaces `queries = ["dialogue"]` with `queries.dialogue = ["nodes", "sheets"]` and removes the manual `Script` type. The generated view preserves the same two lists. Changing either list to editor-only must block this query.
+
 ## Declare a relationship
 
 Use `collection = true` and one table per published list, with either `web.service` or explicit modules. Here is the connection declaration from the example. Both destination collections also need declarations.

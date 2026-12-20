@@ -123,7 +123,7 @@ fn document_member(
                 .any(|role| gate.can_read(role, name) != gate.can_read(role, root))
         {
             return Err(invalid(format!(
-                "Use identical access.read and write roles for {name} and its document root {root}. Keep differently protected data in another document."
+                "Use identical read and write roles for {name} and its document root {root}. Keep differently protected data in another document."
             )));
         }
     } else if !web.documents.is_empty() && !web.documents.contains(name) {
@@ -158,11 +158,6 @@ pub(super) fn check(
         return Err(invalid("Reserve changes for collection writes."));
     }
     if !web.documents.is_empty() {
-        if !web.post.is_empty() {
-            return Err(invalid(
-                "Omit named web.queries and web.post for web.documents. A project view cannot select a document revision.",
-            ));
-        }
         for (field, ty) in state {
             if builtin(ty, "List").is_some() && !web.collections.contains_key(field) {
                 return Err(invalid(format!(
@@ -202,7 +197,7 @@ pub(super) fn check(
         }
         if web.collaborate.contains(name) && !gate.can_read("editor", name) {
             return Err(invalid(format!(
-                "Remove {name} from web.collaborate or explicitly grant member or editor read access in access.read. Owner-only fields cannot host rooms."
+                "Check the approved read role for {name} before enabling web.collaborate. Owner-only fields cannot host rooms."
             )));
         }
         if !matches!(collection.write.as_str(), "owner" | "editor")

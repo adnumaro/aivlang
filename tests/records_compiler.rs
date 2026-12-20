@@ -94,6 +94,26 @@ fn signatures_select_context_and_bound_requests() {
 }
 
 #[test]
+fn regrouping_record_reads_preserves_roles_but_requires_rule_activation() {
+    let grouped = MANIFEST.replace(
+        r#"read = { archived = "editor", quota = "editor", closes_at = "editor" }"#,
+        r#"editor = ["quota", "closes_at", "archived"]"#,
+    );
+    let flat = inspect(MANIFEST, DOMAIN, PROJECT);
+    let lists = inspect(&grouped, DOMAIN, PROJECT);
+    assert_eq!(flat["access"]["read"], lists["access"]["read"]);
+    assert_eq!(
+        flat["transaction"]["namespace_shape"],
+        lists["transaction"]["namespace_shape"]
+    );
+    assert_ne!(
+        flat["web"]["records"]["tasks"]["rule"],
+        lists["web"]["records"]["tasks"]["rule"]
+    );
+    assert_ne!(flat["access"]["policy"], lists["access"]["policy"]);
+}
+
+#[test]
 fn clock_control_requires_an_explicitly_activated_test_policy() {
     let production = inspect(MANIFEST, DOMAIN, PROJECT);
     let changed = MANIFEST.replace(

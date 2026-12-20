@@ -37,7 +37,7 @@ just chapter language
 
 Read `edition` in `aiv.toml` first. Keep the approved edition. [Edition 4](reference.md#functions-and-decisions) is the default for new work. Check a scoped reply with `aivk fill`. Use `aivk teach --error P007` for rejected spellings and `aivk teach --pipe` only for a complete chain.
 
-For one resource with a pure write vote and named calculations, ask for `bin/aivk teach --service --encryption`. The [short form](web.md#start-with-two-modules) derives the module graph. Compare the generated API, access policy and stored shape before activation.
+For one resource with a pure write vote and named calculations, ask for `bin/aivk teach --service --encryption`. The [short form](web.md#start-with-two-modules) derives the module graph. Freeze the [query selections](web.md#generate-the-query-record) with the manifest and domain before editing any bodies. Compare the generated API, field lists, access policy and stored shape before activation.
 
 For a finite decision begin with `bin/aivk teach --decide`. Prefer a [reviewed change](reference.md#generate-an-exact-change) over asking an agent to reproduce the truth table by hand. Keep `--invariants FILE` fixed. A controller needs the complete preview. A model checking progress can request `--brief`. Check the first uncovered case and run an independent reference before trusting a retained rule.
 
@@ -51,7 +51,7 @@ For a change of compiler, keep the exact binary under reviewer control. The [sou
 
 ## Ownership map
 
-For service manifest changes, use `aiv_transition::manifest`. It checks declarations and normalizes both forms before any project or migration checks. Deserializing the normalized Rust `Manifest` directly only understands the explicit shape and skips those checks. All current production callers go through the checked parser.
+For service manifest changes, use `aiv_transition::manifest`. It normalizes the module graph, query selections and [approved read roles](access.md#group-approved-reads-by-role) before project or migration checks. Deserializing the normalized Rust `Manifest` directly skips those checks. Hold SQL visibility and each collection writer fixed independently. Compare the effective grants and generated host with `just acceptance`.
 
 | Change | Read first | Check |
 |---|---|---|
