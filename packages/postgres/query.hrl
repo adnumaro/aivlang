@@ -1,13 +1,20 @@
-%% PostgreSQL extended query protocol for the single-primary ledger.
+%% PostgreSQL extended query protocol for generated service and operator SQL.
 %% Only generated statements reach Parse. Values travel in Bind, never in SQL.
 %% The caller must discard this connection on every failure, including when
 %% the peer disconnects before acknowledging COMMIT. Never expose ErrorResponse.
+-define(AIV_PG_FIELD, 1048604).  %% One sealed 1 MiB frame.
+-define(AIV_PG_ITEMS, 65536).
+%% Transfer binds sixteen maximum frames, two arrays of indexes and revisions.
+-define(AIV_PG_BIND, 17 * 1024 * 1024).
+-define(AIV_PG_ROW, 3 * 1024 * 1024).
+
 aiv_pg_query(Conn, Sql, Params) ->
     try
         true = is_binary(Sql) andalso byte_size(Sql) > 0 andalso byte_size(Sql) =< 1048576,
         nomatch = binary:match(Sql, <<0>>),
         Count = length(Params),
         true = Count =< 32,
+        true = lists:sum([length(A) || A <- Params, is_list(A)]) =< ?AIV_PG_ITEMS,
         %% Infer parameter types in the actual statement context. Describe
         %% the unnamed statement before choosing any binary encodings.
         ok = aiv_pg_send(Conn, [
@@ -31,12 +38,12 @@ aiv_pg_query(Conn, Sql, Params) ->
             aiv_pg_query_msg($S, <<>>)
         ]),
         {$2, <<>>} = aiv_pg_query_recv(Conn),
-        aiv_pg_query_rows(Conn, Sql, Columns, [], 0)
+        aiv_pg_query_rows(Conn, Sql, Columns, [], 0, 16 * ?AIV_PG_ROW)
     catch _:_ -> error(aiv_pg_query_failed) end.
 
 aiv_pg_query_msg(Tag, Body) ->
     Size = iolist_size(Body) + 4,
-    true = Size =< 3145728,
+    true = Size =< case Tag of $B -> ?AIV_PG_BIND; _ -> ?AIV_PG_ROW end,
     [<<Tag,Size:32>>, Body].
 
 %% Notices and parameter status changes may occur between protocol messages.
@@ -50,35 +57,56 @@ aiv_pg_query_recv(Conn, Left) ->
         Message -> Message
     end.
 
-%% Only the built-in scalar types used by the ledger, its lock calls and
-%% the catalog audit. Never create an atom from a returned column name.
+%% Closed set of built-in OIDs. Array headers carry the element OID, not
+%% the parameter OID. Never create an atom from a returned column name.
 aiv_pg_query_type(16) -> bool;
 aiv_pg_query_type(17) -> bytea;
-aiv_pg_query_type(19) -> text; % pg_catalog.name
+aiv_pg_query_type(19) -> name;
 aiv_pg_query_type(20) -> int8;
 aiv_pg_query_type(21) -> int2;
 aiv_pg_query_type(23) -> int4;
 aiv_pg_query_type(25) -> text;
+aiv_pg_query_type(26) -> oid;
+aiv_pg_query_type(1042) -> text; % bpchar
+aiv_pg_query_type(1043) -> text; % varchar
+aiv_pg_query_type(1000) -> {array,16};
+aiv_pg_query_type(1001) -> {array,17};
+aiv_pg_query_type(1003) -> {array,19};
+aiv_pg_query_type(1005) -> {array,21};
+aiv_pg_query_type(1007) -> {array,23};
+aiv_pg_query_type(1009) -> {array,25};
+aiv_pg_query_type(1016) -> {array,20};
+aiv_pg_query_type(1028) -> {array,26};
 aiv_pg_query_type(2278) -> void.
 
 aiv_pg_query_args(<<>>, []) -> [];
 aiv_pg_query_args(<<Oid:32, Rest/binary>>, [Arg|More]) ->
+    [aiv_pg_query_field(aiv_pg_query_type(Oid), Arg) | aiv_pg_query_args(Rest, More)].
+
+aiv_pg_query_field(_, nil) -> <<-1:32/signed>>;
+aiv_pg_query_field({array,Oid}, []) ->
+    <<12:32,0:32,0:32,Oid:32>>;
+aiv_pg_query_field({array,Oid}, Items) when is_list(Items), length(Items) =< ?AIV_PG_ITEMS ->
     Type = aiv_pg_query_type(Oid),
-    Field = case Arg of
-        nil -> <<-1:32/signed>>;
-        _ ->
-            Data = aiv_pg_query_encode(Type, Arg),
-            true = byte_size(Data) =< 1048604,
-            [<<(byte_size(Data)):32>>, Data]
-    end,
-    [Field | aiv_pg_query_args(Rest, More)].
+    Nulls = case lists:member(nil, Items) of true -> 1; false -> 0 end,
+    %% Keep large frames as iodata. Do not copy the whole transfer batch.
+    Elements = [aiv_pg_query_field(Type, Item) || Item <- Items],
+    Size = 20 + iolist_size(Elements),
+    true = Size =< ?AIV_PG_BIND,
+    [<<Size:32,1:32,Nulls:32,Oid:32,(length(Items)):32,1:32>>, Elements];
+aiv_pg_query_field(Type, Arg) ->
+    Data = aiv_pg_query_encode(Type, Arg),
+    true = byte_size(Data) =< ?AIV_PG_FIELD,
+    [<<(byte_size(Data)):32>>, Data].
 
 aiv_pg_query_encode(bool, false) -> <<0>>;
 aiv_pg_query_encode(bool, true) -> <<1>>;
 aiv_pg_query_encode(int2, V) -> aiv_pg_query_int(V, 16);
 aiv_pg_query_encode(int4, V) -> aiv_pg_query_int(V, 32);
 aiv_pg_query_encode(int8, V) -> aiv_pg_query_int(V, 64);
+aiv_pg_query_encode(oid, V) when is_integer(V), V >= 0, V < 1 bsl 32 -> <<V:32>>;
 aiv_pg_query_encode(bytea, V) when is_binary(V) -> V;
+aiv_pg_query_encode(name, V) when byte_size(V) =< 63 -> aiv_pg_query_text(V);
 aiv_pg_query_encode(text, V) -> aiv_pg_query_text(V).
 
 %% Bit syntax alone would silently truncate an out-of-range parameter.
@@ -87,7 +115,7 @@ aiv_pg_query_int(V, Bits) when is_integer(V) ->
     <<V:Bits/signed>> = Bytes,
     Bytes.
 
-aiv_pg_query_text(V) when is_binary(V) ->
+aiv_pg_query_text(V) when is_binary(V), byte_size(V) =< ?AIV_PG_FIELD ->
     nomatch = binary:match(V, <<0>>),
     V = unicode:characters_to_binary(V),
     V.
@@ -100,25 +128,29 @@ aiv_pg_query_columns(N, Description) when N > 0 ->
     true = byte_size(Name) =< 63,
     [aiv_pg_query_type(Oid) | aiv_pg_query_columns(N - 1, Rest)].
 
-%% The history cursor fetches 16 frames at a time. Other calls return
-%% at most one row. The socket layer bounds the length before allocation.
-aiv_pg_query_rows(Conn, Sql, Columns, Rows, N) ->
+%% Keep the existing sixteen-row byte budget while admitting larger sets
+%% of small lock, routing, subscription and dispatch rows. Charge a minimum
+%% for each row and field even when every value is NULL.
+aiv_pg_query_rows(Conn, Sql, Columns, Rows, N, Remaining) ->
     case aiv_pg_query_recv(Conn) of
         {$D, <<Fields:16, Data/binary>>} when Fields > 0, Fields =:= length(Columns),
-                N < 16, byte_size(Data) =< 3145728 ->
+                N < ?AIV_PG_ITEMS, byte_size(Data) =< ?AIV_PG_ROW ->
+            Left = Remaining - max(64 + Fields * 32, byte_size(Data)),
+            true = Left >= 0,
             Row = aiv_pg_query_row(Columns, Data),
-            aiv_pg_query_rows(Conn, Sql, Columns, [Row|Rows], N + 1);
+            aiv_pg_query_rows(Conn, Sql, Columns, [Row|Rows], N + 1, Left);
         {$C, Tag} when byte_size(Tag) =< 64 ->
             {$Z, <<State>>} = aiv_pg_query_recv(Conn),
             true = State =:= $I orelse State =:= $T,
             Count = aiv_pg_query_count(Sql, Tag, State, N),
+            true = Columns =:= [] orelse N =:= Count,
             #{rows => lists:reverse(Rows), num_rows => Count}
     end.
 
 aiv_pg_query_row([], <<>>) -> [];
 aiv_pg_query_row([_|Types], <<-1:32/signed, More/binary>>) ->
     [nil | aiv_pg_query_row(Types, More)];
-aiv_pg_query_row([Type|Types], <<Size:32, Field:Size/binary, More/binary>>) when Size =< 1048604 ->
+aiv_pg_query_row([Type|Types], <<Size:32, Field:Size/binary, More/binary>>) when Size =< ?AIV_PG_FIELD ->
     [aiv_pg_query_decode(Type, Field) | aiv_pg_query_row(Types, More)].
 
 aiv_pg_query_decode(bool, <<0>>) -> false;
@@ -126,9 +158,24 @@ aiv_pg_query_decode(bool, <<1>>) -> true;
 aiv_pg_query_decode(int2, <<V:16/signed>>) -> V;
 aiv_pg_query_decode(int4, <<V:32/signed>>) -> V;
 aiv_pg_query_decode(int8, <<V:64/signed>>) -> V;
+aiv_pg_query_decode(oid, <<V:32>>) -> V;
 aiv_pg_query_decode(bytea, V) -> V;
+aiv_pg_query_decode(name, V) when byte_size(V) =< 63 -> aiv_pg_query_text(V);
 aiv_pg_query_decode(text, V) -> aiv_pg_query_text(V);
+aiv_pg_query_decode({array,Oid}, <<0:32,0:32,Oid:32>>) -> [];
+aiv_pg_query_decode({array,Oid}, <<1:32,Nulls:32,Oid:32,N:32,1:32,Data/binary>>)
+        when Nulls =< 1, N =< ?AIV_PG_ITEMS ->
+    aiv_pg_query_elements(aiv_pg_query_type(Oid), Nulls, N, Data, []);
 aiv_pg_query_decode(void, <<>>) -> nil.
+
+%% The host represents one-based vectors as lists. Reject other dimensions,
+%% mismatched element OIDs, invalid lengths and unconsumed bytes.
+aiv_pg_query_elements(_, _, 0, <<>>, Acc) -> lists:reverse(Acc);
+aiv_pg_query_elements(Type, 1, N, <<-1:32/signed,Rest/binary>>, Acc) when N > 0 ->
+    aiv_pg_query_elements(Type, 1, N-1, Rest, [nil|Acc]);
+aiv_pg_query_elements(Type, Nulls, N, <<Size:32,V:Size/binary,Rest/binary>>, Acc)
+        when N > 0, Size =< ?AIV_PG_FIELD ->
+    aiv_pg_query_elements(Type, Nulls, N-1, Rest, [aiv_pg_query_decode(Type, V)|Acc]).
 
 %% COMMIT in an aborted transaction can complete as ROLLBACK. Require the
 %% exact transaction command and the corresponding ReadyForQuery state.
@@ -143,10 +190,14 @@ aiv_pg_query_count(Sql, Tag, _, N)
         <<"INSERT 0 ", Count/binary>> -> aiv_pg_query_number(Count);
         <<"UPDATE ", Count/binary>> -> aiv_pg_query_number(Count);
         <<"DELETE ", Count/binary>> -> aiv_pg_query_number(Count);
-        <<"SET",0>> when N =:= 0 -> 0;
-        <<"LOCK TABLE",0>> when N =:= 0 -> 0;
-        <<"DECLARE CURSOR",0>> when N =:= 0 -> 0;
-        <<"CLOSE CURSOR",0>> when N =:= 0 -> 0
+        _ when N =:= 0 ->
+            true = lists:member(Tag, [
+                <<"SET",0>>, <<"LOCK TABLE",0>>, <<"DECLARE CURSOR",0>>, <<"CLOSE CURSOR",0>>,
+                <<"CREATE SCHEMA",0>>, <<"CREATE TABLE",0>>, <<"CREATE INDEX",0>>,
+                <<"CREATE POLICY",0>>, <<"ALTER TABLE",0>>, <<"GRANT",0>>, <<"REVOKE",0>>,
+                <<"LISTEN",0>>, <<"UNLISTEN",0>>
+            ]),
+            0
     end.
 
 aiv_pg_query_number(Count) ->

@@ -52,6 +52,7 @@ refuse(Options, Expected) ->
     catch error:Expected -> ok end.
 
 check(Options, Secure, Id) ->
+    ddl(pg_options("DDL_DATABASE"), Id),
     Pool = pg_driver(Options),
     Tx = fun(F) -> pg_transaction(Pool, F, [{timeout,5000}]) end,
     Insert = fun(C) ->
@@ -87,6 +88,81 @@ check(Options, Secure, Id) ->
     {ok,#{rows := [[Id]]}} = Tx(fun(C) ->
         pg_query(C, <<"SELECT id FROM public.receipts WHERE id = $1">>, [Id])
     end),
-    try Tx(fun(C) -> pg_query(C, <<"SELECT $1::int8">>, [1 bsl 63]) end) of
-        _ -> error(truncated)
-    catch error:aiv_pg_query_failed -> ok end.
+    {ok,ok} = Tx(fun vectors/1),
+    lists:foreach(fun({Sql, Args}) ->
+        try Tx(fun(C) -> pg_query(C, Sql, Args) end) of
+            _ -> error(unexpected_query_success)
+        catch error:aiv_pg_query_failed -> ok end
+    end, [
+        {<<"SELECT $1::int8">>, [1 bsl 63]},
+        {<<"SELECT $1::integer[]">>, [[1,1 bsl 31]]},
+        {<<"SELECT $1::bytea[]">>, [[<<>>, [1,2]]]},
+        {<<"SELECT $1::bytea[]">>, [[binary:copy(<<0>>,1048605)]]},
+        {<<"SELECT $1::text[]">>, [[<<"a",0,"b">>]]},
+        {<<"SELECT $1::int4[]">>, [lists:duplicate(65537,0)]},
+        {<<"SELECT ARRAY[[1,2],[3,4]]">>, []},
+        {<<"SELECT 1; SELECT 2">>, []},
+        {<<"SELECT 1 / $1::integer">>, [0]}
+    ]),
+    %% A failed statement must never poison the next transaction.
+    {ok,#{rows := [[Id]]}} = Tx(fun(C) ->
+        pg_query(C, <<"SELECT id FROM public.receipts WHERE id=$1">>, [Id])
+    end).
+
+%% The importer and followers installer issue each DDL command separately.
+%% Exercise the real completion tags under a distinct, non-superuser login.
+ddl(Options, Id) ->
+    Schema = case Id of 1 -> <<"probe_plain">>; 2 -> <<"probe_tls">> end,
+    {ok,ok} = pg_transaction(pg_driver(Options), fun(C) ->
+        lists:foreach(fun(Sql) ->
+            #{num_rows := 0, rows := []} = pg_query(C,Sql,[])
+        end, [
+            <<"CREATE SCHEMA ",Schema/binary>>,
+            <<"REVOKE ALL ON SCHEMA ",Schema/binary," FROM PUBLIC">>,
+            <<"GRANT USAGE ON SCHEMA ",Schema/binary," TO writer">>,
+            <<"CREATE TABLE ",Schema/binary,".jobs(ticket bytea PRIMARY KEY, actor name)">>,
+            <<"CREATE UNIQUE INDEX ON ",Schema/binary,".jobs(actor)">>,
+            <<"ALTER TABLE ",Schema/binary,".jobs ENABLE ROW LEVEL SECURITY">>,
+            <<"CREATE POLICY service_read ON ",Schema/binary,".jobs FOR SELECT TO writer USING (true)">>,
+            <<"GRANT SELECT ON ALL TABLES IN SCHEMA ",Schema/binary," TO writer">>
+        ]),
+        #{num_rows := 1, rows := [[<<"writer">>]]} = pg_query(C,
+            <<"INSERT INTO ",Schema/binary,".jobs VALUES ($1,$2) RETURNING actor">>,
+            [<<0,255>>,<<"writer">>]),
+        ok
+    end, [{timeout,5000}]).
+
+vectors(C) ->
+    Rows = [[<<0,255>>,nil,<<>>],[-2147483648,0,2147483647],
+            [-(1 bsl 63),nil,(1 bsl 63)-1],[<<"x,y">>,<<"Café"/utf8>>,<<>>],
+            [true,false,nil],[],nil],
+    #{rows := [Rows]} = pg_query(C, <<
+        "SELECT $1::bytea[],$2::integer[],$3::bigint[],$4::text[],"
+        "$5::boolean[],$6::bytea[],$7::integer[]">>, Rows),
+    Keys = [<<K:32>> || K <- lists:seq(1,129)],
+    #{num_rows := 129, rows := Values} = pg_query(C, <<
+        "SELECT ord,k FROM unnest($1::bytea[]) WITH ORDINALITY AS g(k,ord) ORDER BY ord"
+    >>, [Keys]),
+    Values = [[I,K] || {I,K} <- lists:enumerate(Keys)],
+    #{num_rows := 64, rows := Locks} = pg_query(C, <<
+        "SELECT pg_advisory_xact_lock(1095325203,k) FROM unnest($1::integer[]) AS t(k) ORDER BY k"
+    >>, [lists:seq(1,64)]),
+    Locks = lists:duplicate(64,[nil]),
+    %% Transfer sends an entire sixteen-frame batch in one binary Bind.
+    Block = binary:copy(<<0,255,1,2>>,262151),
+    Indexes = lists:sublist(Keys,16),
+    #{num_rows := 16, rows := Batch} = pg_query(C, <<
+        "SELECT a,b,v,octet_length(f) FROM ROWS FROM (unnest($1::bytea[]),"
+        "unnest($2::bytea[]),unnest($3::bigint[]),unnest($4::bytea[])) AS t(a,b,v,f) ORDER BY v"
+    >>,[Indexes,Indexes,lists:seq(1,16),lists:duplicate(16,Block)]),
+    Batch = [[K,K,I,1048604] || {I,K} <- lists:enumerate(Indexes)],
+    pg_query(C, <<"CREATE TEMP TABLE aiv_selection(ticket bytea PRIMARY KEY) ON COMMIT DROP">>, []),
+    #{num_rows := 129} = pg_query(C, <<
+        "INSERT INTO pg_temp.aiv_selection SELECT unnest($1::bytea[])">>, [Keys]),
+    pg_query(C, <<"DECLARE aiv_web_page NO SCROLL CURSOR FOR "
+                  "SELECT ticket FROM pg_temp.aiv_selection WHERE ticket=ANY($1::bytea[]) "
+                  "ORDER BY ticket LIMIT $2">>, [Keys,32]),
+    #{num_rows := 32} = pg_query(C, <<"FETCH FORWARD 32 FROM aiv_web_page">>, []),
+    #{num_rows := 0, rows := []} = pg_query(C, <<"FETCH FORWARD 32 FROM aiv_web_page">>, []),
+    pg_query(C, <<"CLOSE aiv_web_page">>, []),
+    ok.
