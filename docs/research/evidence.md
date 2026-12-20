@@ -700,6 +700,10 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 
 ## Verification for this snapshot
 
+**0.3.0-dev.1.** The [two submitted workers](../../bench/revision/README.md) agreed with the independent oracle on 3,240 inputs across the two stages. The [five alternatives](advice.md#keep-a-quorum-change-in-scope) agreed on the vote. Only one preserved both the reader and SQL boundaries. The [load check](issuer.md#publication-under-contention) accepted 84 attempts, denied 64 as expected and recorded 84 draft and publication pairs.
+
+**0.2.0.** The [published results](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) record 4,447 passes, zero failures and 40 excluded tests in the clean workspace. All ten selected publication tests passed in a separate run. The signed observation covers six previously hidden cases and 28 steps. Counts from different runs can overlap.
+
 For 0.2.0 see the [release record](release.md), [blind submission](../../bench/acceptance-020/README.md) and [observation protocol](independent.md). The [issuer](issuer.md), [publication](publication.md) and [recipient](followers.md) trials exercise live PostgreSQL. Archived totals below belong to their original versions.
 
 Dev.34 passed **4,386** tests in the workspace run on disposable PostgreSQL 19, with zero failures and 34 optional tests excluded. The run covered **682** Kit and transition tests and **3,704** compiler core and supporting crate tests. The new [guard matrix](#literal-emission-and-string-guards) was added while that run was in progress and passed separately. The optional old compiler comparison and the expanded two-version PostgreSQL test with private traces were run separately too. The unmodified count-only application also passed its mixed dev.31 and dev.34 trial.

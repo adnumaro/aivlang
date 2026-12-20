@@ -56,8 +56,8 @@ The [development preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.
 
 ## Starting 0.3.0-dev.x
 
-**Recommendation.** Keep the 0.2 candidate fixed during acceptance. Use the first 0.3 development build for a measurable advance on an unseen requirement and its revision. Record first-pass failures, guidance, repairs and total cost separately.
+The stable tag pins the [published checks and signed observation](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0). The [first development exercise](../../bench/revision/README.md) applied an unannounced revision to a publication decision and a reopened view. Its results are separate from release acceptance.
 
-For `0.3.0-dev.1`, start a separate commit from the accepted base, repeat the version and documentation checks and mark the resulting release as a preview. Freeze the requirement, oracle, mutation controls and cost budget before the first attempt. Report source tokens independently of tool calls, retries, elapsed time and total cost. Treat the first unseen change as a milestone within 0.3.
+For each further trial, freeze the requirement, oracle, mutation controls and cost budget before the first attempt. Report source tokens independently of tool calls, retries, elapsed time and total cost. Treat the first unseen change as a milestone within 0.3.
 
 The [0.3 exit test](roadmap.md#0-3-autonomous-changes) includes an unannounced change, a revised quorum and a reply to a reopened view. Require a plan, checked implementation, tests, formatted artifact and observations for each requirement. Business clarification is allowed. Manual code repair disqualifies the run. Independent acceptance must reject behavior that contradicts the request.

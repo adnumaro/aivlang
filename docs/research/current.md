@@ -8,7 +8,7 @@
 
 [Choose a Kit](workspace.md) with `just kit-for PROJECT DESTINATION`. The [0.2 release record](release.md) connects a [blind change](../../bench/acceptance-020/README.md) to [independent acceptance](independent.md).
 
-Run `just publication-check` to exercise the [online issuer](issuer.md), [racing editors](publication.md) and [per-follower inboxes](followers.md) on PostgreSQL 19.
+Run `just publication-check` on PostgreSQL 19 to exercise the [online issuer](issuer.md), [concurrent publication and quorum changes](publication.md) and [two senders reconnecting to distinct audiences](followers.md#reconnect-two-senders-for-three-chapters).
 
 [Prepare a project](external.md#prepare-a-project) with `aivk prepare PROJECT`. Preview with `--plan`. Plain console programs need no extra package. [Linux images](linux.md#choose-an-image) separate the Kit, server and full toolchain.
 

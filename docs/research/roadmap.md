@@ -97,7 +97,9 @@ The original [publication requirements](specification.md) still govern the test.
 
 ## 0.3 Autonomous changes
 
-**0.3.0-dev.1.** The [two-stage trial](../../bench/revision/README.md) checked 810 initial decisions and 2,430 revised decisions against an independent Aiv oracle. Cover permission changes, recovery after a quorum change and reopened views. Keep live service regressions separate from the author's decisions. The [0.2.0 evidence](release.md) remains pinned to the original build.
+**0.3.0-dev.1.** The [two-stage trial](../../bench/revision/README.md) checked 810 initial decisions and 2,430 revised decisions against an independent Aiv oracle. An explicit handoff gave a second author context the first submission. The next trial should carry one unseen change from the request through the running service and independent acceptance. The [0.2.0 evidence](release.md) remains pinned to the original build.
+
+The [permission checks](advice.md#keep-a-quorum-change-in-scope) distinguish five proposals with identical voting behavior. Separately, `just publication-check` changes the [approval threshold](publication.md) from two to three and back, revokes and restores publishing rights and checks [each inbox after reconnect](followers.md#reconnect-two-senders-for-three-chapters). These are service regressions with known fixtures.
 
 **Finite results.** A Boolean summary can miss a change between two different outcomes on the same side of a decision. For an operation returning a closed enum, try generating a test-only equality check against each constructor, then compare the two revisions with `witness`. Keep this check outside the shipped application. Compare the number of cases, changed inputs and author cost with a direct result comparison. The existing limit of 256 combinations applies to the complete test signature. Require an independent specification to decide which changes are correct.
 
