@@ -44,6 +44,22 @@ ssr_ui_render(empty, _, State) -> {[], State};
 ssr_ui_render({box, <<"panel">>, Children}, Depth, State) ->
     {Body, Next} = ssr_ui_children(Children, Depth - 1, State, []),
     {[<<"<section class=\"panel\">">>, Body, <<"</section>">>], Next};
+ssr_ui_render({details, Label, Children}, Depth, State) ->
+    {Title, S1} = ssr_ui_label(Label, State),
+    %% Collapsed controls still belong to the enclosing form.
+    {Body, Next} = ssr_ui_children(Children, Depth - 1, S1, []),
+    {[<<"<details><summary dir=\"auto\">">>, Title, <<"</summary>">>,
+      Body, <<"</details>">>], Next};
+ssr_ui_render({meter, Completed, Total}, _, State)
+        when is_integer(Completed), is_integer(Total), Completed >= 0,
+             Total > 0, Completed =< Total, Total =< 9007199254740991 ->
+    %% Keep both ends of the scale exact in the browser's numeric format.
+    {Count, S1} = ssr_ui_string(integer_to_binary(Completed), State),
+    {Max, Next} = ssr_ui_string(integer_to_binary(Total), S1),
+    {[<<"<div class=\"meter\"><meter min=\"0\" max=\"">>, Max,
+      <<"\" value=\"">>, Count, <<"\" aria-label=\"Progress\" aria-valuetext=\"">>,
+      Count, <<" of ">>, Max, <<"\"></meter><span aria-hidden=\"true\">">>,
+      Count, <<" / ">>, Max, <<"</span></div>">>], Next};
 ssr_ui_render({text, Style, Value}, _, State) ->
     {Open, Close} = case Style of
         <<"eyebrow">> -> {<<"<p class=\"eyebrow\" dir=\"auto\">">>, <<"</p>">>};
@@ -53,19 +69,13 @@ ssr_ui_render({text, Style, Value}, _, State) ->
     {Text, Next} = ssr_ui_string(Value, State),
     {[Open, Text, Close], Next};
 ssr_ui_render({field, <<"field">>, Name, Label, Value, Hint}, _, State) ->
-    {Start, S1} = ssr_ui_control(Name, Label, State),
-    {Safe, S2} = ssr_ui_string(Value, S1),
-    {Help, Next} = ssr_ui_string(Hint, S2),
-    {Description, Note} = case Hint of
-        <<>> -> {[], []};
-        _ -> {[<<" aria-describedby=\"ui-hint-">>, Name, <<"\"">>],
-              [<<"<small id=\"ui-hint-">>, Name, <<"\" dir=\"auto\">">>, Help, <<"</small>">>]}
-    end,
-    %% Reject values that a single-line browser control would change.
     ok = ssr_ui_input(Value),
-    Control = [<<"<input type=\"text\"">>, ssr_ui_attrs(Name), Description,
-               <<" value=\"">>, Safe, <<"\">">>],
-    {[Start, Control, Note, <<"</div>">>], Next};
+    ssr_ui_entry(field, Name, Label, Value, Hint, State);
+ssr_ui_render({area, <<"area">>, Name, Label, Value, Hint}, _, State)
+        when is_binary(Value), byte_size(Value) =< 4096 ->
+    %% Stored multiline text uses LF. Reject lossy browser normalization.
+    nomatch = binary:match(Value, [<<"\t">>, <<"\r">>]),
+    ssr_ui_entry(area, Name, Label, Value, Hint, State);
 ssr_ui_render({select, <<"field">>, Name, Label, Value, Options}, _, State)
         when is_binary(Value), byte_size(Value) =< 131072 ->
     {Start, S1} = ssr_ui_control(Name, Label, State),
@@ -80,6 +90,24 @@ ssr_ui_control(Name, Label, State) when is_binary(Name), byte_size(Name) =< 64 -
     {Text, Next} = ssr_ui_label(Label, ssr_ui_take(Name, State)),
     {[<<"<div class=\"field\"><label for=\"ui-field-">>, Name, <<"\" dir=\"auto\">">>,
       Text, <<"</label>">>], Next}.
+
+ssr_ui_entry(Kind, Name, Label, Value, Hint, State) ->
+    {Start, S1} = ssr_ui_control(Name, Label, State),
+    {Safe, S2} = ssr_ui_string(Value, S1),
+    {Help, Next} = ssr_ui_string(Hint, S2),
+    {Description, Note} = case Hint of
+        <<>> -> {[], []};
+        _ -> {[<<" aria-describedby=\"ui-hint-">>, Name, <<"\"">>],
+              [<<"<small id=\"ui-hint-">>, Name, <<"\" dir=\"auto\">">>, Help, <<"</small>">>]}
+    end,
+    Attrs = [ssr_ui_attrs(Name), Description],
+    Control = case Kind of
+        field -> [<<"<input type=\"text\"">>, Attrs, <<" value=\"">>, Safe, <<"\">">>];
+        %% HTML consumes the first LF immediately after the opening tag.
+        area -> [<<"<textarea class=\"area\" rows=\"6\"">>, Attrs,
+                 <<">\n">>, Safe, <<"</textarea>">>]
+    end,
+    {[Start, Control, Note, <<"</div>">>], Next}.
 
 ssr_ui_input(Value) when byte_size(Value) =< 4096 ->
     nomatch = binary:match(Value, [<<"\t">>, <<"\n">>, <<"\r">>]),
@@ -172,6 +200,18 @@ ssr_css() ->
     }
     h1, h2, p, form { margin: 0 }
     header h1 { font: inherit }
+    header span {
+      margin-inline-start: auto;
+      padding: .3rem .75rem;
+      border: 1px solid var(--edge);
+      border-radius: 2rem;
+      background: #ffffffa6;
+      color: var(--muted);
+      font-size: .8125rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: normal;
+    }
     .panel, .login {
       position: relative;
       isolation: isolate;
@@ -214,9 +254,46 @@ ssr_css() ->
       letter-spacing: -.045em;
       text-wrap: balance;
     }
-    .hint { margin-top: .85rem; max-width: 54ch; color: var(--muted) }
-    .field { margin-top: 1.35rem }
-    .hint + .field { margin-top: 2rem }
+    .hint, .login p { margin-top: .85rem; max-width: 54ch; color: var(--muted) }
+    .field, details { margin-top: 1.35rem; min-width: 0 }
+    .hint + .field, .login label { margin-top: 2rem }
+    details {
+      padding-inline: 1rem;
+      border: 1px solid var(--edge);
+      border-radius: .85rem;
+      background: #f6faf8;
+    }
+    summary {
+      padding-block: .8rem;
+      color: var(--ink);
+      font-weight: 650;
+      cursor: pointer;
+    }
+    summary::marker, summary:hover { color: var(--accent) }
+    details[open] { padding-bottom: 1rem }
+    details[open] > summary { border-bottom: 1px solid var(--edge) }
+    details details {
+      margin-top: .75rem;
+      padding-inline: 0;
+      border-width: 1px 0 0;
+      border-radius: 0;
+    }
+    details > summary + .field { margin-top: 1rem }
+    .meter {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .35rem 1rem;
+      margin-top: 1.25rem;
+      color: var(--accent);
+      font-size: .875rem;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+    meter { flex: 1 1 8rem; min-width: 0; height: 1rem; accent-color: var(--accent) }
+    meter::-webkit-meter-bar { background: #e2eeea; border: 0 }
+    meter::-webkit-meter-optimum-value { background: var(--accent) }
+    meter::-moz-meter-bar { background: var(--accent) }
     label { display: block; font-size: .925rem; font-weight: 650 }
     input:not([type=hidden]), textarea, select {
       display: block;
@@ -231,7 +308,9 @@ ssr_css() ->
       color: var(--ink);
       font: 400 1rem/1.5 system-ui, sans-serif;
     }
-    textarea { resize: vertical }
+    textarea.area { min-height: 8rem; resize: vertical; overflow-wrap: anywhere; line-height: 1.6 }
+    select { max-width: 100%; padding-inline-end: 2rem; cursor: pointer; text-overflow: ellipsis }
+    input:hover, textarea:hover, select:hover { border-color: var(--accent) }
     small, footer { font-size: .875rem; color: var(--muted) }
     small { display: block; margin-top: .4rem }
     button {
@@ -256,13 +335,49 @@ ssr_css() ->
     footer { justify-content: space-between; margin-top: 1rem }
     footer button { color: var(--ink); background: transparent; border-color: #79918e }
     footer button:hover { background: #dcebe6 }
-    [role=alert], [role=status] { margin-block: 1rem; padding: .8rem 1rem; border-radius: .6rem }
+    [role=alert], [role=status], .notice, .conflict {
+      margin-block: 1rem;
+      padding: .9rem 1rem;
+      border-radius: .75rem;
+    }
+    [role=status], .notice { color: #115247; background: #dbf5e9 }
+    .notice { border-inline-start: .25rem solid var(--accent) }
     [role=alert] { color: #86271e; background: #ffede6 }
-    [role=status] { color: #115247; background: #dbf5e9 }
+    .conflict {
+      color: #603607;
+      background: #fff5dd;
+      border: 1px solid #e6c68b;
+      border-inline-start: .25rem solid #a6600a;
+    }
+    .conflict h2 { font-size: 1.15rem; margin-bottom: .35rem }
+    .comparison {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-block: 1rem;
+    }
+    .comparison > * { min-width: 0 }
+    .comparison pre {
+      margin: .4rem 0 0;
+      padding: .85rem;
+      border: 1px solid var(--edge);
+      border-radius: .65rem;
+      color: var(--ink);
+      background: #fff;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      tab-size: 4;
+      font: .875rem/1.6 ui-monospace, monospace;
+    }
+    @media (max-width: 40rem) {
+      .comparison { grid-template-columns: minmax(0, 1fr) }
+    }
     @media (max-width: 32rem) {
-      main { width: calc(100% - 1.5rem) }
+      main { width: calc(100% - 1.5rem); padding-top: 1.25rem }
+      header { gap: .5rem; margin-bottom: 1rem }
       .primary { width: 100% }
-      .panel, .login { border-radius: 1rem }
+      .panel, .login { padding: 1.25rem 1rem; border-radius: 1rem }
+      details, .conflict { padding-inline: .75rem }
     }
     @media (forced-colors: active) {
       :focus-visible { outline-color: Highlight }
