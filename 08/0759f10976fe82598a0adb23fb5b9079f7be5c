@@ -1,0 +1,62 @@
+tests/arm64.rs
+  s_7d02c5a702f13b::t_87dd87cb0ab939 102-111,114,119-121
+  s_7d02c5a702f13b::t_264c6211747c08 115-118
+  s_7d02c5a702f13b::t_d53632104f2723 95-101,113
+  s_7d02c5a702f13b::t_ba235fa8df896d 19,31,112
+  s_7d02c5a702f13b::t_f8ff4aa23e2db0 94
+bench/arm64/pattern/probe.aivl
+  s_7d02c5a702f13b::t_4d4717c6f840ba 5-6
+docs/research/current.md
+  s_7d02c5a702f13b::t_3dee7edd2ee1c7 5
+bench/arm64/pattern/check.sh
+  s_7d02c5a702f13b::t_58317a3f7a1dfb 30-31,33-34,82-83
+  s_7d02c5a702f13b::t_163db6941c73b3 54-56,80
+  s_7d02c5a702f13b::t_4d4717c6f840ba 47-53,73-79,81
+  s_7d02c5a702f13b::t_5fa15218e0d6e7 69-72
+  s_7d02c5a702f13b::t_d53632104f2723 32,57-60,62-66
+  s_7d02c5a702f13b::t_debf1117bff29d 61
+  s_7d02c5a702f13b::t_022d91c74cc45c 67-68
+  s_7d02c5a702f13b::t_187861b9ed75ec 84
+docs/research/arm64.md
+  s_7d02c5a702f13b::t_226f74147413db 131,133-142,144
+  s_7d02c5a702f13b::t_3ad84ff5b71ec5 115,145-146
+  s_7d02c5a702f13b::t_827c371c6f806d 143,147-149
+CHANGELOG.md
+  s_7d02c5a702f13b::t_827c371c6f806d 8
+runtime/arm64/pattern.aivl
+  s_7d02c5a702f13b::t_35dde6ace9f765 177,181,183,186-187
+  s_7d02c5a702f13b::t_50b415037f576b 130-133,137,139
+  s_7d02c5a702f13b::t_f4ee55b3470017 163-176,178,182,184-185,188
+src/arm64/emit.rs
+  s_7d02c5a702f13b::t_55431f67888164 94,96-97,128,139-140,195,232-233,243,643,645
+  s_7d02c5a702f13b::t_debf1117bff29d 104,123-127,133-135
+  s_7d02c5a702f13b::t_35dde6ace9f765 62,88-93,95,98-103,105-122,129-132,136-138,141,298,642,644
+  s_7d02c5a702f13b::t_9d0d74e40be5a4 639-641
+src/teach.rs
+  s_7d02c5a702f13b::t_93044904f77542 741,743
+  s_7d02c5a702f13b::t_35dde6ace9f765 742
+src/main.rs
+  s_7d02c5a702f13b::t_55431f67888164 113-116
+docs/research/Aiv.sha256
+  s_7d02c5a702f13b::t_3dee7edd2ee1c7 1
+docs/research/status.md
+  s_7d02c5a702f13b::t_3dee7edd2ee1c7 7
+docs/research/roadmap.md
+  s_7d02c5a702f13b::t_3dee7edd2ee1c7 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "080759f10976fe82598a0adb23fb5b9079f7be5c",
+  "prompts": {},
+  "sessions": {
+    "s_7d02c5a702f13b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940d-0ea7-7fa1-8197-dd0499764fda",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
