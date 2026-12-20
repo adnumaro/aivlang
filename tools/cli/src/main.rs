@@ -305,6 +305,9 @@ enum Action {
         /// Start a project with typed child operations and host-assigned keys.
         #[arg(long, conflicts_with = "web")]
         records: bool,
+        /// Start a server-rendered Aiv UI editor with HTTPS and PostgreSQL on edition 4.
+        #[arg(long, conflicts_with_all = ["web", "records"])]
+        ui: bool,
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
         edition: u8,
     },
@@ -638,8 +641,11 @@ fn execute(
             edition,
             web,
             records,
+            ui,
         } => {
-            return if *records {
+            return if *ui {
+                starter::web(path, *edition, starter::Profile::Ui)
+            } else if *records {
                 starter::web(path, *edition, starter::Profile::Records)
             } else if *web {
                 starter::web(path, *edition, starter::Profile::Tasks)

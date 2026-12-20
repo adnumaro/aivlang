@@ -10,6 +10,20 @@ Run `just editor` from the checkout with stable Rust, OTP 29, Docker, jq, OpenSS
 
 Use an isolated client that trusts only the displayed test certificate for this service. Keep the token file private. Enter the token in the sign-in form. Change the title, submit, reload and sign out. Stop the launcher with Ctrl-C to remove the service, database and test credentials. For an automated run with certificate verification, use `just editor-check`.
 
+## Create a project
+
+Use a fresh destination outside the checkout. Both Kits can create the same source files offline. The server Kit runs the application.
+
+```sh
+just build
+bin/aivk new ../notebook --ui
+bin/aivk prepare ../notebook --plan
+bin/aivk inspect ../notebook --web
+just editor ../notebook
+```
+
+Use `aivk teach --ui` for a short reference. The [starter](../../tools/cli/src/starter.rs) writes the manifest, domain, vote, screen and project guidance. It never writes credentials. Edit `src/screen.aivl` in your project and restart the preview to see the change. The launcher works on a temporary copy and resets its data on every start. It expects the starter's route, role, key setting and initial page shape. Follow [deployment](#deploy-and-verify) for a different contract or persistent data.
+
 ## Connect a view to a record
 
 Start with a [guarded service](web.md) over one edition 4 PostgreSQL resource. Add these sections once to your own manifest. The [example](../../examples/editor/aiv.toml) already includes them.

@@ -1,5 +1,11 @@
 # Start a web application
 
+## A server-rendered page
+
+Use `aivk new notebook --ui` for the [Aiv UI starter](ssr.md). Both Kits can create it offline. The server Kit serves the page and JSON API over HTTPS and includes the PostgreSQL client. Run `just editor notebook` from a checkout for a disposable database, certificate and account. This profile requires HTTPS even on loopback.
+
+## A task API
+
 Use the Kit with its PostgreSQL driver and OTP tools. From a [source checkout](../../README.md#build-and-run), run `just kit` and add `bin/` to your path. Start the local Docker engine. Choose a new directory and run the task service on a disposable PostgreSQL database.
 
 ```sh

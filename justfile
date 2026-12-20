@@ -71,8 +71,8 @@ revision-check:
     {{ CARGO }} test -p aivlang --locked --offline --test autonomous_revision --test revision_scope -- --nocapture
 
 # Aiv UI, HTTPS and the embedded PostgreSQL client. No optional driver.
-editor: build
-    sh packages/postgres/editor.sh
+editor project='examples/editor': build
+    sh packages/postgres/editor.sh {{quote(project)}}
 
 # Exercise rendered forms over TLS on a fresh PostgreSQL 19 primary.
 editor-check:

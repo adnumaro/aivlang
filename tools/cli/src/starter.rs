@@ -32,7 +32,24 @@ pub type InvalidCapacity { InvalidCapacity(field: String) }
 pub(crate) enum Profile {
     Tasks,
     Records,
+    Ui,
 }
+
+const EDITOR: &[(&str, &str)] = &[
+    (MANIFEST, include_str!("../../../examples/editor/aiv.toml")),
+    (
+        "src/domain.aivl",
+        include_str!("../../../examples/editor/src/domain.aivl"),
+    ),
+    (
+        "src/page.aivl",
+        include_str!("../../../examples/editor/src/page.aivl"),
+    ),
+    (
+        "src/screen.aivl",
+        include_str!("../../../examples/editor/src/screen.aivl"),
+    ),
+];
 
 const RECORDS: &[(&str, &str)] = &[
     (MANIFEST, include_str!("../../../examples/records/aiv.toml")),
@@ -80,6 +97,10 @@ pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diag
         Profile::Records => (
             RECORDS,
             "Created a record service. Inside the project, run aivk prepare then aivk dev. For the rules, use aivk teach --records=context or aivk inspect --web.",
+        ),
+        Profile::Ui => (
+            EDITOR,
+            "Created a server-rendered Aiv UI editor. Inside the project, run aivk prepare --plan to confirm the server Kit needs no optional components. Review the routes with aivk inspect --web. Serving requires HTTPS, PostgreSQL and active grants.",
         ),
     };
     install(path, files)?;

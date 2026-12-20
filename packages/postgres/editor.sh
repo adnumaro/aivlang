@@ -4,7 +4,9 @@ set +x
 set -eu
 umask 077
 fail() { echo "$1" >&2; exit 1; }
-[ "$#" -eq 0 ] || fail 'Usage: sh packages/postgres/editor.sh'
+[ "$#" -le 1 ] || fail 'Usage: sh packages/postgres/editor.sh [PROJECT]'
+source_dir=${1:-examples/editor}
+case "$source_dir" in /*) ;; *) source_dir=$PWD/$source_dir ;; esac
 case "${DOCKER_HOST:-}" in ''|unix://*) ;; *) fail 'Use a local Docker socket.' ;; esac
 case "$(docker context inspect --format '{{.Endpoints.docker.Host}}')" in
     unix://*) ;; *) fail 'Select a local Docker context.' ;;
@@ -36,9 +38,13 @@ trap 'exit 129' HUP
 
 project=$work/editor
 mkdir "$project"
-cp -R examples/editor/aiv.toml examples/editor/src "$project/"
+cp -R "$source_dir/aiv.toml" "$source_dir/src" "$project/"
 "$kit" inspect "$project" --json > "$work/inspect.json"
-policy=$(jq -er '.access.policy' "$work/inspect.json")
+# The local seed, login and launch route belong to this starter only.
+policy=$(jq -er 'select(.web.ui.path == "/pages/{key}/ui" and
+    .web.ui.transport == "https" and .web.ui.postgres == "embedded" and
+    .storage.role == "aiv_editorial" and .storage.encryption.key_env == "AIV_EDITORIAL_KEY")
+    | .access.policy' "$work/inspect.json") || fail 'Use an Aiv UI editor with the starter route, role and key setting.'
 
 # A fresh, short-lived localhost leaf. Never modify a system trust store.
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \

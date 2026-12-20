@@ -16,7 +16,7 @@ From the [multi-project workspace](docs/research/workspace.md), run `just kit-fo
 
 ## Serve Aiv UI from the same HTTPS listener
 
-Run `just editor` to try the [server-rendered editor](docs/research/ssr.md). Its [Aiv view](examples/editor/src/screen.aivl) imports `aiv/ui`. One Aiv process tree serves the page, stylesheet, forms and JSON API. The service uses OTP 29 and PostgreSQL, with no optional downloads or browser scripts. The local launcher also uses Docker, jq, OpenSSL and curl. Run `just editor-check` for the live tests.
+Run `just editor` to try the [server-rendered editor](docs/research/ssr.md). To start your own copy, run `bin/aivk new notebook --ui` and `just editor notebook`. Its [Aiv view](examples/editor/src/screen.aivl) imports `aiv/ui`. One Aiv process tree serves the page, stylesheet, forms and JSON API. The service uses OTP 29 and PostgreSQL, with no optional downloads or browser scripts. The local launcher also uses Docker, jq, OpenSSL and curl. Run `just editor-check` for the live tests.
 
 ## Try a web service
 

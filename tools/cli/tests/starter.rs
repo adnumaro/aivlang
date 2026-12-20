@@ -11,6 +11,7 @@ fn run(dir: &Path, args: &[&str], success: bool) -> String {
         .env("PATH", std::env::var_os("PATH").unwrap())
         .env("AIV_TASKS_KEY", CANARY)
         .env("AIV_RECORDS_KEY", CANARY)
+        .env("AIV_EDITORIAL_KEY", CANARY)
         .env("AIV_DATABASE_URL", CANARY)
         .env("AIV_ADMIN_DATABASE_URL", CANARY)
         .env("AIV_IDENTITY_FILE", CANARY)
@@ -160,6 +161,74 @@ fn web_starter_refuses_symlinks_even_if_the_target_is_missing() {
     fs::create_dir(root.join("target")).unwrap();
     assert!(run(root, &["new", "app", "--web"], false).contains("IO02"));
     assert_eq!(fs::read_dir(root.join("target")).unwrap().count(), 0);
+}
+
+#[test]
+fn ui_starter_matches_the_editor_and_needs_no_optional_packages() {
+    let dir = tempfile::tempdir().unwrap();
+    run(dir.path(), &["new", "page editor", "--ui"], true);
+    let app = dir.path().join("page editor");
+    let reference = Path::new("../../examples/editor");
+    let sources = [
+        "aiv.toml",
+        "src/domain.aivl",
+        "src/page.aivl",
+        "src/screen.aivl",
+    ];
+    for file in sources {
+        let contents = fs::read_to_string(app.join(file)).unwrap();
+        assert_eq!(contents, fs::read_to_string(reference.join(file)).unwrap());
+        assert!(!contents.contains(CANARY));
+    }
+    let common = [".gitignore", "AGENTS.md", "CLAUDE.md", "GEMINI.md"];
+    for file in common {
+        assert!(!fs::read_to_string(app.join(file)).unwrap().contains(CANARY));
+    }
+    // The Kit provides aiv/ui. The starter needs no local copy or deployment inputs.
+    assert_eq!(fs::read_dir(&app).unwrap().count(), common.len() + 2);
+    assert_eq!(
+        fs::read_dir(app.join("src")).unwrap().count(),
+        sources.len() - 1
+    );
+    let report = inspect(&app, "--json");
+    assert_eq!(report, inspect(reference, "--json"));
+    let ui = &report["web"]["ui"];
+    assert_eq!(ui["path"], "/pages/{key}/ui");
+    assert_eq!(ui["transport"], "https");
+    assert_eq!(ui["authentication"], "cookie");
+    assert_eq!(ui["postgres"], "embedded");
+    assert_eq!(ui["fields"], json!(["title"]));
+    assert_eq!(ui["inputs"], json!(["title"]));
+    assert_eq!(report["access"]["read"]["notes"], "owner");
+    assert_eq!(report["access"]["sql_plaintext"], json!([]));
+    assert_eq!(&inspect(&app, "--web")["x-aiv-ui"], ui);
+    let plan: Value = serde_json::from_str(&run(&app, &["prepare", "--plan"], true)).unwrap();
+    assert_eq!(
+        plan,
+        json!({"ok":true,"plan":true,"kit":"server","required":[],"installed":[]})
+    );
+}
+
+#[test]
+fn ui_starter_requires_one_profile_edition_four_and_a_new_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for other in ["--web", "--records"] {
+        for flags in [["--ui", other], [other, "--ui"]] {
+            run(root, &["new", "app", flags[0], flags[1]], false);
+            assert!(!root.join("app").exists());
+        }
+    }
+    for edition in ["1", "2", "3"] {
+        let err = run(root, &["new", "app", "--ui", "--edition", edition], false);
+        assert!(err.contains("edition 4"));
+        assert!(!root.join("app").exists());
+    }
+    run(root, &["new", "app", "--ui", "--edition", "4"], true);
+    let screen = root.join("app/src/screen.aivl");
+    fs::write(&screen, "local edits").unwrap();
+    assert!(run(root, &["new", "app", "--ui"], false).contains("IO02"));
+    assert_eq!(fs::read_to_string(screen).unwrap(), "local edits");
 }
 
 #[test]

@@ -51,11 +51,16 @@ export ERL_FLAGS="+S 1:1 +A 1 -no_dot_erlang" ERL_CRASH_DUMP_SECONDS=0
 mkdir console server empty
 cp "$root/bin/aivk" server/
 cp "$root/bin/console/aivk" console/
-for name in hello worker tasks editor entities; do
+for name in hello worker tasks entities; do
     mkdir "$name"
     cp "$root/examples/$name/aiv.toml" "$name/"
     cp -R "$root/examples/$name/src" "$name/"
 done
+# The console Kit writes the complete starter without any external tool.
+# No compiler checkout, package tool or network installer is on PATH.
+PATH="$PWD/empty" console/aivk new editor --ui >created
+cmp "$root/examples/editor/aiv.toml" editor/aiv.toml
+diff -r "$root/examples/editor/src" editor/src
 test ! -e editor/src/ui.aivl
 cp -R "$root/examples/entities/infra" entities/
 printf '%s\n' '{"page":1}' '{"page":0}' >worker.input
