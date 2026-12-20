@@ -1,0 +1,32 @@
+# Allow only the compiler fingerprint, build inputs, notices and public examples.
+# core/compiler/src/build/ contains Rust source, not build output.
+**
+!Cargo.lock
+!Cargo.toml
+!build.rs
+!src/**/*.rs
+!core/*/Cargo.toml
+!core/**/*.rs
+!core/transition/src/runner.cpp
+!core/compiler/templates/*.erl
+!core/compiler/templates/*.mjs
+!core/compiler/templates/*.mts
+!core/LICENCE
+!core/README.md
+!core/licences/*.txt
+!runtime/*.erl
+!runtime/*.hrl
+!runtime/*.gleam
+!runtime/*.escript
+!runtime/postgres/mix.exs
+!runtime/postgres/mix.lock
+!examples/hello/aiv.toml
+!examples/hello/src/main.aivl
+!examples/equations/aiv.toml
+!examples/equations/src/main.aivl
+!examples/tasks/aiv.toml
+!examples/tasks/src/domain.aivl
+!examples/tasks/src/task.aivl
+!examples/transfer/aiv.toml
+!examples/transfer/src/main.aivl
+!examples/transfer/src/inventory.aivl
