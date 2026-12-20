@@ -1,0 +1,47 @@
+{
+  "access": {
+    "delivery": "filtered",
+    "identity": "operator_directory",
+    "minimum": 2,
+    "policy": "e89019edd36cb04a2a6469d44867da176e67597392c90f928ced5fb4aa4d0af7",
+    "publish": "status",
+    "read": {
+      "content": "editor",
+      "status": "member",
+      "title": "member"
+    },
+    "receipts": "same_actor",
+    "sql_plaintext": ["status"],
+    "vote": "decision",
+    "write": "owner",
+    "writer": "sealed_per_revision"
+  },
+  "effects": {"review.main": []},
+  "entry": "review",
+  "modules": {
+    "domain": {"exports": [], "grants": [], "imports": []},
+    "review": {
+      "exports": ["main"],
+      "grants": [],
+      "imports": ["aiv/protocol", "domain"]
+    }
+  },
+  "ok": true,
+  "storage": {
+    "encryption": {
+      "cipher": "aes-256-gcm",
+      "key_env": "AIV_EDITORIAL_KEY",
+      "key_id": "v1"
+    },
+    "policy": "append-only",
+    "role": "aiv_review",
+    "sql_plaintext": ["status"],
+    "visible": ["schema", "contract", "revision", "size", "equality indexes"]
+  },
+  "transaction": {
+    "entry": "typed",
+    "namespace_shape": "7b9506c747905aa548e02e14b9b94a31c8b8fd489568e061fdcf15e129cb4129",
+    "storage": "postgres",
+    "writes": "exact_value"
+  }
+}

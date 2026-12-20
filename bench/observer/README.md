@@ -2,6 +2,8 @@
 
 This is a fixed profile for [the review application](../../examples/review/aiv.toml). Run `just observe` from the repository root with the [PostgreSQL prerequisites](../../README.md#run-a-postgresql-service) and Docker. It creates a fresh loopback PostgreSQL 19 cluster even when the shell has a different database configured. The [public calibration](public.jsonl) is visible to the author. A successful calibration says nothing about hidden requirements.
 
+For a signed decision, use [independent acceptance](../../docs/research/independent.md). It builds a candidate copy with the release compiler, pins the evaluator executable and target before reveal, and verifies a separately signed decision before delivery. The following two-digest protocol remains available for calibration.
+
 ## Freeze before revealing cases
 
 1. Agree on a requirement and fixture. Record every clarification with the requirement. A separate observer commits to the SHA-256 of the UTF-8 JSONL bytes and supplies the case count. No user data, passwords, bearer values or real service URLs belong in a trial.

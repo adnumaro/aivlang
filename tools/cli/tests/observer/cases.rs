@@ -7,6 +7,7 @@ use std::{collections::BTreeSet, fmt};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
+    ReceiptConflict,
     Invalid,
     Unsupported,
     Inconclusive,
@@ -93,7 +94,7 @@ impl<'de> Deserialize<'de> for Unique {
     }
 }
 
-fn decode(bytes: &[u8]) -> Result<Value, Error> {
+pub(super) fn decode(bytes: &[u8]) -> Result<Value, Error> {
     serde_json::from_slice::<Unique>(bytes)
         .map(|v| v.0)
         .map_err(|_| Error::Invalid)
@@ -263,7 +264,7 @@ fn step(raw: &Value, prior: &[Step]) -> Result<Step, Error> {
         let target = prior.get(n).ok_or(Error::Invalid)?;
         if target.expected != Commit
             || target.request["key"] != raw["key"]
-            || (expected == Replay && target.request != request)
+            || (expected == Replay && (target.request != request || target.actor != actor))
         {
             return Err(Error::Invalid);
         }
@@ -353,6 +354,31 @@ fn projection(case: &Case, step: &Step) -> Result<Value, Error> {
             .retain(|k, _| fields.contains(k));
     }
     Ok(json!({"key":source["key"],"version":revision(source)?,"value":value}))
+}
+
+/// Record the redacted check schedule before starting the host. A verifier
+/// can then reject omitted, substituted or out-of-order observations.
+pub(super) fn schedule(case: &Case) -> Vec<Value> {
+    case.steps
+        .iter()
+        .map(|step| {
+            let request = &step.request;
+            let (kind, version) = match step.expected {
+                Expect::Applied { member: true } => ("grant", None),
+                Expect::Applied { member: false } => ("revoke", None),
+                Expect::Commit => ("commit", revision(request).ok()),
+                Expect::Replay => ("replay", revision(request).ok()),
+                Expect::Value => (
+                    "value",
+                    revision(&case.steps[step.of.unwrap()].request).ok(),
+                ),
+                Expect::Absent => ("absent", Some(0)),
+                Expect::Denied if request.get("id").is_some() => ("reject", None),
+                Expect::Denied => ("denied", None),
+            };
+            json!({"key":request["key"],"kind":kind,"version":version})
+        })
+        .collect()
 }
 
 /// Run steps once in order, stopping the case at the first error. Supply the
