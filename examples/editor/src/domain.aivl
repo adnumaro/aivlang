@@ -1,0 +1,3 @@
+pub type Page { Page(title: String, notes: String) }
+pub type Summary { Summary(title: String) }
+pub type Edit { Edit(title: String) }

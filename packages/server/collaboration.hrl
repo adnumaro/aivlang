@@ -412,6 +412,7 @@ live_handoff({Transport, Handle} = Socket, {stream, Root, Room, Snapshot, Read})
                     Ref = monitor(process, Relay),
                     ok = Transport:send(Handle, <<
                         "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+                        "X-Content-Type-Options: nosniff\r\nCross-Origin-Resource-Policy: same-origin\r\n"
                         "Cache-Control: no-store\r\nX-Accel-Buffering: no\r\nConnection: close\r\n\r\n">>),
                     ok = live_send(Socket, Snapshot),
                     %% A slow handoff can join a relay created after deletion

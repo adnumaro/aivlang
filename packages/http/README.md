@@ -1,6 +1,6 @@
 # Aiv HTTP templates
 
-`aiv-http` embeds three Erlang fragments for the Kit's guarded web worker.
+`aiv-http` embeds Erlang fragments for the Kit's guarded web worker.
 
 | Constant | Source | Role |
 | --- | --- | --- |
@@ -8,6 +8,8 @@
 | `WEB` | [web.hrl](web.hrl) | Parse requests and dispatch authorized operations |
 | `HTTPS` | [https.hrl](https.hrl) | Open the TLS listener using private deployment files |
 
+The [UI handler](ssr.hrl), [closed decoder](ssr_form.hrl), [presenter](ssr_html.hrl)
+and [sessions](ssr_sessions.hrl) are selected only for a checked [web UI](../../docs/research/ssr.md).
 The Kit combines these constants with generated routes and the appropriate
 [aiv-server](../server/README.md) fragments. Certificates and private keys
 stay outside the package. The listener reads them at startup.

@@ -1,0 +1,9 @@
+view page:domain.Summary =
+  let section = ui.Text("eyebrow", "Page editor")
+  let heading = ui.Text("heading", page.title)
+  let hint = ui.Text("hint", "Change the title readers see. Your private notes stay the same.")
+  let title = ui.Field("field", "title", "Page title", page.title, "Enter a title")
+  let save = ui.Action("primary", "Save changes", "save", 0, "", False, [])
+  ui.Box("panel", [section, heading, hint, title, save])
+
+update page:domain.Summary edit:domain.Edit = domain.Summary(edit.title)

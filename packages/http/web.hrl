@@ -35,6 +35,20 @@ http_request(Socket, Owner, Host, Deadline) ->
 web_dispatch(Socket, Owner, Host, Deadline) ->
     {http_request, Method, {abs_path, Path}, {1,1}} = recv(Socket, 0, Deadline),
     Headers = http_headers(Socket, Host, Deadline),
+    web_request(Socket, Owner, Host, Deadline, Method, Path, Headers).
+
+-ifdef(AIV_SSR).
+web_request(Socket, Owner, Host, Deadline, Method, Path, Headers) ->
+    case ssr_route(Path) of
+        api -> web_api(Socket, Owner, Deadline, Method, Path, Headers);
+        Route -> ssr_request(Route, Socket, Owner, Host, Deadline, Method, Headers)
+    end.
+-else.
+web_request(Socket, Owner, _, Deadline, Method, Path, Headers) ->
+    web_api(Socket, Owner, Deadline, Method, Path, Headers).
+-endif.
+
+web_api(Socket, Owner, Deadline, Method, Path, Headers) ->
     Body = fun() -> decode(json_body(Socket, Deadline, Headers)) end,
     Call = fun
         ({record_op,_,_} = Action) -> dispatch(Owner, ?HTTP_BODY(Headers, Action));
@@ -324,6 +338,14 @@ web_evaluate(Name, Key, V, Value, Request) ->
 
 respond(Socket, Code, Reply) -> web_respond(Socket, Code, Reply, false).
 
+-ifdef(AIV_SSR).
+-define(UI_REPLY(Socket, Code, Reply, Head), ssr_send(Socket, Code, Reply, Head)).
+-else.
+-define(UI_REPLY(_Socket, _Code, _Reply, _Head), error(invalid_reply)).
+-endif.
+
+web_respond(_Socket, _Code, {ui, _, _, _} = _Reply, _Head) ->
+    ?UI_REPLY(_Socket, _Code, _Reply, _Head);
 web_respond(Socket, Code, Reply, Head) ->
     {Status, Extra} = case Code of
         200 -> {<<"200 OK">>, []};

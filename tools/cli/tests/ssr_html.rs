@@ -75,7 +75,7 @@ nomatch = binary:match(Html, [<<"<img">>, <<"<script">>, <<"<form">>, <<"<link">
 }
 
 #[test]
-fn associates_labels_and_hints_and_preserves_the_first_line_break() {
+fn associates_labels_and_hints_and_refuses_lossy_field_values() {
     check(
         r#"
 Html = Render(Panel([Field, Save]), Only),
@@ -86,10 +86,8 @@ Html = Render(Panel([Field, Save]), Only),
 {_,_} = binary:match(Html, <<"<small id=\"ui-hint-title\"">>),
 Plain = Render(Panel([setelement(6, Field, <<>>), Save]), Only),
 nomatch = binary:match(Plain, [<<"aria-describedby">>, <<"<small">>]),
-Value = <<"\nfirst\r\n</textarea><strong>">>,
-Multi = Render(Panel([setelement(5, Field, Value), Save]), Only),
-{_,_} = binary:match(Multi, <<">\n\nfirst\r\n&lt;/textarea&gt;&lt;strong&gt;</textarea>">>),
-[_] = binary:matches(Multi, <<"</textarea>">>),
+lists:foreach(fun(Value) -> Reject(Panel([setelement(5, Field, Value), Save]), Only) end,
+              [<<"one\ntwo">>, <<"tab\t">>, <<"end\r">>, binary:copy(<<"x">>,4097)]),
 "#,
     );
 }

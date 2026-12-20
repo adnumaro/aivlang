@@ -1,0 +1,8 @@
+main key next:domain.Page prior =
+  let preserves_notes = case prior
+    Error(Nil) -> True
+    Ok(old) -> old.notes == next.notes
+  text.bytes(next.title) > 512 || !text.nonblank(next.title) -> tx.Reject("invalid_title")
+  !text.matches(next.title, "\\A[^\\x00-\\x1f\\x7f]+\\z") -> tx.Reject("invalid_title")
+  !preserves_notes -> tx.Reject("private_notes_changed")
+  _ -> tx.Commit

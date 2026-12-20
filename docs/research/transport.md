@@ -2,6 +2,8 @@
 
 Aiv can terminate TLS in the same BEAM process tree that runs the [task service](web.md). Existing `serve` commands still select HTTP on `127.0.0.1`. Only a checked `[web]` service with its access contract and PostgreSQL host can select HTTPS. The file ledger, other transaction entries, generated read plans and the authenticated pipe gain no network authority.
 
+With [server-rendered Aiv UI](ssr.md), the listener requires `--https` even on loopback. Reserve the entire hostname for that service. The [embedded PostgreSQL client](../../packages/postgres/README.md) opens a fresh database connection per transaction using the settings below. Other BEAM services use Postgrex pools.
+
 ## Connect to a PostgreSQL host
 
 The database connection and the public HTTP listener have separate identities. A service listening as `tasks.example.test` can connect to PostgreSQL as a client of `db.example.test`. Configure credentials and trust at deployment. The Aiv source, policy, encrypted storage shape and grant directory stay unchanged.
@@ -17,9 +19,9 @@ The database connection and the public HTTP listener have separate identities. A
 | CA file omitted | Only `127.0.0.1` and `localhost` are accepted. Use plaintext only for trusted local connections. |
 | `localhost` with a CA file | Connect to `127.0.0.1` and require a certificate for `localhost`. |
 
-The [Kit administrative client](../../packages/postgres/src/endpoint.rs) uses Rustls. The [service, verification and maintenance hosts](../../packages/server/postgres.hrl) use [Postgrex](https://hexdocs.pm/postgrex/Postgrex.html) with OTP peer verification. Both require the chain and hostname checks described in [PostgreSQL server identity verification](https://www.postgresql.org/docs/19/libpq-ssl.html). Neither consults the system root store for this connection. The Kit reads the CA file for each administrative connection. A running pool keeps a snapshot of the trust roots. Restart the service after a CA change. Client certificates and online trust rotation are outside this preview. The separate native read projection prototype and local `aivk dev` launcher remain loopback-only.
+The [Kit administrative client](../../packages/postgres/src/endpoint.rs) uses Rustls. For services without a UI, the [service, verification and maintenance hosts](../../packages/server/postgres.hrl) use [Postgrex](https://hexdocs.pm/postgrex/Postgrex.html) with OTP peer verification. Both require the chain and hostname checks described in [PostgreSQL server identity verification](https://www.postgresql.org/docs/19/libpq-ssl.html). Neither consults the system root store for this connection. The Kit reads the CA file for each administrative connection. A running pool keeps a snapshot of the trust roots. Restart the service after a CA change. Client certificates and online trust rotation are outside this preview. The separate native read projection prototype and local `aivk dev` launcher remain loopback-only.
 
-Keep the DNS name stable across address changes. Reconnecting pool workers resolve that name again. Requests during the outage can fail, including a request whose commit succeeded before its response was lost. Retry the original intent with its original request ID. Recovery requires the same database state, credentials and trusted server identity. DNS propagation, timeouts and reconnect backoff affect recovery time. This mechanism neither promotes a standby nor restores a lost database.
+Keep the DNS name stable across address changes. Reconnecting pool workers resolve that name again. Requests during the outage can fail, including a request whose commit succeeded before its response was lost. An API client can retry the original intent with its original request ID. For an [Aiv UI form](ssr.md), first reload and check the stored revision. A new submission creates a new request ID. Recovery requires the same database state, credentials and trusted server identity. DNS propagation, timeouts and reconnect backoff affect recovery time. This mechanism neither promotes a standby nor restores a lost database.
 
 ## Start the listener
 

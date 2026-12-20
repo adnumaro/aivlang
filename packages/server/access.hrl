@@ -372,9 +372,16 @@ gate_commit(Command,Bound,Previous,Live) ->
     {receipt(Command),commit}.
 
 gate_transact(Input, State) ->
-    try
+    gate_attempt(fun() ->
         {Token,Action} = gate_input(Input),
-        Digest = binary:encode_hex(crypto:hash(sha256,Token),lowercase),
+        {binary:encode_hex(crypto:hash(sha256,Token),lowercase), Action}
+    end, State).
+
+%% The UI supplies a previously authenticated digest internally. Neither
+%% the HTTP bearer parser nor the pipe accepts a digest in place of a token.
+gate_attempt(Prepare, State) ->
+    try
+        {Digest,Action} = Prepare(),
         {Result,Outcome} = gate_authorized(Digest, Action, State),
         Status = case Outcome of conflict -> 409; capacity -> 503; missing -> 404; _ -> 200 end,
         {Status,Result,State,Outcome}
@@ -397,7 +404,7 @@ gate_route(Action,Context,Db) -> gate_transaction(Action,Context,Db).
 
 gate_transaction(Action, {Source,Ns,Digest,Directory}, {postgres,Pool,Storage}) ->
     {Fingerprint,_,_} = Directory,
-    {ok,Result} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
+    {ok,Result} = pg_transaction(Pool,fun(Conn) ->
         {ok,Epoch} = pg_authorize(Conn,Storage,Fingerprint),
         {Schema,Seal} = Storage,
         Active = {Schema,Seal#{grant_epoch => Epoch}},

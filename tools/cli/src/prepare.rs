@@ -174,7 +174,7 @@ fn install(app: &Checked, bin: &Path, name: &str) -> Result<bool, Diagnostic> {
 
 pub(crate) fn run(app: &Checked, infra: bool, plan: bool) -> Result<(), Diagnostic> {
     let mut required = external::required(app);
-    if matches!(app.storage, Some(Storage::Transaction(..))) {
+    if matches!(app.storage, Some(Storage::Transaction(..))) && !runtime::embedded_postgres(app) {
         required.push(DRIVER);
     }
     let server = infra || app.storage.is_some() || app.web.is_some();

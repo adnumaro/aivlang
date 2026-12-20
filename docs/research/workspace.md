@@ -19,6 +19,7 @@ just kit-for examples/tasks /tmp/aiv-tasks-kit
 |---|---|---|
 | [Hello](../../examples/hello/aiv.toml) or a [worker](../../examples/worker/aiv.toml) | Console | None |
 | [Infrastructure](../../examples/entities/aiv.toml) using the Rust database client | Server | None |
+| [Server-rendered UI](ssr.md) with an embedded PostgreSQL client | Server | None |
 | [Transaction service](../../examples/tasks/aiv.toml) | Server | Locked PostgreSQL driver and its runtime dependencies |
 | Typed references to external functions | As above | Only the referenced adapters, including references in helper bodies |
 
@@ -40,12 +41,13 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 | [backends/beam](../../backends/beam/Cargo.toml) | Erlang generation support |
 | [runtime/beam](../../runtime/beam/Cargo.toml) | OTP invocation, workers and execution templates |
 | [packages/core](../../packages/core/Cargo.toml), [collections](../../packages/collections/Cargo.toml) and [json](../../packages/json/Cargo.toml) | Built-in language modules and codecs |
+| [packages/ui](../../packages/ui/src/ui.aivl) | Built-in `aiv/ui` node types shared with the HTTPS presenter |
 | [packages/adapters](../../packages/adapters/Cargo.toml) | External signatures, pins, linking and installer |
 | [packages/http](../../packages/http/Cargo.toml) and [server](../../packages/server/Cargo.toml) | Optional listener, request, transaction and maintenance templates |
-| [packages/postgres](../../packages/postgres/Cargo.toml) | Optional Rust client, catalog checks, driver and database exercises |
+| [packages/postgres](../../packages/postgres/Cargo.toml) | Rust client, catalog checks, embedded UI client, optional driver and database exercises |
 | [tools/cli](../../tools/cli/Cargo.toml) | Project checks, effect analysis, planning, generation, commands and integration tests |
 
-The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected server feature. Refresh scoped approvals when changing profiles. Keep alternative backends and UI dependencies opt-in as they mature. The independent native target and browser experiments remain outside this release.
+The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected server feature. Refresh scoped approvals when changing profiles. Keep alternative backends and UI dependencies opt-in as they mature. The independent native target and client-side JavaScript experiments remain outside this release.
 
 ## Check the boundary
 

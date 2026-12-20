@@ -161,16 +161,19 @@ fn connect_with_roots(admin: bool, role: &str, url: &str, ca: Option<&Path>) -> 
 }
 
 // No secret value is passed in argv, compiled artifacts, diagnostics or JSON.
-// Postgrex is used for migration so frame encoding has exactly one owner.
+// The same host performs migration so frame encoding has exactly one owner.
 enum HostInputs<'a> {
     Operator,
+    Embedded,
     SelectedPrimary,
     Local(&'a std::ffi::OsStr),
     Cluster(&'a str, &'a str),
 }
 
 fn host(app: &Checked, program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
-    let mode = if app.shards().is_empty() {
+    let mode = if runtime::embedded_postgres(app) {
+        HostInputs::Embedded
+    } else if app.shards().is_empty() {
         HostInputs::Operator
     } else {
         HostInputs::SelectedPrimary
@@ -230,6 +233,8 @@ fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -
         let mut cmd = aivlang::beam_command("escript", &[]);
         cmd.env(name, value);
         cmd
+    } else if matches!(mode, HostInputs::Embedded) || args[0] == "--grant-check" {
+        runtime::embedded_command(&inputs)
     } else {
         runtime::driver_command(&inputs)
     };

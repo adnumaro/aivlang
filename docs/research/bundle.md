@@ -2,6 +2,10 @@
 
 Build the [task tracker](web.md#run-the-task-tracker) once, then copy one executable to a host with compatible Erlang/OTP. The service runs from any working directory. It needs no Aiv Kit, project sources, Rust, Mix, Elixir CLI, external `ERL_LIBS` or wrapper script.
 
+## Bundle the editor
+
+Run `bin/aivk bundle examples/editor --out build/editor` after building the Kit. The [editor](ssr.md) includes its PostgreSQL implementation inside the generated service. The linker packages only Aiv modules, rejects Elixir imports and checks the archive with OTP. No Mix installation or driver directory is needed. The remaining instructions describe the task tracker profile.
+
 ## Build on a trusted machine
 
 From the checkout, prepare the [locked driver](../../packages/postgres/mix.lock) and make its compiled libraries available to the Kit. An installed Kit with its own driver paths can skip the checkout setup.

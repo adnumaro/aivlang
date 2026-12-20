@@ -65,6 +65,10 @@ The [approval manifest](../../examples/approval/aiv.toml) supplies `["chapter:do
 | Structured values | `#(x,y)` is a tuple. `#{ok:True,count:n}` builds a [JSON object](../../tools/cli/tests/object_syntax.rs) with the authorized `aiv/json` import. |
 | JSON input | `r@user@id` reads a raw value. A [path](../../tools/cli/tests/field_syntax.rs) has at most 16 keys and one optional final literal default, such as `r@qty(0)`. Missing or wrong types use the default without coercion. Use bare keys when possible and `json.get` for dynamic keys. Use `json.has(r,"qty")` to distinguish absence from null. |
 
+## Render a guarded record
+
+Import `aiv/ui` to construct the [official node types](../../packages/ui/src/ui.aivl). A checked [web UI](ssr.md) needs a pure view from a member projection to `ui.Node` and an update from that same projection and a string form back to the projection. The HTML presenter accepts a bounded subset of the shared nodes. The transaction vote checks the complete proposed value for every client.
+
 ## Measure text
 
 Import `aiv/text` in the calling module. Use a single pure call for the unit required by the contract.
@@ -102,7 +106,7 @@ Edition 4 console programs can [import two reviewed adapters](external.md). `aiv
 
 Aiv, Elixir, Erlang and Gleam targeting Erlang can run on one BEAM instance. The [compatibility check](../../bench/beam/README.md) passes integers and tagged results between three compiled modules. The caller deliberately matches the representation of each value. It uses internal module names that a future compiler may change.
 
-An application cannot load arbitrary packages into the Aiv type and effect system. The [PostgreSQL adapter](../../packages/server/postgres.hrl) calls Postgrex through a Kit-owned boundary. A dependency must have a checked signature, a declared capability, a pinned implementation and a defined failure mapping before it can become a general Aiv operation. An Elixir macro also needs an expansion step. Installing its bytecode alone does not teach the Aiv compiler that syntax.
+An application cannot load arbitrary packages into the Aiv type and effect system. The [PostgreSQL adapter](../../packages/server/postgres.hrl) selects the [embedded client](../../packages/postgres/README.md) for a checked `[web.ui]` service. Other BEAM transaction services use Postgrex through a Kit-owned boundary. A dependency must have a checked signature, a declared capability, a pinned implementation and a defined failure mapping before it can become a general Aiv operation. An Elixir macro also needs an expansion step. Installing its bytecode alone does not teach the Aiv compiler that syntax.
 
 Use normal module names such as `queue`, `maps`, `json` or `erlang` in source, imports, diagnostics and tickets. The [code generator](../../compiler/core/src/erlang.rs) distinguishes references to application code from external OTP calls. A call to `list.length` in an application module named `erlang` still uses the real OTP primitive.
 

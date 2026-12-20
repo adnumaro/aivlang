@@ -70,6 +70,15 @@ revision-check:
     cd bench/revision && shasum -a 256 -c frozen.sha256 answers.sha256
     {{ CARGO }} test -p aivlang --locked --offline --test autonomous_revision --test revision_scope -- --nocapture
 
+# Aiv UI, HTTPS and the embedded PostgreSQL client. No optional driver.
+editor: build
+    sh packages/postgres/editor.sh
+
+# Exercise rendered forms over TLS on a fresh PostgreSQL 19 primary.
+editor-check:
+    sh packages/postgres/test.sh --editor
+    {{ CARGO }} test -p aivlang --locked --test embedded_postgres -- --ignored
+
 # Run the task service on a disposable PostgreSQL 19 cluster until interrupted.
 tasks: build driver
     sh packages/postgres/tasks.sh
@@ -145,7 +154,7 @@ offline:
     for file in tools/cli/tests/*.rs; do
         name=$(basename "$file" .rs)
         case "$name" in
-            infra_*|access_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
+            infra_*|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
         esac
         set -- "$@" --test "$name"
     done

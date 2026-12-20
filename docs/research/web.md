@@ -2,6 +2,8 @@
 
 Use the [web starter](starter.md) to create a new application. Add [collection access](collection.md) only if readers may discover the keys of existing records. Build a [single executable](bundle.md) to run the application on another OTP host.
 
+The optional [web UI](ssr.md) renders HTML on this same listener. A supplied `Origin` must match the configured scheme and authority. The host rejects cross-site and same-site cross-origin Fetch Metadata. Browser forms additionally require an explicit origin and a CSRF token. A session cookie never authorizes a JSON operation.
+
 ## Choose a transaction boundary
 
 | Requirement | Contract | Source of truth |

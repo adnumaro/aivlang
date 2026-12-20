@@ -245,7 +245,7 @@ transact(Bytes, {postgres, Pool, Storage} = State) ->
                 read_reply(Key, pg_read(Pool, Storage, Key), State);
             Parsed ->
                 %% Invalid requests retain the same availability and policy checks as writes.
-                {ok, {Code, Reply, _, Outcome}} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+                {ok, {Code, Reply, _, Outcome}} = pg_transaction(Pool, fun(Conn) ->
                     pg_authorize(Conn, Storage),
                     decide(Bytes, Parsed, {postgres, Conn, Storage})
                 end, [{timeout, 5000}]),
@@ -319,10 +319,14 @@ listen(Port, Open, State) ->
     ok = file:write(standard_io, [Scheme, Host, <<"/\n">>]),
     serve(State).
 
+-ifdef(AIV_HTTPS_ONLY).
+http_listener(_, _, _) -> halt(64).
+-else.
 http_listener(Port, Options, _) ->
     {ok, L} = gen_tcp:listen(Port, [{ip, ?LOCAL} | Options]),
     {ok, Actual} = inet:port(L),
     {{gen_tcp, L}, <<"http://">>, <<"127.0.0.1:", (integer_to_binary(Actual))/binary>>}.
+-endif.
 
 dispatch(Owner, Bytes) when is_pid(Owner) ->
     Ref = make_ref(),
@@ -403,6 +407,15 @@ http_headers(Socket, Host, Deadline) ->
     #{<<"host">> := Host} = Headers,
     false = maps:is_key(<<"transfer-encoding">>, Headers),
     false = maps:is_key(<<"content-encoding">>, Headers),
+    %% Native clients need no browser headers. When present they must
+    %% describe this listener, even for requests with an explicit bearer.
+    Scheme = case Socket of {ssl,_} -> <<"https://">>; {gen_tcp,_} -> <<"http://">> end,
+    Origin = <<Scheme/binary,Host/binary>>,
+    Origin = maps:get(<<"origin">>, Headers, Origin),
+    case maps:get(<<"sec-fetch-site">>, Headers, <<"none">>) of
+        <<"none">> -> ok;
+        <<"same-origin">> -> ok
+    end,
     Headers.
 
 json_body(Socket, Deadline, Headers) ->
@@ -445,5 +458,7 @@ http_send({Transport, Socket}, Status, Extra, Json, Head) ->
     Body = case Head of true -> <<>>; false -> Json end,
     Transport:send(Socket, [
         <<"HTTP/1.1 ">>, Status, <<"\r\nContent-Type: application/json\r\nContent-Length: ">>,
-        integer_to_binary(iolist_size(Json)), <<"\r\n">>, Extra, <<"Connection: close\r\n\r\n">>, Body
+        integer_to_binary(iolist_size(Json)), <<"\r\nX-Content-Type-Options: nosniff\r\n"
+        "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'\r\n"
+        "Cross-Origin-Resource-Policy: same-origin\r\n">>, Extra, <<"Connection: close\r\n\r\n">>, Body
     ]).

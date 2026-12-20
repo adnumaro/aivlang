@@ -151,7 +151,8 @@ impl Reply {
         self.head
             .lines()
             .filter_map(|line| line.split_once(':'))
-            .filter_map(move |(key, value)| key.eq_ignore_ascii_case(name).then(|| value.trim()))
+            .filter(move |(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.trim())
     }
 
     fn media(&self, kind: &str) {
@@ -160,6 +161,35 @@ impl Reply {
             self.headers("Content-Type")
                 .any(|s| s.split(';').next() == Some(kind))
         );
+    }
+
+    fn page_headers(&self) {
+        assert!(self.headers("X-Content-Type-Options").eq(["nosniff"]));
+        assert!(self.headers("Cache-Control").eq(["no-store"]));
+        assert!(
+            self.headers("Cross-Origin-Resource-Policy")
+                .eq(["same-origin"])
+        );
+        let mut policies = self.headers("Content-Security-Policy");
+        let policy = policies.next().expect("missing CSP");
+        assert!(policies.next().is_none());
+        for expected in [
+            "default-src 'none'",
+            "script-src 'none'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+            "base-uri 'none'",
+        ] {
+            let name = expected.split_once(' ').unwrap().0;
+            assert!(
+                policy
+                    .split(';')
+                    .map(str::trim)
+                    .filter(|s| s.split_ascii_whitespace().next() == Some(name))
+                    .eq([expected]),
+                "expected one {name} directive with the approved sources"
+            );
+        }
     }
 
     fn cookie(&self, name: &str) -> &str {
@@ -322,6 +352,7 @@ impl Browser<'_> {
     fn login_page(&self) -> Reply {
         let page = self.send("GET", UI, "", "");
         page.media("text/html");
+        page.page_headers();
         page.anonymous();
         let challenge = csrf(form(&page.body, 1));
         assert!(page.cookie(LOGIN).split_once('=').unwrap().1 != challenge);
@@ -359,6 +390,58 @@ impl Browser<'_> {
         let body = format!("csrf={}&version=1&title=reader", csrf(edit));
         self.submit(UI, &member, &body).refused("member edit");
         self.stored(1, INITIAL);
+    }
+
+    fn reject_api_writes(&self) {
+        let auth = format!("Authorization: Bearer {}\r\n", self.f.owner);
+        for (case, headers, title) in [
+            (
+                "foreign bearer origin",
+                format!("{auth}Origin: https://other.invalid\r\n"),
+                "Different",
+            ),
+            ("line break in title", auth, "First\npage"),
+        ] {
+            let edit = json!({"id":"refused","version":1,"value":{"title":title,"notes":PRIVATE}});
+            self.send("PUT", API, &headers, &edit.to_string())
+                .refused(case);
+            self.stored(1, INITIAL);
+        }
+    }
+
+    fn revoke(&self, project: &Path, session: &str) {
+        let page = self.get(UI, session);
+        page.media("text/html");
+        let edit = form(&page.body, 1);
+        assert_eq!(hidden(edit, "version"), "2");
+        let body = format!("csrf={}&version=2&title=revoked", csrf(edit));
+
+        // Keep both credentials valid. Change the actual grant so the session
+        // loses read and write authority while its form is still current.
+        let bytes = fs::read(self.f.root.path().join("directory")).unwrap();
+        let mut directory: Value = serde_json::from_slice(&bytes).unwrap();
+        directory["records"]["demo"]["owner"] = json!("reader");
+        directory["records"]["demo"]["members"] = json!([]);
+        self.f.replace_directory(&directory);
+        self.f.activate(project, 1);
+        assert_eq!(self.submit(UI, session, &body).status, 403);
+        let denied = self.get(UI, session);
+        assert_eq!(denied.status, 403);
+        denied.page_headers();
+        denied.anonymous();
+        assert_eq!(denied.body.matches("<form").count(), 1);
+        assert!(!denied.body.contains("name=\"title\"") && !denied.body.contains("name=\"token\""));
+        let exit = form(&denied.body, 1);
+        assert!(exit.contains(&format!("action=\"{SIGN_OUT}\"")));
+        self.post(SIGN_OUT, session, &format!("csrf={}", csrf(exit)));
+        let expired = self.get(UI, session);
+        expired.media("text/html");
+        expired.anonymous();
+        let stored = self.api(&self.f.member, "");
+        assert!(
+            stored == json!({"key":"demo","version":2,"value":{"title":TITLE,"notes":PRIVATE}}),
+            "the new owner must still see exactly the last approved state"
+        );
     }
 
     fn refusals(&self, session: &str) {
@@ -448,6 +531,7 @@ fn exercise_editor(bundled: bool) {
     css.media("text/css");
     assert!(css.body.contains('{') && css.body.contains('}'));
 
+    browser.reject_api_writes();
     browser.reject_login();
     browser.member_read_only();
     let login = browser.login_page();
@@ -486,8 +570,10 @@ fn exercise_editor(bundled: bool) {
     browser.post(UI, session, &update);
     // That same token with its own cookie must reach the version check.
     assert_eq!(browser.submit(UI, &second, &previous).status, 409);
+    browser.stored(2, TITLE);
     let saved = browser.get(UI, session);
     saved.media("text/html");
+    saved.page_headers();
     assert!(hidden(form(&saved.body, 1), "version") == "2");
     assert!(
         saved
@@ -520,6 +606,7 @@ fn exercise_editor(bundled: bool) {
     expired.media("text/html");
     expired.anonymous();
     browser.stored(2, TITLE);
+    browser.revoke(&project, &second);
     drop(host);
     let log = log.join().unwrap();
     f.assert_redacted(&log, challenge, logout);

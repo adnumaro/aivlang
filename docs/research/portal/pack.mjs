@@ -46,6 +46,7 @@ const chapters = [
   ['Run', 'issuer', 'Online issuer'],
   ['Run', 'publication', 'Publication races'],
   ['Run', 'web', 'Typed HTTP services'],
+  ['Run', 'ssr', 'Server-rendered Aiv UI'],
   ['Run', 'record-operations', 'Typed record operations', docs + '/records.md'],
   ['Run', 'collection', 'List accessible records'],
   ['Run', 'owned', 'Create private records'],

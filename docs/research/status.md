@@ -6,6 +6,8 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## What runs now
 
+[Server-rendered Aiv UI](ssr.md) supports one existing guarded record on one PostgreSQL primary. Browser edits require a session, a same-origin form and the original revision. The application owns the view, update and transaction vote. The host supplies the browser and database protocols. Multi-user editing streams and graph interactions are outside this profile.
+
 The stable release is [0.2.0](release.md). The [revision trial](../../bench/revision/README.md) exercises decisions over a fixed domain. Run `just issuer-load` to measure revocation and reconnection under load. Run `just publication-check` to verify [who can recover a receipt](publication.md) after a role change and [which readers get a notice](followers.md#reconnect-two-senders-for-three-chapters) after an outage.
 
 The [multi-project workspace](workspace.md) builds a console Kit without database and service dependencies. A checked plan selects the profile and optional libraries. The [release review](release.md) tracks independent acceptance, current authority, publication and delivery.

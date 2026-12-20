@@ -41,8 +41,11 @@ pub(super) fn check(
     view: &str,
     update: &str,
 ) -> Result<Page, Diagnostic> {
-    let bad_view =
-        || invalid("web.ui.view requires an exported pure (Projection) -> ui.Node operation.");
+    let bad_view = || {
+        invalid(
+            "web.ui.view requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
+        )
+    };
     let bad_update = || {
         invalid(
             "web.ui.update requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as web.ui.view.",
@@ -57,7 +60,7 @@ pub(super) fn check(
         return Err(bad_update());
     };
     let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
-    if !matches!(ty(&render.return_type), Ty::Named(_, m, n, args) if m == "ui" && n == "Node" && args.is_empty())
+    if !matches!(ty(&render.return_type), Ty::Named(_, m, n, args) if m == "aiv/ui" && n == "Node" && args.is_empty())
     {
         return Err(bad_view());
     }
@@ -115,6 +118,7 @@ ssr_update(Value, Form) ->
     let path = format!("{base}/{{key}}/ui");
     let report = json!({
         "path":path, "transport":"https", "authentication":"cookie",
+        "stylesheet":format!("{base}/ui/style.css"), "postgres":"embedded",
         "view":view, "update":update,
         "fields":selected.keys().collect::<Vec<_>>(), "inputs":inputs.keys().collect::<Vec<_>>(),
         "routes":[
@@ -138,23 +142,22 @@ mod tests {
 
     const TASKS: &str = include_str!("../../../../examples/tasks/aiv.toml");
     const HANDLERS: &str = r#"
-[modules.ui]
-exports = []
 [modules.helper]
 exports = ["label"]
 [modules.screen]
 exports = ["view", "update"]
-imports = ["domain", "ui", "helper"]
+imports = ["domain", "aiv/ui", "helper"]
 [web.ui]
 view = "screen.view"
 update = "screen.update"
 "#;
-    const SCREEN: &str = "view item:domain.Projection = ui.Text(helper.label(item.title))
+    const SCREEN: &str =
+        "view item:domain.Projection = ui.Text(\"heading\", helper.label(item.title))
 update item:domain.Projection form:domain.Form = domain.Projection(form.caption)";
     const TYPES: &str = "pub type Projection { Projection(title: String) }
 pub type Alternate { Alternate(title: String) }
 pub type Form { Form(caption: String) }
-pub type Node { Text(String) }";
+pub type Node { Text(String, String) }";
     const HELPER: &str = "label title:String = title";
 
     fn compile(
@@ -169,7 +172,6 @@ pub type Node { Text(String) }";
             .unwrap()
             .push_str(&format!("\n{types}"));
         sources.insert("screen".into(), screen.into());
-        sources.insert("ui".into(), "pub type Node { Text(String) }".into());
         sources.insert("helper".into(), helper.into());
         project::check_config(config, &mut sources)
     }
@@ -250,7 +252,7 @@ pub type Node { Text(String) }";
             ),
             "P420",
         );
-        let fixed = "view item:domain.Projection = ui.Text(\"page\")\nupdate item:domain.Projection form:domain.Form = item";
+        let fixed = "view item:domain.Projection = ui.Text(\"heading\", \"page\")\nupdate item:domain.Projection form:domain.Form = item";
         for field in [
             "notes: String",
             "absent: String",
@@ -391,7 +393,7 @@ pub type Node { Text(String) }";
             [<<"caption">>] = aiv_entry:ssr_inputs(),
             V = #{<<"title">> => <<"old">>, <<"notes">> => <<"hidden">>},
             F = #{<<"caption">> => <<"new">>},
-            {text,<<"old">>} = aiv_entry:ssr_view(V),
+            {text,<<"heading">>,<<"old">>} = aiv_entry:ssr_view(V),
             true = (#{<<"title">> => <<"new">>} =:= aiv_entry:ssr_update(V,F)),
             bad_record = (catch aiv_entry:ssr_update(V,F#{<<"notes">> => <<"x">>})),
             bad_record = (catch aiv_entry:ssr_update(V,#{})),

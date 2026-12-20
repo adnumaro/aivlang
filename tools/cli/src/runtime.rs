@@ -27,6 +27,29 @@ pub(crate) fn kit_bin() -> std::io::Result<PathBuf> {
     Ok(parent.to_path_buf())
 }
 
+/// The server and console Kits must agree before any optional download.
+pub(crate) fn embedded_postgres(app: &Checked) -> bool {
+    app.web
+        .as_ref()
+        .is_some_and(|web| web.report.get("ui").is_some())
+}
+
+pub(crate) fn service_command(app: &Checked, inputs: &[&str]) -> std::process::Command {
+    if embedded_postgres(app) {
+        return embedded_command(inputs);
+    }
+    driver_command(inputs)
+}
+
+pub(crate) fn embedded_command(inputs: &[&str]) -> std::process::Command {
+    let mut cmd = aivlang::beam_command("escript", inputs);
+    cmd.env_remove("ERL_LIBS").env_remove("ERL_FLAGS");
+    if let Some(file) = std::env::var_os("AIV_PG_CA_FILE") {
+        cmd.env("AIV_PG_CA_FILE", file);
+    }
+    cmd
+}
+
 /// Use only an operator-supplied path or libraries installed next to this
 /// Kit. Never search the application directory for executable driver code.
 pub(crate) fn driver_command(inputs: &[&str]) -> std::process::Command {
@@ -67,6 +90,7 @@ pub fn uppercase(text: String) -> Result(String, Nil)
     (crate::protocol::MODULE, crate::protocol::LIBRARY),
     ("aiv/privacy", aiv_standard::PRIVACY),
     ("aiv/tx", TX),
+    ("aiv/ui", include_str!("../../../packages/ui/src/ui.aivl")),
     ("aiv/json", JSON),
     (
         "aiv/text",
@@ -113,7 +137,7 @@ pub(crate) fn tool(
     let mut command = aivlang::beam_command(program, &[]);
     // Foreign modules must never resolve to the Postgrex installation or
     // additional code paths. Other Kit workflows can request debug_info.
-    if !app.external.is_empty() {
+    if embedded_postgres(app) || !app.external.is_empty() {
         command.env_remove("ERL_LIBS").env_remove("ERL_FLAGS");
     }
     let out = command.args(args).current_dir(dir).output().map_err(|e| {
@@ -230,6 +254,13 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
             .join(",");
         policy.push_str(&format!("\n-define(AIV_PROJECTED, [{keys}]).\n"));
     }
+    if embedded_postgres(app) {
+        policy.push_str("\n-define(AIV_BUILTIN_PG, true).\n");
+        policy.push_str(aiv_postgres::CONNECT);
+        policy.push('\n');
+        policy.push_str(aiv_postgres::QUERY);
+        policy.push('\n');
+    }
     Ok(format!(
         "{policy}\naiv_storage() -> {{<<\"{}\">>,<<\"{}\">>,\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}",
         seal.cipher,
@@ -326,6 +357,8 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let records = app.web.as_ref().is_some_and(|web| web.records.is_some());
             let guarded = if records {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_RECORD_HOST,true)."
+            } else if embedded_postgres(app) {
+                "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_HTTPS_ONLY,true)."
             } else if app.web.is_some() {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true)."
             } else if app.gate.is_some() {
@@ -349,9 +382,21 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 .web
                 .as_ref()
                 .map(|web| {
+                    let ui = if embedded_postgres(app) {
+                        [
+                            aiv_http::SSR_FORM,
+                            aiv_http::SSR_HTML,
+                            aiv_http::SSR_SESSIONS,
+                            aiv_http::SSR,
+                        ]
+                        .join("\n")
+                    } else {
+                        String::new()
+                    };
                     format!(
-                        "{}\n{}\n{}",
+                        "{}\n{}\n{}\n{}",
                         web.host(),
+                        ui,
                         aiv_http::HTTPS,
                         if records { aiv_server::RECORDS } else { "" }
                     )
@@ -489,7 +534,7 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
         vec!["AIV_TRACE"]
     };
     let mut command = if protected || guarded {
-        driver_command(&inputs)
+        service_command(app, &inputs)
     } else {
         aivlang::beam_command("escript", &inputs)
     };
@@ -556,6 +601,12 @@ pub(crate) fn serve(
     app: &Checked,
     https: Option<&Path>,
 ) -> Result<(), Diagnostic> {
+    if embedded_postgres(app) && https.is_none() {
+        return Err(Diagnostic::project(
+            "H001",
+            "A [web.ui] server requires HTTPS. Supply --https with a private listener configuration.",
+        ));
+    }
     let urls = database_inputs(app);
     if let Some(missing) = urls
         .iter()
@@ -574,7 +625,7 @@ pub(crate) fn serve(
     if app.web.as_ref().is_some_and(|web| web.records.is_some()) {
         inputs.push("AIV_TEST_RECORD_TIME");
     }
-    let mut cmd = driver_command(&inputs);
+    let mut cmd = service_command(app, &inputs);
     cmd.arg(program)
         .args(["--postgres", namespace, "--port", &port.to_string()]);
     if let Some(path) = https {

@@ -43,7 +43,7 @@ pg_open(Name) ->
     Ns = pg_namespace(Name),
     Storage = {pg_schema(Ns), pg_keys(Ns, aiv_storage())},
     Pool = pg_connect("AIV_DATABASE_URL"),
-    {ok, ok} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+    {ok, ok} = pg_transaction(Pool, fun(Conn) ->
         pg_start(Conn, Ns, Storage)
     end, [{timeout, 5000}]),
     {postgres, Pool, Storage}.
@@ -57,12 +57,40 @@ pg_connect(Env, Service) ->
     {_, _, _, Role} = aiv_storage(),
     Login = proplists:get_value(username, Options),
     true = (Login =:= Role) =:= Service,
+    pg_driver(Options).
+
+-ifdef(AIV_BUILTIN_PG).
+%% One fresh socket per transaction. An exception closes the connection
+%% without COMMIT. Never replay a write after losing a commit response.
+pg_driver(Options) -> {aiv_pg, Options}.
+
+pg_transaction({aiv_pg, Options}, Fun, [{timeout, Timeout}]) ->
+    Deadline = case Timeout of
+        infinity -> infinity;
+        Millis -> erlang:monotonic_time(millisecond) + Millis
+    end,
+    Conn = aiv_pg_open(Options, Deadline),
+    try
+        _ = aiv_pg_query(Conn, <<"BEGIN">>, []),
+        Result = Fun(Conn),
+        _ = aiv_pg_query(Conn, <<"COMMIT">>, []),
+        {ok, Result}
+    after aiv_pg_close(Conn) end.
+
+pg_query(Conn, Sql, Params) -> aiv_pg_query(Conn, Sql, Params).
+pg_cached(Conn, _Name, Sql, Params) -> pg_query(Conn, Sql, Params).
+-else.
+pg_transaction(Pool, Fun, Options) ->
+    'Elixir.Postgrex':transaction(Pool, Fun, Options).
+
+pg_driver(Options) ->
     {ok, _} = application:ensure_all_started(postgrex),
     %% Elixir installs its own logger configuration on startup. Reapply the
     %% silent policy before any pool worker can report connection failures.
     ok = logger:set_primary_config(level, none),
     {ok, Pool} = 'Elixir.Postgrex':start_link(Options),
     Pool.
+-endif.
 
 %% Only literal loopback endpoints work without a trust file. With one,
 %% every pool connection (including reconnects) verifies its DNS name.
@@ -110,6 +138,7 @@ pg_options(Env) ->
                    {synchronous_commit, <<"on">>}]},
      {pool_size, 4}, {connect_timeout, 3000}, {timeout, 5000}].
 
+-ifndef(AIV_BUILTIN_PG).
 pg_query(Conn, Sql, Params) ->
     {ok, Result} = 'Elixir.Postgrex':query(Conn, Sql, Params, []),
     Result.
@@ -118,6 +147,7 @@ pg_query(Conn, Sql, Params) ->
 pg_cached(Conn, Name, Sql, Params) ->
     {ok, Result} = 'Elixir.Postgrex':query(Conn, Sql, Params, [{cache_statement, Name}]),
     Result.
+-endif.
 
 pg_binding(#{cipher := Cipher, key_id := KeyId, proof := Proof}) ->
     [aiv_contract_shape(), Cipher, KeyId, Proof].
@@ -214,7 +244,7 @@ pg_verify(Ns) ->
     Schema = pg_schema(Ns),
     Seal = pg_keys(Ns, aiv_storage()),
     Pool = pg_connect("AIV_DATABASE_URL"),
-    {ok, Count} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+    {ok, Count} = pg_transaction(Pool, fun(Conn) ->
         pg_start(Conn, Ns, {Schema, Seal}),
         pg_cursor(Conn, Schema),
         N = pg_walk(Conn, Seal, fun(_, _, _) -> ok end),
@@ -330,7 +360,7 @@ pg_migrate(Ns, Operation) ->
     New = pg_keys(Ns, aiv_storage()),
     Schema = pg_schema(Ns),
     Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
-    {ok, Count} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+    {ok, Count} = pg_transaction(Pool, fun(Conn) ->
         pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL READ COMMITTED">>, []),
         pg_query(Conn, <<"SET LOCAL synchronous_commit = on">>, []),
         pg_query(Conn, <<"SET LOCAL lock_timeout = '5s'">>, []),

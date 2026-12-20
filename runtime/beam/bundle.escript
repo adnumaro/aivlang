@@ -16,18 +16,43 @@ main(["--check-driver", Root]) ->
         io:put_chars("OK\n")
     catch _:_ -> halt(1)
     end;
-main([]) ->
+main(["--embedded-postgres"]) -> pack(embedded);
+main([]) -> pack(postgrex).
+
+pack(Profile) ->
     code:del_path("."),
     {ok, Sections} = escript:extract("program.escript", []),
     {archive, Archive} = lists:keyfind(archive, 1, Sections),
     {ok, Program} = zip:extract(Archive, [memory]),
-    {ok, aiv_bundle, Boot} = compile:file("aiv_bundle.erl", [deterministic, binary]),
-    Files = [{"aiv_bundle.beam", Boot} | Program ++ driver(code_path)],
+    {Options, Dependencies} = case Profile of
+        embedded ->
+            lists:foreach(fun check_embedded/1, Program),
+            {[{d, 'AIV_EMBEDDED_POSTGRES'}], []};
+        postgrex -> {[], driver(code_path)}
+    end,
+    {ok, aiv_bundle, Boot} = compile:file("aiv_bundle.erl", [deterministic, binary | Options]),
+    Files = [{"aiv_bundle.beam", Boot} | Program ++ Dependencies],
     true = length(Files) =:= maps:size(maps:from_list(Files)),
     ok = escript:create("app.escript",
         [shebang, {comment, "generated"},
          {emu_args, "-no_dot_erlang -env ERL_CRASH_DUMP_SECONDS 0 -escript main aiv_bundle"},
          {archive, lists:keysort(1, Files), []}]).
+
+%% Only compiler-generated BEAMs. The driver is in aiv_entry. Reject a
+%% leftover Elixir import even if that dependency exists on the builder.
+check_embedded({Name, Bin}) ->
+    {ok, {Module, [{imports, Imports}]}} = beam_lib:chunks(Bin, [imports]),
+    Name = atom_to_list(Module) ++ ".beam",
+    case atom_to_list(Module) of
+        "aiv_entry" -> ok;
+        "aiv_rt" -> ok;
+        "aiv_json" -> ok;
+        "aiv@" ++ _ -> ok;
+        "aivapp@@" ++ _ -> ok
+    end,
+    lists:foreach(fun({M,_,_}) ->
+        false = M =:= elixir orelse M =:= postgrex orelse lists:prefix("Elixir.", atom_to_list(M))
+    end, Imports).
 
 %% Match packages/postgres/mix.lock and the builder's Elixir runtime.
 driver(Source) ->

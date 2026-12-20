@@ -61,14 +61,10 @@ ssr_ui_render({field, <<"field">>, Name, Label, Value, Hint}, _, State) ->
         _ -> {[<<" aria-describedby=\"ui-hint-">>, Name, <<"\"">>],
               [<<"<small id=\"ui-hint-">>, Name, <<"\" dir=\"auto\">">>, Help, <<"</small>">>]}
     end,
-    %% A single-line input silently strips line breaks. Preserve multiline
-    %% text in a textarea, accounting for HTML's initial newline rule.
-    Control = case binary:match(Value, [<<"\n">>, <<"\r">>]) of
-        nomatch -> [<<"<input type=\"text\"">>, ssr_ui_attrs(Name), Description,
-                    <<" value=\"">>, Safe, <<"\">">>];
-        _ -> [<<"<textarea rows=\"5\"">>, ssr_ui_attrs(Name), Description,
-              <<">\n">>, Safe, <<"</textarea>">>]
-    end,
+    %% Reject values that a single-line browser control would change.
+    ok = ssr_ui_input(Value),
+    Control = [<<"<input type=\"text\"">>, ssr_ui_attrs(Name), Description,
+               <<" value=\"">>, Safe, <<"\">">>],
     {[Start, Control, Note, <<"</div>">>], Next};
 ssr_ui_render({select, <<"field">>, Name, Label, Value, Options}, _, State)
         when is_binary(Value), byte_size(Value) =< 131072 ->
@@ -85,6 +81,10 @@ ssr_ui_control(Name, Label, State) when is_binary(Name), byte_size(Name) =< 64 -
     {[<<"<div class=\"field\"><label for=\"ui-field-">>, Name, <<"\" dir=\"auto\">">>,
       Text, <<"</label>">>], Next}.
 
+ssr_ui_input(Value) when byte_size(Value) =< 4096 ->
+    nomatch = binary:match(Value, [<<"\t">>, <<"\n">>, <<"\r">>]),
+    ok.
+
 ssr_ui_attrs(Name) ->
     [<<" id=\"ui-field-">>, Name, <<"\" name=\"">>, Name, <<"\" dir=\"auto\"">>].
 
@@ -93,7 +93,7 @@ ssr_ui_options([], Value, State, Seen, Acc) when is_map_key(Value, Seen) ->
 ssr_ui_options([{option, Key, Label} | Rest], Value, State, Seen, Acc)
         when is_binary(Key), byte_size(Key) =< 131072, not is_map_key(Key, Seen) ->
     {Safe, S1} = ssr_ui_string(Key, ssr_ui_step(State)),
-    nomatch = binary:match(Key, [<<"\n">>, <<"\r">>]),
+    ok = ssr_ui_input(Key),
     {Text, Next} = ssr_ui_label(Label, S1),
     Selected = case Key =:= Value of true -> <<" selected">>; false -> <<>> end,
     Item = [<<"<option value=\"">>, Safe, <<"\"">>, Selected, <<">">>, Text, <<"</option>">>],

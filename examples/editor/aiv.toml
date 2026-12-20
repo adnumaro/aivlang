@@ -1,0 +1,31 @@
+edition = 4
+entry = "page"
+
+[modules.page]
+exports = ["main"]
+imports = ["aiv/text", "aiv/tx", "domain"]
+
+[modules.screen]
+exports = ["view", "update"]
+imports = ["domain", "aiv/ui"]
+
+[modules.domain]
+exports = []
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_EDITORIAL_KEY"
+
+[postgres]
+role = "aiv_editorial"
+
+[access]
+read = { title = "member", notes = "owner" }
+
+[web]
+base = "/pages"
+
+[web.ui]
+view = "screen.view"
+update = "screen.update"

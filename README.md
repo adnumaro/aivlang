@@ -14,6 +14,10 @@ From the [multi-project workspace](docs/research/workspace.md), run `just kit-fo
 
 [Build the Kit](#build-and-run) once with `just kit`. For Linux you can also [export the executable and notices](docs/research/linux.md#export-the-kit-without-the-image) for a compatible host with OTP. Keep `aivk` in a trusted directory. Projects can live elsewhere. `aivk prepare PROJECT --plan` lists the optional components needed by the checked program. `aivk prepare PROJECT` installs missing components next to the executable and verifies existing ones. A basic console program uses none. The [component guide](docs/research/external.md#prepare-a-project) covers tool requirements, advisory checks and reuse.
 
+## Serve Aiv UI from the same HTTPS listener
+
+Run `just editor` to try the [server-rendered editor](docs/research/ssr.md). Its [Aiv view](examples/editor/src/screen.aivl) imports `aiv/ui`. One Aiv process tree serves the page, stylesheet, forms and JSON API. The service uses OTP 29 and PostgreSQL, with no optional downloads or browser scripts. The local launcher also uses Docker, jq, OpenSSL and curl. Run `just editor-check` for the live tests.
+
 ## Try a web service
 
 The local preview keeps HTTP on loopback. Configure [HTTPS](docs/research/transport.md) for an explicit network binding. Collection discovery requires [separate approval](docs/research/collection.md). Each service has one resource family and operator-managed identities. Choose fixed keys or [private records created by the owner](docs/research/owned.md).

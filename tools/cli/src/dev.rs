@@ -186,6 +186,11 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
 pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<()> {
     *sources = project::load(root)?;
     let app = project::check(root, sources)?;
+    if runtime::embedded_postgres(&app) {
+        return Err(fail(
+            "A [web.ui] service requires HTTPS. Use serve with --https or run just editor for the local example.",
+        ));
+    }
     if !app.shards().is_empty() {
         return Err(fail(
             "Development mode starts one temporary database. Use deploy, grants and serve for web.shards.",
@@ -213,7 +218,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
     let work = builder.prefix("aiv-dev-").tempdir()?;
     let dir = work.path().canonicalize()?;
     let program = runtime::compile(&app, &dir)?;
-    let service = crate::bundle::link(&dir)?;
+    let service = crate::bundle::link(&app, &dir)?;
     let clients = Clients::for_service(gate, web);
     let route = if clients == Clients::Owned {
         base.to_owned()

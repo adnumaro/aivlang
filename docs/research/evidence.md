@@ -700,6 +700,10 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 
 ## Verification for this snapshot
 
+**Aiv UI.** The [editor test](../../tools/cli/tests/access_postgres/ssr.rs) exercised the compiled service and a relocated OTP archive in separate namespaces on a disposable PostgreSQL 19 primary. Each ended with two audited history rows after legitimate and refused writes, a change of owner and logout. The [driver probe](../../tools/cli/tests/embedded_postgres.rs) checked typed parameters, connection loss, rollback, verified TLS and rejected connections. A browser run with JavaScript disabled exercised login, saving a title with markup punctuation, reload and logout. These observations concern a single primary and local clients.
+
+**Development attempts.** The first assembly treated the Aiv-only UI directory as a Rust crate. Excluding that directory from the Cargo member glob restored the build. A malformed shell quote stopped the first test selection. The corrected runner lists the selected tests before running them. An offline run detected a changed Kit fingerprint when the UI import was moved into the language during the run. The guard was retained. A fresh offline run passed after the build stabilized. Clippy flagged a redundant iterator pattern in the HTTPS test. The corrected test uses separate filter and map steps.
+
 **0.3.0-dev.1.** The [two submitted workers](../../bench/revision/README.md) agreed with the independent oracle on 3,240 inputs across the two stages. The [five alternatives](advice.md#keep-a-quorum-change-in-scope) agreed on the vote. Only one preserved both the reader and SQL boundaries. The [load check](issuer.md#publication-under-contention) accepted 84 attempts, denied 64 as expected and recorded 84 draft and publication pairs.
 
 **0.2.0.** The [published results](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) record 4,447 passes, zero failures and 40 excluded tests in the clean workspace. All ten selected publication tests passed in a separate run. The signed observation covers six previously hidden cases and 28 steps. Counts from different runs can overlap.

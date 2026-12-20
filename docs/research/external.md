@@ -20,13 +20,14 @@ The plan lists a [Kit profile](workspace.md) in `kit` and the `required` compone
 | Ordinary console, JSON worker, or generated reads using the Rust SQL client | None | None |
 | Reference to `decimal.add` | `decimal` | Elixir |
 | Reference to `gleam_string.reverse` or `gleam_string.uppercase` | `gleam_stdlib` | Gleam |
-| Transaction with a sealed ledger or protected email | `postgres` | Elixir, Mix, Hex and Rebar |
+| [Aiv UI service](ssr.md) with `[web.ui]` | None | None |
+| Other transactions with a sealed ledger or protected email | `postgres` | Elixir, Mix, Hex and Rebar |
 
 For source installation use a POSIX host with OTP. Adapters also need curl, tar, cmp and a SHA-256 tool. The [driver](../../packages/postgres/mix.lock) uses one locked group of BEAM applications. Its Decimal dependency does not grant application code access to the console adapter. Preparing a project never provisions a database, starts a listener or executes application logic. Local `dev` uses Docker separately.
 
 The compiler considers typed references in all application functions, including helper bodies and operations called outside `main`. A private function still counts even when unreachable. The [installer](../../tools/cli/src/prepare.rs) accepts no project-supplied executable, package name, path or URL. It uses embedded installers and a trusted operator toolchain. Each component is published separately. A failure can leave an earlier verified component installed. An invalid cache blocks reuse. Repair it under operator control or prepare a clean Kit. The file checks cannot authenticate a compromised Kit or toolchain.
 
-`ERL_LIBS` takes precedence for `bundle`, `serve` and `dev`. Leave it unset to install the Kit's own driver. To reuse an operator-supplied driver, point it at one absolute directory containing the same seven applications and no other entries. `prepare` verifies this inventory without writing to that external directory. Ambiguous search paths fail with X107.
+For services that use Postgrex, `ERL_LIBS` takes precedence for `bundle`, `serve` and `dev`. Leave it unset to install the Kit's own driver. To reuse an operator-supplied driver, point it at one absolute directory containing the same seven applications and no other entries. `prepare` verifies this inventory without writing to that external directory. Ambiguous search paths fail with X107. The [Aiv UI profile](ssr.md) ignores `ERL_LIBS`.
 
 Use a separate empty directory for a deployable [server bundle](bundle.md). Ship the resulting archive to a compatible OTP host. The server needs its own PostgreSQL configuration and credentials. It can start without the compiler or build tools.
 

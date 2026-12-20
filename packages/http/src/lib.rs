@@ -5,12 +5,20 @@
 //! The Kit selects fragments and supplies their order and generated bindings.
 
 pub const HTTPS: &str = include_str!("../https.hrl");
+pub const SSR: &str = include_str!("../ssr.hrl");
+pub const SSR_FORM: &str = include_str!("../ssr_form.hrl");
+pub const SSR_HTML: &str = include_str!("../ssr_html.hrl");
+pub const SSR_SESSIONS: &str = include_str!("../ssr_sessions.hrl");
 pub const WEB: &str = include_str!("../web.hrl");
 pub const WEB_CODEC: &str = include_str!("../web_codec.hrl");
 
 /// File names relative to this package and the exact sources embedded in the Kit.
 pub const TEMPLATES: &[(&str, &str)] = &[
     ("https.hrl", HTTPS),
+    ("ssr.hrl", SSR),
+    ("ssr_form.hrl", SSR_FORM),
+    ("ssr_html.hrl", SSR_HTML),
+    ("ssr_sessions.hrl", SSR_SESSIONS),
     ("web.hrl", WEB),
     ("web_codec.hrl", WEB_CODEC),
 ];

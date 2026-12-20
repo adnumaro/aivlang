@@ -15,17 +15,23 @@ if [ "$#" -ne 0 ]; then
         mode=cutover
     elif [ "$#" -eq 1 ] && [ "$1" = "--issuer-load" ]; then
         mode=issuer_load
+    elif [ "$#" -eq 1 ] && [ "$1" = "--editor" ]; then
+        mode=editor
     elif [ "$#" -eq 1 ] && [ "$1" = "--publication" ]; then
         mode=publication
     elif [ "$#" -eq 4 ] && [ "$1" = "--observe" ]; then
         mode=observe
     else
-        echo 'Expected --grant-load, --dispatch-load, --cutover, --records, --contention, --publication, --issuer-load or --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
+        echo 'Expected --grant-load, --dispatch-load, --cutover, --records, --contention, --publication, --editor, --issuer-load or --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
         exit 64
     fi
     unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL
 fi
-. packages/postgres/env
+if [ "$mode" = editor ]; then
+    unset ERL_LIBS ERL_FLAGS ERL_AFLAGS ERL_ZFLAGS
+else
+    . packages/postgres/env
+fi
 if [ -z "${AIV_TEST_DATABASE_URL:-}" ]; then
     export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
     test -n "$POSTGRES_PASSWORD"
@@ -48,6 +54,12 @@ if [ -z "${AIV_TEST_DATABASE_URL:-}" ]; then
 fi
 export AIV_DATABASE_URL="$AIV_TEST_DATABASE_URL"
 export INSTA_UPDATE=no
+if [ "$mode" = editor ]; then
+    tests=$("${CARGO:-cargo}" test -p aivlang --locked --test access_postgres -- --list --ignored web::transport::ssr::)
+    echo "$tests" | grep -q '^web::transport::ssr::.*: test$' || exit 1
+    "${CARGO:-cargo}" test -p aivlang --locked --test access_postgres -- --ignored --test-threads=1 web::transport::ssr::
+    exit
+fi
 if [ "$mode" = contention ]; then
     docker exec "$container" psql -X -v ON_ERROR_STOP=1 -U aiv -d aiv_test_kit \
         -c 'CREATE SCHEMA measurement;
