@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 4 · 0.2.0-dev.26.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 4 · 0.2.0-dev.27.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -218,6 +218,9 @@ bin/aivk teach --field=int,string
 bin/aivk teach --witness --expect
 bin/aivk teach --decide --policy --invariants
 bin/aivk teach --transfer
+bin/aivk teach --related
+bin/aivk teach --collaborate
+bin/aivk teach --documents
 bin/aivk teach --error E201
 bin/aivk teach main.allowed examples/approval
 bin/aivk ticket main.allowed examples/approval

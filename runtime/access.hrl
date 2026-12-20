@@ -87,7 +87,7 @@ gate_ref(Ns,Key,Actor) ->
 gate_stored(Bytes) ->
     #{<<"actor">> := Actor} = Stored = decode(Bytes),
     hex(Actor),
-    {write,_} = validate_write(maps:remove(<<"actor">>,Stored)),
+    {write,_} = validate_write(gate_unpatch(maps:remove(<<"actor">>,Stored))),
     {write,Stored}.
 
 gate_persist(Stored,Live) ->
@@ -194,6 +194,24 @@ gate_input(Input) ->
 %% Select both the directory grammar and every operation from the same
 %% compiled mode. Only the HTTP router can supply a collection tuple.
 -ifdef(AIV_WEB).
+gate_unpatch(#{<<"patch">> := Hash} = Stored) ->
+    true = map_size(web_collections()) > 0,
+    hex(Hash),
+    maps:remove(<<"patch">>, Stored);
+gate_unpatch(Stored) -> Stored.
+
+gate_integrity(#{<<"value">> := Value}) -> related_validate(Value, web_collections()).
+gate_emit(Command, Previous, Live) -> live_commit(Command, Previous, Live).
+
+%% Shared projects have independent actors issuing both replacements and
+%% batches. Keep pre-existing services on their original request namespace.
+gate_request(Actor, Id) ->
+    case map_size(web_collections()) of
+        0 -> Id;
+        _ -> binary:encode_hex(crypto:hash(sha256,
+                 [<<"aiv/related/v1/request">>, 0, Actor, 0, Id]), lowercase)
+    end.
+
 gate_bindings(Map) ->
     case web_owned() of
         0 -> gate_records(Map);
@@ -209,8 +227,32 @@ gate_action(Payload) ->
 gate_web_action({collection,After,Limit}) ->
     true = web_collection(),
     fun(Directory,_Ns,Digest,Live) -> web_page(Directory,Digest,After,Limit,Live) end;
-gate_web_action(Bytes) -> gate_record(Bytes).
+gate_web_action({changes,Key,Id,_,_}=Intent) ->
+    0 = map_size(web_documents()),
+    fun(Directory,Ns,Digest,Live) ->
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
+        related_changes(Intent,Actor,Role,gate_request(Actor,Id),Live)
+    end;
+gate_web_action({presence,Key,Name,Id,Action}) ->
+    fun(Directory,Ns,Digest,Live) ->
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
+        live_action(Key,Name,Id,Action,Actor,Role,Live)
+    end;
+gate_web_action({document,Key,Root,Operation}) ->
+    fun(Directory,Ns,Digest,Live) ->
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
+        doc_action(Key,Root,Operation,Actor,Role,Live)
+    end;
+gate_web_action(Bytes) ->
+    case map_size(web_documents()) of
+        0 -> gate_record(Bytes);
+        _ -> doc_project(Bytes)
+    end.
 -else.
+gate_unpatch(Stored) -> Stored.
+gate_integrity(_) -> ok.
+gate_emit(_,_,_) -> ok.
+gate_request(_,Id) -> Id.
 gate_bindings(Map) -> gate_records(Map).
 gate_action(Bytes) -> gate_record(Bytes).
 -endif.
@@ -230,8 +272,9 @@ gate_record(Bytes) ->
                 {#{<<"key">> => Key, <<"version">> => V,
                    <<"value">> => gate_read(Role,Stored)},read};
             {publish,Key,Id,Revision} -> gate_publish(Scope,Ns,Key,Id,Revision,Live);
-            {write,Command} ->
-                gate_write(Role,Command,Command#{<<"actor">> => Actor},Live)
+            {write,#{<<"id">> := Id} = Command} ->
+                Bound = Command#{<<"actor">> => Actor, <<"id">> := gate_request(Actor,Id)},
+                gate_write(Role,Command,Bound,Live)
         end
     end.
 
@@ -249,27 +292,19 @@ gate_write(Role,Command,Bound,Live) ->
     end.
 
 gate_commit(Command,Bound,Previous,Live) ->
+    ok = gate_integrity(Command),
     ok = gate_vote(Command,Previous),
     _ = gate_persist(Bound,Live),
+    ok = gate_emit(Command,Previous,Live),
     {receipt(Command),commit}.
 
-gate_transact(Input, {guarded,Source,Ns,{postgres,Pool,Storage}}=State) ->
+gate_transact(Input, State) ->
     try
         {Token,Action} = gate_input(Input),
         Digest = binary:encode_hex(crypto:hash(sha256,Token),lowercase),
-        {Fingerprint,_,_} = Directory = gate_directory(Source,Ns),
-        {ok,{Result,Outcome}} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
-            ok = pg_authorize(Conn,Storage,Fingerprint),
-            Answer = Action(Directory,Ns,Digest,{postgres,Conn,Storage}),
-            %% Re-read authorization *inside* the database transaction.
-            %% A stale grant rolls back even an INSERT that has completed.
-            case gate_directory(Source,Ns) of
-                {Fingerprint,_,_} -> ok;
-                _ -> throw(aiv_stale_directory)
-            end,
-            Answer
-        end,[{timeout,5000}]),
-        {200,Result,State,Outcome}
+        {Result,Outcome} = gate_authorized(Digest, Action, State),
+        Status = case Outcome of conflict -> 409; capacity -> 503; missing -> 404; _ -> 200 end,
+        {Status,Result,State,Outcome}
     catch
         throw:aiv_invalid -> gate_refusal(State,invalid);
         throw:aiv_denied -> gate_refusal(State,denied);
@@ -277,5 +312,22 @@ gate_transact(Input, {guarded,Source,Ns,{postgres,Pool,Storage}}=State) ->
         throw:aiv_stale_directory -> gate_refusal(State,stale_directory);
         _:_ -> gate_refusal(State,unavailable)
     end.
+
+gate_authorized(Digest, Action, {guarded,Source,Ns,{postgres,Pool,Storage}}) ->
+    {Fingerprint,_,_} = Directory = gate_directory(Source,Ns),
+    {ok,Result} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
+        {ok,Epoch} = pg_authorize(Conn,Storage,Fingerprint),
+        {Schema,Seal} = Storage,
+        Active = {Schema,Seal#{grant_epoch => Epoch}},
+        Answer = Action(Directory,Ns,Digest,{postgres,Conn,Active}),
+        %% Re-read authorization *inside* the database transaction.
+        %% A stale grant rolls back even an INSERT that has completed.
+        case gate_directory(Source,Ns) of
+            {Fingerprint,_,_} -> ok;
+            _ -> throw(aiv_stale_directory)
+        end,
+        Answer
+    end,[{timeout,5000}]),
+    Result.
 
 gate_refusal(State,Outcome) -> {403,#{<<"error">> => <<"denied">>},State,Outcome}.

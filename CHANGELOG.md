@@ -2,6 +2,13 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.27
+
+- [Publish typed lists](docs/research/related.md) with ordered atomic changes, checked references, filtered reverse lookups and receipts scoped to authorized writers. Existing services keep their storage and grant identities when these features are absent.
+- [Enable shared editing](docs/research/collaboration.md) with conditional field updates, expiring cursors and authenticated event streams. An edit targeting a missing item returns a conflict to authorized writers at either a current or an older base. A delayed subscriber must prove continuity on joining an existing room.
+- [Choose independent revisions](docs/research/documents.md) in a fresh namespace. The compiler derives unambiguous ownership and rejects cycles that prevent the first document from being created. The host updates the document and its affected indexes in one PostgreSQL transaction.
+- Use `aivk teach --related`, `--collaborate` or `--documents` for the selected contract. `aivk dev` supplies an editor for editor writes even without rooms. The compiler omits unused implementations from small services.
+
 ## 0.2.0-dev.26
 
 - [Declare the transaction record once](docs/research/operations.md#derive-the-vote-signature) in edition 4. The compiler supplies the types of the key and previous value before inference. The existing checks still require a pure decision, the same nominal record on both sides and a closed transport shape.

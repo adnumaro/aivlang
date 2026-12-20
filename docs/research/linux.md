@@ -10,7 +10,7 @@ Run the build script from the repository root on the target architecture. These 
 
 ```sh
 packaging/linux/build.sh arm64
-image=aiv:0.2.0-dev.26-linux-arm64
+image=aiv:0.2.0-dev.27-linux-arm64
 docker run --rm --network none "$image" --version
 docker run --rm -i --network none "$image" single < examples/equations/src/main.aivl
 ```
@@ -38,6 +38,12 @@ The script creates an isolated database and separate logins. It runs the [web st
 
 Two authenticated PUT requests must return the same version 1 receipt. The script checks the active grants, audits the encrypted history with `--deep` and counts one ledger row through SQL. This checks local startup and a retry. The PostgreSQL adapter requires loopback and the exercise provides no public endpoint or persistent deployment.
 
+### Independent documents on Linux ARM64
+
+The dev.27 integration check packaged [independent documents](documents.md) on an ARM64 Mac using `bin/aivk bundle examples/documents --out service`. The 1,910,669-byte archive passed `--check` and ran under an unprivileged user in `erlang:29-slim` on Linux ARM64. The Kit provisioned a separate disposable PostgreSQL 19 database and activated the project directory before the Linux process started. The application used the driver in the archive and shared the database's loopback interface.
+
+The client created metadata and one flow, repeated the same write, listed the flow and read its empty presence roster. Each call returned 200. A separate ledger count found three frames for metadata, the catalog and the document. An earlier client attempt stopped before sending a request because the minimal image lacked the CA bundle expected by OTP's HTTP client. The repeat supplied a read-only system CA bundle. This checks portability of the generated application. The compiler image matrix has its own verification below.
+
 ## Verify amd64
 
 On an x86-64 Linux host, build and run both checks with one command.
@@ -46,7 +52,7 @@ On an x86-64 Linux host, build and run both checks with one command.
 packaging/linux/build.sh amd64 --service
 ```
 
-This loads `aiv:0.2.0-dev.26-linux-amd64` into the local engine. The [manual workflow](../../.github/workflows/linux.yml) runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing.
+This loads `aiv:0.2.0-dev.27-linux-amd64` into the local engine. The [manual workflow](../../.github/workflows/linux.yml) runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing.
 
 The [dev.25 native run](https://github.com/adnumaro/aivlang/actions/runs/50613030628) passed on both AMD64 and ARM64. Each runner built its own image, checked offline package decisions, ran the inventory transition and confirmed a single revision after two HTTP writes against PostgreSQL 19. The run used commit `2d24eab`. Later documentation and measurement records do not change the image inputs.
 

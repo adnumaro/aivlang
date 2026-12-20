@@ -63,6 +63,9 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert_eq!(intro.lines().count(), 1);
     for required in [
         "--function",
+        "--related",
+        "--documents",
+        "--collaborate",
         "--matching",
         "--conditions[=guard,case]",
         "--loops[=tail,list]",
@@ -90,6 +93,14 @@ fn web_lifecycle_cards_are_separate_and_composable() {
     assert!(!starter.contains("bundle") && !starter.contains("collection"));
     let pages = read(&["teach", "--collection"]);
     assert!(pages.contains("collection") && !pages.contains("aivk dev"));
+    assert!(pages.contains("--collaborate"));
+    let related = read(&["teach", "--related"]);
+    assert!(related.contains("refs={flow='flows'}"));
+    assert!(!related.contains("presence") && !related.contains("documents="));
+    assert_eq!(
+        read(&["teach", "--collection", "--related"]),
+        format!("{pages}{related}")
+    );
     let archive = read(&["teach", "--bundle"]);
     assert!(archive.starts_with("aivk bundle app --out dist\n"));
     let beam = read(&["teach", "--beam"]);
@@ -121,6 +132,45 @@ fn service_guidance_counts_the_whole_lesson_with_the_same_encryption_settings() 
         println!("{name} service lesson: {before} -> {after}");
         assert!(after <= before);
     }
+}
+
+#[test]
+fn collaboration_card_declares_rooms_and_edits_a_related_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let lesson = teaching(root, &["teach", "--collaborate", "--json"], None);
+    let encryption = success(root, &["teach", "--encryption"]);
+    let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
+    let (manifest, usage) = card.split_once("\n\n").unwrap();
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(root.join("aiv.toml"), format!("{manifest}\n{encryption}")).unwrap();
+    fs::write(
+        root.join("src/domain.aivl"),
+        "pub type Flow { Flow(id: String) }\n\
+         pub type Scene { Scene(id: String) }\n\
+         pub type Node { Node(id: String, flow: String, text: String) }\n\
+         pub type Project { Project(title: String, flows: List(Flow), scenes: List(Scene), nodes: List(Node)) }\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/project.aivl"),
+        "main next:domain.Project = next.title != \"\"\n",
+    )
+    .unwrap();
+    let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();
+    let rooms = &report["web"]["collaborate"];
+    assert_eq!(rooms["rooms"], serde_json::json!(["flows", "scenes"]));
+    assert_eq!(rooms["ttl_seconds"], 15);
+    assert_eq!(rooms["edit_window"], 16);
+    let (_, body) = usage.split_once("POST /projects/{key}/changes\n").unwrap();
+    let batch: Value = serde_json::from_str(body.lines().next().unwrap()).unwrap();
+    let edit = &batch["changes"][0];
+    let list = &report["web"]["collections"][edit["collection"].as_str().unwrap()];
+    assert_eq!(list["write"], "editor");
+    assert_eq!(list["refs"]["flow"], "flows");
+    assert!(edit["edit"].is_string() && edit["set"]["text"].is_string());
+    assert!(usage.contains("/flows/{item}/presence") && usage.contains("/flows/{item}/events"));
+    assert!(usage.contains("409") && usage.contains("403"));
 }
 
 #[test]
@@ -574,4 +624,37 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
     }
     fs::write(root.join("src/main.aivl"), source).unwrap();
     success(root, &["check", "--json"]);
+}
+
+#[test]
+fn document_card_infers_the_root_and_routes_the_create_to_its_own_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let lesson = teaching(root, &["teach", "--documents", "--json"], None);
+    let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
+    let (manifest, usage) = card.split_once("\n\n").unwrap();
+    let encryption = success(root, &["teach", "--encryption"]);
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(root.join("aiv.toml"), format!("{manifest}\n{encryption}")).unwrap();
+    fs::write(root.join("src/domain.aivl"),
+        "pub type Flow { Flow(id: String, name: String) }\n\
+         pub type Sheet { Sheet(id: String, name: String) }\n\
+         pub type Node { Node(id: String, flow: String, text: String, speaker: Result(String, Nil)) }\n\
+         pub type Project { Project(flows: List(Flow), nodes: List(Node), sheets: List(Sheet)) }\n"
+    ).unwrap();
+    fs::write(
+        root.join("src/project.aivl"),
+        "main next:domain.Project = True\n",
+    )
+    .unwrap();
+    let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();
+    assert_eq!(report["web"]["collections"]["nodes"]["within"], "flow");
+    let body = usage
+        .split_once("POST /projects/demo/flows/main/changes\n")
+        .unwrap()
+        .1;
+    let batch: Value = serde_json::from_str(body.lines().next().unwrap()).unwrap();
+    assert_eq!(batch["version"], 0);
+    assert_eq!(batch["changes"][0]["put"]["id"], "main");
+    assert_eq!(batch["changes"][1]["put"]["flow"], "main");
 }

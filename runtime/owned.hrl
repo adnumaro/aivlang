@@ -13,6 +13,7 @@ owned_action(Payload, Quota) ->
     Intent = case Payload of
         {create,_,_} -> Payload;
         {collection,_,_} -> Payload;
+        {changes,_,_,_,_} -> Payload;
         Bytes -> parse(Bytes)
     end,
     fun({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
@@ -36,6 +37,10 @@ owned_apply({read,Key}, {_,_,_,Keys}, Live) ->
     gate_require(lists:member(Key, Keys)),
     {Version,Value} = row(Key, Live),
     {#{<<"key">> => Key, <<"version">> => Version, <<"value">> => Value},read};
+owned_apply({changes,Key,Id,_,_}=Intent, {Ns,Subject,_,Keys}, Live) ->
+    gate_require(lists:member(Key, Keys)),
+    related_changes(Intent, gate_ref(Ns, Key, Subject), owner,
+                    owned_hash(<<"request">>, Ns, Subject, Id), Live);
 owned_apply({write,#{<<"key">> := Key, <<"version">> := V, <<"id">> := Id} = Command},
             {Ns,Subject,_,Keys}, Live) ->
     gate_require(V > 0 andalso lists:member(Key, Keys)),

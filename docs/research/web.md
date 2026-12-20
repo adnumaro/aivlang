@@ -2,6 +2,18 @@
 
 Use the [web starter](starter.md) to create a new application. Add [collection access](collection.md) only if readers may discover the keys of existing records. Build a [single executable](bundle.md) to run the application on another OTP host.
 
+## Choose a transaction boundary
+
+| Requirement | Contract | Source of truth |
+|---|---|---|
+| Discover permitted keys and revisions | [Collection](collection.md) | Live record grants |
+| Allocate private records under a quota | [Private creation](owned.md) | Owner directory and host keys |
+| Change several lists atomically | [Related lists](related.md) | One project revision and vote |
+| Edit sibling documents independently | [Documents](documents.md) | One vote per local revision and checked cross-document links |
+| Share presence and signal a new revision | [Collaboration](collaboration.md) | Checked reread of the project or document |
+
+Use `aivk inspect PROJECT --web` to export exactly the selected routes. Begin with a fresh namespace when changing storage layout. The [architecture](diagrams.md#choosing-one-revision) explains which relationships the host enforces.
+
 ## Run the task tracker
 
 Run `just tasks` with the [local toolchain](../../README.md#build-and-run), Docker, jq, curl and openssl. Copy the printed commands into a second terminal. The [launcher](../../runtime/postgres/tasks.sh) creates an empty PostgreSQL 19 cluster on loopback. It provisions the service login, encryption key and separate owner and member credentials in a disposable environment. Keep the two curl configuration files private. Ctrl-C removes the process, containers and temporary files. A machine crash or forced termination of the wrapper can interrupt cleanup. Use `just tasks-check` for the automated run.

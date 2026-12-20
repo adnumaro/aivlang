@@ -73,6 +73,20 @@ HTTP | Encode versioned data and record only the route category, status and elap
 
 The [web service](web.md) releases the database transaction before running this pure query. A write uses the separate vote and commit path below.
 
+### Choosing one revision
+
+```diagram
+Manifest | Declare lists, limits, reference fields, writers and optional document roots
+Compiler | Infer required parent links, reject ambiguous ownership and impossible creation cycles
+Identity | Resolve the project role and authorize every proposed operation before receipt lookup
+Revision | Lock one aggregate or one document and compare the submitted base and edited fields
+Decision | Validate local references and run the pure Aiv vote on the selected state
+PostgreSQL | Lock changed targets, verify links and commit the sealed state, indexes and receipt together
+Room | Notify subscribers after commit and recheck permission when refreshing the snapshot
+```
+
+The [aggregate](related.md) can enforce a business rule across all lists. In [document mode](documents.md) a change affects one root item and its children. The host maintains inbound references to other roots. A vote cannot count those other roots. Keep a project-wide rule in one aggregate or redesign the rule before splitting the data.
+
 ## 3. Who sees a private document
 
 ```diagram

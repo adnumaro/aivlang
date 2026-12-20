@@ -2,6 +2,56 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## What a document boundary removes
+
+The first [independent document](documents.md) implementation copied the [aggregate vote](../../examples/narrative/src/project.aivl) verbatim. It scanned the nodes of a flow and the layers of a scene to check their membership. The document contract already requires those lists to belong to the same parent and resolves child references locally. Removing the scans leaves the product rules in [six Aiv functions](../../examples/documents/src/project.aivl).
+
+| Source counted | Initial | Reviewed | Saved |
+|---|---:|---:|---:|
+| Vote and helpers, either tokenizer | 389 | 197 | 192 |
+| All three document project files, `o200k_base` | 931 | 739 | 192 |
+| All three document project files, `cl100k_base` | 922 | 730 | 192 |
+
+Run `cargo test --locked --test documents document_vote_omits -- --nocapture`. The [measurement](../../tests/documents.rs) counts each file separately. Both variants use the same domain and manifest. The baseline ends before the unrelated dialogue query. The [HTTP control](../../tests/access_postgres/documents.rs) rejects a node from a sibling flow and a layer from a different scene. It also checks a loop, an empty port, duplicate connections, rollback and a valid retry. A shared aggregate still needs the two joins. These are source tokens and exclude prompts, teaching, review and repairs.
+
+### Concurrent writes and large reads
+
+During dev.27 integration, the [routing comparison](../../tests/access_postgres/document_races.rs) used eight writers, eight flows, a shared sheet, two BEAM listeners and one disposable PostgreSQL 19 primary on a local ARM64 Mac. The run preceded the final application-only simplification above. The warm-up of 64 writes is excluded. Both listeners stayed up. Four rounds per routing choice each submitted 256 edits. All 2,048 measured edits passed the checks for versions, values, ledger growth and unchanged related data.
+
+| Requests routed to | Round times in ms | Median per 256 writes |
+|---|---|---:|
+| One listener | 698, 441, 496, 453 | 474.5 ms |
+| Two listeners | 322, 347, 436, 331 | 339 ms |
+
+The observed reduction was 28.6%. [Reproduction steps](documents.md#verification) include the alternating order. This short run does not estimate capacity under sustained load, multi-machine overhead or database sharding.
+
+After simplifying the example, four separate runs with fresh disposable databases verified another **8,192 measured edits**. Each row has four rounds of 256 edits per routing choice. The median for all 16 rounds per choice was **455 ms with one listener and 409 ms with two**, a 10.1% decrease in elapsed time. The comparison within each run varied from 8.1% to 22.8%. Keep the initial run separate because its vote was different.
+
+| Final run | One listener, ms | Two listeners, ms | Median, one | Median, two |
+|---|---|---|---:|---:|
+| 1 | 429, 560, 430, 460 | 401, 347, 417, 492 | 445 | 409 |
+| 2 | 375, 393, 396, 421 | 285, 299, 381, 310 | 394.5 | 304.5 |
+| 3 | 437, 535, 636, 541 | 370, 466, 428, 456 | 538 | 442 |
+| 4 | 536, 503, 518, 450 | 481, 417, 425, 372 | 510.5 | 421 |
+
+For a separate manual check, run `aivk dev` on a disposable copy of `examples/documents` with rooms omitted and limits raised to 128. Create project metadata and then 101 flows with IDs `001` through `101`. Each has one node containing 768 KiB of ASCII text. Use the editor to write and the member to read. Request limits 1, 20, 100, 100, 20, 1, 20, 1, 100. Verify each item's revision, each next cursor and the final one-item page after `100`. The first client attempt supplied the JSON header twice and correctly received 400. The generated curl configuration already supplies it.
+
+| Page size | Response bytes | Median of three local reads |
+|---|---:|---:|
+| 1 | 49 | 16.5 ms |
+| 20 | 524 | 44.6 ms |
+| 100 | 2,524 | 165.2 ms |
+
+The [page reader](../../runtime/web.hrl) authenticates up to one more complete document than the response contains. The largest page therefore opened about 75.75 MiB of text plus metadata. The tests ran alongside other checks. These are observations of read amplification, with no production latency target. A smaller authenticated listing index must preserve independent writes, key rotation and rollback.
+
+### Integration findings
+
+The [document tests](../../tests/documents.rs) exercise impossible creation cycles and legal local ones. A missing edit target initially returned 403 at the current revision and 409 at an older base. Authorized edit-only batches now receive 409 in both cases. The [delayed join test](../../tests/fixtures/room_join.escript) reproduced a subscription surviving deletion and reuse, then confirmed that the delayed stream closes. The [development host](../../src/dev.rs) now issues an editor credential for editor writes even when the project omits rooms.
+
+Compiling [the small task service](../../examples/tasks/aiv.toml) with all three new implementations linked yielded a 48,172-byte escript. Selecting the implementations from the checked manifest reduced that build to 32,428 bytes on OTP 29. This compares two integration builds on the same host. It measures the generated program before bundling the database driver.
+
+Inspection of the packaged `aiv_entry.beam` found no `live_broker`, `related_ops` or `doc_indexes` in the task service. The [aggregate example](../../examples/narrative/aiv.toml) linked the relationship code and omitted the document index writer. Both example services imported Postgrex Notifications only when rooms were enabled. The [Linux check](linux.md#independent-documents-on-linux-arm64) exercised the bundled document service.
+
 ## Checking external releases
 
 The [edition 4 example](external.md) called Elixir Decimal 3.2.1 and Gleam standard library 0.65.0. The release Kit produced a 64,370-byte executable on macOS. The same file printed `STRASSE 0.3 cba` on a Linux ARM64 OTP 29 image without a network or an application dependency tree. No Gleam or Elixir CLI was present at runtime.
@@ -293,9 +343,15 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 
 ## Verification for this snapshot
 
+The final dev.27 workspace passed **4,342 tests** with disposable PostgreSQL 19 and zero failures. **639** cover the Kit and transition packages and **3,703** cover the compiler core and supporting crates. All 155 acceptance tests and 128 language checks passed and overlap this total. The workspace skips 14 opt-in checks. Five ran separately and passed, covering document routing, two out-of-tree starter checks, a relocated bundle and the cross-language discovery replay. The remaining nine optional checks were not repeated. `just bench-check` and `just cold-check` replayed saved answers, including their expected failures.
+
+The first integration run passed 4,341 tests. The final count includes the additional source measurement after simplifying the example. [Read the review findings](evidence.md#what-a-document-boundary-removes) and the [Linux ARM64 application check](linux.md#independent-documents-on-linux-arm64) for what these tests establish.
+
+### Dev.26
+
 The dev.26 workspace passed **4,290 tests** against disposable PostgreSQL 19 with zero failures. **587** cover the Kit and transition packages and **3,703** cover the compiler core and supporting crates. All 131 focused acceptance checks passed and overlap that total. The workspace skips 13 opt-in checks. We ran both out-of-tree web starter checks and the cross-language discovery replay separately. `just bench-check` and `just cold-check` reproduced the saved successes and failures. Replays use existing answers. They do not measure a new author's productivity.
 
-### Previous snapshot
+### Dev.25
 
 The final dev.25 workspace run against disposable PostgreSQL 19 passed **4,283 tests** with zero failures. **580** cover the Kit and transition packages and **3,703** cover the compiler core and supporting crates. All 119 focused acceptance tests also passed. They overlap the workspace count. The [Linux matrix](https://github.com/adnumaro/aivlang/actions/runs/50613030628) passed on native AMD64 and ARM64 at `2d24eab`.
 

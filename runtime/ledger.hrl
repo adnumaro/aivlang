@@ -25,6 +25,7 @@ ledger(_, _) -> halt(64).
 %% Only the checked [web] wrapper includes the HTTPS implementation.
 -ifndef(AIV_WEB).
 https_listener(_) -> halt(64).
+web_start(_, _) -> ok.
 -endif.
 
 ledger_port(Backend, Location, Number, Open) ->
@@ -52,6 +53,7 @@ host(Backend, Location, Mode) ->
     end.
 
 run_host(Mode, State) ->
+    ok = web_start(Mode, State),
     %% Only derived keys are needed after opening storage. This limits
     %% further inheritance and does not guarantee erasure from OS memory.
     {_, _, Env, _} = aiv_storage(),
@@ -322,12 +324,16 @@ accept(L, Owner, Host) ->
         {ok, Socket} ->
             try
                 Deadline = erlang:monotonic_time(millisecond) + 5000,
-                http_request(Socket, Owner, Host, Deadline)
+                case http_request(Socket, Owner, Host, Deadline) of
+                    handed_off -> ok;
+                    _ -> close_socket(Socket)
+                end
             catch _:_ ->
                 %% The peer may have disappeared while we were reading.
                 try respond(Socket, 400, #{<<"error">> => <<"invalid">>})
-                catch _:_ -> ok end
-            after close_socket(Socket) end;
+                catch _:_ -> ok end,
+                close_socket(Socket)
+            end;
         rejected -> ok
     end,
     accept(L, Owner, Host).

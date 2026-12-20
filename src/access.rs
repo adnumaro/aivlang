@@ -10,6 +10,8 @@ pub(crate) struct Gate {
     pub digest: String,
     pub unary: bool,
     pub owned: Option<u8>,
+    pub related: Option<String>,
+    pub documents: bool,
     pub exposed: Vec<String>,
     roles: BTreeMap<String, String>,
 }
@@ -114,6 +116,8 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
         policy,
         digest,
         owned: None,
+        related: None,
+        documents: false,
         exposed,
         roles,
         unary,
@@ -132,6 +136,17 @@ impl Gate {
         if self.owned.is_some() {
             report["identity"] = json!("operator_owners");
             report["delivery"] = json!("owner_only");
+        }
+        if self.related.is_some() {
+            report["collection_writes"] = json!("web.collections");
+            report["request_ids"] = json!(if self.owned.is_some() {
+                "per_owner"
+            } else {
+                "per_actor_and_record"
+            });
+            if self.documents {
+                report["document_request_ids"] = json!("per_actor_project_and_document");
+            }
         }
         report
     }

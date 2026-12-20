@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.26 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.27 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -15,6 +15,10 @@
 
 ## Independent web applications
 
+**Dev.27.** [Related lists](related.md) cover atomic changes across resource types within one aggregate. [Independent documents](documents.md) separate revisions when votes can stay local. An editor can change a sibling document while the first is locked. [Room updates](collaboration.md) share the same grant and revision boundary. These are opt-in profiles of the existing service contract.
+
+**Next storage experiment.** Rehearse a reversible migration before distributing data across databases. Build a fresh namespace from a fixed aggregate, reconstruct and compare membership and reverse references, and verify authorized reads, old receipt handling, interruption and rollback. Refuse an import that cannot preserve a business invariant or account for an earlier successful request. Measure the cost of listing near-limit documents and a hot target under sustained load on one primary first.
+
 **Dev.26.** The compiler derives the two fixed transaction parameter types. The [task template](starter.md) states the allowed change and compares the entire resulting record. A [schema extension test](../../tests/task_update.rs) distinguishes this rule from a list of checks that silently becomes incomplete.
 
 **Next generation experiment.** Let the author select only the fields needed by a typed query. Check whether the compiler can supply their nominal types while preserving a review boundary on type changes. Adding a readable field to the domain must never add it to a query. Measure the effect on full edits, diagnostics and the generated API before adopting a new declaration.
@@ -23,7 +27,7 @@
 
 **Dev.25.** [Private collections](owned.md) cover bounded creation, concurrent allocation, retries, revocation and listing for preauthorized owners. Separate [BEAM adapters](external.md) cover two pinned libraries in console programs. General Hex import and external code in protected operations remain outside the boundary.
 
-**Next acceptance tests.** Test a second resource family with an atomic update across both resources. Keep rollback and old receipts valid through a schema change. Before widening the adapter catalog, require an independently maintained test of each boundary, authenticated dependency metadata for the full selected graph and a policy for deployed artifacts after a new advisory.
+**Next acceptance tests.** Verify changes spanning two independent resources when a shared aggregate would exceed the size budget. Keep rollback and old receipts valid through a schema change. Before widening the adapter catalog, require an independently maintained test of each boundary, authenticated dependency metadata for the full selected graph and a policy for deployed artifacts after a new advisory.
 
 ## 0.1 Working compiler
 

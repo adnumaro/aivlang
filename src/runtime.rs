@@ -128,6 +128,15 @@ pub(crate) fn storage_shape(app: &Checked) -> String {
         // Never allow an unrestricted transaction reader to open this history.
         shape_id("aiv/privacy.Email owner-only v1")
     } else if let Some(gate) = &app.gate {
+        if let Some(related) = &gate.related {
+            // Only admit frames committed under the same ID, reference,
+            // capacity and root allocation rules. Roles can change live.
+            return shape_id(&format!(
+                "aiv/related v1 {:?} {related} {}",
+                gate.owned,
+                app.vote_shape.as_ref().unwrap()
+            ));
+        }
         if let Some(quota) = gate.owned {
             // These frames have host-assigned slots and subject-scoped
             // request IDs. Never open them with per-record grants or a

@@ -2,6 +2,8 @@
 
 This chapter covers listing with operator-assigned keys. [Private collections](owned.md) add POST and scope listing to one authenticated owner when `owned` is set.
 
+To publish lists inside a record, use [related collections](related.md). Choose [independent documents](documents.md) for separate revisions. The [contract comparison](web.md#choose-a-transaction-boundary) explains how access, atomicity and collaboration interact.
+
 Add `collection = true` under `[web]` in either manifest form. For example, a two-module service with an existing access contract can use this section.
 
 ```toml

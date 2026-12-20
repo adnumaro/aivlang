@@ -12,9 +12,17 @@ http_request(Socket, Owner, Host, Deadline) ->
     end,
     %% An authorized read may still lead to a missing record, a malformed
     %% query or a failed worker. Only record the final HTTP status here.
-    Code = case Status of {405, _} -> 405; _ -> Status end,
-    request_trace(http, route, Kind, Code, Start),
-    web_respond(Socket, Status, Reply, Head).
+    case Reply of
+        {stream, _, _, _, _} ->
+            Result = live_handoff(Socket, Reply),
+            Admission = case Result of handed_off -> 200; _ -> 503 end,
+            request_trace(http, route, Kind, Admission, Start),
+            Result;
+        _ ->
+            Code = case Status of {405, _} -> 405; _ -> Status end,
+            request_trace(http, route, Kind, Code, Start),
+            web_respond(Socket, Status, Reply, Head)
+    end.
 
 web_dispatch(Socket, Owner, Host, Deadline) ->
     {http_request, Method, {abs_path, Path}, {1,1}} = recv(Socket, 0, Deadline),
@@ -23,13 +31,21 @@ web_dispatch(Socket, Owner, Host, Deadline) ->
     Call = fun
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
         ({create,_,_} = Create) -> dispatch(Owner, ?HTTP_BODY(Headers, Create));
+        ({changes,_,_,_,_} = Changes) -> dispatch(Owner, ?HTTP_BODY(Headers, Changes));
+        ({document,_,_,_} = Operation) -> dispatch(Owner, ?HTTP_BODY(Headers, Operation));
+        ({presence,_,_,_,_} = Presence) -> dispatch(Owner, ?HTTP_BODY(Headers, Presence));
         (Command) ->
             Bytes = iolist_to_binary(json:encode(Command)),
             true = byte_size(Bytes) =< ?MAX_FRAME,
             dispatch(Owner, ?HTTP_BODY(Headers, Bytes))
     end,
     Route = web_route(Path),
-    {Status, Reply} = web_handle(Route, Method, Headers, Body, Call),
+    {Status, Result} = web_handle(Route, Method, Headers, Body, Call),
+    Reply = case Result of
+        {stream, Root, Room, Snapshot} ->
+            {stream, Root, Room, Snapshot, live_reader(Owner, Headers, Route)};
+        _ -> Result
+    end,
     Kind = case Route of missing -> missing; _ -> element(1, Route) end,
     {Kind, Status, Reply, Method =:= 'HEAD'}.
 
@@ -43,7 +59,11 @@ web_route(Path) ->
         <<Base:N/binary, "/", Tail/binary>> ->
             [Key|Rest] = binary:split(Tail, <<"/">>, [global]),
             try web_key(Key) of
-                match -> web_resource(Key, Rest)
+                match ->
+                    case Rest =:= [] orelse map_size(web_documents()) =:= 0 of
+                        true -> web_resource(Key, Rest);
+                        false -> doc_route(Key, Rest)
+                    end
             catch error:_ -> missing end;
         _ -> missing
     end.
@@ -78,11 +98,43 @@ web_resource(Key, [<<"publish">>]) ->
 web_resource(Key, [Name]) ->
     case web_query_name(Name) of
         true -> {query, Key, Name};
+        false -> related_route(Key, Name)
+    end;
+web_resource(Key, [Name, Id | Tail]) ->
+    case is_map_key(Name, web_collections()) of
+        true ->
+            try web_key(Id) of
+                match -> related_item(Key, Name, Id, Tail)
+            catch error:_ -> missing end;
         false -> missing
     end;
 web_resource(_, _) -> missing.
 
 web_handle(missing, _, _, _, _) -> web_missing();
+web_handle({document, Key, Root, Op}, Method, Headers, Body, Call) ->
+    doc_handle(Op, Method, Headers, Body, fun(Action) ->
+        Call({document, Key, Root, Action})
+    end);
+web_handle({Kind, Key, Name, Id}, Method, Headers, Body, Call)
+        when Kind =:= presence; Kind =:= events ->
+    live_handle(Kind, Method, Headers, Body, fun(Action) ->
+        Call({presence, Key, Name, Id, Action})
+    end);
+web_handle({changes, Key}, 'POST', _, Body, Call) ->
+    #{<<"id">> := Id, <<"version">> := V, <<"changes">> := Changes} = Input = Body(),
+    3 = map_size(Input),
+    match = identifier(Id),
+    true = is_integer(V) andalso V > 0 andalso V < 9223372036854775807,
+    true = is_list(Changes) andalso Changes =/= [] andalso length(Changes) =< 64,
+    Call({changes, Key, Id, V, Changes});
+web_handle({Kind, Key, Name, Arg}, Method, Headers, _, Call)
+        when Kind =:= item; Kind =:= items; Kind =:= references ->
+    case Method of
+        'GET' ->
+            <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
+            related_read(Key, Name, Kind, Arg, Call);
+        _ -> {{405, <<"GET">>}, #{<<"error">> => <<"method">>}}
+    end;
 web_handle({collection, Args}, 'GET', Headers, _, Call) ->
     <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
     Params = lists:foldl(fun web_param/2, #{}, Args),
@@ -143,8 +195,12 @@ web_page({_,Tokens,Records}, Digest, After, Limit, Live) ->
                       Key =/= <<".">>, Key =/= <<"..">>, gate_role(Actor,Grant) =/= denied]),
     web_page_keys(Keys, Limit, Live).
 
-web_page_keys(Keys, Limit, {postgres,Conn,{Schema,Seal}}) ->
-    Indexes = [seal_index(Seal, <<"entity">>, Key) || Key <- Keys],
+web_page_keys(Keys, Limit, Live) ->
+    web_page_keys(Keys, Limit, fun doc_project_key/1, Live).
+
+web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}}) ->
+    Pairs = [{Key, StorageKey(Key)} || Key <- Keys],
+    Indexes = [seal_index(Seal, <<"entity">>, Physical) || {_, Physical} <- Pairs],
     %% Send only keyed indexes in byte-sorted key order. Select the latest
     %% request per existing key in one snapshot, then load at most Limit+1
     %% frames. The catalog check binds ledger column order including visible.
@@ -159,7 +215,7 @@ web_page_keys(Keys, Limit, {postgres,Conn,{Schema,Seal}}) ->
         "SELECT page.ord, l.* FROM page JOIN ", Schema/binary,
         ".ledger AS l USING (request_id) ORDER BY page.ord"
     >>, [Indexes, Limit + 1]),
-    Rows = web_fetch(Conn, Seal, list_to_tuple(Keys), []),
+    Rows = web_fetch(Conn, Seal, list_to_tuple(Pairs), []),
     pg_query(Conn, <<"CLOSE aiv_web_page">>, []),
     {Items, Next} = case length(Rows) of
         Count when Count > Limit ->
@@ -176,9 +232,9 @@ web_fetch(Conn, Seal, Keys, Acc) ->
         #{rows := []} -> lists:reverse(Acc);
         #{rows := Rows} ->
             Next = lists:foldl(fun([Pos|Frame], Items) ->
-                Key = element(Pos, Keys),
+                {Key, Physical} = element(Pos, Keys),
                 {Command, _} = pg_auth_frame(Seal, Frame),
-                {Version, _} = pg_value(Key, Command),
+                {Version, _} = pg_value(Physical, Command),
                 [#{<<"key">> => Key, <<"version">> => Version}|Items]
             end, Acc, Rows),
             web_fetch(Conn, Seal, Keys, Next)
@@ -224,6 +280,7 @@ web_respond(Socket, Code, Reply, Head) ->
         403 -> {<<"403 Forbidden">>, []};
         404 -> {<<"404 Not Found">>, []};
         {405, Allow} -> {<<"405 Method Not Allowed">>, [<<"Allow: ">>, Allow, <<"\r\n">>]};
+        409 -> {<<"409 Conflict">>, []};
         422 -> {<<"422 Unprocessable Content">>, []};
         503 -> {<<"503 Service Unavailable">>, []}
     end,

@@ -1,6 +1,7 @@
 //! Guarded HTTP resources. Only the manifest can expose a named query.
 //! A query receives a member projection and a separate, closed request.
 mod openapi;
+mod related;
 use crate::{
     Diagnostic, backend, operation::InterfaceType as Ty, project::Checked, runtime, typed_vote,
 };
@@ -12,6 +13,11 @@ use std::fmt::Write;
 
 const COLLECTION_DEFAULT: usize = 20;
 const COLLECTION_MAX: usize = 100;
+const ROOM_TTL_SECONDS: usize = 15;
+const ROOM_MAX_PEERS: usize = 64;
+const EDIT_WINDOW: usize = 16;
+const DOCUMENT_MAX_TARGETS: usize = 64;
+const DOCUMENT_MAX_USES: usize = 1024;
 
 pub(crate) struct Service {
     pub report: Value,
@@ -59,7 +65,7 @@ fn segment(s: &str) -> bool {
     valid_name(s) && !s.contains('/') && s.len() <= 64
 }
 
-pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnostic> {
+pub(crate) fn check(app: &mut Checked, mut config: Web) -> Result<Service, Diagnostic> {
     let Some(gate) = &app.gate else {
         return Err(invalid(
             "Web routes require edition 3 or 4, a typed transaction and [access].",
@@ -82,7 +88,17 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
         &mut BTreeMap::new(),
     );
     typed_vote::web_record(&state, &app.modules)?;
-    let visible: BTreeMap<_, _> = fields(app, &state)
+    let state_fields = fields(app, &state);
+    let related = related::check(app, &state_fields, &config)?;
+    // Use the verified layout everywhere, including inferred parent fields.
+    if let Some(layout) = &related {
+        for (name, field) in layout.documents.values().flatten() {
+            if !field.is_empty() {
+                config.collections.get_mut(name).unwrap().within = Some(field.clone());
+            }
+        }
+    }
+    let visible: BTreeMap<_, _> = state_fields
         .into_iter()
         .filter(|(k, _)| gate.can_read("member", k))
         .collect();
@@ -197,13 +213,70 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
             "key":"host","request_ids":"per_owner"});
     }
     dispatch.push_str(&owned);
+    let collections = related::dispatch(&config);
+    if related.is_some() {
+        authority.push_str(&collections);
+        report["collections"] = json!(config.collections);
+    }
+    dispatch.push_str(&collections);
+    if let Some(related) = &related
+        && !related.documents.is_empty()
+    {
+        let documents = related::document_dispatch(&related.documents);
+        authority.push_str(&documents);
+        dispatch.push_str(&documents);
+        report["put"] = json!("owner_create");
+        report["documents"] = json!({"roots":config.documents,"fields":related.documents});
+    } else {
+        dispatch.push_str("web_documents() -> #{}.\n");
+    }
+    writeln!(
+        dispatch,
+        "web_doc_targets() -> {DOCUMENT_MAX_TARGETS}.\nweb_doc_uses() -> {DOCUMENT_MAX_USES}."
+    )
+    .unwrap();
+    let entries = config
+        .collaborate
+        .iter()
+        .map(|name| format!("<<\"{name}\">> => true"))
+        .collect::<Vec<_>>()
+        .join(",");
+    let rooms = format!("web_rooms() -> #{{{entries}}}.\n");
+    if !config.collaborate.is_empty() {
+        report["collaborate"] = json!({
+            "rooms":config.collaborate, "ttl_seconds":ROOM_TTL_SECONDS,
+            "max_peers":ROOM_MAX_PEERS, "edit_window":EDIT_WINDOW
+        });
+        // Rooms and edits affect grants. The persisted record is unchanged.
+        authority.push_str(&rooms);
+        writeln!(authority, "{}", report["collaborate"]).unwrap();
+    }
+    dispatch.push_str(&rooms);
+    writeln!(
+        dispatch,
+        "web_edit_window() -> {EDIT_WINDOW}.\nweb_peer_limit() -> {ROOM_MAX_PEERS}.\nweb_lease_us() -> {ROOM_TTL_SECONDS} * 1000000."
+    )
+    .unwrap();
     // The checked projection in web_query already binds every field. Copy
     // only those fields into the worker without changing the grant identity.
     dispatch.push_str(&selectors);
     dispatch.push_str("web_query_fields(_) -> throw(bad_record).\n");
+    // Select implementations from the checked contract, independently of
+    // the existing grant fingerprint. Unselected routes fail closed.
+    if related.is_some() {
+        dispatch.push_str("-define(AIV_RELATED, true).\n");
+    }
+    if !config.documents.is_empty() {
+        dispatch.push_str("-define(AIV_DOCUMENTS, true).\n");
+    }
+    if !config.collaborate.is_empty() {
+        dispatch.push_str("-define(AIV_ROOMS, true).\n");
+    }
     let gate = app.gate.as_mut().unwrap();
     gate.digest = runtime::shape_id(&authority);
     gate.owned = config.owned;
+    gate.documents = !config.documents.is_empty();
+    gate.related = related.map(|layout| layout.shape);
     Ok(Service {
         report,
         spec,
@@ -221,11 +294,14 @@ pub(crate) fn document(app: &Checked) -> Result<&Value, Diagnostic> {
 impl Service {
     pub fn host(&self) -> String {
         format!(
-            "{}\n{}\n{}\n{}",
+            "{}\n{}\n{}\n{}\n{}\n{}\n{}",
             self.dispatch,
             include_str!("../runtime/web_codec.hrl"),
             include_str!("../runtime/web.hrl"),
-            include_str!("../runtime/owned.hrl")
+            include_str!("../runtime/owned.hrl"),
+            include_str!("../runtime/related.hrl"),
+            include_str!("../runtime/collaboration.hrl"),
+            include_str!("../runtime/documents.hrl")
         )
     }
 }

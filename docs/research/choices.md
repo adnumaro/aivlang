@@ -12,6 +12,11 @@ The [original design record](decisions.md) explains why Aiv moved beyond its fir
 | Enforce authority in the typed call graph | [Tests](../../tests/resources.rs) distinguish approved stores and indirect effects | A rule rejects legitimate code without preventing the corresponding failure |
 | Keep local single-use handles opt-in | [Checks](protocol.md) catch duplicate consumption but also reject valid delegation | Representative workflows justify more control-flow analysis |
 | Keep general architecture out of folder names | A directory cannot attest to a commit or decide who may read a record | A specific profile removes material ambiguity without expanding grants |
+| Keep [lists and rooms](web.md#choose-a-transaction-boundary) in the optional web profile | The [compiler](../../src/web/related.rs) can check record fields, permissions and creation order. The host can guarantee links inside a transaction. The application still decides which data must change together | An invariant spans independent documents, a migration loses a receipt, or listing costs outweigh the benefit of local writes |
+
+### Why the author chooses the revision boundary
+
+The same types can model an editor that must approve several scenes together and an editor that saves each one independently. Inferring this choice from record names would change which rules the vote can enforce. The manifest keeps that decision explicit. After the author selects the roots, the compiler infers a child owner only from a unique required link. The [smaller vote](evidence.md#what-a-document-boundary-removes) demonstrates where the application can safely omit repeated checks.
 
 
 ## Package interoperability

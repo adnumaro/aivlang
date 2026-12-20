@@ -139,7 +139,7 @@ pg_authorize(Conn, {Schema, Seal}, Fingerprint) ->
     {Role, [Epoch,Active]} = pg_check_binding(Seal, <<"read committed">>, Row),
     case Active of
         <<>> -> throw(aiv_denied);
-        Fingerprint when is_integer(Epoch), Epoch > 0 -> ok;
+        Fingerprint when is_integer(Epoch), Epoch > 0 -> {ok, Epoch};
         _ -> throw(aiv_stale_directory)
     end.
 -endif.

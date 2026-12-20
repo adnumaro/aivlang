@@ -5,7 +5,7 @@ use crate::{
     devdb::{self, DevDb},
     infra, project, runtime,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     fs::OpenOptions,
@@ -55,10 +55,42 @@ fn credential(path: &Path) -> Result<String> {
     Ok(runtime::shape_id(&token))
 }
 
-fn identity(dir: &Path, policy: &str, owned: bool) -> Result<()> {
-    let owner = credential(&dir.join("owner.curl"))?;
-    let binding = if owned {
-        let second = credential(&dir.join("second_owner.curl"))?;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Clients {
+    Record,
+    WithEditor,
+    Owned,
+}
+
+impl Clients {
+    fn for_service(gate: &crate::access::Gate, web: &crate::web::Service) -> Self {
+        if gate.owned.is_some() {
+            return Self::Owned;
+        }
+        // Strict batches can grant editor writes even without live rooms.
+        if web.report.get("collaborate").is_some()
+            || web.report["collections"]
+                .as_object()
+                .is_some_and(|lists| lists.values().any(|list| list["write"] == "editor"))
+        {
+            Self::WithEditor
+        } else {
+            Self::Record
+        }
+    }
+}
+
+fn identity(dir: &Path, policy: &str, clients: Clients) -> Result<Value> {
+    // Report exactly the private files issued for this service.
+    let mut paths = json!({});
+    let mut issue = |role: &str| {
+        let path = dir.join(format!("{role}.curl"));
+        paths[role] = json!(path);
+        credential(&path)
+    };
+    let owner = issue("owner")?;
+    let binding = if clients == Clients::Owned {
+        let second = issue("second_owner")?;
         // Subject identifiers are independent of the two bearer credentials.
         let (a, b) = (devdb::random_hex(32)?, devdb::random_hex(32)?);
         json!({
@@ -66,15 +98,22 @@ fn identity(dir: &Path, policy: &str, owned: bool) -> Result<()> {
             "tokens": { (owner): a, (second): b }, "owners": [a,b]
         })
     } else {
-        let member = credential(&dir.join("member.curl"))?;
+        let member = issue("member")?;
+        let mut tokens = json!({ (owner): "alice", (member): "bob" });
+        let mut editors = Vec::new();
+        if clients == Clients::WithEditor {
+            tokens[issue("editor")?] = json!("carol");
+            editors.push("carol");
+        }
         json!({
             "namespace": NAMESPACE, "policy": policy,
-            "tokens": { (owner): "alice", (member): "bob" },
-            "records": { "demo": { "owner":"alice", "members":["bob"], "editors":[],
+            "tokens": tokens,
+            "records": { "demo": { "owner":"alice", "members":["bob"], "editors":editors,
                                     "revision":0, "approvals":[] } }
         })
     };
-    private(&dir.join("identity.json"), &binding.to_string())
+    private(&dir.join("identity.json"), &binding.to_string())?;
+    Ok(paths)
 }
 
 struct Server(Child);
@@ -94,7 +133,7 @@ fn bound_address(line: &str) -> Option<String> {
     (port > 0).then(|| format!("http://127.0.0.1:{port}"))
 }
 
-fn serve(mut server: Server, dir: &Path, base: &str, owned: bool) -> Result<()> {
+fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
     let output = server.0.stdout.take().expect("piped server stdout");
     let (send, ready) = mpsc::sync_channel(1);
     thread::spawn(move || {
@@ -124,15 +163,8 @@ fn serve(mut server: Server, dir: &Path, base: &str, owned: bool) -> Result<()> 
         }
         match ready.recv_timeout(Duration::from_millis(100)) {
             Ok(address) => {
-                let (suffix, client) = if owned {
-                    ("", "second_owner")
-                } else {
-                    ("/demo", "member")
-                };
-                let info = json!({
-                    "disposable": true, "url":format!("{address}{base}{suffix}"),
-                    "owner":dir.join("owner.curl"), (client):dir.join(format!("{client}.curl"))
-                });
+                info["disposable"] = json!(true);
+                info["url"] = json!(format!("{address}{route}"));
                 writeln!(std::io::stdout().lock(), "{info}")?;
                 listening = true;
             }
@@ -174,8 +206,13 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
     let dir = work.path().canonicalize()?;
     let program = runtime::compile(&app, &dir)?;
     let service = crate::bundle::link(&dir)?;
-    let owned = gate.owned.is_some();
-    identity(&dir, &gate.digest, owned)?;
+    let clients = Clients::for_service(gate, web);
+    let route = if clients == Clients::Owned {
+        base.to_owned()
+    } else {
+        format!("{base}/demo")
+    };
+    let paths = identity(&dir, &gate.digest, clients)?;
     let file = dir.join("identity.json");
     let key = devdb::random_hex(32)?;
     if stopped() {
@@ -203,7 +240,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
             .stdout(Stdio::piped());
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
-        serve(Server(cmd.spawn()?), &dir, base, owned)
+        serve(Server(cmd.spawn()?), &route, paths)
     })();
     db.close()?;
     work.close()?;
@@ -245,7 +282,9 @@ mod tests {
     #[test]
     fn private_directory_contains_digests_and_unique_clients() {
         let home = tempfile::tempdir().unwrap();
-        identity(home.path(), "policy", false).unwrap();
+        let paths = identity(home.path(), "policy", Clients::Record).unwrap();
+        assert!(paths.get("editor").is_none());
+        assert!(!home.path().join("editor.curl").exists());
         let contents = std::fs::read_to_string(home.path().join("identity.json")).unwrap();
         let doc: serde_json::Value = serde_json::from_str(&contents).unwrap();
         assert_eq!(doc["tokens"].as_object().unwrap().len(), 2);
@@ -255,13 +294,59 @@ mod tests {
                 actor
             );
         }
-        assert!(identity(home.path(), "new", false).is_err());
+        assert!(identity(home.path(), "new", Clients::Record).is_err());
+    }
+
+    #[test]
+    fn editor_writes_and_rooms_independently_enable_the_demo_editor() {
+        for root in [
+            Path::new("examples/narrative"),
+            Path::new("examples/documents"),
+        ] {
+            let config = project::config(root).unwrap();
+            let clients = |config: &str| {
+                let app = project::check_config(config, &mut project::load(root).unwrap()).unwrap();
+                Clients::for_service(app.gate.as_ref().unwrap(), app.web.as_ref().unwrap())
+            };
+            let strict = config
+                .lines()
+                .filter(|line| !line.starts_with("collaborate"))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let owner_only = |config: &str| config.replace("write = \"editor\"", "");
+            assert_ne!(config.trim_end(), strict);
+            assert_eq!(clients(&strict), Clients::WithEditor);
+            assert_eq!(clients(&owner_only(&strict)), Clients::Record);
+            assert_eq!(clients(&owner_only(&config)), Clients::WithEditor);
+        }
+    }
+
+    #[test]
+    fn editor_credentials_add_a_distinct_actor_to_the_demo_record() {
+        let home = tempfile::tempdir().unwrap();
+        let dir = home.path();
+        let paths = identity(dir, "policy", Clients::WithEditor).unwrap();
+        let contents = std::fs::read_to_string(dir.join("identity.json")).unwrap();
+        let doc: Value = serde_json::from_str(&contents).unwrap();
+        assert_eq!(doc["tokens"].as_object().unwrap().len(), 3);
+        assert_eq!(paths.as_object().unwrap().len(), 3);
+        for (role, actor) in [("owner", "alice"), ("member", "bob"), ("editor", "carol")] {
+            assert_eq!(paths[role], json!(dir.join(format!("{role}.curl"))));
+            assert_eq!(doc["tokens"][client_digest(dir, role, &contents)], actor);
+        }
+        let grant = &doc["records"]["demo"];
+        assert_eq!(grant["owner"], "alice");
+        assert_eq!(grant["members"], json!(["bob"]));
+        assert_eq!(grant["editors"], json!(["carol"]));
+        assert_eq!(grant["approvals"], json!([]));
     }
 
     #[test]
     fn owned_directory_authorizes_two_independent_subjects_without_record_grants() {
         let home = tempfile::tempdir().unwrap();
-        identity(home.path(), "policy", true).unwrap();
+        let paths = identity(home.path(), "policy", Clients::Owned).unwrap();
+        assert!(paths.get("editor").is_none());
+        assert!(!home.path().join("editor.curl").exists());
         let contents = std::fs::read_to_string(home.path().join("identity.json")).unwrap();
         let doc: serde_json::Value = serde_json::from_str(&contents).unwrap();
         assert!(doc.get("records").is_none());

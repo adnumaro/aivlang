@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.26 · Edition 4 · 20 December 2026**
+**0.2.0-dev.27 · Edition 4 · 20 December 2026**
+
+**Dev.27** · [Update related lists atomically](related.md) or [give each document a revision](documents.md) in a new namespace. Choose the smallest state that can decide the whole rule. [Live rooms](collaboration.md) add cursors and revision updates. Try `aivk teach --related` or `aivk dev examples/documents`. [Verification](evidence.md#verification-for-this-snapshot) covers PostgreSQL on one primary.
 
 **Dev.26** · [Declare the proposed record once](operations.md#derive-the-vote-signature) with `main key next:domain.Task prior =`. The compiler supplies the other two types. The [web starter](starter.md) checks an exact status change, including fields added later. [Source measurements](evidence.md#deriving-a-transaction-signature) distinguish the eight tokens saved by the compiler from the sixteen saved by the rule.
 

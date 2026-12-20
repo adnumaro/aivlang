@@ -60,6 +60,34 @@ pub struct Access {
     pub read: BTreeMap<String, String>,
 }
 
+/// A bounded list field on the guarded record. Its item type comes from Aiv.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Collection {
+    pub limit: u16,
+    #[serde(default = "owner")]
+    pub write: String,
+    #[serde(default)]
+    pub refs: BTreeMap<String, String>,
+    /// A required reference to the document that owns each child item.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub within: Option<String>,
+}
+
+impl Collection {
+    /// In a checked document contract every child has a declared parent reference.
+    pub fn document_root<'a>(&'a self, name: &'a str) -> &'a str {
+        match &self.within {
+            Some(field) => &self.refs[field],
+            None => name,
+        }
+    }
+}
+
+fn owner() -> String {
+    "owner".into()
+}
+
 /// Opt in to a resource listener. Exporting an operation alone never gives it a route.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -69,6 +97,14 @@ pub struct Web {
     pub collection: bool,
     /// Maximum host-assigned records per preauthorized owner.
     pub owned: Option<u8>,
+    #[serde(default)]
+    pub collections: BTreeMap<String, Collection>,
+    /// Each item of these lists gets an independent revision and transaction.
+    #[serde(default)]
+    pub documents: BTreeSet<String>,
+    /// One room per existing item in each selected shared list.
+    #[serde(default)]
+    pub collaborate: BTreeSet<String>,
     #[serde(default)]
     pub post: BTreeMap<String, String>,
 }
@@ -136,6 +172,9 @@ struct WebSource {
     #[serde(default)]
     collection: bool,
     owned: Option<u8>,
+    collections: Option<BTreeMap<String, Collection>>,
+    documents: Option<Vec<String>>,
+    collaborate: Option<Vec<String>>,
     post: Option<BTreeMap<String, String>>,
     service: Option<String>,
     queries: Option<Vec<String>>,
@@ -143,6 +182,53 @@ struct WebSource {
 
 fn service_name(name: &str) -> bool {
     name.len() <= 64 && valid_name(name) && !name.contains('/') && !super::lexer::reserved(name)
+}
+
+fn select_collections(
+    field: &str,
+    names: Option<Vec<String>>,
+    collections: &BTreeMap<String, Collection>,
+    owned: Option<u8>,
+) -> Result<BTreeSet<String>, Diagnostic> {
+    let mut selected = BTreeSet::new();
+    let Some(names) = names else {
+        return Ok(selected);
+    };
+    if owned.is_some() {
+        return Err(Diagnostic::project(
+            "H001",
+            format!("web.{field} requires shared records. Omit {field} for web.owned."),
+        ));
+    }
+    if names.is_empty() || collections.is_empty() {
+        return Err(Diagnostic::project(
+            "H001",
+            format!(
+                "List at least one declared web.collections field in web.{field} or omit {field}."
+            ),
+        ));
+    }
+    for (i, name) in names.into_iter().enumerate() {
+        if !collections.contains_key(&name) {
+            return Err(Diagnostic::project(
+                "H001",
+                format!(
+                    "Entry {} in web.{field} must name a declared web.collections field. Use the field name without a path.",
+                    i + 1
+                ),
+            ));
+        }
+        if !selected.insert(name) {
+            return Err(Diagnostic::project(
+                "H001",
+                format!(
+                    "Remove the duplicate at entry {} in web.{field}. List each collection once.",
+                    i + 1
+                ),
+            ));
+        }
+    }
+    Ok(selected)
 }
 
 impl Source {
@@ -153,6 +239,24 @@ impl Source {
             return Err(Diagnostic::project(
                 "H001",
                 "web.owned requires collection = true and a quota of 1 to 64 records per owner. Omit owned for per-record grants.",
+            ));
+        }
+        if let Some(collections) = &web.collections
+            && (!web.collection || !(1..=16).contains(&collections.len()))
+        {
+            return Err(Diagnostic::project(
+                "H001",
+                "web.collections requires collection = true and 1 to 16 declared list fields.",
+            ));
+        }
+        let collections = web.collections.unwrap_or_default();
+        let documents = select_collections("documents", web.documents, &collections, web.owned)?;
+        let collaborate =
+            select_collections("collaborate", web.collaborate, &collections, web.owned)?;
+        if !documents.is_empty() && !collaborate.is_subset(&documents) {
+            return Err(Diagnostic::project(
+                "H001",
+                "With independent documents, select only document roots from web.documents in web.collaborate.",
             ));
         }
         let Some(service) = web.service else {
@@ -166,6 +270,9 @@ impl Source {
                 base: web.base,
                 collection: web.collection,
                 owned: web.owned,
+                collections,
+                documents,
+                collaborate,
                 post: web.post.unwrap_or_default(),
             });
         };
@@ -214,6 +321,9 @@ impl Source {
             base: web.base,
             collection: web.collection,
             owned: web.owned,
+            collections,
+            documents,
+            collaborate,
             post,
         })
     }
@@ -270,6 +380,55 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                         "A000",
                         "web.owned requires an integer quota from 1 to 64. Omit it for per-record grants.",
                     );
+                }
+                if web.get("documents").is_some_and(|v|
+                    !v.as_array().is_some_and(|names| names.iter().all(|n| n.as_str().is_some()))
+                ) {
+                    return Diagnostic::project(
+                        "A000",
+                        "web.documents requires an array of collection names. Use documents = ['flows', 'scenes'] under [web] or omit it.",
+                    );
+                }
+                if web.get("within").is_some() {
+                    return Diagnostic::project(
+                        "A000",
+                        "Set within on a child [web.collections.name] table. Use the field name of a reference to a root from web.documents.",
+                    );
+                }
+                if web.get("collaborate").is_some_and(|v|
+                    !v.as_array().is_some_and(|names| names.iter().all(|n| n.as_str().is_some()))
+                ) {
+                    return Diagnostic::project(
+                        "A000",
+                        "web.collaborate requires an array of collection names. Use collaborate = ['flows', 'scenes'] under [web] or omit it.",
+                    );
+                }
+                if let Some(raw) = web.get("collections") {
+                    if raw.as_table().is_some_and(|fields| fields.values().any(|entry| entry.get("documents").is_some())) {
+                        return Diagnostic::project(
+                            "A000",
+                            "Move documents to [web] before the collection tables. List all document roots in one array.",
+                        );
+                    }
+                    if raw.as_table().is_some_and(|fields| fields.values().any(|entry| entry.get("within").is_some_and(|v| !v.is_str()))) {
+                        return Diagnostic::project(
+                            "A000",
+                            "web.collections.name.within requires the field name of a reference to a document root. Use a string such as within = 'flow'.",
+                        );
+                    }
+                    if raw.as_table().is_some_and(|fields| fields.values().any(|entry| entry.get("collaborate").is_some())) {
+                        return Diagnostic::project(
+                            "A000",
+                            "Move collaborate to [web] before the collection tables. List the shared fields in one array.",
+                        );
+                    }
+                    let parsed: Result<BTreeMap<String, Collection>, _> = raw.clone().try_into();
+                    if parsed.is_err() {
+                        return Diagnostic::project(
+                            "A000",
+                            "Use [web.collections.name] with an integer limit from 1 to 256, optional write (owner or editor) and an optional refs table mapping fields to collection names.",
+                        );
+                    }
                 }
             }
             // Escaped table names can hide a sensitive section from a text search.
