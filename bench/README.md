@@ -17,6 +17,10 @@ Use Docker, the local toolchain, `curl`, `jq` and `openssl`. Run these tasks ser
 | Are all project operations colocated? | `just shards-check` | Placement, credentials, failures, edits, concurrent membership, events and rotation |
 | Can a replica substitute for an owner? | `just standby-check` | Real streaming standby, matching history and refusal of service, audit and evidence |
 | Which distribution helps eight writers? | `just shards-bench` | Single, balanced and concentrated routing, followed by restarts, retries and audits |
+| Can a handoff resume? | `just moves-check` | Kill the worker connection either side of release, replay receipts, check rooms and reject corrupt history |
+| What happens under sustained traffic? | `just moves-bench west` then `just moves-bench east` | Two listeners, eight writers, eight readers, live balancing, a hard stop, restart and full receipt replay |
+
+The [dev.29 observations](postgres/dev29.json) retain the first pair and the reverse order on the final build. For the methodology, time windows and interpretation see [online moves](../docs/research/evidence.md#online-project-moves). Use a separate machine or reserve CPU and I/O before making any throughput comparison.
 
 For the [paired comparison](../docs/research/evidence.md#document-pages-and-placement), install a trusted dev.27 Kit in a separate directory with its matching driver. Run `AIVK=/absolute/path/to/old/bin/aivk sh bench/postgres/pages.sh` and `sh bench/postgres/pages.sh` against the same checkout. Repeat in reverse order. Time each request at the HTTP client. The page script includes document creation and excludes the initial project setup from the write sample.
 

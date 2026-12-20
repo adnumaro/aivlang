@@ -105,7 +105,7 @@ dependencies = [
 
 [[package]]
 name = "aiv-core"
-version = "0.2.0-dev.28"
+version = "0.2.0-dev.29"
 dependencies = [
  "age",
  "askama",
@@ -163,7 +163,7 @@ dependencies = [
 
 [[package]]
 name = "aiv-transition"
-version = "0.2.0-dev.28"
+version = "0.2.0-dev.29"
 dependencies = [
  "clap",
  "serde",
@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "aivlang"
-version = "0.2.0-dev.28"
+version = "0.2.0-dev.29"
 dependencies = [
  "aiv-core",
  "aiv-transition",

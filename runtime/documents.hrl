@@ -5,12 +5,23 @@ doc_hash(Parts) ->
     binary:encode_hex(crypto:hash(sha256, [<<"aiv/documents/v1">>, 0,
         lists:join(0, Parts)]), lowercase).
 
-doc_project_key(Key) -> doc_hash([<<"project">>, Key]).
+%% The movable profile can identify every revision of a project after
+%% authentication, even where today's catalog no longer names the entity.
+%% Only the keyed digest of the complete identifier is visible to SQL.
+-ifdef(AIV_REBALANCE).
+doc_prefix(Key) -> doc_hash([<<"scope">>, Key]).
+doc_physical(Key, Parts) -> <<(doc_prefix(Key))/binary, (doc_hash(Parts))/binary>>.
+-else.
+doc_physical(_, Parts) -> doc_hash(Parts).
+-endif.
+
+doc_project_key(Key) -> doc_physical(Key, [<<"project">>, Key]).
 doc_room_key(Key, Name, Id) -> doc_key(Key, Name, Id).
 
-doc_key(Key, Name, Id) -> doc_hash([<<"document">>, Key, Name, Id]).
-doc_catalog(Key, Name) -> doc_hash([<<"catalog">>, Key, Name]).
-doc_links(Key, {Name, Id}, Source) -> doc_hash([<<"links">>, Key, Name, Id, Source]).
+doc_key(Key, Name, Id) -> doc_physical(Key, [<<"document">>, Key, Name, Id]).
+doc_catalog(Key, Name) -> doc_physical(Key, [<<"catalog">>, Key, Name]).
+doc_links(Key, {Name, Id}, Source) ->
+    doc_physical(Key, [<<"links">>, Key, Name, Id, Source]).
 
 doc_route(Key, [Segment]) ->
     [Name | Tail] = binary:split(Segment, <<"?">>),

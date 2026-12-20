@@ -4,7 +4,8 @@ set -eu
 case "${1:-check}" in
     check) suite=shards ;;
     load) suite=shard_load ;;
-    *) echo 'Expected check or load.' >&2; exit 64 ;;
+    moves) suite=rebalance ;;
+    *) echo 'Expected check, moves or load.' >&2; exit 64 ;;
 esac
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_SHARD
 . runtime/postgres/env
@@ -37,4 +38,6 @@ AIV_TEST_SHARD_EAST=$(primary_url "$east")
 AIV_TEST_SHARD_WEST=$(primary_url "$west")
 export AIV_TEST_SHARD_EAST AIV_TEST_SHARD_WEST
 unset POSTGRES_PASSWORD
-"${CARGO:-cargo}" test -p aivlang --locked --test "$suite" -- --ignored --nocapture --test-threads=1
+set -- --test "$suite"
+if [ "$suite" = rebalance ]; then set -- "$@" --test transfer --test move_rooms; fi
+"${CARGO:-cargo}" test -p aivlang --locked "$@" -- --ignored --nocapture --test-threads=1

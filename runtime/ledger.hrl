@@ -205,6 +205,12 @@ receipt(#{<<"id">> := Id, <<"key">> := K, <<"version">> := V}) ->
 encode_reply(Reply) ->
     json:encode_key_value_list(lists:sort(maps:to_list(Reply)), fun json:encode_value/2).
 
+-ifdef(AIV_REBALANCE).
+-define(TRACK_REVISION(Command), move_note(Command)).
+-else.
+-define(TRACK_REVISION(Command), ok).
+-endif.
+
 persist(Bytes, Command, #ledger{dir = Dir, ids = Ids, seal = Seal} = State) ->
     N = map_size(Ids) + 1,
     [Request, Entity, Revision, Frame] = seal_frame(Seal, N, Command, Bytes),
@@ -212,6 +218,7 @@ persist(Bytes, Command, #ledger{dir = Dir, ids = Ids, seal = Seal} = State) ->
     install(Command, State);
 persist(Bytes, Command, {postgres, Conn, Storage} = State) ->
     pg_insert(Conn, Storage, Command, Bytes),
+    ?TRACK_REVISION(Command),
     State.
 
 request(Bytes, State) ->

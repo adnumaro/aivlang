@@ -36,8 +36,15 @@ live_handle(presence, _, _, _, _) ->
 live_handle(events, _, _, _, _) ->
     {{405, <<"GET">>}, #{<<"error">> => <<"method">>}}.
 
+-ifdef(AIV_REBALANCE).
+%% A round trip can return to the original primary before the next relay
+%% refresh. Fence old streams, queued packets and cursor slots even then.
+live_root(#{grant_epoch := Epoch, move_generation := Generation} = Seal, Key) ->
+    seal_index(Seal, <<"live/root">>, <<Epoch:64, Generation:64, Key/binary>>).
+-else.
 live_root(#{grant_epoch := Epoch} = Seal, Key) ->
     seal_index(Seal, <<"live/root">>, <<Epoch:64, Key/binary>>).
+-endif.
 
 live_room(Seal, Root, Name, Id) ->
     seal_index(Seal, <<"live/room">>, <<Root/binary, Name/binary, 0, Id/binary>>).

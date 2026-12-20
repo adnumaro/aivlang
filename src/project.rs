@@ -48,6 +48,10 @@ impl Checked {
         self.web.as_ref().map_or(&[], |web| &web.shards)
     }
 
+    pub fn movable(&self) -> bool {
+        self.web.as_ref().is_some_and(|web| web.rebalance)
+    }
+
     pub fn projected(&self) -> bool {
         self.gate.as_ref().is_some_and(|g| !g.exposed.is_empty())
     }

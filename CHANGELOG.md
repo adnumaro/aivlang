@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.29
+
+- Opt in to [online project moves](docs/research/rebalance.md) with `web.rebalance = true` in a fresh distributed document service. The generated host tracks ownership and records changes during a copy. Existing deployments keep fixed placement.
+- Run `aivk rebalance` once or add `--watch-seconds 30` for automatic balancing and recovery. Each pass counts granted projects, verifies placement and moves whole histories between declared primaries. The destination must observe a confirmed release before serving.
+- Check current owner counts and unfinished copies with `aivk audit --active --json`. Use `just moves-check` to exercise each commit boundary and `just moves-bench` to [measure sustained traffic and a database crash](docs/research/evidence.md#online-project-moves).
+
 ## 0.2.0-dev.28
 
 - [Authenticate page metadata](docs/research/indexes.md) from a 68-byte prefix of a sealed document. Existing histories remain readable and rotation reissues the proofs. A full read or deep audit checks the body.

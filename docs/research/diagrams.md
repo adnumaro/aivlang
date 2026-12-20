@@ -98,7 +98,21 @@ Primary | Commit changes, references and receipts together or authenticate the r
 Project listing | Merge authorized pages from all primaries and fail if any page is missing
 ```
 
-[Document pages](indexes.md) use the local owner. Only a project listing spans the [deployment](shards.md). Deep audit checks each primary separately. A stopped split uses a different, single-primary protocol.
+[Document pages](indexes.md) use the active owner. A project listing spans the [deployment](shards.md). Active cluster audit also checks ownership for [movable projects](rebalance.md).
+
+### Online project handoff
+
+```diagram
+Planner | Count granted projects and select the minimum transfers to meet equal quotas
+Source | Record the destination and atomically track revisions during the warm copy
+Receiver | Verify the existing prefix and newly sealed history while the source serves requests
+Fence | Drain concurrent writes, lock this project and commit the remaining changes to a dormant receiver
+Source | Commit a release for the next generation and stop serving this key
+Receiver | Confirm the committed release and activate exactly that generation
+Listeners | Check local authority on every transaction and reconnect moved rooms
+```
+
+A stopped split uses a different, single-primary protocol.
 
 ```diagram
 Operator | Stop writers, save a backup and disable aggregate grants

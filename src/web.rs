@@ -21,6 +21,7 @@ const DOCUMENT_MAX_USES: usize = 1024;
 
 pub(crate) struct Service {
     pub shards: Vec<String>,
+    pub rebalance: bool,
     pub report: Value,
     spec: Value,
     dispatch: String,
@@ -202,6 +203,10 @@ pub(crate) fn check(app: &mut Checked, mut config: Web) -> Result<Service, Diagn
         authority.push_str(&binding);
         report["distribution"] =
             json!({"algorithm":"aiv/shards/v1","unit":"project","primaries":config.shards});
+        if config.rebalance {
+            authority.push_str("aiv/rebalance/v1\n");
+            report["distribution"]["rebalance"] = json!("aiv/rebalance/v1");
+        }
     }
     let collection = format!(
         "web_collection() -> {}.\nweb_collection_default() -> {COLLECTION_DEFAULT}.\nweb_collection_max() -> {COLLECTION_MAX}.\n",
@@ -288,6 +293,7 @@ pub(crate) fn check(app: &mut Checked, mut config: Web) -> Result<Service, Diagn
     gate.documents = !config.documents.is_empty();
     gate.related = related.map(|layout| layout.shape);
     Ok(Service {
+        rebalance: config.rebalance,
         shards: config.shards.into_iter().collect(),
         report,
         spec,

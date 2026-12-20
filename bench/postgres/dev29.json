@@ -1,0 +1,1711 @@
+{
+  "kit": {
+    "sources_sha256": "d6af6d46014d7111d6e9f748b329807babcb8a614534b75d74de001fa00def31",
+    "version": "0.2.0-dev.29"
+  },
+  "before_mixed_audit_retry": {
+    "sources_sha256": "d413d7ed50736f39f34142fab38191cf8d792334ba8ed99fab988274d0736e4d",
+    "version": "0.2.0-dev.29"
+  },
+  "environment": "One ARM64 Mac. PostgreSQL 19 Alpine in two disposable Docker containers over loopback. Development test binaries, generated BEAM listeners. Other local jobs shared this machine. The first pair observed heavy competition for CPU. The final pair ran sequentially after this session finished other tests. Each workload used new databases.",
+  "sustained": {
+    "harness": "tests/shard_moves.rs",
+    "command": "just moves-bench west then just moves-bench east. Reverse the order for the final pair.",
+    "hosts": 2,
+    "projects": 8,
+    "readers": 8,
+    "writers": 8,
+    "initial": [
+      8,
+      0
+    ],
+    "target": [
+      4,
+      4
+    ],
+    "timing": "Closed loop HTTP requests. Per-attempt latency in microseconds, nearest rank. Each phase counts completions and reports pending requests at its end. CLI includes compilation and opening pools. Recovery measured from request to start Docker until all projects completed both a new read and edit. Verification outside timed load.",
+    "trials": [
+      {
+        "assembly": "before_mixed_audit_retry",
+        "controller": {
+          "counts": {
+            "east": 4,
+            "west": 4
+          },
+          "frames": 1006,
+          "journal": 14,
+          "max_handoff_us": 108859,
+          "moved": 4,
+          "projects": 8,
+          "resumed": 0
+        },
+        "phases": [
+          {
+            "denied_by_project": {},
+            "duration_ms": 8005,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 1398,
+              "ok_per_s": 174.63,
+              "ok_us": {
+                "max": 284861,
+                "p50": 34505,
+                "p95": 80184,
+                "p99": 109006
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "concentrated",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 1815,
+              "ok_per_s": 226.73,
+              "ok_us": {
+                "max": 287766,
+                "p50": 29315,
+                "p95": 71888,
+                "p99": 95482
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 169,
+              "ok_per_s": 21.11,
+              "ok_us": {
+                "max": 272477,
+                "p50": 28895,
+                "p95": 67346,
+                "p99": 104411
+              }
+            }
+          },
+          {
+            "denied_by_project": {},
+            "duration_ms": 7627,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 669,
+              "ok_per_s": 87.71,
+              "ok_us": {
+                "max": 508507,
+                "p50": 64452,
+                "p95": 202376,
+                "p99": 378151
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "moving",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 833,
+              "ok_per_s": 109.21,
+              "ok_us": {
+                "max": 501599,
+                "p50": 56525,
+                "p95": 172176,
+                "p99": 372725
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 87,
+              "ok_per_s": 11.41,
+              "ok_us": {
+                "max": 373766,
+                "p50": 59198,
+                "p95": 174266,
+                "p99": 373766
+              }
+            }
+          },
+          {
+            "denied_by_project": {},
+            "duration_ms": 8004,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 1740,
+              "ok_per_s": 217.38,
+              "ok_us": {
+                "max": 254854,
+                "p50": 27698,
+                "p95": 73245,
+                "p99": 123447
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "balanced",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 2639,
+              "ok_per_s": 329.69,
+              "ok_us": {
+                "max": 191123,
+                "p50": 20239,
+                "p95": 56425,
+                "p99": 96914
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 216,
+              "ok_per_s": 26.98,
+              "ok_us": {
+                "max": 174019,
+                "p50": 21596,
+                "p95": 67961,
+                "p99": 93476
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "a": 3,
+              "c": 3,
+              "d": 2
+            },
+            "duration_ms": 715,
+            "edits": {
+              "denied": 3,
+              "denied_us": {
+                "max": 61586,
+                "p50": 59833,
+                "p95": 61586,
+                "p99": 61586
+              },
+              "ok": 137,
+              "ok_per_s": 191.36,
+              "ok_us": {
+                "max": 64787,
+                "p50": 35268,
+                "p95": 52408,
+                "p99": 59508
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "killing",
+            "reads": {
+              "denied": 5,
+              "denied_us": {
+                "max": 67838,
+                "p50": 58144,
+                "p95": 67838,
+                "p99": 67838
+              },
+              "ok": 189,
+              "ok_per_s": 264,
+              "ok_us": {
+                "max": 57543,
+                "p50": 26493,
+                "p95": 46363,
+                "p99": 56859
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 17,
+              "ok_per_s": 23.75,
+              "ok_us": {
+                "max": 49883,
+                "p50": 27661,
+                "p95": 49883,
+                "p99": 49883
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "a": 5,
+              "b": 4,
+              "c": 4,
+              "d": 5
+            },
+            "duration_ms": 8575,
+            "edits": {
+              "denied": 9,
+              "denied_us": {
+                "max": 5470419,
+                "p50": 3152968,
+                "p95": 5470419,
+                "p99": 5470419
+              },
+              "ok": 1323,
+              "ok_per_s": 154.28,
+              "ok_us": {
+                "max": 173763,
+                "p50": 18808,
+                "p95": 55611,
+                "p99": 79217
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "outage",
+            "reads": {
+              "denied": 9,
+              "denied_us": {
+                "max": 5470737,
+                "p50": 3151081,
+                "p95": 5470737,
+                "p99": 5470737
+              },
+              "ok": 1972,
+              "ok_per_s": 229.96,
+              "ok_us": {
+                "max": 155107,
+                "p50": 13420,
+                "p95": 46034,
+                "p99": 64693
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 166,
+              "ok_per_s": 19.36,
+              "ok_us": {
+                "max": 70752,
+                "p50": 13365,
+                "p95": 51431,
+                "p99": 68200
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "a": 6,
+              "b": 6,
+              "c": 8,
+              "d": 4
+            },
+            "duration_ms": 11474,
+            "edits": {
+              "denied": 9,
+              "denied_us": {
+                "max": 2159619,
+                "p50": 1763493,
+                "p95": 2159619,
+                "p99": 2159619
+              },
+              "ok": 1388,
+              "ok_per_s": 120.96,
+              "ok_us": {
+                "max": 2115531,
+                "p50": 31979,
+                "p95": 144644,
+                "p99": 261540
+              }
+            },
+            "pending_at_end": {},
+            "phase": "recovery",
+            "reads": {
+              "denied": 15,
+              "denied_us": {
+                "max": 2154295,
+                "p50": 1753601,
+                "p95": 2154295,
+                "p99": 2154295
+              },
+              "ok": 1844,
+              "ok_per_s": 160.7,
+              "ok_us": {
+                "max": 359479,
+                "p50": 24027,
+                "p95": 127165,
+                "p99": 213363
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 172,
+              "ok_per_s": 14.99,
+              "ok_us": {
+                "max": 279535,
+                "p50": 24324,
+                "p95": 137278,
+                "p99": 205834
+              }
+            }
+          }
+        ],
+        "verified": {
+          "all_projects_resumed_ms": 4202,
+          "crashed": "west",
+          "deep_audit": "ok",
+          "elapsed_ms": 44402,
+          "history_rows": 7726,
+          "postgres_ready_ms": 1441,
+          "verified_receipts": 6655
+        },
+        "change_in_edit_rate_percent": 24.5
+      },
+      {
+        "assembly": "before_mixed_audit_retry",
+        "controller": {
+          "counts": {
+            "east": 4,
+            "west": 4
+          },
+          "frames": 1039,
+          "journal": 11,
+          "max_handoff_us": 619822,
+          "moved": 4,
+          "projects": 8,
+          "resumed": 0
+        },
+        "phases": [
+          {
+            "denied_by_project": {},
+            "duration_ms": 8004,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 1594,
+              "ok_per_s": 199.14,
+              "ok_us": {
+                "max": 277307,
+                "p50": 29975,
+                "p95": 74889,
+                "p99": 111022
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "concentrated",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 2093,
+              "ok_per_s": 261.48,
+              "ok_us": {
+                "max": 262296,
+                "p50": 24395,
+                "p95": 67632,
+                "p99": 106952
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 194,
+              "ok_per_s": 24.24,
+              "ok_us": {
+                "max": 113872,
+                "p50": 24167,
+                "p95": 56880,
+                "p99": 106950
+              }
+            }
+          },
+          {
+            "denied_by_project": {},
+            "duration_ms": 20424,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 537,
+              "ok_per_s": 26.29,
+              "ok_us": {
+                "max": 915041,
+                "p50": 258008,
+                "p95": 607297,
+                "p99": 697672
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "moving",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 747,
+              "ok_per_s": 36.57,
+              "ok_us": {
+                "max": 821742,
+                "p50": 198898,
+                "p95": 524431,
+                "p99": 626147
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 70,
+              "ok_per_s": 3.43,
+              "ok_us": {
+                "max": 579805,
+                "p50": 211954,
+                "p95": 567524,
+                "p99": 579805
+              }
+            }
+          },
+          {
+            "denied_by_project": {},
+            "duration_ms": 8002,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 143,
+              "ok_per_s": 17.87,
+              "ok_us": {
+                "max": 1127604,
+                "p50": 382546,
+                "p95": 718482,
+                "p99": 1068601
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "balanced",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 248,
+              "ok_per_s": 30.99,
+              "ok_us": {
+                "max": 731004,
+                "p50": 229220,
+                "p95": 528526,
+                "p99": 681351
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 16,
+              "ok_per_s": 2,
+              "ok_us": {
+                "max": 619595,
+                "p50": 304618,
+                "p95": 619595,
+                "p99": 619595
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "e": 2,
+              "f": 1,
+              "h": 2
+            },
+            "duration_ms": 838,
+            "edits": {
+              "denied": 2,
+              "denied_us": {
+                "max": 381904,
+                "p50": 369687,
+                "p95": 381904,
+                "p99": 381904
+              },
+              "ok": 13,
+              "ok_per_s": 15.5,
+              "ok_us": {
+                "max": 509157,
+                "p50": 436328,
+                "p95": 509157,
+                "p99": 509157
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "killing",
+            "reads": {
+              "denied": 3,
+              "denied_us": {
+                "max": 499577,
+                "p50": 447695,
+                "p95": 499577,
+                "p99": 499577
+              },
+              "ok": 13,
+              "ok_per_s": 15.5,
+              "ok_us": {
+                "max": 485878,
+                "p50": 403899,
+                "p95": 485878,
+                "p99": 485878
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 1,
+              "ok_per_s": 1.19,
+              "ok_us": {
+                "max": 342857,
+                "p50": 342857,
+                "p95": 342857,
+                "p99": 342857
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "e": 4,
+              "f": 4,
+              "g": 4,
+              "h": 4
+            },
+            "duration_ms": 8595,
+            "edits": {
+              "denied": 8,
+              "denied_us": {
+                "max": 5128259,
+                "p50": 4049412,
+                "p95": 5128259,
+                "p99": 5128259
+              },
+              "ok": 123,
+              "ok_per_s": 14.31,
+              "ok_us": {
+                "max": 723721,
+                "p50": 228044,
+                "p95": 494995,
+                "p99": 688846
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 1,
+              "g": 2,
+              "h": 1
+            },
+            "phase": "outage",
+            "reads": {
+              "denied": 8,
+              "denied_us": {
+                "max": 5133564,
+                "p50": 4050901,
+                "p95": 5133564,
+                "p99": 5133564
+              },
+              "ok": 214,
+              "ok_per_s": 24.9,
+              "ok_us": {
+                "max": 471909,
+                "p50": 150330,
+                "p95": 375224,
+                "p99": 457186
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 15,
+              "ok_per_s": 1.75,
+              "ok_us": {
+                "max": 452081,
+                "p50": 169033,
+                "p95": 452081,
+                "p99": 452081
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "e": 6,
+              "f": 10,
+              "g": 7,
+              "h": 7
+            },
+            "duration_ms": 15447,
+            "edits": {
+              "denied": 13,
+              "denied_us": {
+                "max": 4387413,
+                "p50": 2601340,
+                "p95": 4387413,
+                "p99": 4387413
+              },
+              "ok": 241,
+              "ok_per_s": 15.6,
+              "ok_us": {
+                "max": 1055025,
+                "p50": 308276,
+                "p95": 765940,
+                "p99": 1012220
+              }
+            },
+            "pending_at_end": {},
+            "phase": "recovery",
+            "reads": {
+              "denied": 14,
+              "denied_us": {
+                "max": 4380423,
+                "p50": 565110,
+                "p95": 4380423,
+                "p99": 4380423
+              },
+              "ok": 421,
+              "ok_per_s": 27.25,
+              "ok_us": {
+                "max": 2463223,
+                "p50": 172226,
+                "p95": 625113,
+                "p99": 925035
+              }
+            },
+            "replays": {
+              "denied": 3,
+              "denied_us": {
+                "max": 771299,
+                "p50": 707742,
+                "p95": 771299,
+                "p99": 771299
+              },
+              "ok": 32,
+              "ok_per_s": 2.07,
+              "ok_us": {
+                "max": 814521,
+                "p50": 222857,
+                "p95": 712785,
+                "p99": 814521
+              }
+            }
+          }
+        ],
+        "verified": {
+          "all_projects_resumed_ms": 7833,
+          "crashed": "east",
+          "deep_audit": "ok",
+          "elapsed_ms": 61312,
+          "history_rows": 3751,
+          "postgres_ready_ms": 4658,
+          "verified_receipts": 2651
+        },
+        "change_in_edit_rate_percent": -91
+      },
+      {
+        "assembly": "final",
+        "controller": {
+          "counts": {
+            "east": 4,
+            "west": 4
+          },
+          "frames": 1574,
+          "journal": 38,
+          "max_handoff_us": 53207,
+          "moved": 4,
+          "projects": 8,
+          "resumed": 0
+        },
+        "phases": [
+          {
+            "denied_by_project": {},
+            "duration_ms": 8002,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 2282,
+              "ok_per_s": 285.14,
+              "ok_us": {
+                "max": 83757,
+                "p50": 23065,
+                "p95": 51108,
+                "p99": 67486
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "concentrated",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 3112,
+              "ok_per_s": 388.85,
+              "ok_us": {
+                "max": 75606,
+                "p50": 18203,
+                "p95": 41127,
+                "p99": 61788
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 281,
+              "ok_per_s": 35.11,
+              "ok_us": {
+                "max": 76641,
+                "p50": 17182,
+                "p95": 40876,
+                "p99": 66696
+              }
+            }
+          },
+          {
+            "denied_by_project": {},
+            "duration_ms": 4759,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 1055,
+              "ok_per_s": 221.66,
+              "ok_us": {
+                "max": 96747,
+                "p50": 29692,
+                "p95": 60249,
+                "p99": 84119
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "moving",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 1383,
+              "ok_per_s": 290.58,
+              "ok_us": {
+                "max": 89771,
+                "p50": 24604,
+                "p95": 53600,
+                "p99": 70228
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 132,
+              "ok_per_s": 27.73,
+              "ok_us": {
+                "max": 59747,
+                "p50": 23135,
+                "p95": 53543,
+                "p99": 58195
+              }
+            }
+          },
+          {
+            "denied_by_project": {},
+            "duration_ms": 8002,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 2401,
+              "ok_per_s": 300.04,
+              "ok_us": {
+                "max": 72937,
+                "p50": 22744,
+                "p95": 43633,
+                "p99": 59789
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "balanced",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 3247,
+              "ok_per_s": 405.76,
+              "ok_us": {
+                "max": 76879,
+                "p50": 18662,
+                "p95": 37565,
+                "p99": 54803
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 300,
+              "ok_per_s": 37.49,
+              "ok_us": {
+                "max": 63279,
+                "p50": 19675,
+                "p95": 38286,
+                "p99": 48822
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "e": 2,
+              "f": 2,
+              "g": 1
+            },
+            "duration_ms": 218,
+            "edits": {
+              "denied": 1,
+              "denied_us": {
+                "max": 48561,
+                "p50": 48561,
+                "p95": 48561,
+                "p99": 48561
+              },
+              "ok": 37,
+              "ok_per_s": 169.05,
+              "ok_us": {
+                "max": 85734,
+                "p50": 18584,
+                "p95": 66181,
+                "p99": 85734
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "killing",
+            "reads": {
+              "denied": 4,
+              "denied_us": {
+                "max": 43503,
+                "p50": 16194,
+                "p95": 43503,
+                "p99": 43503
+              },
+              "ok": 59,
+              "ok_per_s": 269.57,
+              "ok_us": {
+                "max": 75184,
+                "p50": 12427,
+                "p95": 64722,
+                "p99": 75184
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 5,
+              "ok_per_s": 22.84,
+              "ok_us": {
+                "max": 27799,
+                "p50": 16104,
+                "p95": 27799,
+                "p99": 27799
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "e": 6,
+              "f": 4,
+              "g": 5,
+              "h": 4
+            },
+            "duration_ms": 8854,
+            "edits": {
+              "denied": 7,
+              "denied_us": {
+                "max": 5283867,
+                "p50": 3606443,
+                "p95": 5283867,
+                "p99": 5283867
+              },
+              "ok": 1859,
+              "ok_per_s": 209.96,
+              "ok_us": {
+                "max": 142905,
+                "p50": 14829,
+                "p95": 32065,
+                "p99": 52230
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "outage",
+            "reads": {
+              "denied": 10,
+              "denied_us": {
+                "max": 5281707,
+                "p50": 3607982,
+                "p95": 5281707,
+                "p99": 5281707
+              },
+              "ok": 2907,
+              "ok_per_s": 328.32,
+              "ok_us": {
+                "max": 125816,
+                "p50": 10156,
+                "p95": 24689,
+                "p99": 43171
+              }
+            },
+            "replays": {
+              "denied": 2,
+              "denied_us": {
+                "max": 5279768,
+                "p50": 3607493,
+                "p95": 5279768,
+                "p99": 5279768
+              },
+              "ok": 232,
+              "ok_per_s": 26.2,
+              "ok_us": {
+                "max": 58080,
+                "p50": 10305,
+                "p95": 24831,
+                "p99": 48363
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "e": 2,
+              "f": 2,
+              "g": 1,
+              "h": 2
+            },
+            "duration_ms": 11329,
+            "edits": {
+              "denied": 2,
+              "denied_us": {
+                "max": 1552328,
+                "p50": 1549013,
+                "p95": 1552328,
+                "p99": 1552328
+              },
+              "ok": 3501,
+              "ok_per_s": 309.01,
+              "ok_us": {
+                "max": 1549527,
+                "p50": 16460,
+                "p95": 57288,
+                "p99": 81014
+              }
+            },
+            "pending_at_end": {},
+            "phase": "recovery",
+            "reads": {
+              "denied": 4,
+              "denied_us": {
+                "max": 1550722,
+                "p50": 1548427,
+                "p95": 1550722,
+                "p99": 1550722
+              },
+              "ok": 5182,
+              "ok_per_s": 457.38,
+              "ok_us": {
+                "max": 140158,
+                "p50": 11418,
+                "p95": 53700,
+                "p99": 78613
+              }
+            },
+            "replays": {
+              "denied": 1,
+              "denied_us": {
+                "max": 1548422,
+                "p50": 1548422,
+                "p95": 1548422,
+                "p99": 1548422
+              },
+              "ok": 438,
+              "ok_per_s": 38.66,
+              "ok_us": {
+                "max": 101060,
+                "p50": 11968,
+                "p95": 54301,
+                "p99": 74141
+              }
+            }
+          }
+        ],
+        "verified": {
+          "all_projects_resumed_ms": 1573,
+          "crashed": "east",
+          "deep_audit": "ok",
+          "elapsed_ms": 41167,
+          "history_rows": 12821,
+          "postgres_ready_ms": 1317,
+          "verified_receipts": 11135
+        },
+        "change_in_edit_rate_percent": 5.2
+      },
+      {
+        "assembly": "final",
+        "controller": {
+          "counts": {
+            "east": 4,
+            "west": 4
+          },
+          "frames": 1738,
+          "journal": 48,
+          "max_handoff_us": 60554,
+          "moved": 4,
+          "projects": 8,
+          "resumed": 0
+        },
+        "phases": [
+          {
+            "denied_by_project": {},
+            "duration_ms": 8001,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 2640,
+              "ok_per_s": 329.95,
+              "ok_us": {
+                "max": 124617,
+                "p50": 19821,
+                "p95": 37454,
+                "p99": 66031
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "concentrated",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 3612,
+              "ok_per_s": 451.43,
+              "ok_us": {
+                "max": 91039,
+                "p50": 15960,
+                "p95": 31943,
+                "p99": 56585
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 326,
+              "ok_per_s": 40.74,
+              "ok_us": {
+                "max": 99117,
+                "p50": 16073,
+                "p95": 35185,
+                "p99": 58168
+              }
+            }
+          },
+          {
+            "denied_by_project": {},
+            "duration_ms": 4336,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 1083,
+              "ok_per_s": 249.76,
+              "ok_us": {
+                "max": 99206,
+                "p50": 27440,
+                "p95": 51197,
+                "p99": 64067
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "moving",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 1552,
+              "ok_per_s": 357.93,
+              "ok_us": {
+                "max": 93927,
+                "p50": 20884,
+                "p95": 42048,
+                "p99": 59532
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 135,
+              "ok_per_s": 31.13,
+              "ok_us": {
+                "max": 75607,
+                "p50": 20877,
+                "p95": 42421,
+                "p99": 51540
+              }
+            }
+          },
+          {
+            "denied_by_project": {},
+            "duration_ms": 8000,
+            "edits": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 2299,
+              "ok_per_s": 287.35,
+              "ok_us": {
+                "max": 188779,
+                "p50": 23505,
+                "p95": 41956,
+                "p99": 57996
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "balanced",
+            "reads": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 3101,
+              "ok_per_s": 387.59,
+              "ok_us": {
+                "max": 157940,
+                "p50": 19284,
+                "p95": 36506,
+                "p99": 57154
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 287,
+              "ok_per_s": 35.87,
+              "ok_us": {
+                "max": 152303,
+                "p50": 20337,
+                "p95": 37726,
+                "p99": 57675
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "a": 1,
+              "b": 1,
+              "c": 1,
+              "d": 2
+            },
+            "duration_ms": 197,
+            "edits": {
+              "denied": 1,
+              "denied_us": {
+                "max": 22860,
+                "p50": 22860,
+                "p95": 22860,
+                "p99": 22860
+              },
+              "ok": 44,
+              "ok_per_s": 223.15,
+              "ok_us": {
+                "max": 48905,
+                "p50": 19726,
+                "p95": 34269,
+                "p99": 48905
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 2,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "killing",
+            "reads": {
+              "denied": 4,
+              "denied_us": {
+                "max": 35945,
+                "p50": 27392,
+                "p95": 35945,
+                "p99": 35945
+              },
+              "ok": 65,
+              "ok_per_s": 329.66,
+              "ok_us": {
+                "max": 36268,
+                "p50": 14942,
+                "p95": 30113,
+                "p99": 36268
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 6,
+              "ok_per_s": 30.43,
+              "ok_us": {
+                "max": 21528,
+                "p50": 13869,
+                "p95": 21528,
+                "p99": 21528
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "a": 5,
+              "b": 5,
+              "c": 4,
+              "d": 4
+            },
+            "duration_ms": 9361,
+            "edits": {
+              "denied": 8,
+              "denied_us": {
+                "max": 5971430,
+                "p50": 3461017,
+                "p95": 5971430,
+                "p99": 5971430
+              },
+              "ok": 2471,
+              "ok_per_s": 263.96,
+              "ok_us": {
+                "max": 64710,
+                "p50": 12428,
+                "p95": 23675,
+                "p99": 36901
+              }
+            },
+            "pending_at_end": {
+              "a": 2,
+              "b": 2,
+              "c": 2,
+              "d": 2,
+              "e": 1,
+              "f": 2,
+              "g": 2,
+              "h": 2
+            },
+            "phase": "outage",
+            "reads": {
+              "denied": 10,
+              "denied_us": {
+                "max": 5934910,
+                "p50": 3457670,
+                "p95": 5934910,
+                "p99": 5934910
+              },
+              "ok": 3988,
+              "ok_per_s": 426.01,
+              "ok_us": {
+                "max": 63911,
+                "p50": 8262,
+                "p95": 16172,
+                "p99": 29997
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 310,
+              "ok_per_s": 33.11,
+              "ok_us": {
+                "max": 60583,
+                "p50": 8762,
+                "p95": 16219,
+                "p99": 26263
+              }
+            }
+          },
+          {
+            "denied_by_project": {
+              "a": 4,
+              "b": 2,
+              "c": 4,
+              "d": 4
+            },
+            "duration_ms": 11382,
+            "edits": {
+              "denied": 6,
+              "denied_us": {
+                "max": 1877625,
+                "p50": 1298822,
+                "p95": 1877625,
+                "p99": 1877625
+              },
+              "ok": 3575,
+              "ok_per_s": 314.07,
+              "ok_us": {
+                "max": 1294158,
+                "p50": 18352,
+                "p95": 34986,
+                "p99": 53450
+              }
+            },
+            "pending_at_end": {},
+            "phase": "recovery",
+            "reads": {
+              "denied": 8,
+              "denied_us": {
+                "max": 1874603,
+                "p50": 1292098,
+                "p95": 1874603,
+                "p99": 1874603
+              },
+              "ok": 5033,
+              "ok_per_s": 442.15,
+              "ok_us": {
+                "max": 70589,
+                "p50": 14010,
+                "p95": 28662,
+                "p99": 47940
+              }
+            },
+            "replays": {
+              "denied": 0,
+              "denied_us": null,
+              "ok": 446,
+              "ok_per_s": 39.18,
+              "ok_us": {
+                "max": 1884300,
+                "p50": 13782,
+                "p95": 28749,
+                "p99": 41509
+              }
+            }
+          }
+        ],
+        "verified": {
+          "all_projects_resumed_ms": 3269,
+          "crashed": "west",
+          "deep_audit": "ok",
+          "elapsed_ms": 41279,
+          "history_rows": 13979,
+          "postgres_ready_ms": 1373,
+          "verified_receipts": 12112
+        },
+        "change_in_edit_rate_percent": -12.9
+      }
+    ]
+  },
+  "static": {
+    "harness": "tests/shard_load.rs",
+    "command": "just shards-bench",
+    "workers": 8,
+    "edits_per_batch": 256,
+    "batches": [
+      {
+        "round": 1,
+        "layout": "single",
+        "us": 7965111
+      },
+      {
+        "round": 1,
+        "layout": "balanced",
+        "us": 3462383
+      },
+      {
+        "round": 1,
+        "layout": "concentrated",
+        "us": 4984734
+      },
+      {
+        "round": 2,
+        "layout": "balanced",
+        "us": 3010497
+      },
+      {
+        "round": 2,
+        "layout": "concentrated",
+        "us": 2948018
+      },
+      {
+        "round": 2,
+        "layout": "single",
+        "us": 3019161
+      },
+      {
+        "round": 3,
+        "layout": "concentrated",
+        "us": 2398447
+      },
+      {
+        "round": 3,
+        "layout": "single",
+        "us": 4194089
+      },
+      {
+        "round": 3,
+        "layout": "balanced",
+        "us": 5043703
+      },
+      {
+        "round": 4,
+        "layout": "concentrated",
+        "us": 6060782
+      },
+      {
+        "round": 4,
+        "layout": "balanced",
+        "us": 3477801
+      },
+      {
+        "round": 4,
+        "layout": "single",
+        "us": 2913722
+      },
+      {
+        "round": 5,
+        "layout": "balanced",
+        "us": 1714382
+      },
+      {
+        "round": 5,
+        "layout": "single",
+        "us": 3111409
+      },
+      {
+        "round": 5,
+        "layout": "concentrated",
+        "us": 3377566
+      },
+      {
+        "round": 6,
+        "layout": "single",
+        "us": 5116316
+      },
+      {
+        "round": 6,
+        "layout": "concentrated",
+        "us": 2828148
+      },
+      {
+        "round": 6,
+        "layout": "balanced",
+        "us": 2183936
+      },
+      {
+        "round": 7,
+        "layout": "single",
+        "us": 2310606
+      },
+      {
+        "round": 7,
+        "layout": "balanced",
+        "us": 2421689
+      },
+      {
+        "round": 7,
+        "layout": "concentrated",
+        "us": 2980221
+      },
+      {
+        "round": 8,
+        "layout": "balanced",
+        "us": 1488058
+      },
+      {
+        "round": 8,
+        "layout": "concentrated",
+        "us": 1773738
+      },
+      {
+        "round": 8,
+        "layout": "single",
+        "us": 2254600
+      },
+      {
+        "round": 9,
+        "layout": "concentrated",
+        "us": 1981036
+      },
+      {
+        "round": 9,
+        "layout": "single",
+        "us": 3012752
+      },
+      {
+        "round": 9,
+        "layout": "balanced",
+        "us": 1538783
+      },
+      {
+        "round": 10,
+        "layout": "concentrated",
+        "us": 1439199
+      },
+      {
+        "round": 10,
+        "layout": "balanced",
+        "us": 1526534
+      },
+      {
+        "round": 10,
+        "layout": "single",
+        "us": 1649451
+      },
+      {
+        "round": 11,
+        "layout": "balanced",
+        "us": 1314968
+      },
+      {
+        "round": 11,
+        "layout": "single",
+        "us": 1629547
+      },
+      {
+        "round": 11,
+        "layout": "concentrated",
+        "us": 1325672
+      },
+      {
+        "round": 12,
+        "layout": "single",
+        "us": 1095239
+      },
+      {
+        "round": 12,
+        "layout": "concentrated",
+        "us": 996643
+      },
+      {
+        "round": 12,
+        "layout": "balanced",
+        "us": 1046783
+      }
+    ],
+    "median_us": {
+      "single": 2963237,
+      "balanced": 1949159,
+      "concentrated": 2613297.5
+    }
+  }
+}

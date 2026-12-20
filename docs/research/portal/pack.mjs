@@ -50,6 +50,7 @@ const chapters = [
   ['Run', 'indexes', 'Authenticated document pages'],
   ['Run', 'repartition', 'Split and roll back'],
   ['Run', 'shards', 'PostgreSQL placement'],
+  ['Run', 'rebalance', 'Online project moves'],
   ['Run', 'bundle', 'Deploy a single executable'],
   ['Run', 'transport', 'HTTPS deployment'],
   ['Run', 'storage', 'Storage and audit'],

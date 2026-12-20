@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 4 · 0.2.0-dev.28.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 4 · 0.2.0-dev.29.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -222,6 +222,7 @@ bin/aivk teach --related
 bin/aivk teach --collaborate
 bin/aivk teach --documents
 bin/aivk teach --shards
+bin/aivk teach --rebalance
 bin/aivk teach --repartition
 bin/aivk teach --error E201
 bin/aivk teach main.allowed examples/approval
@@ -237,7 +238,7 @@ Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are
 
 ## Choose a service boundary
 
-[Independent documents](documents.md) have a separate revision per root item. For a stopped aggregate, [split and verify the copy](repartition.md) before activation. A [distributed service](shards.md) assigns a whole project to one primary at a time. Use `aivk placement PROJECT --postgres NAME --key ID` to compute this assignment offline. Use `aivk audit PROJECT --postgres NAME --deep --active --json` with all restricted URLs and no `AIV_SHARD` to check every primary. The selected-primary form requires `AIV_SHARD` and the matching `AIV_DATABASE_URL`.
+[Independent documents](documents.md) have a separate revision per root item. For a stopped aggregate, [split and verify the copy](repartition.md) before activation. A [distributed service](shards.md) assigns a whole project to one primary at a time. Use `aivk placement PROJECT --postgres NAME --key ID` to compute its initial assignment offline. The optional [movable profile](rebalance.md) adds `aivk rebalance PROJECT --postgres NAME`. Use `aivk audit PROJECT --postgres NAME --deep --active --json` with all restricted URLs and no `AIV_SHARD` to check every primary. The selected-primary form requires `AIV_SHARD` and the matching `AIV_DATABASE_URL`.
 
 In edition 4 use `main key next:domain.Item prior =` for a [typed vote](operations.md#derive-the-vote-signature). The entry supplies `String` and `Result(domain.Item,Nil)` for the first and last arguments. The author still chooses the record, valid changes and refusal reasons. See `aivk teach --transaction`.
 

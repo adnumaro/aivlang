@@ -55,6 +55,16 @@ fn link(manifest: &str, root: &str, target: &str) -> String {
 }
 
 #[test]
+fn automatic_placement_minimizes_moves_and_recovers_cold_routes() {
+    let result = aivlang::beam_command("escript", &[])
+        .env("ERL_FLAGS", "+S 1:1 +A 1")
+        .arg("tests/fixtures/placement.escript")
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{result:?}");
+}
+
+#[test]
 fn primary_names_are_canonical_bound_and_limited_to_documents() {
     let contract = config();
     let nodes = |s: &str| contract.replace("[web]", &format!("[web]\nshards = {s}"));
@@ -66,6 +76,12 @@ fn primary_names_are_canonical_bound_and_limited_to_documents() {
         })
     );
     assert_eq!(report, inspect(&nodes("['west', 'east']"), true));
+    let movable = inspect(&nodes("['west', 'east']\nrebalance = true"), true);
+    assert_eq!(
+        movable["web"]["distribution"]["rebalance"],
+        "aiv/rebalance/v1"
+    );
+    assert_ne!(report["access"]["policy"], movable["access"]["policy"]);
     for bad in [
         "[]",
         "['a']",

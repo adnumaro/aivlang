@@ -112,7 +112,11 @@ POST /base/{key}/changes
 Use the current project version. One complete put or remove per item. All references must resolve after the batch. GET /base/{key}/nodes?flow=main or /base/{key}/flows/main/references."#,
     shards => r#"[web] # with documents
 shards=['east','west']
-One project stays on one primary. Use a fresh namespace. Deploy and activate grants separately on each AIV_SHARD. Serve with AIV_DATABASE_URL_EAST and AIV_DATABASE_URL_WEST. Predict placement with aivk placement PATH --postgres NS --key ID. Drain writers before changing topology. No automatic relocation."#,
+One owner per project. Use a fresh namespace. Deploy and activate grants separately on each AIV_SHARD. Serve with AIV_DATABASE_URL_EAST and AIV_DATABASE_URL_WEST. Predict initial placement with aivk placement PATH --postgres NS --key ID. For online moves see --rebalance."#,
+    rebalance => r#"[web] # with shards, fresh namespace
+rebalance=true
+aivk rebalance PATH --postgres NS --watch-seconds 30
+Use the same service URLs, key and directory as serve. Omit --watch-seconds for one pass. Balances grant counts. Rerun after interruption. Never promote a stale copy."#,
     repartition => r#"Stop writers. Back up the aggregate. Disable grants on SOURCE. Keep its receipts.
 aivk repartition AGGREGATE DOCUMENTS --postgres SOURCE --into FRESH --expect DISABLED_EPOCH
 Audit both before activating only one. Roll back an unchanged split with the same command using current disabled epochs and --rollback --expect-documents EPOCH. One PostgreSQL primary."#,

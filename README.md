@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.28** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
+**Aiv 0.2.0-dev.29** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 ## Try a web service
 
@@ -29,6 +29,8 @@ Run `just tasks-check` for the automated version. For a new service, `bin/aivk t
 Use [one revision](docs/research/related.md) if a rule needs the whole project. Use [independent documents](docs/research/documents.md) when each document can be checked in isolation. Both examples support [shared editing](docs/research/collaboration.md). Run `bin/aivk dev examples/narrative` or `bin/aivk dev examples/documents` on disposable data.
 
 [Document pages](docs/research/indexes.md) authenticate IDs and revisions without loading each indexed body. [Split an aggregate](docs/research/repartition.md) with the application stopped and PostgreSQL online and roll back before accepting new writes. A fresh service can [distribute projects across PostgreSQL servers](docs/research/shards.md). Run `just shards-check` for a two-server exercise and see the [benchmark results](docs/research/evidence.md#document-pages-and-placement).
+
+For [online moves](docs/research/rebalance.md), add `rebalance = true` alongside `shards` before deploying a fresh document service. Run `bin/aivk rebalance workshop --postgres studio --watch-seconds 30` with its service credentials. This balances project counts across the declared primaries. Keep backups and a recovery plan for each primary.
 
 ## Generate a decision
 
@@ -324,4 +326,4 @@ Use `just postgres-grants-bench` to time authorized reads and disable the active
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.28` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.29` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).

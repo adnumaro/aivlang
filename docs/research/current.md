@@ -1,28 +1,10 @@
 # Aiv today
 
-**0.2.0-dev.28 · Edition 4 · 20 December 2026**
+**0.2.0-dev.29 · Edition 4 · 20 December 2026**
 
-**Dev.28** · [List large documents](indexes.md) using an authenticated revision prefix. [Rehearse a split and rollback](repartition.md) on one PostgreSQL server. For new distributed services, [route each project to one primary](shards.md). Run `aivk teach --repartition` or `--shards` for the specific deployment step. [Measurements](evidence.md#document-pages-and-placement) separate the cost of a page, a cutover and a concurrent edit.
+**Dev.29** · [Rebalance a live service](rebalance.md) across the declared PostgreSQL primaries. Add `rebalance = true` beside `shards` before deploying a fresh document service. Run `aivk teach --rebalance` for the operator command. Only the active owner can serve a project. A handoff can delay requests. A primary outage can still interrupt its projects. See the [sustained load and crash trials](evidence.md#online-project-moves).
 
-On one ARM64 Mac, the median time to list 100 large documents fell from 162.03 to 28.09 ms. With eight writers, balancing projects across two PostgreSQL primaries reduced median batch time by 10.3%. Concentrating all eight on the first cost 3.2% more than using one server. [Scope and workload](evidence.md#one-or-two-postgresql-primaries) matter when choosing a deployment.
-
-**Dev.27** · [Update related lists atomically](related.md) or [give each document a revision](documents.md) in a new namespace. Choose the smallest state that can decide the whole rule. [Live rooms](collaboration.md) add cursors and revision updates. Try `aivk teach --related` or `aivk dev examples/documents`. [Verification](evidence.md#verification-for-this-snapshot) covers PostgreSQL on one primary.
-
-**Dev.26** · [Declare the proposed record once](operations.md#derive-the-vote-signature) with `main key next:domain.Task prior =`. The compiler supplies the other two types. The [web starter](starter.md) checks an exact status change, including fields added later. [Source measurements](evidence.md#deriving-a-transaction-signature) distinguish the eight tokens saved by the compiler from the sixteen saved by the rule.
-
-**Dev.25** · [Use Gleam and Elixir packages](external.md) from an Aiv console program with `just beam-libs` and `bin/aivk run examples/external`. The Kit pins two releases, checks Hex by default and enforces Aiv types and effects in all modes. Web services can [create private records](owned.md) for preauthorized owners.
-
-**Verification** · [Workspace and opt-in results](evidence.md#verification-for-this-snapshot) separate the Kit, inherited core and optional jobs. [Linux checks](linux.md#verify-amd64) identify the exact tested snapshot. See the [cost of two advisory lookups](evidence.md#cost-of-checking-two-releases) before running them repeatedly.
-
-**Dev.24** · [Start a web application](starter.md) with `aivk new workshop --web` and `aivk dev workshop`. [Build on Linux](linux.md), publish a [collection](collection.md) explicitly and [package the service](bundle.md) to run on OTP without a separate application host. `just beam-check` tests [which values cross languages](../../bench/beam/README.md).
-
-**Dev.23** · [Prefer one concise spelling](principles.md#4-prefer-one-concise-spelling) for each [operation shape](reference.md#functions-and-decisions). New projects, generated code and `single` use edition 4. Try `bin/aivk teach --pipe`. Run `just acceptance` for [canonical spelling checks](../../tests/canonical.rs), [executable chains](../../tests/chains.rs) and replay of the previous edition. [Two tokenizers](innovation.md#call-order-and-token-cost) show a one-token cost on the short example and three saved on the longer one. Two further examples remove six and four levels of nested calls respectively.
-
-**Dev.22** · [Build a two-module service](web.md#start-with-two-modules) with `bin/aivk teach --service --encryption`. Declare which operations to publish. The compiler derives the module graph from that declaration. [One of five inventory authors](../../bench/web/stock.md) delivered working code on the first attempt. Run `just stock-check` to replay the successful delivery and a separate repair.
-
-**Dev.21** · [Run the task service](web.md) using `just tasks` or run `just tasks-check` for a disposable HTTP and PostgreSQL exercise. Generate its API with `bin/aivk inspect examples/tasks --web`. [Compare pipe spellings](innovation.md#call-order-and-token-cost) and see why the shortest two-stage program still uses nested calls.
-
-**Dev.20** · [Generate a typed decision](reference.md#generate-a-finite-decision) or [apply a reviewed change](reference.md#generate-an-exact-change) with `aivk decide`. The Kit compiles the result and runs every supported input. It reports separately how many outcomes have additional obligations. [Check what that saved](evidence.md#decisions-without-an-author-body) and [what survives a worker transfer](dispatch.md#transfer-and-recovery-under-load).
+**Measured** · In two final local trials the hosts completed 5,340 requests during redistribution without a refusal. After PostgreSQL restarts all 23,247 acknowledged edits replayed without extra writes. The observed edit rate after balancing changed by +5.2% and −12.9%. No consistent speedup was established.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven.
 
@@ -47,6 +29,30 @@ Dispatcher | Reconstructs local obligations after interruption
 Operator | Retains a redacted point check and a separate receipt for later verification
 Independent observer | Compares actual replies, writes, receipts and delivery with the original expectation
 ```
+
+## Earlier development milestones
+
+**Dev.28** · [List large documents](indexes.md) using an authenticated revision prefix. [Rehearse a split and rollback](repartition.md) on one PostgreSQL server. For new distributed services, [route each project to one primary](shards.md). Run `aivk teach --repartition` or `--shards` for the specific deployment step. [Measurements](evidence.md#document-pages-and-placement) separate the cost of a page, a cutover and a concurrent edit.
+
+On one ARM64 Mac, the median time to list 100 large documents fell from 162.03 to 28.09 ms. With eight writers, balancing projects across two PostgreSQL primaries reduced median batch time by 10.3%. Concentrating all eight on the first cost 3.2% more than using one server. [Scope and workload](evidence.md#one-or-two-postgresql-primaries) matter when choosing a deployment.
+
+**Dev.27** · [Update related lists atomically](related.md) or [give each document a revision](documents.md) in a new namespace. Choose the smallest state that can decide the whole rule. [Live rooms](collaboration.md) add cursors and revision updates. Try `aivk teach --related` or `aivk dev examples/documents`. [Verification](evidence.md#verification-for-this-snapshot) covers PostgreSQL on one primary.
+
+**Dev.26** · [Declare the proposed record once](operations.md#derive-the-vote-signature) with `main key next:domain.Task prior =`. The compiler supplies the other two types. The [web starter](starter.md) checks an exact status change, including fields added later. [Source measurements](evidence.md#deriving-a-transaction-signature) distinguish the eight tokens saved by the compiler from the sixteen saved by the rule.
+
+**Dev.25** · [Use Gleam and Elixir packages](external.md) from an Aiv console program with `just beam-libs` and `bin/aivk run examples/external`. The Kit pins two releases, checks Hex by default and enforces Aiv types and effects in all modes. Web services can [create private records](owned.md) for preauthorized owners.
+
+**Verification** · [Workspace and opt-in results](evidence.md#verification-for-this-snapshot) separate the Kit, inherited core and optional jobs. [Linux checks](linux.md#verify-amd64) identify the exact tested snapshot. See the [cost of two advisory lookups](evidence.md#cost-of-checking-two-releases) before running them repeatedly.
+
+**Dev.24** · [Start a web application](starter.md) with `aivk new workshop --web` and `aivk dev workshop`. [Build on Linux](linux.md), publish a [collection](collection.md) explicitly and [package the service](bundle.md) to run on OTP without a separate application host. `just beam-check` tests [which values cross languages](../../bench/beam/README.md).
+
+**Dev.23** · [Prefer one concise spelling](principles.md#4-prefer-one-concise-spelling) for each [operation shape](reference.md#functions-and-decisions). New projects, generated code and `single` use edition 4. Try `bin/aivk teach --pipe`. Run `just acceptance` for [canonical spelling checks](../../tests/canonical.rs), [executable chains](../../tests/chains.rs) and replay of the previous edition. [Two tokenizers](innovation.md#call-order-and-token-cost) show a one-token cost on the short example and three saved on the longer one. Two further examples remove six and four levels of nested calls respectively.
+
+**Dev.22** · [Build a two-module service](web.md#start-with-two-modules) with `bin/aivk teach --service --encryption`. Declare which operations to publish. The compiler derives the module graph from that declaration. [One of five inventory authors](../../bench/web/stock.md) delivered working code on the first attempt. Run `just stock-check` to replay the successful delivery and a separate repair.
+
+**Dev.21** · [Run the task service](web.md) using `just tasks` or run `just tasks-check` for a disposable HTTP and PostgreSQL exercise. Generate its API with `bin/aivk inspect examples/tasks --web`. [Compare pipe spellings](innovation.md#call-order-and-token-cost) and see why the shortest two-stage program still uses nested calls.
+
+**Dev.20** · [Generate a typed decision](reference.md#generate-a-finite-decision) or [apply a reviewed change](reference.md#generate-an-exact-change) with `aivk decide`. The Kit compiles the result and runs every supported input. It reports separately how many outcomes have additional obligations. [Check what that saved](evidence.md#decisions-without-an-author-body) and [what survives a worker transfer](dispatch.md#transfer-and-recovery-under-load).
 
 ## What the product owner decides
 

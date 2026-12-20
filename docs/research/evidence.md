@@ -2,6 +2,42 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## Online project moves
+
+The [online controller](rebalance.md) counts approved projects on a fixed set of PostgreSQL primaries. The [live test](../../tests/shard_moves.rs) starts eight projects on east, keeps two application processes running, balances to four each and kills one PostgreSQL server. The first timed phase uses the movable profile with all grants on east. Absolute rates depend on local load and include authorization and HTTP overhead.
+
+### Results under sustained traffic
+
+The [raw results](../../bench/postgres/dev29.json) keep both Kit identities and all four runs. For the final pair we ran `just moves-bench east` followed by `just moves-bench west`, with no overlapping builds or tests from this session. Other work continued on the same ARM64 Mac. Each run used two fresh Docker PostgreSQL 19 servers, one writer and one reader per project, alternating listeners, retrying every eighth success and reusing the same request after a refusal. These are closed-loop rates. The client waits for a response before sending its next request.
+
+| Metric | Stop east after the move | Stop west after the move |
+|---|---:|---:|
+| Timed workload | 41.167 s | 41.279 s |
+| Edits/s before, during, after balancing | 285.14 / 221.66 / 300.04 | 329.95 / 249.76 / 287.35 |
+| Edit p95 before, during, after | 51.11 / 60.25 / 43.63 ms | 37.45 / 51.20 / 41.96 ms |
+| Edit p99 during the command | 84.12 ms | 64.07 ms |
+| Time for the four moves including Kit compilation | 4.759 s | 4.336 s |
+| Longest final handoff interval | 53.21 ms | 60.55 ms |
+| Requests completed during the command | 2,570 | 2,770 |
+| Denials during the command | 0 | 0 |
+| Requests completed during the confirmed outage | 4,998 | 6,769 |
+| Refused attempts across shutdown, outage and restart | 31 | 37 |
+| PostgreSQL ready after restart request | 1.317 s | 1.373 s |
+| All eight completed a fresh read and edit | 1.573 s | 3.269 s |
+| Acknowledged edit receipts verified | 11,135 | 12,112 |
+
+Each phase counts completed attempts, including those started earlier. Separate coverage checks require fresh attempts entirely inside the window. The final handoff interval runs from requesting the last source lock to confirming activation. It includes lock acquisition and excludes recording the initial copy intent. It is not a request latency bound. The harness stops the database with SIGKILL **after** redistribution. [Separate tests](../../tests/rebalance.rs) terminate the controller's PostgreSQL connection before release and again after release, before activation.
+
+Across the final pair, 59,386 HTTP attempts succeeded. Of those, 5,340 completed during the two rebalance commands, including 2,138 new edits. All 68 opaque denials occurred on projects owned by the stopped server across shutdown, outage or recovery. The slowest denial took 5.97 s. While a server was down, the surviving primary completed 4,330 new edits. Both listeners returned the expected final revision and text for each project. Replaying all 23,247 acknowledged edits returned the exact receipts with unchanged physical row counts. Both deep audits confirmed the active directory and four owners per server.
+
+**Performance remains workload dependent.** After rebalancing, the edit rate rose 5.2% in one run and fell 12.9% in the other. The move itself reduced throughput in both. The first pair, before adding a retry for an overlapping audit observation, showed much wider changes of +24.5% and −91.0%. The machine was heavily shared, the phase order fixed and the steady intervals only eight seconds each. No causal speedup follows from these numbers.
+
+A separate fixed-placement control alternated twelve batches per layout with eight writers. Median time per 256 edits was 2,963.24 ms on a single server, 1,949.16 ms on two balanced servers and 2,613.30 ms on two concentrated servers. This control overlapped other checks and omitted concurrent readers. Compare layouts within this control only. [The previous comparison](#one-or-two-postgresql-primaries) belongs to dev.28.
+
+### Trial corrections
+
+The initial trial stopped after a timing assertion. Six seconds of outage did not always contain both a new read and a new write refusal for every affected project. The harness now retains that minimum and waits for coverage with a deadline. An intermediate run before owner hints verified 5,744 receipts. An early interruption fixture missed a blocked worker because it reused its PostgreSQL activity snapshot. The final fixture refreshes that snapshot before checking the lock waiter.
+
 ## Document pages and placement
 
 These [page](../../bench/postgres/pages.sh), [placement](../../tests/shard_load.rs) and [cutover](../../tests/access_postgres/repartition.rs) runs use synthetic data and disposable PostgreSQL 19 servers on one ARM64 Mac. Each has a separate correctness check. The timings cover that machine only.
@@ -402,6 +438,14 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+The dev.29 workspace passed **4,354 tests** on disposable PostgreSQL 19 with zero failures. The Kit and transition packages account for **651**, the compiler core and supporting crates for **3,703**. The 158 acceptance and 129 language checks also passed and overlap that total. The [planner fixture](../../tests/fixtures/placement.escript) runs the operator's Erlang functions on 2,275 assignments across 2–8 logical primaries. It checks the minimum number of moves, the final balance and a second pass with zero moves. The three-primary cold route and mixed audit observation use simulated lookups. Live project handoffs used two physical PostgreSQL processes on one computer.
+
+The workspace classified 27 tests as optional. Twelve ran separately and passed. They cover the four fixed-placement cases, three-layout comparison, handoff and return, interrupted controller, room transition, two invalid-history tests, sustained load and the discovery replay. The remaining 15 were not repeated. The standby script is separate. Its primary accepted a write and streamed it to the standby. The service, verification, audit and evidence paths refused to substitute that standby.
+
+`just bench-check` reproduced the saved controls. The first `just cold-check` replay reached the 60-second limit on the 28,561-case syntax submission while the host was under load. Repeating at ordinary process priority with the same deadline and cases reproduced all ten archived outcomes, including the original parser failures. No new models were sampled.
+
+### Dev.28
 
 The frozen dev.28 workspace passed **4,353 tests** with disposable PostgreSQL 19 and zero failures. **650** belong to the Kit and transition packages and **3,703** to the compiler core and supporting crates. All 157 acceptance checks and 129 language checks passed. They overlap the workspace total. `just bench-check` and `just cold-check` replayed saved submissions with both successful and unsuccessful outcomes.
 

@@ -226,11 +226,17 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
         let guarded = app.gate.is_some();
         controls["postgres"] = if !app.shards().is_empty() {
             match target.observe_cluster(&app, true, true) {
-                Ok(report) => json!({
-                    "status":"pass","primary_count":app.shards().len(),
-                    "history_rows":report["history_rows"],
-                    "active_directory_match":true,
-                }),
+                Ok(report) => {
+                    let mut observation = json!({
+                        "status":"pass","primary_count":app.shards().len(),
+                        "history_rows":report["history_rows"],
+                        "active_directory_match":true,
+                    });
+                    if let Some(owners) = report.get("ownership") {
+                        observation["ownership"] = owners.clone();
+                    }
+                    observation
+                }
                 Err(d) => failed(d),
             }
         } else {

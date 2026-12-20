@@ -4,6 +4,8 @@ The user gives the product requirement. The agent owns implementation and verifi
 
 ## Read the minimum
 
+For [online moves](rebalance.md) read `runtime/move.hrl` for local authority, `runtime/rebalance.hrl` for the restart protocol and `runtime/transfer.hrl` for the authenticated copy. Keep the primary set fixed. Run `just moves-check` and inspect `audit --active` before trusting an assignment. A release with an unactivated destination needs the controller to resume.
+
 For storage changes, distinguish [a page proof](indexes.md), [a stopped split on one primary](repartition.md) and [placement in a fresh distributed namespace](shards.md). Check the generation of both contracts before rollback. Use the full set of service URLs for cluster evidence. Keep deployment credentials outside the serving environment.
 
 For list changes choose [one project revision](related.md) or [independent documents](documents.md) before writing a vote. Ask for `aivk teach --related` or `--documents` and add `--collaborate` only for shared editing. Recheck access, replay scope and storage identity whenever a relationship changes.
@@ -13,7 +15,7 @@ For foreign calls, use `aivk teach --beam` and inspect the [release policy](exte
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.28
+just chapter changelog 0.2.0-dev.29
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language

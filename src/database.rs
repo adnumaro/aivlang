@@ -526,7 +526,65 @@ fn audit_catalog(
     Ok(audit.grants)
 }
 
+fn movement_worker(app: &Checked, dir: &Path) -> Result<PathBuf> {
+    runtime::compile_with_admin(
+        app,
+        dir,
+        concat!(
+            include_str!("../runtime/transfer.hrl"),
+            "\n",
+            include_str!("../runtime/rebalance.hrl")
+        ),
+    )
+}
+
 impl Target {
+    pub fn rebalance(&self, app: &Checked, interval: Option<u64>) -> Result<()> {
+        if !name(&self.postgres) || !app.movable() {
+            return Err(invalid(
+                "Rebalance requires a valid namespace and web.rebalance = true.",
+            ));
+        }
+        let seal = contract(app)?.0;
+        let urls = runtime::database_inputs(app);
+        let mut inputs = vec![seal.key_env.as_str(), "AIV_IDENTITY_FILE"];
+        inputs.extend(urls.iter().map(String::as_str));
+        if inputs
+            .iter()
+            .any(|key| std::env::var_os(key).is_none_or(|v| v.is_empty()))
+        {
+            return Err(invalid(
+                "Supply the storage key, identity file and each primary's service URL.",
+            ));
+        }
+        let dir = tempfile::tempdir()?;
+        let program = movement_worker(app, dir.path())?;
+        // A fresh worker on each pass rechecks the full cluster, drops every
+        // pool after failure and never inherits an administrative connection.
+        loop {
+            let result = runtime::driver_command(&inputs)
+                .arg(&program)
+                .args(["--rebalance", &self.postgres])
+                .stdin(Stdio::null())
+                .output()?;
+            if result.status.success() {
+                let report: Value = serde_json::from_slice(&result.stdout)
+                    .map_err(|_| invalid("No confirmed placement report. Rerun rebalance."))?;
+                println!("{report}");
+            } else if interval.is_some() {
+                eprintln!("Rebalance incomplete. Retrying after the watch interval.");
+            } else {
+                return Err(invalid(
+                    "Rebalance incomplete. Check all primaries, active grants and history. Rerun to resume.",
+                ));
+            }
+            match interval {
+                Some(seconds) => std::thread::sleep(Duration::from_secs(seconds)),
+                None => return Ok(()),
+            }
+        }
+    }
+
     pub fn placement(&self, app: &Checked, key: &str) -> Result<()> {
         if !name(&self.postgres)
             || !(1..=128).contains(&key.len())
@@ -546,10 +604,12 @@ impl Target {
                 runtime::shape_id(&format!("aiv/shards/v1\0{}\0{key}\0{id}", self.postgres))
             })
             .ok_or_else(|| invalid("Placement requires web.shards."))?;
-        println!(
-            "{}",
-            json!({"namespace":self.postgres, "shard":owner, "algorithm":"aiv/shards/v1"})
-        );
+        let mut result =
+            json!({"namespace":self.postgres, "shard":owner, "algorithm":"aiv/shards/v1"});
+        if app.movable() {
+            result["scope"] = json!("initial");
+        }
+        println!("{result}");
         Ok(())
     }
 
@@ -728,7 +788,12 @@ impl Target {
         let shape = runtime::contract_shape(app);
         self.plan(app, &shape, "")?;
         let temp = tempfile::tempdir()?;
-        let program = runtime::compile(app, temp.path())?;
+        let owners = app.movable() && active;
+        let program = if owners {
+            movement_worker(app, temp.path())?
+        } else {
+            runtime::compile(app, temp.path())?
+        };
         let (seal, role) = contract(app)?;
         let ns = &self.postgres;
         let mut nodes = Vec::new();
@@ -777,6 +842,27 @@ impl Target {
             };
             primaries.insert((*id).clone(), json!({"history_rows":rows,"grants":{"epoch":grants.epoch,"enabled":grants.enabled()}}));
         }
+        let ownership = if owners {
+            let urls = runtime::database_inputs(app);
+            let mut vars = vec![seal.key_env.as_str(), "AIV_IDENTITY_FILE"];
+            vars.extend(urls.iter().map(String::as_str));
+            let observed = runtime::driver_command(&vars)
+                .arg(&program)
+                .args(["--ownership", ns])
+                .stdin(Stdio::null())
+                .output()?;
+            if !observed.status.success() {
+                return Err(invalid(
+                    "Project ownership unconfirmed. Verify every primary and resume interrupted moves with rebalance.",
+                ));
+            }
+            Some(
+                serde_json::from_slice::<Value>(&observed.stdout)
+                    .map_err(|_| invalid("Invalid project ownership observation."))?,
+            )
+        } else {
+            None
+        };
         if let Some(expected) = digest
             && directory()? != expected
         {
@@ -787,10 +873,14 @@ impl Target {
                 return Err(unconfirmed_directory());
             }
         }
-        Ok(json!({
+        let mut report = json!({
             "scope":"all project primaries", "namespace":ns, "primaries":primaries,
             "history_rows":deep.then_some(total),"active_directory_match":active.then_some(true)
-        }))
+        });
+        if let Some(owners) = ownership {
+            report["ownership"] = owners;
+        }
+        Ok(report)
     }
 
     pub fn audit(&self, app: &Checked, deep: bool, active: bool, machine: bool) -> Result<()> {
@@ -815,6 +905,9 @@ impl Target {
                 }
                 if active {
                     println!("All primary grants matched the active directory.");
+                }
+                if let Some(owners) = report.get("ownership") {
+                    println!("Project ownership · {owners}");
                 }
             }
             return Ok(());

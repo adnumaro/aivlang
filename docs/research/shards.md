@@ -10,6 +10,8 @@ Add one line to the existing `[web]` section of a copy of the [documents example
 shards = ["east", "west"]
 ```
 
+This is fixed placement. To [move projects online](rebalance.md), also set `rebalance = true` before first deployment. For that profile the offline prediction below describes only the initial owner. The controller checks current ownership on the databases.
+
 Choose 2–8 distinct, stable names matching `[a-z][a-z0-9_]{0,23}`. Omit the line to use a single server. Distribution requires [independent documents](documents.md). Aiv functions, HTTP paths, payloads, actor scopes and retry IDs stay unchanged. All service hosts must run the same checked contract.
 
 For a project in `workshop` and namespace `studio`, inspect the layout and predict one placement offline.
@@ -64,7 +66,7 @@ Each host opens a four-connection pool per primary plus one listener per primary
 - **Project lists** check the same local directory against every primary. Each server filters by role and supplies a bounded sorted page with authenticated lookahead. The host merges by project key, returning one cursor. A failed or stale primary cancels the entire page. Shared membership locks remain held across the nested reads until the final page is read. Project creation takes the corresponding exclusive lock on its own primary. Edits to documents bypass this lock. Successive pages are independent observations.
 - **Revocation** takes effect per primary at its own grant commit. Disabling one server leaves other owners' grants in force. To revoke globally, disable on every primary using its observed epoch, confirm each result, distribute the replacement file and activate it everywhere. Keep traffic stopped during a cutover that must appear simultaneous. A file replacement alone cannot revoke another host.
 - **Key rotation** also commits separately per primary. Stop hosts, retain backups and both keys, run [migration](storage.md) and deep audit per primary, then restart the matching build. Verify all epochs before opening traffic. Resolve any partial maintenance run per primary.
-- **Membership changes** require a separate migration to fresh storage. There is no automatic data move, distributed write transaction, replication or failover. Operators must guarantee one authoritative writable database per declared name and fence old copies before a restore or promotion. Two independent copies of the same valid database can both satisfy the same proof.
+- **Changes to the server set** require a separate migration to fresh storage. Online moves work within a fixed set of servers in the opt-in profile. Operators must guarantee one authoritative writable database per declared name and fence old copies before a restore or promotion. Two independent copies of the same valid database can both satisfy the same proof.
 
 ## Reproduce the checks
 

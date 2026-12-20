@@ -93,7 +93,7 @@ offline:
     for file in tests/*.rs; do
         name=$(basename "$file" .rs)
         case "$name" in
-            infra_*|access_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load) continue ;;
+            infra_*|access_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
         esac
         set -- "$@" --test "$name"
     done
@@ -127,6 +127,10 @@ postgres-grants-bench: driver
 shards-check: driver
     sh runtime/postgres/shards.sh check
 
+# Test interrupted handoffs and automatic ownership changes.
+moves-check: driver
+    sh runtime/postgres/shards.sh moves
+
 # Substitute a synchronized physical standby for an owner and check refusal.
 standby-check: build driver
     sh runtime/postgres/standby.sh
@@ -134,6 +138,10 @@ standby-check: build driver
 # Alternate one and two PostgreSQL primaries on the same machine.
 shards-bench: driver
     sh runtime/postgres/shards.sh load
+
+# Measure online handoffs, a hard PostgreSQL stop and recovery in isolated containers.
+moves-bench primary="west": driver
+    sh runtime/postgres/moves.sh {{quote(primary)}}
 
 # Time large document writes and authenticated pages on a disposable service.
 pages-bench: build driver

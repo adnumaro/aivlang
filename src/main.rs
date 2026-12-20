@@ -393,7 +393,15 @@ enum Action {
     },
     /// Move stopped aggregate projects to independent documents or verify a safe rollback.
     Repartition(repartition::Args),
-    /// Predict the PostgreSQL owner of a project key without contacting the servers.
+    /// Balance granted projects online across the configured PostgreSQL primaries.
+    Rebalance {
+        #[command(flatten)]
+        db: database::Target,
+        /// Reconcile continuously, waiting this many seconds between passes.
+        #[arg(long, value_parser = clap::value_parser!(u64).range(1..=86400))]
+        watch_seconds: Option<u64>,
+    },
+    /// Predict the initial PostgreSQL owner of a project without contacting the servers.
     Placement {
         #[command(flatten)]
         db: database::Target,
@@ -613,6 +621,7 @@ fn execute(
         Repartition(args) => return args.run(),
         Single { check, json } => return single::run(sources, *check, *json),
         Deploy { db, .. }
+        | Rebalance { db, .. }
         | Placement { db, .. }
         | Grants { db, .. }
         | Audit { db, .. }
@@ -635,7 +644,12 @@ fn execute(
     let n = app.policies.len();
     if matches!(
         cmd,
-        Deploy { .. } | Grants { .. } | Audit { .. } | Migrate { .. } | Dispatch(_)
+        Deploy { .. }
+            | Rebalance { .. }
+            | Grants { .. }
+            | Audit { .. }
+            | Migrate { .. }
+            | Dispatch(_)
     ) && !bundle.files.is_empty()
     {
         return Err(Diagnostic::project(
@@ -646,6 +660,7 @@ fn execute(
     match cmd {
         Dispatch(opts) => dispatch::run(&app, opts)?,
         Placement { db, key } => db.placement(&app, key)?,
+        Rebalance { db, watch_seconds } => db.rebalance(&app, *watch_seconds)?,
         Deploy {
             db,
             dry_run,

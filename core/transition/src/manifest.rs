@@ -105,6 +105,9 @@ pub struct Web {
     /// Stable logical primary IDs. Connection strings are deployment secrets.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub shards: BTreeSet<String>,
+    /// Include online ownership fences and the encrypted handoff journal.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rebalance: bool,
     /// One room per existing item in each selected shared list.
     #[serde(default)]
     pub collaborate: BTreeSet<String>,
@@ -178,6 +181,7 @@ struct WebSource {
     collections: Option<BTreeMap<String, Collection>>,
     documents: Option<Vec<String>>,
     shards: Option<Vec<String>>,
+    rebalance: Option<bool>,
     collaborate: Option<Vec<String>>,
     post: Option<BTreeMap<String, String>>,
     service: Option<String>,
@@ -275,6 +279,13 @@ impl Source {
                 ));
             }
         }
+        if web.rebalance.is_some() && (shards.is_empty() || web.rebalance != Some(true)) {
+            return Err(Diagnostic::project(
+                "H001",
+                "Use web.rebalance = true with web.shards for a new movable namespace. Omit rebalance for fixed placement.",
+            ));
+        }
+        let rebalance = web.rebalance.unwrap_or_default();
         let collaborate =
             select_collections("collaborate", web.collaborate, &collections, web.owned)?;
         if !documents.is_empty() && !collaborate.is_subset(&documents) {
@@ -297,6 +308,7 @@ impl Source {
                 collections,
                 documents,
                 shards,
+                rebalance,
                 collaborate,
                 post: web.post.unwrap_or_default(),
             });
@@ -349,6 +361,7 @@ impl Source {
             collections,
             documents,
             shards,
+            rebalance,
             collaborate,
             post,
         })

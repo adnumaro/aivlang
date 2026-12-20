@@ -126,16 +126,19 @@ pub struct Cluster {
 
 impl Cluster {
     pub fn single() -> Self {
-        Self::create(false, 4)
+        Self::create(false, 4, false)
     }
     pub fn start() -> Self {
-        Self::create(true, 4)
+        Self::create(true, 4, false)
     }
     pub fn concentrated() -> Self {
-        Self::create(true, PROJECTS.len())
+        Self::create(true, PROJECTS.len(), false)
+    }
+    pub fn movable() -> Self {
+        Self::create(true, PROJECTS.len(), true)
     }
 
-    fn create(sharded: bool, on_east: usize) -> Self {
+    fn create(sharded: bool, on_east: usize, rebalance: bool) -> Self {
         // Keep the project keys fixed while controlling the distribution.
         let ns = loop {
             let name = format!("sh_{}", &secret()[..12]);
@@ -160,6 +163,9 @@ impl Cluster {
             .replace("aiv_documents", &login);
         if sharded {
             config = config.replace("[web]", "[web]\nshards = ['east', 'west']");
+        }
+        if rebalance {
+            config = config.replace("[web]", "[web]\nrebalance = true");
         }
         fs::write(root.path().join("aiv.toml"), config).unwrap();
         let report = checked(

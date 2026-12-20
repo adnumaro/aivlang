@@ -67,6 +67,7 @@ fn index_only_lists_selectors_without_loading_a_project() {
         "--documents",
         "--repartition",
         "--shards",
+        "--rebalance",
         "--collaborate",
         "--matching",
         "--conditions[=guard,case]",
@@ -118,6 +119,34 @@ fn storage_lessons_stay_separate_and_predict_the_document_owner() {
         let report: Value = serde_json::from_str(&out).unwrap();
         assert_eq!(report["shard"], node);
         assert!(!out.contains(key));
+    }
+    let lesson = success(root, &["teach", "--rebalance"]);
+    assert!(lesson.contains("--watch-seconds") && !lesson.contains("rollback"));
+    let flag = lesson.lines().nth(1).unwrap();
+    let path = root.join("aiv.toml");
+    let fixed = fs::read_to_string(&path).unwrap();
+    let mobile = fixed.replace("[web]", &format!("[web]\n{flag}"));
+    fs::write(&path, &mobile).unwrap();
+    let placement = success(
+        root,
+        &["placement", "--postgres", "studio", "--key", "coast"],
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&placement).unwrap()["scope"],
+        "initial"
+    );
+    for bad in [
+        mobile.replace(line, ""),
+        mobile.replace(flag, "rebalance=false"),
+    ] {
+        fs::write(&path, bad).unwrap();
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_aivk"))
+            .arg("check")
+            .arg(root)
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("H001"));
     }
 }
 

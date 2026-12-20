@@ -127,6 +127,11 @@ pub(crate) fn storage_shape(app: &Checked) -> String {
     let shape = local_storage_shape(app);
     if app.shards().is_empty() {
         shape
+    } else if app.movable() {
+        shape_id(&format!(
+            "aiv/rebalance/v1 {shape} {}",
+            app.shards().join(",")
+        ))
     } else {
         shape_id(&format!("aiv/shards/v1 {shape} {}", app.shards().join(",")))
     }
@@ -220,7 +225,7 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
     compile_with_admin(app, dir, "")
 }
 
-/// Extra maintenance entry points belong only in temporary, offline workers.
+/// Extra maintenance entry points belong only in temporary operator workers.
 pub(crate) fn compile_with_admin(
     app: &Checked,
     dir: &Path,
@@ -291,8 +296,20 @@ pub(crate) fn compile_with_admin(
                     include_str!("../runtime/shards.hrl"),
                 )
             };
+            let routing = if app.movable() {
+                format!("{}\n{}", routing, include_str!("../runtime/move.hrl"))
+            } else {
+                routing.to_string()
+            };
+            let topology = if app.movable() {
+                format!("{topology}-define(AIV_REBALANCE,true).\n")
+            } else {
+                topology
+            };
             let maintenance = if admin.is_empty() {
                 ""
+            } else if app.movable() {
+                "main([\"--rebalance\",Name]) -> rebalance(Name, move);\nmain([\"--ownership\",Name]) -> rebalance(Name, audit);\n"
             } else {
                 "main([\"--repartition\" | Args]) -> repartition(Args);\n"
             };
@@ -488,7 +505,7 @@ pub(crate) fn primary_url_name(id: &str) -> String {
     format!("AIV_DATABASE_URL_{}", id.to_ascii_uppercase())
 }
 
-fn database_inputs(app: &Checked) -> Vec<String> {
+pub(crate) fn database_inputs(app: &Checked) -> Vec<String> {
     if app.shards().is_empty() {
         vec!["AIV_DATABASE_URL".into()]
     } else {

@@ -6,7 +6,7 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 |---|---|
 | How do I ship a service? | [Starter](starter.md), [Linux](linux.md), [collections](collection.md), [deployment](bundle.md), [BEAM compatibility](../../bench/beam/README.md) |
 | What must change together? | [Related lists](related.md), [independent documents](documents.md), [collaboration](collaboration.md) |
-| How are documents stored and moved? | [Authenticated pages](indexes.md), [split and rollback](repartition.md), [project placement](shards.md) |
+| How are documents stored and moved? | [Authenticated pages](indexes.md), [split and rollback](repartition.md), [project placement](shards.md), [online moves](rebalance.md) |
 | What works and what comes next? | [Status](status.md), [roadmap](roadmap.md), [changelog](../../CHANGELOG.md) |
 | What belongs in the language? | [Principles](principles.md), [architecture](diagrams.md), [decisions](choices.md), [research](innovation.md) |
 | What can a product require? | [Use cases](use-cases.md), [worked requirements](specification.md), [observability](observability.md) |
@@ -15,7 +15,7 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 | Who controls the result? | [Local handles](protocol.md), [identity](access.md), [storage](storage.md), [delivery](dispatch.md) |
 | Does it work on real tasks? | [Applications](evidence.md), [authors](../../bench/cold/README.md), [earlier measurements](measurements.md), [verification](changelog.md) |
 
-Use `just chapters` to list the live chapters and `just chapter changelog 0.2.0-dev.28` to read one version. Run `just docs-check` after editing. The interactive page embeds the Markdown, project sources, tests, results and historical exhibits. Its source inventory excludes build output, credentials and private applications.
+Use `just chapters` to list the live chapters and `just chapter changelog 0.2.0-dev.29` to read one version. Run `just docs-check` after editing. The interactive page embeds the Markdown, project sources, tests, results and historical exhibits. Its source inventory excludes build output, credentials and private applications.
 
 ## Research history
 
