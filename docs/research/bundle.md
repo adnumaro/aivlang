@@ -38,6 +38,10 @@ The existing HTTP policy, receipt checks and loopback restriction still apply. O
 
 ## Verification
 
+Run `just portable-check` to stream the executable built on your machine into a [Linux OTP container](../../packaging/linux/portable.sh). Only the archive crosses this boundary. The receiver has no Kit, Rust, Mix, Elixir CLI, external driver or network. This command checks startup. The [Linux service test](linux.md#check-a-real-service) also verifies a write, a retry and the resulting ledger.
+
+A separate cross-platform run built the starter on macOS ARM64 under OTP 29.0.6 and served the same archive on Linux ARM64 under OTP 29.2. Seven HTTP checks covered an unauthenticated read, a denied member write, two identical owner writes, both views and an estimate. PostgreSQL 19 recorded one revision. The first deep audit on the administrator machine failed with P404 until the operator supplied the driver path. The Kit now also discovers an installed driver beside its executable for administration. This one pairing does not establish compatibility across OTP releases.
+
 Run the [archive tests](../../tests/bundle.rs) after installing the Kit driver.
 
 ```sh

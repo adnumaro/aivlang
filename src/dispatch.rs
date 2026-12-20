@@ -201,7 +201,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             "Dispatch did not confirm completion. Check ledger and inbox bindings, separate logins, database availability and keys. Retry with the original selector and dispatch key.",
         )
     };
-    let output = aivlang::beam_command("escript", &inputs)
+    let output = crate::runtime::driver_command(&inputs)
         .arg(&file)
         .args(args)
         .stdin(Stdio::null())

@@ -11,8 +11,8 @@ pub const JSON: &str = include_str!("../runtime/json.gleam");
 
 /// Use only an operator-supplied path or libraries installed next to this
 /// Kit. Never search the application directory for executable driver code.
-pub(crate) fn driver_command() -> std::process::Command {
-    let mut cmd = aivlang::beam_command("escript", &[]);
+pub(crate) fn driver_command(inputs: &[&str]) -> std::process::Command {
+    let mut cmd = aivlang::beam_command("escript", inputs);
     if std::env::var_os("ERL_LIBS").is_none()
         && let Ok(exe) = std::env::current_exe()
         && let Some(parent) = exe.parent()
@@ -347,7 +347,11 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
     } else {
         vec!["AIV_TRACE"]
     };
-    let mut command = aivlang::beam_command("escript", &inputs);
+    let mut command = if protected || guarded {
+        driver_command(&inputs)
+    } else {
+        aivlang::beam_command("escript", &inputs)
+    };
     command.arg(program);
     if let Some(ns) = namespace {
         command.args([
@@ -405,7 +409,7 @@ pub(crate) fn serve(
     if guarded {
         inputs.push("AIV_IDENTITY_FILE");
     }
-    let mut cmd = aivlang::beam_command("escript", &inputs);
+    let mut cmd = driver_command(&inputs);
     cmd.arg(program)
         .args(["--postgres", namespace, "--port", &port.to_string()]);
     #[cfg(unix)]

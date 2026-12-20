@@ -62,7 +62,7 @@ pub(crate) fn link(dir: &Path) -> Result<PathBuf, Diagnostic> {
         dir.join("aiv_bundle.erl"),
         include_str!("../runtime/aiv_bundle.erl"),
     )?;
-    let pack = runtime::driver_command()
+    let pack = runtime::driver_command(&[])
         .current_dir(dir)
         .env("ERL_FLAGS", "+S 2:2 +A 1")
         .arg("bundle.escript")

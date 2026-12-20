@@ -17,6 +17,8 @@ curl -q --config "$member" "$url"
 curl -q --config "$member" --data '{"hours_per_day":4}' "$url/estimate"
 ```
 
+Ask the Kit for only the step you need. `aivk teach --starter` gives the two creation commands. `aivk teach --collection --bundle` combines the pagination contract with the deployment command. `aivk teach --beam` reports import restrictions.
+
 ## What to change
 
 The [development controller](../../src/dev.rs) binds a single key named `demo` to the owner. It starts an isolated PostgreSQL 19 container on loopback with temporary storage and separate deploy and service users. It uses a fresh key in memory. It does not import the shell's deployment database URL, identity directory or data key. The server receives only the service login. Changing the program requires restarting this preview, which resets the data.

@@ -32,6 +32,10 @@ dev-check: driver
 bundle-check: driver
     {{ CARGO }} test --locked -p aivlang --test bundle -- --include-ignored
 
+# Pipe the locally built service into a clean Linux OTP container.
+portable-check: build driver
+    sh packaging/linux/portable.sh
+
 # Check shared values and the restrictions on untrusted imports.
 beam-check: build
     sh bench/beam/run.sh

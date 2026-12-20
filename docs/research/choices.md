@@ -13,6 +13,13 @@ The [original design record](decisions.md) explains why Aiv moved beyond its fir
 | Keep local single-use handles opt-in | [Checks](protocol.md) catch duplicate consumption but also reject valid delegation | Representative workflows justify more control-flow analysis |
 | Keep general architecture out of folder names | A directory cannot attest to a commit or decide who may read a record | A specific profile removes material ambiguity without expanding grants |
 
+
+## Package interoperability
+
+The [BEAM probe](../../bench/beam/README.md) checks two distinct properties. An Erlang caller can pass a compatible value between compiled modules. The Aiv checker still refuses an application import of the installed module. [Gleam's external function guide](https://gleam.run/documentation/externals/) describes the trust placed in manually supplied signatures. [Elixir's Erlang library guide](https://hexdocs.pm/elixir/erlang-libraries.html) shows how the languages share VM facilities.
+
+For Aiv the next experiment is a narrow, versioned adapter for one library. The adapter must translate arguments and results, declare effects and resource access, bound failures and keep app code from naming an arbitrary module. Only operations approved by the project should appear in `discover`. A type declaration alone cannot attest to the behavior of third-party bytecode. Keep the driver in the trusted Kit until an independent implementation passes the same controls.
+
 ## What the Kit can derive
 
 Product intent is an input. An agent may translate it into structured decisions but cannot use its own translation to establish correctness. The [advisor](advice.md) can surface a concrete counterexample before code exists. The generator expands one approved contract. Proposed general state tables remain in [research](innovation.md). The dense representation grew faster than conventional code on larger synthetic tables.

@@ -370,7 +370,7 @@ fn host_with(
         cmd.env(name, value);
         cmd
     } else {
-        aivlang::beam_command("escript", &inputs)
+        runtime::driver_command(&inputs)
     };
     let output = cmd
         .arg(program)
