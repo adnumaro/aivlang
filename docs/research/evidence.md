@@ -8,11 +8,17 @@ These are development observations from 20 December 2026. The strongest result c
 
 | Question | Check | Limit |
 |---|---|---|
-| Will a stricter review flag newly disclosed data and removed sections? | [37 comparisons](../../tests/review_delta.rs) in both modes. Fifteen blocked under strict review. | Inputs are declared policies. |
+| Will review flag newly disclosed data, uses, weaker approvals and removed sections? | [43 comparisons](../../tests/review_delta.rs) in both modes. Eighteen blocked under strict review. An additional mixed change failed ordinary review. | Inputs are declared policies. |
 | Do the reported reader changes happen in the emitted filter? | [Three services](../../tests/role_filter.rs) yielded six directed comparisons. The 24 reported changes matched all observed changes across 36 field decisions. | The probe runs the policy and filter extracted from the compiled service. It skips identity lookup and persistence. |
 | Does the declared text policy match a finite reference? | Four profiles and 376 votes, detailed below. | An accepted specification can still encode the wrong choice. |
 | Can a ticket carry the previous queue policy? | [Four real entry points](../../bench/priority/README.md) with the same wrapper gave 0, 11, 10 and 1 disagreements over 322 cases. | Public regression fixtures with a locally pinned reference. |
 | Do retries and grants interact as expected? | [An Aiv reference](../../tests/access_offline.rs) and the guarded path agree on 4,000 in-memory decisions. | No SQL lock, process crash or revocation timing in this test. |
+
+## Checking both directions of an approval change
+
+The [comparison](../../src/advice/comparison.rs) looks for an approval that becomes allowed and one that becomes denied. For each direction it examines only the vote count required by the rule that allows the draft. Remove any votes that this rule ignores, then drop surplus votes. Keep one independent voter while repetitions remain. At fixed freshness, removing votes cannot turn a denial into approval in this model.
+
+The [reference check](../../src/advice/comparison/tests.rs) independently enumerates 8,196 voting states. It varies independent votes, repeated votes from an existing independent voter, one possible author vote and whether the votes are current, with at most 64 total ballots. Each of the 65 thresholds combines with three independent switches for 520 policies. The test compares all 270,400 ordered policy pairs. It verifies the existence, validity and smallest ballot count of the witness in each direction. The result applies only to these declared rules. Weighted votes, individual timestamps, recipient delivery and live authorization are outside the model.
 
 ## What counts as text
 

@@ -1,10 +1,15 @@
 //! A counterexample belongs to one decision surface. A stable quorum says
 //! nothing about the readers of a document or its storage projection.
-use super::{Audience, Document, Rule, Spec, difference, rule};
+use super::{Audience, Document, Publication, Purpose, Retention, Rule, Spec, rule};
+use serde::Serialize;
 use serde_json::{Value, json};
+
+#[cfg(test)]
+mod tests;
 
 pub(super) struct Comparison {
     pub approval: Value,
+    pub email: Value,
     pub document: Value,
     pub removed: Vec<&'static str>,
 }
@@ -29,10 +34,118 @@ pub(super) fn compare(old: &Spec, new: &Spec, findings: &mut Vec<Rule>) -> Compa
         _ => json!({"scope":"document_fields","status":"insufficient","witnesses":[]}),
     };
     Comparison {
-        approval: difference(old, new),
+        approval: approvals(old, new, findings),
+        email: email(old, new, findings),
         document,
         removed,
     }
+}
+
+fn email(old: &Spec, new: &Spec, findings: &mut Vec<Rule>) -> Value {
+    let (a, b) = match (&old.identity, &new.identity) {
+        (None, None) => return Value::Null,
+        (Some(a), Some(b)) => (a, b),
+        _ => return json!({"status":"insufficient","scope":"email_retention_and_purpose"}),
+    };
+    if a.email == b.email && a.purpose == b.purpose {
+        return json!({"status":"same_in_model","scope":"email_retention_and_purpose"});
+    }
+    if b.email != Retention::Omit {
+        if a.email == Retention::Omit {
+            findings.push(rule("ID13"));
+        } else if a.purpose != b.purpose && b.purpose != Purpose::None {
+            findings.push(rule("ID14"));
+        }
+    }
+    json!({"status":"changed","scope":"email_retention_and_purpose",
+        "before":{"email":a.email,"purpose":a.purpose},
+        "after":{"email":b.email,"purpose":b.purpose}})
+}
+
+#[derive(Clone, Copy, Serialize, Debug, PartialEq, Eq)]
+struct Votes {
+    independent: u8,
+    repetitions: u8,
+    author: bool,
+    current: bool,
+}
+
+// For one direction, drop votes ignored by the permitting rule, then
+// surplus votes. Removing votes cannot make the denying rule accept at
+// fixed freshness. Keep an independent voter while repetitions remain.
+// Thus a smallest witness has exactly the permitting rule's threshold.
+fn permitted_only_by(permit: &Publication, deny: &Publication) -> Option<Votes> {
+    let count = permit.minimum;
+    for repetitions in 0..=count.saturating_sub(1) {
+        for author in [false, true] {
+            let Some(independent) = (count - repetitions).checked_sub(u8::from(author)) else {
+                continue;
+            };
+            if independent == 0 && repetitions > 0 {
+                continue;
+            }
+            for current in [true, false] {
+                if permit.accepts(independent, repetitions, author, current)
+                    && !deny.accepts(independent, repetitions, author, current)
+                {
+                    return Some(Votes {
+                        independent,
+                        repetitions,
+                        author,
+                        current,
+                    });
+                }
+            }
+        }
+    }
+    None
+}
+
+fn boundaries(old: &Publication, new: &Publication) -> [Option<Votes>; 2] {
+    [permitted_only_by(new, old), permitted_only_by(old, new)]
+}
+
+fn approvals(old: &Spec, new: &Spec, findings: &mut Vec<Rule>) -> Value {
+    let (Some(a), Some(b)) = (&old.publication, &new.publication) else {
+        return json!({"status":"insufficient","scope":"approval_only"});
+    };
+    let [relaxed, tightened] = boundaries(a, b);
+    if relaxed.is_some() {
+        findings.push(rule("PUB07"));
+    }
+    let mut result = match (relaxed, tightened) {
+        (None, None) => {
+            return json!({"status":"same_in_model","scope":"approval_only","maximum_votes":64});
+        }
+        (Some(_), None) => json!({"direction":"relaxed"}),
+        (None, Some(_)) => json!({"direction":"tightened"}),
+        (Some(_), Some(_)) => json!({"direction":"mixed"}),
+    };
+    // Keep the first distinguishing case stable for earlier clients.
+    let rank = |v: &Votes| {
+        (
+            v.independent + v.repetitions + u8::from(v.author),
+            v.repetitions,
+            v.author,
+            !v.current,
+        )
+    };
+    let first = [relaxed, tightened]
+        .into_iter()
+        .flatten()
+        .min_by_key(rank)
+        .unwrap();
+    let after = relaxed == Some(first);
+    result["status"] = json!("changed");
+    result["scope"] = json!("approval_only");
+    result["witness"] = json!(first);
+    result["before"] = json!(!after);
+    result["after"] = json!(after);
+    if let (Some(wider), Some(stricter)) = (relaxed, tightened) {
+        result["opposite"] =
+            json!({"before":after,"after":!after,"witness":if after {stricter} else {wider}});
+    }
+    result
 }
 
 fn fields(a: &Document, b: &Document, findings: &mut Vec<Rule>) -> Value {

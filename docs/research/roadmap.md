@@ -23,6 +23,8 @@ The [original experiment](results.md) found two programs with the same permissio
 
 **Unreleased evidence.** `just acceptance` compares [declared changes to observed behavior](evidence.md#checking-the-reported-change). The queue exercise passes the same typed operation through four executables and reveals an obsolete rule despite a fresh ticket. The next requirement is to protect the evaluator and bind release to the artifact that passed on independent cases. A public regression test cannot meet that criterion on its own.
 
+The [approval comparison](evidence.md#checking-both-directions-of-an-approval-change) now looks in both directions. Its finite reference covers 520 voting policies. An email comparison also identifies new collection and changes of purpose. Future work must check the actual identity provider, storage and release path against those declarations.
+
 **Decision.** Keep the application vote pure. A trusted host owns the proposed record, the live authorization check and the write. [Nominal resources](../../tests/resources.rs) distinguish stores. A [protected access contract](../../src/access.rs) binds the publication field and read roles to a typed record. SQL visibility requires its own approval. The separate [protected email entry](../../tests/privacy.rs) restricts how a stored address can be released. General information flow after arbitrary decryption remains open.
 
 The original [publication requirements](specification.md) still govern the test.

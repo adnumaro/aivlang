@@ -20,7 +20,7 @@ just chapter language
 1. Read [setup](../../README.md) and build with `just build`. Check the [example](../../examples/review/aiv.toml) with `bin/aivk check examples/review`. Use [the changelog](../../CHANGELOG.md) to identify changes since your last snapshot.
 2. Identify one acceptance case that would fail today and one valid control that should keep working. Write down what the independent observer must see even if the implementation reports success.
 3. For an existing operation, use `describe`, `discover` or `ticket` on the checked project. Use `teach` only for missing syntax. For a new document contract, [review decisions](advice.md) before deriving the service. Refuse an unsupported policy instead of granting extra authority to satisfy it.
-4. Compare a changed product contract with the independently approved baseline using `aivk advise NEW --against OLD --strict --json`. Check each scope. An unchanged approval count can accompany wider disclosure. Read [the policy examples](advice.md#distinguish-two-policies) for the unreleased fields.
+4. Compare a changed product contract with the independently approved baseline using `aivk advise NEW --against OLD --strict --json`. Check each scope. Check `email_delta`, `document_delta` and `decision_delta` separately. A mixed approval change has two witnesses. An unchanged approval count can accompany wider disclosure. Read [the policy examples](advice.md#distinguish-two-policies) for the unreleased fields.
 5. After the change, inspect [impact](impact.md). A shorter reading list never permits skipping verification. Compare the observed state and receipts. Check denial, retry, revision changes and failure before and after commitment.
 
 ## Ownership map

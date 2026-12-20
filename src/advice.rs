@@ -2,7 +2,7 @@
 //! No application or model is executed while reviewing a requirement.
 use crate::{Diagnostic, runtime};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::path::{Path, PathBuf};
 
 mod comparison;
@@ -12,7 +12,7 @@ pub(crate) struct Args {
     /// Read product.toml from a directory or name a specification file.
     #[arg(default_value = ".")]
     pub path: PathBuf,
-    /// Compare approvals, document fields and missing decisions with a baseline.
+    /// Compare approvals, email use, document fields and missing decisions with a baseline.
     #[arg(long)]
     against: Option<PathBuf>,
     /// Treat recommendations as release blockers.
@@ -190,6 +190,9 @@ rules! {
     ("DOC03","warning","document","More readers can see a field than the baseline allowed.","An editor-only field becomes readable by an ordinary member.","Check each new reader in document_delta. Restore the earlier audience or seek explicit approval for wider access."),
     ("DOC04","warning","document.status_exp","The new storage projection reveals status in SQL.","A database reader can now see an unpublished state.","Keep status_exp disabled unless the disclosure and data migration are approved."),
     ("SPEC01","warning","product.toml","The review has lost a section of the previous contract.","Removing the identity section hides an unresolved login decision.","Restore removed_sections or approve their retirement separately. Missing evidence cannot establish equivalence."),
+    ("ID13","warning","identity.email","The new policy retains a previously omitted address.","Provider login used to discard an optional email. A later policy keeps it for contact.","Review the new purpose and retention period. Omit the address unless collection is approved."),
+    ("ID14","warning","identity.purpose","A retained address acquires a different use.","An address supplied for contact becomes an account recovery channel.","Confirm the new purpose and proof of control before using existing addresses."),
+    ("PUB07","warning","publication","A previously denied publication can now pass.","A draft with just one current approval now satisfies a two-to-one quorum change.","Review the newly accepted vote combination in decision_delta. Keep the prior rule unless the relaxation is authorized."),
     ("PUB06","warning","publication.delivery","Retries can duplicate an external notification.","A retry follows a lost acknowledgement.","Require durable receiver deduplication or specify how to reconcile duplicates.")
 }
 
@@ -301,34 +304,6 @@ impl Publication {
     }
 }
 
-/// Explore decision boundaries from smallest evidence up. A counterexample
-/// is sound for this model. Absence of one never certifies arbitrary code.
-fn difference(old: &Spec, new: &Spec) -> Value {
-    let (Some(a), Some(b)) = (&old.publication, &new.publication) else {
-        return json!({"status":"insufficient","scope":"approval_only"});
-    };
-    for count in 0..=64u8 {
-        for repeated in 0..=count.saturating_sub(1) {
-            for author in [false, true] {
-                let Some(n) = (count - repeated).checked_sub(u8::from(author)) else {
-                    continue;
-                };
-                if n == 0 && repeated > 0 {
-                    continue;
-                }
-                for current in [true, false] {
-                    let before = a.accepts(n, repeated, author, current);
-                    let after = b.accepts(n, repeated, author, current);
-                    if before != after {
-                        return json!({"status":"changed","scope":"approval_only","before":before,"after":after,"witness":{"independent":n,"repetitions":repeated,"author":author,"current":current}});
-                    }
-                }
-            }
-        }
-    }
-    json!({"status":"same_in_model","scope":"approval_only","maximum_votes":64})
-}
-
 pub(crate) fn run(args: &Args) -> Result<(), Diagnostic> {
     let (rules, digest, comparison) = if let Some(code) = &args.explain {
         let r = RULES.iter().find(|r| r.code == code).ok_or_else(|| {
@@ -352,6 +327,7 @@ pub(crate) fn run(args: &Args) -> Result<(), Diagnostic> {
         if let Some((baseline, diff)) = comparison {
             result["baseline_revision"] = json!(baseline);
             result["decision_delta"] = diff.approval;
+            result["email_delta"] = diff.email;
             result["document_delta"] = diff.document;
             result["removed_sections"] = json!(diff.removed);
         }
@@ -368,6 +344,9 @@ pub(crate) fn run(args: &Args) -> Result<(), Diagnostic> {
         }
         if let Some((_, diff)) = comparison {
             println!("Approval comparison · {}", diff.approval);
+            if !diff.email.is_null() {
+                println!("Email comparison · {}", diff.email);
+            }
             if !diff.document.is_null() {
                 println!("Document comparison · {}", diff.document);
             }

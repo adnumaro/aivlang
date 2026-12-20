@@ -13,7 +13,7 @@ bin/aivk advise --explain ID02
 
 The [unsafe specification](../../examples/review/unsafe.toml) deliberately fails. Its linking policy lets a recycled email address identify a different person. The named decision, risk, witness and recommended action let an agent ask a precise question. `--explain` works without a project. A normal review blocks on errors. `--strict` also blocks on warnings. A blocked review exits unsuccessfully with S003. Parse errors use S001 and avoid echoing raw input.
 
-The [rules](../../src/advice.rs) cover identity (ID01–ID12), publication (PUB01–PUB06) and delivery or disclosure choices for a document (DOC01–DOC02). The unreleased comparison adds DOC03, DOC04 and SPEC01. These IDs identify findings. The roadmap's PUB-01 through PUB-03 identify acceptance requirements. A passing review covers only declared choices. It cannot test a provider or guarantee that the implementation honors them.
+The [rules](../../src/advice.rs) cover identity (ID01–ID12), publication (PUB01–PUB06) and delivery or disclosure choices for a document (DOC01–DOC02). The unreleased comparison adds ID13, ID14, PUB07, DOC03, DOC04 and SPEC01. These IDs identify findings. The roadmap's PUB-01 through PUB-03 identify acceptance requirements. A passing review covers only declared choices. It cannot test a provider or guarantee that the implementation honors them.
 
 ## Which identity to use
 
@@ -40,12 +40,15 @@ The [reviewed example](../../examples/review/product.toml) separates prose and e
 
 | What changed | What the comparison reports |
 |---|---|
+| An omitted email is now retained | ID13 even for encrypted storage. Review the purpose and retention period. |
+| A retained address gains a different purpose | ID14 when the new purpose is contact, login or recovery. |
+| A previously denied draft can now pass the approval rule | PUB07 even if the change also rejects some formerly allowed drafts. |
 | An additional role can read a field | DOC03 and each affected field and role. Owners always see all fields. |
 | SQL can see status in plaintext | DOC04 even if the API already allows members to read status. |
 | An empty string or a single space changes a vote | A text witness per changed field. Hold the other field at `"x"`. |
 | An earlier identity, publication or document section disappears | SPEC01 and `removed_sections`. Comparing a document to a missing declaration gives `insufficient`. |
 
-Use `aivk advise NEW --against OLD --strict --json` with an independently supplied baseline. Match `baseline_revision` and `revision` against the two reviewed specification digests. The three comparison warnings block strict review. An intentional tightening still appears in the witnesses. [These tests](../../tests/review_delta.rs) check both directions. A standalone review or `derive` has no baseline and cannot detect what was removed. Neither comparison validates a running service or establishes that two identity policies are equivalent.
+Use `aivk advise NEW --against OLD --strict --json` with an independently supplied baseline. Match `baseline_revision` and `revision` against the two reviewed specification digests. The six comparison warnings block strict review. An intentional tightening still appears in the witnesses. [These tests](../../tests/review_delta.rs) check both directions. A standalone review or `derive` has no baseline and cannot detect what was removed. Neither comparison validates a running service or establishes that two identity policies are equivalent.
 
 ```sh
 bin/aivk teach --document --access --vote
@@ -54,6 +57,14 @@ bin/aivk derive examples/review --change "Require 3 approvals."
 ```
 
 A draft has two eligible reviews. The earlier threshold allows a new publication. Three required approvals deny it. A committed request is a separate case and keeps its receipt. [The generator](../../src/derive.rs) accepts only a controlled quorum change in English or Spanish with an integer from 1 to 64. Other deltas require explicit changes to the specification and a new review. The free-text requirement is retained as evidence. The preview reports `requirement_interpreted=false`.
+
+## When a higher quorum also weakens approval
+
+Suppose one current vote used to suffice. The new specification requires two votes but accepts votes on an earlier revision. A single current vote now fails. Two old votes now pass. Reporting only the first difference would hide the new authorization.
+
+`decision_delta.direction` can be `relaxed`, `tightened` or `mixed` when behavior changes. For a mixed change, read both the original `witness` with its `before` and `after` results and the second case under `opposite`. The stale-vote error PUB02 blocks this example even in normal review. PUB07 identifies the new authorization relative to the earlier policy. The [exhaustive check](evidence.md#checking-both-directions-of-an-approval-change) covers the declared voting model.
+
+`email_delta` compares only the declared retention mode and the stated purpose. It never needs a real address. A change from omission to encrypted storage adds a data collection decision. Switching from contact to recovery changes what the address can do. Removing a field from a specification does not erase existing data. The comparison cannot verify retention periods, provider behavior or an actual deletion.
 
 ## Empty and blank text
 

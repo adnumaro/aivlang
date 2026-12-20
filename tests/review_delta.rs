@@ -61,12 +61,97 @@ fn compare(old: &Table, new: &Table, warnings: &[&str]) -> Value {
     for key in [
         "document_delta",
         "decision_delta",
+        "email_delta",
         "removed_sections",
         "findings",
     ] {
         assert_eq!(normal[key], strict[key], "{key}");
     }
     normal
+}
+
+#[test]
+fn retaining_a_claim_and_changing_its_purpose_need_separate_review() {
+    let contact = profile();
+    let mut minimal = contact.clone();
+    minimal["identity"]["email"] = "omit".into();
+    minimal["identity"]["purpose"] = "none".into();
+    let mut recovery = contact.clone();
+    recovery["identity"]["purpose"] = "recovery".into();
+    let report = compare(&minimal, &contact, &["ID13"]);
+    assert_eq!(
+        report["email_delta"],
+        json!({
+            "scope":"email_retention_and_purpose","status":"changed",
+            "before":{"email":"omit","purpose":"none"},
+            "after":{"email":"encrypted","purpose":"contact"}
+        })
+    );
+    let changed = compare(&contact, &recovery, &["ID14"]);
+    assert_eq!(changed["email_delta"]["after"]["purpose"], "recovery");
+    assert_eq!(changed["decision_delta"]["status"], "same_in_model");
+    let reduced = compare(&recovery, &minimal, &[]);
+    assert_eq!(reduced["email_delta"]["after"]["email"], "omit");
+    assert_eq!(
+        compare(&minimal, &minimal, &[])["email_delta"]["status"],
+        "same_in_model"
+    );
+}
+
+#[test]
+fn a_lower_approval_threshold_requires_review_even_when_both_profiles_are_valid() {
+    let two = profile();
+    let mut one = two.clone();
+    one["publication"]["minimum"] = 1.into();
+    let relaxed = compare(&two, &one, &["PUB07"]);
+    let tightened = compare(&one, &two, &[]);
+    for (report, direction, after) in [
+        (&relaxed, "relaxed", true),
+        (&tightened, "tightened", false),
+    ] {
+        let diff = &report["decision_delta"];
+        assert_eq!(diff["direction"], direction);
+        assert_eq!(diff["after"], after);
+        assert_eq!(diff["witness"]["independent"], 1);
+        assert!(diff.get("opposite").is_none());
+    }
+}
+
+#[test]
+fn a_higher_threshold_can_still_permit_previously_denied_drafts() {
+    let mut previous = profile();
+    let mut current = previous.clone();
+    previous["publication"]["minimum"] = 1.into();
+    current["publication"]["current"] = false.into();
+    // The standalone check rejects a stale vote. Comparison must retain
+    // the witness in each direction even when review has already failed.
+    let dir = tempfile::tempdir().unwrap();
+    for (name, spec) in [("old.toml", previous), ("new.toml", current)] {
+        fs::write(dir.path().join(name), toml::to_string(&spec).unwrap()).unwrap();
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_aivk"))
+        .env_clear()
+        .current_dir(dir.path())
+        .args(["advise", "new.toml", "--against", "old.toml", "--json"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let diff = &report["decision_delta"];
+    assert_eq!(diff["direction"], "mixed");
+    assert_eq!(diff["after"], false);
+    assert_eq!(diff["witness"]["independent"], 1);
+    assert_eq!(diff["witness"]["current"], true);
+    assert_eq!(diff["opposite"]["after"], true);
+    assert_eq!(diff["opposite"]["witness"]["independent"], 2);
+    assert_eq!(diff["opposite"]["witness"]["current"], false);
+    assert!(
+        report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["code"] == "PUB07")
+    );
 }
 
 fn witnesses(report: &Value, expected: &[Value]) {
@@ -206,7 +291,11 @@ fn missing_sections_limit_evidence_and_only_removal_warns() {
                     assert!(report["document_delta"].is_null());
                     assert_eq!(report["decision_delta"]["status"], "insufficient");
                 }
-                _ => witnesses(&report, &[]),
+                "identity" => {
+                    witnesses(&report, &[]);
+                    assert_eq!(report["email_delta"]["status"], "insufficient");
+                }
+                _ => unreachable!(),
             }
         }
     }
