@@ -141,6 +141,7 @@ escaped builder p chain =
 
 group_start p stop =
   p+3 <= stop && machine.byte(p+1) == 63 && machine.byte(p+2) == 58 -> p+3
+  p+1 < stop && (machine.byte(p+1) == 63 || machine.byte(p+1) == 42) -> unsupported("ARM64 R118 · Unsupported group prefix in matches().\n")
   _ -> p+1
 
 group builder p stop chain depth ignore =

@@ -148,7 +148,13 @@ The [probes](../../bench/arm64/pattern/check.sh) also caught a range parser erro
 
 A second probe, `json.matches("1","^[é-\\d]$")`, initially matched because the parser treated the dash after é as a literal. The parser now recognizes a range after any scalar and rejects that invalid endpoint. Valid ranges must use ASCII endpoints on ARM64. For example, `[é-ë]` triggers the unsupported range diagnostic. Use `[éêë]` for those three characters. Individual Unicode characters can share a class with ASCII ranges, as in `[éA-C]`.
 
-Other unsupported regex constructs can still produce ordinary misses. A recoverable result for dynamic patterns remains open.
+### Group prefixes
+
+On `371abc3`, `json.matches("ab","^a(?=b)")` and a computed `text.matches("ac","^a(?!b)")` both returned `True` on OTP and `False` on ARM64. The native parser treated the question mark as an invalid first term. Lookahead checks the following text without consuming it. Replacing it with an ordinary group can change the answer.
+
+ARM64 accepts ordinary groups, noncapturing groups `(?:...)` and one leading `(?i)` flag. Other `(?` and `(*` prefixes now produce `N005` at a direct pattern literal. If the runtime encounters one in a computed pattern, it exits with `R118` and a fixed diagnostic. Escaped opening parentheses and parentheses inside character classes remain literal. The [probes](../../bench/arm64/pattern/check.sh) cover both outcomes on OTP for positive and negative lookahead, plus supported groups, quoted text and resource limits.
+
+Use OTP for lookaround. Other unsupported regex constructs can still produce ordinary misses. A recoverable result for dynamic patterns remains open.
 
 ### Recoverable input check
 

@@ -11,6 +11,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Add an experimental [Linux ARM64 target](docs/research/arm64.md) for standalone Edition 4 programs. Service checks reject Machine imports and grants, including unused declarations. The inference example stays optional.
 - Match ASCII digits with `\d` on ARM64. [Unsupported escapes and non-ASCII ranges](docs/research/arm64.md#pattern-escapes) produce N005 in direct pattern literals and terminate the native process with R118 when encountered in dynamic patterns.
+- Diagnose [unsupported ARM64 group prefixes](docs/research/arm64.md#group-prefixes), including positive and negative lookahead, with N005 for literals and R118 for computed patterns.
 
 ## 0.2.0-dev.34
 

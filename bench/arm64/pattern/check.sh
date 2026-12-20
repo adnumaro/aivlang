@@ -30,6 +30,7 @@ END
         case "$4" in
             escape) reason='ARM64 R118 · Unsupported pattern escape in matches().' ;;
             unicode-range) reason='ARM64 R118 · matches() supports only ASCII ranges.' ;;
+            group) reason='ARM64 R118 · Unsupported group prefix in matches().' ;;
             *) reason="ARM64 R118 · matches() supports at most $4." ;;
         esac
         printf '%s\n' "$reason" > "$project/diagnostic"
@@ -81,6 +82,22 @@ probe unsupported-skipped 'False && dynamic("x","^\\w$")' miss
 probe digit-repeat-limit 'dynamic("1","^\\d{129}$")' miss '128 repetitions'
 printf -v padding '%01023d' 0
 probe oversized-escape 'json.matches("x","'"$padding"'\\w")' miss
+
+# Unsupported dynamic groups must never collapse an OTP hit or miss into a Bool.
+probe lookahead-hit 'dynamic("ab","^a(?=b)")' hit group
+probe lookahead-miss 'dynamic("ac","^a(?=b)")' miss group
+probe negative-hit 'dynamic("ac","^a(?!b)")' hit group
+probe negative-miss 'dynamic("ab","^a(?!b)")' miss group
+probe scoped-flag 'dynamic("A","^(?i:a)$")' hit group
+probe group-verb 'dynamic("ab","(*FAIL)")' miss group
+probe skipped-group 'False && dynamic("ab","^a(?=b)")' miss
+probe ordinary-group 'json.matches("ab","^a(b)$")' hit
+probe noncapturing-hit 'json.matches("ab","^a(?:b|d)$")' hit
+probe noncapturing-miss 'dynamic("ac","^a(?:b|d)$")' miss
+probe caseless-group 'text.matches("AB","(?i)^a(?:b)$")' hit
+probe quoted-group 'json.matches("(?=b)","^\\(\\?=b\\)$")' hit
+probe quoted-open 'json.matches("(=b)","^\\(?=b\\)$")' hit
+probe bracketed-group 'json.matches("?","^[(?=)]$")' hit
 
 for bytes in 4095 4096 4097; do
     for method in subject wide; do
