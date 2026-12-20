@@ -1,0 +1,21 @@
+docs/research/Aiv.sha256
+  s_42796af6be6179::t_8ba0bab997a66f 1
+docs/research/evidence.md
+  s_42796af6be6179::t_fc9b7b4029d23d 707
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "713bc6b93f506df1f10a2497d8fbb6702de6cbfc",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
