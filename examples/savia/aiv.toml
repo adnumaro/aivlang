@@ -13,8 +13,8 @@ exports = ["start", "restore", "update", "visible", "scoped", "count", "pending"
 
 [modules.app]
 imports = ["domain", "logic", "ui", "screen"]
-exports = ["main", "start", "restore", "update", "view", "document", "snapshot", "resume", "receive"]
+exports = ["main", "start", "restore", "update", "view", "document", "snapshot", "resume", "receive", "plan"]
 
 [modules.screen]
 imports = ["domain", "logic", "ui"]
-exports = ["render"]
+exports = ["render", "plan"]

@@ -13,5 +13,10 @@ pub type Node {
   Empty
 }
 
+pub type Plan {
+  Redraw
+  Patches(steps: List(Node))
+}
+
 pub type Input { Input(name: String, value: String, number: Int) }
 pub type Document { Document(title: String, locale: String, storage: String, storage_warning: String, conflict: String, no_script: String) }

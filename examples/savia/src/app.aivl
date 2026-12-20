@@ -22,6 +22,8 @@ receive model:domain.Model name:String key:Int value:String fields:List(ui.Input
   let notes = field(fields,"notes","")
   update(model,domain.Event(name,key,title.value,project.number,day.number,priority.number,notes.value))
 
+plan model:domain.Model name:String key:Int = screen.plan(model,name,key)
+
 field fields:List(ui.Input) name fallback = case fields
   [] -> ui.Input(name,fallback,0)
   [head, ..rest] if head.name == name -> head

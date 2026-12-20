@@ -11,6 +11,8 @@ main =
   !capacity(m) -> "capacity-failed"
   !dates(m) -> "date-failed"
   !screen() -> "screen-failed"
+  !patches(m) -> "patch-failed"
+  !redraws(m) -> "redraw-failed"
   _ -> "savia-ok"
 
 send m name key value = logic.update(m,domain.Event(name,key,value,1,20000,2,""))
@@ -127,3 +129,41 @@ marked node:ui.Node title expected = case node
 inspect nodes title expected = case nodes
   [] -> False
   [x, ..rest] -> marked(x,title,expected) || inspect(rest,title,expected)
+
+patches m =
+  let recent = send(m,"order",0,"recent")
+  let today = send(m,"scope",0,"today")
+  let stars = send(m,"scope",0,"starred")
+  let priority = send(m,"order",0,"priority")
+  replay(m,"star",1) && replay(priority,"star",7) && replay(today,"star",4) && replay(m,"priority",1) && replay(recent,"priority",8) && replay(stars,"priority",5)
+
+replay m name key =
+  let next = app.receive(m,name,key,"",[])
+  let before = app.view(m)
+  let after = app.view(next)
+  case app.plan(next,name,key)
+    ui.Patches([flag]) -> name == "priority" && identifies(flag,name,key,"") && replace(before,flag) == after
+    ui.Patches([star,nav]) -> name == "star" && identifies(star,name,key,"") && identifies(nav,"scope",0,"starred") && replace(replace(before,star),nav) == after
+    _ -> False
+
+identifies node:ui.Node name key value = case node
+  ui.Action(_,_,action,id,arg,_,_) -> action == name && id == key && arg == value
+  _ -> False
+
+replace node:ui.Node step = case node
+  ui.Box(style,children) -> ui.Box(style,replace_children(children,step))
+  ui.Action(_,_,name,key,value,_,_) -> case identifies(step,name,key,value)
+    True -> step
+    False -> node
+  _ -> node
+
+replace_children nodes step = case nodes
+  [] -> []
+  [x, ..rest] -> [replace(x,step), ..replace_children(rest,step)]
+
+redraws m =
+  let stars = send(m,"scope",0,"starred")
+  let priority = send(m,"order",0,"priority")
+  redraw(stars,"star",1,"") && redraw(priority,"priority",1,"") && redraw(m,"toggle",1,"") && redraw(m,"filter",0,"done") && redraw(m,"priority",90,"") && redraw(m,"star",90,"")
+
+redraw m name key value = app.plan(app.receive(m,name,key,value,[]),name,key) == ui.Redraw

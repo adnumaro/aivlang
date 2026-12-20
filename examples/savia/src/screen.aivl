@@ -4,12 +4,26 @@ render m:domain.Model =
   let desk = ui.Box("main",[banner(m,scope),toolbar(m),content(rows,m)])
   ui.Box("shell",[sidebar(m),desk,editor(m),toast(m.notice)])
 
+plan m:domain.Model name key =
+  m.editor >= 0 -> ui.Redraw
+  name == "star" && m.scope != "starred" -> patch(m,name,key,m.tasks)
+  name == "priority" && m.order != "priority" -> patch(m,name,key,m.tasks)
+  _ -> ui.Redraw
+
+patch m name key tasks:List(domain.Task) = case tasks
+  [] -> ui.Redraw
+  [t, ..rest] if t.id != key -> patch(m,name,key,rest)
+  [t, ..] if name == "star" -> ui.Patches([star_action(t),starred_nav(m)])
+  [t, ..] -> ui.Patches([priority_action(t)])
+
 sidebar m:domain.Model =
   let brand = ui.Box("brand",[ui.Icon("leaf"),ui.Text("wordmark","Savia")])
-  let lists = ui.Box("nav",[nav(m,"all","stack"),nav(m,"today","sun"),nav(m,"upcoming","calendar"),nav(m,"starred","star")])
+  let lists = ui.Box("nav",[nav(m,"all","stack"),nav(m,"today","sun"),nav(m,"upcoming","calendar"),starred_nav(m)])
   let projects = ui.Box("nav projects",[ui.Text("caption","Proyectos"),nav(m,"p1","purple"),nav(m,"p2","blue"),nav(m,"p3","coral")])
   let device = ui.Box("device",[ui.Icon("device"),ui.Text("small","En este dispositivo")])
   ui.Box("sidebar",[brand,lists,projects,device])
+
+starred_nav m = nav(m,"starred","star")
 
 scope_name scope = case scope
   "today" -> "Hoy"
@@ -24,7 +38,11 @@ nav m:domain.Model scope icon =
   let label = scope_name(scope)
   let n = remaining(m.tasks,scope,m.today)
   let parts = [ui.Icon(icon),ui.Text("nav-label",label),ui.Text("count",decimal(n))]
-  ui.Action("nav-item",label <> " · " <> decimal(n) <> " pendientes","scope",0,scope,m.scope == scope,parts)
+  ui.Action("nav-item",label <> " · " <> pending_label(n),"scope",0,scope,m.scope == scope,parts)
+
+pending_label n =
+  n == 1 -> "1 pendiente"
+  _ -> decimal(n) <> " pendientes"
 
 remaining tasks:List(domain.Task) scope today = case tasks
   [] -> 0
@@ -44,6 +62,8 @@ banner m:domain.Model scope:List(domain.Task) =
 
 summary done total =
   total == 0 -> "Sin tareas"
+  total == 1 && done == 0 -> "1 tarea pendiente"
+  total == 1 -> "1 tarea completada"
   _ -> decimal(done) <> " de " <> decimal(total) <> " completadas"
 
 toolbar m:domain.Model =
@@ -112,9 +132,9 @@ task_row t:domain.Task order today =
     False -> "row"
   let checkbox = ui.Action("check",t.title,"toggle",t.id,"",t.done,[ui.Icon("tick")])
   let title = ui.Action("task-title","Editar " <> t.title,"edit",t.id,"",False,[ui.Text("name",t.title)])
-  let flag = priority_action(t)
-  let star = ui.Action("favorite","Destacar " <> t.title,"star",t.id,"",t.starred,[ui.Icon("star")])
-  ui.Box(style,[checkbox,title,due(t.day,order,today),project_tag(t.project),flag,star])
+  ui.Box(style,[checkbox,title,due(t.day,order,today),project_tag(t.project),priority_action(t),star_action(t)])
+
+star_action t:domain.Task = ui.Action("favorite","Destacar " <> t.title,"star",t.id,"",t.starred,[ui.Icon("star")])
 
 priority_action t:domain.Task =
   let caption = "Prioridad " <> level(t.priority)
