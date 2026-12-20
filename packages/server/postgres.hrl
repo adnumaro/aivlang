@@ -59,38 +59,183 @@ pg_connect(Env, Service) ->
     true = (Login =:= Role) =:= Service,
     pg_driver(Options).
 
--ifdef(AIV_BUILTIN_PG).
-%% One fresh socket per transaction. An exception closes the connection
-%% without COMMIT. Never replay a write after losing a commit response.
-pg_driver(Options) -> {aiv_pg, Options}.
+%% The handle contains no credentials. Each fixed slot owns its socket even
+%% during a checkout. Only a fresh lease lets the borrowing process use it.
+pg_driver(Options) ->
+    Size = proplists:get_value(pool_size, Options, 4),
+    true = is_integer(Size) andalso Size > 0 andalso Size =< 64,
+    Parent = self(),
+    Pool = spawn_link(fun() ->
+        process_flag(sensitive, true),
+        process_flag(trap_exit, true),
+        Owner = monitor(process, Parent),
+        Idle = [pg_slot(Options) || _ <- lists:seq(1, Size)],
+        pg_pool(Owner, Options, Idle, #{}, [])
+    end),
+    {aiv_pg, Pool, proplists:get_value(timeout, Options, 5000)}.
 
-pg_transaction({aiv_pg, Options}, Fun, [{timeout, Timeout}]) ->
+%% Keep the callback, process dictionary, private ETS tables and exceptions
+%% in the caller. Only an acknowledged COMMIT can return a successful value.
+pg_transaction(Pool, Fun, [{timeout, Timeout}]) ->
+    pg_borrow(Pool, Timeout, fun(Conn) ->
+        _ = pg_execute(Conn, <<"BEGIN">>, [], more),
+        Result = Fun(Conn),
+        _ = pg_execute(Conn, <<"COMMIT">>, [], done),
+        {ok, Result}
+    end).
+
+%% Standalone reads and dispatch writes borrow a single autocommit statement.
+pg_query(_, Sql, _) when Sql =:= <<"BEGIN">>; Sql =:= <<"COMMIT">>; Sql =:= <<"ROLLBACK">> ->
+    error(aiv_pg_query_failed);
+pg_query({aiv_pg, _, Timeout} = Pool, Sql, Params) ->
+    pg_borrow(Pool, Timeout, fun(Conn) -> pg_execute(Conn, Sql, Params, done) end);
+pg_query(Conn, Sql, Params) -> pg_execute(Conn, Sql, Params, more).
+
+pg_cached(Conn, _Name, Sql, Params) -> pg_query(Conn, Sql, Params).
+
+pg_borrow({aiv_pg, Pool, _}, Timeout, Fun) ->
+    Now = erlang:monotonic_time(millisecond),
     Deadline = case Timeout of
         infinity -> infinity;
-        Millis -> erlang:monotonic_time(millisecond) + Millis
+        T when is_integer(T), T > 0 -> Now + T
     end,
-    Conn = aiv_pg_open(Options, Deadline),
+    Wait = min(Timeout, 5000),
+    Ref = make_ref(),
     try
-        _ = aiv_pg_query(Conn, <<"BEGIN">>, []),
-        Result = Fun(Conn),
-        _ = aiv_pg_query(Conn, <<"COMMIT">>, []),
-        {ok, Result}
-    after aiv_pg_close(Conn) end.
+        {ok, Worker} = pg_call(Pool, {take, Ref, Now + Wait, Deadline}, Wait),
+        Value = Fun({pg_lease, Worker, Ref, Deadline}),
+        Pool ! {release, Worker, Ref},
+        Value
+    catch Class:Reason:Stack ->
+        %% Also cancels a late checkout. Never put a failed transaction
+        %% back in circulation, even when the outcome of COMMIT is unknown.
+        Pool ! {discard, Ref},
+        erlang:raise(Class, Reason, Stack)
+    end.
 
-pg_query(Conn, Sql, Params) -> aiv_pg_query(Conn, Sql, Params).
-pg_cached(Conn, _Name, Sql, Params) -> pg_query(Conn, Sql, Params).
--else.
-pg_transaction(Pool, Fun, Options) ->
-    'Elixir.Postgrex':transaction(Pool, Fun, Options).
+pg_execute({pg_lease, Worker, Ref, Deadline}, Sql, Params, Mode) ->
+    Wait = case Deadline of
+        infinity -> 60000;
+        _ -> Deadline - erlang:monotonic_time(millisecond)
+    end,
+    pg_call(Worker, {run, Ref, Sql, Params, Mode}, Wait).
 
-pg_driver(Options) ->
-    {ok, _} = application:ensure_all_started(postgrex),
-    %% Elixir installs its own logger configuration on startup. Reapply the
-    %% silent policy before any pool worker can report connection failures.
-    ok = logger:set_primary_config(level, none),
-    {ok, Pool} = 'Elixir.Postgrex':start_link(Options),
-    Pool.
--endif.
+pg_call(Pid, Request, Wait) when Wait > 0 ->
+    try gen_server:call(Pid, Request, Wait) of
+        failed -> error(aiv_pg_query_failed);
+        Value -> Value
+    catch exit:_ -> error(aiv_pg_query_failed) end;
+pg_call(_, _, _) -> error(aiv_pg_query_failed).
+
+%% Bound both the FIFO and time spent in it. The pool monitors borrowers
+%% independently of socket I/O, including a worker blocked in recv.
+pg_pool(Owner, Options, [Worker|Idle] = Slots, Busy,
+        [{{Pid, _} = From, Ref, Until, Deadline}|Rest]) ->
+    Now = erlang:monotonic_time(millisecond),
+    case Now < Until andalso is_process_alive(Pid) of
+        false ->
+            gen_server:reply(From, failed),
+            pg_pool(Owner, Options, Slots, Busy, Rest);
+        true ->
+            Monitor = monitor(process, Pid),
+            Timer = case Deadline of
+                infinity -> none;
+                _ -> erlang:send_after(Deadline - Now, self(), {discard, Ref})
+            end,
+            Worker ! {take, From, Ref, Deadline},
+            pg_pool(Owner, Options, Idle, Busy#{Worker => {Ref, Monitor, Timer}}, Rest)
+    end;
+pg_pool(Owner, Options, Idle, Busy, Queue) ->
+    receive
+        {'DOWN', Owner, process, _, _} -> exit(shutdown);
+        {'$gen_call', {Pid, _} = From, {take, Ref, Until, Deadline}}
+          when is_pid(Pid), node(Pid) =:= node(), is_reference(Ref) ->
+            case length(Queue) < 64 of
+                true -> pg_pool(Owner, Options, Idle, Busy, Queue ++ [{From, Ref, Until, Deadline}]);
+                false ->
+                    gen_server:reply(From, failed),
+                    pg_pool(Owner, Options, Idle, Busy, Queue)
+            end;
+        {release, Worker, Ref} when is_reference(Ref), is_map_key(Worker, Busy),
+                                    element(1, map_get(Worker, Busy)) =:= Ref ->
+            pg_pool(Owner, Options, [Worker|Idle], pg_forget(Worker, Busy), Queue);
+        {discard, Ref} ->
+            pg_pool(Owner, Options, Idle, pg_discard(Ref, Busy), lists:keydelete(Ref, 2, Queue));
+        {'DOWN', Monitor, process, _, _} ->
+            pg_pool(Owner, Options, Idle, pg_discard(Monitor, Busy), Queue);
+        {'EXIT', Worker, _} ->
+            case is_map_key(Worker, Busy) orelse lists:member(Worker, Idle) of
+                true ->
+                    Next = [pg_slot(Options) | lists:delete(Worker, Idle)],
+                    pg_pool(Owner, Options, Next, pg_forget(Worker, Busy), Queue);
+                false -> pg_pool(Owner, Options, Idle, Busy, Queue)
+            end;
+        _ -> pg_pool(Owner, Options, Idle, Busy, Queue)
+    end.
+
+pg_discard(Key, Busy) ->
+    maps:map(fun(Worker, {Ref, Monitor, Timer} = Entry) ->
+        case Key =:= Ref orelse Key =:= Monitor of
+            true ->
+                exit(Worker, kill),
+                {discarding, Monitor, Timer};
+            false -> Entry
+        end
+    end, Busy).
+
+pg_forget(Worker, Busy) ->
+    case maps:take(Worker, Busy) of
+        error -> Busy;
+        {{_, Monitor, Timer}, Rest} ->
+            demonitor(Monitor, [flush]),
+            case Timer of none -> ok; _ -> erlang:cancel_timer(Timer) end,
+            Rest
+    end.
+
+pg_slot(Options) ->
+    spawn_link(fun() ->
+        process_flag(sensitive, true),
+        try pg_idle(Options, none) catch _:_ -> exit(normal) end
+    end).
+
+pg_idle(Options, Previous) ->
+    receive
+        {take, {Pid, _} = From, Ref, Deadline} ->
+            %% The first query monitors this worker directly, so an open
+            %% failure wakes the borrower even if no socket ever existed.
+            gen_server:reply(From, {ok, self()}),
+            Conn = pg_socket(Previous, Options, Deadline),
+            pg_serve(Options, Conn, Pid, Ref);
+        {'$gen_call', From, _} ->
+            gen_server:reply(From, failed),
+            pg_idle(Options, Previous)
+    end.
+
+%% Only probe a passive socket before the first statement of a new lease.
+%% A closed socket or unexpected pending data requires a new connection.
+%% Once a statement starts there is no reconnect or retry.
+pg_socket(none, Options, Deadline) -> aiv_pg_open(Options, Deadline);
+pg_socket({Transport, Socket, _} = Conn, Options, Deadline) ->
+    case Transport:recv(Socket, 0, 0) of
+        {error, timeout} -> setelement(3, Conn, Deadline);
+        _ ->
+            aiv_pg_close(Conn),
+            aiv_pg_open(Options, Deadline)
+    end.
+
+pg_serve(Options, Conn, Pid, Ref) ->
+    receive
+        {'$gen_call', {Pid, _} = From, {run, Ref, Sql, Params, Mode}} ->
+            Result = aiv_pg_query(Conn, Sql, Params),
+            gen_server:reply(From, Result),
+            case Mode of
+                done -> pg_idle(Options, Conn);
+                more -> pg_serve(Options, Conn, Pid, Ref)
+            end;
+        {'$gen_call', From, _} ->
+            gen_server:reply(From, failed),
+            pg_serve(Options, Conn, Pid, Ref)
+    end.
 
 %% Only literal loopback endpoints work without a trust file. With one,
 %% every pool connection (including reconnects) verifies its DNS name.
@@ -105,7 +250,6 @@ pg_transport(Host, Path) when is_list(Path), byte_size(Host) =< 253 ->
     <<First, _/binary>> = lists:last(Labels),
     true = First >= $a andalso First =< $z,
     %% Keep a snapshot of the deployment roots for the pool lifetime.
-    %% Postgrex otherwise loads the system roots with ssl=true.
     true = filelib:is_regular(Path),
     {ok, Pem} = file:read_file(Path),
     [_|_] = Roots = lists:map(fun({'Certificate', Der, not_encrypted}) ->
@@ -138,16 +282,7 @@ pg_options(Env) ->
                    {synchronous_commit, <<"on">>}]},
      {pool_size, 4}, {connect_timeout, 3000}, {timeout, 5000}].
 
--ifndef(AIV_BUILTIN_PG).
-pg_query(Conn, Sql, Params) ->
-    {ok, Result} = 'Elixir.Postgrex':query(Conn, Sql, Params, []),
-    Result.
-
-%% Statement names are short and distinct. One pool serves exactly one schema.
-pg_cached(Conn, Name, Sql, Params) ->
-    {ok, Result} = 'Elixir.Postgrex':query(Conn, Sql, Params, [{cache_statement, Name}]),
-    Result.
--endif.
+%% The wire client binds values to the checked statement on every call.
 
 pg_binding(#{cipher := Cipher, key_id := KeyId, proof := Proof}) ->
     [aiv_contract_shape(), Cipher, KeyId, Proof].

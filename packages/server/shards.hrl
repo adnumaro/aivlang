@@ -19,7 +19,7 @@ shard_connect(Ns, Id) ->
     Seal = shard_keys(Ns, aiv_storage(), Id),
     Storage = {pg_schema(Ns), Seal#{shard_env => Env}},
     Pool = pg_connect(Env, true),
-    {ok, ok} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+    {ok, ok} = pg_transaction(Pool, fun(Conn) ->
         pg_start(Conn, Ns, Storage)
     end, [{timeout, 5000}]),
     {postgres, Pool, Storage}.

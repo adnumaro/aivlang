@@ -23,7 +23,7 @@ provision(Name) ->
         Schema = pg_schema(Ns),
         Seal = pg_keys(Ns, aiv_storage()),
         Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
-        {ok, Version} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+        {ok, Version} = pg_transaction(Pool, fun(Conn) ->
             pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
             pg_audit(Conn, Ns),
             pg_contract(Conn, Schema, Seal, <<"read committed">>),
