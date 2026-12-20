@@ -23,9 +23,9 @@ The [workspace check](../../tests/workspace.sh) compares normal and build depend
 
 On macOS ARM64 at `64a7211`, stripped release executables measured 10,090,352 bytes for console and 14,822,736 for server. Independent `kit-for` destinations held just the console executable and notices for hello, the server executable and notices for entities, and the server executable, notices and PostgreSQL runtime for tasks. Preparing tasks again installed nothing. The exported Linux ARM64 console Kit ran hello in a clean OTP 29 container with networking disabled. These measurements exclude the host VM and the operator's build cache.
 
-The [preparation tests](../../tools/cli/tests/prepare.rs) copy a standalone Kit into an empty directory. An ordinary project adds no package. Two concurrent calls for the same missing adapter both succeed. Only one reports installing it. A second Kit can verify an operator-supplied driver without making a copy. The tests reject incomplete directories, changed notices, extra driver files and symbolic links. The [archive tests](../../tools/cli/tests/external.rs) authorize both imports, use one and check every module and notice in the resulting archive.
+The [preparation tests](../../tools/cli/tests/prepare.rs) copy a standalone Kit into an empty directory. An ordinary project adds no package. Two concurrent calls for the same missing adapter both succeed. Only one reports installing it. Service projects require no driver installation, even when the operator sets an unusable library path. The adapter checks reject incomplete directories, changed notices and symbolic links. The [archive tests](../../tools/cli/tests/external.rs) authorize both imports, use one and check every module and notice in the resulting archive.
 
-On macOS ARM64 with OTP 29 and Elixir 1.20.5, the two selected adapter directories occupied 204,685 bytes for Decimal and 53,070 for Gleam, including checksums and notices. A local PostgreSQL driver build had 453 files and 10,792,834 bytes. These are sums of regular file lengths from one installation. Sizes vary by toolchain and build path. They exclude the Kit and do not measure transfer cost. The first standalone runs exposed a macOS temporary directory alias and a missing operator Mix home. Resolving the executable and preserving absolute tool locations fixed both before the successful rerun.
+On macOS ARM64 with OTP 29 and Elixir 1.20.5, the two selected adapter directories occupied 204,685 bytes for Decimal and 53,070 for Gleam, including checksums and notices. A historical external PostgreSQL driver build had 453 files and 10,792,834 bytes. These are sums of regular file lengths from one installation. Sizes vary by toolchain and build path. They exclude the Kit and do not measure transfer cost. The first standalone runs exposed a macOS temporary directory alias and a missing operator Mix home. Resolving the executable and preserving absolute tool locations fixed both before the successful rerun.
 
 ```sh
 cargo test --locked --offline --test prepare --test external
@@ -77,7 +77,6 @@ To include the original compiler, supply an absolute path to the trusted dev.33 
 ```sh
 export AIV_TEST_LEGACY_KIT=/path/to/dev.33/bin/aivk
 cargo test --locked --offline --test guard_behavior -- --include-ignored --nocapture
-. packages/postgres/env
 cargo test --locked --test access_postgres -- --ignored --exact web::records::guard::corrected_alias_guard_retires_dev33_but_preserves_its_receipts
 ```
 
@@ -85,7 +84,7 @@ The two listeners returned the same public 403 for two different reasons. The te
 
 ## Project contention
 
-Run `just records-contention` with Docker and the driver prerequisites. To compare a previous trusted release, set `AIV_TEST_RECORD_KIT` to the absolute path of its executable and rerun the same command. Each run creates a fresh PostgreSQL 19 primary with `pg_stat_statements`. The counters live in an administrator-only schema. Installing the extension with its initial public privileges caused the first instrumented deployment to fail with P407. The test removes these privileges. Production deployment checks are unchanged.
+Run `just records-contention` with Docker and OTP. To compare a previous trusted release, set `AIV_TEST_RECORD_KIT` to the absolute path of its executable and rerun the same command. Each run creates a fresh PostgreSQL 19 primary with `pg_stat_statements`. The counters live in an administrator-only schema. Installing the extension with its initial public privileges caused the first instrumented deployment to fail with P407. The test removes these privileges. Production deployment checks are unchanged.
 
 The [trial](../../tools/cli/tests/access_postgres/records_contention.rs) runs two service processes, each with a four-connection pool. Eight loopback clients issue individual weighted creates, waiting for each response. They alternate listeners. After two 32-request warm-ups the four windows use one, eight, eight and one fresh projects, with 512 commits per window. Each weight cycles from one to four. Every quota fills exactly. After timing, the peer host replays all 2,112 receipts and reads each child. Each full project must refuse an extra unit. A separate 300-child batch adds zero-weight items to a full project. A deep audit verifies 6,665 frames.
 
@@ -400,10 +399,9 @@ The [revision controls](../../tools/cli/tests/collection_roles.rs) load the actu
 
 On disposable loopback PostgreSQL 19, the [aggregate](../../tools/cli/tests/access_postgres/related.rs) and [document](../../tools/cli/tests/access_postgres/documents.rs) tests deploy and activate a flat policy before serving with grouped reads. They exercise member denials, editor updates, private notes, filtered reverse references, retries and revocation. The [two-primary control](../../tools/cli/tests/shards.rs) keeps the first listener on the map and starts the second with lists. Both use the same directory. It compares role-filtered pages, exact retries, room snapshots, revision changes and per-primary history.
 
-Run `just driver` and set `AIV_TEST_DATABASE_URL` to a [disposable local PostgreSQL instance](../../README.md#inspect-and-test) for the focused HTTP cases. Use `just shards-check` for two disposable primaries.
+Set `AIV_TEST_DATABASE_URL` to a [disposable local PostgreSQL instance](../../README.md#inspect-and-test) for the focused HTTP cases. Use `just shards-check` for two disposable primaries.
 
 ```sh
-. packages/postgres/env
 cargo test --locked --test access_postgres -- connected_edits_are_atomic grants_filter_documents --test-threads=1
 ```
 
@@ -699,6 +697,14 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tools/cli/tests/assurance.rs) and [live directory check](../../tools/cli/tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+**Embedded service client.** The [workspace check](../../tests/workspace.sh) built the task, record, booking, privacy, document and editor archives in isolation. It inspected the service modules and imports with an unusable driver directory on the library path. The [room listener](../../packages/server/collaboration.hrl) received committed notifications over verified database TLS in a local exercise. It ignored an unrelated 7,999-byte payload, received nothing for a rolled-back transaction and resumed after its backend was terminated. This exercise used a disposable primary and did not measure throughput.
+
+**Database reconnect.** The first [network trial](../../packages/postgres/remote.sh) stopped while waiting for three idle clients to reconnect to a replacement address. The embedded pool opens a new connection on checkout. In the repeated trial the first read through each Linux instance succeeded without a retry. The primary confirmed three distinct TLS clients. All services stayed up, and the original receipt and both ledger revisions survived. A separate [portable check](../../packaging/linux/portable.sh) loaded the task service on Linux ARM64 with only OTP.
+
+**Shared editor.** The [two-author test](../../tools/cli/tests/access_postgres/ssr.rs) exercised separate changes, an overlap with a leading line break, a further change during review and a change undone before submission. A disjoint title merged across 16 revisions. A stage change after 17 required review. A demoted editor received read-only controls and both old and new submissions were denied. Reopening the service invalidated sessions. The API and independent audit confirmed the resulting state and 25 history rows. A separate application that prefixes the title preserved the original input on the comparison page and applied the prefix once on confirmation.
+
+**Shared editor development.** The first screen exceeded the limit on leading bindings (P003). Simplifying its view removed that error. The initial history lookup called a helper linked only for related records (B002). Both profiles now use the same authenticated [revision lookup](../../packages/server/postgres.hrl). Two Chromium profiles with JavaScript disabled saved separate fields, compared an overlapping title and agreed on the resolved title at revision 5. Review also identified a double transformation risk when the form was repopulated from the update output. The review now carries the author's input instead. The owner-only fixture first tried to change a manifest before writing it. Running the customization after copying the manifest restored the test. Without the shared option an editor with a valid form token remained read-only and a stale owner save returned a strict conflict.
 
 **Aiv UI.** The [editor test](../../tools/cli/tests/access_postgres/ssr.rs) exercised the compiled service and a relocated OTP archive in separate namespaces on a disposable PostgreSQL 19 primary. Each ended with two audited history rows after legitimate and refused writes, a change of owner and logout. The [driver probe](../../tools/cli/tests/embedded_postgres.rs) checked typed parameters, connection loss, rollback, verified TLS and rejected connections. A browser run with JavaScript disabled exercised login, saving a title with markup punctuation, reload and logout. These observations concern a single primary and local clients.
 

@@ -32,12 +32,12 @@ For a protected read use the same local setup as below and run `just postgres-pr
 
 ## Reproduce the encrypted storage trial
 
-Use a fresh loopback PostgreSQL 19 cluster with no application data. Supply its bootstrap URL in `AIV_TEST_DATABASE_URL`. The tests create restricted logins and isolated schemas. The old service creates public tables. Both versions use the current pinned Postgrex driver. Keep the benchmark process isolated from other workloads.
+Use a fresh loopback PostgreSQL 19 cluster with no application data. Supply its bootstrap URL in `AIV_TEST_DATABASE_URL`. The tests create restricted logins and isolated schemas. The old service creates public tables. Only the historical dev.12 service needs its matching external driver. Prepare that checkout and load its driver environment before running the comparison. Keep the benchmark process isolated from other workloads.
 
 ```sh
-just driver
 base=$(mktemp -d)
 git archive 5f25510 | tar -xf - -C "$base"
+# Prepare the historical checkout as described in its README before continuing.
 out=$(mktemp -d)
 sh bench/postgres/compare.sh "$base" "$out/combined"
 node bench/postgres/record.mjs "$out/combined" combined

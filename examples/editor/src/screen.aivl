@@ -1,9 +1,15 @@
 view page:domain.Summary =
-  let section = ui.Text("eyebrow", "Page editor")
-  let heading = ui.Text("heading", page.title)
-  let hint = ui.Text("hint", "Change the title readers see. Your private notes stay the same.")
-  let title = ui.Field("field", "title", "Page title", page.title, "Enter a title")
+  let title = ui.Field("field", "title", "Page title", page.title, "")
+  let body = ui.Area("area", "body", "Page text", page.body, "Up to 4,096 UTF-8 bytes")
+  let options = [ui.Option("draft", "Draft"), ui.Option("review", "In review"), ui.Option("ready", "Ready")]
+  let stage = ui.Select("field", "stage", "Editorial stage", page.stage, options)
+  let progress = case page.stage
+    "ready" -> 3
+    "review" -> 2
+    _ -> 1
+  let guide = ui.Text("hint", "Changes to separate fields can be saved together. If another writer edits the same field, compare the versions before saving again.")
+  let help = ui.Details("Editing together", [guide])
   let save = ui.Action("primary", "Save changes", "save", 0, "", False, [])
-  ui.Box("panel", [section, heading, hint, title, save])
+  ui.Box("panel", [ui.Text("eyebrow", "Shared notebook"), ui.Text("heading", page.title), title, body, stage, ui.Meter(progress, 3), help, save])
 
-update page:domain.Summary edit:domain.Edit = domain.Summary(edit.title)
+update page:domain.Summary edit:domain.Edit = domain.Summary(edit.title, edit.body, edit.stage)

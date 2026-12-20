@@ -3,12 +3,14 @@
 %% Hold back the handoff of a snapshot until a newer reader has joined.
 -mode(compile).
 -compile(nowarn_unused_function).
--export([controlling_process/2, send/2]).
+-export([controlling_process/2, send/2, recv/3]).
 -define(AIV_ROOMS, true).
 -define(HTTP_BODY(Headers, Body), {Headers, Body}).
+-include("../../../../packages/postgres/connect.hrl").
 -include("../../../../packages/server/collaboration.hrl").
 
 main([]) ->
+    listener(),
     Broker = spawn_link(fun() ->
         [ets:new(T, [named_table]) || T <- [aiv_roster, aiv_seen, aiv_closed]],
         live_broker(#{}, #{}, #{})
@@ -23,6 +25,39 @@ main([]) ->
     Broker ! expire,
     expect(delayed, closed),
     [expect(Tag, 5) || Tag <- [fresh, normal, valid, adjacent]].
+
+%% The real listener must wait for the broker after one packet. It must
+%% reject an oversized frame from its header, before asking for the body.
+listener() ->
+    Parent = self(),
+    Ref = make_ref(),
+    Channel = <<"aiv_", (binary:copy(<<"a">>,48))/binary>>,
+    Packet = <<42:32,Channel/binary,0,"event",0>>,
+    Size = byte_size(Packet),
+    {Reader, Monitor} = spawn_monitor(fun() ->
+        try live_receive(Parent, Ref, Channel, {?MODULE, Parent, infinity})
+        catch error:_ -> ok end
+    end),
+    supply(Reader, <<$A,(Size+4):32>>),
+    supply(Reader, Packet),
+    receive
+        {'$gen_call', {Reader, _} = From, {notification, Ref, <<"event">>}} ->
+            receive {read, Reader, _} -> error(read_ahead) after 25 -> ok end,
+            gen_server:reply(From, ok)
+    after 1000 -> error(delivery_timeout) end,
+    supply(Reader, <<$A,8197:32>>),
+    receive
+        {read, Reader, _} -> error(oversize_read);
+        {'DOWN', Monitor, process, Reader, normal} -> ok
+    after 1000 -> error(listener_timeout) end.
+
+supply(Reader, Bytes) ->
+    receive {read, Reader, Size} when Size =:= byte_size(Bytes) -> Reader ! {frame, Bytes}
+    after 1000 -> error(missing_read) end.
+
+recv(Parent, Size, _) ->
+    Parent ! {read, self(), Size},
+    receive {frame, Bytes} -> {ok, Bytes} after 1000 -> {error, timeout} end.
 
 open(Tag, Room, Version) ->
     Read = live_reader(Room, Room, {events, project, flows, Room}),

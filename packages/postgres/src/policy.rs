@@ -199,7 +199,7 @@ pub fn sql(plan: &Plan<'_>) -> Result<String, String> {
     ))
 }
 
-/// The legacy importer owns the transaction and locks. Postgrex prepares
+/// The legacy importer owns the transaction and locks. The Aiv driver prepares
 /// each statement separately, checks the penultimate result, then binds
 /// the same four contract parameters as a new deployment.
 pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {

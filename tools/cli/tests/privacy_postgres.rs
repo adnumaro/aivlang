@@ -540,7 +540,7 @@ fn protected_requests_check_the_operator_file_and_honor_revocation_and_denial() 
 }
 
 #[test]
-#[ignore = "timing only, requires AIV_TEST_DATABASE_URL and the BEAM driver"]
+#[ignore = "timing only, requires AIV_TEST_DATABASE_URL and OTP"]
 fn postgres_privacy_measurement() {
     const WARMUP: usize = 32;
     const SAMPLES: usize = 512;

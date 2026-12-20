@@ -27,11 +27,8 @@ if [ "$#" -ne 0 ]; then
     fi
     unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL
 fi
-if [ "$mode" = editor ]; then
-    unset ERL_LIBS ERL_FLAGS ERL_AFLAGS ERL_ZFLAGS
-else
-    . packages/postgres/env
-fi
+unset ERL_LIBS ERL_AFLAGS ERL_ZFLAGS
+if [ "$mode" = editor ]; then unset ERL_FLAGS; fi
 if [ -z "${AIV_TEST_DATABASE_URL:-}" ]; then
     export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
     test -n "$POSTGRES_PASSWORD"

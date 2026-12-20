@@ -51,7 +51,7 @@ export ERL_FLAGS="+S 1:1 +A 1 -no_dot_erlang" ERL_CRASH_DUMP_SECONDS=0
 mkdir console server empty
 cp "$root/bin/aivk" server/
 cp "$root/bin/console/aivk" console/
-for name in hello worker tasks entities; do
+for name in hello worker tasks records booking privacy documents entities; do
     mkdir "$name"
     cp "$root/examples/$name/aiv.toml" "$name/"
     cp -R "$root/examples/$name/src" "$name/"
@@ -64,11 +64,12 @@ diff -r "$root/examples/editor/src" editor/src
 test ! -e editor/src/ui.aivl
 cp -R "$root/examples/entities/infra" entities/
 printf '%s\n' '{"page":1}' '{"page":0}' >worker.input
+services="tasks records booking privacy documents editor"
 for profile in console server; do
     kit="$PWD/$profile/aivk"
     "$kit" run hello >"$profile.hello"
     "$kit" run worker <worker.input >"$profile.worker"
-    for name in hello tasks editor entities; do
+    for name in hello entities $services; do
         PATH="$PWD/empty" "$kit" prepare "$name" --plan >"$profile.$name.plan"
     done
 done
@@ -76,16 +77,16 @@ printf '%s\n' 'Hello, Aiv!' >hello.expected
 diff -u hello.expected console.hello
 diff -u server.hello console.hello
 diff -u server.worker console.worker
-for name in hello tasks editor entities; do
+for name in hello entities $services; do
     diff -u "server.$name.plan" "console.$name.plan"
 done
 
-# Infrastructure without a BEAM driver still requires the server Kit.
+# All database profiles still require the server Kit.
 # An empty tool path prevents downloading anything if a guard regresses.
 PATH="$PWD/empty" ./server/aivk prepare entities >prepared
-PATH="$PWD/empty" ./server/aivk prepare editor >editor.prepared
-diff -u prepared editor.prepared
-for service in tasks editor; do
+for service in $services; do
+    PATH="$PWD/empty" ./server/aivk prepare "$service" >"$service.prepared"
+    diff -u prepared "$service.prepared"
     if PATH="$PWD/empty" ./console/aivk prepare "$service" >out 2>"$service.issue"; then
         echo 'The console Kit unexpectedly prepared a PostgreSQL service.' >&2
         exit 1
@@ -96,43 +97,53 @@ for profile in console server; do
     test -z "$(find "$profile" ! -path "$profile" ! -path "$profile/aivk" -print)"
 done
 
-# The embedded service packages only Aiv BEAMs. A bogus builder driver must
-# neither be selected nor change startup after relocating the executable.
+# No service may package a stale library or load one after relocation.
 mkdir -p unused/postgrex/ebin
 printf 'invalid\n' >unused/postgrex/ebin/postgrex.app
-ERL_LIBS="$PWD/unused" ./server/aivk bundle editor --out page
-mv page/app.escript empty/
-test "$(cd empty && escript app.escript --check)" = OK
+for service in $services; do
+    ERL_LIBS="$PWD/unused" ./server/aivk bundle "$service" --out "$service.bundle"
+    mkdir "empty/$service"
+    mv "$service.bundle/app.escript" "empty/$service/"
+    test "$(cd "empty/$service" && escript app.escript --check)" = OK
+done
 
 erl -noshell -eval '
     Read = fun(Path) -> {ok, Bytes} = file:read_file(Path), json:decode(Bytes) end,
-    Plan = fun(Name, Kit, Required) ->
+    Plan = fun(Name, Kit) ->
         #{<<"ok">> := true, <<"plan">> := true, <<"kit">> := Kit,
-          <<"required">> := Required, <<"installed">> := []} = Read("console." ++ Name ++ ".plan")
+          <<"required">> := [], <<"installed">> := []} = Read("console." ++ Name ++ ".plan")
     end,
-    Plan("hello", <<"console">>, []),
-    Plan("tasks", <<"server">>, [<<"postgres">>]),
-    Plan("editor", <<"server">>, []),
-    Plan("entities", <<"server">>, []),
+    Plan("hello", <<"console">>),
+    Plan("entities", <<"server">>),
     #{<<"ok">> := true, <<"required">> := [], <<"installed">> := []} = Read("installed"),
-    #{<<"ok">> := true, <<"installed">> := []} = Read("prepared"),
+    #{<<"ok">> := true, <<"required">> := [], <<"installed">> := []} = Read("prepared"),
+    Otp = code:root_dir() ++ "/",
     lists:foreach(fun(Service) ->
+        Plan(Service, <<"server">>),
         #{<<"code">> := <<"X107">>, <<"message">> := Message} = Read(Service ++ ".issue"),
-        {_, _} = binary:match(Message, <<"server">>)
-    end, ["tasks","editor"]),
-    {ok, Sections} = escript:extract("empty/app.escript", []),
-    {archive, Archive} = lists:keyfind(archive, 1, Sections),
-    {ok, Files} = zip:extract(Archive, [memory]),
-    true = lists:keymember("aiv_entry.beam", 1, Files),
-    true = lists:keymember("aiv_bundle.beam", 1, Files),
-    lists:foreach(fun({Name,Bin}) ->
-        ".beam" = filename:extension(Name),
-        true = lists:prefix("aiv", Name),
-        {ok, {_, [{imports, Imports}]}} = beam_lib:chunks(Bin, [imports]),
-        [] = [M || {M,_,_} <- Imports, M =:= elixir orelse M =:= postgrex
-              orelse lists:prefix("Elixir.", atom_to_list(M))]
-    end, Files),
+        {_, _} = binary:match(Message, <<"server">>),
+        {ok, Sections} = escript:extract("empty/" ++ Service ++ "/app.escript", []),
+        {archive, Archive} = lists:keyfind(archive, 1, Sections),
+        {ok, Files} = zip:extract(Archive, [memory]),
+        true = lists:keymember("aiv_entry.beam", 1, Files),
+        true = lists:keymember("aiv_bundle.beam", 1, Files),
+        lists:foreach(fun({Name,Bin}) ->
+            true = lists:prefix("aiv", Name),
+            {ok, {Module, [{imports, Imports}, {atoms, Atoms}]}} = beam_lib:chunks(Bin, [imports, atoms]),
+            Name = atom_to_list(Module) ++ ".beam",
+            [] = [A || {_,A} <- Atoms, lists:member(A, [elixir, postgrex, db_connection])
+                  orelse lists:prefix("Elixir.", atom_to_list(A))],
+            lists:foreach(fun({M,_,_}) ->
+                true = lists:keymember(atom_to_list(M) ++ ".beam", 1, Files) orelse
+                       case code:which(M) of
+                           preloaded -> true;
+                           Path when is_list(Path) -> lists:prefix(Otp, Path);
+                           _ -> false
+                       end
+            end, Imports)
+        end, Files)
+    end, init:get_plain_arguments()),
     {ok, Worker} = file:read_file("console.worker"),
     [_, _] = [json:decode(Line) || Line <- binary:split(Worker, <<"\n">>, [global, trim])],
-    halt().'
-echo 'Both Kit profiles and the standalone editor bundle passed.'
+    halt().' -extra $services
+echo 'Both Kit profiles and all standalone service bundles passed.'

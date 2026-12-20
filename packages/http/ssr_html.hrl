@@ -1,26 +1,23 @@
 %% The enclosing HTTP handler owns the form, destination and hidden tokens.
 %% Only trusted, checked names may cross into the form's control namespace.
-ssr_html(Node, Inputs) ->
+ssr_html(Node, Inputs, Multiline, Values, Writable) ->
     try
-        Required = ssr_ui_names(Inputs, #{save => true}),
+        Required = ssr_ui_names(Inputs, Multiline, Values, #{save => Writable}),
         {Body, {Left, _, _}} = ssr_ui_node(Node, 16, {Required, 256, 131072}),
         0 = map_size(Left),
         Body
     catch _:_ -> error(bad_ssr_node) end.
 
-ssr_ui_names([], Required) -> Required;
-ssr_ui_names([Name | Rest], Required)
+ssr_ui_names([], _, _, Required) -> Required;
+ssr_ui_names([Name | Rest], Multiline, Values, Required)
         when is_binary(Name), byte_size(Name) =< 64, map_size(Required) =< 64,
              not is_map_key(Name, Required) ->
     match = re:run(Name, <<"\\A[a-z][a-z0-9_]*\\z">>, [{capture, none}]),
-    ssr_ui_names(Rest, Required#{Name => true}).
+    Rule = {lists:member(Name, Multiline), maps:get(Name, Values, any)},
+    ssr_ui_names(Rest, Multiline, Values, Required#{Name => Rule}).
 
 %% Each control consumes one permission. All branches share both budgets,
 %% including empty nodes and select options. Never walk an unbounded spine.
-ssr_ui_take(Key, {Required, Nodes, Bytes}) ->
-    {true, Left} = maps:take(Key, Required),
-    {Left, Nodes, Bytes}.
-
 ssr_ui_step({Required, Nodes, Bytes}) when Nodes > 0 ->
     {Required, Nodes - 1, Bytes}.
 
@@ -78,21 +75,30 @@ ssr_ui_render({area, <<"area">>, Name, Label, Value, Hint}, _, State)
     ssr_ui_entry(area, Name, Label, Value, Hint, State);
 ssr_ui_render({select, <<"field">>, Name, Label, Value, Options}, _, State)
         when is_binary(Value), byte_size(Value) =< 131072 ->
-    {Start, S1} = ssr_ui_control(Name, Label, State),
+    {Start, S1} = ssr_ui_control(Name, Label, false, Value, State),
     {Items, Next} = ssr_ui_options(Options, Value, S1, #{}, []),
     {[Start, <<"<select">>, ssr_ui_attrs(Name), <<">">>, Items, <<"</select></div>">>], Next};
 ssr_ui_render({action, <<"primary">>, Label, <<"save">>, 0, <<>>, false, []}, _, State) ->
-    {Text, Next} = ssr_ui_label(Label, ssr_ui_take(save, State)),
-    {[<<"<button type=\"submit\" class=\"primary\" dir=\"auto\">">>,
-      Text, <<"</button>">>], Next}.
+    {Required, Nodes, Bytes} = State,
+    {Writable, Left} = maps:take(save, Required),
+    {Text, Next} = ssr_ui_label(Label, {Left, Nodes, Bytes}),
+    case Writable of
+        true -> {[<<"<button type=\"submit\" class=\"primary\" dir=\"auto\">">>,
+                  Text, <<"</button>">>], Next};
+        false -> {[], Next}
+    end.
 
-ssr_ui_control(Name, Label, State) when is_binary(Name), byte_size(Name) =< 64 ->
-    {Text, Next} = ssr_ui_label(Label, ssr_ui_take(Name, State)),
+%% Shared forms must show the exact projection they will reconcile against.
+ssr_ui_control(Name, Label, Multiline, Value, {Required, Nodes, Bytes})
+        when is_binary(Name), byte_size(Name) =< 64 ->
+    {{Multiline, Expected}, Left} = maps:take(Name, Required),
+    true = Expected =:= any orelse Value =:= Expected,
+    {Text, Next} = ssr_ui_label(Label, {Left, Nodes, Bytes}),
     {[<<"<div class=\"field\"><label for=\"ui-field-">>, Name, <<"\" dir=\"auto\">">>,
       Text, <<"</label>">>], Next}.
 
 ssr_ui_entry(Kind, Name, Label, Value, Hint, State) ->
-    {Start, S1} = ssr_ui_control(Name, Label, State),
+    {Start, S1} = ssr_ui_control(Name, Label, Kind =:= area, Value, State),
     {Safe, S2} = ssr_ui_string(Value, S1),
     {Help, Next} = ssr_ui_string(Hint, S2),
     {Description, Note} = case Hint of
@@ -350,9 +356,13 @@ ssr_css() ->
       border-inline-start: .25rem solid #a6600a;
     }
     .conflict h2 { font-size: 1.15rem; margin-bottom: .35rem }
+    .conflict h3 { text-transform: capitalize; margin: 1rem 0 0; overflow-wrap: anywhere }
+    .conflict a { color: #593001; text-underline-offset: .18em }
+    .editor fieldset { border: 0; margin: 0; padding: 0; min-width: 0 }
+    .editor :disabled { color: var(--ink); opacity: 1 }
     .comparison {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 1rem;
       margin-block: 1rem;
     }

@@ -35,7 +35,7 @@ The [grouped reads](related.md#group-list-readers) in the narrative example also
 
 ## Try it locally
 
-Run `aivk dev examples/documents` from the repository root with the Kit driver and local Docker ready. In another terminal set `url`, `owner`, `editor` and `member` from the readiness JSON. The URL ends with `/projects/demo`. The credentials are private curl configuration files. Stop the development process after the trial.
+Run `aivk dev examples/documents` from the repository root with the server Kit and local Docker ready. In another terminal set `url`, `owner`, `editor` and `member` from the readiness JSON. The URL ends with `/projects/demo`. The credentials are private curl configuration files. Stop the development process after the trial.
 
 Create the immutable project metadata as the owner. Omit every collection. Then use the editor credential to create three documents at version zero. Each request can use the same ID because each document has an independent receipt scope.
 
@@ -129,8 +129,6 @@ The [compiler tests](../../tools/cli/tests/documents.rs) compare explicit and in
 ```sh
 cargo test --locked --offline --test documents --test document_api --test teaching
 # Supply AIV_TEST_DATABASE_URL for a disposable loopback PostgreSQL database.
-just driver
-. packages/postgres/env
 cargo test --locked --test access_postgres web::related::documents:: -- --test-threads=1 --nocapture
 # Optional routing comparison. Run separately when the machine is idle.
 cargo test --locked --test access_postgres compare_routing_the_same_writers -- --ignored --test-threads=1 --nocapture

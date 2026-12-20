@@ -38,9 +38,14 @@ pub(super) fn check(
     app: &Checked,
     visible: &BTreeMap<String, Ty>,
     base: &str,
-    view: &str,
-    update: &str,
+    ui: &aiv_transition::Ui,
 ) -> Result<Page, Diagnostic> {
+    let aiv_transition::Ui {
+        view,
+        update,
+        shared,
+        multiline,
+    } = ui;
     let bad_view = || {
         invalid(
             "web.ui.view requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
@@ -93,12 +98,29 @@ pub(super) fn check(
         ));
     }
 
+    if *shared && selected != inputs {
+        return Err(invalid(
+            "Shared forms need exactly the same String fields as the member projection.",
+        ));
+    }
+    let mut areas = BTreeMap::new();
+    for name in multiline {
+        let Some(t) = inputs.get(name) else {
+            return Err(invalid("Choose only form fields for web.ui.multiline."));
+        };
+        if areas.insert(name.clone(), t.clone()).is_some() {
+            return Err(invalid("Declare each multiline form field once."));
+        }
+    }
+    let lines = binary_fields(&areas);
     let keys = binary_fields(&selected);
     let names = binary_fields(&inputs);
     let dispatch = format!(
         "-define(AIV_SSR, true).
 ssr_fields() -> [{keys}].
 ssr_inputs() -> [{names}].
+ssr_shared() -> {shared}.
+ssr_multiline() -> [{lines}].
 ssr_view(Value) ->
     {render_target}(web_project({shape}, Value)).
 ssr_update(Value, Form) ->
@@ -110,7 +132,7 @@ ssr_update(Value, Form) ->
 
     // A changed helper can change the page or write without changing a
     // signature. Bind the emitted code in stable module order to the grant.
-    let mut authority = format!("aiv/ssr/v1\n{dispatch}");
+    let mut authority = format!("aiv/ssr/v2\n{dispatch}");
     for (name, module) in app.modules.iter().chain(&app.builtins) {
         let hash = runtime::shape_id(&backend::generate(module));
         writeln!(authority, "{name} {hash}").unwrap();
@@ -120,6 +142,9 @@ ssr_update(Value, Form) ->
         "path":path, "transport":"https", "authentication":"cookie",
         "stylesheet":format!("{base}/ui/style.css"), "postgres":"embedded",
         "view":view, "update":update,
+        "shared":shared, "multiline":areas.keys().collect::<Vec<_>>(),
+        "writers":if *shared { json!(["owner","editor"]) } else { json!(["owner"]) },
+        "merge_window":if *shared { super::EDIT_WINDOW } else { 0 },
         "fields":selected.keys().collect::<Vec<_>>(), "inputs":inputs.keys().collect::<Vec<_>>(),
         "routes":[
             {"method":"GET","path":path},
@@ -322,6 +347,33 @@ pub type Node { Text(String, String) }";
         for name in ["", "a/b", "_field", "1a", "X", "é", "a-b", "a\""] {
             assert!(!input_name(name));
         }
+    }
+
+    #[test]
+    fn editor_authority_and_line_breaks_are_explicit_and_bound_to_the_policy() {
+        let config = format!("{TASKS}{HANDLERS}");
+        reject(&format!("{config}shared=true"), TYPES, SCREEN, "H001");
+        for bad in ["['notes']", "['caption','caption']", "['csrf']"] {
+            reject(&format!("{config}multiline={bad}"), TYPES, SCREEN, "H001");
+        }
+        let types = TYPES.replace("caption: String", "title: String");
+        let view = SCREEN.replace("form.caption", "form.title");
+        let check =
+            |extra: &str| compile(&format!("{config}{extra}"), &types, &view, HELPER).unwrap();
+        let private = check("");
+        let shared = check("shared=true");
+        let area = check("shared=true\nmultiline=['title']");
+        let policy = |app: &Checked| app.gate.as_ref().unwrap().digest.clone();
+        let report = |app: &Checked| app.web.as_ref().unwrap().report["ui"].clone();
+        assert_eq!(report(&private)["writers"], json!(["owner"]));
+        assert_eq!(report(&shared)["writers"], json!(["owner", "editor"]));
+        assert_eq!(report(&area)["multiline"], json!(["title"]));
+        assert_ne!(policy(&private), policy(&shared));
+        assert_ne!(policy(&area), policy(&shared));
+        assert_eq!(
+            runtime::storage_shape(&private),
+            runtime::storage_shape(&area)
+        );
     }
 
     #[test]

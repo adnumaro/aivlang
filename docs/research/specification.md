@@ -90,7 +90,7 @@ For **three approvals on future publications**, the preview gives the smallest d
 
 ## Observe the effects independently
 
-Run the public checks against a disposable PostgreSQL 19 database using the driver and `AIV_TEST_DATABASE_URL` described in [the access chapter](access.md). The tests create their own roles and schemas.
+Run the public checks against a disposable PostgreSQL 19 database using the server Kit and `AIV_TEST_DATABASE_URL` described in [the access chapter](access.md). The tests create their own roles and schemas.
 
 ```sh
 cargo test --locked --test advice --test access_postgres --test dispatch

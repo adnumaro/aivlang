@@ -139,8 +139,6 @@ Follow the [PostgreSQL setup](../../README.md#run-a-postgresql-service) using Po
 
 ```sh
 just build
-just driver
-. packages/postgres/env
 bin/aivk inspect examples/review --json
 bin/aivk deploy examples/review --postgres chapters --dry-run
 # Inject the key and AIV_ADMIN_DATABASE_URL for deployment.
@@ -228,7 +226,7 @@ The guarded handler returns HTTP 403 with `{"error":"denied"}` for missing autho
 
 Run `just postgres-grants-bench` with Docker for an isolated two-host exercise. Each host processes one probe at a time so the private event can be attributed to that probe. The client records start and finish around HTTP exchange. `after` counts requests started after successful CLI exit. `during.late_200` separates a successful request that started earlier and returned later. The [results](evidence.md#verification-for-this-snapshot) do not equate CLI duration with database lock time.
 
-For the database tests, supply `AIV_TEST_DATABASE_URL` for a disposable loopback database whose test administrator can create schemas and roles. Use the driver environment loaded above.
+For the database tests, supply `AIV_TEST_DATABASE_URL` for a disposable loopback database whose test administrator can create schemas and roles. Use the same OTP installation as the server Kit.
 
 ```sh
 cargo test --locked --test advice --test access_postgres --test dispatch

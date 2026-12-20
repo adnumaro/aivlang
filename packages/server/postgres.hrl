@@ -414,6 +414,17 @@ pg_prior(Conn, {Schema, Seal}, Id, Key) ->
         #{<<"id">> := Id} = Command -> Command
     end.
 
+-ifdef(AIV_WEB).
+pg_revision(Key, V, {postgres, Conn, {Schema, Seal}}) ->
+    Entity = seal_index(Seal, <<"entity">>, Key),
+    Command = pg_load(Conn, Seal, <<"aiv_edit_revision">>, <<
+        "SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
+        ".ledger WHERE entity_key=$1 AND revision=$2"
+    >>, [Entity, V]),
+    {V, AtVersion} = pg_value(Key, Command),
+    AtVersion.
+-endif.
+
 pg_latest(Schema) ->
     <<"SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
       ".ledger WHERE entity_key=$1 ORDER BY revision DESC LIMIT 1">>.

@@ -9,7 +9,8 @@ case "$(docker context inspect --format '{{.Endpoints.docker.Host}}')" in
 esac
 case "${DOCKER_HOST:-}" in ''|unix://*) ;; *) fail 'Use a local Docker socket.' ;; esac
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_PG_CA_FILE AIV_SHARD AIV_TRACE
-export ERL_LIBS="$PWD/bin/aiv-libs" ERL_FLAGS="+S 1:1 +A 1" COPYFILE_DISABLE=1
+unset ERL_LIBS ERL_AFLAGS ERL_ZFLAGS
+export ERL_FLAGS="+S 1:1 +A 1" COPYFILE_DISABLE=1
 kit=${AIVK:-bin/aivk}
 pg=postgres:19-alpine@sha256:c11abae8b93955fd349fc6aa13cb13b950b8dd7a9317ed11d48f87446a2e641b
 otp=erlang:29-slim@sha256:bef861ec135904f9e0e3db5544764ae70e2b537c0ca2eb6cab24f19365497288
@@ -244,12 +245,17 @@ new=$(address "$replacement")
 [ -n "$new" ] && [ -n "$old" ] && [ "$new" != "$old" ] || fail 'Expected the database address to change.'
 docker stop -t 15 "$db" >/dev/null
 start_database "$replacement"
+# Idle pool slots reconnect on checkout. Give every backend a read before
+# counting database sessions. Each read must succeed on its first attempt.
+for n in 1 2 3; do
+    request | jq -e '.version==1 and .value.status=="Open"' >/dev/null
+done
+routed "$((before + 3))"
 check_tls
-request | jq -e '.version==1 and .value.status=="Open"' >/dev/null
 request -X PUT --data "$close" | jq -e '.commit and .id=="finish" and .version==2' >/dev/null
 request -X PUT --data "$create" | jq -es --slurpfile saved "$work/receipt" '. == $saved' >/dev/null
-routed "$((before + 3))"
 request | jq -e '.version==2 and .value.status=="Done"' >/dev/null
+routed "$((before + 6))"
 [ "$(sql -c 'SELECT count(*) FROM aiv_tx_tasks.ledger')" = 2 ]
 AIV_DATABASE_URL="postgresql://aiv_tasks:$service@$host" \
     "$kit" audit "$work/project" --postgres tasks --active --deep --json | \

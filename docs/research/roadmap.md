@@ -97,7 +97,7 @@ The original [publication requirements](specification.md) still govern the test.
 
 ## 0.3 Autonomous changes
 
-The [HTTPS editor](ssr.md) is a first end-to-end application with the Aiv frontend. Next, preserve two authors' pending work across a disconnect, revocation and an intervening edit. Require the browser to distinguish the original, local and newly stored values before asking the user to reconcile a conflict. Verify the resulting state independently after restart.
+The [HTTPS editor](ssr.md#edit-together) reconciles separate fields on save. Two writers can compare the original, local and stored values before resolving an overlap. The [live test](../../tools/cli/tests/access_postgres/ssr.rs) checks revocation and verifies the committed record after restart. Next, preserve an unsent draft across a disconnect without exposing it to a new session. Test reconnects, changes in authority and live presence independently of the save path.
 
 **0.3.0-dev.1.** The [two-stage trial](../../bench/revision/README.md) checked 810 initial decisions and 2,430 revised decisions against an independent Aiv oracle. An explicit handoff gave a second author context the first submission. The next trial should carry one unseen change from the request through the running service and independent acceptance. The [0.2.0 evidence](release.md) remains pinned to the original build.
 

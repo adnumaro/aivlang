@@ -114,6 +114,11 @@ pub struct Records {
 pub struct Ui {
     pub view: String,
     pub update: String,
+    /// Explicit opt-in for editors to submit the member projection.
+    #[serde(default)]
+    pub shared: bool,
+    #[serde(default)]
+    pub multiline: Vec<String>,
 }
 
 /// Opt in to a resource listener. Exporting an operation alone never gives it a route.
@@ -637,7 +642,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                 {
                     return Diagnostic::project(
                         "A000",
-                        "Declare exactly view and update as operation names in [web.ui].",
+                        "Declare view and update in [web.ui]. Optional shared is a boolean and multiline is an array of input names.",
                     );
                 }
                 if web.get("collection").is_some_and(|v| !v.is_bool()) {

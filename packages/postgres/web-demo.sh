@@ -8,7 +8,7 @@ case "$demo" in
     *) exit 64 ;;
 esac
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_IDENTITY_FILE AIV_TASKS_KEY AIV_PARCELS_KEY AIV_STOCK_KEY AIV_TRACE
-. packages/postgres/env
+unset ERL_LIBS ERL_FLAGS ERL_AFLAGS ERL_ZFLAGS
 kit=bin/aivk
 engine=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
 case "$engine" in unix://*) ;; *) echo 'Select a local Docker context.' >&2; exit 1 ;; esac

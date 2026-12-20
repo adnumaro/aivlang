@@ -64,8 +64,6 @@ The [compiler tests](../../tools/cli/tests/web_service.rs) check both forms, clo
 
 ```sh
 cargo test --locked --offline --test web_service --test web --test access_offline
-just driver
-. packages/postgres/env
 # Set AIV_TEST_DATABASE_URL to a disposable loopback PostgreSQL database.
 cargo test --locked --test access_postgres web:: -- --test-threads=1
 # The development launcher provisions its own disposable Docker cluster.

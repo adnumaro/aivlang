@@ -96,7 +96,7 @@ topics! {
     call => "add(2,3)",
     pipe => "main!Print = [1,2],0 |> sum label ~p\nWhole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p.",
     starter => "aivk new app --web\naivk prepare app\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
-    ui => "aivk new app --ui\naivk prepare app --plan\naivk inspect app --web\n[web.ui] view: member projection -> ui.Node, update: (same projection, form) -> same projection. Pure. Import aiv/ui. One guarded PostgreSQL resource, HTTPS only. Preview from the checkout with just editor app.",
+    ui => "aivk new app --ui\naivk prepare app --plan\naivk inspect app --web\n[web.ui] view: member projection -> ui.Node, update: (same projection, form) -> same projection. Pure. Import aiv/ui. One guarded PostgreSQL resource, HTTPS only. shared=true lets editors submit matching String fields. Declare multiline=[\"body\"] for ui.Area. Preview from the checkout with just editor app.",
     bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime.",
     collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. Lists: --related. Rooms: --collaborate. Independent revisions: --documents.",
     related => r#"[web]
@@ -863,7 +863,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Use a running local Docker engine with a Unix socket and the PostgreSQL 19 image. Retry aivk dev. Keep deployment credentials separate."
         }
         "P425" => {
-            "Run aivk dev on one guarded [web] project with the Kit driver installed. Create a fresh project with aivk new NAME --web."
+            "Run aivk dev on one guarded [web] project with the server Kit. Create a fresh project with aivk new NAME --web."
         }
         "P426" => {
             "Check both layouts, votes, disabled grant epochs and keys. Rollback requires the exact original copy. Audit both namespaces before retrying. See aivk teach --repartition."

@@ -15,7 +15,7 @@ escript "$op" keygen "$KEY"
 The custodian records the requirement, expected outcomes, SHA-256 of exact JSONL bytes, number of cases and total step count before the change. Transfer only the commitments. Set `CANDIDATE` to a directory with `aiv.toml`, `src/domain.aivl` and `src/review.aivl`. From the workspace root use the original commitments and the trusted release build.
 
 ```sh
-just build driver
+just build
 escript "$op" freeze "$RUN" "$KEY.pub" "$CASES_SHA" "$CANDIDATE" "$COUNT" "$STEPS"
 ```
 
@@ -34,7 +34,7 @@ escript "$op" approve "$RUN" "$KEY" "$PIN" "$REPORT_SHA"
 escript "$op" deliver "$RUN" "$KEY.pub" "$PIN" "$REPORT_SHA" "$DEST"
 ```
 
-The [operator](../../bench/observer/operator.escript) uses OTP Ed25519 to sign the two commitments under a fixed protocol label. Approval and delivery check both digests, the external authority, the exact executable, candidate sources, package, evaluator inputs, approved inspection, destination scope and complete positive results. Delivery checks the signature and creates a new file from the verified bytes. It never deploys to an external system. Install the matching OTP and PostgreSQL driver separately.
+The [operator](../../bench/observer/operator.escript) uses OTP Ed25519 to sign the two commitments under a fixed protocol label. Approval and delivery check both digests, the external authority, the exact executable, candidate sources, package, evaluator inputs, approved inspection, destination scope and complete positive results. Delivery checks the signature and creates a new file from the verified bytes. It never deploys to an external system. Install the matching OTP runtime on the target.
 
 ## What the observer verifies
 

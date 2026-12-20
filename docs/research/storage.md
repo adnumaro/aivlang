@@ -93,8 +93,7 @@ The [reader](../../runtime/beam/privacy.erl) authenticates **every request**. It
 Use a fresh local PostgreSQL 19 instance with separate admin and reader connections as in the [setup guide](../../README.md#run-a-postgresql-service). Create the dedicated `aiv_contact_reader` login. Supply a separate random `AIV_CONTACT_SECRET` following the [manifest](../../examples/privacy/aiv.toml). The name lives in the manifest, the value stays outside PostgreSQL. Do not mix the contact namespace with another service.
 
 ```sh
-just driver
-. packages/postgres/env
+just kit
 bin/aivk teach --privacy --provision
 bin/aivk discover main.main examples/privacy --all
 bin/aivk deploy examples/privacy --postgres contacts --dry-run
@@ -186,7 +185,7 @@ The [host](../../packages/server/seal.hrl) uses [OTP authenticated encryption](h
 
 The Kit starts [BEAM subprocesses](../../packages/postgres/src/lib.rs) with a small environment. The compiler and packager receive no storage credentials. Key confirmation receives the active key. Verification receives the active key and service URL. Rotation needs both keys and the deployment URL. The service drops its key and URL from the BEAM environment after opening storage. These measures reduce inheritance. They cannot guarantee erasure from memory, prevent access by a privileged OS user or protect a compromised authorized service. Direct escript launches inherit the caller's environment. Supply only the required inputs.
 
-**Database transport.** The Kit forwards `AIV_PG_CA_FILE` only to driver processes that receive a PostgreSQL connection. Use a protected, absolute path to the deployment CA bundle. This is separate from the encryption key. The [connection guide](transport.md#connect-to-a-postgresql-host) explains server identity verification, reconnects and how to keep the local preview. The legacy native read adapter remains loopback-only.
+**Database transport.** The embedded client reads `AIV_PG_CA_FILE` when configuring each PostgreSQL pool. Use a protected, absolute path to the deployment CA bundle. This is separate from the encryption key. The [connection guide](transport.md#connect-to-a-postgresql-host) explains server identity verification, reconnects and how to keep the local preview. The legacy native read adapter remains loopback-only.
 
 **Production direction.** Private environment injection is a local integration. [OWASP describes process inheritance, dump and logging risks](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html). Prefer workload identity with an external key management service. With [envelope encryption](https://docs.cloud.google.com/kms/docs/envelope-encryption), only a wrapped data key could live beside the ciphertext. Rewrapping could change the master key without rewriting the payload. A compromised data key or a changed data cipher still requires a full rewrite. KMS support, automatic lifetime limits, client certificates and independent history checkpoints remain open. No production security certification is implied.
 
@@ -226,7 +225,7 @@ Isolation is per service namespace. Ordinary services rely on trusted clients. T
 
 ```diagram
 Trusted local client | Submit stable id, key, expected version and exact proposal
-Postgrex pool | Bind a write to the installed contract on one of four connections
+Aiv connection pool | Bind a write to the installed contract on one of four connections
 Transaction locks | Lock the request id and then the record key using opaque indexes
 Existing receipt | Replay an identical request or refuse conflicting reuse
 Current state | Authenticate and decode prior state, check the proposed revision
@@ -234,7 +233,9 @@ Aiv vote | Commit the exact proposal or reject it without a write
 Durable acknowledgement | Return the receipt only after PostgreSQL commits
 ```
 
-The [BEAM adapter](../../packages/server/postgres.hrl) calls [Postgrex](https://hexdocs.pm/postgrex/0.23.1/Postgrex.html) directly. Static statements use bound parameters and a per-connection cache. [Transaction-level locks](https://www.postgresql.org/docs/19/explicit-locking.html) coordinate processes. Collisions can delay unrelated work. The runtime verifies decoded identities after lookup. Rejected requests do not reserve an id. After an ambiguous disconnect retry the same envelope with the same id. The receipt and revision derive from the same immutable proposal.
+The [Aiv pool](../../packages/server/postgres.hrl) lends a connection for the entire transaction. The [embedded client](../../packages/postgres/query.hrl) sends generated statements and typed binary values separately. If a transaction fails or its caller exits, the pool discards the connection. The client never retries a write automatically.
+
+[Transaction-level locks](https://www.postgresql.org/docs/19/explicit-locking.html) coordinate processes. Collisions can delay unrelated work. The runtime verifies decoded identities after lookup. Rejected requests do not reserve an id. After an ambiguous disconnect retry the same envelope with the same id. The receipt and revision derive from the same immutable proposal.
 
 In an ordinary service a standalone read checks the login, session settings and key binding and obtains the latest frame in a single SELECT, using one snapshot. Version zero requires a matching contract and an absent record. Writes hold a shared contract lock through commit. A stale service rejects new requests after rotation, including lookups of unknown keys. A read already in flight can finish from its earlier snapshot. The binding enforces wire compatibility and key identity. Changed business intent can remain undetected.
 

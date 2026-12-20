@@ -21,7 +21,7 @@ key_env = "AIV_EDITORIAL_KEY"
 role = "aiv_editorial"
 
 [access]
-read = { title = "member", notes = "owner" }
+read = { title = "member", body = "member", stage = "member", notes = "owner" }
 
 [web]
 base = "/pages"
@@ -29,3 +29,5 @@ base = "/pages"
 [web.ui]
 view = "screen.view"
 update = "screen.update"
+shared = true
+multiline = ["body"]

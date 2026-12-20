@@ -132,7 +132,7 @@ fn keys(prefix: &str, count: usize) -> Vec<String> {
 }
 
 #[test]
-#[ignore = "requires AIV_TEST_ISSUER, a disposable PostgreSQL 19 primary and the Kit driver"]
+#[ignore = "requires AIV_TEST_ISSUER, a disposable PostgreSQL 19 primary and OTP"]
 fn publication_cutoff_under_load() {
     use Outcome::{Accepted, Denied};
 

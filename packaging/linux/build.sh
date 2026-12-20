@@ -33,7 +33,18 @@ check_elf() {
 }
 check_elf "$(command -v aivk)"
 check_elf "$(command -v aivc)"
-erl -noshell -eval '{ok, _} = application:ensure_all_started(postgrex), halt().'
+test ! -e /usr/local/bin/aiv-libs
+erl -noshell -eval '
+    false = os:getenv("ERL_LIBS"),
+    {error,bad_name} = code:lib_dir(postgrex),
+    {error,bad_name} = code:lib_dir(elixir),
+    halt().'
+aivk new workshop --web
+aivk prepare workshop >report
+grep -Fq '"required":[]' report
+grep -Fq '"installed":[]' report
+aivk bundle workshop --out service
+test "$(escript service/app.escript --check)" = OK
 
 cp -R /opt/aiv/examples/equations .
 aivk single --check --json < equations/src/main.aivl | grep '"edition":4'

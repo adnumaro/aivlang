@@ -227,7 +227,8 @@ pub(crate) fn check(
     let mut report = json!({"base":base,"transport":"loopback","authentication":"bearer",
         "get":"filtered","put":"owner","publish":published,"queries":routes});
     if let Some(ui) = &config.ui {
-        let page = ui::check(app, &visible, base, &ui.view, &ui.update)?;
+        let page = ui::check(app, &visible, base, ui)?;
+        report["transport"] = json!("https");
         authority.push_str(&page.authority);
         dispatch.push_str(&page.dispatch);
         // Keep browser routes outside the JSON API's global bearer scheme.

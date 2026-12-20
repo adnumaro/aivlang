@@ -238,6 +238,7 @@ impl Fixture {
             .arg(self.project.path().join("build/main.escript"))
             .args(["--postgres", &self.ns])
             .env("ERL_FLAGS", "+S 1:1 +A 1")
+            .env_remove("ERL_LIBS")
             .env_remove("AIV_TEST_DATABASE_URL")
             .env_remove("AIV_ADMIN_DATABASE_URL")
             .env("AIV_DATABASE_URL", &self.service_url)
@@ -358,16 +359,12 @@ fn replay_drains_only_eligible_commits_and_preserves_service_isolation() {
 // Only this synthetic sender is reachable. No source login or key is provided.
 const SCHEDULE: &str = r#"#!/usr/bin/env escript
 -mode(compile).
+-compile(nowarn_unused_function).
 main([Mode,Namespace]) ->
     ok = logger:set_primary_config(level,none),
     try
-        {ok,_} = application:ensure_all_started(postgrex),
-        ok = logger:set_primary_config(level,none),
-        #{host:=Host,port:=Port,userinfo:=Info,path:=<<"/",Database/binary>>} =
-            uri_string:parse(list_to_binary(os:getenv("AIV_DISPATCH_DATABASE_URL"))),
-        [User,Password] = binary:split(Info,<<":">>),
-        {ok,Pool} = 'Elixir.Postgrex':start_link([{hostname,Host},{port,Port},{database,Database},
-                                 {username,User},{password,Password},{pool_size,2}]),
+        Options = pg_options("AIV_DISPATCH_DATABASE_URL"),
+        Pool = pg_driver(lists:keystore(pool_size,1,Options,{pool_size,2})),
         S = list_to_binary("aiv_events_"++Namespace),
         ets:new(phase,[public,named_table]),
         run(Mode,Pool,S)
@@ -408,30 +405,36 @@ wait_for_kill() ->
 pg_query(Conn,<<"WITH completed",_/binary>>=SQL,Params) ->
     case ets:take(phase,fault) of
         [{_,before_commit}] -> exit(self(),kill);
-        [{_,after_commit}] -> query(Conn,SQL,Params),exit(self(),kill);
+        [{_,after_commit}] -> sender_query(Conn,SQL,Params),exit(self(),kill);
         [{_,permanent}=Fault] -> ets:insert(phase,Fault),exit(self(),kill);
-        [] -> query(Conn,SQL,Params)
+        [] -> sender_query(Conn,SQL,Params)
     end;
-pg_query(Conn,SQL,Params) -> query(Conn,SQL,Params).
-
-query(Conn,SQL,Params) ->
-    {ok,Result} = 'Elixir.Postgrex':query(Conn,SQL,Params,[]),
-    Result.
+pg_query(Conn,SQL,Params) -> sender_query(Conn,SQL,Params).
 "#;
+
+fn sender_script(schedule: &str) -> String {
+    // Keep the production lease protocol intact. Give the fixture a separate
+    // name for the driver's query entry so it can schedule a lost response.
+    let server = include_str!("../../../packages/server/postgres.hrl");
+    let start = server.find("\npg_driver(Options) ->").unwrap();
+    let end = server.find("\npg_binding(").unwrap();
+    let client = server[start..end].replace("\npg_query(", "\nsender_query(");
+    [
+        schedule,
+        include_str!("../../../packages/server/dispatch_pool.hrl"),
+        include_str!("../../../packages/postgres/connect.hrl"),
+        include_str!("../../../packages/postgres/query.hrl"),
+        &client,
+    ]
+    .join("\n")
+}
 
 fn scheduler(f: &Fixture, mode: &str) -> Command {
     let path = f.project.path().join("scheduler.escript");
-    fs::write(
-        &path,
-        format!(
-            "{SCHEDULE}\n{}",
-            include_str!("../../../packages/server/dispatch_pool.hrl")
-        ),
-    )
-    .unwrap();
+    fs::write(&path, sender_script(SCHEDULE)).unwrap();
     let mut cmd = Command::new("escript");
     cmd.env_clear();
-    for var in ["PATH", "HOME", "TMPDIR", "ERL_LIBS", "LANG"] {
+    for var in ["PATH", "HOME", "TMPDIR", "LANG"] {
         if let Some(value) = std::env::var_os(var) {
             cmd.env(var, value);
         }
@@ -467,7 +470,7 @@ fn interrupt(f: &Fixture, mode: &str) {
 }
 
 #[test]
-#[ignore = "bounded load and process kills, requires disposable PostgreSQL and the BEAM driver"]
+#[ignore = "bounded load and process kills, requires disposable PostgreSQL and OTP"]
 fn dispatch_sustained_recovery() {
     recovery::run();
 }

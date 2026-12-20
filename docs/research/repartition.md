@@ -78,7 +78,6 @@ The [three final cutover trials](evidence.md#interrupted-migration-and-return) r
 The [PostgreSQL tests](../../tools/cli/tests/access_postgres/repartition.rs) exercise two projects, distinct logins and keys, private notes, reverse links, a cross-flow edge, prior receipts, stale epochs, both votes, corrupted superseded frames and refusal after an edit and undo. They check that PostgreSQL rejects activation even with the current epoch and that audit rejects a lookalike constraint. Run the ordinary tests with a disposable PostgreSQL 19 database in `AIV_TEST_DATABASE_URL`. The timed test uses its own Docker instance, interrupts the backend during target verification and retries on the same namespace.
 
 ```sh
-. packages/postgres/env
 cargo test --locked --offline --test access_postgres repartition::
 just cutover-bench
 ```

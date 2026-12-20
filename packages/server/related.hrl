@@ -241,15 +241,7 @@ related_history(Key, V, Current, Ops, Fields, Live) ->
     Fields =:= related_fields(Ops, related_revision(Key, V, Live)) andalso
         related_history(Key, V + 1, Current, Ops, Fields, Live).
 
-related_revision(Key, V, {postgres, Conn, {Schema, Seal}}) ->
-    Entity = seal_index(Seal, <<"entity">>, Key),
-    #{rows := [Frame]} = pg_cached(Conn, <<"aiv_edit_revision">>, <<
-        "SELECT request_id,entity_key,revision,frame FROM ", Schema/binary,
-        ".ledger WHERE entity_key=$1 AND revision=$2"
-    >>, [Entity, V]),
-    {Command, _} = pg_auth_frame(Seal, Frame),
-    {V, AtVersion} = pg_value(Key, Command),
-    AtVersion.
+related_revision(Key, V, Live) -> pg_revision(Key, V, Live).
 
 %% Replacing an item preserves the application's list order. New items
 %% append in request order. Only page reads sort by ID.

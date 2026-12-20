@@ -10,7 +10,7 @@ For projects that need separate storage and revisions for each flow, scene or sh
 
 ## Try it locally
 
-With the Kit, its PostgreSQL driver and local Docker installed, run these commands from the repository root.
+With the server Kit, OTP and local Docker installed, run these commands from the repository root.
 
 ```sh
 aivk inspect examples/narrative --web
@@ -130,7 +130,5 @@ The host opens one project and scans bounded in-memory lists. Pagination bounds 
 ```sh
 cargo test --locked --offline --test related --test web --test web_service --test access_offline
 # Supply AIV_TEST_DATABASE_URL for a disposable loopback PostgreSQL database.
-just driver
-. packages/postgres/env
 cargo test --locked --test access_postgres web::related:: -- --test-threads=1
 ```

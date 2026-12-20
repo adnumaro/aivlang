@@ -2,11 +2,11 @@
 
 ## A server-rendered page
 
-Use `aivk new notebook --ui` for the [Aiv UI starter](ssr.md). Both Kits can create it offline. The server Kit serves the page and JSON API over HTTPS and includes the PostgreSQL client. Run `just editor notebook` from a checkout for a disposable database, certificate and account. This profile requires HTTPS even on loopback.
+Use `aivk new notebook --ui` for the [Aiv UI starter](ssr.md). Both Kits can create it offline. The server Kit serves the page and JSON API over HTTPS and includes the PostgreSQL client. Run `just editor notebook` from a checkout for a disposable database, certificate and separate owner and editor credentials. This profile requires HTTPS even on loopback.
 
 ## A task API
 
-Use the Kit with its PostgreSQL driver and OTP tools. From a [source checkout](../../README.md#build-and-run), run `just kit` and add `bin/` to your path. Start the local Docker engine. Choose a new directory and run the task service on a disposable PostgreSQL database.
+Use the server Kit and OTP tools. The [PostgreSQL client](../../packages/postgres/README.md) is built in. From a [source checkout](../../README.md#build-and-run), run `just kit` and add `bin/` to your path. Start the local Docker engine. Choose a new directory and run the task service on a disposable PostgreSQL database.
 
 ```sh
 aivk new workshop --web
@@ -32,7 +32,7 @@ For host-assigned keys, deadlines, parent quotas and atomic child edits, start w
 
 The [development controller](../../tools/cli/src/dev.rs) binds a single key named `demo` to the owner. It starts an isolated PostgreSQL 19 container on loopback with temporary storage and separate deploy and service users. It uses a fresh key in memory. It does not import the shell's deployment database URL, identity directory or data key. The server receives only the service login. Changing the program requires restarting this preview, which resets the data.
 
-`just dev-check` exercises the [HTTP checks](../../tools/cli/tests/dev_web.rs) with the Kit driver installed and Mix unavailable to the application. Ctrl-C and SIGTERM trigger cleanup. A forced kill or Docker failure may leave resources. Inspect `docker ps -a --filter label=org.aivlang.dev=true` and verify ownership before removing any abandoned instance.
+`just dev-check` exercises the [HTTP checks](../../tools/cli/tests/dev_web.rs) using the generated executable on a disposable database. Ctrl-C and SIGTERM trigger cleanup. A forced kill or Docker failure may leave resources. Inspect `docker ps -a --filter label=org.aivlang.dev=true` and verify ownership before removing any abandoned instance.
 
 | File | Responsibility |
 |---|---|

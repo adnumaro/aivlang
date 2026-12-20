@@ -1,20 +1,24 @@
 # PostgreSQL for Aiv
 
-Aiv 0.3.0-dev.1 embeds a PostgreSQL protocol 3.0 client in the generated
-BEAM service for a checked `[web.ui]` application. The [editor](../../examples/editor/aiv.toml)
-uses the server Kit and OTP 29. Its `aivk prepare examples/editor --plan`
-report lists no optional downloads. The browser talks to the Aiv HTTPS
-listener. Only the server connects to PostgreSQL.
+Aiv 0.3.0-dev.1 embeds its PostgreSQL protocol 3.0 client in every generated
+BEAM database service, including collections, publication, documents, rooms
+and sharded deployments. Use the server Kit and OTP 29. No database profile
+downloads Postgrex or needs Elixir, Mix or Hex. The Kit still uses its
+[Rust client](src/endpoint.rs) for deployment and grants.
 
-## Driver selection
+## Service connections
 
-The [compiler](../../compiler/transition/src/manifest.rs) limits this profile
-to one guarded edition 4 resource on one primary. Collections, publication,
-child records, collaboration and sharding are outside this profile.
-The [transaction host](../server/postgres.hrl) opens a fresh connection per
-transaction and closes it on success or failure. Other BEAM transaction
-services retain their Postgrex pool. The editor never falls back to Postgrex.
-The Kit uses its [Rust client](src/endpoint.rs) for deployment and grants.
+The [transaction host](../server/postgres.hrl) starts four workers per pool
+by default. Each connects on first use. A transaction holds one connection
+through the commit reply. The pool queues at most 64 requests for up to five
+seconds and discards a connection after an error, a timeout or a lost borrower.
+The [room listener](../server/collaboration.hrl) uses a separate connection
+and resubscribes after a disconnect. Clients must reread state after a gap.
+
+Regenerate old bundles with the new Kit. Check the service credentials and
+database TLS setup before deploying. A previously built executable still
+uses its original driver. Run `aivk prepare PROJECT --plan` to see which
+optional libraries the application actually uses.
 
 ## Connection and queries
 
@@ -32,10 +36,12 @@ is read committed with synchronous commits enabled.
 
 The [query client](query.hrl) sends generated SQL in Parse and separate
 binary values in Bind using the [extended query protocol](https://www.postgresql.org/docs/19/protocol-flow.html#PROTOCOL-FLOW-EXT-QUERY).
-It accepts the ledger's boolean, signed integer, name, text, bytea, void
-and null results. Each call accepts up to 32 parameters, 32 columns and
-16 rows. The history audit fetches successive batches. A lost commit
-response leaves the outcome uncertain. The driver never retries a write.
+The supported types include boolean, signed integers, name, text, bytea,
+OID, selected one-dimensional arrays, void and null results. Each call
+allows up to 32 parameters, 32 columns and 65,536 rows. A 17 MiB Bind
+limit, a 3 MiB row limit and a 48 MiB cumulative result budget also apply.
+The history audit fetches successive batches. A lost commit response leaves
+the outcome uncertain. The driver never retries a write.
 
 ## Verification
 

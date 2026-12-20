@@ -81,10 +81,14 @@ fi
 
 owner=$(openssl rand -hex 32)
 printf '%s' "$owner" > "$work/owner.token"
+editor=$(openssl rand -hex 32)
+printf '%s' "$editor" > "$work/editor.token"
+unset editor
+writer=$(openssl dgst -sha256 -r "$work/editor.token" | cut -d ' ' -f1)
 digest=$(openssl dgst -sha256 -r "$work/owner.token" | cut -d ' ' -f1)
 cat > "$work/identity.json" <<JSON
-{"namespace":"editor","policy":"$policy","tokens":{"$digest":"alice"},
- "records":{"demo":{"owner":"alice","members":[],"editors":[],"revision":0,"approvals":[]}}}
+{"namespace":"editor","policy":"$policy","tokens":{"$digest":"alice","$writer":"bob"},
+ "records":{"demo":{"owner":"alice","members":[],"editors":["bob"],"revision":0,"approvals":[]}}}
 JSON
 storage_key=$(openssl rand -hex 32)
 (
@@ -117,7 +121,7 @@ printf 'header = "Authorization: Bearer %s"\n' "$owner" | \
     curl -q --config - --noproxy '*' --proto '=https' --ipv4 --http1.1 \
     --cacert "$work/cert.pem" --max-time 10 --silent --show-error --fail \
     --request PUT --header 'Content-Type: application/json' \
-    --data '{"id":"seed","version":0,"value":{"title":"The lighthouse at dusk","notes":"Private draft"}}' \
+    --data '{"id":"seed","version":0,"value":{"title":"The lighthouse at dusk","body":"At sunset the last ferry left the island.\n\nFrom the lantern room, Mara watched a second light appear on the water.","stage":"draft","notes":"Private draft"}}' \
     "$url" > "$work/receipt"
 unset owner
 jq -e '. == {"commit":true,"id":"seed","key":"demo","version":1}' "$work/receipt" >/dev/null
@@ -129,7 +133,8 @@ jq -e '.ok and .active_directory_match and .history_rows == 1' "$work/audit.json
 
 printf 'Editor URL %s/ui\n' "$url"
 printf 'Owner token file %s/owner.token\n' "$work"
+printf 'Editor token file %s/editor.token\n' "$work"
 printf 'TLS certificate %s/cert.pem\n' "$work"
-echo 'Trust this certificate only in an isolated test client. Keep the token private.'
+echo 'Trust this certificate only in an isolated test client. Keep both tokens private.'
 echo 'Press Ctrl-C to remove the editor, database and temporary files.'
 wait "$server"

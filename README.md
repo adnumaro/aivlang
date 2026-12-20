@@ -12,11 +12,11 @@ This branch is for development. [Download the stable 0.2.0 release](https://gith
 
 From the [multi-project workspace](docs/research/workspace.md), run `just kit-for examples/hello /tmp/aiv-hello-kit` with a fresh destination. Run `/tmp/aiv-hello-kit/bin/aivk run examples/hello`. For a service, replace the example with `examples/tasks` and choose another new directory. The checked plan selects the executable and optional packages.
 
-[Build the Kit](#build-and-run) once with `just kit`. For Linux you can also [export the executable and notices](docs/research/linux.md#export-the-kit-without-the-image) for a compatible host with OTP. Keep `aivk` in a trusted directory. Projects can live elsewhere. `aivk prepare PROJECT --plan` lists the optional components needed by the checked program. `aivk prepare PROJECT` installs missing components next to the executable and verifies existing ones. A basic console program uses none. The [component guide](docs/research/external.md#prepare-a-project) covers tool requirements, advisory checks and reuse.
+[Build the Kit](#build-and-run) once with `just kit`. For Linux you can also [export the executable and notices](docs/research/linux.md#export-the-kit-without-the-image) for a compatible host with OTP. Keep `aivk` in a trusted directory. Projects can live elsewhere. `aivk prepare PROJECT --plan` lists the optional components needed by the checked program. `aivk prepare PROJECT` installs missing components next to the executable and verifies existing ones. Simple console programs and PostgreSQL services need no optional packages. The [server Kit](packages/postgres/README.md) includes the Aiv PostgreSQL client. The [component guide](docs/research/external.md#prepare-a-project) covers tool requirements, advisory checks and reuse.
 
 ## Serve Aiv UI from the same HTTPS listener
 
-Run `just editor` to try the [server-rendered editor](docs/research/ssr.md). To start your own copy, run `bin/aivk new notebook --ui` and `just editor notebook`. Its [Aiv view](examples/editor/src/screen.aivl) imports `aiv/ui`. One Aiv process tree serves the page, stylesheet, forms and JSON API. The service uses OTP 29 and PostgreSQL, with no optional downloads or browser scripts. The local launcher also uses Docker, jq, OpenSSL and curl. Run `just editor-check` for the live tests.
+Run `just editor` to try the [server-rendered editor](docs/research/ssr.md). To start your own copy, run `bin/aivk new notebook --ui` and `just editor notebook`. Its [Aiv view](examples/editor/src/screen.aivl) imports `aiv/ui` for a title, multiline text, stage selector, progress meter and expandable help. Open two separate browser profiles with the owner and editor credentials to try [shared edits](docs/research/ssr.md). One Aiv process tree serves the page, stylesheet, forms and JSON API. The service uses OTP 29 and PostgreSQL. The browser needs no scripts. The local launcher also uses Docker, jq, OpenSSL and curl. Run `just editor-check` for the live tests.
 
 ## Try a web service
 
@@ -26,7 +26,7 @@ To let the service allocate keys and enforce deadlines, create [project tasks](d
 
 Use the [Linux Kit](docs/research/linux.md) to build on Linux, or use the source checkout below. The [bundle command](docs/research/bundle.md) produces a single service executable for a compatible OTP installation. Its dependencies are built into the archive. The application needs PostgreSQL and operator credentials.
 
-With the [Kit and PostgreSQL driver](#build-and-run) installed, start Docker and run these commands from the repository root.
+Install the [build tools](#build-and-run), start Docker and run these commands from the repository root.
 
 ```sh
 just kit
@@ -143,7 +143,7 @@ The [document service](docs/research/access.md) checks an operator-issued creden
 
 ## Run a PostgreSQL service
 
-The [booking example](examples/booking/src/reserve.aivl) takes a key, a proposed reservation and an optional previous reservation. Its [types](examples/booking/src/domain.aivl) define the wire format. Aiv checks each vote and the runtime persists only the exact proposed record. The service uses a Postgrex pool on BEAM. Use a dedicated local test database. HTTP clients are trusted and unauthenticated.
+The [booking example](examples/booking/src/reserve.aivl) takes a key, a proposed reservation and an optional previous reservation. Its [types](examples/booking/src/domain.aivl) define the wire format. Aiv checks each vote and the runtime persists only the exact proposed record. The generated service manages its own [PostgreSQL connection pool](packages/server/postgres.hrl) on OTP. Use a dedicated local test database. HTTP clients are trusted and unauthenticated.
 
 Every transaction project needs a [storage contract](examples/booking/aiv.toml). The compiler accepts `aes-256-gcm` and `chacha20-poly1305`. It rejects missing settings and plaintext. A console program has no storage requirement.
 
@@ -157,15 +157,14 @@ key_env = "AIV_SECRET"
 role = "aiv_booking"
 ```
 
-As a deployment owner in a fresh PostgreSQL 19 database, create the service role in psql with `CREATE ROLE aiv_booking LOGIN NOINHERIT` and set a password with `\password aiv_booking`. Keep the account separate from the owner. Never grant it CREATE, role memberships or access to other application schemas.
+As a deployment owner in a fresh PostgreSQL 19 database, create the service role in psql with `CREATE ROLE aiv_booking LOGIN NOINHERIT` and set a password with `\password aiv_booking`. Configure SCRAM-SHA-256 and use a password of 1–1,024 printable ASCII bytes for the [embedded client](docs/research/transport.md#connect-to-a-postgresql-host). Keep the account separate from the owner. Never grant it CREATE, role memberships or access to other application schemas.
 
 Supply the referenced secret as **32 random bytes encoded in 64 hexadecimal digits** from a private secret store. Keep a recoverable copy outside the database. For a throwaway test only, use `export AIV_SECRET="$(openssl rand -hex 32)"` once. Losing that value loses the history. No secret goes into aiv.toml, source control or command arguments.
 
 Use separate URLs in the form `postgresql://user:password@127.0.0.1:port/database` without options. Provide `AIV_ADMIN_DATABASE_URL` to the deployer and `AIV_DATABASE_URL` to the service. Run these commands from the repository root.
 
 ```sh
-just driver
-. packages/postgres/env
+just kit
 ./bin/aivk deploy examples/booking --postgres reservations --dry-run
 # Inject the key and deployment URL for the next command.
 ./bin/aivk deploy examples/booking --postgres reservations
@@ -236,14 +235,15 @@ The [Aiv core](compiler/README.md) is maintained here. The [parser](compiler/cor
 | [Core](packages/core/), [collections](packages/collections/) and [JSON](packages/json/) | Supply the standard modules and codecs |
 | [Transition compiler](compiler/transition/Cargo.toml) | Shared checked plans and the optional `aivc` CLI |
 | [Server](packages/server/) and [HTTP](packages/http/) | Generate typed routes, implement the HTTP listener and own transactions |
-| [BEAM adapters](packages/adapters/) and [PostgreSQL driver](packages/postgres/install-driver.sh) | Install reviewed libraries independently of application code |
+| [PostgreSQL](packages/postgres/README.md) | Provide the Kit's administrative client and the embedded service client |
+| [BEAM adapters](packages/adapters/) | Install reviewed libraries for explicit console imports |
 | [Linux packaging](packaging/linux/Dockerfile) | Build the Kit, server or complete toolchain image |
 
-The server profile includes the Rust PostgreSQL client and service templates. The console profile omits these dependencies. The driver and external adapter files are separate. See [Linux targets](docs/research/linux.md#choose-an-image) for container builds.
+The server profile includes the Rust PostgreSQL client and service templates. The console profile omits these dependencies. Only explicit adapter imports require extra packages. See [Linux targets](docs/research/linux.md#choose-an-image) for container builds.
 
 ## Build and run
 
-Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/) and [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) for compilation. Use Elixir, Mix and Hex for Postgrex, Node.js 22 for the guide and Docker or a disposable local PostgreSQL database for integration tests. Check that `erlc` and `escript` are on your path. The first build downloads Rust dependencies. Install a C toolchain for the TLS provider. Apple Command Line Tools supply one on macOS. The parser, type checker and Erlang generator live in [Aiv core](compiler/README.md).
+Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/) and [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) for compilation. Use Node.js 22 for the guide and Docker or a disposable local PostgreSQL database for integration tests. Check that `erlc` and `escript` are on your path. The first build downloads Rust dependencies. Install a C toolchain for the TLS provider. Apple Command Line Tools supply one on macOS. The parser, type checker and Erlang generator live in [Aiv core](compiler/README.md).
 
 We tested with Rust 1.100.1, OTP 29 and just 1.25.2 on macOS. If you use rustup, run `rustup update stable` to update Rust. Install Gleam 1.19.2 to build stock Gleam packages or reproduce comparisons. Aiv compilation and source checks run without the Gleam CLI.
 
@@ -296,7 +296,7 @@ echo 'chapters.commit(request)' | ./bin/aivk fill narrative/publish.run examples
 ./bin/aivk run examples/stream
 ```
 
-`teach` returns the signature, constraints and relevant direct calls. Add `--reference` for the full import reference. `focus` returns the function and its permissions. `fill` checks a replacement body without changing the source. The last command runs ten assertions about retries and rejected operations. New projects select edition 3. Use `new --edition 1 NAME` or `--edition 2` for older templates. Existing manifests without an edition keep edition 1.
+`teach` returns the signature, constraints and relevant direct calls. Add `--reference` for the full import reference. `focus` returns the function and its permissions. `fill` checks a replacement body without changing the source. The last command runs ten assertions about retries and rejected operations. New projects select edition 4. Set `--edition` to 1, 2 or 3 for older console templates. Existing manifests without an edition keep edition 1.
 
 For a team, issue one `aivk ticket` per operation from the same project. Keep the revision and policy with the controller. Send only the product request and the ticket's Markdown to each author. Use `aivk compose` to validate all responses in memory. The [working example](bench/team/README.md) checks two edits in the same file plus a third in another module, then tests the returned program against an independent model.
 

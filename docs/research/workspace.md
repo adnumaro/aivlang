@@ -20,14 +20,14 @@ just kit-for examples/tasks /tmp/aiv-tasks-kit
 | [Hello](../../examples/hello/aiv.toml) or a [worker](../../examples/worker/aiv.toml) | Console | None |
 | [Infrastructure](../../examples/entities/aiv.toml) using the Rust database client | Server | None |
 | [Server-rendered UI](ssr.md) with an embedded PostgreSQL client | Server | None |
-| [Transaction service](../../examples/tasks/aiv.toml) | Server | Locked PostgreSQL driver and its runtime dependencies |
+| [Transaction service](../../examples/tasks/aiv.toml), [protected email](../../examples/privacy/aiv.toml) or [documents](documents.md) | Server | None |
 | Typed references to external functions | As above | Only the referenced adapters, including references in helper bodies |
 
-`aivk prepare PROJECT --plan` reports `kit` and `required`. A console Kit can plan a service. Preparing it requires a server Kit and otherwise stops with X107 before installing anything. Strict advisory policy can still request Hex metadata during checking. The operator's machine needs the corresponding [build tools](external.md#prepare-a-project) for a cold installation. Application code supplies no download URL or installer.
+`aivk prepare PROJECT --plan` reports `kit` and `required`. A console Kit can plan a service. Preparing it requires a server Kit and otherwise stops with X107 before installing anything. Strict advisory policy can still request Hex metadata during checking. Only explicit console adapter imports need extra [build tools](external.md#prepare-a-project) for a cold installation. Application code supplies no download URL or installer.
 
 `just console-kit` builds `bin/console/aivk` without the server feature. `just kit` builds the service-capable `bin/aivk`. `just build` also installs `aivc`. The [Linux targets](linux.md#choose-an-image) separate these distributions. Building the compiler from source uses the workspace checkout, a shared lockfile and a Rust cache. Application developers with a matching binary and OTP need none of those inputs. The repository does not run a binary registry or an automatic installer for missing compiler profiles.
 
-For [online approval](issuer.md), the operator separately builds `bin/operator/aiv-issuer` with `just issuer` on Unix. Neither application Kit installs this credentialed operator process. [Follower delivery](followers.md) uses the service Kit and its existing driver.
+For [online approval](issuer.md), the operator separately builds `bin/operator/aiv-issuer` with `just issuer` on Unix. Neither application Kit installs this credentialed operator process. [Follower delivery](followers.md) uses the server Kit and its [embedded PostgreSQL client](../../packages/postgres/README.md).
 
 ## Develop a component
 
@@ -44,7 +44,7 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 | [packages/ui](../../packages/ui/src/ui.aivl) | Built-in `aiv/ui` node types shared with the HTTPS presenter |
 | [packages/adapters](../../packages/adapters/Cargo.toml) | External signatures, pins, linking and installer |
 | [packages/http](../../packages/http/Cargo.toml) and [server](../../packages/server/Cargo.toml) | Optional listener, request, transaction and maintenance templates |
-| [packages/postgres](../../packages/postgres/Cargo.toml) | Rust client, catalog checks, embedded UI client, optional driver and database exercises |
+| [packages/postgres](../../packages/postgres/Cargo.toml) | Rust client, catalog checks, embedded OTP client and database exercises |
 | [tools/cli](../../tools/cli/Cargo.toml) | Project checks, effect analysis, planning, generation, commands and integration tests |
 
 The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected server feature. Refresh scoped approvals when changing profiles. Keep alternative backends and UI dependencies opt-in as they mature. The independent native target and client-side JavaScript experiments remain outside this release.
@@ -58,4 +58,4 @@ just workspace-check
 just console-test
 ```
 
-The [cross-profile check](../../tests/workspace.sh) inspects both graphs, moves just the executables and examples to an empty directory, compares console and worker results and tests preparation with an empty tool path. The console test suite uses a separate Cargo target directory to avoid replacing the executable under a concurrent server test. See [measurements and limitations](evidence.md#selecting-optional-components).
+The [cross-profile check](../../tests/workspace.sh) inspects both graphs, moves just the executables and examples to an empty directory, compares console and worker results and tests preparation with an empty tool path. It inspects the imports of relocated service bundles and checks startup with OTP. The console test suite uses a separate Cargo target directory to avoid replacing the executable under a concurrent server test. See [measurements and limitations](evidence.md#selecting-optional-components).

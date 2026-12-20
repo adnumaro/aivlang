@@ -1144,7 +1144,7 @@ fn postgres_trace_only_reports_settled_outcomes_and_timings() {
 }
 
 #[test]
-#[ignore = "timing only, requires AIV_TEST_DATABASE_URL and the BEAM driver"]
+#[ignore = "timing only, requires AIV_TEST_DATABASE_URL and OTP"]
 fn postgres_migration_measurement() {
     const ROWS: u64 = 1024;
     const VALUE_BYTES: usize = 1024;
@@ -1229,7 +1229,7 @@ fn postgres_migration_measurement() {
 }
 
 #[test]
-#[ignore = "timing only, requires AIV_TEST_DATABASE_URL and the BEAM driver"]
+#[ignore = "timing only, requires AIV_TEST_DATABASE_URL and OTP"]
 fn postgres_http_measurement() {
     let cipher = std::env::var("AIV_BENCH_CIPHER").unwrap_or_else(|_| AES.into());
     assert!(matches!(cipher.as_str(), AES | CHACHA));

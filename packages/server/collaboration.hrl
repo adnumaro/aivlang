@@ -137,7 +137,9 @@ live_start(Sources) ->
     case map_size(web_rooms()) of
         0 -> ok;
         _ ->
-            Listeners = lists:map(fun live_listen/1, Sources),
+            Listeners = [{Env, {maps:get(algorithm, Seal),
+                                seal_index(Seal, <<"live/transport/v1">>, <<>>),
+                                live_channel(Seal)}} || {Env, Seal} <- Sources],
             Parent = self(),
             Pid = spawn_link(fun() ->
                 process_flag(sensitive, true),
@@ -145,10 +147,7 @@ live_start(Sources) ->
                 aiv_roster = ets:new(aiv_roster, [named_table, protected, {read_concurrency, true}]),
                 aiv_seen = ets:new(aiv_seen, [named_table, protected, {read_concurrency, true}]),
                 aiv_closed = ets:new(aiv_closed, [named_table, private]),
-                Channels = maps:from_list([begin
-                    {ok, Ref} = 'Elixir.Postgrex.Notifications':listen(Listener, Channel),
-                    {{Listener, Ref}, Transport}
-                end || {Listener, {_, _, Channel} = Transport} <- Listeners]),
+                Channels = maps:from_list(lists:map(fun live_listen/1, Listeners)),
                 erlang:send_after(1000, self(), expire),
                 Parent ! {listening, self()},
                 live_broker(Channels, #{}, #{})
@@ -156,19 +155,107 @@ live_start(Sources) ->
             receive {listening, Pid} -> ok after 5000 * length(Listeners) -> error(listener_timeout) end
     end.
 
-live_listen({Env, Seal}) ->
-    Options = [{auto_reconnect, true} | proplists:delete(pool_size, pg_options(Env))],
-    {ok, Listener} = 'Elixir.Postgrex.Notifications':start_link(Options),
-    Channel = live_channel(Seal),
-    {Listener, {maps:get(algorithm, Seal), seal_index(Seal, <<"live/transport/v1">>, <<>>), Channel}}.
+%% Only the listener reads the login and trust roots. Reuse that configuration
+%% across reconnects. Announce the service only after LISTEN has committed.
+live_listen({Env, {_, _, Channel} = Transport}) ->
+    Broker = self(),
+    Ref = make_ref(),
+    Pid = spawn_link(fun() ->
+        process_flag(sensitive, true),
+        try
+            Options = pg_options(Env),
+            {ok, Conn, Pending} = live_subscribe(Options, Channel),
+            Broker ! {listening, Ref},
+            live_socket(Broker, Ref, Options, Channel, Conn, Pending)
+        catch _:_ -> exit(listener_unavailable) end
+    end),
+    receive {listening, Ref} -> {{Pid, Ref}, Transport}
+    after 5000 -> error(listener_timeout) end.
+
+%% LISTEN takes an identifier. Its only source is the keyed live_channel/1
+%% digest. Parse exactly one statement on this dedicated, unpooled socket.
+live_subscribe(Options, Channel) ->
+    match = re:run(Channel, <<"\\Aaiv_[0-9a-f]{48}\\z">>, [{capture,none}]),
+    Deadline = erlang:monotonic_time(millisecond) + 4500,
+    try aiv_pg_open(Options, Deadline) of
+        Conn ->
+            try
+                Sql = <<"LISTEN ", Channel/binary>>,
+                ok = aiv_pg_send(Conn, <<
+                    $P,(byte_size(Sql)+8):32,0,Sql/binary,0,0:16,
+                    $B,12:32,0,0,0:16,0:16,0:16,
+                    $E,9:32,0,0:32,
+                    $S,4:32>>),
+                {$1, <<>>} = aiv_pg_recv(Conn, 8192),
+                {$2, <<>>} = aiv_pg_recv(Conn, 8192),
+                {$C, <<"LISTEN",0>>} = aiv_pg_recv(Conn, 8192),
+                Pending = live_listen_ready(Conn, 16, []),
+                {ok, setelement(3, Conn, infinity), Pending}
+            catch _:_ -> aiv_pg_close(Conn), unavailable end
+    catch _:_ -> unavailable end.
+
+%% A notification can race ReadyForQuery. Bound this short startup queue.
+live_listen_ready(Conn, Left, Pending) ->
+    case aiv_pg_recv(Conn, 8192) of
+        {$Z, <<"I">>} -> lists:reverse(Pending);
+        {$A, Packet} when Left > 0 -> live_listen_ready(Conn, Left-1, [Packet|Pending])
+    end.
+
+live_socket(Broker, Ref, Options, Channel, Conn, Pending) ->
+    try
+        [live_notify(Broker, Ref, Channel, Packet) || Packet <- Pending],
+        live_receive(Broker, Ref, Channel, Conn)
+    catch _:_ -> ok
+    after aiv_pg_close(Conn) end,
+    live_reconnect(Broker, Ref, Options, Channel, 100).
+
+live_reconnect(Broker, Ref, Options, Channel, Delay) ->
+    timer:sleep(Delay),
+    case is_process_alive(Broker) of
+        false -> ok;
+        true ->
+            case live_subscribe(Options, Channel) of
+                unavailable -> live_reconnect(Broker, Ref, Options, Channel, min(2000, Delay*2));
+                {ok, Conn, Pending} -> live_socket(Broker, Ref, Options, Channel, Conn, Pending)
+            end
+    end.
+
+%% The socket stays passive. Sync probes an idle connection without a
+%% transaction or a change to the subscription. No other queries run here.
+live_receive(Broker, Ref, Channel, {Transport, Socket, _} = Conn) ->
+    true = is_process_alive(Broker),
+    Message = case Transport:recv(Socket, 5, 15000) of
+        {error, timeout} ->
+            ok = aiv_pg_send(Conn, <<$S,4:32>>),
+            aiv_pg_recv(Conn, 8192);
+        {ok, <<Tag, Length:32>>} when Length > 4, Length =< 8196 ->
+            {ok, Body} = Transport:recv(Socket, Length-4, 5000),
+            {Tag, Body}
+    end,
+    case Message of
+        {$A, Packet} -> live_notify(Broker, Ref, Channel, Packet);
+        {$Z, <<"I">>} -> ok;
+        {$N, _} -> ok;
+        {$S, _} -> ok
+    end,
+    live_receive(Broker, Ref, Channel, Conn).
+
+%% One outstanding delivery per primary. The broker still authenticates
+%% the envelope before touching any roster or issuing an invalidation.
+live_notify(Broker, Ref, Channel, Packet) ->
+    <<_:32, Channel:52/binary, 0, Data/binary>> = Packet,
+    [Payload, <<>>] = binary:split(Data, <<0>>),
+    ok = gen_server:call(Broker, {notification, Ref, Payload}, infinity).
 
 %% Each active room has one local relay. A movement schedules at most one
 %% refresh per room per host, independent of the number of open streams.
 live_broker(Channels, Streams, Rooms) ->
     {Next, Active} = receive
-        {notification, Listener, Ref, _, Payload} when is_map_key({Listener, Ref}, Channels) ->
+        {'$gen_call', {Listener, _} = From, {notification, Ref, Payload}}
+                when is_map_key({Listener, Ref}, Channels) ->
             Transport = maps:get({Listener, Ref}, Channels),
             Safe = try live_deliver(Transport, Payload, Rooms) catch _:_ -> Rooms end,
+            gen_server:reply(From, ok),
             {Streams, Safe};
         expire ->
             live_expire(),

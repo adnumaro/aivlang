@@ -204,7 +204,7 @@ fn enrollment(f: &Fixture, issuer: &Issuer, policy: &Value) -> Value {
 }
 
 #[test]
-#[ignore = "requires AIV_TEST_ISSUER, a disposable PostgreSQL 19 primary and the Kit driver"]
+#[ignore = "requires AIV_TEST_ISSUER, a disposable PostgreSQL 19 primary and OTP"]
 fn identity_mode_is_fixed_before_the_first_grant() {
     // A transfer must not let the original author count as a new subject.
     let mut f = Fixture::new();
@@ -267,7 +267,7 @@ fn identity_mode_is_fixed_before_the_first_grant() {
 }
 
 #[test]
-#[ignore = "requires AIV_TEST_ISSUER, a disposable PostgreSQL 19 primary and the Kit driver"]
+#[ignore = "requires AIV_TEST_ISSUER, a disposable PostgreSQL 19 primary and OTP"]
 fn publication_is_ordered_with_the_online_issuer() {
     let mut f = Fixture::new();
     f.root = tempfile::tempdir_in("/tmp").unwrap();

@@ -41,8 +41,6 @@ An [offline fixture](../../tools/cli/tests/fixtures/document_frames.escript) for
 ```sh
 cargo test --locked --offline --test seal_lookup
 # Set AIV_TEST_DATABASE_URL to a disposable loopback PostgreSQL database.
-just driver
-. packages/postgres/env
 cargo test --locked --test access_postgres document_pages_ -- --test-threads=1
 # Optional. Use a trusted binary and its matching driver.
 AIV_TEST_LEGACY_KIT=/path/to/dev.27/bin/aivk \

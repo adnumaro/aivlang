@@ -31,7 +31,7 @@ enum Starter {
 }
 
 fn kit(root: &Path) -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_aivk"));
+    let mut cmd = Command::new(root.join("aivk"));
     cmd.current_dir(root).env_clear().stdin(Stdio::null());
     for name in [
         "HOME",
@@ -47,7 +47,8 @@ fn kit(root: &Path) -> Command {
     }
     let path = env::var_os("PATH").unwrap();
     let dirs = std::iter::once(root.to_owned()).chain(env::split_paths(&path));
-    cmd.env("PATH", env::join_paths(dirs).unwrap());
+    cmd.env("PATH", env::join_paths(dirs).unwrap())
+        .env("ERL_LIBS", root.join("unused"));
     cmd
 }
 
@@ -133,12 +134,19 @@ fn request(
 }
 
 fn launch(root: &Path, starter: Starter) -> (Service, Ready) {
+    // Start from a lone Kit and make an inherited driver unusable.
+    fs::copy(env!("CARGO_BIN_EXE_aivk"), root.join("aivk")).unwrap();
+    let ebin = root.join("unused/postgrex/ebin");
+    fs::create_dir_all(&ebin).unwrap();
+    fs::write(ebin.join("postgrex.app"), "invalid\n").unwrap();
     let reject = if Path::new("/usr/bin/false").exists() {
         "/usr/bin/false"
     } else {
         "/bin/false"
     };
-    symlink(reject, root.join("mix")).unwrap();
+    for tool in ["mix", "elixir", "elixirc"] {
+        symlink(reject, root.join(tool)).unwrap();
+    }
     let app = root.join("my tasks");
     let (flag, suffix) = match starter {
         Starter::Web => ("--web", "/tasks/demo"),

@@ -4,7 +4,9 @@
 
 **Development build** · [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) is the stable release. This branch starts the [autonomous revision trials](roadmap.md#0-3-autonomous-changes). Run `just revision-check` for the [two-stage decision trial](../../bench/revision/README.md). Both answers matched the reference. The wider 0.3 exit test remains open.
 
-Run `just editor` for an [Aiv UI editor](ssr.md) rendered by the Aiv HTTPS server. Use `aivk new notebook --ui` to generate your own project. The server Kit includes its PostgreSQL client. Run `just editor-check` to verify the initial page, session boundaries, edits and the isolated bundle.
+Run `just editor` for a [shared notebook](ssr.md#edit-together) rendered by the Aiv HTTPS server. Open two browser profiles to try saving separate fields and comparing overlapping changes. Use `aivk new notebook --ui` to generate your own project. Run `just editor-check` to verify sessions, edits, conflict handling and restart.
+
+All generated database services use the [embedded PostgreSQL client](../../packages/postgres/README.md). Rebuild older bundles with the server Kit. The driver needs no separate download.
 
 [Check a quorum revision](advice.md#keep-a-quorum-change-in-scope) against both reader and SQL permissions. Use `just issuer-load` to [measure publication under contention](issuer.md#publication-under-contention).
 

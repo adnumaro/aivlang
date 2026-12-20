@@ -219,7 +219,7 @@ impl Cluster {
     fn base(&self, action: &str) -> Command {
         let mut cmd = Command::new(KIT);
         cmd.env_clear();
-        for name in ["PATH", "HOME", "TMPDIR", "ERL_LIBS"] {
+        for name in ["PATH", "HOME", "TMPDIR"] {
             if let Some(value) = std::env::var_os(name) {
                 cmd.env(name, value);
             }

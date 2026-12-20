@@ -152,8 +152,7 @@ function permitted(path) {
   // Compiler snapshots use words such as "private" for language features.
   if (/^compiler\/core\/src\/.*\/snapshots\/aiv_core__[a-z0-9_]+\.snap$/.test(path)) return true;
   if (/(^|[/. _-])(local|private|secrets?|credentials?|passwords?|api[_-]?keys?|access[_-]?tokens?|id_rsa|pem|p12|pfx|key|env|backup)([/. _-]|$)/i.test(path)) {
-    // This checked-in shell fragment locates the runtime libraries.
-    return path === 'packages/postgres/env';
+    return false;
   }
   return /(?:^|\/)(?:justfile|LICENCE|\.gitignore)$|\.(?:aivl|args|cpp|css|csv|erl|escript|ex|exs|gleam|go|hrl|html|js|json|jsonl|lock|md|mjs|mts|prediction|proto|rs|sh|sha256|snap|sql|patch|toml|txt)$/.test(path);
 }

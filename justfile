@@ -38,10 +38,6 @@ issuer:
     mkdir -p bin/operator
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aiv-issuer" bin/operator/aiv-issuer
 
-# Install the pinned BEAM driver for typed PostgreSQL services.
-driver:
-    sh packages/postgres/install-driver.sh
-
 # Install the optional, pinned Gleam and Elixir adapter libraries next to aivk.
 beam-libs:
     sh packages/adapters/install.sh
@@ -54,15 +50,15 @@ external-check: beam-libs
     {{ CARGO }} test -p aivlang --locked --test external -- --include-ignored
 
 # Set AIV_TEST_DATABASE_URL or let Docker allocate a disposable database.
-test: driver docs-check
+test: docs-check
     sh packages/postgres/test.sh
 
 # Check the three publication commitments with live HTTP and isolated PostgreSQL.
-publication-check: driver
+publication-check:
     sh packages/postgres/test.sh --publication
 
 # Isolate the contention measurement from the deterministic cutoff tests.
-issuer-load: driver
+issuer-load:
     sh packages/postgres/test.sh --issuer-load
 
 # Compare author decisions with the oracle and check read and SQL permissions.
@@ -80,27 +76,27 @@ editor-check:
     {{ CARGO }} test -p aivlang --locked --test embedded_postgres -- --ignored
 
 # Run the task service on a disposable PostgreSQL 19 cluster until interrupted.
-tasks: build driver
+tasks: build
     sh packages/postgres/tasks.sh
 
 # Verify three bundled listeners through a proxy and a database address change.
-remote-check: build driver
+remote-check: build
     sh packages/postgres/remote.sh
 
 # Exercise the same temporary service and remove the test cluster.
-tasks-check: build driver
+tasks-check: build
     sh packages/postgres/tasks.sh --check
 
 # Test a generated application outside the checkout with a disposable database.
-dev-check: driver
+dev-check:
     {{ CARGO }} test --locked -p aivlang --test dev_web -- --ignored --nocapture
 
 # Test moving one service to an empty directory with no external library path.
-bundle-check: driver
+bundle-check:
     {{ CARGO }} test --locked -p aivlang --test bundle -- --include-ignored
 
 # Pipe the locally built service into a clean Linux OTP container.
-portable-check: build driver
+portable-check: build
     sh packaging/linux/portable.sh
 
 # Check shared values and the restrictions on untrusted imports.
@@ -108,16 +104,16 @@ beam-check: build
     sh bench/beam/run.sh
 
 # Test an independent Aiv service through the same HTTP and database setup.
-parcels-check: build driver
+parcels-check: build
     sh bench/web/replay.sh
 
 # Test a fresh author's inventory vote, projection and price confidentiality.
-stock-check: build driver
+stock-check: build
     sh bench/web/stock.sh
     sh bench/web/stock.sh --first-pass
 
 # Evaluate the public guarded profile or a revealed JSONL file on a fresh PostgreSQL 19 cluster.
-observe cases="bench/observer/public.jsonl" program_sha="" case_sha="": driver
+observe cases="bench/observer/public.jsonl" program_sha="" case_sha="":
     env -u AIV_TEST_DATABASE_URL -u AIV_DATABASE_URL -u AIV_ADMIN_DATABASE_URL sh packages/postgres/test.sh --observe {{quote(cases)}} {{quote(program_sha)}} {{quote(case_sha)}}
 
 core-test:
@@ -181,60 +177,60 @@ bench-check:
     {{ CARGO }} test --locked --test sigils --test error_forms --test error_values -- --nocapture
 
 # Verify online record evolution and measure single-edit work at two sizes.
-records-bench: driver
+records-bench:
     sh packages/postgres/test.sh --records
 
 # Compare weighted creates in one project and eight projects on a single primary.
-records-contention: driver
+records-contention:
     sh packages/postgres/test.sh --contention
 
 # Measure authorized reads and disable the directory while two hosts are active.
-postgres-grants-bench: driver
+postgres-grants-bench:
     sh packages/postgres/test.sh --grant-load
 
 # Exercise authorization, routing, placement and recovery on fresh primaries.
-shards-check: driver
+shards-check:
     sh packages/postgres/shards.sh check
 
 # Test interrupted handoffs and automatic ownership changes.
-moves-check: driver
+moves-check:
     sh packages/postgres/shards.sh moves
 
 # Substitute a synchronized physical standby for an owner and check refusal.
-standby-check: build driver
+standby-check: build
     sh packages/postgres/standby.sh
 
 # Alternate one and two PostgreSQL primaries on the same machine.
-shards-bench: driver
+shards-bench:
     sh packages/postgres/shards.sh load
 
 # Measure online handoffs, a hard PostgreSQL stop and recovery in isolated containers.
-moves-bench primary="west": driver
+moves-bench primary="west":
     sh packages/postgres/moves.sh {{quote(primary)}}
 
 # Time large document writes and authenticated pages on a disposable service.
-pages-bench: build driver
+pages-bench: build
     sh bench/postgres/pages.sh
 
 # Interrupt a split, retry and verify the exact rollback on a fresh primary.
-cutover-bench: driver
+cutover-bench:
     sh packages/postgres/test.sh --cutover
 
 # Stress competing workers and kill leased dispatchers on disposable PostgreSQL.
-dispatch-load: driver
+dispatch-load:
     sh packages/postgres/test.sh --dispatch-load
 
 # Time an isolated PostgreSQL service using AIV_TEST_DATABASE_URL.
-postgres-bench: driver
-    . packages/postgres/env && {{ CARGO }} test --locked --test native_host postgres_http_measurement -- --ignored --nocapture
+postgres-bench:
+    {{ CARGO }} test --locked --test native_host postgres_http_measurement -- --ignored --nocapture
 
 # Measure verified owner replies and denied cross-owner requests on one pipe.
-postgres-privacy-bench: driver
-    . packages/postgres/env && {{ CARGO }} test --locked --test privacy_postgres postgres_privacy_measurement -- --ignored --nocapture
+postgres-privacy-bench:
+    {{ CARGO }} test --locked --test privacy_postgres postgres_privacy_measurement -- --ignored --nocapture
 
 # Restore a logical backup into a second database on a fresh PostgreSQL 19 cluster.
-postgres-restore: build driver
-    . packages/postgres/env && bash bench/postgres/restore.sh
+postgres-restore: build
+    bash bench/postgres/restore.sh
 
 # Compare one in-memory encode/decode cycle on identical frame bytes.
 postgres-frame-bench:
@@ -249,8 +245,8 @@ postgres-lookup-bench:
     sh bench/postgres/lookups.sh
 
 # Measure key migration and deep verification with the full CLI.
-postgres-migration-bench: driver
-    . packages/postgres/env && {{ CARGO }} test --locked --test native_host postgres_migration_measurement -- --ignored --nocapture
+postgres-migration-bench:
+    {{ CARGO }} test --locked --test native_host postgres_migration_measurement -- --ignored --nocapture
 
 demo: build
     ./bin/aivk run examples/intent

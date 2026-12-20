@@ -1,4 +1,4 @@
-//! Deployment and audit use the same endpoint contract as Postgrex.
+//! Deployment and audit use the same endpoint contract as the embedded OTP client.
 //! Return no parser, path or driver details to diagnostics.
 use postgres::{
     Config,

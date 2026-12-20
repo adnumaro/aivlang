@@ -14,7 +14,7 @@ if [ -e "$dest" ] || [ -L "$dest" ]; then
 fi
 
 # Use the compiler's checked plan. Do not evaluate project text or use
-# project-supplied paths for packages. Keep the driver local to this Kit.
+# project-supplied paths for packages. Ignore libraries from the build host.
 unset ERL_LIBS
 binary=bin/console/aivk
 plan=$("$binary" prepare "$project" --plan)

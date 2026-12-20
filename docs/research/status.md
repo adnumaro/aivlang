@@ -6,7 +6,9 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## What runs now
 
-[Server-rendered Aiv UI](ssr.md) supports one existing guarded record on one PostgreSQL primary. Browser edits require a session, a same-origin form and the original revision. The application owns the view, update and transaction vote. The host supplies the browser and database protocols. Multi-user editing streams and graph interactions are outside this profile.
+[Server-rendered Aiv UI](ssr.md) supports one existing guarded record on one PostgreSQL primary. Browser edits require a session, a same-origin form and the original revision. The application owns the view, update and transaction vote. Shared forms can merge independent changes by field. The host checks up to 16 intervening revisions and asks the writer to review conflicts. Updates appear on save or reload. Streaming cursors and graph interactions remain open.
+
+All BEAM database profiles use Aiv's [PostgreSQL client](../../packages/postgres/README.md). Generated services require OTP 29. Regenerate older archives to remove the previous driver. The Kit retains its separate Rust administrative client.
 
 The stable release is [0.2.0](release.md). The [revision trial](../../bench/revision/README.md) exercises decisions over a fixed domain. Run `just issuer-load` to measure revocation and reconnection under load. Run `just publication-check` to verify [who can recover a receipt](publication.md) after a role change and [which readers get a notice](followers.md#reconnect-two-senders-for-three-chapters) after an outage.
 
@@ -40,9 +42,9 @@ The [optional adapter set](external.md) exposes three operations in edition 4 co
 
 The [HTTPS listener](transport.md) uses OTP TLS 1.3 when a deployment explicitly supplies an address, certificate and host. Plain HTTP stays on loopback. This is a controlled-network preview with operator-managed identities. PostgreSQL supports loopback or a DNS endpoint with a private trust file and verified TLS.
 
-The [Linux image](linux.md) compiles and runs Aiv. A [service bundle](bundle.md) carries the Postgrex driver and Elixir runtime modules inside one OTP archive. The application author writes the rules in Aiv. [A shared VM](../../bench/beam/README.md) does not make arbitrary packages importable. A new [collection route](collection.md) requires explicit approval and filters discovery by the caller's current grants.
+The [Linux image](linux.md) compiles and runs Aiv. A [service bundle](bundle.md) contains the generated Aiv modules and the embedded PostgreSQL client in a single OTP archive. The application author writes the rules in Aiv. [A shared VM](../../bench/beam/README.md) does not make arbitrary packages importable. A new [collection route](collection.md) requires explicit approval and filters discovery by the caller's current grants.
 
-The [dev.24 starter](starter.md) runs outside the Kit checkout. Aiv handles the application logic. The Kit builds the server and manages temporary PostgreSQL, access, encryption and receipts. The default starter provisions one key per invocation. Private collections begin with a pair of owners and no records. Use the deployment commands for persistent storage. The driver is installed once by the Kit builder.
+The [dev.24 starter](starter.md) runs outside the Kit checkout. Aiv handles the application logic. The Kit builds the server and manages temporary PostgreSQL, access, encryption and receipts. The default starter provisions one key per invocation. Private collections begin with a pair of owners and no records. Use the deployment commands for persistent storage. Deployment needs no separate database driver.
 
 The [dev.23 compiler](../../tools/cli/src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. A project can keep its earlier edition. [Tests](../../tools/cli/tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. P007 reports conflicting forms at source coordinates.
 

@@ -6,7 +6,7 @@ An operator can enable a private, durable in-app inbox for a [protected publicat
 
 Use one PostgreSQL 19 primary and one database for both schemas. Deploy the encrypted transaction project first. Its `[access]` policy must declare `publish` and `minimum`, with a member-readable publication field. The [review example](../../examples/review/aiv.toml) uses `status`. SQL exposure through `Exp` is optional. Shards are unsupported.
 
-Install the Kit driver with `just driver` for a local build. Create a dedicated, unprivileged PostgreSQL login for the receiver. It must have no other application privileges, role memberships, database ownership or schema creation rights. Use three different logins. Supply only the required environment variables to each trusted command.
+Use the server Kit with its [embedded PostgreSQL client](../../packages/postgres/README.md). Build it locally with `just kit`. Create a dedicated, unprivileged PostgreSQL login for the receiver. It must have no other application privileges, role memberships, database ownership or schema creation rights. Use three different logins. Supply only the required environment variables to each trusted command.
 
 | Operation | Connection variables | Authority |
 |---|---|---|
@@ -45,7 +45,7 @@ A repeated follow keeps the original join boundary. The `changed` flag records w
 {"ok":true,"delivered":true,"status":"Published","reviewed":1,"revision":2,"publication":"<opaque publication reference>"}
 ```
 
-A bearer can still read notices already accepted before a withdrawal. The operator must protect that capability for the lifetime of those notices. There is no bearer replacement or recall protocol here. The inbox retains keyed chapter and recipient references, subscription revision boundaries, the publication reference, a revision and an authentication code. Those references allow correlation within the channel. The ledger contains no follower identities. The driver receives a digest instead of the bearer.
+A bearer can still read notices already accepted before a withdrawal. The operator must protect that capability for the lifetime of those notices. There is no bearer replacement or recall protocol here. The inbox retains keyed chapter and recipient references, subscription revision boundaries, the publication reference, a revision and an authentication code. Those references allow correlation within the channel. The ledger contains no follower identities. The database client receives only a digest of the bearer.
 
 ## Order publication, withdrawal and acceptance
 
@@ -66,14 +66,13 @@ Unmarked drafts and older frames remain readable and can be re-encrypted. An unm
 
 Back up and restore `aiv_tx_NS` and `aiv_followers_NS` together at the same consistent point, including grants and the corresponding keys. Protect the owner and the backups. Restoring one side alone or rolling both back can lose evidence of withdrawals or deliveries. The follower key has no online rotation path. The receiver can be unavailable independently of publication. A primary outage affects both.
 
-Each scan reads the full ledger, keeps one opaque tuple per publication, and loads one chapter's subscription history at a time. Delivery uses one receiver transaction and holds the subscription barrier through acceptance. The driver sets a 60-second transaction timeout. Lock waits, connection failures and individual queries can fail earlier. Startup and post-commit checks add time. A history or audience that cannot fit a transaction needs a different batching strategy. No background process runs automatically.
+Each scan reads the full ledger, keeps one opaque tuple per publication, and loads one chapter's subscription history at a time. Delivery uses one receiver transaction and holds the subscription barrier through acceptance. The [receiver](../../packages/server/followers.hrl) sets a 60-second transaction timeout. Lock waits, connection failures and individual queries can fail earlier. Startup and post-commit checks add time. A history or audience that cannot fit a transaction needs a different batching strategy. No background process runs automatically.
 
 ## Reproduce the evidence
 
 Use an isolated, disposable local PostgreSQL 19 database with a generated account capable of creating test logins. Supply `AIV_TEST_DATABASE_URL` as described in the [test setup](../../README.md), then run the classified database tests.
 
 ```sh
-. packages/postgres/env
 cargo test --locked --offline -p aivlang --test dispatch followers -- --test-threads=2
 ```
 

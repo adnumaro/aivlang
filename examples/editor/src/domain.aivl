@@ -1,3 +1,3 @@
-pub type Page { Page(title: String, notes: String) }
-pub type Summary { Summary(title: String) }
-pub type Edit { Edit(title: String) }
+pub type Page { Page(title: String, body: String, stage: String, notes: String) }
+pub type Summary { Summary(title: String, body: String, stage: String) }
+pub type Edit { Edit(title: String, body: String, stage: String) }

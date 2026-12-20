@@ -6,10 +6,17 @@ fn check(cases: &str) {
     let setup = r#"
 {ok, Forms} = epp:parse_file("../../packages/http/ssr_html.hrl", [], []),
 Header = [{attribute,1,module,ssr_test},
-          {attribute,1,export,[{ssr_html,2},{ssr_css,0},{ssr_escape,1}]}],
+          {attribute,1,export,[{ssr_html,5},{ssr_css,0},{ssr_escape,1}]}],
 {ok, ssr_test, Beam, []} = compile:forms(Header ++ Forms, [binary,return_errors,return_warnings,warnings_as_errors]),
 {module, ssr_test} = code:load_binary(ssr_test, "ssr_test.erl", Beam),
-Render = fun(Node, Inputs) -> iolist_to_binary(ssr_test:ssr_html(Node, Inputs)) end,
+Render = fun(Node, Specs) ->
+    {Inputs, Areas, Values, Writable} = case Specs of
+        {_,_,_,_} -> Specs;
+        {I, A} -> {I, A, #{}, true};
+        _ -> {Specs, [], #{}, true}
+    end,
+    iolist_to_binary(ssr_test:ssr_html(Node, Inputs, Areas, Values, Writable))
+end,
 Panel = fun(Children) -> {box, <<"panel">>, Children} end,
 Save = {action, <<"primary">>, <<"Save">>, <<"save">>, 0, <<>>, false, []},
 Field = {field, <<"field">>, <<"title">>, <<"Title">>, <<"A < B">>, <<"Help">>},
@@ -93,6 +100,27 @@ lists:foreach(fun(Value) -> Reject(Panel([setelement(5, Field, Value), Save]), O
 }
 
 #[test]
+fn shared_controls_match_the_projection_and_line_break_rules() {
+    check(
+        r#"
+View = Panel([Field, Save]),
+Value = #{<<"title">> => <<"A < B">>},
+ReadOnly = Render(View, {Only, [], Value, false}),
+nomatch = binary:match(ReadOnly, <<"<button">>),
+{_, _} = binary:match(ReadOnly, <<"A &lt; B">>),
+Reject(View, {Only, [], #{<<"title">> => <<"Other">>}, true}),
+Reject(View, {Only, Only}),
+Area = {area, <<"area">>, <<"title">>, <<"Title">>, <<"A < B">>, <<>>},
+Reject(Panel([Area, Save]), Only),
+_ = Render(Panel([Area, Save]), {Only, Only, Value, true}),
+Select = {select, <<"field">>, <<"title">>, <<"Title">>, <<"a">>, [{option, <<"a">>, <<"A">>}]},
+Reject(Panel([Select, Save]), {Only, Only}),
+Reject(Panel([Select, Save]), {Only, [], Value, true}),
+"#,
+    );
+}
+
+#[test]
 fn area_preserves_leading_line_breaks_and_escapes_textarea_content() {
     check(
         r#"
@@ -100,7 +128,7 @@ Area = fun(Value) ->
     Panel([{area, <<"area">>, <<"title">>, <<"Title & notes">>, Value, <<"Use <lines>">>}, Save])
 end,
 Raw = <<"\nfirst\n</textarea><b>&",34,39,"\n">>,
-Html = Render(Area(Raw), Only),
+Html = Render(Area(Raw), {Only, Only}),
 {_,_} = binary:match(Html, <<"<label for=\"ui-field-title\" dir=\"auto\">Title &amp; notes</label>">>),
 {_,_} = binary:match(Html, <<"<textarea class=\"area\"">>),
 {_,_} = binary:match(Html, <<" id=\"ui-field-title\" name=\"title\"">>),
@@ -110,10 +138,10 @@ Html = Render(Area(Raw), Only),
 {_,_} = binary:match(Html, <<">\n\nfirst\n&lt;/textarea&gt;&lt;b&gt;&amp;&quot;&#39;\n</textarea>">>),
 [_] = binary:matches(Html, <<"</textarea>">>),
 nomatch = binary:match(Html, [<<"<b>">>, <<"<input">>, <<" value=">>]),
-{_,_} = binary:match(Render(Area(<<>>), Only), <<">\n</textarea>">>),
+{_,_} = binary:match(Render(Area(<<>>), {Only, Only}), <<">\n</textarea>">>),
 Limit = binary:copy(<<16#1F33F/utf8>>, 1024),
-{_,_} = binary:match(Render(Area(Limit), Only), <<">\n",Limit/binary,"</textarea>">>),
-lists:foreach(fun(Value) -> Reject(Area(Value), Only) end,
+{_,_} = binary:match(Render(Area(Limit), {Only, Only}), <<">\n",Limit/binary,"</textarea>">>),
+lists:foreach(fun(Value) -> Reject(Area(Value), {Only, Only}) end,
               [<<Limit/binary,10>>, <<"\r\n">>, <<"a\rb">>, <<"\t">>, <<0>>, <<255>>, []]),
 "#,
     );
@@ -127,20 +155,21 @@ Area = {area, <<"area">>, <<"notes">>, <<"Notes">>, <<"One\nTwo">>, <<>>},
 Pick = {select, <<"field">>, <<"kind">>, <<"Kind">>, <<"a">>, [{option, <<"a">>, <<"A">>}]},
 Group = fun(Children) -> {details, <<"Notes & </summary>">>, Children} end,
 Names = [<<"title">>, <<"notes">>, <<"kind">>],
-Html = Render(Panel([Field, Group([Area, Pick]), Save]), Names),
+Spec = {Names, [<<"notes">>]},
+Html = Render(Panel([Field, Group([Area, Pick]), Save]), Spec),
 {_,_} = binary:match(Html, <<"<details><summary dir=\"auto\">Notes &amp; &lt;/summary&gt;</summary>">>),
 {_,_} = binary:match(Html, <<"</select></div></details>">>),
 lists:foreach(fun(Name) -> [_] = binary:matches(Html, <<" name=\"",Name/binary,"\"">>) end, Names),
 [_] = binary:matches(Html, <<" selected">>),
 [_] = binary:matches(Html, <<"type=\"submit\"">>),
-nomatch = binary:match(Render(Group([Area, Save]), [<<"notes">>]), <<"aria-describedby">>),
-Reject(Panel([Field, Group([Area, Pick, Save]), Save]), Names),
-Reject(Panel([Field, Group([Pick]), Save]), Names),
+nomatch = binary:match(Render(Group([Area, Save]), {[<<"notes">>], [<<"notes">>]}), <<"aria-describedby">>),
+Reject(Panel([Field, Group([Area, Pick, Save]), Save]), Spec),
+Reject(Panel([Field, Group([Pick]), Save]), Spec),
 Reject(Panel([Field, Group([Area, Pick]), Save]), Only),
 Reject(Panel([Field, Group([setelement(3,Area,<<"title">>)]), Save]), Only),
 Reject(Panel([Pick, Group([setelement(3,Area,<<"kind">>)]), Save]), [<<"kind">>]),
-Reject(Group([setelement(2,Area,<<"field">>), Save]), [<<"notes">>]),
-Reject(Group([setelement(4,Area,<<" ">>), Save]), [<<"notes">>]),
+Reject(Group([setelement(2,Area,<<"field">>), Save]), {[<<"notes">>], [<<"notes">>]}),
+Reject(Group([setelement(4,Area,<<" ">>), Save]), {[<<"notes">>], [<<"notes">>]}),
 Reject({details, <<"\n ">>, [Save]}, []),
 Reject({details, <<"Notes">>, [Save | invalid]}, []),
 "#,
@@ -268,8 +297,8 @@ Page = fun(N) ->
 end,
 %% D, T, H, 1, 20 and Save take ten bytes beyond the area's value.
 Remaining = 131072 - 4096 - 10,
-_ = Render(Page(Remaining), Only),
-Reject(Page(Remaining + 1), Only),
+_ = Render(Page(Remaining), {Only, Only}),
+Reject(Page(Remaining + 1), {Only, Only}),
 "#,
     );
 }

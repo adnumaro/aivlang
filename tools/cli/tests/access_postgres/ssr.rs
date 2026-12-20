@@ -11,7 +11,7 @@ const INITIAL: &str = "First page";
 const TITLE: &str = r#"<script>titleMarker</script> "quoted" & O'Brien + SELECT 'blue' FROM pages"#;
 const ENCODED: &str = "%3Cscript%3EtitleMarker%3C%2Fscript%3E+%22quoted%22+%26+O%27Brien+%2B+SELECT+%27blue%27+FROM+pages";
 
-fn editor(f: &Fixture) -> PathBuf {
+fn editor(f: &Fixture, customize: impl FnOnce(&Path)) -> PathBuf {
     let source = Path::new("../../examples/editor");
     let project = f.root.path().join("editor");
     fs::create_dir_all(project.join("src")).unwrap();
@@ -27,6 +27,7 @@ fn editor(f: &Fixture) -> PathBuf {
         toml::to_string(&manifest).unwrap(),
     )
     .unwrap();
+    customize(&project);
     let policy = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
         true,
@@ -34,110 +35,11 @@ fn editor(f: &Fixture) -> PathBuf {
     output(&mut f.cli(&project, "deploy"), true);
     f.replace_directory(&json!({
         "namespace":f.ns, "policy":policy["access"]["policy"],
-        "tokens":{(digest(&f.owner)):"alice", (digest(&f.member)):"reader"},
-        "records":{"demo":{"owner":"alice","members":["reader"],"editors":[],"revision":0,"approvals":[]}}
+        "tokens":{(digest(&f.owner)):"alice", (digest(&f.member)):"reader",(digest(&f.editor)):"bob"},
+        "records":{"demo":{"owner":"alice","members":["reader"],"editors":["bob"],"revision":0,"approvals":[]}}
     }));
     f.activate(&project, 0);
     project
-}
-
-// Inspect the actual module identities and import table inside the archive.
-// The same clean OTP environment will then run this exact file.
-const CHECK_ARCHIVE: &str = r#"
-    false = os:getenv("ERL_LIBS"),
-    false = os:find_executable("elixir"),
-    false = os:find_executable("mix"),
-    non_existing = code:which('Elixir.Postgrex'),
-    non_existing = code:which(elixir),
-    {ok, Sections} = escript:extract("app.escript", []),
-    {archive, Archive} = lists:keyfind(archive, 1, Sections),
-    {ok, Files} = zip:extract(Archive, [memory]),
-    true = lists:keymember("aiv_entry.beam", 1, Files),
-    Modules = [begin
-        [Name] = filename:split(Name),
-        ".beam" = filename:extension(Name),
-        {ok, {Module, [{imports, Imports}, {atoms, Atoms}]}} =
-            beam_lib:chunks(Bin, [imports, atoms]),
-        Name = atom_to_list(Module) ++ ".beam",
-        [] = [A || {_,A} <- Atoms,
-              lists:prefix("Elixir.", atom_to_list(A)) orelse
-              lists:member(A, [elixir, postgrex, db_connection])],
-        false = lists:prefix("elixir_", atom_to_list(Module)),
-        {Module, Imports}
-    end || {Name, Bin} <- Files],
-    true = length(Modules) =:= map_size(maps:from_list(Modules)),
-    lists:foreach(fun({_, Imports}) ->
-        lists:foreach(fun({M,_,_}) ->
-            true = lists:keymember(M, 1, Modules) orelse code:which(M) =/= non_existing
-        end, Imports)
-    end, Modules),
-    halt()."#;
-
-fn native_bundle(f: &Fixture, project: &Path, config: &Path) -> Host {
-    let root = f.root.path();
-    let otp = aivlang::beam_command("erl", &[])
-        .env_remove("ERL_LIBS")
-        .env("ERL_FLAGS", "+S 1:1 +A 1")
-        .args([
-            "-no_dot_erlang",
-            "-noshell",
-            "-eval",
-            r#"io:put_chars(filename:join(code:root_dir(), "bin")), halt()."#,
-        ])
-        .output()
-        .unwrap();
-    assert!(otp.status.success(), "OTP installation unavailable");
-    let bin = PathBuf::from(String::from_utf8(otp.stdout).unwrap());
-    assert!(bin.is_absolute() && bin.join("escript").is_file());
-    // Keep the system's package-manager directories out of PATH. The OTP
-    // shell launcher uses dirname to locate its own installation.
-    let tools = root.join("tools");
-    fs::create_dir(&tools).unwrap();
-    std::os::unix::fs::symlink("/usr/bin/dirname", tools.join("dirname")).unwrap();
-    let path = std::env::join_paths([bin, tools]).unwrap();
-    let isolated = |program: &str| {
-        let mut cmd = Command::new(program);
-        cmd.env_clear()
-            .env("PATH", &path)
-            .env("HOME", root)
-            .env("TMPDIR", root)
-            .env("ERL_FLAGS", "+S 1:1 +A 1 -no_dot_erlang")
-            .env("ERL_CRASH_DUMP_SECONDS", "0");
-        cmd
-    };
-    let out = root.join("bundle");
-    let build = isolated(KIT)
-        .arg("bundle")
-        .arg(project)
-        .arg("--out")
-        .arg(&out)
-        .output()
-        .unwrap();
-    assert!(
-        build.status.success(),
-        "editor bundle failed with only OTP available"
-    );
-    assert_eq!(fs::read_dir(&out).unwrap().count(), 1);
-    let dir = root.join("standalone");
-    fs::create_dir(&dir).unwrap();
-    fs::rename(out.join("app.escript"), dir.join("app.escript")).unwrap();
-    let probe = isolated("erl")
-        .current_dir(&dir)
-        .args(["-noshell", "-eval", CHECK_ARCHIVE])
-        .output()
-        .unwrap();
-    assert!(
-        probe.status.success(),
-        "expected a self-contained native BEAM archive"
-    );
-    let mut service = isolated("escript");
-    service
-        .current_dir(dir)
-        .args(["app.escript", "--postgres", &f.ns, "--port", "0"])
-        .env("AIV_DATABASE_URL", &f.db)
-        .env("AIV_IDENTITY_FILE", root.join("directory"))
-        .env("AIV_EDITORIAL_KEY", &f.key);
-    serve_https(service, config)
 }
 
 struct Reply {
@@ -227,6 +129,22 @@ impl Reply {
         }
     }
 
+    fn read_only(&self) {
+        self.media("text/html");
+        assert!(self.body.contains("Read only"));
+        let fields = form(&self.body, 1)
+            .split_once("<fieldset disabled>")
+            .expect("missing disabled editor")
+            .1
+            .split_once("</fieldset>")
+            .unwrap()
+            .0;
+        assert!(!self.body.contains("Save changes"));
+        for marker in ["name=\"title\"", "name=\"body\"", "name=\"stage\""] {
+            assert!(fields.contains(marker), "missing disabled {marker}");
+        }
+    }
+
     fn json(&self) -> Value {
         self.media("application/json");
         serde_json::from_str(&self.body).unwrap()
@@ -301,7 +219,7 @@ impl Browser<'_> {
         request.push_str("\r\n");
         request.push_str(body);
         let (status, head, body) = https_exchange(self.f.root.path(), self.address, &request);
-        for credential in [&self.f.owner, &self.f.member, &self.f.key] {
+        for credential in [&self.f.owner, &self.f.member, &self.f.editor, &self.f.key] {
             assert!(
                 !head.contains(credential) && !body.contains(credential),
                 "credential disclosed"
@@ -333,7 +251,7 @@ impl Browser<'_> {
         let owner = self.api(&self.f.owner, "");
         assert!(
             owner
-                == json!({"key":"demo","version":version,"value":{"title":title,"notes":PRIVATE}}),
+                == json!({"key":"demo","version":version,"value":{"title":title,"notes":PRIVATE,"stage":"draft","body":"Opening"}}),
             "owner state changed unexpectedly at version {version}"
         );
     }
@@ -383,11 +301,14 @@ impl Browser<'_> {
     fn member_read_only(&self) {
         let member = self.login(&self.login_page(), &self.f.member);
         let page = self.get(UI, &member);
-        page.media("text/html");
+        page.read_only();
         assert!(page.body.contains(INITIAL));
         let edit = form(&page.body, 1);
         assert!(hidden(edit, "version") == "1");
-        let body = format!("csrf={}&version=1&title=reader", csrf(edit));
+        let body = format!(
+            "csrf={}&version=1&title=reader&stage=draft&body=Opening",
+            csrf(edit)
+        );
         self.submit(UI, &member, &body).refused("member edit");
         self.stored(1, INITIAL);
     }
@@ -402,7 +323,7 @@ impl Browser<'_> {
             ),
             ("line break in title", auth, "First\npage"),
         ] {
-            let edit = json!({"id":"refused","version":1,"value":{"title":title,"notes":PRIVATE}});
+            let edit = json!({"id":"refused","version":1,"value":{"title":title,"notes":PRIVATE,"stage":"draft","body":"Opening"}});
             self.send("PUT", API, &headers, &edit.to_string())
                 .refused(case);
             self.stored(1, INITIAL);
@@ -414,7 +335,10 @@ impl Browser<'_> {
         page.media("text/html");
         let edit = form(&page.body, 1);
         assert_eq!(hidden(edit, "version"), "2");
-        let body = format!("csrf={}&version=2&title=revoked", csrf(edit));
+        let body = format!(
+            "csrf={}&version=2&title=revoked&stage=draft&body=Opening",
+            csrf(edit)
+        );
 
         // Keep both credentials valid. Change the actual grant so the session
         // loses read and write authority while its form is still current.
@@ -439,7 +363,8 @@ impl Browser<'_> {
         expired.anonymous();
         let stored = self.api(&self.f.member, "");
         assert!(
-            stored == json!({"key":"demo","version":2,"value":{"title":TITLE,"notes":PRIVATE}}),
+            stored
+                == json!({"key":"demo","version":2,"value":{"title":TITLE,"notes":PRIVATE,"stage":"draft","body":"Opening"}}),
             "the new owner must still see exactly the last approved state"
         );
     }
@@ -471,6 +396,7 @@ impl Browser<'_> {
             ("extra field", &valid, "title=rejected&notes=changed"),
             ("duplicate field", &valid, "title=rejected&title=other"),
             ("empty title", &valid, "title="),
+            ("newline in title", &valid, "title=not%0D%0Aallowed"),
         ] {
             // Use a current token for each refusal, including after any rotation.
             let page = self.get(UI, session);
@@ -483,7 +409,7 @@ impl Browser<'_> {
             } else {
                 csrf(edit)
             };
-            let body = format!("csrf={token}&version=1&{fields}");
+            let body = format!("csrf={token}&version=1&stage=draft&body=Opening&{fields}");
             self.send("POST", UI, headers, &body).refused(case);
             self.stored(1, INITIAL);
         }
@@ -504,13 +430,24 @@ fn standalone_editor_runs_with_only_otp_and_the_native_driver() {
 
 fn exercise_editor(bundled: bool) {
     let f = Fixture::new();
-    let project = editor(&f);
+    // The opt-in must not change who can submit an existing owner-only form.
+    let project = editor(&f, |root| {
+        if !bundled {
+            let path = root.join("aiv.toml");
+            let manifest = fs::read_to_string(&path).unwrap();
+            let mut config: toml::Table = toml::from_str(&manifest).unwrap();
+            assert!(
+                config["web"]["ui"]
+                    .as_table_mut()
+                    .unwrap()
+                    .remove("shared")
+                    .is_some()
+            );
+            fs::write(path, toml::to_string(&config).unwrap()).unwrap();
+        }
+    });
     let (config, _) = https_config(&f);
-    let mut host = if bundled {
-        native_bundle(&f, &project, &config)
-    } else {
-        start_https(&f, &project, &config, false)
-    };
+    let mut host = start_https(&f, &project, &config, bundled);
     let mut trace = host.child.stderr.take().unwrap();
     let log = thread::spawn(move || {
         let mut bytes = vec![];
@@ -522,7 +459,7 @@ fn exercise_editor(bundled: bool) {
         address: &host.address,
         authority: host.address.replace("127.0.0.1", "localhost"),
     };
-    let create = json!({"id":"seed","version":0,"value":{"title":INITIAL,"notes":PRIVATE}});
+    let create = json!({"id":"seed","version":0,"value":{"title":INITIAL,"notes":PRIVATE,"stage":"draft","body":"Opening"}});
     assert!(
         browser.api(&f.owner, &create.to_string())
             == json!({"commit":true,"id":"seed","key":"demo","version":1})
@@ -534,6 +471,15 @@ fn exercise_editor(bundled: bool) {
     browser.reject_api_writes();
     browser.reject_login();
     browser.member_read_only();
+    if !bundled {
+        let session = browser.login(&browser.login_page(), &f.editor);
+        let page = browser.get(UI, &session);
+        page.read_only();
+        let token = csrf(form(&page.body, 1));
+        let body = format!("csrf={token}&version=1&title=New&stage=draft&body=Opening");
+        assert_eq!(browser.submit(UI, &session, &body).status, 403);
+        browser.stored(1, INITIAL);
+    }
     let login = browser.login_page();
     let challenge = csrf(form(&login.body, 1));
     let login_cookie = login.cookie(LOGIN);
@@ -553,7 +499,7 @@ fn exercise_editor(bundled: bool) {
     earlier.media("text/html");
     let stale = form(&earlier.body, 1);
     let previous = format!(
-        "csrf={}&version={}&title=outdated",
+        "csrf={}&version={}&title=outdated&stage=draft&body=Opening",
         csrf(stale),
         hidden(stale, "version")
     );
@@ -566,10 +512,15 @@ fn exercise_editor(bundled: bool) {
     let edit = form(&page.body, 1);
     let version = hidden(edit, "version");
     assert!(version == "1");
-    let update = format!("csrf={}&version={version}&title={ENCODED}", csrf(edit));
+    let update = format!(
+        "csrf={}&version={version}&title={ENCODED}&stage=draft&body=Opening",
+        csrf(edit)
+    );
     browser.post(UI, session, &update);
     // That same token with its own cookie must reach the version check.
-    assert_eq!(browser.submit(UI, &second, &previous).status, 409);
+    let stale = browser.submit(UI, &second, &previous);
+    assert_eq!(stale.status, 409);
+    assert_eq!(stale.body.contains("Review changes"), bundled);
     browser.stored(2, TITLE);
     let saved = browser.get(UI, session);
     saved.media("text/html");
@@ -584,7 +535,8 @@ fn exercise_editor(bundled: bool) {
     assert!(!saved.body.contains("<script>") && !saved.body.contains("\"quoted\""));
     browser.stored(2, TITLE);
     assert!(
-        browser.api(&f.member, "") == json!({"key":"demo","version":2,"value":{"title":TITLE}})
+        browser.api(&f.member, "")
+            == json!({"key":"demo","version":2,"value":{"title":TITLE,"stage":"draft","body":"Opening"}})
     );
 
     let wrong = csrf(form(&earlier.body, 2));
@@ -621,4 +573,254 @@ fn exercise_editor(bundled: bool) {
     );
     assert_eq!(audit["history_rows"], 2);
     assert_eq!(audit["active_directory_match"], true);
+}
+
+#[test]
+#[ignore = "requires disposable PostgreSQL and TLS"]
+fn two_authors_merge_separate_fields_review_overlaps_and_reopen_after_restart() {
+    let f = Fixture::new();
+    let project = editor(&f, |_| {});
+    let (config, _) = https_config(&f);
+    let start = || start_https(&f, &project, &config, false);
+    let host = start();
+    let browser = Browser {
+        f: &f,
+        address: &host.address,
+        authority: host.address.replace("127.0.0.1", "localhost"),
+    };
+    let create = json!({"id":"seed","version":0,"value":{"title":INITIAL,"notes":PRIVATE,"stage":"draft","body":"Opening"}});
+    assert_eq!(browser.api(&f.owner, &create.to_string())["version"], 1);
+    let alice = browser.login(&browser.login_page(), &f.owner);
+    let bob = browser.login(&browser.login_page(), &f.editor);
+    let draft = |page: &Reply, title: &str, body: &str, stage: &str| {
+        let edit = form(&page.body, 1);
+        format!(
+            "csrf={}&version={}&title={title}&body={body}&stage={stage}",
+            csrf(edit),
+            hidden(edit, "version")
+        )
+    };
+
+    let first = browser.get(UI, &alice);
+    let second = browser.get(UI, &bob);
+    let editable = form(&second.body, 1);
+    assert!(!editable.contains("<fieldset disabled>"));
+    assert!(editable.contains("Save changes"));
+    for marker in ["<textarea", "<meter ", "<details>", "<select"] {
+        assert!(second.body.contains(marker), "missing {marker}");
+    }
+    let from_bob = draft(&second, "First+page", "Port%0D%0ALight", "draft");
+    browser
+        .submit(UI, &alice, &from_bob)
+        .refused("wrong editor session");
+    browser
+        .submit(
+            UI,
+            &bob,
+            &draft(&second, "First+page", "Opening", "unauthorized"),
+        )
+        .refused("unknown stage");
+    // Shared form access does not confer full-record PUT permission.
+    browser
+        .send(
+            "PUT",
+            API,
+            &format!("Authorization: Bearer {}\r\n", f.editor),
+            &json!({"id":"direct","version":1,"value":{"title":"Other","body":"Opening",
+             "stage":"draft","notes":PRIVATE}})
+            .to_string(),
+        )
+        .refused("editor PUT");
+    browser.post(UI, &alice, &draft(&first, "Beacon", "Opening", "draft"));
+    browser.post(UI, &bob, &from_bob);
+    let stored = browser.api(&f.owner, "");
+    assert_eq!(stored["version"], 3);
+    assert_eq!(stored["value"]["title"], "Beacon");
+    assert_eq!(stored["value"]["body"], "Port\nLight");
+    assert_eq!(stored["value"]["notes"], PRIVATE);
+    let third = browser.get(UI, &alice);
+    let fourth = browser.get(UI, &bob);
+    browser.post(
+        UI,
+        &alice,
+        &draft(&third, "Beacon", "%0D%0AFirst+draft", "review"),
+    );
+    let pending = draft(
+        &fourth,
+        "Beacon",
+        "Mine+%3C%2Ftextarea%3E%3Cscript%3E",
+        "draft",
+    );
+    let conflict = browser.submit(UI, &bob, &pending);
+    assert_eq!(conflict.status, 409);
+    conflict.page_headers();
+    for marker in [
+        "Review changes",
+        "Original",
+        "Your edit",
+        "Saved",
+        "Port\nLight",
+        // HTML consumes the first LF immediately after the opening pre tag.
+        "<pre dir=\"auto\">\n\nFirst draft</pre>",
+        "Mine &lt;/textarea&gt;&lt;script&gt;",
+        "value=\"review\" selected",
+    ] {
+        assert!(conflict.body.contains(marker), "missing {marker}");
+    }
+    assert!(!conflict.body.contains("<script>"));
+    assert_eq!(browser.api(&f.owner, "")["version"], 4);
+    let reconciled = draft(&conflict, "Beacon", "First+draft%0D%0AMine", "review");
+    browser
+        .submit(UI, &alice, &reconciled)
+        .refused("wrong conflict session");
+    // Saving a review must compare again if another author has since edited the body.
+    let during_review = browser.get(UI, &alice);
+    browser.post(
+        UI,
+        &alice,
+        &draft(&during_review, "Beacon", "Second+draft", "review"),
+    );
+    let updated = browser.submit(UI, &bob, &reconciled);
+    assert_eq!(updated.status, 409);
+    updated.page_headers();
+    assert_eq!(hidden(form(&updated.body, 1), "version"), "5");
+    for cell in [
+        "Original</strong><pre dir=\"auto\">\n\nFirst draft</pre>",
+        "Your edit</strong><pre dir=\"auto\">\nFirst draft\nMine</pre>",
+        "Saved</strong><pre dir=\"auto\">\nSecond draft</pre>",
+    ] {
+        assert!(updated.body.contains(cell), "missing {cell}");
+    }
+    let saved = browser.api(&f.owner, "");
+    assert_eq!(saved["version"], 5);
+    assert_eq!(saved["value"]["body"], "Second draft");
+    let merged = "Second+draft%0D%0AMine";
+    browser.post(UI, &bob, &draft(&updated, "Beacon", merged, "review"));
+    // A changed and restored field still requires explicit review.
+    let old = browser.get(UI, &bob);
+    assert!(form(&old.body, 1).contains("Second draft\nMine</textarea>"));
+    for title in ["Temp", "Beacon"] {
+        let page = browser.get(UI, &alice);
+        browser.post(UI, &alice, &draft(&page, title, merged, "review"));
+    }
+    let older = draft(&old, "Late", merged, "review");
+    assert_eq!(browser.submit(UI, &bob, &older).status, 409);
+
+    // Two drafts start at revision 8. Only the body changes for 16 revisions.
+    let base = browser.get(UI, &bob);
+    assert_eq!(hidden(form(&base.body, 1), "version"), "8");
+    let at_limit = draft(&base, "At+limit", merged, "review");
+    let beyond_limit = draft(&base, "Beacon", merged, "ready");
+    for step in 1..=16 {
+        let page = browser.get(UI, &alice);
+        browser.post(
+            UI,
+            &alice,
+            &draft(&page, "Beacon", &format!("Pass+{step}"), "review"),
+        );
+    }
+    assert_eq!(browser.api(&f.owner, "")["version"], 24);
+    browser.post(UI, &bob, &at_limit);
+    let latest = browser.api(&f.owner, "");
+    assert_eq!(latest["version"], 25);
+    assert_eq!(latest["value"]["title"], "At limit");
+    assert_eq!(latest["value"]["body"], "Pass 16");
+    assert_eq!(latest["value"]["stage"], "review");
+    // The title merge is the 17th change. Even the untouched stage now needs review.
+    let review = browser.submit(UI, &bob, &beyond_limit);
+    assert_eq!(review.status, 409);
+    review.page_headers();
+    let proposal = form(&review.body, 1);
+    assert_eq!(hidden(proposal, "version"), "25");
+    for marker in ["At limit", "Pass 16", "value=\"ready\" selected"] {
+        assert!(proposal.contains(marker), "missing {marker}");
+    }
+    assert_eq!(browser.api(&f.owner, ""), latest);
+
+    let waiting = browser.get(UI, &bob);
+    let mut directory: Value =
+        serde_json::from_slice(&fs::read(f.root.path().join("directory")).unwrap()).unwrap();
+    directory["records"]["demo"]["editors"] = json!([]);
+    directory["records"]["demo"]["members"] = json!(["reader", "bob"]);
+    f.replace_directory(&directory);
+    f.activate(&project, 1);
+    let denied = browser.submit(UI, &bob, &draft(&waiting, "Late", "Not+saved", "ready"));
+    assert_eq!(denied.status, 403);
+    assert!(!denied.body.contains("Pass 16"));
+    let downgraded = browser.get(UI, &bob);
+    downgraded.read_only();
+    assert!(downgraded.body.contains("Pass 16"));
+    let denied = browser.submit(UI, &bob, &draft(&downgraded, "Late", "Not+saved", "ready"));
+    assert_eq!(denied.status, 403);
+    assert_eq!(browser.api(&f.owner, ""), latest);
+    drop(browser);
+    drop(host);
+
+    let reopened = start();
+    let browser = Browser {
+        f: &f,
+        address: &reopened.address,
+        authority: reopened.address.replace("127.0.0.1", "localhost"),
+    };
+    browser.get(UI, &alice).anonymous();
+    let persisted = browser.api(&f.owner, "");
+    assert_eq!(persisted["version"], 25);
+    assert_eq!(persisted["value"]["body"], "Pass 16");
+    assert_eq!(persisted["value"]["stage"], "review");
+    assert_eq!(persisted["value"]["title"], "At limit");
+    assert_eq!(persisted["value"]["notes"], PRIVATE);
+    assert!(browser.api(&f.editor, "")["value"].get("notes").is_none());
+    let audit = output(
+        f.cli(&project, "audit")
+            .args(["--deep", "--active", "--json"])
+            .env("AIV_IDENTITY_FILE", f.root.path().join("directory")),
+        true,
+    );
+    assert_eq!(audit["history_rows"], 25);
+}
+
+#[test]
+#[ignore = "requires disposable PostgreSQL and TLS"]
+fn a_review_keeps_the_input_of_a_transforming_update() {
+    let f = Fixture::new();
+    let project = editor(&f, |root| {
+        let path = root.join("src/screen.aivl");
+        let source = fs::read_to_string(&path).unwrap();
+        let revised = source.replace(
+            "domain.Summary(edit.title,",
+            r#"domain.Summary("Edited " <> edit.title,"#,
+        );
+        assert_ne!(source, revised);
+        fs::write(path, revised).unwrap();
+    });
+    let (config, _) = https_config(&f);
+    let host = start_https(&f, &project, &config, false);
+    let browser = Browser {
+        f: &f,
+        address: &host.address,
+        authority: host.address.replace("127.0.0.1", "localhost"),
+    };
+    let create = json!({"id":"seed","version":0,"value":{"title":INITIAL,"notes":PRIVATE,"stage":"draft","body":"Opening"}});
+    assert_eq!(browser.api(&f.owner, &create.to_string())["version"], 1);
+    let alice = browser.login(&browser.login_page(), &f.owner);
+    let bob = browser.login(&browser.login_page(), &f.editor);
+    let draft = |page: &Reply, title: &str| {
+        let edit = form(&page.body, 1);
+        format!(
+            "csrf={}&version={}&title={title}&body=Opening&stage=draft",
+            csrf(edit),
+            hidden(edit, "version")
+        )
+    };
+    let pending = draft(&browser.get(UI, &bob), "Second");
+    browser.post(UI, &alice, &draft(&browser.get(UI, &alice), "First"));
+    let review = browser.submit(UI, &bob, &pending);
+    assert_eq!(review.status, 409);
+    assert!(review.body.contains("Edited First"));
+    assert!(form(&review.body, 1).contains("value=\"Second\""));
+    assert!(!review.body.contains("Edited Second"));
+    browser.post(UI, &bob, &draft(&review, "Second"));
+    let result = browser.api(&f.owner, "");
+    assert_eq!(result["version"], 3);
+    assert_eq!(result["value"]["title"], "Edited Second");
 }

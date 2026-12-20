@@ -80,11 +80,9 @@ The authority trusts the issuer to identify actual people and attest their revie
 
 ## Reproduce the public check
 
-Use an isolated, disposable PostgreSQL 19 primary on loopback. Supply `AIV_TEST_DATABASE_URL` through the test runner with permissions to create and remove test schemas and logins. Use the same Cargo target directory for both commands. The [ignored tests](../../tools/cli/tests/access_postgres/issuer.rs) require sockets, the driver and the standalone issuer. They are excluded from offline checks.
+Use an isolated, disposable PostgreSQL 19 primary on loopback. Supply `AIV_TEST_DATABASE_URL` through the test runner with permissions to create and remove test schemas and logins. Use the same Cargo target directory for both commands. The [ignored tests](../../tools/cli/tests/access_postgres/issuer.rs) require sockets, PostgreSQL and the standalone issuer. They are excluded from offline checks.
 
 ```sh
-just driver
-. packages/postgres/env
 cargo build --locked --offline -p aiv-postgres --bin aiv-issuer
 AIV_TEST_ISSUER="$PWD/target/debug/aiv-issuer" \
   cargo test --locked --offline -p aivlang --test access_postgres -- \
@@ -115,7 +113,7 @@ An earlier design let a previously local ledger acquire qualified subjects. Revi
 
 Run `just issuer-load` for the isolated contention trial on a disposable primary. The shorter `just publication-check` skips this measurement. The initial wrapper split the nested Rust filter at the last colon and selected a nonexistent Cargo target. Splitting at the first separator preserves the full module path.
 
-The [bounded load test](../../tools/cli/tests/access_postgres/issuer/load.rs) runs the same review program in two processes, `aivk serve` and a packaged `app.escript`. Both use one external issuer and one disposable PostgreSQL 19 primary. Run it from the workspace root with the driver, issuer binary and loopback test URL prepared as above. It is ignored by default and excluded from `just offline`.
+The [bounded load test](../../tools/cli/tests/access_postgres/issuer/load.rs) runs the same review program in two processes, `aivk serve` and a packaged `app.escript`. Both use one external issuer and one disposable PostgreSQL 19 primary. Run it from the workspace root with the issuer binary and loopback test URL prepared as above. It is ignored by default and excluded from `just offline`.
 
 ```sh
 AIV_TEST_ISSUER="$PWD/target/debug/aiv-issuer" \

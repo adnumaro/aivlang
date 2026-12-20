@@ -50,7 +50,5 @@ A missing or invalid bearer, disabled grants, a stale directory or a failed fram
 ```sh
 cargo test --locked --offline --test web --test web_service --test access_offline
 # For the live checks, set AIV_TEST_DATABASE_URL to a disposable loopback PostgreSQL database.
-just driver
-. packages/postgres/env
 cargo test --locked --test access_postgres web:: -- --test-threads=1
 ```

@@ -54,7 +54,8 @@ ssr_get({page, Key}, Owner, Host, Headers) ->
         {_, Digest, Secret} ->
             SignOut = ssr_logout_form(Host, Path, Secret),
             try ssr_read(Owner, Digest, Key) of
-                {Version, Stored} -> ssr_editor(Host, Path, Secret, Version, Stored, SignOut)
+                {Version, Stored, Writable} ->
+                    ssr_editor(Host, Path, Secret, Version, Stored, SignOut, Writable, [])
             catch throw:{ui, 403} ->
                 %% A revoked user still needs to end the local session.
                 Content = [<<"<h1>Page unavailable</h1>">>, SignOut],
@@ -68,17 +69,23 @@ ssr_logout_form(Host, Path, Secret) ->
      ssr_hidden(<<"csrf">>, ssr_mac(Secret, Host, Path, <<"logout">>)),
      <<"<button type=\"submit\">Sign out</button></form></footer>">>].
 
-ssr_editor(Host, Path, Secret, Version, Stored, SignOut) ->
+ssr_editor(Host, Path, Secret, Version, Stored, SignOut, Writable, Notice) ->
     V = integer_to_binary(Version),
     Projection = maps:with(ssr_fields(), Stored),
     Editor = ssr_worker(fun() ->
-        iolist_to_binary(ssr_html(ssr_view(Projection), ssr_inputs()))
+        Values = case ssr_shared() of true -> Projection; false -> #{} end,
+        iolist_to_binary(ssr_html(ssr_view(Projection), ssr_inputs(), ssr_multiline(),
+                                  Values, Writable))
     end),
+    Controls = case Writable of
+        true -> Editor;
+        false -> [<<"<p class=\"notice\">Read only</p><fieldset disabled>">>, Editor, <<"</fieldset>">>]
+    end,
     ssr_page([], [
-        <<"<header>Aiv <span>Revision ">>, V, <<"</span></header>">>,
+        <<"<header>Aiv <span>Revision ">>, V, <<"</span></header>">>, Notice,
         <<"<form class=\"editor\" method=\"post\" action=\"">>, Path, <<"\">">>,
         ssr_hidden(<<"csrf">>, ssr_mac(Secret, Host, Path, V)),
-        ssr_hidden(<<"version">>, V), Editor, <<"</form>">>,
+        ssr_hidden(<<"version">>, V), Controls, <<"</form>">>,
         SignOut
     ]).
 
@@ -130,48 +137,130 @@ ssr_post({page, Key}, Owner, Host, Headers, Socket, Deadline) ->
     Version = maps:get(<<"version">>, Form),
     true = byte_size(Version) =< 19,
     ssr_verify(Form, Secret, Host, Path, Version),
-    {Current, Stored} = ssr_read(Owner, Digest, Key),
-    case integer_to_binary(Current) of
-        Version -> ok;
-        _ -> throw({ui, 409})
-    end,
-    Projection = maps:with(ssr_fields(), Stored),
-    Fields = maps:with(ssr_inputs(), Form),
-    Edit = ssr_worker(fun() ->
-        Updated = ssr_update(Projection, Fields),
-        true = iolist_size(json:encode(Updated)) =< ?MAX_FRAME,
-        Updated
-    end),
-    %% Neither hidden fields nor the application can supply a replacement
-    %% for unselected data. The normal guarded transaction owns the vote.
-    Value = maps:merge(Stored, maps:with(ssr_fields(), Edit)),
+    Base = binary_to_integer(Version),
+    true = Base > 0,
+    Version = integer_to_binary(Base),
     Request = binary:encode_hex(crypto:strong_rand_bytes(32), lowercase),
-    Write = #{<<"key">> => Key, <<"id">> => Request,
-              <<"version">> => Current, <<"value">> => Value},
-    {ok, Digest, Secret} = ssr_sessions_get(Id),
-    case ssr_call(Owner, Digest, Write) of
-        #{<<"commit">> := true, <<"id">> := Request, <<"key">> := Key,
-          <<"version">> := Next} when Next =:= Current + 1 -> ssr_redirect(Path, []);
+    Fields = maps:with(ssr_inputs(), Form),
+    %% This action is internal to the checked form handler. There is no
+    %% equivalent JSON command for elevating an editor to a record owner.
+    Action = fun(Directory, Ns, Subject, Live) ->
+        {Actor, Role, _} = gate_actor(Directory, Ns, Subject, Key),
+        gate_require(ssr_writable(Role)),
+        %% Lock the request and record before inspecting the current value.
+        none = prior(Request, Key, Live),
+        {Current, Stored} = row(Key, Live),
+        gate_require(Current >= Base),
+        gate_require(ssr_sessions_get(Id) =:= {ok, Subject, Secret}),
+        ssr_change(Key, Request, Actor, Base, Current, Stored, Fields, Live)
+    end,
+    case ssr_attempt(Owner, Digest, Action) of
+        {200, #{<<"commit">> := true, <<"id">> := Request, <<"key">> := Key}} ->
+            ssr_redirect(Path, []);
+        {409, {review, Latest, Original, Local, Saved, Proposal}} ->
+            {ok, Digest, Secret} = ssr_sessions_get(Id),
+            Notice = ssr_review(Path, Base, Latest, Original, Local, Saved),
+            SignOut = ssr_logout_form(Host, Path, Secret),
+            {200, Reply} = ssr_editor(Host, Path, Secret, Latest, Proposal, SignOut, true, Notice),
+            {409, Reply};
+        {409, _} -> ssr_error(409);
         _ -> ssr_error(403)
     end;
 ssr_post(_, _, _, _, _, _) -> ssr_error(405).
 
+ssr_writable(Role) -> Role =:= owner orelse (ssr_shared() andalso Role =:= editor).
+
+ssr_apply(Original, Fields) ->
+    ssr_worker(fun() ->
+        Updated = ssr_update(Original, Fields),
+        true = iolist_size(json:encode(Updated)) =< ?MAX_FRAME,
+        maps:with(ssr_fields(), Updated)
+    end).
+
+ssr_changed(Original, Fields) ->
+    maps:filter(fun(K,V) -> maps:get(K, Original) =/= V end, Fields).
+
+ssr_change(Key, Request, Actor, Base, Current, Stored, Fields, Live) ->
+    Shared = ssr_shared(),
+    case Current =/= Base andalso not Shared of
+        true -> {stale, conflict};
+        false ->
+            Names = ssr_fields(),
+            Saved = maps:with(Names, Stored),
+            Original = case Base =:= Current of
+                true -> Saved;
+                false -> maps:with(Names, pg_revision(Key, Base, Live))
+            end,
+            Local = ssr_apply(Original, Fields),
+            Changed = ssr_changed(Original, Local),
+            Proposal = maps:merge(Saved, Changed),
+            %% Check intervening versions too. Changing a field and then
+            %% undoing that edit must still trigger a review.
+            Touched = maps:with(maps:keys(Changed), Original),
+            Safe = Current =:= Base orelse
+                (map_size(Changed) > 0 andalso Current - Base =< web_edit_window()
+                 andalso Local =:= Fields
+                 andalso ssr_unchanged(Key, Base, Current, Touched, Saved, Live)
+                 andalso ssr_apply(Saved, Proposal) =:= Proposal),
+            case Safe of
+                false ->
+                    %% The next POST runs the application update. Preserve
+                    %% raw input here so transformations never run twice.
+                    Draft = maps:merge(Saved, ssr_changed(Original, Fields)),
+                    {{review, Current, Original, Fields, Saved, Draft}, conflict};
+                true ->
+                    %% The latest full record stays inside the transaction.
+                    %% Neither the submitted form nor the projection can
+                    %% replace fields outside the member-visible selection.
+                    Value = maps:merge(Stored, Proposal),
+                    Command = #{<<"key">> => Key, <<"id">> => Request,
+                                <<"version">> => Current, <<"value">> => Value},
+                    {write, Command} = validate_write(Command),
+                    gate_commit(Command, Command#{<<"actor">> => Actor}, Stored, Live)
+            end
+    end.
+
+ssr_unchanged(Key, Base, V, Touched, Value, Live) ->
+    Touched =:= maps:with(maps:keys(Touched), Value) andalso
+        (V =:= Base + 1 orelse
+         ssr_unchanged(Key, Base, V - 1, Touched, pg_revision(Key, V - 1, Live), Live)).
+
+ssr_review(Path, Base, Latest, Original, Local, Saved) ->
+    Tables = [[<<"<section><h3>">>, ssr_escape(Name), <<"</h3><div class=\"comparison\">">>,
+               ssr_cell(<<"Original">>, maps:get(Name, Original)),
+               ssr_cell(<<"Your edit">>, maps:get(Name, Local)),
+               ssr_cell(<<"Saved">>, maps:get(Name, Saved)), <<"</div></section>">>]
+              || Name <- ssr_fields(), maps:get(Name, Local) =/= maps:get(Name, Original)
+                                      orelse maps:get(Name, Saved) =/= maps:get(Name, Original)],
+    [<<"<aside class=\"conflict\" role=\"alert\"><h2>Review changes</h2>"
+       "<p>Your edit started at revision ">>, integer_to_binary(Base),
+     <<". Revision ">>, integer_to_binary(Latest),
+     <<" is now saved. Nothing from this form has been written.</p>">>, Tables,
+     <<"<p>Review the combined draft below before saving, or <a href=\"">>, Path,
+     <<"\">discard your edits and reload</a>.</p></aside>">>].
+
+ssr_cell(Label, Value) ->
+    [<<"<div><strong>">>, Label, <<"</strong><pre dir=\"auto\">\n">>,
+     ssr_escape(Value), <<"</pre></div>">>].
+
 ssr_read(Owner, Digest, Key) ->
-    case ssr_call(Owner, Digest, #{<<"key">> => Key}) of
-        #{<<"value">> := Value, <<"version">> := V} when V > 0 -> {V, Value};
+    Read = gate_action(iolist_to_binary(json:encode(#{<<"key">> => Key}))),
+    Action = fun(Directory, Ns, Subject, Live) ->
+        {Result, read} = Read(Directory, Ns, Subject, Live),
+        {_, Role, _} = gate_actor(Directory, Ns, Subject, Key),
+        {{Result, ssr_writable(Role)}, read}
+    end,
+    case ssr_attempt(Owner, Digest, Action) of
+        {200, {#{<<"value">> := Value, <<"version">> := V}, Writable}} when V > 0 ->
+            {V, Value, Writable};
         _ -> throw({ui, 403})
     end.
 
-ssr_call(Owner, Digest, Command) ->
-    Bytes = iolist_to_binary(json:encode(Command)),
-    true = byte_size(Bytes) =< ?MAX_FRAME,
+ssr_attempt(Owner, Digest, Action) ->
     Start = erlang:monotonic_time(microsecond),
-    {Code, Result, _, Outcome} = gate_attempt(fun() -> {Digest, gate_action(Bytes)} end, Owner),
+    {Code, Result, _, Outcome} = gate_attempt(fun() -> {Digest, Action} end, Owner),
     request_trace(transaction, outcome, Outcome, Code, Start),
-    case Code of
-        200 -> Result;
-        _ -> throw({ui, 403})
-    end.
+    {Code, Result}.
 
 ssr_worker(Fun) ->
     %% No socket, credential, session or transaction is passed into Aiv.
@@ -197,7 +286,12 @@ ssr_form(Headers, Socket, Deadline, Names) ->
     Size = integer_to_binary(N),
     true = N > 0 andalso N =< 16384,
     ok = raw_body(Socket),
-    ssr_decode(recv(Socket, N, Deadline), [<<"csrf">>|Names]).
+    Bytes = recv(Socket, N, Deadline),
+    All = [<<"csrf">>|Names],
+    case Names of
+        [<<"version">>|_] -> ssr_decode(Bytes, All, ssr_multiline());
+        _ -> ssr_decode(Bytes, All)
+    end.
 
 ssr_path(Key) ->
     match = web_key(Key),

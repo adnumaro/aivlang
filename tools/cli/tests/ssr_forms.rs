@@ -37,6 +37,17 @@ main([]) ->
         reject(<<"title=%", (binary:encode_hex(<<N>>))/binary>>, Title)
     end || N <- [127 | lists:seq(0, 31)]],
 
+    Areas = [<<"body">>],
+    PairNames = Title ++ Areas,
+    #{<<"body">> := <<"one\ntwo\nthree">>} =
+        ssr_decode(<<"title=x&body=one%0D%0Atwo%0Athree">>, PairNames, Areas),
+    [begin
+        try ssr_decode(Bad, PairNames, Areas) of
+            _ -> error(unexpected_multiline)
+        catch _:_ -> ok end
+    end || Bad <- [<<"title=x&body=one%0Dtwo">>, <<"title=x%0A&body=ok">>,
+                   <<"title=x&body=%00">>, <<"title=x&body=%09">>]],
+
     %% Distinguish the decoded UTF-8 byte limit from character and wire counts.
     Utf8 = binary:copy(<<"%C3%A9">>, 2048),
     #{<<"title">> := Value} = ssr_decode(<<"title=", Utf8/binary>>, Title),

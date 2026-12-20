@@ -29,9 +29,11 @@
 !packages/*/*.hrl
 !packages/*/*.escript
 !packages/adapters/install.sh
-!packages/postgres/mix.exs
-!packages/postgres/install-driver.sh
-!packages/postgres/mix.lock
+!packages/ui/src/ui.aivl
+!examples/editor/aiv.toml
+!examples/editor/src/domain.aivl
+!examples/editor/src/page.aivl
+!examples/editor/src/screen.aivl
 !examples/hello/aiv.toml
 !examples/hello/src/main.aivl
 !examples/equations/aiv.toml

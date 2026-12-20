@@ -5,8 +5,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 ## 0.3.0-dev.1
 
 - Create a checked editor project with `aivk new NAME --ui`. Both Kits can generate the files offline. Preview the starter with `just editor NAME` from the source checkout.
-- Add [server-rendered Aiv UI](docs/research/ssr.md) with a typed member projection, single-line form fields and a pure update. Require HTTPS, isolate browser sessions, escape text and attributes, and check the origin, CSRF token and revision before writing.
-- Bundle the [embedded PostgreSQL client](packages/postgres/README.md) for this profile. Use typed binary parameters, SCRAM and verified TLS for remote databases. Run `just editor-check` for the live checks. Other BEAM transaction profiles retain their existing driver.
+- Add [server-rendered Aiv UI](docs/research/ssr.md) with text areas, selects, progress meters and disclosure groups. Require HTTPS, isolate browser sessions, escape text and attributes, and check the origin, CSRF token and revision before writing.
+- Opt in to shared editing with `[web.ui]` and `shared = true`. Reconcile separate field changes and compare overlapping edits before saving. Keep member access read-only. Use a fresh namespace for the updated starter.
+- Replace Postgrex across all generated services with the [embedded PostgreSQL client](packages/postgres/README.md), bounded pools and a separate room listener. Regenerate existing bundles and check credentials and trust roots. No driver installation is required.
 - Require supplied Origin and Fetch Metadata headers to agree with the Aiv listener. Native API clients can omit them. Review integrations that use a different browser origin.
 
 - Start the autonomous revision trials on the [0.2.0 base](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0). Preserve edition 4, approved release inputs and original failed attempts. Compare new publication decisions with previous receipts and replies to reopened views. Run `just revision-check` to replay the [two author submissions](bench/revision/README.md) and four rejected alternatives.

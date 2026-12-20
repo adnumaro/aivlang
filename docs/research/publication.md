@@ -12,12 +12,10 @@ Use a disposable PostgreSQL 19 primary on loopback. Follow the [test database
 setup](../../README.md#inspect-and-test) and set
 `AIV_TEST_DATABASE_URL` privately to its administrative connection. The fixture
 creates its own service and sender logins. From the workspace root with the
-driver dependencies cached, run
+Rust dependencies cached, run
 
 ```sh
-export RUSTUP_TOOLCHAIN=stable CARGO_NET_OFFLINE=true HEX_OFFLINE=1
-just driver
-. packages/postgres/env
+export RUSTUP_TOOLCHAIN=stable CARGO_NET_OFFLINE=true
 cargo test --locked --offline -p aivlang --test access_postgres publication:: -- --test-threads=1
 ```
 

@@ -4,7 +4,8 @@
 set -eu
 umask 077
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_SHARD
-export ERL_LIBS="$PWD/bin/aiv-libs" ERL_FLAGS="+S 1:1 +A 1"
+unset ERL_LIBS ERL_AFLAGS ERL_ZFLAGS
+export ERL_FLAGS="+S 1:1 +A 1"
 kit="$PWD/bin/aivk"
 work=$(mktemp -d)
 app="$work/app"

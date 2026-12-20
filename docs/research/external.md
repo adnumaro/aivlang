@@ -13,23 +13,22 @@ aivk prepare workshop
 aivk dev workshop
 ```
 
-The plan lists a [Kit profile](workspace.md) in `kit` and the `required` components after the ordinary project checks. It installs nothing. The second command without `--plan` verifies installed components, stages missing ones beside the Kit and reports which it added in `installed`. Repeat it after changing a dependency or moving to a fresh Kit. A warm run still checks selected files. Concurrent preparations share a lock on the Kit directory while installing a missing component. Use a local filesystem with directory locking. The [release policy](#choose-a-release-policy) can require a network request for advisory metadata in either mode, including for unused authorized imports.
+The plan lists a [Kit profile](workspace.md) in `kit` and the `required` components after the ordinary project checks. It installs nothing. Running `prepare` without `--plan` verifies installed components, stages missing ones beside the Kit and reports which it added in `installed`. Repeat it after changing a dependency or moving to a fresh Kit. A warm run still checks selected files. Concurrent preparations share a lock on the Kit directory while installing a missing component. Use a local filesystem with directory locking. The [release policy](#choose-a-release-policy) can require a network request for advisory metadata in either mode, including for unused authorized imports.
 
 | Checked program | Optional component | Tools for a cold installation |
 | --- | --- | --- |
 | Ordinary console, JSON worker, or generated reads using the Rust SQL client | None | None |
 | Reference to `decimal.add` | `decimal` | Elixir |
 | Reference to `gleam_string.reverse` or `gleam_string.uppercase` | `gleam_stdlib` | Gleam |
-| [Aiv UI service](ssr.md) with `[web.ui]` | None | None |
-| Other transactions with a sealed ledger or protected email | `postgres` | Elixir, Mix, Hex and Rebar |
+| [Aiv UI](ssr.md), sealed transactions or protected email | None | None |
 
-For source installation use a POSIX host with OTP. Adapters also need curl, tar, cmp and a SHA-256 tool. The [driver](../../packages/postgres/mix.lock) uses one locked group of BEAM applications. Its Decimal dependency does not grant application code access to the console adapter. Preparing a project never provisions a database, starts a listener or executes application logic. Local `dev` uses Docker separately.
+For source installation use a POSIX host with OTP. Adapters also need curl, tar, cmp and a SHA-256 tool. The server Kit provides the [embedded PostgreSQL client](../../packages/postgres/README.md). For `workshop` above, the plan selects `server` and both `required` and `installed` are empty. Preparing a project never provisions a database, starts a listener or executes application logic. Local `dev` uses Docker separately.
 
 The compiler considers typed references in all application functions, including helper bodies and operations called outside `main`. A private function still counts even when unreachable. The [installer](../../tools/cli/src/prepare.rs) accepts no project-supplied executable, package name, path or URL. It uses embedded installers and a trusted operator toolchain. Each component is published separately. A failure can leave an earlier verified component installed. An invalid cache blocks reuse. Repair it under operator control or prepare a clean Kit. The file checks cannot authenticate a compromised Kit or toolchain.
 
-For services that use Postgrex, `ERL_LIBS` takes precedence for `bundle`, `serve` and `dev`. Leave it unset to install the Kit's own driver. To reuse an operator-supplied driver, point it at one absolute directory containing the same seven applications and no other entries. `prepare` verifies this inventory without writing to that external directory. Ambiguous search paths fail with X107. The [Aiv UI profile](ssr.md) ignores `ERL_LIBS`.
+Service commands ignore `ERL_LIBS`. The [bundle linker](../../runtime/beam/bundle.escript) checks that imports resolve to modules inside the archive or to OTP. A legacy `aiv-libs` directory beside the Kit is unnecessary.
 
-Use a separate empty directory for a deployable [server bundle](bundle.md). Ship the resulting archive to a compatible OTP host. The server needs its own PostgreSQL configuration and credentials. It can start without the compiler or build tools.
+Choose a new output directory for a deployable [server bundle](bundle.md). Ship the resulting archive to a compatible OTP host. The server needs its own PostgreSQL configuration and credentials. It can start without the compiler or build tools.
 
 ## Run the example
 
@@ -101,6 +100,6 @@ OTP 29 reported three deprecation warnings for legacy `catch` expressions while 
 1. A Kit maintainer chooses the [catalog](../../packages/adapters/src/lib.rs), signatures, allowed exports, versions and archive digests. Both releases have zero required Hex dependencies. The [installer](../../packages/adapters/install.sh) verifies each archive before extracting and compiling it. Only a trusted operator installs these packages.
 2. The checker validates Aiv code and advisory metadata. A check can succeed on a machine without installed modules. The build separately invokes the [linker](../../packages/adapters/link.escript), which checks the local index, source pins, selected BEAM exports and attribution files. A changed or missing file prevents packaging. Protect the entire Kit and toolchain against replacement, including the local index.
 3. The archive embeds only the selected adapters and their required modules and notices. Running the resulting file directly requires compatible OTP. It performs no new advisory lookup. Recheck and rebuild deployed artifacts when a pin or an advisory changes.
-4. The policy covers those external Hex releases. It makes no claim about the host OS, OTP, the Elixir toolchain, Postgrex, the compiler's own dependencies or undisclosed vulnerabilities. An operator who requires strict builds must protect the reviewed manifest from edits and verify the evidence separately.
+4. The policy covers those external Hex releases. It makes no claim about the host OS, OTP, the adapter toolchains, the compiler's own dependencies or undisclosed vulnerabilities. An operator who requires strict builds must protect the reviewed manifest from edits and verify the evidence separately.
 
 Use `just external-check` to exercise online metadata, invalid inputs, damaged files, native compiler errors and the standalone program. The [shared values probe](../../bench/beam/README.md) remains a separate test of VM compatibility. General Hex dependency resolution, Elixir macro expansion, native extensions, callbacks and arbitrary imports remain outside this preview.

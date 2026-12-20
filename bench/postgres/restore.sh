@@ -1,6 +1,7 @@
 #!/bin/bash
 # A dedicated cluster, synthetic data and throwaway keys. No user URL is used.
 set -euo pipefail
+unset ERL_LIBS ERL_AFLAGS ERL_ZFLAGS
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_SECRET
 export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 export BOOKING_PASSWORD="$(openssl rand -hex 24)"
