@@ -27,7 +27,8 @@ native-kit:
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/native/aivk
 
 # Cross-build and execute the isolated Linux ARM64 fixtures.
-arm64-check: native-kit
+arm64-check: console-kit native-kit
+    sh tests/native-kit.sh
     {{ CARGO }} test --locked -p aiv-native
     {{ CARGO }} test --locked -p aivlang --no-default-features --features native --test arm64 --test kit_sources --test prepare
     {{ CARGO }} test --locked -p aivlang --no-default-features --test prepare --test kit_sources

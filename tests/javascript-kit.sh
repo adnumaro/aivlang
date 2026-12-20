@@ -25,7 +25,8 @@ test ! -e "$dest"
 test ! -s "$work/out"
 
 sh packaging/kit.sh "$project" "$dest" javascript
-test -f "$dest/notices/core/LICENCE"
+cmp compiler/LICENCE "$dest/notices/core/LICENCE"
+test ! -e "$dest/notices/native"
 test -z "$(find "$dest/bin" ! -path "$dest/bin" ! -path "$dest/bin/aivk" -print)"
 test ! -e "$project/build"
 PATH="$work/empty" "$dest/bin/aivk" build "$project" --target javascript

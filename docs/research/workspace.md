@@ -9,6 +9,8 @@ From a trusted source checkout with the [build prerequisites](../../README.md#bu
 ```sh
 just kit-for examples/hello /tmp/aiv-hello-kit
 /tmp/aiv-hello-kit/bin/aivk run examples/hello
+just kit-for examples/arm64 /tmp/aiv-arm64-kit
+/tmp/aiv-arm64-kit/bin/aivk build examples/arm64 --target aarch64-linux --freestanding
 just kit-for examples/tasks /tmp/aiv-tasks-kit
 /tmp/aiv-tasks-kit/bin/aivk prepare examples/tasks --plan
 ```
@@ -18,6 +20,7 @@ just kit-for examples/tasks /tmp/aiv-tasks-kit
 | Checked program | Kit | Additional installation |
 |---|---|---|
 | [Hello](../../examples/hello/aiv.toml) or a [worker](../../examples/worker/aiv.toml) | Console | None |
+| [Standalone Machine program](../../examples/arm64/aiv.toml) | Native | None. The Kit includes the [Unicode notice](../../runtime/native/UNICODE-LICENSE.txt). |
 | [Infrastructure](../../examples/entities/aiv.toml) using the Rust database client | Server | None |
 | [Transaction service](../../examples/tasks/aiv.toml) | Server | Locked PostgreSQL driver and its runtime dependencies |
 | Pure Edition 4 client with an explicit `javascript` target | JavaScript | None |
@@ -27,7 +30,7 @@ just kit-for examples/tasks /tmp/aiv-tasks-kit
 
 `just console-kit` builds `bin/console/aivk` without the server feature. `just kit` builds the service-capable `bin/aivk`. `just build` also installs `aivc`. The [Linux targets](linux.md#choose-an-image) separate these distributions. Building the compiler from source uses the workspace checkout, a shared lockfile and a Rust cache. Application developers with a matching binary and OTP need none of those inputs. The repository does not run a binary registry or an automatic installer for missing compiler profiles.
 
-For the [freestanding ARM64 experiment](arm64.md), opt in with `just native-kit`. This builds `bin/native/aivk` without the server dependencies. The console and server Kits reject Machine imports and grants. Use `bin/native/aivk prepare examples/arm64 --plan` to see the `native` profile and its empty installation list. Neither building this Kit nor preparing the [inference example](../../examples/qwen/README.md) fetches a model.
+For the [freestanding ARM64 experiment](arm64.md), the console Kit reports `N001` on a Machine declaration. `kit-for` then builds the native compiler without server dependencies and requires it to confirm a `native` plan before installation. Services with Machine declarations remain invalid. A portable program without Machine declarations selects the console Kit. Use `just native-kit` to cross-compile it with `bin/native/aivk`. Neither Kit selection nor preparation of the [inference example](../../examples/qwen/README.md) fetches a model.
 
 ## Build a browser client
 
@@ -84,4 +87,10 @@ cargo tree --locked -p aivlang --edges normal,build --no-default-features --feat
 just workspace-check
 ```
 
-The [cross-profile check](../../tests/workspace.sh) inspects Kit dependencies, moves just the executables and examples to an empty directory, compares console and worker results and tests preparation with an empty tool path. See [measurements and limitations](evidence.md#selecting-optional-components).
+The [cross-profile check](../../tests/workspace.sh) inspects all four dependency graphs, moves just the executables and examples to an empty directory, compares console and worker results and tests preparation with an empty tool path. `just arm64-check` also [selects the native Kit](../../tests/native-kit.sh), checks its notices and builds the example with an empty tool path. See [measurements and limitations](evidence.md#selecting-optional-components).
+
+In a local release test with both optional backends enabled, a concurrent `kit-for` build replaced `target/release/aivk` with the console binary during the test run. Seven ARM64 tests then reported an unknown `--target`. Repeating the same command without a concurrent build passed all 23 tests. Use separate Cargo target directories for concurrent profile checks or run them in sequence.
+
+```sh
+cargo test --release --locked --offline -p aivlang --no-default-features --features javascript,native --test javascript --test kit_sources --test prepare --test arm64
+```

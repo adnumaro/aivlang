@@ -12,6 +12,8 @@ bin/native/aivk build examples/arm64 --target aarch64-linux --freestanding
 file examples/arm64/build/main.elf
 ```
 
+To install a project-specific Kit with the compiler and Unicode notices, run `just kit-for examples/arm64 /tmp/aiv-arm64-kit` with a fresh destination. Use `/tmp/aiv-arm64-kit/bin/aivk` with the same build flags. [Kit selection](workspace.md#select-a-kit) only chooses this backend for a checked standalone Machine project.
+
 The [example](../../examples/arm64/src/main.aivl) obtains its Linux process ID and prints a greeting. Its [manifest](../../examples/arm64/aiv.toml) grants the entry module access to the machine and console. A zero-argument `main` returns either an integer exit status or `Nil` for success.
 
 Run `bin/native/aivk prepare examples/arm64 --plan` to see `kit` set to `native`. The required component list is empty for both the standalone example and the [inference example](../../examples/qwen/README.md). Preparation does not fetch models or enable native execution. Programs declaring Machine cannot import BEAM adapters, even when unused. Services reject `aiv/machine` imports and `Machine` grants during project checking, even if the functions never call a primitive.

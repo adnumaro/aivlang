@@ -49,6 +49,7 @@ fresh="$work/selected kit"
 CARGO=false sh packaging/kit.sh examples/hello "$fresh" >"$work/installed"
 cmp "$root/bin/console/aivk" "$fresh/bin/aivk"
 test -f "$fresh/notices/core/LICENCE"
+test ! -e "$fresh/notices/native"
 test -z "$(find "$fresh/bin" ! -path "$fresh/bin" ! -path "$fresh/bin/aivk" -print)"
 if CARGO=false sh packaging/kit.sh examples/hello "$fresh" >/dev/null 2>&1; then
     echo 'An existing Kit was overwritten.' >&2
@@ -114,4 +115,4 @@ erl -noshell -eval '
     {ok, Worker} = file:read_file("console.worker"),
     [_, _] = [json:decode(Line) || Line <- binary:split(Worker, <<"\n">>, [global, trim])],
     halt().'
-echo 'Both Kit profiles passed dependency, execution and preparation checks.'
+echo 'All four dependency graphs passed. Console and server execution and preparation checks passed.'

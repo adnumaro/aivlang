@@ -23,21 +23,17 @@ if [ -e "$dest" ] || [ -L "$dest" ]; then
     exit 1
 fi
 
-# Use the compiler's checked plan. Do not evaluate project text or use
-# project-supplied paths for packages. Keep the driver local to this Kit.
+# Use only checked plans from the trusted Kit. An explicit client request
+# must never fall back to another target or start a driver installation.
 unset ERL_LIBS
 binary=bin/console/aivk
-plan=$("$binary" prepare "$@" --plan -- "$project")
-case "$plan" in
-    *'"kit":"console"'*) ;;
-    *'"kit":"javascript"'*)
-        "${CARGO:-cargo}" build --release --locked -p aivlang --bin aivk --no-default-features --features javascript
-        binary=${CARGO_TARGET_DIR:-target}/release/aivk ;;
-    *'"kit":"server"'*)
-        "${CARGO:-cargo}" build --release --locked -p aivlang --bin aivk
-        binary=${CARGO_TARGET_DIR:-target}/release/aivk ;;
-    *) echo 'Unrecognized Kit profile.' >&2; exit 1 ;;
-esac
+if [ "$#" -gt 0 ]; then
+    plan=$("$binary" prepare "$@" --plan -- "$project")
+    case "$plan" in
+        *'"kit":"javascript"'*) ;;
+        *) echo 'Expected a checked JavaScript Kit plan.' >&2; exit 1 ;;
+    esac
+fi
 
 # Reserve the destination exclusively. Publish bin/ only after the selected
 # compiler agrees with the plan and all requested dependencies pass checks.
@@ -45,6 +41,46 @@ mkdir "$dest"
 stage=$(mktemp -d "$dest/.prepare.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
+
+if [ "$#" -gt 0 ]; then
+    profile=javascript
+elif plan=$("$binary" prepare --plan -- "$project" 2>"$stage/issue"); then
+    cat "$stage/issue" >&2
+    case "$plan" in
+        *'"kit":"console"'*) profile=console ;;
+        *'"kit":"server"'*) profile=server ;;
+        *'"kit":"native"'*) profile=native ;;
+        *) echo 'Unrecognized Kit profile.' >&2; exit 1 ;;
+    esac
+elif grep -Fq '"code":"N001"' "$stage/issue"; then
+    # The console Kit cannot type-check Machine. Retry only with the
+    # trusted native compiler and require its checked plan before preparing.
+    profile=native
+    plan=
+else
+    cat "$stage/issue" >&2
+    exit 1
+fi
+case "$profile" in
+    javascript)
+        "${CARGO:-cargo}" build --release --locked -p aivlang --bin aivk --no-default-features --features javascript
+        binary=${CARGO_TARGET_DIR:-target}/release/aivk ;;
+    server)
+        "${CARGO:-cargo}" build --release --locked -p aivlang --bin aivk
+        binary=${CARGO_TARGET_DIR:-target}/release/aivk ;;
+    native)
+        "${CARGO:-cargo}" build --release --locked -p aivlang --bin aivk --no-default-features --features native
+        binary=${CARGO_TARGET_DIR:-target}/release/aivk
+        if [ -z "$plan" ]; then
+            plan=$("$binary" prepare --plan -- "$project")
+            case "$plan" in
+                *'"kit":"native"'*) ;;
+                *) echo 'Expected a checked native Kit plan.' >&2; exit 1 ;;
+            esac
+        fi
+        mkdir -p "$stage/notices/native"
+        cp runtime/native/UNICODE-LICENSE.txt "$stage/notices/native/" ;;
+esac
 mkdir -p "$stage/bin" "$stage/notices/core"
 install -m 755 "$binary" "$stage/bin/aivk"
 cp compiler/LICENCE compiler/README.md "$stage/notices/core/"
