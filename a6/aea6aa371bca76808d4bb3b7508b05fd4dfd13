@@ -1,0 +1,27 @@
+bench/acceptance-020/brief.txt
+  s_42796af6be6179::t_edc8e4f1a8b9b1 1-13
+bench/acceptance-020/submission.aivl
+  s_42796af6be6179::t_edc8e4f1a8b9b1 1-5
+tools/cli/tests/acceptance_trial.rs
+  s_42796af6be6179::t_d5d370ba74aab6 38-45
+  s_42796af6be6179::t_327b45e1191267 1-24,26-29,31-34,36-37,46-54
+  s_42796af6be6179::t_4d658d4203f26b 25,30,35
+bench/acceptance-020/README.md
+  s_42796af6be6179::t_6ce47975b977ed 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a6aea6aa371bca76808d4bb3b7508b05fd4dfd13",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
