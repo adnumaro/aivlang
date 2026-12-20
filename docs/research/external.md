@@ -66,6 +66,8 @@ Any observed release identity or digest conflict and any undeclared required dep
 
 ## What is trusted
 
+OTP 29 reported three deprecation warnings for legacy `catch` expressions while building gleam_stdlib 0.65.0. These compiler warnings are distinct from Hex release advisories and remain visible during installation. A future OTP upgrade must repeat the adapter checks.
+
 1. A Kit maintainer chooses the [catalog](../../src/external.rs), signatures, allowed exports, versions and archive digests. Both releases have zero required Hex dependencies. The [installer](../../runtime/beam/install.sh) verifies each archive before extracting and compiling it. Only a trusted operator installs these packages.
 2. The checker validates Aiv code and advisory metadata. A check can succeed on a machine without installed modules. The build separately invokes the [linker](../../runtime/beam/link.escript), which checks the local index, source pins, selected BEAM exports and attribution files. A changed or missing file prevents packaging. Protect the entire Kit and toolchain against replacement, including the local index.
 3. The archive embeds only the selected adapters and their required modules and notices. Running the resulting file directly requires compatible OTP. It performs no new advisory lookup. Recheck and rebuild deployed artifacts when a pin or an advisory changes.

@@ -48,9 +48,13 @@ packaging/linux/build.sh amd64 --service
 
 This loads `aiv:0.2.0-dev.25-linux-amd64` into the local engine. The [manual workflow](../../.github/workflows/linux.yml) runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing.
 
-On Apple Silicon, amd64 emulation failed in OTP's `prim_tty` before Hex compiled. A separate driver-only experiment with `+JMsingle true` built Hex and started Postgrex 0.23.1 on x86-64 OTP 29. That flag enables writable executable JIT mappings and is absent from the distributed image. Full amd64 verification requires a native run.
+The [dev.25 native run](https://github.com/adnumaro/aivlang/actions/runs/50613030628) passed on both AMD64 and ARM64. Each runner built its own image, checked offline package decisions, ran the inventory transition and confirmed a single revision after two HTTP writes against PostgreSQL 19. The run used commit `2d24eab`. Later documentation and measurement records do not change the image inputs.
+
+On Apple Silicon, amd64 emulation failed in OTP's `prim_tty` before Hex compiled. A separate driver-only experiment with `+JMsingle true` built Hex and started Postgrex 0.23.1 on x86-64 OTP 29. That flag enables writable executable JIT mappings and is absent from the distributed image. Use the native runner for x86-64.
 
 ## Build inputs
+
+The adapter stage reads the [pinned installer](../../runtime/beam/install.sh), borrows the driver toolchain's Elixir compiler and verifies the architecture-specific Gleam 1.19.2 download. The final image contains five adapter modules and their notices. The [smoke test](../../packaging/linux/build.sh) rejects a runtime with Mix, Cargo, Gleam CLI or Elixir CLI present. It also checks all three external policies with networking disabled. Online advisory checks use curl and system certificate authorities.
 
 `packaging/linux/Dockerfile` pins multi-architecture image digests and signed Debian snapshots. Cargo builds both release executables with the workspace lockfile and two jobs. The adjacent `Dockerfile.dockerignore` allows the sources used by [the Kit fingerprint](../../build.rs), notices and selected example files. It excludes Git metadata, host binaries, environment files, project build output and the top-level test and benchmark directories.
 

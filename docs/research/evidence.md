@@ -2,6 +2,26 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## Checking external releases
+
+The [edition 4 example](external.md) called Elixir Decimal 3.2.1 and Gleam standard library 0.65.0. The release Kit produced a 64,370-byte executable on macOS. The same file printed `STRASSE 0.3 cba` on a Linux ARM64 OTP 29 image without a network or an application dependency tree. No Gleam or Elixir CLI was present at runtime.
+
+The two pinned releases had clear Hex metadata when checked. A separate [metadata-only control](https://hex.pm/api/packages/decimal/releases/2.0.0) returned three entries for Decimal 2.0.0. Entries may overlap. The control never installed that version. A separate invocation of the [same policy code](../../src/hex_policy.rs) rejected it with X104 in strict mode, reported DANGER in warning mode and marked the observation unverified when skipped. A new advisory can change the outcome.
+
+The [offline Linux test](../../packaging/linux/build.sh) removes network access. The strict example must give X103. Warning and skipped modes must each generate two warnings, distinguish unknown from skipped in the inspection report and preserve the program result. The [boundary check](../../bench/beam/boundary.escript) also exercises damaged modules, attribution files, Unicode, precision and the packaged archive. [Native Aiv checks](../../tests/external.rs) reject incorrect arguments, declarations, imports and missing effects under all three policies.
+
+### Cost of checking two releases
+
+Five runs per mode used the release CLI and the same example on macOS, with other tests running. Only the policy line changed. Each observation measures the wall time of one fresh `bin/aivk check examples/external --json` process in milliseconds. Each round rotated which mode ran first. Project copy time and compilation to BEAM were excluded.
+
+| Policy | Observations in ms | Median in ms |
+|---|---|---:|
+| Strict | 406.0, 430.0, 403.6, 398.9, 388.3 | 403.6 |
+| Warn | 389.3, 393.7, 399.2, 387.6, 369.1 | 389.3 |
+| Skip | 8.0, 7.7, 7.4, 8.0, 7.9 | 7.9 |
+
+Two live HTTPS lookups dominated this small check. Warn still performs both. A deployed archive has no lookup on its request path. These measurements do not measure throughput or bound future network latency. A future optimization must preserve the freshness and provenance of any reused decision.
+
 ## Checking one syntax per project
 
 The [paired corpus](../../tests/canonical.rs) selects 29 specific alternative spellings accepted by edition 3. The same programs under edition 4 must report P007. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
@@ -257,13 +277,21 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 
 ## Verification for this snapshot
 
+The final dev.25 workspace run against disposable PostgreSQL 19 passed **4,283 tests** with zero failures. **580** cover the Kit and transition packages and **3,703** cover the compiler core and supporting crates. All 119 focused acceptance tests also passed. They overlap the workspace count. The [Linux matrix](https://github.com/adnumaro/aivlang/actions/runs/50613030628) passed on native AMD64 and ARM64 at `2d24eab`.
+
+All 13 opt-in checks passed on the dev.25 compiler sources. The [six database exercises](../../bench/postgres/dev25.json) include 16 denials after revocation, four process kills, 1,024 verified receipts after migration and the four public observer cases. The timings overlap other jobs. Both the macOS and Linux ARM64 builds reported the same source fingerprint, `af8234ea8133f3bf5d8e523af56a769adda10d0e56f68a0863515065cd28601c`. The Linux service smoke test wrote twice and verified one revision.
+
+During dev.25 integration the [role filter test](../../tests/role_filter.rs) lost its requested OTP debug information. The compiler had cleared BEAM settings even for programs without adapters. The [fix](../../src/runtime.rs) limits that isolation to external builds. The [collection test](../../tests/access_postgres/owned.rs) creates all 64 records, checks cursors across .09 and .10, rejects creation 65, recovers three receipts and tests a second owner.
+
+### Dev.24
+
 The final dev.24 workspace run with disposable PostgreSQL 19 passed **4,261 tests** with zero failures. **558** exercise the Kit and transitions and **3,703** exercise the compiler core and supporting crates.
 
 The dev.24 integration run found two failures. OTP warnings added twelve lines to a 4,000-line replay and the source fingerprint changed during the run. The listener now uses the current OTP exception syntax. The [live transport test](../../tests/access_postgres/transport.rs) exercises both the Kit launcher and the bundled service. Build and test a fixed checkout before comparing revisions.
 
 The nine opt-in tests passed separately during integration. The [six database exercises](../../bench/postgres/dev24.json) recorded 16 denials after revocation, four interrupted deliveries per process kill over four rounds, 1,024 verified receipts after migration, HTTP and privacy timings and four accepted public scenarios. Other jobs overlapped the measurements. The [Linux check](linux.md) exercised the service on ARM64. The [portable bundle](bundle.md) ran on a separate Linux OTP image with no application project or installed driver. The [shared VM check](../../bench/beam/README.md) matched 12 cross-language results and kept the three negative cases.
 
-### Previous snapshot
+### Dev.23
 
 The final dev.23 workspace run on disposable PostgreSQL 19 passed **4,238 tests** with zero failures. Of these, **535** belong to the Kit and transition packages and **3,703** to the compiler core and supporting crates. All seven opt-in jobs passed separately. The [six database exercises](../../bench/postgres/dev23.json) include 16 denials after disable, 1,040 confirmed deliveries across four process kills, 1,024 verified receipts after migration, privacy and HTTP observations, and four public observer cases. Other jobs overlapped the timing window.
 

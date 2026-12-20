@@ -4,6 +4,8 @@
 
 **Dev.25** · [Use Gleam and Elixir packages](external.md) from an Aiv console program with `just beam-libs` and `bin/aivk run examples/external`. The Kit pins two releases, checks Hex by default and enforces Aiv types and effects in all modes. Web services can [create private records](owned.md) for preauthorized owners.
 
+**Verified** · [Native Linux checks](linux.md#verify-amd64) passed on ARM64 and AMD64. [Workspace and opt-in results](evidence.md#verification-for-this-snapshot) separate the Kit, inherited core and optional jobs. See the [cost of two advisory lookups](evidence.md#cost-of-checking-two-releases) before running them repeatedly.
+
 **Dev.24** · [Start a web application](starter.md) with `aivk new workshop --web` and `aivk dev workshop`. [Build on Linux](linux.md), publish a [collection](collection.md) explicitly and [package the service](bundle.md) to run on OTP without a separate application host. `just beam-check` tests [which values cross languages](../../bench/beam/README.md).
 
 **Dev.23** · [Prefer one concise spelling](principles.md#4-prefer-one-concise-spelling) for each [operation shape](reference.md#functions-and-decisions). New projects, generated code and `single` use edition 4. Try `bin/aivk teach --pipe`. Run `just acceptance` for [canonical spelling checks](../../tests/canonical.rs), [executable chains](../../tests/chains.rs) and replay of the previous edition. [Two tokenizers](innovation.md#call-order-and-token-cost) show a one-token cost on the short example and three saved on the longer one. Two further examples remove six and four levels of nested calls respectively.

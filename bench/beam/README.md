@@ -1,5 +1,7 @@
 # Shared BEAM values
 
+For the supported Aiv imports, see [external packages](../../docs/research/external.md). Run `just external-check` to install and test the pinned adapters. The [boundary test](boundary.escript) works on a temporary copy and executes the packaged calls without a project code path. The probe below separately measures the VM representations.
+
 Run `sh bench/beam/run.sh` after building the Kit. Set `AIVK` to select another executable. The probe needs Gleam, Elixir and Erlang/OTP on PATH. It builds three small programs in a temporary directory, with no package dependencies.
 
 An Erlang process extracts one application module from the Aiv executable in memory. It loads the Gleam and Elixir modules, calls all three and passes raw success and error values between every ordered pair. Elixir explicitly uses `{:ok, integer}` and `{:error, binary}`.
