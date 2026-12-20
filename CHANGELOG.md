@@ -2,6 +2,10 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.1
+
+- Start the autonomous revision trials on the [0.2.0 base](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0). Preserve edition 4, approved release inputs and original failed attempts. Compare new publication decisions with previous receipts and replies to reopened views.
+
 ## 0.2.0
 
 - Tie [independent acceptance](docs/research/independent.md) to a precommitted case set, evaluator, compiler, guarded service, authority and database target. Keep the [first submission](bench/acceptance-020/README.md) separate from the release observations.

@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current release · 0.2.0 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.1 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -96,6 +96,8 @@ The original [publication requirements](specification.md) still govern the test.
 **Exit test.** Put the issuer, approved policy and acceptance cases outside the author's write access. Reject omitted writes, a substituted target, widened authority and false success after denial. Accept equivalent policy representations within the declared comparison. If a valid receipt and the observed history disagree, stop delivery and preserve the discrepancy for review.
 
 ## 0.3 Autonomous changes
+
+**0.3.0-dev.1.** Measure a two-stage revision with an independent decision oracle. Cover permission changes, recovery after a quorum change and reopened views. Keep live service regressions separate from the author's decisions. The [0.2.0 evidence](release.md) remains pinned to the original build.
 
 **Finite results.** A Boolean summary can miss a change between two different outcomes on the same side of a decision. For an operation returning a closed enum, try generating a test-only equality check against each constructor, then compare the two revisions with `witness`. Keep this check outside the shipped application. Compare the number of cases, changed inputs and author cost with a direct result comparison. The existing limit of 256 combinations applies to the complete test signature. Require an independent specification to decide which changes are correct.
 

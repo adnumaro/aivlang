@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0 · Edition 4 · 20 December 2026**
+**0.3.0-dev.1 · Edition 4 · 20 December 2026**
+
+**Development build** · [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) is the stable release. This branch starts the [autonomous revision trials](roadmap.md#0-3-autonomous-changes). No 0.3 exit result is implied.
 
 [Choose a Kit](workspace.md) with `just kit-for PROJECT DESTINATION`. The [0.2 release record](release.md) connects a [blind change](../../bench/acceptance-020/README.md) to [independent acceptance](independent.md).
 
@@ -108,4 +110,4 @@ In the [worked example](advice.md), the owner requests three approvals for futur
 
 The guarded service requires an activated local directory. SQL orders local changes. External identity changes can lag. Ordinary transaction services trust their clients. The owner-only email profile prevents a narrow class of leaks. There is no general confidentiality guarantee for arbitrary strings. The default inbox records a local marker. The optional follower channel stores individually retrievable notices. External channels, general online schema evolution and automatic failover remain open.
 
-The examples exercise parts of milestones 0.3 through 0.6. The release series is still 0.2. The [version history](../../CHANGELOG.md) tracks delivered changes. The [roadmap](roadmap.md) tracks what would justify advancing.
+The examples exercise parts of milestones 0.3 through 0.6. 0.3 is in development. The [version history](../../CHANGELOG.md) tracks delivered changes. The [roadmap](roadmap.md) tracks what would justify advancing.

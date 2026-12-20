@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 4 · 0.2.0.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 4 · 0.3.0-dev.1.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 See [record operations](records.md) for host context and sealed replies. Select `aivk teach --records=start,types,context,capacity,clock,request,batch,evolve` with only the required topics.
 
