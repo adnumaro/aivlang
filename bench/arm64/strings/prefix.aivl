@@ -1,0 +1,7 @@
+main!Print =
+  let _ = ~p(suffix("é💻"))
+  ~p(suffix("é💻"))
+
+suffix text:String = case text
+  "é" <> rest -> rest
+  _ -> "none"

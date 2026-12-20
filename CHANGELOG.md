@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Compare [String behavior on OTP and ARM64](docs/research/arm64.md#string-parity) with explicit UTF-8 byte fixtures, rejected inputs and a separate NFC control.
+
 - Speed up ARM64 matrix projections and attention with NEON. Extend the Qwen example to 2,048 positions, Unicode 17 NFC and seeded top-k and top-p sampling. Add [Candle differential tests and CPU timings](bench/qwen/parity/README.md).
 
 - Write static AArch64 ELF files directly in the Kit. Add native FP32 values, BF16 reads, NEON reductions and a [Qwen2.5-0.5B-Instruct example](examples/qwen/README.md) with an Aiv tokenizer and Transformer.

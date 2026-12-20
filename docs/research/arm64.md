@@ -45,6 +45,37 @@ The emitter, encoder, layout and ELF writer under [src/arm64](../../src/arm64/mo
 
 Treat the `Machine` grant as full process authority. A profile relying on constrained storage or network effects must exclude it from all reachable modules and keep untrusted code outside the native process. The effect checker rejects a missing grant, an undeclared effect through an intermediate function and direct imports of private runtime modules. These checks do not constrain a module that has already received raw access. The tokenizer, model format, weights, generation policy and display application are separate consumers of the target.
 
+## String parity
+
+Run [`bash bench/arm64/strings.sh`](../../bench/arm64/strings.sh) after building the Kit. The test uses standard OTP and an isolated ARM64 process. Outside Linux ARM64 it needs Docker with the pinned image already cached. It saves raw outputs and diagnostics under the printed `target/string-parity.*` path. Only `Print` is granted to the [portable entry](../../bench/arm64/strings/main.aivl). The shared [cases](../../bench/arm64/strings/cases.aivl) have no grants.
+
+With compiler `0311c0d` and OTP 29.0.6 the two targets preserved all ten rows byte for byte. The check compares both outputs against independent UTF-8 bytes, verifies exact key lookup, scalar and UTF-16 counts, split behavior and a pattern containing an embedded NUL. The comparison includes one newline per row.
+
+| String input | Ordinary UTF-8 on both targets | Explicit NFC |
+| --- | --- | --- |
+| Composed é | `c3 a9` | unchanged |
+| Decomposed e and U+0301 | `65 cc 81` | `c3 a9` |
+| Concatenation across e and U+0301 | `65 cc 81` | `c3 a9` |
+| 東京 | `e6 9d b1 e4 ba ac` | unchanged |
+| 😀 | `f0 9f 98 80` | unchanged |
+| Emoji with joiner across a concatenation | `f0 9f 91 a9 e2 80 8d f0 9f 92 bb` | unchanged |
+| Hangul jamo across a concatenation | `e1 84 80 e1 85 a1` | `ea b0 80` |
+| Seven ASCII digits, NUL, globe and four letters | 16 bytes, including `00` | unchanged |
+| U+FFFD | `ef bf bd` | unchanged |
+| U+10FFFF | `f4 8f bf bf` | unchanged |
+
+The explicit control calls OTP's Unicode normalizer on the ordinary output and the existing [native NFC lab](../../bench/arm64/strings/lab.aivl) on the same strings. All ten rows matched after normalization. The lab alone needs machine access. No public normalization operation is introduced. Composed and decomposed keys remain distinct. Preserve original bytes for receipts, authenticated inputs and vocabularies.
+
+Both builds rejected surrogate escapes U+D800 and U+DFFF and the out-of-range U+110000 escape with `P001`. Overlong UTF-8, a truncated sequence, an encoded surrogate and an encoding above U+10FFFF failed source loading with `IO01`. These are shared front-end rejections. They say nothing about an arbitrary buffer supplied through raw memory.
+
+Three probes intentionally report known differences separately. Unrecognized outcomes fail the test.
+
+| Operation | OTP | ARM64 |
+| --- | --- | --- |
+| `json.trim` on space, U+0301, e, space | Preserves the space carrying the combining mark | Removes both spaces, leaving the leading combining mark |
+| `json.matches` on Ω with `(?i)^ω$` | Match | Miss with the limited case folding |
+| [String prefix pattern](../../bench/arm64/strings/prefix.aivl) `"é" <> rest` | Extracts the suffix on exact bytes only | Rejected at build time with `N003` |
+
 ## Local Qwen inference
 
 The [worked example](../../examples/qwen/README.md) implements a restricted Qwen2.5-0.5B-Instruct engine in Edition 4. It loads the pinned BF16 tensors through a read-only Linux mapping, reads the byte-pair vocabulary and merge ranks, and runs all 24 layers. It normalizes input to NFC, reserves 48 MiB for a 2,048-position key/value cache and returns incremental UTF-8 output on a pipe. Generation can select the maximum or sample with a seed, temperature, top-k and top-p. The compiler supplies machine operations and has no model-specific path.
