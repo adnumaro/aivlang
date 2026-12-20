@@ -51,23 +51,29 @@ try {
   }
 
   const fixture = url(dir+'/index.html')
-  const hidden = ['Empty','Thin','Outside']
+  const hidden = ['Empty','Thin','Outside','West','North','South']
   await page.goto(fixture)
+  const snapshot = () => page.evaluate(() => [
+    document.activeElement.getAttribute('aria-label') || '',
+    document.querySelector('[data-token=status]').textContent
+  ])
   const check = async step => {
-    const [focus,value] = await page.evaluate(() => [
-      document.activeElement.getAttribute('aria-label') || '',
-      document.querySelector('[data-token=status]').textContent
-    ])
+    const [focus,value] = await snapshot()
     assert.ok(keyboard(step,focus,value),'Keyboard step '+step+' focus='+focus+' value='+value)
   }
+  const checkScroll = async () => assert.deepEqual(
+    await page.locator('main').evaluate(el => [el.scrollLeft,el.scrollTop]),[0,0])
   const flex = await page.locator('[aria-label="Flex"]').elementHandle()
   await page.keyboard.press('Tab')
   await check(0)
   await resize(320)
+  await check(1)
   await page.keyboard.press('Enter')
   await check(1)
   for (const label of ['Flex',...hidden]) {
-    await page.locator('[aria-label="'+label+'"]').evaluate(button => {
+    const node = page.locator('[aria-label="'+label+'"]')
+    assert.ok(await node.evaluate(el => el.disabled && el.inert),label+' enabled after resize')
+    await node.evaluate(button => {
       button.focus()
       button.click()
       button.dispatchEvent(new MouseEvent('click',{bubbles:true}))
@@ -81,16 +87,46 @@ try {
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await check(3)
-  assert.equal(await page.locator('main').evaluate(el => el.scrollLeft),0)
+  await checkScroll()
   await resize(412)
+  // Edge must still own focus before any subsequent keyboard or focus command.
+  await check(3)
   assert.ok(await flex.evaluate(el => el.isConnected))
-  await flex.focus()
-  await page.keyboard.press('Enter')
-  await check(4)
+  for (const step of [4,5,6]) {
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await check(step)
+    await checkScroll()
+  }
+  const activateFlex = async () => {
+    await flex.focus()
+    await page.keyboard.press('Enter')
+    await check(7)
+  }
+  // Record the current limit separately. Occlusion has no keyboard policy yet.
+  for (const [token,count] of [['stack',4],['mask',3]]) {
+    const layers = page.locator('[data-token="'+token+'"]')
+    assert.equal(await layers.count(),count)
+    const lower = await layers.first().boundingBox()
+    const upper = layers.last()
+    assert.deepEqual(await upper.boundingBox(),lower)
+    assert.ok(await upper.evaluate(el => {
+      const style = getComputedStyle(el)
+      return style.backgroundColor.startsWith('rgb(') && style.opacity === '1' && style.visibility === 'visible'
+    }))
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    const [focus,value] = await snapshot()
+    await activateFlex()
+    await page.mouse.click(lower.x+lower.width/2,lower.y+lower.height/2)
+    const [,clicked] = await snapshot()
+    console.log(token+' observation: Tab focused '+focus+', Enter selected '+value+', click selected '+clicked)
+  }
+  await activateFlex()
   // The rounded front button overlaps Back. Its corner must not fall through.
   const front = await page.locator('[aria-label="Front"]').boundingBox()
   await page.mouse.click(front.x+1,front.y+1)
-  await check(5)
+  await check(8)
   assert.deepEqual(errors,[])
   // Check generated HTML independently of hydration or a correcting resize.
   const initial = await browser.newPage({javaScriptEnabled:false})

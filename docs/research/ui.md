@@ -102,11 +102,24 @@ Run `just ui-chromium` with Node 20 or newer and a local Playwright Chromium hea
 
 At 412 × 915, start Prisma in Espacio. On the earlier browser surface, clicking (19, 848) left Eco selected. The native surface advanced to Órbita. The same discrepancy at (217, 23) prevented switching to Papel in the browser. The [shared samples](../../bench/ui/activation/src/points.aivl) include each corner, its center and a miss at (17, 847). The [Prisma oracle](../../bench/ui/prisma/checks.aivl) checks the selected action. `just ui-native` also compares entire ARM64 frame streams for corner and center taps. A miss must leave the image unchanged and each activation must change it.
 
-The [keyboard fixture](../../bench/ui/activation/src/app.aivl) includes a 12 × 14 box with padding 10. Its button formerly accepted Tab and Enter at 0 × 0. On the old adapter, shrinking a focused button to zero height and pressing Enter changed the value from `Ready` to `Flex`. In Chromium 160.0.8195.19 the corrected adapter kept `Ready`, skipped the collapsed and off-canvas controls and let a partially visible button accept Enter. A separate load with scripting disabled checked the initial HTML.
+The [keyboard fixture](../../bench/ui/activation/src/app.aivl) includes a 12 × 14 box with padding 10. Its button formerly accepted Tab and Enter at 0 × 0. On the old adapter, shrinking a focused button to zero height and pressing Enter changed the value from `Ready` to `Flex`. In Chromium 160.0.8195.19 the corrected adapter kept `Ready`. At width 320, Tab reached the partially visible `Edge` button on the right. After returning to 412, the observer repeated the same Aiv check before sending any input. Focus and value were both still `Edge`.
+
+Four more buttons touch the outside of the canvas exactly, one per side. All four were disabled and inert in the initial HTML with scripting off and after resizing. A one-pixel strip inside the left, top or bottom edge was enough for Tab and Enter. Neither scroll offset changed. Eight temporary adapter mutations failed the replay. One forced focus back to `Flex`, four admitted a button just outside and three rejected a visible strip.
 
 The portable page clipped the Prisma wordmark at a viewport width of 320. The narrow [header](../../examples/prisma/src/theme.aivl) now gives the label 90 pixels instead of 81 by taking three pixels from each gap. Both pages showed the complete label at widths 320, 360, 390, 412, 899, 900 and 1120 in the same Chromium run. Other fonts can change text metrics. Custom CSS can still hide a control, change its target or obscure another layer.
 
 The corner and center streams matched byte for byte on Linux ARM64 under Docker. Both surfaces reached Órbita 02 after the first corner press. The native surface uses a bitmap font and has no keyboard or accessibility bridge. This replay covers taps and output frames on a fixed canvas. Physical devices remain untested.
+
+### Fully covered controls
+
+The browser checks intersection with the canvas. A later opaque layer can cover an entire button inside that canvas without removing it from the tab order. The observer checks that the two layers have identical bounds and the upper paint is opaque. It records the input results separately so a known limitation does not become a required behavior.
+
+| Upper layer in the same 80 × 40 rectangle | Tab and Enter in Chromium | Click at the center |
+|---|---|---|
+| Button named `Cover` | Activated the lower button `Covered` | Activated `Cover` |
+| Panel without an action | Activated the lower button `Masked` | Activated `Masked` |
+
+Both observations used the built-in styles. A panel accepts no pointer input. The browser has no general rule to retire an action when other layers hide it.
 
 ## Replay a moving control
 
@@ -173,7 +186,7 @@ The final two mutations report `route-failed` and `queue-failed`. All ten mutati
 - Run `AIV_UI_AUDIT=1 just ui` for an instrumented build. After every change, it compares the ordered tags, attributes and text with freshly generated HTML before enhancement. A local browser run matched 11 enhanced projections and four portable projections, including reordering, a resize and a layer count change. This comparison excludes canvas pixels and native text rendering. Run `just ui` again for normal output.
 - The activation change took the portable page from 58,938 to 59,257 bytes and the enhanced page from 689,434 to 689,746 bytes, including notices. The ARM64 executable remained at 269,912 bytes. These measurements cover build size only.
 - The four library sources cost 2,287 o200k_base tokens. Prisma's five Aiv files cost 4,171 and the selector cost 406, measured per file with tiktoken 0.14.0. These counts exclude manifests, adapters, tests, repairs and review. No fresh model trial or cost comparison was run.
-- A separate per-file o200k_base count with tiktoken-rs 0.12.1 found Prisma still at 4,171 tokens. The new keyboard fixture uses 583 Aiv source tokens and the shared points use 93. The Prisma and layout checks grew by 135 and five respectively. The first points module mixed a type declaration and a function and failed with `P001`. The working version uses tuples and the existing hit type. Counts cover final Aiv source only.
+- A separate per-file o200k_base count with tiktoken-rs 0.12.1 found Prisma still at 4,171 tokens. The keyboard fixture grew from 583 to 874 Aiv source tokens with the extra edges and layers. Its first expansion exceeded eight leading bindings (`P003`). Splitting out the overlays and positions fixed it. The shared points use 93 tokens. The Prisma and layout checks grew by 135 and five respectively. The first points module mixed a type declaration and a function and failed with `P001`. The working version uses tuples and the existing hit type. Counts cover final Aiv source only.
 - Early attempts exposed a multiline function parse error, a shadowed label helper and an untyped equality unsupported on ARM64. Compiling a model-returning client directly as a native entry also failed. The machine adapter now supplies the integer exit status. The historical benchmark replay required a readable local Gleam 1.19.2 binary after an empty tool placeholder produced three mismatches.
 
 This is a small-tree experiment. Duplicate checks and style lookup can take quadratic time. Native drawing uses a finite arena, fixed dimensions, a limited Latin font and a 64-tap session. Editable text, platform accessibility integration, persistence, complex shaping, native 3D and WebAssembly remain open. No syntax change or new compiler privilege was needed. Revisit the library boundary when a second independent product needs a capability that the current contracts cannot express.

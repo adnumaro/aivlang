@@ -11,6 +11,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Run `just ui-equivalence` to [replay selector edits](docs/research/ui.md#replay-a-moving-control). Compare incremental changes with a fresh projection, seed three defects in temporary copies and check browser focus and ARM64 pixels separately.
 - Run `just ui-replies` to [replay delayed and duplicate completions](docs/research/ui.md#replay-out-of-order-replies) against a synthetic editor. Check [reopening an editor](docs/research/ui.md#closing-and-reopening-the-editor), [concurrent owners](docs/research/ui.md#two-owners-with-identical-local-tickets) and late deliveries to a reused local route.
 - Keep [rounded buttons](docs/research/ui.md#check-activation) rectangular for input on both surfaces. Disable DOM controls with no area inside the canvas and give the narrow Prisma wordmark more room. Run `just ui-chromium` for actual clicks and keyboard input. Add a negative control for editing before a pending reply.
+- Check focus after resizing and clipping at every canvas edge in Chromium. Record the [limits of fully covered controls](docs/research/ui.md#fully-covered-controls) for keyboard and pointer input.
 
 ## 0.2.0-dev.34
 

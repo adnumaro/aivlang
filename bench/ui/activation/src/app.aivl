@@ -12,11 +12,16 @@ view current:String width:Int =
   let slot = compose.group("slot",[action("flex","Flex",1)])
   let empty = compose.group("empty",[action("flex","Empty",2)])
   let thin = compose.group("thin",[action("flex","Thin",7)])
-  let outside = action("outside","Outside",3)
-  let back = action("back","Back",4)
-  let front = action("front","Front",5)
-  let edge = action("edge","Edge",6)
-  compose.group("page",[slot,empty,thin,outside,back,front,edge,compose.text("status",current)])
+  let edges = [action("edge","Edge",6),action("left","Left",11),action("top","Top",12),action("bottom","Bottom",13), ..overlays(current)]
+  let pair = [action("back","Back",4),action("front","Front",5), ..edges]
+  let outside = [action("outside","Outside",3),action("west","West",8),action("north","North",9),action("south","South",10), ..pair]
+  compose.group("page",[slot,empty,thin, ..outside])
+
+overlays current =
+  let covered = action("stack","Covered",14)
+  let cover = action("stack","Cover",15)
+  let masked = action("mask","Masked",16)
+  [covered,cover,masked,compose.group("mask",[]),compose.text("status",current)]
 
 box token x y w h =
   let base = compose.rule(token)
@@ -28,10 +33,15 @@ draw current:String w:Int h:Int =
   let slot = box("slot",20,10,100,60)
   let empty = box("empty",150,10,12,14)
   let thin = box("thin",190,10,20,60)
-  let front = box("front",40,100,120,40)
-  let fixed = [box("outside",w,0,80,40),box("back",20,80,200,80),design.Rule(..front,radius: 20),box("edge",w-40,170,80,40),box("status",20,220,180,40)]
-  let rules = [page,design.Rule(..slot,pad: padding(w)),design.Rule(..empty,pad: 10),design.Rule(..thin,pad: 10),compose.rule("flex"), ..fixed]
+  let rules = [page,design.Rule(..slot,pad: padding(w)),design.Rule(..empty,pad: 10),design.Rule(..thin,pad: 10),compose.rule("flex"), ..positions(w,h)]
   layout.project(view(current,w),rules,w,h)
+
+positions w h =
+  let front = box("front",40,100,120,40)
+  let layers = [box("stack",230,90,80,40),box("mask",230,230,80,40),box("status",20,220,180,40)]
+  let clipped = [box("edge",w-40,170,80,40),box("left",0-79,170,80,40),box("top",220,0-39,80,40),box("bottom",80,h-1,80,40), ..layers]
+  let fixed = [box("back",20,80,200,80),design.Rule(..front,radius: 20), ..clipped]
+  [box("outside",w,0,80,40),box("west",0-80,170,80,40),box("north",220,0-40,80,40),box("south",80,h,80,40), ..fixed]
 
 padding width =
   width < 412 -> 30
@@ -42,6 +52,9 @@ keyboard step:Int focus:String value:String =
   step == 1 -> focus == "" && value == "Ready"
   step == 2 -> focus == "Back" && value == "Back"
   step == 3 -> focus == "Edge" && value == "Edge"
-  step == 4 -> focus == "Flex" && value == "Flex"
-  step == 5 -> value == "Front"
+  step == 4 -> focus == "Left" && value == "Left"
+  step == 5 -> focus == "Top" && value == "Top"
+  step == 6 -> focus == "Bottom" && value == "Bottom"
+  step == 7 -> focus == "Flex" && value == "Flex"
+  step == 8 -> value == "Front"
   _ -> False
