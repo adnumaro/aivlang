@@ -2,6 +2,7 @@ mod access;
 mod advice;
 mod assurance;
 mod backend;
+mod bundle;
 mod case_layout;
 mod compose;
 mod context;
@@ -340,6 +341,14 @@ enum Action {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
+    /// Package a PostgreSQL service and its precompiled driver for OTP.
+    Bundle {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// New directory for the standalone app.escript.
+        #[arg(long, value_name = "DIR")]
+        out: PathBuf,
+    },
     /// Install the generated database policy using a separate migration login.
     Deploy {
         #[command(flatten)]
@@ -595,6 +604,7 @@ fn execute(
         | Run { path, .. }
         | Serve { path, .. }
         | Build { path }
+        | Bundle { path, .. }
         | Check { path, .. }
         | Inspect { path, .. }
         | Context { path, .. } => path,
@@ -727,6 +737,10 @@ fn execute(
         Build { .. } => {
             let dest = bundle.build(root, &app)?;
             println!("Built · {}", dest.display());
+        }
+        Bundle { out, .. } => {
+            let dest = bundle::build(&app, &bundle, out)?;
+            println!("Bundled · {}", dest.display());
         }
         Run { postgres, .. } => runtime::run(&app, postgres.as_deref(), false)?,
         Provision { db } => runtime::run(&app, Some(&db.postgres), true)?,
