@@ -21,7 +21,7 @@ For [distributed documents](shards.md), omit `AIV_SHARD` and supply every restri
 
 ## Separate a read from its HTTP result
 
-On a [web resource](web.md), `AIV_TRACE=1` adds an `http` event with route category, status and duration in microseconds. The status describes the selected response. It cannot confirm delivery to the client. A successful transaction read can precede a missing record, a 400 input failure, a 422 application rejection or a 503 worker timeout. The [live fixture](../../tests/access_postgres/query.rs) checks that the next request can succeed and that neither event contains a key, credential, field value or URL. With concurrent clients, event order alone cannot pair a particular response and read.
+On a [web resource](web.md), `AIV_TRACE=1` adds an `http` event with route category, status and duration in microseconds. The status describes the selected response. It cannot confirm delivery to the client. A successful transaction read can precede a missing record, a 400 input failure, a 422 application rejection or a 503 worker timeout. The [live fixture](../../tools/cli/tests/access_postgres/query.rs) checks that the next request can succeed and that neither event contains a key, credential, field value or URL. With concurrent clients, event order alone cannot pair a particular response and read.
 
 ## Inspect a changed decision
 
@@ -50,11 +50,11 @@ Both runs print `rejected` on standard output. With tracing enabled, standard er
 {"event":"aiv_trace","site":"main.main@29","shape":"error"}
 ```
 
-- `~t(expr)` evaluates its argument once and returns the same typed value. The [runtime](../../runtime/aiv_rt.erl) reports `ok`, `error` or `value`. Neither the payload nor an error message appears in this event.
+- `~t(expr)` evaluates its argument once and returns the same typed value. The [runtime](../../runtime/beam/aiv_rt.erl) reports `ok`, `error` or `value`. Neither the payload nor an error message appears in this event.
 - `~e"empty"` constructs an error value. It emits no event by itself. `~p(s)` prints the supplied string verbatim and returns `Nil`. Never use printing to inspect a protected field.
-- The [manifest](../../examples/sigils/aiv.toml) grants `Trace` and `Print` and approves their imports. Turning tracing off leaves the compiler's effect checks in force. [Tests](../../tests/sigils.rs) check evaluation count, unexecuted branches and rejected attempts to choose a site.
+- The [manifest](../../examples/sigils/aiv.toml) grants `Trace` and `Print` and approves their imports. Turning tracing off leaves the compiler's effect checks in force. [Tests](../../tools/cli/tests/sigils.rs) check evaluation count, unexecuted branches and rejected attempts to choose a site.
 
-The [compiler](../../src/sigils.rs) assigns `module.function@byte_offset` at the sigil. Keep the matching source revision with a capture. Moving earlier code can change that offset. Each execution of the same expression shares the site.
+The [compiler](../../compiler/frontend/src/sigils.rs) assigns `module.function@byte_offset` at the sigil. Keep the matching source revision with a capture. Moving earlier code can change that offset. Each execution of the same expression shares the site.
 
 ## Distinguish a write from a retry
 
@@ -63,7 +63,7 @@ AIV_TRACE=1 bin/aivk run examples/intent
 bin/aivk protocol examples/protocol --json
 ```
 
-The first command produces four `aiv_once` records for `chapters`. The [local observer tests](../../tests/intent.rs) check this sequence and exercise concurrent callers and owner loss.
+The first command produces four `aiv_once` records for `chapters`. The [local observer tests](../../tools/cli/tests/intent.rs) check this sequence and exercise concurrent callers and owner loss.
 
 | Operation | Outcome | Wrote |
 |---|---|---|
@@ -78,20 +78,20 @@ For these two traced examples, the sigil emitted 60 bytes and the local store em
 
 ## Observe a hosted transaction
 
-A pure vote can return `{"commit":true}` without touching persistent state. For instance, `bin/aivk run examples/booking` reads proposed decisions from stdin. A durable transaction event comes from the [ledger host](../../runtime/ledger.hrl) after its handler returns. In a configured PostgreSQL deployment, `aivk serve` forwards `AIV_TRACE`. The Kit omits that variable for guarded and protected `run --postgres` pipes. The [protected contact reader](../../runtime/privacy.erl) also clears it.
+A pure vote can return `{"commit":true}` without touching persistent state. For instance, `bin/aivk run examples/booking` reads proposed decisions from stdin. A durable transaction event comes from the [ledger host](../../packages/server/ledger.hrl) after its handler returns. In a configured PostgreSQL deployment, `aivk serve` forwards `AIV_TRACE`. The Kit omits that variable for guarded and protected `run --postgres` pipes. The [protected contact reader](../../runtime/beam/privacy.erl) also clears it.
 
-A `transaction` event has four fields, `event`, `status`, `outcome` and `duration_us`. The monotonic timer covers host handling through the driver response. It excludes delivery of the reply and tracing output. In the [PostgreSQL test](../../tests/native_host.rs), `commit`, `replay`, `reject`, `read` and `stale` all returned status 200. Count outcomes separately. The [guarded host](../../runtime/access.hrl) deliberately collapses several failures into `403 denied`. A malformed HTTP request can fail before the handler runs.
+A `transaction` event has four fields, `event`, `status`, `outcome` and `duration_us`. The monotonic timer covers host handling through the driver response. It excludes delivery of the reply and tracing output. In the [PostgreSQL test](../../tools/cli/tests/native_host.rs), `commit`, `replay`, `reject`, `read` and `stale` all returned status 200. Count outcomes separately. The [guarded host](../../packages/server/access.hrl) deliberately collapses several failures into `403 denied`. A malformed HTTP request can fail before the handler runs.
 
 ### Why a 403 cannot pass an acceptance test on its own
 
 A guarded response hides the reason. Private `AIV_TRACE=1` events distinguish policy decisions (`denied`), a negative vote (`reject`), malformed input or a failed record decoder (`invalid`), a different activated file (`stale_directory`) and failures such as a missing file, database error or vote timeout (`unavailable`). Status stays 403. No field, bearer, actor, request ID, key or reason text is emitted. Keep traces in the trusted operator environment.
 
-The [test](../../tests/access_postgres.rs) sends the same forbidden request twice, once while the identity file is missing. Both clients see the same reply. Only the first private outcome establishes a denial. An evaluator must also observe no durable change. With one request in flight, require one matching host event. Missing evidence, a stale host, an unknown commit outcome or a transport failure makes that experiment inconclusive. The event has no correlation ID for concurrent clients. Compare the whole concurrent group against the durable ledger instead.
+The [test](../../tools/cli/tests/access_postgres.rs) sends the same forbidden request twice, once while the identity file is missing. Both clients see the same reply. Only the first private outcome establishes a denial. An evaluator must also observe no durable change. With one request in flight, require one matching host event. Missing evidence, a stale host, an unknown commit outcome or a transport failure makes that experiment inconclusive. The event has no correlation ID for concurrent clients. Compare the whole concurrent group against the durable ledger instead.
 
 ## Reconcile a disputed publication
 
 1. Preserve the approved rule, deployed build, observation window and authorized request reference outside the agent's editable workspace. Compare expected permissions with the [access contract](access.md). A current grant alone cannot reconstruct past membership.
-2. After an uncertain reply, recover the original receipt under the same authorized actor and request identity. Check the target, version and published value through an independently authorized reader. Confirm that retry added no revision. The [access tests](../../tests/access_postgres.rs) compare replies with actual database state.
+2. After an uncertain reply, recover the original receipt under the same authorized actor and request identity. Check the target, version and published value through an independently authorized reader. Confirm that retry added no revision. The [access tests](../../tools/cli/tests/access_postgres.rs) compare replies with actual database state.
 3. Compare `storage.sql_plaintext` in `inspect --json` and `audit --json`. This lists fields the contract allows in plaintext. `storage.visible` still lists visible ledger metadata. A catalog check leaves `history_rows` null. A [deep audit](storage.md) authenticates frames, checks revision continuity and recomputes selected projections.
 4. Reconcile eligible publications with [local inbox markers](dispatch.md). Review backlog, pending and active jobs, exhausted attempts and cancellations. Counters can change during a scan. A successful dispatch command can leave work outstanding. Require evidence from the receiving system before claiming external delivery.
 
@@ -104,6 +104,6 @@ bin/aivk check examples/rejected --json
 bin/aivk teach --error E201
 ```
 
-The first command intentionally exits unsuccessfully with `E201`. The diagnostic identifies the path `main.main → main.remember → aiv/store.put`. The second explains the obligation without reading application code. [Human diagnostics](../../src/main.rs) can include an entire source line. JSON omits that excerpt but can still reveal paths, names and message text. Restrict access to both. Keep credentials, raw requests, private replies and bearer tokens out of prompts and shared logs.
+The first command intentionally exits unsuccessfully with `E201`. The diagnostic identifies the path `main.main → main.remember → aiv/store.put`. The second explains the obligation without reading application code. [Human diagnostics](../../tools/cli/src/main.rs) can include an entire source line. JSON omits that excerpt but can still reveal paths, names and message text. Restrict access to both. Keep credentials, raw requests, private replies and bearer tokens out of prompts and shared logs.
 
 Runtime events omit request identifiers, so concurrent attempts cannot be paired reliably by log order. Site names, resource names, timing, event counts and result shapes may reveal behavior. The logging paths tolerate write errors but provide no durable collector, loss counter or bounded export latency. Measure tail latency, memory and missing events with tracing on and off under the same workload before relying on it in production.

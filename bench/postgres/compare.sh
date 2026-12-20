@@ -7,7 +7,7 @@ base=$(cd "${1:?Supply a clean dev.12 tree at 5f25510}" && pwd)
 grep -qx 'version = "0.2.0-dev.12"' "$base/Cargo.toml"
 mkdir "${2:?Supply a fresh result directory}"
 out=$(cd "$2" && pwd)
-. runtime/postgres/env
+. packages/postgres/env
 export AIV_DATABASE_URL="$AIV_TEST_DATABASE_URL"
 export CARGO_TERM_COLOR=never
 # Compile first so that the timed cells never include compilation.

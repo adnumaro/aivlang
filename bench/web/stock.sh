@@ -9,7 +9,7 @@ case "${1:-}" in
     *) exit 64 ;;
 esac
 echo "Checking $demo"
-. runtime/postgres/web-demo.sh
+. packages/postgres/web-demo.sh
 
 url=${base}stock/demo
 count=0

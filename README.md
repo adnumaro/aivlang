@@ -6,6 +6,8 @@ Aiv is an experimental, statically typed programming language for the Erlang VM 
 
 ## Install only the required components
 
+From the [multi-project workspace](docs/research/workspace.md), run `just kit-for examples/hello /tmp/aiv-hello-kit` with a fresh destination. Run `/tmp/aiv-hello-kit/bin/aivk run examples/hello`. For a service, replace the example with `examples/tasks` and choose another new directory. The checked plan selects the executable and optional packages.
+
 [Build the Kit](#build-and-run) once with `just kit`. For Linux you can also [export the executable and notices](docs/research/linux.md#export-the-kit-without-the-image) for a compatible host with OTP. Keep `aivk` in a trusted directory. Projects can live elsewhere. `aivk prepare PROJECT --plan` lists the optional components needed by the checked program. `aivk prepare PROJECT` installs missing components next to the executable and verifies existing ones. A basic console program uses none. The [component guide](docs/research/external.md#prepare-a-project) covers tool requirements, advisory checks and reuse.
 
 ## Try a web service
@@ -155,7 +157,7 @@ Use separate URLs in the form `postgresql://user:password@127.0.0.1:port/databas
 
 ```sh
 just driver
-. runtime/postgres/env
+. packages/postgres/env
 ./bin/aivk deploy examples/booking --postgres reservations --dry-run
 # Inject the key and deployment URL for the next command.
 ./bin/aivk deploy examples/booking --postgres reservations
@@ -217,21 +219,23 @@ E201 · Write exceeds the contract of main.main (main.main → main.remember →
 
 ## Compiler layout
 
-The [Aiv core](core/README.md) is maintained here. The [parser](core/compiler/src/parse.rs), [type checker](core/compiler/src/type_.rs) and [code generator](core/erlang-generation/src/lib.rs) can evolve together. The Kit reads project policy, checks effects and builds the application. Both use a single release version.
+The [Aiv core](compiler/README.md) is maintained here. The [parser](compiler/core/src/parse.rs), [type checker](compiler/core/src/type_.rs) and [code generator](backends/beam/src/lib.rs) can evolve together. The Kit reads project policy, checks effects and builds the application. Both use a single release version.
 
 | Monorepo component | Responsibility |
 | --- | --- |
-| [Kit](src/main.rs) and [compiler core](core/compiler/Cargo.toml) | Check application contracts, resolve calls and emit programs |
-| [Transition compiler](core/transition/Cargo.toml) | Shared checked plans and the optional `aivc` CLI |
-| [Server](src/web.rs) and [runtime](runtime/web.hrl) | Generate typed routes, implement the HTTP listener and own transactions |
-| [BEAM adapters](runtime/beam/) and [PostgreSQL driver](runtime/postgres/install-driver.sh) | Install reviewed libraries independently of application code |
+| [Kit](tools/cli/src/main.rs), [frontend](compiler/frontend/) and [compiler core](compiler/core/Cargo.toml) | Check contracts, lower equations and resolve calls |
+| [BEAM backend](backends/beam/) and [runtime](runtime/beam/) | Generate Erlang and run workers on OTP |
+| [Core](packages/core/), [collections](packages/collections/) and [JSON](packages/json/) | Supply the standard modules and codecs |
+| [Transition compiler](compiler/transition/Cargo.toml) | Shared checked plans and the optional `aivc` CLI |
+| [Server](packages/server/) and [HTTP](packages/http/) | Generate typed routes, implement the HTTP listener and own transactions |
+| [BEAM adapters](packages/adapters/) and [PostgreSQL driver](packages/postgres/install-driver.sh) | Install reviewed libraries independently of application code |
 | [Linux packaging](packaging/linux/Dockerfile) | Build the Kit, server or complete toolchain image |
 
-The Rust PostgreSQL client and server templates are part of the Kit. The driver and external adapter files are separate. See [Linux targets](docs/research/linux.md#choose-an-image) for container builds.
+The server profile includes the Rust PostgreSQL client and service templates. The console profile omits these dependencies. The driver and external adapter files are separate. See [Linux targets](docs/research/linux.md#choose-an-image) for container builds.
 
 ## Build and run
 
-Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/) and [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) for compilation. Use Elixir, Mix and Hex for Postgrex, Node.js 22 for the guide and Docker or a disposable local PostgreSQL database for integration tests. Check that `erlc` and `escript` are on your path. The first build downloads Rust dependencies. Install a C toolchain for the TLS provider. Apple Command Line Tools supply one on macOS. The parser, type checker and Erlang generator live in [Aiv core](core/README.md).
+Install Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/) and [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) for compilation. Use Elixir, Mix and Hex for Postgrex, Node.js 22 for the guide and Docker or a disposable local PostgreSQL database for integration tests. Check that `erlc` and `escript` are on your path. The first build downloads Rust dependencies. Install a C toolchain for the TLS provider. Apple Command Line Tools supply one on macOS. The parser, type checker and Erlang generator live in [Aiv core](compiler/README.md).
 
 We tested with Rust 1.100.1, OTP 29 and just 1.25.2 on macOS. If you use rustup, run `rustup update stable` to update Rust. Install Gleam 1.19.2 to build stock Gleam packages or reproduce comparisons. Aiv compilation and source checks run without the Gleam CLI.
 

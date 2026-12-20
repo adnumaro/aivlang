@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Aiv contributors
+
+[package]
+name = "aiv-frontend"
+version.workspace = true
+edition = "2024"
+publish = false
+description = "Source-preserving expression lowering for Aiv equations"
+
+[dependencies]
+aiv-core = { path = "../core" }
+aiv-transition = { path = "../transition" }

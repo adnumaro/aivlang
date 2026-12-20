@@ -2,7 +2,7 @@
 
 ## Call order and token cost
 
-The [spelling test](../../tests/pipes.rs) counts complete equations in o200k_base and cl100k_base. Both agree. Costs include the final newline. The edition 3 alternatives are saved controls. The [edition 4 tests](../../tests/chains.rs) check execution, scoped edits, effects and type errors.
+The [spelling test](../../tools/cli/tests/pipes.rs) counts complete equations in o200k_base and cl100k_base. Both agree. Costs include the final newline. The edition 3 alternatives are saved controls. The [edition 4 tests](../../tools/cli/tests/chains.rs) check execution, scoped edits, effects and type errors.
 
 | Form | Two operations | Five operations |
 |---|---:|---:|
@@ -12,26 +12,26 @@ The [spelling test](../../tests/pipes.rs) counts complete equations in o200k_bas
 | Edition 4 chain with a trailing sigil | 16 | 19 |
 | Unimplemented prefix spelling with an explicit innermost call | 15 | 18 |
 
-The [dev.21 prototype](../../bench/pipes/compact.patch) preceded the [edition 4 implementation](../../src/equations/chain.rs). The live grammar uses `main!Print = [1,2],0 |> sum label ~p`. A single physical separator starts a series of two or more named functions. Grouping and stage order are deterministic. The Kit lowers the expression to checked calls. The final sigil still needs the Print capability.
+The [dev.21 prototype](../../bench/pipes/compact.patch) preceded the [edition 4 implementation](../../tools/cli/src/equations/chain.rs). The live grammar uses `main!Print = [1,2],0 |> sum label ~p`. A single physical separator starts a series of two or more named functions. Grouping and stage order are deterministic. The Kit lowers the expression to checked calls. The final sigil still needs the Print capability.
 
 The short chain ties the nested form before LF and costs one more token with LF. Five functions save three with LF. Edition 4 chooses a stable rule across both lengths. Keep a single stage as a direct call. Line breaks delimit bindings and decisions. No experiment here establishes that a model would implement or repair the program faster. Compare fresh authors on unseen cases before claiming a net gain.
 
 ### How much nesting disappears?
 
-The [source fixtures](../../tests/pipes.rs) keep function names, input names and literals identical within each pair. With LF included, o200k_base and cl100k_base agree on all four counts. Depth counts open call parentheses in the written expression, excluding quoted text.
+The [source fixtures](../../tools/cli/tests/pipes.rs) keep function names, input names and literals identical within each pair. With LF included, o200k_base and cl100k_base agree on all four counts. Depth counts open call parentheses in the written expression, excluding quoted text.
 
 | Operation shape | Nested tokens | Chain tokens | Peak depth before | Peak depth after |
 |---|---:|---:|---:|---:|
 | Normalize a title in six stages | 21 | 20 | 6 | 0 |
 | Decode and transform a value with two parameterized stages | 24 | 23 | 5 | 1 |
 
-The difference in nesting is much larger than the token saving. Both are properties of the source. Neither estimates the number of errors a model will make. Stage names in the measurements are illustrative. No regex, HTML or decimal library is implied. [Executable checks](../../tests/chains.rs) use typed arithmetic and text functions, including extra arguments and failed arity checks. The [admission rule](principles.md#4-prefer-one-concise-spelling) also requires preserving the original obligations.
+The difference in nesting is much larger than the token saving. Both are properties of the source. Neither estimates the number of errors a model will make. Stage names in the measurements are illustrative. No regex, HTML or decimal library is implied. [Executable checks](../../tools/cli/tests/chains.rs) use typed arithmetic and text functions, including extra arguments and failed arity checks. The [admission rule](principles.md#4-prefer-one-concise-spelling) also requires preserving the original obligations.
 
 ## Can an approved change replace a model call?
 
-**Dev.20 result.** [Finite generation](evidence.md#decisions-without-an-author-body) removed the authoring step for one pre-specified change. A separate [compression experiment](../../tests/review_cover.rs) grouped the authorized rows. It reduced one review and increased the size of another. Keep the explicit review format authoritative until a new trial compares reviewer errors and effort.
+**Dev.20 result.** [Finite generation](evidence.md#decisions-without-an-author-body) removed the authoring step for one pre-specified change. A separate [compression experiment](../../tools/cli/tests/review_cover.rs) grouped the authorized rows. It reduced one review and increased the size of another. Keep the explicit review format authoritative until a new trial compares reviewer errors and effort.
 
-**Next experiment.** Let an approved operation describe which durable fact creates work. Derive a ticket, attempt, ownership transfer, expiry, retry lineage and a crash test from that fact. A person must still choose whether every matching commit or only entry into a state creates a duty, who may receive the result, and when to stop retrying. Reject any design that turns a stale worker into a confirmed sender, or succeeds on matching totals after substitution of a historical owner. Use the [current transfer test](../../tests/dispatch/ownership.rs) as a control.
+**Next experiment.** Let an approved operation describe which durable fact creates work. Derive a ticket, attempt, ownership transfer, expiry, retry lineage and a crash test from that fact. A person must still choose whether every matching commit or only entry into a state creates a duty, who may receive the result, and when to stop retrying. Reject any design that turns a stale worker into a confirmed sender, or succeeds on matching totals after substitution of a historical owner. Use the [current transfer test](../../tools/cli/tests/dispatch/ownership.rs) as a control.
 
 An agent can implement a decision from product prose and still mistake a paid account for a paying member. In the [gallery experiment](evidence.md#a-fresh-decision-edit) a single counterexample identified that difference. For a finite rule, the reviewer can instead supply a complete table. The [deterministic experiment](evidence.md#generate-the-finite-function-without-a-model) compiles that table to ordinary Aiv without model inference. This transfers work to the reviewer. An incorrect approved table produced an equally incorrect program.
 
@@ -50,7 +50,7 @@ A synthetic waiting list used to skip parties too large for the available seats.
 - The transformed-input rule and boundary example cost 71 o200k_base tokens together. A compact, separate reference cost 70. This gives a cross-check without evidence of cheaper authoring.
 - A second experiment ran the original entry point. Over 322 ordered calls, the correct program matched all responses. Resubmitting the old decision disagreed 11 times. Fixing only the first example left 10 failures. A variant tuned to the grid failed once. Replacing just the entry invalidated the earlier artifact and changed the result.
 
-Run `cargo test --locked --offline --test priority`. Read [the protocol](../../bench/priority/README.md) and [the runner](../../tests/priority.rs). The public cases and local digest can catch accidental drift. The same workspace contains the proposals, reference and runner. A protected trial still requires independent authority and resource limits. Keep execution outside `compose`.
+Run `cargo test --locked --offline --test priority`. Read [the protocol](../../bench/priority/README.md) and [the runner](../../tools/cli/tests/priority.rs). The public cases and local digest can catch accidental drift. The same workspace contains the proposals, reference and runner. A protected trial still requires independent authority and resource limits. Keep execution outside `compose`.
 
 ## What reached the Kit
 
@@ -166,7 +166,7 @@ swap actual before after =
 
 Count differences from the middle character of each output triple. For response-only coverage, map W and R to the same response first. For subset counts, start with one empty set. For each output row, update sizes from five down to one by adding the number of smaller sets with mask `m` to the count for the union of `m` and this row's mask. The 128 masks cover seven independent bits. The entire computation needs 6 × 128 counters for the five-row comparison. The number of masks grows exponentially with the number of modeled mistakes. For larger sets, try a greedy rule that adds the most uncovered high-severity cases per token and report the remaining gaps.
 
-For token accounting, keep only the first seven ASCII bytes of each selected line followed by a single LF, preceded by the legend and LF. Use `tiktoken-rs` 0.12.1 and `encode_ordinary` as in the [spelling test](../../tests/visibility_tokens.rs). The legend is 28 tokens. Each case adds four in this fixture.
+For token accounting, keep only the first seven ASCII bytes of each selected line followed by a single LF, preceded by the legend and LF. Use `tiktoken-rs` 0.12.1 and `encode_ordinary` as in the [spelling test](../../tools/cli/tests/visibility_tokens.rs). The legend is 28 tokens. Each case adds four in this fixture.
 
 ## From requirements to useful warnings
 
@@ -260,7 +260,7 @@ The most economical rival may be to ship only the requirement checker, interface
 
 ## What a successful derivation can miss
 
-A local development build of dev.15 (SHA-256 `5fc99fcbfc73a2fe862bc0fa8d389e5d15adc8ec83904c6228d082993fdf7e0c`) supplied the following measurements. This identifies an intermediate snapshot. Repeat the checks against a release before carrying a finding forward. I tested the [advisor](../../src/advice.rs), [document derivation](../../src/derive.rs), [access contract](../../src/access.rs) and [host checks](../../runtime/access.hrl) against synthetic copies of the [sample product](../../examples/review/product.toml).
+A local development build of dev.15 (SHA-256 `5fc99fcbfc73a2fe862bc0fa8d389e5d15adc8ec83904c6228d082993fdf7e0c`) supplied the following measurements. This identifies an intermediate snapshot. Repeat the checks against a release before carrying a finding forward. I tested the [advisor](../../tools/cli/src/advice.rs), [document derivation](../../tools/cli/src/derive.rs), [access contract](../../tools/cli/src/access.rs) and [host checks](../../packages/server/access.hrl) against synthetic copies of the [sample product](../../examples/review/product.toml).
 
 For each variant I ran the strict review against the base, previewed the derivation, and where allowed generated a fresh project under the returned revision and verified it. The comparison in this snapshot explicitly covers approval rules. I compared the artifact, policy, source, history and revision separately.
 
@@ -295,11 +295,11 @@ I repeated the probes against a later dev.15 executable (SHA-256 `e9a9898edcaacc
 
 ### What a transfer now preserves
 
-The [guarded host](../../runtime/access.hrl) now seals an opaque writer reference with each revision. It uses the namespace, document key and authenticated local subject. It excludes both the stored draft writer and the current owner from publishing and supplying approvals. A new draft revision records its own writer. A replacement credential for the same subject can recover a receipt while the subject retains the required role. Another subject cannot. The caller cannot supply this reference, and the vote, response and SQL projection never contain it.
+The [guarded host](../../packages/server/access.hrl) now seals an opaque writer reference with each revision. It uses the namespace, document key and authenticated local subject. It excludes both the stored draft writer and the current owner from publishing and supplying approvals. A new draft revision records its own writer. A replacement credential for the same subject can recover a receipt while the subject retains the required role. Another subject cannot. The caller cannot supply this reference, and the vote, response and SQL projection never contain it.
 
-I ran a temporary BEAM harness over five writers, five current owners, five candidate publishers and 32 approval subsets with duplicated votes. Four subjects were editors. The quorum was two. The host accepted 856 of 4,000 combinations, matching an independent count of eligible people. It rejected stale revision attempts and cross-subject replays in the harness. The exercise used the real parser, approval checks and frame codec through a simulated key and cipher change. In-memory substitutes handled database operations. The separate [PostgreSQL test](../../tests/access_postgres.rs) exercises actual transfers, key rotation and credential changes.
+I ran a temporary BEAM harness over five writers, five current owners, five candidate publishers and 32 approval subsets with duplicated votes. Four subjects were editors. The quorum was two. The host accepted 856 of 4,000 combinations, matching an independent count of eligible people. It rejected stale revision attempts and cross-subject replays in the harness. The exercise used the real parser, approval checks and frame codec through a simulated key and cipher change. In-memory substitutes handled database operations. The separate [PostgreSQL test](../../tools/cli/tests/access_postgres.rs) exercises actual transfers, key rotation and credential changes.
 
-The [storage format](../../src/runtime.rs) for protected histories is now `aiv/access v2`. Earlier protected frames lack attribution. Never manufacture it from present ownership. A subject ID must remain stable and cannot be reassigned to another person. The trusted directory still changes independently of a SQL commit. See [the operating limits](access.md).
+The [storage format](../../tools/cli/src/runtime.rs) for protected histories is now `aiv/access v2`. Earlier protected frames lack attribution. Never manufacture it from present ownership. A subject ID must remain stable and cannot be reassigned to another person. The trusted directory still changes independently of a SQL commit. See [the operating limits](access.md).
 
 ## Choosing calls after a rule changes
 
@@ -348,7 +348,7 @@ For replication, index rows by approvals plus 5 times a seven-bit number. From l
 
 ### Reproduce the call-selection experiments
 
-The [integration fixture](../../tests/impact.rs) includes the complete Aiv rule module, record, manifest, input numbering and observer. Run `cargo test --locked --test impact -- --nocapture` for the integrated comparison. To repeat the earlier graph trial, use its 32 discovered signatures and the two named policy inputs only. To repeat question selection, group the fixture's response columns as described above. Neither the decision tree nor the counterfactual questions are built-in Kit commands.
+The [integration fixture](../../tools/cli/tests/impact.rs) includes the complete Aiv rule module, record, manifest, input numbering and observer. Run `cargo test --locked --test impact -- --nocapture` for the integrated comparison. To repeat the earlier graph trial, use its 32 discovered signatures and the two named policy inputs only. To repeat question selection, group the fixture's response columns as described above. Neither the decision tree nor the counterfactual questions are built-in Kit commands.
 
 ## Can a state table reduce clarification cost?
 

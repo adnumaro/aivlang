@@ -64,7 +64,7 @@ member = ["title", "sheets", "flows", "nodes", "connections", "scenes", "layers"
 owner = ["notes"]
 ```
 
-The [collection control](../../tests/collection_roles.rs) also replaces `queries = ["dialogue"]` with `queries.dialogue = ["nodes", "sheets"]` and removes the manual `Script` type. The generated view preserves the same two lists. Changing either list to editor-only must block this query.
+The [collection control](../../tools/cli/tests/collection_roles.rs) also replaces `queries = ["dialogue"]` with `queries.dialogue = ["nodes", "sheets"]` and removes the manual `Script` type. The generated view preserves the same two lists. Changing either list to editor-only must block this query.
 
 ## Declare a relationship
 
@@ -113,7 +113,7 @@ A successful batch returns one receipt with the new project version. A malformed
 
 The default writer is the owner. An explicit `write = "editor"` grants the project's editors replacement and deletion of complete items in that list. Member reads use the existing field policy. Editors must be able to read each list they can change. Every reader of a link must also be able to read the destination. A hidden inbound link cannot target a list that an editor can delete. This avoids revealing a hidden reference through a delete failure. Private allocation permits owner writes only. Publication approvals and plaintext SQL projections are unavailable with related collections.
 
-The [host](../../runtime/related.hrl) resolves current authority for every operation and retry. It locks the request and root in the existing PostgreSQL transaction, checks the resulting graph and runs the Aiv vote before sealing a new revision. Shared request IDs are scoped to one subject and project across PUT and changes. Private request IDs are scoped to one owner across creation, PUT and changes. A retry matches the subject, key, revision and ordered operation content. It can recover a receipt after subsequent edits without reapplying a removal. The sealed batch commitment distinguishes a partial edit from a full replacement with the same result.
+The [host](../../packages/server/related.hrl) resolves current authority for every operation and retry. It locks the request and root in the existing PostgreSQL transaction, checks the resulting graph and runs the Aiv vote before sealing a new revision. Shared request IDs are scoped to one subject and project across PUT and changes. Private request IDs are scoped to one owner across creation, PUT and changes. A retry matches the subject, key, revision and ordered operation content. It can recover a receipt after subsequent edits without reapplying a removal. The sealed batch commitment distinguishes a partial edit from a full replacement with the same result.
 
 Start with a fresh namespace. The storage contract includes the typed shape, related mode, allocation mode and quota, collection names, capacities and reference mappings. Changing these requires a new namespace or a separately verified migration. Read and write permissions belong to the access policy. Activate a matching [operator directory](access.md#activate-a-directory) after changing them. Check the size of both projections before changing visibility or enabling editor writes.
 
@@ -125,12 +125,12 @@ The host opens one project and scans bounded in-memory lists. Pagination bounds 
 
 ## Verification
 
-[Offline checks](../../tests/related.rs) cover manifest validation, policy and storage separation, and generated OpenAPI. [HTTP tests](../../tests/access_postgres/related.rs) exercise synthetic projects with PostgreSQL, including simultaneous writers, revocation during requests, hidden uses, retries, restarts and key rotation.
+[Offline checks](../../tools/cli/tests/related.rs) cover manifest validation, policy and storage separation, and generated OpenAPI. [HTTP tests](../../tools/cli/tests/access_postgres/related.rs) exercise synthetic projects with PostgreSQL, including simultaneous writers, revocation during requests, hidden uses, retries, restarts and key rotation.
 
 ```sh
 cargo test --locked --offline --test related --test web --test web_service --test access_offline
 # Supply AIV_TEST_DATABASE_URL for a disposable loopback PostgreSQL database.
 just driver
-. runtime/postgres/env
+. packages/postgres/env
 cargo test --locked --test access_postgres web::related:: -- --test-threads=1
 ```

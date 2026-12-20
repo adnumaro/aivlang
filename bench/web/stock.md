@@ -8,7 +8,7 @@ Build a guarded inventory API at /stock using the short web service form. The re
 
 A fresh GPT-5.6 Luna session at xhigh received the requirement above. It could read the installed lessons, with no compiler checks or repairs. It had a separate working directory on a shared filesystem. Access restrictions were instructions. The controller prepared the [HTTP probes](stock.sh) before assigning the task. This small public exercise has no independent ground truth or billing records.
 
-The [initial project](stock-first/) has 265 o200k_base tokens. Its manifest was valid. It did not compile. Score the first attempt as a failure. The [replay](../../tests/web_service.rs) separates three problems.
+The [initial project](stock-first/) has 265 o200k_base tokens. Its manifest was valid. It did not compile. Score the first attempt as a failure. The [replay](../../tools/cli/tests/web_service.rs) separates three problems.
 
 1. P001 rejected record fields without commas. The original lesson showed only one-field records.
 2. P006 rejected decision rows nested in a pattern branch. The controller bound a Boolean from `case prior` and placed the decisions after it.

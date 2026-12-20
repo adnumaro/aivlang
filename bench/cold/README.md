@@ -27,7 +27,7 @@ Each visible instruction begins with `Do not use tools, other context, markdown 
 | `b_luna_pattern` | 326 | 223 | 549 | pass |
 | `b_astra_pattern` | 326 | 177 | 503 | pass |
 
-The [visible counter](../../tests/cold_cost.rs) measures the full task message and answer separately in o200k_base. The JSON files' `brief_tokens` cover the original task file only. Neither count captures hidden reasoning, system instructions, caching, tool overhead or billed usage. An error is a failed delivery. Do not rank rejected programs by length. Astra's bare B attempt passed with 11 fewer total tokens than the pattern attempt.
+The [visible counter](../../tools/cli/tests/cold_cost.rs) measures the full task message and answer separately in o200k_base. The JSON files' `brief_tokens` cover the original task file only. Neither count captures hidden reasoning, system instructions, caching, tool overhead or billed usage. An error is a failed delivery. Do not rank rejected programs by length. Astra's bare B attempt passed with 11 fewer total tokens than the pattern attempt.
 
 Both A failures used an unsupported conditional. B produced P001 or P003 on the three rejected attempts. [Luna's pattern answer](authors/b_luna_pattern.aivl) and [Astra's](authors/b_astra_pattern.aivl) express different implementations. Each passed all 7,488 cases. Each accepted A answer passed 28,561 cases. The finite inputs include empty keys via a second typed entry because the transaction host rejects them before application code.
 

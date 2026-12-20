@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/runtime" "$work/bench/postgres"
-cp runtime/seal.hrl "$work/runtime/"
+cp packages/server/seal.hrl "$work/runtime/"
 cp bench/postgres/lookups.escript "$work/bench/postgres/"
 patch_file=$PWD/bench/postgres/reuse.patch
 cd "$work"

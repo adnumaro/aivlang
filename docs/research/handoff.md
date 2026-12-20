@@ -14,7 +14,7 @@ For [record operations](records.md), read `examples/records` and ask only for th
 
 For [network deployments](transport.md), verify both the client-facing authority and the upstream PostgreSQL certificate. Exercise the restart path with `just remote-check`.
 
-For [online moves](rebalance.md) read `runtime/move.hrl` for local authority, `runtime/rebalance.hrl` for the restart protocol and `runtime/transfer.hrl` for the authenticated copy. Keep the primary set fixed. Run `just moves-check` and inspect `audit --active` before trusting an assignment. A release with an unactivated destination needs the controller to resume.
+For [online moves](rebalance.md) read `packages/server/move.hrl` for local authority, `packages/server/rebalance.hrl` for the restart protocol and `packages/server/transfer.hrl` for the authenticated copy. Keep the primary set fixed. Run `just moves-check` and inspect `audit --active` before trusting an assignment. A release with an unactivated destination needs the controller to resume.
 
 For storage changes, distinguish [a page proof](indexes.md), [a stopped split on one primary](repartition.md) and [placement in a fresh distributed namespace](shards.md). Check the generation of both contracts before rollback. Use the full set of service URLs for cluster evidence. Keep deployment credentials outside the serving environment.
 
@@ -55,12 +55,12 @@ For service manifest changes, use `aiv_transition::manifest`. It normalizes the 
 
 | Change | Read first | Check |
 |---|---|---|
-| Syntax or type inference | [Canonical forms](../../src/equations/canonical.rs), [chains](../../src/equations/chain.rs), [parser](../../core/compiler/src/parse.rs), [project](../../src/project.rs), [reference](reference.md) | `just aiv-check` and `just core-test` |
-| Effects or authorization | [Effect analysis](../../src/effects.rs), [access checks](../../src/access.rs), [runtime](../../runtime/access.hrl) | `cargo test --locked --test advice --test protocol` plus authenticated PostgreSQL cases |
-| Agent guidance | [Lessons](../../src/teach.rs), [signatures](../../src/describe.rs), [type search](../../src/discover.rs) | `just bench-check` and `just cold-check` |
-| HTTP applications | [Service](web.md), [compiler](../../src/web.rs), [transport](../../runtime/web.hrl) | `just tasks-check` and the live [query tests](../../tests/access_postgres/query.rs) |
-| Data or delivery | [PostgreSQL](../../src/database.rs), [catalog](../../src/db_policy/catalog.rs), [worker](../../runtime/dispatch_pool.hrl) | `just test` with disposable PostgreSQL, then targeted recovery trials |
-| Product intent | [Example requirement](../../examples/review/product.toml), [advisor](../../src/advice.rs), [generator](../../src/derive.rs) | Run `just acceptance` for public controls. Verify the approved revision separately and run independent behavior cases |
+| Syntax or type inference | [Canonical forms](../../tools/cli/src/equations/canonical.rs), [chains](../../tools/cli/src/equations/chain.rs), [parser](../../compiler/core/src/parse.rs), [project](../../tools/cli/src/project.rs), [reference](reference.md) | `just aiv-check` and `just core-test` |
+| Effects or authorization | [Effect analysis](../../tools/cli/src/effects.rs), [access checks](../../tools/cli/src/access.rs), [runtime](../../packages/server/access.hrl) | `cargo test --locked --test advice --test protocol` plus authenticated PostgreSQL cases |
+| Agent guidance | [Lessons](../../tools/cli/src/teach.rs), [signatures](../../tools/cli/src/describe.rs), [type search](../../tools/cli/src/discover.rs) | `just bench-check` and `just cold-check` |
+| HTTP applications | [Service](web.md), [compiler](../../tools/cli/src/web.rs), [transport](../../packages/http/web.hrl) | `just tasks-check` and the live [query tests](../../tools/cli/tests/access_postgres/query.rs) |
+| Data or delivery | [PostgreSQL](../../tools/cli/src/database.rs), [catalog](../../packages/postgres/src/policy/catalog.rs), [worker](../../packages/server/dispatch_pool.hrl) | `just test` with disposable PostgreSQL, then targeted recovery trials |
+| Product intent | [Example requirement](../../examples/review/product.toml), [advisor](../../tools/cli/src/advice.rs), [generator](../../tools/cli/src/derive.rs) | Run `just acceptance` for public controls. Verify the approved revision separately and run independent behavior cases |
 | Release | [Changelog](../../CHANGELOG.md), [sources](changelog.md), [generator](portal/pack.mjs) | `just docs` and `just docs-check` from a clean checkout |
 
 ## Next assignment
