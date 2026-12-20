@@ -4,6 +4,8 @@
 #![cfg(unix)]
 mod grant_load;
 mod observer;
+#[path = "access_postgres/publication.rs"]
+mod publication;
 #[path = "access_postgres/web.rs"]
 mod web;
 use postgres::{Client, NoTls};
