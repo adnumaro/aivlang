@@ -1,0 +1,17 @@
+start project:Int key:Int value:String = state.Model(state.Ticket(project,key,1,0),False,value,key)
+
+visit m:state.Model project:Int key:Int value:String =
+  let t = m.ticket
+  state.Model(state.Ticket(project,key,t.visit+1,0),False,value,key)
+
+request m:state.Model =
+  let t = m.ticket
+  state.Model(..m,ticket: state.Ticket(..t,serial: t.serial+1),pending: True)
+
+move m:state.Model focus:Int = state.Model(..m,focus: focus)
+
+edit m:state.Model value:String focus:Int = state.Model(..m,value: value,focus: focus,pending: False)
+
+receive m:state.Model t:state.Ticket value:String =
+  !m.pending || t != m.ticket -> m
+  _ -> state.Model(..m,value: value,pending: False)

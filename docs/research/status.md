@@ -6,6 +6,14 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 The [Linux ARM64 experiment](arm64.md) provides direct ELF generation and a separate runtime. It uses explicit raw memory and kernel access. Test it with standalone programs and keep service credentials away from the experiment.
 
+The unreleased [Aiv UI 0.1.0](ui.md) library is an opt-in source package for Edition 4. A calendar selector uses the component layer and checks the revision of each action. Prisma also uses portable rules, layout and hit testing. Its Aiv tests cover 19 controls, two designs and two display sizes on OTP, JavaScript and Linux ARM64. The browser derives DOM updates. The generic pixel adapter accepts 64 taps per session. The portable subset covers containers, single-line text and actions. Native text editing, accessibility services, general font shaping and GPU scenes are open.
+
+The unreleased [Savia experiment](savia.md) uses a standalone edition 4 client. Aiv defines the model, view and localized action updates. The web build emits a single HTML file and a directory with minified JS, CSS and separate notices. A browser adapter persists a local snapshot. A [Linux ARM64 pixel renderer](../../bench/savia/frame/README.md) draws five reproducible frames and accepts taps. The terminal accepts keyboard commands. Native use is limited to the fixed demo, with no editor or persistence. A production graphics toolkit, service connection and WebAssembly output remain open.
+
+The [incremental update check](ui.md#replay-a-moving-control) reorders the same four controls, drops a stale press and removes conditional content. The pure oracle detects positional identity, key-only identity and a skipped write. A separate browser replay exercises the actual adapter, including keyboard focus. The native check compares complete frames.
+
+A [synthetic reply check](ui.md#replay-out-of-order-replies) compares Aiv snapshots after delayed or duplicated replies. It exercises logical focus, unsaved edits, remounts and two live owners sharing a local ticket. Reusing an emptied queue remains unsafe while an old producer can address its replacement. No transport, service or UI component uses this experiment.
+
 ## What runs now
 
 The [BEAM emitter](evidence.md#literal-emission-and-string-guards) identifies the use of corrected literal aliases during generation. For [record services](records.md#activate-a-new-rule) the host binds that change to deployment authority. This check covers one known compiler behavior change. It cannot certify two arbitrary compiler outputs as equivalent.

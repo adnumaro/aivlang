@@ -6,6 +6,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Add an experimental [Linux ARM64 target](docs/research/arm64.md) for standalone Edition 4 programs. Measure string behavior, resource limits and a local inference example separately from the OTP service runtime.
 
+- Compile pure Edition 4 clients with `aivk build PROJECT --target javascript`. Link imports to `aiv-runtime.mjs` and retain the upstream attribution. [Savia](docs/research/savia.md) packages minified web assets, reuses initial HTML and updates selected actions in place. The same view drives a terminal and a [native pixel surface](bench/savia/frame/README.md) on Linux ARM64.
+- Add [Aiv UI 0.1.0](docs/research/ui.md), an optional Edition 4 source library. The selector checks view revisions. Prisma shares art, styles and actions across generated HTML and an ARM64 pixel surface. Optional browser enhancements include Tailwind utilities, Bootstrap utilities and a Three.js scene.
+- Run `just ui-equivalence` to [replay selector edits](docs/research/ui.md#replay-a-moving-control). Compare incremental changes with a fresh projection, seed three defects in temporary copies and check browser focus and ARM64 pixels separately.
+- Run `just ui-replies` to [replay delayed and duplicate completions](docs/research/ui.md#replay-out-of-order-replies) against a synthetic editor. Check [reopening an editor](docs/research/ui.md#closing-and-reopening-the-editor), [concurrent owners](docs/research/ui.md#two-owners-with-identical-local-tickets) and late deliveries to a reused local route.
+
 ## 0.2.0-dev.34
 
 - Fix a wrong branch in BEAM guards that join an alias of a literal prefix or string segment to another string. Even ASCII prefixes could silently fall through. [Check affected record deployments](docs/research/records.md#activate-a-new-rule) before routing traffic.

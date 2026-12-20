@@ -728,6 +728,12 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "D001" => {
             "Check intent in aiv.toml against the approved specification. Name an existing module.function and supply at least one property. Match params to parameter names and via to a required direct call. Give goal and each parameter a nonempty single line of at most 240 characters. Review stale properties with the owner before changing policy."
         }
+        "J001" => {
+            "Use a separate pure edition 4 client with main(), local imports and no grants. Keep services, adapters, infrastructure and secrets outside the client."
+        }
+        "J002" => {
+            "Bound integer literals, inputs and intermediate results to ±9007199254740991 for JavaScript. Use BEAM for unrestricted integers."
+        }
         "N001" => {
             "Use decimal constants up to 9223372036854775807 or choose BEAM for larger integers."
         }

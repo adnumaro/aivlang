@@ -1,0 +1,6 @@
+{
+  "title": "Aiv UI · DOM equivalence",
+  "lang": "en",
+  "viewport": { "min": 412, "max": 412, "wide": 412, "portrait": 320, "low": 320, "high": 320 },
+  "scene": { "target": "root", "parts": "segment" }
+}

@@ -1,0 +1,94 @@
+main =
+  let base = compose.rule("root")
+  !down(base) -> "down-failed"
+  !across(base) -> "across-failed"
+  !layers(base) -> "layer-failed"
+  !hits(base) -> "hit-failed"
+  !empty(base) -> "empty-failed"
+  !styles(base) -> "styles-failed"
+  !nodes(base) -> "nodes-failed"
+  !identities(base) -> "identity-failed"
+  _ -> "ui-ok"
+
+down base:design.Rule =
+  let root = design.Rule(..base, width: 7, height: 8, pad: 4, gap: 3)
+  let fixed = design.Rule(..base, token: "fixed", width: 24, height: 20)
+  let flex = compose.rule("flex")
+  let tree = ui.Box("root",[ui.Empty,ui.Text("fixed","A"),ui.Text("flex","B"),ui.Empty,ui.Text("flex","C"),ui.Empty])
+  let a = design.Item(design.Caption("A"),design.Rect(4,4,24,20),fixed)
+  let b = design.Item(design.Caption("B"),design.Rect(4,27,92,33),flex)
+  let c = design.Item(design.Caption("C"),design.Rect(4,63,92,34),flex)
+  layout.project(tree,[root,fixed,flex],100,101) == [design.Item(design.Panel,design.Rect(0,0,100,101),root),a,b,c]
+
+across base:design.Rule =
+  let row = design.Rule(..base, token: "row", axis: design.Across, pad: 2, gap: 6)
+  let chip = design.Rule(..base, token: "chip", width: 30, height: 14)
+  let title = compose.rule("title")
+  let tree = ui.Box("root",[ui.Box("row",[ui.Text("title","Name"),ui.Empty,ui.Text("chip","Tag")])])
+  let outer = design.Rect(0,0,100,36)
+  let label = design.Item(design.Caption("Name"),design.Rect(2,2,60,32),title)
+  let tag = design.Item(design.Caption("Tag"),design.Rect(68,2,30,14),chip)
+  layout.project(tree,[base,row,chip,title],100,36) == [design.Item(design.Panel,outer,base),design.Item(design.Panel,outer,row),label,tag]
+
+overlay base:design.Rule =
+  let root = design.Rule(..base, axis: design.Layer, pad: 5, gap: 8)
+  let top = design.Rule(..base, token: "top", width: 20, height: 12, dx: 0-2, dy: 7, pad: 1)
+  let back = ui.Action("back","Back","pick",1,"a",False,[ui.Empty])
+  let front = ui.Action("top","Next","pick",2,"b",True,[ui.Text("text","→")])
+  let rules = [root,compose.rule("back"),top,compose.rule("text")]
+  layout.project(ui.Box("root",[back,ui.Empty,front]),rules,60,40)
+
+layers base =
+  let lower = design.Rect(5,5,50,30)
+  let upper = design.Rect(3,12,20,12)
+  case overlay(base)
+    [panel,back,label,front,symbol] -> panel.kind == design.Panel && back.kind == design.Control("Back","pick",1,"a",False) && back.rect == lower && label == design.Item(design.Caption("Back"),lower,back.rule) && front.kind == design.Control("Next","pick",2,"b",True) && front.rect == upper && symbol == design.Item(design.Caption("→"),design.Rect(4,13,18,10),compose.rule("text"))
+    _ -> False
+
+hits base =
+  let items = overlay(base)
+  let back = design.Press("pick",1,"a")
+  let front = design.Press("pick",2,"b")
+  layout.hit(items,3,12) == front && layout.hit(items,22,23) == front && layout.hit(items,23,23) == back && layout.hit(items,22,24) == back && layout.hit(items,54,34) == back && layout.hit(items,55,34) == design.Miss && layout.hit(items,54,35) == design.Miss && layout.hit(items,2,12) == design.Miss
+
+empty base:design.Rule =
+  let root = design.Rule(..base, pad: 10)
+  let tree = ui.Box("root",[ui.Action("btn","Press","pick",0,"",False,[])])
+  let rules = [root,compose.rule("btn")]
+  let small = layout.project(tree,rules,12,14)
+  let hidden = design.Rect(10,10,0,0)
+  case small
+    [_,button,label] -> button.rect == hidden && label.rect == hidden && layout.hit(small,10,10) == design.Miss && layout.valid(ui.Empty,[]) && layout.project(ui.Empty,[],12,14) == [] && layout.project(tree,rules,0,12) == [] && layout.project(tree,rules,12,65536) == []
+    _ -> False
+
+rejected tree rules = !layout.valid(tree,rules) && layout.project(tree,rules,80,40) == []
+
+styles base:design.Rule =
+  let tree = ui.Text("root","Test")
+  let edge = design.Rule(..base, token: "edge", width: 65535, height: 65535, fill: 16777215, ink: 16777215, size: 512, weight: 900, dx: 0-65535, dy: 65535)
+  let bad = [design.Rule(..edge, width: 0-1),design.Rule(..edge, height: 65536),design.Rule(..edge, pad: 0-1),design.Rule(..edge, gap: 0-1),design.Rule(..edge, radius: 0-1),design.Rule(..edge, dx: 0-65536),design.Rule(..edge, dy: 65536)]
+  let colors = [design.Rule(..edge, fill: 0-2),design.Rule(..edge, fill: 16777216),design.Rule(..edge, ink: 0-1),design.Rule(..edge, ink: 16777216)]
+  let fonts = [design.Rule(..edge, size: 0),design.Rule(..edge, size: 513),design.Rule(..edge, weight: 99),design.Rule(..edge, weight: 901)]
+  layout.valid(tree,[base,edge]) && rejected(tree,[]) && rejected(tree,[base,edge,edge]) && rejected(tree,[base,compose.rule("")]) && bad_rules(tree,base,bad) && bad_rules(tree,base,colors) && bad_rules(tree,base,fonts)
+
+bad_rules tree base rules = case rules
+  [] -> True
+  [r, ..rest] -> rejected(tree,[base,r]) && bad_rules(tree,base,rest)
+
+nodes base =
+  let forms = [ui.Field("root","a","A","",""),ui.Select("root","b","B","",[])]
+  let rest = [ui.Icon("plus"),ui.Date("root",0,"Today"),ui.Meter(2,5),ui.Picture("sky"),ui.Text("missing","Label")]
+  bad_nodes(forms,base) && bad_nodes(rest,base)
+
+bad_nodes nodes base = case nodes
+  [] -> True
+  [node, ..rest] -> rejected(ui.Box("root",[node]),[base]) && bad_nodes(rest,base)
+
+identities base =
+  let a = ui.Action("root","One","pick",1,"a",False,[])
+  let b = ui.Action("root","Two","pick",1,"b",True,[])
+  let c = ui.Action("root","Three","edit",1,"c",True,[])
+  let nested = ui.Action("root","Parent","run",2,"",False,[ui.Box("root",[a])])
+  let unnamed = ui.Action("root","Missing","",1,"",False,[])
+  let unlabeled = ui.Action("root","","pick",1,"",False,[])
+  layout.valid(ui.Box("root",[a,c]),[base]) && rejected(ui.Box("root",[a,ui.Box("root",[b])]),[base]) && rejected(nested,[base]) && rejected(unnamed,[base]) && rejected(unlabeled,[base])

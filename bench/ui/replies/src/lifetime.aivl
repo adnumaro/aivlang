@@ -1,0 +1,11 @@
+mount owner:state.Owner =
+  owner.mounted || owner.generation >= 2147483647 -> owner
+  _ -> state.Owner(owner.generation+1,True)
+
+unmount owner:state.Owner = state.Owner(..owner,mounted: False)
+
+bind owner:state.Owner m:state.Model = state.Callback(owner.generation,m.ticket)
+
+deliver owner:state.Owner callback:state.Callback m:state.Model value:String =
+  !owner.mounted || callback.generation != owner.generation -> m
+  _ -> client.receive(m,callback.ticket,value)

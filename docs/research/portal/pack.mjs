@@ -34,6 +34,8 @@ const chapters = [
   ['Design', 'advice', 'Product decisions'],
   ['Build', 'setup', 'Get started', 'README.md'],
   ['Build', 'starter', 'Start a web application'],
+  ['Build', 'savia', 'One view for browser, pixels and terminal'],
+  ['Build', 'ui', 'Design a shared interface with Aiv UI'],
   ['Build', 'linux', 'Linux distribution'],
   ['Build', 'arm64', 'Freestanding Linux ARM64'],
   ['Build', 'external', 'Gleam and Elixir packages'],
@@ -133,6 +135,7 @@ const groups = [
 
 function permitted(path) {
   if (path === '.github/workflows/linux.yml') return true;
+  if (path === 'runtime/surface/art.svg') return true;
   if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);
   if (/^packaging\/linux\/(?:Dockerfile(?:\.dockerignore)?|[a-z-]+\.sh)$/.test(path)) return true;
   if (!/^(src|tests|examples|runtime|bench|docs|core)\//.test(path)) return false;

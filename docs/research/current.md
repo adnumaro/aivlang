@@ -4,6 +4,10 @@
 
 **Unreleased work** · [Build a static Linux ARM64 program](arm64.md) with `aivk build examples/arm64 --target aarch64-linux --freestanding`. The Kit writes an ELF executable directly. The target supports a subset of Edition 4 for trusted programs. Existing services keep their OTP runtime.
 
+**Unreleased UI experiment** · [Aiv UI 0.1.0](ui.md) shares components, geometry and colors across two targets. Run `just ui` for two standalone Prisma pages and `just ui-native` for Linux ARM64 pixels. Run `just savia` and open `examples/savia/build/index.html` to try the [Savia task manager](savia.md) with synthetic data.
+
+With an existing Kit and OTP, use `just ui-equivalence` to [compare retained controls with a fresh view](ui.md#replay-a-moving-control) and `just ui-replies` to [check delayed replies](ui.md#replay-out-of-order-replies) across project changes, editor remounts and concurrent owners.
+
 **[What the measurements support](evidence.md#which-objectives-have-evidence)** · Run `just guard-check` to test decisions and deliberately incorrect programs. The evidence still leaves total delivery cost and general throughput open.
 
 **Dev.34** · The [string guard correction](evidence.md#literal-emission-and-string-guards) restores 39 missed matches in the shared comparison. U+FFFE and U+FFFF work both in source and in JSON input. For record services, check `aivk inspect PROJECT --json` for `.web.rule_features` and compare the policy before upgrading. [Activate the corrected rule](records.md#activate-a-new-rule) when it differs, even with unchanged application source.

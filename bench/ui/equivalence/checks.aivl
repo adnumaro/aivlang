@@ -1,0 +1,45 @@
+main =
+  let first = patch.update([],journey.draw(0,412,320),0)
+  let focus = patch.handle(first,"mode",40)
+  focus == 0 || !distinct(first) -> "initial-identity-failed"
+  _ -> replay(first,first,1,focus,journey.at(0))
+
+replay rows first step focus previous =
+  let model = journey.advance(previous,journey.press(step-1))
+  let items = journey.project(model,412,320)
+  let next = patch.update(rows,items,step)
+  let fresh = journey.project(expected(step),412,320)
+  model != expected(step) -> "state-failed"
+  patch.content(next) != fresh || fresh == [] -> "rebuild-failed"
+  !order(fresh,step) -> "order-failed"
+  !distinct(next) || !stable(first,next) -> "identity-failed"
+  patch.handle(next,"mode",40) != focus -> "logical-focus-failed"
+  step == 3 && next != rows -> "stale-failed"
+  step < 4 -> replay(next,first,step+1,focus,model)
+  patch.content(next) != journey.draw(5,412,320) -> "final-failed"
+  _ -> "equivalence-ok"
+
+order items step =
+  let left = layout.hit(items,50,130)
+  let right = layout.hit(items,350,130)
+  let day = design.Press("mode",10,"day")
+  let year = design.Press("mode",40,"year")
+  step == 1 -> left == day && right == year
+  _ -> left == year && right == day
+
+expected step =
+  step == 1 -> state.Model(1,30,False)
+  step == 2 || step == 3 -> state.Model(2,30,True)
+  _ -> state.Model(3,20,True)
+
+distinct rows =
+  let order = patch.handle(rows,"order",30)
+  let month = patch.handle(rows,"mode",30)
+  order > 0 && month > 0 && order != month
+
+stable first next =
+  let a = patch.handle(first,"mode",10) == patch.handle(next,"mode",10)
+  let b = patch.handle(first,"mode",20) == patch.handle(next,"mode",20)
+  let c = patch.handle(first,"mode",30) == patch.handle(next,"mode",30)
+  let d = patch.handle(first,"order",30) == patch.handle(next,"order",30)
+  a && b && c && d

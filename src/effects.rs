@@ -629,7 +629,12 @@ mod tests {
         let name = "app".to_owned();
         let parsed = BTreeMap::from([(name.clone(), backend::parse(&name, source)?)]);
         let sources = BTreeMap::from([(name.clone(), source.to_owned())]);
-        let modules = backend::infer(std::slice::from_ref(&name), parsed, &sources)?;
+        let modules = backend::infer(
+            std::slice::from_ref(&name),
+            parsed,
+            &sources,
+            aiv_core::build::Target::Erlang,
+        )?;
         let policy = Policy {
             exports: Effects::from(["main".to_owned()]),
             grants: grants.iter().map(|s| s.to_string()).collect(),

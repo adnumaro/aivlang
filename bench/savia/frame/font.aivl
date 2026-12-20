@@ -1,0 +1,197 @@
+Glyph = Glyph(Int,Int)
+
+label p text x y scale limit ink!Machine =
+  let src = machine.ptr(text)
+  let length = machine.load(src)
+  let clip = width(text,scale) > limit
+  let last = case clip
+    True -> x+limit-6*scale
+    False -> x+limit
+  let right = write(p,src+8,src+8+length,x,y,scale,last,ink)
+  clip -> dots(p,right,y,scale,ink)
+  _ -> right
+
+dots p x y n ink!Machine =
+  let _ = paint.box(p,x,y+6*n,n,n,ink)
+  let _ = paint.box(p,x+2*n,y+6*n,n,n,ink)
+  let _ = paint.box(p,x+4*n,y+6*n,n,n,ink)
+  x+5*n
+
+center p text x y scale ink!Machine =
+  let size = width(text,scale)
+  label(p,text,x-size/2,y,scale,size,ink)
+
+width text scale!Machine =
+  let src = machine.ptr(text)
+  measure(src+8,src+8+machine.load(src),scale,0)
+
+measure src end n w!Machine =
+  src >= end -> w
+  _ -> advance(src,end,n,w,decode(src,end))
+
+advance src end n w c!Machine = case glyph(c)
+  Glyph(size,_) -> measure(next(src,c),end,n,w+(size+1)*n)
+
+decode src end!Machine =
+  let c = machine.byte(src)
+  c == 195 && src+1 < end -> machine.byte(src+1)+64
+  _ -> c
+
+next src c =
+  c >= 192 && c <= 255 && c != 195 -> src+2
+  _ -> src+1
+
+write p src end x y n limit ink!Machine =
+  src >= end -> x
+  _ -> letter(p,src,end,x,y,n,limit,ink,decode(src,end))
+
+letter p src end x y n limit ink c!Machine = case glyph(c)
+  Glyph(size,bits) -> draw(p,src,end,x,y,n,limit,ink,c,size,bits)
+
+draw p src end x y n limit ink c size bits!Machine =
+  x+(size+1)*n > limit -> x
+  _ -> stamp(p,src,end,x,y,n,limit,ink,c,size,bits)
+
+stamp p src end x y n limit ink c size bits!Machine =
+  let down = c == 44 || c == 103 || c == 106 || c == 112 || c == 113 || c == 121
+  let top = case down
+    True -> y+2*n
+    False -> y
+  let _ = case c
+    106 -> paint.box(p,x+2*n,y,n,n,ink)
+    193 | 201 | 211 | 218 -> paint.box(p,x+3*n,y-n,n,n,ink)
+    205 -> paint.box(p,x+2*n,y-n,n,n,ink)
+    209 -> rows(p,x+4*n,y-n,n,ink,9)
+    220 -> rows(p,x+4*n,y-n,n,ink,10)
+    241 -> rows(p,x+3*n,y-n,n,ink,325)
+    _ -> 0
+  let _ = rows(p,x+(size-1)*n,top,n,ink,bits)
+  write(p,next(src,c),end,x+(size+1)*n,y,n,limit,ink)
+
+rows p x y n ink bits!Machine =
+  let _ = pixels(p,x,y,n,ink,bits%32)
+  bits < 32 -> 0
+  _ -> rows(p,x,y+n,n,ink,bits/32)
+
+pixels p x y n ink bits!Machine =
+  bits == 0 -> 0
+  bits%2 == 0 -> pixels(p,x-n,y,n,ink,bits/2)
+  _ -> dot(p,x,y,n,ink,bits)
+
+dot p x y n ink bits!Machine =
+  let _ = paint.box(p,x,y,n,n,ink)
+  pixels(p,x-n,y,n,ink,bits/2)
+
+g w a b c d e f h = Glyph(w,a+32*(b+32*(c+32*(d+32*(e+32*(f+32*h))))))
+
+glyph c = case c
+  32 -> g(2,0,0,0,0,0,0,0)
+  44 -> g(2,0,0,0,0,1,1,2)
+  45 -> g(3,0,0,0,7,0,0,0)
+  46 -> g(1,0,0,0,0,0,0,1)
+  47 -> g(3,1,1,2,2,2,4,4)
+  48 -> g(4,6,9,9,9,9,9,6)
+  49 -> g(3,2,6,2,2,2,2,7)
+  50 -> g(4,14,1,1,2,4,8,15)
+  51 -> g(4,14,1,1,6,1,1,14)
+  52 -> g(4,2,6,10,10,15,2,2)
+  53 -> g(4,15,8,8,14,1,1,14)
+  54 -> g(4,6,8,8,14,9,9,6)
+  55 -> g(4,15,1,1,2,2,4,4)
+  56 -> g(4,6,9,9,6,9,9,6)
+  57 -> g(4,6,9,9,7,1,1,6)
+  65 -> g(5,14,17,17,31,17,17,17)
+  66 -> g(5,30,17,17,30,17,17,30)
+  67 -> g(5,14,17,16,16,16,17,14)
+  68 -> g(5,30,17,17,17,17,17,30)
+  69 -> g(4,15,8,8,14,8,8,15)
+  70 -> g(4,15,8,8,14,8,8,8)
+  71 -> g(5,14,17,16,23,17,17,14)
+  72 -> g(5,17,17,17,31,17,17,17)
+  73 -> g(3,7,2,2,2,2,2,7)
+  74 -> g(4,7,1,1,1,1,9,6)
+  75 -> g(5,17,18,20,24,20,18,17)
+  76 -> g(4,8,8,8,8,8,8,15)
+  77 -> g(5,17,27,21,21,17,17,17)
+  78 -> g(5,17,25,25,21,19,19,17)
+  79 -> g(5,14,17,17,17,17,17,14)
+  80 -> g(5,30,17,17,30,16,16,16)
+  81 -> g(5,14,17,17,17,21,19,15)
+  82 -> g(5,30,17,17,30,20,18,17)
+  83 -> g(5,15,16,16,14,1,1,30)
+  84 -> g(5,31,4,4,4,4,4,4)
+  85 -> g(5,17,17,17,17,17,17,14)
+  86 -> g(5,17,17,17,17,10,10,4)
+  87 -> g(5,17,17,17,21,21,21,10)
+  88 -> g(5,17,17,10,4,10,17,17)
+  89 -> g(5,17,17,10,4,4,4,4)
+  90 -> g(5,31,1,2,4,8,16,31)
+  97 -> g(4,0,0,14,1,7,9,7)
+  98 -> g(4,8,8,14,9,9,9,14)
+  99 -> g(4,0,0,7,8,8,8,7)
+  100 -> g(4,1,1,7,9,9,9,7)
+  101 -> g(4,0,0,6,9,15,8,7)
+  102 -> g(3,3,4,7,4,4,4,4)
+  103 -> g(4,7,9,9,9,7,1,14)
+  104 -> g(4,8,8,14,9,9,9,9)
+  105 -> g(1,1,0,1,1,1,1,1)
+  106 -> g(3,1,1,1,1,1,1,6)
+  107 -> g(4,8,8,9,10,12,10,9)
+  108 -> g(2,2,2,2,2,2,2,1)
+  109 -> g(5,0,0,26,21,21,21,21)
+  110 -> g(4,0,0,14,9,9,9,9)
+  111 -> g(4,0,0,6,9,9,9,6)
+  112 -> g(4,14,9,9,9,14,8,8)
+  113 -> g(4,7,9,9,9,7,1,1)
+  114 -> g(3,0,0,5,6,4,4,4)
+  115 -> g(4,0,0,7,8,6,1,14)
+  116 -> g(3,0,2,7,2,2,2,1)
+  117 -> g(4,0,0,9,9,9,9,7)
+  118 -> g(5,0,0,17,17,17,10,4)
+  119 -> g(5,0,0,17,17,21,21,10)
+  120 -> g(5,0,0,17,10,4,10,17)
+  121 -> g(4,9,9,9,9,7,1,14)
+  122 -> g(4,0,0,15,1,6,8,15)
+  193 -> g(5,4,14,17,31,17,17,17)
+  201 -> g(4,2,15,8,14,8,8,15)
+  205 -> g(3,2,7,2,2,2,2,7)
+  209 -> g(5,22,17,25,21,19,17,17)
+  211 -> g(5,4,14,17,17,17,17,14)
+  218 -> g(5,4,17,17,17,17,17,14)
+  220 -> g(5,0,17,17,17,17,17,14)
+  225 -> g(4,2,4,14,1,7,9,7)
+  233 -> g(4,2,4,6,9,15,8,7)
+  237 -> g(2,1,2,0,2,2,2,2)
+  241 -> g(4,0,0,14,9,9,9,9)
+  243 -> g(4,2,4,6,9,9,9,6)
+  250 -> g(4,2,4,9,9,9,9,7)
+  252 -> g(4,9,0,9,9,9,9,7)
+  _ -> g(4,6,9,1,2,4,0,4)
+
+wrap text n limit!Machine =
+  let src = machine.ptr(text)
+  let length = machine.load(src)
+  let finish = src+8+length
+  let cut = space(src+8,finish,n,limit,src+8)
+  cut == src+8 -> [text]
+  _ -> [substring(src+8,cut),substring(cut+1,finish)]
+
+space src finish n remaining last!Machine =
+  src >= finish -> last
+  _ -> step(src,finish,n,remaining,last,decode(src,finish))
+
+step src finish n remaining last c!Machine = case glyph(c)
+  Glyph(size,_) -> room(src,finish,n,remaining,last,c,(size+1)*n)
+
+room src finish n remaining last c w!Machine =
+  c == 32 -> space(src+1,finish,n,remaining-w,src)
+  w > remaining -> last
+  _ -> space(next(src,c),finish,n,remaining-w,last)
+
+substring first finish!Machine =
+  let n = finish-first
+  let p = machine.alloc(n+9)
+  let _ = machine.store(p,n)
+  let _ = machine.copy(p+8,first,n)
+  let _ = machine.put(p+8+n,0)
+  machine.str(p)

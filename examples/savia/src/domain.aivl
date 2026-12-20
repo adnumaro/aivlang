@@ -1,0 +1,4 @@
+pub type Task { Task(id: Int, title: String, project: Int, day: Int, priority: Int, done: Bool, notes: String, starred: Bool) }
+pub type Model { Model(tasks: List(Task), next: Int, today: Int, scope: String, filter: String, order: String, editor: Int, notice: String, removed: List(Task)) }
+pub type Event { Event(name: String, key: Int, title: String, project: Int, day: Int, priority: Int, notes: String) }
+pub type Snapshot { Snapshot(tasks: List(Task), next: Int) }

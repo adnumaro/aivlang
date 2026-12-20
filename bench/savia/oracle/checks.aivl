@@ -1,0 +1,169 @@
+main =
+  let m = logic.start(20000)
+  !baseline(m) -> "baseline-failed"
+  !selection(m) -> "selection-failed"
+  !create(m) -> "create-failed"
+  !edit(m) -> "edit-failed"
+  !deletion(m) -> "delete-failed"
+  !sorting(m) -> "sort-failed"
+  !priority_cycle(m) -> "priority-failed"
+  !storage(m) -> "restore-failed"
+  !capacity(m) -> "capacity-failed"
+  !dates(m) -> "date-failed"
+  !screen() -> "screen-failed"
+  !patches(m) -> "patch-failed"
+  !redraws(m) -> "redraw-failed"
+  _ -> "savia-ok"
+
+send m name key value = logic.update(m,domain.Event(name,key,value,1,20000,2,""))
+
+row m id = m,"edit",id,"" |> send logic.item
+
+baseline m:domain.Model =
+  let today = send(m,"scope",0,"today")
+  let upcoming = send(m,"scope",0,"upcoming")
+  let stars = send(m,"scope",0,"starred")
+  logic.count(m.tasks) == 8 && logic.pending(m.tasks) == 6 && logic.count(logic.visible(today)) == 4 && logic.pending(logic.visible(today)) == 3 && logic.count(logic.visible(upcoming)) == 4 && logic.count(logic.visible(stars)) == 2
+
+selection m =
+  let today = send(m,"scope",0,"today")
+  let open = send(today,"filter",0,"open")
+  let done = send(today,"filter",0,"done")
+  let completed = send(open,"toggle",1,"")
+  let restored = send(completed,"toggle",1,"")
+  logic.count(logic.visible(done)) == 1 && logic.count(logic.scoped(done)) == 4 && logic.count(logic.visible(completed)) == 2 && restored == open
+
+create m =
+  let upcoming = send(m,"scope",0,"upcoming")
+  let draft = send(upcoming,"new",0,"")
+  let blank = logic.item(draft)
+  let missing = send(draft,"save",0,"")
+  let created = logic.update(missing,domain.Event("save",0,"A & B 🧩",3,20001,1,"<script>"))
+  let saved = row(created,9)
+  blank.day == 20001 && missing.editor == 0 && missing.notice == "empty" && created.editor == 0-1 && created.notice == "created" && created.next == 10 && saved == domain.Task(9,"A & B 🧩",3,20001,1,False,"<script>",False)
+
+edit m =
+  let checked = send(m,"toggle",1,"")
+  let toggled = send(checked,"star",1,"")
+  let draft = send(toggled,"edit",1,"")
+  let original = logic.item(draft)
+  let invalid = logic.update(draft,domain.Event("save",1,"Invalid",4,20004,3,""))
+  let saved = logic.update(draft,domain.Event("save",1,"Renamed",2,20004,3,"Draft"))
+  let changed = row(saved,1)
+  invalid.notice == "invalid" && logic.item(invalid) == original && saved.notice == "saved" && changed == domain.Task(1,"Renamed",2,20004,3,True,"Draft",original.starred) && saved.next == 9 && logic.count(saved.tasks) == 8
+
+deletion m =
+  let removed = send(m,"delete",2,"")
+  let restored = send(removed,"undo",0,"")
+  let dismissed = send(removed,"dismiss",0,"")
+  removed.notice == "deleted" && logic.count(removed.tasks) == 7 && logic.visible(restored) == logic.visible(m) && send(restored,"undo",0,"") == restored && send(dismissed,"undo",0,"") == dismissed
+
+priority_cycle m =
+  let medium = app.receive(m,"priority",1,"",[])
+  let low = app.receive(medium,"priority",1,"",[])
+  let high = app.receive(low,"priority",1,"",[])
+  let second = row(medium,1)
+  let third = row(low,1)
+  second.priority == 2 && third.priority == 3 && high == m
+
+sorting m =
+  let recent = send(m,"order",0,"recent")
+  let priority = send(m,"order",0,"priority")
+  case logic.visible(recent), logic.visible(priority)
+    [r, ..], [p, ..] -> r.id == 8 && p.priority == 1
+    _, _ -> False
+
+storage m:domain.Model =
+  let good = logic.restore(m.tasks,m.next,20001)
+  let first = row(m,1)
+  let duplicate = logic.restore([first,first],3,20000)
+  let stale = logic.restore(m.tasks,8,20000)
+  let empty = logic.restore([],20,20000)
+  good.tasks == m.tasks && good.today == 20001 && duplicate == m && stale == m && empty.tasks == [] && empty.next == 20
+
+capacity m:domain.Model =
+  let full = logic.restore(rows(300,[]),301,m.today)
+  let draft = send(full,"new",0,"")
+  let saved = send(draft,"save",0,"Too many")
+  logic.count(full.tasks) == 300 && saved.notice == "limit" && saved.tasks == full.tasks
+
+rows n acc =
+  n == 0 -> acc
+  _ -> rows(n-1,[domain.Task(n,"Item",1,20000,2,False,"",False), ..acc])
+
+dates m =
+  let draft = send(m,"new",0,"")
+  let day_one = logic.update(draft,domain.Event("save",0,"First",1,0-719162,1,""))
+  let day_last = logic.update(draft,domain.Event("save",0,"Last",1,2932896,1,""))
+  let outside = logic.update(draft,domain.Event("save",0,"Invalid",1,2932897,1,""))
+  let stale = logic.restore([domain.Task(1,"Invalid",1,0-719163,1,False,"",False)],2,20000)
+  day_one.notice == "created" && day_last.notice == "created" && outside.notice == "invalid" && stale == m
+
+screen =
+  let title = "Release <A> & B 🚀"
+  let initial = app.start(20000)
+  let draft = app.receive(initial,"new",0,"",[])
+  let saved = app.receive(draft,"save",0,"",form(title))
+  let sorted = app.receive(saved,"order",0,"recent",[])
+  let completed = app.receive(sorted,"toggle",9,"",[])
+  let snapshot = app.snapshot(completed)
+  let restored = app.resume(snapshot,20001)
+  positions(app.view(initial),[]) == [1,2,3,4,5,6,7,8] && positions(app.view(saved),[]) == [1,2,3,9,4,5,6,7,8] && positions(app.view(sorted),[]) == [9,8,7,6,5,4,3,2,1] && marked(app.view(sorted),title,False) && marked(app.view(completed),title,True) && marked(app.view(restored),title,True) && row(restored,9) == domain.Task(9,title,2,20000,3,True,"Visible notes",False) && restored.next == 10 && restored.today == 20001
+
+form title = [ui.Input("notes","Visible notes",0),ui.Input("title",title,0),ui.Input("project","2",2),ui.Input("day","",20000),ui.Input("priority","3",3)]
+
+positions node:ui.Node tail = case node
+  ui.Box(_,children) -> visit(children,tail)
+  ui.Action(_,_,"toggle",id,_,_,_) -> [id, ..tail]
+  _ -> tail
+
+visit nodes tail = case nodes
+  [] -> tail
+  [x, ..rest] -> positions(x,visit(rest,tail))
+
+marked node:ui.Node title expected = case node
+  ui.Box(_,children) -> inspect(children,title,expected)
+  ui.Action(_,label,"toggle",9,_,pressed,_) -> label == title && pressed == expected
+  _ -> False
+
+inspect nodes title expected = case nodes
+  [] -> False
+  [x, ..rest] -> marked(x,title,expected) || inspect(rest,title,expected)
+
+patches m =
+  let recent = send(m,"order",0,"recent")
+  let today = send(m,"scope",0,"today")
+  let stars = send(m,"scope",0,"starred")
+  let priority = send(m,"order",0,"priority")
+  replay(m,"star",1) && replay(priority,"star",7) && replay(today,"star",4) && replay(m,"priority",1) && replay(recent,"priority",8) && replay(stars,"priority",5)
+
+replay m name key =
+  let next = app.receive(m,name,key,"",[])
+  let before = app.view(m)
+  let after = app.view(next)
+  case app.plan(next,name,key)
+    ui.Patches([flag]) -> name == "priority" && identifies(flag,name,key,"") && replace(before,flag) == after
+    ui.Patches([star,nav]) -> name == "star" && identifies(star,name,key,"") && identifies(nav,"scope",0,"starred") && replace(replace(before,star),nav) == after
+    _ -> False
+
+identifies node:ui.Node name key value = case node
+  ui.Action(_,_,action,id,arg,_,_) -> action == name && id == key && arg == value
+  _ -> False
+
+replace node:ui.Node step = case node
+  ui.Box(style,children) -> ui.Box(style,replace_children(children,step))
+  ui.Action(_,_,name,key,value,_,_) -> case identifies(step,name,key,value)
+    True -> step
+    False -> node
+  _ -> node
+
+replace_children nodes step = case nodes
+  [] -> []
+  [x, ..rest] -> [replace(x,step), ..replace_children(rest,step)]
+
+redraws m =
+  let stars = send(m,"scope",0,"starred")
+  let priority = send(m,"order",0,"priority")
+  redraw(stars,"star",1,"") && redraw(priority,"priority",1,"") && redraw(m,"toggle",1,"") && redraw(m,"filter",0,"done") && redraw(m,"priority",90,"") && redraw(m,"star",90,"")
+
+redraw m name key value = app.plan(app.receive(m,name,key,value,[]),name,key) == ui.Redraw

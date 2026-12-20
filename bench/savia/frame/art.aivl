@@ -1,0 +1,117 @@
+valley p!Machine =
+  let _ = sky(p,0)
+  let _ = paint.pill(p,286,52,54,54,27,paint.rgb(255,215,132))
+  let _ = paint.pill(p,259,71,45,4,2,paint.rgb(255,250,231))
+  let _ = paint.pill(p,340,86,66,5,2,paint.rgb(255,250,231))
+  let _ = bird(p,231,55)
+  let _ = bird(p,250,45)
+  let _ = hills(p,0)
+  grove(p)
+
+sky p y!Machine =
+  let shade = paint.rgb(214+y*36/184,239+y*6/184,235-y*16/184)
+  let _ = paint.box(p,0,y,412,1,shade)
+  y == 183 -> 0
+  _ -> sky(p,y+1)
+
+bird p x y!Machine =
+  let ink = paint.rgb(74,114,104)
+  let _ = paint.line(p,x,y,x+5,y+3,1,ink)
+  paint.line(p,x+5,y+3,x+11,y-1,1,ink)
+
+hills p x!Machine =
+  let _ = ridge(p,x,110+(x-267)*(x-267)/75,paint.rgb(193,219,192))
+  let _ = ridge(p,x,90+(x-399)*(x-399)/185,paint.rgb(155,201,175))
+  let _ = ridge(p,x,128+(x-287)*(x-287)/137,paint.rgb(121,179,149))
+  let _ = ridge(p,x,133+(x-415)*(x-415)/470,paint.rgb(72,144,116))
+  let _ = ridge(p,x,168+(x-71)*(x-71)/3500,paint.rgb(218,233,193))
+  let _ = ridge(p,x,171+(x-194)*(x-194)/2750,paint.rgb(169,207,157))
+  let _ = ridge(p,x,160+(x-386)*(x-386)/1500,paint.rgb(44,114,91))
+  x == 411 -> 0
+  _ -> hills(p,x+1)
+
+ridge p x y color!Machine =
+  y >= 184 -> 0
+  _ -> paint.box(p,x,y,1,184-y,color)
+
+grove p!Machine =
+  let moss = paint.rgb(52,119,99)
+  let pine = paint.rgb(26,91,73)
+  let _ = tree(p,272,151,5,moss)
+  let _ = tree(p,283,150,7,moss)
+  let _ = tree(p,300,155,4,moss)
+  let _ = tree(p,397,170,9,pine)
+  let _ = tree(p,377,165,11,pine)
+  tree(p,354,174,7,pine)
+
+tree p x bottom size ink!Machine =
+  let _ = paint.box(p,x-1,bottom-size,3,size,ink)
+  let _ = branch(p,x,bottom-5*size,size,0,ink)
+  let _ = branch(p,x,bottom-4*size,size,0,ink)
+  branch(p,x,bottom-3*size,size,0,ink)
+
+branch p x y size i ink!Machine =
+  let w = i/2
+  let _ = paint.box(p,x-w,y+i,2*w+1,1,ink)
+  i == 2*size -> 0
+  _ -> branch(p,x,y,size,i+1,ink)
+
+leaf p!Machine =
+  let ink = paint.rgb(30,99,67)
+  let _ = blade(p,0,ink)
+  let _ = paint.line(p,24,39,39,24,2,paint.rgb(224,241,231))
+  paint.line(p,21,42,26,37,2,ink)
+
+blade p i ink!Machine =
+  let trim = i*i/24
+  let _ = paint.box(p,20+trim,17+23-i,24-trim-(23-i)*(23-i)/24,1,ink)
+  i == 23 -> 0
+  _ -> blade(p,i+1,ink)
+
+check p x y pressed!Machine =
+  let ink = case pressed
+    True -> paint.rgb(43,119,86)
+    False -> paint.rgb(156,177,163)
+  let _ = paint.pill(p,x-12,y-12,24,24,12,ink)
+  !pressed -> paint.pill(p,x-10,y-10,20,20,10,16777215)
+  _ -> tick(p,x,y)
+
+tick p x y!Machine =
+  let _ = paint.line(p,x-7,y-1,x-3,y+3,3,16777215)
+  paint.line(p,x-3,y+3,x+5,y-6,3,16777215)
+
+flag p x y style!Machine =
+  let ink = case style
+    "flag high" -> paint.rgb(202,77,65)
+    "flag mid" -> paint.rgb(200,137,38)
+    _ -> paint.rgb(97,133,151)
+  let _ = paint.box(p,x-7,y-9,2,20,ink)
+  let _ = paint.box(p,x-5,y-9,6,10,ink)
+  let _ = paint.box(p,x+1,y-7,5,10,ink)
+  paint.box(p,x+6,y-8,3,10,ink)
+
+star p x y pressed!Machine =
+  let ink = case pressed
+    True -> paint.rgb(236,173,48)
+    False -> paint.rgb(167,181,173)
+  let _ = points(p,x,y,ink)
+  pressed -> fill(p,x,y,ink)
+  _ -> 0
+
+points p x y ink!Machine =
+  let _ = outside(p,x,y,ink,1)
+  outside(p,x,y,ink,0-1)
+
+outside p x y ink side!Machine =
+  let _ = paint.line(p,x-1,y-11,x-1+side*3,y-4,2,ink)
+  let _ = paint.line(p,x-1+side*3,y-4,x-1+side*10,y-3,2,ink)
+  let _ = paint.line(p,x-1+side*10,y-3,x-1+side*5,y+2,2,ink)
+  let _ = paint.line(p,x-1+side*5,y+2,x-1+side*6,y+9,2,ink)
+  paint.line(p,x-1+side*6,y+9,x-1,y+6,2,ink)
+
+fill p x y ink!Machine =
+  let _ = paint.box(p,x-5,y-3,10,10,ink)
+  let _ = paint.box(p,x-2,y-7,4,5,ink)
+  let _ = paint.box(p,x-7,y-3,14,4,ink)
+  let _ = paint.box(p,x-5,y+7,3,2,ink)
+  paint.box(p,x+2,y+7,3,2,ink)

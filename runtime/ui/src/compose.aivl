@@ -1,0 +1,19 @@
+rule token:String = design.Rule(token,design.Down,0,0,0,0,0,0-1,0,14,design.Start,0,0,400)
+
+rgb red:Int green:Int blue:Int = red*65536 + green*256 + blue
+
+group style:String children:List(ui.Node) = ui.Box(style,children)
+
+text style:String label:String = ui.Text(style,label)
+
+button style:String label:String name:String key:Int value:String pressed:Bool children:List(ui.Node) = ui.Action(style,label,name,key,value,pressed,children)
+
+segment label:String name:String key:Int value:String pressed:Bool =
+  let style = case pressed
+    True -> "segment.selected"
+    False -> "segment"
+  button(style,label,name,key,value,pressed,[text(style <> ".label",label)])
+
+heading label:String = text("heading",label)
+
+hint label:String = text("hint",label)

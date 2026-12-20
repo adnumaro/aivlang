@@ -1,0 +1,52 @@
+main =
+  let initial = selector.start(False)
+  let week = selector.receive(initial,state.Press(0,"mode",20,"week"))
+  let month = selector.receive(week,state.Press(1,"mode",30,"month"))
+  let year = selector.receive(month,state.Press(2,"mode",40,"year"))
+  let day = selector.receive(year,state.Press(3,"mode",10,"day"))
+  !matches(initial,0,10,False) -> "initial-failed"
+  !matches(week,1,20,False) -> "week-failed"
+  !matches(month,2,30,False) -> "month-failed"
+  !matches(year,3,40,False) -> "year-failed"
+  !matches(day,4,10,False) -> "day-failed"
+  !rejected(week) -> "invalid-press-accepted"
+  !reordered() -> "identity-changed"
+  _ -> "selector-ok"
+
+rejected m =
+  let stale = state.Press(0,"mode",30,"month")
+  let future = state.Press(2,"mode",30,"month")
+  let name = state.Press(1,"other",30,"month")
+  let key = state.Press(1,"mode",99,"month")
+  let value = state.Press(1,"mode",30,"day")
+  let selected = state.Press(1,"mode",20,"week")
+  selector.receive(m,stale) == m && selector.receive(m,future) == m && selector.receive(m,name) == m && selector.receive(m,key) == m && selector.receive(m,value) == m && selector.receive(m,selected) == m
+
+reordered =
+  let initial = selector.start(True)
+  let month = selector.receive(initial,state.Press(0,"mode",30,"month"))
+  matches(initial,0,10,True) && matches(month,1,30,True) && selector.receive(month,state.Press(1,"mode",20,"week")) == state.Model(2,20,True)
+
+matches model revision key reversed = model == state.Model(revision,key,reversed) && selector.view(model) == expected(key,reversed)
+
+expected key reversed =
+  let title = ui.Text("heading","Calendar")
+  let hint = ui.Text("hint","Choose a view")
+  let row = ui.Box("horizontal",ordered(key,reversed))
+  let details = ui.Box("details",[ui.Text("hint","Weeks start on Monday")])
+  key == 30 -> ui.Box("vertical",[title,hint,row,details])
+  _ -> ui.Box("vertical",[title,hint,row])
+
+ordered key reversed =
+  let day = action("Day",10,"day",key == 10)
+  let week = action("Week",20,"week",key == 20)
+  let month = action("Month",30,"month",key == 30)
+  let year = action("Year",40,"year",key == 40)
+  reversed -> [year,month,week,day]
+  _ -> [day,week,month,year]
+
+action label key value pressed =
+  let style = case pressed
+    True -> "segment.selected"
+    False -> "segment"
+  ui.Action(style,label,"mode",key,value,pressed,[ui.Text(style <> ".label",label)])

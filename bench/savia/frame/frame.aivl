@@ -1,0 +1,303 @@
+Button = Button(Int,Int,Int,Int,String,Int,String)
+Hit = Miss | Press(String,Int,String)
+
+main!Machine =
+  let p = machine.alloc(1507920)
+  let m = app.start(20807)
+  machine.load(machine.stack()) > 1 -> replay(p,m)
+  _ -> session(p,m,machine.alloc(8),64)
+
+session p m buf n!Machine =
+  let buttons = display(p,m)
+  n == 0 -> 0
+  _ -> read(p,m,buttons,buf,n,0,0,0)
+
+read p m buttons buf n x y state!Machine =
+  let got = machine.sys(63,0,buf,1,0,0,0)
+  got == 0-4 -> read(p,m,buttons,buf,n,x,y,state)
+  got < 0 -> 2
+  got == 0 && state == 0 -> 0
+  got == 0 -> 2
+  _ -> parse(p,m,buttons,buf,n,x,y,state,machine.byte(buf))
+
+parse p m buttons buf n x y state c!Machine =
+  c == 32 && state >= 1 && state <= 4 -> read(p,m,buttons,buf,n,x,y,5)
+  c == 10 && state >= 6 -> session(p,apply(m,hit(buttons,x,y)),buf,n-1)
+  c < 48 || c > 57 -> 2
+  state < 4 -> read(p,m,buttons,buf,n,10*x+c-48,y,state+1)
+  state >= 5 && state < 9 -> read(p,m,buttons,buf,n,x,10*y+c-48,state+1)
+  _ -> 2
+
+hit buttons:List(Button) x y = case buttons
+  [] -> Miss
+  [Button(l,t,w,h,name,id,value),..rest] -> pick(l,t,w,h,name,id,value,rest,x,y)
+
+pick l t w h name id value rest x y =
+  x >= l && x < l+w && y >= t && y < t+h -> Press(name,id,value)
+  _ -> hit(rest,x,y)
+
+apply m:domain.Model action:Hit = case action
+  Press(name,id,value) -> app.receive(m,name,id,value,[])
+  Miss -> m
+
+display p m!Machine =
+  let _ = paint.box(p,0,0,412,915,paint.rgb(246,248,244))
+  let buttons = walk(p,app.view(m),[])
+  let _ = write(p,1507920)
+  buttons
+
+write src n!Machine =
+  let sent = machine.sys(64,1,src,n,0,0,0)
+  sent == 0-4 -> write(src,n)
+  sent <= 0 -> machine.sys(94,121,0,0,0,0,0)
+  sent == n -> 0
+  _ -> write(src+sent,n-sent)
+
+walk p node:ui.Node buttons!Machine = case node
+  ui.Box("shell",[side,main,.._]) -> walk(p,side,walk(p,main,buttons))
+  ui.Box("content",children) -> list(p,children,238,buttons)
+  ui.Box("tabs",children) -> tabs(p,children,14,buttons)
+  ui.Box(_,children) -> branch(p,children,buttons)
+  ui.Select(_,"order",_,value,options) -> sort_button(p,value,options,buttons)
+  _ -> decorate(p,node,buttons)
+
+branch p nodes buttons!Machine = case nodes
+  [] -> buttons
+  [head,..rest] -> branch(p,rest,walk(p,head,buttons))
+
+decorate p node:ui.Node buttons!Machine =
+  let _ = case node
+    ui.Picture("valley") -> art.valley(p)
+    ui.Icon("leaf") -> art.leaf(p)
+    ui.Text("wordmark",title) -> font.label(p,title,54,19,3,200,paint.rgb(25,75,53))
+    ui.Text("heading",title) -> font.label(p,title,20,68,4,236,paint.rgb(25,66,50))
+    ui.Text("completion",text) -> font.label(p,text,21,114,2,215,paint.rgb(51,88,69))
+    ui.Date("long",day,_) -> font.label(p,date(day),295,24,2,112,paint.rgb(56,94,83))
+    ui.Meter(done,total) -> meter(p,done,total)
+    ui.Text("subheading",caption) -> font.center(p,caption,206,348,2,paint.rgb(43,79,66))
+    _ -> 0
+  buttons
+
+meter p done total!Machine =
+  let _ = paint.pill(p,20,142,176,8,4,paint.rgb(191,214,188))
+  total == 0 -> 0
+  _ -> paint.pill(p,20,142,176*done/total,8,4,paint.rgb(43,119,86))
+
+tabs p nodes:List(ui.Node) x buttons!Machine = case nodes
+  [] -> buttons
+  [ui.Action(_,label,name,id,value,on,_),..rest] -> tab(p,label,name,id,value,on,rest,x,buttons)
+  [_,..rest] -> tabs(p,rest,x,buttons)
+
+tab p caption name id value on rest x buttons!Machine =
+  let ink = case on
+    True -> 16777215
+    False -> paint.rgb(78,98,86)
+  let fill = case on
+    True -> paint.rgb(32,99,75)
+    False -> paint.rgb(229,236,228)
+  let _ = paint.pill(p,x,197,124,39,12,fill)
+  let _ = font.center(p,caption,x+62,209,2,ink)
+  let target = Button(x,195,124,43,name,id,value)
+  tabs(p,rest,x+130,[target,..buttons])
+
+sort_button p value options:List(ui.Option) buttons!Machine = case options
+  [] -> buttons
+  [head,.._] -> option(p,value,options,head.value,buttons)
+
+option p value options:List(ui.Option) first buttons!Machine = case options
+  [] -> buttons
+  [head,..rest] if head.value == value -> sort_label(p,head.label,following(rest,first),buttons)
+  [_,..rest] -> option(p,value,rest,first,buttons)
+
+following options:List(ui.Option) first = case options
+  [] -> first
+  [head,.._] -> head.value
+
+sort_label p label next buttons!Machine =
+  let ink = paint.rgb(76,104,89)
+  let x = 393-font.width(label,2)
+  let _ = font.label(p,label,x,253,2,113,ink)
+  let _ = paint.box(p,x-22,255,15,2,ink)
+  let _ = paint.box(p,x-22,260,11,2,ink)
+  let _ = paint.box(p,x-22,265,7,2,ink)
+  [Button(271,238,127,43,"order",0,next),..buttons]
+
+list p nodes:List(ui.Node) y buttons!Machine = case nodes
+  [] -> buttons
+  [ui.Box("section",children),..rest] -> section(p,children,rest,y,buttons)
+  [ui.Box("row",children),..rest] -> row(p,children,rest,y,False,buttons)
+  [ui.Box("row done",children),..rest] -> row(p,children,rest,y,True,buttons)
+  [_,..rest] -> list(p,rest,y,buttons)
+
+section p children:List(ui.Node) rest y buttons!Machine =
+  let _ = case children
+    [ui.Text(_,caption),ui.Text(_,count)] -> heading(p,caption,count,y+15)
+    _ -> 0
+  list(p,rest,y+43,buttons)
+
+heading p caption count y!Machine =
+  let right = font.label(p,caption,19,y,2,215,paint.rgb(38,76,58))
+  let _ = paint.pill(p,right+7,y-4,23,23,7,paint.rgb(221,233,220))
+  font.center(p,count,right+19,y,2,paint.rgb(54,91,72))
+
+row p children rest y done buttons!Machine =
+  let _ = paint.pill(p,11,y,390,63,12,16777215)
+  let pad = inset(children)
+  let bound = controls(p,children,y,done,pad,buttons)
+  list(p,rest,y+66,bound)
+
+inset children:List(ui.Node)!Machine = case children
+  [] -> 0
+  [ui.Action(_,_,"edit",_,_,_,[ui.Text(_,text)]),.._] -> extra(text)
+  [_,..rest] -> inset(rest)
+
+extra text!Machine =
+  font.width(text,2) > 253 -> 6
+  _ -> 0
+
+controls p children:List(ui.Node) y done pad buttons!Machine = case children
+  [] -> buttons
+  [node,..rest] -> controls(p,rest,y,done,pad,control(p,node,y,done,pad,buttons))
+
+control p node:ui.Node y done pad buttons!Machine = case node
+  ui.Action(style,_,name,key,value,pressed,children) -> action(p,style,name,key,value,pressed,children,y,done,buttons)
+  _ -> details(p,node,y+pad,buttons)
+
+action p style name key value pressed children y done buttons!Machine =
+  let x = case name
+    "toggle" -> 32
+    "priority" -> 331
+    "star" -> 377
+    _ -> 0
+  let _ = case name
+    "toggle" -> art.check(p,x,y+31,pressed)
+    "priority" -> art.flag(p,x,y+31,style)
+    "star" -> art.star(p,x,y+31,pressed)
+    "edit" -> title(p,children,y,done)
+    _ -> 0
+  x == 0 -> buttons
+  _ -> [Button(x-22,y,44,63,name,key,value),..buttons]
+
+title p children:List(ui.Node) y done!Machine = case children
+  [ui.Text(_,value)] -> name_label(p,value,y,done)
+  _ -> 0
+
+name_label p value y done!Machine =
+  let ink = case done
+    True -> paint.rgb(107,122,113)
+    False -> paint.rgb(36,51,43)
+  extra(value) > 0 -> wrapped(p,font.wrap(value,2,253),y,ink,done)
+  _ -> title_line(p,value,y+10,ink,done)
+
+wrapped p parts y ink done!Machine = case parts
+  [a,b] -> lines(p,a,b,y,ink,done)
+  [a] -> title_line(p,a,y+10,ink,done)
+  _ -> 0
+
+lines p a b y ink done!Machine =
+  let _ = title_line(p,a,y+4,ink,done)
+  title_line(p,b,y+22,ink,done)
+
+title_line p value y ink done!Machine =
+  let right = font.label(p,value,55,y,2,253,ink)
+  done -> paint.box(p,54,y+8,right-54,1,ink)
+  _ -> 0
+
+details p node:ui.Node y buttons!Machine =
+  let _ = case node
+    ui.Text("tag purple",label) -> tag(p,label,y,paint.rgb(242,235,252),paint.rgb(105,74,148))
+    ui.Text("tag blue",label) -> tag(p,label,y,paint.rgb(232,242,252),paint.rgb(55,100,147))
+    ui.Text("tag coral",label) -> tag(p,label,y,paint.rgb(255,239,229),paint.rgb(154,79,45))
+    ui.Date(_,day,"") -> font.label(p,date(day),172,y+39,2,130,paint.rgb(98,116,107))
+    ui.Date(_,_,label) -> font.label(p,label,172,y+39,2,130,paint.rgb(98,116,107))
+    _ -> 0
+  buttons
+
+tag p label y fill ink!Machine =
+  let w = font.width(label,2)
+  let _ = paint.pill(p,54,y+34,w+24,22,9,fill)
+  let _ = paint.pill(p,61,y+43,6,6,3,ink)
+  font.label(p,label,72,y+38,2,w,ink)
+
+date day = calendar(1970,day)
+
+calendar year day =
+  let leap = year%4 == 0 && year%100 != 0 || year%400 == 0
+  let days = case leap
+    True -> 366
+    False -> 365
+  day >= days -> calendar(year+1,day-days)
+  _ -> month(year,leap,1,day)
+
+month year leap m day =
+  let length = days_in(m,leap)
+  day >= length -> month(year,leap,m+1,day-length)
+  _ -> decimal(day+1) <> "/" <> decimal(m) <> "/" <> decimal(year)
+
+days_in m leap =
+  m == 2 && leap -> 29
+  m == 2 -> 28
+  m == 4 || m == 6 || m == 9 || m == 11 -> 30
+  _ -> 31
+
+decimal n =
+  n >= 10 -> decimal(n/10) <> digit(n%10)
+  _ -> digit(n)
+
+digit n = case n
+  0 -> "0"
+  1 -> "1"
+  2 -> "2"
+  3 -> "3"
+  4 -> "4"
+  5 -> "5"
+  6 -> "6"
+  7 -> "7"
+  8 -> "8"
+  _ -> "9"
+
+replay p m!Machine =
+  let first = display(p,m)
+  let toggle = hit(first,32,312)
+  toggle != Press("toggle",1,"") || hit(first,411,914) != Miss -> 10
+  !pixel(p,70,145,paint.rgb(191,214,188)) -> 11
+  !pixel(p,32,307,16777215) -> 12
+  !pixel(p,331,312,paint.rgb(202,77,65)) -> 13
+  !pixel(p,377,312,paint.rgb(236,173,48)) -> 14
+  _ -> toggled(p,apply(m,toggle))
+
+toggled p m!Machine =
+  let buttons = display(p,m)
+  let filter = hit(buttons,336,215)
+  filter != Press("filter",0,"done") -> 20
+  hit(buttons,32,312) != Press("toggle",2,"") -> 21
+  !pixel(p,70,145,paint.rgb(43,119,86)) -> 22
+  _ -> filtered(p,apply(m,filter))
+
+filtered p m!Machine =
+  let buttons = display(p,m)
+  let priority = hit(buttons,331,312)
+  priority != Press("priority",1,"") -> 30
+  hit(buttons,32,378) != Press("toggle",4,"") -> 31
+  hit(buttons,32,487) != Press("toggle",8,"") -> 32
+  hit(buttons,32,553) != Miss -> 33
+  !pixel(p,32,307,paint.rgb(43,119,86)) -> 34
+  !pixel(p,288,204,paint.rgb(32,99,75)) -> 35
+  _ -> flagged(p,apply(m,priority))
+
+flagged p m!Machine =
+  let buttons = display(p,m)
+  let star = hit(buttons,377,312)
+  star != Press("star",1,"") -> 40
+  !pixel(p,331,312,paint.rgb(200,137,38)) -> 41
+  _ -> starred(p,apply(m,star))
+
+starred p m!Machine =
+  let buttons = display(p,m)
+  hit(buttons,330,260) != Press("order",0,"priority") -> 50
+  !pixel(p,377,312,16777215) -> 51
+  _ -> 0
+
+pixel p x y ink!Machine =
+  let a = p+4*(412*y+x)
+  machine.byte(a+3) == 255 && paint.rgb(machine.byte(a+2),machine.byte(a+1),machine.byte(a)) == ink

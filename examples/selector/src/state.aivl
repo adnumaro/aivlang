@@ -1,0 +1,2 @@
+pub type Model { Model(revision: Int, selected: Int, reversed: Bool) }
+pub type Press { Press(revision: Int, name: String, key: Int, value: String) }

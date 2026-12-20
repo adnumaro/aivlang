@@ -1,0 +1,6 @@
+edition = 4
+entry = "checks"
+
+[modules.checks]
+imports = ["ui", "design", "compose", "layout"]
+exports = ["main"]

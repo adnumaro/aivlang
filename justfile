@@ -254,3 +254,81 @@ docs:
 # Check the chapter registry, changelog, internal links and saved digest.
 docs-check:
     node docs/research/portal/pack.mjs --check
+
+# Install only the locked build tool. The resulting page has no npm dependency.
+savia-tools:
+    npm ci --prefix runtime/surface --ignore-scripts --include=dev --no-audit --no-fund --prefer-offline
+
+# Ship a standalone page and a split web directory from one Aiv view.
+savia: build
+    test -f runtime/surface/node_modules/esbuild/package.json || just savia-tools
+    bin/aivk build examples/savia --target javascript
+    node runtime/surface/pack.mjs examples/savia
+
+# Local generated JavaScript and OTP. No sockets or database.
+savia-check: savia
+    bash bench/savia/web/check.sh
+    bash bench/savia/oracle/check.sh --js
+    bash bench/savia/oracle/check.sh
+
+# Optional Linux ARM64 runtime. Other hosts use a local Docker socket and cached image.
+savia-native: build
+    bash bench/savia/oracle/check.sh --arm64
+    bash bench/savia/native/run.sh
+    bash bench/savia/frame/check.sh
+
+# Independent native graphics pilot. No browser, web assets or npm required.
+savia-frame: build
+    bash bench/savia/frame/check.sh
+
+# Install the pinned browser build tools and optional renderers.
+ui-tools:
+    npm ci --prefix runtime/ui/web --ignore-scripts --include=dev --no-audit --no-fund --prefer-offline
+
+# Produce enhanced and portable standalone previews with the same Aiv client.
+ui: build
+    test -f runtime/ui/web/node_modules/esbuild/package.json || just ui-tools
+    bash bench/ui/build.sh --web
+
+# Pure model and projection checks with an existing Kit, including service-only builds.
+ui-otp:
+    bash bench/ui/oracle/check.sh --otp
+    bash bench/ui/selector.sh
+    bash bench/ui/prisma.sh
+
+# Offline with cached npm packages and OTP. No database or socket.
+ui-check: ui ui-otp
+    bash bench/ui/web.sh
+    bash bench/ui/reject.sh --web
+    bash bench/ui/install.sh
+    bash runtime/ui/install.sh examples/savia --core --check
+    bash bench/ui/oracle/check.sh --js
+    bash bench/ui/selector.sh --js
+    bash bench/ui/prisma.sh --js
+
+# Linux ARM64, or a local Docker socket and cached image. No web toolchain.
+ui-native: build
+    bash bench/ui/oracle/check.sh --arm64
+    bash bench/ui/selector.sh --arm64
+    bash bench/ui/prisma.sh --arm64
+    bash bench/ui/build.sh --native
+    bash bench/ui/reject.sh --native
+
+# Independent check with an existing Kit, including service-only builds.
+ui-equivalence:
+    bash bench/ui/equivalence/check.sh
+
+# Generate self-reporting pages and run the pure oracle in generated JavaScript.
+ui-equivalence-dom:
+    test -f runtime/ui/web/node_modules/esbuild/package.json || just ui-tools
+    bash bench/ui/equivalence/check.sh --js
+    bash bench/ui/equivalence/check.sh --dom
+
+# Native oracle and pixel comparison. Requires Linux ARM64 or local Docker.
+ui-equivalence-native:
+    bash bench/ui/equivalence/check.sh --arm64
+    bash bench/ui/equivalence/check.sh --pixels
+
+# Offline synthetic replies across active and replacement editors. No service.
+ui-replies:
+    bash bench/ui/replies/check.sh

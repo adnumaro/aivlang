@@ -1,0 +1,25 @@
+edition = 4
+entry = "checks"
+
+[modules.state]
+exports = []
+
+[modules.client]
+imports = ["state"]
+exports = ["start", "visit", "request", "move", "edit", "receive"]
+
+[modules.lifetime]
+imports = ["state", "client"]
+exports = ["mount", "unmount", "bind", "deliver"]
+
+[modules.mailbox]
+imports = ["state", "lifetime"]
+exports = ["open", "capture", "rebuild", "drain"]
+
+[modules.routing]
+imports = ["state", "client", "lifetime", "mailbox"]
+exports = ["check"]
+
+[modules.checks]
+imports = ["state", "client", "lifetime", "routing"]
+exports = ["main"]
