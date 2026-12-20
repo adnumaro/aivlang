@@ -60,6 +60,21 @@ pub struct Access {
     pub read: BTreeMap<String, String>,
 }
 
+/// A bounded list field on the guarded record. Its item type comes from Aiv.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Collection {
+    pub limit: u16,
+    #[serde(default = "owner")]
+    pub write: String,
+    #[serde(default)]
+    pub refs: BTreeMap<String, String>,
+}
+
+fn owner() -> String {
+    "owner".into()
+}
+
 /// Opt in to a resource listener. Exporting an operation alone never gives it a route.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -69,6 +84,8 @@ pub struct Web {
     pub collection: bool,
     /// Maximum host-assigned records per preauthorized owner.
     pub owned: Option<u8>,
+    #[serde(default)]
+    pub collections: BTreeMap<String, Collection>,
     #[serde(default)]
     pub post: BTreeMap<String, String>,
 }
@@ -136,6 +153,7 @@ struct WebSource {
     #[serde(default)]
     collection: bool,
     owned: Option<u8>,
+    collections: Option<BTreeMap<String, Collection>>,
     post: Option<BTreeMap<String, String>>,
     service: Option<String>,
     queries: Option<Vec<String>>,
@@ -155,6 +173,15 @@ impl Source {
                 "web.owned requires collection = true and a quota of 1 to 64 records per owner. Omit owned for per-record grants.",
             ));
         }
+        if let Some(collections) = &web.collections
+            && (!web.collection || !(1..=16).contains(&collections.len()))
+        {
+            return Err(Diagnostic::project(
+                "H001",
+                "web.collections requires collection = true and 1 to 16 declared list fields.",
+            ));
+        }
+        let collections = web.collections.unwrap_or_default();
         let Some(service) = web.service else {
             if web.queries.is_some() {
                 return Err(Diagnostic::project(
@@ -166,6 +193,7 @@ impl Source {
                 base: web.base,
                 collection: web.collection,
                 owned: web.owned,
+                collections,
                 post: web.post.unwrap_or_default(),
             });
         };
@@ -214,6 +242,7 @@ impl Source {
             base: web.base,
             collection: web.collection,
             owned: web.owned,
+            collections,
             post,
         })
     }
@@ -270,6 +299,15 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                         "A000",
                         "web.owned requires an integer quota from 1 to 64. Omit it for per-record grants.",
                     );
+                }
+                if let Some(raw) = web.get("collections") {
+                    let parsed: Result<BTreeMap<String, Collection>, _> = raw.clone().try_into();
+                    if parsed.is_err() {
+                        return Diagnostic::project(
+                            "A000",
+                            "Use [web.collections.name] with an integer limit from 1 to 256, optional write (owner or editor) and an optional refs table mapping fields to collection names.",
+                        );
+                    }
                 }
             }
             // Escaped table names can hide a sensitive section from a text search.

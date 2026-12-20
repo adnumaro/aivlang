@@ -87,7 +87,7 @@ gate_ref(Ns,Key,Actor) ->
 gate_stored(Bytes) ->
     #{<<"actor">> := Actor} = Stored = decode(Bytes),
     hex(Actor),
-    {write,_} = validate_write(maps:remove(<<"actor">>,Stored)),
+    {write,_} = validate_write(gate_unpatch(maps:remove(<<"actor">>,Stored))),
     {write,Stored}.
 
 gate_persist(Stored,Live) ->
@@ -194,6 +194,23 @@ gate_input(Input) ->
 %% Select both the directory grammar and every operation from the same
 %% compiled mode. Only the HTTP router can supply a collection tuple.
 -ifdef(AIV_WEB).
+gate_unpatch(#{<<"patch">> := Hash} = Stored) ->
+    true = map_size(web_collections()) > 0,
+    hex(Hash),
+    maps:remove(<<"patch">>, Stored);
+gate_unpatch(Stored) -> Stored.
+
+gate_integrity(#{<<"value">> := Value}) -> related_validate(Value, web_collections()).
+
+%% Shared projects have independent actors issuing both replacements and
+%% batches. Keep pre-existing services on their original request namespace.
+gate_request(Actor, Id) ->
+    case map_size(web_collections()) of
+        0 -> Id;
+        _ -> binary:encode_hex(crypto:hash(sha256,
+                 [<<"aiv/related/v1/request">>, 0, Actor, 0, Id]), lowercase)
+    end.
+
 gate_bindings(Map) ->
     case web_owned() of
         0 -> gate_records(Map);
@@ -209,8 +226,16 @@ gate_action(Payload) ->
 gate_web_action({collection,After,Limit}) ->
     true = web_collection(),
     fun(Directory,_Ns,Digest,Live) -> web_page(Directory,Digest,After,Limit,Live) end;
+gate_web_action({changes,Key,Id,_,_}=Intent) ->
+    fun(Directory,Ns,Digest,Live) ->
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
+        related_changes(Intent,Actor,Role,gate_request(Actor,Id),Live)
+    end;
 gate_web_action(Bytes) -> gate_record(Bytes).
 -else.
+gate_unpatch(Stored) -> Stored.
+gate_integrity(_) -> ok.
+gate_request(_,Id) -> Id.
 gate_bindings(Map) -> gate_records(Map).
 gate_action(Bytes) -> gate_record(Bytes).
 -endif.
@@ -230,8 +255,9 @@ gate_record(Bytes) ->
                 {#{<<"key">> => Key, <<"version">> => V,
                    <<"value">> => gate_read(Role,Stored)},read};
             {publish,Key,Id,Revision} -> gate_publish(Scope,Ns,Key,Id,Revision,Live);
-            {write,Command} ->
-                gate_write(Role,Command,Command#{<<"actor">> => Actor},Live)
+            {write,#{<<"id">> := Id} = Command} ->
+                Bound = Command#{<<"actor">> => Actor, <<"id">> := gate_request(Actor,Id)},
+                gate_write(Role,Command,Bound,Live)
         end
     end.
 
@@ -249,6 +275,7 @@ gate_write(Role,Command,Bound,Live) ->
     end.
 
 gate_commit(Command,Bound,Previous,Live) ->
+    ok = gate_integrity(Command),
     ok = gate_vote(Command,Previous),
     _ = gate_persist(Bound,Live),
     {receipt(Command),commit}.

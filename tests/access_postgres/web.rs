@@ -9,6 +9,8 @@ mod owned;
 mod owned_storage;
 #[path = "query.rs"]
 mod query;
+#[path = "related.rs"]
+mod related;
 #[path = "transport.rs"]
 mod transport;
 

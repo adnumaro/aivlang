@@ -1,6 +1,7 @@
 //! Guarded HTTP resources. Only the manifest can expose a named query.
 //! A query receives a member projection and a separate, closed request.
 mod openapi;
+mod related;
 use crate::{
     Diagnostic, backend, operation::InterfaceType as Ty, project::Checked, runtime, typed_vote,
 };
@@ -82,7 +83,9 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
         &mut BTreeMap::new(),
     );
     typed_vote::web_record(&state, &app.modules)?;
-    let visible: BTreeMap<_, _> = fields(app, &state)
+    let state_fields = fields(app, &state);
+    let related_shape = related::check(app, &state_fields, &config)?;
+    let visible: BTreeMap<_, _> = state_fields
         .into_iter()
         .filter(|(k, _)| gate.can_read("member", k))
         .collect();
@@ -197,6 +200,12 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
             "key":"host","request_ids":"per_owner"});
     }
     dispatch.push_str(&owned);
+    let collections = related::dispatch(&config);
+    if related_shape.is_some() {
+        authority.push_str(&collections);
+        report["collections"] = json!(config.collections);
+    }
+    dispatch.push_str(&collections);
     // The checked projection in web_query already binds every field. Copy
     // only those fields into the worker without changing the grant identity.
     dispatch.push_str(&selectors);
@@ -204,6 +213,7 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
     let gate = app.gate.as_mut().unwrap();
     gate.digest = runtime::shape_id(&authority);
     gate.owned = config.owned;
+    gate.related = related_shape;
     Ok(Service {
         report,
         spec,
@@ -221,11 +231,12 @@ pub(crate) fn document(app: &Checked) -> Result<&Value, Diagnostic> {
 impl Service {
     pub fn host(&self) -> String {
         format!(
-            "{}\n{}\n{}\n{}",
+            "{}\n{}\n{}\n{}\n{}",
             self.dispatch,
             include_str!("../runtime/web_codec.hrl"),
             include_str!("../runtime/web.hrl"),
-            include_str!("../runtime/owned.hrl")
+            include_str!("../runtime/owned.hrl"),
+            include_str!("../runtime/related.hrl")
         )
     }
 }

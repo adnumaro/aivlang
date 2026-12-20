@@ -43,8 +43,10 @@ fn schema(app: &Checked, ty: &Ty) -> Value {
     value
 }
 
+const IDENTIFIER: &str = "[A-Za-z0-9._:-]{1,128}";
+
 fn id() -> Value {
-    json!({"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"})
+    json!({"type":"string","pattern":format!("^{IDENTIFIER}$")})
 }
 
 fn version(min: u64) -> Value {
@@ -57,6 +59,10 @@ fn revision() -> Value {
 
 fn snapshot(key: &Value, value: Value) -> Value {
     object(json!({"key":key,"version":revision(),"value":value}))
+}
+
+fn receipt(key: &Value, version: Value) -> Value {
+    object(json!({"commit":{"const":true},"id":id(),"key":key,"version":version}))
 }
 
 fn key(owned: Option<u8>) -> Value {
@@ -107,13 +113,127 @@ fn collection(record_key: &Value, owned: Option<u8>) -> Value {
     op["description"] = json!(
         "List existing records readable by the caller in ascending key byte order. Each page checks current grants. Omit the body and use each query parameter at most once."
     );
-    op["parameters"] = json!([
-        {"in":"query","name":"limit","description":"Decimal digits without a sign or leading zeros.",
-         "schema":{"type":"integer","minimum":1,"maximum":COLLECTION_MAX,"default":COLLECTION_DEFAULT}},
-        {"in":"query","name":"after","allowReserved":true,
-         "description":"Return keys strictly greater than this literal key.","schema":key(None)}
-    ]);
+    op["parameters"] = Value::Array(key_parameters());
     op
+}
+
+fn key_parameters() -> Vec<Value> {
+    page_parameters(
+        key(None),
+        "Return keys strictly greater than this literal key.",
+    )
+}
+
+fn page_parameters(after: Value, description: &str) -> Vec<Value> {
+    vec![
+        json!({
+            "in":"query","name":"limit","description":"Decimal digits without a sign or leading zeros.",
+            "schema":{"type":"integer","minimum":1,"maximum":COLLECTION_MAX,"default":COLLECTION_DEFAULT}
+        }),
+        json!({"in":"query","name":"after","allowReserved":true,
+            "description":description,"schema":after}),
+    ]
+}
+
+fn item_operation(parent: &Value, reader: &str, answer: Value) -> Value {
+    let mut get = operation(Some(parent), None, answer);
+    get["x-aiv-read"] = json!(reader);
+    get["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"in":"path","name":"item","required":true,"schema":key(None)}));
+    get
+}
+
+fn references(parent: &Value, reader: &str) -> Value {
+    const SEGMENT: &str = "[a-z][a-z0-9_]{0,63}";
+    let name = json!({"type":"string","pattern":format!("^{SEGMENT}$")});
+    // The first two dots delimit names. The remaining bytes form a normal
+    // item key, including any dots except the standalone keys "." and "..".
+    let cursor = json!({
+        "type":"string","pattern":format!("^{SEGMENT}[.]{SEGMENT}[.]{IDENTIFIER}$"),
+        "not":{"pattern":"^[^.]+[.][^.]+[.][.]{1,2}$"}
+    });
+    let usage = object(json!({"collection":name,"field":name,"id":key(None)}));
+    let page = object(json!({
+        "key":parent,"version":revision(),
+        "items":{"type":"array","maxItems":COLLECTION_MAX,"items":usage},
+        "next":{"anyOf":[cursor,{"type":"null"}],
+            "description":"Last returned collection.field.id cursor when more results exist, otherwise null."}
+    }));
+    let mut get = item_operation(parent, reader, page);
+    get["description"] = json!(
+        "List visible references to an existing item within this record in ascending byte order of the complete collection.field.id cursor. Omit the body. Only limit and after are accepted, each at most once."
+    );
+    get["parameters"].as_array_mut().unwrap().extend(page_parameters(
+        cursor, "Return references strictly after this literal collection.field.id cursor. The ID may contain dots."
+    ));
+    get
+}
+
+fn related_paths(
+    paths: &mut Value,
+    path: &str,
+    parent: &Value,
+    full: &Value,
+    web: &Web,
+    access: &crate::access::Gate,
+) {
+    let item_id = key(None);
+    let mut changes = Vec::new();
+    for (name, collection) in &web.collections {
+        let route = format!("{path}/{name}");
+        let reader = ["member", "editor", "owner"]
+            .into_iter()
+            .find(|role| (web.owned.is_none() || *role == "owner") && access.can_read(role, name))
+            .unwrap();
+        let item = &full["properties"][name]["items"];
+        let max = COLLECTION_MAX.min(usize::from(collection.limit));
+        let page = object(json!({
+            "key":parent,"version":revision(),
+            "items":{"type":"array","maxItems":max,"items":item},
+            "next":{"anyOf":[item_id,{"type":"null"}],
+                "description":"Last returned item ID when more results exist, otherwise null."}
+        }));
+        let mut list = operation(Some(parent), None, page);
+        list["x-aiv-read"] = json!(reader);
+        list["description"] = json!(
+            "List items in ascending ID byte order. Omit the body. Use at most one exact reference filter and each parameter at most once. The version belongs to the parent record."
+        );
+        let params = list["parameters"].as_array_mut().unwrap();
+        params.extend(key_parameters());
+        for (field, target) in &collection.refs {
+            params.push(json!({"in":"query","name":field,"allowReserved":true,
+                "schema":item_id,"x-aiv-ref":target}));
+        }
+        paths[&route] = json!({"get":list});
+
+        let get = item_operation(parent, reader, snapshot(parent, item.clone()));
+        paths[format!("{route}/{{item}}")] = json!({"get":get});
+        paths[format!("{route}/{{item}}/references")] = json!({"get":references(parent, reader)});
+
+        for (action, schema) in [("put", item), ("remove", &item_id)] {
+            let mut change = object(json!({"collection":{"const":name}, (action):schema}));
+            change["x-aiv-write"] = json!(collection.write);
+            changes.push(change);
+        }
+    }
+    let body = object(json!({
+        "id":id(),"version":version(1),
+        "changes":{"type":"array","minItems":1,"maxItems":64,"items":{"oneOf":changes}}
+    }));
+    let mut updated = revision();
+    updated["minimum"] = json!(2);
+    let mut post = operation(Some(parent), Some(body), receipt(parent, updated));
+    post["description"] = json!(
+        "Apply all changes to one existing record at its current version. Put a complete item or remove an existing item by ID. Use each collection and ID pair at most once. Every reference must resolve within the resulting record."
+    );
+    post["x-aiv-request-scope"] = json!(if web.owned.is_some() {
+        "per_owner"
+    } else {
+        "per_actor_and_record"
+    });
+    paths[format!("{path}/changes")] = json!({"post":post});
 }
 
 pub(super) fn query(
@@ -139,9 +259,26 @@ pub(super) fn query(
 
 pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
     let base = &config.base;
-    let key = key(config.owned);
     let path = format!("{base}/{{key}}");
-    let full = schema(app, state);
+    let mut full = schema(app, state);
+    // The aggregate and the derived routes use the same item constraints.
+    for (name, collection) in &config.collections {
+        let list = &mut full["properties"][name];
+        list["maxItems"] = json!(collection.limit);
+        list["description"] = json!("IDs must be unique within this collection on this record.");
+        let props = &mut list["items"]["properties"];
+        props["id"] = key(None);
+        for (field, target) in &collection.refs {
+            let reference = &mut props[field];
+            if reference.get("anyOf").is_some() {
+                reference["anyOf"][0] = key(None);
+            } else {
+                *reference = key(None);
+            }
+            reference["x-aiv-ref"] = json!(target);
+        }
+    }
+    let key = key(config.owned);
     let access = app.gate.as_ref().unwrap();
     let views: Vec<_> = ["member", "editor", "owner"]
         .into_iter()
@@ -159,9 +296,6 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
         .collect();
     let min = u64::from(config.owned.is_some());
     let write = object(json!({"id":id(),"version":version(min),"value":full}));
-    let receipt = |version: Value| {
-        object(json!({"commit":{"const":true},"id":id(),"key":key,"version":version}))
-    };
     let mut updated = revision();
     updated["minimum"] = json!(min + 1);
     let mut doc = json!({
@@ -170,13 +304,13 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
         "security":[{"bearer":[]}],
         "paths":{(&path):{
             "get":operation(Some(&key),None,snapshot(&key,json!({"anyOf":views}))),
-            "put":operation(Some(&key),Some(write),receipt(updated))
+            "put":operation(Some(&key),Some(write),receipt(&key, updated))
         }}
     });
     if access.policy.publish.is_some() {
         let request = object(json!({"id":id(),"version":version(1)}));
         doc["paths"][format!("{path}/publish")] =
-            json!({"post":operation(Some(&key),Some(request),receipt(revision()))});
+            json!({"post":operation(Some(&key),Some(request),receipt(&key, revision()))});
     }
     if config.collection {
         doc["paths"][base] = json!({"get":collection(&key, config.owned)});
@@ -186,7 +320,7 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
         let mut post = operation(
             None,
             Some(create),
-            receipt(json!({"type":"integer","const":1})),
+            receipt(&key, json!({"type":"integer","const":1})),
         );
         post["description"] = json!(
             "Create a private record with a host-assigned key. Request IDs are unique per owner across POST and PUT. Repeat the same request to recover its receipt while authorized."
@@ -196,6 +330,15 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
         doc["paths"][&path]["put"]["description"] = json!(
             "Update an existing private record using its current positive version. Request IDs share the owner's creation and update scope."
         );
+    }
+    if !config.collections.is_empty() {
+        related_paths(&mut doc["paths"], &path, &key, &full, config, access);
+        if config.collections.values().any(|c| c.write == "editor") {
+            doc["x-aiv-record-limits"] = json!({
+                "editor_visible_json_bytes": 511 * 1024,
+                "owner_only_json_bytes": 511 * 1024
+            });
+        }
     }
     doc
 }

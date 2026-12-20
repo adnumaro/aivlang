@@ -23,6 +23,7 @@ web_dispatch(Socket, Owner, Host, Deadline) ->
     Call = fun
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
         ({create,_,_} = Create) -> dispatch(Owner, ?HTTP_BODY(Headers, Create));
+        ({changes,_,_,_,_} = Changes) -> dispatch(Owner, ?HTTP_BODY(Headers, Changes));
         (Command) ->
             Bytes = iolist_to_binary(json:encode(Command)),
             true = byte_size(Bytes) =< ?MAX_FRAME,
@@ -78,11 +79,34 @@ web_resource(Key, [<<"publish">>]) ->
 web_resource(Key, [Name]) ->
     case web_query_name(Name) of
         true -> {query, Key, Name};
+        false -> related_route(Key, Name)
+    end;
+web_resource(Key, [Name, Id | Tail]) ->
+    case is_map_key(Name, web_collections()) of
+        true ->
+            try web_key(Id) of
+                match -> related_item(Key, Name, Id, Tail)
+            catch error:_ -> missing end;
         false -> missing
     end;
 web_resource(_, _) -> missing.
 
 web_handle(missing, _, _, _, _) -> web_missing();
+web_handle({changes, Key}, 'POST', _, Body, Call) ->
+    #{<<"id">> := Id, <<"version">> := V, <<"changes">> := Changes} = Input = Body(),
+    3 = map_size(Input),
+    match = identifier(Id),
+    true = is_integer(V) andalso V > 0 andalso V < 9223372036854775807,
+    true = is_list(Changes) andalso Changes =/= [] andalso length(Changes) =< 64,
+    Call({changes, Key, Id, V, Changes});
+web_handle({Kind, Key, Name, Arg}, Method, Headers, _, Call)
+        when Kind =:= item; Kind =:= items; Kind =:= references ->
+    case Method of
+        'GET' ->
+            <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
+            related_read(Key, Name, Kind, Arg, Call);
+        _ -> {{405, <<"GET">>}, #{<<"error">> => <<"method">>}}
+    end;
 web_handle({collection, Args}, 'GET', Headers, _, Call) ->
     <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
     Params = lists:foldl(fun web_param/2, #{}, Args),
