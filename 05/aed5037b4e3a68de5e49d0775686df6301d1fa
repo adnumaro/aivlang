@@ -1,0 +1,23 @@
+packages/http/ssr_html.hrl
+  s_1262371cc23234::t_4a8fcffd6cfe4f 121-271
+  s_1262371cc23234::t_417cab50c84845 83
+  s_1262371cc23234::t_cfcbb4663fac72 1-82,84-120
+packages/ui/src/ui.aivl
+  s_1262371cc23234::t_cfcbb4663fac72 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "05aed5037b4e3a68de5e49d0775686df6301d1fa",
+  "prompts": {},
+  "sessions": {
+    "s_1262371cc23234": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29409-6900-75b0-b9d9-467937b99721",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
