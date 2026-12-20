@@ -30,23 +30,40 @@ pg_namespace(Name) ->
     Ns.
 
 pg_schema(Ns) -> <<"aiv_tx_", Ns/binary>>.
+pg_keys({Ns, Roster, Name}, Policy) ->
+    seal_keys(<<"postgres", Ns/binary, 0, "projects/v1", 0, Roster/binary, 0, Name/binary>>, Policy);
 pg_keys(Ns, Policy) -> seal_keys(<<"postgres", Ns/binary>>, Policy).
 
+-ifdef(AIV_WEB).
 pg_open(Name) ->
-    Ns = pg_namespace(Name),
-    Storage = {pg_schema(Ns), pg_keys(Ns, aiv_storage())},
-    Pool = pg_connect("AIV_DATABASE_URL"),
+    case os:getenv("AIV_DATABASE_SHARDS") of
+        false -> pg_single(pg_namespace(Name));
+        Set -> shard_open(pg_namespace(Name), Set)
+    end.
+-else.
+pg_open(Name) ->
+    false = os:getenv("AIV_DATABASE_SHARDS"),
+    pg_single(pg_namespace(Name)).
+-endif.
+
+pg_single(Ns) ->
+    pg_ready(Ns, pg_keys(Ns, aiv_storage()), pg_connect("AIV_DATABASE_URL")).
+
+pg_ready(Ns, Seal, Pool) ->
+    Storage = {pg_schema(Ns), Seal},
     {ok, ok} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
         pg_start(Conn, Ns, Storage)
     end, [{timeout, 5000}]),
     {postgres, Pool, Storage}.
 
 pg_connect(Env) ->
+    pg_pool(pg_options(Env), Env =:= "AIV_DATABASE_URL").
+
+pg_pool(Options, Service) ->
     ok = logger:set_primary_config(level, none),
-    Options = pg_options(Env),
     {_, _, _, Role} = aiv_storage(),
     Login = proplists:get_value(username, Options),
-    true = (Login =:= Role) =:= (Env =:= "AIV_DATABASE_URL"),
+    true = (Login =:= Role) =:= Service,
     {ok, _} = application:ensure_all_started(postgrex),
     %% Elixir installs its own logger configuration on startup. Reapply the
     %% silent policy before any pool worker can report connection failures.
@@ -56,7 +73,9 @@ pg_connect(Env) ->
 
 %% Local test service. Never silently downgrade or discard URL parameters.
 pg_options(Env) ->
-    Url = unicode:characters_to_binary(os:getenv(Env)),
+    pg_url(unicode:characters_to_binary(os:getenv(Env))).
+
+pg_url(Url) when is_binary(Url) ->
     #{scheme := Scheme, host := Host, userinfo := Info, path := <<"/", Database/binary>>} =
         Parts = uri_string:parse(Url),
     true = Scheme =:= <<"postgresql">> orelse Scheme =:= <<"postgres">>,
@@ -150,8 +169,11 @@ pg_service(Conn, {Schema, Seal}, Isolation) ->
     ok.
 
 pg_verify(Ns) ->
+    pg_verify(Ns, Ns).
+
+pg_verify(Ns, Scope) ->
     Schema = pg_schema(Ns),
-    Seal = pg_keys(Ns, aiv_storage()),
+    Seal = pg_keys(Scope, aiv_storage()),
     Pool = pg_connect("AIV_DATABASE_URL"),
     {ok, Count} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
         pg_start(Conn, Ns, {Schema, Seal}),
@@ -240,7 +262,10 @@ pg_insert(Conn, {Schema, Seal}, Command, Bytes) ->
 %% Administrative path. DDL for a new namespace, history conversion, index
 %% changes and the contract are committed together or rolled back together.
 pg_migrate(Ns, Operation) ->
-    New = pg_keys(Ns, aiv_storage()),
+    pg_migrate(Ns, Operation, Ns).
+
+pg_migrate(Ns, Operation, Scope) ->
+    New = pg_keys(Scope, aiv_storage()),
     Schema = pg_schema(Ns),
     Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
     {ok, Count} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
@@ -255,7 +280,7 @@ pg_migrate(Ns, Operation) ->
         {_, _, _, Role} = aiv_storage(),
         true = Admin =/= Role,
         N = case Operation of
-            {rotate, Policy} -> pg_rotate(Conn, Ns, Schema, pg_keys(Ns, Policy), New);
+            {rotate, Policy} -> pg_rotate(Conn, Ns, Schema, pg_keys(Scope, Policy), New, is_tuple(Scope));
             import -> pg_import(Conn, Ns, Schema, New)
         end,
         Admin = pg_contract(Conn, Schema, New, <<"read committed">>),
@@ -263,12 +288,28 @@ pg_migrate(Ns, Operation) ->
     end, [{timeout, infinity}]),
     Count.
 
-pg_rotate(Conn, Ns, Schema, Old, New) ->
+pg_rotate(Conn, Ns, Schema, Old, New, Shard) ->
     true = maps:with([cipher, key_id], Old) =/= maps:with([cipher, key_id], New),
     pg_query(Conn, <<
         "LOCK TABLE ", Schema/binary, ".contract, ", Schema/binary, ".ledger IN ACCESS EXCLUSIVE MODE"
     >>, []),
     pg_audit(Conn, Ns),
+    %% An interrupted rotation can leave an authenticated prefix already
+    %% converted. Recheck the disabled state under the exclusive lock.
+    case Shard andalso pg_rotated(Conn, Schema, New) of
+        true ->
+            pg_cursor(Conn, Schema),
+            pg_walk(Conn, New, fun(_, _, _) -> ok end);
+        false -> pg_rewrite(Conn, Schema, Old, New)
+    end.
+
+pg_rotated(Conn, Schema, New) ->
+    #{rows := [[<<>>,Proof]]} = pg_query(Conn, <<
+        "SELECT grant_digest, proof FROM ", Schema/binary, ".contract WHERE singleton"
+    >>, []),
+    Proof =:= maps:get(proof, New).
+
+pg_rewrite(Conn, Schema, Old, New) ->
     pg_contract(Conn, Schema, Old, <<"read committed">>),
     pg_cursor(Conn, Schema),
     N = pg_convert(Conn, Schema, Old, New),

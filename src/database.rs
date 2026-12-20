@@ -1,5 +1,6 @@
 //! The compiler fixes the storage policy. Neither a request nor an Aiv function
 //! can select an SQL role, a key reference, or a more permissive cipher.
+mod shards;
 use crate::{
     Diagnostic,
     db_policy::{self, Plan},
@@ -112,7 +113,10 @@ pub(crate) fn storage(
                     seal.key_env.as_str(),
                     "AIV_ADMIN_DATABASE_URL"
                         | "AIV_DATABASE_URL"
+                        | "AIV_DATABASE_SHARDS"
+                        | "AIV_ADMIN_DATABASE_SHARDS"
                         | "AIV_TEST_DATABASE_URL"
+                        | "AIV_TEST_SECOND_DATABASE_URL"
                         | "AIV_TRACE"
                         | "AIV_IDENTITY_FILE"
                         | "ERL_CRASH_DUMP_SECONDS"
@@ -263,6 +267,7 @@ pub(crate) struct Target {
 pub(crate) struct Observation {
     pub history_rows: Option<u64>,
     pub grants: Option<(i64, bool)>,
+    shards: Vec<Option<u64>>,
 }
 
 fn url_name(admin: bool) -> &'static str {
@@ -320,7 +325,7 @@ fn connect_url(admin: bool, role: &str, url: &str) -> Result<Client> {
 // No secret value is passed in argv, compiled artifacts, diagnostics or JSON.
 // Postgrex is used for migration so frame encoding has exactly one owner.
 fn host(program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
-    host_with(program, seal, args, None)
+    host_with(program, seal, args, None, None)
 }
 
 fn host_with(
@@ -328,8 +333,9 @@ fn host_with(
     seal: &Seal,
     args: &[&str],
     local: Option<&std::ffi::OsStr>,
+    shard: Option<(&str, &str, &str)>,
 ) -> Result<Vec<u8>> {
-    let key_check = args[0] == "--key-check";
+    let key_check = matches!(args[0], "--key-check" | "--prior-check");
     let error = || {
         if args[0] == "--grant-check" {
             Diagnostic::project(
@@ -357,6 +363,7 @@ fn host_with(
     match args {
         ["--grant-check", _] => inputs = vec!["AIV_IDENTITY_FILE"],
         ["--key-check", _] => (),
+        ["--prior-check", _, _, _, previous] if shard.is_some() => inputs = vec![*previous],
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
         ["--import-v1", _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--migrate", _, _, _, previous] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
@@ -372,8 +379,21 @@ fn host_with(
     } else {
         runtime::driver_command(&inputs)
     };
+    cmd.arg(program);
+    if let Some((set, name, url)) = shard {
+        cmd.args(["--shard", set, name]);
+        match args[0] {
+            "--key-check" | "--prior-check" => {}
+            "--verify" => {
+                cmd.env("AIV_DATABASE_URL", url);
+            }
+            "--migrate" => {
+                cmd.env("AIV_ADMIN_DATABASE_URL", url);
+            }
+            _ => return Err(error()),
+        }
+    }
     let output = cmd
-        .arg(program)
         .args(args)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -474,12 +494,14 @@ impl Target {
             seal,
             &["--key-check", &self.postgres],
             Some(key.as_ref()),
+            None,
         )?;
         let digest = check_fingerprint(host_with(
             program,
             seal,
             &["--grant-check", &self.postgres],
             Some(identity.as_os_str()),
+            None,
         )?)?;
         let shape = runtime::contract_shape(app);
         let plan = self.plan(app, &shape, check_proof(&proof)?)?;
@@ -518,15 +540,19 @@ impl Target {
     fn execute<T>(
         &self,
         app: &Checked,
-        run: impl FnOnce(&Path, &Plan<'_>) -> Result<T>,
+        admin: bool,
+        run: impl FnOnce(&Path, &Plan<'_>, Option<&shards::Group>) -> Result<T>,
     ) -> Result<T> {
         let shape = runtime::contract_shape(app);
         self.plan(app, &shape, "")?;
         let temp = tempfile::tempdir()?;
         let program = runtime::compile(app, temp.path())?;
+        if let Some(group) = shards::Group::open(app, admin, &program, &self.postgres)? {
+            return run(&program, &self.plan(app, &shape, "")?, Some(&group));
+        }
         let bytes = host(&program, contract(app)?.0, &["--key-check", &self.postgres])?;
         let proof = check_proof(&bytes)?;
-        run(&program, &self.plan(app, &shape, proof)?)
+        run(&program, &self.plan(app, &shape, proof)?, None)
     }
 
     pub fn deploy(&self, app: &Checked, dry: bool, upgrade: bool) -> Result<()> {
@@ -542,12 +568,19 @@ impl Target {
             );
             return Ok(());
         }
-        self.execute(app, |_, plan| {
-            let mut db = connect(true, plan.role)?;
-            if upgrade {
-                db_policy::upgrade_access(&mut db, plan, &runtime::storage_shape(app))
+        self.execute(app, true, |_, plan, group| {
+            if let Some(group) = group {
+                if upgrade {
+                    return Err(invalid("Project shards require a new namespace."));
+                }
+                db_policy::deploy_shards(&mut group.connect(plan, true)?, &group.plans(plan))
             } else {
-                db_policy::deploy(&mut db, plan)
+                let mut db = connect(true, plan.role)?;
+                if upgrade {
+                    db_policy::upgrade_access(&mut db, plan, &runtime::storage_shape(app))
+                } else {
+                    db_policy::deploy(&mut db, plan)
+                }
             }
             .map_err(|e| Diagnostic::project("P407", e))?;
             println!(
@@ -568,14 +601,23 @@ impl Target {
                 "Use a guarded ledger and its current nonnegative grant epoch.",
             ));
         }
-        self.execute(app, |program, plan| {
+        self.execute(app, true, |program, plan, group| {
             let digest = if disable {
                 String::new()
             } else {
                 directory_fingerprint(program, contract(app)?.0, plan.namespace)?
             };
-            let mut db = connect(true, plan.role)?;
-            let epoch = db_policy::activate(&mut db, plan, expect, &digest).map_err(|_| {
+            let epoch = if let Some(group) = group {
+                db_policy::activate_shards(
+                    &mut group.connect(plan, true)?,
+                    &group.plans(plan),
+                    expect,
+                    &digest,
+                )
+            } else {
+                db_policy::activate(&mut connect(true, plan.role)?, plan, expect, &digest)
+            }
+            .map_err(|_| {
                 Diagnostic::project(
                     "P421",
                     "Grant change unconfirmed. Audit the binding and epoch before retrying.",
@@ -593,8 +635,11 @@ impl Target {
         if active && app.gate.is_none() {
             return Err(unconfirmed_directory());
         }
-        self.execute(app, |program, plan| {
+        self.execute(app, false, |program, plan, group| {
             let seal = contract(app)?.0;
+            if let Some(group) = group {
+                return group.observe(program, seal, plan, deep, active);
+            }
             let mut db = connect(false, plan.role)?;
             let (grants, history_rows) = audit_samples(
                 || {
@@ -612,6 +657,7 @@ impl Target {
             Ok(Observation {
                 history_rows,
                 grants: grants.map(|state| (state.epoch, state.enabled())),
+                shards: Vec::new(),
             })
         })
     }
@@ -620,6 +666,7 @@ impl Target {
         let Observation {
             history_rows,
             grants,
+            shards,
         } = self.observe(app, deep, active)?;
         let (seal, role) = contract(app)?;
         if machine {
@@ -635,6 +682,9 @@ impl Target {
             if active {
                 report["active_directory_match"] = json!(true);
             }
+            if !shards.is_empty() {
+                report["shards"] = json!({"count":shards.len(),"history_rows":shards});
+            }
             println!("{report}");
         } else {
             println!(
@@ -649,6 +699,9 @@ impl Target {
             };
             println!("SQL plaintext fields (contract) · {names}");
             println!("Visible ledger metadata · {}", LEDGER_METADATA.join(", "));
+            if !shards.is_empty() {
+                println!("Project shards · {}", shards.len());
+            }
             if let Some((epoch, enabled)) = grants {
                 println!("Identity grants · epoch {epoch} · enabled {enabled}");
             }
@@ -693,7 +746,10 @@ impl Target {
         } else {
             None
         };
-        self.execute(app, |program, plan| {
+        self.execute(app, true, |program, plan, group| {
+            if let Some(group) = group {
+                return group.rotate(program, new, old.as_ref().ok_or_else(|| invalid("Supply the previous encryption policy."))?, plan);
+            }
             let mut db = connect(true, plan.role)?;
             let out = if let Some(ref prior) = old {
                 host(program, new, &[

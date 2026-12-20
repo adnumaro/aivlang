@@ -112,7 +112,7 @@ Each target has a separate inbound index per source root collection. Read author
 
 - Each request and each sealed command has a 1 MiB limit. Different documents in the same project can exceed 1 MiB in total. The metadata uses the existing separate 511 KiB visibility budgets in services allowing editor writes.
 - A batch can change links to at most 64 distinct external targets. A single target accepts up to 1,024 inbound uses per source root collection. Smaller commits keep lock duration and index work bounded. Deleting a frequently referenced target requires detaching its uses first.
-- Independent application hosts can serve the same namespace. The PostgreSQL primary, metadata reads and namespace notification delivery are shared. Concurrent edits to a single document still serialize. Membership changes serialize within a catalog and link changes can contend on a popular target. This profile provides no automatic database sharding or cross-project transactions.
+- Independent application hosts can serve the same namespace. Deploy on a single PostgreSQL primary or [distribute projects across primaries](shards.md) without changing the model. Each project uses one primary. Concurrent edits to a single document serialize. Membership changes serialize within a catalog and link changes can contend on a popular target. Transactions stay within one project.
 - The [room limits](collaboration.md#execution-and-limits) still apply. The local document replaces the project as the revision and invalidation boundary.
 
 ## Verification

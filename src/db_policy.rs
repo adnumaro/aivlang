@@ -2,10 +2,12 @@
 //! select frames. Transaction services can also append them. Only the deployer
 //! can rewrite history during rotation. No key material belongs in the DDL.
 mod catalog;
+mod shards;
 
 use postgres::{Client, IsolationLevel, Transaction};
+pub(crate) use shards::{activate_shards, deploy_shards};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Plan<'a> {
     pub namespace: &'a str,
     pub role: &'a str,
@@ -307,6 +309,12 @@ impl GrantState {
     }
 }
 
+fn read_grants(tx: &mut Transaction<'_>, schema: &str) -> Result<GrantState, String> {
+    let query = format!("SELECT grant_epoch, grant_digest FROM {schema}.contract WHERE singleton");
+    let row = tx.query_one(&query, &[]).map_err(failure)?;
+    Ok(GrantState::new(row.get(0), row.get(1)))
+}
+
 pub(crate) fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, String> {
     let schema = plan.schema()?;
     let mut tx = db
@@ -333,10 +341,7 @@ pub(crate) fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, Str
     }
     let issues = findings(&mut tx, plan, &schema)?;
     let grants = if plan.guarded && issues.is_empty() {
-        let query =
-            format!("SELECT grant_epoch, grant_digest FROM {schema}.contract WHERE singleton");
-        let row = tx.query_one(&query, &[]).map_err(failure)?;
-        Some(GrantState::new(row.get(0), row.get(1)))
+        Some(read_grants(&mut tx, &schema)?)
     } else {
         None
     };
@@ -471,6 +476,16 @@ fn legacy(tx: &mut Transaction<'_>, namespace: &str) -> Result<bool, String> {
 }
 
 pub(crate) fn deploy(db: &mut Client, plan: &Plan<'_>) -> Result<(), String> {
+    prepare_deployment(db, plan, false)?
+        .commit()
+        .map_err(failure)
+}
+
+fn prepare_deployment<'a>(
+    db: &'a mut Client,
+    plan: &Plan<'_>,
+    require_empty: bool,
+) -> Result<Transaction<'a>, String> {
     let schema = plan.schema()?;
     let mut tx = db.transaction().map_err(failure)?;
     configure(&mut tx)?;
@@ -519,10 +534,30 @@ pub(crate) fn deploy(db: &mut Client, plan: &Plan<'_>) -> Result<(), String> {
         .map_err(failure)?;
         tx.execute(&insert(&schema, plan.guarded), &plan.contract())
             .map_err(failure)?;
+    } else if require_empty {
+        tx.batch_execute(&format!(
+            "LOCK TABLE ONLY {schema}.contract, ONLY {schema}.ledger IN ACCESS EXCLUSIVE MODE"
+        ))
+        .map_err(failure)?;
     }
     let issues = findings(&mut tx, plan, &schema)?;
     if !issues.is_empty() {
         return Err(issues.join(" "));
     }
-    tx.commit().map_err(failure)
+    if exists && require_empty {
+        // A retry can complete interrupted DDL. It must never combine an
+        // active installation with a fresh replacement for a missing node.
+        let query = format!(
+            "SELECT grant_epoch=0 AND NOT EXISTS (SELECT FROM ONLY {schema}.ledger)
+             FROM ONLY {schema}.contract WHERE singleton"
+        );
+        if !tx
+            .query_one(&query, &[])
+            .map_err(failure)?
+            .get::<_, bool>(0)
+        {
+            return Err("Deploy shards into an empty, never-activated namespace.".into());
+        }
+    }
+    Ok(tx)
 }

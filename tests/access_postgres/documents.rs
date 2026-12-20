@@ -3,6 +3,8 @@ use super::*;
 
 #[path = "document_races.rs"]
 mod races;
+#[path = "shards.rs"]
+mod shards;
 
 const MAIN: &str = "/projects/a/flows/main";
 const SIDE: &str = "/projects/a/flows/side";

@@ -30,6 +30,16 @@ fn deploy_with(
     example: &str,
     configure: impl FnOnce(String) -> String,
 ) -> (PathBuf, Value) {
+    let (project, policy) = prepare_with(f, example, configure);
+    output(&mut f.cli(&project, "deploy"), true);
+    (project, policy)
+}
+
+fn prepare_with(
+    f: &Fixture,
+    example: &str,
+    configure: impl FnOnce(String) -> String,
+) -> (PathBuf, Value) {
     let source = Path::new("examples").join(example);
     let project = f.root.path().join(example);
     fs::create_dir_all(project.join("src")).unwrap();
@@ -49,7 +59,6 @@ fn deploy_with(
         true,
     );
     assert_eq!(policy["access"]["sql_plaintext"], json!([]));
-    output(&mut f.cli(&project, "deploy"), true);
     (project, policy)
 }
 

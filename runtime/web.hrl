@@ -184,16 +184,21 @@ web_read(Key, Call) ->
 
 %% Resolve the bearer even for an empty page. The directory is bounded
 %% by snapshot/1. Apply the same role check as a record read before SQL.
-web_page({_,Tokens,Records}, Digest, After, Limit, Live) ->
+web_page(Directory, Digest, After, Limit, Live) ->
+    web_page_keys(web_allowed(Directory, Digest, After), Limit, Live).
+
+web_allowed({_,Tokens,Records}, Digest, After) ->
     Actor = gate_lookup(Digest, Tokens),
-    Keys = lists:sort([Key || Key := Grant <- Records, Key > After,
-                      Key =/= <<".">>, Key =/= <<"..">>, gate_role(Actor,Grant) =/= denied]),
-    web_page_keys(Keys, Limit, Live).
+    lists:sort([Key || Key := Grant <- Records, Key > After,
+                      Key =/= <<".">>, Key =/= <<"..">>, gate_role(Actor,Grant) =/= denied]).
 
 web_page_keys(Keys, Limit, Live) ->
     web_page_keys(Keys, Limit, fun doc_project_key/1, Live).
 
-web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}}) ->
+web_page_keys(Keys, Limit, StorageKey, Live) ->
+    web_page_result(web_page_rows(Keys, Limit, StorageKey, Live), Limit).
+
+web_page_rows(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}}) ->
     Pairs = [{Key, StorageKey(Key)} || Key <- Keys],
     Indexes = [seal_index(Seal, <<"entity">>, Physical) || {_, Physical} <- Pairs],
     %% Send only keyed indexes in byte-sorted key order. Select the latest
@@ -212,9 +217,12 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}}) ->
     >>, [Indexes, Limit + 1]),
     Rows = web_fetch(Conn, Seal, list_to_tuple(Pairs), []),
     pg_query(Conn, <<"CLOSE aiv_web_page">>, []),
+    Rows.
+
+web_page_result(Rows, Limit) ->
     {Items, Next} = case length(Rows) of
         Count when Count > Limit ->
-            {Page, [_]} = lists:split(Limit, Rows),
+            Page = lists:sublist(Rows, Limit),
             {Page, maps:get(<<"key">>, lists:last(Page))};
         _ -> {Rows, null}
     end,

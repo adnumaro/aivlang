@@ -411,7 +411,7 @@ enum Action {
         path: PathBuf,
         #[arg(long, default_value_t = 0)]
         port: u16,
-        /// Transaction namespace in AIV_DATABASE_URL. Uses the BEAM connection pool.
+        /// Transaction namespace in AIV_DATABASE_URL or, for independent documents, AIV_DATABASE_SHARDS.
         #[arg(long, conflicts_with = "workers")]
         postgres: Option<String>,
         /// Private HTTPS deployment file (absolute path). Only for guarded [web] services.

@@ -7,6 +7,12 @@ gate_source() ->
     {Path, effective_uid()}.
 
 gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}=Db) ->
+    gate_ready(Ns, Db);
+gate_start({shards,Ns,Nodes}) ->
+    %% Drop connection options before the state is shared with acceptors.
+    gate_ready(Ns, {shards,list_to_tuple([Db || {_,Db,_} <- Nodes])}).
+
+gate_ready(Ns,Db) ->
     Source = gate_source(),
     _ = gate_directory(Source,Ns),
     {guarded,Source,Ns,Db}.
@@ -226,7 +232,7 @@ gate_action(Payload) ->
 
 gate_web_action({collection,After,Limit}) ->
     true = web_collection(),
-    fun(Directory,_Ns,Digest,Live) -> web_page(Directory,Digest,After,Limit,Live) end;
+    {page,After,Limit};
 gate_web_action({changes,Key,Id,_,_}=Intent) ->
     0 = map_size(web_documents()),
     fun(Directory,Ns,Digest,Live) ->
@@ -234,21 +240,33 @@ gate_web_action({changes,Key,Id,_,_}=Intent) ->
         related_changes(Intent,Actor,Role,gate_request(Actor,Id),Live)
     end;
 gate_web_action({presence,Key,Name,Id,Action}) ->
-    fun(Directory,Ns,Digest,Live) ->
+    {project,Key,fun(Directory,Ns,Digest,Live) ->
         {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
         live_action(Key,Name,Id,Action,Actor,Role,Live)
-    end;
+    end};
 gate_web_action({document,Key,Root,Operation}) ->
-    fun(Directory,Ns,Digest,Live) ->
+    {project,Key,fun(Directory,Ns,Digest,Live) ->
         {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
         doc_action(Key,Root,Operation,Actor,Role,Live)
-    end;
+    end};
 gate_web_action(Bytes) ->
     case map_size(web_documents()) of
         0 -> gate_record(Bytes);
         _ -> doc_project(Bytes)
     end.
+
+gate_route({page,After,Limit}, {shards,Nodes}, Directory, Ns, Digest, Run) ->
+    shard_page(Nodes,Directory,Ns,Digest,After,Limit,Run);
+gate_route({page,After,Limit}, {postgres,_,_}=Db, _, _, _, Run) ->
+    Run(Db,fun(Directory,_Ns,Digest,Live) -> web_page(Directory,Digest,After,Limit,Live) end);
+gate_route({project,Key,Action}, {shards,Nodes}, Directory, Ns, Digest, Run) ->
+    %% Avoid even probing the placement of an unauthorized project.
+    _ = gate_actor(Directory,Ns,Digest,Key),
+    Run(element(shard_slot(Ns,Key,tuple_size(Nodes)), Nodes), Action);
+gate_route({project,_,Action}, {postgres,_,_}=Db, _, _, _, Run) -> Run(Db,Action);
+gate_route(Action, {postgres,_,_}=Db, _, _, _, Run) -> Run(Db,Action).
 -else.
+gate_route(Action, {postgres,_,_}=Db, _, _, _, Run) -> Run(Db,Action).
 gate_unpatch(Stored) -> Stored.
 gate_integrity(_) -> ok.
 gate_emit(_,_,_) -> ok.
@@ -313,8 +331,12 @@ gate_transact(Input, State) ->
         _:_ -> gate_refusal(State,unavailable)
     end.
 
-gate_authorized(Digest, Action, {guarded,Source,Ns,{postgres,Pool,Storage}}) ->
-    {Fingerprint,_,_} = Directory = gate_directory(Source,Ns),
+gate_authorized(Digest, Action, {guarded,Source,Ns,Db}) ->
+    Directory = gate_directory(Source,Ns),
+    Run = fun(Node,Call) -> gate_transaction(Node,Source,Ns,Directory,Digest,Call) end,
+    gate_route(Action,Db,Directory,Ns,Digest,Run).
+
+gate_transaction({postgres,Pool,Storage}, Source, Ns, {Fingerprint,_,_}=Directory, Digest, Action) ->
     {ok,Result} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
         {ok,Epoch} = pg_authorize(Conn,Storage,Fingerprint),
         {Schema,Seal} = Storage,

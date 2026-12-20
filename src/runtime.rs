@@ -295,8 +295,13 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
                          main([\"--import-v1\",Name]) -> seal_import(Name);\n"
                 )
             };
+            let shards = if app.web.is_some() {
+                "main([\"--shard\",Set,Name|Args]) -> shard_admin(Set,Name,Args);\n"
+            } else {
+                ""
+            };
             format!(
-                "{modes}main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
+                "{modes}{shards}main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
@@ -390,6 +395,13 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
         let key = crate::database::contract(app)?.0.key_env.as_str();
         if provision {
             vec![key, "AIV_ADMIN_DATABASE_URL"]
+        } else if guarded {
+            vec![
+                key,
+                "AIV_IDENTITY_FILE",
+                "AIV_DATABASE_URL",
+                "AIV_DATABASE_SHARDS",
+            ]
         } else {
             vec![key, "AIV_IDENTITY_FILE", "AIV_DATABASE_URL"]
         }
@@ -452,15 +464,17 @@ pub(crate) fn serve(
     guarded: bool,
     https: Option<&Path>,
 ) -> Result<(), Diagnostic> {
-    if std::env::var_os("AIV_DATABASE_URL").is_none() {
+    let sharded = std::env::var_os("AIV_DATABASE_SHARDS").is_some();
+    if std::env::var_os("AIV_DATABASE_URL").is_some() == sharded || (sharded && !guarded) {
         return Err(Diagnostic::project(
             "I004",
-            "Set AIV_DATABASE_URL for a loopback PostgreSQL database.",
+            "Set AIV_DATABASE_URL for a loopback PostgreSQL database or AIV_DATABASE_SHARDS for independent projects. Choose exactly one.",
         ));
     }
     let mut inputs = vec!["AIV_TRACE", "AIV_DATABASE_URL", key_env];
     if guarded {
         inputs.push("AIV_IDENTITY_FILE");
+        inputs.push("AIV_DATABASE_SHARDS");
     }
     let mut cmd = driver_command(&inputs);
     cmd.arg(program)

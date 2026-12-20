@@ -187,20 +187,26 @@ fn linking_and_deleting_a_sheet_serialize_in_both_orders_without_lost_reverse_li
 
 const WRITERS: usize = 8;
 
-fn parallel_edits(a: &str, b: &str, editor: &str, base: i64, edits: i64) -> Duration {
+pub(super) fn parallel_edits(
+    a: &str,
+    b: &str,
+    editor: &str,
+    paths: &[String],
+    base: i64,
+    edits: i64,
+) -> Duration {
     use std::sync::Barrier;
-    let barrier = Barrier::new(WRITERS);
+    let barrier = Barrier::new(paths.len());
     let start = Instant::now();
     thread::scope(|scope| {
         let ready = &barrier;
-        for i in 0..WRITERS {
+        for (i, path) in paths.iter().enumerate() {
             scope.spawn(move || {
-                let path = format!("{FLOWS}/room{i}");
                 ready.wait();
                 for v in base..base + edits {
                     let host = if (i as i64 + v) % 2 == 0 { a } else { b };
                     let body = edit(&format!("v{v}"), v, json!({"text":format!("room{i}-{v}")}));
-                    assert_eq!(write(host, editor, &path, &body, 200)["version"], v + 1);
+                    assert_eq!(write(host, editor, path, &body, 200)["version"], v + 1);
                 }
             });
         }
@@ -216,11 +222,13 @@ fn exercise_writers(rounds: &[(usize, i64)]) {
     let (a, b) = (left.address.as_str(), right.address.as_str());
     init(&f, a, "a");
     write(a, &f.editor, CAPTAIN, &sheet("captain"), 200);
+    let mut paths = Vec::new();
     for i in 0..WRITERS {
         let id = format!("room{i}");
         let mut batch = flow(&id);
         batch["changes"][1]["put"]["speaker"] = json!("captain");
-        write(b, &f.editor, &format!("{FLOWS}/{id}"), &batch, 200);
+        paths.push(format!("{FLOWS}/{id}"));
+        write(b, &f.editor, &paths[i], &batch, 200);
     }
     let links = read(b, &f.member, CAPTAIN_USES);
     assert_eq!(links["items"].as_array().unwrap().len(), WRITERS);
@@ -228,7 +236,7 @@ fn exercise_writers(rounds: &[(usize, i64)]) {
     let mut version = 1;
     for &(hosts, edits) in rounds {
         let second = if hosts == 2 { b } else { a };
-        let elapsed = parallel_edits(a, second, &f.editor, version, edits);
+        let elapsed = parallel_edits(a, second, &f.editor, &paths, version, edits);
         eprintln!(
             "{WRITERS} parallel writers, {} edits, {hosts} HTTP host(s), {} ms",
             WRITERS as i64 * edits,

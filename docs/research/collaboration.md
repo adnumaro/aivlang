@@ -80,7 +80,7 @@ Each room with listeners gets one local BEAM relay. It combines movements over 4
 
 The prototype bounds a host to 128 streams, 1,024 cached rooms, 64 active peers per room and four current tabs per peer per room. A known local capacity limit can yield 503. Concurrent announcements on separate hosts can race these limits. Treat presence as best effort. A successful POST acknowledges publication, without a delivery guarantee. Clock synchronization matters for lease expiration. The project size and list limits in [related collections](related.md#operating-limits) still apply.
 
-Writes still serialize by project. Each mutation seals a full project, and stale edits may authenticate up to 16 previous frames. A presence update and a room refresh each open an authorized project. Notification traffic reaches every host listening to the namespace. This implementation exercises multi-host correctness on loopback. A larger deployment needs partitioned storage and fanout, finer write boundaries and measured capacity under sustained load.
+In an aggregate, writes serialize by project. Each mutation seals a full project, and stale edits may authenticate up to 16 previous frames. With [independent documents](documents.md), the room and write boundary follow the document. With [project shards](shards.md), each web host listens to each configured primary. A presence update and a room refresh both use the project's own database. Notification traffic reaches every subscribed host. Sustained capacity and distributed fanout need separate measurement.
 
 ## Verification
 

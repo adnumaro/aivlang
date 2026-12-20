@@ -343,9 +343,13 @@ pub(super) struct Events {
 
 impl Events {
     pub(super) fn open(url: &str, token: &str) -> Self {
+        Self::open_at(url, token, EVENTS)
+    }
+
+    pub(super) fn open_at(url: &str, token: &str, path: &str) -> Self {
         let mut socket =
             TcpStream::connect_timeout(&url.parse().unwrap(), Duration::from_secs(3)).unwrap();
-        write!(socket, "GET {EVENTS} HTTP/1.1\r\nHost: {url}\r\nAuthorization: Bearer {token}\r\nAccept: text/event-stream\r\n\r\n").unwrap();
+        write!(socket, "GET {path} HTTP/1.1\r\nHost: {url}\r\nAuthorization: Bearer {token}\r\nAccept: text/event-stream\r\n\r\n").unwrap();
         let mut stream = Self {
             reader: BufReader::new(socket),
             last: None,

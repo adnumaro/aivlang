@@ -241,9 +241,13 @@ impl Fixture {
         self.start_with_trace(path, false)
     }
     fn start_with_trace(&self, path: &Path, trace: bool) -> Host {
-        let mut child = self
-            .cli(path, "serve")
-            .env("AIV_TRACE", if trace { "1" } else { "0" })
+        self.start_command(
+            self.cli(path, "serve")
+                .env("AIV_TRACE", if trace { "1" } else { "0" }),
+        )
+    }
+    fn start_command(&self, command: &mut Command) -> Host {
+        let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

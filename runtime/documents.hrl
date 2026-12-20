@@ -90,7 +90,7 @@ doc_project(Bytes) ->
         {write, #{<<"key">> := K}} -> K
     end,
     Physical = doc_project_key(Key),
-    fun(Directory, Ns, Digest, Live) ->
+    {project, Key, fun(Directory, Ns, Digest, Live) ->
         {Actor, Role, _} = gate_actor(Directory, Ns, Digest, Key),
         case Parsed of
             {read, _} ->
@@ -112,7 +112,7 @@ doc_project(Bytes) ->
                     _ -> throw(aiv_denied)
                 end
         end
-    end.
+    end}.
 
 %% Empty lists are part of the local Aiv vote, never placeholders the
 %% client has to send or a reader might mistake for the project's contents.

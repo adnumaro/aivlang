@@ -283,14 +283,15 @@ pub(crate) fn document(app: &Checked) -> Result<&Value, Diagnostic> {
 impl Service {
     pub fn host(&self) -> String {
         format!(
-            "{}\n{}\n{}\n{}\n{}\n{}\n{}",
+            "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
             self.dispatch,
             include_str!("../runtime/web_codec.hrl"),
             include_str!("../runtime/web.hrl"),
             include_str!("../runtime/owned.hrl"),
             include_str!("../runtime/related.hrl"),
             include_str!("../runtime/collaboration.hrl"),
-            include_str!("../runtime/documents.hrl")
+            include_str!("../runtime/documents.hrl"),
+            include_str!("../runtime/shards.hrl")
         )
     }
 }
