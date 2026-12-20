@@ -373,6 +373,7 @@ fn pure_text_and_list_operations_link_without_json_imports() {
         r#"main key:String next:domain.Data prior:Result(domain.Data,Nil) =
   let title = text.trim(next.title)
   text.length(title) != 3 -> tx.Reject("length")
+  text.bytes(title) > 8 -> tx.Reject("bytes")
   !text.matches(title, "^A..$") -> tx.Reject("pattern")
   list.length(next.tags) != 2 -> tx.Reject("tags")
   _ -> tx.Commit"#,
@@ -390,6 +391,7 @@ fn pure_text_and_list_operations_link_without_json_imports() {
         &[
             input("  A水🌱  ", &tags),
             input("A🌱", &tags),
+            input("A🌱🌱", &tags),
             input("B水🌱", &tags),
             input("ABC", &[]),
             input("ABC", &tags),
@@ -400,6 +402,7 @@ fn pure_text_and_list_operations_link_without_json_imports() {
         [
             json!({"commit":true}),
             json!({"reject":"length"}),
+            json!({"reject":"bytes"}),
             json!({"reject":"pattern"}),
             json!({"reject":"tags"}),
             json!({"commit":true})

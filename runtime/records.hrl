@@ -111,20 +111,17 @@ rec_units() -> <<>>.
 
 %% Count allocates positions. Only a weighted namespace stores a distinct
 %% charge. A missing charge on an existing weighted head is never zero.
-rec_head(Project,Live) ->
-    case row(rec_key({head,Project}),Live) of
-        {0,_} -> {0,0,0};
-        {V,#{<<"count">> := Count}=Meta} when is_integer(Count), Count >= 0 ->
-            Used = case rec_units() of
-                <<>> -> Count;
-                _ -> maps:get(<<"used">>,Meta)
-            end,
-            true = is_integer(Used) andalso Used >= 0,
-            {V,Count,Used}
-    end.
+rec_balance({0,_}) -> {0,0,0};
+rec_balance({V,#{<<"count">> := Count}=Meta}) when is_integer(Count), Count >= 0 ->
+    Used = case rec_units() of
+        <<>> -> Count;
+        _ -> maps:get(<<"used">>,Meta)
+    end,
+    true = is_integer(Used) andalso Used >= 0,
+    {V,Count,Used}.
 
 rec_parent(#{<<"key">> := Project, <<"value">> := Parent},Live) ->
-    {_,_,Used} = rec_head(Project,Live),
+    {_,_,Used} = rec_balance(row(rec_key({head,Project}),Live)),
     rec_quota(Parent,Used).
 
 rec_quota(Parent,Used) ->
@@ -173,11 +170,37 @@ rec_execute(Project,Actor,{write,Id,Op,Mode,Items},Live) ->
         _ -> throw(aiv_denied)
     end.
 
+%% The entire command remains one transaction. Fetch at most eight prior
+%% children at a time, even if a small input refers to very large values.
+rec_plan(Project,Op,Item) ->
+    Key = case Op of
+        <<"create">> ->
+            <<Random:128>> = crypto:strong_rand_bytes(16),
+            rec_id(integer_to_binary(Random));
+        _ -> maps:get(<<"key">>,Item)
+    end,
+    {rec_key({child,Project,Key}),Key,Item}.
+
+rec_window(Plans) -> [P || {P,_,_} <- lists:sublist(Plans,8)].
+
+rec_fold([],[],_,_,State,Acc) -> {lists:reverse(Acc),State};
+rec_fold(Plans,[],Live,Apply,State,Acc) ->
+    Rows = pg_record_rows(rec_window(Plans),Live),
+    rec_fold(Plans,Rows,Live,Apply,State,Acc);
+rec_fold([Plan|Tail],[Row|Rows],Live,Apply,State,Acc) ->
+    {Result,Next} = Apply(Plan,pg_record_value(Row,Live),State),
+    rec_fold(Tail,Rows,Live,Apply,Next,[Result|Acc]).
+
 rec_write(Project,Actor,Id,Request,#{<<"op">> := Op,<<"items">> := Items,
                                     <<"batch">> := Batch}=Intent,Live) ->
-    {PV,Parent} = row(Project,Live),
+    Plans = [rec_plan(Project,Op,Item) || Item <- Items],
+    %% Include generated IDs in the distinctness check before reading ahead.
+    true = length(lists:usort([P || {P,_,_} <- Plans])) =:= length(Items),
+    Keys = [Project,rec_key({head,Project})|rec_window(Plans)],
+    [Root,Head|Rows] = pg_record_rows(Keys,Live),
+    {PV,Parent} = pg_record_value(Root,Live),
     gate_require(PV > 0),
-    {V,Count,Used} = rec_head(Project,Live),
+    {V,Count,Used} = rec_balance(pg_record_value(Head,Live)),
     NewCount = case Op of <<"create">> -> Count+length(Items); _ -> Count end,
     Initial = case rec_units() of
         <<>> -> rec_quota(Parent,NewCount), NewCount;
@@ -188,10 +211,11 @@ rec_write(Project,Actor,Id,Request,#{<<"op">> := Op,<<"items">> := Items,
                  <<"project_version">> => PV},
     %% The parent lock covers the whole batch. A later item can release
     %% units needed by an earlier one, so check only the final balance.
-    {Results,{_,NewUsed}} = lists:mapfoldl(fun(Item,{I,Total}) ->
-        {Result,Delta} = rec_change(Project,Actor,Op,Item,Parent,Count+I,Request,I,Evidence,Live),
+    Apply = fun(Plan,Row,{I,Total}) ->
+        {Result,Delta} = rec_change(Plan,Row,Actor,Op,Parent,Count+I,Request,I,Evidence,Live),
         {Result,{I+1,Total+Delta}}
-    end,{1,Initial},Items),
+    end,
+    {Results,{_,NewUsed}} = rec_fold(Plans,Rows,Live,Apply,{1,Initial},[]),
     Header = case rec_units() of
         <<>> -> #{<<"count">> => NewCount};
         _ ->
@@ -209,20 +233,18 @@ rec_write(Project,Actor,Id,Request,#{<<"op">> := Op,<<"items">> := Items,
     rec_store(rec_key({receipt,Request}),Request,0,Decision,Actor,Live),
     {Reply,commit}.
 
-rec_change(Project,Actor,Op,Item,Parent,Next,Request,I,#{<<"now">> := Now}=Evidence,Live) ->
-    {Physical,V,Key,Created,Position,Author,Old,Input} = case Op of
+rec_change({Physical,Key,Item},{V,Record},Actor,Op,Parent,Next,Request,I,
+           #{<<"now">> := Now}=Evidence,Live) ->
+    {Created,Position,Author,Old,Input} = case Op of
         <<"create">> ->
-            <<Random:128>> = crypto:strong_rand_bytes(16),
-            Fresh = rec_id(integer_to_binary(Random)),
-            {New,0,_} = rec_item(Project,Fresh,Live),
-            {New,0,Fresh,Now,Next,Actor,#{},Item};
+            0 = V,
+            {Now,Next,Actor,#{},Item};
         _ ->
-            #{<<"key">> := K,<<"version">> := Base,<<"input">> := Body} = Item,
-            {P,Rev,Record} = rec_item(Project,K,Live),
-            gate_require(Rev =:= Base),
+            #{<<"key">> := Key,<<"version">> := Base,<<"input">> := Body} = Item,
+            gate_require(V =:= Base),
             #{<<"value">> := Previous,<<"created">> := At,<<"position">> := Pos,
               <<"author">> := Origin} = Record,
-            {P,Rev,K,At,Pos,Origin,rec_upgrade(Previous),Body}
+            {At,Pos,Origin,rec_upgrade(Previous),Body}
     end,
     Public = #{<<"key">> => Key,<<"created">> => Created,<<"position">> => Position},
     Context = Public#{<<"actor">> => Actor,<<"author">> => Author,<<"now">> => Now},

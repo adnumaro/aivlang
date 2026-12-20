@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.2.0-dev.32** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
+**Aiv 0.2.0-dev.33** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 ## Try a web service
 
@@ -323,6 +323,7 @@ For a guarded service, [check the identity file](docs/research/access.md#verify-
 - `just decision-check` needs `jq` and `shasum`. It replays [two gallery edits](bench/decisions/README.md), including the exact input missed by one submission and the correction. No model or database is required.
 - `just offline` runs the compiler and Kit suites that need no sockets using cached dependencies. `just cold-check` replays the saved Luna and Astra programs with Aiv and OTP.
 - `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` for a disposable database or let Docker start a temporary PostgreSQL 19 container. `just bench-check` also needs Go and stock Gleam.
+- `just records-bench` exercises the 10,000-record upgrade. `just records-contention` compares eight clients writing to one or eight projects. Both create isolated PostgreSQL clusters. See [measurements](docs/research/evidence.md#project-contention).
 - `just observe` runs three [public document cases](bench/observer/README.md) on a fresh PostgreSQL 19 cluster with Docker. It compares responses, private traces, encrypted rows and retries. The same runner accepts a precommitted package and revealed cases.
 - `just vote-host` compares Aiv and stock Gleam decisions in [otherwise identical service packages](bench/vote_host/README.md). It exercises the vote directly without a database.
 
@@ -330,4 +331,4 @@ Use `just postgres-grants-bench` to time authorized reads and disable the active
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.32` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.2.0-dev.33` for this preview. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).

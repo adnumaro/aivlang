@@ -1,14 +1,16 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.32 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.33 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.32` before comparing a local binary to a published one.
+The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.33` before comparing a local binary to a published one.
 
 ## What runs now
 
+[Text measurements](reference.md#measure-text) distinguish byte limits from code point limits. The Kit exposes both through the existing pure text module. The experimental machine target remains separate.
+
 The [capacity rule](records.md#count-records-or-units) can count children or sum one stored integer field. The compiler also exposes [necessary actor conditions](records.md#discover-who-can-act) for simple typed decisions. A missing hint is inconclusive.
 
-The [record service](records.md) accepts typed commands for one child family per project. The host supplies actor and time, assigns keys and positions, persists encrypted decisions and checks the active rule. [Live tests](evidence.md#record-commands) cover quotas, archive races, failed batches and additive defaults. Project-level locks serialize editors. Arbitrary joins, automatic deletion and distributed record batches are outside this profile.
+The [record service](records.md) accepts typed commands for one child family per project. The host supplies actor and time, assigns keys and positions, persists encrypted decisions and checks the active rule. [Live tests](evidence.md#record-commands) cover quotas, archive races, failed batches and additive defaults. Project-level locks serialize editors. The host reads [up to eight current children](records.md#read-a-batch) at a time, keeping the project locked across the batch. Arbitrary joins, automatic deletion and distributed record batches are outside this profile.
 
 The [collections preview](related.md) supports a single aggregate with checked links and atomic batches. [Independent documents](documents.md) use the same project grants and separate encrypted histories. A write protects external references and can update one document. Each vote sees only immutable project metadata and the local lists. [Live rooms](collaboration.md) announce revisions and temporary presence. Additional servers can share one PostgreSQL primary.
 

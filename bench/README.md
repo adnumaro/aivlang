@@ -49,6 +49,8 @@ The [runner](postgres/compare.sh) exercises all six permutations of dev.12, AES 
 
 To reproduce the earlier multi-query read design, apply `git apply -p0 bench/postgres/separate.patch` in a disposable copy of this revision. Repeat with a fresh result directory and use `separate` as the recorder label. The [earlier series](postgres/separate.json) included background work. Treat comparisons across series as exploratory. Each series has its own plaintext control.
 
+Use `just records-contention` to compare weighted creates sharing one project with the same clients writing to eight projects. Set `AIV_TEST_RECORD_KIT` to an absolute path for each trusted release. Run the same command with each executable in both orders. See the [procedure](../docs/research/evidence.md#project-contention) and [measured windows](postgres/dev33.json). The first release comparison ran during other local tests and its shared-project result changed direction after those tests ended.
+
 Use `just postgres-restore` for the [logical restore exercise](postgres/restore.sh). It needs Docker, Bash, openssl and jq. It starts a separate PostgreSQL 19 container, uses disposable keys, streams the dump into a second database and checks missing, wrong and correct keys. This keeps the original and restored databases on the same cluster with the same roles.
 
 ## Archive through dev.11

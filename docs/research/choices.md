@@ -5,8 +5,10 @@ The [original design record](decisions.md) explains why Aiv moved beyond its fir
 ## Core and optional components
 
 - **Derive common behavior once.** Record operations need one project lock, a trusted clock, checked input and durable receipts. The service generator owns these steps. The application still decides the deadline and which actors may approve.
+- **Group reads without weakening exclusion.** Fetch [bounded groups](records.md#read-a-batch) of requested revisions in order. Preserve the parent lock, authorization check and exact retries. If measured memory or tail latency outweighs the saved statements, reduce the group size in the host without changing the application.
 - **Name the unit of a limit.** A quota of ten might cover ten shipments or ten units of cargo. Keep record count as the original contract. A declared [quantity field](records.md#count-records-or-units) lets the host derive the update and the balance without inferring the intention from a field name.
 - **Preserve a single placement contract.** Keep the [online handoff protocol](rebalance.md) and add tests for incoming links, actor separation and revoked subscriptions. A second assignment algorithm with incompatible database identity would need its own verified migration.
+- **Use a precise unit.** Equal code point and UTF-16 counts can still produce different byte counts. A [pure byte count](reference.md#measure-text) removes a manual Unicode classification pass without imposing a size policy, changing the string or exposing raw memory.
 - **Keep platform behavior optional.** A pure library can express view state without a new keyword. A renderer or a native memory operation needs its own capability boundary. A candidate for the standard library needs the same observable result and failures across its supported targets. Never normalize an authenticated identifier or replay key implicitly.
 
 ## What goes into the language

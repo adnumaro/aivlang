@@ -1,0 +1,724 @@
+{
+  "baseline": {
+    "sources_sha256": "59a68b315fbead6bc2d57544fec5c3fcadb071c4515ad62ee5754736c581492b",
+    "version": "0.2.0-dev.32"
+  },
+  "candidate": {
+    "sources_sha256": "9086269c3b6ff945e8c19f65eba171cdcafaa4551eba5aef5142de213243db1f",
+    "version": "0.2.0-dev.33"
+  },
+  "environment": "Shared ARM64 Mac, release Kits, generated OTP services, disposable PostgreSQL 19 Alpine over Docker loopback. Each sample includes a fresh HTTP connection per request.",
+  "command": "Run just records-contention once per trial with AIV_TEST_RECORD_KIT pointing at the absolute path of each trusted release, in the order shown.",
+  "harness": "tests/access_postgres/records_contention.rs",
+  "database": "One primary and two service hosts. Four connections per host. Only latest entity lookups count towards the SELECT totals.",
+  "procedure": "Each trial uses two warm-ups and four timed windows. Verify every receipt and stored child on the other host, refuse one extra unit per full project, submit and retry a separate 300-item batch, and verify 6665 frames. Throughput pools total commits over elapsed time. Range endpoints are individual window results.",
+  "concurrent_with_workspace_tests": {
+    "comparisons": [
+      {
+        "version": "0.2.0-dev.32",
+        "projects": 1,
+        "commits": 2048,
+        "pooled_commits_per_s": 193.69,
+        "commits_per_s_range": [
+          155.57,
+          240.36
+        ],
+        "window_p95_us_range": [
+          49647,
+          101794
+        ]
+      },
+      {
+        "version": "0.2.0-dev.32",
+        "projects": 8,
+        "commits": 2048,
+        "pooled_commits_per_s": 475.1,
+        "commits_per_s_range": [
+          279.36,
+          735.23
+        ],
+        "window_p95_us_range": [
+          17819,
+          64491
+        ]
+      },
+      {
+        "version": "0.2.0-dev.33",
+        "projects": 1,
+        "commits": 2048,
+        "pooled_commits_per_s": 144.12,
+        "commits_per_s_range": [
+          99.17,
+          171.94
+        ],
+        "window_p95_us_range": [
+          73351,
+          130206
+        ]
+      },
+      {
+        "version": "0.2.0-dev.33",
+        "projects": 8,
+        "commits": 2048,
+        "pooled_commits_per_s": 544.58,
+        "commits_per_s_range": [
+          448.09,
+          625.53
+        ],
+        "window_p95_us_range": [
+          16130,
+          36936
+        ]
+      }
+    ],
+    "trials": [
+      {
+        "version": "0.2.0-dev.32",
+        "individual_latest_selects": 6336,
+        "batch_latest_selects": 302,
+        "windows": [
+          {
+            "label": "warm_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 32,
+            "elapsed_s": 0.209333,
+            "commits_per_s": 152.87,
+            "http_p50_us": 48470,
+            "http_p95_us": 57914
+          },
+          {
+            "label": "warm_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 32,
+            "elapsed_s": 0.061648,
+            "commits_per_s": 519.07,
+            "http_p50_us": 14364,
+            "http_p95_us": 16168
+          },
+          {
+            "label": "AB_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 2.933295,
+            "commits_per_s": 174.55,
+            "http_p50_us": 45425,
+            "http_p95_us": 57572
+          },
+          {
+            "label": "AB_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 1.832743,
+            "commits_per_s": 279.36,
+            "http_p50_us": 22087,
+            "http_p95_us": 64491
+          },
+          {
+            "label": "BA_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 1.047098,
+            "commits_per_s": 488.97,
+            "http_p50_us": 14875,
+            "http_p95_us": 23832
+          },
+          {
+            "label": "BA_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 3.291186,
+            "commits_per_s": 155.57,
+            "http_p50_us": 39268,
+            "http_p95_us": 101794
+          }
+        ]
+      },
+      {
+        "version": "0.2.0-dev.33",
+        "individual_latest_selects": 2112,
+        "batch_latest_selects": 38,
+        "windows": [
+          {
+            "label": "warm_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 32,
+            "elapsed_s": 0.184199,
+            "commits_per_s": 173.72,
+            "http_p50_us": 40924,
+            "http_p95_us": 51243
+          },
+          {
+            "label": "warm_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 32,
+            "elapsed_s": 0.061011,
+            "commits_per_s": 524.5,
+            "http_p50_us": 13816,
+            "http_p95_us": 19623
+          },
+          {
+            "label": "AB_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 3.042602,
+            "commits_per_s": 168.28,
+            "http_p50_us": 42534,
+            "http_p95_us": 80767
+          },
+          {
+            "label": "AB_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.857174,
+            "commits_per_s": 597.31,
+            "http_p50_us": 12219,
+            "http_p95_us": 21093
+          },
+          {
+            "label": "BA_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.942379,
+            "commits_per_s": 543.31,
+            "http_p50_us": 12296,
+            "http_p95_us": 36936
+          },
+          {
+            "label": "BA_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 5.163028,
+            "commits_per_s": 99.17,
+            "http_p50_us": 75007,
+            "http_p95_us": 130206
+          }
+        ]
+      },
+      {
+        "version": "0.2.0-dev.33",
+        "individual_latest_selects": 2112,
+        "batch_latest_selects": 38,
+        "windows": [
+          {
+            "label": "warm_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 32,
+            "elapsed_s": 0.262936,
+            "commits_per_s": 121.7,
+            "http_p50_us": 53025,
+            "http_p95_us": 104413
+          },
+          {
+            "label": "warm_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 32,
+            "elapsed_s": 0.123042,
+            "commits_per_s": 260.07,
+            "http_p50_us": 16077,
+            "http_p95_us": 57111
+          },
+          {
+            "label": "AB_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 2.977849,
+            "commits_per_s": 171.94,
+            "http_p50_us": 43878,
+            "http_p95_us": 73351
+          },
+          {
+            "label": "AB_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.818505,
+            "commits_per_s": 625.53,
+            "http_p50_us": 12585,
+            "http_p95_us": 16130
+          },
+          {
+            "label": "BA_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 1.142624,
+            "commits_per_s": 448.09,
+            "http_p50_us": 15452,
+            "http_p95_us": 31586
+          },
+          {
+            "label": "BA_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 3.026599,
+            "commits_per_s": 169.17,
+            "http_p50_us": 43081,
+            "http_p95_us": 77611
+          }
+        ]
+      },
+      {
+        "version": "0.2.0-dev.32",
+        "individual_latest_selects": 6336,
+        "batch_latest_selects": 302,
+        "windows": [
+          {
+            "label": "warm_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 32,
+            "elapsed_s": 0.174278,
+            "commits_per_s": 183.62,
+            "http_p50_us": 40609,
+            "http_p95_us": 48245
+          },
+          {
+            "label": "warm_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 32,
+            "elapsed_s": 0.049914,
+            "commits_per_s": 641.1,
+            "http_p50_us": 12033,
+            "http_p95_us": 14707
+          },
+          {
+            "label": "AB_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 2.219208,
+            "commits_per_s": 230.71,
+            "http_p50_us": 32107,
+            "http_p95_us": 49647
+          },
+          {
+            "label": "AB_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.696384,
+            "commits_per_s": 735.23,
+            "http_p50_us": 9953,
+            "http_p95_us": 17819
+          },
+          {
+            "label": "BA_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.734429,
+            "commits_per_s": 697.14,
+            "http_p50_us": 10565,
+            "http_p95_us": 18695
+          },
+          {
+            "label": "BA_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 2.130156,
+            "commits_per_s": 240.36,
+            "http_p50_us": 27768,
+            "http_p95_us": 62630
+          }
+        ]
+      }
+    ]
+  },
+  "after_workspace_tests": {
+    "comparisons": [
+      {
+        "version": "0.2.0-dev.32",
+        "projects": 1,
+        "commits": 2048,
+        "pooled_commits_per_s": 261.75,
+        "commits_per_s_range": [
+          220.33,
+          310.91
+        ],
+        "window_p95_us_range": [
+          33050,
+          54688
+        ]
+      },
+      {
+        "version": "0.2.0-dev.32",
+        "projects": 8,
+        "commits": 2048,
+        "pooled_commits_per_s": 657.72,
+        "commits_per_s_range": [
+          536.2,
+          841.94
+        ],
+        "window_p95_us_range": [
+          10960,
+          28304
+        ]
+      },
+      {
+        "version": "0.2.0-dev.33",
+        "projects": 1,
+        "commits": 2048,
+        "pooled_commits_per_s": 278.83,
+        "commits_per_s_range": [
+          234.08,
+          314.34
+        ],
+        "window_p95_us_range": [
+          33333,
+          47958
+        ]
+      },
+      {
+        "version": "0.2.0-dev.33",
+        "projects": 8,
+        "commits": 2048,
+        "pooled_commits_per_s": 694.29,
+        "commits_per_s_range": [
+          629.94,
+          795.62
+        ],
+        "window_p95_us_range": [
+          15303,
+          22057
+        ]
+      }
+    ],
+    "trials": [
+      {
+        "version": "0.2.0-dev.33",
+        "individual_latest_selects": 2112,
+        "batch_latest_selects": 38,
+        "windows": [
+          {
+            "label": "warm_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 32,
+            "elapsed_s": 0.155047,
+            "commits_per_s": 206.39,
+            "http_p50_us": 34376,
+            "http_p95_us": 45632
+          },
+          {
+            "label": "warm_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 32,
+            "elapsed_s": 0.05344,
+            "commits_per_s": 598.81,
+            "http_p50_us": 11985,
+            "http_p95_us": 15854
+          },
+          {
+            "label": "AB_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 2.187278,
+            "commits_per_s": 234.08,
+            "http_p50_us": 32422,
+            "http_p95_us": 47958
+          },
+          {
+            "label": "AB_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.812777,
+            "commits_per_s": 629.94,
+            "http_p50_us": 10679,
+            "http_p95_us": 20069
+          },
+          {
+            "label": "BA_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.803992,
+            "commits_per_s": 636.82,
+            "http_p50_us": 10686,
+            "http_p95_us": 22057
+          },
+          {
+            "label": "BA_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 1.760812,
+            "commits_per_s": 290.77,
+            "http_p50_us": 26074,
+            "http_p95_us": 36425
+          }
+        ]
+      },
+      {
+        "version": "0.2.0-dev.32",
+        "individual_latest_selects": 6336,
+        "batch_latest_selects": 302,
+        "windows": [
+          {
+            "label": "warm_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 32,
+            "elapsed_s": 0.156296,
+            "commits_per_s": 204.74,
+            "http_p50_us": 34826,
+            "http_p95_us": 45399
+          },
+          {
+            "label": "warm_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 32,
+            "elapsed_s": 0.044222,
+            "commits_per_s": 723.62,
+            "http_p50_us": 10563,
+            "http_p95_us": 13148
+          },
+          {
+            "label": "AB_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 2.323815,
+            "commits_per_s": 220.33,
+            "http_p50_us": 31750,
+            "http_p95_us": 54688
+          },
+          {
+            "label": "AB_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.685782,
+            "commits_per_s": 746.59,
+            "http_p50_us": 10002,
+            "http_p95_us": 15110
+          },
+          {
+            "label": "BA_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.954868,
+            "commits_per_s": 536.2,
+            "http_p50_us": 12039,
+            "http_p95_us": 28304
+          },
+          {
+            "label": "BA_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 1.817141,
+            "commits_per_s": 281.76,
+            "http_p50_us": 25930,
+            "http_p95_us": 40964
+          }
+        ]
+      },
+      {
+        "version": "0.2.0-dev.32",
+        "individual_latest_selects": 6336,
+        "batch_latest_selects": 302,
+        "windows": [
+          {
+            "label": "warm_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 32,
+            "elapsed_s": 0.198743,
+            "commits_per_s": 161.01,
+            "http_p50_us": 44878,
+            "http_p95_us": 52690
+          },
+          {
+            "label": "warm_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 32,
+            "elapsed_s": 0.045572,
+            "commits_per_s": 702.18,
+            "http_p50_us": 10655,
+            "http_p95_us": 15067
+          },
+          {
+            "label": "AB_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 2.036484,
+            "commits_per_s": 251.41,
+            "http_p50_us": 28156,
+            "http_p95_us": 53212
+          },
+          {
+            "label": "AB_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.865025,
+            "commits_per_s": 591.89,
+            "http_p50_us": 12683,
+            "http_p95_us": 20010
+          },
+          {
+            "label": "BA_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.608119,
+            "commits_per_s": 841.94,
+            "http_p50_us": 9060,
+            "http_p95_us": 10960
+          },
+          {
+            "label": "BA_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 1.646796,
+            "commits_per_s": 310.91,
+            "http_p50_us": 24956,
+            "http_p95_us": 33050
+          }
+        ]
+      },
+      {
+        "version": "0.2.0-dev.33",
+        "individual_latest_selects": 2112,
+        "batch_latest_selects": 38,
+        "windows": [
+          {
+            "label": "warm_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 32,
+            "elapsed_s": 0.179043,
+            "commits_per_s": 178.73,
+            "http_p50_us": 42699,
+            "http_p95_us": 49677
+          },
+          {
+            "label": "warm_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 32,
+            "elapsed_s": 0.045923,
+            "commits_per_s": 696.82,
+            "http_p50_us": 11409,
+            "http_p95_us": 13979
+          },
+          {
+            "label": "AB_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 1.768194,
+            "commits_per_s": 289.56,
+            "http_p50_us": 25598,
+            "http_p95_us": 40253
+          },
+          {
+            "label": "AB_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.689494,
+            "commits_per_s": 742.57,
+            "http_p50_us": 10394,
+            "http_p95_us": 15303
+          },
+          {
+            "label": "BA_B",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 8,
+            "commits": 512,
+            "elapsed_s": 0.643525,
+            "commits_per_s": 795.62,
+            "http_p50_us": 8971,
+            "http_p95_us": 18255
+          },
+          {
+            "label": "BA_A",
+            "hosts": 2,
+            "clients": 8,
+            "projects": 1,
+            "commits": 512,
+            "elapsed_s": 1.628806,
+            "commits_per_s": 314.34,
+            "http_p50_us": 24083,
+            "http_p95_us": 33333
+          }
+        ]
+      }
+    ]
+  },
+  "preliminary": "An uninstrumented exploration and a counter pilot preceded the paired comparisons. The first instrumented deployment with public privileges was rejected. The profiler now uses a restricted schema. Both sets of four release runs include all overflow checks. The second set reversed the order and waited for the workspace tests to finish, following the lower shared-project rate in the first set. The host was not reserved."
+}

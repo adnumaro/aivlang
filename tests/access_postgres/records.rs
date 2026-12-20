@@ -1,6 +1,10 @@
 //! Verify host-supplied values, private actor references and active rule versions.
 use super::*;
 
+#[path = "records_chunks.rs"]
+mod chunks;
+#[path = "records_contention.rs"]
+mod contention;
 #[path = "records_scale.rs"]
 mod scale;
 #[path = "records_units.rs"]
@@ -365,15 +369,19 @@ fn archive_and_activation_wait_for_a_lost_create_then_replay_from_the_new_host()
         .unwrap();
     wait_for_lock(
         &mut tx,
-        "locktype='advisory' AND classid=1095325200",
+        "locktype='advisory' AND classid=1095325200 AND pg_backend_pid()=ANY(pg_blocking_pids(pid))",
         Duration::from_secs(90),
     );
     let lost = r#"{"id":"lost","input":{"title":"blocked"}}"#;
     let mut socket = TcpStream::connect(url).unwrap();
     write!(socket,"POST {TASKS} HTTP/1.1\r\nHost: {url}\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{lost}",f.editor,lost.len()).unwrap();
-    blocked(
+    // Another namespace can have a waiter in the same advisory class.
+    // Track the actual writer blocked by this fixture through both queues.
+    let writer = blocked(
         &mut tx,
-        &format!("relation='{schema}.ledger'::regclass AND mode='RowExclusiveLock'"),
+        &format!(
+            "relation='{schema}.ledger'::regclass AND mode='RowExclusiveLock' AND pg_backend_pid()=ANY(pg_blocking_pids(pid))"
+        ),
     );
     drop(socket);
     let archive =
@@ -381,7 +389,12 @@ fn archive_and_activation_wait_for_a_lost_create_then_replay_from_the_new_host()
     let owner = &f.owner;
     thread::scope(|s| {
         let archiving = s.spawn(|| request(url, owner, "PUT", "/projects/a", archive, 200));
-        blocked(&mut tx, "locktype='advisory' AND classid=1095325202");
+        blocked(
+            &mut tx,
+            &format!(
+                "locktype='advisory' AND classid=1095325202 AND {writer}=ANY(pg_blocking_pids(pid))"
+            ),
+        );
         tx.commit().unwrap();
         assert_eq!(archiving.join().unwrap()["version"], 2);
     });

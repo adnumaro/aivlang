@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.33
+
+- Use [`text.bytes`](docs/research/reference.md#measure-text) to check a UTF-8 byte limit. The pure function preserves the input representation. The typed call menu and `aivk teach --text=bytes` describe it without a new keyword.
+- The generated [record service](docs/research/records.md#read-a-batch) loads the parent, counter and first eight child revisions together. It authenticates and opens each child when its rule runs. Subsequent reads stay in the same transaction. The application contract, storage format, receipt and syntax are unchanged.
+- Compare a shared project with eight independent projects using `just records-contention`. The [experiment](docs/research/evidence.md#project-contention) checks each stored value and replays every request on the other host. It measures the number of latest-revision queries separately from HTTP time.
+
 ## 0.2.0-dev.32
 
 - Set `units` beside `capacity` in a fresh [record family](docs/research/records.md#count-records-or-units) to limit the sum of an Int field. The generated host maintains an encrypted balance and checks the final batch under the project lock. Count-only layouts retain their identity.

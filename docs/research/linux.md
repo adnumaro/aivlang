@@ -10,7 +10,7 @@ Run the build script from the repository root on the target architecture. These 
 
 ```sh
 packaging/linux/build.sh arm64
-image=aiv:0.2.0-dev.32-linux-arm64
+image=aiv:0.2.0-dev.33-linux-arm64
 docker run --rm --network none "$image" --version
 docker run --rm -i --network none "$image" single < examples/equations/src/main.aivl
 ```
@@ -52,7 +52,7 @@ On an x86-64 Linux host, build and run both checks with one command.
 packaging/linux/build.sh amd64 --service
 ```
 
-This loads `aiv:0.2.0-dev.32-linux-amd64` into the local engine. The [manual workflow](../../.github/workflows/linux.yml) runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing.
+This loads `aiv:0.2.0-dev.33-linux-amd64` into the local engine. The [manual workflow](../../.github/workflows/linux.yml) runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing.
 
 The [dev.25 native run](https://github.com/adnumaro/aivlang/actions/runs/50613030628) passed on both AMD64 and ARM64. Each runner built its own image, checked offline package decisions, ran the inventory transition and confirmed a single revision after two HTTP writes against PostgreSQL 19. The run used commit `2d24eab`. Later documentation and measurement records do not change the image inputs.
 

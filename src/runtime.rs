@@ -69,6 +69,8 @@ pub fn uppercase(text: String) -> Result(String, Nil)
         "aiv/text",
         r#"@external(erlang, "aiv_json", "size")
 pub fn length(s: String) -> Int
+@external(erlang, "erlang", "byte_size")
+pub fn bytes(s: String) -> Int
 @external(erlang, "aiv_json", "trim")
 pub fn trim(s: String) -> String
 @external(erlang, "aiv_json", "nonblank")

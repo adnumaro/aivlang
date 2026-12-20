@@ -76,7 +76,7 @@ vote-host: build
     cd bench/vote_host && sh run.sh
 
 aiv-check:
-    {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test teaching --test repair_catalog --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test review_delta --test impact --test protocol
+    {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test text_bytes --test teaching --test repair_catalog --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test review_delta --test impact --test protocol
 
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
@@ -126,6 +126,10 @@ bench-check:
 # Verify online record evolution and measure single-edit work at two sizes.
 records-bench: driver
     sh runtime/postgres/test.sh --records
+
+# Compare weighted creates in one project and eight projects on a single primary.
+records-contention: driver
+    sh runtime/postgres/test.sh --contention
 
 # Measure authorized reads and disable the directory while two hosts are active.
 postgres-grants-bench: driver

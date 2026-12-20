@@ -4,6 +4,8 @@ The user gives the product requirement. The agent owns implementation and verifi
 
 ## Read the minimum
 
+For a performance change, use [the contention procedure](evidence.md#project-contention). Distinguish fewer database statements from fewer rows or less time. Recheck a stale version near the end of a shuffled batch and replay on the other listener.
+
 For a capacity requirement, decide whether it limits records or the sum of one field. Read [the two contracts](records.md#count-records-or-units) before deployment. Review `x-aiv-requires` as a necessary condition on new updates. Test actual access and recovery on the live service. Omitted metadata means unknown.
 
 For [record operations](records.md), read `examples/records` and ask only for the relevant `aivk teach --records` topics. Check both the current actor and the prior author. Freeze the parent contract, rule snapshot and defaults. Run `just test` for the races and `just records-bench` for evolution. Existing [document moves](rebalance.md) apply to a different profile.
@@ -21,7 +23,7 @@ For foreign calls, use `aivk teach --beam` and inspect the [release policy](exte
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.32
+just chapter changelog 0.2.0-dev.33
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language

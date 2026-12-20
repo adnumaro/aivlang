@@ -7,6 +7,8 @@ if [ "$#" -ne 0 ]; then
         mode=load
     elif [ "$#" -eq 1 ] && [ "$1" = "--dispatch-load" ]; then
         mode=dispatch
+    elif [ "$#" -eq 1 ] && [ "$1" = "--contention" ]; then
+        mode=contention
     elif [ "$#" -eq 1 ] && [ "$1" = "--records" ]; then
         mode=records
     elif [ "$#" -eq 1 ] && [ "$1" = "--cutover" ]; then
@@ -14,7 +16,7 @@ if [ "$#" -ne 0 ]; then
     elif [ "$#" -eq 4 ] && [ "$1" = "--observe" ]; then
         mode=observe
     else
-        echo 'Expected --grant-load, --dispatch-load, --cutover, --records or --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
+        echo 'Expected --grant-load, --dispatch-load, --cutover, --records, --contention or --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
         exit 64
     fi
     unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL
@@ -23,8 +25,12 @@ fi
 if [ -z "${AIV_TEST_DATABASE_URL:-}" ]; then
     export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
     test -n "$POSTGRES_PASSWORD"
+    # Only the isolated contention benchmark needs server-side statement counters.
+    preload=''
+    if [ "$mode" = contention ]; then preload=pg_stat_statements; fi
     container=$(docker run --rm -d -e POSTGRES_PASSWORD -e POSTGRES_USER=aiv \
-        -e POSTGRES_DB=aiv_test_kit -p 127.0.0.1::5432 postgres:19-alpine)
+        -e POSTGRES_DB=aiv_test_kit -p 127.0.0.1::5432 postgres:19-alpine \
+        -c "shared_preload_libraries=$preload")
     trap 'docker stop "$container" >/dev/null' EXIT
     port=$(docker port "$container" 5432/tcp | cut -d: -f2)
     export AIV_TEST_DATABASE_URL="postgresql://aiv:$POSTGRES_PASSWORD@127.0.0.1:$port/aiv_test_kit"
@@ -38,6 +44,15 @@ if [ -z "${AIV_TEST_DATABASE_URL:-}" ]; then
 fi
 export AIV_DATABASE_URL="$AIV_TEST_DATABASE_URL"
 export INSTA_UPDATE=no
+if [ "$mode" = contention ]; then
+    docker exec "$container" psql -X -v ON_ERROR_STOP=1 -U aiv -d aiv_test_kit \
+        -c 'CREATE SCHEMA measurement;
+            CREATE EXTENSION pg_stat_statements WITH SCHEMA measurement;
+            REVOKE ALL ON ALL TABLES IN SCHEMA measurement FROM PUBLIC;
+            REVOKE ALL ON ALL FUNCTIONS IN SCHEMA measurement FROM PUBLIC;' >/dev/null
+    "${CARGO:-cargo}" test -p aivlang --locked --test access_postgres -- --ignored --exact web::records::contention::weighted_creates_one_project_vs_many --nocapture
+    exit
+fi
 if [ "$mode" = records ]; then
     "${CARGO:-cargo}" test -p aivlang --locked --test access_postgres -- --ignored --exact web::records::scale::ten_thousand_records_retain_values_and_receipts_after_additive_change --nocapture
     exit

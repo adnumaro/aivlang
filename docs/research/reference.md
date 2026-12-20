@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 4 · 0.2.0-dev.32.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 4 · 0.2.0-dev.33.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 See [record operations](records.md) for host context and sealed replies. Select `aivk teach --records=start,types,context,capacity,clock,request,batch,evolve` with only the required topics.
 
@@ -64,6 +64,25 @@ The [approval manifest](../../examples/approval/aiv.toml) supplies `["chapter:do
 | Strings | Write `"Aiv"` for a literal, `f"Hello $name"` for [interpolation](../../tests/string_syntax.rs) and `<>` to join expressions. An interpolated binding must be a String. |
 | Structured values | `#(x,y)` is a tuple. `#{ok:True,count:n}` builds a [JSON object](../../tests/object_syntax.rs) with the authorized `aiv/json` import. |
 | JSON input | `r@user@id` reads a raw value. A [path](../../tests/field_syntax.rs) has at most 16 keys and one optional final literal default, such as `r@qty(0)`. Missing or wrong types use the default without coercion. Use bare keys when possible and `json.get` for dynamic keys. Use `json.has(r,"qty")` to distinguish absence from null. |
+
+## Measure text
+
+Import `aiv/text` in the calling module. Use a single pure call for the unit required by the contract.
+
+| Expression | Result |
+|---|---|
+| `text.bytes(s)` | Number of bytes in the decoded string's current UTF-8 representation |
+| `text.length(s)` | Number of Unicode code points |
+
+```aiv
+fits s:String = text.bytes(s) <= 4096
+```
+
+A precomposed é takes two bytes. An e followed by a combining acute accent takes three. Both functions preserve the original representation. Neither counts user-perceived characters or JSON escape syntax. The BEAM implementation uses the size of the existing binary. No external call capability is granted to the application. Only use a byte limit where the product or the destination requires it.
+
+The [current limits](evidence.md#utf-8-input-budgets) include one literal rejected by the OTP source compiler before any function runs.
+
+Run `aivk teach --text=bytes` for one signature. Use `--text=length` for code points. [Tests](../../tests/text_bytes.rs) check both units, discovery, teaching and the type error for an integer.
 
 ## Effects and failures
 

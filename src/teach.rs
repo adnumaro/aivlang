@@ -258,6 +258,10 @@ step rest n v =
         bool => "r@active(False)",
         path => "r@user@id",
     },
+    text {
+        bytes => "aiv/text · text.bytes(String)->Int counts UTF-8 bytes without normalization.",
+        length => "aiv/text · text.length(String)->Int counts Unicode code points.",
+    },
     records {
         start => "aivk new app --records\naivk dev app\nDocker, temporary PostgreSQL. Read url, owner, editor and member from stdout. Stop resets data.",
         types => r#"[web.records.tasks]

@@ -4,7 +4,7 @@ use std::sync::Barrier;
 
 const LOADS: &str = "/pools/a/loads";
 
-fn pool(f: &Fixture) -> PathBuf {
+pub(super) fn pool(f: &Fixture) -> PathBuf {
     let project = f.root.path().join("pool");
     let src = project.join("src");
     fs::create_dir_all(&src).unwrap();

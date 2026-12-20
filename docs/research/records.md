@@ -123,6 +123,14 @@ For POST to `$url/tasks/edit`, substitute the returned keys and current versions
 
 Each key can appear once. One failed decision, stale version or exhausted quota rolls back the batch. The [host](../../runtime/records.hrl) locks the parent through commit, including for a single child update. An archive and a creation therefore take effect in one order. Independent edits on a hot project still contend. Each handler sees its own prior record and the shared parent. A batch cannot inspect arbitrary siblings, change the parent or span projects. Separate reads can straddle a commit. Keep the HTTP body and each stored command, including the batch receipt, within 1 MiB.
 
+## Read a batch
+
+For a new command, the host waits for the request and project locks and checks the receipt first. If the ID is unused, the host groups the requested keys in the submitted order. PostgreSQL looks up the parent, the balance and up to eight current children in one statement. It sees keyed indexes and sealed frames. The first lookup also checks that freshly allocated child keys are unused. A missing row keeps its place in the result. A missing or stale edit target fails the entire command.
+
+The host authenticates the parent and balance and opens each child immediately before its vote. It matches the original key inside each frame. At most eight prior children are fetched at a time. The limit applies to the number of frames held together. Total process memory also depends on the frame contents and the rule. Accepted changes still share one transaction, even if an input near the end rejects the batch. The caller cannot select a window size or a different locking strategy.
+
+A 300-item batch takes 38 statements to read the current entity revisions. Authorization, locking, receipt lookup and inserts are separate. One busy project still serializes its writes. A 403 can mean the server lost access to PostgreSQL. Keep the original request ID when the outcome is uncertain and check service health separately. [Reproduce the measurements](evidence.md#project-contention).
+
 ## Activate a new rule
 
 For persistent deployments, follow the [PostgreSQL setup](../../README.md#run-a-postgresql-service) and [directory format](access.md#prepare-the-identity-file). The example uses login `aiv_records` and key variable `AIV_RECORDS_KEY`. Use a new namespace such as `work` and grant project `demo`. Deploy once and activate the initial directory at epoch 0. Keep deployment credentials out of the service.

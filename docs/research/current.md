@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.32 · Edition 4 · 20 December 2026**
+**0.2.0-dev.33 · Edition 4 · 20 December 2026**
+
+**Dev.33** · [Measure UTF-8 bytes](reference.md#measure-text) with `text.bytes(s)` when a contract limits storage or input size. [Record writes](records.md#read-a-batch) need fewer database queries without changing the application. The host reads up to eight child revisions together. Use `just records-contention` to [compare one busy project with eight separate projects](evidence.md#project-contention) on two services.
 
 **Dev.32** · [Count units instead of rows](records.md#count-records-or-units) in a fresh project. The compiler derives the balance update from the stored value. For actor restrictions, inspect [the generated contract](records.md#discover-who-can-act). A requirement can explain a denial. It cannot grant permission. [Read the controls](evidence.md#capacity-and-actor-discovery).
 

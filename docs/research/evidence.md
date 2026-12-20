@@ -2,6 +2,38 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## UTF-8 input budgets
+
+The [text checks](../../tests/text_bytes.rs) exercise a single worker, type discovery, narrowly scoped teaching and invalid input types. Three values have 4,095 code points each and occupy 4,095, 4,096 and 4,097 bytes respectively. A [typed transaction](../../tests/typed_records.rs) checks the byte limit separately from the code point count. These checks use the ordinary BEAM backend.
+
+A separate local experiment compared a manual byte limit with `text.bytes(s) > 4096` in a request filter. An unchanged caller made 39 decisions per implementation. The responses matched, including a hit and a miss after 20 consecutive oversized requests. The filter source went from 384 to 93 tokens with o200k_base and from 382 to 92 with cl100k_base. Both counts exclude a generated character table used by the earlier implementation. The two programs are experimental fixtures outside the public suite. This measures a particularly expensive workaround. It gives no estimate of the cost of a new author session.
+
+A separate probe reproduced B002 on OTP 29.0.6 when the source contained the escaped U+FFFF literal. The same value supplied as JSON returned three bytes and the next request worked. This is a source emission limitation.
+
+## Project contention
+
+Run `just records-contention` with Docker and the driver prerequisites. To compare a previous trusted release, set `AIV_TEST_RECORD_KIT` to the absolute path of its executable and rerun the same command. Each run creates a fresh PostgreSQL 19 primary with `pg_stat_statements`. The counters live in an administrator-only schema. Installing the extension with its initial public privileges caused the first instrumented deployment to fail with P407. The test removes these privileges. Production deployment checks are unchanged.
+
+The [trial](../../tests/access_postgres/records_contention.rs) runs two service processes, each with a four-connection pool. Eight loopback clients issue individual weighted creates, waiting for each response. They alternate listeners. After two 32-request warm-ups the four windows use one, eight, eight and one fresh projects, with 512 commits per window. Each weight cycles from one to four. Every quota fills exactly. After timing, the peer host replays all 2,112 receipts and reads each child. Each full project must refuse an extra unit. A separate 300-child batch adds zero-weight items to a full project. A deep audit verifies 6,665 frames.
+
+| Latest-revision SQL statements | dev.32 | dev.33 |
+|---|---:|---:|
+| 2,112 individual creates including warm-up | 6,336 | 2,112 |
+| One batch of 300 children | 302 | 38 |
+
+[All eight release runs](../../bench/postgres/dev33.json) used the same test and checked all overflow denials. We ran dev.32, dev.33, dev.33, dev.32 during other workspace tests. The shared-project rate fell. We repeated in reverse order after workspace tests finished. The host was still shared. Each table cell pools 2,048 commits over the elapsed time in four measured windows. Warm-ups are excluded from throughput.
+
+| Workload | dev.32 commits/s | dev.33 commits/s |
+|---|---:|---:|
+| One project during tests | 193.69 | 144.12 |
+| Eight projects during tests | 475.10 | 544.58 |
+| One project after tests | 261.75 | 278.83 |
+| Eight projects after tests | 657.72 | 694.29 |
+
+For one project after tests, the p95 per window ranged from 33.05 to 54.69 ms in dev.32 and 33.33 to 47.96 ms in dev.33. Timing includes connection establishment and HTTP decoding. The windows are short and the rates overlap. The shared-project result changes direction. We retain the grouping because it predictably reduces SQL calls. A general speedup remains unproven.
+
+The SQL counts exclude locks, receipt queries, inserts and authorization. The service still checks each requested index and authenticates every returned frame. The [shuffled batch](../../tests/access_postgres/records_chunks.rs) checks three successive groups of records. A stale version in position 18 and a foreign key in position 17 both leave every row unchanged. A valid retry preserves order and the exact sum. Increasing the group size would expose more sealed data to memory at once.
+
 ## Capacity and actor discovery
 
 The [two-listener PostgreSQL test](../../tests/access_postgres/records_units.rs) starts with separate parent and load records. It changes 4 + 6 to 9 + 1 in one commit, releases units, rejects negative weights and a lower parent quota, races two requests for the remaining capacity and checks position continuity. The [compiler controls](../../tests/records_compiler.rs) reject missing, non-integer and added fields. The unmodified task example retained the same access policy, storage layout and rule identity when inspected with dev.31 and dev.32.
@@ -29,6 +61,8 @@ In the dev.31 trial, for 32 edits at each size, PostgreSQL reported 128 ledger i
 A dev.32 repeat of the count-only workload passed all 20,250 frames, both complete reads and all 40 original batch receipts. The 32 edits at each size had the same database counters as dev.31. Local median and p95 were 17.82 and 58.34 ms at 500 children, then 16.76 and 43.05 ms at 10,000. The entire test took 107.36 seconds. Different background activity precludes comparing wall time between versions. The weighted profile has separate correctness controls. These timings apply to count-only quotas.
 
 The [document continuity tests](../../tests/shards/continuity.rs) run under `just moves-check` with two disposable primaries. They verify the final linked document and actor-specific receipts, deny a foreign reference, close a stream on revocation and check reconnects on a restarted process. These tests cover the distributed document profile. The [record service](records.md) uses one primary.
+
+A separate service recovery check exercised 20 HTTP requests with a weighted quota. Stopping PostgreSQL left the same listener process and port running. During the outage the read, write and retry all returned 403. After restart the original creation and update receipts were byte-identical, the same six frames remained and two of five units were free. This external check used a disposable local database. A public 403 still conflates rejection and unavailability. See the [access contract](access.md).
 
 ## Database address changes
 
@@ -472,6 +506,12 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+Dev.33 passed **4,382** workspace tests on disposable PostgreSQL 19 with zero failures, including **679** Kit and transition tests and **3,703** compiler core and supporting crate tests. The default run excluded 33 optional cases. Separate runs passed the three starter checks, a mixed dev.31 and dev.33 deployment, seven two-primary transfer checks, the three-service TLS address change and the upgrade and contention experiments. The focused Kit and acceptance commands passed 304 overlapping checks. The recorded cold replay reproduced five accepted and five rejected programs without new model calls.
+
+An initial dev.33 run mixed compiler binaries during development. The evidence check caught the different source fingerprints. The same run observed a 403 on a concurrent archive. Its activation test had waited on a global lock class shared with other fixtures. The [updated ordering check](../../tests/access_postgres/records.rs) requires the correct blocking PostgreSQL sessions. It passed three isolated repeats. The earlier failure alone does not establish which transaction won.
+
+The dev.33 upgrade trial retained 40 original batch receipts and verified 20,250 frames across 10,000 children. At 500 and 10,000 records, 32 edits still used 128 ledger index scans and fetched 96 tuples with no sequential tuples at either size. HTTP median and p95 were 30.59 and 69.60 ms at 500, then 28.93 and 63.73 ms at 10,000 under concurrent local checks. The counters cover index work. They differ from SQL statement counts.
 
 Dev.32 passed **4,380** workspace tests on disposable PostgreSQL 19 with zero failures. The Kit and transition packages account for **677** and the compiler core and supporting crates for **3,703**. The run skipped 31 optional tests. The additional dev.31 interoperability test ran separately with both released binaries. Separate runs passed the three starter checks, the 10,000-record upgrade, seven two-primary transfer checks and the three-service TLS address change. Replaying the saved author attempts reproduced the earlier outcomes, including five rejected cold answers. No new model session was charged for these replays.
 

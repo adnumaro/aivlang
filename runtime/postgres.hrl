@@ -254,6 +254,32 @@ pg_read(Pool, {Schema, Seal}, Key) ->
             pg_value(Key, Command)
     end.
 
+-ifdef(AIV_RECORD_HOST).
+%% One bounded lookup after the request and parent locks. Keep missing
+%% children in their original positions. Only keyed indexes go to SQL.
+pg_record_rows(Keys, {postgres, Conn, {Schema, Seal}}) when length(Keys) =< 10 ->
+    Indexes = [seal_index(Seal, <<"entity">>, Key) || Key <- Keys],
+    #{rows := Rows} = pg_cached(Conn, <<"aiv_record_rows">>, <<
+        "SELECT g.ord, " ?AIV_LATEST " FROM pg_catalog.unnest($1::bytea[]) "
+        "WITH ORDINALITY AS g(hash,ord) LEFT JOIN LATERAL (SELECT " ?AIV_COLUMNS
+        " FROM ", Schema/binary, ".ledger WHERE entity_key=g.hash "
+        "ORDER BY revision DESC LIMIT 1) AS latest ON true ORDER BY g.ord"
+    >>, [Indexes]),
+    lists:zipwith(fun({Ord,Key},[Slot|Frame]) ->
+        Ord = Slot,
+        {Key,Frame}
+    end,lists:enumerate(Keys),Rows).
+
+%% Decrypt only the next value. The other frames can stay sealed while
+%% this rule runs, especially when small inputs update large documents.
+pg_record_value({_,[nil|Rest]},_) ->
+    true = lists:all(fun(X) -> X =:= nil end,Rest),
+    {0,#{}};
+pg_record_value({Key,Frame},{postgres,_,{_,Seal}}) ->
+    {Command,_} = pg_auth_frame(Seal,Frame),
+    pg_value(Key,Command).
+-endif.
+
 pg_current_command(Conn, {Schema, Seal}, Key) ->
     Entity = seal_index(Seal, <<"entity">>, Key),
     pg_load(Conn, Seal, <<"aiv_by_key">>, pg_latest(Schema), [Entity]).
