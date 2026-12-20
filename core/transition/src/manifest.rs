@@ -135,6 +135,9 @@ pub struct Web {
     pub collaborate: BTreeSet<String>,
     #[serde(default)]
     pub post: BTreeMap<String, String>,
+    /// Ordered member fields for generated query records, keyed by route.
+    #[serde(skip)]
+    pub projections: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -178,7 +181,7 @@ pub fn valid_name(name: &str) -> bool {
 #[serde(deny_unknown_fields)]
 struct Source {
     external: Option<External>,
-    access: Option<Access>,
+    access: Option<AccessSource>,
     web: Option<WebSource>,
     encryption: Option<Encryption>,
     postgres: Option<Postgres>,
@@ -191,6 +194,88 @@ struct Source {
     intent: BTreeMap<String, Intent>,
     #[serde(default)]
     inputs: BTreeMap<String, Vec<String>>,
+}
+
+// Keep omitted and empty declarations distinct. Only the normalized field map
+// reaches the type checker, storage planner, host and policy fingerprint.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AccessSource {
+    publish: Option<String>,
+    minimum: Option<u8>,
+    read: Option<BTreeMap<String, String>>,
+    member: Option<Vec<String>>,
+    editor: Option<Vec<String>>,
+    owner: Option<Vec<String>>,
+    sql_plaintext: Option<Vec<String>>,
+}
+
+impl AccessSource {
+    fn expand(self, edition: Option<u8>) -> Result<Access, Diagnostic> {
+        fn invalid(message: impl Into<String>) -> Diagnostic {
+            Diagnostic::project("P427", message)
+        }
+        let groups = [
+            ("member", self.member),
+            ("editor", self.editor),
+            ("owner", self.owner),
+        ];
+        let grouped =
+            groups.iter().any(|(_, fields)| fields.is_some()) || self.sql_plaintext.is_some();
+        if grouped && (edition != Some(4) || self.read.is_some()) {
+            return Err(invalid(
+                "Use edition 4 for role lists. Do not mix them or sql_plaintext with access.read.",
+            ));
+        }
+        let mut access = Access {
+            publish: self.publish,
+            minimum: self.minimum,
+            read: self.read.unwrap_or_default(),
+        };
+        for (role, fields) in groups {
+            let Some(fields) = fields else { continue };
+            if fields.is_empty() {
+                return Err(invalid(format!(
+                    "Omit empty access.{role}. Unlisted fields stay owner-only."
+                )));
+            }
+            for (i, field) in fields.into_iter().enumerate() {
+                if !valid_name(&field) || field.contains('/') {
+                    return Err(invalid(format!(
+                        "Entry {} in access.{role} must name one field without paths or wildcards.",
+                        i + 1
+                    )));
+                }
+                if let Some(previous) = access.read.insert(field, role.to_owned()) {
+                    return Err(invalid(format!(
+                        "Entry {} in access.{role} repeats a field in access.{previous}. Restore the approved lists.",
+                        i + 1
+                    )));
+                }
+            }
+        }
+        if let Some(fields) = self.sql_plaintext {
+            if fields.is_empty() {
+                return Err(invalid("Omit sql_plaintext to keep all fields encrypted."));
+            }
+            for (i, field) in fields.into_iter().enumerate() {
+                let Some(role) = access.read.get_mut(&field) else {
+                    return Err(invalid(format!(
+                        "Entry {} in access.sql_plaintext needs an explicit read role.",
+                        i + 1
+                    )));
+                };
+                if role.ends_with(" Exp") {
+                    return Err(invalid(format!(
+                        "Remove repeated entry {} in access.sql_plaintext.",
+                        i + 1
+                    )));
+                }
+                role.push_str(" Exp");
+            }
+        }
+        Ok(access)
+    }
 }
 
 #[derive(Deserialize)]
@@ -208,7 +293,14 @@ struct WebSource {
     collaborate: Option<Vec<String>>,
     post: Option<BTreeMap<String, String>>,
     service: Option<String>,
-    queries: Option<Vec<String>>,
+    queries: Option<Queries>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Queries {
+    Named(Vec<String>),
+    Selected(BTreeMap<String, Vec<String>>),
 }
 
 fn service_name(name: &str) -> bool {
@@ -302,8 +394,8 @@ impl Source {
         let collections = web.collections.unwrap_or_default();
         let documents = select_collections("documents", web.documents, &collections, web.owned)?;
         let mut shards = BTreeSet::new();
-        if let Some(ids) = web.shards {
-            if documents.is_empty()
+        if let Some(ids) = web.shards
+            && (documents.is_empty()
                 || web.owned.is_some()
                 || !(2..=8).contains(&ids.len())
                 || !ids.into_iter().all(|id| {
@@ -313,13 +405,12 @@ impl Source {
                             .bytes()
                             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
                         && shards.insert(id)
-                })
-            {
-                return Err(Diagnostic::project(
-                    "H001",
-                    "web.shards requires web.documents and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
-                ));
-            }
+                }))
+        {
+            return Err(Diagnostic::project(
+                "H001",
+                "web.shards requires web.documents and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
+            ));
         }
         if web.rebalance.is_some() && (shards.is_empty() || web.rebalance != Some(true)) {
             return Err(Diagnostic::project(
@@ -354,6 +445,7 @@ impl Source {
                 rebalance,
                 collaborate,
                 post: web.post.unwrap_or_default(),
+                projections: BTreeMap::new(),
             });
         };
         if self.entry.is_some() || self.modules.is_some() || web.post.is_some() {
@@ -378,8 +470,21 @@ impl Source {
             exports: BTreeSet::from(["main".into()]),
             ..Policy::default()
         };
+        let (names, projections) = match web.queries {
+            None => (vec![], BTreeMap::new()),
+            Some(Queries::Named(names)) => (names, BTreeMap::new()),
+            Some(Queries::Selected(routes)) => {
+                if self.edition != Some(4) || routes.is_empty() {
+                    return Err(Diagnostic::project(
+                        "H005",
+                        "Use edition 4 and select fields for each generated query. Omit queries for no routes.",
+                    ));
+                }
+                (routes.keys().cloned().collect(), routes)
+            }
+        };
         let mut post = BTreeMap::new();
-        for name in web.queries.unwrap_or_default() {
+        for name in names {
             if post.len() == 32
                 || !service_name(&name)
                 || name == "publish"
@@ -389,6 +494,21 @@ impl Source {
                     "H003",
                     "Use up to 32 distinct query names of up to 64 characters. Omit main, publish and keywords.",
                 ));
+            }
+            if let Some(fields) = projections.get(&name) {
+                let mut seen = BTreeSet::new();
+                if !(1..=255).contains(&fields.len())
+                    || fields.iter().any(|field| {
+                        !valid_name(field) || field.contains('/') || !seen.insert(field)
+                    })
+                {
+                    return Err(Diagnostic::project(
+                        "H005",
+                        format!(
+                            "web.queries.{name} requires 1 to 255 distinct member field names."
+                        ),
+                    ));
+                }
             }
             post.insert(name.clone(), format!("{service}.{name}"));
         }
@@ -408,6 +528,7 @@ impl Source {
             rebalance,
             collaborate,
             post,
+            projections,
         })
     }
 
@@ -417,6 +538,15 @@ impl Source {
             .take()
             .map(|web| self.expand_web(web))
             .transpose()?;
+        if web
+            .as_ref()
+            .is_some_and(|web| !web.documents.is_empty() && !web.post.is_empty())
+        {
+            return Err(Diagnostic::project(
+                "H001",
+                "Omit named web.queries and web.post for web.documents. A project view cannot select a document revision.",
+            ));
+        }
         let (Some(entry), Some(modules)) = (self.entry, self.modules) else {
             return Err(Diagnostic::project(
                 "A000",
@@ -425,7 +555,7 @@ impl Source {
         };
         Ok(Manifest {
             external: self.external,
-            access: self.access,
+            access: self.access.map(|a| a.expand(self.edition)).transpose()?,
             web,
             encryption: self.encryption,
             postgres: self.postgres,
@@ -443,15 +573,23 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
     let m = toml::from_str::<Source>(config)
         .map_err(|error| {
             // Diagnose policy mistakes without quoting any user values.
-            if let Ok(table) = config.parse::<toml::Table>()
-                && let Some(web) = table.get("web")
-            {
-                if table.get("access").and_then(|a| a.get("write")).is_some() {
+            let table = config.parse::<toml::Table>().ok();
+            if let Some(access) = table.as_ref().and_then(|t| t.get("access")) {
+                if access.get("write").is_some() {
                     return Diagnostic::project(
                         "H004",
-                        "Unsupported access.write. The owner writes by default. List actual member fields in access.read. Do not silently drop a different write requirement.",
+                        "Unsupported access.write. The owner writes by default. List approved read roles in [access]. Do not silently drop a different write requirement.",
                     );
                 }
+                let parsed: Result<AccessSource, _> = access.clone().try_into();
+                if parsed.is_err() {
+                    return Diagnostic::project(
+                        "A000",
+                        "Invalid [access]. Check publish and minimum. Use a read map or edition 4 arrays of field names under member, editor, owner and optional sql_plaintext.",
+                    );
+                }
+            }
+            if let Some(web) = table.as_ref().and_then(|t| t.get("web")) {
                 if web.get("collection").is_some_and(|v| !v.is_bool()) {
                     return Diagnostic::project(
                         "A000",
@@ -515,7 +653,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                 }
             }
             // Escaped table names can hide a sensitive section from a text search.
-            if ["encryption", "postgres", "web", "\\"].iter().any(|key| config.contains(key)) {
+            if ["encryption", "postgres", "web", "access", "\\"].iter().any(|key| config.contains(key)) {
                 let location = error.span().map(|s| format!(" near byte {}", s.start)).unwrap_or_default();
                 Diagnostic::project("A000", format!(
                     "Invalid aiv.toml{location}. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material."

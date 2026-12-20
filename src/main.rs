@@ -29,6 +29,7 @@ mod inputs;
 mod object_syntax;
 mod once;
 mod operation;
+mod prepare;
 mod project;
 mod protocol;
 mod repartition;
@@ -348,6 +349,14 @@ enum Action {
         #[arg(long)]
         json: bool,
     },
+    /// Install only the optional Kit components needed by the checked project.
+    Prepare {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// List requirements without downloading or installing components.
+        #[arg(long)]
+        plan: bool,
+    },
     /// Generate an escript or a freestanding Linux ARM64 executable in build/.
     Build {
         #[arg(default_value = ".")]
@@ -648,6 +657,7 @@ fn execute(
         | Describe { path, .. }
         | Run { path, .. }
         | Serve { path, .. }
+        | Prepare { path, .. }
         | Build { path, .. }
         | Bundle { path, .. }
         | Check { path, .. }
@@ -745,6 +755,7 @@ fn execute(
             let functions = if count == 1 { "function" } else { "functions" };
             println!("OK · {n} {modules} · {count} {functions} · types, architecture, and effects");
         }
+        Prepare { plan, .. } => prepare::run(&app, *plan)?,
         Inspect { crypto: true, .. } => database::probe_cipher(&app)?,
         Inspect { web: true, .. } => println!("{}", web::document(&app)?),
         Inspect { json: true, .. } => {
@@ -882,6 +893,7 @@ fn main() -> ExitCode {
                     | Action::Fill { .. }
                     | Action::Focus { .. }
                     | Action::Check { json: true, .. }
+                    | Action::Prepare { .. }
                     | Action::Inspect { json: true, .. }
                     | Action::Inspect { crypto: true, .. }
                     | Action::Context { json: true, .. }

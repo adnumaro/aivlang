@@ -71,7 +71,7 @@ pub(crate) fn link(dir: &Path) -> Result<PathBuf, Diagnostic> {
     if !pack.status.success() {
         return Err(Diagnostic::project(
             "B002",
-            "Could not package Postgrex. Install the Kit driver with just driver or check the builder's ERL_LIBS.",
+            "Could not package Postgrex. Run aivk prepare PROJECT or check the builder's ERL_LIBS.",
         ));
     }
 

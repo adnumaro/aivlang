@@ -4,9 +4,13 @@ Aiv is an experimental, statically typed programming language for the Erlang VM 
 
 **Aiv 0.2.0-dev.34** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
+## Install only the required components
+
+[Build the Kit](#build-and-run) once with `just kit`. For Linux you can also [export the executable and notices](docs/research/linux.md#export-the-kit-without-the-image) for a compatible host with OTP. Keep `aivk` in a trusted directory. Projects can live elsewhere. `aivk prepare PROJECT --plan` lists the optional components needed by the checked program. `aivk prepare PROJECT` installs missing components next to the executable and verifies existing ones. A basic console program uses none. The [component guide](docs/research/external.md#prepare-a-project) covers tool requirements, advisory checks and reuse.
+
 ## Build for Linux ARM64
 
-The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. With the new Kit, run `bin/aivk build examples/arm64 --target aarch64-linux --freestanding`. The Kit writes a static ELF directly. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.
+The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. Run `bin/aivk build examples/arm64 --target aarch64-linux --freestanding`. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.
 
 ## Try a web service
 
@@ -19,8 +23,9 @@ Use the [Linux Kit](docs/research/linux.md) to build on Linux, or use the source
 With the [Kit and PostgreSQL driver](#build-and-run) installed, start Docker and run these commands from the repository root.
 
 ```sh
-just build driver
+just kit
 bin/aivk new workshop --web
+bin/aivk prepare workshop
 bin/aivk dev workshop
 ```
 
@@ -70,7 +75,7 @@ New projects use [edition 4](docs/research/reference.md#functions-and-decisions)
 The optional [package example](examples/external/src/main.aivl) calls Decimal and the Gleam standard library. Build the Kit first. For source installation, add Gleam, Elixir, curl and tar to PATH.
 
 ```sh
-just beam-libs
+bin/aivk prepare examples/external
 bin/aivk inspect examples/external --json
 bin/aivk run examples/external
 ```
@@ -217,6 +222,16 @@ E201 · Write exceeds the contract of main.main (main.main → main.remember →
 ## Compiler layout
 
 The [Aiv core](core/README.md) is maintained here. The [parser](core/compiler/src/parse.rs), [type checker](core/compiler/src/type_.rs) and [code generator](core/erlang-generation/src/lib.rs) can evolve together. The Kit reads project policy, checks effects and builds the application. Both use a single release version.
+
+| Monorepo component | Responsibility |
+| --- | --- |
+| [Kit](src/main.rs) and [compiler core](core/compiler/Cargo.toml) | Check application contracts, resolve calls and emit programs |
+| [Transition compiler](core/transition/Cargo.toml) | Shared checked plans and the optional `aivc` CLI |
+| [Server](src/web.rs) and [runtime](runtime/web.hrl) | Generate typed routes, implement the HTTP listener and own transactions |
+| [BEAM adapters](runtime/beam/) and [PostgreSQL driver](runtime/postgres/install-driver.sh) | Install reviewed libraries independently of application code |
+| [Linux packaging](packaging/linux/Dockerfile) | Build the Kit, server or complete toolchain image |
+
+The Rust PostgreSQL client and server templates are part of the Kit. The driver and external adapter files are separate. See [Linux targets](docs/research/linux.md#choose-an-image) for container builds.
 
 ## Build and run
 

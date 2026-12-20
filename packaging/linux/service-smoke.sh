@@ -77,6 +77,7 @@ umask 077
 test "$(id -u)" -ne 0
 cd /work
 aivk new tasks --web
+aivk prepare tasks
 aivk bundle tasks --out service
 env -u ERL_LIBS escript service/app.escript --check
 aivk inspect tasks --json > inspect.json

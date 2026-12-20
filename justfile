@@ -8,6 +8,12 @@ build:
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivc" bin/aivc
 
+# Install a standalone Kit without the separate native transition CLI.
+kit:
+    {{ CARGO }} build --release --locked -p aivlang --bin aivk
+    mkdir -p bin
+    install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
+
 # Install the pinned BEAM driver for typed PostgreSQL services.
 driver:
     sh runtime/postgres/install-driver.sh
@@ -117,8 +123,9 @@ guard-check:
 
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
-    {{ CARGO }} test --locked --offline --test record_authority --test records_compiler --test related --test documents --test document_api --test collaboration
-    {{ CARGO }} test --locked --offline --test starter --test web --test web_service --test task_update --test typed_records --test pipes --test canonical --test chains --test chain_failures
+    {{ CARGO }} test --locked --offline --test record_authority --test records_compiler --test related --test documents --test document_api --test collaboration --test collection_roles --test access_roles
+    {{ CARGO }} test --locked --offline --test starter --test web --test web_service --test projections --test projection_grants --test task_update --test typed_records --test pipes --test canonical --test chains --test chain_failures
+    {{ CARGO }} test --locked --offline --bin aivk web::
     {{ CARGO }} test --locked --offline --bin aivk advice::comparison
     {{ CARGO }} test --locked --offline --bin aivk decision::
     {{ CARGO }} test --locked --offline --test decision --test decision_scale --test review_cover --test seal_lookup -- --nocapture

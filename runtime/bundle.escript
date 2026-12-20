@@ -1,33 +1,78 @@
 #!/usr/bin/env escript
 %%! -noinput -no_dot_erlang
-%% Build-time linker. Never walk the project, ERL_LIBS or an ebin directory.
+%% The linker selects declared modules only. The Kit can also check an
+%% isolated driver directory without adding it to the OTP code path.
 -mode(compile).
 -include_lib("kernel/include/file.hrl").
 
+main(["--check-driver", Root]) ->
+    code:del_path("."),
+    try
+        %% A trailing slash makes lstat follow a final directory symlink.
+        Path = filename:absname(Root),
+        false = lists:member(filename:basename(Path), [".", ".."]),
+        Files = driver(Path),
+        true = length(Files) =:= maps:size(maps:from_list(Files)),
+        io:put_chars("OK\n")
+    catch _:_ -> halt(1)
+    end;
 main([]) ->
     code:del_path("."),
     {ok, Sections} = escript:extract("program.escript", []),
     {archive, Archive} = lists:keyfind(archive, 1, Sections),
     {ok, Program} = zip:extract(Archive, [memory]),
     {ok, aiv_bundle, Boot} = compile:file("aiv_bundle.erl", [deterministic, binary]),
-    %% Match runtime/postgres/mix.lock and the builder's Elixir runtime.
-    {Version, Elixir} = dependency(elixir, any),
-    {Version, Logger} = dependency(logger, Version),
-    Driver = lists:flatmap(fun({App, Vsn}) ->
-        {Vsn, Files} = dependency(App, Vsn),
-        Files
-    end, [{postgrex,"0.23.1"}, {db_connection,"2.10.3"}, {decimal,"3.2.1"},
-          {jason,"1.4.5"}, {telemetry,"1.4.3"}]),
-    Files = [{"aiv_bundle.beam", Boot} | Program ++ Driver ++ Elixir ++ Logger],
+    Files = [{"aiv_bundle.beam", Boot} | Program ++ driver(code_path)],
     true = length(Files) =:= maps:size(maps:from_list(Files)),
     ok = escript:create("app.escript",
         [shebang, {comment, "generated"},
          {emu_args, "-no_dot_erlang -env ERL_CRASH_DUMP_SECONDS 0 -escript main aiv_bundle"},
          {archive, lists:keysort(1, Files), []}]).
 
-dependency(App, Expected) ->
+%% Match runtime/postgres/mix.lock and the builder's Elixir runtime.
+driver(Source) ->
+    Pins = [{postgrex,"0.23.1",'Elixir.Postgrex'}, {db_connection,"2.10.3",'Elixir.DBConnection'},
+            {decimal,"3.2.1",'Elixir.Decimal'}, {jason,"1.4.5",'Elixir.Jason'},
+            {telemetry,"1.4.3",telemetry}],
+    case Source of
+        code_path -> ok;
+        Root ->
+            Apps = ["elixir", "logger" | [atom_to_list(A) || {A,_,_} <- Pins]],
+            true = contents(Root) =:= lists:sort(Apps)
+    end,
+    {Version, Elixir} = dependency(Source, elixir, any, elixir),
+    {Version, Logger} = dependency(Source, logger, Version, 'Elixir.Logger'),
+    Driver = lists:flatmap(fun({App, Vsn, Main}) ->
+        {Vsn, Files} = dependency(Source, App, Vsn, Main),
+        Files
+    end, Pins),
+    Driver ++ Elixir ++ Logger.
+
+contents(Path) ->
+    {ok, #file_info{type = directory}} = file:read_link_info(Path),
+    {ok, Names} = file:list_dir_all(Path),
+    lists:sort(Names).
+
+descriptor(code_path, _, Name) -> {code:where_is_file(Name), any};
+descriptor(Root, App, Name) ->
+    Base = filename:join(Root, atom_to_list(App)),
+    ["ebin"] = contents(Base),
+    Dir = filename:join(Base, "ebin"),
+    Names = contents(Dir),
+    lists:foreach(fun(File) ->
+        {ok, #file_info{type = regular, links = 1}} = file:read_link_info(filename:join(Dir, File))
+    end, Names),
+    {filename:join(Dir, Name), Names}.
+
+%% The Kit builds with the Elixir range in runtime/postgres/mix.exs.
+check_version(elixir, Version) ->
+    {match, [Minor]} = re:run(Version, "^1\\.([0-9]+)\\.[0-9]+\\z", [{capture, [1], list}]),
+    true = list_to_integer(Minor) >= 15;
+check_version(_, _) -> ok.
+
+dependency(Source, App, Expected, Main) ->
     Name = atom_to_list(App) ++ ".app",
-    Path = code:where_is_file(Name),
+    {Path, Inventory} = descriptor(Source, App, Name),
     Dir = filename:dirname(Path),
     regular(Path),
     {ok, [{application, App, Props}]} = file:consult(Path),
@@ -35,6 +80,14 @@ dependency(App, Expected) ->
     true = is_list(Version) andalso (Expected =:= any orelse Version =:= Expected),
     Modules = proplists:get_value(modules, Props),
     [_|_] = Modules,
+    case Inventory of
+        any -> ok;
+        Names ->
+            true = length(Props) =:= maps:size(maps:from_list(Props)),
+            check_version(App, Version),
+            true = lists:member(Main, Modules),
+            Names = lists:sort([Name | [atom_to_list(M) ++ ".beam" || M <- Modules]])
+    end,
     %% Preserve application startup metadata and upstream attribution.
     %% Do not copy arbitrary descriptor fields or operational settings.
     Keys = [vsn, modules, registered, applications, optional_applications, mod, licenses],

@@ -17,6 +17,8 @@ The [freestanding compiler experiment](arm64.md) has its own acceptance tests. R
 
 ## Independent web applications
 
+**Unreleased distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately. Before separating Rust features, verify that compiler identities distinguish different capabilities and retain all policy checks.
+
 **Dev.34.** The compiler [reports a change in emitted guard behavior](evidence.md#literal-emission-and-string-guards) to the record policy. The first release check uses the same source with two Kits, a fresh command, a stored receipt and a matching storage layout. Extend this test when another compiler correction can change a decision. A general proof that two releases have equivalent behavior remains open.
 
 **Dev.33.** [Byte length](reference.md#measure-text) lets application rules check explicit input limits. Require equivalence on multi-byte inputs and recovery after repeated refusals before accepting a new runtime target. The [contention trial](evidence.md#project-contention) compares creation under a shared quota with independent projects. The host [groups current reads](records.md#read-a-batch) without changing the rule. Next measure time waiting for a project lock separately from time waiting for a database connection. Include a cold project while another project retries. Require recovery and a bounded memory measurement before widening the read window.
@@ -39,7 +41,15 @@ The [freestanding compiler experiment](arm64.md) has its own acceptance tests. R
 
 **Dev.26.** The compiler derives the two fixed transaction parameter types. The [task template](starter.md) states the allowed change and compares the entire resulting record. A [schema extension test](../../tests/task_update.rs) distinguishes this rule from a list of checks that silently becomes incomplete.
 
-**Next generation experiment.** Let the author select only the fields needed by a typed query. Check whether the compiler can supply their nominal types while preserving a review boundary on type changes. Adding a readable field to the domain must never add it to a query. Measure the effect on full edits, diagnostics and the generated API before adopting a new declaration.
+**Unreleased query generation.** The [manifest selection](web.md#generate-the-query-record) fixes each query's fields. The compiler supplies their nominal types. [Two controls](evidence.md#generating-query-records) keep the same signatures, grants and OpenAPI. A field added to the stored record stays out of existing top-level selections. A compatible type change requires a new directory policy.
+
+**Unreleased read approvals.** [Role lists](access.md#group-approved-reads-by-role) expand to the existing `access.read` map. [Four comparisons](evidence.md#grouping-read-approvals) cover ordinary services and both collection revision models. SQL exposure stays separate. A single exposed field costs more with lists. Preserve the map for existing contracts and reassess on independent author trials.
+
+**Next generation experiment.** Both collection examples repeat eight capacities and seven editor write declarations. First measure a Kit expansion of explicitly enumerated collections that share a capacity and a writer. Keep the existing manifest and host as controls.
+
+1. Freeze every list name, capacity, writer, read role, reference, document root, room and placement. Keep an owner-only list and a second capacity in the controls. Never infer membership or edit rights from a read list, a room or a domain type.
+2. Compare the full input, diagnostics and repairs on both encoders. Require identical storage, grant identities, OpenAPI and worker output. Add a new list, duplicate a name and separate a child from its root. Refuse ambiguous membership and require new approval for any new editor write.
+3. Replay authorized edits, hidden references, denied retries and revocation on both revision models. Retain the current form if the complete input fails to shrink or an approval becomes harder to audit.
 
 **Dev.24.** The [starter](starter.md) removes the application-specific setup script. The operator still chooses the deployment policy, identity source and storage credentials. A local demo uses a temporary database with synthetic identities and grants.
 

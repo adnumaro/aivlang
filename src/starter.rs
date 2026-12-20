@@ -13,12 +13,20 @@ key_env = "AIV_TASKS_KEY"
 role = "aiv_tasks"
 
 [access]
-read = { title = "member", status = "member", effort = "member", notes = "owner" }
+member = ["title", "status", "effort"]
+owner = ["notes"]
 
 [web]
 base = "/tasks"
 service = "task"
-queries = ["estimate"]
+queries.estimate = ["effort", "status"]
+"#;
+
+const DOMAIN: &str = r#"pub type Status { Open Done }
+pub type Task { Task(title: String, status: Status, effort: Int, notes: String) }
+pub type Estimate { Estimate(hours_per_day: Int) }
+pub type Plan { Plan(days: Int, completed: Bool) }
+pub type InvalidCapacity { InvalidCapacity(field: String) }
 "#;
 
 pub(crate) enum Profile {
@@ -39,10 +47,7 @@ const RECORDS: &[(&str, &str)] = &[
 ];
 
 const FILES: &[(&str, &str)] = &[
-    (
-        "src/domain.aivl",
-        include_str!("../examples/tasks/src/domain.aivl"),
-    ),
+    ("src/domain.aivl", DOMAIN),
     (
         "src/task.aivl",
         include_str!("../examples/tasks/src/task.aivl"),
@@ -70,11 +75,11 @@ pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diag
     let (files, message) = match profile {
         Profile::Tasks => (
             FILES,
-            "Created a task service. Inside the project, run aivk inspect --web or aivk dev.",
+            "Created a task service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API.",
         ),
         Profile::Records => (
             RECORDS,
-            "Created a record service. Inside the project, run aivk dev. For the rules, use aivk teach --records=context or aivk inspect --web.",
+            "Created a record service. Inside the project, run aivk prepare then aivk dev. For the rules, use aivk teach --records=context or aivk inspect --web.",
         ),
     };
     install(path, files)?;

@@ -57,8 +57,13 @@ impl Checked {
     }
 }
 
-pub enum Profile {
-    Aiv(u8, crate::inputs::Contracts, bool),
+pub enum Profile<'a> {
+    Aiv(
+        u8,
+        crate::inputs::Contracts,
+        bool,
+        Option<&'a aiv_transition::Web>,
+    ),
     Gleam(Effects),
 }
 
@@ -229,7 +234,7 @@ pub fn check_config(
     let rule = web.as_ref().filter(|w| !w.records.is_empty()).map(|_| {
         runtime::shape_id(&serde_json::to_string(&("aiv/records/v1", config, &*sources)).unwrap())
     });
-    let bind = |app: &mut Checked| -> Result<(), Diagnostic> {
+    let bind = |app: &mut Checked, web: Option<aiv_transition::Web>| -> Result<(), Diagnostic> {
         app.gate = access.map(|a| crate::access::check(app, a)).transpose()?;
         let distributed = web.as_ref().is_some_and(|web| !web.shards.is_empty());
         app.storage = crate::database::storage(&app.mode, encryption, postgres, distributed)?;
@@ -247,10 +252,11 @@ pub fn check_config(
         edition.unwrap_or(1),
         crate::inputs::parse(inputs, &modules)?,
         guarded,
+        web.as_ref(),
     );
     if transitions.is_empty() {
         let mut app = check_modules(entry, modules, sources, profile)?;
-        bind(&mut app)?;
+        bind(&mut app, web)?;
         app.intent = intent;
         crate::describe::validate(&app)?;
         return Ok(app);
@@ -266,7 +272,7 @@ pub fn check_config(
         *body = schema.compile(module, name, body)?;
     }
     let mut app = check_modules(entry, modules, &mut generated, profile)?;
-    bind(&mut app)?;
+    bind(&mut app, web)?;
     app.transitions = transitions;
     Ok(app)
 }
@@ -275,7 +281,7 @@ pub fn check_modules(
     entry: String,
     policies: BTreeMap<String, Policy>,
     sources: &mut BTreeMap<String, String>,
-    profile: Profile,
+    profile: Profile<'_>,
 ) -> Result<Checked, Diagnostic> {
     check_modules_inner(entry, policies, sources, profile, false)
 }
@@ -284,7 +290,7 @@ pub(crate) fn check_modules_inner(
     entry: String,
     mut policies: BTreeMap<String, Policy>,
     sources: &mut BTreeMap<String, String>,
-    profile: Profile,
+    profile: Profile<'_>,
     compiler_runtime: bool,
 ) -> Result<Checked, Diagnostic> {
     let mut contracts = Effects::new();
@@ -310,7 +316,8 @@ pub(crate) fn check_modules_inner(
         ));
     }
     let equations = matches!(profile, Profile::Aiv(3 | 4, ..));
-    let guarded = matches!(profile, Profile::Aiv(3 | 4, _, true));
+    let guarded = matches!(profile, Profile::Aiv(3 | 4, _, true, _));
+    let mut web = None;
     let mut inputs = crate::inputs::Contracts::new();
     let parse_application = match profile {
         Profile::Gleam(sidecar) => {
@@ -318,8 +325,9 @@ pub(crate) fn check_modules_inner(
             gleam::parse
         }
         Profile::Aiv(1, ..) => backend::parse,
-        Profile::Aiv(2..=4, contracts, _) => {
+        Profile::Aiv(2..=4, contracts, _, config) => {
             inputs = contracts;
+            web = config;
             backend::parse_aiv
         }
         Profile::Aiv(n, ..) => {
@@ -460,6 +468,9 @@ pub(crate) fn check_modules_inner(
         }
     }
 
+    if let Some(config) = web.filter(|w| !w.projections.is_empty()) {
+        crate::web::project(&entry, &mut parsed, &config.projections)?;
+    }
     let order = order(&parsed)?;
     let mixed = if canonical
         && !private
@@ -559,6 +570,18 @@ pub(crate) fn check_modules_inner(
             ));
         }
     };
+    // Reject even unused declarations before prepare can select any service components.
+    if !compiler_runtime
+        && (!canonical || mode != Entry::Console || guarded || web.is_some())
+        && policies
+            .values()
+            .any(|p| p.imports.contains("aiv/machine") || p.grants.contains("Machine"))
+    {
+        return Err(Diagnostic::project(
+            "N001",
+            "Machine imports and grants require a standalone Edition 4 console.",
+        ));
+    }
     if builtins.contains_key(crate::protocol::MODULE) {
         crate::protocol::verify(&entry, &modules, &effects)?;
     }

@@ -4,7 +4,12 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- Add an experimental [Linux ARM64 target](docs/research/arm64.md) for standalone Edition 4 programs. Measure string behavior, resource limits and a local inference example separately from the OTP service runtime.
+- [Prepare a checked project](docs/research/external.md#prepare-a-project) with `aivk prepare PROJECT` or preview it with `--plan`. Install the PostgreSQL driver or referenced BEAM adapters beside a standalone Kit. [Linux builds](docs/research/linux.md#choose-an-image) offer `kit` and `server` targets alongside the existing full image.
+
+- [Group approved reads](docs/research/access.md#group-approved-reads-by-role) under `member`, `editor` and `owner` in edition 4. The Kit expands only listed fields. SQL plaintext needs separate approval. P427 rejects conflicting lists. Existing maps and collection writers still work. For services using `web.records`, changing the manifest requires [rule activation](docs/research/records.md#activate-a-new-rule). [Measure the change](docs/research/evidence.md#grouping-read-approvals) on four services.
+- [Generate nominal query records](docs/research/web.md#generate-the-query-record) from ordered member fields in the edition 4 service manifest. The starter and service lesson omit the duplicate declarations. [Tasks and shipments](docs/research/evidence.md#generating-query-records) retain the same API and grants and save 10 and 31–32 tokens respectively. H005 rejects conflicting names and invalid selections. Review a new policy before activating type or field changes.
+
+- Add an experimental [Linux ARM64 target](docs/research/arm64.md) for standalone Edition 4 programs. Service checks reject Machine imports and grants, including unused declarations. The inference example stays optional.
 - Match ASCII digits with `\d` on ARM64. [Unsupported escapes and non-ASCII ranges](docs/research/arm64.md#pattern-escapes) produce N005 in direct pattern literals and terminate the native process with R118 when encountered in dynamic patterns.
 
 ## 0.2.0-dev.34

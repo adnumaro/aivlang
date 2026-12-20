@@ -68,7 +68,7 @@ topics! {
     function => "add x y = x + y",
     discover => "aivk discover MODULE.FUNCTION --from arg.field | --args arg,Int --to Bool. none = no authorized match.",
     vote => "Start with main. Imports implicit. Use this body shape, && || !, no if:\n  let ok = case prior\n    Error(Nil) -> next.n == 1\n    Ok(old) -> old.n < next.n\n  key == \"\" -> tx.Reject(\"key\")\n  !ok -> tx.Reject(\"order\")\n  _ -> tx.Commit",
-    access => "[access]\npublish='status'\nminimum=2\nread={status='member Exp',title='member',content='editor'}\nOwner writes. Omitted fields owner only. Exp is SQL plaintext. Publish by id, key, version, publish:true.",
+    access => "[access] # edition 4\npublish='status'\nminimum=2\nmember=['status','title']\neditor=['content']\nsql_plaintext=['status']\nOwner writes. Omitted fields owner only. Publish by id, key, version, publish:true.",
     document => "[document]\n# Review read roles. status_exp exposes status to SQL.\ntitle='member'\ncontent='editor'\nstatus='member'\nstatus_exp=true\nlocal_inbox=true\nnonempty_title=true\nnonempty_content=true\n# Nonempty accepts spaces. To reject whitespace-only values:\n# reject_blank=['title','content']",
     transaction => "main key next:domain.Item prior = tx.Commit\nError(Nil) = absent. Return tx.Reject(reason) to refuse.",
     entity => "infra/entities.aivl\nentity Document\n  id Id\n  title String(160) Exp\n  body String\nExp = SQL plaintext. Unmarked data omitted. No access rules.",
@@ -95,7 +95,7 @@ topics! {
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
     pipe => "main!Print = [1,2],0 |> sum label ~p\nWhole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p.",
-    starter => "aivk new app --web\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
+    starter => "aivk new app --web\naivk prepare app\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
     bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime.",
     collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. Lists: --related. Rooms: --collaborate. Independent revisions: --documents.",
     related => r#"[web]
@@ -124,7 +124,7 @@ Audit both before activating only one. Roll back an unchanged split with the sam
     documents => r#"aiv.toml (+ --encryption)
 edition=4
 [access]
-read={flows='member',nodes='member',sheets='member'}
+member=['flows','nodes','sheets']
 [web]
 service='project'
 base='/projects'
@@ -150,7 +150,7 @@ GET the document before editing. On 409 reload just that document. GET /projects
     collaborate => r#"aiv.toml (+ --encryption)
 edition=4
 [access]
-read={flows='member',scenes='member',nodes='member'}
+member=['flows','scenes','nodes']
 [web]
 service='project'
 base='/projects'
@@ -175,18 +175,17 @@ POST /projects/{key}/changes
 {"id":"r1","version":1,"changes":[{"collection":"nodes","edit":"a","set":{"text":"Hello"}}]}
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "Edition 4 console. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
-    web => "[web]\nservice='task'\nbase='/tasks'\nqueries=['estimate']\nPure (member view, request) -> reply or Result(reply,reason). Public records. Keep [access]. aivk inspect PROJECT --web.",
+    web => "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nEdition 4. Pure (generated member view,request)->reply or Result(reply,reason). Public records. Keep [access].\naivk inspect --web",
     service => r#"aiv.toml (+ --encryption)
 edition=4
 [web]
 service='item'
 base='/items'
-queries=['add']
+queries.add=['n']
 [access]
-read={n='member'} # Use actual fields. Omitted=owner. Owner writes. No write key.
+member=['n'] # Use approved fields. Omitted=owner. Owner writes. No write key.
 src/domain.aivl
 pub type Item { Item(n: Int, note: String) }
-pub type View { View(n: Int) }
 pub type Issue { Issue(field: String) }
 src/item.aivl
 main key next:domain.Item prior =
@@ -263,7 +262,7 @@ step rest n v =
         length => "aiv/text · text.length(String)->Int counts Unicode code points.",
     },
     records {
-        start => "aivk new app --records\naivk dev app\nDocker, temporary PostgreSQL. Read url, owner, editor and member from stdout. Stop resets data.",
+        start => "aivk new app --records\naivk prepare app\naivk dev app\nDocker, temporary PostgreSQL. Read url, owner, editor and member from stdout. Stop resets data.",
         types => r#"[web.records.tasks]
 create='project.create'
 write='editor'
@@ -669,7 +668,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Use aivk teach --beam. Only edition 4 console programs with approved imports and External grants can link these adapters."
         }
         "X106" => {
-            "Install and check the pinned adapters in the trusted Kit with just beam-libs. Never load a project-supplied BEAM."
+            "Run aivk prepare PROJECT to install missing adapters in the trusted Kit. Never load a project-supplied BEAM."
+        }
+        "X107" => {
+            "Run aivk prepare PROJECT --plan. Check the trusted Kit directory and required build tools. Repair an invalid installation separately before retrying."
         }
         "A000" | "A001" | "A004" | "A005" => {
             "Check edition, source names and manifest declarations. Aiv uses .aivl and checked Gleam uses .gleam."
@@ -778,7 +780,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Use [web] service with distinct queries and no entry, modules or post. Preserve the approved access policy. See aivk teach --service."
         }
         "H004" => {
-            "Owner writes are built in. Remove access.write only if this matches the requirement. Use access.read with actual field names. Omitted fields are owner-only."
+            "Owner writes are built in. Remove access.write only if this matches the requirement. List approved read roles in [access]. Omitted fields are owner-only."
+        }
+        "H005" => {
+            "Edition 4 web.service generates a fresh domain record per query. Name it on the first parameter. Keep the approved field list fixed. See aivk teach --service."
         }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."
@@ -864,6 +869,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P426" => {
             "Check both layouts, votes, disabled grant epochs and keys. Rollback requires the exact original copy. Audit both namespaces before retrying. See aivk teach --repartition."
+        }
+        "P427" => {
+            "Restore approved member, editor and owner lists in edition 4. Each field occurs once. Check sql_plaintext separately. Do not mix with access.read."
         }
         "P420" => {
             "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."

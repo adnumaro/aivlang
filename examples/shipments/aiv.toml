@@ -1,0 +1,18 @@
+edition = 4
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_SHIPMENTS_KEY"
+
+[postgres]
+role = "aiv_shipments"
+
+[access]
+read = { reference = "member", origin = "member", destination = "member", weight = "member", size = "member", fragile = "member", priority = "member", events = "member", delivery = "member", notes = "owner" }
+
+[web]
+base = "/shipments"
+service = "shipment"
+queries.fits = ["size", "weight", "fragile", "priority", "origin", "destination"]
+queries.track = ["delivery", "events", "reference"]

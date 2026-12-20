@@ -1,0 +1,13 @@
+main key next:domain.Shipment prior =
+  next.weight <= 0 || next.size.width <= 0 || next.size.height <= 0 -> tx.Reject("invalid_dimensions")
+  _ -> tx.Commit
+
+fits parcel:domain.Requirements carrier:domain.Carrier =
+  let space = parcel.size.width <= carrier.width && parcel.size.height <= carrier.height && parcel.weight <= carrier.weight
+  let handling = (!parcel.fragile || carrier.fragile) && (parcel.priority == domain.Standard || carrier.express)
+  let route = !carrier.local || parcel.origin.zone == parcel.destination.zone
+  domain.Match(space && handling && route)
+
+track parcel:domain.History lookup:domain.Lookup =
+  parcel.reference != lookup.reference -> ~e(domain.Mismatch("reference"))
+  _ -> Ok(domain.Progress(parcel.events != [], parcel.delivery != ~e(Nil)))

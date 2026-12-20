@@ -2,6 +2,10 @@
 
 **0.2.0-dev.34 · Edition 4 · 20 December 2026**
 
+**Unreleased** · [Prepare a project](external.md#prepare-a-project) with `aivk prepare PROJECT`. Preview with `--plan`. Plain console programs need no extra package. [Linux images](linux.md#choose-an-image) separate the Kit, server and full toolchain.
+
+**Unreleased work** · [Group approved reads by role](access.md#group-approved-reads-by-role) and [select each query's fields](web.md#generate-the-query-record) separately. The compiler builds the field map and nominal views. The [two changes](evidence.md#grouping-read-approvals) bring the task starter from 335 to 325 to 318 source tokens. Check policy identities even when OpenAPI stays identical.
+
 **Unreleased work** · [Build a static Linux ARM64 program](arm64.md) with `aivk build examples/arm64 --target aarch64-linux --freestanding`. The [native matcher](arm64.md#pattern-escapes) now recognizes ASCII digit escapes and diagnoses unsupported escapes and non-ASCII ranges. The target supports a subset of Edition 4 for trusted programs. Existing services keep their OTP runtime.
 
 **[What the measurements support](evidence.md#which-objectives-have-evidence)** · Run `just guard-check` to test decisions and deliberately incorrect programs. The evidence still leaves total delivery cost and general throughput open.

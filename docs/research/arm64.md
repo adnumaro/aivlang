@@ -14,6 +14,8 @@ file examples/arm64/build/main.elf
 
 The [example](../../examples/arm64/src/main.aivl) obtains its Linux process ID and prints a greeting. Its [manifest](../../examples/arm64/aiv.toml) grants the entry module access to the machine and console. A zero-argument `main` returns either an integer exit status or `Nil` for success.
 
+Run `bin/aivk prepare examples/arm64 --plan` to check the optional component list. It is empty for both the standalone example and the [inference example](../../examples/qwen/README.md). Preparation does not fetch models or enable native execution. Services reject `aiv/machine` imports and `Machine` grants during project checking, even if the functions never call a primitive.
+
 ## Compiler boundary
 
 The ordinary parser, type checker and [effect checker](../../src/effects.rs) validate the project. Analysis currently retains the core's Erlang target conventions. The [native emitter](../../src/arm64/emit.rs) consumes the resolved typed syntax tree directly. It emits AArch64 instructions into `build/NAME.s`. The [layout pass](../../src/arm64/layout.rs) selects reachable functions and literal pools, resolves labels and calls the Kit’s [instruction encoder](../../src/arm64/encode.rs). The [ELF writer](../../src/arm64/elf.rs) creates separate segments for the header, code, literals and writable memory. No assembler or linker executable is invoked. The instruction vocabulary is private to the compiler. There is no Erlang source generation, BEAM bytecode, C or C++ translation step in this build. The output needs no dynamic loader or external libraries.
