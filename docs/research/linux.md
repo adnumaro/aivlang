@@ -44,7 +44,9 @@ On an x86-64 Linux host, build and run both checks with one command.
 packaging/linux/build.sh amd64 --service
 ```
 
-This loads `aiv:0.2.0-dev.24-linux-amd64` into the local engine. The manual workflow in `.github/workflows/linux.yml` runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing. Prefer native runners. An emulated amd64 trial on Apple Silicon failed in OTP's `prim_tty` during startup before Hex compiled.
+This loads `aiv:0.2.0-dev.24-linux-amd64` into the local engine. The manual workflow in `.github/workflows/linux.yml` runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing.
+
+On Apple Silicon, amd64 emulation failed in OTP's `prim_tty` before Hex compiled. A separate driver-only experiment with `+JMsingle true` built Hex and started Postgrex 0.23.1 on x86-64 OTP 29. That flag enables writable executable JIT mappings and is absent from the distributed image. Full amd64 verification requires a native run.
 
 ## Build inputs
 
