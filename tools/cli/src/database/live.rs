@@ -253,13 +253,28 @@ fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -
 }
 
 fn directory_fingerprint(program: &Path, seal: &Seal, namespace: &str) -> Result<String> {
+    Ok(directory_binding(program, seal, namespace)?.0)
+}
+
+fn directory_binding(
+    program: &Path,
+    seal: &Seal,
+    namespace: &str,
+) -> Result<(String, Option<String>)> {
     let bytes = host_with(
         program,
         seal,
         &["--grant-check", namespace],
         HostInputs::Operator,
     )?;
-    check_fingerprint(bytes)
+    if bytes.get(64) == Some(&b':') {
+        let issuer = std::str::from_utf8(&bytes[65..]).map_err(|_| unconfirmed_directory())?;
+        return Ok((
+            check_fingerprint(bytes[..64].to_vec())?,
+            Some(issuer.to_owned()),
+        ));
+    }
+    Ok((check_fingerprint(bytes)?, None))
 }
 
 fn check_fingerprint(bytes: Vec<u8>) -> Result<String> {
@@ -533,6 +548,24 @@ impl Target {
     }
 
     pub fn deploy(&self, app: &Checked, dry: bool, upgrade: bool) -> Result<()> {
+        let issuer = std::env::var_os("AIV_ISSUER_ROLE");
+        let issuer = issuer
+            .as_deref()
+            .map(|name| name.to_str().ok_or_else(unconfirmed_directory))
+            .transpose()?;
+        if issuer.is_some()
+            && (dry
+                || upgrade
+                || !app.shards().is_empty()
+                || !app
+                    .gate
+                    .as_ref()
+                    .is_some_and(|gate| gate.policy.publish.is_some()))
+        {
+            return Err(invalid(
+                "An online issuer requires deployment of a fresh single-primary publication namespace.",
+            ));
+        }
         if upgrade && app.gate.is_none() {
             return Err(invalid(
                 "--upgrade-access requires an existing [access] ledger.",
@@ -550,7 +583,7 @@ impl Target {
             if upgrade {
                 db_policy::upgrade_access(&mut db, plan, &runtime::storage_shape(app))
             } else {
-                db_policy::deploy(&mut db, plan)
+                db_policy::deploy_with_issuer(&mut db, plan, issuer)
             }
             .map_err(|e| Diagnostic::project("P407", e))?;
             println!(
@@ -590,13 +623,20 @@ impl Target {
                 println!("{expected}");
                 return Ok(());
             }
-            let digest = if disable {
-                String::new()
+            let (digest, issuer) = if disable {
+                (String::new(), None)
             } else {
-                directory_fingerprint(program, contract(app)?.0, plan.namespace)?
+                directory_binding(program, contract(app)?.0, plan.namespace)?
             };
             let mut db = connect(true, plan.role)?;
-            let epoch = db_policy::activate(&mut db, plan, expect, &digest).map_err(|_| {
+            let epoch = db_policy::activate_directory(
+                &mut db,
+                plan,
+                expect,
+                &digest,
+                issuer.as_deref(),
+            )
+            .map_err(|_| {
                 Diagnostic::project(
                     "P421",
                     "Grant change unconfirmed. Audit the binding and epoch before retrying.",

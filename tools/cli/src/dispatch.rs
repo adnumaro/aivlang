@@ -1,6 +1,7 @@
 //! Compile a typed ledger selector into a supervised local inbox consumer.
 //! The dispatcher is packaged separately from every application executable.
 use crate::{Diagnostic, database, project::Checked};
+mod followers;
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -12,6 +13,12 @@ pub(crate) struct Args {
     /// Install an isolated inbox as the deployment owner for this existing login.
     #[arg(long, value_name="ROLE", conflicts_with_all=["stage_only", "cancel"])]
     install: Option<String>,
+    /// Manage subscriptions or deliver approved publications to follower inboxes.
+    #[arg(long, value_enum, conflicts_with_all=["on","install","cancel","status","stage_only","workers","limit"])]
+    followers: Option<followers::Action>,
+    /// Dedicated PostgreSQL receiver login for --followers install.
+    #[arg(long, requires = "followers", value_name = "ROLE")]
+    receiver: Option<String>,
     /// Stage eligible work without delivering it.
     #[arg(long, conflicts_with = "cancel")]
     stage_only: bool,
@@ -91,6 +98,8 @@ pub(crate) fn observe(
             db,
             on,
             install: None,
+            followers: None,
+            receiver: None,
             stage_only: false,
             status: true,
             cancel: None,
@@ -135,15 +144,19 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
     };
     if !name(&opts.db.postgres)
-        || opts.install.as_deref().is_some_and(|role| {
-            !name(role)
-                || role.starts_with("pg_")
-                || matches!(
-                    role,
-                    "public" | "postgres" | "current_user" | "session_user"
-                )
-                || role == service
-        })
+        || opts
+            .install
+            .as_deref()
+            .or(opts.receiver.as_deref())
+            .is_some_and(|role| {
+                !name(role)
+                    || role.starts_with("pg_")
+                    || matches!(
+                        role,
+                        "public" | "postgres" | "current_user" | "session_user"
+                    )
+                    || role == service
+            })
         || matches!(
             seal.key_env.as_str(),
             "AIV_DISPATCH_KEY" | "AIV_DISPATCH_DATABASE_URL"
@@ -157,6 +170,10 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             "Q501",
             "Use a lowercase namespace, an independent sender login, separate key references and a 64-digit hexadecimal ticket for cancellation.",
         ));
+    }
+
+    if let Some(action) = opts.followers {
+        return followers::execute(app, opts, action, &on, &seal.key_env);
     }
 
     // Only the trusted host runs with keys. No user-authored function or source

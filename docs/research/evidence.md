@@ -700,6 +700,8 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 
 ## Verification for this snapshot
 
+For 0.2.0 see the [release record](release.md), [blind submission](../../bench/acceptance-020/README.md) and [observation protocol](independent.md). The [issuer](issuer.md), [publication](publication.md) and [recipient](followers.md) trials exercise live PostgreSQL. Archived totals below belong to their original versions.
+
 Dev.34 passed **4,386** tests in the workspace run on disposable PostgreSQL 19, with zero failures and 34 optional tests excluded. The run covered **682** Kit and transition tests and **3,704** compiler core and supporting crate tests. The new [guard matrix](#literal-emission-and-string-guards) was added while that run was in progress and passed separately. The optional old compiler comparison and the expanded two-version PostgreSQL test with private traces were run separately too. The unmodified count-only application also passed its mixed dev.31 and dev.34 trial.
 
 The [public observer](#testing-the-observer) passed all four cases with 21 declared steps. The [same-host control](#replacing-one-vote-under-the-same-host) with Gleam 1.19.2 reproduced 288 agreements and ten disagreements with the incomplete vote. The [finite decision replay](#a-fresh-decision-edit) found one wrong result in 256 for the saved first attempt of the second author, then all 256 matched after the recorded repair. None of these are new blind trials. The 10,000-record upgrade and throughput measurements below belong to dev.33.

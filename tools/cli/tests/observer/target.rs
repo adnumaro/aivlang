@@ -1,0 +1,176 @@
+//! Bind a review ledger append to the original request independently of
+//! the receipt, the read-back and the implementation under observation.
+use super::{Case, Error, Expect, Rows};
+use serde_json::Value;
+use std::{io::Write, process::Stdio};
+
+pub(super) struct Targets(Vec<Target>);
+
+struct Target {
+    id: String,
+    key: String,
+    version: i64,
+    indices: [u8; 64],
+}
+
+impl Targets {
+    pub(super) fn new(
+        namespace: &str,
+        shape: &str,
+        root: &str,
+        case: &Case,
+    ) -> Result<Self, Error> {
+        let mut writes = Vec::new();
+        for step in &case.steps {
+            if step.expected == Expect::Commit {
+                let request = &step.request;
+                writes.push((
+                    request["id"].as_str().ok_or(Error::Invalid)?,
+                    request["key"].as_str().ok_or(Error::Invalid)?,
+                    request["version"].as_i64().ok_or(Error::Invalid)?,
+                ));
+            }
+        }
+        if writes.is_empty() {
+            return Ok(Self(Vec::new()));
+        }
+
+        // Send only the necessary fields once, before observing the case.
+        // Never put credentials in arguments, the environment or diagnostics.
+        let pairs: Vec<_> = writes.iter().map(|&(id, key, _)| (id, key)).collect();
+        let mut input = serde_json::to_vec(&(namespace, shape, root, pairs))
+            .map_err(|_| Error::Inconclusive)?;
+        input.push(b'\n');
+        let mut child = aivlang::beam_command("escript", &[])
+            .arg("../../bench/observer/indices.escript")
+            .env_remove("ERL_LIBS")
+            .env("ERL_FLAGS", "+S 1:1 +A 1 -no_dot_erlang")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|_| Error::Inconclusive)?;
+        let sent = child
+            .stdin
+            .take()
+            .is_some_and(|mut pipe| pipe.write_all(&input).is_ok());
+        let output = child.wait_with_output().map_err(|_| Error::Inconclusive)?;
+        let (indices, tail) = output.stdout.as_chunks::<64>();
+        if !sent || !output.status.success() || !tail.is_empty() || indices.len() != writes.len() {
+            return Err(Error::Inconclusive);
+        }
+
+        Ok(Self(
+            writes
+                .into_iter()
+                .zip(indices)
+                .map(|((id, key, version), &indices)| Target {
+                    id: id.into(),
+                    key: key.into(),
+                    version,
+                    indices,
+                })
+                .collect(),
+        ))
+    }
+
+    pub(super) fn matches(&self, before: &Rows, after: &Rows, request: &Value) -> bool {
+        let Some(target) = self.0.iter().find(|t| {
+            request["id"] == t.id
+                && request["key"] == t.key
+                && request["version"].as_i64() == Some(t.version)
+        }) else {
+            return false;
+        };
+        let (id, key) = target.indices.split_at(32);
+        after.len() == before.len() + 1
+            && !before.contains_key(id)
+            && after
+                .get(id)
+                .is_some_and(|row| row.0 == key && Some(row.1) == target.version.checked_add(1))
+            && before.iter().all(|(k, row)| after.get(k) == Some(row))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{cases, fingerprint};
+    use super::*;
+    use serde_json::json;
+
+    fn sample(steps: Value) -> Case {
+        let input = json!({"case":"scope","why":"Bind each append to its request","steps":steps});
+        cases::parse(&serde_json::to_vec(&input).unwrap())
+            .unwrap()
+            .remove(0)
+    }
+
+    fn append(rows: &mut Rows, target: &Target) {
+        let (id, key) = target.indices.split_at(32);
+        rows.insert(
+            id.to_vec(),
+            (key.to_vec(), target.version + 1, vec![1], "{}".into()),
+        );
+    }
+
+    #[test]
+    fn only_the_original_append_matches_its_scope_identifiers_and_revision() {
+        let case = sample(json!([
+            {"do":"write","as":"alice","id":"r1","key":"a","version":0,"expect":"commit",
+             "value":{"title":"First","content":"Notes","status":"Draft"}},
+            {"do":"publish","as":"bob","id":"p1","key":"a","version":1,"expect":"commit"}
+        ]));
+        let targets = |ns| Targets::new(ns, &"a".repeat(64), &"0".repeat(64), &case).unwrap();
+        let expected = targets("scope");
+        let other = targets("other");
+        let [first, second] = expected.0.as_slice() else {
+            panic!("missing target")
+        };
+        // Public all-zero test key. Pin the four raw PostgreSQL indices in input order.
+        assert_eq!(
+            fingerprint(&[first.indices.as_slice(), second.indices.as_slice()].concat()),
+            "195a5790e28d016485f5604b9ed17351ceca379dd9b8f76895b43299a12e2963"
+        );
+        let mut before = Rows::new();
+        append(&mut before, first);
+        assert!(expected.matches(&Rows::new(), &before, &case.steps[0].request));
+        let mut after = before.clone();
+        append(&mut after, second);
+        let request = &case.steps[1].request;
+        assert!(expected.matches(&before, &after, request));
+        assert!(!other.matches(&before, &after, request));
+        for (field, value) in [
+            ("id", json!("p2")),
+            ("key", json!("b")),
+            ("version", json!(2)),
+        ] {
+            let mut altered = request.clone();
+            altered[field] = value;
+            assert!(!expected.matches(&before, &after, &altered));
+        }
+        assert!(!expected.matches(&before, &after, &case.steps[0].request));
+        assert!(!expected.matches(&before, &before, request));
+        assert!(!expected.matches(&Rows::new(), &after, request));
+
+        let (id, _) = second.indices.split_at(32);
+        let mut changed = after.clone();
+        let row = changed.remove(id).unwrap();
+        changed.insert(vec![0; 32], row);
+        assert!(!expected.matches(&before, &changed, request));
+        let mut changed = after.clone();
+        changed.get_mut(id).unwrap().0[0] ^= 1;
+        assert!(!expected.matches(&before, &changed, request));
+        let mut changed = after.clone();
+        changed.get_mut(id).unwrap().1 += 1;
+        assert!(!expected.matches(&before, &changed, request));
+        after.get_mut(&first.indices[..32]).unwrap().2.push(2);
+        assert!(!expected.matches(&before, &after, request));
+    }
+
+    #[test]
+    fn a_read_only_case_has_no_expected_append() {
+        let case = sample(json!([{"do":"read","as":"alice","key":"a","expect":"absent"}]));
+        let targets = Targets::new("scope", &"a".repeat(64), &"0".repeat(64), &case).unwrap();
+        assert!(!targets.matches(&Rows::new(), &Rows::new(), &case.steps[0].request));
+    }
+}

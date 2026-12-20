@@ -115,6 +115,8 @@ key(Cipher) ->
     after true = os:unsetenv(Env) end.
 
 field(K,V,Acc) -> false = maps:is_key(K,Acc), Acc#{K=>V}.
+%% The local-directory profile must never consult the online issuer.
+pg_query(_,_,_) -> error(unexpected_issuer_query).
 pg_open(_) -> error(unexpected).
 pg_authorize(_,_) -> error(unexpected).
 pg_authorize(_,_,_) -> error(unexpected).

@@ -32,6 +32,12 @@ kit:
     mkdir -p bin
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
 
+# Optional operator process, kept outside all application Kits.
+issuer:
+    {{ CARGO }} build --release --locked -p aiv-postgres --bin aiv-issuer
+    mkdir -p bin/operator
+    install -m 755 "${CARGO_TARGET_DIR:-target}/release/aiv-issuer" bin/operator/aiv-issuer
+
 # Install the pinned BEAM driver for typed PostgreSQL services.
 driver:
     sh packages/postgres/install-driver.sh
@@ -50,6 +56,10 @@ external-check: beam-libs
 # Set AIV_TEST_DATABASE_URL or let Docker allocate a disposable database.
 test: driver docs-check
     sh packages/postgres/test.sh
+
+# Check the three publication commitments with live HTTP and isolated PostgreSQL.
+publication-check: driver
+    sh packages/postgres/test.sh --publication
 
 # Run the task service on a disposable PostgreSQL 19 cluster until interrupted.
 tasks: build driver
@@ -114,7 +124,7 @@ acceptance:
     {{ CARGO }} test --locked --offline --bin aivk advice::comparison
     {{ CARGO }} test --locked --offline --bin aivk decision::
     {{ CARGO }} test --locked --offline --test decision --test decision_scale --test review_cover --test seal_lookup -- --nocapture
-    {{ CARGO }} test --locked --offline --test kit_revision --test kit_sources --test review_delta --test role_filter --test derived_text --test vote_delta --test priority --test access_offline --test assurance --test witness --test witness_cost --test witness_synthesis -- --nocapture
+    {{ CARGO }} test --locked --offline --test kit_revision --test kit_sources --test review_delta --test role_filter --test derived_text --test vote_delta --test priority --test access_offline --test acceptance_trial --test assurance --test witness --test witness_cost --test witness_synthesis -- --nocapture
 
 # Run the compiler and local-only Kit suites with cached crates and no database or sockets.
 offline:

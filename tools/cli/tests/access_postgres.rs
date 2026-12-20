@@ -3,7 +3,13 @@
 //! ephemeral, mutually distinct and never logged or committed to a fixture.
 #![cfg(unix)]
 mod grant_load;
+#[path = "access_postgres/issuer.rs"]
+mod issuer;
 mod observer;
+#[path = "access_postgres/publication.rs"]
+mod publication;
+#[path = "access_postgres/recipient.rs"]
+mod recipient;
 #[path = "access_postgres/web.rs"]
 mod web;
 use postgres::{Client, NoTls};

@@ -172,16 +172,35 @@ pg_authorize(Conn, {Schema, _} = Storage) ->
 %% Wait for any operator first, then read the current grant in a fresh
 %% READ COMMITTED snapshot. Keep the lock until the outer transaction ends.
 pg_authorize(Conn, {Schema, Seal}, Fingerprint) ->
+    <<"aiv_tx_",Ns/binary>> = Schema,
+    {Digest,Authority} = case Fingerprint of
+        {issuer,Id,_,Hash} ->
+            %% Enforce the budget on the primary, even when the caller
+            %% disappears. Issuer changes take the exclusive counterpart.
+            pg_query(Conn, <<"SET LOCAL transaction_timeout = '2s'">>, []),
+            pg_query(Conn, <<"SET LOCAL statement_timeout = '1500ms'">>, []),
+            pg_query(Conn, <<"SELECT pg_catalog.pg_advisory_xact_lock_shared("
+                             "1095325210,pg_catalog.hashtext($1))">>,[Ns]),
+            {Hash,Id};
+        Hash -> {Hash,nil}
+    end,
     pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
     #{rows := [Row]} = pg_cached(Conn, <<"aiv_grant">>, <<
-        "SELECT ", (pg_contract_fields())/binary, ", grant_epoch, grant_digest "
+        "SELECT ", (pg_contract_fields())/binary, ", grant_epoch, grant_digest, "
+        "(SELECT CASE WHEN marker LIKE 'aiv/issuer/1/%' AND owner_matches "
+        "THEN pg_catalog.substr(marker,14) "
+        "WHEN registered OR marker LIKE 'aiv/issuer/1/%' THEN '' END FROM "
+        "(SELECT pg_catalog.obj_description(l.oid,'pg_namespace') AS marker, "
+        "i.oid IS NOT NULL AS registered, i.nspowner=l.nspowner AS owner_matches "
+        "FROM pg_catalog.pg_namespace l LEFT JOIN pg_catalog.pg_namespace i "
+        "ON i.nspname=$2 WHERE l.nspname=$1) AS binding) "
         "FROM ", Schema/binary, ".contract WHERE singleton" ?AIV_PRIMARY
-    >>, []),
+    >>, [Schema,<<"aiv_issuer_",Ns/binary>>]),
     {_, _, _, Role} = aiv_storage(),
-    {Role, [Epoch,Active]} = pg_check_binding(Seal, <<"read committed">>, Row),
+    {Role, [Epoch,Active,Authority]} = pg_check_binding(Seal, <<"read committed">>, Row),
     case Active of
         <<>> -> throw(aiv_denied);
-        Fingerprint when is_integer(Epoch), Epoch > 0 -> {ok, Epoch};
+        Digest when is_integer(Epoch), Epoch > 0 -> {ok, Epoch};
         _ -> throw(aiv_stale_directory)
     end.
 -endif.

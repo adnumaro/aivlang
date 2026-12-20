@@ -1,0 +1,13 @@
+You are the application author in a blind assessment. Do not call tools, read files, contact other agents or write files. Respond with the complete contents of review.aivl only, plain text without Markdown or commentary. One submission. The host checks a fixed edition 3 Aiv source contract, record type, identity and access policy. You can change only the vote in this one file. Preserve the signature, pure transaction and existing outcomes on empty fields. The Aiv vote uses ordered guarded branches, one per line. Use ==, !=, && and || on fields of next. Terminal operations consume t exactly once.
+
+Requirement. Keep rejecting an empty title or empty content. Also reject a document if the title and content are identical, except when the title is exactly "Index". Use exact case-sensitive comparison without trimming or normalization. Keep every other decision unchanged. Use "duplicate" for the added refusal.
+
+Domain type
+pub type Status { Draft Published }
+pub type Document { Document(status: Status, title: String, content: String) }
+
+Current review.aivl
+main key:String next:domain.Document prior:Result(domain.Document,Nil) =
+  let t = protocol.begin(next)
+  next.title == "" || next.content == "" -> protocol.cancel(t,"empty")
+  _ -> protocol.commit(t)

@@ -1,15 +1,15 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.34 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current release · 0.2.0 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
-[Review release readiness](release.md) before promoting 0.2.0 or preparing the first 0.3 development build. The [workspace split](workspace.md) changes distribution while leaving the acceptance criteria in place.
+[Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
 | Milestone | Evidence available | What still decides it |
 |---|---|---|
 | 0.1 | Working compiler and in-memory example | Preserve the baseline on every change |
-| 0.2 | Scoped authority, typed votes and local receipts | Independently verify the requirement against the actual change |
+| 0.2 | [Independent acceptance](independent.md) and guarded publication | Require the trusted pins and live results on every new candidate |
 | 0.3 | A document service and verified generation for finite predicates | Complete an unseen request and a revision autonomously |
 | 0.4 | Local protocol checks and executable controls | Justify the added cost and test freshness beyond one invocation |
 | 0.5 | Recoverable delivery to a local inbox | Bound recovery and queue growth under sustained failures |
@@ -17,7 +17,7 @@
 
 ## Independent web applications
 
-**Unreleased distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately. Before separating Rust features, verify that compiler identities distinguish different capabilities and retain all policy checks.
+**0.2.0 distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately. Before separating Rust features, verify that compiler identities distinguish different capabilities and retain all policy checks.
 
 **Dev.34.** The compiler [reports a change in emitted guard behavior](evidence.md#literal-emission-and-string-guards) to the record policy. The first release check uses the same source with two Kits, a fresh command, a stored receipt and a matching storage layout. Extend this test when another compiler correction can change a decision. A general proof that two releases have equivalent behavior remains open.
 
@@ -41,9 +41,9 @@
 
 **Dev.26.** The compiler derives the two fixed transaction parameter types. The [task template](starter.md) states the allowed change and compares the entire resulting record. A [schema extension test](../../tools/cli/tests/task_update.rs) distinguishes this rule from a list of checks that silently becomes incomplete.
 
-**Unreleased query generation.** The [manifest selection](web.md#generate-the-query-record) fixes each query's fields. The compiler supplies their nominal types. [Two controls](evidence.md#generating-query-records) keep the same signatures, grants and OpenAPI. A field added to the stored record stays out of existing top-level selections. A compatible type change requires a new directory policy.
+**0.2.0 query generation.** The [manifest selection](web.md#generate-the-query-record) fixes each query's fields. The compiler supplies their nominal types. [Two controls](evidence.md#generating-query-records) keep the same signatures, grants and OpenAPI. A field added to the stored record stays out of existing top-level selections. A compatible type change requires a new directory policy.
 
-**Unreleased read approvals.** [Role lists](access.md#group-approved-reads-by-role) expand to the existing `access.read` map. [Four comparisons](evidence.md#grouping-read-approvals) cover ordinary services and both collection revision models. SQL exposure stays separate. A single exposed field costs more with lists. Preserve the map for existing contracts and reassess on independent author trials.
+**0.2.0 read approvals.** [Role lists](access.md#group-approved-reads-by-role) expand to the existing `access.read` map. [Four comparisons](evidence.md#grouping-read-approvals) cover ordinary services and both collection revision models. SQL exposure stays separate. A single exposed field costs more with lists. Preserve the map for existing contracts and reassess on independent author trials.
 
 **Next generation experiment.** Both collection examples repeat eight capacities and seven editor write declarations. First measure a Kit expansion of explicitly enumerated collections that share a capacity and a writer. Keep the existing manifest and host as controls.
 
@@ -67,6 +67,8 @@ The [original experiment](results.md) found two programs with the same permissio
 
 ## 0.2 Authority and acceptance
 
+**0.2.0.** The [operator](independent.md) freezes the service, evaluator and approved policy before the custodian opens the cases. A separate [blind change](../../bench/acceptance-020/README.md) tests the new refusal and its exception. Compare the signed observation and two controls in the [release record](release.md).
+
 **Dev.20 checkpoint.** [Invariants](reference.md#generate-a-finite-decision) supplied by a separate file can now block both a new rule and an exact edit that carries an old mistake forward. The preview counts distinct protected rows and shows one gap. The next step is an independently retained policy and oracle with authority over release. Matching a self-authored file cannot establish that control.
 
 **Dev.18 checkpoint.** [Operator evidence](evidence.md#collect-a-record) records strict declarations, compiler checks, intended storage and optional live probes. A previously retained ticket can block drift before a live check. The next control must bind an independent acceptance result to the artifact actually served. Keep target identity, collection gaps and human review separate.
@@ -85,11 +87,11 @@ The [source fingerprint](reference.md#which-kit-issued-a-ticket) detects a chang
 
 The original [publication requirements](specification.md) still govern the test.
 
-| Requirement | Evidence in the current design | Remaining failure to rule out |
+| Requirement | Evidence in the current design | Scope and limitations |
 |---|---|---|
-| PUB-01 · Current approvals | The [host](../../packages/server/access.hrl) checks the revision, intersects distinct reviewers with active editors and excludes both the stored author and the current owner. The [HTTP tests](../../tools/cli/tests/access_postgres.rs) cover transfer, staged file changes and both orders of [local activation](access.md#activate-a-directory) against a transaction. | Define an external issuer cutoff under delay and disconnection. Require non-reassigned subjects. Measure the effect of namespace-wide activation on tail latency. |
-| PUB-02 · One publication | The host derives the published value from the stored draft. Only the same currently authorized subject can replay a receipt, including after a quorum change. [Independent observations](../../tools/cli/tests/intent.rs) distinguish replay from another write. | Repeat the [two-ID race](../../tools/cli/tests/access_postgres.rs) across independent hosts, restart and inspect both ledger and inbox. Verify overlapping policy rollout. |
-| PUB-03 · Recoverable work | The authenticated commit is itself the source of [pending work](dispatch.md). A later scan can recover it. | Prove delivery to the intended audience. An opaque local marker only establishes local materialization. |
+| PUB-01 · Current approvals | The [host](../../packages/server/access.hrl) checks the revision, intersects distinct reviewers with active editors and excludes both the stored author and the current owner. The [HTTP tests](../../tools/cli/tests/access_postgres.rs) cover transfer, staged file changes and both orders of [local activation](access.md#activate-a-directory) against a transaction. | [Online issuance](issuer.md) orders revocation against transactions on one primary. Identity proofing is the operator’s responsibility. |
+| PUB-02 · One publication | The host derives the published value from the stored draft. Only the same currently authorized subject can replay a receipt, including after a quorum change. [Independent observations](../../tools/cli/tests/intent.rs) distinguish replay from another write. | [Race two editors](publication.md) on independent listeners sharing a primary, including both policy orders and a lost reply. Recovery still requires a valid identity. |
+| PUB-03 · Recoverable work | The authenticated commit is itself the source of [pending work](dispatch.md). A later scan can recover it. | [Per-follower delivery](followers.md) covers durable in-app notices, opt-out and replay. Reading the notice and external channels are separate. |
 
 **Exit test.** Put the issuer, approved policy and acceptance cases outside the author's write access. Reject omitted writes, a substituted target, widened authority and false success after denial. Accept equivalent policy representations within the declared comparison. If a valid receipt and the observed history disagree, stop delivery and preserve the discrepancy for review.
 

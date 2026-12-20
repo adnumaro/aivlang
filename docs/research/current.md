@@ -1,12 +1,14 @@
 # Aiv today
 
-**0.2.0-dev.34 · Edition 4 · 20 December 2026**
+**0.2.0 · Edition 4 · 20 December 2026**
 
-**Unreleased** · [Choose a Kit](workspace.md) with `just kit-for PROJECT DESTINATION`. Review the [remaining release criteria](release.md) before promoting 0.2.0.
+[Choose a Kit](workspace.md) with `just kit-for PROJECT DESTINATION`. The [0.2 release record](release.md) connects a [blind change](../../bench/acceptance-020/README.md) to [independent acceptance](independent.md).
+
+Run `just publication-check` to exercise the [online issuer](issuer.md), [racing editors](publication.md) and [per-follower inboxes](followers.md) on PostgreSQL 19.
 
 [Prepare a project](external.md#prepare-a-project) with `aivk prepare PROJECT`. Preview with `--plan`. Plain console programs need no extra package. [Linux images](linux.md#choose-an-image) separate the Kit, server and full toolchain.
 
-**Unreleased work** · [Group approved reads by role](access.md#group-approved-reads-by-role) and [select each query's fields](web.md#generate-the-query-record) separately. The compiler builds the field map and nominal views. The [two changes](evidence.md#grouping-read-approvals) bring the task starter from 335 to 325 to 318 source tokens. Check policy identities even when OpenAPI stays identical.
+[Group approved reads by role](access.md#group-approved-reads-by-role) and [select each query's fields](web.md#generate-the-query-record) separately. The compiler builds the field map and nominal views. The [two changes](evidence.md#grouping-read-approvals) bring the task starter from 335 to 325 to 318 source tokens. Check policy identities even when OpenAPI stays identical.
 
 **[What the measurements support](evidence.md#which-objectives-have-evidence)** · Run `just guard-check` to test decisions and deliberately incorrect programs. The evidence still leaves total delivery cost and general throughput open.
 
@@ -30,7 +32,7 @@ Aiv is an experimental language for software written by an agent from product re
 - **Syntax evidence** · [Deleting a function name](evidence.md#can-a-shorter-chain-hide-a-missing-step) silently changed six outputs in each spelling. Distinct intermediate types caught all six omissions, at a cost of 71 additional tokens in the helper definitions.
 - **First use** · [Two new sessions](evidence.md#first-use-of-a-parameterized-chain) passed the same small task with 73 and 102 tokens of guidance. The unguided answer failed on line one. Run `just chain-check`.
 - **New evidence** · [Two hosts](evidence.md#verification-for-this-snapshot) denied 48 of 48 probes started after disable. [One missing rule](evidence.md#testing-the-observer) survived the first 11 public steps. A third case detected it. [Gleam matched 288 vote decisions](evidence.md#replacing-one-vote-under-the-same-host) under the same packaged host.
-- **First open decision** · Can an independent observer reject a plausible implementation that contradicts the request even when all generated checks pass? [Calibrate the runner](../../bench/observer/README.md) with `just observe`.
+- **Next experiment** · Can an agent handle a changed quorum and a late reply to a reopened view without manual code repair? [Calibrate the runner](../../bench/observer/README.md) with `just observe`.
 - **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL.
 - **Read only what changed** · [Agent handoff](handoff.md) · [Roadmap](roadmap.md) · [Changelog](../../CHANGELOG.md) · [Language](reference.md) · [Evidence](evidence.md) · [SOC 2 and operator responsibilities](evidence.md#evidence-for-a-service-operator).
 
@@ -104,6 +106,6 @@ In the [worked example](advice.md), the owner requests three approvals for futur
 
 ## Limits that matter
 
-The guarded service requires an activated local directory. SQL orders local changes. External identity changes can lag. Ordinary transaction services trust their clients. The owner-only email profile prevents a narrow class of leaks. There is no general confidentiality guarantee for arbitrary strings. The inbox records a local marker. Delivery to a real recipient, online schema evolution, failover and independently protected acceptance remain open.
+The guarded service requires an activated local directory. SQL orders local changes. External identity changes can lag. Ordinary transaction services trust their clients. The owner-only email profile prevents a narrow class of leaks. There is no general confidentiality guarantee for arbitrary strings. The default inbox records a local marker. The optional follower channel stores individually retrievable notices. External channels, general online schema evolution and automatic failover remain open.
 
 The examples exercise parts of milestones 0.3 through 0.6. The release series is still 0.2. The [version history](../../CHANGELOG.md) tracks delivered changes. The [roadmap](roadmap.md) tracks what would justify advancing.
