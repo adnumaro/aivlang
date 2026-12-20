@@ -6,5 +6,5 @@ publish = false
 description = "JavaScript emission and prelude linking for checked Aiv client modules"
 
 [dependencies]
-aiv-core = { path = "../../core/compiler" }
+aiv-core = { path = "../../compiler/core" }
 camino.workspace = true

@@ -37,7 +37,7 @@ For the next page, send `GET /tasks?limit=2&after=beta`. Stop when `next` is `nu
 
 Only a caller who could read the web record as owner, editor or member may discover it. A known subject with no matching records gets `{"items":[],"next":null}`. No item or cursor conveys a grant, role, count, field value or approval. Choose identifiers suitable for disclosure to every reader of that record. Keys and cursors can appear in client URLs.
 
-The [host](../../runtime/web.hrl) resolves the token against the [active directory](access.md#activate-a-directory) under the same PostgreSQL contract lock as individual reads. It filters the directory, orders the eligible keys and sends their keyed indexes to PostgreSQL. One SQL cursor selects the latest revision of each existing record in a single snapshot. The host opens at most `limit + 1` sealed frames in batches of eight, checks the original keys and any SQL projections, then rechecks the directory before commit. The extra frame determines whether another page exists. The directory scan still scales with the size of the grant file, which is limited to 1 MiB.
+The [host](../../packages/http/web.hrl) resolves the token against the [active directory](access.md#activate-a-directory) under the same PostgreSQL contract lock as individual reads. It filters the directory, orders the eligible keys and sends their keyed indexes to PostgreSQL. One SQL cursor selects the latest revision of each existing record in a single snapshot. The host opens at most `limit + 1` sealed frames in batches of eight, checks the original keys and any SQL projections, then rechecks the directory before commit. The extra frame determines whether another page exists. The directory scan still scales with the size of the grant file, which is limited to 1 MiB.
 
 The [independent document profile](indexes.md) can authenticate project and document revisions from short frame prefixes, including the lookahead. A [distributed project listing](shards.md) uses a separate cursor and a bound of `limit + 1` revisions per primary before merging the results.
 
@@ -45,12 +45,12 @@ A missing or invalid bearer, disabled grants, a stale directory or a failed fram
 
 ## Verification
 
-[Compiler checks](../../tests/web_service.rs) compare both manifest forms, the generated OpenAPI schema and the default policy. [Live checks](../../tests/access_postgres/collection.rs) create 101 synthetic tasks in reverse order, page at the default and maximum sizes, revoke access during a blocked read, and check a damaged frame. The [publication test](../../tests/access_postgres/web.rs) also checks an altered SQL projection.
+[Compiler checks](../../tools/cli/tests/web_service.rs) compare both manifest forms, the generated OpenAPI schema and the default policy. [Live checks](../../tools/cli/tests/access_postgres/collection.rs) create 101 synthetic tasks in reverse order, page at the default and maximum sizes, revoke access during a blocked read, and check a damaged frame. The [publication test](../../tools/cli/tests/access_postgres/web.rs) also checks an altered SQL projection.
 
 ```sh
 cargo test --locked --offline --test web --test web_service --test access_offline
 # For the live checks, set AIV_TEST_DATABASE_URL to a disposable loopback PostgreSQL database.
 just driver
-. runtime/postgres/env
+. packages/postgres/env
 cargo test --locked --test access_postgres web:: -- --test-threads=1
 ```

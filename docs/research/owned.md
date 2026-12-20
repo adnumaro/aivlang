@@ -48,24 +48,24 @@ curl -q --config "$second_owner" "$url"
 
 Request IDs share one scope for all creates and updates by a given subject in a namespace. Retry the same ID with the same operation and value to recover the original receipt, including after a later update, restart, credential replacement, seal rotation or exhaustion of the quota. Another subject can independently use the same ID. Reuse for a different operation, key, revision or value is denied. A failed vote consumes neither a slot nor an ID. A new ID after a lost response can create a second record.
 
-An invalid POST request ID or unexpected top-level field yields 400. Later checks, including invalid domain values and an invalid PUT version in an otherwise complete envelope, can produce the same opaque 403 denial as invalid credentials, revoked access, conflicts, quota exhaustion, failed votes and unavailable grants. Review the [generated OpenAPI](../../src/web/openapi.rs) with `aivk inspect workshop --web`. Keep the listener on loopback for local trials.
+An invalid POST request ID or unexpected top-level field yields 400. Later checks, including invalid domain values and an invalid PUT version in an otherwise complete envelope, can produce the same opaque 403 denial as invalid credentials, revoked access, conflicts, quota exhaustion, failed votes and unavailable grants. Review the [generated OpenAPI](../../tools/cli/src/web/openapi.rs) with `aivk inspect workshop --web`. Keep the listener on loopback for local trials.
 
 ## Transaction and limits
 
-The [host](../../runtime/owned.hrl) resolves a live token and then checks its subject against the approved owner set. It derives an opaque prefix from the namespace and subject. A key consists of 64 lowercase hex characters, a dot and a two-digit slot from `01` to the configured quota. Keys are stable across token and encryption-key rotations. They disclose a common prefix and slot number to anyone who can see the URL. Possession of a key gives no authority. The caller cannot choose a prefix or override a slot.
+The [host](../../packages/server/owned.hrl) resolves a live token and then checks its subject against the approved owner set. It derives an opaque prefix from the namespace and subject. A key consists of 64 lowercase hex characters, a dot and a two-digit slot from `01` to the configured quota. Keys are stable across token and encryption-key rotations. They disclose a common prefix and slot number to anyone who can see the URL. Possession of a key gives no authority. The caller cannot choose a prefix or override a slot.
 
-The same [guarded transaction](../../runtime/access.hrl) locks the active directory contract, scopes the request ID to the subject and rechecks the directory before commit. For creation, the existing PostgreSQL lock pair covers the request ID followed by the bare owner prefix. This prefix cannot be used as a record key. After waiting, the host checks for an authenticated receipt before probing the bounded list of keyed slot indexes in a fresh statement. Only a new request reaches the Aiv vote. No new table, allocator process or mutable identity file is needed to create records.
+The same [guarded transaction](../../packages/server/access.hrl) locks the active directory contract, scopes the request ID to the subject and rechecks the directory before commit. For creation, the existing PostgreSQL lock pair covers the request ID followed by the bare owner prefix. This prefix cannot be used as a record key. After waiting, the host checks for an authenticated receipt before probing the bounded list of keyed slot indexes in a fresh statement. Only a new request reaches the Aiv vote. No new table, allocator process or mutable identity file is needed to create records.
 
 There is no signup, sharing, transfer, deletion, slot recycling or in-place quota change. The quota counts records, with no cap on revisions or total storage. Revocation does not erase history or recall data already returned. Subjects removed from the directory retain their stored records if later restored. Directory validation is bounded by the existing 1 MiB file limit. Secret distribution, protection of backups, rate limits and public transport remain operator responsibilities.
 
 ## Verification
 
-The [compiler tests](../../tests/web_service.rs) check both forms, closed schemas and rejected combinations. [Two listeners](../../tests/access_postgres/owned.rs) compete for the same receipt and the final slot, with independent checks of SQL rows and the lock queue. They also exercise revocation while an insert or retry is blocked, restarts and the pipe boundary. [Storage tests](../../tests/access_postgres/owned_storage.rs) exercise a shared request ID across owners, incompatible bindings, a route change, stale grants and seal rotation. The [development test](../../tests/dev_web.rs) runs both starter modes through the linked service.
+The [compiler tests](../../tools/cli/tests/web_service.rs) check both forms, closed schemas and rejected combinations. [Two listeners](../../tools/cli/tests/access_postgres/owned.rs) compete for the same receipt and the final slot, with independent checks of SQL rows and the lock queue. They also exercise revocation while an insert or retry is blocked, restarts and the pipe boundary. [Storage tests](../../tools/cli/tests/access_postgres/owned_storage.rs) exercise a shared request ID across owners, incompatible bindings, a route change, stale grants and seal rotation. The [development test](../../tools/cli/tests/dev_web.rs) runs both starter modes through the linked service.
 
 ```sh
 cargo test --locked --offline --test web_service --test web --test access_offline
 just driver
-. runtime/postgres/env
+. packages/postgres/env
 # Set AIV_TEST_DATABASE_URL to a disposable loopback PostgreSQL database.
 cargo test --locked --test access_postgres web:: -- --test-threads=1
 # The development launcher provisions its own disposable Docker cluster.

@@ -19,7 +19,7 @@ pub const LICENCE: &str = concat!(
     "Aiv packaging changes\n",
     "The Kit distributes the unchanged prelude under the aiv-runtime.mjs name\n",
     "and redirects generated static imports to that file.\n\n",
-    include_str!("../../../core/LICENCE")
+    include_str!("../../../compiler/LICENCE")
 );
 
 /// Original source byte position of a literal that would lose precision.
@@ -112,7 +112,7 @@ mod tests {
             code.replace("gleam.mjs", RUNTIME)
         );
         assert!(LICENCE.contains("The Gleam contributors"));
-        assert!(LICENCE.ends_with(include_str!("../../../core/LICENCE")));
+        assert!(LICENCE.ends_with(include_str!("../../../compiler/LICENCE")));
         assert_eq!(PRELUDE, aiv_core::javascript::PRELUDE);
     }
 }

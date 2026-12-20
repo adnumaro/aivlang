@@ -10,7 +10,7 @@ sed 's/compose.group("page",/compose.group("unbound",/' examples/prisma/src/scre
 grep -qF 'compose.group("unbound",' "$stage/src/screen.aivl"
 case "${1:-}" in
     --web)
-        "${AIVK:-$PWD/bin/aivk}" build "$stage" --target javascript
+        "${AIVK:-$PWD/bin/javascript/aivk}" build "$stage" --target javascript
         if node packages/ui/web/pack.mjs "$stage" examples/prisma/web.json "$stage/out.html" --bare 2>"$stage/error"; then
             echo 'Unexpectedly packaged a missing style.' >&2
             exit 1

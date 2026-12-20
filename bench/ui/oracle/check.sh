@@ -39,7 +39,7 @@ elif [[ ${1:-} == --arm64 ]]; then
             --entrypoint /entry rust@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819)
     fi
 else
-    "$kit" build "$stage" --target javascript
+    "${AIVK:-$PWD/bin/javascript/aivk}" build "$stage" --target javascript
     actual=$(cd "$stage/build/js" && node --input-type=module -e 'import {main} from "./checks.mjs"; console.log(main())')
 fi
 printf '%s\n' "$actual"

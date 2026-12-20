@@ -30,16 +30,18 @@ To check compatibility with a service Kit, run `AIVK=/absolute/path/to/aivk just
 | Task | Required pieces |
 |---|---|
 | Install Aiv UI | Copy `install.sh`, `modules.toml` and `src/` from [packages/ui](../../packages/ui/INSTALL.md). Run the installer with Bash and standard local tools. |
-| Check the model on OTP | Use the default Kit from `just kit`. Run `just ui-otp` with local OTP. |
-| Emit browser modules | Enable the [JavaScript feature](../../backends/javascript/README.md) with `cargo build --locked -p aivlang --features javascript` or install the development Kit with `just build`. |
-| Package Prisma for a browser | `just ui` uses the development Kit and the optional [web tools](../../packages/ui/web/package.json). |
+| Check the model on OTP | Run `just kit ui-otp` with local OTP. For the console Kit, run `just console-kit` and then `AIVK="$PWD/bin/console/aivk" just ui-otp`. |
+| Emit browser modules | Install the [JavaScript Kit](../../backends/javascript/README.md) with `just javascript-kit`. For a Cargo build, use `cargo build --locked -p aivlang --no-default-features --features javascript`. |
+| Package Prisma for a browser | `just ui` builds the JavaScript Kit and uses the optional [web tools](../../packages/ui/web/package.json). |
 | Draw native pixels | `just ui-native` adds a separate machine entry to a temporary copy and exercises the Linux ARM64 adapter. |
 
-Both Kit recipes install `bin/aivk`. Use `bin/aivk build --help` to see which targets the installed Kit supports. The default Kit omits the optional JavaScript crate. Installing UI adds only the selected Aiv modules to the client. A normal service needs none of these UI files or host adapters.
+The [console and server Kits](workspace.md#select-a-kit) omit the JavaScript backend. `just javascript-kit` installs `bin/javascript/aivk` separately. Use `bin/javascript/aivk build --help` to check its targets. Installing UI adds only the selected Aiv modules to the client. A normal service needs none of these UI files or host adapters.
 
 Run `bash bench/ui/install.sh` to check a detached installation. The [test](../../bench/ui/install.sh) copies just the source package, restricts the available tools and compares the installed project with the result from a full checkout.
 
-The two Kit builds issued different tickets for the same synthetic edit. For [Hello](../../examples/hello/src/main.aivl), both plans required zero optional components. Comparing the complete escripts found differences in the archive metadata. Extracting the archives yielded the same three byte-identical BEAM files in each case, `aiv_entry.beam`, `aiv_rt.beam` and `aivapp@@main.beam`.
+After the workspace split, all three Kits checked a fresh Prisma installation with an empty executable search path. Each reported a console plan with no extra components. Only the JavaScript Kit accepted `--target javascript`. Its complete `build/js` directory matched the one produced by the previous Kit byte for byte. Both standalone pages, the ARM64 executable and the captured pixel buffer also matched their earlier SHA-256 digests.
+
+In the original comparison, Kit builds with and without the JavaScript feature issued different tickets for the same synthetic edit. For [Hello](../../examples/hello/src/main.aivl), both plans required zero optional components. Comparing the complete escripts found differences in the archive metadata. Extracting the archives yielded the same three byte-identical BEAM files in each case, `aiv_entry.beam`, `aiv_rt.beam` and `aivapp@@main.beam`.
 
 A detached Prisma installation passed the default Kit's checks for nine modules and 95 functions. The JavaScript Kit built the client with an empty executable search path. A first comparison expected the desktop count of 98 items at 412 × 915 and found 97. The [header](../../examples/prisma/src/screen.aivl) adds a subtitle only in the wide layout. Comparing the entire module directory and then each projection at matching sizes (412 × 915 and 1160 × 782) found no change after the move.
 
@@ -100,7 +102,7 @@ Supply one rule per token used by the tree, including the four segment and capti
 
 The [web profile](../../examples/prisma/web.json) associates style tokens with optional utility classes, identifies headings and one-shot commands, and chooses the scene and its constituent panels. The [packer](../../packages/ui/web/pack.mjs) validates the requested utility names. Keep geometry and essential state in Aiv. Framework-specific CSS is an enhancement and can override shared geometry if the author requests conflicting utilities.
 
-For a new product, copy the five client modules and manifest into an empty project, install the full library and build the client with `bin/aivk build PROJECT --target javascript`. The web host expects `app.start(initial)`, `app.view(model,width)`, `app.draw(model,width,height)` and `app.receive(model,name,key,value)`. The native adapter also expects a `domain.Model`. Replace the print, screen and theme functions freely while preserving those calls.
+For a new product, copy the five client modules and manifest into an empty project, install the full library and build the client with `bin/javascript/aivk build PROJECT --target javascript`. The web host expects `app.start(initial)`, `app.view(model,width)`, `app.draw(model,width,height)` and `app.receive(model,name,key,value)`. The native adapter also expects a `domain.Model`. Replace the print, screen and theme functions freely while preserving those calls.
 
 ```sh
 node packages/ui/web/pack.mjs PROJECT PROFILE.json OUTPUT.html

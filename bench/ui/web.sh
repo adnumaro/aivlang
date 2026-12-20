@@ -24,7 +24,7 @@ done
 stage=$(mktemp -d "$out/profile.XXXXXXXX")
 trap 'rm -r "$stage"' EXIT
 bash bench/ui/stage.sh "$stage"
-"${AIVK:-$PWD/bin/aivk}" build "$stage" --target javascript
+"${AIVK:-$PWD/bin/javascript/aivk}" build "$stage" --target javascript
 for name in Tailwind Bootstrap; do
     case "$name" in
         Tailwind) class=tabular-nums ;;

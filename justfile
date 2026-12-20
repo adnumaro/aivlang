@@ -1,14 +1,34 @@
 export PATH := justfile_directory() / '.tools/bin' + ':' + env_var('PATH')
 export CARGO := env_var_or_default('CARGO', 'cargo')
 
-# Build the development Kit with JavaScript support and the transition compiler.
+# Build the server Kit and the transition compiler.
 build:
-    {{ CARGO }} build --release --locked -p aivlang -p aiv-transition --features aivlang/javascript
+    {{ CARGO }} build --release --locked -p aivlang -p aiv-transition
     mkdir -p bin
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivc" bin/aivc
 
-# Install the default Kit without the JavaScript backend or transition CLI.
+# Build a console and worker Kit without the service dependencies.
+console-kit:
+    {{ CARGO }} build --release --locked -p aivlang --bin aivk --no-default-features
+    mkdir -p bin/console
+    install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/console/aivk
+
+# Build the JavaScript compiler independently of server packages and UI tooling.
+javascript-kit:
+    {{ CARGO }} build --release --locked -p aivlang --bin aivk --no-default-features --features javascript
+    mkdir -p bin/javascript
+    install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/javascript/aivk
+
+# Select a Kit for a checked project and prepare it outside the source tree.
+kit-for project destination: console-kit
+    sh packaging/kit.sh {{quote(project)}} {{quote(destination)}}
+
+# Check distribution boundaries without sockets or downloads.
+workspace-check: build console-kit
+    sh tests/workspace.sh
+
+# Install a service-capable Kit without the separate transition CLI.
 kit:
     {{ CARGO }} build --release --locked -p aivlang --bin aivk
     mkdir -p bin
@@ -16,12 +36,12 @@ kit:
 
 # Install the pinned BEAM driver for typed PostgreSQL services.
 driver:
-    sh runtime/postgres/install-driver.sh
+    sh packages/postgres/install-driver.sh
 
 # Install the optional, pinned Gleam and Elixir adapter libraries next to aivk.
 beam-libs:
-    sh runtime/beam/install.sh
-    sh runtime/beam/install.sh --check
+    sh packages/adapters/install.sh
+    sh packages/adapters/install.sh --check
 
 # Check exact Hex releases, then run offline boundary and packaged-program tests.
 external-check: beam-libs
@@ -31,19 +51,19 @@ external-check: beam-libs
 
 # Set AIV_TEST_DATABASE_URL or let Docker allocate a disposable database.
 test: driver docs-check
-    sh runtime/postgres/test.sh
+    sh packages/postgres/test.sh
 
 # Run the task service on a disposable PostgreSQL 19 cluster until interrupted.
 tasks: build driver
-    sh runtime/postgres/tasks.sh
+    sh packages/postgres/tasks.sh
 
 # Verify three bundled listeners through a proxy and a database address change.
 remote-check: build driver
-    sh runtime/postgres/remote.sh
+    sh packages/postgres/remote.sh
 
 # Exercise the same temporary service and remove the test cluster.
 tasks-check: build driver
-    sh runtime/postgres/tasks.sh --check
+    sh packages/postgres/tasks.sh --check
 
 # Test a generated application outside the checkout with a disposable database.
 dev-check: driver
@@ -72,7 +92,7 @@ stock-check: build driver
 
 # Evaluate the public guarded profile or a revealed JSONL file on a fresh PostgreSQL 19 cluster.
 observe cases="bench/observer/public.jsonl" program_sha="" case_sha="": driver
-    env -u AIV_TEST_DATABASE_URL -u AIV_DATABASE_URL -u AIV_ADMIN_DATABASE_URL sh runtime/postgres/test.sh --observe {{quote(cases)}} {{quote(program_sha)}} {{quote(case_sha)}}
+    env -u AIV_TEST_DATABASE_URL -u AIV_DATABASE_URL -u AIV_ADMIN_DATABASE_URL sh packages/postgres/test.sh --observe {{quote(cases)}} {{quote(program_sha)}} {{quote(case_sha)}}
 
 core-test:
     INSTA_UPDATE=no {{ CARGO }} test --workspace --locked --exclude aivlang
@@ -138,7 +158,7 @@ offline:
     export INSTA_UPDATE=no
     {{ CARGO }} test --workspace --locked --offline --exclude aivlang
     set -- --lib --bins
-    for file in tests/*.rs; do
+    for file in tools/cli/tests/*.rs; do
         name=$(basename "$file" .rs)
         case "$name" in
             infra_*|access_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
@@ -146,7 +166,7 @@ offline:
         set -- "$@" --test "$name"
     done
     {{ CARGO }} test -p aivlang --locked --offline "$@"
-    {{ CARGO }} test -p aivlang --locked --offline --features javascript --test javascript --test kit_sources
+    {{ CARGO }} test -p aivlang --locked --offline --no-default-features --features javascript --test javascript --test kit_sources
 
 # Replay the gallery decision trial, including the first failed answer.
 decision-check: build
@@ -170,35 +190,35 @@ bench-check:
 
 # Verify online record evolution and measure single-edit work at two sizes.
 records-bench: driver
-    sh runtime/postgres/test.sh --records
+    sh packages/postgres/test.sh --records
 
 # Compare weighted creates in one project and eight projects on a single primary.
 records-contention: driver
-    sh runtime/postgres/test.sh --contention
+    sh packages/postgres/test.sh --contention
 
 # Measure authorized reads and disable the directory while two hosts are active.
 postgres-grants-bench: driver
-    sh runtime/postgres/test.sh --grant-load
+    sh packages/postgres/test.sh --grant-load
 
 # Exercise authorization, routing, placement and recovery on fresh primaries.
 shards-check: driver
-    sh runtime/postgres/shards.sh check
+    sh packages/postgres/shards.sh check
 
 # Test interrupted handoffs and automatic ownership changes.
 moves-check: driver
-    sh runtime/postgres/shards.sh moves
+    sh packages/postgres/shards.sh moves
 
 # Substitute a synchronized physical standby for an owner and check refusal.
 standby-check: build driver
-    sh runtime/postgres/standby.sh
+    sh packages/postgres/standby.sh
 
 # Alternate one and two PostgreSQL primaries on the same machine.
 shards-bench: driver
-    sh runtime/postgres/shards.sh load
+    sh packages/postgres/shards.sh load
 
 # Measure online handoffs, a hard PostgreSQL stop and recovery in isolated containers.
 moves-bench primary="west": driver
-    sh runtime/postgres/moves.sh {{quote(primary)}}
+    sh packages/postgres/moves.sh {{quote(primary)}}
 
 # Time large document writes and authenticated pages on a disposable service.
 pages-bench: build driver
@@ -206,23 +226,23 @@ pages-bench: build driver
 
 # Interrupt a split, retry and verify the exact rollback on a fresh primary.
 cutover-bench: driver
-    sh runtime/postgres/test.sh --cutover
+    sh packages/postgres/test.sh --cutover
 
 # Stress competing workers and kill leased dispatchers on disposable PostgreSQL.
 dispatch-load: driver
-    sh runtime/postgres/test.sh --dispatch-load
+    sh packages/postgres/test.sh --dispatch-load
 
 # Time an isolated PostgreSQL service using AIV_TEST_DATABASE_URL.
 postgres-bench: driver
-    . runtime/postgres/env && {{ CARGO }} test --locked --test native_host postgres_http_measurement -- --ignored --nocapture
+    . packages/postgres/env && {{ CARGO }} test --locked --test native_host postgres_http_measurement -- --ignored --nocapture
 
 # Measure verified owner replies and denied cross-owner requests on one pipe.
 postgres-privacy-bench: driver
-    . runtime/postgres/env && {{ CARGO }} test --locked --test privacy_postgres postgres_privacy_measurement -- --ignored --nocapture
+    . packages/postgres/env && {{ CARGO }} test --locked --test privacy_postgres postgres_privacy_measurement -- --ignored --nocapture
 
 # Restore a logical backup into a second database on a fresh PostgreSQL 19 cluster.
 postgres-restore: build driver
-    . runtime/postgres/env && bash bench/postgres/restore.sh
+    . packages/postgres/env && bash bench/postgres/restore.sh
 
 # Compare one in-memory encode/decode cycle on identical frame bytes.
 postgres-frame-bench:
@@ -238,7 +258,7 @@ postgres-lookup-bench:
 
 # Measure key migration and deep verification with the full CLI.
 postgres-migration-bench: driver
-    . runtime/postgres/env && {{ CARGO }} test --locked --test native_host postgres_migration_measurement -- --ignored --nocapture
+    . packages/postgres/env && {{ CARGO }} test --locked --test native_host postgres_migration_measurement -- --ignored --nocapture
 
 demo: build
     ./bin/aivk run examples/intent
@@ -268,13 +288,13 @@ savia-tools:
     npm ci --prefix runtime/surface --ignore-scripts --include=dev --no-audit --no-fund --prefer-offline
 
 # Ship a standalone page and a split web directory from one Aiv view.
-savia: build
+savia: javascript-kit
     test -f runtime/surface/node_modules/esbuild/package.json || just savia-tools
-    bin/aivk build examples/savia --target javascript
+    bin/javascript/aivk build examples/savia --target javascript
     node runtime/surface/pack.mjs examples/savia
 
 # Local generated JavaScript and OTP. No sockets or database.
-savia-check: savia
+savia-check: build savia
     bash bench/savia/web/check.sh
     bash bench/savia/oracle/check.sh --js
     bash bench/savia/oracle/check.sh
@@ -294,7 +314,7 @@ ui-tools:
     npm ci --prefix packages/ui/web --ignore-scripts --include=dev --no-audit --no-fund --prefer-offline
 
 # Produce enhanced and portable standalone previews with the same Aiv client.
-ui: build
+ui: javascript-kit
     test -f packages/ui/web/node_modules/esbuild/package.json || just ui-tools
     bash bench/ui/build.sh --web
 
@@ -305,7 +325,7 @@ ui-otp:
     bash bench/ui/prisma.sh
 
 # Offline with cached npm packages and OTP. No database or socket.
-ui-check: ui ui-otp
+ui-check: build ui ui-otp
     bash bench/ui/web.sh
     bash bench/ui/reject.sh --web
     bash bench/ui/install.sh
@@ -327,7 +347,7 @@ ui-equivalence:
     bash bench/ui/equivalence/check.sh
 
 # Generate self-reporting pages and run the pure oracle in generated JavaScript.
-ui-equivalence-dom: build
+ui-equivalence-dom: javascript-kit
     test -f packages/ui/web/node_modules/esbuild/package.json || just ui-tools
     bash bench/ui/equivalence/check.sh --js
     bash bench/ui/equivalence/check.sh --dom

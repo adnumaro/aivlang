@@ -33,7 +33,7 @@ mv "$dir/checked" "$dir/aiv.toml"
 run() {
     case "${1:-}" in
         --js)
-            "$kit" build "$dir" --target javascript >&2 || return 1
+            "${AIVK:-$PWD/bin/javascript/aivk}" build "$dir" --target javascript >&2 || return 1
             (cd "$dir/build/js" && node --input-type=module -e 'import {main} from "./checks.mjs"; console.log(main())')
             ;;
         --arm64)

@@ -15,7 +15,7 @@ mkdir "$stage/src"
 cp bench/savia/oracle/checks.aivl examples/savia/src/{domain,logic,screen,ui,app}.aivl "$stage/src/"
 if [[ ${1:-} == --js ]]; then
     cp bench/savia/oracle/aiv.toml "$stage/"
-    "$kit" build "$stage" --target javascript
+    "${AIVK:-$PWD/bin/javascript/aivk}" build "$stage" --target javascript
     actual=$(cd "$stage/build/js" && node --input-type=module -e 'import {main} from "./checks.mjs"; console.log(main())')
 else
     cp bench/savia/oracle/runner.aivl "$stage/src/"

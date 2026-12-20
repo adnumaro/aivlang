@@ -31,7 +31,7 @@ check() {
     sed "${5:-}" "$src/src/mailbox.aivl" > "$dir/src/mailbox.aivl"
     case "$target" in
         --js)
-            "$kit" build "$dir" --target javascript >/dev/null
+            "${AIVK:-$PWD/bin/javascript/aivk}" build "$dir" --target javascript >/dev/null
             actual=$(cd "$dir/build/js" && node --input-type=module -e 'import {main} from "./checks.mjs"; console.log(main())')
             ;;
         --arm64)

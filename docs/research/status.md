@@ -8,7 +8,7 @@ The [Linux ARM64 experiment](arm64.md) provides direct ELF generation and a sepa
 
 The unreleased [Aiv UI 0.1.0](ui.md) library is an opt-in source package for Edition 4. A calendar selector uses the component layer and checks the revision of each action. Prisma also uses portable rules, layout and hit testing. Its Aiv tests cover 19 controls, two designs and two display sizes on OTP, JavaScript and Linux ARM64. The browser derives DOM updates. The generic pixel adapter accepts 64 taps per session. The portable subset covers containers, single-line text and actions. Native text editing, accessibility services, general font shaping and GPU scenes are open.
 
-The [source installer](../../packages/ui/INSTALL.md) works on a detached copy without browser tools. The [JavaScript backend](../../backends/javascript/README.md) is an optional Rust dependency. The default Kit from `just kit` omits it. The development Kit from `just build` includes it. The compiler fingerprint records the enabled capability and its sources. Both Kits can check a UI model on OTP.
+The [source installer](../../packages/ui/INSTALL.md) works on a detached copy without browser tools. The [JavaScript backend](../../backends/javascript/README.md) is an optional Rust dependency. The [console and server Kits](workspace.md#select-a-kit) omit it. Run `just javascript-kit` to enable it in `bin/javascript/aivk`. The compiler fingerprint records the enabled features and their sources. All three Kits can check a UI model on OTP.
 
 [Activation checks](ui.md#check-activation) exercise rectangular targets with rounded paint in Chromium and Linux ARM64. The DOM host disables controls with no area inside the canvas. Chromium checks cover focus after resizing and all four edges. A button [covered by an opaque layer](ui.md#fully-covered-controls) can still accept Enter. A separate editor replay checks that typing before a reply cancels the pending request. Keyboard input is tested in Chromium only.
 
@@ -19,6 +19,8 @@ The [incremental update check](ui.md#replay-a-moving-control) reorders the same 
 A [synthetic reply check](ui.md#replay-out-of-order-replies) compares Aiv snapshots after delayed or duplicated replies. It exercises logical focus, unsaved edits, remounts and two live owners sharing a local ticket. Reusing an emptied queue remains unsafe while an old producer can address its replacement. No transport, service or UI component uses this experiment.
 
 ## What runs now
+
+The [multi-project workspace](workspace.md) builds a console Kit without database and service dependencies. A checked plan selects the profile and optional libraries. The [release review](release.md) tracks independent acceptance, current authority, publication and delivery.
 
 The unreleased [preparation command](external.md#prepare-a-project) installs verified optional components beside a trusted Kit. The [Linux targets](linux.md#choose-an-image) separate console and server builders. The compiler still includes server templates and Rust database dependencies.
 
@@ -52,7 +54,7 @@ The [Linux image](linux.md) compiles and runs Aiv. A [service bundle](bundle.md)
 
 The [dev.24 starter](starter.md) runs outside the Kit checkout. Aiv handles the application logic. The Kit builds the server and manages temporary PostgreSQL, access, encryption and receipts. The default starter provisions one key per invocation. Private collections begin with a pair of owners and no records. Use the deployment commands for persistent storage. The driver is installed once by the Kit builder.
 
-The [dev.23 compiler](../../src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. A project can keep its earlier edition. [Tests](../../tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. P007 reports conflicting forms at source coordinates.
+The [dev.23 compiler](../../tools/cli/src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. A project can keep its earlier edition. [Tests](../../tools/cli/tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. P007 reports conflicting forms at source coordinates.
 
 The [dev.22 service form](web.md#start-with-two-modules) fixes the domain module and derives the service entry, imports, exports and POST bindings. It has no effect grants or implicit queries. Use explicit modules for a different architecture. In the [inventory exercise](../../bench/web/stock.md) one unedited project passed 23 HTTP probes. Four others failed to compile.
 
@@ -66,12 +68,12 @@ The [review observer](../../bench/observer/README.md) accepts sequential decisio
 |---|---|---|
 | Compiler | Nominal types, parameter contracts, import restrictions, transitive effects, discarded result checks | [Language examples](reference.md) and `just aiv-check` |
 | Core maintenance | Removed redundant copies in the compiler. Strict Clippy check on the core library. | `cargo clippy --locked --offline -p aiv-core --lib --no-deps -- -D warnings` |
-| Revision tracking | Scoped edits and document approvals bind [Kit source inputs](reference.md#which-kit-issued-a-ticket) at build time | [Old and new identifiers](../../tests/kit_revision.rs) and [input selection](../../tests/kit_sources.rs) |
-| Author workflow | Focused lessons, type-directed discovery, scoped tickets and batch checks | [Typed operations](operations.md), [ticket tests](../../tests/compose.rs) |
-| Change review | Pure Boolean decisions with up to 256 combinations of Boolean and nominal enum inputs | [Witness tests](../../tests/witness.rs) |
-| Decision generation | Total policies, baseline deltas, optional invariant coverage and pinned output | [Compiled decisions](../../tests/decision.rs), [scale control](../../tests/decision_scale.rs) |
-| Operator review | Pinned input, storage, product, optional database and delivery checks | [Record tests](../../tests/assurance.rs) and [live delivery checks](../../tests/dispatch.rs) |
-| Product review | 20 standalone findings and 6 additional checks against an earlier specification | [Unsafe fixture](../../examples/review/unsafe.toml), `advise --explain ID02` and [comparison tests](../../tests/review_delta.rs) |
+| Revision tracking | Scoped edits and document approvals bind [Kit source inputs](reference.md#which-kit-issued-a-ticket) at build time | [Old and new identifiers](../../tools/cli/tests/kit_revision.rs) and [input selection](../../tools/cli/tests/kit_sources.rs) |
+| Author workflow | Focused lessons, type-directed discovery, scoped tickets and batch checks | [Typed operations](operations.md), [ticket tests](../../tools/cli/tests/compose.rs) |
+| Change review | Pure Boolean decisions with up to 256 combinations of Boolean and nominal enum inputs | [Witness tests](../../tools/cli/tests/witness.rs) |
+| Decision generation | Total policies, baseline deltas, optional invariant coverage and pinned output | [Compiled decisions](../../tools/cli/tests/decision.rs), [scale control](../../tools/cli/tests/decision_scale.rs) |
+| Operator review | Pinned input, storage, product, optional database and delivery checks | [Record tests](../../tools/cli/tests/assurance.rs) and [live delivery checks](../../tools/cli/tests/dispatch.rs) |
+| Product review | 20 standalone findings and 6 additional checks against an earlier specification | [Unsafe fixture](../../examples/review/unsafe.toml), `advise --explain ID02` and [comparison tests](../../tools/cli/tests/review_delta.rs) |
 | Service generation | One approved document profile, quorum delta and pinned verification | [Decision workflow](advice.md) |
 | Runtime | Typed vote, encrypted PostgreSQL history, retry, key changes and audit | [Persistence](storage.md) and `just test` |
 | Guarded HTTP | Typed resources, pure POST queries, offline OpenAPI generation, redacted HTTP status | [Task application](../../examples/tasks/), `just tasks-check` |

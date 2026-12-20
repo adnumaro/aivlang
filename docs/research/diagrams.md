@@ -2,6 +2,8 @@
 
 Start with the invariant you need. Aiv checks who can request an effect. Only the component that owns the state can attest that a particular effect occurred. The diagrams follow the document service from its product contract to an observed retry.
 
+See the [workspace map](workspace.md#develop-a-component) for ownership of compiler, backend, runtime and official package code.
+
 ## 1. From product request to checked program
 
 ```diagram
@@ -42,7 +44,7 @@ Application | The generated listener calls the typed Aiv decision and returns a 
 Shutdown | The local controller removes temporary credentials, the listener and database
 ```
 
-The [development controller](../../src/dev.rs) keeps the deployment login away from the generated program. The [HTTP test](../../tests/dev_web.rs) exercises the installed service outside the source tree.
+The [development controller](../../tools/cli/src/dev.rs) keeps the deployment login away from the generated program. The [HTTP test](../../tools/cli/tests/dev_web.rs) exercises the installed service outside the source tree.
 
 ### Compiler pipeline
 
@@ -59,7 +61,7 @@ Record deployment | Bind the correction to the write policy and package the same
 Execution | Run the application with only the inputs required by this profile
 ```
 
-The [core](../../core/README.md) is in this repository. [Input inference](../../src/inputs.rs) cannot grant a new dependency. [Authority](../../src/effects.rs) and [protocol rules](protocol.md) apply to the typed project. An ordinary pure function can still contain the wrong business decision. The [native transition](../../core/transition/src/lib.rs) covers a narrower integer subset.
+The [core](../../compiler/README.md) is in this repository. [Input inference](../../tools/cli/src/inputs.rs) cannot grant a new dependency. [Authority](../../tools/cli/src/effects.rs) and [protocol rules](protocol.md) apply to the typed project. An ordinary pure function can still contain the wrong business decision. The [native transition](../../compiler/transition/src/lib.rs) covers a narrower integer subset.
 
 ### From a typed query to an HTTP result
 
@@ -169,7 +171,7 @@ After a lost reply | An authorized retry checks its receipt and avoids repeating
 Dispatcher | Scans durable causes, leases work and materializes an opaque marker in its local inbox
 ```
 
-[Dispatcher tests](../../tests/dispatch.rs) exercise cancellation, interruption, lost acknowledgements and contention. A person receiving a notification is a different observation. No external delivery guarantee follows from one inbox row.
+[Dispatcher tests](../../tools/cli/tests/dispatch.rs) exercise cancellation, interruption, lost acknowledgements and contention. A person receiving a notification is a different observation. No external delivery guarantee follows from one inbox row.
 
 ## 5. Evidence boundaries
 
@@ -190,8 +192,8 @@ The [record](evidence.md#collect-a-record) and [decision comparison](reference.m
 
 | Observation | Evidence to inspect | Remaining blind spot |
 |---|---|---|
-| A denial looks like success | [Outcome and actual state](../../tests/intent.rs) | An application can report success on the wrong branch |
-| A model changed the target | Approved request, [call policy](../../tests/resources.rs), [impact](impact.md) | The request issuer may choose the wrong target |
+| A denial looks like success | [Outcome and actual state](../../tools/cli/tests/intent.rs) | An application can report success on the wrong branch |
+| A model changed the target | Approved request, [call policy](../../tools/cli/tests/resources.rs), [impact](impact.md) | The request issuer may choose the wrong target |
 | A field is visible | `inspect --json`, `audit --deep` and the observed role-specific reply | A compromised authorized host can read data in memory |
 | A response was lost | Retry the exact command, verify one receipt, history length and revision | An unavailable database can leave a caller uncertain |
 | Publication exists without delivery | [Pending causes and local inbox](dispatch.md) | Scanning cost grows with retained history |

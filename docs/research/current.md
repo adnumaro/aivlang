@@ -2,13 +2,15 @@
 
 **0.2.0-dev.34 · Edition 4 · 20 December 2026**
 
-**Unreleased** · [Prepare a project](external.md#prepare-a-project) with `aivk prepare PROJECT`. Preview with `--plan`. Plain console programs need no extra package. [Linux images](linux.md#choose-an-image) separate the Kit, server and full toolchain.
+**Unreleased** · [Choose a Kit](workspace.md) with `just kit-for PROJECT DESTINATION`. Review the [remaining release criteria](release.md) before promoting 0.2.0.
+
+ [Prepare a project](external.md#prepare-a-project) with `aivk prepare PROJECT`. Preview with `--plan`. Plain console programs need no extra package. [Linux images](linux.md#choose-an-image) separate the Kit, server and full toolchain.
 
 **Unreleased work** · [Group approved reads by role](access.md#group-approved-reads-by-role) and [select each query's fields](web.md#generate-the-query-record) separately. The compiler builds the field map and nominal views. The [two changes](evidence.md#grouping-read-approvals) bring the task starter from 335 to 325 to 318 source tokens. Check policy identities even when OpenAPI stays identical.
 
 **Unreleased work** · [Build a static Linux ARM64 program](arm64.md) with `aivk build examples/arm64 --target aarch64-linux --freestanding`. The [native matcher](arm64.md#pattern-escapes) now recognizes ASCII digit escapes and diagnoses unsupported escapes, non-ASCII ranges and [group prefixes](arm64.md#group-prefixes). The target supports a subset of Edition 4 for trusted programs. Existing services keep their OTP runtime.
 
-**Unreleased UI experiment** · [Aiv UI 0.1.0](ui.md) is separately installable from `packages/ui`. [Choose the dependencies](ui.md#choose-the-dependencies) for an OTP check, the optional JavaScript backend or native pixels. Run `just ui` for two standalone Prisma pages and `just ui-native` for Linux ARM64 pixels. Run `just savia` and open `examples/savia/build/index.html` to try the [Savia task manager](savia.md) with synthetic data.
+**Unreleased UI experiment** · [Aiv UI 0.1.0](ui.md) is separately installable from `packages/ui`. Check the model on OTP or use `just javascript-kit` for the [optional browser target](ui.md#choose-the-dependencies). Run `just ui` for two standalone Prisma pages and `just ui-native` for Linux ARM64 pixels. Run `just savia` and open `examples/savia/build/index.html` to try the [Savia task manager](savia.md) with synthetic data.
 
 Use `just ui-chromium` with a local browser to [test keyboard access, clipping and rounded corners](ui.md#check-activation). A [fully covered button](ui.md#fully-covered-controls) can still receive focus. With an existing Kit and OTP, use `just ui-equivalence` to [compare retained controls with a fresh view](ui.md#replay-a-moving-control) and `just ui-replies` to [check delayed replies](ui.md#replay-out-of-order-replies) during editing, remounts and concurrent sessions.
 
@@ -68,7 +70,7 @@ On one ARM64 Mac, the median time to list 100 large documents fell from 162.03 t
 
 **Dev.24** · [Start a web application](starter.md) with `aivk new workshop --web` and `aivk dev workshop`. [Build on Linux](linux.md), publish a [collection](collection.md) explicitly and [package the service](bundle.md) to run on OTP without a separate application host. `just beam-check` tests [which values cross languages](../../bench/beam/README.md).
 
-**Dev.23** · [Prefer one concise spelling](principles.md#4-prefer-one-concise-spelling) for each [operation shape](reference.md#functions-and-decisions). New projects, generated code and `single` use edition 4. Try `bin/aivk teach --pipe`. Run `just acceptance` for [canonical spelling checks](../../tests/canonical.rs), [executable chains](../../tests/chains.rs) and replay of the previous edition. [Two tokenizers](innovation.md#call-order-and-token-cost) show a one-token cost on the short example and three saved on the longer one. Two further examples remove six and four levels of nested calls respectively.
+**Dev.23** · [Prefer one concise spelling](principles.md#4-prefer-one-concise-spelling) for each [operation shape](reference.md#functions-and-decisions). New projects, generated code and `single` use edition 4. Try `bin/aivk teach --pipe`. Run `just acceptance` for [canonical spelling checks](../../tools/cli/tests/canonical.rs), [executable chains](../../tools/cli/tests/chains.rs) and replay of the previous edition. [Two tokenizers](innovation.md#call-order-and-token-cost) show a one-token cost on the short example and three saved on the longer one. Two further examples remove six and four levels of nested calls respectively.
 
 **Dev.22** · [Build a two-module service](web.md#start-with-two-modules) with `bin/aivk teach --service --encryption`. Declare which operations to publish. The compiler derives the module graph from that declaration. [One of five inventory authors](../../bench/web/stock.md) delivered working code on the first attempt. Run `just stock-check` to replay the successful delivery and a separate repair.
 

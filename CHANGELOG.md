@@ -4,7 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- Install [Aiv UI](packages/ui/INSTALL.md) independently from `packages/ui`. The optional [JavaScript backend](backends/javascript/README.md) emits and links checked modules. Use `just build` for the development Kit with JavaScript or `just kit` for the default Kit.
+- Split the [workspace](docs/research/workspace.md) into compiler, backend, runtime, CLI and official package projects. Select the console or server Kit with `just kit-for PROJECT DESTINATION`. Plans now include `kit`. Build identities include the selected profile. Keep the existing language version and edition.
+- Install [Aiv UI](packages/ui/INSTALL.md) independently from `packages/ui`. The optional [JavaScript backend](backends/javascript/README.md) emits and links checked modules. Use `just javascript-kit` to build `bin/javascript/aivk` separately from the console and server Kits.
 
 - [Prepare a checked project](docs/research/external.md#prepare-a-project) with `aivk prepare PROJECT` or preview it with `--plan`. Install the PostgreSQL driver or referenced BEAM adapters beside a standalone Kit. [Linux builds](docs/research/linux.md#choose-an-image) offer `kit` and `server` targets alongside the existing full image.
 
@@ -15,7 +16,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Match ASCII digits with `\d` on ARM64. [Unsupported escapes and non-ASCII ranges](docs/research/arm64.md#pattern-escapes) produce N005 in direct pattern literals and terminate the native process with R118 when encountered in dynamic patterns.
 - Diagnose [unsupported ARM64 group prefixes](docs/research/arm64.md#group-prefixes), including positive and negative lookahead, with N005 for literals and R118 for computed patterns.
 
-- Compile pure Edition 4 clients with `aivk build PROJECT --target javascript`. Link imports to `aiv-runtime.mjs` and retain the upstream attribution. [Savia](docs/research/savia.md) packages minified web assets, reuses initial HTML and updates selected actions in place. The same view drives a terminal and a [native pixel surface](bench/savia/frame/README.md) on Linux ARM64.
+- Compile pure Edition 4 clients with `bin/javascript/aivk build PROJECT --target javascript`. Link imports to `aiv-runtime.mjs` and retain the upstream attribution. [Savia](docs/research/savia.md) packages minified web assets, reuses initial HTML and updates selected actions in place. The same view drives a terminal and a [native pixel surface](bench/savia/frame/README.md) on Linux ARM64.
 - Add [Aiv UI 0.1.0](docs/research/ui.md), an optional Edition 4 source library. The selector checks view revisions. Prisma shares art, styles and actions across generated HTML and an ARM64 pixel surface. Optional browser enhancements include Tailwind utilities, Bootstrap utilities and a Three.js scene.
 - Run `just ui-equivalence` to [replay selector edits](docs/research/ui.md#replay-a-moving-control). Compare incremental changes with a fresh projection, seed three defects in temporary copies and check browser focus and ARM64 pixels separately.
 - Run `just ui-replies` to [replay delayed and duplicate completions](docs/research/ui.md#replay-out-of-order-replies) against a synthetic editor. Check [reopening an editor](docs/research/ui.md#closing-and-reopening-the-editor), [concurrent owners](docs/research/ui.md#two-owners-with-identical-local-tickets) and late deliveries to a reused local route.
@@ -76,13 +77,13 @@ This is the canonical version history for the language, compiler, Kit and runtim
 ## 0.2.0-dev.26
 
 - [Declare the transaction record once](docs/research/operations.md#derive-the-vote-signature) in edition 4. The compiler supplies the types of the key and previous value before inference. The existing checks still require a pure decision, the same nominal record on both sides and a closed transport shape.
-- [Generate a task service](docs/research/starter.md) that accepts only the reviewed status change. [Extending the record](tests/task_update.rs) with an extra field exposed a missed check in the earlier example. The generated vote now preserves that field automatically.
-- [Measure the change](docs/research/evidence.md#deriving-a-transaction-signature) separately from the service declaration. The task starter shrank from 359 to 335 tokens. The [teaching test](tests/teaching.rs) compiles the service shown to an author.
+- [Generate a task service](docs/research/starter.md) that accepts only the reviewed status change. [Extending the record](tools/cli/tests/task_update.rs) with an extra field exposed a missed check in the earlier example. The generated vote now preserves that field automatically.
+- [Measure the change](docs/research/evidence.md#deriving-a-transaction-signature) separately from the service declaration. The task starter shrank from 359 to 335 tokens. The [teaching test](tools/cli/tests/teaching.rs) compiles the service shown to an author.
 
 ## 0.2.0-dev.25
 
 - [Call Elixir Decimal and Gleam strings](docs/research/external.md) through edition 4 console adapters. Discover the typed signatures with `aivk teach --beam` and `aivk discover`. Install the pinned modules with `just beam-libs` or use the [Linux image](docs/research/linux.md).
-- [Check Hex release metadata](src/hex_policy.rs) by default. A project may choose warnings or explicitly skip advisory lookup. Neither choice disables the Aiv compiler or the [linker](runtime/beam/link.escript). [Evidence](src/assurance.rs) records skipped and unknown checks separately.
+- [Check Hex release metadata](tools/cli/src/hex_policy.rs) by default. A project may choose warnings or explicitly skip advisory lookup. Neither choice disables the Aiv compiler or the [linker](packages/adapters/link.escript). [Evidence](tools/cli/src/assurance.rs) records skipped and unknown checks separately.
 - [Create private records](docs/research/owned.md) within an approved per-owner quota. Separate owner identities, retries and record visibility across two competing HTTP listeners. Preserve the existing grants and routes when the option is absent.
 
 ## 0.2.0-dev.24
@@ -94,40 +95,40 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - [Check BEAM interoperability](bench/beam/README.md) with `just beam-check`. The probe passes typed results across language boundaries and verifies that unapproved application imports still fail.
 
 - [Create and run an Aiv web application](docs/research/starter.md) with `aivk new NAME --web` and `aivk dev NAME`. The starter derives the module graph from two modules and a guarded service declaration.
-- [Development mode](src/dev.rs) compiles once, provisions a fresh local PostgreSQL 19 database, activates an owner and a member and checks the deployed policy using the service login before opening a loopback port. A normal stop removes the database and temporary client files.
-- The [end-to-end check](tests/dev_web.rs) runs outside the checkout with Mix unavailable. It checks access, retry receipts, projections, typed calculations and cleanup. The automatically installed driver still includes Postgrex and Elixir BEAM modules.
+- [Development mode](tools/cli/src/dev.rs) compiles once, provisions a fresh local PostgreSQL 19 database, activates an owner and a member and checks the deployed policy using the service login before opening a loopback port. A normal stop removes the database and temporary client files.
+- The [end-to-end check](tools/cli/tests/dev_web.rs) runs outside the checkout with Mix unavailable. It checks access, retry receipts, projections, typed calculations and cleanup. The automatically installed driver still includes Postgrex and Elixir BEAM modules.
 
 ## 0.2.0-dev.23
 
 - [Prefer one concise spelling](docs/research/principles.md#4-prefer-one-concise-spelling) when guarantees agree. Track source tokens, nesting and cost per correct delivery separately.
 - [Edition 4](docs/research/reference.md#functions-and-decisions) is the default for new projects, single input and generated projects. One project selects one edition. Earlier projects retain their declared parser.
-- [Write a chain](tests/chains.rs) with one separator. The first stage receives the positional inputs. Later stages receive the prior result first and can take extra literals or variables. A final `~p` prints it with the existing permission checks.
-- [P007](tests/canonical.rs) rejects competing spellings including braced control flow, repeated contract types, named constructor arguments and long-form printing. The Kit chooses the indentation when an operation changes shape. [Teaching](tests/teaching.rs) and [discovery](src/discover.rs) show the accepted forms.
-- [Generate decisions](tests/decision.rs) with aligned exhaustive matches. The [task API](examples/tasks/src/task.aivl) and [approval rule](examples/approval/src/main.aivl) now use edition 4. [Source counts](docs/research/innovation.md#call-order-and-token-cost) vary with chain length. Total agent cost remains unmeasured for this edition.
-- [Delete each computation token](tests/chain_failures.rs) in two equivalent programs. All six same-type stage omissions change the output without a compile error. Five private intermediate types make all six fail type checking.
+- [Write a chain](tools/cli/tests/chains.rs) with one separator. The first stage receives the positional inputs. Later stages receive the prior result first and can take extra literals or variables. A final `~p` prints it with the existing permission checks.
+- [P007](tools/cli/tests/canonical.rs) rejects competing spellings including braced control flow, repeated contract types, named constructor arguments and long-form printing. The Kit chooses the indentation when an operation changes shape. [Teaching](tools/cli/tests/teaching.rs) and [discovery](tools/cli/src/discover.rs) show the accepted forms.
+- [Generate decisions](tools/cli/tests/decision.rs) with aligned exhaustive matches. The [task API](examples/tasks/src/task.aivl) and [approval rule](examples/approval/src/main.aivl) now use edition 4. [Source counts](docs/research/innovation.md#call-order-and-token-cost) vary with chain length. Total agent cost remains unmeasured for this edition.
+- [Delete each computation token](tools/cli/tests/chain_failures.rs) in two equivalent programs. All six same-type stage omissions change the output without a compile error. Five private intermediate types make all six fail type checking.
 - [Replay three first attempts](bench/pipes/replay.sh) with `just chain-check`. Two authors used different lesson budgets and passed. One tried unsupported syntax without a lesson.
 
 ## 0.2.0-dev.22
 
 - [Describe a two-module service](docs/research/web.md#start-with-two-modules) with its module name, resource path and authorized queries. The compiler derives the entry, imports, exports and handler names. Access, encryption and the service login stay explicit.
-- Combine `aivk teach --service --encryption` for a [checked example](tests/teaching.rs). H003 rejects conflicting declarations. Existing explicit services keep their module contracts.
+- Combine `aivk teach --service --encryption` for a [checked example](tools/cli/tests/teaching.rs). H003 rejects conflicting declarations. Existing explicit services keep their module contracts.
 - [Replay inventory](bench/web/stock.md) with `just stock-check`. One of five initial submissions compiled and passed all 23 HTTP probes. The command also checks the controller's repair of the first attempt. H004 diagnoses an unsupported write policy without showing supplied values. A query process now receives only the fields in the approved view, even on an owner request.
 
 ## 0.2.0-dev.21
 
 - [Run an authenticated task API](docs/research/web.md) with `just tasks`. The compiler builds guarded resource routes, a typed request and response codec for each Aiv query and a local OpenAPI 3.1.1 document. HTTP clients cannot select arbitrary functions.
 - [Replay a second service](bench/web/README.md) with `just parcels-check`. A fresh author reported six repairs before delivery. The resulting program passed twelve HTTP probes and a separate row count.
-- [Check a projection](tests/web.rs) against member-readable names and nominal types. New web contracts require a matching identity directory. Transaction receipts and storage remain on the existing encrypted PostgreSQL history.
-- Route dispatch and finite comparisons use the [same function naming rule](core/compiler/src/erlang.rs) as the BEAM backend. A function named `module_info` can be checked, generated and invoked.
-- [Exercise the listener](tests/access_postgres/web.rs) through process restarts, grant changes and typed refusals. [Nested lists and nullable values](tests/access_postgres/query.rs) test recovery after a query deadline. HTTP events record the final status separately from the authorized read.
+- [Check a projection](tools/cli/tests/web.rs) against member-readable names and nominal types. New web contracts require a matching identity directory. Transaction receipts and storage remain on the existing encrypted PostgreSQL history.
+- Route dispatch and finite comparisons use the [same function naming rule](compiler/core/src/erlang.rs) as the BEAM backend. A function named `module_info` can be checked, generated and invoked.
+- [Exercise the listener](tools/cli/tests/access_postgres/web.rs) through process restarts, grant changes and typed refusals. [Nested lists and nullable values](tools/cli/tests/access_postgres/query.rs) test recovery after a query deadline. HTTP events record the final status separately from the authorized read.
 - [Compare nested calls and pipes](docs/research/innovation.md#call-order-and-token-cost) with two tokenizers. `aivk teach --pipe --matching` gives the two existing forms. The compact parser remains an isolated experiment.
 
 ## 0.2.0-dev.20
 
 - [Generate a finite predicate](docs/research/reference.md#generate-a-finite-decision) from typed selectors or an exact reviewed edit. The Kit rejects contradictory or incomplete rules, checks separate invariants, compiles the result, runs every tuple and pins the exact compiler inputs. `--brief` returns progress counts without approval data.
-- [Compare nominal enums](tests/witness.rs) alongside Booleans. A changed constructor order or nominal identity invalidates a comparison. New emitted patterns require review when a domain grows.
-- [Replay a gallery change](tests/decision.rs) without authoring a body. [Compare review sizes](tests/review_cover.rs) and [increase the number of unrelated modules](tests/decision_scale.rs) without skipping their checks.
-- [Distinguish a committed receipt from an expired grant](runtime/dispatch_pool.hrl) and reject a historical owner substitution even during idle replay. [Four interrupted batches](docs/research/dispatch.md#transfer-and-recovery-under-load) check every local receipt and ownership attempt on PostgreSQL 19.
+- [Compare nominal enums](tools/cli/tests/witness.rs) alongside Booleans. A changed constructor order or nominal identity invalidates a comparison. New emitted patterns require review when a domain grows.
+- [Replay a gallery change](tools/cli/tests/decision.rs) without authoring a body. [Compare review sizes](tools/cli/tests/review_cover.rs) and [increase the number of unrelated modules](tools/cli/tests/decision_scale.rs) without skipping their checks.
+- [Distinguish a committed receipt from an expired grant](packages/server/dispatch_pool.hrl) and reject a historical owner substitution even during idle replay. [Four interrupted batches](docs/research/dispatch.md#transfer-and-recovery-under-load) check every local receipt and ownership attempt on PostgreSQL 19.
 - Check the configured provider and codec locally with `aivk inspect examples/booking --crypto`. [Measure native encryption and lookup costs](docs/research/storage.md#where-encryption-runs) separately from HTTP and PostgreSQL. The stored frame format, key contract and supported algorithms remain unchanged.
 
 ## 0.2.0-dev.19
@@ -135,7 +136,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - [Two new gallery edits](bench/decisions/README.md) passed compilation. One differed on a single input out of 256. The saved first response and repair replay with `just decision-check`.
 - [Exact decision checks](docs/research/reference.md#authorize-one-exact-change) accept a separately reviewed change list for a bounded Boolean operation. Every requested change must happen and every unlisted decision must stay fixed. W007 identifies missing and unexpected changes even when totals agree.
 - [A five-input experiment](docs/research/evidence.md#what-an-approved-change-can-miss) measures alternative review formats and shows how a correct change can retain eight earlier mistakes. The tests compare the candidate to a separately written Aiv rule.
-- A [test-only generator](tests/witness_synthesis.rs) builds a finite Aiv function directly from a truth table. A separate reference catches a deliberately incorrect table with an identical approval count.
+- A [test-only generator](tools/cli/tests/witness_synthesis.rs) builds a finite Aiv function directly from a truth table. A separate reference catches a deliberately incorrect table with an identical approval count.
 - [Local moves](docs/research/protocol.md#move-a-handle) retain the original loan and request relationships across an ordinary `let`. The previous binding becomes unusable. Nested final bindings and guard containers can no longer hide handles. Delegating a vote to a helper is still rejected.
 
 ## 0.2.0-dev.18
@@ -143,12 +144,12 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - [Operator evidence](docs/research/evidence.md#collect-a-record) binds compiler inputs, strict product review, SQL visibility and optional live PostgreSQL checks to a ticket base. A separate receipt checks retained bytes, including failed observations. The optional SOC 2 view lists work that still belongs to the operator.
 - [Decision witnesses](docs/research/reference.md#compare-a-boolean-decision) run both compiled implementations over every input of a public pure Boolean operation with up to eight Boolean arguments. The Kit reports the first change in each direction and refuses incomplete results.
 - [Inbox reconciliation](docs/research/dispatch.md#inspect-without-delivery) verifies the ledger selection, ownership attempts and actual delivered pairs without staging work. An exhausted job fails requested inbox evidence even when its history is consistent.
-- [Regression cases](tests/assurance.rs) include eight visible projection columns initially missed by manifest-only inspection. A [changed rule](tests/advice.rs) keeps its old decision file and passes compilation but loses its pinned base. [Live tests](tests/dispatch.rs) detect inconsistent owners despite matching totals.
+- [Regression cases](tools/cli/tests/assurance.rs) include eight visible projection columns initially missed by manifest-only inspection. A [changed rule](tools/cli/tests/advice.rs) keeps its old decision file and passes compilation but loses its pinned base. [Live tests](tools/cli/tests/dispatch.rs) detect inconsistent owners despite matching totals.
 
 ## 0.2.0-dev.17
 
 - [`audit --active`](docs/research/access.md#verify-the-local-directory) compares a validated local identity file with the enabled PostgreSQL directory as the service login. With `--deep` the two checks surrounding the history scan must agree on the epoch. The flag is optional. Ordinary audit output is unchanged.
-- [P422](src/teach.rs) describes an unconfirmed local directory. [PostgreSQL tests](tests/access_postgres.rs) cover stale, invalid, missing, disabled and matching directories and check both output streams for sensitive values.
+- [P422](tools/cli/src/teach.rs) describes an unconfirmed local directory. [PostgreSQL tests](tools/cli/tests/access_postgres.rs) cover stale, invalid, missing, disabled and matching directories and check both output streams for sensitive values.
 - [The observer](bench/observer/README.md) can remove and restore one document membership. A denied read now requires a private authorization denial. The fourth [public case](bench/observer/public.jsonl) checks that the original token still works on a second document.
 
 ## 0.2.0-dev.16
@@ -161,18 +162,18 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 Guarded PostgreSQL ledgers start disabled. [Activate the directory](docs/research/access.md#activate-a-directory) with `aivk grants PROJECT --postgres NAME --expect 0`. Existing guarded ledgers require a stopped upgrade with `deploy --upgrade-access` before activation. Ordinary transactions and owner-only contact storage keep their existing formats.
 
-- [The host](runtime/access.hrl) compares the validated file bytes with the active digest in its existing contract query. A committed grant change orders reads, writes, publication and receipt replay. The service keeps its read-only contract privileges. Provider revocation and packet delivery are outside the transaction.
-- [Private transaction traces](docs/research/observability.md) distinguish a failed operation, stale directory, invalid input, explicit denial and negative vote behind the same guarded HTTP response. Two publication IDs race for one revision in the [live tests](tests/access_postgres.rs).
-- A [compiled vote comparison](tests/vote_delta.rs) records changed decisions and two controls where agreement hides a real difference.
-- [Audit](src/database.rs) reports the grant epoch and active state. `grants --disable` advances the epoch without a file. Key rotation preserves activation. [Upgrade checks](tests/grant_upgrade.rs) cover the old SQL layout, sealed history and retry identity.
+- [The host](packages/server/access.hrl) compares the validated file bytes with the active digest in its existing contract query. A committed grant change orders reads, writes, publication and receipt replay. The service keeps its read-only contract privileges. Provider revocation and packet delivery are outside the transaction.
+- [Private transaction traces](docs/research/observability.md) distinguish a failed operation, stale directory, invalid input, explicit denial and negative vote behind the same guarded HTTP response. Two publication IDs race for one revision in the [live tests](tools/cli/tests/access_postgres.rs).
+- A [compiled vote comparison](tools/cli/tests/vote_delta.rs) records changed decisions and two controls where agreement hides a real difference.
+- [Audit](tools/cli/src/database.rs) reports the grant epoch and active state. `grants --disable` advances the epoch without a file. Key rotation preserves activation. [Upgrade checks](tools/cli/tests/grant_upgrade.rs) cover the old SQL layout, sealed history and retry identity.
 
-- Ask `aivk teach --error CODE` for a compact response to Kit and product findings. The [coverage check](tests/repair_catalog.rs) scans literal codes in the Kit and transition sources. Product lessons reuse the same field and action as `advise --explain`.
-- Compare specifications with `aivk advise NEW --against OLD --strict --json`. Review [changed fields](tests/review_delta.rs) independently from approval counts. Wider reads (DOC03), newly visible SQL status (DOC04) and removed decision sections (SPEC01) now block a strict comparison.
+- Ask `aivk teach --error CODE` for a compact response to Kit and product findings. The [coverage check](tools/cli/tests/repair_catalog.rs) scans literal codes in the Kit and transition sources. Product lessons reuse the same field and action as `advise --explain`.
+- Compare specifications with `aivk advise NEW --against OLD --strict --json`. Review [changed fields](tools/cli/tests/review_delta.rs) independently from approval counts. Wider reads (DOC03), newly visible SQL status (DOC04) and removed decision sections (SPEC01) now block a strict comparison.
 - Detect newly retained email (ID13), a new purpose for a retained address (ID14) and a previously denied publication becoming possible (PUB07). A [mixed change](docs/research/advice.md#when-a-higher-quorum-also-weakens-approval) shows one case in each direction. The exhaustive test checks all 270,400 ordered pairs in the model.
-- Inspect `text_boundary` in the [document preview](docs/research/advice.md) to see whether a single space would pass. Select `reject_blank` for fields that require more than whitespace. The generated voter uses `text.nonblank` and leaves the submitted bytes intact. [The offline test](tests/derived_text.rs) compares four profiles with a finite Aiv oracle.
+- Inspect `text_boundary` in the [document preview](docs/research/advice.md) to see whether a single space would pass. Select `reject_blank` for fields that require more than whitespace. The generated voter uses `text.nonblank` and leaves the submitted bytes intact. [The offline test](tools/cli/tests/derived_text.rs) compares four profiles with a finite Aiv oracle.
 - [Application modules](docs/research/reference.md#module-names-on-beam) now compile under a dedicated BEAM namespace. This changes internal module names for direct BEAM clients. Ordinary Aiv imports and operation names stay the same. The compiler also handles deep entries that exceed a single filename.
 - [A queue revision](bench/priority/README.md) shows why a current ticket can still carry obsolete behavior. The test runs the unmodified entry point against 322 reference decisions in a separate process. The cases are public.
-- Use `just acceptance` to replay these local checks, including [the emitted read filter](tests/role_filter.rs) and in-memory receipt handling. The full database tests remain in `just test`.
+- Use `just acceptance` to replay these local checks, including [the emitted read filter](tools/cli/tests/role_filter.rs) and in-memory receipt handling. The full database tests remain in `just test`.
 - Removed seven unnecessary clones in analysis, type checking, path traversal and Erlang emission. The core library now passes `cargo clippy --locked --offline -p aiv-core --lib --no-deps -- -D warnings`. No speedup is inferred from this cleanup.
 - [Scoped tickets and generated revisions](docs/research/reference.md#which-kit-issued-a-ticket) include a build-time source fingerprint. Tickets and generation approvals issued before this change are stale even if both binaries say dev.15. Review the current inputs before requesting new ones. Application data and access policy digests are unchanged.
 
@@ -181,13 +182,13 @@ Guarded PostgreSQL ledgers start disabled. [Activate the directory](docs/researc
 **Development preview.** The experiments below cover parts of the roadmap through 0.5. The package remains in the 0.2 development series.
 
 - Review a structured product specification with `aivk advise` before writing code. Each finding identifies a decision, a risk, an example and a recommended action. `--strict` also blocks on warnings. Compare the [reviewed example](examples/review/product.toml) and the [unsafe fixture](examples/review/unsafe.toml). The advisor checks declared choices. It cannot certify an identity provider or infer arbitrary product intent from prose.
-- Preview a document service with `aivk derive`, pin the approved revision and generate or verify its inputs. A supported English or Spanish change sentence can adjust the approval count. The [generator](src/derive.rs) reports the change and a distinguishing case. Keep the approved revision and behavioral acceptance checks outside the editable project.
-- Use `[access]` on a typed PostgreSQL transaction to restrict reads by field and writes by role. A publication request identifies the stored draft revision. The host checks current approvals and applies the change without asking the editor to resubmit private fields. Approved `Exp` columns share the encrypted write's transaction. The [access tests](tests/access_postgres.rs) cover the trusted local identity directory. Ordinary services still require trusted clients.
+- Preview a document service with `aivk derive`, pin the approved revision and generate or verify its inputs. A supported English or Spanish change sentence can adjust the approval count. The [generator](tools/cli/src/derive.rs) reports the change and a distinguishing case. Keep the approved revision and behavioral acceptance checks outside the editable project.
+- Use `[access]` on a typed PostgreSQL transaction to restrict reads by field and writes by role. A publication request identifies the stored draft revision. The host checks current approvals and applies the change without asking the editor to resubmit private fields. Approved `Exp` columns share the encrypted write's transaction. The [access tests](tools/cli/tests/access_postgres.rs) cover the trusted local identity directory. Ordinary services still require trusted clients.
 - Write a single-record Boolean vote when the access contract supplies the remaining decisions. Inspect [affected callers](docs/research/impact.md) with `aivk impact`. The report prioritizes review while the full application still needs verification.
 - Opt into [single-use votes and view lifetimes](docs/research/protocol.md) with `aiv/protocol`. The compiler checks consumption, local borrows and replies bound to the correct view. A runtime check handles the supplied current generation.
-- Recover a [local notification inbox](docs/research/dispatch.md) with `aivk dispatch`. Monitored workers claim bounded batches, fence stale owners and retain delivery or cancellation records. The delivery guarantee ends at the local inbox. The [recovery tests](tests/dispatch.rs) exercise process exits, retries, contention and a change of encryption keys.
+- Recover a [local notification inbox](docs/research/dispatch.md) with `aivk dispatch`. Monitored workers claim bounded batches, fence stale owners and retain delivery or cancellation records. The delivery guarantee ends at the local inbox. The [recovery tests](tools/cli/tests/dispatch.rs) exercise process exits, retries, contention and a change of encryption keys.
 - Bind the writer to each encrypted revision. After ownership changes, neither the draft writer nor the current owner may approve or publish it. A retry must come from the same authorized subject. Guarded histories created during early development without writer evidence cannot be upgraded by guessing the writer. Existing unguarded storage is unchanged.
-- List SQL plaintext fields in inspection and audit reports. Include named callbacks in operation cards. Invalidate [outstanding edits](tests/compose.rs) on product or generation-evidence drift without sending these files to the author.
+- List SQL plaintext fields in inspection and audit reports. Include named callbacks in operation cards. Invalidate [outstanding edits](tools/cli/tests/compose.rs) on product or generation-evidence drift without sending these files to the author.
 - Read the live book by topic with `just chapters` and `just chapter roadmap 0.2`. Replay [ten original submissions](bench/cold/README.md) with `just cold-check`. The [application results](docs/research/evidence.md) cover two representative workflows.
 
 ## 0.2.0-dev.14
@@ -226,13 +227,13 @@ Guarded PostgreSQL ledgers start disabled. [Activate the directory](docs/researc
 19 December 2026 · `9f87680` and `63940ca`
 
 - Checked nominal inputs and implicit returns. Added Boolean spellings, case subjects in objects and equation sigils for printing, tracing and errors. The trace requires authority and omits the payload.
-- Limited operation cards and tickets to the [direct parameter fields](tests/scoped.rs) used by the equation. Excluded shadowed names and repeated fields. The initial sigil comparison found no token saving.
+- Limited operation cards and tickets to the [direct parameter fields](tools/cli/tests/scoped.rs) used by the equation. Excluded shadowed names and repeated fields. The initial sigil comparison found no token saving.
 
 ## 0.2.0-dev.9
 
 19 December 2026 · `ab58ea3`
 
-- Added compact JSON field access, object construction and interpolated strings. The [Kit lessons](tests/teaching.rs) could combine ordered, filtered examples and show one checked operation.
+- Added compact JSON field access, object construction and interpolated strings. The [Kit lessons](tools/cli/tests/teaching.rs) could combine ordered, filtered examples and show one checked operation.
 - Measured author submissions across model and effort settings. The results depended on the instructions as well as the author.
 
 ## 0.2.0-dev.8
@@ -287,7 +288,7 @@ Guarded PostgreSQL ledgers start disabled. [Activate the directory](docs/researc
 
 19 December 2026 · `343cab1`
 
-- Scoped read and write authority by [named store](tests/resources.rs). A publisher could update chapters without membership access. Callers received an opaque receipt, but it could still refer to a different request.
+- Scoped read and write authority by [named store](tools/cli/tests/resources.rs). A publisher could update chapters without membership access. Callers received an opaque receipt, but it could still refer to a different request.
 
 ## 0.1.0
 

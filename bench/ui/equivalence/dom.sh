@@ -17,7 +17,7 @@ exports = []
 imports = ["state", "journey", "frame"]
 exports = ["start", "view", "draw", "focus", "request", "receive", "reference", "items", "verdict"]
 TOML
-"${AIVK:-$PWD/bin/aivk}" build "$dir" --target javascript
+"${AIVK:-$PWD/bin/javascript/aivk}" build "$dir" --target javascript
 cp packages/ui/web/{base.css,pack.mjs,browser.mjs,project.mjs} "$here/observe.mjs" "$host/"
 ln -s "$PWD/packages/ui/web/node_modules" "$host/node_modules"
 pack() {

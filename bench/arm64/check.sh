@@ -23,16 +23,16 @@ compile
 test "$(run_elf)" = 'Hello from Aiv on Linux ARM64'
 sed -i.bak 's/"aiv\/console"/"aiv\/json","aiv\/console"/' "$stage/aiv.toml"
 for test_case in codec native; do
-    cp "tests/fixtures/arm64/$test_case.aivl" "$stage/src/main.aivl"
+    cp "tools/cli/tests/fixtures/arm64/$test_case.aivl" "$stage/src/main.aivl"
     compile
     actual=$(run_elf)
     echo "$actual"
     test "$actual" = "$test_case-ok"
 done
-cp tests/fixtures/arm64/prefix_bounds.aivl "$stage/src/main.aivl"
+cp tools/cli/tests/fixtures/arm64/prefix_bounds.aivl "$stage/src/main.aivl"
 compile
 test "$(run_elf)" = bounds-ok
-cp tests/fixtures/arm64/prefix_exhaust.aivl "$stage/src/main.aivl"
+cp tools/cli/tests/fixtures/arm64/prefix_exhaust.aivl "$stage/src/main.aivl"
 compile
 status=0
 run_elf >"$stage/exhausted" || status=$?

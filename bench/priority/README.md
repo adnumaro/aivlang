@@ -1,6 +1,6 @@
 # Can a fresh ticket preserve an obsolete decision?
 
-Run `cargo test --offline --locked --test priority -- --nocapture` from the repository root with Erlang/OTP installed. The fixture is synthetic. The checked-in `src` is the starting point with a placeholder body. [The test](../../tests/priority.rs) stages the proposals in temporary projects and prints their disagreement counts.
+Run `cargo test --offline --locked --test priority -- --nocapture` from the repository root with Erlang/OTP installed. The fixture is synthetic. The checked-in `src` is the starting point with a placeholder body. [The test](../../tools/cli/tests/priority.rs) stages the proposals in temporary projects and prints their disagreement counts.
 
 ## What changes
 

@@ -1,0 +1,6 @@
+[package]
+name = "aiv-json"
+version.workspace = true
+edition = "2024"
+publish = false
+description = "JSON contract and BEAM implementation"

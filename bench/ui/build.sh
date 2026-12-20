@@ -9,7 +9,7 @@ trap 'rm -r "$stage"' EXIT
 bash bench/ui/stage.sh "$stage"
 case "${1:-}" in
     --web)
-        "${AIVK:-$PWD/bin/aivk}" build "$stage" --target javascript
+        "${AIVK:-$PWD/bin/javascript/aivk}" build "$stage" --target javascript
         node packages/ui/web/pack.mjs "$stage" examples/prisma/web.json "$stage/index.html"
         node packages/ui/web/pack.mjs "$stage" examples/prisma/web.json "$stage/portable.html" --bare
         mv "$stage/index.html" "$stage/portable.html" "$out/"

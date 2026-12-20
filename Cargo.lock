@@ -104,6 +104,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aiv-adapters"
+version = "0.2.0-dev.34"
+
+[[package]]
+name = "aiv-collections"
+version = "0.2.0-dev.34"
+
+[[package]]
 name = "aiv-core"
 version = "0.2.0-dev.34"
 dependencies = [
@@ -162,12 +170,53 @@ dependencies = [
 ]
 
 [[package]]
+name = "aiv-frontend"
+version = "0.2.0-dev.34"
+dependencies = [
+ "aiv-core",
+ "aiv-transition",
+]
+
+[[package]]
+name = "aiv-http"
+version = "0.2.0-dev.34"
+
+[[package]]
 name = "aiv-javascript"
 version = "0.2.0-dev.34"
 dependencies = [
  "aiv-core",
  "camino",
 ]
+
+[[package]]
+name = "aiv-json"
+version = "0.2.0-dev.34"
+
+[[package]]
+name = "aiv-postgres"
+version = "0.2.0-dev.34"
+dependencies = [
+ "aiv-runtime",
+ "postgres",
+ "rustls",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio-postgres-rustls",
+]
+
+[[package]]
+name = "aiv-runtime"
+version = "0.2.0-dev.34"
+
+[[package]]
+name = "aiv-server"
+version = "0.2.0-dev.34"
+
+[[package]]
+name = "aiv-standard"
+version = "0.2.0-dev.34"
 
 [[package]]
 name = "aiv-transition"
@@ -184,8 +233,17 @@ dependencies = [
 name = "aivlang"
 version = "0.2.0-dev.34"
 dependencies = [
+ "aiv-adapters",
+ "aiv-collections",
  "aiv-core",
+ "aiv-frontend",
+ "aiv-http",
  "aiv-javascript",
+ "aiv-json",
+ "aiv-postgres",
+ "aiv-runtime",
+ "aiv-server",
+ "aiv-standard",
  "aiv-transition",
  "camino",
  "clap",
@@ -193,14 +251,12 @@ dependencies = [
  "erlang-generation",
  "imbl",
  "postgres",
- "rustls",
  "serde",
  "serde_json",
  "sha2 0.11.3",
  "src-span",
  "tempfile",
  "tiktoken-rs",
- "tokio-postgres-rustls",
  "toml 1.2.3+spec-1.1.0",
 ]
 

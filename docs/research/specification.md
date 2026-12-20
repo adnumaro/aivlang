@@ -40,13 +40,13 @@ bin/aivk derive examples/review
 bin/aivk derive examples/review --change "Require 3 approvals."
 ```
 
-The [generator](../../src/derive.rs) reads the structured choices and reports `requirement_interpreted=false`. It generates this Aiv predicate with a typed document parameter.
+The [generator](../../tools/cli/src/derive.rs) reads the structured choices and reports `requirement_interpreted=false`. It generates this Aiv predicate with a typed document parameter.
 
 ```aiv
 main next = next.title != "" && next.content != ""
 ```
 
-This rule rejects empty strings. A title containing only spaces passes it. If the requirement means a visible title, add that case before accepting the service. The [checked-in rule](../../examples/review/src/review.aivl) uses a three-argument transaction vote. The [HTTP tests](../../tests/access_postgres.rs) generate, verify and deploy the predicate version.
+This rule rejects empty strings. A title containing only spaces passes it. If the requirement means a visible title, add that case before accepting the service. The [checked-in rule](../../examples/review/src/review.aivl) uses a three-argument transaction vote. The [HTTP tests](../../tools/cli/tests/access_postgres.rs) generate, verify and deploy the predicate version.
 
 Compare four identities before changing anything. The approved `revision` pins the interpretation for generation. The `artifact` identifies the generated service. The `access.policy` digest binds the operator directory to the access contract. The `history` fingerprint identifies the compatible storage shape. A draft's numeric `version` is local to its record.
 
@@ -80,11 +80,11 @@ The successful receipt contains the committed version. The reviewed version is i
 {"commit":true,"id":"publish1","key":"k","version":2}
 ```
 
-These steps compose the documented interfaces. The HTTP and dispatch suites use separate fixtures. The [protected dispatch case](../../tests/dispatch.rs) submits its authenticated commands over a local pipe and checks the inbox in PostgreSQL.
+These steps compose the documented interfaces. The HTTP and dispatch suites use separate fixtures. The [protected dispatch case](../../tools/cli/tests/dispatch.rs) submits its authenticated commands over a local pipe and checks the inbox in PostgreSQL.
 
 ### Transfer ownership and change the rule
 
-The [v2 access host](../../runtime/access.hrl) compares the current owner with the authenticated writer of the exact draft. If Alice transfers the draft to Dana, neither can count toward quorum or publish it. If Dana saves a new revision, Alice can participate as an eligible editor on that revision. The caller cannot supply an actor field. A changed bearer for the same actor can recover an existing receipt with the correct live grant. Another actor holding the same role cannot.
+The [v2 access host](../../packages/server/access.hrl) compares the current owner with the authenticated writer of the exact draft. If Alice transfers the draft to Dana, neither can count toward quorum or publish it. If Dana saves a new revision, Alice can participate as an eligible editor on that revision. The caller cannot supply an actor field. A changed bearer for the same actor can recover an existing receipt with the correct live grant. Another actor holding the same role cannot.
 
 For **three approvals on future publications**, the preview gives the smallest distinguishing case. Two independent current approvals change from sufficient to insufficient. The access policy changes and the history fingerprint stays the same. In the HTTP test, the old host rejects the new directory, the new host recovers an earlier receipt, a fresh publication fails with two reviews and succeeds with three. This is a controlled policy switch. Concurrent rollout still needs its own test.
 
@@ -112,14 +112,14 @@ GROUP BY j.state;
 
 After the successful retry and drain expect one `Draft` row at 1, one `Published` row at 2 and one `sent` job with one local item. Before the first scan a committed publication can have no job row yet. Compare the source and inbox together. The projection alone cannot prove the encrypted contents. Compare the owner's read before and after publication and run `audit --deep --json` on the same service and namespace. A member's reply must omit `content`. Store no tokens or private values in the evaluation report.
 
-The suites also block an insert, stage a directory without the editor and observe rollback. [Both orders of a grant change](../../tests/access_postgres.rs) exercise a separate SQL lock that spans the whole operation. They rotate an encrypted history, recheck receipt ownership and reject a changed SQL projection. Separate dispatch tests interrupt workers on either side of the inbox commit and check the durable result. These are reproducible public tests. A protected evaluator still needs cases that the implementing agent cannot edit or anticipate.
+The suites also block an insert, stage a directory without the editor and observe rollback. [Both orders of a grant change](../../tools/cli/tests/access_postgres.rs) exercise a separate SQL lock that spans the whole operation. They rotate an encrypted history, recheck receipt ownership and reject a changed SQL projection. Separate dispatch tests interrupt workers on either side of the inbox commit and check the durable result. These are reproducible public tests. A protected evaluator still needs cases that the implementing agent cannot edit or anticipate.
 
 ## Cases to keep pending
 
 - **Lost publication response.** Prepare chapter 42 at revision 7 with Ana and Luis's eligible approvals. Pause dispatch. Eva sends `{"id":"r17","key":"42","version":7,"publish":true}`. Drop the reply after commit, restart and retry as Eva. Expect an uncertain client state followed by a receipt for version 8, one publication of revision 7 and one recoverable local item. Run the complementary interruption before commit. The inbox worker interruption tests cover a different boundary.
-- **Racing editors.** Send two different IDs for the same revision from independent eligible editors. Observe both responses and the ledger after restart. Require one winner. A reused ID with different data must disclose no prior receipt. Repeat with chapter 42 in a different project to check isolation. The [in-memory race](../../tests/intent.rs) is a separate control.
+- **Racing editors.** Send two different IDs for the same revision from independent eligible editors. Observe both responses and the ledger after restart. Require one winner. A reused ID with different data must disclose no prior receipt. Repeat with chapter 42 in a different project to check isolation. The [in-memory race](../../tools/cli/tests/intent.rs) is a separate control.
 - **Issuer revocation.** Local changes take effect at the [operator commit](access.md#activate-a-directory). Delay the external signal and partition the issuer. Define which new operations must stop and how to bound in-flight work.
 - **Eligible recipients.** Add a late follower, an opt-out, a provider outage and an accepted send whose acknowledgement is lost. Count each intended recipient independently. Keep delivery uncertain until the channel can establish its result.
-- **A wrong interpretation that passes checks.** The [generation tests](../../tests/advice.rs) replace “Only publish” with “Never publish”. The approval pin changes while the generated artifact stays identical. Challenge a separately approved implementation with the original sentence and an eligible draft. Under “Never publish”, any successful publication fails acceptance.
+- **A wrong interpretation that passes checks.** The [generation tests](../../tools/cli/tests/advice.rs) replace “Only publish” with “Never publish”. The approval pin changes while the generated artifact stays identical. Challenge a separately approved implementation with the original sentence and an eligible draft. Under “Never publish”, any successful publication fails acceptance.
 
 Report each commitment with the observed outcome, evidence and unresolved assumptions. A generated service can be reproducible while the product is still awaiting acceptance. The [roadmap](roadmap.md) tracks the experiments needed to close these gaps.

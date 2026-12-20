@@ -1,0 +1,6 @@
+[package]
+name = "aiv-collections"
+version.workspace = true
+edition = "2024"
+publish = false
+description = "Aiv collection operations"

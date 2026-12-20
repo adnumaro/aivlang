@@ -59,16 +59,16 @@ The fixed layout accepts 64 taps and supports three filters, sort order, complet
 
 ## Build boundary
 
-Run `just build` for the development Kit with the optional [JavaScript backend](../../backends/javascript/README.md). Check `bin/aivk build --help` if you previously installed the default Kit with `just kit`. These two commands separate compilation from packaging.
+Run `just javascript-kit` to install the optional [JavaScript backend](../../backends/javascript/README.md) in a dedicated Kit. To check compilation and packaging separately, run both steps from the workspace root.
 
 ```sh
-bin/aivk build examples/savia --target javascript
+bin/javascript/aivk build examples/savia --target javascript
 node runtime/surface/pack.mjs examples/savia
 ```
 
-The [Kit](../../src/javascript.rs) checks the standalone project for Edition 4 syntax, imports, types and effects. The [Rust backend](../../backends/javascript/src/lib.rs) emits readable modules and redirects only the leading static imports of the root prelude to `aiv-runtime.mjs`. The Kit writes the modules to `build/js`. The runtime bytes match the [upstream prelude](../../core/README.md) and its license travels in `build/js/LICENCE`. The default `aivk build` still targets OTP.
+The [Kit](../../tools/cli/src/javascript.rs) checks the standalone project for Edition 4 syntax, imports, types and effects. The [Rust backend](../../backends/javascript/src/lib.rs) emits readable modules and redirects only the leading static imports of the root prelude to `aiv-runtime.mjs`. The Kit writes the modules to `build/js`. The runtime bytes match the [upstream prelude](../../compiler/README.md) and its license travels in `build/js/LICENCE`. The default `aivk build` still targets OTP.
 
-The [packager](../../runtime/surface/pack.mjs) uses pinned esbuild 0.28.2 for bundling, unused code elimination and JS and CSS minification. The web distribution has a single script, a stylesheet and pre-rendered HTML with integrity checks. The upstream notice and [Apache 2.0 license](../../core/LICENCE) reside in `LICENSES.txt`. The standalone file embeds the same license as a script comment and authorizes the inline assets by digest. Neither format needs a hidden attribution template, import map or base64 module graph.
+The [packager](../../runtime/surface/pack.mjs) uses pinned esbuild 0.28.2 for bundling, unused code elimination and JS and CSS minification. The web distribution has a single script, a stylesheet and pre-rendered HTML with integrity checks. The upstream notice and [Apache 2.0 license](../../compiler/LICENCE) reside in `LICENSES.txt`. The standalone file embeds the same license as a script comment and authorizes the inline assets by digest. Neither format needs a hidden attribution template, import map or base64 module graph.
 
 ### Distribution sizes
 
@@ -101,7 +101,7 @@ Enter `toggle 1`, then `filter done`, then `q`. This bounded session starts at a
 
 ## Verification
 
-`just savia-check` builds the page, checks the [distribution](../../bench/savia/web/check.sh) and replays the [Aiv oracle](../../bench/savia/oracle/checks.aivl) on JavaScript and OTP. `just savia-native` adds a terminal replay, the ARM64 oracle and the frame replay. The [runner](../../bench/savia/oracle/check.sh) expects `savia-ok`. The [compiler tests](../../tests/javascript.rs) check rejected projects, generated imports and safe rebuilds without a network or database. Keep Docker execution separate from offline tests.
+`just savia-check` builds the page, checks the [distribution](../../bench/savia/web/check.sh) and replays the [Aiv oracle](../../bench/savia/oracle/checks.aivl) on JavaScript and OTP. `just savia-native` adds a terminal replay, the ARM64 oracle and the frame replay. The [runner](../../bench/savia/oracle/check.sh) expects `savia-ok`. The [compiler tests](../../tools/cli/tests/javascript.rs) check rejected projects, generated imports and safe rebuilds without a network or database. Keep Docker execution separate from offline tests.
 
 All thirteen groups passed on JavaScript, OTP and ARM64. They cover the seed data, selection, creation, edits, deletion and undo, ordering, snapshot recovery, capacity, date bounds, the rendered tree, priority cycling, action replacements and fallback. Six patch replays compare the entire patched tree with a fresh projection. Temporary negative controls produced `patch-failed` for a stale priority and `redraw-failed` for a changed membership. The ARM64 terminal replay also checks completion and filtering using actions extracted from the view.
 
