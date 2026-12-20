@@ -1,0 +1,26 @@
+docs/research/current.md
+  s_42796af6be6179::t_1f63ca88b3cb63 7-8
+docs/research/issuer.md
+  s_42796af6be6179::t_1f63ca88b3cb63 116-117
+CHANGELOG.md
+  s_42796af6be6179::t_af060e04fd080b 9
+  s_42796af6be6179::t_1f63ca88b3cb63 10
+justfile
+  s_42796af6be6179::t_1f63ca88b3cb63 68,71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "89788f13d416e922be0dd957c1fe889513942ace",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
