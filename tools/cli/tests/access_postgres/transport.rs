@@ -88,7 +88,7 @@ fn https_config(f: &Fixture) -> (PathBuf, Value) {
 }
 
 fn start_https(f: &Fixture, project: &Path, config: &Path, bundled: bool) -> Host {
-    let mut command = if bundled {
+    let command = if bundled {
         let out = f.root.path().join("deployment");
         let build = aivlang::beam_command(KIT, &[])
             .arg("bundle")
@@ -111,6 +111,10 @@ fn start_https(f: &Fixture, project: &Path, config: &Path, bundled: bool) -> Hos
     } else {
         f.cli(project, "serve")
     };
+    serve_https(command, config)
+}
+
+fn serve_https(mut command: Command, config: &Path) -> Host {
     let child = command
         .arg("--https")
         .arg(config)

@@ -3,6 +3,8 @@ use super::*;
 
 const API: &str = "/pages/demo";
 const UI: &str = "/pages/demo/ui";
+const SIGN_IN: &str = "/pages/demo/ui/login";
+const SIGN_OUT: &str = "/pages/demo/ui/logout";
 const LOGIN: &str = "__Host-aiv-login";
 const SESSION: &str = "__Host-aiv-session";
 const INITIAL: &str = "First page";
@@ -37,6 +39,105 @@ fn editor(f: &Fixture) -> PathBuf {
     }));
     f.activate(&project, 0);
     project
+}
+
+// Inspect the actual module identities and import table inside the archive.
+// The same clean OTP environment will then run this exact file.
+const CHECK_ARCHIVE: &str = r#"
+    false = os:getenv("ERL_LIBS"),
+    false = os:find_executable("elixir"),
+    false = os:find_executable("mix"),
+    non_existing = code:which('Elixir.Postgrex'),
+    non_existing = code:which(elixir),
+    {ok, Sections} = escript:extract("app.escript", []),
+    {archive, Archive} = lists:keyfind(archive, 1, Sections),
+    {ok, Files} = zip:extract(Archive, [memory]),
+    true = lists:keymember("aiv_entry.beam", 1, Files),
+    Modules = [begin
+        [Name] = filename:split(Name),
+        ".beam" = filename:extension(Name),
+        {ok, {Module, [{imports, Imports}, {atoms, Atoms}]}} =
+            beam_lib:chunks(Bin, [imports, atoms]),
+        Name = atom_to_list(Module) ++ ".beam",
+        [] = [A || {_,A} <- Atoms,
+              lists:prefix("Elixir.", atom_to_list(A)) orelse
+              lists:member(A, [elixir, postgrex, db_connection])],
+        false = lists:prefix("elixir_", atom_to_list(Module)),
+        {Module, Imports}
+    end || {Name, Bin} <- Files],
+    true = length(Modules) =:= map_size(maps:from_list(Modules)),
+    lists:foreach(fun({_, Imports}) ->
+        lists:foreach(fun({M,_,_}) ->
+            true = lists:keymember(M, 1, Modules) orelse code:which(M) =/= non_existing
+        end, Imports)
+    end, Modules),
+    halt()."#;
+
+fn native_bundle(f: &Fixture, project: &Path, config: &Path) -> Host {
+    let root = f.root.path();
+    let otp = aivlang::beam_command("erl", &[])
+        .env_remove("ERL_LIBS")
+        .env("ERL_FLAGS", "+S 1:1 +A 1")
+        .args([
+            "-no_dot_erlang",
+            "-noshell",
+            "-eval",
+            r#"io:put_chars(filename:join(code:root_dir(), "bin")), halt()."#,
+        ])
+        .output()
+        .unwrap();
+    assert!(otp.status.success(), "OTP installation unavailable");
+    let bin = PathBuf::from(String::from_utf8(otp.stdout).unwrap());
+    assert!(bin.is_absolute() && bin.join("escript").is_file());
+    // Keep the system's package-manager directories out of PATH. The OTP
+    // shell launcher uses dirname to locate its own installation.
+    let tools = root.join("tools");
+    fs::create_dir(&tools).unwrap();
+    std::os::unix::fs::symlink("/usr/bin/dirname", tools.join("dirname")).unwrap();
+    let path = std::env::join_paths([bin, tools]).unwrap();
+    let isolated = |program: &str| {
+        let mut cmd = Command::new(program);
+        cmd.env_clear()
+            .env("PATH", &path)
+            .env("HOME", root)
+            .env("TMPDIR", root)
+            .env("ERL_FLAGS", "+S 1:1 +A 1 -no_dot_erlang")
+            .env("ERL_CRASH_DUMP_SECONDS", "0");
+        cmd
+    };
+    let out = root.join("bundle");
+    let build = isolated(KIT)
+        .arg("bundle")
+        .arg(project)
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "editor bundle failed with only OTP available"
+    );
+    assert_eq!(fs::read_dir(&out).unwrap().count(), 1);
+    let dir = root.join("standalone");
+    fs::create_dir(&dir).unwrap();
+    fs::rename(out.join("app.escript"), dir.join("app.escript")).unwrap();
+    let probe = isolated("erl")
+        .current_dir(&dir)
+        .args(["-noshell", "-eval", CHECK_ARCHIVE])
+        .output()
+        .unwrap();
+    assert!(
+        probe.status.success(),
+        "expected a self-contained native BEAM archive"
+    );
+    let mut service = isolated("escript");
+    service
+        .current_dir(dir)
+        .args(["app.escript", "--postgres", &f.ns, "--port", "0"])
+        .env("AIV_DATABASE_URL", &f.db)
+        .env("AIV_IDENTITY_FILE", root.join("directory"))
+        .env("AIV_EDITORIAL_KEY", &f.key);
+    serve_https(service, config)
 }
 
 struct Reply {
@@ -99,6 +200,14 @@ impl Reply {
     fn json(&self) -> Value {
         self.media("application/json");
         serde_json::from_str(&self.body).unwrap()
+    }
+
+    fn refused(&self, case: &str) {
+        assert!(
+            matches!(self.status, 400 | 403),
+            "{case} returned {}",
+            self.status
+        );
     }
 }
 
@@ -199,11 +308,57 @@ impl Browser<'_> {
         );
     }
 
-    fn post(&self, path: &str, cookie: &str, body: &str) -> Reply {
+    fn submit(&self, path: &str, cookie: &str, body: &str) -> Reply {
         let headers = format!("Cookie: {cookie}\r\nOrigin: https://{}\r\n", self.authority);
-        let reply = self.send("POST", path, &headers, body);
+        self.send("POST", path, &headers, body)
+    }
+
+    fn post(&self, path: &str, cookie: &str, body: &str) -> Reply {
+        let reply = self.submit(path, cookie, body);
         assert_eq!(reply.status, 303, "POST {path}");
         reply
+    }
+
+    fn login_page(&self) -> Reply {
+        let page = self.send("GET", UI, "", "");
+        page.media("text/html");
+        page.anonymous();
+        let challenge = csrf(form(&page.body, 1));
+        assert!(page.cookie(LOGIN).split_once('=').unwrap().1 != challenge);
+        page
+    }
+
+    fn login(&self, page: &Reply, bearer: &str) -> String {
+        let body = format!("token={bearer}&csrf={}", csrf(form(&page.body, 1)));
+        let signed_in = self.post(SIGN_IN, page.cookie(LOGIN), &body);
+        signed_in.cookie(SESSION).to_owned()
+    }
+
+    fn reject_login(&self) {
+        let page = self.login_page();
+        let other = self.login_page();
+        let challenge = csrf(form(&other.body, 1));
+        assert!(challenge != csrf(form(&page.body, 1)));
+        let credentials = format!("token={}&csrf={challenge}", self.f.owner);
+        let denied = self.submit(SIGN_IN, page.cookie(LOGIN), &credentials);
+        denied.refused("login with another challenge");
+        assert!(!denied.headers("Set-Cookie").any(|s| {
+            s.strip_prefix("__Host-aiv-session=")
+                .is_some_and(|v| !v.split(';').next().unwrap().is_empty())
+        }));
+        self.stored(1, INITIAL);
+    }
+
+    fn member_read_only(&self) {
+        let member = self.login(&self.login_page(), &self.f.member);
+        let page = self.get(UI, &member);
+        page.media("text/html");
+        assert!(page.body.contains(INITIAL));
+        let edit = form(&page.body, 1);
+        assert!(hidden(edit, "version") == "1");
+        let body = format!("csrf={}&version=1&title=reader", csrf(edit));
+        self.submit(UI, &member, &body).refused("member edit");
+        self.stored(1, INITIAL);
     }
 
     fn refusals(&self, session: &str) {
@@ -212,12 +367,24 @@ impl Browser<'_> {
         let foreign = format!("{cookie}Origin: https://other.invalid\r\n");
         let insecure = format!("{cookie}Origin: http://{}\r\n", self.authority);
         let mixed = format!("{valid}Authorization: Bearer {}\r\n", self.f.owner);
+        let conflicting = format!("{valid}Authorization: Bearer {}\r\n", self.f.member);
+        let cross_site = format!("{valid}Sec-Fetch-Site: cross-site\r\n");
         for (case, headers, fields) in [
             ("missing origin", &cookie, "title=rejected"),
             ("foreign origin", &foreign, "title=rejected"),
             ("wrong scheme", &insecure, "title=rejected"),
+            (
+                "cross-site with matching origin",
+                &cross_site,
+                "title=rejected",
+            ),
             ("wrong csrf", &valid, "title=rejected"),
             ("mixed credentials", &mixed, "title=rejected"),
+            (
+                "different bearer and session actors",
+                &conflicting,
+                "title=rejected",
+            ),
             ("extra field", &valid, "title=rejected&notes=changed"),
             ("duplicate field", &valid, "title=rejected&title=other"),
             ("empty title", &valid, "title="),
@@ -234,12 +401,7 @@ impl Browser<'_> {
                 csrf(edit)
             };
             let body = format!("csrf={token}&version=1&{fields}");
-            let refused = self.send("POST", UI, headers, &body);
-            assert!(
-                matches!(refused.status, 400 | 403),
-                "{case} returned {}",
-                refused.status
-            );
+            self.send("POST", UI, headers, &body).refused(case);
             self.stored(1, INITIAL);
         }
     }
@@ -248,10 +410,30 @@ impl Browser<'_> {
 #[test]
 #[ignore = "requires disposable PostgreSQL and TLS"]
 fn editor_sessions_protect_forms_and_preserve_private_notes() {
+    exercise_editor(false);
+}
+
+#[test]
+#[ignore = "requires disposable PostgreSQL and TLS"]
+fn standalone_editor_runs_with_only_otp_and_the_native_driver() {
+    exercise_editor(true);
+}
+
+fn exercise_editor(bundled: bool) {
     let f = Fixture::new();
     let project = editor(&f);
     let (config, _) = https_config(&f);
-    let mut host = start_https(&f, &project, &config, false);
+    let mut host = if bundled {
+        native_bundle(&f, &project, &config)
+    } else {
+        start_https(&f, &project, &config, false)
+    };
+    let mut trace = host.child.stderr.take().unwrap();
+    let log = thread::spawn(move || {
+        let mut bytes = vec![];
+        trace.read_to_end(&mut bytes).unwrap();
+        bytes
+    });
     let browser = Browser {
         f: &f,
         address: &host.address,
@@ -266,15 +448,12 @@ fn editor_sessions_protect_forms_and_preserve_private_notes() {
     css.media("text/css");
     assert!(css.body.contains('{') && css.body.contains('}'));
 
-    let login = browser.send("GET", UI, "", "");
-    login.media("text/html");
-    login.anonymous();
+    browser.reject_login();
+    browser.member_read_only();
+    let login = browser.login_page();
     let challenge = csrf(form(&login.body, 1));
     let login_cookie = login.cookie(LOGIN);
-    assert!(login_cookie.split_once('=').unwrap().1 != challenge);
-    let credentials = format!("token={}&csrf={challenge}", f.owner);
-    let signed_in = browser.post("/pages/demo/ui/login", login_cookie, &credentials);
-    let session = signed_in.cookie(SESSION);
+    let session: &str = &browser.login(&login, &f.owner);
     browser
         .get(UI, &format!("{SESSION}={}", secret()))
         .anonymous();
@@ -282,11 +461,22 @@ fn editor_sessions_protect_forms_and_preserve_private_notes() {
     assert!(matches!(api.status, 400 | 403) && !api.body.contains(INITIAL));
     browser.refusals(session);
 
-    // Two views of the original revision. The second submission must not
-    // silently overwrite the edit accepted from the first one.
-    let earlier = browser.get(UI, session);
+    // Two independently authenticated sessions for the same person. A
+    // valid edit token from one must not authorize the other.
+    let second = browser.login(&browser.login_page(), &f.owner);
+    assert!(second != session);
+    let earlier = browser.get(UI, &second);
     earlier.media("text/html");
     let stale = form(&earlier.body, 1);
+    let previous = format!(
+        "csrf={}&version={}&title=outdated",
+        csrf(stale),
+        hidden(stale, "version")
+    );
+    browser
+        .submit(UI, session, &previous)
+        .refused("another session's edit token");
+    browser.stored(1, INITIAL);
     let page = browser.get(UI, session);
     page.media("text/html");
     let edit = form(&page.body, 1);
@@ -294,16 +484,8 @@ fn editor_sessions_protect_forms_and_preserve_private_notes() {
     assert!(version == "1");
     let update = format!("csrf={}&version={version}&title={ENCODED}", csrf(edit));
     browser.post(UI, session, &update);
-    let previous = format!(
-        "csrf={}&version={}&title=outdated",
-        csrf(stale),
-        hidden(stale, "version")
-    );
-    let headers = format!(
-        "Cookie: {session}\r\nOrigin: https://{}\r\n",
-        browser.authority
-    );
-    assert_eq!(browser.send("POST", UI, &headers, &previous).status, 409);
+    // That same token with its own cookie must reach the version check.
+    assert_eq!(browser.submit(UI, &second, &previous).status, 409);
     let saved = browser.get(UI, session);
     saved.media("text/html");
     assert!(hidden(form(&saved.body, 1), "version") == "2");
@@ -319,8 +501,15 @@ fn editor_sessions_protect_forms_and_preserve_private_notes() {
         browser.api(&f.member, "") == json!({"key":"demo","version":2,"value":{"title":TITLE}})
     );
 
-    let logout = csrf(form(&saved.body, 2));
-    let signed_out = browser.post("/pages/demo/ui/logout", session, &format!("csrf={logout}"));
+    let wrong = csrf(form(&earlier.body, 2));
+    browser
+        .submit(SIGN_OUT, session, &format!("csrf={wrong}"))
+        .refused("another session's logout token");
+    let still_active = browser.get(UI, session);
+    still_active.media("text/html");
+    assert!(hidden(form(&still_active.body, 1), "version") == "2");
+    let logout = csrf(form(&still_active.body, 2));
+    let signed_out = browser.post(SIGN_OUT, session, &format!("csrf={logout}"));
     assert!(signed_out.headers("Set-Cookie").any(|s| {
         s.starts_with("__Host-aiv-session=")
             && (s.starts_with("__Host-aiv-session=;")
@@ -331,12 +520,10 @@ fn editor_sessions_protect_forms_and_preserve_private_notes() {
     expired.media("text/html");
     expired.anonymous();
     browser.stored(2, TITLE);
-    let mut trace = host.child.stderr.take().unwrap();
     drop(host);
-    let mut log = vec![];
-    trace.read_to_end(&mut log).unwrap();
+    let log = log.join().unwrap();
     f.assert_redacted(&log, challenge, logout);
-    for pair in [login_cookie, session] {
+    for pair in [login_cookie, session, &second] {
         assert!(!String::from_utf8_lossy(&log).contains(pair.split_once('=').unwrap().1));
     }
     let audit = output(
