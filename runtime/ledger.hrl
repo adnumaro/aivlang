@@ -325,7 +325,8 @@ accept(L, Owner, Host) ->
                 http_request(Socket, Owner, Host, Deadline)
             catch _:_ ->
                 %% The peer may have disappeared while we were reading.
-                catch respond(Socket, 400, #{<<"error">> => <<"invalid">>})
+                try respond(Socket, 400, #{<<"error">> => <<"invalid">>})
+                catch _:_ -> ok end
             after close_socket(Socket) end;
         rejected -> ok
     end,
@@ -352,7 +353,8 @@ handshake(S) ->
     catch _:_ -> close_socket({ssl, S}), rejected end.
 
 close_socket({gen_tcp, S}) -> gen_tcp:close(S);
-close_socket({ssl, S}) -> catch ssl:close(S, 1000).
+close_socket({ssl, S}) ->
+    try ssl:close(S, 1000) catch _:_ -> ok end.
 
 recv({Transport, Socket}, Count, Deadline) ->
     Remaining = Deadline - erlang:monotonic_time(millisecond),
