@@ -88,7 +88,7 @@ just driver
 cargo build --locked --offline -p aiv-postgres --bin aiv-issuer
 AIV_TEST_ISSUER="$PWD/target/debug/aiv-issuer" \
   cargo test --locked --offline -p aivlang --test access_postgres -- \
-  --ignored issuer:: --test-threads=1 --nocapture
+  --ignored issuer:: --skip issuer::load:: --test-threads=1 --nocapture
 ```
 
 For the additional [peer check](../../packages/postgres/src/bin/aiv-issuer/peer.rs), run `cargo test --locked --offline -p aiv-postgres --bin aiv-issuer -- --ignored reject_another_uid` only inside an isolated Linux test container as root with permission to switch UID and GID. It deliberately allows filesystem access and verifies rejection of UID 65534 by the kernel peer check.
@@ -110,3 +110,42 @@ One local run with PostgreSQL 19.0 in Docker, a CLI host and an independent pack
 The issue, activation and revocation measurements include command startup. Two clients per host read the same document eight times each. For the second burst, a test lock delayed reactivation of identical bytes until a read queued behind it. The measured median and p95 were 47.1 and 54.3 ms without that barrier, then 47.2 and 84.5 ms with activation. These 32 observations per burst describe a controlled queue on one machine. They give no production latency guarantee.
 
 An earlier design let a previously local ledger acquire qualified subjects. Review identified the transfer ambiguity and the final design pins the mode at creation. The first false-responder test inherited a nonblocking descriptor on macOS and failed with `WouldBlock`. The fixture now switches the accepted stream to bounded blocking reads. The Linux peer module also passed in a separate offline container with the cached libc dependency. Independent acceptance with an externally controlled issuer, approved policy and reserved cases remains open.
+
+## Publication under contention
+
+The [bounded load test](../../tools/cli/tests/access_postgres/issuer/load.rs) runs the same review program in two processes, `aivk serve` and a packaged `app.escript`. Both use one external issuer and one disposable PostgreSQL 19 primary. Run it from the workspace root with the driver, issuer binary and loopback test URL prepared as above. It is ignored by default and excluded from `just offline`.
+
+```sh
+AIV_TEST_ISSUER="$PWD/target/debug/aiv-issuer" \
+  cargo test --locked --offline -p aivlang --test access_postgres -- \
+  --ignored --exact issuer::load::publication_cutoff_under_load --test-threads=1 --nocapture
+```
+
+The fixture prepares 84 distinct drafts with two eligible approvals each. Each burst starts four clients together, two per host. The revocation exercise overlaps two such bursts. The same keys and request IDs are retried after recovery. Setup writes and administrative commands are excluded from the HTTP samples.
+
+1. With serial 1 enabled, hold four inserts at a ledger table lock. Wait until PostgreSQL shows the revoker blocked by all four writers and four more requests blocked by the revoker. Release the table lock. The first four can commit before serial 2 takes effect. Every request behind the revoker must be denied. An unchanged local grant must also fail once serial 3 is issued, until the operator activates those bytes.
+2. With serial 3 enabled, stop the issuer process while four more inserts are blocked. Release the table lock. These requests must roll back and new requests must fail closed. Issue serial 4, restart the listener and check that the stale file still fails. Activate the new bytes and retry the interrupted and disconnected requests.
+
+The test reports one JSON line per phase. An acceptance requires the exact revision 2 receipt. A denial requires HTTP 403 with the opaque denial body. A transport failure, malformed reply or other response counts as a failure. Any unexpected result fails the test. It checks row counts between phases, requires revisions 1 and 2 for every key and runs `audit --deep --active`. The order of HTTP replies does not determine the cutoff.
+
+### Measured run
+
+A focused local run on PostgreSQL 19.0 in Docker recorded the following HTTP durations in milliseconds. Percentiles use nearest ranks. The total includes all timed attempts, including denials.
+
+| Phase | Accepted | Denied | Failed | p50 ms | p95 ms |
+|---|---:|---:|---:|---:|---:|
+| Serial 1 active | 24 | 0 | 0 | 98.9 | 172.9 |
+| Ahead of revoker | 4 | 0 | 0 | 141.5 | 141.7 |
+| Behind revoker | 0 | 4 | 0 | 99.5 | 102.4 |
+| Serial 2 revoked | 0 | 24 | 0 | 71.1 | 130.1 |
+| Stale copy at serial 3 | 0 | 4 | 0 | 47.4 | 48.8 |
+| Serial 3 activated | 28 | 0 | 0 | 75.8 | 141.6 |
+| Interrupted in flight | 0 | 4 | 0 | 75.8 | 75.8 |
+| Issuer disconnected | 0 | 24 | 0 | 6.4 | 9.0 |
+| Stale copy at serial 4 | 0 | 4 | 0 | 49.1 | 57.0 |
+| Serial 4 activated | 28 | 0 | 0 | 88.1 | 131.2 |
+| **148 attempts** | **84** | **64** | **0** | **75.8** | **141.9** |
+
+The test samples `pg_locks.waitstart` against the database clock before releasing each barrier. These ages are lower bounds on time spent queued. In the first queue, the four leading writers had waited a median 59.3 ms, the revoker 17.8 ms and the four trailing requests a median 6.6 ms. The full revocation command took 77.6 ms including startup. In the separate interruption, the four writers had waited a median 8.4 ms when sampled. The final audit verified 168 frames and the test found 84 revision pairs.
+
+The first rehearsal recorded the same outcomes before the per-key revision check was added. Its initial burst had a p95 of 72.7 ms. A later run alongside the other issuer tests again recorded 84 acceptances, 64 denials and zero failures. Across its 148 attempts, p50 was 89.7 ms and p95 was 167.9 ms. Machine load, the deliberate barriers and small samples affect the measurements. For four requests the p95 is the maximum. These observations establish no throughput or latency guarantee.
