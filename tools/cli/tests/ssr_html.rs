@@ -93,6 +93,79 @@ lists:foreach(fun(Value) -> Reject(Panel([setelement(5, Field, Value), Save]), O
 }
 
 #[test]
+fn area_preserves_leading_line_breaks_and_escapes_textarea_content() {
+    check(
+        r#"
+Area = fun(Value) ->
+    Panel([{area, <<"area">>, <<"title">>, <<"Title & notes">>, Value, <<"Use <lines>">>}, Save])
+end,
+Raw = <<"\nfirst\n</textarea><b>&",34,39,"\n">>,
+Html = Render(Area(Raw), Only),
+{_,_} = binary:match(Html, <<"<label for=\"ui-field-title\" dir=\"auto\">Title &amp; notes</label>">>),
+{_,_} = binary:match(Html, <<"<textarea class=\"area\"">>),
+{_,_} = binary:match(Html, <<" id=\"ui-field-title\" name=\"title\"">>),
+{_,_} = binary:match(Html, <<" aria-describedby=\"ui-hint-title\"">>),
+{_,_} = binary:match(Html, <<"<small id=\"ui-hint-title\" dir=\"auto\">Use &lt;lines&gt;</small>">>),
+%% HTML discards one LF just after the start tag, even for an empty value.
+{_,_} = binary:match(Html, <<">\n\nfirst\n&lt;/textarea&gt;&lt;b&gt;&amp;&quot;&#39;\n</textarea>">>),
+[_] = binary:matches(Html, <<"</textarea>">>),
+nomatch = binary:match(Html, [<<"<b>">>, <<"<input">>, <<" value=">>]),
+{_,_} = binary:match(Render(Area(<<>>), Only), <<">\n</textarea>">>),
+Limit = binary:copy(<<16#1F33F/utf8>>, 1024),
+{_,_} = binary:match(Render(Area(Limit), Only), <<">\n",Limit/binary,"</textarea>">>),
+lists:foreach(fun(Value) -> Reject(Area(Value), Only) end,
+              [<<Limit/binary,10>>, <<"\r\n">>, <<"a\rb">>, <<"\t">>, <<0>>, <<255>>, []]),
+"#,
+    );
+}
+
+#[test]
+fn collapsed_groups_share_control_permissions_with_the_whole_form() {
+    check(
+        r#"
+Area = {area, <<"area">>, <<"notes">>, <<"Notes">>, <<"One\nTwo">>, <<>>},
+Pick = {select, <<"field">>, <<"kind">>, <<"Kind">>, <<"a">>, [{option, <<"a">>, <<"A">>}]},
+Group = fun(Children) -> {details, <<"Notes & </summary>">>, Children} end,
+Names = [<<"title">>, <<"notes">>, <<"kind">>],
+Html = Render(Panel([Field, Group([Area, Pick]), Save]), Names),
+{_,_} = binary:match(Html, <<"<details><summary dir=\"auto\">Notes &amp; &lt;/summary&gt;</summary>">>),
+{_,_} = binary:match(Html, <<"</select></div></details>">>),
+lists:foreach(fun(Name) -> [_] = binary:matches(Html, <<" name=\"",Name/binary,"\"">>) end, Names),
+[_] = binary:matches(Html, <<" selected">>),
+[_] = binary:matches(Html, <<"type=\"submit\"">>),
+nomatch = binary:match(Render(Group([Area, Save]), [<<"notes">>]), <<"aria-describedby">>),
+Reject(Panel([Field, Group([Area, Pick, Save]), Save]), Names),
+Reject(Panel([Field, Group([Pick]), Save]), Names),
+Reject(Panel([Field, Group([Area, Pick]), Save]), Only),
+Reject(Panel([Field, Group([setelement(3,Area,<<"title">>)]), Save]), Only),
+Reject(Panel([Pick, Group([setelement(3,Area,<<"kind">>)]), Save]), [<<"kind">>]),
+Reject(Group([setelement(2,Area,<<"field">>), Save]), [<<"notes">>]),
+Reject(Group([setelement(4,Area,<<" ">>), Save]), [<<"notes">>]),
+Reject({details, <<"\n ">>, [Save]}, []),
+Reject({details, <<"Notes">>, [Save | invalid]}, []),
+"#,
+    );
+}
+
+#[test]
+fn meter_has_an_accessible_scale_and_never_submits_a_value() {
+    check(
+        r#"
+Scale = fun(C, T) -> Panel([{meter, C, T}, Save]) end,
+Html = Render(Scale(3, 10), []),
+{_,_} = binary:match(Html, <<"<meter min=\"0\" max=\"10\" value=\"3\"">>),
+{_,_} = binary:match(Html, <<"aria-label=\"Progress\" aria-valuetext=\"3 of 10\"">>),
+{_,_} = binary:match(Html, <<">3 / 10</span>">>),
+nomatch = binary:match(Html, <<" name=">>),
+_ = Render(Scale(0, 1), []),
+_ = Render(Scale(9007199254740991, 9007199254740991), []),
+lists:foreach(fun({C,T}) -> Reject(Scale(C,T), []) end,
+    [{-1,1}, {0,0}, {2,1}, {0.5,1}, {1,2.0}, {<<"0">>,1}, {0,9007199254740992}]),
+"#,
+    );
+}
+
+#[test]
 fn requires_each_authorized_input_and_the_exact_save_action_once() {
     check(
         r#"
@@ -175,6 +248,33 @@ Reject(Big(131069), []),
 }
 
 #[test]
+fn details_meter_and_area_consume_shared_depth_option_and_byte_budgets() {
+    check(
+        r#"
+Group = fun(Children) -> {details, <<"D">>, Children} end,
+Nest = fun Loop(0, Node) -> Node; Loop(N, Node) -> Loop(N-1, Group([Node])) end,
+_ = Render(Nest(15, Save), []),
+Reject(Nest(16, Save), []),
+Options = fun(N) ->
+    Choices = [{option, integer_to_binary(I), <<"A">>} || I <- lists:seq(1,N)],
+    Panel([Save, Group([{meter, 1, 2}, {select, <<"field">>, <<"title">>, <<"T">>, <<"1">>, Choices}])])
+end,
+%% Panel, button, group, meter and select leave room for 251 options.
+_ = Render(Options(251), Only),
+Reject(Options(252), Only),
+Area = {area, <<"area">>, <<"title">>, <<"T">>, binary:copy(<<"a">>,4096), <<"H">>},
+Page = fun(N) ->
+    Panel([Group([Area, {meter, 1, 20}]), {text, <<"hint">>, binary:copy(<<"x">>,N)}, Save])
+end,
+%% D, T, H, 1, 20 and Save take ten bytes beyond the area's value.
+Remaining = 131072 - 4096 - 10,
+_ = Render(Page(Remaining), Only),
+Reject(Page(Remaining + 1), Only),
+"#,
+    );
+}
+
+#[test]
 fn stylesheet_is_standalone_and_has_focus_and_narrow_screen_rules() {
     check(
         r#"
@@ -184,7 +284,9 @@ Css = unicode:characters_to_binary(Css, utf8, utf8),
 nomatch = binary:match(string:lowercase(Css), [<<"url(">>, <<"@import">>, <<"http:">>,
                                               <<"https:">>, <<"<style">>]),
 lists:foreach(fun(Rule) -> {_,_} = binary:match(Css, Rule) end,
-    [<<".login">>, <<".primary">>, <<":focus-visible">>, <<"@media">>, <<"forced-colors">>]),
+    [<<".login">>, <<".primary">>, <<":focus-visible">>, <<"@media">>, <<"forced-colors">>,
+     <<"textarea.area">>, <<"summary">>, <<".meter">>, <<".conflict">>, <<".notice">>,
+     <<".comparison pre">>, <<"white-space: pre-wrap">>]),
 "#,
     );
 }
