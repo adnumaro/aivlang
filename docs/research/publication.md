@@ -21,7 +21,7 @@ just driver
 cargo test --locked --offline -p aivlang --test access_postgres publication:: -- --test-threads=1
 ```
 
-Cargo's offline flag controls dependency access. Both tests require sockets
+Cargo's offline flag controls dependency access. All publication tests require sockets
 and PostgreSQL and belong to `access_postgres`, outside `just offline`.
 They use randomly generated credentials. Never use a production database.
 
@@ -92,3 +92,45 @@ These are public regression cases on one primary with controlled lock orders.
 The restart is a service restart. There is no claim about primary failover,
 an external identity issuer, delivery to followers, or independently held
 release acceptance cases.
+
+## Live quorum changes in 0.3.0-dev.1
+
+The [round trip](../../tools/cli/tests/access_postgres/publication/revision.rs)
+keeps two HTTP processes running on one disposable primary. They use distinct
+local directories and the same history format. The [Edition 4 oracle](../../tools/cli/tests/access_postgres/publication/revision/src/main.aivl)
+specifies the grants, requests, responses, private outcomes and expected
+ledger changes before either host starts. Rust supplies ephemeral credentials,
+switches the active directory, cuts one reply and compares the observations.
+Run this case alone with the setup above.
+
+```sh
+cargo test --locked --offline -p aivlang --test access_postgres publication::revision:: -- --test-threads=1
+```
+
+| Grant epoch | Minimum | Required observation | Ledger rows |
+| --- | --- | --- | --- |
+| 1 | 2 | Save three distinct drafts. Eva publishes Harbour with two approvals. The inactive host refuses the same request. | 4 |
+| 2 | 3 | Eva recovers Harbour's original receipt. Two approvals leave Cove in draft. Reef has three approvals and commits. The relay discards the full success response and the client receives zero bytes. | 5 |
+| 3 | 3 | Sol replaces Eva as editor. Eva's credential still works for a member view. Sol can read the content. Neither can recover Reef's receipt. Kim also loses editor access, leaving two current approvals on Reef. | 5 |
+| 4 | 3 | Restore Eva's editor role with a new credential. Only Eva with that credential recovers the discarded receipt. Sol's request to publish Cove still fails. | 5 |
+| 5 | 2 | Keep epoch 4's grants. Sol's identical request publishes Cove and the retry returns its receipt. Both earlier receipts replay. The owner sees each original title and content with only the status changed. | 6 |
+
+After every activation and request the observer compares all ledger columns
+and row transaction IDs. It binds each opaque entity key to the isolated
+draft insert and checks the revision and status projection on every append.
+Each epoch ends with an active deep audit. Returning to two approvals also
+checks that a stale operator cannot activate the original file (`P421`) and
+that auditing those bytes against the current directory fails (`P422`).
+The inactive listener must report `stale_directory` on each policy switch.
+
+On the workspace based on `a05c076`, all three publication cases passed
+together on PostgreSQL 19.0 with OTP 29 and stable Rust 1.100.1, using one
+test thread. The isolated round trip also passed on a fresh primary.
+The five audits matched the row counts above. The final history
+held three drafts and three publications. Neither retries nor policy changes
+rewrote any earlier row.
+
+The first oracle check reported P007 for a standalone expression on the line
+after `=`. Moving that expression onto the function header fixed the syntax.
+This is a public regression for a running service with local grants. It does
+not measure autonomous authoring, external identity propagation or failover.
