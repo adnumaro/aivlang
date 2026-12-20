@@ -4,11 +4,16 @@ use super::*;
 const BASE: &str = "/tasks";
 
 pub(super) fn project(f: &Fixture) -> (PathBuf, Value) {
+    project_with_quota(f, 2)
+}
+
+fn project_with_quota(f: &Fixture, quota: u8) -> (PathBuf, Value) {
     deploy_tasks(f, |root| {
         let path = root.join("aiv.toml");
-        let text = fs::read_to_string(&path)
-            .unwrap()
-            .replace("[web]", "[web]\ncollection = true\nowned = 2");
+        let text = fs::read_to_string(&path).unwrap().replace(
+            "[web]",
+            &format!("[web]\ncollection = true\nowned = {quota}"),
+        );
         fs::write(path, text).unwrap();
     })
 }
@@ -207,6 +212,76 @@ fn two_hosts_serialize_retries_and_the_final_slot_per_owner() {
     assert_eq!(create(url, &f.owner, &creation("last"), 200), last);
     create(url, &f.owner, &creation("overflow"), 403);
     ledger(&mut f, 4, 3);
+}
+
+#[test]
+fn maximum_quota_pages_across_decimal_boundaries_and_preserves_receipts() {
+    let mut f = Fixture::new();
+    let (project, policy) = project_with_quota(&f, 64);
+    f.replace_directory(&directory(&f, &policy));
+    f.activate(&project, 0);
+    let host = f.start(&project);
+    let url = &host.address;
+
+    let receipts: Vec<_> = (1..=64)
+        .map(|slot| {
+            let id = format!("slot-{slot}");
+            let receipt = create(url, &f.owner, &creation(&id), 200);
+            created(&receipt, &id, &format!("{slot:02}"));
+            receipt
+        })
+        .collect();
+    let prefix = receipts[0]["key"]
+        .as_str()
+        .unwrap()
+        .split_once('.')
+        .unwrap()
+        .0;
+    let items: Vec<_> = (1..=64)
+        .map(|slot| json!({"key":format!("{prefix}.{slot:02}"),"version":1}))
+        .collect();
+
+    // The first cursor must be .09 and the second page must begin at .10.
+    // Follow the returned cursor, checking every key through the final .64.
+    let mut path = format!("{BASE}?limit=9");
+    let mut pages = items.chunks(9).peekable();
+    while let Some(batch) = pages.next() {
+        let page = request(url, &f.owner, "GET", &path, "", 200);
+        let next = if pages.peek().is_some() {
+            batch.last().unwrap()["key"].clone()
+        } else {
+            Value::Null
+        };
+        assert_eq!(page, json!({"items":batch,"next":next}));
+        if let Some(after) = page["next"].as_str() {
+            path = format!("{BASE}?limit=9&after={after}");
+        }
+    }
+    assert_eq!(
+        request(
+            url,
+            &f.owner,
+            "GET",
+            &format!("{BASE}?after={prefix}.64"),
+            "",
+            200
+        ),
+        json!({"items":[],"next":null})
+    );
+    create(url, &f.owner, &creation("slot-65"), 403);
+    for slot in [9_usize, 10, 64] {
+        assert_eq!(
+            create(url, &f.owner, &creation(&format!("slot-{slot}")), 200),
+            receipts[slot - 1]
+        );
+    }
+    ledger(&mut f, 64, 64);
+    let other = create(url, &f.editor, &creation("slot-65"), 200);
+    assert_ne!(
+        created(&other, "slot-65", "01"),
+        receipts[0]["key"].as_str().unwrap()
+    );
+    ledger(&mut f, 65, 65);
 }
 
 // The pipe must not reinterpret a complete write or a create envelope as

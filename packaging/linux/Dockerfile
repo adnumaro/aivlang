@@ -25,7 +25,7 @@ RUN rm /etc/apt/sources.list.d/debian.sources && \
     echo "deb $opts $snapshot/debian-security/20261218T000000Z/ trixie-security main" >> /etc/apt/sources.list && \
     echo 'Acquire::https::CaInfo "/etc/ssl/certs/ca-certificates.crt";' > /etc/apt/apt.conf.d/99ca && \
     apt-get -o Acquire::Retries=3 update --error-on=any && \
-    apt-get -o Acquire::Retries=3 install -y --no-install-recommends clang && \
+    apt-get -o Acquire::Retries=3 install -y --no-install-recommends clang curl ca-certificates && \
     rm -rf /var/lib/apt/lists/* /etc/apt/sources.list /etc/apt/apt.conf.d/99ca
 
 # Mix is only used to assemble the locked BEAM applications.
@@ -46,20 +46,49 @@ RUN --network=none mix deps.compile && \
     cd /driver/_build/prod/lib && cp -R --parents */ebin /opt/aiv/lib/ && \
     cd /usr/local/lib/elixir/lib && cp -R --parents elixir/ebin logger/ebin /opt/aiv/lib/
 
+# Reuse the driver's Elixir distribution and the runtime's HTTPS client.
+# The final image receives only the adapter modules and their notices.
+FROM toolchain AS adapters
+COPY --from=driver /usr/local/lib/elixir/ /usr/local/lib/elixir/
+ENV PATH="/usr/local/lib/elixir/bin:${PATH}" LANG=C.UTF-8
+ARG TARGETARCH
+WORKDIR /adapters
+RUN case "$TARGETARCH" in \
+        arm64) cpu=aarch64; sha=d1d1a9d53f6b317c0563a4806873c8ccace54291ead023373728af379402d4f1 ;; \
+        amd64) cpu=x86_64; sha=2ba2afb66ca9f6dcc01a4a6e9169b6942963bad6483bec9571ddc078cfe6f41f ;; \
+        *) exit 1 ;; \
+    esac && \
+    curl -q --proto '=https' --proto-redir '=https' -fsSL --max-time 120 \
+        "https://github.com/gleam-lang/gleam/releases/download/v1.19.2/gleam-v1.19.2-$cpu-unknown-linux-musl.tar.gz" \
+        -o gleam.tar.gz && \
+    echo "$sha  gleam.tar.gz" | sha256sum -c - && \
+    tar -xzf gleam.tar.gz -C /usr/local/bin gleam
+COPY runtime/beam/install.sh ./
+RUN sh install.sh
+
 FROM toolchain AS aiv
 ENV LANG=C.UTF-8 ERL_LIBS=/opt/aiv/lib HOME=/home/aiv
 RUN useradd --uid 10001 --user-group --create-home aiv && \
     install -d -o aiv -g aiv /work
 COPY --from=driver /opt/aiv/ /opt/aiv/
+COPY --from=adapters /adapters/bin/aiv-beam/ /usr/local/bin/aiv-beam/
 COPY core/LICENCE core/README.md /opt/aiv/notices/core/
 COPY core/licences/ /opt/aiv/notices/core/licences/
 COPY examples/equations/ /opt/aiv/examples/equations/
+COPY examples/external/ /opt/aiv/examples/external/
 COPY examples/tasks/ /opt/aiv/examples/tasks/
 COPY examples/transfer/ /opt/aiv/examples/transfer/
+# A local checkout may create source files with mode 0600.
+RUN --network=none chmod -R a+rX /opt/aiv/examples
 COPY --from=compiler /out/ /usr/local/bin/
 USER 10001:10001
 WORKDIR /work
 RUN --network=none aivk --version && aivc --version && \
     erl -noshell -eval '{ok, _} = application:ensure_all_started(postgrex), halt().'
+# Only this disposable smoke project skips live advisory queries.
+RUN --network=none cp -R /opt/aiv/examples/external ./external && \
+    sed -i 's/^policy = "strict"$/policy = "skip"/' external/aiv.toml && \
+    output=$(aivk run external) && test "$output" = 'STRASSE 0.3 cba' && \
+    rm -rf external
 ENTRYPOINT ["aivk"]
 CMD ["--help"]

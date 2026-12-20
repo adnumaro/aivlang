@@ -18,12 +18,17 @@
 !runtime/*.hrl
 !runtime/*.gleam
 !runtime/*.escript
+!runtime/beam/install.sh
+!runtime/beam/aiv_bridge.erl
+!runtime/beam/link.escript
 !runtime/postgres/mix.exs
 !runtime/postgres/mix.lock
 !examples/hello/aiv.toml
 !examples/hello/src/main.aivl
 !examples/equations/aiv.toml
 !examples/equations/src/main.aivl
+!examples/external/aiv.toml
+!examples/external/src/main.aivl
 !examples/tasks/aiv.toml
 !examples/tasks/src/domain.aivl
 !examples/tasks/src/task.aivl

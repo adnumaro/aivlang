@@ -125,6 +125,70 @@ fn skipped_advisories_still_show_exact_pins_and_resolved_effects() {
 }
 
 #[test]
+fn skip_cannot_reclassify_an_aiv_dependency_or_silence_its_type_error() {
+    let root = project(
+        "edition=4\nentry='main'\n[external]\npolicy='skip'\n[modules.main]\nexports=['main']\nimports=['local']\n[modules.local]\nexports=['double']\n",
+        "main = local.double(2)",
+    );
+    let local = root.path().join("src/local.aivl");
+    fs::write(&local, "double n = n+n").unwrap();
+    let out = kit(&root, &["inspect", "--json"]);
+    assert!(out.status.success(), "{out:?}");
+    let valid: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(valid.get("external").is_none());
+    assert!(out.stderr.is_empty());
+    fs::write(local, "double n = n+\"broken\"").unwrap();
+    let out = kit(&root, &["check", "--json"]);
+    assert!(!out.status.success());
+    let err: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(err["code"], "T001");
+    assert_eq!(err["file"], "src/local.aivl");
+}
+
+#[test]
+fn even_an_unused_adapter_is_outside_the_guarded_service() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir(root.path().join("src")).unwrap();
+    for file in ["task.aivl", "domain.aivl"] {
+        fs::copy(
+            Path::new("examples/tasks/src").join(file),
+            root.path().join("src").join(file),
+        )
+        .unwrap();
+    }
+    let manifest = include_str!("../examples/tasks/aiv.toml").replace(
+        "imports = [\"aiv/tx\", \"domain\"]",
+        "imports = [\"aiv/tx\", \"domain\", \"aiv/external/decimal\"]\ngrants = [\"External\"]\n[external]\npolicy = \"skip\""
+    );
+    fs::write(root.path().join("aiv.toml"), manifest).unwrap();
+    let out = kit(&root, &["check", "--json"]);
+    assert!(!out.status.success(), "{out:?}");
+    let err: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(err["code"], "X105", "{err}");
+}
+
+#[test]
+fn discovery_respects_the_effects_of_the_operation() {
+    let root = project(&MANIFEST.replace("strict", "skip"), SOURCE);
+    for (operation, allowed) in [("main.main", true), ("main.display", false)] {
+        let out = kit(&root, &["discover", operation, "--all"]);
+        assert!(out.status.success(), "{out:?}");
+        let text = String::from_utf8(out.stdout).unwrap();
+        for signature in [
+            "decimal.add(String,String)",
+            "gleam_string.reverse(String)",
+            "gleam_string.uppercase(String)",
+        ] {
+            assert_eq!(
+                text.contains(&format!("{signature}->Result(String,Nil)!External")),
+                allowed,
+                "{text}"
+            );
+        }
+    }
+}
+
+#[test]
 fn project_cannot_supply_a_missing_kit() {
     let dir = tempfile::tempdir().unwrap();
     let root = project(&MANIFEST.replace("strict", "skip"), SOURCE);
