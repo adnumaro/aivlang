@@ -81,6 +81,7 @@ arm64-check: build
 # Compare portable Aiv strings on OTP and Linux ARM64. NFC stays opt-in.
 arm64-strings: build
     bash bench/arm64/strings.sh
+    bash bench/arm64/pattern/check.sh
     bash bench/arm64/unicode/trim/check.sh
     bash bench/arm64/unicode/fold/check.sh
 

@@ -3,8 +3,22 @@ matches text:String regex:String =
   let source = machine.ptr(regex)
   let size = machine.load(source)
   let length = machine.load(input)
-  size > 1024 || length > 4096 -> False
-  _ -> compile(input+8,input+8+length,source+8,source+8+size)
+  size > 1024 -> False
+  _ -> compile(input+8,length,source+8,source+8+size)
+
+check_input length =
+  length > 4096 -> unsupported("ARM64 R118 · matches() supports at most 4096 input bytes.\n")
+  _ -> 0
+
+unsupported message:String =
+  let p = machine.ptr(message)
+  report(p+8,machine.load(p))
+
+report p n =
+  let written = machine.sys(64,2,p,n,0,0,0)
+  written == 0-4 -> report(p,n)
+  written > 0 && written < n -> report(p+written,n-written)
+  _ -> mem.halt(118)
 
 insensitive p stop = p+4 <= stop && machine.byte(p) == 40 && machine.byte(p+1) == 63 && machine.byte(p+2) == 105 && machine.byte(p+3) == 41
 
@@ -38,7 +52,8 @@ digit6 p =
   b == 126 -> 44
   _ -> b-48
 
-compile start finish p stop =
+compile start length p stop =
+  let _ = check_input(length)
   let builder = mem.alloc(16)
   let _ = machine.store(builder+8,0)
   let ignore = insensitive(p,stop)
@@ -46,8 +61,8 @@ compile start finish p stop =
   let accept = emit(builder,1,0,0)
   let root = expression(builder,stop,accept,accept,0,0,ignore)
   let count = machine.load(builder+8)
-  root == 0 || count > 2048 -> False
-  _ -> run(start,finish,root,count,ignore)
+  root == 0 -> False
+  _ -> run(start,start+length,root,count,ignore)
 
 first_token p ignore =
   ignore -> p+4
@@ -56,7 +71,7 @@ first_token p ignore =
 emit builder op dest arg =
   let count = machine.load(builder+8)+1
   let _ = machine.store(builder+8,count)
-  count > 2048 -> 0
+  count > 2048 -> unsupported("ARM64 R118 · matches() supports at most 2048 pattern states.\n")
   _ -> node(op,dest,arg)
 
 node op dest arg =
@@ -78,7 +93,7 @@ choice builder a b =
 expression builder stop base chain alternatives depth ignore =
   let p = machine.load(builder)
   let b = machine.byte(p)
-  chain == 0 || machine.load(builder+8) > 2048 -> 0
+  chain == 0 -> 0
   p == stop && depth != 0 -> 0
   p == stop -> choice(builder,alternatives,chain)
   b == 41 && depth == 0 -> 0
@@ -88,7 +103,7 @@ expression builder stop base chain alternatives depth ignore =
 
 term builder p stop chain depth ignore =
   let b = machine.byte(p)
-  b == 40 && depth >= 32 -> 0
+  b == 40 && depth >= 32 -> unsupported("ARM64 R118 · matches() supports at most 32 nested groups.\n")
   b == 40 -> group(builder,group_start(p,stop),stop,chain,depth,ignore)
   b == 91 -> bracket(builder,p+1,stop,chain,ignore)
   b == 92 && p+1 == stop -> 0
@@ -187,14 +202,14 @@ digit b = b >= 48 && b <= 57
 
 number builder p value =
   let b = machine.byte(p)
-  value > 128 -> 0-1
   !digit(b) -> move(builder,p,value)
+  value > 128 -> number(builder,p+1,129)
   _ -> number(builder,p+1,value*10+b-48)
 
 bounds builder p chain op arg =
   let minimum = number(builder,p,0)
   let comma = machine.load(builder)
-  minimum < 0 || !digit(machine.byte(p)) -> 0
+  !digit(machine.byte(p)) -> 0
   machine.byte(comma) == 125 -> move(builder,comma+1,copies(builder,chain,op,arg,minimum,minimum))
   machine.byte(comma) != 44 -> 0
   _ -> upper(builder,comma+1,chain,op,arg,minimum)
@@ -206,6 +221,7 @@ upper builder p chain op arg minimum =
   _ -> move(builder,close+1,copies(builder,chain,op,arg,minimum,maximum))
 
 copies builder chain op arg minimum maximum =
+  maximum > 128 -> unsupported("ARM64 R118 · matches() supports at most 128 repetitions.\n")
   chain == 0 || maximum == 0 -> chain
   minimum > 0 -> copies(builder,emit(builder,op,chain,arg),op,arg,minimum-1,maximum-1)
   _ -> copies(builder,emit(builder,2,emit(builder,op,chain,arg),chain),op,arg,0,maximum-1)

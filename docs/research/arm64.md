@@ -25,7 +25,7 @@ The compiler emits `_start`, records the initial stack pointer, initializes the 
 - [Memory](../../runtime/arm64/mem.aivl) manages a 128 MiB arena per process. Allocation rounds up to eight bytes. Mark and reset allow a long-running loop to reclaim temporary data. Persist any surviving values outside a reclaimed region. Memory after reset can contain previous bytes. The runtime has no tracing collector.
 - [Values](../../runtime/arm64/compare.aivl) compare records and lists structurally. Strings carry a 64-bit byte count followed by UTF-8 bytes and a zero terminator. Integers and Booleans occupy one word. An empty list is zero. A cons cell holds a head and a tail pointer.
 - [JSON](../../runtime/arm64/codec.aivl) implements integer JSON values, validation, serialization, UTF-8 handling, Unicode escapes and field access. Malformed input, duplicate object keys and unsupported decimals produce a null result from `machine.parse`. A valid JSON null is indistinguishable from this failure. The parser bounds nesting at 64.
-- [Pattern matching](../../runtime/arm64/pattern.aivl) implements a bounded subset including alternatives, groups, ASCII ranges, character sets, anchors, word boundaries and common quantifiers. A leading `(?i)` enables [simple Unicode case folding](#regression-cases). The limits are 1,024 pattern bytes, 4,096 input bytes, depth 32, 2,048 states and counted repetitions up to 128 on individual atoms. Match failure can indicate an unsupported pattern. Avoid using this subset to enforce security policy.
+- [Pattern matching](../../runtime/arm64/pattern.aivl) implements a bounded subset including alternatives, groups, ASCII ranges, character sets, anchors, word boundaries and common quantifiers. A leading `(?i)` enables [simple Unicode case folding](#regression-cases). See [pattern limits](#pattern-limits) for the shared pattern size policy and native resource diagnostics. Avoid using this subset to enforce security policy.
 
 ## Machine access
 
@@ -87,6 +87,30 @@ The 16 prefix cases include empty and discarded suffixes, multibyte strings, int
 ### Explicit NFC control
 
 Run [`bash bench/arm64/strings-nfc.sh`](../../bench/arm64/strings-nfc.sh) separately. It calls OTP's Unicode normalizer on the ordinary output and the existing [native NFC lab](../../bench/arm64/strings/lab.aivl) on the same strings. All ten rows matched after normalization. Only the lab needs machine access. No public normalization operation is introduced. Composed and decomposed keys remain distinct. Preserve original bytes for receipts, authenticated inputs and vocabularies.
+
+## Pattern limits
+
+Run [`bash bench/arm64/pattern/check.sh`](../../bench/arm64/pattern/check.sh) after `just build`, or run `just arm64-strings` for the full suite. Each [probe](../../bench/arm64/pattern/probe.aivl) runs as a separate process with only the `Print` grant. The test compares normal output with OTP and checks the native exit status and exact standard error separately. It saves the source and captures under `target/pattern-limit.*`.
+
+The probes construct strings at run time. `json.matches` uses ASCII input. `text.matches` uses 2,047 copies of é plus one, two or three ASCII letters. Both inputs end in `a`. The two patterns are `a$` and `b$`. The table shows both answers in that order.
+
+| Input bytes | OTP 29.0.6 | ARM64 at `5ae6ec0` | ARM64 now |
+| --- | --- | --- | --- |
+| 4,095 | True / False | True / False | True / False |
+| 4,096 | True / False | True / False | True / False |
+| 4,097 | True / False | False / False | R118 for both |
+
+The [OTP implementation](../../runtime/aiv_json.erl) returns `False` when the **pattern** exceeds 1,024 bytes. ARM64 preserves that check first, even if the input is also too long. Otherwise the native engine checks the **input** before allocating matcher state. When an evaluated call exceeds a native resource limit, the runtime writes a fixed line to standard error and terminates the process with status 118. It returns no Boolean and includes neither argument in the diagnostic.
+
+```text
+ARM64 R118 · matches() supports at most 4096 input bytes.
+```
+
+The same diagnostic code names the other native limits when reached. The tests exercise 32 and 33 nested groups, 128 and 129 counted repetitions on one atom, and 2,048 and 2,049 pattern states including the accepting state. They also check short-circuit evaluation, malformed patterns and the shared pattern size policy at 1,023, 1,024 and 1,025 bytes.
+
+`R118` is a terminal runtime error. A supervisor must check process status. Keep calls on unbounded input out of long-lived critical processes such as PID 1. This check covers numeric limits only.
+
+A separate syntax probe still differs. `json.matches("1","^\\d$")` returned `True` on OTP and `False` on ARM64. The native escape parser handles a subset of the OTP grammar. A future native compiler diagnostic should identify unsupported literal syntax at the call site without including user input. For dynamic patterns, a recoverable result should distinguish a successful match, a normal miss and an unsupported operation.
 
 ## Local Qwen inference
 
