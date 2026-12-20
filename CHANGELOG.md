@@ -13,6 +13,7 @@ These local changes follow [the dev.15 preview](https://github.com/adnumaro/aivl
 - [Application modules](docs/research/reference.md#module-names-on-beam) now compile under a dedicated BEAM namespace. This changes internal module names for direct BEAM clients. Ordinary Aiv imports and operation names stay the same. The compiler also handles deep entries that exceed a single filename.
 - [A queue revision](bench/priority/README.md) shows why a current ticket can still carry obsolete behavior. The test runs the unmodified entry point against 322 reference decisions in a separate process. The cases are public.
 - Use `just acceptance` to replay these local checks, including [the emitted read filter](tests/role_filter.rs) and in-memory receipt handling. The full database tests remain in `just test`.
+- Removed seven unnecessary clones in analysis, type checking, path traversal and Erlang emission. The core library now passes `cargo clippy --locked --offline -p aiv-core --lib --no-deps -- -D warnings`. No speedup is inferred from this cleanup.
 
 ## 0.2.0-dev.15
 

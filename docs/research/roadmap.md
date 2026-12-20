@@ -15,6 +15,8 @@
 
 ## 0.1 Working compiler
 
+The local baseline now includes packaging with names that overlap OTP and a strict compiler library lint run. These preserve the build while work on later milestones proceeds. Assess any performance improvement with equivalent workloads before claiming it.
+
 The [first snapshot](releases.json) records 30 tests for version 0.1.0. The compiler checked module boundaries, types and effects and generated code for BEAM. Keep running a [valid program](../../examples/hello/src/main.aivl) and checking that the [forbidden operation](../../examples/rejected/src/main.aivl) fails before execution.
 
 The [original experiment](results.md) found two programs with the same permissions that reported different outcomes after a denial. This is why later acceptance checks compare stored state and receipts as well as replies.

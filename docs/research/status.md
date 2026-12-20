@@ -9,6 +9,7 @@ The [unreleased changes](../../CHANGELOG.md#unreleased) extend diagnostic help, 
 | Area | Available | How to check |
 |---|---|---|
 | Compiler | Nominal types, parameter contracts, import restrictions, transitive effects, discarded result checks | [Language examples](reference.md) and `just aiv-check` |
+| Core maintenance | Removed redundant copies in the compiler. Strict Clippy check on the core library. | `cargo clippy --locked --offline -p aiv-core --lib --no-deps -- -D warnings` |
 | Author workflow | Focused lessons, type-directed discovery, scoped tickets and batch checks | [Typed operations](operations.md), [ticket tests](../../tests/compose.rs) |
 | Product review | 20 standalone findings and 6 additional checks against an earlier specification | [Unsafe fixture](../../examples/review/unsafe.toml), `advise --explain ID02` and [comparison tests](../../tests/review_delta.rs) |
 | Service generation | One approved document profile, quorum delta and pinned verification | [Decision workflow](advice.md) |

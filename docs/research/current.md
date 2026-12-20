@@ -9,7 +9,7 @@ Aiv is an experimental language for software written by an agent from product re
 - **Working today** · A checked operation can become a typed PostgreSQL service. The host owns the exact write, encryption, revision checks and retry receipt.
 - **New experiments** · Review product decisions before coding, generate one document service, enforce field access, check single-use votes and recover a local inbox.
 - **First open decision** · Can an independent observer reject a plausible implementation that contradicts the request even when all generated checks pass?
-- **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Use `just offline` with cached dependencies or `just test` with disposable PostgreSQL.
+- **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL.
 - **Read only what changed** · [Agent handoff](handoff.md) · [Roadmap](roadmap.md) · [Changelog](../../CHANGELOG.md) · [Language](reference.md) · [Evidence](evidence.md).
 
 ```diagram
