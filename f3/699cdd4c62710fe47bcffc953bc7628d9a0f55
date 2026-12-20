@@ -1,0 +1,1278 @@
+tools/cli/tests/visibility_tokens.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-33
+compiler/core/src/analyse/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-23
+bench/postgres/frame.escript
+  s_1262371cc23234::t_2c3867519b4e12 5
+tools/cli/tests/description.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-137
+compiler/core/src/ast/constant.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-675
+compiler/core/src/erlang/tests/echo.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-207
+docs/research/current.md
+  s_1262371cc23234::t_e98b0180b39d49 13
+  s_1262371cc23234::t_2c3867519b4e12 5-7,73
+compiler/core/src/erlang/tests/external_fn.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-436
+docs/research/roadmap.md
+  s_1262371cc23234::t_76afc34cbf8eb6 6,26
+  s_1262371cc23234::t_2c3867519b4e12 5,48,90,96-97,122,124,145,155,170,180
+compiler/core/src/build/native_file_copier.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-297
+compiler/pretty-arena/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-18
+tools/cli/tests/shard_moves.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-366
+tools/cli/tests/documents.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-386
+tools/cli/tests/privacy_postgres.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-634
+packages/http/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-9
+tools/cli/tests/operation.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-129
+compiler/core/src/erlang/tests/guards.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-664
+tools/cli/tests/gleam.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-247
+tools/cli/tests/fixtures/role_filter.escript
+  s_1262371cc23234::t_2c3867519b4e12 1-23
+docs/research/external.md
+  s_1262371cc23234::t_2c3867519b4e12 16,25,27,35,80,84,100-101
+compiler/core/src/javascript/tests/modules.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-214
+README.md
+  s_1262371cc23234::t_2c3867519b4e12 9-10,170,232,236-237,240-243,246,250
+  s_1262371cc23234::t_e98b0180b39d49 15-17,238-239
+tools/cli/tests/equation_edits.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-473
+compiler/core/src/type_/tests/let_assert.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-110
+tools/cli/tests/fixtures/access_host.escript
+  s_1262371cc23234::t_2c3867519b4e12 1-123
+bench/web/replay.sh
+  s_1262371cc23234::t_2c3867519b4e12 7
+tools/cli/tests/fixtures/room_join.escript
+  s_1262371cc23234::t_2c3867519b4e12 1-71
+compiler/core/src/build/native_file_copier/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1401
+compiler/core/src/erlang/tests/use_.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-84
+compiler/hexpm/src/proto.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-8
+tools/cli/tests/prepare.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-324
+packages/core/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-6
+packaging/kit.sh
+  s_1262371cc23234::t_2c3867519b4e12 1-51
+packages/postgres/src/policy/catalog.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-227
+compiler/core/src/type_/fields.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-255
+tools/cli/tests/witness_cost.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-217
+tools/cli/tests/case_layout.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-153
+compiler/transition/src/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-330
+compiler/core/src/version.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-6
+packages/postgres/web-demo.sh
+  s_1262371cc23234::t_2c3867519b4e12 1-113
+tools/cli/src/advice.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-369
+compiler/hexpm/src/proto/names.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-30
+compiler/core/src/manifest.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-999
+docs/research/evidence.md
+  s_1262371cc23234::t_2c3867519b4e12 22-24,37,53,55,57,61,78,88,106,110,112,118,122,124,128,134,140,146,168,182,203,221,234,238,250,254,284,294,296,312,330,352,393,395,397,399,404,412,416,427,434,436,457,463,471,473,475,479,492,496,500,504,514,524,542,552-554,557,561,579,587,589,593,626,640-643,658,667,675,697,707,721,751,757,785,791,795,803
+tools/cli/tests/cold_cost.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-58
+compiler/transition/src/native/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-124
+tools/cli/tests/kit_sources.rs
+  s_1262371cc23234::t_992bb3074606dd 26-53,55,58-63,66-91,93-95,97,99,106-110,112,114,117,135
+  s_1262371cc23234::t_2c3867519b4e12 1-25,54,56-57,64-65,92,96,98,100-105,111,113,115-116,118-134,136-143
+bench/ui/web.sh
+  s_1262371cc23234::t_3f9a74dbbcfc5b 27
+tools/cli/tests/storage_policy.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-190
+backends/javascript/README.md
+  s_1262371cc23234::t_c74dc65aaf6f94 3,7
+  s_1262371cc23234::t_47531dd4b9a00d 5,14,16,22
+tools/cli/tests/gleam_edit.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-171
+packages/server/tests/templates.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-49
+bench/ui/replies/check.sh
+  s_1262371cc23234::t_3f9a74dbbcfc5b 34
+tools/cli/tests/scoped.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-225
+compiler/core/src/config/stale_package_remover.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-127
+tools/cli/tests/access_postgres/repartition.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-488
+tools/cli/tests/access_postgres/records.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-488
+compiler/core/templates/echo.mjs
+  s_1262371cc23234::t_2c3867519b4e12 1-253
+packages/server/dispatch_pool.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-117
+bench/vote_host/README.md
+  s_1262371cc23234::t_2c3867519b4e12 18
+compiler/hexpm/test/public_key
+  s_1262371cc23234::t_2c3867519b4e12 1-9
+compiler/core/src/parse/error.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1019
+tools/cli/tests/decision_rows.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-321
+compiler/core/src/type_/tests/use_.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-514
+tools/cli/tests/access_postgres/documents.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-868
+compiler/core/src/build/module_loader/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-235
+compiler/core/src/dependency.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1570
+compiler/transition/src/main.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-166
+packaging/linux/Dockerfile.dockerignore
+  s_1262371cc23234::t_2c3867519b4e12 2,6-18,24-34
+  s_1262371cc23234::t_e95690dfc78d2c 35-39
+tools/cli/tests/text_bytes.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-148
+tools/cli/src/witness.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-517
+compiler/core/src/parse/extra.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-197
+CHANGELOG.md
+  s_1262371cc23234::t_2c3867519b4e12 7,80-81,86,98-99,105-108,114,121-123,129-131,139,147,152,165-168,170-171,173,176,185-186,189,191,230,236,291
+  s_1262371cc23234::t_76afc34cbf8eb6 8,19
+tools/cli/tests/beam.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-85
+tools/cli/src/variants.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-122
+tools/cli/tests/shard_load.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-159
+tools/cli/tests/infra_support.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-48
+tools/cli/tests/web.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-406
+packages/postgres/src/documents.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-126
+runtime/beam/bundle.escript
+  s_1262371cc23234::t_2c3867519b4e12 1-125
+AGENTS.md
+  s_1262371cc23234::t_2c3867519b4e12 9
+tools/cli/tests/access_postgres/collection.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-226
+compiler/README.md
+  s_1262371cc23234::t_2c3867519b4e12 1-47
+tools/cli/tests/access_offline.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-63
+compiler/core/src/type_/tests/target_implementations.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-457
+compiler/core/src/javascript/import.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-293
+docs/research/innovation.md
+  s_1262371cc23234::t_2c3867519b4e12 5,15,21,28,32,34,53,169,263,298,300,302,351
+packages/postgres/src/policy.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-547
+compiler/core/src/uid.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-43
+packages/postgres/shards.sh
+  s_1262371cc23234::t_2c3867519b4e12 1-43
+tools/cli/src/repartition.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-283
+tools/cli/src/protocol/check.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-565
+tools/cli/tests/entity_storage.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-161
+compiler/core/src/erlang/tests/conditional_compilation.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-22
+tools/cli/tests/starter.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-201
+tools/cli/tests/discovery_policy.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-259
+compiler/transition/src/native.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-233
+compiler/core/src/javascript/tests/strings.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-583
+tools/cli/tests/dispatch/ownership.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-215
+tools/cli/tests/package.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-270
+compiler/core/src/build/package_compiler.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1033
+tools/cli/tests/access_postgres/transport.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-329
+compiler/src-span/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-233
+compiler/core/src/erlang/tests/documentation.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-94
+compiler/core/src/erlang/tests/consts.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-506
+compiler/core/src/erlang/tests/case.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-310
+compiler/core/templates/prelude.mjs
+  s_1262371cc23234::t_2c3867519b4e12 1-1605
+packages/collections/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-2
+tools/cli/src/backend.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-212
+tools/cli/src/compose.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-191
+compiler/core/src/javascript/tests/recursion.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-64
+compiler/core/src/type_/tests/warnings.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-5271
+packages/core/once.gleam
+  s_1262371cc23234::t_2c3867519b4e12 1-54
+compiler/core/src/erlang/tests/bit_arrays.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-581
+compiler/core/src/parse.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-5617
+compiler/transition/src/expression.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-174
+packages/postgres/remote.sh
+  s_1262371cc23234::t_2c3867519b4e12 1-257
+tools/cli/src/main.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-972
+tools/cli/src/infra/maps.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-240
+compiler/core/src/type_/tests/exhaustiveness.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-2026
+tools/cli/src/discover.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-309
+tools/cli/src/project.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-630
+tools/cli/src/resources.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-64
+docs/research/access.md
+  s_1262371cc23234::t_2c3867519b4e12 27,54,73,85,87,102,115,139,151,219,233-234,236,242
+tools/cli/src/web/records/authority.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-133
+compiler/core/src/bit_array.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-433
+compiler/core/src/erlang/tests/variables.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-130
+packages/http/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-16
+docs/research/choices.md
+  s_1262371cc23234::t_2c3867519b4e12 7,20-23,26,43
+packages/postgres/test.sh
+  s_1262371cc23234::t_2c3867519b4e12 1-79
+docs/research/records.md
+  s_1262371cc23234::t_2c3867519b4e12 61,93,124
+compiler/core/src/parse/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-3006
+compiler/core/src/type_/tests/pretty.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-42
+tools/cli/src/suggestions.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-92
+compiler/frontend/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-13
+compiler/core/src/warning.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1645
+docs/research/specification.md
+  s_1262371cc23234::t_2c3867519b4e12 43,49,83,87,115,120,123
+compiler/hexpm/src/proto/versions.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-30
+tools/cli/build.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-142
+packages/core/scoped_store.gleam
+  s_1262371cc23234::t_2c3867519b4e12 1-39
+packages/postgres/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-289
+tools/cli/tests/chain_failures.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-152
+compiler/core/src/type_/tests/imports.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-331
+bench/postgres/prepared.escript
+  s_1262371cc23234::t_2c3867519b4e12 5
+compiler/hexpm/src/version/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-474
+compiler/hexpm/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-42
+compiler/core/src/ast/visit.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-2341
+compiler/core/src/erlang/tests/lists.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-49
+compiler/core/src/javascript/tests/type_alias.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-58
+compiler/core/src/metadata/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-2030
+compiler/core/src/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-210
+compiler/core/src/type_/tests/conditional_compilation.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-110
+docs/research/owned.md
+  s_1262371cc23234::t_2c3867519b4e12 51,55,57,63,68
+compiler/core/src/ast/untyped.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-341
+compiler/src-span/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-16
+compiler/core/src/erlang/tests/let_assert.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-311
+tools/cli/tests/seal_lookup.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-87
+tools/cli/tests/teaching.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-748
+compiler/hexpm/src/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1235
+compiler/transition/src/witness.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-340
+bench/cold/README.md
+  s_1262371cc23234::t_2c3867519b4e12 30
+compiler/hexpm/proto/versions.proto
+  s_1262371cc23234::t_2c3867519b4e12 1-26
+tools/cli/src/arm64/layout.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-140
+compiler/core/src/javascript/tests/echo.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-211
+packages/postgres/src/refresh.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-175
+packages/server/move.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-96
+tools/cli/src/infra.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-381
+packages/adapters/README.md
+  s_1262371cc23234::t_2c3867519b4e12 1-36
+compiler/licences/Apache-2.0.txt
+  s_1262371cc23234::t_2c3867519b4e12 1-201
+compiler/core/src/type_/hydrator.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-433
+tools/cli/src/web/related.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-307
+compiler/core/src/package_interface.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-693
+tools/cli/tests/field_syntax.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-236
+compiler/core/src/build.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1100
+tools/cli/tests/fixtures/derived_text_oracle.aivl
+  s_1262371cc23234::t_2c3867519b4e12 1-40
+compiler/licences/BSL-1.0.txt
+  s_1262371cc23234::t_2c3867519b4e12 1-21
+tools/cli/tests/variants.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-160
+compiler/core/src/ast.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-4899
+compiler/core/src/type_/tests/guards.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-89
+docs/research/observability.md
+  s_1262371cc23234::t_2c3867519b4e12 24,53,55,57,66,81,83,89,94,107
+packages/adapters/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-26
+compiler/core/src/javascript/tests/todo.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-88
+compiler/core/src/type_/pretty.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-502
+compiler/core/src/type_/tests/echo.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-73
+compiler/core/src/erlang/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1041
+compiler/core/src/strings.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-182
+compiler/core/src/erlang/tests/strings.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-522
+compiler/licences/CDLA-Permissive-2.0.txt
+  s_1262371cc23234::t_2c3867519b4e12 1-56
+compiler/core/src/javascript/tests/consts.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-172
+runtime/beam/witness.escript
+  s_1262371cc23234::t_2c3867519b4e12 1-40
+packages/server/rebalance.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-215
+compiler/core/src/requirement.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-245
+tools/cli/tests/history_import.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-184
+tools/cli/src/describe.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-212
+compiler/core/src/javascript/tests/records.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-170
+tools/cli/tests/input_contracts.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-184
+tools/cli/tests/priority.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-366
+compiler/core/src/build/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-60
+packages/adapters/link.escript
+  s_1262371cc23234::t_2c3867519b4e12 1-95
+tools/cli/tests/worker.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-330
+docs/research/arm64.md
+  s_1262371cc23234::t_76afc34cbf8eb6 21,46,77,85,87,103,107,145,173,204
+  s_1262371cc23234::t_1c3129d1da7797 125,137
+tools/cli/tests/access_postgres/records_contention.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-293
+tools/cli/tests/record_authority.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-115
+docs/research/repartition.md
+  s_1262371cc23234::t_2c3867519b4e12 29,78,81
+tools/cli/src/once.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-64
+compiler/transition/tests/cli.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-114
+compiler/core/src/javascript/tests/results.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-88
+tools/cli/src/access.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-168
+compiler/core/src/encryption.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-40
+compiler/frontend/src/string_syntax.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-104
+docs/research/release.md
+  s_1262371cc23234::t_2c3867519b4e12 1-41
+compiler/core/src/erlang/tests/patterns.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-140
+docs/research/operations.md
+  s_1262371cc23234::t_2c3867519b4e12 21,23,39,54,68,92,94,96
+packages/server/documents.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-399
+tools/cli/src/inputs.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-288
+compiler/core/src/dep_tree.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-174
+bench/ui/build.sh
+  s_1262371cc23234::t_3f9a74dbbcfc5b 12
+compiler/core/src/type_/environment.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1257
+packages/http/web_codec.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-27
+tools/cli/tests/grant_load/mod.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-150
+packages/server/postgres.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-456
+compiler/core/src/javascript/tests/bit_arrays.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-2923
+tools/cli/tests/access_postgres/collaboration.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-690
+compiler/core/src/javascript/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-372
+tools/cli/src/impact.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-270
+tools/cli/tests/collaboration.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-305
+compiler/core/src/javascript/tests/typescript.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-55
+docs/research/handoff.md
+  s_1262371cc23234::t_2c3867519b4e12 17,58-63
+compiler/core/src/javascript/decision.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-2558
+compiler/core/src/config.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1583
+compiler/core/src/javascript/tests/assert.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-271
+tools/cli/tests/assurance.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-332
+tools/cli/tests/fixtures/document_frames.escript
+  s_1262371cc23234::t_2c3867519b4e12 1-42
+compiler/core/src/type_/tests/assignments.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-149
+compiler/core/src/analyse.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-2238
+compiler/hexpm/proto/package.proto
+  s_1262371cc23234::t_2c3867519b4e12 1-98
+docs/research/impact.md
+  s_1262371cc23234::t_2c3867519b4e12 29,39,53
+packages/postgres/mix.exs
+  s_1262371cc23234::t_2c3867519b4e12 1-12
+packaging/linux/Dockerfile
+  s_1262371cc23234::t_2c3867519b4e12 4,6-9,11-13,16-18,20-31,33-34,36,42-43,47,50-57,90,98-99,102-103,105-106
+  s_1262371cc23234::t_b34f331881e711 107-108,127,142-143
+tools/cli/src/arm64/encode.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-347
+tools/cli/src/infra/reads.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-475
+tools/cli/tests/canonical.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-389
+compiler/core/src/reference.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-860
+packages/json/aiv_json.erl
+  s_1262371cc23234::t_2c3867519b4e12 1-74
+tools/cli/tests/shards/continuity.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-246
+tools/cli/tests/string_syntax.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-169
+bench/ui/prisma.sh
+  s_1262371cc23234::t_3f9a74dbbcfc5b 42
+compiler/core/src/javascript/tests/bools.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-215
+tools/cli/src/equations/canonical.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-404
+compiler/core/src/erlang/tests/custom_types.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-48
+tools/cli/src/infra/storage.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-408
+tools/cli/tests/approval.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-113
+compiler/core/src/erlang/tests/type_params.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-116
+packages/server/shards.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-206
+bench/savia/oracle/check.sh
+  s_1262371cc23234::t_3f9a74dbbcfc5b 18
+compiler/core/src/analyse/imports.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-418
+tools/cli/tests/access_postgres/owned_storage.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-139
+tools/cli/tests/observer/cases.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-734
+tools/cli/src/infra/entities.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-348
+tools/cli/tests/move_rooms.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-125
+tools/cli/tests/error_values.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-172
+tools/cli/src/protocol.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-110
+compiler/hexpm/src/version/parser.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-412
+compiler/core/src/build/elixir_libraries.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-134
+compiler/core/src/exhaustiveness.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-4450
+compiler/deny.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-61
+compiler/licences/MPL-2.0.txt
+  s_1262371cc23234::t_2c3867519b4e12 1-319
+compiler/transition/src/lexer.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-184
+compiler/transition/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-506
+packages/collections/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-6
+docs/research/transport.md
+  s_1262371cc23234::t_2c3867519b4e12 20,26,42,64,66,70
+runtime/beam/crypto_check.escript
+  s_1262371cc23234::t_2c3867519b4e12 1-41
+tools/cli/tests/access_roles.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-345
+tools/cli/tests/error_forms.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-57
+tools/cli/tests/infra_documents.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-307
+tools/cli/tests/records_compiler.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-445
+compiler/.gitignore
+  s_1262371cc23234::t_2c3867519b4e12 1-2
+tools/cli/tests/discovery_trials.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-334
+tools/cli/tests/role_filter.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-95
+tools/cli/tests/related.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-352
+packages/server/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-9
+compiler/core/src/javascript/tests/numbers.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-632
+docs/research/starter.md
+  s_1262371cc23234::t_2c3867519b4e12 27,29,33,35,53,59
+tools/cli/src/runtime.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-611,614,616
+tools/cli/tests/access_postgres/records_scale.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-460
+docs/research/reference.md
+  s_1262371cc23234::t_2c3867519b4e12 13,32-34,38,42,48,58,63-66,85,89,97,105,107,109,123,127,129,131,135,149,174,196,198,213,219,255,257,259,275
+tools/cli/tests/protocol.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-761
+tools/cli/tests/vote_delta.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-180
+backends/javascript/Cargo.toml
+  s_1262371cc23234::t_c74dc65aaf6f94 9
+compiler/core/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-86
+compiler/core/src/ast_folder.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1750
+compiler/core/src/type_/tests/version_inference.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-442
+compiler/licences/BSD-3-Clause.txt
+  s_1262371cc23234::t_2c3867519b4e12 1-26
+packages/server/repartition.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-246
+tools/cli/tests/boolean_literals.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-193
+tools/cli/src/case_layout.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-185
+bench/web/stock.md
+  s_1262371cc23234::t_2c3867519b4e12 11
+compiler/core/src/erlang/tests/assert.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-181
+tools/cli/src/derive.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-253
+tools/cli/tests/access_postgres/query.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-116
+compiler/core/src/package_interface/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-365
+compiler/frontend/src/object_syntax.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-221
+tests/workspace.sh
+  s_1262371cc23234::t_47531dd4b9a00d 22,24-28,30-31
+  s_1262371cc23234::t_2c3867519b4e12 1-21,23,29,32-98
+tools/cli/tests/chains.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-324
+tools/cli/tests/decision.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-481
+compiler/core/src/build/package_loader/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-453
+tools/cli/tests/signature.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-65
+tools/cli/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-12,14-40,42-48
+  s_1262371cc23234::t_c74dc65aaf6f94 13,41
+Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 12-13,15-21,23-26,31,54
+  s_1262371cc23234::t_c74dc65aaf6f94 11
+tools/cli/tests/discovery_types.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-326
+compiler/core/src/type_/pipe.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-496
+tools/cli/tests/grouping.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-145
+compiler/erlang-term-format/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-255
+tools/cli/src/hex_policy.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-415
+runtime/beam/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-6
+tools/cli/src/database.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-164
+compiler/core/src/javascript/tests/custom_types.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1275
+compiler/core/templates/gleam@@main.erl
+  s_1262371cc23234::t_2c3867519b4e12 1-118
+packages/postgres/src/http.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-457
+tools/cli/tests/transitions.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-207
+tools/cli/tests/object_syntax.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-243
+compiler/core/src/type_/tests/errors.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-4613
+backends/beam/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-19
+packages/server/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-50
+docs/research/diagrams.md
+  s_1262371cc23234::t_2c3867519b4e12 5-6,47,64,174,195-196
+bench/observer/README.md
+  s_1262371cc23234::t_2c3867519b4e12 23,44
+compiler/core/src/error/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-290
+compiler/core/src/javascript/tests/externals.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-314
+compiler/core/src/metadata.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-672
+compiler/hexpm/src/proto/package.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-177
+runtime/beam/dispatch.escript
+  s_1262371cc23234::t_2c3867519b4e12 1-251
+tools/cli/tests/sigils.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-404
+compiler/core/src/javascript/tests/prelude.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-105
+compiler/frontend/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-127
+compiler/core/src/error.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-5567
+bench/ui/activation/check.sh
+  s_1262371cc23234::t_3f9a74dbbcfc5b 10
+tools/cli/tests/dict.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-94
+tools/cli/src/external.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-197
+compiler/core/src/javascript/expression.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-3934
+tools/cli/tests/access_postgres.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-997
+tools/cli/tests/external.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-360
+compiler/hexpm/src/proto/signed.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-13
+packages/server/contact_store.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-43
+compiler/core/src/call_graph.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-588
+compiler/core/src/erlang/tests/todo.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-64
+packages/server/ledger.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-449
+tools/cli/tests/grant_upgrade.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-246
+compiler/core/src/javascript/tests/blocks.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-373
+tools/cli/tests/access_postgres/records_chunks.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-102
+tools/cli/src/javascript.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-150
+tools/cli/tests/decision_scale.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-156
+tools/cli/tests/equations.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-201
+tools/cli/tests/guard_behavior.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-201
+tools/cli/tests/access_postgres/web.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-349
+packages/core/privacy.gleam
+  s_1262371cc23234::t_2c3867519b4e12 1-27
+tools/cli/src/web/openapi.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-712
+compiler/core/src/paths.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-211
+docs/research/storage.md
+  s_1262371cc23234::t_2c3867519b4e12 35,39,87,89,97,106,114,133,140,149,174,176,187,193,219,221,237,241,256
+packages/postgres/standby.sh
+  s_1262371cc23234::t_2c3867519b4e12 1-137
+compiler/core/src/build/telemetry.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-38
+compiler/hexpm/proto/names.proto
+  s_1262371cc23234::t_2c3867519b4e12 1-30
+justfile
+  s_1262371cc23234::t_2c3867519b4e12 11-25
+  s_1262371cc23234::t_600ed3389f6aff 4,6,26-31,39,43-44,54,58,62,66,95,161,169,193,197,201,205,209,213,217,221,229,233,237,241,245,261,291,293,297,317,328,350
+docs/research/shards.md
+  s_1262371cc23234::t_2c3867519b4e12 27,73,75,79
+packages/http/web.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-340
+tools/cli/tests/review_cover.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-342
+compiler/core/src/type_/pattern.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1670
+docs/research/indexes.md
+  s_1262371cc23234::t_2c3867519b4e12 5,10,17,39,45
+tools/cli/tests/impact.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-490
+packages/core/flow.gleam
+  s_1262371cc23234::t_2c3867519b4e12 1-69
+tools/cli/tests/projection_grants.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-224
+tools/cli/src/dev.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-387
+compiler/core/src/javascript/typescript.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1314
+bench/priority/README.md
+  s_1262371cc23234::t_2c3867519b4e12 3
+compiler/core/src/type_/tests/externals.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-258
+docs/research/README.md
+  s_1262371cc23234::t_76afc34cbf8eb6 7
+compiler/frontend/src/sigils.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-143
+docs/research/collaboration.md
+  s_1262371cc23234::t_2c3867519b4e12 75,87,89,95
+packages/json/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-3
+compiler/core/src/type_/tests/type_alias.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-174
+tools/cli/src/web/projection.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-212
+tools/cli/tests/access_postgres/records_guard.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-165
+compiler/core/src/call_graph/into_dependency_order_tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-751
+tools/cli/src/arm64/emit.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1021
+tools/cli/tests/dispatch.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-687
+packages/postgres/install-driver.sh
+  s_1262371cc23234::t_2c3867519b4e12 1-33
+runtime/beam/aiv_rt.erl
+  s_1262371cc23234::t_2c3867519b4e12 1-183
+docs/research/protocol.md
+  s_1262371cc23234::t_2c3867519b4e12 20,76
+compiler/core/templates/prelude.d.mts
+  s_1262371cc23234::t_2c3867519b4e12 1-168
+runtime/beam/worker.erl
+  s_1262371cc23234::t_2c3867519b4e12 1-41
+compiler/hexpm/proto/policy.proto
+  s_1262371cc23234::t_2c3867519b4e12 1-92
+tools/cli/src/bundle.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-100
+compiler/hexpm/build.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-28
+tools/cli/tests/derived_text.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-189
+tools/cli/tests/repair_catalog.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-151
+bench/ui/selector.sh
+  s_1262371cc23234::t_3f9a74dbbcfc5b 39
+compiler/core/clippy.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-29
+packages/postgres/src/maps.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-211
+compiler/pretty-arena/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1541
+backends/beam/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-5783
+tools/cli/tests/cli.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-369
+compiler/core/src/derivation_tree.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-437
+tools/cli/src/gleam.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-151
+tools/cli/tests/infra_storage.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-227
+compiler/core/src/exhaustiveness/printer.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-513
+compiler/core/src/erlang/tests/numbers.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-94
+runtime/beam/package.escript
+  s_1262371cc23234::t_2c3867519b4e12 1-72
+tools/cli/tests/context_types.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-160
+docs/research/related.md
+  s_1262371cc23234::t_2c3867519b4e12 67,116,128,134
+tools/cli/src/decision/contract.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-525
+compiler/core/src/erlang/echo.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1830
+compiler/erlang-term-format/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-16
+compiler/licences/ISC.txt
+  s_1262371cc23234::t_2c3867519b4e12 1-15
+compiler/core/src/erlang/tests/tuples.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-76
+compiler/erlang-term-format/src/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-378
+docs/research/collection.md
+  s_1262371cc23234::t_2c3867519b4e12 40,48,54
+tools/cli/src/discover/typed.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-222
+tools/cli/tests/task_update.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-105
+backends/javascript/src/lib.rs
+  s_1262371cc23234::t_c74dc65aaf6f94 22,115
+tools/cli/src/single.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-108
+packages/http/tests/templates.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-48
+compiler/hexpm/.gitignore
+  s_1262371cc23234::t_2c3867519b4e12 1-2
+packages/postgres/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-17
+compiler/hexpm/src/proto/policy.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-135
+packages/postgres/env
+  s_1262371cc23234::t_2c3867519b4e12 1-2
+compiler/core/src/type_/tests/dead_code_detection.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-600
+compiler/core/src/type_.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1849
+docs/research/rebalance.md
+  s_1262371cc23234::t_2c3867519b4e12 29,33,48,53,73
+docs/research/workspace.md
+  s_1262371cc23234::t_8d5da121fe1ced 59
+  s_1262371cc23234::t_da65bcfa7469d3 70
+  s_1262371cc23234::t_2c3867519b4e12 1-28,40-49,51-55,57-58,60-65,67-69
+  s_1262371cc23234::t_e98b0180b39d49 29-39,50,56,66
+compiler/core/src/type_/tests/accessors.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-29
+tools/cli/src/advice/comparison/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-115
+docs/research/advice.md
+  s_1262371cc23234::t_2c3867519b4e12 16,35,51,59,79,109
+tools/cli/tests/document_api.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-248
+tools/cli/tests/pipes.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-215
+compiler/core/src/build/module_loader.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-189
+"compiler/licences/Apache-2.0 WITH LLVM-exception.txt"
+  s_1262371cc23234::t_2c3867519b4e12 1-218
+tools/cli/src/equations.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-757
+compiler/core/src/diagnostic.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-156
+compiler/core/src/build/package_loader.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1860
+compiler/core/src/javascript/tests/generics.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-59
+tools/cli/tests/rebalance.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-221
+compiler/core/src/io/memory.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-585
+runtime/beam/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-44
+packages/server/transfer.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-120
+tools/cli/tests/access_postgres/records_units.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-165
+tools/cli/tests/access_postgres/document_races.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-266
+compiler/core/src/erlang/tests/records.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-480
+tools/cli/tests/kit_revision.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-66
+compiler/frontend/README.md
+  s_1262371cc23234::t_2c3867519b4e12 1-55
+compiler/hexpm/src/version/lexer.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-355
+tools/cli/src/equations/chain.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-235
+tools/cli/src/devdb.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-351
+compiler/core/src/erlang/tests/prelude.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-20
+tools/cli/src/web/records.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-310
+.gitignore
+  s_1262371cc23234::t_2c3867519b4e12 10-11
+packages/http/README.md
+  s_1262371cc23234::t_2c3867519b4e12 1-25
+compiler/core/src/erlang.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-4484
+compiler/core/src/type_/expression.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-5219
+tools/cli/src/syntax.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-282
+compiler/LICENCE
+  s_1262371cc23234::t_2c3867519b4e12 1-201
+packages/server/transaction.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-6
+tools/cli/tests/dispatch/recovery.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-214
+docs/research/portal/pack.mjs
+  s_1262371cc23234::t_2c3867519b4e12 28-29,125-126,128,133,143,146,150,152,155,171-172,192
+packages/postgres/moves.sh
+  s_1262371cc23234::t_2c3867519b4e12 1-82
+compiler/core/src/javascript/tests/assignments.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-372
+tools/cli/tests/compose.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-470
+compiler/core/src/erlang/tests/panic.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-66
+docs/research/principles.md
+  s_1262371cc23234::t_2c3867519b4e12 35
+bench/web/stock.sh
+  s_1262371cc23234::t_2c3867519b4e12 12
+docs/research/measurements.md
+  s_1262371cc23234::t_2c3867519b4e12 26,67
+tools/cli/src/assurance.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-461
+packages/json/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-6
+tools/cli/tests/fixtures/access_oracle.aivl
+  s_1262371cc23234::t_2c3867519b4e12 1-23
+compiler/licences/MIT.txt
+  s_1262371cc23234::t_2c3867519b4e12 1-21
+tools/cli/src/dispatch.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-216
+tools/cli/tests/access_postgres/owned.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-426
+tools/cli/tests/bundle.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-151
+tools/cli/tests/shards.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-468
+tools/cli/src/evidence.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-47
+compiler/core/src/exhaustiveness/missing_patterns.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-219
+tools/cli/tests/infra_reads.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-341
+tools/cli/tests/shards/support.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-363
+tools/cli/tests/advice.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-428
+compiler/core/src/erlang/tests/reserved.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-46
+compiler/core/src/hex.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-453
+tools/cli/src/context.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-263
+compiler/hexpm/CONTRIBUTING.md
+  s_1262371cc23234::t_2c3867519b4e12 1-65
+tools/cli/src/arm64/mod.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-25,27-30,32-34,40,42-45,47-50,52-55,57-138
+  s_1262371cc23234::t_6971a5f36bb321 26,31,35-39,41,46,51,56
+tools/cli/tests/typed_records.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-415
+packages/server/access.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-364
+tools/cli/tests/witness_synthesis.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-173
+tools/cli/tests/projections.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-441
+tools/cli/src/infra/documents.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-131
+compiler/core/src/ast/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1213
+bench/ui/equivalence/dom.sh
+  s_1262371cc23234::t_3f9a74dbbcfc5b 20
+tools/cli/src/typed_vote.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-163
+tools/cli/tests/suggestions.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-94
+packages/server/README.md
+  s_1262371cc23234::t_2c3867519b4e12 1-24
+tools/cli/tests/access_postgres/related.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-779
+bench/ui/reject.sh
+  s_1262371cc23234::t_3f9a74dbbcfc5b 13
+tools/cli/tests/flow.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-119
+compiler/core/src/type_/prelude.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-548
+compiler/transition/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-20
+compiler/hexpm/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1516
+compiler/transition/src/runner.cpp
+  s_1262371cc23234::t_2c3867519b4e12 1-42
+tools/cli/tests/entity_contract.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-222
+tools/cli/src/infra/http.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-154
+tools/cli/src/teach.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-994
+tools/cli/tests/observer/mod.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-359
+docs/research/ui.md
+  s_1262371cc23234::t_da65bcfa7469d3 34-35,38,44,105
+  s_1262371cc23234::t_8d5da121fe1ced 33,42
+  s_7d02c5a702f13b::t_1a1d4b189f1209 43
+packages/server/maintenance.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-31
+compiler/core/src/build/project_compiler.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-740
+compiler/licences/Unicode-3.0.txt
+  s_1262371cc23234::t_2c3867519b4e12 1-39
+compiler/core/src/type_/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-3657
+compiler/core/src/javascript/tests/lists.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-177
+compiler/core/src/parse/lexer.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1545
+compiler/frontend/src/field_syntax.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-167
+tools/cli/tests/native_host.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1294
+compiler/core/src/javascript/tests/use_.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-87
+packages/server/related.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-274
+compiler/core/src/type_/tests/functions.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-590
+compiler/transition/src/manifest.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-723
+compiler/core/src/erlang/tests/functions.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-207
+compiler/core/src/javascript/tests/sourcemaps.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-286
+tools/cli/src/effects.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-690
+compiler/core/src/type_/tests/assert.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-120
+compiler/core/src/javascript/tests/panic.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-101
+packages/server/owned.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-82
+packages/http/https.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-77
+compiler/hexpm/src/version.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-360
+tools/cli/src/arm64/elf.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-178
+compiler/core/src/erlang/pattern.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-478
+docs/research/dispatch.md
+  s_1262371cc23234::t_2c3867519b4e12 18,20,26-27,29,37,39,54
+tools/cli/tests/infra_http.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-272
+compiler/core/src/codegen.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-352
+tools/cli/tests/dev_web.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-363
+packages/json/json.gleam
+  s_1262371cc23234::t_2c3867519b4e12 1-72
+docs/research/documents.md
+  s_1262371cc23234::t_2c3867519b4e12 110,127,133
+runtime/beam/privacy.erl
+  s_1262371cc23234::t_2c3867519b4e12 1-99
+packages/adapters/aiv_bridge.erl
+  s_1262371cc23234::t_2c3867519b4e12 1-63
+compiler/frontend/tests/lowering.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-134
+tools/cli/src/decision.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-363
+compiler/core/src/build/package_compiler/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-93
+packages/collections/dict.gleam
+  s_1262371cc23234::t_2c3867519b4e12 1-30
+packages/postgres/tasks.sh
+  s_1262371cc23234::t_2c3867519b4e12 1-47
+compiler/core/src/type_/constant.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1027
+tools/cli/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-4
+compiler/core/src/type_/error.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-2172
+compiler/licences/CC0-1.0.txt
+  s_1262371cc23234::t_2c3867519b4e12 1-121
+docs/research/web.md
+  s_1262371cc23234::t_2c3867519b4e12 20,33,47,63,93,107,135,141,147
+tools/cli/src/web.rs
+  s_1262371cc23234::t_a3fe465906b7b2 390
+  s_1262371cc23234::t_2c3867519b4e12 1-389,391-429
+tools/cli/tests/collection_roles.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-148
+tools/cli/tests/infra_refresh.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-234
+compiler/core/src/io.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-480
+compiler/core/src/type_/tests/pipes.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-188
+compiler/hexpm/proto/signed.proto
+  s_1262371cc23234::t_2c3867519b4e12 1-13
+docs/research/Aiv.sha256
+  s_1262371cc23234::t_acb7488b8c52fc 1
+tools/cli/tests/resources.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-397
+compiler/core/src/javascript/tests/tuples.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-150
+packages/server/collaboration.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-469
+tools/cli/src/database/live.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-951
+tools/cli/tests/single.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-113
+tools/cli/tests/witness.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-552
+bench/ui/oracle/check.sh
+  s_1262371cc23234::t_3f9a74dbbcfc5b 42
+bench/postgres/compare.sh
+  s_1262371cc23234::t_2c3867519b4e12 10
+compiler/core/src/analyse/name.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-119
+compiler/core/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-109
+compiler/core/src/javascript/tests/functions.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-626
+packages/core/tx.gleam
+  s_1262371cc23234::t_2c3867519b4e12 1
+packages/postgres/src/reads.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-266
+packages/server/seal.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-107
+compiler/core/src/type_/tests/custom_types.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-225
+packages/server/records.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-325
+tools/cli/src/infra/refresh.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-113
+docs/research/savia.md
+  s_1262371cc23234::t_76afc34cbf8eb6 62,65,69,71,104
+compiler/core/src/erlang/tests/pipes.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-154
+tools/cli/src/privacy.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-60
+tools/cli/src/operation.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-560
+tools/cli/tests/privacy.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-185
+tools/cli/tests/review_delta.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-313
+bench/ui/equivalence/check.sh
+  s_1262371cc23234::t_3f9a74dbbcfc5b 36
+compiler/core/src/parse/token.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-368
+compiler/core/src/javascript/tests/case.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1335
+packages/adapters/Cargo.toml
+  s_1262371cc23234::t_2c3867519b4e12 1-6
+compiler/licences/Zlib.txt
+  s_1262371cc23234::t_2c3867519b4e12 1-17
+runtime/beam/aiv_bundle.erl
+  s_1262371cc23234::t_2c3867519b4e12 1-33
+docs/research/bundle.md
+  s_1262371cc23234::t_2c3867519b4e12 7,15,17,37,45
+compiler/core/src/javascript/tests/case_clause_guards.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-627
+tools/cli/tests/transfer.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-190
+compiler/core/src/javascript.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1667
+docs/research/linux.md
+  s_1262371cc23234::t_2c3867519b4e12 17,28,88,90
+bench/postgres/lookups.sh
+  s_1262371cc23234::t_2c3867519b4e12 8
+packages/core/src/lib.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-11
+tools/cli/tests/infra_maps.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-192
+compiler/core/src/erlang/tests/binops.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-144
+compiler/core/src/type_/guard.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-437
+tools/cli/src/decision/emit.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-222
+packages/ui/INSTALL.md
+  s_1262371cc23234::t_47531dd4b9a00d 30
+tools/cli/src/advice/comparison.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-212
+compiler/core/src/type_/printer.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-960
+packages/postgres/src/endpoint.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-157
+tools/cli/src/starter.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-136
+tools/cli/tests/fixtures/placement.escript
+  s_1262371cc23234::t_2c3867519b4e12 1-71
+tools/cli/tests/web_service.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-429
+compiler/core/src/ast/typed.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-1940
+packages/adapters/install.sh
+  s_1262371cc23234::t_2c3867519b4e12 1-154
+tools/cli/src/prepare.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-212
+tools/cli/tests/intent.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-247
+packages/server/typed.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-37
+docs/research/status.md
+  s_1262371cc23234::t_e98b0180b39d49 11
+  s_1262371cc23234::t_2c3867519b4e12 23-24,57,71-76
+packages/server/identity.hrl
+  s_1262371cc23234::t_2c3867519b4e12 1-63
+compiler/src-span/src/tests.rs
+  s_1262371cc23234::t_2c3867519b4e12 1-123
+Cargo.lock
+  s_1262371cc23234::t_261f81286bd254 106-113,172-183,192-220,236-237,239-240,242-246
+bench/arm64/check.sh
+  s_1262371cc23234::t_6f294022b48da3 26,32,35
+tools/cli/tests/arm64.rs
+  s_1262371cc23234::t_d14932222b94bb 9,130-133,147,192-196
+tools/cli/tests/arm64_recovery.rs
+  s_1262371cc23234::t_5bbe24b745dae8 12
+tools/cli/tests/javascript.rs
+  s_1262371cc23234::t_cc3c0be1713fe9 100,183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f3699cdd4c62710fe47bcffc953bc7628d9a0f55",
+  "prompts": {},
+  "sessions": {
+    "s_1262371cc23234": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29409-6900-75b0-b9d9-467937b99721",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_7d02c5a702f13b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940d-0ea7-7fa1-8197-dd0499764fda",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
