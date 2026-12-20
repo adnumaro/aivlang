@@ -4,6 +4,7 @@ mod openapi;
 mod projection;
 mod records;
 mod related;
+mod ui;
 use crate::{
     Diagnostic, backend, operation::InterfaceType as Ty, project::Checked, runtime, typed_vote,
 };
@@ -73,6 +74,32 @@ fn segment(s: &str) -> bool {
     valid_name(s) && !s.contains('/') && s.len() <= 64
 }
 
+// Resolve the exact operation before interpolating its BEAM name into dispatch.
+fn operation_target<'a>(app: &'a Checked, operation: &str) -> Option<(&'a TypedFunction, String)> {
+    let (module, function) = operation.split_once('.')?;
+    if !valid_name(module)
+        || !valid_name(function)
+        || function.contains('/')
+        || !app.effects.get(operation).is_some_and(|row| row.is_empty())
+    {
+        return None;
+    }
+    let handler = exported(app, module, function)?;
+    let target = aiv_core::erlang::escape_erlang_existing_name(function);
+    Some((
+        handler,
+        format!("'{}':'{target}'", backend::beam_name(module)),
+    ))
+}
+
+fn binary_fields(fields: &BTreeMap<String, Ty>) -> String {
+    fields
+        .keys()
+        .map(|field| format!("<<\"{field}\">>"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
 pub(crate) fn check(
     app: &mut Checked,
     mut config: Web,
@@ -131,17 +158,7 @@ pub(crate) fn check(
                 "Route {name} requires an exported pure operation (view, request) -> response or Result(response, reason). Use public records."
             ))
         };
-        let (module, function) = operation.split_once('.').ok_or_else(missing)?;
-        // The access checker already rejects effects anywhere in a guarded
-        // service. Keep the route requirement explicit if that changes.
-        if !valid_name(module)
-            || !valid_name(function)
-            || function.contains('/')
-            || !app.effects.get(operation).is_some_and(|row| row.is_empty())
-        {
-            return Err(missing());
-        }
-        let handler = exported(app, module, function).ok_or_else(missing)?;
+        let (handler, target) = operation_target(app, operation).ok_or_else(missing)?;
         let [view, body] = handler.arguments.as_slice() else {
             return Err(missing());
         };
@@ -159,8 +176,7 @@ pub(crate) fn check(
         };
         let wire = |t| typed_vote::web_record(t, &app.modules);
         let (projection, request, response) = (wire(&view)?, wire(&body)?, wire(answer)?);
-        let target = aiv_core::erlang::escape_erlang_existing_name(function);
-        let callee = format!("'{}':'{target}'(View, Body)", backend::beam_name(module));
+        let callee = format!("{target}(View, Body)");
         let result = if let Some(reason) = rejected {
             let failure = wire(reason)?;
             format!(
@@ -198,11 +214,7 @@ pub(crate) fn check(
             json!({"operation":operation,"read":selected.keys().collect::<Vec<_>>()}),
         );
         writeln!(names, "web_query_name(<<\"{name}\">>) -> true;").unwrap();
-        let keys = selected
-            .keys()
-            .map(|field| format!("<<\"{field}\">>"))
-            .collect::<Vec<_>>()
-            .join(",");
+        let keys = binary_fields(&selected);
         writeln!(selectors, "web_query_fields(<<\"{name}\">>) -> [{keys}];").unwrap();
         writeln!(calls, "web_query(<<\"{name}\">>, Value, Request) ->\n    View = web_project({projection}, Value),\n    Body = decode_record({request}, Request),\n    {result};").unwrap();
     }
@@ -214,6 +226,14 @@ pub(crate) fn check(
     let mut authority = format!("aiv/web v1\n{}\n{dispatch}", gate.digest);
     let mut report = json!({"base":base,"transport":"loopback","authentication":"bearer",
         "get":"filtered","put":"owner","publish":published,"queries":routes});
+    if let Some(ui) = &config.ui {
+        let page = ui::check(app, &visible, base, &ui.view, &ui.update)?;
+        authority.push_str(&page.authority);
+        dispatch.push_str(&page.dispatch);
+        // Keep browser routes outside the JSON API's global bearer scheme.
+        spec["x-aiv-ui"] = page.report.clone();
+        report["ui"] = page.report;
+    }
     if !config.shards.is_empty() {
         let binding = format!(
             "aiv/shards/v1\n{}\n",

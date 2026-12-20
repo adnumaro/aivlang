@@ -1,0 +1,409 @@
+//! A browser page can see and return only the same member projection.
+//! The host owns authentication, form control fields and the remaining state.
+use super::{
+    Checked, Diagnostic, Ty, backend, binary_fields, fields, invalid, operation_target,
+    related::builtin, runtime, typed_vote, valid_name,
+};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::fmt::Write;
+
+pub(super) struct Page {
+    pub dispatch: String,
+    pub authority: String,
+    pub report: Value,
+}
+
+fn input_name(name: &str) -> bool {
+    name.len() <= 48
+        && valid_name(name)
+        && !name.contains('/')
+        && !matches!(
+            name,
+            "csrf"
+                | "version"
+                | "token"
+                | "id"
+                | "key"
+                | "action"
+                | "submit"
+                | "method"
+                | "target"
+                | "enctype"
+                | "reset"
+        )
+}
+
+pub(super) fn check(
+    app: &Checked,
+    visible: &BTreeMap<String, Ty>,
+    base: &str,
+    view: &str,
+    update: &str,
+) -> Result<Page, Diagnostic> {
+    let bad_view =
+        || invalid("web.ui.view requires an exported pure (Projection) -> ui.Node operation.");
+    let bad_update = || {
+        invalid(
+            "web.ui.update requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as web.ui.view.",
+        )
+    };
+    let (render, render_target) = operation_target(app, view).ok_or_else(bad_view)?;
+    let (apply, apply_target) = operation_target(app, update).ok_or_else(bad_update)?;
+    let [state] = render.arguments.as_slice() else {
+        return Err(bad_view());
+    };
+    let [prior, form] = apply.arguments.as_slice() else {
+        return Err(bad_update());
+    };
+    let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
+    if !matches!(ty(&render.return_type), Ty::Named(_, m, n, args) if m == "ui" && n == "Node" && args.is_empty())
+    {
+        return Err(bad_view());
+    }
+    let projection = ty(&state.type_);
+    if ty(&prior.type_) != projection || ty(&apply.return_type) != projection {
+        return Err(bad_update());
+    }
+    let shape = typed_vote::web_record(&projection, &app.modules)?;
+    let selected = fields(app, &projection);
+    for (field, t) in &selected {
+        if visible.get(field) != Some(t) {
+            return Err(Diagnostic::project(
+                "H002",
+                format!(
+                    "web.ui cannot select {field}. Use a member field with the same nominal type as the stored record."
+                ),
+            ));
+        }
+    }
+    let form = ty(&form.type_);
+    let request = typed_vote::web_record(&form, &app.modules)?;
+    let inputs = fields(app, &form);
+    if !(1..=16).contains(&inputs.len())
+        || inputs
+            .iter()
+            .any(|(name, t)| !input_name(name) || !matches!(builtin(t, "String"), Some([])))
+    {
+        return Err(invalid(
+            "Use 1 to 16 String fields in the web.ui form. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
+        ));
+    }
+
+    let keys = binary_fields(&selected);
+    let names = binary_fields(&inputs);
+    let dispatch = format!(
+        "-define(AIV_SSR, true).
+ssr_fields() -> [{keys}].
+ssr_inputs() -> [{names}].
+ssr_view(Value) ->
+    {render_target}(web_project({shape}, Value)).
+ssr_update(Value, Form) ->
+    Projected = web_project({shape}, Value),
+    Input = decode_record({request}, Form),
+    web_encode({shape}, {apply_target}(Projected, Input)).
+"
+    );
+
+    // A changed helper can change the page or write without changing a
+    // signature. Bind the emitted code in stable module order to the grant.
+    let mut authority = format!("aiv/ssr/v1\n{dispatch}");
+    for (name, module) in app.modules.iter().chain(&app.builtins) {
+        let hash = runtime::shape_id(&backend::generate(module));
+        writeln!(authority, "{name} {hash}").unwrap();
+    }
+    let path = format!("{base}/{{key}}/ui");
+    let report = json!({
+        "path":path, "transport":"https", "authentication":"cookie",
+        "view":view, "update":update,
+        "fields":selected.keys().collect::<Vec<_>>(), "inputs":inputs.keys().collect::<Vec<_>>(),
+        "routes":[
+            {"method":"GET","path":path},
+            {"method":"POST","path":path},
+            {"method":"POST","path":format!("{path}/login")},
+            {"method":"POST","path":format!("{path}/logout")}
+        ]
+    });
+    Ok(Page {
+        dispatch,
+        authority,
+        report,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::project;
+
+    const TASKS: &str = include_str!("../../../../examples/tasks/aiv.toml");
+    const HANDLERS: &str = r#"
+[modules.ui]
+exports = []
+[modules.helper]
+exports = ["label"]
+[modules.screen]
+exports = ["view", "update"]
+imports = ["domain", "ui", "helper"]
+[web.ui]
+view = "screen.view"
+update = "screen.update"
+"#;
+    const SCREEN: &str = "view item:domain.Projection = ui.Text(helper.label(item.title))
+update item:domain.Projection form:domain.Form = domain.Projection(form.caption)";
+    const TYPES: &str = "pub type Projection { Projection(title: String) }
+pub type Alternate { Alternate(title: String) }
+pub type Form { Form(caption: String) }
+pub type Node { Text(String) }";
+    const HELPER: &str = "label title:String = title";
+
+    fn compile(
+        config: &str,
+        types: &str,
+        screen: &str,
+        helper: &str,
+    ) -> Result<Checked, Diagnostic> {
+        let mut sources = project::load(std::path::Path::new("../../examples/tasks"))?;
+        sources
+            .get_mut("domain")
+            .unwrap()
+            .push_str(&format!("\n{types}"));
+        sources.insert("screen".into(), screen.into());
+        sources.insert("ui".into(), "pub type Node { Text(String) }".into());
+        sources.insert("helper".into(), helper.into());
+        project::check_config(config, &mut sources)
+    }
+
+    fn reject(config: &str, types: &str, screen: &str, expected: &str) {
+        let error = compile(config, types, screen, HELPER)
+            .err()
+            .expect("invalid UI accepted");
+        assert_eq!(error.code, expected, "{error:?}");
+    }
+
+    #[test]
+    fn only_a_guarded_single_resource_can_reserve_the_ui_routes() {
+        let config = format!("{TASKS}{HANDLERS}");
+        for invalid in [
+            config.replace("edition = 4", "edition = 3"),
+            config.replace("[postgres]\nrole = \"aiv_tasks\"", ""),
+            config.replace("[access]", "[access]\npublish = 'status'\nminimum = 2"),
+            config.replace("[web.post]", "[web.post]\nui = 'task.estimate'"),
+            config.replace("[web]", "[web]\ncollection = true"),
+            config.replace("[web]", "[web]\nowned = 2\ncollection = true"),
+            config.replace("[web]", "[web]\nrecords.entry.create = 'task.create'"),
+            config.replace("[web]", "[web]\ncollections.notes.limit = 8"),
+            config.replace("[web]", "[web]\nshards = ['a', 'b']"),
+            config.replace("screen.view", "screen.missing"),
+            config.replace("screen.update", "screen.update/other"),
+            config.replace("screen.view", "screen.view'"),
+            config.replace("screen.view", "screen.update"),
+            config.replace("screen.update", "screen.view"),
+            config.replace("exports = [\"view\", \"update\"]", "exports = [\"view\"]"),
+        ] {
+            reject(&invalid, TYPES, SCREEN, "H001");
+        }
+        for invalid in [
+            config.replace("view = \"screen.view\"", ""),
+            config.replace("update = \"screen.update\"", ""),
+            format!("{config}extra = 'screen.extra'"),
+        ] {
+            reject(&invalid, TYPES, SCREEN, "A000");
+        }
+        // A pre-existing query named ui stays available without [web.ui].
+        let legacy = TASKS.replace("estimate =", "ui =");
+        let mut sources = project::load(std::path::Path::new("../../examples/tasks")).unwrap();
+        let app = project::check_config(&legacy, &mut sources).unwrap();
+        let web = app.web.as_ref().unwrap();
+        assert_eq!(web.report["queries"]["ui"]["operation"], "task.estimate");
+        assert!(web.report.get("ui").is_none());
+        assert!(web.spec.get("x-aiv-ui").is_none());
+        #[cfg(feature = "server")]
+        assert!(!web.dispatch.contains("AIV_SSR"));
+    }
+
+    #[test]
+    fn page_requires_exact_nominal_types_and_member_visibility() {
+        let config = format!("{TASKS}{HANDLERS}");
+        for screen in [
+            SCREEN.replace("ui.Text", "domain.Text"),
+            SCREEN.replace(
+                "update item:domain.Projection",
+                "update item:domain.Alternate",
+            ),
+            SCREEN.replace(
+                "domain.Projection(form.caption)",
+                "domain.Alternate(form.caption)",
+            ),
+        ] {
+            reject(&config, TYPES, &screen, "H001");
+        }
+        let impure = config
+            .replace("[modules.screen]", "[modules.screen]\ngrants = ['Print']")
+            .replace("\"helper\"]", "\"helper\", \"aiv/console\"]");
+        reject(
+            &impure,
+            TYPES,
+            &SCREEN.replace(
+                "domain.Form = ",
+                "domain.Form!Print =\n  let _ = ~p\"unexpected\"\n  ",
+            ),
+            "P420",
+        );
+        let fixed = "view item:domain.Projection = ui.Text(\"page\")\nupdate item:domain.Projection form:domain.Form = item";
+        for field in [
+            "notes: String",
+            "absent: String",
+            "effort: String",
+            "status: String",
+        ] {
+            reject(
+                &config,
+                &TYPES.replace("Projection(title: String)", &format!("Projection({field})")),
+                fixed,
+                "H002",
+            );
+        }
+        reject(
+            &config.replace("title = \"member\"", "title = \"editor\""),
+            TYPES,
+            SCREEN,
+            "H002",
+        );
+    }
+
+    #[test]
+    fn form_is_closed_bounded_and_excludes_browser_and_host_controls() {
+        let config = format!("{TASKS}{HANDLERS}");
+        let fixed = SCREEN.replace("domain.Projection(form.caption)", "item");
+        let fields = |s: &str| TYPES.replace("caption: String", s);
+        for name in [
+            "csrf", "version", "token", "id", "key", "action", "submit", "method", "target",
+            "enctype", "reset",
+        ] {
+            reject(&config, &fields(&format!("{name}: String")), &fixed, "H001");
+        }
+        for field in [
+            "caption: Int",
+            "caption: Result(String, Nil)",
+            "caption: Projection",
+        ] {
+            reject(&config, &fields(field), &fixed, "H001");
+        }
+        let inputs = |n: usize| {
+            (0..n)
+                .map(|i| format!("n_{i}: String"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        compile(&config, &fields(&inputs(16)), &fixed, HELPER).unwrap();
+        reject(&config, &fields(&inputs(17)), &fixed, "H001");
+        compile(
+            &config,
+            &fields(&format!("{}: String", "a".repeat(48))),
+            &fixed,
+            HELPER,
+        )
+        .unwrap();
+        reject(
+            &config,
+            &fields(&format!("{}: String", "a".repeat(49))),
+            &fixed,
+            "H001",
+        );
+        reject(
+            &config,
+            &TYPES.replace("Form(caption: String)", "Form"),
+            &fixed,
+            "D004",
+        );
+        for name in ["", "a/b", "_field", "1a", "X", "é", "a-b", "a\""] {
+            assert!(!input_name(name));
+        }
+    }
+
+    #[test]
+    fn ui_code_including_helpers_changes_authority_but_preserves_storage() {
+        let config = format!("{TASKS}{HANDLERS}");
+        let app = compile(&config, TYPES, SCREEN, HELPER).unwrap();
+        let web = app.web.as_ref().unwrap();
+        let page = &web.report["ui"];
+        assert_eq!(web.spec["x-aiv-ui"], *page);
+        assert_eq!(page["authentication"], "cookie");
+        assert_eq!(page["transport"], "https");
+        assert_eq!(page["inputs"], json!(["caption"]));
+        assert_eq!(page["fields"], json!(["title"]));
+        assert_eq!(
+            page["routes"],
+            json!([
+                {"method":"GET","path":"/tasks/{key}/ui"},
+                {"method":"POST","path":"/tasks/{key}/ui"},
+                {"method":"POST","path":"/tasks/{key}/ui/login"},
+                {"method":"POST","path":"/tasks/{key}/ui/logout"}
+            ])
+        );
+        assert!(web.spec["paths"].get("/tasks/{key}/ui").is_none());
+        let policy = |app: &Checked| app.gate.as_ref().unwrap().digest.clone();
+        let original = policy(&app);
+        assert_eq!(
+            original,
+            policy(&compile(&config, TYPES, SCREEN, HELPER).unwrap())
+        );
+        for other in [
+            compile(&config, TYPES, SCREEN, "label title:String = \"new\"").unwrap(),
+            compile(
+                &config,
+                TYPES,
+                &SCREEN.replace("domain.Projection(form.caption)", "item"),
+                HELPER,
+            )
+            .unwrap(),
+            compile(
+                config.split_once("[web.ui]").unwrap().0,
+                TYPES,
+                SCREEN,
+                HELPER,
+            )
+            .unwrap(),
+        ] {
+            assert_ne!(original, policy(&other));
+            assert_eq!(runtime::storage_shape(&app), runtime::storage_shape(&other));
+        }
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
+    fn generated_page_dispatch_projects_reads_and_writes_without_a_listener() {
+        let app = compile(&format!("{TASKS}{HANDLERS}"), TYPES, SCREEN, HELPER).unwrap();
+        assert!(
+            app.web
+                .as_ref()
+                .unwrap()
+                .dispatch
+                .contains("-define(AIV_SSR, true).")
+        );
+        let dir = tempfile::tempdir().unwrap();
+        runtime::compile(&app, dir.path()).unwrap();
+        let probe = r#"
+            {ok,aiv_entry,Bin} = compile:file("aiv_entry.erl", [binary,export_all]),
+            {module,aiv_entry} = code:load_binary(aiv_entry, "aiv_entry.erl", Bin),
+            [<<"title">>] = aiv_entry:ssr_fields(),
+            [<<"caption">>] = aiv_entry:ssr_inputs(),
+            V = #{<<"title">> => <<"old">>, <<"notes">> => <<"hidden">>},
+            F = #{<<"caption">> => <<"new">>},
+            {text,<<"old">>} = aiv_entry:ssr_view(V),
+            true = (#{<<"title">> => <<"new">>} =:= aiv_entry:ssr_update(V,F)),
+            bad_record = (catch aiv_entry:ssr_update(V,F#{<<"notes">> => <<"x">>})),
+            bad_record = (catch aiv_entry:ssr_update(V,#{})),
+            bad_record = (catch aiv_entry:ssr_update(V,#{<<"caption">> => 1})),
+            halt().
+        "#;
+        runtime::tool(
+            &app,
+            "erl",
+            dir.path(),
+            &["-noshell".into(), "-eval".into(), probe.into()],
+        )
+        .unwrap();
+    }
+}

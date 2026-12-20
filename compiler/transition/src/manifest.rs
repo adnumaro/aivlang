@@ -108,11 +108,20 @@ pub struct Records {
     pub nullable: Vec<String>,
 }
 
+/// Two explicit operations share one nominal, member-visible projection.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ui {
+    pub view: String,
+    pub update: String,
+}
+
 /// Opt in to a resource listener. Exporting an operation alone never gives it a route.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Web {
     pub base: String,
+    pub ui: Option<Ui>,
     #[serde(default)]
     pub records: BTreeMap<String, Records>,
     #[serde(default)]
@@ -282,6 +291,7 @@ impl AccessSource {
 #[serde(deny_unknown_fields)]
 struct WebSource {
     base: String,
+    ui: Option<Ui>,
     records: Option<BTreeMap<String, Records>>,
     #[serde(default)]
     collection: bool,
@@ -356,6 +366,27 @@ fn select_collections(
 
 impl Source {
     fn expand_web(&mut self, web: WebSource) -> Result<Web, Diagnostic> {
+        if web.ui.is_some()
+            && (self.edition != Some(4)
+                || self.postgres.is_none()
+                || self
+                    .access
+                    .as_ref()
+                    .is_none_or(|a| a.publish.is_some() || a.minimum.is_some())
+                || web.collection
+                || web.owned.is_some()
+                || web.records.is_some()
+                || web.collections.is_some()
+                || web.documents.is_some()
+                || web.collaborate.is_some()
+                || web.shards.is_some()
+                || web.rebalance.is_some())
+        {
+            return Err(Diagnostic::project(
+                "H001",
+                "Use [web.ui] with one guarded edition 4 PostgreSQL resource. Omit publication, collections, owned records and shards.",
+            ));
+        }
         if let Some(records) = &web.records
             && (self.edition != Some(4)
                 || records.len() != 1
@@ -436,6 +467,7 @@ impl Source {
             }
             return Ok(Web {
                 base: web.base,
+                ui: web.ui,
                 records: web.records.unwrap_or_default(),
                 collection: web.collection,
                 owned: web.owned,
@@ -519,6 +551,7 @@ impl Source {
         self.entry = Some(service);
         Ok(Web {
             base: web.base,
+            ui: web.ui,
             records: BTreeMap::new(),
             collection: web.collection,
             owned: web.owned,
@@ -538,6 +571,15 @@ impl Source {
             .take()
             .map(|web| self.expand_web(web))
             .transpose()?;
+        if web
+            .as_ref()
+            .is_some_and(|w| w.ui.is_some() && w.post.contains_key("ui"))
+        {
+            return Err(Diagnostic::project(
+                "H001",
+                "Reserve the ui route for [web.ui]. Choose a different POST query name.",
+            ));
+        }
         if web
             .as_ref()
             .is_some_and(|web| !web.documents.is_empty() && !web.post.is_empty())
@@ -590,6 +632,14 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                 }
             }
             if let Some(web) = table.as_ref().and_then(|t| t.get("web")) {
+                if let Some(raw) = web.get("ui")
+                    && Ui::deserialize(raw.clone()).is_err()
+                {
+                    return Diagnostic::project(
+                        "A000",
+                        "Declare exactly view and update as operation names in [web.ui].",
+                    );
+                }
                 if web.get("collection").is_some_and(|v| !v.is_bool()) {
                     return Diagnostic::project(
                         "A000",
