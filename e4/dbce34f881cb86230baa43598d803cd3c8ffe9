@@ -1,0 +1,116 @@
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_d419b5ebafaca2 18
+  s_6d1e72bcbf1605::t_fbe8a8d99391e2 19,22
+  s_6d1e72bcbf1605::t_e2ab7df0417ee5 3
+docs/research/status.md
+  s_6d1e72bcbf1605::t_0a76d99a6c3897 9-10
+  s_6d1e72bcbf1605::t_fbe8a8d99391e2 13
+  s_6d1e72bcbf1605::t_a1cb3e2be883a9 3,5
+src/effects.rs
+  s_6d1e72bcbf1605::t_2286953d5c03e1 39-42
+src/teach.rs
+  s_6d1e72bcbf1605::t_2286953d5c03e1 261-264
+tests/access_postgres/records_chunks.rs
+  s_6d1e72bcbf1605::t_e78624d8bd7792 1-102
+docs/research/records.md
+  s_6d1e72bcbf1605::t_fbe8a8d99391e2 126-129,131,133
+  s_6d1e72bcbf1605::t_4c2d54a8334571 130
+  s_6d1e72bcbf1605::t_7e8dc5f1637c95 132
+tests/text_bytes.rs
+  s_6d1e72bcbf1605::t_f65b58a069a628 26-30
+  s_6d1e72bcbf1605::t_2286953d5c03e1 1-25,35-94
+  s_6d1e72bcbf1605::t_a2e7a94bd5c789 31-34
+tests/access_postgres/records_contention.rs
+  s_6d1e72bcbf1605::t_e073f005f1532b 245-264,271-272
+  s_6d1e72bcbf1605::t_331b4e919336fa 1-138,154-156,168-204,206-208,217-239,244,265-270,273-293
+  s_6d1e72bcbf1605::t_cbebf259b5d1af 240-243
+  s_6d1e72bcbf1605::t_350ab5a4af867f 157-163
+  s_6d1e72bcbf1605::t_71ffc41c9cdf83 139-143,145-153,164-167,205,209-216
+  s_6d1e72bcbf1605::t_2cf7e9aa6e9a83 144
+tests/access_postgres/records.rs
+  s_6d1e72bcbf1605::t_4cd03b43eb30ea 382-384,394-396
+  s_6d1e72bcbf1605::t_4c2d54a8334571 372,378-380,392-393,397
+  s_6d1e72bcbf1605::t_d3107022b05129 6-7
+  s_6d1e72bcbf1605::t_350ab5a4af867f 4-5
+tests/access_postgres/records_units.rs
+  s_6d1e72bcbf1605::t_d3107022b05129 7
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_fbe8a8d99391e2 5-6,8-10
+  s_6d1e72bcbf1605::t_0a76d99a6c3897 7
+src/runtime.rs
+  s_6d1e72bcbf1605::t_2286953d5c03e1 72-73
+docs/research/diagrams.md
+  s_6d1e72bcbf1605::t_fbe8a8d99391e2 97-99
+docs/research/reference.md
+  s_6d1e72bcbf1605::t_0a76d99a6c3897 68-82,85-86
+  s_6d1e72bcbf1605::t_c3e2259695acaa 83-84
+  s_6d1e72bcbf1605::t_af85a6629a430e 3
+tests/typed_records.rs
+  s_6d1e72bcbf1605::t_a2e7a94bd5c789 376,394,405
+runtime/postgres.hrl
+  s_6d1e72bcbf1605::t_71ffc41c9cdf83 270,272-280
+  s_6d1e72bcbf1605::t_27fe959d9859a6 257-269,271,281-282
+README.md
+  s_6d1e72bcbf1605::t_fbe8a8d99391e2 326
+  s_6d1e72bcbf1605::t_daf945e8007bc5 5,334
+runtime/records.hrl
+  s_6d1e72bcbf1605::t_71ffc41c9cdf83 191,200-201,203
+  s_6d1e72bcbf1605::t_27fe959d9859a6 114-121,124,173-190,192-193,196-199,214-215,217-218,236-238,240-241,243-244,247
+bench/postgres/dev33.json
+  s_6d1e72bcbf1605::t_53f60f1d31ea6f 10,15-723
+  s_6d1e72bcbf1605::t_d3bf1d0732c591 1-9,11-14,724
+justfile
+  s_6d1e72bcbf1605::t_d3107022b05129 130-133
+  s_6d1e72bcbf1605::t_a2e7a94bd5c789 79
+docs/research/evidence.md
+  s_6d1e72bcbf1605::t_c3e2259695acaa 5-12,17,511-514
+  s_6d1e72bcbf1605::t_67b17e5f4940cd 24-35
+  s_6d1e72bcbf1605::t_7e8dc5f1637c95 65-66,510
+  s_6d1e72bcbf1605::t_0a76d99a6c3897 13-16,18-23,36
+  s_6d1e72bcbf1605::t_d212a73d328f3c 515
+bench/README.md
+  s_6d1e72bcbf1605::t_67b17e5f4940cd 52-53
+runtime/postgres/test.sh
+  s_6d1e72bcbf1605::t_71ffc41c9cdf83 28-30,32-33,48
+  s_6d1e72bcbf1605::t_2cf7e9aa6e9a83 49-52
+  s_6d1e72bcbf1605::t_d3107022b05129 10-11,19,47,53-55
+docs/research/current.md
+  s_6d1e72bcbf1605::t_0a76d99a6c3897 5
+  s_6d1e72bcbf1605::t_e6fce2a5e525f0 3-4
+docs/research/choices.md
+  s_6d1e72bcbf1605::t_fbe8a8d99391e2 8
+  s_6d1e72bcbf1605::t_0a76d99a6c3897 11
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_fbe8a8d99391e2 7-8
+  s_6d1e72bcbf1605::t_0b989a3893fb6c 26
+Cargo.lock
+  s_6d1e72bcbf1605::t_4d11973d6b43d7 108,166,177
+Cargo.toml
+  s_6d1e72bcbf1605::t_fbf03873e5ed99 40
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_0178e164055f30 1
+docs/research/README.md
+  s_6d1e72bcbf1605::t_3a50aba30fd34c 19
+docs/research/access.md
+  s_6d1e72bcbf1605::t_e4ba2a7224529e 3
+docs/research/linux.md
+  s_6d1e72bcbf1605::t_f78d75cf2789ff 13,55
+docs/research/specification.md
+  s_6d1e72bcbf1605::t_a1d88d036cf6f6 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e4dbce34f881cb86230baa43598d803cd3c8ffe9",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
