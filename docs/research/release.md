@@ -26,6 +26,7 @@ Before the repository layout changed, `b4d4294` passed 4,419 tests with 38 ignor
 
 ```sh
 just build
+just workspace-check
 just aiv-check acceptance offline
 just bench-check cold-check
 just docs docs-check test
@@ -34,8 +35,20 @@ just observe
 
 The author checks replay saved attempts. The [PostgreSQL runner](../../packages/postgres/test.sh) needs a disposable database for the workspace suite. The separate public calibration uses Docker. Follow the [observer protocol](../../bench/observer/README.md) to freeze the artifact before revealing independently held cases. Keep release authority separate from the author. Check the [book inventory](README.md) for private data and attach the generated HTML and matching checksum to the GitHub preview.
 
+## Promote a verified revision
+
+The [development preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.34) points to `b6dc6af`. Later workspace changes already exist under the same development version. Record the exact revision and profile with each observation.
+
+1. Select the feature set and freeze a candidate. Keep unfinished native and UI work on separate branches. Assign independent owners for the issuer, approved policy, hidden cases and release decision. Preserve any failed attempts. A successful public replay alone cannot close acceptance.
+2. Set `workspace.package.version` for the intended build and refresh the [lockfile](../../Cargo.lock) without unrelated dependency updates. Keep Edition 4 and upstream crate versions. Regenerate infrastructure with the matching Kit. The [loader](../../packages/postgres/src/lib.rs) rejects other generator versions. Renew scoped approvals against the new source identity.
+3. Give the candidate its own changelog entry. Update the briefing, status, roadmap, reference, access guide, README and Linux examples. Preserve earlier evidence and versioned links. Build the book, inspect its inventory and verify the matching checksum.
+4. Repeat the checks above on the exact candidate. Run the pinned adapter checks and exercise the Linux profiles on each architecture claimed. Record untested targets separately. Run the independent acceptance cases against that artifact. Recheck after changes to the candidate.
+5. Only after approval, tag the verified revision as `v0.2.0`, publish the matching notes, book and checksum and verify the downloaded assets. Keep earlier preview tags intact.
+
 ## Starting 0.3.0-dev.x
 
 **Recommendation.** Keep the 0.2 candidate fixed during acceptance. Use the first 0.3 development build for a measurable advance on an unseen requirement and its revision. Record first-pass failures, guidance, repairs and total cost separately.
+
+For `0.3.0-dev.1`, start a separate commit from the accepted base, repeat the version and documentation checks and mark the resulting release as a preview. Freeze the requirement, oracle, mutation controls and cost budget before the first attempt. Report source tokens independently of tool calls, retries, elapsed time and total cost. Treat the first unseen change as a milestone within 0.3.
 
 The [0.3 exit test](roadmap.md#0-3-autonomous-changes) includes an unannounced change, a revised quorum and a reply to a reopened view. Require a plan, checked implementation, tests, formatted artifact and observations for each requirement. Business clarification is allowed. Manual code repair disqualifies the run. Independent acceptance must reject behavior that contradicts the request.

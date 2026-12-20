@@ -298,10 +298,13 @@ const trials = [
 const lab = name => data(`${docs}/lab/${name}`);
 const archive = history();
 const releases = [...read('CHANGELOG.md').matchAll(/^## ([0-9][\w.-]*)$/gm)].map(m=>m[1]);
-if (releases[0] !== version || new Set(releases).size !== releases.length || !read(docs + '/roadmap.md').includes(version))
-  throw Error('Sync roadmap and changelog with Cargo.toml before publication.');
-for (const id of ['status', 'language', 'access', 'setup']) {
-  if (!read(byId.get(id).file).includes(version)) throw Error('Review the version in ' + id);
+if (releases[0] !== version || new Set(releases).size !== releases.length)
+  throw Error('Sync changelog with Cargo.toml before publication.');
+// The first version identifies the current build. A preview or an older
+// guide link elsewhere in the chapter cannot stand in for the final release.
+for (const id of ['roadmap', 'status', 'language', 'access', 'setup']) {
+  const declared = read(byId.get(id).file).match(/\b\d+\.\d+\.\d+(?:-[\w-]+(?:\.[\w-]+)*)?\b/)?.[0];
+  if (declared !== version) throw Error('Review the version in ' + id);
 }
 for (const release of [...releases, ...data(docs + '/releases').entries.map(entry => entry.version)]) {
   if (!releases.includes(release) || !selectSection(read('CHANGELOG.md'), release)?.startsWith('## ' + release + '\n'))

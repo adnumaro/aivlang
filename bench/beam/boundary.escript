@@ -20,9 +20,10 @@ main([Root]) ->
         Stage = filename:join(Work, "stage"),
         ok = file:make_dir(Stage),
         lists:foreach(fun(F) ->
-            {ok, _} = file:copy(filename:join([Repo, "runtime", F]),
+            {ok, _} = file:copy(filename:join(Repo, F),
                                 filename:join(Stage, filename:basename(F)))
-        end, ["beam/link.escript", "beam/aiv_bridge.erl", "package.escript"]),
+        end, ["packages/adapters/link.escript", "packages/adapters/aiv_bridge.erl",
+              "runtime/beam/package.escript"]),
         ok = file:set_cwd(Stage),
         reject_changes(Local),
         {0, _} = run(["link.escript", Local, "decimal", "gleam_stdlib"]),

@@ -6,9 +6,9 @@ I would first try Aiv for desktop application logic. Windows, images, and the pr
 
 ## What we can check today
 
-Aiv 0.1.0 [analyzes calls and effects](../../src/effects.rs) and uses [Gleam to generate Erlang](../../src/backend.rs). If a `pure` function computes a selection and its helper reads the clock, the compiler detects that `Clock` exceeds the contract. The [module and operation policy](../../README.md#two-independent-checks) also allows excluding a specific public function through `calls`. The restriction loses effectiveness if the agent writing the function can also expand the approved policy.
+Aiv 0.1.0 [analyzes calls and effects](../../tools/cli/src/effects.rs) and uses [Gleam to generate Erlang](../../tools/cli/src/backend.rs). If a `pure` function computes a selection and its helper reads the clock, the compiler detects that `Clock` exceeds the contract. The [module and operation policy](../../README.md#two-independent-checks) also allows excluding a specific public function through `calls`. The restriction loses effectiveness if the agent writing the function can also expand the approved policy.
 
-The [packager](../../src/runtime.rs) produces a BEAM program. [Runtime support](../../runtime/aiv_rt.erl) provides a console, system time in seconds, and process-private storage. Interfaces to graphics systems, subscriptions, cancellation, and control over external resource lifetimes are still missing. A pure rule may take too long or never terminate. Current analysis restricts only the effects it can produce.
+The [packager](../../tools/cli/src/runtime.rs) produces a BEAM program. [Runtime support](../../runtime/beam/aiv_rt.erl) provides a console, system time in seconds, and process-private storage. Interfaces to graphics systems, subscriptions, cancellation, and control over external resource lifetimes are still missing. A pure rule may take too long or never terminate. Current analysis restricts only the effects it can produce.
 
 ## Identifying the view that will receive the response
 

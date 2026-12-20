@@ -387,7 +387,7 @@ fn regrouping_preserves_the_compiled_gate_and_worker_selectors() {
             "['title','sheets','flows','nodes','connections','scenes','layers','pins']",
         ),
     ] {
-        let root = std::path::Path::new("examples").join(name);
+        let root = std::path::Path::new("../../examples").join(name);
         let flat = project::config(&root).unwrap();
         let mut grouped: toml::Table = flat.parse().unwrap();
         grouped["access"] = format!("owner=['notes']\nmember={members}")

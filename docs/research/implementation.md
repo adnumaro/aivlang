@@ -34,12 +34,12 @@ The 240-token limit illustrates the interface. Its feasibility remains unproven.
 
 | Project component | First experimental change | Acceptance criterion |
 |---|---|---|
-| [syntax.rs](../../src/syntax.rs) | Preserve the declaration kind and contract positions | Both shorthand and explicit signatures produce diagnostics at the original source locations |
-| [project.rs](../../src/project.rs) | Compute the effective policy and compare it with the approved reference | Removing `calls` or moving a module cannot silently expand permissions |
-| [backend.rs](../../src/backend.rs) | Distinguish partial results from complete analysis and retain independent signatures | A valid function remains queryable when an unrelated module fails. The final build remains blocked |
-| [effects.rs](../../src/effects.rs) | Add nominal resource identity and a summary per outcome in the supported subset | An alias cannot hide a write or attribute another operation’s receipt to the current operation |
-| [context.rs](../../src/context.rs) | Index producers by signature and explain inclusions, exclusions and missing data | The CLI reports incomplete results. Stale results cannot authorize changes |
-| [runtime.rs](../../src/runtime.rs) and [primitives](../../runtime/aiv_rt.erl) | Introduce one adapter with a specific atomic operation and a test double that injects faults | Two writers targeting the same revision cannot obtain two different confirmations. Losing a response cannot duplicate the change |
+| [syntax.rs](../../tools/cli/src/syntax.rs) | Preserve the declaration kind and contract positions | Both shorthand and explicit signatures produce diagnostics at the original source locations |
+| [project.rs](../../tools/cli/src/project.rs) | Compute the effective policy and compare it with the approved reference | Removing `calls` or moving a module cannot silently expand permissions |
+| [backend.rs](../../tools/cli/src/backend.rs) | Distinguish partial results from complete analysis and retain independent signatures | A valid function remains queryable when an unrelated module fails. The final build remains blocked |
+| [effects.rs](../../tools/cli/src/effects.rs) | Add nominal resource identity and a summary per outcome in the supported subset | An alias cannot hide a write or attribute another operation’s receipt to the current operation |
+| [context.rs](../../tools/cli/src/context.rs) | Index producers by signature and explain inclusions, exclusions and missing data | The CLI reports incomplete results. Stale results cannot authorize changes |
+| [runtime.rs](../../tools/cli/src/runtime.rs) and [primitives](../../runtime/beam/aiv_rt.erl) | Introduce one adapter with a specific atomic operation and a test double that injects faults | Two writers targeting the same revision cannot obtain two different confirmations. Losing a response cannot duplicate the change |
 
 The incremental designs of [rustc](https://rustc-dev-guide.rust-lang.org/queries/incremental-compilation-in-detail.html) and [Salsa](https://salsa-rs.github.io/salsa/overview.html) suggest recording dependencies between queries. Changing a private function may invalidate its effect summary and its callers. If the checked interface remains unchanged, some external computations can be reused. A policy change, adapter version, schema revision or new compiler version is also an input. An unchanged file path cannot guarantee that a result is still current.
 

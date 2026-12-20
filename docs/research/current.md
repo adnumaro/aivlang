@@ -4,7 +4,7 @@
 
 **Unreleased** · [Choose a Kit](workspace.md) with `just kit-for PROJECT DESTINATION`. Review the [remaining release criteria](release.md) before promoting 0.2.0.
 
- [Prepare a project](external.md#prepare-a-project) with `aivk prepare PROJECT`. Preview with `--plan`. Plain console programs need no extra package. [Linux images](linux.md#choose-an-image) separate the Kit, server and full toolchain.
+[Prepare a project](external.md#prepare-a-project) with `aivk prepare PROJECT`. Preview with `--plan`. Plain console programs need no extra package. [Linux images](linux.md#choose-an-image) separate the Kit, server and full toolchain.
 
 **Unreleased work** · [Group approved reads by role](access.md#group-approved-reads-by-role) and [select each query's fields](web.md#generate-the-query-record) separately. The compiler builds the field map and nominal views. The [two changes](evidence.md#grouping-read-approvals) bring the task starter from 335 to 325 to 318 source tokens. Check policy identities even when OpenAPI stays identical.
 

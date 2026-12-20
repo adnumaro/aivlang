@@ -6,9 +6,9 @@
 
 [The original application](benchmarks.md) cost Aiv 3,548 submitted tokens in two attempts. Rust, Go, C++ and Elixir each needed one submission of 675–760 tokens. Gleam used 1,411 in one. This was a real disadvantage for Aiv in the task as offered. Language familiarity, data structures, instructions and compiler behavior all contributed to the comparison. Adding libraries later cannot erase the original result.
 
-The six crates under [core](../../core/README.md) give us a versioned type checker and access to resolved calls. Maintaining that code requires tracking upstream fixes, diagnostics, snapshots and compatibility. Ownership of the code is a maintenance decision. It supplies no evidence that users need another grammar. Aiv-specific declarations already require conversion to ordinary Gleam. Parentheses would add a further conversion cost.
+The six crates under [core](../../compiler/README.md) give us a versioned type checker and access to resolved calls. Maintaining that code requires tracking upstream fixes, diagnostics, snapshots and compatibility. Ownership of the code is a maintenance decision. It supplies no evidence that users need another grammar. Aiv-specific declarations already require conversion to ordinary Gleam. Parentheses would add a further conversion cost.
 
-The [normal Gleam path](../../src/gleam.rs) now checks the actual files. With an explicit policy, a supported project can keep its source and build with the stock compiler. Aiv Kit still uses our local core for analysis, so this experiment does not show that we can discard the local core yet.
+The [normal Gleam path](../../tools/cli/src/gleam.rs) now checks the actual files. With an explicit policy, a supported project can keep its source and build with the stock compiler. Aiv Kit still uses our local core for analysis, so this experiment does not show that we can discard the local core yet.
 
 ## What twelve new submissions cost
 
@@ -21,7 +21,7 @@ Three fresh authors per language and library condition received the same [publis
 | Gleam + dictionary | 805, 779, 818 | 805 | 1,500 |
 | Gleam + flow | 566, 536, 537 | 537 | 1,375 |
 
-[The shared library](../../runtime/flow.gleam) takes over partitioning, revisions, retry history and order. The agent defines the key, gate, transition and rendering. With flow, median submitted source fell **29.9% in Aiv and 33.3% in Gleam**. Adding the 569-token brief and the language and library cards reduced the savings to **6.6% and 8.3%**. The flow card adds 143 tokens. A generated manifest for flow costs another 37 or 39 tokens respectively, outside the agent exchange.
+[The shared library](../../packages/core/flow.gleam) takes over partitioning, revisions, retry history and order. The agent defines the key, gate, transition and rendering. With flow, median submitted source fell **29.9% in Aiv and 33.3% in Gleam**. Adding the 569-token brief and the language and library cards reduced the savings to **6.6% and 8.3%**. The flow card adds 143 tokens. A generated manifest for flow costs another 37 or 39 tokens respectively, outside the agent exchange.
 
 [Raw submissions and timings](../../bench/agents/results.json) count visible components separately with `o200k_base`. No provider billing, hidden reasoning, cache, orchestration, tool traffic or library development cost is included. These new arms used shorter instructions than the original trial. Compare within this table. Comparing 3,548 directly with 571 would mix distinct experiments.
 
@@ -43,7 +43,7 @@ Three fresh authors per language and library condition received the same [publis
 
 ## What a single edit needs
 
-[The operation editor](../../src/operation.rs) reads one annotated public operation, keeps its signature and module policy fixed and checks a proposed body against the entire project. Three private application slices exposed 50 operations. One lacked a complete signature. All 49 eligible bodies round-tripped with only the enclosing newlines added.
+[The operation editor](../../tools/cli/src/operation.rs) reads one annotated public operation, keeps its signature and module policy fixed and checks a proposed body against the entire project. Three private application slices exposed 50 operations. One lacked a complete signature. All 49 eligible bodies round-tripped with only the enclosing newlines added.
 
 - Across 49 separate edits, sending the module each time took **37,144 tokens**. The operation plus policy took **7,135**, a drop of 80.8%. Three very small modules were cheaper whole.
 - Adding all public types and context each time raised the cost to 34,160. Sending the original definition alone took 4,311 but omitted the policy. Request types only when needed. Cached or targeted diffs could be cheaper.
