@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Exercise real Aiv voters in packaged escripts. Rust is only the client.
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};

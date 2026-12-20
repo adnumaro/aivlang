@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Force the two real commit boundaries using SQL lock waiters. The worker
 //! has no test-only pause switch, administrative credentials or repair path.
 #![cfg(unix)]

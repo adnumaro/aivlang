@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Check product witnesses against the field filter and policy emitted together by aivk.
 use serde_json::{Value, json};
 use std::{fs, process::Command};

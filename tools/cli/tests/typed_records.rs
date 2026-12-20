@@ -1,11 +1,15 @@
 //! Exercise the real transport decoder and Aiv decision together. No database or host hooks.
-use serde_json::{Value, json};
+use serde_json::Value;
+#[cfg(feature = "server")]
+use serde_json::json;
 use std::fs;
-use std::io::Write;
-use std::process::{Command, Stdio};
+use std::process::Command;
+#[cfg(feature = "server")]
+use std::{io::Write, process::Stdio};
 use tempfile::{TempDir, tempdir};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+#[cfg(feature = "server")]
 const PRIVATE: &str = "sensitive-token-must-stay-local";
 
 fn booking() -> TempDir {
@@ -41,6 +45,7 @@ fn check(dir: &TempDir) -> Result<Value, Value> {
     }
 }
 
+#[cfg(feature = "server")]
 fn probe(dir: &TempDir, frames: &[String]) -> Vec<Value> {
     check(dir).unwrap();
     let build = Command::new(KIT)
@@ -92,15 +97,18 @@ fn probe(dir: &TempDir, frames: &[String]) -> Vec<Value> {
     votes
 }
 
+#[cfg(feature = "server")]
 fn frame(version: u64, value: &Value, state: &Value) -> String {
     json!({"intent":{"id":"request","key":"r","version":version,"value":value},"state":state})
         .to_string()
 }
 
+#[cfg(feature = "server")]
 fn reservation(status: &str) -> Value {
     json!({"stage":status,"items":[{"sku":PRIVATE,"units":1},{"sku":"Crème 🍵","units":2}]})
 }
 
+#[cfg(feature = "server")]
 #[test]
 fn positional_vote_types_reach_the_packaged_transaction_without_access_or_web() {
     let rule = r#"main id value:domain.Data previous =
@@ -145,6 +153,7 @@ fn positional_vote_types_reach_the_packaged_transaction_without_access_or_web() 
     }
 }
 
+#[cfg(feature = "server")]
 #[test]
 fn booking_votes_follow_the_aiv_rule_and_cannot_replace_the_write() {
     let held = reservation("Held");
@@ -184,6 +193,7 @@ fn booking_votes_follow_the_aiv_rule_and_cannot_replace_the_write() {
     );
 }
 
+#[cfg(feature = "server")]
 #[test]
 fn closed_records_validate_both_sides_before_invoking_the_rule() {
     let held = reservation("Held");
@@ -235,6 +245,7 @@ fn closed_records_validate_both_sides_before_invoking_the_rule() {
     assert_eq!(votes[count], json!({"commit":true}));
 }
 
+#[cfg(feature = "server")]
 #[test]
 fn malformed_frames_cannot_leak_or_desynchronize_the_next_vote() {
     let frame = frame(0, &reservation("Held"), &json!({}));
@@ -259,6 +270,7 @@ fn malformed_frames_cannot_leak_or_desynchronize_the_next_vote() {
     assert_eq!(votes.last(), Some(&json!({"commit":true})));
 }
 
+#[cfg(feature = "server")]
 #[test]
 fn nullable_values_lists_enums_and_utf8_are_decoded_without_defaults() {
     let dir = fixture(
@@ -354,6 +366,7 @@ fn transport_requires_the_same_concrete_public_nominal_record() {
     assert_eq!(check(&private).unwrap_err()["code"], "T001");
 }
 
+#[cfg(feature = "server")]
 #[test]
 fn transaction_version_is_bounded_independently_of_domain_integers() {
     let big = frame(0, &reservation("Held"), &json!({})).replacen(
@@ -370,6 +383,7 @@ fn transaction_version_is_bounded_independently_of_domain_integers() {
     assert_eq!(votes, [json!({"commit":true}), json!({"commit":true})]);
 }
 
+#[cfg(feature = "server")]
 #[test]
 fn pure_text_and_list_operations_link_without_json_imports() {
     let dir = fixture(

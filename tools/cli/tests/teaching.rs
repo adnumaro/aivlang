@@ -118,6 +118,7 @@ fn storage_lessons_stay_separate_and_predict_the_document_owner() {
         include_str!("../../../examples/documents/src/project.aivl"),
     )
     .unwrap();
+    #[cfg(feature = "server")]
     for (key, node) in [("harbour", "east"), ("coast", "west")] {
         let out = success(root, &["placement", "--postgres", "studio", "--key", key]);
         let report: Value = serde_json::from_str(&out).unwrap();
@@ -131,14 +132,17 @@ fn storage_lessons_stay_separate_and_predict_the_document_owner() {
     let fixed = fs::read_to_string(&path).unwrap();
     let mobile = fixed.replace("[web]", &format!("[web]\n{flag}"));
     fs::write(&path, &mobile).unwrap();
-    let placement = success(
-        root,
-        &["placement", "--postgres", "studio", "--key", "coast"],
-    );
-    assert_eq!(
-        serde_json::from_str::<Value>(&placement).unwrap()["scope"],
-        "initial"
-    );
+    #[cfg(feature = "server")]
+    {
+        let placement = success(
+            root,
+            &["placement", "--postgres", "studio", "--key", "coast"],
+        );
+        assert_eq!(
+            serde_json::from_str::<Value>(&placement).unwrap()["scope"],
+            "initial"
+        );
+    }
     for bad in [
         mobile.replace(line, ""),
         mobile.replace(flag, "rebalance=false"),

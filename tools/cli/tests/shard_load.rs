@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Same operation, one listener per layout. PostgreSQL instances share a machine.
 #![cfg(unix)]
 #[path = "shards/support.rs"]

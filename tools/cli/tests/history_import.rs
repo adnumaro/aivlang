@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Import the exact dev.12 wire representation in a separate disposable database.
 //! This probe never replaces tables in the database named by the caller.
 use postgres::{Client, NoTls};

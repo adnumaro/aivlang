@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Exercise the generated entity projection in a disposable PostgreSQL schema.
 mod infra_support;
 

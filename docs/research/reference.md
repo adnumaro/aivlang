@@ -126,9 +126,9 @@ The three searches return `distinct_count(List(a))->Int`, `valid(List(domain.Ite
 
 Two local compilers can share a package version. [The build](../../tools/cli/build.rs) computes a source fingerprint once. [Ticket creation and composition](../../tools/cli/src/compose.rs) include it in `base`. [Document generation](../../tools/cli/src/derive.rs) includes it in `revision`. The author still receives the same card shape. The controller must keep the original ticket or reviewed revision. On C006 or S004, inspect the change before issuing another approval.
 
-The fingerprint covers selected source files under `src` and `core`, runtime templates, manifests, the lockfiles, generation examples and the build script. It uses sorted relative paths and file contents. A source comment or formatting change in these inputs can invalidate a ticket. The product book, external test fixtures, cache directories, timestamps and absolute checkout path stay outside this identity. See the [classifier checks](../../tools/cli/tests/kit_sources.rs).
+The fingerprint covers the selected server feature, sources under `tools/cli/src`, `compiler`, `backends`, `packages` and `runtime`, installer inputs, manifests, lockfiles, generation examples and the build script. It uses sorted relative paths and file contents. A source comment or formatting change in these inputs can invalidate a ticket. The product book, external test fixtures, cache directories, timestamps and absolute checkout path stay outside this identity. See the [classifier checks](../../tools/cli/tests/kit_sources.rs).
 
-The [historical fixture](../../tools/cli/tests/kit_revision.rs) loses both previous identifiers while the generated application artifact stays the same. The source fingerprint does not identify a specific binary, build flags, the installed VM or an approving person. Record the exact executable separately for release. Running services are not stopped by this change.
+The [historical fixture](../../tools/cli/tests/kit_revision.rs) loses both previous identifiers while the generated application artifact stays the same. The source fingerprint does not identify a specific binary, all compiler flags, the installed VM or an approving person. Record the exact executable separately for release. Running services are not stopped by this change.
 
 ## Generate a finite decision
 

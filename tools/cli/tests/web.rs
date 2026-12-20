@@ -357,6 +357,7 @@ fn guarded_queries_cannot_add_side_effects_even_via_a_helper() {
 }
 
 #[test]
+#[cfg(feature = "server")]
 fn https_requires_a_web_service_postgres_and_an_absolute_file() {
     let plain = project(MANIFEST.split("[access]").next().unwrap(), DOMAIN, TASK);
     let guarded = project(MANIFEST.split("[web]").next().unwrap(), DOMAIN, TASK);

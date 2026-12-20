@@ -161,6 +161,7 @@ fn consoles_cannot_answer_on_the_transaction_pipe() {
 }
 
 #[test]
+#[cfg(feature = "server")]
 fn transaction_requires_both_documents_and_no_extra_keys() {
     let dir = project("import aiv/tx\npub pure main(i: j.Value, s: j.Value) -> tx.Decision {
         case j.get(i, \"tag\") == j.get(s, \"tag\") { True -> tx.Commit False -> tx.Reject(\"changed\") }
@@ -180,6 +181,7 @@ fn transaction_requires_both_documents_and_no_extra_keys() {
 }
 
 #[test]
+#[cfg(feature = "server")]
 fn kit_run_selects_the_checked_transaction_mode() {
     let mut program = Command::new(KIT);
     program.args(["run", "../../examples/reservation"]);

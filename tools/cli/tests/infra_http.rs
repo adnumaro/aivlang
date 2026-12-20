@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Exercise the generated listener and the contract/worker publication boundary.
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};

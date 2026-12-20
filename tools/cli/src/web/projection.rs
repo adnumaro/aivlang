@@ -201,7 +201,12 @@ fn generated_dispatch_runs_the_checked_queries_without_a_listener() {
     let root = std::path::Path::new("../../examples/shipments");
     let app = project::check(root, &mut project::load(root).unwrap()).unwrap();
     let dir = tempfile::tempdir().unwrap();
-    runtime::compile(&app, dir.path()).unwrap();
+    let compiled = runtime::compile(&app, dir.path());
+    if !cfg!(feature = "server") {
+        assert_eq!(compiled.unwrap_err().code, "X107");
+        return;
+    }
+    compiled.unwrap();
     runtime::tool(
         &app,
         "erl",

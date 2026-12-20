@@ -26,7 +26,7 @@ Before the repository layout changed, `b4d4294` passed 4,419 tests with 38 ignor
 
 ```sh
 just build
-just workspace-check
+just workspace-check console-test
 just aiv-check acceptance offline
 just bench-check cold-check
 just docs docs-check test
@@ -34,6 +34,14 @@ just observe
 ```
 
 The author checks replay saved attempts. The [PostgreSQL runner](../../packages/postgres/test.sh) needs a disposable database for the workspace suite. The separate public calibration uses Docker. Follow the [observer protocol](../../bench/observer/README.md) to freeze the artifact before revealing independently held cases. Keep release authority separate from the author. Check the [book inventory](README.md) for private data and attach the generated HTML and matching checksum to the GitHub preview.
+
+## What the workspace rehearsal covered
+
+The server Kit built from `64a7211` passed the [public calibration](../../bench/observer/public.jsonl) on a fresh PostgreSQL 19 cluster. Review, reset, required content and membership restoration accounted for 8, 3, 3 and 7 steps respectively. All four cases were known in advance. This run cannot establish independent acceptance.
+
+In disposable copies of that revision, changing only the workspace version and resolving offline initially moved the compiler's `itertools` dependency from 0.16.0 to 0.14.0. Updating the 12 version-inheriting workspace entries together with the manifest kept all other lockfile bytes intact. `cargo metadata --locked --offline --format-version 1` accepted both proposed versions. When starting from a stable number, select lockfile records by package identity to avoid changing unrelated packages that share the same number.
+
+For both `0.2.0` and `0.3.0-dev.1`, the book generator rejected a stale status header and passed generation and verification after updating the headers in those copies. This tested version consistency only. Neither candidate was built as a release or tagged.
 
 ## Promote a verified revision
 

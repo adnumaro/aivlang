@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! A protected reply resolves its value from PostgreSQL, never from the caller.
 #![cfg(unix)]
 

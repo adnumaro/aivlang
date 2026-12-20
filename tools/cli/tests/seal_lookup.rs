@@ -32,6 +32,7 @@ fn request_scoped_indexes_preserve_frame_authentication_and_identity() {
 }
 
 #[test]
+#[cfg(feature = "server")]
 fn local_provider_probe_uses_no_deployment_inputs() {
     let root = tempfile::tempdir().unwrap();
     let dir = root.path();
