@@ -1,0 +1,3 @@
+pub type Card { Card(label: String, pinned: Bool) }
+pub type Action { Rename(String) Toggle }
+pub type Refusal { Empty Frozen(String) }

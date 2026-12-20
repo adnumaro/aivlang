@@ -77,6 +77,12 @@ pub fn dot_bf16(w: Int, x: Int, n: Int) -> Float
 @external(erlang, "aiv_arm64_intrinsic", "dot_f32")
 pub fn dot_f32(a: Int, b: Int, n: Int) -> Float
 
+// Sum count weighted binary32 rows into dst and return dst. Each row has 64
+// elements. The stride between rows is in bytes. Weights are contiguous.
+// The sum starts at positive zero and rounds after each multiply and add.
+@external(erlang, "aiv_arm64_intrinsic", "weighted_sum64")
+pub fn weighted_sum64(dst: Int, weights: Int, rows: Int, stride_bytes: Int, count: Int) -> Int
+
 @external(erlang, "aiv_arm64_intrinsic", "bf16_block")
 pub fn bf16_block(w: Int, x: Int) -> Float
 

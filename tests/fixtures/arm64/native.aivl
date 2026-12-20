@@ -1,5 +1,5 @@
 main!Machine,Print =
-  let ok = floats() && vectors() && memory() && loops(200000,0) == 200000 && regex() && difference() && native()
+  let ok = floats() && vectors() && weighted() && memory() && loops(200000,0) == 200000 && regex() && difference() && native()
   ok -> ~p"native-ok"
   _ -> ~p"native-failed"
 
@@ -47,18 +47,60 @@ floats!Machine =
   a && b && n != n && !(n <. 0.0) && !(n >=. 0.0) && !(n <=. 0.0) && !(n >. 0.0)
 
 vectors!Machine =
-  let p = machine.alloc(264)
-  let q = machine.alloc(528)
+  let p = machine.alloc(648)
+  let q = machine.alloc(1288)
   let _ = fill(p,q,0)
   let a = machine.dot_bf16(p,q,129)
   let b = machine.dot_f32(q,q,129)
-  a == 8256.0 && b == 707264.0 && machine.dot_bf16(p,q,0) == 0.0
+  let c = machine.dot_bf16(p,q,321)
+  let d = machine.dot_f32(q,q,321)
+  a == 8256.0 && b == 707264.0 && c == 51360.0 && d == 10973920.0 && fixed(q)
+
+fixed q!Machine =
+  let x = machine.dot_f32(q,q,64)
+  let y = machine.dot_f32(q,q,256)
+  x == 85344.0 && y == 5559680.0 && machine.dot_bf16(0,0,0) == 0.0 && machine.dot_f32(0,0,0-1) == 0.0
 
 fill p q i!Machine =
-  i == 129 -> 0
+  i == 321 -> 0
   _ -> lane(p,q,i)
 
 lane p q i!Machine =
   let _ = machine.store(p+i*2,16256)
   let _ = machine.put_f32(q+i*4,machine.float(i))
   fill(p,q,i+1)
+
+weighted!Machine =
+  let dst = machine.alloc(272)+8
+  let rows = machine.alloc(528)
+  let weights = machine.alloc(8)
+  let _ = machine.store(dst-8,231)
+  let _ = machine.store(dst+256,199)
+  let _ = machine.put_f32(weights,2.0)
+  let _ = machine.put_f32(weights+4,0.0 -. 0.5)
+  let _ = fill_rows(rows,0)
+  machine.weighted_sum64(dst,weights,rows,272,2) == dst && check_rows(dst,0) && rounded(dst,weights,rows)
+
+fill_rows rows i!Machine =
+  let _ = machine.put_f32(rows+i*4,machine.float(i))
+  let _ = machine.put_f32(rows+272+i*4,machine.float(i+2))
+  i == 63 -> 0
+  _ -> fill_rows(rows,i+1)
+
+check_rows dst i!Machine =
+  i == 64 -> machine.load(dst-8) == 231 && machine.load(dst+256) == 199
+  machine.f32(dst+i*4) != machine.float(i) *. 1.5 -. 1.0 -> False
+  _ -> check_rows(dst,i+1)
+
+rounded dst weights rows!Machine =
+  let next = machine.from_bits(1065353217)
+  let _ = machine.put_f32(weights,0.0 -. 1.0)
+  let _ = machine.put_f32(weights+4,next)
+  let _ = machine.put_f32(rows,machine.from_bits(1065353218))
+  let _ = machine.put_f32(rows+272,next)
+  let _ = machine.weighted_sum64(dst,weights,rows,272,2)
+  machine.f32(dst) == 0.0 && empty_rows(dst)
+
+empty_rows dst!Machine =
+  let _ = machine.weighted_sum64(dst,0,0,512,0)
+  machine.f32(dst+252) == 0.0 && machine.load(dst-8) == 231 && machine.load(dst+256) == 199

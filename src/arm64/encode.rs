@@ -139,17 +139,14 @@ fn encode(line: &str, pc: u64, labels: &BTreeMap<String, u64>) -> Option<u32> {
             let rn = base(addr.strip_prefix('[')?.strip_suffix(']')?)?;
             code | x(rt2)? << 10 | rn << 5 | x(rt)?
         }
-        ("ldp", [rt, rt2, addr, off]) => {
+        ("ldp" | "stp", [rt, rt2, addr, off]) => {
             let bytes = immediate(off.strip_suffix(']')?, 10)?;
             if bytes % 16 != 0 {
                 return None;
             }
             let rn = base(addr.strip_prefix('[')?)?;
-            0xad400000
-                | (bytes / 16) << 15
-                | register(rt2, 'q')? << 10
-                | rn << 5
-                | register(rt, 'q')?
+            let code = if op == "ldp" { 0xad400000 } else { 0xad000000 };
+            code | (bytes / 16) << 15 | register(rt2, 'q')? << 10 | rn << 5 | register(rt, 'q')?
         }
         ("mov" | "movz", [rd, imm]) if imm.starts_with('#') => {
             0xd2800000 | immediate(imm, 16)? << 5 | x(rd)?
@@ -199,13 +196,15 @@ fn encode(line: &str, pc: u64, labels: &BTreeMap<String, u64>) -> Option<u32> {
         ("fmov", [rd, rn]) => 0x1e270000 | w(rn)? << 5 | s(rd)?,
         ("fcmp", [rn, rm]) => 0x1e202000 | s(rm)? << 16 | s(rn)? << 5,
         ("movi", [rd, "#0"]) => 0x4f000400 | v(rd)?,
+        ("dup", [rd, rn]) => 0x4e040c00 | w(rn)? << 5 | v(rd)?,
         ("shll", [rd, rn, "#16"]) => 0x2e613800 | vector(rn, ".4h")? << 5 | v(rd)?,
         ("shll2", [rd, rn, "#16"]) => 0x6e613800 | vector(rn, ".8h")? << 5 | v(rd)?,
         ("faddp", [rd, rn]) => 0x7e30d800 | vector(rn, ".2s")? << 5 | s(rd)?,
-        ("fmla" | "fadd" | "faddp", [rd, rn, rm]) if rd.starts_with('v') => {
+        ("fmla" | "fadd" | "fmul" | "faddp", [rd, rn, rm]) if rd.starts_with('v') => {
             let code = match op {
                 "fmla" => 0x4e20cc00,
                 "fadd" => 0x4e20d400,
+                "fmul" => 0x6e20dc00,
                 "faddp" => 0x6e20d400,
                 _ => return None,
             };
@@ -267,6 +266,9 @@ mod tests {
             ("fadd s0,s0,s1", 0x1e212800),
             ("fsqrt s0,s0", 0x1e21c000),
             ("ldp q20,q21,[x1,#32]", 0xad415434),
+            ("stp q14,q15,[x0,#224]", 0xad073c0e),
+            ("dup v16.4s,w5", 0x4e040cb0),
+            ("fmul v17.4s,v17.4s,v16.4s", 0x6e30de31),
             ("shll v4.4s,v16.4h,#16", 0x2e613a04),
             ("shll2 v5.4s,v16.8h,#16", 0x6e613a05),
             ("fmla v0.4s,v4.4s,v18.4s", 0x4e32cc80),
@@ -324,6 +326,10 @@ mod tests {
             "ldr x0,[x0,#7]",
             "ldp q1,q2,[x0,#1024]",
             "ldp q1,q2,[x0,#8]",
+            "stp q1,q2,[x0,#1024]",
+            "stp q1,q2,[x0,#12]",
+            "dup v16.4s,x5",
+            "fmul v17.4s,v17.4s,v16.8h",
             "movk x0,#1,lsl #32x",
             "movk x0,#1,lsl #24",
             "movz x0,#65536",

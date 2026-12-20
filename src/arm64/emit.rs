@@ -120,6 +120,12 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
     }
     assembly.push_str("b rt_3_mem_halt\n.Lbad:\nmov x0,#122\nb rt_3_mem_halt\n");
     assembly.push_str(".Loverflow:\nmov x0,#123\nb rt_3_mem_halt\n");
+    // Kept by the layout pass only for programs that call these reductions.
+    for mixed in [false, true] {
+        let mut kernel = Code::default();
+        kernel.dot_function(mixed);
+        assembly.push_str(&kernel.code);
+    }
     let mut serial = 0;
     for (rt, project) in [(true, lib), (false, app)] {
         for (module, ast) in &project.modules {
@@ -168,6 +174,7 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
     Ok(assembly)
 }
 
+#[derive(Default)]
 struct Code {
     rt: bool,
     code: String,
@@ -501,11 +508,25 @@ impl Code {
         }
         let label = match module {
             "aiv/machine" | "aiv/internal/machine" => {
+                if name == "weighted_sum64" {
+                    self.weighted_sum64();
+                    return Ok(());
+                }
+                if name == "dot_f32"
+                    && matches!(args[2], E::Int { int_value, .. } if int_value.to_string()=="64")
+                {
+                    self.vector_block(false, 4);
+                    // Same rounding and signed-zero behavior as adding to the
+                    // initial accumulator in the general dot-product path.
+                    op!(self, "movi v22.4s,#0\nfadd s0,s22,s0\nfmov w0,s0");
+                    return Ok(());
+                }
                 if matches!(name, "bf16_block" | "f32_block" | "f32_block64") {
                     self.vector_block(
                         name == "bf16_block",
                         if name == "f32_block64" { 4 } else { 8 },
                     );
+                    op!(self, "fmov w0,s0");
                     return Ok(());
                 }
                 let inline = match name {
@@ -584,7 +605,66 @@ impl Code {
         Ok(())
     }
 
-    // A fixed-width NEON reduction. BF16 is expanded by shifting its raw
+    // x0/x1 are the input cursors, x2 is the number of remaining elements.
+    // Accumulate complete 128-element reductions in s22 without spilling or
+    // branching through an Aiv function prologue between adjacent blocks.
+    // A tail call passes any partial block and its running sum to Aiv.
+    fn dot_function(&mut self, mixed: bool) {
+        let kind = if mixed { "bf16" } else { "f32" };
+        let label = symbol(true, "numeric", &format!("dot_{kind}"));
+        let tail = symbol(true, "numeric", &format!("{kind}_tail"));
+        op!(
+            self,
+            ".section .text.{label},\"ax\",@progbits\n.p2align 2\n.global {label}\n.type {label},%function\n{label}:"
+        );
+        op!(
+            self,
+            "movi v22.4s,#0\ncmp x2,#128\nb.lt .L{kind}_tail\n.L{kind}_loop:"
+        );
+        self.vector_block(mixed, 8);
+        let left_bytes = if mixed { 256 } else { 512 };
+        op!(
+            self,
+            "fadd s22,s22,s0\nadd x0,x0,#{left_bytes}\nadd x1,x1,#512\nsub x2,x2,#128"
+        );
+        op!(self, "cmp x2,#128\nb.ge .L{kind}_loop\n.L{kind}_tail:");
+        op!(
+            self,
+            "cbz x2,.L{kind}_done\nfmov w3,s22\nb {tail}\n.L{kind}_done:\nfmov w0,s22\nret\n.size {label},.-{label}"
+        );
+    }
+
+    // One FP32 weight per strided row, 64 independent columns. Keep all
+    // column sums in registers until the last row, including when dst aliases
+    // the input. Preserve sequential rounding with separate FMUL and FADD.
+    fn weighted_sum64(&mut self) {
+        let next = self.label();
+        let done = self.label();
+        for i in 0..16 {
+            op!(self, "movi v{i}.4s,#0");
+        }
+        op!(
+            self,
+            "cmp x4,#0\nb.le {done}\n{next}:\nldr w5,[x1]\ndup v16.4s,w5"
+        );
+        for i in 0..8 {
+            op!(self, "ldp q17,q18,[x2,#{}]", i * 32);
+            op!(self, "fmul v17.4s,v17.4s,v16.4s\nfmul v18.4s,v18.4s,v16.4s");
+            for j in 0..2 {
+                let dst = 2 * i + j;
+                op!(self, "fadd v{dst}.4s,v{dst}.4s,v{}.4s", 17 + j);
+            }
+        }
+        op!(
+            self,
+            "add x1,x1,#4\nadds x2,x2,x3\nsub x4,x4,#1\ncbnz x4,{next}\n{done}:"
+        );
+        for i in 0..8 {
+            op!(self, "stp q{},q{},[x0,#{}]", 2 * i, 2 * i + 1, i * 32);
+        }
+    }
+
+    // A fixed-width NEON reduction into s0. BF16 is expanded by shifting its raw
     // 16-bit lanes into the high halves of FP32, even on pre-BF16 CPUs.
     fn vector_block(&mut self, mixed: bool, groups: usize) {
         for i in 0..4 {
@@ -623,7 +703,7 @@ impl Code {
         }
         op!(
             self,
-            "fadd v0.4s,v0.4s,v1.4s\nfadd v2.4s,v2.4s,v3.4s\nfadd v0.4s,v0.4s,v2.4s\nfaddp v0.4s,v0.4s,v0.4s\nfaddp s0,v0.2s\nfmov w0,s0"
+            "fadd v0.4s,v0.4s,v1.4s\nfadd v2.4s,v2.4s,v3.4s\nfadd v0.4s,v0.4s,v2.4s\nfaddp v0.4s,v0.4s,v0.4s\nfaddp s0,v0.2s"
         );
     }
 
