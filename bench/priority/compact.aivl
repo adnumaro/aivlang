@@ -1,0 +1,6 @@
+main r = #{offer: pick(r,r@free(0))}
+pick r f =
+  r@a(False) && r@first(0)>f -> 0
+  r@a(False) -> 1
+  r@b(False) && r@second(0)<=f -> 2
+  _ -> 0

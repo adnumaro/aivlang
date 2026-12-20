@@ -2,6 +2,17 @@
 
 **Research note · 20 December 2026 · Aiv 0.2.0-dev.14 baseline.** The first two measurements used the existing Kit. Later sections identify an intermediate dev.15 snapshot. The proposed integration spans roadmap stages 0.2 through 0.5. It makes no claim about production adapters, exclusivity or superiority over another language.
 
+## Can an obsolete rule pass with a fresh ticket?
+
+**Unreleased.** A synthetic waiting list used to skip parties too large for the available seats. The new policy skips only inactive parties. With one seat and two active parties of sizes two and one, the result must change from inviting the second party to inviting nobody.
+
+- All twelve proposed bodies passed composition with the current ticket. The old ticket itself failed with C006. Ten bodies disagreed with the ordered-list reference within 320 cases. One more failed only when the grid grew to 322.
+- Comparing the new result to a transformed input of the earlier program worked when the earlier program was correct. Changing one boundary in that program rejected the correct implementation 32 times and accepted the same inherited mistake. An independent example on the exact boundary exposed this error.
+- The transformed-input rule and boundary example cost 71 o200k_base tokens together. A compact, separate reference cost 70. This gives a cross-check without evidence of cheaper authoring.
+- A second experiment ran the original entry point. Over 322 ordered calls, the correct program matched all responses. Resubmitting the old decision disagreed 11 times. Fixing only the first example left 10 failures. A variant tuned to the grid failed once. Replacing just the entry invalidated the earlier artifact and changed the result.
+
+Run `cargo test --locked --offline --test priority`. Read [the protocol](../../bench/priority/README.md) and [the runner](../../tests/priority.rs). The public cases and local digest can catch accidental drift. The same workspace contains the proposals, reference and runner. A protected trial still requires independent authority and resource limits. Keep execution outside `compose`.
+
 ## What reached the Kit
 
 | Hypothesis | Current evidence | Remaining gap |

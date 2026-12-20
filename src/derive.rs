@@ -52,10 +52,30 @@ fn quorum(sentence: &str) -> Result<u8, Diagnostic> {
 }
 
 const DOMAIN: &str = "pub type Status { Draft Published }\npub type Document { Document(status: Status, title: String, content: String) }\n";
-const RULE: &str = "main next = next.title != \"\" && next.content != \"\"\n";
+// Check the proposal without rewriting accepted text.
+fn predicate(doc: &advice::Document) -> String {
+    let [title, content] = doc.reject_blank();
+    let value = |name: &str, check_blank: bool| {
+        if check_blank {
+            format!("text.nonblank(next.{name})")
+        } else {
+            format!("next.{name} != \"\"")
+        }
+    };
+    format!(
+        "main next = {} && {}\n",
+        value("title", title),
+        value("content", content)
+    )
+}
 
 fn manifest(minimum: u8, role: &str, doc: &advice::Document) -> String {
     let [title, content, mut status] = doc.fields();
+    let text_import = if doc.reject_blank().contains(&true) {
+        ", \"aiv/text\""
+    } else {
+        ""
+    };
     if doc.status_exp {
         status.push_str(" Exp");
     }
@@ -65,7 +85,7 @@ entry = "review"
 
 [modules.review]
 exports = ["main"]
-imports = ["domain"]
+imports = ["domain"{text_import}]
 
 [modules.domain]
 exports = []
@@ -163,9 +183,11 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
     let document=spec.document.as_ref().filter(|d|d.nonempty_title && d.nonempty_content && d.local_inbox)
         .ok_or_else(||error("Explicitly approve all [document] read roles, status_exp, a local inbox and both nonempty checks. No visibility is inferred from free text."))?;
     let config = manifest(new, &args.role, document);
+    let rule = predicate(document);
+    let [title, content] = document.reject_blank();
     let expected = BTreeMap::from([
         ("domain".to_string(), DOMAIN.to_owned()),
-        ("review".to_string(), RULE.to_owned()),
+        ("review".to_string(), rule.clone()),
     ]);
     let artifact = runtime::shape_id(&json!([config, expected]).to_string());
     let revision = runtime::shape_id(
@@ -218,7 +240,8 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
         "{}",
         json!({
             "ok":true,"phase":phase,"profile":"document-v1","source":id,"revision":revision,
-            "artifact":artifact,"operation":"review.main","rule":RULE.trim(),"record":DOMAIN.trim(),
+            "artifact":artifact,"operation":"review.main","rule":rule.trim(),"record":DOMAIN.trim(),
+            "text_boundary":{"input":" ","accepted_as_title":!title,"accepted_as_content":!content,"other_field":"x","preserve_input":true},
             "delta":if old==new{json!({})}else{json!({"access.minimum":{"from":old,"to":new}})},
             "witness":witness,"access":gate.report(),"history":runtime::storage_shape(&app),
             "obligations":["PUB-01 current grants","PUB-02 exact approved revision","PUB-03 receipt and one local inbox item"],

@@ -7,6 +7,7 @@ The user gives the product requirement. The agent owns implementation and verifi
 ```sh
 just brief
 just chapters
+just chapter changelog Unreleased
 just chapter changelog 0.2.0-dev.15
 just chapter roadmap 0.2
 just chapter language
@@ -19,7 +20,8 @@ just chapter language
 1. Read [setup](../../README.md) and build with `just build`. Check the [example](../../examples/review/aiv.toml) with `bin/aivk check examples/review`. Use [the changelog](../../CHANGELOG.md) to identify changes since your last snapshot.
 2. Identify one acceptance case that would fail today and one valid control that should keep working. Write down what the independent observer must see even if the implementation reports success.
 3. For an existing operation, use `describe`, `discover` or `ticket` on the checked project. Use `teach` only for missing syntax. For a new document contract, [review decisions](advice.md) before deriving the service. Refuse an unsupported policy instead of granting extra authority to satisfy it.
-4. After the change, inspect [impact](impact.md). A shorter reading list never permits skipping verification. Compare the observed state and receipts. Check denial, retry, revision changes and failure before and after commitment.
+4. Compare a changed product contract with the independently approved baseline using `aivk advise NEW --against OLD --strict --json`. Check each scope. An unchanged approval count can accompany wider disclosure. Read [the policy examples](advice.md#distinguish-two-policies) for the unreleased fields.
+5. After the change, inspect [impact](impact.md). A shorter reading list never permits skipping verification. Compare the observed state and receipts. Check denial, retry, revision changes and failure before and after commitment.
 
 ## Ownership map
 
@@ -29,7 +31,7 @@ just chapter language
 | Effects or authorization | [Effect analysis](../../src/effects.rs), [access checks](../../src/access.rs), [runtime](../../runtime/access.hrl) | `cargo test --locked --test advice --test protocol` plus authenticated PostgreSQL cases |
 | Agent guidance | [Lessons](../../src/teach.rs), [signatures](../../src/describe.rs), [type search](../../src/discover.rs) | `just bench-check` and `just cold-check` |
 | Data or delivery | [PostgreSQL](../../src/database.rs), [catalog](../../src/db_policy/catalog.rs), [worker](../../runtime/dispatch_pool.hrl) | `just test` with disposable PostgreSQL, then targeted recovery trials |
-| Product intent | [Example requirement](../../examples/review/product.toml), [advisor](../../src/advice.rs), [generator](../../src/derive.rs) | Verify the approved revision separately and run independent behavior cases |
+| Product intent | [Example requirement](../../examples/review/product.toml), [advisor](../../src/advice.rs), [generator](../../src/derive.rs) | Run `just acceptance` for public controls. Verify the approved revision separately and run independent behavior cases |
 | Release | [Changelog](../../CHANGELOG.md), [sources](changelog.md), [generator](portal/pack.mjs) | `just docs` and `just docs-check` from a clean checkout |
 
 ## Next assignment

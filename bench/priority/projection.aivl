@@ -1,0 +1,4 @@
+main row =
+  let a = row@a(False)
+  let b = row@b(False)
+  #{free: row@free(0), first: row@first(0), a: a, second: row@second(0), b: b && !a}

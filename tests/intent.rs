@@ -78,7 +78,7 @@ main([File]) ->
         observed(Probe, stage, ?STORE:stage(Key, Rev, Value), Writes)
     end,
     Run = fun(Request, Writes) ->
-        observed(Probe, commit, 'narrative@publish':run(Request), Writes)
+        observed(Probe, commit, 'aivapp@@narrative@publish':run(Request), Writes)
     end,
     Confirm = fun(Request, Receipt) ->
         observed(Probe, confirm, ?STORE:confirm(Request, Receipt), [])
@@ -124,7 +124,7 @@ main([File]) ->
 
     concurrent_calls(Probe, Final),
     Owner = aiv_rt:observe_once(off),
-    {ok, Receipt} = 'narrative@publish':run(Original),
+    {ok, Receipt} = 'aivapp@@narrative@publish':run(Original),
     [] = take(Probe),
     receive {aiv_once, Event} -> error({unexpected_event, Event}) after 0 -> ok end,
 
@@ -132,7 +132,7 @@ main([File]) ->
     exit(Owner, kill),
     receive {'DOWN', Ref, process, Owner, killed} -> ok after 3000 -> error(still_alive) end,
     unavailable(fun() -> ?STORE:stage(Key, 7, Title) end),
-    unavailable(fun() -> 'narrative@publish':run(Original) end),
+    unavailable(fun() -> 'aivapp@@narrative@publish':run(Original) end),
     unavailable(fun() -> ?STORE:confirm(Original, Receipt) end),
     io:put_chars("ok\n").
 
@@ -155,7 +155,7 @@ concurrent_calls(Probe, State) ->
     {ok, nil} = observed(Probe, stage, ?STORE:stage(B, 1, Value), [Ready]),
 
     %% One ID races for two different targets with identical values.
-    Run = fun(K, Id) -> 'narrative@publish':run(?STORE:request(K, 1, Id)) end,
+    Run = fun(K, Id) -> 'aivapp@@narrative@publish':run(?STORE:request(K, 1, Id)) end,
     {Attempts, First} = batch(Probe, commit, Both, fun(K) -> Run(K, Shared) end,
         lists:duplicate(7, replayed) ++ lists:duplicate(8, conflict)),
     [{Winner, Receipt}] = lists:usort([{K, R} || {K, {ok, R}} <- Attempts]),

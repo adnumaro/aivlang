@@ -4,11 +4,11 @@
 %% Use a single BEAM process and load only the reviewed operation module.
 main([Language, Task, Rounds, Samples]) ->
     code:del_path("."),
-    {module, trialop} = load(Language),
+    {module, Trial} = load(Language),
     Apply = case Task of
-        "pool" -> fun({State, A, B, C}) -> trialop:apply_event(State, A, B, C) end;
-        "power" -> fun({State, A, B, C, D}) -> trialop:apply_event(State, A, B, C, D) end;
-        "signal" -> fun({A, B, C, D}) -> trialop:apply_event(A, B, C, D) end
+        "pool" -> fun({State, A, B, C}) -> Trial:apply_event(State, A, B, C) end;
+        "power" -> fun({State, A, B, C, D}) -> Trial:apply_event(State, A, B, C, D) end;
+        "signal" -> fun({A, B, C, D}) -> Trial:apply_event(A, B, C, D) end
     end,
     Rows = read([]),
     ok = io:put_chars([encode(Task, Apply(Row)) || Row <- Rows]),
@@ -28,9 +28,9 @@ main([Language, Task, Rounds, Samples]) ->
 load("aiv") ->
     {ok, Sections} = escript:extract("build/driver.escript", []),
     {archive, Archive} = lists:keyfind(archive, 1, Sections),
-    {ok, [{"trialop.beam", Bytes}]} =
-        zip:extract(Archive, [memory, {file_list, ["trialop.beam"]}]),
-    code:load_binary(trialop, "trialop.beam", Bytes);
+    {ok, [{Path, Bytes}]} =
+        zip:extract(Archive, [memory, {file_list, ["trialop.beam","aivapp@@trialop.beam"]}]),
+    code:load_binary(list_to_atom(filename:rootname(Path)), Path, Bytes);
 load("gleam") ->
     code:load_abs(filename:absname("build/dev/erlang/trial/ebin/trialop")).
 

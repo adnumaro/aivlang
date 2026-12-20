@@ -67,7 +67,7 @@ topics! {
     discover => "aivk discover MODULE.FUNCTION --from arg.field | --args arg,Int --to Bool. none = no authorized match.",
     vote => "Start with main. Imports implicit. Use this body shape, && || !, no if:\n  let ok = case prior\n    Error(Nil) -> next.n == 1\n    Ok(old) -> old.n < next.n\n  key == \"\" -> tx.Reject(\"key\")\n  !ok -> tx.Reject(\"order\")\n  _ -> tx.Commit",
     access => "[access]\npublish='status'\nminimum=2\nread={status='member Exp',title='member',content='editor'}\nOwner writes. Omitted fields owner only. Exp is SQL plaintext. Publish by id, key, version, publish:true.",
-    document => "[document]\ntitle='member'\ncontent='editor'\nstatus='member'\nstatus_exp=true\nlocal_inbox=true\nnonempty_title=true\nnonempty_content=true\nReview role and plaintext decisions before aivk derive.",
+    document => "[document]\n# Review read roles. status_exp exposes status to SQL.\ntitle='member'\ncontent='editor'\nstatus='member'\nstatus_exp=true\nlocal_inbox=true\nnonempty_title=true\nnonempty_content=true\n# Nonempty accepts spaces. To reject whitespace-only values:\n# reject_blank=['title','content']",
     transaction => "main key:String next:domain.Item prior:Result(domain.Item,Nil) = tx.Commit\nError(Nil) = absent. Return tx.Reject(reason) to refuse.",
     entity => "infra/entities.aivl\nentity Document\n  id Id\n  title String(160) Exp\n  body String\nExp = SQL plaintext. Unmarked data omitted. No access rules.",
     spec => "product.toml\nrequirement='Publish reviewed drafts.'\n[publication]\nminimum=2\ndistinct=true\ncurrent=true\nauthor_vote=false\ndelivery='inbox'\nReview decisions with aivk advise . --strict.",
@@ -510,7 +510,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Application attributes and direct foreign calls are unavailable. Use an approved interface."
         }
         "A006" | "A009" => {
-            "Match public functions to exports. Use public main() or a pure worker with one JSON parameter. Transactions take (String, T, Result(T, Nil)) or two json.Value inputs and return tx.Decision."
+            "Match exports and entry shape. See aivk teach --worker, --transaction or --access for the selected profile."
         }
         "A007" => {
             "Break the import cycle. Move shared values into a dependency that imports neither caller."
@@ -537,7 +537,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Keep all public types fixed. A new recursive call can narrow an inferred type in an untouched function."
         }
         "C006" => {
-            "Get fresh tickets for this project. Recheck the intended edits against the new base."
+            "Review product and project drift. Get fresh tickets before reapplying a body to a new base."
         }
         "C007" => {
             "Submit exactly one body per authorized operation. Keep the ticket base fixed and omit extra fields."
@@ -550,6 +550,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "D004" => {
             "main key:String next:domain.Item prior:Result(domain.Item,Nil) = ... Return tx.Commit or tx.Reject(reason). Use a public record with labelled fields. Error(Nil) means absent."
+        }
+        "D005" => {
+            "Validate each snapshot locally. Check product.toml and decision.json if present. A failed comparison requires full review."
         }
         "D001" => {
             "Check the edition 3 intent in aiv.toml against the approved specification. Name an existing module.function and supply at least one property. Match params to parameter names and via to a required direct call. Give goal and each parameter a nonempty single line of at most 240 characters. Review stale properties with the owner before changing policy."
@@ -564,8 +567,51 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "N004" => {
             "Inspect the failing input. Native execution rejects overflowing intermediates. Use BEAM for unrestricted integers."
         }
+        "I000" => {
+            "Use regular, supported files under infra/. Check names and generated output paths."
+        }
+        "I001" => "Match infra/storage.toml to approved tables, columns, keys and visibility.",
+        "I002" => "Check read parameters and projected columns against declared storage.",
+        "I003" => "Check map references and types against the declared tables and fields.",
+        "I004" => {
+            "Check the selected service entry, routes and local connection settings. Keep credentials private."
+        }
+        "I005" => "Match document mappings to their declared storage and field types.",
+        "I006" => "Check the refresh source and target against the storage contract.",
         "I007" => {
             "Use infra/entities.aivl alone. Keep unrelated fields out of SQL. See aivk teach --entity --ids --columns."
+        }
+        "L001" => {
+            "Begin once on the current proposal with let t = protocol.begin(next). Return a bound vote."
+        }
+        "L002" => {
+            "Bind each handle directly with let. Keep it local. Pass the inspected value to helpers."
+        }
+        "L003" => {
+            "Use a live handle once. After reopening a view, request a new ticket from that view."
+        }
+        "L004" => {
+            "Finish each handle on every branch. Commit or cancel the vote and close each view."
+        }
+        "L005" => "Keep the handle owner pure. Move effects outside its function.",
+        "P420" => {
+            "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."
+        }
+        "Q501" => {
+            "Check the typed selector, sender login and ticket. For guarded publication omit --on. See aivk teach --dispatch."
+        }
+        "Q502" => {
+            "Verify the ledger and dispatcher bindings. Inspect pending work before retrying. Keep the delivery key stable."
+        }
+        "S001" => {
+            "Validate the required decisions and spelling in product.toml. See aivk teach --spec."
+        }
+        "S002" => "Use a finding code returned by aivk advise. Try aivk advise --explain ID02.",
+        "S003" => {
+            "Review each blocking decision with aivk advise --explain CODE. Keep the approved policy fixed."
+        }
+        "S004" => {
+            "Recheck the document profile, change text, role and approved revision. Never replace the pin with an unreviewed digest."
         }
         "P411" => {
             "Run audit --deep with the service login. Use a private 0600 token directory file for protected reads. Never put tokens on the command line."
@@ -622,7 +668,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Follow the diagnostic call path to the disallowed effect. Keep the contract fixed and choose an approved operation."
         }
         "E203" | "E207" => {
-            "Use direct calls. Only flow.run accepts four named, pure application steps. Check their helpers for effects."
+            "Prefer direct calls. Keep callbacks within the checked flow.run or protocol.inspect forms and verify purity."
         }
         "IO01" | "IO02" => {
             "Check the path and permissions. Create projects only in a new directory."
@@ -646,10 +692,14 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "R008" => "Set each metadata field at most once. Only move may change balances.",
         _ => {
-            return Err(Diagnostic::project(
-                "C001",
-                "Unknown diagnostic. Use the code from aivk check --json.",
-            ));
+            return crate::advice::repair(code)
+                .map(|action| format!("Aiv Kit {VERSION} · {code}\n{action}\n"))
+                .ok_or_else(|| {
+                    Diagnostic::project(
+                        "C001",
+                        "Unknown diagnostic. Use a code reported by the Kit.",
+                    )
+                });
         }
     };
     Ok(format!("Aiv Kit {VERSION} · {code}\n{help}\n"))

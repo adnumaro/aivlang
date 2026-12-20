@@ -146,7 +146,7 @@ pub(super) fn compile(
     }
     let plan = serde_json::json!({"mount":contract.mount, "aliases":aliases,
         "stateless":contract.stateless, "absent":contract.absent, "public":contract.public,
-        "schema":contract.schema, "worker":entry.replace('/',"_")+".escript", "plans":plans});
+        "schema":contract.schema, "worker":crate::runtime::worker_file(entry), "plans":plans});
     Ok((
         format!("{}\n", serde_json::to_string_pretty(&plan).unwrap()),
         standalone,

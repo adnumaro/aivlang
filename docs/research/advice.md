@@ -13,7 +13,7 @@ bin/aivk advise --explain ID02
 
 The [unsafe specification](../../examples/review/unsafe.toml) deliberately fails. Its linking policy lets a recycled email address identify a different person. The named decision, risk, witness and recommended action let an agent ask a precise question. `--explain` works without a project. A normal review blocks on errors. `--strict` also blocks on warnings. A blocked review exits unsuccessfully with S003. Parse errors use S001 and avoid echoing raw input.
 
-The [rules](../../src/advice.rs) cover identity (ID01–ID12), publication (PUB01–PUB06) and delivery or disclosure choices for a document (DOC01–DOC02). These IDs identify findings. The roadmap's PUB-01 through PUB-03 identify acceptance requirements. A passing review covers only declared choices. It cannot test a provider or guarantee that the implementation honors them.
+The [rules](../../src/advice.rs) cover identity (ID01–ID12), publication (PUB01–PUB06) and delivery or disclosure choices for a document (DOC01–DOC02). The unreleased comparison adds DOC03, DOC04 and SPEC01. These IDs identify findings. The roadmap's PUB-01 through PUB-03 identify acceptance requirements. A passing review covers only declared choices. It cannot test a provider or guarantee that the implementation honors them.
 
 ## Which identity to use
 
@@ -32,6 +32,21 @@ See [OpenID Connect identifiers](https://openid.net/specs/openid-connect-core-1_
 
 The [reviewed example](../../examples/review/product.toml) separates prose and explicit choices. `aivk advise NEW --against OLD --json` searches a finite approval model. It varies independent votes, repeated votes, author participation and freshness up to 64 votes. A changed decision includes a witness. `same_in_model` is limited to these cases. It says nothing about delivery, access, authentication or an arbitrary program.
 
+**Unreleased.** Suppose a revision retains two required reviews but lets any member read content. The approval result in `decision_delta` remains `same_in_model`. The [field comparison](../../src/advice/comparison.rs) produces a separate `document_delta` with this witness.
+
+```json
+{"surface":"read","field":"content","input":"member","before":false,"after":true}
+```
+
+| What changed | What the comparison reports |
+|---|---|
+| An additional role can read a field | DOC03 and each affected field and role. Owners always see all fields. |
+| SQL can see status in plaintext | DOC04 even if the API already allows members to read status. |
+| An empty string or a single space changes a vote | A text witness per changed field. Hold the other field at `"x"`. |
+| An earlier identity, publication or document section disappears | SPEC01 and `removed_sections`. Comparing a document to a missing declaration gives `insufficient`. |
+
+Use `aivk advise NEW --against OLD --strict --json` with an independently supplied baseline. Match `baseline_revision` and `revision` against the two reviewed specification digests. The three comparison warnings block strict review. An intentional tightening still appears in the witnesses. [These tests](../../tests/review_delta.rs) check both directions. A standalone review or `derive` has no baseline and cannot detect what was removed. Neither comparison validates a running service or establishes that two identity policies are equivalent.
+
 ```sh
 bin/aivk teach --document --access --vote
 bin/aivk derive examples/review
@@ -39,6 +54,28 @@ bin/aivk derive examples/review --change "Require 3 approvals."
 ```
 
 A draft has two eligible reviews. The earlier threshold allows a new publication. Three required approvals deny it. A committed request is a separate case and keeps its receipt. [The generator](../../src/derive.rs) accepts only a controlled quorum change in English or Spanish with an integer from 1 to 64. Other deltas require explicit changes to the specification and a new review. The free-text requirement is retained as evidence. The preview reports `requirement_interpreted=false`.
+
+## Empty and blank text
+
+**Unreleased.** The original profile requires `nonempty_title = true` and `nonempty_content = true`. A single space is nonempty. The preview exposes `text_boundary` with that input in each field while the other field holds `"x"`. This witness describes the text predicate. It does not confer authority to write or publish.
+
+To reject whitespace-only titles and content, add the following line under `[document]`.
+
+```toml
+reject_blank = ["title", "content"]
+```
+
+Choose a single field if the two rules differ. The default empty list preserves earlier behavior. Unknown and duplicate field names fail. The [generator](../../src/derive.rs) uses `text.nonblank` on selected fields. The [runtime](../../runtime/aiv_json.erl) stops at the first scalar outside a fixed set of 25 whitespace characters. A nonbreaking space (U+00A0) and an em space (U+2003) alone fail. A zero-width space (U+200B) or byte order mark (U+FEFF) still passes. Visibility and normalization require separate rules. Accepted text retains its original bytes. Changing the predicate requires a new approval. The typed record shape stays the same.
+
+With both fields selected the generator emits this rule.
+
+```aiv
+main next = text.nonblank(next.title) && text.nonblank(next.content)
+```
+
+Use `aivk discover review.main service --args next.title --to Bool` to find the predicate when the generated service imports `aiv/text`. See the [independent cases](evidence.md#what-counts-as-text).
+
+**Deployment boundary.** Changing the vote updates the artifact and revision. It leaves access and storage compatibility intact. Verify the approved service and retire earlier writers before relying on the new condition. Existing processes can still enforce the earlier vote. Replays of committed requests retain their original receipts.
 
 ## Pin and verify a change
 

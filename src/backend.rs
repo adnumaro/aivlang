@@ -13,7 +13,7 @@ use aiv_core::{
     warning::{TypeWarningEmitter, WarningEmitter},
 };
 use camino::{Utf8Path, Utf8PathBuf};
-use erlang_generation::ErlangSourceBuilder;
+use erlang_generation::{ErlangModuleName, ErlangSourceBuilder};
 use src_span::LineNumbers;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -144,12 +144,26 @@ pub fn infer(
     Ok(modules)
 }
 
+/// Application modules occupy a namespace distinct from OTP and compiler-owned
+/// aiv@ modules. Double separators cannot occur in a valid source path.
+pub fn beam_name(logical: &str) -> String {
+    let path = logical.replace('/', "@");
+    if logical.starts_with("aiv/") {
+        path
+    } else if path.len() + "aivapp@@.beam".len() > 255 {
+        format!("aivapp@@@{}", crate::runtime::shape_id(logical))
+    } else {
+        format!("aivapp@@{path}")
+    }
+}
+
 pub fn generate(module: &TypedModule) -> String {
-    aiv_core::erlang::module(
+    aiv_core::erlang::module_with_names(
         ErlangSourceBuilder::default(),
         module,
         &module.type_info.line_numbers,
         Utf8Path::new(""),
+        |name| ErlangModuleName::new(&beam_name(name)),
     )
 }
 
@@ -172,8 +186,9 @@ mod tests {
             .map(|(name, code)| (name.clone(), parse(name, code).unwrap()))
             .collect();
         let modules = infer(&names, parsed, &sources).unwrap();
-        assert!(generate(&modules["domain/item"]).contains("-module(domain@item)."));
+        assert!(generate(&modules["domain/item"]).contains("-module(aivapp@@domain@item)."));
         assert!(generate(&modules["app"]).contains("-export([main/0])."));
+        assert!(generate(&modules["app"]).contains("aivapp@@domain@item:item()"));
     }
 
     #[test]

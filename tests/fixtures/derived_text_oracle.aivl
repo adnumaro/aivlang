@@ -1,0 +1,40 @@
+main row =
+  let title = row@title("")
+  let terms = row@content("")
+  let supplied = title != "" && terms != ""
+  #{nonempty: supplied,
+    title_only: supplied && nonblank(title),
+    content_only: supplied && nonblank(terms),
+    both: nonblank(title) && nonblank(terms)}
+
+nonblank value =
+  case value
+    "" -> False
+    " " -> False
+    "  " -> False
+    "\t" -> False
+    "\n" -> False
+    "\u{b}" -> False
+    "\u{c}" -> False
+    "\r" -> False
+    "\u{85}" -> False
+    "\u{a0}" -> False
+    "\u{1680}" -> False
+    "\u{2000}" -> False
+    "\u{2001}" -> False
+    "\u{2002}" -> False
+    "\u{2003}" -> False
+    "\u{2004}" -> False
+    "\u{2005}" -> False
+    "\u{2006}" -> False
+    "\u{2007}" -> False
+    "\u{2008}" -> False
+    "\u{2009}" -> False
+    "\u{200a}" -> False
+    "\u{2028}" -> False
+    "\u{2029}" -> False
+    "\u{202f}" -> False
+    "\u{205f}" -> False
+    "\u{3000}" -> False
+    "\t\u{3000}\r\n" -> False
+    _ -> True

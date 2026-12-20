@@ -5,12 +5,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
+mod comparison;
+
 #[derive(clap::Args)]
 pub(crate) struct Args {
     /// Read product.toml from a directory or name a specification file.
     #[arg(default_value = ".")]
     pub path: PathBuf,
-    /// Compare approval behavior with an earlier specification.
+    /// Compare approvals, document fields and missing decisions with a baseline.
     #[arg(long)]
     against: Option<PathBuf>,
     /// Treat recommendations as release blockers.
@@ -40,6 +42,7 @@ options! {
     Link { Explicit, Email, Never }
     Delivery { Inbox, External, None }
     Audience { Owner, Editor, Member }
+    TextField { Title, Content }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -83,8 +86,14 @@ pub(crate) struct Document {
     pub local_inbox: bool,
     pub nonempty_title: bool,
     pub nonempty_content: bool,
+    #[serde(default)]
+    reject_blank: Vec<TextField>,
 }
 impl Document {
+    pub fn reject_blank(&self) -> [bool; 2] {
+        [TextField::Title, TextField::Content].map(|field| self.reject_blank.contains(&field))
+    }
+
     pub fn fields(&self) -> [String; 3] {
         [self.title, self.content, self.status].map(|role| {
             match role {
@@ -133,6 +142,14 @@ pub(crate) fn load(path: &Path) -> Result<(Spec, String), Diagnostic> {
     {
         return Err(invalid());
     }
+    if let Some(doc) = &spec.document
+        && doc.reject_blank.len() != doc.reject_blank().into_iter().filter(|v| *v).count()
+    {
+        return Err(Diagnostic::project(
+            "S001",
+            "List each text field only once in document.reject_blank.",
+        ));
+    }
     Ok((spec, runtime::shape_id(&bytes)))
 }
 
@@ -170,6 +187,9 @@ rules! {
     ("ID12","warning","identity.purpose","The email has an additional sign-in role.","A contact-only address becomes an account lookup key.","Set the purpose to login or use a separate login identifier."),
     ("DOC01","error","document.local_inbox","The specified audience conflicts with local delivery.","A team expects individual emails but the service records only one local marker.","Approve a local marker explicitly or choose another delivery profile."),
     ("DOC02","warning","document.status_exp","SQL reveals a state restricted at the API boundary.","A SQL reader sees a state hidden from a member.","Remove status_exp or confirm the wider storage visibility with a separate approved profile."),
+    ("DOC03","warning","document","More readers can see a field than the baseline allowed.","An editor-only field becomes readable by an ordinary member.","Check each new reader in document_delta. Restore the earlier audience or seek explicit approval for wider access."),
+    ("DOC04","warning","document.status_exp","The new storage projection reveals status in SQL.","A database reader can now see an unpublished state.","Keep status_exp disabled unless the disclosure and data migration are approved."),
+    ("SPEC01","warning","product.toml","The review has lost a section of the previous contract.","Removing the identity section hides an unresolved login decision.","Restore removed_sections or approve their retirement separately. Missing evidence cannot establish equivalence."),
     ("PUB06","warning","publication.delivery","Retries can duplicate an external notification.","A retry follows a lost acknowledgement.","Require durable receiver deduplication or specify how to reconcile duplicates.")
 }
 
@@ -177,11 +197,25 @@ pub(crate) fn clear(s: &Spec) -> bool {
     collect(s).is_empty()
 }
 
+// Short lessons use the exact same approved action as the full finding.
+// The witness and motivation remain available through advise --explain.
+pub(crate) fn repair(code: &str) -> Option<String> {
+    let rule = RULES.iter().find(|r| r.code == code)?;
+    Some(format!("{} · {}", rule.path, rule.action))
+}
+
+fn rule(code: &str) -> Rule {
+    *RULES
+        .iter()
+        .find(|r| r.code == code)
+        .expect("known product finding")
+}
+
 fn collect(s: &Spec) -> Vec<Rule> {
     let mut list = Vec::new();
     let mut emit = |condition: bool, id: &str| {
         if condition {
-            list.push(*RULES.iter().find(|r| r.code == id).unwrap())
+            list.push(rule(id))
         }
     };
     if let Some(i) = &s.identity {
@@ -296,26 +330,32 @@ fn difference(old: &Spec, new: &Spec) -> Value {
 }
 
 pub(crate) fn run(args: &Args) -> Result<(), Diagnostic> {
-    let (rules, digest, delta) = if let Some(code) = &args.explain {
+    let (rules, digest, comparison) = if let Some(code) = &args.explain {
         let r = RULES.iter().find(|r| r.code == code).ok_or_else(|| {
             Diagnostic::project("S002", "Unknown rule. Use a code reported by aivk advise.")
         })?;
         (vec![*r], None, None)
     } else {
         let (spec, id) = load(&args.path)?;
+        let mut findings = collect(&spec);
         let diff = if let Some(path) = &args.against {
-            Some(difference(&load(path)?.0, &spec))
+            let (old, baseline) = load(path)?;
+            Some((baseline, comparison::compare(&old, &spec, &mut findings)))
         } else {
             None
         };
-        (collect(&spec), Some(id), diff)
+        (findings, Some(id), diff)
     };
     let block = args.explain.is_none() && rules.iter().any(|r| args.strict || r.level == "error");
     if args.json {
-        println!(
-            "{}",
-            json!({"ok":!block,"mode":if args.explain.is_some(){"explain"}else{"review"},"revision":digest,"findings":rules,"decision_delta":delta,"evidence":"declared rules only"})
-        );
+        let mut result = json!({"ok":!block,"mode":if args.explain.is_some(){"explain"}else{"review"},"revision":digest,"findings":rules,"decision_delta":null,"evidence":"declared rules only"});
+        if let Some((baseline, diff)) = comparison {
+            result["baseline_revision"] = json!(baseline);
+            result["decision_delta"] = diff.approval;
+            result["document_delta"] = diff.document;
+            result["removed_sections"] = json!(diff.removed);
+        }
+        println!("{result}");
     } else {
         for r in &rules {
             println!(
@@ -326,8 +366,14 @@ pub(crate) fn run(args: &Args) -> Result<(), Diagnostic> {
         if rules.is_empty() {
             println!("No findings in the declared decisions. Implementation unverified.")
         }
-        if let Some(diff) = delta {
-            println!("Approval comparison · {diff}")
+        if let Some((_, diff)) = comparison {
+            println!("Approval comparison · {}", diff.approval);
+            if !diff.document.is_null() {
+                println!("Document comparison · {}", diff.document);
+            }
+            if !diff.removed.is_empty() {
+                println!("Removed sections · {}", diff.removed.join(", "));
+            }
         }
     }
     if block {

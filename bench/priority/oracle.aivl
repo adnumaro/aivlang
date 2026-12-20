@@ -1,0 +1,12 @@
+main row =
+  let parties = [#(1,row@a(False),row@first(0)), #(2,row@b(False),row@second(0))]
+  #{offer: next(row@free(0),parties)}
+
+next free parties = case parties
+  [] -> 0
+  [#(place,True,size),.._] -> assign(place,size,free)
+  [_,..rest] -> next(free,rest)
+
+assign place size free =
+  size > free -> 0
+  _ -> place

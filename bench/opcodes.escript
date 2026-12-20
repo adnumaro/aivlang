@@ -7,8 +7,12 @@ main([Archive, GleamDirectory]) ->
     {ok, Files} = zip:extract(Bytes, [memory]),
     Reports = [begin
         Name = atom_to_list(M) ++ ".beam",
-        {Name, Code} = lists:keyfind(Name, 1, Files),
-        A = program(Code, M),
+        AivName = case lists:keymember("aivapp@@" ++ Name, 1, Files) of
+            true -> "aivapp@@" ++ Name;
+            false -> Name
+        end,
+        {AivName, Code} = lists:keyfind(AivName, 1, Files),
+        A = program(Code, list_to_atom(filename:rootname(AivName))),
         G = program(filename:join(GleamDirectory,Name), M),
         #{module => M, same_instructions => A =:= G, aiv => count(A), gleam => count(G)}
     end || M <- [fee,ledger]],

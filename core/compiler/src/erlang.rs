@@ -85,7 +85,10 @@ enum FunctionCall<'a> {
     /// io:println("wibble")
     /// ```
     ///
-    Call { module: &'a str, name: &'a str },
+    Call {
+        module: Option<ErlangModuleName>,
+        name: &'a str,
+    },
 
     /// The expression is not a module level function and can be called directly
     /// like thie:
@@ -109,6 +112,7 @@ pub struct Generator<'a> {
     /// The module for which we're currently generating Erlang code.
     module: &'a TypedModule,
     line_numbers: &'a LineNumbers,
+    logical_name: fn(&str) -> ErlangModuleName,
 
     /// The relative source path to the module that's gonna be used in error
     /// messages in the generated Erlang code.
@@ -212,11 +216,29 @@ impl<'a> Generator<'a> {
             module_source_path,
             line_numbers,
             echo_used: false,
+            logical_name: ErlangModuleName::new,
+        }
+    }
+
+    // Resolve logical modules only at emission. An external call is always
+    // remote, even if a source module has the same spelling as its OTP target.
+    fn target<'b>(
+        &self,
+        module: &str,
+        name: &'b str,
+        external: &'b Option<(EcoString, EcoString)>,
+    ) -> (Option<ErlangModuleName>, &'b str) {
+        match external {
+            Some((module, name)) => (Some(ErlangModuleName::new(module)), name),
+            None => (
+                (module != self.module.name).then(|| (self.logical_name)(module)),
+                name,
+            ),
         }
     }
 
     fn module<Output>(&mut self, builder: &mut impl ErlangBuilder<Output>) {
-        builder.module_declaration(ErlangModuleName::new(&self.module.name));
+        builder.module_declaration((self.logical_name)(&self.module.name));
 
         // We need to know which private functions are referenced in importable
         // constants so that we can export them anyway in the generated Erlang.
@@ -392,7 +414,7 @@ impl<'a> Generator<'a> {
         } else {
             // Othwerwise, it is a tuple tagged with the atom with the
             // constructor name.
-            let generator = TypeGenerator::new(&self.module.name);
+            let generator = TypeGenerator::new(&self.module.name, self.logical_name);
             let tuple = builder.start_tuple_type();
             builder.literal_atom_type(&constructor_atom);
             for argument in &constructor.arguments {
@@ -698,7 +720,8 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 .map(|argument| argument.type_())
                 .chain([return_type.clone()]),
         );
-        let generator = TypeGenerator::new(module_name).with_var_usages(var_usages);
+        let generator = TypeGenerator::new(module_name, self.module_generator.logical_name)
+            .with_var_usages(var_usages);
 
         // We can then start generating the function spec.
         let spec = builder.start_function_spec(function_name, arguments.len());
@@ -867,11 +890,10 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 value, location, ..
             } => builder.string(*location, value),
             TypedExpr::Var {
-                name,
                 constructor,
                 location,
                 ..
-            } => self.var(builder, *location, name, constructor),
+            } => self.var(builder, *location, constructor),
             TypedExpr::Block {
                 statements,
                 location,
@@ -1038,27 +1060,30 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 type_,
                 constructor:
                     ModuleValueConstructor::Fn {
-                        external_erlang: Some((module, name)),
+                        module,
+                        name,
+                        external_erlang,
                         ..
-                    }
-                    | ModuleValueConstructor::Fn { module, name, .. },
+                    },
                 location,
                 ..
-            } => match type_::collapse_links(type_.clone()).as_ref() {
-                Type::Fn { arguments, .. } => builder.function_reference(
-                    *location,
-                    Some(ErlangModuleName::new(module)),
-                    escape_erlang_existing_name(name),
-                    arguments.len(),
-                ),
-
-                Type::Named { .. } | Type::Var { .. } | Type::Tuple { .. } => {
-                    let name = escape_erlang_existing_name(name);
-                    let call =
-                        builder.start_remote_call(*location, ErlangModuleName::new(module), name);
-                    builder.end_call(call);
+            } => {
+                let (target, name) = self.module_generator.target(module, name, external_erlang);
+                let name = escape_erlang_existing_name(name);
+                match type_::collapse_links(type_.clone()).as_ref() {
+                    Type::Fn { arguments, .. } => {
+                        builder.function_reference(*location, target, name, arguments.len())
+                    }
+                    Type::Named { .. } | Type::Var { .. } | Type::Tuple { .. } => {
+                        let call = builder.start_remote_call(
+                            *location,
+                            target.unwrap_or_else(|| (self.module_generator.logical_name)(module)),
+                            name,
+                        );
+                        builder.end_call(call);
+                    }
                 }
-            },
+            }
 
             //
             // Calling functions.
@@ -2044,7 +2069,6 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         &mut self,
         builder: &mut impl ErlangBuilder<Output>,
         variable_location: SrcSpan,
-        name: &'a str,
         constructor: &'a ValueConstructor,
     ) {
         match &constructor.variant {
@@ -2091,44 +2115,19 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
 
             ValueConstructorVariant::ModuleFn {
                 arity,
-                external_erlang: Some((module, name)),
+                module,
+                name,
+                external_erlang,
                 ..
             } => {
-                let name = escape_erlang_existing_name(name);
-                if *module == self.module_generator.module.name {
-                    builder.function_reference(variable_location, None, name, *arity);
-                } else {
-                    builder.function_reference(
-                        variable_location,
-                        Some(ErlangModuleName::new(module)),
-                        name,
-                        *arity,
-                    );
-                }
-            }
-
-            ValueConstructorVariant::ModuleFn { arity, module, .. }
-                if *module == self.module_generator.module.name =>
-            {
+                let (target, name) = self.module_generator.target(module, name, external_erlang);
                 builder.function_reference(
                     variable_location,
-                    None,
+                    target,
                     escape_erlang_existing_name(name),
                     *arity,
                 );
             }
-
-            ValueConstructorVariant::ModuleFn {
-                arity,
-                module,
-                name,
-                ..
-            } => builder.function_reference(
-                variable_location,
-                Some(ErlangModuleName::new(module)),
-                escape_erlang_existing_name(name),
-                *arity,
-            ),
         }
     }
 
@@ -2139,7 +2138,7 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         fun: &'a TypedExpr,
         arguments: &'a [TypedCallArg],
     ) {
-        match how_to_call(fun) {
+        match how_to_call(fun, self.module_generator) {
             // If we're building a record then we want to just output a
             // tagged tuple, there's no function call at all!
             FunctionCall::BuildRecord { name } => {
@@ -2149,10 +2148,10 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             // `list.map` then we can call the function using its name (and
             // module name if it comes from a different module).
             FunctionCall::Call { module, name } => {
-                let call = if module != self.module_generator.module.name {
+                let call = if let Some(module) = module {
                     builder.start_remote_call(
                         call_location,
-                        ErlangModuleName::new(module),
+                        module,
                         escape_erlang_existing_name(name),
                     )
                 } else {
@@ -2196,7 +2195,7 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         fun: &'a TypedExpr,
         arguments: &[AssertionExpression<'a>],
     ) {
-        match how_to_call(fun) {
+        match how_to_call(fun, self.module_generator) {
             // What comes after `assert` has to produce a boolean, so type
             // checking should make it impossible to build a record here.
             FunctionCall::BuildRecord { .. } => {
@@ -2207,10 +2206,10 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             // `list.map` then we can call the function using its name (and
             // module name if it comes from a different module).
             FunctionCall::Call { module, name } => {
-                let call = if module != self.module_generator.module.name {
+                let call = if let Some(module) = module {
                     builder.start_remote_call(
                         call_location,
-                        ErlangModuleName::new(module),
+                        module,
                         escape_erlang_existing_name(name),
                     )
                 } else {
@@ -2416,14 +2415,12 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 value, location, ..
             } => builder.string(*location, value),
             Constant::Var {
-                name,
                 constructor,
                 location,
                 ..
             } => self.var(
                 builder,
                 *location,
-                name,
                 constructor
                     .as_ref()
                     .expect("This is guaranteed to hold a value."),
@@ -3393,7 +3390,7 @@ pub fn records(module: &TypedModule) -> Vec<(&str, String)> {
 
 /// Given an expression, this tells us how we should be calling it as a
 /// function in the generated Erlang code.
-fn how_to_call<'a>(function: &'a TypedExpr) -> FunctionCall<'a> {
+fn how_to_call<'a>(function: &'a TypedExpr, generator: &Generator<'_>) -> FunctionCall<'a> {
     match function {
         // This is a record constructor from the current module.
         // For example:
@@ -3438,12 +3435,16 @@ fn how_to_call<'a>(function: &'a TypedExpr) -> FunctionCall<'a> {
         TypedExpr::ModuleSelect {
             constructor:
                 ModuleValueConstructor::Fn {
-                    external_erlang: Some((module, name)),
+                    module,
+                    name,
+                    external_erlang,
                     ..
-                }
-                | ModuleValueConstructor::Fn { module, name, .. },
+                },
             ..
-        } => FunctionCall::Call { module, name },
+        } => {
+            let (module, name) = generator.target(module, name, external_erlang);
+            FunctionCall::Call { module, name }
+        }
 
         // We're calling a variable as a function.
         TypedExpr::Var { constructor, .. } => match &constructor.variant {
@@ -3453,10 +3454,12 @@ fn how_to_call<'a>(function: &'a TypedExpr) -> FunctionCall<'a> {
             // The variable is a module function, we can call that as usual
             // just like we did for `TypedExpr::ModuleSelect`.
             ValueConstructorVariant::ModuleFn {
-                external_erlang: Some((module, name)),
+                module,
+                name,
+                external_erlang,
                 ..
-            }
-            | ValueConstructorVariant::ModuleFn { module, name, .. } => {
+            } => {
+                let (module, name) = generator.target(module, name, external_erlang);
                 FunctionCall::Call { module, name }
             }
             // The variable is a variable defined inside the function, we
@@ -3475,12 +3478,13 @@ fn how_to_call<'a>(function: &'a TypedExpr) -> FunctionCall<'a> {
                     ..
                 } = literal
                     && let ValueConstructorVariant::ModuleFn {
-                        external_erlang: Some((module, name)),
+                        module,
+                        name,
+                        external_erlang,
                         ..
-                    }
-                    | ValueConstructorVariant::ModuleFn { module, name, .. } =
-                        &constructor.variant
+                    } = &constructor.variant
                 {
+                    let (module, name) = generator.target(module, name, external_erlang);
                     FunctionCall::Call { module, name }
                 } else {
                     FunctionCall::DirectCall
@@ -3582,7 +3586,7 @@ pub fn record_definition(record_name: &str, fields: &[(SrcSpan, &str, Arc<Type>)
 
     let attribute = builder.start_record_attribute(&to_snake_case(record_name));
 
-    let type_printer = TypeGenerator::new("").var_as_any();
+    let type_printer = TypeGenerator::new("", ErlangModuleName::new).var_as_any();
     for (field_location, field_name, field_type) in fields {
         builder.record_field();
         builder.atom_expression(*field_location, field_name);
@@ -3594,12 +3598,24 @@ pub fn record_definition(record_name: &str, fields: &[(SrcSpan, &str, Arc<Type>)
 }
 
 pub fn module<'a, Output>(
-    mut builder: impl ErlangBuilder<Output>,
+    builder: impl ErlangBuilder<Output>,
     module: &'a TypedModule,
     line_numbers: &'a LineNumbers,
     root: &'a Utf8Path,
 ) -> Output {
+    module_with_names(builder, module, line_numbers, root, ErlangModuleName::new)
+}
+
+/// Keep source identities intact when a host needs its own BEAM namespace.
+pub fn module_with_names<'a, Output>(
+    mut builder: impl ErlangBuilder<Output>,
+    module: &'a TypedModule,
+    line_numbers: &'a LineNumbers,
+    root: &'a Utf8Path,
+    logical_name: fn(&str) -> ErlangModuleName,
+) -> Output {
     let mut generator = Generator::new(module, line_numbers, root);
+    generator.logical_name = logical_name;
     generator.module(&mut builder);
     builder.into_output()
 }
@@ -4203,11 +4219,13 @@ struct TypeGenerator<'a> {
     ///
     var_usages: Option<&'a HashMap<u64, u64>>,
     current_module: &'a str,
+    logical_name: fn(&str) -> ErlangModuleName,
 }
 
 impl<'a> TypeGenerator<'a> {
-    fn new(current_module: &'a str) -> Self {
+    fn new(current_module: &'a str, logical_name: fn(&str) -> ErlangModuleName) -> Self {
         Self {
+            logical_name,
             current_module,
             var_usages: None,
             var_as_any: false,
@@ -4364,7 +4382,7 @@ impl<'a> TypeGenerator<'a> {
             }
             builder.end_named_type(type_);
         } else {
-            let type_ = builder.start_remote_named_type(ErlangModuleName::new(&module), &name);
+            let type_ = builder.start_remote_named_type((self.logical_name)(&module), &name);
             for argument in arguments {
                 self.type_(builder, argument);
             }

@@ -2,6 +2,10 @@
 
 Use `just bench-check` for the active discovery, absence and sigil trials. Run `just postgres-bench` against a dedicated PostgreSQL database for HTTP measurements. See [current protocols and limits](../docs/research/current.md).
 
+Run `cargo test --locked --offline --test priority -- --nocapture` for the [queue revision](priority/README.md). It exercises scoped edits, a second Aiv program with independent decisions and a separate check on the unchanged entry point.
+
+The unreleased compiler isolates application modules on BEAM. The direct BEAM probes understand earlier archives and the new names. Historical results retain their original driver hashes. The corresponding earlier sources are available in the [dev.15 tree](https://github.com/adnumaro/aivlang/tree/f1490e09212bc77daf05c5c391ce61ef75bf513c/bench). The strict instruction comparison includes the module name, so a name change alone can invalidate equality.
+
 ## Reproduce field and identity measurements
 
 Run `cargo test --locked --test visibility_tokens -- --nocapture` for the spelling comparison. Point psql at a disposable UTF-8 PostgreSQL 19 database and run `psql -X -qAt -v ON_ERROR_STOP=1 -f bench/postgres/types.sql`. All tables are temporary and the transaction rolls back. Compare [the captured sizes](postgres/types.json). Random indexes can occupy a different number of pages on each run.

@@ -2,6 +2,17 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+These local changes follow [the dev.15 preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.15). The published artifact is a separate snapshot.
+
+- Ask `aivk teach --error CODE` for a compact response to Kit and product findings. The [coverage check](tests/repair_catalog.rs) scans literal codes in the Kit and transition sources. Product lessons reuse the same field and action as `advise --explain`.
+- Compare specifications with `aivk advise NEW --against OLD --strict --json`. Review [changed fields](tests/review_delta.rs) independently from approval counts. Wider reads (DOC03), newly visible SQL status (DOC04) and removed decision sections (SPEC01) now block a strict comparison.
+- Inspect `text_boundary` in the [document preview](docs/research/advice.md) to see whether a single space would pass. Select `reject_blank` for fields that require more than whitespace. The generated voter uses `text.nonblank` and leaves the submitted bytes intact. [The offline test](tests/derived_text.rs) compares four profiles with a finite Aiv oracle.
+- [Application modules](docs/research/reference.md#module-names-on-beam) now compile under a dedicated BEAM namespace. This changes internal module names for direct BEAM clients. Ordinary Aiv imports and operation names stay the same. The compiler also handles deep entries that exceed a single filename.
+- [A queue revision](bench/priority/README.md) shows why a current ticket can still carry obsolete behavior. The test runs the unmodified entry point against 322 reference decisions in a separate process. The cases are public.
+- Use `just acceptance` to replay these local checks, including [the emitted read filter](tests/role_filter.rs) and in-memory receipt handling. The full database tests remain in `just test`.
+
 ## 0.2.0-dev.15
 
 **Development preview.** The experiments below cover parts of the roadmap through 0.5. The package remains in the 0.2 development series.

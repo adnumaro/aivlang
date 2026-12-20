@@ -2,13 +2,15 @@
 
 **Aiv 0.2.0-dev.15 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
+The [unreleased changes](../../CHANGELOG.md#unreleased) extend diagnostic help, comparisons with a baseline and the generated document predicate. They also isolate application modules from OTP. Use `just acceptance` to exercise the [local comparisons](evidence.md#what-counts-as-text) and [revised queue policy](../../bench/priority/README.md). Run `just chapter changelog Unreleased` before comparing a local binary to a published one.
+
 ## What runs now
 
 | Area | Available | How to check |
 |---|---|---|
 | Compiler | Nominal types, parameter contracts, import restrictions, transitive effects, discarded result checks | [Language examples](reference.md) and `just aiv-check` |
 | Author workflow | Focused lessons, type-directed discovery, scoped tickets and batch checks | [Typed operations](operations.md), [ticket tests](../../tests/compose.rs) |
-| Product review | 20 findings over explicit identity, publication and document decisions | [Unsafe fixture](../../examples/review/unsafe.toml) and `advise --explain ID02` |
+| Product review | 20 standalone findings and 3 additional checks against an earlier specification | [Unsafe fixture](../../examples/review/unsafe.toml), `advise --explain ID02` and [comparison tests](../../tests/review_delta.rs) |
 | Service generation | One approved document profile, quorum delta and pinned verification | [Decision workflow](advice.md) |
 | Runtime | Typed vote, encrypted PostgreSQL history, retry, key changes and audit | [Persistence](storage.md) and `just test` |
 | Evaluation | Operation-level rejection, saved author trials and replay of failed attempts | [Author experiments](../../bench/cold/README.md), `just bench-check` and `just cold-check` |

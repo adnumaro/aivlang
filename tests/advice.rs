@@ -112,6 +112,11 @@ fn compare_finds_the_smallest_approval_witness_and_scopes_equivalence() {
             !matches!(field, "repetitions") && !from.starts_with("current"),
         );
         let d = &report["decision_delta"];
+        assert_eq!(
+            report["baseline_revision"],
+            parsed(&["advise", "examples/review", "--json"], true)["revision"]
+        );
+        assert_ne!(report["baseline_revision"], report["revision"]);
         assert_ne!(d["before"], d["after"]);
         assert_eq!(d["witness"][field], n);
     }
@@ -126,6 +131,7 @@ fn compare_finds_the_smallest_approval_witness_and_scopes_equivalence() {
         true,
     );
     assert_eq!(same["decision_delta"]["status"], "same_in_model");
+    assert_eq!(same["baseline_revision"], same["revision"]);
 }
 
 #[test]
@@ -328,4 +334,60 @@ fn approval_cannot_be_reused_after_only_the_requirement_changes() {
     let hidden = parsed(&["derive", path], true);
     assert_eq!(hidden["access"]["sql_plaintext"], serde_json::json!([]));
     assert_ne!(first["history"], hidden["history"]);
+}
+
+#[test]
+fn text_policy_changes_the_vote_without_rewriting_history_or_disclosure() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().to_str().unwrap();
+    let spec = dir.path().join("product.toml");
+    let preview = |fields: &str, ok: bool| {
+        let content = SPEC.replace(
+            "[document]",
+            &format!("[document]\nreject_blank = {fields}"),
+        );
+        fs::write(&spec, content).unwrap();
+        let result = run(&["derive", root], ok);
+        if ok {
+            serde_json::from_slice::<Value>(&result.stdout).unwrap()
+        } else {
+            assert!(result.stdout.is_empty());
+            assert!(String::from_utf8_lossy(&result.stderr).contains("S001"));
+            Value::Null
+        }
+    };
+    for fields in ["['title','title']", "['status']", "['name']", "true"] {
+        preview(fields, false);
+    }
+    let original = parsed(&["derive", "examples/review"], true);
+    let empty = preview("[]", true);
+    let title = preview("['title']", true);
+    let content = preview("['content']", true);
+    let both = preview("['content','title']", true);
+    assert_eq!(
+        original["rule"],
+        r#"main next = next.title != "" && next.content != """#
+    );
+    assert_eq!(original["artifact"], empty["artifact"]);
+    assert_ne!(original["revision"], empty["revision"]);
+    assert_ne!(title["artifact"], content["artifact"]);
+    assert_eq!(
+        both["artifact"],
+        preview("['title','content']", true)["artifact"]
+    );
+    for current in [title, content, both] {
+        assert_eq!(current["history"], original["history"]);
+        assert_eq!(current["access"], original["access"]);
+        assert_ne!(current["artifact"], original["artifact"]);
+        assert_ne!(current["revision"], original["revision"]);
+    }
+    run(
+        &[
+            "derive",
+            root,
+            "--revision",
+            original["revision"].as_str().unwrap(),
+        ],
+        false,
+    );
 }

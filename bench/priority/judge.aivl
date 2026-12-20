@@ -1,0 +1,34 @@
+main row =
+  let profile = row@profile("")
+  let active = row@a(False)
+  let b = row@b(False)
+  let vote = run(profile,row,b)
+  let earlier = projection.main(row)
+  #{profile: profile, vote: vote, model: oracle.main(row), compact: compact.main(row),
+    clean: run("prior",earlier,earlier@b(False)), flawed: run("flawed",earlier,earlier@b(False)),
+    clean_anchor: prior.offer(1,1,True,1,False) == 1,
+    flawed_anchor: flawed.offer(1,1,True,1,False) == 1,
+    same: !active || !b || vote == run(profile,row,False),
+    priority: !active || !b || vote != 2}
+
+run profile row b =
+  let f = row@free(0)
+  let x = row@first(0)
+  let a = row@a(False)
+  let y = row@second(0)
+  case profile
+    "prior" -> prior.offer(f,x,a,y,b)
+    "flawed" -> flawed.offer(f,x,a,y,b)
+    "fifo" -> fifo.offer(f,x,a,y,b)
+    "old_fit" -> old_fit.offer(f,x,a,y,b)
+    "one_patch" -> one_patch.offer(f,x,a,y,b)
+    "one_seat" -> one_seat.offer(f,x,a,y,b)
+    "last_fit" -> last_fit.offer(f,x,a,y,b)
+    "ignore_b" -> ignore_b.offer(f,x,a,y,b)
+    "outside" -> outside.offer(f,x,a,y,b)
+    "false_veto" -> false_veto.offer(f,x,a,y,b)
+    "equality" -> equality.offer(f,x,a,y,b)
+    "overbook" -> overbook.offer(f,x,a,y,b)
+    "empty" -> empty.offer(f,x,a,y,b)
+    "never_skip" -> never_skip.offer(f,x,a,y,b)
+    _ -> -1

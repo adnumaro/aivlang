@@ -7,22 +7,21 @@ main([]) ->
     {ok, Sections} = escript:extract("build/driver.escript", []),
     {archive, Archive} = lists:keyfind(archive, 1, Sections),
     {ok, Files} = zip:extract(Archive, [memory]),
-    lists:foreach(fun load/1, Files),
-    read([]).
+    Trials = maps:from_list([begin
+        Name = list_to_atom(filename:rootname(File)),
+        {module, Name} = code:load_binary(Name, File, Bytes),
+        {string:prefix(filename:rootname(File), Prefix), Name}
+    end || {File, Bytes} <- Files, Prefix <- ["trial", "aivapp@@trial"], lists:prefix(Prefix, File)]),
+    read(Trials, []).
 
-load({"trial" ++ _ = File, Bytes}) ->
-    Name = list_to_atom(filename:rootname(File)),
-    {module, Name} = code:load_binary(Name, File, Bytes);
-load(_) -> ok.
-
-read(Acc) ->
+read(Trials, Acc) ->
     case io:get_line("") of
         eof -> io:put_chars(lists:reverse(Acc));
         Line ->
             [Index, Size | Fields] = string:lexemes(Line, " \n\r"),
-            Module = list_to_existing_atom("trial" ++ Index),
+            Module = maps:get(Index, Trials),
             {State, Args} = lists:split(list_to_integer(Size), lists:map(fun list_to_integer/1, Fields)),
             Tuple = apply(Module, step, [list_to_tuple(State) | Args]),
             Row = lists:join(" ", lists:map(fun integer_to_list/1, tuple_to_list(Tuple))),
-            read([[Row, $\n] | Acc])
+            read(Trials, [[Row, $\n] | Acc])
     end.

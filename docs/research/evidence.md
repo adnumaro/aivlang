@@ -2,6 +2,31 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## Checking the reported change
+
+**Unreleased, offline.** `just acceptance` replays the following public fixtures with a cached compiler toolchain and local OTP. All checks use synthetic inputs.
+
+| Question | Check | Limit |
+|---|---|---|
+| Will a stricter review flag newly disclosed data and removed sections? | [37 comparisons](../../tests/review_delta.rs) in both modes. Fifteen blocked under strict review. | Inputs are declared policies. |
+| Do the reported reader changes happen in the emitted filter? | [Three services](../../tests/role_filter.rs) yielded six directed comparisons. The 24 reported changes matched all observed changes across 36 field decisions. | The probe runs the policy and filter extracted from the compiled service. It skips identity lookup and persistence. |
+| Does the declared text policy match a finite reference? | Four profiles and 376 votes, detailed below. | An accepted specification can still encode the wrong choice. |
+| Can a ticket carry the previous queue policy? | [Four real entry points](../../bench/priority/README.md) with the same wrapper gave 0, 11, 10 and 1 disagreements over 322 cases. | Public regression fixtures with a locally pinned reference. |
+| Do retries and grants interact as expected? | [An Aiv reference](../../tests/access_offline.rs) and the guarded path agree on 4,000 in-memory decisions. | No SQL lock, process crash or revocation timing in this test. |
+
+## What counts as text
+
+**Unreleased, offline.** The same request asked for a nonblank title and terms. Four structured specifications passed generation and verification. The [test](../../tests/derived_text.rs) then ran each generated rule against a [separate Aiv model](../../tests/fixtures/derived_text_oracle.aivl). It used all 36 pairs drawn from the empty string, one and two spaces, `"A"`, `" A "` and `"0"`.
+
+| Fields in `reject_blank` | Disagreements with the request in 36 pairs |
+|---|---:|
+| Neither (default) | 16 |
+| Title only | 6 |
+| Content only | 6 |
+| Both | 0 |
+
+An initial implementation using OTP 29 trimming accepted a nonbreaking space and an em space. The revised predicate fixes its own whitespace set. Each profile adds 58 probes covering all 25 whitespace scalars, mixed whitespace, two invisible non-whitespace characters and a padded digit in either field. All 376 votes matched their respective structured choices and preserved the decoded string. This measures a pure decision before persistence. Only the last profile matched the original 36 expectations. The oracle is public and the corpus is finite.
+
 ## A small bilingual publication service
 
 A reviewer can publish an approved draft without sending hidden fields. One Aiv rule checked required translations, text lengths, ordered steps and ranges. A separate Aiv application produced expected decisions. A harness operated local BEAM processes, PostgreSQL and failure timing.

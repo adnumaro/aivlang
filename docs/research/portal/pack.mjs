@@ -60,6 +60,8 @@ function chapterText(chapter) {
 }
 const markdown = chapterText(byId.get('current'));
 const intro = markdown.split(/^\x60\x60\x60diagram\b/m, 1)[0].trimEnd();
+const unreleased = /^## Unreleased$/m.test(chapterText(byId.get('changelog')));
+if (unreleased !== intro.includes('**Unreleased work')) throw Error('Sync unreleased changes in the briefing and changelog.');
 if (!intro.includes('**' + version + ' ·')) throw Error('Update the version in current.md');
 function selectSection(body, section) {
   const search = '## ' + section.toLowerCase();
@@ -281,7 +283,7 @@ for (const release of [...releases, ...data(docs + '/releases').entries.map(entr
 }
 const page = {
   version,
-  summary: json({document: 'Aiv product guide', source_version: version, start: '#current', briefing: intro, chapters, files: paths.length, archived_through: '0.2.0-dev.11'}),
+  summary: json({document: 'Aiv product guide', source_version: version, unreleased, start: '#current', briefing: intro, chapters, files: paths.length, archived_through: '0.2.0-dev.11'}),
   menu: navigation(archive),
   body: [...chapters.map(chapterPage), archive, sourceChapter()].join('\n'),
   css: ['style', 'diagrams', 'review', 'guide', 'benchmarks'].map(name => asset(name + '.css')).join('\n'),

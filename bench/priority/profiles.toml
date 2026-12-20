@@ -1,0 +1,76 @@
+before = "A waiting list contains two parties in arrival order. Invite the first active party that fits. Skip inactive and oversized parties. Never split a party."
+after = "A waiting list contains two parties in arrival order. Only skip inactive parties. Invite the first active party if it fits. Otherwise leave the seats unassigned. Never split a party."
+
+[identity]
+provider = "oidc"
+login = "provider"
+account_key = "issuer_subject"
+link = "never"
+email = "omit"
+purpose = "none"
+password = "none"
+generic_errors = true
+rate_limit = true
+
+[bodies]
+fifo = """
+a && first > free -> 0
+a -> 1
+b && second <= free -> 2
+_ -> 0
+"""
+old_fit = """
+a && first <= free -> 1
+b && second <= free -> 2
+_ -> 0
+"""
+one_patch = """
+a && free == 1 && first == 2 && second == 1 -> 0
+a && first <= free -> 1
+b && second <= free -> 2
+_ -> 0
+"""
+one_seat = """
+a && first <= free -> 1
+b && second <= free && (!a || second == 1) -> 2
+_ -> 0
+"""
+last_fit = """
+b && second <= free -> 2
+a && first <= free -> 1
+_ -> 0
+"""
+ignore_b = """
+a && first > free && second <= free -> 2
+a -> 1
+b && second <= free -> 2
+_ -> 0
+"""
+outside = """
+a && first <= free -> 1
+b && second <= free && (!a || free > 4) -> 2
+_ -> 0
+"""
+false_veto = """
+a && b && second > free -> 0
+a && first > free -> 0
+a -> 1
+b && second <= free -> 2
+_ -> 0
+"""
+equality = """
+a && first >= free -> 0
+a -> 1
+b && second <= free -> 2
+_ -> 0
+"""
+overbook = """
+a -> 1
+b && second <= free -> 2
+_ -> 0
+"""
+empty = "0"
+never_skip = """
+a && first <= free -> 1
+_ -> 0
+"""

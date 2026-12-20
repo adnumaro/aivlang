@@ -19,7 +19,11 @@ load("aiv") ->
         Name = list_to_atom(filename:rootname(Path)),
         {module, Name} = code:load_binary(Name, Path, Bytes)
     end, Files),
-    {fee, ledger};
+    case lists:keymember("aivapp@@fee.beam", 1, Files) orelse
+         lists:keymember("aivapp@@ledger.beam", 1, Files) of
+        true -> {'aivapp@@fee', 'aivapp@@ledger'};
+        false -> {fee, ledger}
+    end;
 load("gleam") ->
     true = code:add_patha("build/dev/erlang/trial/ebin"),
     {fee, ledger};

@@ -36,8 +36,8 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
     }
     let effect = match name {
         "aiv/privacy.reply" | "aiv/privacy.deny" => return Some(Primitive::Pure),
-        "aiv/flow.run" | "aiv/text.length" | "aiv/text.trim" | "aiv/text.matches"
-        | "aiv/list.length" => return Some(Primitive::Pure),
+        "aiv/flow.run" | "aiv/text.length" | "aiv/text.trim" | "aiv/text.nonblank"
+        | "aiv/text.matches" | "aiv/list.length" => return Some(Primitive::Pure),
         "aiv/dict.new" | "aiv/dict.get" | "aiv/dict.insert" | "aiv/dict.delete"
         | "aiv/dict.size" => return Some(Primitive::Pure),
         "aiv/console.println" => Some("Print"),

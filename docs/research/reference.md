@@ -61,6 +61,12 @@ An equation without an effect row is pure. An effectful caller declares its effe
 
 [Typed errors](../../examples/errors/src/main.aivl) accept positional payloads in constructor order. Two swapped strings can still type-check. Use distinct nominal types when the distinction matters. [T004](../../tests/sigils.rs) rejects discarded direct results. It cannot verify the product meaning of a handler.
 
+## Module names on BEAM
+
+**Unreleased.** Use normal module names such as `queue`, `maps`, `json` or `erlang` in source, imports, diagnostics and tickets. The [code generator](../../core/compiler/src/erlang.rs) distinguishes references to application code from external OTP calls. A call to `list.length` in an application module named `erlang` still uses the real OTP primitive.
+
+Direct BEAM consumers must update internal names. The [backend](../../src/backend.rs) maps `queue` to `aivapp@@queue` and `shop/queue` to `aivapp@@shop@queue`. Compiler libraries retain their own names. Very long paths use a digest after `aivapp@@@`. `aivk build` prints the executable path. The [package tests](../../tests/package.rs) cover both a cross-module program and a long nested entry. The compiler still reserves `aiv`, `aiv/*`, `aiv_rt`, `aiv_json`, `aiv_entry` and `gleam` for Aiv projects.
+
 ## Find permitted calls
 
 ```sh
@@ -87,6 +93,8 @@ printf '%s\n' 'distinct_count(chapter.approvers) >= policy.minimum' | bin/aivk f
 ```
 
 Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are `tail` and `list`. Keep a diagnostic or operation query separate. A scoped card lists checked dependencies, including a named inspection callback. Request `--reference` only when a wider interface is needed.
+
+**Unreleased.** `bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The current 114 lessons took at most 84 o200k_base tokens each. This measures the response alone.
 
 `fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
 

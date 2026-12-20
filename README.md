@@ -259,6 +259,7 @@ Aiv trusts the manifest, the code that issues requests and the runtime. An issue
 - `./bin/aivk context narrative/publish examples/intent --types --json` includes the public types visible to a service.
 - `./bin/aivk suggest examples/intent` checks a possible grouping repair in memory. A valid program returns no edits.
 - `AIV_TRACE=1 ./bin/aivk run examples/intent` writes conditional operations to standard error without draft text.
+- `just acceptance` checks [document votes and readers](docs/research/advice.md), in-memory publication decisions and [queue priority](bench/priority/README.md) with local OTP and cached crates. The fixtures are public.
 - `just offline` runs the compiler and Kit suites that need no sockets using cached dependencies. `just cold-check` replays the saved Luna and Astra programs with Aiv and OTP.
 - `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` for a disposable database or let Docker start a temporary PostgreSQL 19 container. `just bench-check` also needs Go and stock Gleam.
 

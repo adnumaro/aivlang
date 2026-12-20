@@ -21,6 +21,8 @@ The [original experiment](results.md) found two programs with the same permissio
 
 ## 0.2 Authority and acceptance
 
+**Unreleased evidence.** `just acceptance` compares [declared changes to observed behavior](evidence.md#checking-the-reported-change). The queue exercise passes the same typed operation through four executables and reveals an obsolete rule despite a fresh ticket. The next requirement is to protect the evaluator and bind release to the artifact that passed on independent cases. A public regression test cannot meet that criterion on its own.
+
 **Decision.** Keep the application vote pure. A trusted host owns the proposed record, the live authorization check and the write. [Nominal resources](../../tests/resources.rs) distinguish stores. A [protected access contract](../../src/access.rs) binds the publication field and read roles to a typed record. SQL visibility requires its own approval. The separate [protected email entry](../../tests/privacy.rs) restricts how a stored address can be released. General information flow after arbitrary decryption remains open.
 
 The original [publication requirements](specification.md) still govern the test.
@@ -34,6 +36,8 @@ The original [publication requirements](specification.md) still govern the test.
 **Exit test.** Put the issuer, approved policy and acceptance cases outside the author's write access. Reject omitted writes, a substituted target, widened authority and false success after denial. Accept equivalent policy representations within the declared comparison. If a valid receipt and the observed history disagree, stop delivery and preserve the discrepancy for review.
 
 ## 0.3 Autonomous changes
+
+**Current experiment.** Distinguish an empty title from a whitespace-only title before writing a rule. The [independent cases](evidence.md#what-counts-as-text) found 16 disagreements in 36 combinations with the default rule. Explicitly rejecting blank values in both fields closed those cases. The [field comparison](advice.md#distinguish-two-policies) also separates the quorum from newly disclosed information. The exit test still needs external cases and a running deployment. An earlier writer can retain the old vote during a rollout.
 
 **Decision.** Generate only what a reviewed requirement determines. The [review example](../../examples/review/product.toml) separates prose from explicit product choices. Before application code exists, `aivk advise` can report questionable account linking, password handling, email exposure or voting rules with a concrete case and a suggested action. These [checks](../../tests/advice.rs) examine declarations. They cannot certify an identity provider, password service or live deployment.
 

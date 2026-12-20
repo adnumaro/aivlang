@@ -20,6 +20,8 @@ pub const BUILTINS: &[(&str, &str)] = &[
 pub fn length(s: String) -> Int
 @external(erlang, "aiv_json", "trim")
 pub fn trim(s: String) -> String
+@external(erlang, "aiv_json", "nonblank")
+pub fn nonblank(s: String) -> Bool
 @external(erlang, "aiv_json", "matches")
 pub fn matches(s: String, regex: String) -> Bool
 "#,
@@ -118,7 +120,7 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
 }
 
 pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
-    let entry = app.modules[&app.entry].erlang_name();
+    let entry = backend::beam_name(&app.entry);
     let wrapper = if app.mode == Entry::Private {
         let service = concat!(
             include_str!("../runtime/privacy.erl"),
@@ -214,13 +216,13 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
     // separately, using the imports left after Erlang code generation.
     let mut files = vec!["+deterministic".into(), "aiv_entry.erl".into()];
     for module in app.modules.values() {
-        let file = format!("{}.erl", module.erlang_name());
+        let file = format!("{}.erl", backend::beam_name(&module.name));
         fs::write(dir.join(&file), backend::generate(module))?;
         files.push(file);
     }
     tool("erlc", dir, &files)?;
     for module in app.builtins.values() {
-        let file = format!("{}.erl", module.erlang_name());
+        let file = format!("{}.erl", backend::beam_name(&module.name));
         fs::write(dir.join(file), backend::generate(module))?;
     }
     fs::write(
@@ -239,6 +241,17 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
     Ok(dir.join("program.escript"))
 }
 
+/// Flatten ordinary entry paths as before. A nested source can exceed a
+/// single filename's byte limit even when each directory is short.
+pub(crate) fn worker_file(entry: &str) -> String {
+    let stem = if entry.len() + ".escript".len() > 255 {
+        backend::beam_name(entry)
+    } else {
+        entry.replace('/', "_")
+    };
+    format!("{stem}.escript")
+}
+
 pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
     let out = root.join("build");
     if out.is_symlink() {
@@ -255,7 +268,7 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755))?;
     }
-    let dest = out.join(format!("{}.escript", app.entry.replace('/', "_")));
+    let dest = out.join(worker_file(&app.entry));
     fs::rename(program, &dest)?;
     Ok(dest)
 }

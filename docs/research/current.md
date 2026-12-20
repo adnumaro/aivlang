@@ -2,6 +2,8 @@
 
 **0.2.0-dev.15 · Edition 3 · 20 December 2026**
 
+**Unreleased work after dev.15** · [Diagnostic lessons](reference.md#ask-for-one-lesson-or-edit), [field decisions](advice.md#distinguish-two-policies), [BEAM module names](reference.md#module-names-on-beam) and [queue priority](../../bench/priority/README.md). Run `just acceptance` for local cases and `just chapter changelog Unreleased` for changes since the [published preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.15).
+
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven.
 
 - **Working today** · A checked operation can become a typed PostgreSQL service. The host owns the exact write, encryption, revision checks and retry receipt.

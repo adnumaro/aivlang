@@ -1,7 +1,7 @@
 %% Compiler-owned value operations. No keys are interned as atoms.
 -module(aiv_json).
 -export([get/2, integer/2, value/1, has/2, at/2, items/1, keys/1, size/1, kind/1, text/2, int/2,
-         decimal/2, bool/2, matches/2, split/2, trim/1, utf16/1,
+         decimal/2, bool/2, matches/2, split/2, trim/1, nonblank/1, utf16/1,
          str/1, num/1, flag/1, array/1, obj/1, null/0]).
 
 integer(N, _) when is_integer(N) -> N;
@@ -53,6 +53,18 @@ matches(_, _) -> false.
 split(B, <<>>) -> [B];
 split(B, Sep) -> binary:split(B, Sep, [global]).
 trim(B) -> string:trim(B).
+
+%% Freeze the 25 White_Space scalars for document-v1 independently of
+%% string:trim/1. Stop at the first other scalar without copying the text.
+nonblank(<<>>) -> false;
+nonblank(<<C/utf8, Rest/binary>>)
+    when C >= 9, C =< 13;
+         C =:= 32; C =:= 16#85; C =:= 16#A0; C =:= 16#1680;
+         C >= 16#2000, C =< 16#200A;
+         C =:= 16#2028; C =:= 16#2029; C =:= 16#202F;
+         C =:= 16#205F; C =:= 16#3000 -> nonblank(Rest);
+nonblank(<<_/utf8, _/binary>>) -> true.
+
 utf16(B) -> byte_size(unicode:characters_to_binary(B, utf8, utf16)) div 2.
 str(B) -> B.
 num(N) -> N.

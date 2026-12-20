@@ -3,7 +3,6 @@
 %% Load exactly what the Aiv compiler packaged. No application source is replaced.
 -mode(compile).
 -define(STORE, 'aiv@once@chapters').
--define(PUBLISH, 'narrative@publish').
 
 main([File, Shape, Clients, Observer, Rounds, Samples]) ->
     {ok, Sections} = escript:extract(File, []),
@@ -13,28 +12,32 @@ main([File, Shape, Clients, Observer, Rounds, Samples]) ->
         Name = list_to_atom(filename:rootname(Path)),
         {module, Name} = code:load_binary(Name, Path, Bytes)
     end, Files),
+    Publish = case lists:keymember("aivapp@@narrative@publish.beam", 1, Files) of
+        true -> fun 'aivapp@@narrative@publish':run/1;
+        false -> fun 'narrative@publish':run/1
+    end,
     Parent = self(),
-    Workers = [spawn_link(fun() -> Parent ! {ready, self()}, worker(Parent) end)
+    Workers = [spawn_link(fun() -> Parent ! {ready, self()}, worker(Parent, Publish) end)
                || _ <- lists:seq(1, list_to_integer(Clients))],
     [receive {ready, Pid} -> ok end || Pid <- Workers],
-    Run = fun(I) -> sample(I, Workers, Shape, Observer, list_to_integer(Rounds)) end,
+    Run = fun(I) -> sample(I, Workers, Shape, Observer, list_to_integer(Rounds), Publish) end,
     _ = Run(0),
     Measurements = [Run(I) || I <- lists:seq(1, list_to_integer(Samples))],
     io:put_chars([json:encode(#{otp => list_to_binary(erlang:system_info(otp_release)),
                                 schedulers => erlang:system_info(schedulers_online),
                                 measurements => Measurements}), "\n"]).
 
-worker(Parent) ->
+worker(Parent, Publish) ->
     receive
         {publish, Request} ->
             Start = erlang:monotonic_time(nanosecond),
-            First = ?PUBLISH:run(Request),
+            First = Publish(Request),
             Mid = erlang:monotonic_time(nanosecond),
             %% Simulate a lost reply. The client always retries without branching on First.
-            Retry = ?PUBLISH:run(Request),
+            Retry = Publish(Request),
             End = erlang:monotonic_time(nanosecond),
             Parent ! {self(), First, Retry, Start, Mid, End},
-            worker(Parent)
+            worker(Parent, Publish)
     end.
 
 prepare(Shape, Batch, Round, Workers) ->
@@ -58,7 +61,7 @@ group(Inputs) ->
          {Pid, First, Retry, A, B, C} -> {Request, Value, Id, First, Retry, A, B, C}
      end || {Pid, Request, Value, Id} <- Inputs].
 
-sample(Batch, Workers, Shape, Mode, Rounds) ->
+sample(Batch, Workers, Shape, Mode, Rounds, Publish) ->
     Inputs = [prepare(Shape, Batch, I, Workers) || I <- lists:seq(1, Rounds)],
     Observer = start_observer(Mode),
     Start = erlang:monotonic_time(nanosecond),
@@ -66,7 +69,7 @@ sample(Batch, Workers, Shape, Mode, Rounds) ->
     Elapsed = erlang:monotonic_time(nanosecond) - Start,
     Events = stop_observer(Observer),
     Expected = case Shape of "shared" -> 1; "distinct" -> length(Workers) end,
-    Counts = [verify(Row, Expected) || Row <- Groups],
+    Counts = [verify(Row, Expected, Publish) || Row <- Groups],
     Wins = lists:sum(Counts),
     Duplicates = Rounds * length(Workers) - Wins,
     Times = lists:sort([T || Group <- Groups, {_, _, _, _, _, A, B, C} <- Group,
@@ -87,13 +90,13 @@ overlapping(Group) ->
         length([ok || {A, B} <- Intervals, A < End, B > Start]) > 1
     end, Intervals).
 
-verify(Row, Expected) ->
+verify(Row, Expected, Publish) ->
     %% Every success must identify the original request and return the staged
     %% bytes. Reusing the ID on a different target must fail even after a retry.
     Wins = [case {First, Retry} of
                 {{ok, Receipt}, {ok, Receipt}} ->
                     {ok, Value} = ?STORE:confirm(Request, Receipt),
-                    {error, conflict} = ?PUBLISH:run(?STORE:request(<<"other">>, 1, Id)),
+                    {error, conflict} = Publish(?STORE:request(<<"other">>, 1, Id)),
                     1;
                 {{error, duplicate}, {error, duplicate}} -> 0;
                 _ -> error(inconsistent_reply)

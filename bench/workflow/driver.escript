@@ -13,7 +13,10 @@ load("aiv") ->
         Name = list_to_atom(filename:rootname(Path)),
         {module, Name} = code:load_binary(Name, Path, Bytes)
     end, Files),
-    workflow;
+    case lists:keymember("aivapp@@workflow.beam", 1, Files) of
+        true -> 'aivapp@@workflow';
+        false -> workflow
+    end;
 load("gleam") ->
     true = code:add_patha("build/dev/erlang/trial/ebin"),
     workflow;
