@@ -257,6 +257,14 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 
 ## Verification for this snapshot
 
+The final dev.24 workspace run with disposable PostgreSQL 19 passed **4,261 tests** with zero failures. **558** exercise the Kit and transitions and **3,703** exercise the compiler core and supporting crates.
+
+The dev.24 integration run found two failures. OTP warnings added twelve lines to a 4,000-line replay and the source fingerprint changed during the run. The listener now uses the current OTP exception syntax. The [live transport test](../../tests/access_postgres/transport.rs) exercises both the Kit launcher and the bundled service. Build and test a fixed checkout before comparing revisions.
+
+The nine opt-in tests passed separately during integration. The [six database exercises](../../bench/postgres/dev24.json) recorded 16 denials after revocation, four interrupted deliveries per process kill over four rounds, 1,024 verified receipts after migration, HTTP and privacy timings and four accepted public scenarios. Other jobs overlapped the measurements. The [Linux check](linux.md) exercised the service on ARM64. The [portable bundle](bundle.md) ran on a separate Linux OTP image with no application project or installed driver. The [shared VM check](../../bench/beam/README.md) matched 12 cross-language results and kept the three negative cases.
+
+### Previous snapshot
+
 The final dev.23 workspace run on disposable PostgreSQL 19 passed **4,238 tests** with zero failures. Of these, **535** belong to the Kit and transition packages and **3,703** to the compiler core and supporting crates. All seven opt-in jobs passed separately. The [six database exercises](../../bench/postgres/dev23.json) include 16 denials after disable, 1,040 confirmed deliveries across four process kills, 1,024 verified receipts after migration, privacy and HTTP observations, and four public observer cases. Other jobs overlapped the timing window.
 
 The saved cross-language comparison ran in an isolated copy with the same compiler sources. Its first attempt lacked Go on the search path. With the installed tools on the path it reproduced the expected results, including saved failures. The cold and decision replays also matched. The task service confirmed eight retries against a single revision. Both stock variants passed 23 HTTP probes each and the parcel service passed 12. The [chain replay](../../bench/pipes/replay.sh) reproduced all three first attempts.

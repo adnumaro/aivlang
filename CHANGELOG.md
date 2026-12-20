@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## 0.2.0-dev.24
 
+- [Enable HTTPS](docs/research/transport.md) for a guarded service using a private deployment file. Keep plain HTTP on loopback. The TLS listener checks the configured authority and rejects malformed deployments before opening a port.
+
 - [Build on Linux](docs/research/linux.md) with native compiler executables. [Bundle a PostgreSQL service](docs/research/bundle.md) as one executable for a compatible OTP host.
 - Enable [collection pages](docs/research/collection.md) explicitly. The service lists keys and revisions accessible under the live grant policy. Unpublished collections remain absent.
 - [Check BEAM interoperability](bench/beam/README.md) with `just beam-check`. The probe passes typed results across language boundaries and verifies that unapproved application imports still fail.

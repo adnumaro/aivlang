@@ -28,10 +28,10 @@ bin/aivk serve examples/tasks --postgres tasks --port 8443 --https /run/aiv/http
 
 The example prints `https://tasks.example.test:8443/`. Send exactly `Host: tasks.example.test:8443`. With port 443 the authority is just the host. With port 0 the URL includes the assigned port unless it is 443. The listener compares the parsed value byte for byte. It rejects missing and duplicate Host headers, duplicate Authorization headers and folded header lines. Forwarding headers cannot change the authority. TLS authenticates the server. The existing bearer credential and directory determine the actor and permissions.
 
-The generated task escript accepts the same deployment file in this argument order. Supply the usual Postgrex and Elixir libraries and service environment. OTP must include `ssl`, `public_key` and their dependencies. Rebuild old artifacts before enabling HTTPS. No TLS material is packaged. Static inspection describes the default loopback transport and cannot attest to a running deployment.
+The [bundled service](bundle.md) accepts the same deployment file in this argument order. The service environment supplies the credentials and identity file. OTP must include `ssl`, `public_key` and their dependencies. Rebuild old artifacts before enabling HTTPS. No TLS material is packaged. Static inspection describes the default loopback transport and cannot attest to a running deployment.
 
 ```sh
-escript examples/tasks/build/task.escript --postgres tasks --port 8443 --https /run/aiv/https.json
+./app.escript --postgres tasks --port 8443 --https /run/aiv/https.json
 ```
 
 ## Failure and scope
@@ -55,4 +55,4 @@ cargo test --locked --test access_postgres web:: -- --test-threads=1
 
 With OTP 29 and disposable PostgreSQL 19, an OpenSSL 3 client verified a temporary RSA certificate for `localhost`, wrote a task as the owner and read the member projection without private notes. A separate local run used a P-256 certificate for `127.0.0.1` with `bind` omitted. An owner write returned version 1 and the member estimate returned three days.
 
-A manual run used the generated escript on a non-loopback IPv4 interface inside an internal Docker network. No web port was published. A second container rejected the first self-signed leaf. With a temporary CA and a separately issued leaf, the verifying OTP client received 403 for a request without credentials. Both `--port 8443` with a port in Host and `--port 443` without it worked. This checks an isolated path with the existing Postgrex libraries. Any separately bundled distribution still needs its own startup test.
+A manual run used the generated escript on a non-loopback IPv4 interface inside an internal Docker network. No web port was published. A second container rejected the first self-signed leaf. With a temporary CA and a separately issued leaf, the verifying OTP client received 403 for a request without credentials. Both `--port 8443` with a port in Host and `--port 443` without it worked. This checks an isolated path with the existing Postgrex libraries. The automated suite exercises both the Kit listener and the bundled service with external driver paths removed from the latter.

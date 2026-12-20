@@ -60,9 +60,31 @@ fn https_config(f: &Fixture) -> (PathBuf, Value) {
     (path, config)
 }
 
-fn start_https(f: &Fixture, project: &Path, config: &Path) -> Host {
-    let child = f
-        .cli(project, "serve")
+fn start_https(f: &Fixture, project: &Path, config: &Path, bundled: bool) -> Host {
+    let mut command = if bundled {
+        let out = f.root.path().join("deployment");
+        let build = aivlang::beam_command(KIT, &[])
+            .arg("bundle")
+            .arg(project)
+            .arg("--out")
+            .arg(&out)
+            .output()
+            .unwrap();
+        assert!(build.status.success(), "Bundle failed before the TLS check");
+        let mut service = aivlang::beam_command("escript", &[]);
+        service
+            .current_dir(out)
+            .arg("app.escript")
+            .args(["--postgres", &f.ns, "--port", "0"])
+            .env_remove("ERL_LIBS")
+            .env("AIV_DATABASE_URL", &f.db)
+            .env("AIV_IDENTITY_FILE", f.root.path().join("directory"))
+            .env("AIV_EDITORIAL_KEY", &f.key);
+        service
+    } else {
+        f.cli(project, "serve")
+    };
+    let child = command
         .arg("--https")
         .arg(config)
         .env("AIV_TRACE", "1")
@@ -123,10 +145,19 @@ fn no_http(address: &str, request: &str) {
 
 #[test]
 fn https_requires_tls_exact_authority_and_one_bearer() {
+    verify_https(false)
+}
+
+#[test]
+fn bundled_https_works_without_external_libraries() {
+    verify_https(true)
+}
+
+fn verify_https(bundled: bool) {
     let f = Fixture::new();
     let (project, _) = tasks(&f);
     let (config, _) = https_config(&f);
-    let mut host = start_https(&f, &project, &config);
+    let mut host = start_https(&f, &project, &config, bundled);
     let addr = &host.address;
     let host_header = format!("Host: {}\r\n", addr.replace("127.0.0.1", "localhost"));
     let owner = format!("Authorization: Bearer {}\r\n", f.owner);
