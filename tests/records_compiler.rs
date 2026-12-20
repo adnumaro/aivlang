@@ -325,7 +325,7 @@ fn record_lessons_are_selective_composable_and_match_the_compiler() {
         batch,
         evolve,
     ] = &cards;
-    assert!(start.contains("aivk dev app"));
+    assert!(start.contains("aivk prepare app\naivk dev app"));
     assert!(capacity.contains("whole batch"));
     assert_eq!(teach(&["--records"]), cards.concat());
     assert_eq!(

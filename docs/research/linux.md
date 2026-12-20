@@ -2,6 +2,29 @@
 
 The local image includes native `aivk` and `aivc` executables, Erlang/OTP 29, Clang 19 and the compiled Postgrex driver. Build it from a clean checkout with a local Docker Engine, Buildx and a POSIX shell. The first build downloads dependencies. The host needs neither Rust nor Mix.
 
+## Choose an image
+
+Use a named Docker target to limit the installation. BuildKit skips the unrelated stages. These are local builds from the workspace. The standard image below still includes the full toolchain.
+
+```sh
+docker buildx build --load --target kit -f packaging/linux/Dockerfile -t aiv:kit .
+docker run --rm -i --network none aiv:kit single < examples/equations/src/main.aivl
+docker buildx build --load --target server -f packaging/linux/Dockerfile -t aiv:server .
+```
+
+The `kit` target carries OTP and `aivk`. The `server` target adds the locked BEAM driver for serving or bundling a PostgreSQL application. Both exclude the external adapters, Clang toolchain and separate `aivc` executable. Their non-root users cannot install new components into the image. Choose a suitable image when building it. The server stage prepares and bundles a fresh service without network access. To deploy only the resulting application, use the [bundle procedure](bundle.md).
+
+### Export the Kit without the image
+
+On a compatible Linux host with OTP installed, only the executable and its notices need to move between machines. Use a fresh output directory and keep the exported files together. For example, on an ARM64 builder run the following command.
+
+```sh
+docker buildx build --platform linux/arm64 --target kit-files \
+  --output type=local,dest=target/kit-linux-arm64 -f packaging/linux/Dockerfile .
+```
+
+The export contains `bin/aivk` and `notices/`. It carries no application, driver, adapter, OTP runtime or Rust toolchain. Put it in an operator-controlled location on a matching host with compatible system libraries. Then [prepare the project](external.md#prepare-a-project). Keep build tools and package downloads on the build host when shipping a server bundle.
+
 ## Install and run
 
 The image includes [two pinned adapters](external.md) and curl for the HTTPS advisory check. Run `docker run --rm "$image" run /opt/aiv/examples/external` after setting `image` below. The packaged example uses strict policy and requires access to Hex. The build also runs a temporary copy offline with advisory lookup explicitly skipped.
@@ -64,4 +87,4 @@ The adapter stage reads the [pinned installer](../../runtime/beam/install.sh), b
 
 `packaging/linux/Dockerfile` pins multi-architecture image digests and signed Debian snapshots. Cargo builds both release executables with the workspace lockfile and two jobs. The adjacent `Dockerfile.dockerignore` allows the sources used by [the Kit fingerprint](../../build.rs), notices and selected example files. It excludes Git metadata, host binaries, environment files, project build output and the top-level test and benchmark directories.
 
-The Elixir stage builds Hex 2.8.0 from a checksum-pinned archive because the prebuilt archive failed to load on OTP 29. Mix checks the driver lockfile, then compiles dependencies without network access. The final image sets `ERL_LIBS=/opt/aiv/lib` for the Elixir, Logger and driver bytecode. The compiler checks run without networking and verify the image architecture, ELF headers, versions, driver startup and both example results. The pins make the inputs repeatable. Image digests can still vary with build metadata.
+The Elixir stage builds Hex 2.8.0 from a checksum-pinned archive because the prebuilt archive failed to load on OTP 29. Mix checks the driver lockfile, then compiles dependencies without network access. The final image sets `ERL_LIBS=/usr/local/bin/aiv-libs` for the Elixir, Logger and driver bytecode. The compiler checks run without networking and verify the image architecture, ELF headers, versions, driver startup and both example results. The pins make the inputs repeatable. Image digests can still vary with build metadata.

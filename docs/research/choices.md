@@ -4,6 +4,8 @@ The [original design record](decisions.md) explains why Aiv moved beyond its fir
 
 ## Core and optional components
 
+- **Share the compiler and separate optional installations.** Keep one source identity for tickets. Derive [adapter and driver requirements](external.md#prepare-a-project) from checked references and storage. Splitting the source tree by deployment could omit compiler inputs. Revisit the compiler boundary if distributing the Kit itself dominates cost.
+
 - **Derive common behavior once.** Record operations need one project lock, a trusted clock, checked input and durable receipts. The service generator owns these steps. The application still decides the deadline and which actors may approve.
 - **Group reads without weakening exclusion.** Fetch [bounded groups](records.md#read-a-batch) of requested revisions in order. Preserve the parent lock, authorization check and exact retries. If measured memory or tail latency outweighs the saved statements, reduce the group size in the host without changing the application.
 - **Name the unit of a limit.** A quota of ten might cover ten shipments or ten units of cargo. Keep record count as the original contract. A declared [quantity field](records.md#count-records-or-units) lets the host derive the update and the balance without inferring the intention from a field name.

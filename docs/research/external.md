@@ -2,12 +2,41 @@
 
 An Aiv program can call selected functions from two Hex packages on BEAM. The compiler knows their Aiv signatures, requires an explicit effect and checks the published advisory status of the pinned releases by default. Application code never supplies a foreign symbol, a download URL or a BEAM file. This preview supports edition 4 console entries. A protected vote must remain pure.
 
+## Prepare a project
+
+Keep one trusted Kit on the build machine. An application can live outside the Aiv checkout. Copy the `aivk` executable to its own directory on a compatible host before preparing any projects. Keep the directory writable only by the operator. With a source checkout, `just kit` builds that executable alone. Use `just build` when you also need the separate `aivc` transition compiler.
+
+```sh
+aivk new workshop --web
+aivk prepare workshop --plan
+aivk prepare workshop
+aivk dev workshop
+```
+
+The plan lists `required` components after the ordinary project checks. It installs nothing. The second command without `--plan` verifies installed components, stages missing ones beside the Kit and reports which it added in `installed`. Repeat it after changing a dependency or moving to a fresh Kit. A warm run still checks selected files. Concurrent preparations share a lock on the Kit directory while installing a missing component. Use a local filesystem with directory locking. The [release policy](#choose-a-release-policy) can require a network request for advisory metadata in either mode, including for unused authorized imports.
+
+| Checked program | Optional component | Tools for a cold installation |
+| --- | --- | --- |
+| Ordinary console, JSON worker, or generated reads using the Rust SQL client | None | None |
+| Reference to `decimal.add` | `decimal` | Elixir |
+| Reference to `gleam_string.reverse` or `gleam_string.uppercase` | `gleam_stdlib` | Gleam |
+| Transaction with a sealed ledger or protected email | `postgres` | Elixir, Mix, Hex and Rebar |
+
+For source installation use a POSIX host with OTP. Adapters also need curl, tar, cmp and a SHA-256 tool. The [driver](../../runtime/postgres/mix.lock) uses one locked group of BEAM applications. Its Decimal dependency does not grant application code access to the console adapter. Preparing a project never provisions a database, starts a listener or executes application logic. Local `dev` uses Docker separately.
+
+The compiler considers typed references in all application functions, including helper bodies and operations called outside `main`. A private function still counts even when unreachable. The [installer](../../src/prepare.rs) accepts no project-supplied executable, package name, path or URL. It uses embedded installers and a trusted operator toolchain. Each component is published separately. A failure can leave an earlier verified component installed. An invalid cache blocks reuse. Repair it under operator control or prepare a clean Kit. The file checks cannot authenticate a compromised Kit or toolchain.
+
+`ERL_LIBS` takes precedence for `bundle`, `serve` and `dev`. Leave it unset to install the Kit's own driver. To reuse an operator-supplied driver, point it at one absolute directory containing the same seven applications and no other entries. `prepare` verifies this inventory without writing to that external directory. Ambiguous search paths fail with X107.
+
+Use a separate empty directory for a deployable [server bundle](bundle.md). Ship the resulting archive to a compatible OTP host. The server needs its own PostgreSQL configuration and credentials. It can start without the compiler or build tools.
+
 ## Run the example
 
 From a trusted Kit checkout with [the build tools](../../README.md), install the optional [adapter set](../../runtime/beam/README.md) once. Source installation also needs curl, tar, Gleam and Elixir. The [Linux image](linux.md) carries the installed modules.
 
 ```sh
-just build beam-libs
+just kit
+bin/aivk prepare examples/external
 bin/aivk inspect examples/external --json
 bin/aivk discover main.main examples/external --all
 bin/aivk run examples/external
@@ -60,9 +89,9 @@ Omit the entire `[external]` section to keep `strict`. An explicit section requi
 | `warn` | Continue, DANGER for advisories and WARNING for retirement | Continue with WARNING and record unknown status |
 | `skip` | No query | Continue with WARNING and record skipped status |
 
-Any observed release identity or digest conflict and any undeclared required dependency fail closed. Skipping remote advisory lookup never skips installed module checks. Applications cannot mark an Aiv module as external. Aiv always resolves the call, checks the argument and result types, verifies the effect along the call path and enforces module grants. Calling an unknown function fails even under `skip`.
+Any observed release identity or digest conflict and any undeclared required dependency fail closed. Skipping remote advisory lookup never skips file checks for modules selected for linking. Applications cannot mark an Aiv module as external. Aiv always resolves the call, checks the argument and result types, verifies the effect along the call path and enforces module grants. Calling an unknown function fails even under `skip`.
 
-`aivk check --json` and `aivk inspect --json` include one row per selected release. A clear row means Hex returned a complete release record with no listed advisories or retirement at check time. `aivk evidence` records aggregate counts without package names. A skipped or unavailable check remains unverified. A known advisory fails the evidence control even when `warn` allows the executable to build.
+`aivk check --json` and `aivk inspect --json` include one row per authorized release, including imports without a typed reference. A clear row means Hex returned a complete release record with no listed advisories or retirement at check time. `aivk evidence` records aggregate counts without package names. A skipped or unavailable check remains unverified. A known advisory fails the evidence control even when `warn` allows the executable to build.
 
 ## What is trusted
 

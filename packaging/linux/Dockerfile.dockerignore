@@ -22,6 +22,7 @@
 !runtime/beam/aiv_bridge.erl
 !runtime/beam/link.escript
 !runtime/postgres/mix.exs
+!runtime/postgres/install-driver.sh
 !runtime/postgres/mix.lock
 !examples/hello/aiv.toml
 !examples/hello/src/main.aivl

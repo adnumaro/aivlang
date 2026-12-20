@@ -7,14 +7,14 @@ sh runtime/beam/install.sh
 sh runtime/beam/install.sh --check
 ```
 
-The installer needs HTTPS access to `repo.hex.pm`, curl, tar, a SHA-256 tool (`sha256sum` or `shasum`), OTP, Elixir and Gleam. The offline check uses plain OTP, a SHA-256 tool and `cmp`. It checks the source pins and local file index before exercising decimal precision, negative numbers, combining characters and Unicode case expansion.
+`aivk prepare PROJECT` chooses the adapters from resolved references. A maintainer can install a single adapter with `sh runtime/beam/install.sh decimal` or `sh runtime/beam/install.sh gleam_stdlib`. Each requires only its own language toolchain. The complete installer needs HTTPS access to `repo.hex.pm`, curl, tar, a SHA-256 tool (`sha256sum` or `shasum`), OTP, Elixir and Gleam. The offline check uses plain OTP, a SHA-256 tool and `cmp`. It checks the source pins and local file index before exercising decimal precision, negative numbers, combining characters and Unicode case expansion.
 
 | Hex release | Outer tarball SHA-256 | Installed modules |
 | --- | --- | --- |
 | [decimal 3.2.1](https://hex.pm/api/packages/decimal/releases/3.2.1) | `d965b1477e3265351fa10f545c318b057254873bee9b86b26e9ed5c474483c75` | `Elixir.Decimal`, `Elixir.Decimal.Context`, `Elixir.Process` |
 | [gleam_stdlib 0.65.0](https://hex.pm/api/packages/gleam_stdlib/releases/0.65.0) | `7c69c71d8c493ae11a5184828a77110eb05a7786ebf8b25b36a72f879c3ee107` | `gleam@string`, `gleam_stdlib` |
 
-Both releases declare zero Hex dependencies. Each archive must match the pinned digest before extraction. Decimal compiles directly with `elixirc`. Its context uses [Elixir.Process](https://github.com/elixir-lang/elixir/blob/v1.20.5/lib/elixir/lib/process.ex) from the installed toolchain. Gleam compiles with an empty library directory and development code disabled. The installer accepts no package names, source paths or build options. It never uses the PostgreSQL driver or application code.
+Both releases declare zero Hex dependencies. Each archive must match the pinned digest before extraction. Decimal compiles directly with `elixirc`. Its context uses [Elixir.Process](https://github.com/elixir-lang/elixir/blob/v1.20.5/lib/elixir/lib/process.ex) from the installed toolchain. Gleam compiles with an empty library directory and development code disabled. The installer accepts only the two fixed names, with no custom source paths or build options. It never uses the PostgreSQL driver or application code.
 
 Each directory under `bin/aiv-beam/` contains the approved `ebin/` files, license notices, the source pin and a local `SHA256SUMS`. Only tested files replace an earlier installation. Protect the Kit directory and its toolchain against writes by applications. The local index detects accidental changes. An actor who can replace both index and modules can replace the Kit. The compiler's advisory policy runs separately from installation. Skipping advisory lookup still requires the installed files and compiler checks.
 

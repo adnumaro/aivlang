@@ -15,6 +15,8 @@
 
 ## Independent web applications
 
+**Unreleased distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately. Before separating Rust features, verify that compiler identities distinguish different capabilities and retain all policy checks.
+
 **Dev.34.** The compiler [reports a change in emitted guard behavior](evidence.md#literal-emission-and-string-guards) to the record policy. The first release check uses the same source with two Kits, a fresh command, a stored receipt and a matching storage layout. Extend this test when another compiler correction can change a decision. A general proof that two releases have equivalent behavior remains open.
 
 **Dev.33.** [Byte length](reference.md#measure-text) lets application rules check explicit input limits. Require equivalence on multi-byte inputs and recovery after repeated refusals before accepting a new runtime target. The [contention trial](evidence.md#project-contention) compares creation under a shared quota with independent projects. The host [groups current reads](records.md#read-a-batch) without changing the rule. Next measure time waiting for a project lock separately from time waiting for a database connection. Include a cold project while another project retries. Require recovery and a bounded memory measurement before widening the read window.

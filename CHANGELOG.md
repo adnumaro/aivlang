@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- [Prepare a checked project](docs/research/external.md#prepare-a-project) with `aivk prepare PROJECT` or preview it with `--plan`. Install the PostgreSQL driver or referenced BEAM adapters beside a standalone Kit. [Linux builds](docs/research/linux.md#choose-an-image) offer `kit` and `server` targets alongside the existing full image.
+
 - [Group approved reads](docs/research/access.md#group-approved-reads-by-role) under `member`, `editor` and `owner` in edition 4. The Kit expands only listed fields. SQL plaintext needs separate approval. P427 rejects conflicting lists. Existing maps and collection writers still work. For services using `web.records`, changing the manifest requires [rule activation](docs/research/records.md#activate-a-new-rule). [Measure the change](docs/research/evidence.md#grouping-read-approvals) on four services.
 - [Generate nominal query records](docs/research/web.md#generate-the-query-record) from ordered member fields in the edition 4 service manifest. The starter and service lesson omit the duplicate declarations. [Tasks and shipments](docs/research/evidence.md#generating-query-records) retain the same API and grants and save 10 and 31–32 tokens respectively. H005 rejects conflicting names and invalid selections. Review a new policy before activating type or field changes.
 

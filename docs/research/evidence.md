@@ -17,6 +17,19 @@ A passing release check says which behaviors survived the exercise. Assess each 
 
 The expected outcome of each new case should be fixed before running the candidate. Keep a release that fails the case or a deliberate defect, plus a working control. Separate regression checks from unseen evaluation by a different author. A previously observed input cannot serve as a blind test again.
 
+## Selecting optional components
+
+The [preparation tests](../../tests/prepare.rs) copy a standalone Kit into an empty directory. An ordinary project adds no package. Two concurrent calls for the same missing adapter both succeed. Only one reports installing it. A second Kit can verify an operator-supplied driver without making a copy. The tests reject incomplete directories, changed notices, extra driver files and symbolic links. The [archive tests](../../tests/external.rs) authorize both imports, use one and check every module and notice in the resulting archive.
+
+On macOS ARM64 with OTP 29 and Elixir 1.20.5, the two selected adapter directories occupied 204,685 bytes for Decimal and 53,070 for Gleam, including checksums and notices. A local PostgreSQL driver build had 453 files and 10,792,834 bytes. These are sums of regular file lengths from one installation. Sizes vary by toolchain and build path. They exclude the Kit and do not measure transfer cost. The first standalone runs exposed a macOS temporary directory alias and a missing operator Mix home. Resolving the executable and preserving absolute tool locations fixed both before the successful rerun.
+
+```sh
+cargo test --locked --offline --test prepare --test external
+# Opt in to pinned downloads and the installed-library checks.
+cargo test --locked --test prepare -- --ignored
+just external-check
+```
+
 ## UTF-8 input budgets
 
 The [text checks](../../tests/text_bytes.rs) exercise a single worker, type discovery, narrowly scoped teaching and invalid input types. Three values have 4,095 code points each and occupy 4,095, 4,096 and 4,097 bytes respectively. A [typed transaction](../../tests/typed_records.rs) checks the byte limit separately from the code point count. These checks use the ordinary BEAM backend.

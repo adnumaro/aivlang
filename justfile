@@ -8,6 +8,12 @@ build:
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivc" bin/aivc
 
+# Install a standalone Kit without the separate native transition CLI.
+kit:
+    {{ CARGO }} build --release --locked -p aivlang --bin aivk
+    mkdir -p bin
+    install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
+
 # Install the pinned BEAM driver for typed PostgreSQL services.
 driver:
     sh runtime/postgres/install-driver.sh

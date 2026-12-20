@@ -75,11 +75,11 @@ pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diag
     let (files, message) = match profile {
         Profile::Tasks => (
             FILES,
-            "Created a task service. Inside the project, run aivk inspect --web or aivk dev.",
+            "Created a task service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API.",
         ),
         Profile::Records => (
             RECORDS,
-            "Created a record service. Inside the project, run aivk dev. For the rules, use aivk teach --records=context or aivk inspect --web.",
+            "Created a record service. Inside the project, run aivk prepare then aivk dev. For the rules, use aivk teach --records=context or aivk inspect --web.",
         ),
     };
     install(path, files)?;

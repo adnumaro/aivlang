@@ -10,7 +10,10 @@ pub const TX: &str = include_str!("../runtime/tx.gleam");
 pub const JSON: &str = include_str!("../runtime/json.gleam");
 
 pub(crate) fn kit_bin() -> std::io::Result<PathBuf> {
-    let exe = std::env::current_exe()?;
+    // macOS may report /var/... for a Kit installed under /private/var.
+    // Resolve only the executable. The linker must still reject symlinks
+    // in the optional component directories below the installation.
+    let exe = std::env::current_exe()?.canonicalize()?;
     let parent = exe.parent().ok_or(std::io::ErrorKind::NotFound)?;
     if matches!(
         parent.file_name().and_then(|n| n.to_str()),
