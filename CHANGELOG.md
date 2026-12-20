@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Reproduce a [request collision after reopening an editor](docs/research/ui.md#closing-and-reopening-the-editor) and check callback invalidation in the isolated Aiv reply fixture.
+
 - Add `just ui-replies` to [replay delayed and duplicate completions](docs/research/ui.md#replay-out-of-order-replies) against a synthetic Aiv editor, including two projects with the same local key.
 
 - Add `just ui-equivalence` for a deterministic [selector replay](docs/research/ui.md#replay-a-moving-control). Compare incremental changes with a fresh projection, seed three defects in temporary copies and check browser focus and ARM64 pixels separately.

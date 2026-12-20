@@ -6,7 +6,7 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## What runs now
 
-A [synthetic single-editor check](ui.md#replay-out-of-order-replies) compares full Aiv snapshots after delayed or duplicated replies. It exercises logical focus and unsaved edits. No transport, service or UI component uses this experiment.
+A [synthetic single-editor check](ui.md#replay-out-of-order-replies) compares full Aiv snapshots after delayed or duplicated replies. It exercises logical focus, unsaved edits and callbacks queued across a remount. A surviving owner invalidates the old callback at delivery. No transport, service or UI component uses this experiment.
 
 The [incremental update check](ui.md#replay-a-moving-control) reorders the same four controls, drops a stale press and removes conditional content. The pure oracle detects positional identity, key-only identity and a skipped write. A separate browser replay exercises the actual adapter, including keyboard focus. The native check compares complete frames.
 

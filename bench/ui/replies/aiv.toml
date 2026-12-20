@@ -8,6 +8,10 @@ exports = []
 imports = ["state"]
 exports = ["start", "visit", "request", "move", "edit", "receive"]
 
-[modules.checks]
+[modules.lifetime]
 imports = ["state", "client"]
+exports = ["mount", "unmount", "bind", "deliver"]
+
+[modules.checks]
+imports = ["state", "client", "lifetime"]
 exports = ["main"]

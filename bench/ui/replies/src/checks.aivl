@@ -12,6 +12,28 @@ main =
   !ordered(again,current) -> "order-failed"
   !settled(current,first,second,again) -> "late-failed"
   !duplicate(current) -> "duplicate-failed"
+  _ -> reopen(first)
+
+reopen first:state.Model =
+  let owner = lifetime.mount(state.Owner(0,False))
+  let queued = lifetime.bind(owner,first)
+  let closed = lifetime.unmount(owner)
+  let fresh = client.start(1,7,"Reopened")
+  let pending = client.move(client.request(fresh),12)
+  let unsafe = client.receive(pending,queued.ticket,"Old")
+  let limit = state.Owner(2147483647,False)
+  lifetime.deliver(closed,queued,first,"Old") != first -> "closed-failed"
+  lifetime.mount(limit) != limit -> "generation-limit-failed"
+  queued.ticket != pending.ticket || unsafe != state.Model(state.Ticket(1,7,1,1),False,"Old",12) -> "collision-not-reproduced"
+  _ -> remounted(lifetime.mount(closed),queued,pending)
+
+remounted owner:state.Owner queued:state.Callback pending:state.Model =
+  let current = lifetime.bind(owner,pending)
+  let ignored = lifetime.deliver(owner,queued,pending,"Old")
+  let accepted = lifetime.deliver(owner,current,ignored,"New")
+  let expected = state.Model(state.Ticket(1,7,1,1),False,"New",12)
+  ignored != state.Model(state.Ticket(1,7,1,1),True,"Reopened",12) -> "remount-failed"
+  accepted != expected || lifetime.deliver(owner,queued,accepted,"Old") != expected -> "fresh-failed"
   _ -> "replies-ok"
 
 isolated first:state.Model =

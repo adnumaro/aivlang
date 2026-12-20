@@ -125,7 +125,15 @@ The [client](../../bench/ui/replies/src/client.aivl) tracks one active editor. O
 
 The [independent oracle](../../bench/ui/replies/src/checks.aivl) supplies explicit expected snapshots. Start a request in A, switch to B with the same key 7, request there, return to A and issue two requests. Move focus to 9. Accept the newest response, move focus to 11 and deliver the older replies and a duplicate separately. The value stays `Latest` and focus stays at 11. After an edit, the same duplicate must preserve `Local` and focus 12. A new valid request must still be accepted. A separate collision case holds every ticket field constant except the project.
 
-The [runner](../../bench/ui/replies/check.sh) removes one guard at a time or restores old focus in temporary copies. The expected failures are `scope-failed`, `visit-failed`, `order-failed`, `late-failed` and `duplicate-failed`. The unmodified model returns `replies-ok`. Use `bash bench/ui/replies/check.sh --js` or `--arm64` with the experimental backends. Only the latter may require a local Docker socket. No real network scheduling, server authorization, DOM focus or cross-session identity is tested. The model and client cost 227 o200k_base source tokens and the oracle 728, excluding wrappers, repairs and review.
+The [runner](../../bench/ui/replies/check.sh) removes one guard at a time or restores old focus in temporary copies. The original expected failures are `scope-failed`, `visit-failed`, `order-failed`, `late-failed` and `duplicate-failed`. The unmodified model returns `replies-ok`. Use `bash bench/ui/replies/check.sh --js` or `--arm64` with the experimental backends. Only the latter may require a local Docker socket.
+
+### Closing and reopening the editor
+
+Calling `client.start` twice on project 1, key 7 produces the same first ticket twice, including visit 1 and serial 1. The oracle reproduces the failure directly. Passing the old reply to the reopened model writes `Old` and consumes the new request. It leaves logical focus at 12 because the client owns focus.
+
+The [lifetime fixture](../../bench/ui/replies/src/lifetime.aivl) keeps a generation outside the editor. Capture it when issuing the request. Unmounting invalidates delivery immediately. A fresh mount advances the generation and fails closed at the integer limit. At delivery, read the current owner and check the captured generation before changing any state. A mounted flag alone becomes true again after reopening. Unsubscribing alone can also leave a callback already in the queue.
+
+Two more mutations produce `closed-failed` and `remount-failed`. The protected trace keeps `Reopened`, focus 12 and a pending request, then accepts `New` once. This suffices for a serialized in-memory owner that survives teardown and gates every delivery. Persisted replies surviving loss of that owner need a separate non-reused session identity or a guarantee that the old queue is discarded. The test makes no claim about real network cancellation, server authorization or DOM focus. Model, client and lifetime sources cost 370 o200k_base tokens and the oracle 1,048, excluding wrappers, repairs and review.
 
 ## Evidence and limits
 
