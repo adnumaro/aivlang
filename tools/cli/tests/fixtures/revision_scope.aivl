@@ -1,0 +1,19 @@
+main!Print = emit(0)
+
+emit row!Print =
+  row == 256 -> Nil
+  _ -> observe(row)
+
+observe row!Print =
+  let votes = count(row % 16)
+  let result = ~p(expected(row < 128, votes))
+  emit(row + 1)
+
+count mask =
+  mask == 0 -> 0
+  _ -> mask % 2 + count(mask / 2)
+
+expected current votes =
+  !current || votes < 2 -> "00"
+  votes == 2 -> "10"
+  _ -> "11"
