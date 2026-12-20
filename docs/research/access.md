@@ -1,6 +1,6 @@
 # Authenticated document access
 
-In the 0.2.0-dev.24 preview, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted PostgreSQL on loopback.
+In the 0.2.0-dev.25 preview, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted PostgreSQL on loopback.
 
 ## What the compiler checks
 

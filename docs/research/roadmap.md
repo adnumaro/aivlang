@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.24 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.25 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -17,7 +17,9 @@
 
 **Dev.24.** The [starter](starter.md) removes the application-specific setup script. The operator still chooses the deployment policy, identity source and storage credentials. A local demo uses a temporary database with synthetic identities and grants.
 
-**Next acceptance tests.** A new user must be able to create a record without the operator editing a grant file for each key. Require an authenticated owner, collision-safe retries and immediate denial after revocation. Test two users, concurrent creation, process loss and enumeration. Then test a second resource family with a transaction that must either update both resources or leave both unchanged. Keep rollback and old receipts valid through a schema change.
+**Dev.25.** [Private collections](owned.md) cover bounded creation, concurrent allocation, retries, revocation and listing for preauthorized owners. Separate [BEAM adapters](external.md) cover two pinned libraries in console programs. General Hex import and external code in protected operations remain outside the boundary.
+
+**Next acceptance tests.** Test a second resource family with an atomic update across both resources. Keep rollback and old receipts valid through a schema change. Before widening the adapter catalog, require an independently maintained test of each boundary, authenticated dependency metadata for the full selected graph and a policy for deployed artifacts after a new advisory.
 
 ## 0.1 Working compiler
 

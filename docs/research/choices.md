@@ -18,7 +18,7 @@ The [original design record](decisions.md) explains why Aiv moved beyond its fir
 
 The [BEAM probe](../../bench/beam/README.md) checks two distinct properties. An Erlang caller can pass a compatible value between compiled modules. The Aiv checker still refuses an application import of the installed module. [Gleam's external function guide](https://gleam.run/documentation/externals/) describes the trust placed in manually supplied signatures. [Elixir's Erlang library guide](https://hexdocs.pm/elixir/erlang-libraries.html) shows how the languages share VM facilities.
 
-For Aiv the next experiment is a narrow, versioned adapter for one library. The adapter must translate arguments and results, declare effects and resource access, bound failures and keep app code from naming an arbitrary module. Only operations approved by the project should appear in `discover`. A type declaration alone cannot attest to the behavior of third-party bytecode. Keep the driver in the trusted Kit until an independent implementation passes the same controls.
+The [first adapters](external.md) cover one release in each language. The Kit fixes signatures, versions and call targets. Modules declare imports and the `External` effect. `discover` exposes the approved operations. A type declaration alone cannot attest to the behavior of third-party bytecode. A package policy chooses how to handle published advisories. It cannot grant permissions or relax the compiler. Keep foreign code out of guarded votes and collect evidence of skipped checks.
 
 ## What the Kit can derive
 

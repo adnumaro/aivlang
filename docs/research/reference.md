@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 4 · 0.2.0-dev.24.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 4 · 0.2.0-dev.25.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -76,6 +76,8 @@ An equation without an effect row is pure. An effectful caller declares required
 [Typed errors](../../tests/canonical.rs) accept positional payloads in constructor order. Two swapped strings can still type-check. Use distinct nominal types when the distinction matters. [T004](../../tests/sigils.rs) rejects discarded direct results. It cannot verify the product meaning of a handler.
 
 ## Module names on BEAM
+
+Edition 4 console programs can [import two reviewed adapters](external.md). `aiv/external/decimal` exposes `add`. `aiv/external/gleam_string` exposes `uppercase` and `reverse`. Each returns `Result(String, Nil)` and requires `External`. `[external] policy` selects `strict`, `warn` or `skip` for Hex release metadata. The default is `strict`. Aiv compilation stays strict in every mode.
 
 Aiv, Elixir, Erlang and Gleam targeting Erlang can run on one BEAM instance. The [compatibility check](../../bench/beam/README.md) passes integers and tagged results between three compiled modules. The caller deliberately matches the representation of each value. It uses internal module names that a future compiler may change.
 

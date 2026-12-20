@@ -4,10 +4,12 @@ The user gives the product requirement. The agent owns implementation and verifi
 
 ## Read the minimum
 
+For foreign calls, use `aivk teach --beam` and inspect the [release policy](external.md). Keep the approved policy unchanged during an author task. For HTTP creation check whether the service uses [operator-assigned keys](collection.md) or [per-owner slots](owned.md).
+
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.24
+just chapter changelog 0.2.0-dev.25
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language

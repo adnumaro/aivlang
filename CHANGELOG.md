@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.25
+
+- [Call Elixir Decimal and Gleam strings](docs/research/external.md) through edition 4 console adapters. Discover the typed signatures with `aivk teach --beam` and `aivk discover`. Install the pinned modules with `just beam-libs` or use the [Linux image](docs/research/linux.md).
+- [Check Hex release metadata](src/hex_policy.rs) by default. A project may choose warnings or explicitly skip advisory lookup. Neither choice disables the Aiv compiler or the [linker](runtime/beam/link.escript). [Evidence](src/assurance.rs) records skipped and unknown checks separately.
+- [Create private records](docs/research/owned.md) within an approved per-owner quota. Separate owner identities, retries and record visibility across two competing HTTP listeners. Preserve the existing grants and routes when the option is absent.
+
 ## 0.2.0-dev.24
 
 - [Enable HTTPS](docs/research/transport.md) for a guarded service using a private deployment file. Keep plain HTTP on loopback. The TLS listener checks the configured authority and rejects malformed deployments before opening a port.

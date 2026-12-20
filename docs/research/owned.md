@@ -48,7 +48,7 @@ curl -q --config "$second_owner" "$url"
 
 Request IDs share one scope for all creates and updates by a given subject in a namespace. Retry the same ID with the same operation and value to recover the original receipt, including after a later update, restart, credential replacement, seal rotation or exhaustion of the quota. Another subject can independently use the same ID. Reuse for a different operation, key, revision or value is denied. A failed vote consumes neither a slot nor an ID. A new ID after a lost response can create a second record.
 
-The endpoint rejects malformed envelopes with 400. The ordinary opaque 403 denial covers invalid credentials, revoked access, conflicts, quota exhaustion, failed votes and unavailable grants. Review the [generated OpenAPI](../../src/web/openapi.rs) with `aivk inspect workshop --web`. Keep the listener on loopback.
+An invalid POST request ID or unexpected top-level field yields 400. Later checks, including invalid domain values and an invalid PUT version in an otherwise complete envelope, can produce the same opaque 403 denial as invalid credentials, revoked access, conflicts, quota exhaustion, failed votes and unavailable grants. Review the [generated OpenAPI](../../src/web/openapi.rs) with `aivk inspect workshop --web`. Keep the listener on loopback for local trials.
 
 ## Transaction and limits
 

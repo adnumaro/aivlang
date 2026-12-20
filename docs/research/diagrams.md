@@ -128,3 +128,15 @@ The [record](evidence.md#collect-a-record) and [decision comparison](reference.m
 | Tests pass against the wrong rule | [Independent observations](innovation.md) and a product-level counterexample | An incomplete oracle can miss the same mistake |
 
 Keep the independent observer outside the code it grades. Redact payloads and credentials from traces. Retain the expected result, decision revision and case identifiers separately. A local digest detects drift against a trusted copy. It cannot establish who approved a rule.
+
+## 7. A checked call to a foreign package
+
+```diagram
+Project | Declares the approved module, External grant and release policy
+Aiv compiler | Checks the native code, argument and result types, imports and transitive effects
+Hex decision | Checks exact releases or records an explicit skip, with status in evidence
+Kit linker | Checks installed bytes, exports and license files against the trusted catalog and local index
+OTP executable | Runs the selected adapter in a monitored process and returns a typed result
+```
+
+The [advisory decision](external.md) cannot authorize arbitrary bytecode. The bytecode still runs inside the same VM. A trusted operator controls both the Kit installation and the approved manifest.

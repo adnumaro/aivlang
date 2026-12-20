@@ -1,16 +1,20 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.24 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.25 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.24` before comparing a local binary to a published one.
+The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.25` before comparing a local binary to a published one.
 
 ## What runs now
+
+The [optional adapter set](external.md) exposes three operations in edition 4 console programs. The `External` grant covers an imported adapter, with a matching effect on each caller. Strict builds require complete, clear Hex metadata. An unverified release cannot produce a passing external evidence control. A protected transaction cannot import this set.
+
+[Private collections](owned.md) let an authenticated owner create up to 64 records per namespace without a grant file edit for each new key. The operator still provisions the subject and fixes the quota. There is no public signup, reassignment, deletion or quota migration.
 
 The [HTTPS listener](transport.md) uses OTP TLS 1.3 when a deployment explicitly supplies an address, certificate and host. Plain HTTP stays on loopback. This is a controlled-network preview with operator-managed identities. The storage connection still requires local PostgreSQL.
 
 The [Linux image](linux.md) compiles and runs Aiv. A [service bundle](bundle.md) carries the Postgrex driver and Elixir runtime modules inside one OTP archive. The application author writes the rules in Aiv. [A shared VM](../../bench/beam/README.md) does not make arbitrary packages importable. A new [collection route](collection.md) requires explicit approval and filters discovery by the caller's current grants.
 
-The [dev.24 starter](starter.md) runs outside the Kit checkout. Aiv handles the application logic. The Kit builds the server and manages temporary PostgreSQL, access, encryption and receipts. Development mode starts with one preapproved key on every invocation. Use the deployment commands for persistent storage. The driver is installed once by the Kit builder.
+The [dev.24 starter](starter.md) runs outside the Kit checkout. Aiv handles the application logic. The Kit builds the server and manages temporary PostgreSQL, access, encryption and receipts. The default starter provisions one key per invocation. Private collections begin with a pair of owners and no records. Use the deployment commands for persistent storage. The driver is installed once by the Kit builder.
 
 The [dev.23 compiler](../../src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. A project can keep its earlier edition. [Tests](../../tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. P007 reports conflicting forms at source coordinates.
 

@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.24 · Edition 4 · 20 December 2026**
+**0.2.0-dev.25 · Edition 4 · 20 December 2026**
+
+**Dev.25** · [Use Gleam and Elixir packages](external.md) from an Aiv console program with `just beam-libs` and `bin/aivk run examples/external`. The Kit pins two releases, checks Hex by default and enforces Aiv types and effects in all modes. Web services can [create private records](owned.md) for preauthorized owners.
 
 **Dev.24** · [Start a web application](starter.md) with `aivk new workshop --web` and `aivk dev workshop`. [Build on Linux](linux.md), publish a [collection](collection.md) explicitly and [package the service](bundle.md) to run on OTP without a separate application host. `just beam-check` tests [which values cross languages](../../bench/beam/README.md).
 

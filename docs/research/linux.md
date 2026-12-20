@@ -4,11 +4,13 @@ The local image includes native `aivk` and `aivc` executables, Erlang/OTP 29, Cl
 
 ## Install and run
 
+The image includes [two pinned adapters](external.md) and curl for the HTTPS advisory check. Run `docker run --rm "$image" run /opt/aiv/examples/external` after setting `image` below. The packaged example uses strict policy and requires access to Hex. The build also runs a temporary copy offline with advisory lookup explicitly skipped.
+
 Run the build script from the repository root on the target architecture. These commands work on Linux ARM64 and on an Apple Silicon Mac with a Linux ARM64 Docker engine.
 
 ```sh
 packaging/linux/build.sh arm64
-image=aiv:0.2.0-dev.24-linux-arm64
+image=aiv:0.2.0-dev.25-linux-arm64
 docker run --rm --network none "$image" --version
 docker run --rm -i --network none "$image" single < examples/equations/src/main.aivl
 ```
@@ -44,7 +46,7 @@ On an x86-64 Linux host, build and run both checks with one command.
 packaging/linux/build.sh amd64 --service
 ```
 
-This loads `aiv:0.2.0-dev.24-linux-amd64` into the local engine. The [manual workflow](../../.github/workflows/linux.yml) runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing.
+This loads `aiv:0.2.0-dev.25-linux-amd64` into the local engine. The [manual workflow](../../.github/workflows/linux.yml) runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing.
 
 On Apple Silicon, amd64 emulation failed in OTP's `prim_tty` before Hex compiled. A separate driver-only experiment with `+JMsingle true` built Hex and started Postgrex 0.23.1 on x86-64 OTP 29. That flag enables writable executable JIT mappings and is absent from the distributed image. Full amd64 verification requires a native run.
 
