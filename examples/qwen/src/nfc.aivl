@@ -1,0 +1,227 @@
+normalize text:String!Machine =
+  let p = machine.ptr(text)
+  let n = machine.load(p)
+  n > 16384 -> 0
+  ascii(p+8,p+8+n) -> p
+  _ -> expand(p+8,n)
+
+ascii p stop!Machine =
+  p == stop -> True
+  machine.byte(p) >= 128 -> False
+  _ -> ascii(p+1,stop)
+
+expand src n!Machine =
+  let buffer = machine.alloc(8+n*32+1)
+  let start = buffer+8
+  let end = unpack(src,src+n,start)
+  end == 0 -> 0
+  _ -> canonical(buffer,start,end)
+
+unpack p stop dst!Machine =
+  p == stop -> dst
+  _ -> unpack_one(p,stop,dst,scalar(p,stop))
+
+unpack_one p stop dst c!Machine =
+  c < 0 -> 0
+  _ -> unpack(p+width(c),stop,decompose(c,dst))
+
+digit p!Machine =
+  let b = machine.byte(p)
+  b == 126 -> 44
+  _ -> b-48
+
+field p!Machine = digit(p)*262144+digit(p+1)*4096+digit(p+2)*64+digit(p+3)
+
+lookup text:String stride key pair!Machine =
+  let table = machine.ptr(text)
+  search(table+8,stride,key,pair,0,machine.load(table)/stride)
+
+search base stride key pair lo hi!Machine =
+  lo == hi -> 0
+  _ -> midpoint(base,stride,key,pair,lo,hi,(lo+hi)/2)
+
+midpoint base stride key pair lo hi i!Machine =
+  let row = base+i*stride
+  let candidate = case pair
+    True -> field(row)*16777216+field(row+4)
+    False -> field(row)
+  key < candidate -> search(base,stride,key,pair,lo,i)
+  key > candidate -> search(base,stride,key,pair,i+1,hi)
+  _ -> row
+
+combining c!Machine =
+  c < 768 -> 0
+  _ -> class_value(lookup(nfc_data.classes(),8,c,False))
+
+class_value row!Machine =
+  row == 0 -> 0
+  _ -> field(row+4)
+
+decompose c dst!Machine =
+  c >= 44032 && c < 55204 -> syllable(c-44032,dst)
+  c < 192 -> push(dst,c,0)
+  _ -> mapping(c,dst,lookup(nfc_data.decompositions(),12,c,False))
+
+mapping c dst row!Machine =
+  row == 0 -> push(dst,c,combining(c))
+  _ -> sequence(dst,field(row+4),field(row+8))
+
+sequence dst first second!Machine =
+  let after = decompose(first,dst)
+  second == 0 -> after
+  _ -> decompose(second,after)
+
+syllable index dst!Machine =
+  let p = push(dst,4352+index/588,0)
+  let q = push(p,4449+index%588/28,0)
+  index%28 == 0 -> q
+  _ -> push(q,4519+index%28,0)
+
+push dst c k!Machine =
+  let _ = machine.store(dst,c*256+k)
+  dst+8
+
+canonical buffer start end!Machine =
+  let _ = order(start,start,end,0,machine.alloc(end-start),machine.alloc(256*8))
+  let last = compose(start,end,start,0,0)
+  let finish = encode(start,last,start)
+  let _ = machine.store(buffer,finish-start)
+  let _ = machine.put(finish,0)
+  buffer
+
+order begin p end prev scratch counts!Machine =
+  p == end -> 0
+  _ -> order_one(begin,p,end,prev,scratch,counts,machine.load(p)%256)
+
+order_one begin p end prev scratch counts k!Machine =
+  k == 0 -> order(p+8,p+8,end,0,scratch,counts)
+  prev <= k -> order(begin,p+8,end,k,scratch,counts)
+  _ -> reorder(begin,run_end(p+8,end),end,scratch,counts)
+
+run_end p end!Machine =
+  p == end || machine.load(p)%256 == 0 -> p
+  _ -> run_end(p+8,end)
+
+reorder begin after end scratch counts!Machine =
+  let _ = clear(counts,256)
+  let _ = histogram(begin,after,counts)
+  let _ = offsets(counts,256,scratch)
+  let _ = scatter(begin,after,counts)
+  let _ = machine.copy(begin,scratch,after-begin)
+  order(after,after,end,0,scratch,counts)
+
+clear p left!Machine =
+  left == 0 -> 0
+  machine.store(p,0) == 0 -> clear(p+8,left-1)
+  _ -> 0
+
+histogram p end counts!Machine =
+  p == end -> 0
+  _ -> bump(p,end,counts,counts+machine.load(p)%256*8)
+
+bump p end counts cell!Machine =
+  let _ = machine.store(cell,machine.load(cell)+8)
+  histogram(p+8,end,counts)
+
+offsets p left dst!Machine =
+  left == 0 -> 0
+  _ -> offset(p,left,dst,machine.load(p))
+
+offset p left dst bytes!Machine =
+  let _ = machine.store(p,dst)
+  offsets(p+8,left-1,dst+bytes)
+
+scatter p end counts!Machine =
+  p == end -> 0
+  _ -> place(p,end,counts,counts+machine.load(p)%256*8)
+
+place p end counts cell!Machine =
+  let dst = machine.load(cell)
+  let _ = machine.store(dst,machine.load(p))
+  let _ = machine.store(cell,dst+8)
+  scatter(p+8,end,counts)
+
+compose p end dst starter prev!Machine =
+  p == end -> dst
+  _ -> constituent(p,end,dst,starter,prev,machine.load(p))
+
+constituent p end dst starter prev value!Machine =
+  let k = value%256
+  let c = value/256
+  starter == 0 || prev != 0 && prev >= k -> append(p,end,dst,starter,c,k)
+  _ -> joined(p,end,dst,starter,prev,c,k,combine(machine.load(starter),c))
+
+joined p end dst starter prev c k result!Machine =
+  result == 0 -> append(p,end,dst,starter,c,k)
+  machine.store(starter,result) == result -> compose(p+8,end,dst,starter,prev)
+  _ -> dst
+
+append p end dst starter c k!Machine =
+  let _ = machine.store(dst,c)
+  k == 0 -> compose(p+8,end,dst+8,dst,0)
+  _ -> compose(p+8,end,dst+8,starter,k)
+
+combine first c!Machine =
+  c < 768 -> 0
+  first >= 4352 && first <= 4370 && c >= 4449 && c <= 4469 -> 44032+((first-4352)*21+c-4449)*28
+  first >= 44032 && first < 55204 && (first-44032)%28 == 0 && c > 4519 && c < 4547 -> first+c-4519
+  _ -> pair_value(lookup(nfc_data.compositions(),12,first*16777216+c,True))
+
+pair_value row!Machine =
+  row == 0 -> 0
+  _ -> field(row+8)
+
+encode p end dst!Machine =
+  p == end -> dst
+  _ -> encode(p+8,end,write_scalar(dst,machine.load(p)))
+
+write_scalar dst c!Machine =
+  c < 128 -> write_byte(dst,c)
+  c < 2048 -> continuation(write_byte(dst,192+c/64),c)
+  c < 65536 -> tail(write_byte(dst,224+c/4096),c)
+  _ -> tail(continuation(write_byte(dst,240+c/262144),c/4096),c)
+
+tail dst c!Machine =
+  let after = continuation(dst,c/64)
+  continuation(after,c)
+
+continuation dst c!Machine = write_byte(dst,128+c%64)
+
+write_byte dst b!Machine =
+  let _ = machine.put(dst,b)
+  dst+1
+
+complete text:String!Machine =
+  let p = machine.ptr(text)
+  valid(p+8,p+8+machine.load(p))
+
+valid p stop!Machine =
+  p == stop -> True
+  _ -> next_valid(p,stop,scalar(p,stop))
+
+next_valid p stop c!Machine =
+  c < 0 -> False
+  _ -> valid(p+width(c),stop)
+
+width c =
+  c < 128 -> 1
+  c < 2048 -> 2
+  c < 65536 -> 3
+  _ -> 4
+
+scalar p stop!Machine =
+  p >= stop -> 0-1
+  _ -> lead(p,stop,machine.byte(p))
+
+lead p stop b!Machine =
+  b < 128 -> b
+  b < 194 || b > 244 -> 0-1
+  b < 224 -> decode(p+1,stop,b-192,1,128)
+  b < 240 -> decode(p+1,stop,b-224,2,2048)
+  _ -> decode(p+1,stop,b-240,3,65536)
+
+decode p stop n rest min!Machine =
+  rest == 0 && (n < min || n > 1114111 || n >= 55296 && n <= 57343) -> 0-1
+  rest == 0 -> n
+  p >= stop || machine.byte(p) / 64 != 2 -> 0-1
+  _ -> decode(p+1,stop,n*64+machine.byte(p) - 128,rest-1,min)

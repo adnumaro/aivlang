@@ -74,6 +74,7 @@ COPY --from=driver /opt/aiv/ /opt/aiv/
 COPY --from=adapters /adapters/bin/aiv-beam/ /usr/local/bin/aiv-beam/
 COPY core/LICENCE core/README.md /opt/aiv/notices/core/
 COPY core/licences/ /opt/aiv/notices/core/licences/
+COPY runtime/arm64/UNICODE-LICENSE.txt /opt/aiv/notices/arm64/
 COPY examples/equations/ /opt/aiv/examples/equations/
 COPY examples/external/ /opt/aiv/examples/external/
 COPY examples/tasks/ /opt/aiv/examples/tasks/

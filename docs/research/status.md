@@ -4,6 +4,8 @@
 
 The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.34` before comparing a local binary to a published one.
 
+The [Linux ARM64 experiment](arm64.md) provides direct ELF generation and a separate runtime. It uses explicit raw memory and kernel access. Test it with standalone programs and keep service credentials away from the experiment.
+
 ## What runs now
 
 The [BEAM emitter](evidence.md#literal-emission-and-string-guards) identifies the use of corrected literal aliases during generation. For [record services](records.md#activate-a-new-rule) the host binds that change to deployment authority. This check covers one known compiler behavior change. It cannot certify two arbitrary compiler outputs as equivalent.

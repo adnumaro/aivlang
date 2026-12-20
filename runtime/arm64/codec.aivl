@@ -1,0 +1,547 @@
+pair a:Int b:Int =
+  let p = mem.alloc(16)
+  let _ = machine.store(p,a)
+  let _ = machine.store(p+8,b)
+  p
+
+head p:Int = machine.load(p)
+tail p:Int = machine.load(p+8)
+
+tag p:Int =
+  p == 0 -> 0
+  _ -> head(p)
+
+null = 0
+num n:Int = pair(1,n)
+str s:String = pair(3,machine.ptr(s))
+array xs:Int = pair(4,xs)
+
+flag b:Bool =
+  b -> pair(2,1)
+  _ -> pair(2,0)
+
+kind v:Int = case tag(v)
+  1 -> "number"
+  2 -> "boolean"
+  3 -> "string"
+  4 -> "array"
+  5 -> "object"
+  _ -> "null"
+
+integer v:Int fallback:Int =
+  tag(v) == 1 -> tail(v)
+  _ -> fallback
+
+bool v:Int fallback:Bool =
+  tag(v) == 2 -> tail(v) != 0
+  _ -> fallback
+
+text v:Int fallback:String =
+  tag(v) == 3 -> machine.str(tail(v))
+  _ -> fallback
+
+items v:Int =
+  tag(v) == 4 -> tail(v)
+  _ -> 0
+
+at v:Int i:Int =
+  i < 0 -> 0
+  _ -> index(items(v),i)
+
+index xs i =
+  xs == 0 -> 0
+  i == 0 -> head(xs)
+  _ -> index(tail(xs),i-1)
+
+count xs n =
+  xs == 0 -> n
+  _ -> count(tail(xs),n+1)
+
+size v:Int =
+  let k = tag(v)
+  k == 4 || k == 5 -> count(tail(v),0)
+  k == 3 -> units(tail(v)+8,limit(tail(v)),False,0)
+  _ -> 0
+
+limit p = p+8+machine.load(p)
+
+units_of_string s:String =
+  let p = machine.ptr(s)
+  units(p+8,limit(p),False,0)
+
+compare a b i =
+  i == head(a) || i == head(b) -> head(a)-head(b)
+  machine.byte(a+8+i) != machine.byte(b+8+i) -> machine.byte(a+8+i)-machine.byte(b+8+i)
+  _ -> compare(a,b,i+1)
+
+obj fields:Int =
+  let map = pair(5,0)
+  let _ = fill_object(map,fields)
+  map
+
+fill_object map fields =
+  fields == 0 -> map
+  _ -> fill_object(insert(map,head(fields)),tail(fields))
+
+insert map field =
+  let _ = place(map+8,field,False)
+  map
+
+place slot field reject =
+  let node = head(slot)
+  node == 0 -> machine.store(slot,pair(field,0))
+  _ -> order(slot,node,field,reject,compare(head(field),head(head(node)),0))
+
+order slot node field reject diff =
+  diff < 0 -> machine.store(slot,pair(field,node))
+  diff > 0 -> place(node+8,field,reject)
+  reject -> 0
+  _ -> machine.store(node,field)
+
+lookup v key =
+  tag(v) == 5 -> seek(tail(v),machine.ptr(key))
+  _ -> 0
+
+seek fields key =
+  fields == 0 -> 0
+  compare(head(head(fields)),key,0) == 0 -> head(fields)
+  _ -> seek(tail(fields),key)
+
+has v:Int key:String = lookup(v,key) != 0
+
+get v:Int key:String =
+  let field = lookup(v,key)
+  field == 0 -> 0
+  _ -> tail(field)
+
+keys v:Int =
+  tag(v) == 5 -> names(tail(v))
+  _ -> 0
+
+names fields =
+  fields == 0 -> 0
+  _ -> pair(head(head(fields)),names(tail(fields)))
+
+equal a:Int b:Int =
+  a == b -> True
+  tag(a) != tag(b) -> False
+  tag(a) == 3 -> compare(tail(a),tail(b),0) == 0
+  tag(a) == 4 -> equal_items(tail(a),tail(b))
+  tag(a) == 5 -> equal_fields(tail(a),tail(b))
+  _ -> tail(a) == tail(b)
+
+equal_items a b =
+  a == b -> True
+  a == 0 || b == 0 -> False
+  !equal(head(a),head(b)) -> False
+  _ -> equal_items(tail(a),tail(b))
+
+equal_fields a b =
+  a == b -> True
+  a == 0 || b == 0 -> False
+  compare(head(head(a)),head(head(b)),0) != 0 -> False
+  !equal(tail(head(a)),tail(head(b))) -> False
+  _ -> equal_fields(tail(a),tail(b))
+
+finish_string p n =
+  let _ = machine.store(p,n)
+  let _ = machine.put(p+8+n,0)
+  machine.str(p)
+
+slice start stop =
+  let length = stop-start
+  let p = mem.alloc(length+9)
+  let _ = mem.copy(p+8,start,length)
+  finish_string(p,length)
+
+prefix p q n =
+  n == 0 -> True
+  machine.byte(p) != machine.byte(q) -> False
+  _ -> prefix(p+1,q+1,n-1)
+
+split s:String sep:String =
+  let p = machine.ptr(s)
+  let q = machine.ptr(sep)
+  head(q) == 0 -> pair(p,0)
+  _ -> scan_parts(p+8,p+8,limit(p),q+8,head(q),0)
+
+scan_parts start p end_at q n rev =
+  p+n > end_at && rev == 0 -> pair(start-8,0)
+  p+n > end_at -> reverse(pair(machine.ptr(slice(start,end_at)),rev),0)
+  prefix(p,q,n) -> scan_parts(p+n,p+n,end_at,q,n,pair(machine.ptr(slice(start,p)),rev))
+  _ -> scan_parts(start,p+1,end_at,q,n,rev)
+
+reverse xs result =
+  xs == 0 -> result
+  _ -> reverse(tail(xs),pair(head(xs),result))
+
+width c =
+  c < 128 -> 1
+  c < 2048 -> 2
+  c < 65536 -> 3
+  _ -> 4
+
+scalar p end_at =
+  let b = machine.byte(p)
+  b < 128 -> b
+  b < 194 || b > 244 -> 0-1
+  b < 224 -> decode(p+1,end_at,b-192,1,128)
+  b < 240 -> decode(p+1,end_at,b-224,2,2048)
+  _ -> decode(p+1,end_at,b-240,3,65536)
+
+decode p end_at n rest minimum =
+  rest == 0 && (n < minimum || n > 1114111 || surrogate(n)) -> 0-1
+  rest == 0 -> n
+  p >= end_at || machine.byte(p) < 128 || machine.byte(p) > 191 -> 0-1
+  _ -> decode(p+1,end_at,n*64+machine.byte(p) - 128,rest-1,minimum)
+
+surrogate c = c >= 55296 && c <= 57343
+
+utf16 s:String =
+  let p = machine.ptr(s)
+  units(p+8,limit(p),True,0)
+
+units p stop wide n =
+  p >= stop -> n
+  machine.byte(p) < 128 -> units(p+1,stop,wide,n+1)
+  machine.byte(p) < 224 -> units(p+2,stop,wide,n+1)
+  machine.byte(p) < 240 -> units(p+3,stop,wide,n+1)
+  wide -> units(p+4,stop,wide,n+2)
+  _ -> units(p+4,stop,wide,n+1)
+
+space c = c >= 9 && c <= 13 || c == 32 || c == 133 || c == 8232 || c == 8233
+blank_space c = space(c) || c == 160 || c == 5760 || c >= 8192 && c <= 8202 || c == 8239 || c == 8287 || c == 12288
+
+nonblank s:String =
+  let p = machine.ptr(s)
+  visible(p+8,limit(p))
+
+visible p stop =
+  p >= stop -> False
+  !blank_space(scalar(p,stop)) -> True
+  _ -> visible(p+width(scalar(p,stop)),stop)
+
+trim s:String =
+  let p = machine.ptr(s)
+  let first = trim_start(p+8,limit(p))
+  let last = trim_stop(first,limit(p))
+  first == p+8 && last == limit(p) -> s
+  first == last -> ""
+  _ -> slice(first,last)
+
+trim_start p stop =
+  p >= stop -> p
+  _ -> trim_leading(p,stop,scalar(p,stop))
+
+trim_leading p stop c =
+  let after = p+width(c)
+  !grapheme.separator(c) -> p
+  grapheme.can_extend(c) && after < stop && machine.byte(after) >= 128 && grapheme.extends_space(scalar(after,stop)) -> p
+  _ -> trim_start(after,stop)
+
+trim_stop first stop =
+  first >= stop -> stop
+  _ -> trim_trailing(first,stop,scalar_start(first,stop-1,3))
+
+scalar_start first p left =
+  p <= first || left == 0 || machine.byte(p) < 128 || machine.byte(p) >= 192 -> p
+  _ -> scalar_start(first,p-1,left-1)
+
+trim_trailing first stop p =
+  grapheme.separator(scalar(p,stop)) -> trim_stop(first,p)
+  _ -> stop
+
+decimal_byte c = c >= 48 && c <= 57
+
+accumulate p stop negative acc =
+  p == stop && negative -> num(acc)
+  p == stop -> num(0-acc)
+  !decimal_byte(machine.byte(p)) -> 0
+  acc < 0-922337203685477580 -> 0
+  acc == 0-922337203685477580 && machine.byte(p) > 56 -> 0
+  acc == 0-922337203685477580 && machine.byte(p) > 55 && !negative -> 0
+  _ -> accumulate(p+1,stop,negative,acc*10+48-machine.byte(p))
+
+signed_number p stop strict =
+  p == stop -> 0
+  machine.byte(p) == 45 -> digits(p+1,stop,True,strict)
+  !strict && machine.byte(p) == 43 -> digits(p+1,stop,False,False)
+  _ -> digits(p,stop,False,strict)
+
+digits p stop negative strict =
+  p >= stop -> 0
+  strict && machine.byte(p) == 48 && p+1 < stop -> 0
+  _ -> accumulate(p,stop,negative,0)
+
+int v:Int fallback:Int =
+  tag(v) != 3 -> integer(v,fallback)
+  head(tail(v)) > 128 -> fallback
+  _ -> integer(signed_number(tail(v)+8,limit(tail(v)),False),fallback)
+
+next_digit p stop =
+  p >= stop || !decimal_byte(machine.byte(p)) -> p
+  _ -> next_digit(p+1,stop)
+
+read_number cur p stop =
+  let end_at = next_digit(p+1,stop)
+  let number = signed_number(p,end_at,True)
+  number == 0 -> 0-1
+  _ -> advance(cur,end_at,number)
+
+advance cur p value =
+  let _ = machine.store(cur,p)
+  value
+
+skip p stop =
+  p >= stop -> p
+  machine.byte(p) == 32 || machine.byte(p) == 9 || machine.byte(p) == 13 || machine.byte(p) == 10 -> skip(p+1,stop)
+  _ -> p
+
+parse input:String =
+  let result = parse_checked(input)
+  result < 0 -> 0
+  _ -> result
+
+parse_checked input:String =
+  let src = machine.ptr(input)
+  let stop = limit(src)
+  let cur = mem.alloc(8)
+  let _ = machine.store(cur,stop)
+  let parsed = read(cur,src+8,stop,0)
+  parsed < 0 || skip(head(cur),stop) != stop -> 0-1
+  _ -> parsed
+
+read cur begin stop depth =
+  let p = skip(begin,stop)
+  p >= stop || depth > 64 -> 0-1
+  _ -> token(cur,p,stop,depth,machine.byte(p))
+
+token cur p stop depth c =
+  c == 110 -> literal(cur,p,stop,"null",0)
+  c == 102 -> literal(cur,p,stop,"false",flag(False))
+  c == 116 -> literal(cur,p,stop,"true",flag(True))
+  c == 34 -> read_string(cur,p+1,stop)
+  c == 45 || decimal_byte(c) -> read_number(cur,p,stop)
+  c == 91 -> read_array(cur,skip(p+1,stop),stop,depth+1,0,0)
+  c == 123 -> read_object(cur,skip(p+1,stop),stop,depth+1,pair(5,0),0)
+  _ -> 0-1
+
+literal cur p stop s value =
+  let q = machine.ptr(s)
+  let len = head(q)
+  p+len > stop || !prefix(p,q+8,len) -> 0-1
+  _ -> advance(cur,p+len,value)
+
+read_array cur p stop depth rev n =
+  p >= stop || n >= 4096 -> 0-1
+  n == 0 && machine.byte(p) == 93 -> advance(cur,p+1,array(0))
+  _ -> after_item(cur,stop,depth,rev,n,read(cur,p,stop,depth))
+
+after_item cur stop depth rev n item =
+  item < 0 -> 0-1
+  _ -> array_delimiter(cur,skip(head(cur),stop),stop,depth,pair(item,rev),n+1)
+
+array_delimiter cur p stop depth rev n =
+  p >= stop -> 0-1
+  machine.byte(p) == 93 -> advance(cur,p+1,array(reverse(rev,0)))
+  machine.byte(p) == 44 -> read_array(cur,skip(p+1,stop),stop,depth,rev,n)
+  _ -> 0-1
+
+read_object cur p stop depth map n =
+  p >= stop || n >= 4096 -> 0-1
+  n == 0 && machine.byte(p) == 125 -> advance(cur,p+1,map)
+  machine.byte(p) != 34 -> 0-1
+  _ -> after_key(cur,stop,depth,map,n,quoted(cur,p+1,stop))
+
+after_key cur stop depth map n key =
+  let colon = skip(head(cur),stop)
+  key <= 0 || colon >= stop || machine.byte(colon) != 58 -> 0-1
+  _ -> after_field(cur,stop,depth,map,n,key,read(cur,colon+1,stop,depth))
+
+after_field cur stop depth map n key value =
+  value < 0 || place(map+8,pair(key,value),True) == 0 -> 0-1
+  _ -> object_delimiter(cur,skip(head(cur),stop),stop,depth,map,n+1)
+
+object_delimiter cur p stop depth map n =
+  p >= stop -> 0-1
+  machine.byte(p) == 125 -> advance(cur,p+1,map)
+  machine.byte(p) == 44 -> read_object(cur,skip(p+1,stop),stop,depth,map,n)
+  _ -> 0-1
+
+read_string cur p stop =
+  let str_at = quoted(cur,p,stop)
+  str_at <= 0 -> 0-1
+  _ -> pair(3,str_at)
+
+quoted cur p stop =
+  let q = quote_end(p,stop)
+  q < 0 -> 0-1
+  _ -> extract(cur,p,q,mem.alloc(q-p+9))
+
+quote_end p stop =
+  p >= stop || machine.byte(p) < 32 -> 0-1
+  machine.byte(p) == 34 -> p
+  machine.byte(p) == 92 -> quote_end(p+2,stop)
+  _ -> quote_end(p+1,stop)
+
+extract cur p q base =
+  let end_at = unescape(p,q,base+8)
+  end_at < 0 -> 0-1
+  _ -> advance(cur,q+1,machine.ptr(finish_string(base,end_at-base-8)))
+
+unescape p stop dst =
+  p >= stop -> dst
+  machine.byte(p) == 92 -> escape(p+1,stop,dst)
+  machine.byte(p) < 128 -> unescape(p+1,stop,put(dst,machine.byte(p)))
+  _ -> unicode(p,stop,dst,scalar(p,stop))
+
+unicode p stop dst c =
+  c < 0 -> 0-1
+  _ -> unescape(p+width(c),stop,write_scalar(dst,c))
+
+escape p stop dst =
+  p >= stop -> 0-1
+  machine.byte(p) == 117 -> hex_escape(p+1,stop,dst,unit(p+1,stop))
+  _ -> short_escape(p,stop,dst,unquote(machine.byte(p)))
+
+short_escape p stop dst c =
+  c < 0 -> 0-1
+  _ -> unescape(p+1,stop,put(dst,c))
+
+unquote c = case c
+  34 -> 34
+  47 -> 47
+  92 -> 92
+  98 -> 8
+  102 -> 12
+  110 -> 10
+  114 -> 13
+  116 -> 9
+  _ -> 0-1
+
+hex_digit c =
+  decimal_byte(c) -> c-48
+  c >= 65 && c <= 70 -> c-55
+  c >= 97 && c <= 102 -> c-87
+  _ -> 0-1
+
+unit p stop =
+  p+4 > stop -> 0-1
+  _ -> decode_hex(p,4,0)
+
+decode_hex p n acc =
+  n == 0 -> acc
+  hex_digit(machine.byte(p)) < 0 -> 0-1
+  _ -> decode_hex(p+1,n-1,acc*16+hex_digit(machine.byte(p)))
+
+hex_escape p stop dst c =
+  c < 0 || c >= 56320 && c <= 57343 -> 0-1
+  !surrogate(c) -> unescape(p+4,stop,write_scalar(dst,c))
+  p+10 > stop || machine.byte(p+4) != 92 || machine.byte(p+5) != 117 -> 0-1
+  _ -> joined(p+10,stop,dst,c,unit(p+6,stop))
+
+joined p stop dst high low =
+  low < 56320 || low > 57343 -> 0-1
+  _ -> unescape(p,stop,write_scalar(dst,65536+(high-55296)*1024+low-56320))
+
+write_scalar p c =
+  c < 128 -> put(p,c)
+  c < 2048 -> continuation(put(p,192+c/64),c,1)
+  c < 65536 -> continuation(put(p,224+c/4096),c,64)
+  _ -> continuation(put(p,240+c/262144),c,4096)
+
+continuation p c weight =
+  weight == 0 -> p
+  _ -> continuation(put(p,128+(c/weight)%64),c,weight/64)
+
+put p b =
+  let _ = machine.put(p,b)
+  p+1
+
+dump value:Int =
+  let n = write(0,0,value)
+  let p = mem.alloc(n+9)
+  let bytes = write(p+8,0,value)
+  finish_string(p,bytes)
+
+emit out off b =
+  out == 0 -> off+1
+  _ -> emit_at(out+off,off,b)
+
+emit_at dst off b =
+  let _ = machine.put(dst,b)
+  off+1
+
+emit_literal out off s =
+  let p = machine.ptr(s)
+  out == 0 -> off+head(p)
+  _ -> write_literal(out,off,p,head(p))
+
+write_literal out off p n =
+  let _ = mem.copy(out+off,p+8,n)
+  off+n
+
+write out off value =
+  let t = tag(value)
+  t == 0 -> emit_literal(out,off,"null")
+  t == 1 -> write_number(out,off,tail(value))
+  t == 2 && tail(value) == 1 -> emit_literal(out,off,"true")
+  t == 2 -> emit_literal(out,off,"false")
+  t == 3 -> write_string(out,off,tail(value))
+  t == 4 -> write_array(out,emit(out,off,91),tail(value))
+  _ -> write_object(out,emit(out,off,123),tail(value))
+
+write_number out off n =
+  n < 0 -> write_digits(out,emit(out,off,45),n)
+  _ -> write_digits(out,off,0-n)
+
+write_digits out off n =
+  let high = n/10
+  let c = 48-(n-high*10)
+  high == 0 -> emit(out,off,c)
+  _ -> emit(out,write_digits(out,off,high),c)
+
+write_array out off xs =
+  xs == 0 -> emit(out,off,93)
+  _ -> next_item(out,write(out,off,head(xs)),tail(xs))
+
+next_item out off rest =
+  rest == 0 -> emit(out,off,93)
+  _ -> write_array(out,emit(out,off,44),rest)
+
+write_object out off fields =
+  fields == 0 -> emit(out,off,125)
+  _ -> next_field(out,write_field(out,off,head(fields)),tail(fields))
+
+write_field out off field =
+  let end_key = write_string(out,off,head(field))
+  write(out,emit(out,end_key,58),tail(field))
+
+next_field out off rest =
+  rest == 0 -> emit(out,off,125)
+  _ -> write_object(out,emit(out,off,44),rest)
+
+write_string out off ptr =
+  let start = emit(out,off,34)
+  let end_at = write_bytes(out,start,ptr+8,limit(ptr))
+  emit(out,end_at,34)
+
+write_bytes out off p stop =
+  p == stop -> off
+  _ -> write_bytes(out,escape_byte(out,off,machine.byte(p)),p+1,stop)
+
+escape_byte out off c =
+  c == 34 || c == 92 -> emit(out,emit(out,off,92),c)
+  c >= 32 -> emit(out,off,c)
+  c == 8 -> emit_literal(out,off,"\\b")
+  c == 12 -> emit_literal(out,off,"\\f")
+  c == 10 -> emit_literal(out,off,"\\n")
+  c == 13 -> emit_literal(out,off,"\\r")
+  c == 9 -> emit_literal(out,off,"\\t")
+  _ -> write_hex(out,emit_literal(out,off,"\\u00"),c)
+
+write_hex out off c =
+  let rest = c%16
+  let start = emit(out,off,48+c/16)
+  rest < 10 -> emit(out,start,48+rest)
+  _ -> emit(out,start,87+rest)

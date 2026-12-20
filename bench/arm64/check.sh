@@ -1,0 +1,49 @@
+#!/bin/bash
+# Explicit Linux execution check. No Docker or OTP in the target executable.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+kit=${AIVK:-"$PWD/bin/aivk"}
+mkdir -p target
+stage=$(mktemp -d "$PWD/target/aiv-arm64.XXXXXX")
+trap 'rm -r "$stage"' EXIT
+cp -R examples/arm64/{src,aiv.toml} "$stage/"
+compile() {
+    "$kit" build "$stage" --target aarch64-linux --freestanding
+}
+run_elf() {
+    if [[ $(uname -sm) == 'Linux aarch64' ]]; then
+        "$stage/build/main.elf"
+    else
+        docker run --rm --platform linux/arm64 --network none --read-only --cpus=1 \
+            --mount "type=bind,src=$stage/build/main.elf,dst=/entry,readonly" \
+            --entrypoint /entry rust@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819
+    fi
+}
+compile
+test "$(run_elf)" = 'Hello from Aiv on Linux ARM64'
+sed -i.bak 's/"aiv\/console"/"aiv\/json","aiv\/console"/' "$stage/aiv.toml"
+for test_case in codec native; do
+    cp "tests/fixtures/arm64/$test_case.aivl" "$stage/src/main.aivl"
+    compile
+    actual=$(run_elf)
+    echo "$actual"
+    test "$actual" = "$test_case-ok"
+done
+cp tests/fixtures/arm64/prefix_bounds.aivl "$stage/src/main.aivl"
+compile
+test "$(run_elf)" = bounds-ok
+cp tests/fixtures/arm64/prefix_exhaust.aivl "$stage/src/main.aivl"
+compile
+status=0
+run_elf >"$stage/exhausted" || status=$?
+test "$status" = 120
+test ! -s "$stage/exhausted"
+echo 'Prefix bounds and arena exhaustion passed.'
+for expression in '9223372036854775807+1' '9223372036854775807*2' '(0-9223372036854775807-1)/(0-1)' '(0-9223372036854775807-1) - 1'; do
+    printf 'main = %s\n' "$expression" >"$stage/src/main.aivl"
+    compile
+    status=0
+    run_elf || status=$?
+    test "$status" = 123
+done
+echo 'ARM64 checks passed, including overflow exits.'

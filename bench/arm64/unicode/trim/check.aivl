@@ -1,0 +1,36 @@
+main!Print =
+  let _ = ~p(controls())
+  emit(json.split(probes.neighbors(),"|"))
+
+controls =
+  let separators = "\t\n\u{B}\f\r\n \u{85}\u{200E}\u{200F}\u{2028}\u{2029}"
+  let fixed = "\u{A0}\u{1680}\u{2000}\u{202F}\u{205F}\u{3000}"
+  let large = double(" ",16)
+  json.trim("") != "" || json.trim(separators) != "" -> "empty"
+  json.trim(separators <> fixed <> separators) != fixed -> "pattern whitespace"
+  json.trim("  \u{301}e ") != " \u{301}e" -> "combining mark"
+  json.trim(" \u{903} ") != " \u{903}" -> "spacing mark"
+  json.trim("\r\n \u{200D} ") != " \u{200D}" -> "ZWJ"
+  json.trim("\r\n\t\u{301} ") != "\u{301}" -> "control boundary"
+  json.trim("\r\n\u{301}\r\n") != "\u{301}" -> "CRLF"
+  json.trim(" \u{600}  ") != "\u{600}" -> "prepend"
+  json.trim(" \u{600} \u{301} ") != "\u{600} \u{301}" -> "prepend and mark"
+  json.trim(" \u{0}\r\n🌍\t ") != "\u{0}\r\n🌍" -> "interior bytes"
+  json.trim(large <> "x" <> large) != "x" -> "long edges"
+  json.trim(large <> "\u{301}" <> large) != " \u{301}" -> "long edges and mark"
+  _ -> "controls passed"
+
+double s:String n:Int =
+  n == 0 -> s
+  _ -> double(s <> s,n-1)
+
+emit rows:List(String)!Print = case rows
+  [] -> 0
+  [text, ..rest] -> line(text,rest)
+
+line text:String rest:List(String)!Print =
+  let leading = json.trim("  " <> text <> "x ")
+  let trailing = json.trim(" x" <> text <> "  ")
+  let control = json.trim("\r\n" <> text <> "x\r\n")
+  let _ = ~p(leading <> "|" <> trailing <> "|" <> control)
+  emit(rest)

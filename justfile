@@ -75,6 +75,39 @@ core-test:
 vote-host: build
     cd bench/vote_host && sh run.sh
 
+# Cross-build and execute the isolated Linux ARM64 fixtures.
+arm64-check: build
+    {{ CARGO }} test --locked --test arm64
+    {{ CARGO }} test --locked --bin aivk arm64::
+    bash bench/arm64/check.sh
+    bash bench/qwen/numeric.sh
+
+# Compare portable Aiv strings on OTP and Linux ARM64. NFC stays opt-in.
+arm64-strings: build
+    bash bench/arm64/strings.sh
+    bash bench/arm64/bytes/check.sh
+    bash bench/arm64/pattern/check.sh
+    {{ CARGO }} test --locked --test arm64_recovery
+    bash bench/arm64/pattern/recovery/check.sh
+    bash bench/arm64/unicode/trim/check.sh
+    bash bench/arm64/unicode/fold/check.sh
+
+# Fetch the pinned checkpoint once, then run the native engine without a network.
+qwen-check: build
+    bash bench/qwen/check.sh
+
+# Unicode NFC conformance on the native tokenizer, without model weights.
+qwen-nfc-check: build
+    bash bench/qwen/nfc/check.sh
+
+# Full local 60-case differential test using a separate Rust/Candle workspace.
+qwen-parity: build
+    bash bench/qwen/parity/check.sh
+
+# Run the same untraced ARM64 workload on a saved ELF and the current build.
+qwen-bench baseline: build
+    bash bench/qwen/performance.sh "{{baseline}}"
+
 aiv-check:
     {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test text_bytes --test guard_behavior --test teaching --test repair_catalog --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test review_delta --test impact --test protocol
 

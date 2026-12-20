@@ -2,6 +2,8 @@
 
 **0.2.0-dev.34 · Edition 4 · 20 December 2026**
 
+**Unreleased work** · [Build a static Linux ARM64 program](arm64.md) with `aivk build examples/arm64 --target aarch64-linux --freestanding`. The Kit writes an ELF executable directly. The target supports a subset of Edition 4 for trusted programs. Existing services keep their OTP runtime.
+
 **[What the measurements support](evidence.md#which-objectives-have-evidence)** · Run `just guard-check` to test decisions and deliberately incorrect programs. The evidence still leaves total delivery cost and general throughput open.
 
 **Dev.34** · The [string guard correction](evidence.md#literal-emission-and-string-guards) restores 39 missed matches in the shared comparison. U+FFFE and U+FFFF work both in source and in JSON input. For record services, check `aivk inspect PROJECT --json` for `.web.rule_features` and compare the policy before upgrading. [Activate the corrected rule](records.md#activate-a-new-rule) when it differs, even with unchanged application source.

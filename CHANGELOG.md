@@ -2,6 +2,10 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- Add an experimental [Linux ARM64 target](docs/research/arm64.md) for standalone Edition 4 programs. Measure string behavior, resource limits and a local inference example separately from the OTP service runtime.
+
 ## 0.2.0-dev.34
 
 - Fix a wrong branch in BEAM guards that join an alias of a literal prefix or string segment to another string. Even ASCII prefixes could silently fall through. [Check affected record deployments](docs/research/records.md#activate-a-new-rule) before routing traffic.
