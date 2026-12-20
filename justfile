@@ -65,10 +65,10 @@ publication-check: driver
 issuer-load: driver
     sh packages/postgres/test.sh --issuer-load
 
-# Verify both independent decisions and the four deliberately incorrect alternatives.
+# Compare author decisions with the oracle and check read and SQL permissions.
 revision-check:
     cd bench/revision && shasum -a 256 -c frozen.sha256 answers.sha256
-    {{ CARGO }} test -p aivlang --locked --offline --test autonomous_revision -- --nocapture
+    {{ CARGO }} test -p aivlang --locked --offline --test autonomous_revision --test revision_scope -- --nocapture
 
 # Run the task service on a disposable PostgreSQL 19 cluster until interrupted.
 tasks: build driver

@@ -6,6 +6,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Start the autonomous revision trials on the [0.2.0 base](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0). Preserve edition 4, approved release inputs and original failed attempts. Compare new publication decisions with previous receipts and replies to reopened views. Run `just revision-check` to replay the [two author submissions](bench/revision/README.md) and four rejected alternatives.
 
+- Check for unintended visibility changes across [five proposals](docs/research/advice.md#keep-a-quorum-change-in-scope) for the same quorum revision. Use `just issuer-load` for the [148-attempt publication trial](docs/research/issuer.md#publication-under-contention) across revocation, disconnection and recovery.
+
 ## 0.2.0
 
 - Tie [independent acceptance](docs/research/independent.md) to a precommitted case set, evaluator, compiler, guarded service, authority and database target. Keep the [first submission](bench/acceptance-020/README.md) separate from the release observations.
