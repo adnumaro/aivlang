@@ -8,6 +8,10 @@ Aiv is an experimental, statically typed programming language for the Erlang VM 
 
 [Build the Kit](#build-and-run) once with `just kit`. For Linux you can also [export the executable and notices](docs/research/linux.md#export-the-kit-without-the-image) for a compatible host with OTP. Keep `aivk` in a trusted directory. Projects can live elsewhere. `aivk prepare PROJECT --plan` lists the optional components needed by the checked program. `aivk prepare PROJECT` installs missing components next to the executable and verifies existing ones. A basic console program uses none. The [component guide](docs/research/external.md#prepare-a-project) covers tool requirements, advisory checks and reuse.
 
+## Build a client
+
+[Aiv UI](packages/ui/INSTALL.md) is a standalone Edition 4 source package. Run `bash packages/ui/install.sh PROJECT` in a checkout to install the library offline. The default Kit checks it on OTP. Use `just build` for the optional [JavaScript backend](backends/javascript/README.md) and `just ui` for the [Prisma browser demo](docs/research/ui.md#try-prisma). Browser packaging requires Node and npm.
+
 ## Build for Linux ARM64
 
 The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. Run `bin/aivk build examples/arm64 --target aarch64-linux --freestanding`. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.

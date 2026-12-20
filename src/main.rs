@@ -26,6 +26,7 @@ mod hex_policy;
 mod impact;
 mod infra;
 mod inputs;
+#[cfg(feature = "javascript")]
 mod javascript;
 mod object_syntax;
 mod once;
@@ -358,12 +359,17 @@ enum Action {
         #[arg(long)]
         plan: bool,
     },
-    /// Generate an escript, a freestanding Linux ARM64 executable or JavaScript modules in build/.
+    /// Generate an escript or compile for an enabled target in build/.
     Build {
         #[arg(default_value = ".")]
         path: PathBuf,
-        /// JavaScript emits the entire pure edition 4 client project. Keep service code separate.
-        #[arg(long, value_parser = ["aarch64-linux", "javascript"])]
+        /// Select an output target. The default is an OTP escript.
+        #[cfg_attr(feature = "javascript", arg(long, value_parser = ["aarch64-linux", "javascript"]))]
+        #[cfg_attr(not(feature = "javascript"), arg(long, value_parser = ["aarch64-linux"]))]
+        #[cfg_attr(
+            feature = "javascript",
+            doc = "JavaScript emits the entire pure Edition 4 client. Keep service code separate."
+        )]
         target: Option<String>,
         /// Use the native Aiv runtime without libc or OTP. Required only for aarch64-linux.
         #[arg(long, requires = "target", required_if_eq("target", "aarch64-linux"))]
@@ -666,6 +672,7 @@ fn execute(
         | Context { path, .. } => path,
     };
     *sources = project::load(root)?;
+    #[cfg(feature = "javascript")]
     if let Build {
         target: Some(target),
         freestanding,

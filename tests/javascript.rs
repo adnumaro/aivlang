@@ -41,6 +41,7 @@ fn build(dir: &Path) -> Command {
     cmd
 }
 
+#[cfg(feature = "javascript")]
 #[track_caller]
 fn success(dir: &Path) {
     let out = build(dir).output().unwrap();
@@ -56,6 +57,23 @@ fn refused(out: Output, why: &str) {
     );
 }
 
+#[cfg(not(feature = "javascript"))]
+#[test]
+fn default_kit_omits_javascript_and_rejects_it_before_emitting_anything() {
+    let dir = client();
+    let help = Command::new(env!("CARGO_BIN_EXE_aivk"))
+        .args(["build", "--help"])
+        .output()
+        .unwrap();
+    assert!(help.status.success());
+    assert!(!String::from_utf8_lossy(&help.stdout).contains("javascript"));
+    let output = build(dir.path()).output().unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    refused(output, "javascript");
+    assert!(!dir.path().join("build").exists());
+}
+
+#[cfg(feature = "javascript")]
 #[test]
 fn pure_modules_load_the_local_prelude_and_stale_modules_are_removed() {
     let dir = client();
@@ -93,6 +111,7 @@ fn pure_modules_load_the_local_prelude_and_stale_modules_are_removed() {
     assert!(!js.join("shared").exists());
 }
 
+#[cfg(feature = "javascript")]
 #[test]
 fn link_multiline_runtime_imports_without_changing_user_paths_or_strings() {
     let dir = tempdir().unwrap();
@@ -148,6 +167,7 @@ copy xs = case xs
     );
 }
 
+#[cfg(feature = "javascript")]
 #[test]
 fn unapproved_targets_and_services_never_emit_a_client() {
     let dir = client();
@@ -173,6 +193,7 @@ fn unapproved_targets_and_services_never_emit_a_client() {
     assert!(!root.join("build/js").exists());
 }
 
+#[cfg(feature = "javascript")]
 #[test]
 fn types_spelling_and_effects_are_checked_before_publishing() {
     let dir = client();
@@ -190,7 +211,7 @@ fn types_spelling_and_effects_are_checked_before_publishing() {
 }
 
 #[test]
-#[cfg(unix)]
+#[cfg(all(unix, feature = "javascript"))]
 fn never_follow_output_symlinks() {
     let dir = client();
     let target = tempdir().unwrap();
@@ -200,6 +221,7 @@ fn never_follow_output_symlinks() {
     assert!(!target.path().join("js").exists());
 }
 
+#[cfg(feature = "javascript")]
 #[test]
 fn preserve_previous_and_unmanaged_outputs() {
     let dir = client();

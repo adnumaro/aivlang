@@ -5,6 +5,8 @@
 !Cargo.toml
 !build.rs
 !src/**/*.rs
+!backends/javascript/Cargo.toml
+!backends/javascript/src/**/*.rs
 !core/*/Cargo.toml
 !core/**/*.rs
 !core/transition/src/runner.cpp

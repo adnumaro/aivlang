@@ -26,7 +26,7 @@ MANIFEST
 else
     cp bench/ui/oracle/aiv.toml "$stage/"
 fi
-bash runtime/ui/install.sh "$stage"
+bash packages/ui/install.sh "$stage"
 if [[ ${1:-} == --otp ]]; then
     actual=$("$kit" run "$stage")
 elif [[ ${1:-} == --arm64 ]]; then

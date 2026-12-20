@@ -5,6 +5,7 @@ FROM rust AS compiler
 WORKDIR /src
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY src/ src/
+COPY backends/javascript/ backends/javascript/
 COPY core/ core/
 COPY runtime/ runtime/
 COPY examples/ examples/

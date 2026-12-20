@@ -8,7 +8,7 @@
 
 **Unreleased work** · [Build a static Linux ARM64 program](arm64.md) with `aivk build examples/arm64 --target aarch64-linux --freestanding`. The [native matcher](arm64.md#pattern-escapes) now recognizes ASCII digit escapes and diagnoses unsupported escapes, non-ASCII ranges and [group prefixes](arm64.md#group-prefixes). The target supports a subset of Edition 4 for trusted programs. Existing services keep their OTP runtime.
 
-**Unreleased UI experiment** · [Aiv UI 0.1.0](ui.md) shares components, geometry and colors across two targets. Run `just ui` for two standalone Prisma pages and `just ui-native` for Linux ARM64 pixels. Run `just savia` and open `examples/savia/build/index.html` to try the [Savia task manager](savia.md) with synthetic data.
+**Unreleased UI experiment** · [Aiv UI 0.1.0](ui.md) is separately installable from `packages/ui`. [Choose the dependencies](ui.md#choose-the-dependencies) for an OTP check, the optional JavaScript backend or native pixels. Run `just ui` for two standalone Prisma pages and `just ui-native` for Linux ARM64 pixels. Run `just savia` and open `examples/savia/build/index.html` to try the [Savia task manager](savia.md) with synthetic data.
 
 Use `just ui-chromium` with a local browser to [test keyboard access, clipping and rounded corners](ui.md#check-activation). A [fully covered button](ui.md#fully-covered-controls) can still receive focus. With an existing Kit and OTP, use `just ui-equivalence` to [compare retained controls with a fresh view](ui.md#replay-a-moving-control) and `just ui-replies` to [check delayed replies](ui.md#replay-out-of-order-replies) during editing, remounts and concurrent sessions.
 

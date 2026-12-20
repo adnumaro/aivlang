@@ -11,8 +11,8 @@ mkdir -p target
 stage=$(mktemp -d "$PWD/target/selector.XXXXXXXX")
 trap 'rm -r "$stage"' EXIT
 cp -R examples/selector/{aiv.toml,src} "$stage/"
-bash runtime/ui/install.sh "$stage" --components
-bash runtime/ui/install.sh "$stage" --components --check
+bash packages/ui/install.sh "$stage" --components
+bash packages/ui/install.sh "$stage" --components --check
 cp bench/ui/selector/checks.aivl "$stage/src/"
 entry=checks
 if [[ ${1:-} != --js ]]; then

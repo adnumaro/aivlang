@@ -24,6 +24,31 @@ fn identity_is_current_and_contains_no_checkout_path() {
 }
 
 #[test]
+fn only_the_javascript_kit_tracks_the_optional_emitter() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for path in kit::FILES {
+        write(root, path, "baseline");
+    }
+    write(root, "src/main.rs", "baseline");
+    let digest = |enabled| kit::fingerprint_for(root, enabled, |_| {}).unwrap();
+    let plain = digest(false);
+    for path in [
+        "backends/javascript/Cargo.toml",
+        "backends/javascript/src/lib.rs",
+    ] {
+        write(root, path, "baseline");
+    }
+    let client = digest(true);
+    assert_ne!(plain, client);
+    write(root, "packages/ui/web/project.mjs", "presentation");
+    assert_eq!(client, digest(true));
+    write(root, "backends/javascript/src/lib.rs", "new emitter");
+    assert_ne!(client, digest(true));
+    assert_eq!(plain, digest(false));
+}
+
+#[test]
 fn source_identity_tracks_inputs_but_ignores_cache_and_review_files() {
     let first = tempfile::tempdir().unwrap();
     let second = tempfile::tempdir().unwrap();
@@ -38,6 +63,11 @@ fn source_identity_tracks_inputs_but_ignores_cache_and_review_files() {
         "runtime/protocol.gleam",
         "src/runner.cpp",
     ];
+    if cfg!(feature = "javascript") {
+        for root in [first.path(), second.path()] {
+            write(root, "backends/javascript/src/lib.rs", "baseline");
+        }
+    }
     for path in kit::FILES.iter().chain(&files) {
         write(first.path(), path, "baseline");
     }

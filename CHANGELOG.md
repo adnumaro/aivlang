@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Install [Aiv UI](packages/ui/INSTALL.md) independently from `packages/ui`. The optional [JavaScript backend](backends/javascript/README.md) emits and links checked modules. Use `just build` for the development Kit with JavaScript or `just kit` for the default Kit.
+
 - [Prepare a checked project](docs/research/external.md#prepare-a-project) with `aivk prepare PROJECT` or preview it with `--plan`. Install the PostgreSQL driver or referenced BEAM adapters beside a standalone Kit. [Linux builds](docs/research/linux.md#choose-an-image) offer `kit` and `server` targets alongside the existing full image.
 
 - [Group approved reads](docs/research/access.md#group-approved-reads-by-role) under `member`, `editor` and `owner` in edition 4. The Kit expands only listed fields. SQL plaintext needs separate approval. P427 rejects conflicting lists. Existing maps and collection writers still work. For services using `web.records`, changing the manifest requires [rule activation](docs/research/records.md#activate-a-new-rule). [Measure the change](docs/research/evidence.md#grouping-read-approvals) on four services.

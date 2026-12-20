@@ -67,14 +67,29 @@ fn sources(root: &Path, dir: &str, paths: &mut Vec<String>) -> io::Result<()> {
 }
 
 pub(crate) fn fingerprint(root: &Path, mut watch: impl FnMut(&str)) -> io::Result<String> {
+    fingerprint_for(root, cfg!(feature = "javascript"), &mut watch)
+}
+
+pub(crate) fn fingerprint_for(
+    root: &Path,
+    javascript: bool,
+    mut watch: impl FnMut(&str),
+) -> io::Result<String> {
     let mut paths: Vec<_> = FILES.iter().map(|p| p.to_string()).collect();
     for dir in ["src", "core", "runtime"] {
         watch(dir);
         sources(root, dir, &mut paths)?;
     }
+    if javascript {
+        watch("backends/javascript");
+        sources(root, "backends/javascript", &mut paths)?;
+    }
     paths.sort_unstable();
     let mut hash = Sha256::new();
     hash.update(b"Aiv Kit sources v1\0");
+    if javascript {
+        hash.update(b"javascript\0");
+    }
     for path in paths {
         if FILES.contains(&path.as_str()) {
             watch(&path);

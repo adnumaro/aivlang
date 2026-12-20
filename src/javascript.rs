@@ -2,14 +2,9 @@
 //! All source modules are distributed, including private helpers in those files.
 //! Never build a client by stripping effects or access checks from a service.
 use crate::{Diagnostic, infra, project, runtime};
-use aiv_core::{
-    build::{Target, package_compiler::StdlibPackage},
-    codegen::TypeScriptDeclarations,
-    javascript::{self, ModuleConfig},
-    type_::Warning,
-};
+use aiv_core::build::Target;
+use aiv_javascript as javascript;
 use aiv_transition::Manifest;
-use camino::Utf8Path;
 use std::{
     collections::BTreeMap,
     fs,
@@ -17,37 +12,6 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Diagnostic>;
-
-// A hyphen cannot occur in an Aiv module name.
-const RUNTIME: &str = "aiv-runtime.mjs";
-
-// The core emits one contiguous block of static imports before any code.
-// Each declaration ends in a semicolon and newline, even if its bindings
-// span several lines. Link only the prelude at the project root.
-fn link_runtime(name: &str, mut code: &str) -> String {
-    let depth = name.matches('/').count();
-    let prefix = if depth == 0 {
-        "./".to_owned()
-    } else {
-        "../".repeat(depth)
-    };
-    let specifier = format!(" from \"{prefix}gleam.mjs\"");
-    let mut linked = String::with_capacity(code.len());
-    while code.starts_with("import ")
-        && let Some((declaration, rest)) = code.split_once(";\n")
-    {
-        if let Some(bindings) = declaration.strip_suffix(&specifier) {
-            linked.push_str(bindings);
-            linked.push_str(&format!(" from \"{prefix}{RUNTIME}\""));
-        } else {
-            linked.push_str(declaration);
-        }
-        linked.push_str(";\n");
-        code = rest;
-    }
-    linked.push_str(code);
-    linked
-}
 
 // Check the declared boundary before resolving any external dependency.
 pub(crate) fn validate(spec: &Manifest) -> Result<()> {
@@ -107,48 +71,20 @@ pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Resu
     let next = stage.path().join("next");
     let previous = stage.path().join("previous");
     fs::create_dir(&next)?;
-    fs::write(next.join(RUNTIME), javascript::PRELUDE)?;
-    fs::write(
-        next.join("LICENCE"),
-        concat!(
-            "aiv-runtime.mjs · JavaScript prelude from Gleam 1.19.2\n",
-            "Copyright 2020 The Gleam contributors · Apache License 2.0\n",
-            "https://github.com/gleam-lang/gleam/tree/ed41eace2dd89054eb2d744c33925261d1eff32e\n\n",
-            "Aiv packaging changes\n",
-            "The Kit distributes the unchanged prelude under the aiv-runtime.mjs name\n",
-            "and redirects generated static imports to that file.\n\n",
-            include_str!("../core/LICENCE")
-        ),
-    )?;
+    fs::write(next.join(javascript::RUNTIME), javascript::PRELUDE)?;
+    fs::write(next.join("LICENCE"), javascript::LICENCE)?;
     for (name, module) in &app.modules {
-        // The core warns about known precision losses. Never silently change
-        // these values when sharing one source with another target.
-        for warning in &module.type_info.warnings {
-            if let Warning::JavaScriptIntUnsafe { location }
-            | Warning::JavaScriptBitArrayUnsafeInt { location, .. } = warning
-            {
-                return Err(Diagnostic::at(
-                    "J002",
-                    name,
-                    location.start,
-                    "This integer exceeds JavaScript's safe precision.",
-                ));
-            }
-        }
-        let source = sources[name].as_str().into();
-        let (output, _) = javascript::module(ModuleConfig {
-            module,
-            line_numbers: &module.type_info.line_numbers,
-            src: &source,
-            typescript: TypeScriptDeclarations::None,
-            source_map: false,
-            stdlib_package: StdlibPackage::Missing,
-            path: &module.type_info.src_path,
-            project_root: Utf8Path::new(""),
-        });
+        let output = javascript::emit(module, &sources[name]).map_err(|error| {
+            Diagnostic::at(
+                "J002",
+                name,
+                error.offset,
+                "This integer exceeds JavaScript's safe precision.",
+            )
+        })?;
         let path = next.join(format!("{name}.mjs"));
         fs::create_dir_all(path.parent().expect("module has an output directory"))?;
-        fs::write(path, link_runtime(name, &output))?;
+        fs::write(path, output)?;
     }
     fs::write(next.join(MARKER), inventory(&next)?)?;
     let replace = dest.try_exists()?;

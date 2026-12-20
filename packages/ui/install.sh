@@ -4,7 +4,7 @@ set -euo pipefail
 export LC_ALL=C
 unset CDPATH
 die() { echo "Aiv UI: $*" >&2; exit 1; }
-usage() { echo "Usage: bash runtime/ui/install.sh PROJECT [--core | --components] [--check]" >&2; exit 2; }
+usage() { echo "Usage: bash \"$0\" PROJECT [--core | --components] [--check]" >&2; exit 2; }
 [[ $# -ge 1 && -n "$1" && "$1" != --* ]] || usage
 project=$1
 shift
@@ -90,7 +90,7 @@ sections() {
                 if (!(name in expected)) fail("Missing package table for " name ".")
                 if (!seen[name]) print "\n" expected[name]
                 else if ("[modules." name "]" actual[name] != expected[name])
-                    fail("Conflicting [modules." name "]. Compare with runtime/ui/modules.toml.")
+                    fail("Conflicting [modules." name "]. Compare with modules.toml in the Aiv UI package.")
             }
         }
     ' "$lib/modules.toml" "$1"

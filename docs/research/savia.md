@@ -4,7 +4,7 @@ Can the same Aiv program decide which tasks to show and what happens when someon
 
 ## Try the browser
 
-The [Aiv UI library](ui.md) preserves this pilot's view types and offers a smaller portable layout profile. Savia still uses its specialized adapters for rich fields and task editing. Run `bash runtime/ui/install.sh examples/savia --core --check` to verify its frozen copy.
+The [Aiv UI library](ui.md) preserves this pilot's view types and offers a smaller portable layout profile. Savia still uses its specialized adapters for rich fields and task editing. Run `bash packages/ui/install.sh examples/savia --core --check` to verify its frozen copy.
 
 From the repository root, use stable Rust, Node and npm. The first run installs the locked esbuild package in `runtime/surface` if missing. For a cached, offline installation run `npm_config_offline=true just savia-tools`. The image and font in the native build need none of these web tools.
 
@@ -59,14 +59,14 @@ The fixed layout accepts 64 taps and supports three filters, sort order, complet
 
 ## Build boundary
 
-After `just build`, these two commands separate compilation from packaging.
+Run `just build` for the development Kit with the optional [JavaScript backend](../../backends/javascript/README.md). Check `bin/aivk build --help` if you previously installed the default Kit with `just kit`. These two commands separate compilation from packaging.
 
 ```sh
 bin/aivk build examples/savia --target javascript
 node runtime/surface/pack.mjs examples/savia
 ```
 
-The [Kit](../../src/javascript.rs) checks the standalone project for edition 4 syntax, imports, types and effects. The inherited JavaScript backend emits readable modules in `build/js`. The Kit redirects only the leading static imports of the root prelude to `aiv-runtime.mjs`. Its source bytes match the [upstream prelude](../../core/README.md) and its license travels in `build/js/LICENCE`. The default `aivk build` still targets OTP.
+The [Kit](../../src/javascript.rs) checks the standalone project for Edition 4 syntax, imports, types and effects. The [Rust backend](../../backends/javascript/src/lib.rs) emits readable modules and redirects only the leading static imports of the root prelude to `aiv-runtime.mjs`. The Kit writes the modules to `build/js`. The runtime bytes match the [upstream prelude](../../core/README.md) and its license travels in `build/js/LICENCE`. The default `aivk build` still targets OTP.
 
 The [packager](../../runtime/surface/pack.mjs) uses pinned esbuild 0.28.2 for bundling, unused code elimination and JS and CSS minification. The web distribution has a single script, a stylesheet and pre-rendered HTML with integrity checks. The upstream notice and [Apache 2.0 license](../../core/LICENCE) reside in `LICENSES.txt`. The standalone file embeds the same license as a script comment and authorizes the inline assets by digest. Neither format needs a hidden attribution template, import map or base64 module graph.
 

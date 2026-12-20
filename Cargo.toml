@@ -12,7 +12,11 @@ path = "src/infra/native/mod.rs"
 name = "aivk"
 path = "src/main.rs"
 
+[features]
+javascript = ["dep:aiv-javascript"]
+
 [dependencies]
+aiv-javascript = { path = "backends/javascript", optional = true }
 aiv-transition = { path = "core/transition" }
 sha2 = "0.11.3"
 aiv-core = { path = "core/compiler" }
@@ -43,6 +47,7 @@ version = "0.2.0-dev.34"
 exclude = ["bench/cold/oracle"]
 default-members = ["."]
 members = [
+    "backends/javascript",
     "core/compiler",
     "core/transition",
     "core/erlang-generation",

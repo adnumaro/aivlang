@@ -6,7 +6,7 @@ Aiv UI 0.1.0 is a source library for Edition 4. A product supplies ordinary func
 
 Prisma builds a geometric print. Select a shape, color palette and number of layers. Switch between Papel and Espacio. On a wide screen the controls change sides. On a narrow screen they stay below the artwork. Both layouts keep the edits. The Espacio web enhancement extrudes the layers into a 3D object that follows the pointer.
 
-Run these commands from the Kit checkout. The web build needs Node and npm. Set `npm_config_offline=true` to require cached packages. The native build has no web dependencies.
+Run these commands from the Kit checkout. The browser packer needs Node and npm. Set `npm_config_offline=true` to require cached packages. Installing the Aiv sources, checking the model on OTP and emitting JavaScript modules all work without Node. Native rendering uses a separate adapter.
 
 ```sh
 just ui
@@ -25,16 +25,34 @@ Open either HTML file directly. Neither page fetches code, fonts or images. Chan
 
 To check compatibility with a service Kit, run `AIVK=/absolute/path/to/aivk just ui-otp`. This needs only an existing Kit, a shell and OTP. A separate dev.30 build checked Prisma's nine modules and 95 functions, then ran the layout, selector and Prisma oracles successfully. This includes state transitions, component trees, styles, placement and hit testing. Generating browser modules and freestanding ELF still requires a Kit with the corresponding experimental backends.
 
+## Choose the dependencies
+
+| Task | Required pieces |
+|---|---|
+| Install Aiv UI | Copy `install.sh`, `modules.toml` and `src/` from [packages/ui](../../packages/ui/INSTALL.md). Run the installer with Bash and standard local tools. |
+| Check the model on OTP | Use the default Kit from `just kit`. Run `just ui-otp` with local OTP. |
+| Emit browser modules | Enable the [JavaScript feature](../../backends/javascript/README.md) with `cargo build --locked -p aivlang --features javascript` or install the development Kit with `just build`. |
+| Package Prisma for a browser | `just ui` uses the development Kit and the optional [web tools](../../packages/ui/web/package.json). |
+| Draw native pixels | `just ui-native` adds a separate machine entry to a temporary copy and exercises the Linux ARM64 adapter. |
+
+Both Kit recipes install `bin/aivk`. Use `bin/aivk build --help` to see which targets the installed Kit supports. The default Kit omits the optional JavaScript crate. Installing UI adds only the selected Aiv modules to the client. A normal service needs none of these UI files or host adapters.
+
+Run `bash bench/ui/install.sh` to check a detached installation. The [test](../../bench/ui/install.sh) copies just the source package, restricts the available tools and compares the installed project with the result from a full checkout.
+
+The two Kit builds issued different tickets for the same synthetic edit. For [Hello](../../examples/hello/src/main.aivl), both plans required zero optional components. Comparing the complete escripts found differences in the archive metadata. Extracting the archives yielded the same three byte-identical BEAM files in each case, `aiv_entry.beam`, `aiv_rt.beam` and `aivapp@@main.beam`.
+
+A detached Prisma installation passed the default Kit's checks for nine modules and 95 functions. The JavaScript Kit built the client with an empty executable search path. A first comparison expected the desktop count of 98 items at 412 × 915 and found 97. The [header](../../examples/prisma/src/screen.aivl) adds a subtitle only in the wide layout. Comparing the entire module directory and then each projection at matching sizes (412 × 915 and 1160 × 782) found no change after the move.
+
 ## Start with a component
 
-[Install the sources](../../runtime/ui/INSTALL.md) into a copy of an Edition 4 project. The installer copies only declared modules, leaves existing grants alone and rejects conflicting files. Both example directories are templates. The checks stage them in temporary directories. The library version is independent of the Kit version.
+[Install the sources](../../packages/ui/INSTALL.md) into a copy of an Edition 4 project. The installer copies only declared modules, leaves existing grants alone and rejects conflicting files. Both example directories are templates. The checks stage them in temporary directories. The library version is independent of the Kit version.
 
 ```sh
 mkdir -p target/ui
 project=$(mktemp -d "$PWD/target/ui/example.XXXXXXXX")
 cp -R examples/selector/{src,aiv.toml} "$project/"
-bash runtime/ui/install.sh "$project" --components
-bash runtime/ui/install.sh "$project" --components --check
+bash packages/ui/install.sh "$project" --components
+bash packages/ui/install.sh "$project" --components --check
 bin/aivk check "$project"
 ```
 
@@ -67,10 +85,10 @@ Supply one rule per token used by the tree, including the four segment and capti
 
 | Module | Contract |
 |---|---|
-| [ui](../../runtime/ui/src/ui.aivl) | The unchanged [Savia](savia.md) types, including `Node`, `Action`, `Input` and `Plan` |
-| [design](../../runtime/ui/src/design.aivl) | Integer geometry, type size and weight, RGB colors, direction, alignment, drawing items and hits |
-| [compose](../../runtime/ui/src/compose.aivl) | Groups, text, buttons, segments, headings, hints, default rules and RGB packing |
-| [layout](../../runtime/ui/src/layout.aivl) | Validation, projection in paint order and hit testing |
+| [ui](../../packages/ui/src/ui.aivl) | The unchanged [Savia](savia.md) types, including `Node`, `Action`, `Input` and `Plan` |
+| [design](../../packages/ui/src/design.aivl) | Integer geometry, type size and weight, RGB colors, direction, alignment, drawing items and hits |
+| [compose](../../packages/ui/src/compose.aivl) | Groups, text, buttons, segments, headings, hints, default rules and RGB packing |
+| [layout](../../packages/ui/src/layout.aivl) | Validation, projection in paint order and hit testing |
 
 `layout.valid(tree,rules)` checks the portable subset. It rejects missing and duplicate style tokens, unsupported nodes, invalid ranges, nested actions, empty action names or labels and duplicate name/key pairs. The portable nodes are `Box`, `Text`, `Action` and `Empty`. Rich controls in the older contract still require a specialized host. Validation checks shape and ranges. It cannot guarantee that content will fit.
 
@@ -80,23 +98,23 @@ Supply one rule per token used by the tree, including the four segment and capti
 
 ## Choose a presenter
 
-The [web profile](../../examples/prisma/web.json) associates style tokens with optional utility classes, identifies headings and one-shot commands, and chooses the scene and its constituent panels. The [packer](../../runtime/ui/web/pack.mjs) validates the requested utility names. Keep geometry and essential state in Aiv. Framework-specific CSS is an enhancement and can override shared geometry if the author requests conflicting utilities.
+The [web profile](../../examples/prisma/web.json) associates style tokens with optional utility classes, identifies headings and one-shot commands, and chooses the scene and its constituent panels. The [packer](../../packages/ui/web/pack.mjs) validates the requested utility names. Keep geometry and essential state in Aiv. Framework-specific CSS is an enhancement and can override shared geometry if the author requests conflicting utilities.
 
 For a new product, copy the five client modules and manifest into an empty project, install the full library and build the client with `bin/aivk build PROJECT --target javascript`. The web host expects `app.start(initial)`, `app.view(model,width)`, `app.draw(model,width,height)` and `app.receive(model,name,key,value)`. The native adapter also expects a `domain.Model`. Replace the print, screen and theme functions freely while preserving those calls.
 
 ```sh
-node runtime/ui/web/pack.mjs PROJECT PROFILE.json OUTPUT.html
-node runtime/ui/web/pack.mjs PROJECT PROFILE.json PORTABLE.html --bare
-node runtime/ui/web/pack.mjs PROJECT PROFILE.json CUSTOM.html ./presenter.mjs
+node packages/ui/web/pack.mjs PROJECT PROFILE.json OUTPUT.html
+node packages/ui/web/pack.mjs PROJECT PROFILE.json PORTABLE.html --bare
+node packages/ui/web/pack.mjs PROJECT PROFILE.json CUSTOM.html ./presenter.mjs
 ```
 
-The optional last argument selects a trusted, build-time JavaScript adapter for a configured scene. It exports a default function taking the root and scene settings, returning an update function that receives the projected rows and a map from row ID to element. See the [Three.js presenter](../../runtime/ui/web/discs.mjs). Only hide the underlying drawing after successful initialization. Restore it on context loss. Include notices for any dependencies added by a custom presenter. A profile cannot supply executable module paths.
+The optional last argument selects a trusted, build-time JavaScript adapter for a configured scene. It exports a default function taking the root and scene settings, returning an update function that receives the projected rows and a map from row ID to element. See the [Three.js presenter](../../packages/ui/web/discs.mjs). Only hide the underlying drawing after successful initialization. Restore it on context loss. Include notices for any dependencies added by a custom presenter. A profile cannot supply executable module paths.
 
-The [DOM host](../../runtime/ui/web/browser.mjs) reuses the initial HTML. Each change recomputes the Aiv projection and writes only the DOM differences. It retains buttons by action identity and restores surviving focus across moves. Non-interactive layers use positional identity. The native presenter draws a complete frame. Neither renderer asks an application author to predict which elements changed.
+The [DOM host](../../packages/ui/web/browser.mjs) reuses the initial HTML. Each change recomputes the Aiv projection and writes only the DOM differences. It retains buttons by action identity and restores surviving focus across moves. Non-interactive layers use positional identity. The native presenter draws a complete frame. Neither renderer asks an application author to predict which elements changed.
 
 ## Check activation
 
-The browser draws a rounded fill on a button's `::before` layer. Its real target stays rectangular, including over a second button. A control with zero width, zero height or no intersection with the root canvas keeps its identity but has no event binding. The [web projection](../../runtime/ui/web/project.mjs) marks it disabled and inert in both generated HTML and live updates. It can receive focus again when space returns. The host does not steal focus back. A partially visible control stays usable. Clipping the canvas prevents keyboard focus from scrolling the drawing out of alignment.
+The browser draws a rounded fill on a button's `::before` layer. Its real target stays rectangular, including over a second button. A control with zero width, zero height or no intersection with the root canvas keeps its identity but has no event binding. The [web projection](../../packages/ui/web/project.mjs) marks it disabled and inert in both generated HTML and live updates. It can receive focus again when space returns. The host does not steal focus back. A partially visible control stays usable. Clipping the canvas prevents keyboard focus from scrolling the drawing out of alignment.
 
 Run `just ui-chromium` with Node 20 or newer and a local Playwright Chromium headless shell. Alternatively set `AIV_CHROMIUM` to an absolute Chromium executable path. The recipe installs the [locked browser driver](../../bench/ui/activation/package-lock.json) separately from the web build. Use `npm_config_offline=true` to require cached packages. The [observer](../../bench/ui/activation/observe.mjs) opens local HTML files, sends pointer and keyboard input and reads actual focus and output. Keep this browser test and the Docker-backed native replay outside `just offline`.
 

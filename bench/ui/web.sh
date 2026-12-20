@@ -31,7 +31,7 @@ for name in Tailwind Bootstrap; do
         Bootstrap) class=user-select-none ;;
     esac
     sed "s/$class/unknown-utility/" examples/prisma/web.json > "$stage/bad.json"
-    if node runtime/ui/web/pack.mjs "$stage" "$stage/bad.json" "$stage/invalid.html" 2>"$stage/error"; then
+    if node packages/ui/web/pack.mjs "$stage" "$stage/bad.json" "$stage/invalid.html" 2>"$stage/error"; then
         echo "Accepted an unsupported $name utility" >&2
         exit 1
     fi

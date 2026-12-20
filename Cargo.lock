@@ -162,6 +162,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aiv-javascript"
+version = "0.2.0-dev.34"
+dependencies = [
+ "aiv-core",
+ "camino",
+]
+
+[[package]]
 name = "aiv-transition"
 version = "0.2.0-dev.34"
 dependencies = [
@@ -177,6 +185,7 @@ name = "aivlang"
 version = "0.2.0-dev.34"
 dependencies = [
  "aiv-core",
+ "aiv-javascript",
  "aiv-transition",
  "camino",
  "clap",

@@ -228,7 +228,13 @@ pub(crate) fn check_target(
 ) -> Result<Checked, Diagnostic> {
     let spec = manifest(config)?;
     if target.is_javascript() {
+        #[cfg(feature = "javascript")]
         crate::javascript::validate(&spec)?;
+        #[cfg(not(feature = "javascript"))]
+        return Err(Diagnostic::project(
+            "J001",
+            "This Kit was built without the javascript feature.",
+        ));
     }
     let Manifest {
         external,

@@ -1,14 +1,14 @@
 export PATH := justfile_directory() / '.tools/bin' + ':' + env_var('PATH')
 export CARGO := env_var_or_default('CARGO', 'cargo')
 
-# Build the release compiler and install it in bin/.
+# Build the development Kit with JavaScript support and the transition compiler.
 build:
-    {{ CARGO }} build --release --locked -p aivlang -p aiv-transition
+    {{ CARGO }} build --release --locked -p aivlang -p aiv-transition --features aivlang/javascript
     mkdir -p bin
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivc" bin/aivc
 
-# Install a standalone Kit without the separate native transition CLI.
+# Install the default Kit without the JavaScript backend or transition CLI.
 kit:
     {{ CARGO }} build --release --locked -p aivlang --bin aivk
     mkdir -p bin
@@ -146,6 +146,7 @@ offline:
         set -- "$@" --test "$name"
     done
     {{ CARGO }} test -p aivlang --locked --offline "$@"
+    {{ CARGO }} test -p aivlang --locked --offline --features javascript --test javascript --test kit_sources
 
 # Replay the gallery decision trial, including the first failed answer.
 decision-check: build
@@ -290,11 +291,11 @@ savia-frame: build
 
 # Install the pinned browser build tools and optional renderers.
 ui-tools:
-    npm ci --prefix runtime/ui/web --ignore-scripts --include=dev --no-audit --no-fund --prefer-offline
+    npm ci --prefix packages/ui/web --ignore-scripts --include=dev --no-audit --no-fund --prefer-offline
 
 # Produce enhanced and portable standalone previews with the same Aiv client.
 ui: build
-    test -f runtime/ui/web/node_modules/esbuild/package.json || just ui-tools
+    test -f packages/ui/web/node_modules/esbuild/package.json || just ui-tools
     bash bench/ui/build.sh --web
 
 # Pure model and projection checks with an existing Kit, including service-only builds.
@@ -308,7 +309,7 @@ ui-check: ui ui-otp
     bash bench/ui/web.sh
     bash bench/ui/reject.sh --web
     bash bench/ui/install.sh
-    bash runtime/ui/install.sh examples/savia --core --check
+    bash packages/ui/install.sh examples/savia --core --check
     bash bench/ui/oracle/check.sh --js
     bash bench/ui/selector.sh --js
     bash bench/ui/prisma.sh --js
@@ -326,8 +327,8 @@ ui-equivalence:
     bash bench/ui/equivalence/check.sh
 
 # Generate self-reporting pages and run the pure oracle in generated JavaScript.
-ui-equivalence-dom:
-    test -f runtime/ui/web/node_modules/esbuild/package.json || just ui-tools
+ui-equivalence-dom: build
+    test -f packages/ui/web/node_modules/esbuild/package.json || just ui-tools
     bash bench/ui/equivalence/check.sh --js
     bash bench/ui/equivalence/check.sh --dom
 
