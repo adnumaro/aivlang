@@ -1,0 +1,44 @@
+tools/cli/src/repartition.rs
+  s_39914be5f94244::t_4a2d7bc2b80833 164,168
+tools/cli/src/runtime.rs
+  s_39914be5f94244::t_1c370564f4f9b9 30-31,37-38,114-118,235,239-240,332,357,509,576,600,624-661
+  s_39914be5f94244::t_15a2b0319e9ba3 662-663
+tools/cli/tests/prepare.rs
+  s_39914be5f94244::t_72162e20190877 50-58,60,148,155-157,169,172-180,182,184-187,190-193,196,200
+  s_39914be5f94244::t_5b1fc2c8f3584f 59,181
+tools/cli/tests/bundle.rs
+  s_39914be5f94244::t_af253d0b93df45 2,51-63,67,73-80,86-94,98,120-123,165-170,173-183
+  s_39914be5f94244::t_d1ce6591754511 64-66,68-72,81-85,124-127
+runtime/beam/aiv_bundle.erl
+  s_39914be5f94244::t_d0f18744158fc5 21-22,25
+runtime/beam/bundle.escript
+  s_39914be5f94244::t_c48b218838806a 3,6,11-20,26-27,30,38-47
+tools/cli/src/bundle.rs
+  s_39914be5f94244::t_f9e58122614828 43,56,65,74,82,91
+tools/cli/src/database/live.rs
+  s_39914be5f94244::t_f997b74230ae89 173,207,230,234,419-420,422,746
+tools/cli/src/dev.rs
+  s_39914be5f94244::t_8f4475f4542b57 160,189,221,244-245
+tools/cli/src/dispatch.rs
+  s_39914be5f94244::t_907ce72266bd0b 218
+tools/cli/src/dispatch/followers.rs
+  s_39914be5f94244::t_92b0c05412ec13 149
+tools/cli/src/prepare.rs
+  s_39914be5f94244::t_aa03613370f9b5 3,29,31,41,47,62-64,79,91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1cac794a9bfd53c20fc90416e2372f5d7849599c",
+  "prompts": {},
+  "sessions": {
+    "s_39914be5f94244": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940b-780b-7032-bffc-cdb8c4c4f49d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
