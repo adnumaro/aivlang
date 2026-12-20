@@ -13,7 +13,7 @@ bin/aivk advise --explain ID02
 
 The [unsafe specification](../../examples/review/unsafe.toml) deliberately fails. Its linking policy lets a recycled email address identify a different person. The named decision, risk, witness and recommended action let an agent ask a precise question. `--explain` works without a project. A normal review blocks on errors. `--strict` also blocks on warnings. A blocked review exits unsuccessfully with S003. Parse errors use S001 and avoid echoing raw input.
 
-The [rules](../../src/advice.rs) cover identity (ID01–ID12), publication (PUB01–PUB06) and delivery or disclosure choices for a document (DOC01–DOC02). The dev.16 comparison adds ID13, ID14, PUB07, DOC03, DOC04 and SPEC01. These IDs identify findings. The roadmap's PUB-01 through PUB-03 identify acceptance requirements. A passing review covers only declared choices. It cannot test a provider or guarantee that the implementation honors them.
+The [rules](../../tools/cli/src/advice.rs) cover identity (ID01–ID12), publication (PUB01–PUB06) and delivery or disclosure choices for a document (DOC01–DOC02). The dev.16 comparison adds ID13, ID14, PUB07, DOC03, DOC04 and SPEC01. These IDs identify findings. The roadmap's PUB-01 through PUB-03 identify acceptance requirements. A passing review covers only declared choices. It cannot test a provider or guarantee that the implementation honors them.
 
 ## Which identity to use
 
@@ -32,7 +32,7 @@ See [OpenID Connect identifiers](https://openid.net/specs/openid-connect-core-1_
 
 The [reviewed example](../../examples/review/product.toml) separates prose and explicit choices. `aivk advise NEW --against OLD --json` searches a finite approval model. It varies independent votes, repeated votes, author participation and freshness up to 64 votes. A changed decision includes a witness. `same_in_model` is limited to these cases. It says nothing about delivery, access, authentication or an arbitrary program.
 
-Suppose a revision retains two required reviews but lets any member read content. The approval result in `decision_delta` remains `same_in_model`. The [field comparison](../../src/advice/comparison.rs) produces a separate `document_delta` with this witness.
+Suppose a revision retains two required reviews but lets any member read content. The approval result in `decision_delta` remains `same_in_model`. The [field comparison](../../tools/cli/src/advice/comparison.rs) produces a separate `document_delta` with this witness.
 
 ```json
 {"surface":"read","field":"content","input":"member","before":false,"after":true}
@@ -48,7 +48,7 @@ Suppose a revision retains two required reviews but lets any member read content
 | An empty string or a single space changes a vote | A text witness per changed field. Hold the other field at `"x"`. |
 | An earlier identity, publication or document section disappears | SPEC01 and `removed_sections`. Comparing a document to a missing declaration gives `insufficient`. |
 
-Use `aivk advise NEW --against OLD --strict --json` with an independently supplied baseline. Match `baseline_revision` and `revision` against the two reviewed specification digests. The six comparison warnings block strict review. An intentional tightening still appears in the witnesses. [These tests](../../tests/review_delta.rs) check both directions. A standalone review or `derive` has no baseline and cannot detect what was removed. Neither comparison validates a running service or establishes that two identity policies are equivalent.
+Use `aivk advise NEW --against OLD --strict --json` with an independently supplied baseline. Match `baseline_revision` and `revision` against the two reviewed specification digests. The six comparison warnings block strict review. An intentional tightening still appears in the witnesses. [These tests](../../tools/cli/tests/review_delta.rs) check both directions. A standalone review or `derive` has no baseline and cannot detect what was removed. Neither comparison validates a running service or establishes that two identity policies are equivalent.
 
 ```sh
 bin/aivk teach --document --access --vote
@@ -56,7 +56,7 @@ bin/aivk derive examples/review
 bin/aivk derive examples/review --change "Require 3 approvals."
 ```
 
-A draft has two eligible reviews. The earlier threshold allows a new publication. Three required approvals deny it. A committed request is a separate case and keeps its receipt. [The generator](../../src/derive.rs) accepts only a controlled quorum change in English or Spanish with an integer from 1 to 64. Other deltas require explicit changes to the specification and a new review. The free-text requirement is retained as evidence. The preview reports `requirement_interpreted=false`.
+A draft has two eligible reviews. The earlier threshold allows a new publication. Three required approvals deny it. A committed request is a separate case and keeps its receipt. [The generator](../../tools/cli/src/derive.rs) accepts only a controlled quorum change in English or Spanish with an integer from 1 to 64. Other deltas require explicit changes to the specification and a new review. The free-text requirement is retained as evidence. The preview reports `requirement_interpreted=false`.
 
 ## When a higher quorum also weakens approval
 
@@ -76,7 +76,7 @@ To reject whitespace-only titles and content, add the following line under `[doc
 reject_blank = ["title", "content"]
 ```
 
-Choose a single field if the two rules differ. The default empty list preserves earlier behavior. Unknown and duplicate field names fail. The [generator](../../src/derive.rs) uses `text.nonblank` on selected fields. The [runtime](../../runtime/aiv_json.erl) stops at the first scalar outside a fixed set of 25 whitespace characters. A nonbreaking space (U+00A0) and an em space (U+2003) alone fail. A zero-width space (U+200B) or byte order mark (U+FEFF) still passes. Visibility and normalization require separate rules. Accepted text retains its original bytes. Changing the predicate requires a new approval. The typed record shape stays the same.
+Choose a single field if the two rules differ. The default empty list preserves earlier behavior. Unknown and duplicate field names fail. The [generator](../../tools/cli/src/derive.rs) uses `text.nonblank` on selected fields. The [runtime](../../packages/json/aiv_json.erl) stops at the first scalar outside a fixed set of 25 whitespace characters. A nonbreaking space (U+00A0) and an em space (U+2003) alone fail. A zero-width space (U+200B) or byte order mark (U+FEFF) still passes. Visibility and normalization require separate rules. Accepted text retains its original bytes. Changing the predicate requires a new approval. The typed record shape stays the same.
 
 With both fields selected the generator emits this rule.
 
@@ -106,6 +106,6 @@ The generated service contains a manifest, two Aiv sources and `decision.json`. 
 main next = next.title != "" && next.content != ""
 ```
 
-[Verification](../../tests/advice.rs) checks the source evidence, generated rule and domain, semantic manifest and absence of additional application modules or infrastructure. It tolerates ordinary TOML comments. Changing prose invalidates the approval even when the executable stays identical. The checked-in example uses a three-argument protocol vote to test another supported form. It is not the generated directory.
+[Verification](../../tools/cli/tests/advice.rs) checks the source evidence, generated rule and domain, semantic manifest and absence of additional application modules or infrastructure. It tolerates ordinary TOML comments. Changing prose invalidates the approval even when the executable stays identical. The checked-in example uses a three-argument protocol vote to test another supported form. It is not the generated directory.
 
 A matching digest alone cannot prove that the interpretation was correct. A service can meet the structured decisions and contradict the original request. Keep the approved pin, behavior cases, actual identity issuer and grant directory outside the author's write access. Verify the observable write, denials, retry receipt and [local delivery](dispatch.md) before calling the change accepted.

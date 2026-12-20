@@ -8,20 +8,74 @@ build:
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivc" bin/aivc
 
-# Install a BEAM-only Kit for application and service builds.
-kit:
+# Build a console and worker Kit without the service dependencies.
+console-kit:
     {{ CARGO }} build --release --locked -p aivlang --bin aivk --no-default-features
+    mkdir -p bin/console
+    install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/console/aivk
+
+# Cross-compile standalone programs without the database client or server templates.
+native-kit:
+    {{ CARGO }} build --release --locked -p aivlang --bin aivk --no-default-features --features native
+    mkdir -p bin/native
+    install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/native/aivk
+
+# Cross-build and execute the isolated Linux ARM64 fixtures.
+arm64-check: native-kit
+    {{ CARGO }} test --locked -p aiv-native
+    {{ CARGO }} test --locked -p aivlang --no-default-features --features native --test arm64 --test kit_sources --test prepare
+    {{ CARGO }} test --locked -p aivlang --no-default-features --test prepare --test kit_sources
+    bash bench/arm64/check.sh
+    bash bench/qwen/numeric.sh
+
+# Compare portable Aiv strings on OTP and Linux ARM64. NFC stays opt-in.
+arm64-strings: native-kit
+    bash bench/arm64/strings.sh
+    bash bench/arm64/bytes/check.sh
+    bash bench/arm64/pattern/check.sh
+    {{ CARGO }} test --locked -p aivlang --no-default-features --features native --test arm64_recovery
+    bash bench/arm64/pattern/recovery/check.sh
+    bash bench/arm64/unicode/trim/check.sh
+    bash bench/arm64/unicode/fold/check.sh
+
+# Fetch the pinned checkpoint once, then run the native engine without a network.
+qwen-check: native-kit
+    bash bench/qwen/check.sh
+
+# Unicode NFC conformance on the native tokenizer, without model weights.
+qwen-nfc-check: native-kit
+    bash bench/qwen/nfc/check.sh
+
+# Full local 60-case differential test using a separate Rust/Candle workspace.
+qwen-parity: native-kit
+    bash bench/qwen/parity/check.sh
+
+# Run the same untraced ARM64 workload on a saved ELF and the current build.
+qwen-bench baseline: native-kit
+    bash bench/qwen/performance.sh "{{baseline}}"
+
+# Select a Kit for a checked project and prepare it outside the source tree.
+kit-for project destination: console-kit
+    sh packaging/kit.sh {{quote(project)}} {{quote(destination)}}
+
+# Check distribution boundaries without sockets or downloads.
+workspace-check: build console-kit
+    sh tests/workspace.sh
+
+# Install a service-capable Kit without the separate transition CLI.
+kit:
+    {{ CARGO }} build --release --locked -p aivlang --bin aivk
     mkdir -p bin
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
 
 # Install the pinned BEAM driver for typed PostgreSQL services.
 driver:
-    sh runtime/postgres/install-driver.sh
+    sh packages/postgres/install-driver.sh
 
 # Install the optional, pinned Gleam and Elixir adapter libraries next to aivk.
 beam-libs:
-    sh runtime/beam/install.sh
-    sh runtime/beam/install.sh --check
+    sh packages/adapters/install.sh
+    sh packages/adapters/install.sh --check
 
 # Check exact Hex releases, then run offline boundary and packaged-program tests.
 external-check: beam-libs
@@ -31,19 +85,19 @@ external-check: beam-libs
 
 # Set AIV_TEST_DATABASE_URL or let Docker allocate a disposable database.
 test: driver docs-check
-    sh runtime/postgres/test.sh
+    sh packages/postgres/test.sh
 
 # Run the task service on a disposable PostgreSQL 19 cluster until interrupted.
 tasks: build driver
-    sh runtime/postgres/tasks.sh
+    sh packages/postgres/tasks.sh
 
 # Verify three bundled listeners through a proxy and a database address change.
 remote-check: build driver
-    sh runtime/postgres/remote.sh
+    sh packages/postgres/remote.sh
 
 # Exercise the same temporary service and remove the test cluster.
 tasks-check: build driver
-    sh runtime/postgres/tasks.sh --check
+    sh packages/postgres/tasks.sh --check
 
 # Test a generated application outside the checkout with a disposable database.
 dev-check: driver
@@ -72,7 +126,7 @@ stock-check: build driver
 
 # Evaluate the public guarded profile or a revealed JSONL file on a fresh PostgreSQL 19 cluster.
 observe cases="bench/observer/public.jsonl" program_sha="" case_sha="": driver
-    env -u AIV_TEST_DATABASE_URL -u AIV_DATABASE_URL -u AIV_ADMIN_DATABASE_URL sh runtime/postgres/test.sh --observe {{quote(cases)}} {{quote(program_sha)}} {{quote(case_sha)}}
+    env -u AIV_TEST_DATABASE_URL -u AIV_DATABASE_URL -u AIV_ADMIN_DATABASE_URL sh packages/postgres/test.sh --observe {{quote(cases)}} {{quote(program_sha)}} {{quote(case_sha)}}
 
 core-test:
     INSTA_UPDATE=no {{ CARGO }} test --workspace --locked --exclude aivlang
@@ -80,40 +134,6 @@ core-test:
 # Substitute a stock Gleam predicate while preserving the other package entries.
 vote-host: build
     cd bench/vote_host && sh run.sh
-
-# Cross-build and execute the isolated Linux ARM64 fixtures.
-arm64-check: build
-    {{ CARGO }} test --locked -p aiv-native
-    {{ CARGO }} test --locked -p aivlang --test arm64 --test kit_sources
-    {{ CARGO }} test --locked -p aivlang --no-default-features --test prepare --test kit_sources
-    bash bench/arm64/check.sh
-    bash bench/qwen/numeric.sh
-
-# Compare portable Aiv strings on OTP and Linux ARM64. NFC stays opt-in.
-arm64-strings: build
-    bash bench/arm64/strings.sh
-    bash bench/arm64/bytes/check.sh
-    bash bench/arm64/pattern/check.sh
-    {{ CARGO }} test --locked --test arm64_recovery
-    bash bench/arm64/pattern/recovery/check.sh
-    bash bench/arm64/unicode/trim/check.sh
-    bash bench/arm64/unicode/fold/check.sh
-
-# Fetch the pinned checkpoint once, then run the native engine without a network.
-qwen-check: build
-    bash bench/qwen/check.sh
-
-# Unicode NFC conformance on the native tokenizer, without model weights.
-qwen-nfc-check: build
-    bash bench/qwen/nfc/check.sh
-
-# Full local 60-case differential test using a separate Rust/Candle workspace.
-qwen-parity: build
-    bash bench/qwen/parity/check.sh
-
-# Run the same untraced ARM64 workload on a saved ELF and the current build.
-qwen-bench baseline: build
-    bash bench/qwen/performance.sh "{{baseline}}"
 
 aiv-check:
     {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test text_bytes --test guard_behavior --test teaching --test repair_catalog --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test review_delta --test impact --test protocol
@@ -139,7 +159,7 @@ offline:
     export INSTA_UPDATE=no
     {{ CARGO }} test --workspace --locked --offline --exclude aivlang
     set -- --lib --bins
-    for file in tests/*.rs; do
+    for file in tools/cli/tests/*.rs; do
         name=$(basename "$file" .rs)
         case "$name" in
             infra_*|access_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
@@ -170,35 +190,35 @@ bench-check:
 
 # Verify online record evolution and measure single-edit work at two sizes.
 records-bench: driver
-    sh runtime/postgres/test.sh --records
+    sh packages/postgres/test.sh --records
 
 # Compare weighted creates in one project and eight projects on a single primary.
 records-contention: driver
-    sh runtime/postgres/test.sh --contention
+    sh packages/postgres/test.sh --contention
 
 # Measure authorized reads and disable the directory while two hosts are active.
 postgres-grants-bench: driver
-    sh runtime/postgres/test.sh --grant-load
+    sh packages/postgres/test.sh --grant-load
 
 # Exercise authorization, routing, placement and recovery on fresh primaries.
 shards-check: driver
-    sh runtime/postgres/shards.sh check
+    sh packages/postgres/shards.sh check
 
 # Test interrupted handoffs and automatic ownership changes.
 moves-check: driver
-    sh runtime/postgres/shards.sh moves
+    sh packages/postgres/shards.sh moves
 
 # Substitute a synchronized physical standby for an owner and check refusal.
 standby-check: build driver
-    sh runtime/postgres/standby.sh
+    sh packages/postgres/standby.sh
 
 # Alternate one and two PostgreSQL primaries on the same machine.
 shards-bench: driver
-    sh runtime/postgres/shards.sh load
+    sh packages/postgres/shards.sh load
 
 # Measure online handoffs, a hard PostgreSQL stop and recovery in isolated containers.
 moves-bench primary="west": driver
-    sh runtime/postgres/moves.sh {{quote(primary)}}
+    sh packages/postgres/moves.sh {{quote(primary)}}
 
 # Time large document writes and authenticated pages on a disposable service.
 pages-bench: build driver
@@ -206,23 +226,23 @@ pages-bench: build driver
 
 # Interrupt a split, retry and verify the exact rollback on a fresh primary.
 cutover-bench: driver
-    sh runtime/postgres/test.sh --cutover
+    sh packages/postgres/test.sh --cutover
 
 # Stress competing workers and kill leased dispatchers on disposable PostgreSQL.
 dispatch-load: driver
-    sh runtime/postgres/test.sh --dispatch-load
+    sh packages/postgres/test.sh --dispatch-load
 
 # Time an isolated PostgreSQL service using AIV_TEST_DATABASE_URL.
 postgres-bench: driver
-    . runtime/postgres/env && {{ CARGO }} test --locked --test native_host postgres_http_measurement -- --ignored --nocapture
+    . packages/postgres/env && {{ CARGO }} test --locked --test native_host postgres_http_measurement -- --ignored --nocapture
 
 # Measure verified owner replies and denied cross-owner requests on one pipe.
 postgres-privacy-bench: driver
-    . runtime/postgres/env && {{ CARGO }} test --locked --test privacy_postgres postgres_privacy_measurement -- --ignored --nocapture
+    . packages/postgres/env && {{ CARGO }} test --locked --test privacy_postgres postgres_privacy_measurement -- --ignored --nocapture
 
 # Restore a logical backup into a second database on a fresh PostgreSQL 19 cluster.
 postgres-restore: build driver
-    . runtime/postgres/env && bash bench/postgres/restore.sh
+    . packages/postgres/env && bash bench/postgres/restore.sh
 
 # Compare one in-memory encode/decode cycle on identical frame bytes.
 postgres-frame-bench:
@@ -238,7 +258,7 @@ postgres-lookup-bench:
 
 # Measure key migration and deep verification with the full CLI.
 postgres-migration-bench: driver
-    . runtime/postgres/env && {{ CARGO }} test --locked --test native_host postgres_migration_measurement -- --ignored --nocapture
+    . packages/postgres/env && {{ CARGO }} test --locked --test native_host postgres_migration_measurement -- --ignored --nocapture
 
 demo: build
     ./bin/aivk run examples/intent

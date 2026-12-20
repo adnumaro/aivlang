@@ -2,7 +2,7 @@
 # Verify embedded NFC tables and run the actual Aiv implementation on Linux ARM64.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
+kit=${AIVK:-"$PWD/bin/native/aivk"}
 cache=${UCD_CACHE:-"$PWD/target/ucd17"}
 mkdir -p target "$cache"
 stage=$(mktemp -d "$PWD/target/aiv-nfc.XXXXXX")

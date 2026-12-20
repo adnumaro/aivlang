@@ -24,7 +24,7 @@ These read rules apply to drafts and publications alike. A grant covers the whol
 
 An edition 4 service can further restrict each query to an [explicit field selection](web.md#generate-the-query-record). A grant to read a field does not add it to a query. Check both `access.policy` and `web.queries` before activation. A changed nominal type or selection can invalidate the directory even if the request and response still look the same.
 
-The [access checker](../../src/access.rs) requires a [typed transaction](../../src/typed_vote.rs) and pure application modules. It checks field names, role labels and the exact two tags `Draft` and `Published` for the publication field. Pair `publish` with a `minimum` from 1 to 64. Omit both to allow owner writes without a publication transition. Invalid access contracts produce `P420`. Type or effect checks can fail earlier.
+The [access checker](../../tools/cli/src/access.rs) requires a [typed transaction](../../tools/cli/src/typed_vote.rs) and pure application modules. It checks field names, role labels and the exact two tags `Draft` and `Published` for the publication field. Pair `publish` with a `minimum` from 1 to 64. Omit both to allow owner writes without a publication transition. Invalid access contracts produce `P420`. Type or effect checks can fail earlier.
 
 A guarded entry can use a Boolean predicate such as `main next:domain.Document = next.title != "" && next.content != ""`. The review example uses the three-argument vote and [single-use transaction handle](protocol.md) so the rule can also inspect the key and previous value. The host supplies the complete typed record to the rule. It keeps credentials and grants out of the rule and filters read replies itself. This limits direct outputs. An observable vote or its timing can still reveal information.
 
@@ -51,7 +51,7 @@ editor = ["content"]
 sql_plaintext = ["status"]
 ```
 
-The [manifest parser](../../core/transition/src/manifest.rs) expands the lists to the existing field map before checking any application code. A name in `sql_plaintext` must also have an explicit role. The resulting entry carries `Exp`. Omit this list to keep every field encrypted. A new field, a query selection, a room or a read in an Aiv function can never supply an approval.
+The [manifest parser](../../compiler/transition/src/manifest.rs) expands the lists to the existing field map before checking any application code. A name in `sql_plaintext` must also have an explicit role. The resulting entry carries `Exp`. Omit this list to keep every field encrypted. A new field, a query selection, a room or a read in an Aiv function can never supply an approval.
 
 Keep existing `read` maps or replace the entire map in one reviewed change. P427 rejects mixed forms, empty lists, paths, wildcards, duplicates, overlaps and unbound SQL fields. Run `aivk teach --error P427` and restore the approved lists. P420 still checks the record and exposure types. Invalid TOML or unknown keys can fail earlier with A000.
 
@@ -70,7 +70,7 @@ Vote | Replace only the stored status, check the Aiv rule and append the encrypt
 Recheck | Reopen the directory and require identical bytes and scope. Release the database lock at transaction end.
 ```
 
-The [host](../../runtime/access.hrl) accepts full draft writes only from the owner. Each encrypted revision contains a reference derived from the namespace, record key and authenticated actor. Clients cannot supply this reference. It stays out of the vote, SQL projection, read reply and receipt. Inspect `.access.writer` and `.access.receipts` for the enforced policy.
+The [host](../../packages/server/access.hrl) accepts full draft writes only from the owner. Each encrypted revision contains a reference derived from the namespace, record key and authenticated actor. Clients cannot supply this reference. It stays out of the vote, SQL projection, read reply and receipt. Inspect `.access.writer` and `.access.receipts` for the enforced policy.
 
 A publication request has exactly `id`, `key`, `version` and `publish: true`. The editor cannot resubmit or replace private fields. The host requires a positive current version, a draft and a grant whose `revision` equals that version. Publication is terminal in this profile.
 
@@ -82,9 +82,9 @@ A publication request has exactly `id`, `key`, `version` and `publish: true`. Th
 
 `member` controls application replies. `Exp` independently authorizes a plaintext SQL copy. Even `owner Exp` would disclose the field to a database reader. The compiler allows `Exp` on `String`, `Bool`, `Int` and fieldless enums. Review `.storage.sql_plaintext` in `aivk inspect examples/review --json` before deployment and in `audit --json` afterward.
 
-The [PostgreSQL host](../../runtime/postgres.hrl) writes the complete authenticated ciphertext and the selected JSON text in the same row. Here `visible` contains only `status`. Opening a frame recomputes that projection and requires an exact match. Deep audit, rotation and [local dispatch](dispatch.md) also check it. SQL readers can observe historical statuses, revisions, sizes and equality patterns. Protect backups accordingly.
+The [PostgreSQL host](../../packages/server/postgres.hrl) writes the complete authenticated ciphertext and the selected JSON text in the same row. Here `visible` contains only `status`. Opening a frame recomputes that projection and requires an exact match. Deep audit, rotation and [local dispatch](dispatch.md) also check it. SQL readers can observe historical statuses, revisions, sizes and equality patterns. Protect backups accordingly.
 
-The [runtime](../../src/runtime.rs) binds storage to the guarded format, record shape and exposed fields. Use a fresh namespace for the guarded format with sealed authorship (`aiv/access v2`). Key rotation preserves existing authorship. It cannot supply missing authorship for an earlier format or change field exposure. Those changes require a separate migration.
+The [runtime](../../tools/cli/src/runtime.rs) binds storage to the guarded format, record shape and exposed fields. Use a fresh namespace for the guarded format with sealed authorship (`aiv/access v2`). Key rotation preserves existing authorship. It cannot supply missing authorship for an earlier format or change field exposure. Those changes require a separate migration.
 
 Changing only the quorum preserves history but changes the policy digest. Review the new digest and activate the directory using the matching build. An older host with a stale local copy loses authority at activation. The digest covers the policy format version, access declaration and record shape. Review changes to the Aiv rule separately.
 
@@ -99,7 +99,7 @@ Operator next | ACCESS EXCLUSIVE waits for those operations. Match the old epoch
 Operator first | A queued service reads the updated binding after acquiring its lock. An old directory gets the uniform denial even on replay.
 ```
 
-Use the deployment login and ledger key only in the operator process. Set `AIV_IDENTITY_FILE` there to the staged file. Replace each service copy atomically with the same bytes. Either distribution order can briefly deny requests. The [operator commit](../../src/db_policy.rs) is the local revocation point. A file replacement alone cannot revoke another host. This uses [PostgreSQL table locks](https://www.postgresql.org/docs/19/explicit-locking.html) and a separate [Read Committed](https://www.postgresql.org/docs/19/transaction-iso.html) statement after the wait. The service has SELECT on the contract. A change waits for the entire namespace, even unrelated documents.
+Use the deployment login and ledger key only in the operator process. Set `AIV_IDENTITY_FILE` there to the staged file. Replace each service copy atomically with the same bytes. Either distribution order can briefly deny requests. The [operator commit](../../packages/postgres/src/policy.rs) is the local revocation point. A file replacement alone cannot revoke another host. This uses [PostgreSQL table locks](https://www.postgresql.org/docs/19/explicit-locking.html) and a separate [Read Committed](https://www.postgresql.org/docs/19/transaction-iso.html) statement after the wait. The service has SELECT on the contract. A change waits for the entire namespace, even unrelated documents.
 
 ```sh
 # Operator with the reviewed file, key and admin URL
@@ -112,7 +112,7 @@ bin/aivk audit examples/review --postgres chapters --json
 
 `grants` returns the new epoch and enabled flag. A stale expectation fails. After a timeout or missing reply, check `audit --json` and coordinate with the operator before retrying. The default audit reports the enabled flag and epoch at its snapshot without inspecting a local file. Re-enabling requires a validated file and the latest epoch. Rotating a key preserves both grant columns.
 
-**Upgrading a dev.15 guarded namespace.** Stop old hosts and workers, back up the ledger and keys, verify the old history and retain the same manifest. Run `bin/aivk deploy examples/review --postgres chapters --upgrade-access` as owner. This checks the old catalog and key, adds the two columns disabled, and changes the SQL protocol binding in one transaction. Old services expect the previous binding. The sealed frames and inbox identity are unchanged. Verify with `audit --deep`, activate with `--expect 0` and restart matching hosts. [Upgrade test](../../tests/grant_upgrade.rs). This procedure cannot convert an earlier history without authorship.
+**Upgrading a dev.15 guarded namespace.** Stop old hosts and workers, back up the ledger and keys, verify the old history and retain the same manifest. Run `bin/aivk deploy examples/review --postgres chapters --upgrade-access` as owner. This checks the old catalog and key, adds the two columns disabled, and changes the SQL protocol binding in one transaction. Old services expect the previous binding. The sealed frames and inbox identity are unchanged. Verify with `audit --deep`, activate with `--expect 0` and restart matching hosts. [Upgrade test](../../tools/cli/tests/grant_upgrade.rs). This procedure cannot convert an earlier history without authorship.
 
 ## Verify the local directory
 
@@ -136,7 +136,7 @@ Follow the [PostgreSQL setup](../../README.md#run-a-postgresql-service) using Po
 ```sh
 just build
 just driver
-. runtime/postgres/env
+. packages/postgres/env
 bin/aivk inspect examples/review --json
 bin/aivk deploy examples/review --postgres chapters --dry-run
 # Inject the key and AIV_ADMIN_DATABASE_URL for deployment.
@@ -148,7 +148,7 @@ bin/aivk audit examples/review --postgres chapters --deep --json
 
 ### Prepare the identity file
 
-The [identity reader](../../runtime/identity.hrl) requires an absolute Unix path to a regular file owned by the effective service user with mode `0600`, one hard link and a size of 1 byte to 1 MiB. Keep it outside the repository in a trusted directory. Use atomic replacement in the same directory. Symlinked path components are rejected apart from specific macOS system aliases.
+The [identity reader](../../packages/server/identity.hrl) requires an absolute Unix path to a regular file owned by the effective service user with mode `0600`, one hard link and a size of 1 byte to 1 MiB. Keep it outside the repository in a trusted directory. Use atomic replacement in the same directory. Symlinked path components are rejected apart from specific macOS system aliases.
 
 This synthetic fixture uses `jq` and OpenSSL. Each bearer is 64 lowercase hex characters. Hash those ASCII characters without a trailing newline. Store only the lowercase SHA-256 digest. The directory uses the exact namespace, inspected policy digest, token map and record grants. Identifiers use 1–128 ASCII letters, digits or `._:-`.
 
@@ -216,7 +216,7 @@ Expect version 1 for the draft, a member response without `content` and `{"error
 
 The following protocol describes a service without `[web]`. Opting into [resource routes](web.md) replaces the HTTP path and requires a newly activated directory matching the new policy digest.
 
-Run `bin/aivk serve examples/review --postgres chapters --port 0` with the same service environment. Use the printed loopback address and exact port. An authenticated client sends HTTP/1.1 `POST /` with `Host: 127.0.0.1:PORT`, `Content-Type: application/json`, the byte count in `Content-Length` and `Authorization: Bearer TOKEN`. The body contains just the JSON request. The [transport](../../runtime/ledger.hrl) accepts at most 1 MiB and closes the connection after each response. This local connection carries plaintext.
+Run `bin/aivk serve examples/review --postgres chapters --port 0` with the same service environment. Use the printed loopback address and exact port. An authenticated client sends HTTP/1.1 `POST /` with `Host: 127.0.0.1:PORT`, `Content-Type: application/json`, the byte count in `Content-Length` and `Authorization: Bearer TOKEN`. The body contains just the JSON request. The [transport](../../packages/server/ledger.hrl) accepts at most 1 MiB and closes the connection after each response. This local connection carries plaintext.
 
 The guarded handler returns HTTP 403 with `{"error":"denied"}` for missing authority, rejected votes and transaction failures. Malformed HTTP can return 400. A denial alone cannot diagnose the underlying cause. With `AIV_TRACE=1` the server reports transaction outcome, status and elapsed microseconds. Check the [private outcome](observability.md#why-a-403-cannot-pass-an-acceptance-test-on-its-own) and durable state. Use deep audit to investigate storage integrity.
 
@@ -230,13 +230,13 @@ For the database tests, supply `AIV_TEST_DATABASE_URL` for a disposable loopback
 cargo test --locked --test advice --test access_postgres --test dispatch
 ```
 
-- [Compiler tests](../../tests/advice.rs) reject invalid roles, fields, thresholds and predicate types.
-- [HTTP tests](../../tests/access_postgres.rs) cover stale approvals, field substitution, stricter quorum, receipt recovery and revocation during a blocked insert. They rotate five rows from AES-256-GCM to ChaCha20-Poly1305 and check that tampering with `visible` blocks the affected read and deep audit.
+- [Compiler tests](../../tools/cli/tests/advice.rs) reject invalid roles, fields, thresholds and predicate types.
+- [HTTP tests](../../tools/cli/tests/access_postgres.rs) cover stale approvals, field substitution, stricter quorum, receipt recovery and revocation during a blocked insert. They rotate five rows from AES-256-GCM to ChaCha20-Poly1305 and check that tampering with `visible` blocks the affected read and deep audit.
 - The authorship test transfers two drafts and edits one. It checks which author may participate on each revision, rotates the ledger key and cipher, renews credentials, reassigns a token to a different editor and removes a record grant. Matching roles alone cannot recover someone else's receipt.
-- [Dispatch tests](../../tests/dispatch.rs) exercise authenticated pipe input and derive one local inbox item from the accepted publication. Dispatch requires separate installation and execution.
+- [Dispatch tests](../../tools/cli/tests/dispatch.rs) exercise authenticated pipe input and derive one local inbox item from the accepted publication. Dispatch requires separate installation and execution.
 
 ## Limits of trust
 
 The operator attests the grants and approvals. Keep actor identifiers stable and never recycle them. The host checks declared names and revisions. It cannot verify that people actually reviewed those bytes or detect one person behind multiple identifiers. An editor's approval can count without a live bearer. Token issuance, expiry, SSO verification and evidence of consent belong to the identity provider.
 
-The [database policies](../../src/db_policy.rs) isolate the service account. End-user filtering runs in the trusted host. Local activation does not order an external issuer's changes or prevent an already committed reply from arriving later. It does not retract inbox work. A compromised host holding the key can see the record. Deep audit checks persisted data and deployment controls. It cannot certify the identity directory, recover deleted history or prove the business rule correct.
+The [database policies](../../packages/postgres/src/policy.rs) isolate the service account. End-user filtering runs in the trusted host. Local activation does not order an external issuer's changes or prevent an already committed reply from arriving later. It does not retract inbox work. A compromised host holding the key can see the record. Deep audit checks persisted data and deployment controls. It cannot certify the identity directory, recover deleted history or prove the business rule correct.

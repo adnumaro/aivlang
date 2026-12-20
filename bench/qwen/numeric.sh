@@ -3,7 +3,7 @@
 # manifest exposes internal kernels. No checkpoint or tokenizer is required.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
+kit=${AIVK:-"$PWD/bin/native/aivk"}
 mkdir -p target
 stage=$(mktemp -d "$PWD/target/aiv-numeric.XXXXXX")
 trap 'rm -r "$stage"' EXIT

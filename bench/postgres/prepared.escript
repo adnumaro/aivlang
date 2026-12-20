@@ -2,7 +2,7 @@
 %%! +S 1:1 +A 1
 -mode(compile).
 -define(MAX_FRAME, 1048576).
--include("../../runtime/seal.hrl").
+-include("../../packages/server/seal.hrl").
 
 %% Like frame.escript, decode the complete JSON and compare both the command
 %% and its exact bytes. Excludes ingress validation, SQL, network and key setup.

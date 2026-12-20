@@ -1,40 +1,3 @@
-[package]
-name = "aivlang"
-version.workspace = true
-edition = "2024"
-publish = false
-description = "Experimental BEAM compiler with enforced module boundaries and checked effects"
-
-[lib]
-path = "src/infra/native/mod.rs"
-
-[[bin]]
-name = "aivk"
-path = "src/main.rs"
-
-[features]
-default = ["native"]
-native = ["dep:aiv-native"]
-
-[dependencies]
-aiv-native = { path = "backends/native", optional = true }
-aiv-transition = { path = "core/transition" }
-sha2 = "0.11.3"
-aiv-core = { path = "core/compiler" }
-erlang-generation = { path = "core/erlang-generation" }
-src-span.workspace = true
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-tempfile = { version = "3", default-features = false }
-toml = "1.1"
-camino = "1"
-imbl = "7"
-clap = { version = "4", features = ["derive"] }
-postgres = { version = "0.19", features = ["with-serde_json-1"] }
-rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
-tokio-postgres-rustls = "0.14"
-ctrlc = { version = "3.5.4", features = ["termination"] }
-
 [profile.dev]
 debug = 0
 
@@ -46,21 +9,26 @@ version = "0.2.0-dev.34"
 
 [workspace]
 exclude = ["bench/cold/oracle"]
-default-members = ["."]
+resolver = "3"
+default-members = ["tools/cli"]
 members = [
+    "tools/cli",
+    "runtime/beam",
+    "packages/*",
+    "compiler/core",
+    "compiler/frontend",
+    "compiler/transition",
+    "backends/beam",
     "backends/native",
-    "core/compiler",
-    "core/transition",
-    "core/erlang-generation",
-    "core/erlang-term-format",
-    "core/hexpm",
-    "core/pretty-arena",
-    "core/src-span",
+    "compiler/erlang-term-format",
+    "compiler/hexpm",
+    "compiler/pretty-arena",
+    "compiler/src-span",
 ]
 
 # Shared dependency declarations from Gleam 1.19.2 (Apache-2.0).
 # SPDX-FileCopyrightText: 2020 The Gleam contributors
-# Only entries used by the local crates are retained. See core/README.md.
+# Only entries used by the local crates are retained. See compiler/README.md.
 [workspace.dependencies]
 async-trait = "0"
 base16 = "0"
@@ -83,7 +51,7 @@ pubgrub = "0.3"
 regex = "1"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
-src-span = { path = "core/src-span" }
+src-span = { path = "compiler/src-span" }
 strum = { version = "0", features = ["derive"] }
 tar = "0"
 termcolor = "1"
@@ -93,9 +61,3 @@ tracing = "0"
 unicode-segmentation = "1.13.2"
 vec1 = "1"
 xxhash-rust = { version = "0", features = ["xxh3"] }
-
-[build-dependencies]
-sha2 = "0.11.3"
-
-[dev-dependencies]
-tiktoken-rs = "0.12.1"

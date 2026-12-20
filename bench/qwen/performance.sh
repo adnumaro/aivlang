@@ -4,7 +4,7 @@ set -euo pipefail
 old=$(cd "$(dirname "${1:?pass a baseline Linux ARM64 infer ELF}")" && pwd)/$(basename "$1")
 cd "$(dirname "$0")/../.."
 cache=${QWEN_CACHE:-"$PWD/target/qwen-cache"}
-kit=${AIVK:-"$PWD/bin/aivk"}
+kit=${AIVK:-"$PWD/bin/native/aivk"}
 examples/qwen/fetch.sh "$cache"
 mkdir -p target
 dir=$(mktemp -d "$PWD/target/qwen-timings.XXXXXX")

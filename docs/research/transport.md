@@ -17,13 +17,13 @@ The database connection and the public HTTP listener have separate identities. A
 | CA file omitted | Only `127.0.0.1` and `localhost` are accepted. Use plaintext only for trusted local connections. |
 | `localhost` with a CA file | Connect to `127.0.0.1` and require a certificate for `localhost`. |
 
-The [Kit administrative client](../../src/database/endpoint.rs) uses Rustls. The [service, verification and maintenance hosts](../../runtime/postgres.hrl) use [Postgrex](https://hexdocs.pm/postgrex/Postgrex.html) with OTP peer verification. Both require the chain and hostname checks described in [PostgreSQL server identity verification](https://www.postgresql.org/docs/19/libpq-ssl.html). Neither consults the system root store for this connection. The Kit reads the CA file for each administrative connection. A running pool keeps a snapshot of the trust roots. Restart the service after a CA change. Client certificates and online trust rotation are outside this preview. The separate native read projection prototype and local `aivk dev` launcher remain loopback-only.
+The [Kit administrative client](../../packages/postgres/src/endpoint.rs) uses Rustls. The [service, verification and maintenance hosts](../../packages/server/postgres.hrl) use [Postgrex](https://hexdocs.pm/postgrex/Postgrex.html) with OTP peer verification. Both require the chain and hostname checks described in [PostgreSQL server identity verification](https://www.postgresql.org/docs/19/libpq-ssl.html). Neither consults the system root store for this connection. The Kit reads the CA file for each administrative connection. A running pool keeps a snapshot of the trust roots. Restart the service after a CA change. Client certificates and online trust rotation are outside this preview. The separate native read projection prototype and local `aivk dev` launcher remain loopback-only.
 
 Keep the DNS name stable across address changes. Reconnecting pool workers resolve that name again. Requests during the outage can fail, including a request whose commit succeeded before its response was lost. Retry the original intent with its original request ID. Recovery requires the same database state, credentials and trusted server identity. DNS propagation, timeouts and reconnect backoff affect recovery time. This mechanism neither promotes a standby nor restores a lost database.
 
 ## Start the listener
 
-Prepare the service login, storage key and [active identity directory](access.md#activate-a-directory) as usual. Keep deployment files outside the project. Give the service user a private directory and three regular files. Each file must have an absolute path, one link, the service user's UID, mode `0600` and a size from 1 byte to 1 MiB. The [existing identity reader](../../runtime/identity.hrl) checks the path and opened file. The operator controls the parent directories. Avoid symlinks.
+Prepare the service login, storage key and [active identity directory](access.md#activate-a-directory) as usual. Keep deployment files outside the project. Give the service user a private directory and three regular files. Each file must have an absolute path, one link, the service user's UID, mode `0600` and a size from 1 byte to 1 MiB. The [existing identity reader](../../packages/server/identity.hrl) checks the path and opened file. The operator controls the parent directories. Avoid symlinks.
 
 For example, place this JSON in `/run/aiv/https.json`. Replace the example address with an IPv4 address assigned to the service on an isolated network.
 
@@ -39,7 +39,7 @@ For example, place this JSON in `/run/aiv/https.json`. Replace the example addre
 - Omit `bind` to keep HTTPS on `127.0.0.1`. A different binding requires an explicit dotted-decimal IPv4 address. Choosing `0.0.0.0` listens on every IPv4 interface. Assess reachability before enabling it.
 - Set `host` to one lowercase ASCII DNS name with a letter starting the final label, or one IPv4 address other than `0.0.0.0`. Leave out the scheme, credentials, port, path and wildcards. The name must match the leaf certificate. No DNS lookup chooses the bind address.
 - Provide a PEM certificate chain with the leaf first and a separate PEM file with one unencrypted RSA or EC private key. The startup check compares public fields decoded by [OTP public_key](https://www.erlang.org/doc/apps/public_key/public_key.html). An EC key needs its public point. The operator must supply a usable chain, monitor expiry and rotate credentials. Clients must verify trust, validity and the expected server identity.
-- Keep secret values out of the manifest, descriptor, command line and logs. Unknown or repeated JSON keys fail startup. The [listener](../../runtime/https.hrl) passes the checked bytes to [OTP ssl](https://www.erlang.org/doc/apps/ssl/ssl.html) and reads them once. Restart after replacing files.
+- Keep secret values out of the manifest, descriptor, command line and logs. Unknown or repeated JSON keys fail startup. The [listener](../../packages/http/https.hrl) passes the checked bytes to [OTP ssl](https://www.erlang.org/doc/apps/ssl/ssl.html) and reads them once. Restart after replacing files.
 
 ```sh
 bin/aivk serve examples/tasks --postgres tasks --port 8443 --https /run/aiv/https.json
@@ -61,13 +61,13 @@ This is a controlled-network preview. There is no certificate provisioning, hot 
 
 ## Reproduce the checks
 
-Run `just remote-check` for the [isolated network trial](../../runtime/postgres/remote.sh). Three bundled applications serve HTTPS through a TCP proxy. The trial uses disposable certificates, checks a mismatched database name and an untrusted issuer, and restarts the database on another IP with the same volume. It uses its own Docker network and ignores ambient database credentials.
+Run `just remote-check` for the [isolated network trial](../../packages/postgres/remote.sh). Three bundled applications serve HTTPS through a TCP proxy. The trial uses disposable certificates, checks a mismatched database name and an untrusted issuer, and restarts the database on another IP with the same volume. It uses its own Docker network and ignores ambient database credentials.
 
-The [CLI and artifact checks](../../tests/web.rs) run without sockets. The [transport tests](../../tests/access_postgres/transport.rs) use a disposable PostgreSQL instance, temporary OpenSSL credentials and real sockets. Use the existing test database setup with `AIV_TEST_DATABASE_URL` restricted to a disposable local cluster and OpenSSL 3 available on PATH.
+The [CLI and artifact checks](../../tools/cli/tests/web.rs) run without sockets. The [transport tests](../../tools/cli/tests/access_postgres/transport.rs) use a disposable PostgreSQL instance, temporary OpenSSL credentials and real sockets. Use the existing test database setup with `AIV_TEST_DATABASE_URL` restricted to a disposable local cluster and OpenSSL 3 available on PATH.
 
 ```sh
 just driver
-. runtime/postgres/env
+. packages/postgres/env
 cargo test --locked --test web
 cargo test --locked --test access_postgres web:: -- --test-threads=1
 ```

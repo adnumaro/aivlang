@@ -4,7 +4,7 @@ The [original design record](decisions.md) explains why Aiv moved beyond its fir
 
 ## Core and optional components
 
-- **Share the compiler and separate optional installations.** Keep one source identity for tickets. Derive [adapter and driver requirements](external.md#prepare-a-project) from checked references and storage. Splitting the source tree by deployment could omit compiler inputs. Revisit the compiler boundary if distributing the Kit itself dominates cost.
+- **Share compiler inputs and select a Kit profile.** The [workspace](workspace.md) keeps common type and policy checks in both builds. Include the profile in the source identity. Exclude service crates from the console graph and select [adapter and driver installations](external.md#prepare-a-project) by checked references and storage. Revisit the boundary if optional components enter a plain installation or the two builds disagree about a plan.
 
 - **Derive common behavior once.** Record operations need one project lock, a trusted clock, checked input and durable receipts. The service generator owns these steps. The application still decides the deadline and which actors may approve.
 - **Group reads without weakening exclusion.** Fetch [bounded groups](records.md#read-a-batch) of requested revisions in order. Preserve the parent lock, authorization check and exact retries. If measured memory or tail latency outweighs the saved statements, reduce the group size in the host without changing the application.
@@ -17,13 +17,13 @@ The [original design record](decisions.md) explains why Aiv moved beyond its fir
 
 | Decision | Current evidence | Revisit when |
 |---|---|---|
-| Maintain a local compiler core | [Upstream origin and local ownership](../../core/README.md) allow direct changes to syntax and checking | A simpler library achieves the same guarantees and lower total delivery cost |
-| Keep nominal parameters and a final expression | [Type tests](../../tests/typed_records.rs) reject equal-shape substitutions and malformed records | An unseen task exposes frequent attribution mistakes or a lower-cost equally strong alternative |
-| [Prefer one concise spelling](principles.md#4-prefer-one-concise-spelling) per edition | [Paired programs](../../tests/canonical.rs) and [call-depth measurements](innovation.md#call-order-and-token-cost) check syntax and source length | Unseen tasks require more explanation or repairs than the rule saves |
-| Enforce authority in the typed call graph | [Tests](../../tests/resources.rs) distinguish approved stores and indirect effects | A rule rejects legitimate code without preventing the corresponding failure |
+| Maintain a local compiler core | [Upstream origin and local ownership](../../compiler/README.md) allow direct changes to syntax and checking | A simpler library achieves the same guarantees and lower total delivery cost |
+| Keep nominal parameters and a final expression | [Type tests](../../tools/cli/tests/typed_records.rs) reject equal-shape substitutions and malformed records | An unseen task exposes frequent attribution mistakes or a lower-cost equally strong alternative |
+| [Prefer one concise spelling](principles.md#4-prefer-one-concise-spelling) per edition | [Paired programs](../../tools/cli/tests/canonical.rs) and [call-depth measurements](innovation.md#call-order-and-token-cost) check syntax and source length | Unseen tasks require more explanation or repairs than the rule saves |
+| Enforce authority in the typed call graph | [Tests](../../tools/cli/tests/resources.rs) distinguish approved stores and indirect effects | A rule rejects legitimate code without preventing the corresponding failure |
 | Keep local single-use handles opt-in | [Checks](protocol.md) catch duplicate consumption but also reject valid delegation | Representative workflows justify more control-flow analysis |
 | Keep general architecture out of folder names | A directory cannot attest to a commit or decide who may read a record | A specific profile removes material ambiguity without expanding grants |
-| Keep [lists and rooms](web.md#choose-a-transaction-boundary) in the optional web profile | The [compiler](../../src/web/related.rs) can check record fields, permissions and creation order. The host can guarantee links inside a transaction. The application still decides which data must change together | An invariant spans independent documents, a migration loses a receipt, or listing costs outweigh the benefit of local writes |
+| Keep [lists and rooms](web.md#choose-a-transaction-boundary) in the optional web profile | The [compiler](../../tools/cli/src/web/related.rs) can check record fields, permissions and creation order. The host can guarantee links inside a transaction. The application still decides which data must change together | An invariant spans independent documents, a migration loses a receipt, or listing costs outweigh the benefit of local writes |
 
 ### Why the author chooses the revision boundary
 
@@ -40,7 +40,7 @@ The [first adapters](external.md) cover one release in each language. The Kit fi
 
 Product intent is an input. An agent may translate it into structured decisions but cannot use its own translation to establish correctness. The [advisor](advice.md) can surface a concrete counterexample before code exists. The generator expands one approved contract. Proposed general state tables remain in [research](innovation.md). The dense representation grew faster than conventional code on larger synthetic tables.
 
-The Kit binds an edit to checked inputs. [Composition tests](../../tests/compose.rs) invalidate a ticket when only the product text or generated evidence changes. No requirement or credential is added to the author card. The controller checks each proposed body, then the batch. A successful type check still allows a constant function with the correct signature.
+The Kit binds an edit to checked inputs. [Composition tests](../../tools/cli/tests/compose.rs) invalidate a ticket when only the product text or generated evidence changes. No requirement or credential is added to the author card. The controller checks each proposed body, then the batch. A successful type check still allows a constant function with the correct signature.
 
 ## How much context to send
 

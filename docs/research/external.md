@@ -4,7 +4,7 @@ An Aiv program can call selected functions from two Hex packages on BEAM. The co
 
 ## Prepare a project
 
-Keep one trusted Kit on the build machine. An application can live outside the Aiv checkout. Copy the `aivk` executable to its own directory on a compatible host before preparing any projects. Keep the directory writable only by the operator. With a source checkout, `just kit` installs a BEAM-only Kit. Use `just build` for the [ARM64 backend](arm64.md) and the separate `aivc` transition compiler.
+Keep one trusted Kit on the build machine. An application can live outside the Aiv checkout. Copy the `aivk` executable to its own directory on a compatible host before preparing any projects. Keep the directory writable only by the operator. With a source checkout, `just kit` builds that executable alone. Use `just build` when you also need the separate `aivc` transition compiler. For the [ARM64 experiment](arm64.md), `just native-kit` builds a separate executable without service support.
 
 ```sh
 aivk new workshop --web
@@ -13,7 +13,7 @@ aivk prepare workshop
 aivk dev workshop
 ```
 
-The plan lists `required` components after the ordinary project checks. It installs nothing. The second command without `--plan` verifies installed components, stages missing ones beside the Kit and reports which it added in `installed`. Repeat it after changing a dependency or moving to a fresh Kit. A warm run still checks selected files. Concurrent preparations share a lock on the Kit directory while installing a missing component. Use a local filesystem with directory locking. The [release policy](#choose-a-release-policy) can require a network request for advisory metadata in either mode, including for unused authorized imports.
+The plan lists a [Kit profile](workspace.md) in `kit` and the `required` components after the ordinary project checks. It installs nothing. The second command without `--plan` verifies installed components, stages missing ones beside the Kit and reports which it added in `installed`. Repeat it after changing a dependency or moving to a fresh Kit. A warm run still checks selected files. Concurrent preparations share a lock on the Kit directory while installing a missing component. Use a local filesystem with directory locking. The [release policy](#choose-a-release-policy) can require a network request for advisory metadata in either mode, including for unused authorized imports.
 
 | Checked program | Optional component | Tools for a cold installation |
 | --- | --- | --- |
@@ -22,9 +22,9 @@ The plan lists `required` components after the ordinary project checks. It insta
 | Reference to `gleam_string.reverse` or `gleam_string.uppercase` | `gleam_stdlib` | Gleam |
 | Transaction with a sealed ledger or protected email | `postgres` | Elixir, Mix, Hex and Rebar |
 
-For source installation use a POSIX host with OTP. Adapters also need curl, tar, cmp and a SHA-256 tool. The [driver](../../runtime/postgres/mix.lock) uses one locked group of BEAM applications. Its Decimal dependency does not grant application code access to the console adapter. Preparing a project never provisions a database, starts a listener or executes application logic. Local `dev` uses Docker separately.
+For source installation use a POSIX host with OTP. Adapters also need curl, tar, cmp and a SHA-256 tool. The [driver](../../packages/postgres/mix.lock) uses one locked group of BEAM applications. Its Decimal dependency does not grant application code access to the console adapter. Preparing a project never provisions a database, starts a listener or executes application logic. Local `dev` uses Docker separately.
 
-The compiler considers typed references in all application functions, including helper bodies and operations called outside `main`. A private function still counts even when unreachable. The [installer](../../src/prepare.rs) accepts no project-supplied executable, package name, path or URL. It uses embedded installers and a trusted operator toolchain. Each component is published separately. A failure can leave an earlier verified component installed. An invalid cache blocks reuse. Repair it under operator control or prepare a clean Kit. The file checks cannot authenticate a compromised Kit or toolchain.
+The compiler considers typed references in all application functions, including helper bodies and operations called outside `main`. A private function still counts even when unreachable. The [installer](../../tools/cli/src/prepare.rs) accepts no project-supplied executable, package name, path or URL. It uses embedded installers and a trusted operator toolchain. Each component is published separately. A failure can leave an earlier verified component installed. An invalid cache blocks reuse. Repair it under operator control or prepare a clean Kit. The file checks cannot authenticate a compromised Kit or toolchain.
 
 `ERL_LIBS` takes precedence for `bundle`, `serve` and `dev`. Leave it unset to install the Kit's own driver. To reuse an operator-supplied driver, point it at one absolute directory containing the same seven applications and no other entries. `prepare` verifies this inventory without writing to that external directory. Ambiguous search paths fail with X107.
 
@@ -32,7 +32,7 @@ Use a separate empty directory for a deployable [server bundle](bundle.md). Ship
 
 ## Run the example
 
-From a trusted Kit checkout with [the build tools](../../README.md), install the optional [adapter set](../../runtime/beam/README.md) once. Source installation also needs curl, tar, Gleam and Elixir. The [Linux image](linux.md) carries the installed modules.
+From a trusted Kit checkout with [the build tools](../../README.md), install the optional [adapter set](../../packages/adapters/README.md) once. Source installation also needs curl, tar, Gleam and Elixir. The [Linux image](linux.md) carries the installed modules.
 
 ```sh
 just kit
@@ -77,11 +77,11 @@ grants = ["External", "Print"]
 | `gleam_string.uppercase` | [Gleam standard library 0.65.0](https://hex.pm/api/packages/gleam_stdlib/releases/0.65.0) | One UTF-8 string of at most 16 KiB | `Result(String, Nil)` |
 | `gleam_string.reverse` | Same release | Same limit, reverses grapheme clusters | `Result(String, Nil)` |
 
-Invalid input, a failed call or a timeout produces `Error(Nil)`. The [bridge](../../runtime/beam/aiv_bridge.erl) creates a monitored worker for each call. It limits the time to one second and sets a heap limit. This also keeps the Decimal context local. The worker shares the VM and provides no security isolation from hostile code.
+Invalid input, a failed call or a timeout produces `Error(Nil)`. The [bridge](../../packages/adapters/aiv_bridge.erl) creates a monitored worker for each call. It limits the time to one second and sets a heap limit. This also keeps the Decimal context local. The worker shares the VM and provides no security isolation from hostile code.
 
 ## Choose a release policy
 
-Omit the entire `[external]` section to keep `strict`. An explicit section requires `policy`. Only projects importing approved external modules trigger a lookup. The [policy implementation](../../src/hex_policy.rs) reads the [Hex release service](https://hex.pm/docs/dependency-policies) over HTTPS. It sends fixed package names and exact versions. It does not send source code, project names, credentials or application inputs.
+Omit the entire `[external]` section to keep `strict`. An explicit section requires `policy`. Only projects importing approved external modules trigger a lookup. The [policy implementation](../../tools/cli/src/hex_policy.rs) reads the [Hex release service](https://hex.pm/docs/dependency-policies) over HTTPS. It sends fixed package names and exact versions. It does not send source code, project names, credentials or application inputs.
 
 | Policy | Known advisory or retirement | Missing or incomplete metadata |
 |---|---|---|
@@ -97,8 +97,8 @@ Any observed release identity or digest conflict and any undeclared required dep
 
 OTP 29 reported three deprecation warnings for legacy `catch` expressions while building gleam_stdlib 0.65.0. These compiler warnings are distinct from Hex release advisories and remain visible during installation. A future OTP upgrade must repeat the adapter checks.
 
-1. A Kit maintainer chooses the [catalog](../../src/external.rs), signatures, allowed exports, versions and archive digests. Both releases have zero required Hex dependencies. The [installer](../../runtime/beam/install.sh) verifies each archive before extracting and compiling it. Only a trusted operator installs these packages.
-2. The checker validates Aiv code and advisory metadata. A check can succeed on a machine without installed modules. The build separately invokes the [linker](../../runtime/beam/link.escript), which checks the local index, source pins, selected BEAM exports and attribution files. A changed or missing file prevents packaging. Protect the entire Kit and toolchain against replacement, including the local index.
+1. A Kit maintainer chooses the [catalog](../../packages/adapters/src/lib.rs), signatures, allowed exports, versions and archive digests. Both releases have zero required Hex dependencies. The [installer](../../packages/adapters/install.sh) verifies each archive before extracting and compiling it. Only a trusted operator installs these packages.
+2. The checker validates Aiv code and advisory metadata. A check can succeed on a machine without installed modules. The build separately invokes the [linker](../../packages/adapters/link.escript), which checks the local index, source pins, selected BEAM exports and attribution files. A changed or missing file prevents packaging. Protect the entire Kit and toolchain against replacement, including the local index.
 3. The archive embeds only the selected adapters and their required modules and notices. Running the resulting file directly requires compatible OTP. It performs no new advisory lookup. Recheck and rebuild deployed artifacts when a pin or an advisory changes.
 4. The policy covers those external Hex releases. It makes no claim about the host OS, OTP, the Elixir toolchain, Postgrex, the compiler's own dependencies or undisclosed vulnerabilities. An operator who requires strict builds must protect the reviewed manifest from edits and verify the evidence separately.
 

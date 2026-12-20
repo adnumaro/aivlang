@@ -26,7 +26,7 @@ bin/aivk repartition examples/narrative examples/documents \
   --postgres stories --into stories_docs --expect 2
 ```
 
-The [administrative program](../../src/repartition.rs) compiles both checked applications into an isolated temporary worker. [One database transaction](../../runtime/repartition.hrl) locks both namespace names and the source tables, checks the live policy, key binding and disabled epoch, and creates the target with grants disabled. It authenticates every original revision in order, validates IDs, limits and references, and calls the supplied aggregate vote with its previous state. A historical decision rejected by that application snapshot aborts the split.
+The [administrative program](../../tools/cli/src/repartition.rs) compiles both checked applications into an isolated temporary worker. [One database transaction](../../packages/server/repartition.hrl) locks both namespace names and the source tables, checks the live policy, key binding and disabled epoch, and creates the target with grants disabled. It authenticates every original revision in order, validates IDs, limits and references, and calls the supplied aggregate vote with its previous state. A historical decision rejected by that application snapshot aborts the split.
 
 For each latest value the worker validates the metadata vote and each document's creation vote. It preserves the relative order of child rows inside their document. Cross-document list order remains available in the original history. It checks every child owner, local link and external target, then builds sorted active IDs and reverse links grouped by source root. It opens each saved frame again, compares the full command, reconciles row counts and checks both live policies and grant bindings before commit. No plaintext export or intermediate data file is created.
 
@@ -75,10 +75,10 @@ A lost reply requires fresh audits of both namespaces before another attempt. Th
 
 The [three final cutover trials](evidence.md#interrupted-migration-and-return) report the median times for interruption, retry and rollback.
 
-The [PostgreSQL tests](../../tests/access_postgres/repartition.rs) exercise two projects, distinct logins and keys, private notes, reverse links, a cross-flow edge, prior receipts, stale epochs, both votes, corrupted superseded frames and refusal after an edit and undo. They check that PostgreSQL rejects activation even with the current epoch and that audit rejects a lookalike constraint. Run the ordinary tests with a disposable PostgreSQL 19 database in `AIV_TEST_DATABASE_URL`. The timed test uses its own Docker instance, interrupts the backend during target verification and retries on the same namespace.
+The [PostgreSQL tests](../../tools/cli/tests/access_postgres/repartition.rs) exercise two projects, distinct logins and keys, private notes, reverse links, a cross-flow edge, prior receipts, stale epochs, both votes, corrupted superseded frames and refusal after an edit and undo. They check that PostgreSQL rejects activation even with the current epoch and that audit rejects a lookalike constraint. Run the ordinary tests with a disposable PostgreSQL 19 database in `AIV_TEST_DATABASE_URL`. The timed test uses its own Docker instance, interrupts the backend during target verification and retries on the same namespace.
 
 ```sh
-. runtime/postgres/env
+. packages/postgres/env
 cargo test --locked --offline --test access_postgres repartition::
 just cutover-bench
 ```

@@ -1,0 +1,6 @@
+[package]
+name = "aiv-adapters"
+version.workspace = true
+edition = "2024"
+publish = false
+description = "Reviewed external package pins and linking"

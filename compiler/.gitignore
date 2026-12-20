@@ -1,0 +1,2 @@
+# This is compiler source, even though Aiv normally ignores build directories.
+!core/src/build/

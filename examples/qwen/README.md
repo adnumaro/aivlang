@@ -9,10 +9,10 @@ Use a Kit built with the `native` Cargo feature, enabled by default. The standar
 Run from the Kit checkout. The first download needs about 1 GB of storage and network access to the public model repository. The acquisition script verifies the exact files and refuses existing files with incorrect hashes. The model license accompanies the checkpoint. To use an existing cache, set `QWEN_CACHE` to its absolute path and `AIV_OFFLINE=1`. Docker is only a way to run this Linux executable from another OS.
 
 ```sh
-just build
+just native-kit
 export QWEN_CACHE="$PWD/target/qwen-cache"
 examples/qwen/fetch.sh "$QWEN_CACHE"
-bin/aivk build examples/qwen --target aarch64-linux --freestanding
+bin/native/aivk build examples/qwen --target aarch64-linux --freestanding
 printf '%s\n' '{"id":1,"prompt":"Escribe un haiku sobre la luna.","limit":48}' |
   docker run --rm --platform linux/arm64 --network none --read-only --cpus=1 \
     --user 10002:10002 --cap-drop ALL --security-opt no-new-privileges \

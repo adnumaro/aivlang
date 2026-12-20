@@ -25,6 +25,8 @@ const chapters = [
   ['Start here', 'handoff', 'Agent handoff'],
   ['Start here', 'status', 'Delivery status'],
   ['Start here', 'roadmap', 'Roadmap'],
+  ['Start here', 'release', 'Release readiness'],
+  ['Design', 'workspace', 'Workspace and packages'],
   ['Start here', 'changelog', 'Changelog', 'CHANGELOG.md'],
   ['Design', 'principles', 'Admission criteria'],
   ['Design', 'diagrams', 'Architecture'],
@@ -118,13 +120,15 @@ if (mode === '--read') {
 }
 const groups = [
   ['project', 'Project files', ''],
-  ['src', 'Compiler and tools', 'src/'],
+  ['cli', 'Kit integration tests', 'tools/cli/tests/'],
+  ['tools', 'Developer tools', 'tools/'],
   ['backends', 'Compiler backends', 'backends/'],
+  ['packages', 'Official packages', 'packages/'],
   ['runtime', 'Runtime', 'runtime/'],
   ['packaging', 'Distribution', 'packaging/'],
   ['examples', 'Applications', 'examples/'],
   ['tests', 'Tests', 'tests/'],
-  ['core', 'Core libraries and fixtures', 'core/'],
+  ['compiler', 'Compiler and fixtures', 'compiler/'],
   ['bench', 'Experiments and evidence', 'bench/'],
   ['portal', 'Guide tools', portal + '/'],
   ['lab', 'Archived lab', docs + '/lab/'],
@@ -133,19 +137,19 @@ const groups = [
 ];
 
 function permitted(path) {
-  if (path === '.github/workflows/linux.yml') return true;
+  if (path === '.github/workflows/linux.yml' || path === 'packaging/kit.sh') return true;
   if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);
   if (/^packaging\/linux\/(?:Dockerfile(?:\.dockerignore)?|[a-z-]+\.sh)$/.test(path)) return true;
-  if (!/^(src|tests|examples|runtime|bench|docs|core|backends)\//.test(path)) return false;
+  if (!/^(tools|tests|examples|runtime|bench|docs|compiler|backends|packages)\//.test(path)) return false;
   if (path === docs + '/Aiv.html' || path === docs + '/Aiv.sha256') return false;
   if (path.endsWith('.html') && !path.startsWith(portal + '/')) return false;
   if (/(^|\/)(?:\.(?!gitignore$)|_build\/|deps\/|vendor\/|node_modules\/|target\/|dist\/|logs?\/|tmp\/|cache\/|output\/)/i.test(path)) return false;
-  if (path.includes('/build/') && !path.startsWith('core/compiler/src/build/')) return false;
+  if (path.includes('/build/') && !path.startsWith('compiler/core/src/build/')) return false;
   // Compiler snapshots use words such as "private" for language features.
-  if (/^core\/compiler\/src\/.*\/snapshots\/aiv_core__[a-z0-9_]+\.snap$/.test(path)) return true;
+  if (/^compiler\/core\/src\/.*\/snapshots\/aiv_core__[a-z0-9_]+\.snap$/.test(path)) return true;
   if (/(^|[/. _-])(local|private|secrets?|credentials?|passwords?|api[_-]?keys?|access[_-]?tokens?|id_rsa|pem|p12|pfx|key|env|backup)([/. _-]|$)/i.test(path)) {
     // This checked-in shell fragment locates the runtime libraries.
-    return path === 'runtime/postgres/env';
+    return path === 'packages/postgres/env';
   }
   return /(?:^|\/)(?:justfile|LICENCE|\.gitignore)$|\.(?:aivl|args|cpp|css|csv|erl|escript|ex|exs|gleam|go|hrl|html|js|json|jsonl|lock|md|mjs|mts|prediction|proto|rs|sh|sha256|snap|sql|patch|toml|txt)$/.test(path);
 }
@@ -161,8 +165,8 @@ function inventory() {
     const bytes = readFileSync(absolute);
     if (bytes.includes(0) || !isUtf8(bytes)) continue;
     const text = bytes.toString();
-    const check = path === 'core/hexpm/src/tests.rs' ? text.replaceAll('access-token-abc', '')
-      : path === 'tests/advice.rs' ? text.replaceAll("password=" + "'argon2id'", '') : text;
+    const check = path === 'compiler/hexpm/src/tests.rs' ? text.replaceAll('access-token-abc', '')
+      : path === 'tools/cli/tests/advice.rs' ? text.replaceAll("password=" + "'argon2id'", '') : text;
     if (/-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:AKIA[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{30,})\b/i.test(check)
         || /\b(?:password|secret|api[_-]?key|access[_-]?token)["']?\s*[:=]\s*["'][^\s"']{6,}["']/i.test(check)
         || /:\/\/(?!user:password@127\.0\.0\.1:port\/)[^:\s/@]+:[^$\s/@]+@[a-z0-9]/i.test(check)) {
@@ -182,6 +186,7 @@ const asset = name => read(`${portal}/${name}`);
 const data = path => JSON.parse(read(path + '.json'));
 // Preserve existing permalinks, including short hashed anchors for long core fixture names.
 function sourceId(path) {
+  path = path.replace(/^compiler\/core\//, 'core/compiler/').replace(/^compiler\//, 'core/').replace(/^backends\/beam\//, 'core/erlang-generation/').replace(/^tools\/cli\/(src|tests)\//, '$1/');
   if (path.startsWith('core/')) return 'core-' + sha(path).slice(0, 20);
   return 'source-' + path.replace(/[^\w]+/g, '-').replace(/^-/, '');
 }

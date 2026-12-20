@@ -19,7 +19,9 @@ The expected outcome of each new case should be fixed before running the candida
 
 ## Selecting optional components
 
-The [preparation tests](../../tests/prepare.rs) copy a standalone Kit into an empty directory. An ordinary project adds no package. Two concurrent calls for the same missing adapter both succeed. Only one reports installing it. A second Kit can verify an operator-supplied driver without making a copy. The tests reject incomplete directories, changed notices, extra driver files and symbolic links. The [archive tests](../../tests/external.rs) authorize both imports, use one and check every module and notice in the resulting archive.
+The [workspace check](../../tests/workspace.sh) compares normal and build dependencies for each Kit. The console graph excludes the server, HTTP and PostgreSQL crates, the database client, Rustls, AWS-LC and Ctrl-C. A count of packages in a Cargo graph measures neither download bytes nor the size of an application.
+
+The [preparation tests](../../tools/cli/tests/prepare.rs) copy a standalone Kit into an empty directory. An ordinary project adds no package. Two concurrent calls for the same missing adapter both succeed. Only one reports installing it. A second Kit can verify an operator-supplied driver without making a copy. The tests reject incomplete directories, changed notices, extra driver files and symbolic links. The [archive tests](../../tools/cli/tests/external.rs) authorize both imports, use one and check every module and notice in the resulting archive.
 
 On macOS ARM64 with OTP 29 and Elixir 1.20.5, the two selected adapter directories occupied 204,685 bytes for Decimal and 53,070 for Gleam, including checksums and notices. A local PostgreSQL driver build had 453 files and 10,792,834 bytes. These are sums of regular file lengths from one installation. Sizes vary by toolchain and build path. They exclude the Kit and do not measure transfer cost. The first standalone runs exposed a macOS temporary directory alias and a missing operator Mix home. Resolving the executable and preserving absolute tool locations fixed both before the successful rerun.
 
@@ -32,7 +34,7 @@ just external-check
 
 ## UTF-8 input budgets
 
-The [text checks](../../tests/text_bytes.rs) exercise a single worker, type discovery, narrowly scoped teaching and invalid input types. Three values have 4,095 code points each and occupy 4,095, 4,096 and 4,097 bytes respectively. A [typed transaction](../../tests/typed_records.rs) checks the byte limit separately from the code point count. These checks use the ordinary BEAM backend.
+The [text checks](../../tools/cli/tests/text_bytes.rs) exercise a single worker, type discovery, narrowly scoped teaching and invalid input types. Three values have 4,095 code points each and occupy 4,095, 4,096 and 4,097 bytes respectively. A [typed transaction](../../tools/cli/tests/typed_records.rs) checks the byte limit separately from the code point count. These checks use the ordinary BEAM backend.
 
 A separate local experiment compared a manual byte limit with `text.bytes(s) > 4096` in a request filter. An unchanged caller made 39 decisions per implementation. The responses matched, including a hit and a miss after 20 consecutive oversized requests. The filter source went from 384 to 93 tokens with o200k_base and from 382 to 92 with cl100k_base. Both counts exclude a generated character table used by the earlier implementation. The two programs are experimental fixtures outside the public suite. This measures a particularly expensive workaround. It gives no estimate of the cost of a new author session.
 
@@ -48,15 +50,15 @@ starts s:String = case s
   _ -> False
 ```
 
-The [compiler](../../core/compiler/src/erlang.rs) substitutes the literal value of the prefix inside the guard before the local variable is bound. Treating it as a dynamic binary caused the guard to fail. The correction emits a UTF-8 segment for the substituted string. The [source builder](../../core/erlang-generation/src/lib.rs) emits numeric segments for U+FFFE and U+FFFF while retaining the specified encoding and byte order. It leaves escaped backslashes intact. The [edition 4 worker](../../tests/text_bytes.rs), [encoded segment checks](../../tests/worker.rs) and [compiler snapshot](../../core/compiler/src/erlang/tests/bit_arrays.rs) cover separate parts of this path.
+The [compiler](../../compiler/core/src/erlang.rs) substitutes the literal value of the prefix inside the guard before the local variable is bound. Treating it as a dynamic binary caused the guard to fail. The correction emits a UTF-8 segment for the substituted string. The [source builder](../../backends/beam/src/lib.rs) emits numeric segments for U+FFFE and U+FFFF while retaining the specified encoding and byte order. It leaves escaped backslashes intact. The [edition 4 worker](../../tools/cli/tests/text_bytes.rs), [encoded segment checks](../../tools/cli/tests/worker.rs) and [compiler snapshot](../../compiler/core/src/erlang/tests/bit_arrays.rs) cover separate parts of this path.
 
-The [policy check](../../tests/records_compiler.rs) uses a marker produced by that same emission step. A record rule can acquire a different identity with byte-identical application code. Ordinary concatenation and using an alias in an equality comparison keep the previous fingerprint. The marker covers emitted code, even when a particular input never reaches that branch.
+The [policy check](../../tools/cli/tests/records_compiler.rs) uses a marker produced by that same emission step. A record rule can acquire a different identity with byte-identical application code. Ordinary concatenation and using an alias in an equality comparison keep the previous fingerprint. The marker covers emitted code, even when a particular input never reaches that branch.
 
-In a [two-version trial](../../tests/access_postgres/records_guard.rs) on PostgreSQL 19, dev.33 accepted a title starting with X. Before activation the corrected listener had no write authority. After activation the previous listener was denied, a new request with the forbidden title failed, and a valid title received position two. The original request still recovered its original receipt and stored value. The deep audit counted exactly seven history rows at grant epoch two. This tests the record profile. Other services need a separate rollout review.
+In a [two-version trial](../../tools/cli/tests/access_postgres/records_guard.rs) on PostgreSQL 19, dev.33 accepted a title starting with X. Before activation the corrected listener had no write authority. After activation the previous listener was denied, a new request with the forbidden title failed, and a valid title received position two. The original request still recovered its original receipt and stored value. The deep audit counted exactly seven history rows at grant epoch two. This tests the record profile. Other services need a separate rollout review.
 
 ### Reproduce the comparison
 
-Run `just guard-check` with cached dependencies and OTP. The [four predicates](../../bench/guards/src/main.aivl) consume JSON in a compiled Aiv worker. The [test harness](../../tests/guard_behavior.rs) derives expected matches from Unicode scalar sequences independently of the Aiv emitter. It checks every result, including denied matches. An incomplete reply or compilation failure also fails the test, even for an intentionally wrong program.
+Run `just guard-check` with cached dependencies and OTP. The [four predicates](../../bench/guards/src/main.aivl) consume JSON in a compiled Aiv worker. The [test harness](../../tools/cli/tests/guard_behavior.rs) derives expected matches from Unicode scalar sequences independently of the Aiv emitter. It checks every result, including denied matches. An incomplete reply or compilation failure also fails the test, even for an intentionally wrong program.
 
 | Run | Expected matches | Missed matches | Unexpected matches |
 |---|---:|---:|---:|
@@ -73,7 +75,7 @@ To include the original compiler, supply an absolute path to the trusted dev.33 
 ```sh
 export AIV_TEST_LEGACY_KIT=/path/to/dev.33/bin/aivk
 cargo test --locked --offline --test guard_behavior -- --include-ignored --nocapture
-. runtime/postgres/env
+. packages/postgres/env
 cargo test --locked --test access_postgres -- --ignored --exact web::records::guard::corrected_alias_guard_retires_dev33_but_preserves_its_receipts
 ```
 
@@ -83,7 +85,7 @@ The two listeners returned the same public 403 for two different reasons. The te
 
 Run `just records-contention` with Docker and the driver prerequisites. To compare a previous trusted release, set `AIV_TEST_RECORD_KIT` to the absolute path of its executable and rerun the same command. Each run creates a fresh PostgreSQL 19 primary with `pg_stat_statements`. The counters live in an administrator-only schema. Installing the extension with its initial public privileges caused the first instrumented deployment to fail with P407. The test removes these privileges. Production deployment checks are unchanged.
 
-The [trial](../../tests/access_postgres/records_contention.rs) runs two service processes, each with a four-connection pool. Eight loopback clients issue individual weighted creates, waiting for each response. They alternate listeners. After two 32-request warm-ups the four windows use one, eight, eight and one fresh projects, with 512 commits per window. Each weight cycles from one to four. Every quota fills exactly. After timing, the peer host replays all 2,112 receipts and reads each child. Each full project must refuse an extra unit. A separate 300-child batch adds zero-weight items to a full project. A deep audit verifies 6,665 frames.
+The [trial](../../tools/cli/tests/access_postgres/records_contention.rs) runs two service processes, each with a four-connection pool. Eight loopback clients issue individual weighted creates, waiting for each response. They alternate listeners. After two 32-request warm-ups the four windows use one, eight, eight and one fresh projects, with 512 commits per window. Each weight cycles from one to four. Every quota fills exactly. After timing, the peer host replays all 2,112 receipts and reads each child. Each full project must refuse an extra unit. A separate 300-child batch adds zero-weight items to a full project. A deep audit verifies 6,665 frames.
 
 | Latest-revision SQL statements | dev.32 | dev.33 |
 |---|---:|---:|
@@ -101,47 +103,47 @@ The [trial](../../tests/access_postgres/records_contention.rs) runs two service 
 
 For one project after tests, the p95 per window ranged from 33.05 to 54.69 ms in dev.32 and 33.33 to 47.96 ms in dev.33. Timing includes connection establishment and HTTP decoding. The windows are short and the rates overlap. The shared-project result changes direction. We retain the grouping because it predictably reduces SQL calls. A general speedup remains unproven.
 
-The SQL counts exclude locks, receipt queries, inserts and authorization. The service still checks each requested index and authenticates every returned frame. The [shuffled batch](../../tests/access_postgres/records_chunks.rs) checks three successive groups of records. A stale version in position 18 and a foreign key in position 17 both leave every row unchanged. A valid retry preserves order and the exact sum. Increasing the group size would expose more sealed data to memory at once.
+The SQL counts exclude locks, receipt queries, inserts and authorization. The service still checks each requested index and authenticates every returned frame. The [shuffled batch](../../tools/cli/tests/access_postgres/records_chunks.rs) checks three successive groups of records. A stale version in position 18 and a foreign key in position 17 both leave every row unchanged. A valid retry preserves order and the exact sum. Increasing the group size would expose more sealed data to memory at once.
 
 ## Capacity and actor discovery
 
-The [two-listener PostgreSQL test](../../tests/access_postgres/records_units.rs) starts with separate parent and load records. It changes 4 + 6 to 9 + 1 in one commit, releases units, rejects negative weights and a lower parent quota, races two requests for the remaining capacity and checks position continuity. The [compiler controls](../../tests/records_compiler.rs) reject missing, non-integer and added fields. The unmodified task example retained the same access policy, storage layout and rule identity when inspected with dev.31 and dev.32.
+The [two-listener PostgreSQL test](../../tools/cli/tests/access_postgres/records_units.rs) starts with separate parent and load records. It changes 4 + 6 to 9 + 1 in one commit, releases units, rejects negative weights and a lower parent quota, races two requests for the remaining capacity and checks position continuity. The [compiler controls](../../tools/cli/tests/records_compiler.rs) reject missing, non-integer and added fields. The unmodified task example retained the same access policy, storage layout and rule identity when inspected with dev.31 and dev.32.
 
-The [mixed-version test](../../tests/access_postgres/records.rs) used a real dev.31 release binary for initial deployment and creation. With both instances live, dev.31 and dev.32 recovered each other's receipts, edited each other's records, rejected creation beyond the count limit and verified eleven frames at grant epoch 1. This covers the unchanged count-only program. To repeat, set `AIV_TEST_LEGACY_KIT` to an absolute path to the trusted dev.31 executable, set up the [test database and driver](../../README.md), then run the test below on an isolated database.
+The [mixed-version test](../../tools/cli/tests/access_postgres/records.rs) used a real dev.31 release binary for initial deployment and creation. With both instances live, dev.31 and dev.32 recovered each other's receipts, edited each other's records, rejected creation beyond the count limit and verified eleven frames at grant epoch 1. This covers the unchanged count-only program. To repeat, set `AIV_TEST_LEGACY_KIT` to an absolute path to the trusted dev.31 executable, set up the [test database and driver](../../README.md), then run the test below on an isolated database.
 
 ```sh
 cargo test --locked -p aivlang --test access_postgres -- --ignored --exact web::records::count_only_records_share_dev31_grants_and_receipts_across_live_hosts
 ```
 
-The [actor tests](../../tests/record_authority.rs) cover single and batch operations, reversing both the relation and operands, extra successful branches, disjunction, unrelated comparisons and a client field of the exact host context type. The hints describe a limited syntactic proof over typed expressions. They do not evaluate a request.
+The [actor tests](../../tools/cli/tests/record_authority.rs) cover single and batch operations, reversing both the relation and operands, extra successful branches, disjunction, unrelated comparisons and a client field of the exact host context type. The hints describe a limited syntactic proof over typed expressions. They do not evaluate a request.
 
 ## Record commands
 
-The [starter measurement](../../tests/starter.rs) counts eight tokens for `aivk new app --records` and six for `aivk dev app`, including newlines, with both o200k_base and cl100k_base. The generated manifest and two Aiv sources total 440 and 441 tokens respectively. The [outside-checkout trial](../../tests/dev_web.rs) used a fresh folder and a disabled Mix executable. It created a project, checked author-only editing and independent approval, recovered the exact original receipt and removed the private credentials on shutdown. Run `just dev-check`. This measures a fixed template. It excludes selecting the profile, reading generated code, adapting business rules, model reasoning and repairs.
+The [starter measurement](../../tools/cli/tests/starter.rs) counts eight tokens for `aivk new app --records` and six for `aivk dev app`, including newlines, with both o200k_base and cl100k_base. The generated manifest and two Aiv sources total 440 and 441 tokens respectively. The [outside-checkout trial](../../tools/cli/tests/dev_web.rs) used a fresh folder and a disabled Mix executable. It created a project, checked author-only editing and independent approval, recovered the exact original receipt and removed the private credentials on shutdown. Run `just dev-check`. This measures a fixed template. It excludes selecting the profile, reading generated code, adapting business rules, model reasoning and repairs.
 
-Run `just test` with PostgreSQL 19 for the [actor and receipt controls](../../tests/access_postgres/records.rs) and [concurrent changes](../../tests/access_postgres/records_scale.rs). The example accepts creation at 17:59:59 UTC and denies it at 18:00:00 and 18:00:01. The client cannot choose the context. A parent record containing fields named `intent` and `reply` cannot serve as a child receipt. The host checks both the physical receipt key and the original command.
+Run `just test` with PostgreSQL 19 for the [actor and receipt controls](../../tools/cli/tests/access_postgres/records.rs) and [concurrent changes](../../tools/cli/tests/access_postgres/records_scale.rs). The example accepts creation at 17:59:59 UTC and denies it at 18:00:00 and 18:00:01. The client cannot choose the context. A parent record containing fields named `intent` and `reply` cannot serve as a child receipt. The host checks both the physical receipt key and the original command.
 
 Ten simultaneous requests across two listeners filled ten and nine places respectively. In a 300-item edit the test paused after 150 writes. The other listener saw the old values. The rule refused item 151. All changes rolled back. Another test discarded a creation response with an archive and a policy change queued. The new listener recovered the original receipt. The old one lost access.
 
-Run `just records-bench` separately. The [scale trial](../../tests/access_postgres/records_scale.rs) seeds 40 batches of 250 children. A shape change adds an optional note and a required priority with a declared default. The trial reads, edits and reads every child, replays all 40 creation receipts and authenticates 20,250 ledger frames. The activation adds one namespace descriptor. Older frames stay sealed in their original form.
+Run `just records-bench` separately. The [scale trial](../../tools/cli/tests/access_postgres/records_scale.rs) seeds 40 batches of 250 children. A shape change adds an optional note and a required priority with a declared default. The trial reads, edits and reads every child, replays all 40 creation receipts and authenticates 20,250 ledger frames. The activation adds one namespace descriptor. Older frames stay sealed in their original form.
 
 In the dev.31 trial, for 32 edits at each size, PostgreSQL reported 128 ledger index scans, 96 index-fetched tuples, zero sequential tuples and 64 inserted frames both at 500 and 10,000 children. On a shared Mac with concurrent checks, median and p95 request times were 7.43 and 11.45 ms at 500, then 66.97 and 231.70 ms at 10,000. A separate earlier trial on this host had faster median times at 10,000. The load varied within both trials. The database counters support bounded access to records in this workload. They cannot establish constant latency or a speedup.
 
 A dev.32 repeat of the count-only workload passed all 20,250 frames, both complete reads and all 40 original batch receipts. The 32 edits at each size had the same database counters as dev.31. Local median and p95 were 17.82 and 58.34 ms at 500 children, then 16.76 and 43.05 ms at 10,000. The entire test took 107.36 seconds. Different background activity precludes comparing wall time between versions. The weighted profile has separate correctness controls. These timings apply to count-only quotas.
 
-The [document continuity tests](../../tests/shards/continuity.rs) run under `just moves-check` with two disposable primaries. They verify the final linked document and actor-specific receipts, deny a foreign reference, close a stream on revocation and check reconnects on a restarted process. These tests cover the distributed document profile. The [record service](records.md) uses one primary.
+The [document continuity tests](../../tools/cli/tests/shards/continuity.rs) run under `just moves-check` with two disposable primaries. They verify the final linked document and actor-specific receipts, deny a foreign reference, close a stream on revocation and check reconnects on a restarted process. These tests cover the distributed document profile. The [record service](records.md) uses one primary.
 
 A separate service recovery check exercised 20 HTTP requests with a weighted quota. Stopping PostgreSQL left the same listener process and port running. During the outage the read, write and retry all returned 403. After restart the original creation and update receipts were byte-identical, the same six frames remained and two of five units were free. This external check used a disposable local database. A public 403 still conflates rejection and unavailability. See the [access contract](access.md).
 
 ## Database address changes
 
-The [network test](../../runtime/postgres/remote.sh) ran the dev.30 release build with PostgreSQL 19 and three separate Linux service containers on a local Docker network. A TCP proxy forwarded HTTPS without terminating it. PostgreSQL saw three different client addresses using TLS. Each backend served traffic before and after the database container was replaced at a different IP, retaining its data and certified DNS name. No application process restarted. The recovered API read the original task, accepted an update and returned the original creation receipt on retry. A deep audit found exactly two revisions.
+The [network test](../../packages/postgres/remote.sh) ran the dev.30 release build with PostgreSQL 19 and three separate Linux service containers on a local Docker network. A TCP proxy forwarded HTTPS without terminating it. PostgreSQL saw three different client addresses using TLS. Each backend served traffic before and after the database container was replaced at a different IP, retaining its data and certified DNS name. No application process restarted. The recovered API read the original task, accepted an update and returned the original creation receipt on retry. A deep audit found exactly two revisions.
 
 The administrative client rejected a different trust root. The bundled Postgrex host rejected both an untrusted issuer and a DNS alias missing from the certificate. An incorrect HTTP authority returned 400. Run `just remote-check` with Docker, OpenSSL 3, jq and curl. These observations cover reconnection after the new endpoint becomes ready. They do not measure interruption duration, replication or recovery from volume loss.
 
 ## Online project moves
 
-The [online controller](rebalance.md) counts approved projects on a fixed set of PostgreSQL primaries. The [live test](../../tests/shard_moves.rs) starts eight projects on east, keeps two application processes running, balances to four each and kills one PostgreSQL server. The first timed phase uses the movable profile with all grants on east. Absolute rates depend on local load and include authorization and HTTP overhead.
+The [online controller](rebalance.md) counts approved projects on a fixed set of PostgreSQL primaries. The [live test](../../tools/cli/tests/shard_moves.rs) starts eight projects on east, keeps two application processes running, balances to four each and kills one PostgreSQL server. The first timed phase uses the movable profile with all grants on east. Absolute rates depend on local load and include authorization and HTTP overhead.
 
 ### Results under sustained traffic
 
@@ -163,7 +165,7 @@ The [raw results](../../bench/postgres/dev29.json) keep both Kit identities and 
 | All eight completed a fresh read and edit | 1.573 s | 3.269 s |
 | Acknowledged edit receipts verified | 11,135 | 12,112 |
 
-Each phase counts completed attempts, including those started earlier. Separate coverage checks require fresh attempts entirely inside the window. The final handoff interval runs from requesting the last source lock to confirming activation. It includes lock acquisition and excludes recording the initial copy intent. It is not a request latency bound. The harness stops the database with SIGKILL **after** redistribution. [Separate tests](../../tests/rebalance.rs) terminate the controller's PostgreSQL connection before release and again after release, before activation.
+Each phase counts completed attempts, including those started earlier. Separate coverage checks require fresh attempts entirely inside the window. The final handoff interval runs from requesting the last source lock to confirming activation. It includes lock acquisition and excludes recording the initial copy intent. It is not a request latency bound. The harness stops the database with SIGKILL **after** redistribution. [Separate tests](../../tools/cli/tests/rebalance.rs) terminate the controller's PostgreSQL connection before release and again after release, before activation.
 
 Across the final pair, 59,386 HTTP attempts succeeded. Of those, 5,340 completed during the two rebalance commands, including 2,138 new edits. All 68 opaque denials occurred on projects owned by the stopped server across shutdown, outage or recovery. The slowest denial took 5.97 s. While a server was down, the surviving primary completed 4,330 new edits. Both listeners returned the expected final revision and text for each project. Replaying all 23,247 acknowledged edits returned the exact receipts with unchanged physical row counts. Both deep audits confirmed the active directory and four owners per server.
 
@@ -177,7 +179,7 @@ The initial trial stopped after a timing assertion. Six seconds of outage did no
 
 ## Document pages and placement
 
-These [page](../../bench/postgres/pages.sh), [placement](../../tests/shard_load.rs) and [cutover](../../tests/access_postgres/repartition.rs) runs use synthetic data and disposable PostgreSQL 19 servers on one ARM64 Mac. Each has a separate correctness check. The timings cover that machine only.
+These [page](../../bench/postgres/pages.sh), [placement](../../tools/cli/tests/shard_load.rs) and [cutover](../../tools/cli/tests/access_postgres/repartition.rs) runs use synthetic data and disposable PostgreSQL 19 servers on one ARM64 Mac. Each has a separate correctness check. The timings cover that machine only.
 
 The [raw observations](../../bench/postgres/dev28.json) include both Kit source identities, timings by HTTP operation, ordered batches, verified rollback times and the original listener control. Follow the [reproduction guide](../../bench/README.md#document-storage-on-postgresql-19) to repeat the comparisons.
 
@@ -198,7 +200,7 @@ The index adds 40 bytes to each eligible frame. No separate index write is neede
 
 ### One or two PostgreSQL primaries
 
-The [load test](../../tests/shard_load.rs) keeps the eight project keys and eight concurrent HTTP writers fixed. Each layout has one BEAM listener using one scheduler, four pooled connections per primary and the same Aiv code. For each layout we excluded 32 warm-up edits. Each of the six possible layout orders appears twice per run. Each batch contains 32 sequential edits by each writer. Two runs produced 24 measured batches per layout and 18,432 edits in total.
+The [load test](../../tools/cli/tests/shard_load.rs) keeps the eight project keys and eight concurrent HTTP writers fixed. Each layout has one BEAM listener using one scheduler, four pooled connections per primary and the same Aiv code. For each layout we excluded 32 warm-up edits. Each of the six possible layout orders appears twice per run. Each batch contains 32 sequential edits by each writer. Two runs produced 24 measured batches per layout and 18,432 edits in total.
 
 | Placement of eight projects | Run 1 median | Run 2 median | Pooled median per 256 edits |
 |---|---:|---:|---:|
@@ -216,7 +218,7 @@ We also repeated the [dev.27 listener experiment](documents.md#verification) on 
 
 ### Interrupted migration and return
 
-The [timed cutover](../../tests/access_postgres/repartition.rs) used a fresh single primary for each of three trials. Two projects had five aggregate revisions. The last two aggregate requests totaled 735,802 bytes. Each trial stopped the migration connection after observing a destination readback query. The interrupted process returned in a median of 2.053 s. No target schema remained. The source grant epoch and encrypted history were unchanged.
+The [timed cutover](../../tools/cli/tests/access_postgres/repartition.rs) used a fresh single primary for each of three trials. Two projects had five aggregate revisions. The last two aggregate requests totaled 735,802 bytes. Each trial stopped the migration connection after observing a destination readback query. The interrupted process returned in a median of 2.053 s. No target schema remained. The source grant epoch and encrypted history were unchanged.
 
 | CLI operation including compilation | Trial 1 | Trial 2 | Trial 3 | Median |
 |---|---:|---:|---:|---:|
@@ -229,11 +231,11 @@ Every retry constructed 256 documents, 256 incoming references and 458 destinati
 
 Enabling placement on a fresh document service adds `shards=['east','west']` and a newline under `[web]`. It adds seven source tokens to the [example manifest](../../examples/documents/aiv.toml) with either tokenizer. The full manifest goes from 335 to 342 tokens with `o200k_base` and 326 to 333 with `cl100k_base`. The Aiv functions, requests and routes stay the same. The host chooses the primary and authenticates the page metadata. The operator must still provision databases, logins, identities, keys and backups.
 
-The optional `teach --shards` and `teach --repartition` replies count 79 and 77 tokens respectively, including the final newline, with both encodings from `tiktoken-rs` 0.12.1. The [lesson test](../../tests/teaching.rs) applies the suggested declaration and checks two placements. No new model authoring trial is implied by these counts.
+The optional `teach --shards` and `teach --repartition` replies count 79 and 77 tokens respectively, including the final newline, with both encodings from `tiktoken-rs` 0.12.1. The [lesson test](../../tools/cli/tests/teaching.rs) applies the suggested declaration and checks two placements. No new model authoring trial is implied by these counts.
 
 ### Limits of verification
 
-The [standby exercise](../../runtime/postgres/standby.sh) observed the new encrypted row in both databases. The standby reported recovery mode and an active streaming receiver. Replacing only the east URL with this synchronized replica made startup, verification and both forms of audit fail. Cluster evidence failed with P404 even with the selector pointing to west. These controls check a primary's observed recovery state. They cannot detect two independently promoted copies.
+The [standby exercise](../../packages/postgres/standby.sh) observed the new encrypted row in both databases. The standby reported recovery mode and an active streaming receiver. Replacing only the east URL with this synchronized replica made startup, verification and both forms of audit fail. Cluster evidence failed with P404 even with the selector pointing to west. These controls check a primary's observed recovery state. They cannot detect two independently promoted copies.
 
 ## What a document boundary removes
 
@@ -245,11 +247,11 @@ The first [independent document](documents.md) implementation copied the [aggreg
 | All three document project files, `o200k_base` | 931 | 739 | 192 |
 | All three document project files, `cl100k_base` | 922 | 730 | 192 |
 
-Run `cargo test --locked --test documents document_vote_omits -- --nocapture`. The [measurement](../../tests/documents.rs) counts each file separately. Both variants use the same domain and manifest. The baseline ends before the unrelated dialogue query. The [HTTP control](../../tests/access_postgres/documents.rs) rejects a node from a sibling flow and a layer from a different scene. It also checks a loop, an empty port, duplicate connections, rollback and a valid retry. A shared aggregate still needs the two joins. These are source tokens and exclude prompts, teaching, review and repairs.
+Run `cargo test --locked --test documents document_vote_omits -- --nocapture`. The [measurement](../../tools/cli/tests/documents.rs) counts each file separately. Both variants use the same domain and manifest. The baseline ends before the unrelated dialogue query. The [HTTP control](../../tools/cli/tests/access_postgres/documents.rs) rejects a node from a sibling flow and a layer from a different scene. It also checks a loop, an empty port, duplicate connections, rollback and a valid retry. A shared aggregate still needs the two joins. These are source tokens and exclude prompts, teaching, review and repairs.
 
 ### Concurrent writes and large reads
 
-During dev.27 integration, the [routing comparison](../../tests/access_postgres/document_races.rs) used eight writers, eight flows, a shared sheet, two BEAM listeners and one disposable PostgreSQL 19 primary on a local ARM64 Mac. The run preceded the final application-only simplification above. The warm-up of 64 writes is excluded. Both listeners stayed up. Four rounds per routing choice each submitted 256 edits. All 2,048 measured edits passed the checks for versions, values, ledger growth and unchanged related data.
+During dev.27 integration, the [routing comparison](../../tools/cli/tests/access_postgres/document_races.rs) used eight writers, eight flows, a shared sheet, two BEAM listeners and one disposable PostgreSQL 19 primary on a local ARM64 Mac. The run preceded the final application-only simplification above. The warm-up of 64 writes is excluded. Both listeners stayed up. Four rounds per routing choice each submitted 256 edits. All 2,048 measured edits passed the checks for versions, values, ledger growth and unchanged related data.
 
 | Requests routed to | Round times in ms | Median per 256 writes |
 |---|---|---:|
@@ -279,7 +281,7 @@ The dev.27 page reader authenticated up to one more complete document than the r
 
 ### Integration findings
 
-The [document tests](../../tests/documents.rs) exercise impossible creation cycles and legal local ones. A missing edit target initially returned 403 at the current revision and 409 at an older base. Authorized edit-only batches now receive 409 in both cases. The [delayed join test](../../tests/fixtures/room_join.escript) reproduced a subscription surviving deletion and reuse, then confirmed that the delayed stream closes. The [development host](../../src/dev.rs) now issues an editor credential for editor writes even when the project omits rooms.
+The [document tests](../../tools/cli/tests/documents.rs) exercise impossible creation cycles and legal local ones. A missing edit target initially returned 403 at the current revision and 409 at an older base. Authorized edit-only batches now receive 409 in both cases. The [delayed join test](../../tools/cli/tests/fixtures/room_join.escript) reproduced a subscription surviving deletion and reuse, then confirmed that the delayed stream closes. The [development host](../../tools/cli/src/dev.rs) now issues an editor credential for editor writes even when the project omits rooms.
 
 Compiling [the small task service](../../examples/tasks/aiv.toml) with all three new implementations linked yielded a 48,172-byte escript. Selecting the implementations from the checked manifest reduced that build to 32,428 bytes on OTP 29. This compares two integration builds on the same host. It measures the generated program before bundling the database driver.
 
@@ -289,9 +291,9 @@ Inspection of the packaged `aiv_entry.beam` found no `live_broker`, `related_ops
 
 The [edition 4 example](external.md) called Elixir Decimal 3.2.1 and Gleam standard library 0.65.0. The release Kit produced a 64,370-byte executable on macOS. The same file printed `STRASSE 0.3 cba` on a Linux ARM64 OTP 29 image without a network or an application dependency tree. No Gleam or Elixir CLI was present at runtime.
 
-The two pinned releases had clear Hex metadata when checked. A separate [metadata-only control](https://hex.pm/api/packages/decimal/releases/2.0.0) returned three entries for Decimal 2.0.0. Entries may overlap. The control never installed that version. A separate invocation of the [same policy code](../../src/hex_policy.rs) rejected it with X104 in strict mode, reported DANGER in warning mode and marked the observation unverified when skipped. A new advisory can change the outcome.
+The two pinned releases had clear Hex metadata when checked. A separate [metadata-only control](https://hex.pm/api/packages/decimal/releases/2.0.0) returned three entries for Decimal 2.0.0. Entries may overlap. The control never installed that version. A separate invocation of the [same policy code](../../tools/cli/src/hex_policy.rs) rejected it with X104 in strict mode, reported DANGER in warning mode and marked the observation unverified when skipped. A new advisory can change the outcome.
 
-The [offline Linux test](../../packaging/linux/build.sh) removes network access. The strict example must give X103. Warning and skipped modes must each generate two warnings, distinguish unknown from skipped in the inspection report and preserve the program result. The [boundary check](../../bench/beam/boundary.escript) also exercises damaged modules, attribution files, Unicode, precision and the packaged archive. [Native Aiv checks](../../tests/external.rs) reject incorrect arguments, declarations, imports and missing effects under all three policies.
+The [offline Linux test](../../packaging/linux/build.sh) removes network access. The strict example must give X103. Warning and skipped modes must each generate two warnings, distinguish unknown from skipped in the inspection report and preserve the program result. The [boundary check](../../bench/beam/boundary.escript) also exercises damaged modules, attribution files, Unicode, precision and the packaged archive. [Native Aiv checks](../../tools/cli/tests/external.rs) reject incorrect arguments, declarations, imports and missing effects under all three policies.
 
 ### Cost of checking two releases
 
@@ -307,7 +309,7 @@ Two live HTTPS lookups dominated this small check. Warn still performs both. A d
 
 ## Checking one syntax per project
 
-The [paired corpus](../../tests/canonical.rs) selects 29 specific alternative spellings accepted by edition 3. The same programs under edition 4 must report P007. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
+The [paired corpus](../../tools/cli/tests/canonical.rs) selects 29 specific alternative spellings accepted by edition 3. The same programs under edition 4 must report P007. Separate controls check typed failures, dynamic keys, literal strings, source coordinates, missing authority, discarded results and edits that change body shape. [Chains](../../tools/cli/tests/chains.rs) exercise evaluation, typed calls and source spans. Run `just acceptance`. These checks measure enforcement of chosen rules. [Token counts](innovation.md#call-order-and-token-cost) for two examples cannot estimate a model's repair rate.
 
 ### First use of a parameterized chain
 
@@ -325,7 +327,7 @@ Run `just chain-check`. The [replay](../../bench/pipes/replay.sh) checks the exa
 
 ### Can a shorter chain hide a missing step?
 
-The [omission test](../../tests/chain_failures.rs) starts at `"0"`. Six functions append one digit each. The independent expected output is `0123456` followed by LF. Delete one lexer token at a time from the computation. Keep the header and the printing operation fixed. Compile each candidate and run every survivor on BEAM. Count wrong outputs before and after requiring a direct call to `main.three` with `intent.via`.
+The [omission test](../../tools/cli/tests/chain_failures.rs) starts at `"0"`. Six functions append one digit each. The independent expected output is `0123456` followed by LF. Delete one lexer token at a time from the computation. Keep the header and the printing operation fixed. Compile each candidate and run every survivor on BEAM. Count wrong outputs before and after requiring a direct call to `main.three` with `intent.via`.
 
 | Spelling | Source omissions | Rejected | Wrong output | Wrong with one required step |
 |---|---:|---:|---:|---:|
@@ -347,7 +349,7 @@ cargo test --locked --offline --test access_roles --test collection_roles --test
 cargo test --locked --offline --bin aivk web::
 ```
 
-The [paired replay](../../tests/access_roles.rs) fixes each service, domain, query shape and operator model. The task control already uses a generated query. The two collection controls retain the original sources and queries from dev.28. They share the same nine-field policy so they count as one policy size. Each cell gives o200k_base / cl100k_base with ordinary encoding from tiktoken-rs. The policy includes the header and last LF. A project concatenates manifest, domain and application in that order, preserving each final LF.
+The [paired replay](../../tools/cli/tests/access_roles.rs) fixes each service, domain, query shape and operator model. The task control already uses a generated query. The two collection controls retain the original sources and queries from dev.28. They share the same nine-field policy so they count as one policy size. Each cell gives o200k_base / cl100k_base with ordinary encoding from tiktoken-rs. The policy includes the header and last LF. A project concatenates manifest, domain and application in that order, preserving each final LF.
 
 | Service | Flat policy | Role lists | Flat project | Grouped project | Saved |
 |---|---:|---:|---:|---:|---:|
@@ -388,18 +390,18 @@ Both were rejected attempts to add a second role. Replacing the existing role wi
 
 For an independent baseline, we saved both inspection outputs from the unmodified dev.28 compiler at `b2331df` on tasks, narrative and documents. The release-mode build with grouped approvals matched all six files byte for byte. Tasks used the generated starter. Narrative also replaced its manual `Script` with the ordered selection. Documents retained its local vote and independent revisions. The shipment fixture belongs to the query generation experiment and has no separate upstream snapshot.
 
-A separate [parser control](../../tests/access_roles.rs) enumerates 2,401 policies over four fields named `member`, `editor`, `owner` and `sql_plaintext`. Each field is omitted or has one of three explicit roles with or without a SQL copy. Both inputs must yield the exact expected map in every case. This tests normalization. Whether a field exists and its type permits exposure are separate compiler checks.
+A separate [parser control](../../tools/cli/tests/access_roles.rs) enumerates 2,401 policies over four fields named `member`, `editor`, `owner` and `sql_plaintext`. Each field is omitted or has one of three explicit roles with or without a SQL copy. Both inputs must yield the exact expected map in every case. This tests normalization. Whether a field exists and its type permits exposure are separate compiler checks.
 
-The [host comparison](../../src/web.rs) checks the compiled gate, SQL selection and complete web dispatch including worker selectors. The paired replay also compares signatures, effective roles, grants, storage, OpenAPI and the independent publication policy. A regrouping changes the ticket base. For these four services, it preserves the approved directory if the map, including explicit owner labels, is the same. The [packaged executable](../../tests/projection_grants.rs) rejects a stale directory and accepts the matching one after each of five changes. They widen a query, move a field from editor to member, expose an owner field to SQL, authorize a newly added field for members or rename a nested type while retaining its constructor. The new field defaults to owner before explicit approval and stays out of the query.
+The [host comparison](../../tools/cli/src/web.rs) checks the compiled gate, SQL selection and complete web dispatch including worker selectors. The paired replay also compares signatures, effective roles, grants, storage, OpenAPI and the independent publication policy. A regrouping changes the ticket base. For these four services, it preserves the approved directory if the map, including explicit owner labels, is the same. The [packaged executable](../../tools/cli/tests/projection_grants.rs) rejects a stale directory and accepts the matching one after each of five changes. They widen a query, move a field from editor to member, expose an owner field to SQL, authorize a newly added field for members or rename a nested type while retaining its constructor. The new field defaults to owner before explicit approval and stays out of the query.
 
-The [revision controls](../../tests/collection_roles.rs) load the actual aggregate and document applications. The aggregate can generate its dialogue view from nodes and sheets. The document service rejects that request before type generation. A child must match its root's grants. A room cannot make its readers writers. Private collections prohibit editor writes. The checker rejects an editor's right to delete an item if doing so could expose a hidden inbound link.
+The [revision controls](../../tools/cli/tests/collection_roles.rs) load the actual aggregate and document applications. The aggregate can generate its dialogue view from nodes and sheets. The document service rejects that request before type generation. A child must match its root's grants. A room cannot make its readers writers. Private collections prohibit editor writes. The checker rejects an editor's right to delete an item if doing so could expose a hidden inbound link.
 
-On disposable loopback PostgreSQL 19, the [aggregate](../../tests/access_postgres/related.rs) and [document](../../tests/access_postgres/documents.rs) tests deploy and activate a flat policy before serving with grouped reads. They exercise member denials, editor updates, private notes, filtered reverse references, retries and revocation. The [two-primary control](../../tests/shards.rs) keeps the first listener on the map and starts the second with lists. Both use the same directory. It compares role-filtered pages, exact retries, room snapshots, revision changes and per-primary history.
+On disposable loopback PostgreSQL 19, the [aggregate](../../tools/cli/tests/access_postgres/related.rs) and [document](../../tools/cli/tests/access_postgres/documents.rs) tests deploy and activate a flat policy before serving with grouped reads. They exercise member denials, editor updates, private notes, filtered reverse references, retries and revocation. The [two-primary control](../../tools/cli/tests/shards.rs) keeps the first listener on the map and starts the second with lists. Both use the same directory. It compares role-filtered pages, exact retries, room snapshots, revision changes and per-primary history.
 
 Run `just driver` and set `AIV_TEST_DATABASE_URL` to a [disposable local PostgreSQL instance](../../README.md#inspect-and-test) for the focused HTTP cases. Use `just shards-check` for two disposable primaries.
 
 ```sh
-. runtime/postgres/env
+. packages/postgres/env
 cargo test --locked --test access_postgres -- connected_edits_are_atomic grants_filter_documents --test-threads=1
 ```
 
@@ -407,11 +409,11 @@ These replays measure fixed text and behavior on public fixtures. They exclude p
 
 ### Record services on dev.34
 
-A [separate compiler test](../../tests/records_compiler.rs) regroups the three editor fields in the [record service](../../examples/records/aiv.toml). The effective read roles and storage shape stay the same. The rule fingerprint covers the exact manifest bytes, so the rule and directory policy both change. [Activate the revised rule](records.md#activate-a-new-rule) before deployment.
+A [separate compiler test](../../tools/cli/tests/records_compiler.rs) regroups the three editor fields in the [record service](../../examples/records/aiv.toml). The effective read roles and storage shape stay the same. The rule fingerprint covers the exact manifest bytes, so the rule and directory policy both change. [Activate the revised rule](records.md#activate-a-new-rule) before deployment.
 
 ## Generating query records
 
-The [starter](starter.md) and [shipment service](../../examples/shipments/aiv.toml) put each route's ordered selection in the protected manifest. Repeating the types in a generated source file would still leave two editable definitions. Deriving fields from the query body would let a body edit request more data. The [compiler](../../src/web/projection.rs) instead builds a nominal record in memory from the stored type and the approved selection. The author chooses the type name once. The existing grant fingerprint already includes the nominal wire shapes.
+The [starter](starter.md) and [shipment service](../../examples/shipments/aiv.toml) put each route's ordered selection in the protected manifest. Repeating the types in a generated source file would still leave two editable definitions. Deriving fields from the query body would let a body edit request more data. The [compiler](../../tools/cli/src/web/projection.rs) instead builds a nominal record in memory from the stored type and the approved selection. The author chooses the type name once. The existing grant fingerprint already includes the nominal wire shapes.
 
 Run these checks with cached Rust dependencies and local OTP. They need no credentials, database or listener.
 
@@ -422,16 +424,16 @@ cargo test --locked --offline --test compose a_query_body
 cargo test --locked --offline --bin aivk web::
 ```
 
-The [paired test](../../tests/projections.rs) keeps the edition, service graph, access roles, operator directory model, encryption, application logic and requests fixed. Its reference uses a route list and manually typed records. It counts the complete manifest, domain and application in that order, concatenated with original LF endings using `tiktoken-rs` ordinary encoding. Each cell gives o200k_base / cl100k_base. The declaration count includes all query bindings plus any manual view records.
+The [paired test](../../tools/cli/tests/projections.rs) keeps the edition, service graph, access roles, operator directory model, encryption, application logic and requests fixed. Its reference uses a route list and manually typed records. It counts the complete manifest, domain and application in that order, concatenated with original LF endings using `tiktoken-rs` ordinary encoding. Each cell gives o200k_base / cl100k_base. The declaration count includes all query bindings plus any manual view records.
 
 | Service | Manual declarations | Selected fields | Manual project | Generated project | OpenAPI in both |
 |---|---:|---:|---:|---:|---:|
 | Tasks, 1 query, 2 fields | 21 / 21 | 11 / 11 | 335 / 335 | 325 / 325 | 1,266 / 1,209 |
 | Shipments, 2 queries, 6 and 3 fields | 66 / 66 | 35 / 34 | 538 / 538 | 507 / 506 | 2,714 / 2,571 |
 
-**A failed guidance budget.** Including one `teach --web` response changes the small comparison. The previous hint cost 45 / 45. The first explanation cost 63 / 63, raising the sum of hint and task project from 380 / 380 to 388 / 388. The shorter hint marks the generated parameter in the signature, retains the access reminder and inspection command and costs 53 / 52. The revised sum is 378 / 377. The [teaching test](../../tests/teaching.rs) retains all three hints. The longer `--service --encryption` lesson is a separate alternative.
+**A failed guidance budget.** Including one `teach --web` response changes the small comparison. The previous hint cost 45 / 45. The first explanation cost 63 / 63, raising the sum of hint and task project from 380 / 380 to 388 / 388. The shorter hint marks the generated parameter in the signature, retains the access reminder and inspection command and costs 53 / 52. The revised sum is 378 / 377. The [teaching test](../../tools/cli/tests/teaching.rs) retains all three hints. The longer `--service --encryption` lesson is a separate alternative.
 
-Both pairs produced byte-identical check results, inspection reports, OpenAPI documents, operation descriptions and author guidance. Ticket text matched while the base changed. Tasks still selects only `effort` and `status`, with grant fingerprint `bda139ec…`. Shipments keeps nine member fields and one owner field. The carrier query sees six fields and tracking sees the other three. Both versions use policy `3ab2b173…`. [The BEAM probe](../../src/web/projection.rs) calls the generated private selectors and codecs in a test VM. It checks carrier acceptance and refusal, a nullable delivery before and after a scan and a mismatched reference. It bypasses HTTP and storage.
+Both pairs produced byte-identical check results, inspection reports, OpenAPI documents, operation descriptions and author guidance. Ticket text matched while the base changed. Tasks still selects only `effort` and `status`, with grant fingerprint `bda139ec…`. Shipments keeps nine member fields and one owner field. The carrier query sees six fields and tracking sees the other three. Both versions use policy `3ab2b173…`. [The BEAM probe](../../tools/cli/src/web/projection.rs) calls the generated private selectors and codecs in a test VM. It checks carrier acceptance and refusal, a nullable delivery before and after a scan and a mismatched reference. It bypasses HTTP and storage.
 
 ### Cost of a rejected selection
 
@@ -452,13 +454,13 @@ Adding a readable top-level field leaves both query inputs closed. The checker r
 
 Changing the nested type in `List(Result(Scan, Nil))` to an identically shaped `Receipt` makes the stale manual view fail with H002. The generated view follows the new type. Both the storage shape and grant policy change and a retained base fails with V003. A separate rename preserves the original constructor tag and fields and still changes both identities. Selecting a whole nested record includes future fields inside it, so review nested changes too. Adding SQL exposure changes the policy even when the member role stays constant.
 
-Adding an already readable field to a query can leave OpenAPI and storage unchanged. The [scoped edit](../../tests/compose.rs) cannot read `title` in the original task query (T001). Widening the manifest invalidates its ticket (C006). A fresh ticket permits that edit. On Unix the [packaged directory test](../../tests/projection_grants.rs) adds `title` to the task selection. The resulting executable rejects the old directory with `--grant-check` and accepts the corresponding new one. Independent custody of the manifest and directory remains essential. Regenerating both automatically would bypass human review.
+Adding an already readable field to a query can leave OpenAPI and storage unchanged. The [scoped edit](../../tools/cli/tests/compose.rs) cannot read `title` in the original task query (T001). Widening the manifest invalidates its ticket (C006). A fresh ticket permits that edit. On Unix the [packaged directory test](../../tools/cli/tests/projection_grants.rs) adds `title` to the task selection. The resulting executable rejects the old directory with `--grant-check` and accepts the corresponding new one. Independent custody of the manifest and directory remains essential. Regenerating both automatically would bypass human review.
 
 A second packaged check keeps the selection and top-level roles fixed. It extends the selected `Scan` record with `notes`. The member schema now contains `events[].notes` inside the successful result while the root `notes` stays owner-only. The namespace shape changes and the executable rejects the old grants. Review the types reachable through each selected field when changing a domain record.
 
 ## Deriving a transaction signature
 
-The original [starter measurement](../../tests/starter.rs) concatenated the manifest, domain and application modules with their original line endings. Both o200k_base and cl100k_base gave the following counts. With a generated query record and a flat access map, the same comparison gave 333 and 325. The current starter repeats it with grouped read roles, giving 326 and 318. Run `cargo test --locked --test starter count_the_request -- --nocapture`.
+The original [starter measurement](../../tools/cli/tests/starter.rs) concatenated the manifest, domain and application modules with their original line endings. Both o200k_base and cl100k_base gave the following counts. With a generated query record and a flat access map, the same comparison gave 333 and 325. The current starter repeats it with grouped read roles, giving 326 and 318. Run `cargo test --locked --test starter count_the_request -- --nocapture`.
 
 | Generated task service | Source tokens | Reduction from previous row |
 |---|---:|---:|
@@ -466,15 +468,15 @@ The original [starter measurement](../../tests/starter.rs) concatenated the mani
 | Exact change from the previous record and full signature | 343 | 16 |
 | Exact change and derived signature | 335 | 8 |
 
-The [type comparison](../../src/inputs.rs) compiles the last two versions to identical Erlang for the vote, identical transport shape and identical web dispatch. [API and author checks](../../tests/web.rs) compare the exposed contract. Source tickets still distinguish the edits.
+The [type comparison](../../tools/cli/src/inputs.rs) compiles the last two versions to identical Erlang for the vote, identical transport shape and identical web dispatch. [API and author checks](../../tools/cli/tests/web.rs) compare the exposed contract. Source tickets still distinguish the edits.
 
-The [transition test](../../tests/task_update.rs) evaluates two starting statuses, two proposed statuses and every subset of changes to three other fields. All 32 outcomes agree. Adding an `audit` string then distinguishes the implementations. Both let the owner keep its value. Only the exact-change rule rejects changing it while closing the task. This test runs the decoder and vote without HTTP or persistence. It proves no general equivalence of arbitrary rules.
+The [transition test](../../tools/cli/tests/task_update.rs) evaluates two starting statuses, two proposed statuses and every subset of changes to three other fields. All 32 outcomes agree. Adding an `audit` string then distinguishes the implementations. Both let the owner keep its value. Only the exact-change rule rejects changing it while closing the task. This test runs the decoder and vote without HTTP or persistence. It proves no general equivalence of arbitrary rules.
 
-The [lesson comparison](../../tests/teaching.rs) measures `teach --service --encryption` against the [saved teaching example](../../bench/web/stock-d/card.txt). The saved, derived-signature and generated-view lessons use 235, 233 and 224 tokens on o200k_base and 233, 231 and 222 on cl100k_base. With grouped reads the lesson costs 222 and 220 respectively. The lesson teaches an exact update even when only one other field needs protection. These are counts of text. A starter request still takes eight source tokens, and the controller can keep the generated files out of the model context. No fresh author cost follows from this measurement.
+The [lesson comparison](../../tools/cli/tests/teaching.rs) measures `teach --service --encryption` against the [saved teaching example](../../bench/web/stock-d/card.txt). The saved, derived-signature and generated-view lessons use 235, 233 and 224 tokens on o200k_base and 233, 231 and 222 on cl100k_base. With grouped reads the lesson costs 222 and 220 respectively. The lesson teaches an exact update even when only one other field needs protection. These are counts of text. A starter request still takes eight source tokens, and the controller can keep the generated files out of the model context. No fresh author cost follows from this measurement.
 
 ## Generating a service module graph
 
-The [controlled comparison](../../tests/web_service.rs) replaces only the manifest wiring in two existing services. Both forms give identical `check --json`, `inspect --json` and `inspect --web` results. The storage and grant identities are part of those results. The manifest text and its own fingerprint change. Removing a named query changes the grant policy and keeps the storage identity. Adding a source module, private field or print call without permission still fails.
+The [controlled comparison](../../tools/cli/tests/web_service.rs) replaces only the manifest wiring in two existing services. Both forms give identical `check --json`, `inspect --json` and `inspect --web` results. The storage and grant identities are part of those results. The manifest text and its own fingerprint change. Removing a named query changes the grant policy and keeps the storage identity. Adding a source module, private field or print call without permission still fails.
 
 | Complete project | Explicit o200k | Derived o200k | Explicit cl100k | Derived cl100k |
 |---|---:|---:|---:|---:|
@@ -487,19 +489,19 @@ Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Ea
 
 ## A web operation with a filtered input
 
-The [task exercise](web.md#measured-boundaries) moves the API and wire representation into the compiler. [Tests](../../tests/web.rs) reject a query requesting owner-only notes even when the caller can see those notes through the owner read. A second negative case changes a stored field's nominal type without changing its name. Both fail with H002.
+The [task exercise](web.md#measured-boundaries) moves the API and wire representation into the compiler. [Tests](../../tools/cli/tests/web.rs) reject a query requesting owner-only notes even when the caller can see those notes through the owner read. A second negative case changes a stored field's nominal type without changing its name. Both fail with H002.
 
 Two initial test defects were corrected. A helper used an invalid discarded binding and failed syntax checks before the effect check. The replacement accepts an integer and returns it after printing, which reaches the required P420 rejection. A second fixture queried the public SQL projection of a fully sealed resource and failed because that column does not exist. It now uses the deep audit.
 
-The first witness of a Boolean `module_info` failed with W003 even though the program compiled. The BEAM generator renames that export. The observer and HTTP generator now use the same mapping. A [generated operation](../../tests/decision.rs) and a [live route](../../tests/access_postgres/query.rs) cover both paths.
+The first witness of a Boolean `module_info` failed with W003 even though the program compiled. The BEAM generator renames that export. The observer and HTTP generator now use the same mapping. A [generated operation](../../tools/cli/tests/decision.rs) and a [live route](../../tools/cli/tests/access_postgres/query.rs) cover both paths.
 
 ## Decisions without an author body
 
-The [generator regression](../../tests/decision.rs) uses the frozen gallery baseline and review described below. The test rebinds the review to the current Kit for replay. `decide` changed 25 decisions, opened 24 and closed one. The other 231 retained their earlier value. A second check compared the emitted code to the separately written Aiv reference on all 256 inputs. There were zero mismatches. Generation required no model call once the review existed. The generated main module took 105 o200k_base tokens against 86 for the reference module, including the header. Generation removes the need to author those tokens. It does not imply smaller generated code or cheaper requirements.
+The [generator regression](../../tools/cli/tests/decision.rs) uses the frozen gallery baseline and review described below. The test rebinds the review to the current Kit for replay. `decide` changed 25 decisions, opened 24 and closed one. The other 231 retained their earlier value. A second check compared the emitted code to the separately written Aiv reference on all 256 inputs. There were zero mismatches. Generation required no model call once the review existed. The generated main module took 105 o200k_base tokens against 86 for the reference module, including the header. Generation removes the need to author those tokens. It does not imply smaller generated code or cheaper requirements.
 
 The [typed example](../../examples/decisions/visibility.toml) returns true for five of twelve inputs. The [invariants](../../examples/decisions/invariants.toml) cover nine distinct cases, counting overlap once. A separate owner-based baseline already accepted suspended owners. G908 blocks a valid one-row edit against that baseline because of an inherited violation. In another trial, an early emitter used `role != domain.Guest`. It matched every current input and would have accepted an unreviewed fourth role. The current generator names every constructor. Extending the domain now produces T001 on the existing generated body, including a constant decision.
 
-The [representation control](../../tests/review_cover.rs) includes each legend, operation, frozen pin and parameter order. It finds a minimum cover by grouping only Boolean rows with the same authorized direction. The grouped gallery uses seven allow patterns and one deny pattern. A separate expander verifies all 256 rows. These experimental formats remain outside the CLI.
+The [representation control](../../tools/cli/tests/review_cover.rs) includes each legend, operation, frozen pin and parameter order. It finds a minimum cover by grouping only Boolean rows with the same authorized direction. The grouped gallery uses seven allow patterns and one deny pattern. A separate expander verifies all 256 rows. These experimental formats remain outside the CLI.
 
 | Input to the review experiment | Explicit rows | Ungrouped bit patterns | Grouped patterns | Grouped named selectors |
 |---|---:|---:|---:|---:|
@@ -509,7 +511,7 @@ The [representation control](../../tests/review_cover.rs) includes each legend, 
 
 The shorter spelling accounts for most savings here. Grouping adds nothing on parity and the legend makes a single change more expensive. These are serialized token counts. The experiment measures neither reviewer mistakes nor provider billing. The exact raw JSON remains the input to the [witness](reference.md#authorize-one-exact-change).
 
-In the [edit size test](../../tests/decision_scale.rs), the same rule changed in projects with three and 67 modules. The generated body was identical. Both `--brief` previews occupied 85 bytes and 26 tokens with either tokenizer, including the final newline. The full previews needed 626 bytes each and 234 and 236 o200k_base tokens respectively, including the approval digests. A type error in an unused module still stopped the edit. The short response omits approval data. It bounds successful feedback for this fixture, without bounding the work of checking dependencies or the context needed to choose the right rule.
+In the [edit size test](../../tools/cli/tests/decision_scale.rs), the same rule changed in projects with three and 67 modules. The generated body was identical. Both `--brief` previews occupied 85 bytes and 26 tokens with either tokenizer, including the final newline. The full previews needed 626 bytes each and 234 and 236 o200k_base tokens respectively, including the approval digests. A type error in an unused module still stopped the edit. The short response omits approval data. It bounds successful feedback for this fixture, without bounding the work of checking dependencies or the context needed to choose the right rule.
 
 ## A fresh decision edit
 
@@ -519,7 +521,7 @@ The repair added 1,070 model output tokens. The trial had no group receiving a s
 
 ## What an approved change can miss
 
-The [five-parameter exercise](../../tests/witness_cost.rs) combines owner, membership, invitation, verification and blocking. The product requires a block to take precedence even over ownership. The original implementation already lets blocked owners through. The reviewer requests one new permission for an invited, verified, unblocked member who is not an owner.
+The [five-parameter exercise](../../tools/cli/tests/witness_cost.rs) combines owner, membership, invitation, verification and blocking. The product requires a block to take precedence even over ownership. The original implementation already lets blocked owners through. The reviewer requests one new permission for an invited, verified, unblocked member who is not an owner.
 
 The [exact change check](reference.md#authorize-one-exact-change) accepts the one intended change across all 32 inputs. A separate Aiv reference puts the block first. Comparing the same executable behavior to this reference identifies **eight** erroneous approvals that were present before the edit. The first is `[true,false,false,false,true]`. A second fixture changes one wrong row in place of the intended one. The total still equals one. W007 identifies both the missing permission and the unexpected one.
 
@@ -537,7 +539,7 @@ These are source tokens on synthetic fixtures, including a fixed-length sample p
 
 ## Generate the finite function without a model
 
-The [test-only generator](../../tests/witness_synthesis.rs) partitions a complete five-input truth table into Aiv guard rows, collapsing identical branches. It runs without a model. Both compiled predicates reproduce their input tables exactly, including an intentionally wrong table with the same nine approvals. A separately written Aiv reference agrees with the first output and finds two discrepancies in the second. The first unexpected approval is `[false,false,true,true,false]`.
+The [test-only generator](../../tools/cli/tests/witness_synthesis.rs) partitions a complete five-input truth table into Aiv guard rows, collapsing identical branches. It runs without a model. Both compiled predicates reproduce their input tables exactly, including an intentionally wrong table with the same nine approvals. A separately written Aiv reference agrees with the first output and finds two discrepancies in the second. The first unexpected approval is `[false,false,true,true,false]`.
 
 The generated predicates cost 45 and 46 o200k_base source tokens with the signature and newline. The handwritten reference costs 36 on that basis. Each raw bit string costs 11 without the legend. This test separates deterministic implementation from the work of deciding what the correct table should be. The table grows exponentially with arity. There is no general synthesis command or measured reduction in billed use.
 
@@ -547,16 +549,16 @@ The generated predicates cost 45 and 46 o200k_base source tokens with the signat
 
 | Question | Check | Limit |
 |---|---|---|
-| Can different Kit inputs share a version? | [Earlier dev.15 controls](../../tests/kit_revision.rs) returned C006 and S004 after adding the source fingerprint. The generated artifact stayed identical. | A source change can invalidate a pin even if behavior is unchanged. |
-| Will review flag newly disclosed data, uses, weaker approvals and removed sections? | [43 comparisons](../../tests/review_delta.rs) in both modes. Eighteen blocked under strict review. An additional mixed change failed ordinary review. | Inputs are declared policies. |
-| Do the reported reader changes happen in the emitted filter? | [Three services](../../tests/role_filter.rs) yielded six directed comparisons. The 24 reported changes matched all observed changes across 36 field decisions. | The probe runs the policy and filter extracted from the compiled service. It skips identity lookup and persistence. |
+| Can different Kit inputs share a version? | [Earlier dev.15 controls](../../tools/cli/tests/kit_revision.rs) returned C006 and S004 after adding the source fingerprint. The generated artifact stayed identical. | A source change can invalidate a pin even if behavior is unchanged. |
+| Will review flag newly disclosed data, uses, weaker approvals and removed sections? | [43 comparisons](../../tools/cli/tests/review_delta.rs) in both modes. Eighteen blocked under strict review. An additional mixed change failed ordinary review. | Inputs are declared policies. |
+| Do the reported reader changes happen in the emitted filter? | [Three services](../../tools/cli/tests/role_filter.rs) yielded six directed comparisons. The 24 reported changes matched all observed changes across 36 field decisions. | The probe runs the policy and filter extracted from the compiled service. It skips identity lookup and persistence. |
 | Does the declared text policy match a finite reference? | Four profiles and 376 votes, detailed below. | An accepted specification can still encode the wrong choice. |
 | Can a ticket carry the previous queue policy? | [Four real entry points](../../bench/priority/README.md) with the same wrapper gave 0, 11, 10 and 1 disagreements over 322 cases. | Public regression fixtures with a locally pinned reference. |
-| Do retries and grants interact as expected? | [An Aiv reference](../../tests/access_offline.rs) and the guarded path agree on 4,000 in-memory decisions. | No SQL lock, process crash or revocation timing in this test. |
+| Do retries and grants interact as expected? | [An Aiv reference](../../tools/cli/tests/access_offline.rs) and the guarded path agree on 4,000 in-memory decisions. | No SQL lock, process crash or revocation timing in this test. |
 
 ## Comparing actual votes
 
-The [compiled comparison](../../tests/vote_delta.rs) reads the constructor descriptions and loads each generated package into a separate BEAM instance. It tests two status tags and all 36 pairs of text representatives per package. A bidirectional comparison records where the new vote opens or closes a case. Moving the blank check between title and content can do both. The first witness follows enumeration order.
+The [compiled comparison](../../tools/cli/tests/vote_delta.rs) reads the constructor descriptions and loads each generated package into a separate BEAM instance. It tests two status tags and all 36 pairs of text representatives per package. A bidirectional comparison records where the new vote opens or closes a case. Moving the blank check between title and content can do both. The first witness follows enumeration order.
 
 Two negative controls limit any conclusion. Raising the quorum changes the access policy outside the vote. Rejecting only the title `"Z"` changes a decision outside this finite grid. Both can preserve every observed vote. A matching grid never approves a change.
 
@@ -574,7 +576,7 @@ This makes the competing explanation stronger. For these decisions the host can 
 
 The fourth [public case](../../bench/observer/public.jsonl) is a control for a false positive in access tests. A user who lost the entire credential would also be refused on record `a`. After removing membership on `a` only, the same credential must still get an authorized empty read on `b`. Restoring membership must recover exactly `title` and `status` from the original draft. The observer checks an unchanged ledger through the transition and confirms epoch three at the end.
 
-The [public calibration](../../bench/observer/README.md) compares wire response, private outcome and exact encrypted ledger changes. `just observe` uses a fresh PostgreSQL 19 cluster. Across the initial 11 declared steps, the review case ended with two authenticated rows and the reset case with zero. Each commit also triggered an immediate full read and retry. The [negative controls](../../tests/observer/cases.rs) include a spurious write on replay, a response with an extra private field, a denial caused by an unavailable host and malformed evidence. The public cases remain visible to the implementer. Keep the next requirement and its acceptance cases under independent custody.
+The [public calibration](../../bench/observer/README.md) compares wire response, private outcome and exact encrypted ledger changes. `just observe` uses a fresh PostgreSQL 19 cluster. Across the initial 11 declared steps, the review case ended with two authenticated rows and the reset case with zero. Each commit also triggered an immediate full read and retry. The [negative controls](../../tools/cli/tests/observer/cases.rs) include a spurious write on replay, a response with an extra private field, a denial caused by an unavailable host and malformed evidence. The public cases remain visible to the implementer. Keep the next requirement and its acceptance cases under independent custody.
 
 The second run used a previously built service (SHA-256 `3b04f1a6658184cf659c7af1e3cfc64eb3203f8118c34ca6d19b20117f1a11c5`) and pinned public input (SHA-256 `7c95d5add8a438d29ad689a242626b5c4d5d1d7e82a5ef81537056b263bb88f5`). It reproduced both outcomes. A deliberate disagreement kept the first four review steps and required only `title` on the member read. The same package returned `status` too. The observer reported `Mismatch` at zero-based step 3 and exited unsuccessfully. This establishes detection of an extra field. It does not decide which interpretation was intended.
 
@@ -582,13 +584,13 @@ The second run used a previously built service (SHA-256 `3b04f1a6658184cf659c7af
 
 ## Checking both directions of an approval change
 
-The [comparison](../../src/advice/comparison.rs) looks for an approval that becomes allowed and one that becomes denied. For each direction it examines only the vote count required by the rule that allows the draft. Remove any votes that this rule ignores, then drop surplus votes. Keep one independent voter while repetitions remain. At fixed freshness, removing votes cannot turn a denial into approval in this model.
+The [comparison](../../tools/cli/src/advice/comparison.rs) looks for an approval that becomes allowed and one that becomes denied. For each direction it examines only the vote count required by the rule that allows the draft. Remove any votes that this rule ignores, then drop surplus votes. Keep one independent voter while repetitions remain. At fixed freshness, removing votes cannot turn a denial into approval in this model.
 
-The [reference check](../../src/advice/comparison/tests.rs) independently enumerates 8,196 voting states. It varies independent votes, repeated votes from an existing independent voter, one possible author vote and whether the votes are current, with at most 64 total ballots. Each of the 65 thresholds combines with three independent switches for 520 policies. The test compares all 270,400 ordered policy pairs. It verifies the existence, validity and smallest ballot count of the witness in each direction. The result applies only to these declared rules. Weighted votes, individual timestamps, recipient delivery and live authorization are outside the model.
+The [reference check](../../tools/cli/src/advice/comparison/tests.rs) independently enumerates 8,196 voting states. It varies independent votes, repeated votes from an existing independent voter, one possible author vote and whether the votes are current, with at most 64 total ballots. Each of the 65 thresholds combines with three independent switches for 520 policies. The test compares all 270,400 ordered policy pairs. It verifies the existence, validity and smallest ballot count of the witness in each direction. The result applies only to these declared rules. Weighted votes, individual timestamps, recipient delivery and live authorization are outside the model.
 
 ## What counts as text
 
-**Dev.16, offline.** The same request asked for a nonblank title and terms. Four structured specifications passed generation and verification. The [test](../../tests/derived_text.rs) then ran each generated rule against a [separate Aiv model](../../tests/fixtures/derived_text_oracle.aivl). It used all 36 pairs drawn from the empty string, one and two spaces, `"A"`, `" A "` and `"0"`.
+**Dev.16, offline.** The same request asked for a nonblank title and terms. Four structured specifications passed generation and verification. The [test](../../tools/cli/tests/derived_text.rs) then ran each generated rule against a [separate Aiv model](../../tools/cli/tests/fixtures/derived_text_oracle.aivl). It used all 36 pairs drawn from the empty string, one and two spaces, `"A"`, `" A "` and `"0"`.
 
 | Fields in `reject_blank` | Disagreements with the request in 36 pairs |
 |---|---:|
@@ -621,7 +623,7 @@ The editor exercised graph editing, diagnostics, undo, playback and publication.
 - A 50,000-node chain ran **in memory**. A separate 2,000-node chain with 1,999 edges was persisted, published and read back for full equality.
 - Twenty-four matching publications across two processes returned one distinct receipt. A new process recovered it. Revocation then denied reads and replay.
 - Forty-three denials covered malformed values, stale or repeated reviews, substitution and unauthorized access. The final deep audit counted five revisions.
-- A named synchronous callback was missing from an operation card. [The fix](../../src/describe.rs) added its checked signature. The corrected card cost nine more tokens. Omitting a required dependency would have produced a misleading saving.
+- A named synchronous callback was missing from an operation card. [The fix](../../tools/cli/src/describe.rs) added its checked signature. The corrected card cost nine more tokens. Omitting a required dependency would have produced a misleading saving.
 
 | Modules | Card bytes | Ticket bytes | Discovery bytes | Median debug check |
 |---:|---:|---:|---:|---:|
@@ -635,10 +637,10 @@ At 16 modules those artifacts used 102, 163 and 146 visible tokens respectively.
 
 | Claim | Reproducible evidence | Boundary |
 |---|---|---|
-| A risk can be reported before code exists | [Product review and derivation](../../tests/advice.rs) | Declared choices and a limited decision model |
-| Access can survive retries and deny stale requests | [Authenticated service](../../tests/access_postgres.rs) | Trusted issuer and local requests |
-| Local work can recover after interruption | [Dispatch](../../tests/dispatch.rs) | Marker delivery within one database |
-| Some double use can be rejected without running the program | [Protocol](../../tests/protocol.rs) | Conservative analysis of local lifetimes |
+| A risk can be reported before code exists | [Product review and derivation](../../tools/cli/tests/advice.rs) | Declared choices and a limited decision model |
+| Access can survive retries and deny stale requests | [Authenticated service](../../tools/cli/tests/access_postgres.rs) | Trusted issuer and local requests |
+| Local work can recover after interruption | [Dispatch](../../tools/cli/tests/dispatch.rs) | Marker delivery within one database |
+| Some double use can be rejected without running the program | [Protocol](../../tools/cli/tests/protocol.rs) | Conservative analysis of local lifetimes |
 | An agent sometimes benefits from a targeted lesson | [Ten submissions](../../bench/cold/README.md) | One session per condition, no monetary usage record |
 | A small change can narrow review | [Impact](impact.md) | Full verification still required |
 
@@ -653,7 +655,7 @@ SOC 2 examines controls over a defined service organization's system. Aiv is one
 | Security | [PostgreSQL role and policy checks](storage.md), [local revocation order](access.md) and [scoped changes](impact.md) | Identity issuance and removal, privileged access reviews, release approvals and incident handling |
 | Confidentiality | [Encrypted payloads and explicit SQL projections](storage.md), protected contact replies | Key custody, exposure through other systems, retention and destruction of backups |
 | Processing integrity | [Observed writes, version conflicts and retry receipts](../../bench/observer/README.md) | Independent requirements, completeness of incoming requests and reconciliation with downstream systems |
-| Availability | [Local recovery](../../tests/dispatch.rs) and a restore to a second database in one cluster | Production objectives, monitoring, recovery after losing the cluster and key recovery exercises |
+| Availability | [Local recovery](../../tools/cli/tests/dispatch.rs) and a restore to a second database in one cluster | Production objectives, monitoring, recovery after losing the cluster and key recovery exercises |
 | Privacy | [Collection and purpose change warnings](advice.md) for declared email use | Actual use, notices, rights requests, retention, deletion and disclosures across the service |
 
 For example, `aivk audit PROJECT --postgres NAME --deep --json` checks the installed policy and retained history in separate snapshots. [`--active`](access.md#verify-the-local-directory) checks that the sampled local directory matches one enabled grant epoch around the scan. A passing result today cannot establish who reviewed yesterday's change, whether a discarded suffix ever existed or whether every request was logged. [Private events](observability.md) are optional diagnostics. They can be lost. They do not form a durable access log.
@@ -662,7 +664,7 @@ For a period review, retain the deployed revision, control owner, time, target, 
 
 ## Collect a record
 
-The [collector](../../src/assurance.rs) emits one `aiv.evidence.v1` JSON object. Start without a database. Choose a new output file in a protected directory. Replace `PIN` with the SHA-256 from the receipt, retrieved from a separate trusted record.
+The [collector](../../tools/cli/src/assurance.rs) emits one `aiv.evidence.v1` JSON object. Start without a database. Choose a new output file in a protected directory. Replace `PIN` with the SHA-256 from the receipt, retrieved from a separate trusted record.
 
 ```sh
 bin/aivk evidence examples/review --profile soc2
@@ -670,7 +672,7 @@ bin/aivk evidence examples/review --out review-record.json
 bin/aivk evidence --verify review-record.json --sha256 PIN
 ```
 
-The collector reads the actual project inputs before expansion. It uses the same [base calculation](../../src/compose.rs) as `ticket`. This binds the Kit sources, manifest, program, infrastructure, product and decision file when present. The separate `inputs_sha256` covers only the manifest, modules and infrastructure. Host timestamps are Unix milliseconds. A source comment changes both input identifiers. Replacing only a product declaration changes the base and product fingerprint while the program fingerprint stays fixed.
+The collector reads the actual project inputs before expansion. It uses the same [base calculation](../../tools/cli/src/compose.rs) as `ticket`. This binds the Kit sources, manifest, program, infrastructure, product and decision file when present. The separate `inputs_sha256` covers only the manifest, modules and infrastructure. Host timestamps are Unix milliseconds. A source comment changes both input identifiers. Replacing only a product declaration changes the base and product fingerprint while the program fingerprint stays fixed.
 
 | Control | Successful observation | Remaining work |
 |---|---|---|
@@ -692,7 +694,7 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 
 **Retention.** With `--out`, the Kit saves both successful and failed records using a new private file and prints its receipt. It refuses to overwrite a file or add a project input. V001 means the record could not be saved. Protect the directory from concurrent writers and retain the digest separately. `--verify` needs no source or database. It compares exact bytes against that pin and keeps an original failure unsuccessful even when integrity matches. V002 means the record could not be confirmed. A digest alone establishes neither authorship nor completeness.
 
-**Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
+**Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tools/cli/tests/assurance.rs) and [live directory check](../../tools/cli/tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
 
@@ -702,7 +704,7 @@ The [public observer](#testing-the-observer) passed all four cases with 21 decla
 
 Dev.33 passed **4,382** workspace tests on disposable PostgreSQL 19 with zero failures, including **679** Kit and transition tests and **3,703** compiler core and supporting crate tests. The default run excluded 33 optional cases. Separate runs passed the three starter checks, a mixed dev.31 and dev.33 deployment, seven two-primary transfer checks, the three-service TLS address change and the upgrade and contention experiments. The focused Kit and acceptance commands passed 304 overlapping checks. The recorded cold replay reproduced five accepted and five rejected programs without new model calls.
 
-An initial dev.33 run mixed compiler binaries during development. The evidence check caught the different source fingerprints. The same run observed a 403 on a concurrent archive. Its activation test had waited on a global lock class shared with other fixtures. The [updated ordering check](../../tests/access_postgres/records.rs) requires the correct blocking PostgreSQL sessions. It passed three isolated repeats. The earlier failure alone does not establish which transaction won.
+An initial dev.33 run mixed compiler binaries during development. The evidence check caught the different source fingerprints. The same run observed a 403 on a concurrent archive. Its activation test had waited on a global lock class shared with other fixtures. The [updated ordering check](../../tools/cli/tests/access_postgres/records.rs) requires the correct blocking PostgreSQL sessions. It passed three isolated repeats. The earlier failure alone does not establish which transaction won.
 
 The dev.33 upgrade trial retained 40 original batch receipts and verified 20,250 frames across 10,000 children. At 500 and 10,000 records, 32 edits still used 128 ledger index scans and fetched 96 tuples with no sequential tuples at either size. HTTP median and p95 were 30.59 and 69.60 ms at 500, then 28.93 and 63.73 ms at 10,000 under concurrent local checks. The counters cover index work. They differ from SQL statement counts.
 
@@ -716,7 +718,7 @@ The dev.30 [network trial](#database-address-changes) runs separately from the o
 
 ### Dev.29
 
-The dev.29 workspace passed **4,354 tests** on disposable PostgreSQL 19 with zero failures. The Kit and transition packages account for **651**, the compiler core and supporting crates for **3,703**. The 158 acceptance and 129 language checks also passed and overlap that total. The [planner fixture](../../tests/fixtures/placement.escript) runs the operator's Erlang functions on 2,275 assignments across 2–8 logical primaries. It checks the minimum number of moves, the final balance and a second pass with zero moves. The three-primary cold route and mixed audit observation use simulated lookups. Live project handoffs used two physical PostgreSQL processes on one computer.
+The dev.29 workspace passed **4,354 tests** on disposable PostgreSQL 19 with zero failures. The Kit and transition packages account for **651**, the compiler core and supporting crates for **3,703**. The 158 acceptance and 129 language checks also passed and overlap that total. The [planner fixture](../../tools/cli/tests/fixtures/placement.escript) runs the operator's Erlang functions on 2,275 assignments across 2–8 logical primaries. It checks the minimum number of moves, the final balance and a second pass with zero moves. The three-primary cold route and mixed audit observation use simulated lookups. Live project handoffs used two physical PostgreSQL processes on one computer.
 
 The workspace classified 27 tests as optional. Twelve ran separately and passed. They cover the four fixed-placement cases, three-layout comparison, handoff and return, interrupted controller, room transition, two invalid-history tests, sustained load and the discovery replay. The remaining 15 were not repeated. The standby script is separate. Its primary accepted a write and streamed it to the standby. The service, verification, audit and evidence paths refused to substitute that standby.
 
@@ -746,13 +748,13 @@ The final dev.25 workspace run against disposable PostgreSQL 19 passed **4,283 t
 
 All 13 opt-in checks passed on the dev.25 compiler sources. The [six database exercises](../../bench/postgres/dev25.json) include 16 denials after revocation, four process kills, 1,024 verified receipts after migration and the four public observer cases. The timings overlap other jobs. Both the macOS and Linux ARM64 builds reported the same source fingerprint, `af8234ea8133f3bf5d8e523af56a769adda10d0e56f68a0863515065cd28601c`. The Linux service smoke test wrote twice and verified one revision.
 
-During dev.25 integration the [role filter test](../../tests/role_filter.rs) lost its requested OTP debug information. The compiler had cleared BEAM settings even for programs without adapters. The [fix](../../src/runtime.rs) limits that isolation to external builds. The [collection test](../../tests/access_postgres/owned.rs) creates all 64 records, checks cursors across .09 and .10, rejects creation 65, recovers three receipts and tests a second owner.
+During dev.25 integration the [role filter test](../../tools/cli/tests/role_filter.rs) lost its requested OTP debug information. The compiler had cleared BEAM settings even for programs without adapters. The [fix](../../tools/cli/src/runtime.rs) limits that isolation to external builds. The [collection test](../../tools/cli/tests/access_postgres/owned.rs) creates all 64 records, checks cursors across .09 and .10, rejects creation 65, recovers three receipts and tests a second owner.
 
 ### Dev.24
 
 The final dev.24 workspace run with disposable PostgreSQL 19 passed **4,261 tests** with zero failures. **558** exercise the Kit and transitions and **3,703** exercise the compiler core and supporting crates.
 
-The dev.24 integration run found two failures. OTP warnings added twelve lines to a 4,000-line replay and the source fingerprint changed during the run. The listener now uses the current OTP exception syntax. The [live transport test](../../tests/access_postgres/transport.rs) exercises both the Kit launcher and the bundled service. Build and test a fixed checkout before comparing revisions.
+The dev.24 integration run found two failures. OTP warnings added twelve lines to a 4,000-line replay and the source fingerprint changed during the run. The listener now uses the current OTP exception syntax. The [live transport test](../../tools/cli/tests/access_postgres/transport.rs) exercises both the Kit launcher and the bundled service. Build and test a fixed checkout before comparing revisions.
 
 The nine opt-in tests passed separately during integration. The [six database exercises](../../bench/postgres/dev24.json) recorded 16 denials after revocation, four interrupted deliveries per process kill over four rounds, 1,024 verified receipts after migration, HTTP and privacy timings and four accepted public scenarios. Other jobs overlapped the measurements. The [Linux check](linux.md) exercised the service on ARM64. The [portable bundle](bundle.md) ran on a separate Linux OTP image with no application project or installed driver. The [shared VM check](../../bench/beam/README.md) matched 12 cross-language results and kept the three negative cases.
 
@@ -780,17 +782,17 @@ The dev.18 workspace run passed **4,151 tests** on disposable PostgreSQL 19. **4
 
 The dev.17 run passed **4,134 tests** with zero failures on disposable PostgreSQL 19. Of these, **431** are Kit and transition tests and **3,703** belong to compiler core and supporting crates. Six opt-in jobs are excluded from this total. An earlier run detected an edit to the Kit while the suite was in flight. We froze the input files, rebuilt and repeated the entire suite.
 
-- [Directory validation](../../tests/access_postgres.rs) accepted the operator's active copy and rejected stale, missing, invalid and disabled copies. The test inspected stdout and stderr. The [ordering tests](../../src/database.rs) use controlled observations to change an epoch while retaining identical directory bytes, or replace a file during the scan. These are deterministic simulations of the ordering, separate from the live database test.
+- [Directory validation](../../tools/cli/tests/access_postgres.rs) accepted the operator's active copy and rejected stale, missing, invalid and disabled copies. The test inspected stdout and stderr. The [ordering tests](../../tools/cli/src/database.rs) use controlled observations to change an epoch while retaining identical directory bytes, or replace a file during the scan. These are deterministic simulations of the ordering, separate from the live database test.
 - `just observe` passed four public cases and 21 declared steps with final ledger counts 2, 0, 1 and 1. The first three cases ended at epoch one. The membership case ended at epoch three. Private outcomes, owner reads and automatic retries are additional checks.
 - `just bench-check` passed 24 checks and `just cold-check` replayed the same ten submissions with five accepted and five rejected. No new author session or performance comparison was conducted. The two-host timing observations below belong to dev.16.
 
 The expanded dev.16 suite passed **4,126 tests** with zero failures, including **423** for Aiv Kit and transition packages and **3,703** for compiler core and supporting crates. These totals count the inherited suite separately from Kit work. Run the independent jobs explicitly. `just bench-check` passed 24 checks including the saved cross-language replay. `just cold-check` reproduced all ten recorded answers, including five rejected submissions. No model was called. `just observe` and the separate PostgreSQL measurement jobs exercise live services.
 
-The [development measurements](../../bench/postgres/dev16.json) include 6,144 measured HTTP requests across two ciphers, 1,024 receipts verified after a cipher and key change and 1,024 protected contact requests. A separate [grant test](../../tests/grant_load/mod.rs) took 128 authorized samples in each of three runs. With two hosts reading during `grants --disable`, 768 requests began before operator acknowledgement. Of those, eight were already denied. All **48** requests initiated after acknowledgement were denied with corresponding private events. Each deep audit found exactly one original draft.
+The [development measurements](../../bench/postgres/dev16.json) include 6,144 measured HTTP requests across two ciphers, 1,024 receipts verified after a cipher and key change and 1,024 protected contact requests. A separate [grant test](../../tools/cli/tests/grant_load/mod.rs) took 128 authorized samples in each of three runs. With two hosts reading during `grants --disable`, 768 requests began before operator acknowledgement. Of those, eight were already denied. All **48** requests initiated after acknowledgement were denied with corresponding private events. Each deep audit found exactly one original draft.
 
 The three authorized p95 observations ranged from 6.455 to 6.527 ms. The p99 ranged from 7.850 to 31.655 ms. The complete disable command took 1.034 to 1.497 seconds, including process startup and validation. This is a local service measurement under load. It gives no upper bound for issuer propagation, waiting time under sustained contention or network delivery.
 
-The first dev.16 workspace run that completed successfully used disposable PostgreSQL 19. It passed **4,122 tests** including 419 in the Kit and transition packages and 3,703 in the core and supporting crates. It preceded the four additional observer calibrations. `just acceptance` passed 20 checks overlapping that total. The [access tests](../../tests/access_postgres.rs) observed both lock orders, one winner for two publication IDs and the distinction between refusal and unavailability. The [upgrade fixture](../../tests/grant_upgrade.rs) reconstructed the prior SQL contract around a current sealed row. A separate dev.15 deployment confirmed the old shape.
+The first dev.16 workspace run that completed successfully used disposable PostgreSQL 19. It passed **4,122 tests** including 419 in the Kit and transition packages and 3,703 in the core and supporting crates. It preceded the four additional observer calibrations. `just acceptance` passed 20 checks overlapping that total. The [access tests](../../tools/cli/tests/access_postgres.rs) observed both lock orders, one winner for two publication IDs and the distinction between refusal and unavailability. The [upgrade fixture](../../tools/cli/tests/grant_upgrade.rs) reconstructed the prior SQL contract around a current sealed row. A separate dev.15 deployment confirmed the old shape.
 
 Earlier attempts exposed a test run sharing a debug executable between two compiler versions, a missing offline stub, an operator process starting inside a timed race and a test fixture requiring mutable access. The corrected race waits for the operator's database lock before starting the timed request. The final result excludes failed runs. No production timeout was raised.
 
@@ -798,6 +800,6 @@ Earlier attempts exposed a test run sharing a debug executable between two compi
 
 The dev.15 workspace run with disposable PostgreSQL passed **4,095 tests** with zero failures. Of these, 392 cover the Kit and transition packages and 3,703 cover the compiler core and supporting crates, including inherited tests. Four tests are skipped by the default command. The held-out replay ran separately. The three historical timing experiments were not repeated for this snapshot. No new speed claim follows from these checks.
 
-We then added a separate [offline regression](../../tests/access_offline.rs). A [pure Aiv decision](../../tests/fixtures/access_oracle.aivl) and the [production host with in-memory I/O](../../tests/fixtures/access_host.escript) agreed on all 4,000 combinations of writer, owner, publisher and approvals. The host allowed 856 publications and denied 3,144. The runner reopens each successful command under the other cipher and tests receipt identity after a grant change. A fixed positive application vote isolates authorization. The live SQL tests cover separate failure modes. These are 4,000 comparisons in one additional test, not 4,000 separate tests.
+We then added a separate [offline regression](../../tools/cli/tests/access_offline.rs). A [pure Aiv decision](../../tools/cli/tests/fixtures/access_oracle.aivl) and the [production host with in-memory I/O](../../tools/cli/tests/fixtures/access_host.escript) agreed on all 4,000 combinations of writer, owner, publisher and approvals. The host allowed 856 publications and denied 3,144. The runner reopens each successful command under the other cipher and tests receipt identity after a grant change. A fixed positive application vote isolates authorization. The live SQL tests cover separate failure modes. These are 4,000 comparisons in one additional test, not 4,000 separate tests.
 
 Use `just offline` for compiler and local-only checks, `just test` for the full workspace with PostgreSQL, `just bench-check` for earlier saved answers and `just cold-check` for the ten recent ones. The full suite includes inherited compiler tests. The [changelog](../../CHANGELOG.md) distinguishes releases from milestone experiments.

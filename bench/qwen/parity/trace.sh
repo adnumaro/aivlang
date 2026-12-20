@@ -3,7 +3,7 @@
 # Only this temporary build writes diagnostics, never the shipped program.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
+kit=${AIVK:-"$PWD/bin/native/aivk"}
 stage=${1:?pass an absolute trace project directory}
 mkdir -p "$stage/src"
 cp examples/qwen/aiv.toml "$stage/"

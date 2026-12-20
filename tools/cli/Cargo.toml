@@ -1,0 +1,48 @@
+[package]
+name = "aivlang"
+version.workspace = true
+edition = "2024"
+publish = false
+description = "Experimental BEAM compiler with enforced module boundaries and checked effects"
+
+[[bin]]
+name = "aivk"
+path = "src/main.rs"
+
+[dependencies]
+aiv-native = { path = "../../backends/native", optional = true }
+aiv-frontend = { path = "../../compiler/frontend" }
+aiv-transition = { path = "../../compiler/transition" }
+sha2 = "0.11.3"
+aiv-core = { path = "../../compiler/core" }
+erlang-generation = { path = "../../backends/beam" }
+src-span.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = { version = "3", default-features = false }
+toml = "1.1"
+camino = "1"
+imbl = "7"
+clap = { version = "4", features = ["derive"] }
+postgres = { optional = true, version = "0.19", features = ["with-serde_json-1"] }
+ctrlc = { optional = true, version = "3.5.4", features = ["termination"] }
+
+aiv-runtime = { path = "../../runtime/beam" }
+aiv-standard = { path = "../../packages/core" }
+aiv-collections = { path = "../../packages/collections" }
+aiv-json = { path = "../../packages/json" }
+aiv-adapters = { path = "../../packages/adapters" }
+aiv-postgres = { path = "../../packages/postgres", optional = true }
+aiv-server = { path = "../../packages/server", optional = true }
+aiv-http = { path = "../../packages/http", optional = true }
+
+[features]
+default = ["server"]
+native = ["dep:aiv-native"]
+server = ["dep:aiv-postgres", "dep:aiv-server", "dep:aiv-http", "dep:postgres", "dep:ctrlc"]
+
+[build-dependencies]
+sha2 = "0.11.3"
+
+[dev-dependencies]
+tiktoken-rs = "0.12.1"

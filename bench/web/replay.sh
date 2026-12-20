@@ -4,7 +4,7 @@ set +x
 set -eu
 umask 077
 demo=bench/web/parcels
-. runtime/postgres/web-demo.sh
+. packages/postgres/web-demo.sh
 
 url=${base}parcels/demo
 create='{"id":"create","version":0,"value":{"weight":1001,"destination":"Paris","notes":"private-quote"}}'

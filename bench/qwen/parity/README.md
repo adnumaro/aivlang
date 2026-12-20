@@ -3,7 +3,7 @@
 These are opt-in local CPU checks. Build the Kit with stable Rust. Provide Bash, jq, curl, shasum and Docker with the ARM64 image pinned in [capture.sh](capture.sh). Cache the image with `docker pull --platform linux/arm64 rust@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819`. Use an ARM64 host for performance measurements. Allow several GB of RAM and disk space for the pinned checkpoint, host tools and about 1 GB of score files.
 
 ```sh
-just build
+just native-kit
 export QWEN_CACHE="$PWD/target/qwen-cache"
 just qwen-parity
 ```

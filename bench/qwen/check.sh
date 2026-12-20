@@ -2,7 +2,7 @@
 # Model verification on an ARM64 CPU. The model container has no network.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
+kit=${AIVK:-"$PWD/bin/native/aivk"}
 cache=${QWEN_CACHE:-"$PWD/target/qwen-cache"}
 examples/qwen/fetch.sh "$cache"
 cache=$(cd "$cache" && pwd)

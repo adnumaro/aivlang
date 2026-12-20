@@ -2,7 +2,7 @@
 %%! +S 1:1 +A 1
 -mode(compile).
 -define(MAX_FRAME, 1048576).
--include("../../runtime/seal.hrl").
+-include("../../packages/server/seal.hrl").
 
 %% Use the same small JSON decoder and equality assertion in all three arms.
 %% This deliberately excludes ingress validation, SQL and the network.

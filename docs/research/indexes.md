@@ -2,19 +2,19 @@
 
 Use `GET /projects/a/flows?limit=20` to discover the first twenty flow IDs and their individual revisions. Fetch a document when its revision differs from the one you have. The same optimization applies to `GET /projects` for the [independent document profile](documents.md). The response, grants, sort order and cursor are unchanged.
 
-The [host](../../runtime/web.hrl) asks PostgreSQL for the latest row of each candidate, then authenticates a short prefix of its encrypted frame. A page of 100 indexed documents plus one lookahead transfers 6,868 bytes of frame prefixes. The two keyed indexes, ordinals, revisions, lengths, project check, ID catalog and protocol overhead add to that figure. Actual disk reads depend on PostgreSQL storage and caching. See the [page measurements](evidence.md#document-pages-and-placement) and [reproduction script](../../bench/postgres/pages.sh).
+The [host](../../packages/http/web.hrl) asks PostgreSQL for the latest row of each candidate, then authenticates a short prefix of its encrypted frame. A page of 100 indexed documents plus one lookahead transfers 6,868 bytes of frame prefixes. The two keyed indexes, ordinals, revisions, lengths, project check, ID catalog and protocol overhead add to that figure. Actual disk reads depend on PostgreSQL storage and caching. See the [page measurements](evidence.md#document-pages-and-placement) and [reproduction script](../../bench/postgres/pages.sh).
 
 ## What a page verifies
 
 1. The host checks the bearer, project grant and collection visibility before selecting IDs. It verifies the immutable project revision and opens the complete encrypted ID catalog under the existing shared catalog lock. A project list starts from authorized project keys instead.
-2. The [document reader](../../runtime/documents.hrl) takes at most `limit + 1` IDs after the cursor. The host derives their physical keys from the project, root collection and document ID. Only keyed indexes reach PostgreSQL. The latest revisions come from one cursor snapshot. A missing row named by the catalog, including the lookahead, fails the page.
+2. The [document reader](../../packages/server/documents.hrl) takes at most `limit + 1` IDs after the cursor. The host derives their physical keys from the project, root collection and document ID. Only keyed indexes reach PostgreSQL. The latest revisions come from one cursor snapshot. A missing row named by the catalog, including the lookahead, fails the page.
 3. The host checks the entity index against the expected physical key and authenticates each returned revision before exposing any item or cursor. The transaction rechecks the active directory before returning the result. A failed check gives the usual opaque denial.
 
 Updating a document with unchanged membership and links still appends one frame. The proof lives in that frame. No separate revision table, additional write lock or project-wide revision is needed. The ID catalog changes at creation and deletion. Reverse references continue to use their separate encrypted source buckets. Ordinary collections and SQL projections still open complete frames.
 
 ## Storage format
 
-The [codec](../../runtime/seal.hrl) adds 40 bytes to eligible frames in a document namespace. The first 68 bytes contain the following fields in order.
+The [codec](../../packages/server/seal.hrl) adds 40 bytes to eligible frames in a document namespace. The first 68 bytes contain the following fields in order.
 
 | Bytes | Field |
 | --- | --- |
@@ -36,13 +36,13 @@ The existing storage key derivation uses a separate `document-revision-v1` label
 
 ## Reproduce the checks
 
-An [offline fixture](../../tests/fixtures/document_frames.escript) forces the old nonce to share the marker under both ciphers. The [PostgreSQL tests](../../tests/access_postgres/documents.rs) alter the marker, MAC, nonce, tag, frame length, request index, entity index and revision. They check a damaged lookahead, body-only corruption and an exact 1 MiB command. An optional upgrade test uses a trusted dev.27 executable to create the original history, verifies a retry and one new write, then rotates the key and reopens the converted history.
+An [offline fixture](../../tools/cli/tests/fixtures/document_frames.escript) forces the old nonce to share the marker under both ciphers. The [PostgreSQL tests](../../tools/cli/tests/access_postgres/documents.rs) alter the marker, MAC, nonce, tag, frame length, request index, entity index and revision. They check a damaged lookahead, body-only corruption and an exact 1 MiB command. An optional upgrade test uses a trusted dev.27 executable to create the original history, verifies a retry and one new write, then rotates the key and reopens the converted history.
 
 ```sh
 cargo test --locked --offline --test seal_lookup
 # Set AIV_TEST_DATABASE_URL to a disposable loopback PostgreSQL database.
 just driver
-. runtime/postgres/env
+. packages/postgres/env
 cargo test --locked --test access_postgres document_pages_ -- --test-threads=1
 # Optional. Use a trusted binary and its matching driver.
 AIV_TEST_LEGACY_KIT=/path/to/dev.27/bin/aivk \

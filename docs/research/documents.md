@@ -107,7 +107,7 @@ A predicate counting every flow in a project cannot be evaluated against this vi
 
 ## Storage and concurrency
 
-The [runtime](../../runtime/documents.hrl) stores immutable metadata, documents, active ID catalogs and inbound links as separate sealed entities in the existing PostgreSQL ledger. Catalogs change only at creation and deletion. An edit that leaves links intact writes only that document. The deep audit and key rotation operate on every encrypted history frame, including index history. Counting frames does not count business operations.
+The [runtime](../../packages/server/documents.hrl) stores immutable metadata, documents, active ID catalogs and inbound links as separate sealed entities in the existing PostgreSQL ledger. Catalogs change only at creation and deletion. An edit that leaves links intact writes only that document. The deep audit and key rotation operate on every encrypted history frame, including index history. Counting frames does not count business operations.
 
 A writer first takes the existing request and document locks. It derives the changed targets from the old and proposed values, then acquires the required catalog and target locks in sorted order. A target deletion takes the same lock as its incoming link writers. The checks read the latest committed target and reverse index **after** acquiring those locks. One transaction covers every frame, the receipt, the final grant check and notification. A failed operation rolls back all of them.
 
@@ -124,13 +124,13 @@ Document listing holds a shared catalog lock while authenticating up to `limit +
 
 ## Verification
 
-The [compiler tests](../../tests/documents.rs) compare explicit and inferred ownership, grants and layout changes. The [OpenAPI tests](../../tests/document_api.rs) verify the generated request and response schemas. The [live tests](../../tests/access_postgres/documents.rs) inspect the encrypted ledger, exercise quota rollback, access filtering, rotation and a project containing four 300 KiB documents. The [concurrency tests](../../tests/access_postgres/document_races.rs) hold one document lock while writing its sibling, force both orders of the link and deletion race, and drive eight writers across two hosts.
+The [compiler tests](../../tools/cli/tests/documents.rs) compare explicit and inferred ownership, grants and layout changes. The [OpenAPI tests](../../tools/cli/tests/document_api.rs) verify the generated request and response schemas. The [live tests](../../tools/cli/tests/access_postgres/documents.rs) inspect the encrypted ledger, exercise quota rollback, access filtering, rotation and a project containing four 300 KiB documents. The [concurrency tests](../../tools/cli/tests/access_postgres/document_races.rs) hold one document lock while writing its sibling, force both orders of the link and deletion race, and drive eight writers across two hosts.
 
 ```sh
 cargo test --locked --offline --test documents --test document_api --test teaching
 # Supply AIV_TEST_DATABASE_URL for a disposable loopback PostgreSQL database.
 just driver
-. runtime/postgres/env
+. packages/postgres/env
 cargo test --locked --test access_postgres web::related::documents:: -- --test-threads=1 --nocapture
 # Optional routing comparison. Run separately when the machine is idle.
 cargo test --locked --test access_postgres compare_routing_the_same_writers -- --ignored --test-threads=1 --nocapture

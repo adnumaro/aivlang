@@ -2,7 +2,7 @@
 
 The local image includes native `aivk` and `aivc` executables, Erlang/OTP 29, Clang 19 and the compiled Postgrex driver. Build it from a clean checkout with a local Docker Engine, Buildx and a POSIX shell. The first build downloads dependencies. The host needs neither Rust nor Mix.
 
-The [experimental ARM64 target](arm64.md) emits a standalone ELF directly from the Kit. The full `aiv` image includes the native backend and the Unicode notice for the embedded runtime. `kit`, `kit-files` and `server` use `--no-default-features` and compile without the ARM64 emitter, the native backend sources or the native runtime. The optional inference program, its tokenizer and its weights stay outside the image build context.
+The [experimental ARM64 target](arm64.md) uses a separate `just native-kit` build. The `kit`, `kit-files`, `server` and full `aiv` images omit the ARM64 emitter, the native backend and its runtime. Cargo reads the backend manifest during workspace resolution. The optional inference program, its tokenizer and its weights stay outside the image build context.
 
 ## Choose an image
 
@@ -14,7 +14,7 @@ docker run --rm -i --network none aiv:kit single < examples/equations/src/main.a
 docker buildx build --load --target server -f packaging/linux/Dockerfile -t aiv:server .
 ```
 
-The `kit` target carries OTP and `aivk`. The `server` target adds the locked BEAM driver for serving or bundling a PostgreSQL application. Both exclude the external adapters, Clang toolchain and separate `aivc` executable. Their non-root users cannot install new components into the image. Choose a suitable image when building it. The server stage prepares and bundles a fresh service without network access. To deploy only the resulting application, use the [bundle procedure](bundle.md).
+The `kit` target carries OTP and the console build of `aivk`. It can [plan](workspace.md) a service and rejects service preparation with X107. The `server` target includes the server build of `aivk` and the locked BEAM driver for serving or bundling a PostgreSQL application. Both exclude the external adapters, Clang toolchain and separate `aivc` executable. Their non-root users cannot install new components into the image. Choose a suitable image when building it. The server stage prepares and bundles a fresh service without network access. To deploy only the resulting application, use the [bundle procedure](bundle.md).
 
 ### Export the Kit without the image
 
@@ -25,7 +25,7 @@ docker buildx build --platform linux/arm64 --target kit-files \
   --output type=local,dest=target/kit-linux-arm64 -f packaging/linux/Dockerfile .
 ```
 
-The export contains `bin/aivk` and `notices/`. It carries no application, driver, adapter, OTP runtime or Rust toolchain. Put it in an operator-controlled location on a matching host with compatible system libraries. Then [prepare the project](external.md#prepare-a-project). Keep build tools and package downloads on the build host when shipping a server bundle.
+The export contains `bin/aivk` and `notices/`. It carries no application, driver, adapter, OTP runtime or Rust toolchain. Put it in an operator-controlled location on a matching host with compatible system libraries. Use this exported executable for console programs and workers. For a service choose the server Kit before you [prepare the project](external.md#prepare-a-project). Keep build tools and package downloads on the build host when shipping a server bundle.
 
 ## Install and run
 
@@ -85,8 +85,8 @@ On Apple Silicon, amd64 emulation failed in OTP's `prim_tty` before Hex compiled
 
 ## Build inputs
 
-The adapter stage reads the [pinned installer](../../runtime/beam/install.sh), borrows the driver toolchain's Elixir compiler and verifies the architecture-specific Gleam 1.19.2 download. The final image contains five adapter modules and their notices. The [smoke test](../../packaging/linux/build.sh) rejects a runtime with Mix, Cargo, Gleam CLI or Elixir CLI present. It also checks all three external policies with networking disabled. Online advisory checks use curl and system certificate authorities.
+The adapter stage reads the [pinned installer](../../packages/adapters/install.sh), borrows the driver toolchain's Elixir compiler and verifies the architecture-specific Gleam 1.19.2 download. The final image contains five adapter modules and their notices. The [smoke test](../../packaging/linux/build.sh) rejects a runtime with Mix, Cargo, Gleam CLI or Elixir CLI present. It also checks all three external policies with networking disabled. Online advisory checks use curl and system certificate authorities.
 
-`packaging/linux/Dockerfile` pins multi-architecture image digests and signed Debian snapshots. Cargo builds both release executables with the workspace lockfile and two jobs. The adjacent `Dockerfile.dockerignore` allows the sources used by [the Kit fingerprint](../../build.rs), notices and selected example files. It excludes Git metadata, host binaries, environment files, project build output and the top-level test and benchmark directories.
+`packaging/linux/Dockerfile` pins multi-architecture image digests and signed Debian snapshots. Cargo builds both release executables with the workspace lockfile and two jobs. The adjacent `Dockerfile.dockerignore` allows the sources used by [the Kit fingerprint](../../tools/cli/build.rs), notices and selected example files. It excludes Git metadata, host binaries, environment files, project build output and the top-level test and benchmark directories.
 
 The Elixir stage builds Hex 2.8.0 from a checksum-pinned archive because the prebuilt archive failed to load on OTP 29. Mix checks the driver lockfile, then compiles dependencies without network access. The final image sets `ERL_LIBS=/usr/local/bin/aiv-libs` for the Elixir, Logger and driver bytecode. The compiler checks run without networking and verify the image architecture, ELF headers, versions, driver startup and both example results. The pins make the inputs repeatable. Image digests can still vary with build metadata.
