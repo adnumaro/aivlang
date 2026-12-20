@@ -96,10 +96,10 @@ impl Drop for Cluster {
 fn scram_parameters_transactions_and_verified_tls() {
     let dir = tempfile::tempdir().unwrap();
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
-    // Use the real options and transaction wrapper, without the ledger and vote host.
+    // Include the production pool and options without the ledger and vote host.
     let server = include_str!("../../../packages/server/postgres.hrl");
-    let start = server.find("-ifdef(AIV_BUILTIN_PG).").unwrap();
-    let end = server.find("-ifndef(AIV_BUILTIN_PG).").unwrap();
+    let start = server.find("\npg_driver(Options) ->").unwrap();
+    let end = server.find("\npg_binding(").unwrap();
     let host = [
         &server[start..end],
         include_str!("../../../packages/postgres/connect.hrl"),

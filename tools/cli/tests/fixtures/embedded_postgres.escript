@@ -1,7 +1,6 @@
 #!/usr/bin/env escript
 -mode(compile).
 -include_lib("public_key/include/public_key.hrl").
--define(AIV_BUILTIN_PG,true).
 %% HOST
 
 main([Phase]) ->
@@ -53,7 +52,8 @@ refuse(Options, Expected) ->
 
 check(Options, Secure, Id) ->
     ddl(pg_options("DDL_DATABASE"), Id),
-    Pool = pg_driver(Options),
+    %% One slot forces the next checkout to reuse or replace the same worker.
+    Pool = pg_driver([{pool_size,1}|Options]),
     Tx = fun(F) -> pg_transaction(Pool, F, [{timeout,5000}]) end,
     Insert = fun(C) ->
         #{num_rows := 1} = pg_query(C, <<"INSERT INTO public.receipts VALUES ($1)">>, [Id])
@@ -89,6 +89,9 @@ check(Options, Secure, Id) ->
         pg_query(C, <<"SELECT id FROM public.receipts WHERE id = $1">>, [Id])
     end),
     {ok,ok} = Tx(fun vectors/1),
+    Backend = <<"SELECT pg_backend_pid()">>,
+    #{rows := [[Pid]]} = pg_query(Pool,Backend,[]),
+    {ok,#{rows := [[Pid]]}} = Tx(fun(C) -> pg_query(C,Backend,[]) end),
     lists:foreach(fun({Sql, Args}) ->
         try Tx(fun(C) -> pg_query(C, Sql, Args) end) of
             _ -> error(unexpected_query_success)
@@ -100,11 +103,18 @@ check(Options, Secure, Id) ->
         {<<"SELECT $1::bytea[]">>, [[binary:copy(<<0>>,1048605)]]},
         {<<"SELECT $1::text[]">>, [[<<"a",0,"b">>]]},
         {<<"SELECT $1::int4[]">>, [lists:duplicate(65537,0)]},
+        {<<"SELECT $1::oid">>, [1 bsl 32]},
+        {<<"SELECT $1::name">>, [binary:copy(<<"a">>,64)]},
+        {<<"SELECT $1::bytea[]">>, [lists:duplicate(17,binary:copy(<<1>>,1048604))]},
         {<<"SELECT ARRAY[[1,2],[3,4]]">>, []},
+        {<<"SELECT array_fill(1,ARRAY[2],ARRAY[0])">>, []},
+        {<<"SELECT array_fill(NULL::int,ARRAY[65536]) FROM generate_series(1,13)">>, []},
         {<<"SELECT 1; SELECT 2">>, []},
         {<<"SELECT 1 / $1::integer">>, [0]}
     ]),
     %% A failed statement must never poison the next transaction.
+    #{rows := [[Replacement]]} = pg_query(Pool,Backend,[]),
+    true = Replacement =/= Pid,
     {ok,#{rows := [[Id]]}} = Tx(fun(C) ->
         pg_query(C, <<"SELECT id FROM public.receipts WHERE id=$1">>, [Id])
     end).
@@ -133,6 +143,9 @@ ddl(Options, Id) ->
     end, [{timeout,5000}]).
 
 vectors(C) ->
+    Catalog = [[0,4294967295],[<<"reader">>,nil],[-32768,32767],<<"item">>,<<"x ">>],
+    #{rows := [Catalog]} = pg_query(C, <<
+        "SELECT $1::oid[],$2::name[],$3::smallint[],$4::varchar,$5::char(2)">>, Catalog),
     Rows = [[<<0,255>>,nil,<<>>],[-2147483648,0,2147483647],
             [-(1 bsl 63),nil,(1 bsl 63)-1],[<<"x,y">>,<<"Café"/utf8>>,<<>>],
             [true,false,nil],[],nil],
@@ -165,4 +178,12 @@ vectors(C) ->
     #{num_rows := 32} = pg_query(C, <<"FETCH FORWARD 32 FROM aiv_web_page">>, []),
     #{num_rows := 0, rows := []} = pg_query(C, <<"FETCH FORWARD 32 FROM aiv_web_page">>, []),
     pg_query(C, <<"CLOSE aiv_web_page">>, []),
+    #{num_rows := 0, rows := []} = pg_query(C, <<
+        "INSERT INTO pg_temp.aiv_selection VALUES ($1) ON CONFLICT DO NOTHING RETURNING ticket"
+    >>, [hd(Keys)]),
+    #{num_rows := 129, rows := Values} = pg_query(C, <<
+        "SELECT g.ord,g.k FROM unnest($1::bytea[]) WITH ORDINALITY AS g(k,ord) "
+        "JOIN pg_temp.aiv_selection a ON a.ticket=g.k ORDER BY g.ord"
+    >>, [Keys]),
+    #{num_rows := 129} = pg_query(C, <<"DELETE FROM pg_temp.aiv_selection">>, []),
     ok.
