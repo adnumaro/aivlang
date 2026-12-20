@@ -1,6 +1,7 @@
 init tensors:Int!Machine =
-  let ctx = machine.alloc(cache(0,24))
+  let ctx = machine.alloc(cache(0,24)+151936*4+64*16)
   let _ = machine.store(ctx,tensors)
+  let _ = machine.store(ctx+8,1)
   let _ = frequencies(rotary(ctx),0,1.0)
   ctx
 
@@ -10,8 +11,8 @@ queries ctx = normalized(ctx) + 896*4
 attended ctx = queries(ctx) + 896*4
 intermediate ctx = attended(ctx) + 896*4
 scores ctx = intermediate(ctx) + 4864*4
-rotary ctx = scores(ctx) + 512*4
-cache ctx layer = rotary(ctx) + 512*64*4 + layer*2*512*128*4
+rotary ctx = scores(ctx) + 2048*4
+cache ctx layer = rotary(ctx) + 2048*64*4 + layer*2*2048*128*4
 
 frequencies base i frequency!Machine =
   i == 32 -> 0
@@ -22,7 +23,7 @@ next_frequency base i frequency!Machine =
   frequencies(base,i+1,frequency *. 0.6493816315762113)
 
 angles dst pos frequency!Machine =
-  pos == 512 -> 0
+  pos == 2048 -> 0
   _ -> angle(dst,pos,frequency)
 
 angle dst pos frequency!Machine =
@@ -65,7 +66,7 @@ silu x!Machine =
 negative_silu x e = x *. e /. (1.0 +. e)
 
 step ctx:Int id:Int pos:Int predict:Bool!Machine =
-  ctx <= 0 || pos < 0 || pos >= 512 || id < 0 || id >= 151936 -> 0-1
+  ctx <= 0 || pos < 0 || pos >= 2048 || id < 0 || id >= 151936 -> 0-1
   _ -> forward(ctx,machine.load(ctx),id,pos,predict)
 
 forward ctx tensors id pos predict!Machine =
@@ -131,15 +132,21 @@ gate_row dst gate up x left!Machine =
 output ctx embedding weight!Machine =
   let _ = rms(ctx,weight)
   let x = normalized(ctx)
-  argmax(embedding+1792,x,1,0,machine.dot_bf16(embedding,x,896))
+  let scores = cache(ctx,24)
+  let first = machine.dot_bf16(embedding,x,896)
+  let _ = machine.put_f32(scores,first)
+  let best = argmax(embedding+1792,x,1,0,first,scores)
+  machine.load(ctx+8) == 1 -> best
+  _ -> sample(ctx,scores,scores+151936*4,machine.load(ctx+8))
 
-argmax row x id best score!Machine =
+argmax row x id best score scores!Machine =
   id == 151936 -> best
-  _ -> choose(row,x,id,best,score,machine.dot_bf16(row,x,896))
+  _ -> choose(row,x,id,best,score,machine.dot_bf16(row,x,896),scores)
 
-choose row x id best score candidate!Machine =
-  candidate >. score -> argmax(row+1792,x,id+1,id,candidate)
-  _ -> argmax(row+1792,x,id+1,best,score)
+choose row x id best score candidate scores!Machine =
+  let _ = machine.put_f32(scores+id*4,candidate)
+  candidate >. score -> argmax(row+1792,x,id+1,id,candidate,scores)
+  _ -> argmax(row+1792,x,id+1,best,score,scores)
 
 attention ctx layer pos keys!Machine =
   let x = normalized(ctx)
@@ -147,7 +154,7 @@ attention ctx layer pos keys!Machine =
   let k = keys+pos*512
   let _ = affine(q,machine.load(layer+72),machine.load(layer+64),x,896)
   let _ = affine(k,machine.load(layer+48),machine.load(layer+40),x,128)
-  let _ = affine(k+262144,machine.load(layer+88),machine.load(layer+80),x,128)
+  let _ = affine(k+1048576,machine.load(layer+88),machine.load(layer+80),x,128)
   let _ = rotate_heads(q,rotary(ctx)+pos*256,14)
   let _ = rotate_heads(k,rotary(ctx)+pos*256,2)
   heads(attended(ctx),q,keys,scores(ctx),pos+1,0)
@@ -189,7 +196,8 @@ head dst q keys weights count h!Machine =
   let group = keys+(h/7)*256
   let peak = logits(weights,q,group,count,0.0 -. 1.0e30)
   let total = softmax(weights,peak,count,0.0)
-  let _ = values(dst,weights,group+262144,count,1.0 /. total,64)
+  let _ = machine.weighted_sum64(dst,weights,group+1048576,512,count)
+  let _ = scale_head(dst,1.0 /. total,64)
   heads(dst+256,q+256,keys,weights,count,h+1)
 
 logits p q key left peak!Machine =
@@ -211,15 +219,79 @@ exponentiate p peak left total!Machine =
   let _ = machine.put_f32(p,e)
   softmax(p+4,peak,left-1,total +. e)
 
-values dst weights v count scale left!Machine =
+scale_head dst scale left!Machine =
   left == 0 -> 0
-  _ -> value(dst,weights,v,count,scale,left)
+  _ -> scale_value(dst,scale,left)
 
-value dst weights v count scale left!Machine =
-  let total = sum_values(weights,v,count,0.0)
-  let _ = machine.put_f32(dst,total *. scale)
-  values(dst+4,weights,v+4,count,scale,left-1)
+scale_value dst scale left!Machine =
+  let _ = machine.put_f32(dst,machine.f32(dst) *. scale)
+  scale_head(dst+4,scale,left-1)
 
-sum_values weights v left acc!Machine =
-  left == 0 -> acc
-  _ -> sum_values(weights+4,v+512,left-1,acc +. machine.f32(weights) *. machine.f32(v))
+configure ctx:Int k:Int temp:Int p:Int seed:Int!Machine =
+  ctx <= 0 || k < 1 || k > 64 || temp < 1 || temp > 10000 || p < 1 || p > 1000 -> False
+  seed < 1 || seed >= 2147483647 -> False
+  _ -> machine.store(ctx+8,k) == k && machine.store(ctx+16,temp) == temp && machine.store(ctx+24,p) == p && machine.store(ctx+32,seed) == seed
+
+sample ctx scores top k!Machine =
+  let _ = clear_top(top,k)
+  let _ = rank(scores,top,top+(k-1)*16,0)
+  let total = weights(top,k,machine.f32(top+8),machine.float(machine.load(ctx+16)) /. 1000.0,0.0)
+  let p = machine.load(ctx+24)
+  let kept = case p == 1000
+    True -> k
+    False -> prefix(top,k,0,0.0,machine.float(p) /. 1000.0 *. total)
+  let sum = retained(top,kept,0.0)
+  let state = machine.store(ctx+32,(machine.load(ctx+32)*48271)%2147483647)
+  let draw = machine.float(state) /. 2147483647.0 *. sum
+  pick(top,kept,0.0,draw)
+
+clear_top entry left!Machine =
+  left == 0 -> 0
+  _ -> clear_entry(entry,left)
+
+clear_entry entry left!Machine =
+  let _ = machine.put_f32(entry+8,0.0 -. 1.0e30)
+  clear_top(entry+16,left-1)
+
+rank scores top last i!Machine =
+  i == 151936 -> 0
+  machine.f32(scores) >. machine.f32(last+8) -> rank_one(scores,top,last,i)
+  _ -> rank(scores+4,top,last,i+1)
+
+rank_one scores top last i!Machine =
+  let _ = insert(top,last,i,machine.f32(scores))
+  rank(scores+4,top,last,i+1)
+
+insert top hole i value!Machine =
+  hole == top -> place(hole,i,value)
+  machine.f32(hole-8) >=. value -> place(hole,i,value)
+  _ -> shift_entry(top,hole,i,value)
+
+shift_entry top hole i value!Machine =
+  let _ = machine.copy(hole,hole-16,16)
+  insert(top,hole-16,i,value)
+
+place hole i value!Machine =
+  let _ = machine.store(hole,i)
+  let _ = machine.put_f32(hole+8,value)
+  0
+
+weights entry left peak temp total!Machine =
+  left == 0 -> total
+  _ -> weight(entry,left,peak,temp,total,decay((machine.f32(entry+8) -. peak) /. temp))
+
+weight entry left peak temp total w!Machine =
+  let _ = machine.put_f32(entry+12,w)
+  weights(entry+16,left-1,peak,temp,total +. w)
+
+prefix entry k i total cutoff!Machine =
+  i == k || total >=. cutoff -> i
+  _ -> prefix(entry+16,k,i+1,total +. machine.f32(entry+12),cutoff)
+
+retained entry left total!Machine =
+  left == 0 -> total
+  _ -> retained(entry+16,left-1,total +. machine.f32(entry+12))
+
+pick entry left total draw!Machine =
+  left == 1 || total +. machine.f32(entry+12) >. draw -> machine.load(entry)
+  _ -> pick(entry+16,left-1,total +. machine.f32(entry+12),draw)

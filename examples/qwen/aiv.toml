@@ -12,11 +12,20 @@ grants = ["Machine"]
 exports = ["load","map"]
 
 [modules.bpe]
-imports = ["aiv/machine"]
+imports = ["aiv/machine","nfc"]
 grants = ["Machine"]
 exports = ["init","encode","piece","complete"]
+
+[modules.nfc]
+imports = ["aiv/machine","nfc_data"]
+grants = ["Machine"]
+exports = ["normalize","complete","scalar","width"]
+
+[modules.nfc_data]
+imports = []
+exports = ["decompositions","compositions","classes"]
 
 [modules.transformer]
 imports = ["aiv/machine"]
 grants = ["Machine"]
-exports = ["init","step"]
+exports = ["init","step","configure"]

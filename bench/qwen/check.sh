@@ -10,7 +10,7 @@ mkdir -p target
 stage=$(mktemp -d "$PWD/target/aiv-qwen.XXXXXX")
 trap 'rm -r "$stage"' EXIT
 mkdir "$stage/src"
-cp examples/qwen/src/bpe.aivl bench/qwen/tokenizer.aivl "$stage/src/"
+cp examples/qwen/src/{bpe,nfc,nfc_data}.aivl bench/qwen/tokenizer.aivl "$stage/src/"
 cat >"$stage/aiv.toml" <<'END'
 edition = 4
 entry = "tokenizer"
@@ -18,11 +18,8 @@ entry = "tokenizer"
 imports = ["aiv/console","aiv/machine","bpe"]
 exports = ["main"]
 grants = ["Machine","Print"]
-[modules.bpe]
-imports = ["aiv/machine"]
-grants = ["Machine"]
-exports = ["init","encode","piece","complete"]
 END
+sed -n '/^\[modules.bpe\]/,/^\[modules.transformer\]/ { /^\[modules.transformer\]/!p; }' examples/qwen/aiv.toml >> "$stage/aiv.toml"
 
 run() {
     local exe=$1
@@ -55,4 +52,17 @@ printf '%s\n' '{"id":8,"prompt":"Escribe un haiku sobre la luna.","limit":32}' |
     generate >"$stage/verse"
 head -1 "$stage/verse" | grep -F '"done":false'
 tail -1 "$stage/verse" | grep -E '"done":true.*"id":8.*"text":"[^"]+.*"tokens":[1-9][0-9]'
+# Send one record per process. A second record cancels a running request.
+reject() {
+    local expected=$1 record=$2
+    printf '%s\n' "$record" | generate >"$stage/rejection"
+    test "$(wc -l < "$stage/rejection")" -eq 1
+    grep -Fx "{\"done\":true,\"error\":\"$expected\",\"id\":9,\"text\":\"\"}" "$stage/rejection"
+}
+for option in '"k":0' '"k":65' '"p":0' '"temp":10001' '"seed":0' '"seed":2147483647' '"k":"1"'; do
+    reject sampling "{\"id\":9,\"prompt\":\"hello\",$option}"
+done
+# This field fits the byte budget but leaves too few positions for the reply.
+long=$(printf ' cat%.0s' {1..2000})
+reject context "{\"id\":9,\"prompt\":\"$long\",\"limit\":128}"
 echo 'Qwen checks passed.'

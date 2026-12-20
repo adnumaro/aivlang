@@ -3,7 +3,7 @@ main!Machine,Print =
   let raw = machine.sys(222,0,7031645,3,2,fd,0)
   let ctx = bpe.init(raw,7031645)
   let dst = machine.alloc(2048)
-  let ok = ctx > 0 && english(ctx,dst) && spanish(ctx,dst) && chat(ctx,dst) && bounded(ctx,dst) && unicode(ctx,dst) && damaged(raw)
+  let ok = ctx > 0 && english(ctx,dst) && spanish(ctx,dst) && chat(ctx,dst) && bounded(ctx,dst) && unicode(ctx,dst) && normalized(ctx,dst) && damaged(raw)
   ok -> ~p"qwen-bpe-ok"
   _ -> ~p"qwen-bpe-failed"
 
@@ -30,6 +30,12 @@ chat ctx dst!Machine =
   let a = ids(ctx,dst,"system\n",[8948,198]) && ids(ctx,dst,"user\n",[872,198]) && ids(ctx,dst,"assistant\n",[77091,198])
   let b = ids(ctx,dst,"<|im_start|>system\n<|im_end|>",[27,91,318,4906,91,29,8948,198,27,91,318,6213,91,29])
   a && b && ids(ctx,dst," A \r\n \n\n B    e",[362,2529,4710,425,262,384])
+
+normalized ctx dst!Machine =
+  let a = ids(ctx,dst,"Thu\u{309} đô cu\u{309}a Viê\u{323}t Nam la\u{300} gi\u{300}?",[1001,42504,130287,59735,128324,29974,37915,128382,30])
+  let b = ids(ctx,dst,"Καλημε\u{301}ρα κο\u{301}σμε!",[144996,18945,33486,41424,43123,79431,38079,18945,71638,75195,43928,43123,30143,0])
+  let c = ids(ctx,dst,"안녕하세요 세계",[126246,144370,91145,133196])
+  a && b && c && ids(ctx,dst,"Vie\u{323}\u{302}t Nam va\u{300} Ha\u{300} No\u{323}\u{302}i.",[35544,124382,29974,47742,128521,128685,13])
 
 unicode ctx dst!Machine =
   let left = bpe.piece(ctx,61804)

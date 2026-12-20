@@ -50,6 +50,28 @@ fn raw_memory_is_effect_checked() {
 }
 
 #[test]
+fn kernel_and_vector_access_require_direct_grants_and_propagate_to_callers() {
+    for call in [
+        "sys(172,0,0,0,0,0,0)",
+        "store(0,0)",
+        "weighted_sum64(0,0,0,0,0)",
+    ] {
+        rejects(
+            &example(&format!("main!Machine = machine.{call}"), false),
+            FLAGS,
+            "Machine capability",
+        );
+        let indirect = format!("danger!Machine = machine.{call}\nmain = danger()\n");
+        rejects(&example(&indirect, true), FLAGS, "Machine exceeds");
+        rejects(
+            &example(&format!("main!Machine = machine.{call}"), true),
+            &[],
+            "N001",
+        );
+    }
+}
+
+#[test]
 fn internal_primitives_are_unavailable() {
     let p = example("main = machine.load(0)", false);
     let path = p.path().join("aiv.toml");
@@ -109,6 +131,8 @@ fn all_qwen_sources_build_without_external_programs() {
     for file in [
         "aiv.toml",
         "src/bpe.aivl",
+        "src/nfc.aivl",
+        "src/nfc_data.aivl",
         "src/infer.aivl",
         "src/weights.aivl",
         "src/transformer.aivl",

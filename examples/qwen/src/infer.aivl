@@ -6,7 +6,7 @@ main!Machine,Print =
 
 launch table tok!Machine,Print =
   let model = transformer.init(table)
-  let buf = machine.alloc(4144)
+  let buf = machine.alloc(32816)
   let _ = machine.store(buf,0)
   let _ = machine.store(buf+8,0)
   let _ = machine.store(buf+16,0)
@@ -22,7 +22,7 @@ loop model tok buf mark!Machine,Print =
   _ -> request(model,tok,buf,mark,length)
 
 line buf n!Machine =
-  n >= 4096 -> 0-1
+  n >= 32768 -> 0-1
   _ -> next_byte(buf,n,machine.sys(63,0,buf+40+n,1,0,0,0))
 
 next_byte buf n got!Machine =
@@ -57,7 +57,19 @@ answer model tok buf job!Machine,Print =
   let limit = job@limit(64)
   id == 0 -> 0
   id < 0 || prompt == "" || limit < 1 || limit > 128 -> failure(id,"request")
+  !settings(model,job) -> failure(id,"sampling")
   _ -> begin(model,tok,buf,id,prompt,job@context(""),limit)
+
+settings model job!Machine =
+  let k = option(job,"k",1)
+  let temp = option(job,"temp",1000)
+  let p = option(job,"p",1000)
+  let seed = option(job,"seed",1729)
+  transformer.configure(model,k,temp,p,seed)
+
+option job key fallback =
+  json.has(job,key) -> json.integer(json.get(job,key),0)
+  _ -> fallback
 
 failure id:Int reason:String!Machine,Print =
   let _ = ~p(machine.dump(#{id:id,done:True,text:"",error:reason}))
@@ -65,10 +77,10 @@ failure id:Int reason:String!Machine,Print =
 
 begin model:Int tok:Int buf:Int id:Int prompt context limit:Int!Machine,Print =
   let start = millis()
-  let ids = machine.alloc(512*8)
+  let ids = machine.alloc(2048*8)
   let size = template(tok,ids,prompt,context)
   let job = #{id:id,model:model,tok:tok,buf:buf,limit:limit,size:size,start:start}
-  size <= 0 || size+limit > 512 -> failure(id,"context")
+  size <= 0 || size+limit > 2048 -> failure(id,"context")
   _ -> prefill(job,ids,0)
 
 template tok p prompt context!Machine =
@@ -78,7 +90,7 @@ template tok p prompt context!Machine =
   _ -> user(tok,p,n,prompt)
 
 user tok p n text!Machine =
-  let m = role(tok,p+n*8,872,text,509-n)
+  let m = role(tok,p+n*8,872,text,2045-n)
   m <= 0 -> 0-1
   _ -> assistant(p+(n+m)*8,n+m)
 

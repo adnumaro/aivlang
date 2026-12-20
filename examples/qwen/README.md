@@ -24,13 +24,24 @@ On Linux ARM64 the executable can run directly with the verified files at `/mode
 ## Implementation
 
 - [weights.aivl](src/weights.aivl) checks file sizes, uses a private read-only mapping and verifies the SafeTensors header, names, BF16 types, shapes and byte ranges of the 290 tensors. The embedding matrix is shared with the output projection. The checkpoint hash is verified at packaging time.
-- [bpe.aivl](src/bpe.aivl) reads the pinned tokenizer layout, builds tables for 151,643 tokens and 151,387 ranked pairs, splits text and performs byte-pair encoding. The tokenizer handles common Latin combining marks and selected Unicode categories. It omits full Unicode normalization and some classes. Token IDs for message boundaries are inserted explicitly. A marker typed by the user is ordinary text.
-- [transformer.aivl](src/transformer.aivl) implements the 24 decoder layers, 14 query heads, two key/value heads, 64 components per head, rotary positions, causal attention, RMS normalization and gated feed-forward layers. A 12 MiB FP32 key/value cache supports 512 positions. The engine widens BF16 weights during dot products, uses FP32 arithmetic and selects the highest-scoring token. It skips vocabulary projection except where the next token is required.
+- [bpe.aivl](src/bpe.aivl) reads the pinned tokenizer layout, builds tables for 151,643 tokens and 151,387 ranked pairs, splits text and performs byte-pair encoding. [NFC](src/nfc.aivl) composes canonically equivalent text using embedded Unicode 17 tables before splitting. Some category rules in the pre-tokenizer are still approximations. Token IDs for message boundaries are inserted explicitly. A marker typed by the user is ordinary text.
+- [transformer.aivl](src/transformer.aivl) implements the 24 decoder layers, 14 query heads, two key/value heads, 64 components per head, rotary positions, causal attention, RMS normalization and gated feed-forward layers. A 48 MiB FP32 key/value cache supports 2,048 positions. The engine widens BF16 weights during dot products, uses FP32 arithmetic and selects the highest-scoring token by default. The inner products and the weighted sum of 64-component attention values use NEON. It skips vocabulary projection except where the next token is required.
 - [infer.aivl](src/infer.aivl) wraps a single turn in the model's chat format with a short Spanish instruction and optional context. The process stays alive across requests. It restarts each prompt at position zero, ignores stale cache positions and reclaims temporary allocations between turns. It polls the input pipe between tokens and emits only complete UTF-8 prefixes.
 
 ## Protocol
 
-Write one newline-terminated JSON object at a time to standard input. The maximum record length including the newline is 4,096 bytes. Use a positive integer `id`, a nonempty `prompt`, an optional trusted `context` string and a `limit` between 1 and 128, default 64. Use `{"id":0}` to cancel an active request. A new request also preempts the old one. Wait for completion before submitting another request if every response matters.
+Write one newline-terminated JSON object at a time to standard input. The maximum record length including the newline is 32,768 bytes. The tokenizer accepts up to 16 KiB per text field before normalization. The system message including its wrappers must fit in 256 tokens. Use a positive integer `id`, a nonempty `prompt`, an optional trusted `context` string and a `limit` between 1 and 128, default 64. Use `{"id":0}` to cancel an active request. A new request also preempts the old one. Wait for completion before submitting another request if every response matters.
+
+Use integer settings for repeatable generation. Invalid sampling settings return `sampling` and exceeding the combined token budget returns `context`.
+
+| Optional field | Range | Default | Meaning |
+| --- | ---: | ---: | --- |
+| `k` | 1–64 | 1 | Candidate count. One selects the maximum. |
+| `temp` | 1–10,000 | 1,000 | Temperature in thousandths. |
+| `p` | 1–1,000 | 1,000 | Fraction of the top-k probability mass in thousandths. |
+| `seed` | 1–2,147,483,646 | 1,729 | Initial state for this request. |
+
+For instance, `{"id":2,"prompt":"Inventa una ciudad.","k":40,"temp":850,"p":900,"seed":8191,"limit":16}` uses temperature 0.85 and top-p 0.90. The sampler ranks candidates by score with lower token IDs first on ties. It applies temperature, keeps the shortest prefix that reaches the requested mass and samples within that prefix. The generator updates the state with `(48271 * state) % 2147483647`. It is intended for reproducibility.
 
 Read standard output as JSON lines. Each message contains `id`, cumulative `text` and a `done` flag. Regular output also includes `promptTokens`, `tokens` and `elapsedMs`. The final message can repeat the last prefix. A failed request includes `error`. File validation failure exits with status 71, tokenizer initialization failure with 72, and a bad input stream with 73. Answers are generated text. Treat them as untrusted data.
 
@@ -38,4 +49,6 @@ Read standard output as JSON lines. Each message contains `id`, cumulative `text
 
 Run `just arm64-check` and `just qwen-check`. The first checks compiler output, binary32 operations, scalar tails, vector reductions and individual model operations on synthetic inputs. The second runs the pinned tokenizer tests, requires exit 71 with the weights absent, then checks two actual prompts with the weights present. The isolated test uses a cached Linux ARM64 Docker image with no network. A first-time image pull takes place on the build host.
 
-This is a fixed checkpoint implementation. The input and reserved output must fit in 512 tokens. There is no training, conversation memory, GPU path, sampling control, general model loader or remote fallback. Exp, sine and cosine use bounded approximations. The checks do not establish numerical equivalence with a separate full reference implementation. The model can generate incorrect facts and arithmetic, even on short questions. Keep system actions under independent policy control.
+Run [`just qwen-nfc-check`](../../bench/qwen/nfc/README.md) to regenerate the Unicode tables and exercise canonical equivalence on ARM64. The [differential suite](../../bench/qwen/parity/README.md) runs `just qwen-parity` against Candle, including multilingual, long-context and seeded sampling cases. Compare two uninstrumented builds with `just qwen-bench SAVED_ELF`.
+
+This is a fixed checkpoint implementation. The input including chat delimiters and the reserved output must fit in 2,048 tokens. There is no training, conversation memory, GPU path, general model loader or remote fallback. Exponential, sine and cosine use bounded approximations. An exact match on a finite test suite does not establish universal equivalence. Generated answers can contain factual and arithmetic errors.

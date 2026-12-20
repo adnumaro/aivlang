@@ -146,96 +146,9 @@ save_pair slot left right rank merged!Machine =
   machine.store(slot,left*151643+right+1) <= 0 -> False
   _ -> machine.store(slot+8,(rank+1)*151643+merged) > 0
 
-complete text:String!Machine =
-  let p = machine.ptr(text)
-  valid(p+8,p+8+machine.load(p))
-
-valid p stop!Machine =
-  p == stop -> True
-  _ -> next_valid(p,stop,scalar(p,stop))
-
-next_valid p stop c!Machine =
-  c < 0 -> False
-  _ -> valid(p+width(c),stop)
-
-width c =
-  c < 128 -> 1
-  c < 2048 -> 2
-  c < 65536 -> 3
-  _ -> 4
-
-scalar p stop!Machine =
-  p >= stop -> 0-1
-  _ -> lead(p,stop,machine.byte(p))
-
-lead p stop b!Machine =
-  b < 128 -> b
-  b < 194 || b > 244 -> 0-1
-  b < 224 -> decode(p+1,stop,b-192,1,128)
-  b < 240 -> decode(p+1,stop,b-224,2,2048)
-  _ -> decode(p+1,stop,b-240,3,65536)
-
-decode p stop n rest min!Machine =
-  rest == 0 && (n < min || n > 1114111 || n >= 55296 && n <= 57343) -> 0-1
-  rest == 0 -> n
-  p >= stop || machine.byte(p) / 64 != 2 -> 0-1
-  _ -> decode(p+1,stop,n*64+machine.byte(p) - 128,rest-1,min)
+complete text:String!Machine = nfc.complete(text)
 
 ascii_latin c = c >= 65 && c <= 90 || c >= 97 && c <= 122
-
-accent c mark =
-  let lower = case c < 97
-    True -> c+32
-    False -> c
-  let value = case mark
-    768 -> latin(lower,224,232,236,242,249,0)
-    769 -> latin(lower,225,233,237,243,250,253)
-    770 -> latin(lower,226,234,238,244,251,0)
-    771 -> tilde(lower)
-    776 -> latin(lower,228,235,239,246,252,255)
-    778 -> special(lower,97,229)
-    807 -> special(lower,99,231)
-    _ -> 0
-  value == 0 || c >= 97 -> value
-  value == 255 -> 376
-  _ -> value-32
-
-special c:Int expected:Int value:Int =
-  c == expected -> value
-  _ -> 0
-
-latin c a e i o u y = case c
-  97 -> a
-  101 -> e
-  105 -> i
-  111 -> o
-  117 -> u
-  121 -> y
-  _ -> 0
-
-tilde c = case c
-  97 -> 227
-  110 -> 241
-  111 -> 245
-  _ -> 0
-
-normalize p stop out!Machine =
-  p >= stop -> out
-  p+2 < stop && ascii_latin(machine.byte(p)) && machine.byte(p+1) == 204 -> compose(p,stop,out,accent(machine.byte(p),scalar(p+1,stop)))
-  _ -> keep(p,stop,out)
-
-compose p stop out c!Machine =
-  c == 0 -> keep(p,stop,out)
-  _ -> composed(p,stop,out,c)
-
-composed p stop out c!Machine =
-  let _ = machine.put(out,192+c/64)
-  let _ = machine.put(out+1,128+c%64)
-  normalize(p+3,stop,out+2)
-
-keep p stop out!Machine =
-  let _ = machine.put(out,machine.byte(p))
-  normalize(p+1,stop,out+1)
 
 space c = c >= 9 && c <= 13 || c == 32 || c == 133 || c == 160 || c == 5760 || c >= 8192 && c <= 8202 || c == 8232 || c == 8233 || c == 8239 || c == 8287 || c == 12288
 
@@ -276,53 +189,54 @@ suffix p stop c!Machine =
   _ -> 0
 
 span p stop!Machine =
-  let c = scalar(p,stop)
-  let next = p+width(c)
-  let after = scalar(next,stop)
+  let c = nfc.scalar(p,stop)
+  let next = p+nfc.width(c)
+  let after = nfc.scalar(next,stop)
   let contraction = contract(p,stop)
   contraction > 0 -> contraction
   letter(c) -> letters(next,stop)
   digit(c) -> next
-  !line(c) && letter(after) -> letters(next+width(after),stop)
+  !line(c) && letter(after) -> letters(next+nfc.width(after),stop)
   punct(c) || c == 32 && punct(after) -> marks(next,stop)
   _ -> blanks(p,stop,p,p,0)
 
 letters p stop!Machine =
-  let c = scalar(p,stop)
-  letter(c) -> letters(p+width(c),stop)
+  let c = nfc.scalar(p,stop)
+  letter(c) -> letters(p+nfc.width(c),stop)
   _ -> p
 
 marks p stop!Machine =
-  let c = scalar(p,stop)
-  punct(c) -> marks(p+width(c),stop)
+  let c = nfc.scalar(p,stop)
+  punct(c) -> marks(p+nfc.width(c),stop)
   _ -> breaks(p,stop)
 
 breaks p stop!Machine =
-  line(scalar(p,stop)) -> breaks(p+1,stop)
+  line(nfc.scalar(p,stop)) -> breaks(p+1,stop)
   _ -> p
 
 blanks p stop start last newline!Machine =
-  let c = scalar(p,stop)
+  let c = nfc.scalar(p,stop)
   line(c) -> blanks(p+1,stop,start,p,p+1)
-  space(c) -> blanks(p+width(c),stop,start,p,newline)
+  space(c) -> blanks(p+nfc.width(c),stop,start,p,newline)
   newline > 0 -> newline
   p < stop && last > start -> last
   _ -> p
 
 encode ctx:Int text:String dest:Int limit:Int!Machine =
-  let p = machine.ptr(text)
-  let n = machine.load(p)
-  ctx <= 0 || n > 16384 || limit < 0 || n > 0 && dest <= 0 || !complete(text) -> 0-1
-  _ -> tokenize(ctx,p+8,n,dest,limit)
-
-tokenize ctx src n dest limit!Machine =
   let mark = machine.mark()
-  let input = machine.alloc(n)
-  let stop = normalize(src,src+n,input)
-  let cells = machine.alloc(n*24)
-  let count = chunks(ctx,input,stop,cells,dest,0,limit)
+  let normalized = nfc.normalize(text)
+  let count = tokenize(ctx,normalized,dest,limit)
   let _ = machine.reset(mark)
   count
+
+tokenize ctx normalized dest limit!Machine =
+  ctx <= 0 || normalized == 0 || limit < 0 -> 0-1
+  machine.load(normalized) > 0 && dest <= 0 -> 0-1
+  _ -> scan_input(ctx,normalized+8,machine.load(normalized),dest,limit)
+
+scan_input ctx src n dest limit!Machine =
+  let cells = machine.alloc(n*24)
+  chunks(ctx,src,src+n,cells,dest,0,limit)
 
 chunks ctx p stop cells dest count limit!Machine =
   count < 0 -> 0-1

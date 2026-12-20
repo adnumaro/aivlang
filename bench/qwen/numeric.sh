@@ -21,7 +21,7 @@ exports = ["main"]
 [modules.transformer]
 imports = ["aiv/machine"]
 grants = ["Machine"]
-exports = ["init","step","rotate","rotary","cache","silu","decay","heads","argmax","residual","normalized","lookup","rms","swiglu","project"]
+exports = ["init","step","rotate","rotary","cache","silu","decay","heads","argmax","configure","sample","residual","normalized","lookup","rms","swiglu","project"]
 EOF
 "$kit" build "$stage" --target aarch64-linux --freestanding
 # The tests seed two KV groups, a future key outside the active window and
