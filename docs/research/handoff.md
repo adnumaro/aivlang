@@ -17,6 +17,8 @@ just chapter language
 
 ## First session
 
+For a change of compiler, keep the exact binary under reviewer control. The [source identity](reference.md#which-kit-issued-a-ticket) can invalidate edits even if the package version is unchanged. Review the previous decision before requesting a new revision. A source fingerprint cannot confer approval.
+
 1. Read [setup](../../README.md) and build with `just build`. Check the [example](../../examples/review/aiv.toml) with `bin/aivk check examples/review`. Use [the changelog](../../CHANGELOG.md) to identify changes since your last snapshot.
 2. Identify one acceptance case that would fail today and one valid control that should keep working. Write down what the independent observer must see even if the implementation reports success.
 3. For an existing operation, use `describe`, `discover` or `ticket` on the checked project. Use `teach` only for missing syntax. For a new document contract, [review decisions](advice.md) before deriving the service. Refuse an unsupported policy instead of granting extra authority to satisfy it.

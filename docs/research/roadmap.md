@@ -27,6 +27,8 @@ The [original experiment](results.md) found two programs with the same permissio
 
 The [approval comparison](evidence.md#checking-both-directions-of-an-approval-change) now looks in both directions. Its finite reference covers 520 voting policies. An email comparison also identifies new collection and changes of purpose. Future work must check the actual identity provider, storage and release path against those declarations.
 
+The [source fingerprint](reference.md#which-kit-issued-a-ticket) detects a change of Kit inputs under the same package version. An independent release path must still identify the exact compiler, deployed program and approving authority. The compiler cannot attest to its own trustworthiness.
+
 **Decision.** Keep the application vote pure. A trusted host owns the proposed record, the live authorization check and the write. [Nominal resources](../../tests/resources.rs) distinguish stores. A [protected access contract](../../src/access.rs) binds the publication field and read roles to a typed record. SQL visibility requires its own approval. The separate [protected email entry](../../tests/privacy.rs) restricts how a stored address can be released. General information flow after arbitrary decryption remains open.
 
 The original [publication requirements](specification.md) still govern the test.

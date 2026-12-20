@@ -113,7 +113,7 @@ const groups = [
 ];
 
 function permitted(path) {
-  if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);
+  if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);
   if (!/^(src|tests|examples|runtime|bench|docs|core)\//.test(path)) return false;
   if (path === docs + '/Aiv.html' || path === docs + '/Aiv.sha256') return false;
   if (path.endsWith('.html') && !path.startsWith(portal + '/')) return false;

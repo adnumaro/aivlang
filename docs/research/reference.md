@@ -81,6 +81,14 @@ The three searches return `distinct_count(List(a))->Int`, `valid(List(domain.Ite
 
 [Discovery](../../tests/discovery_types.rs) needs a checked project. Limit output by field, type or name. There is no `--limit` flag. `none` means no permitted match in this scope. Do not invent a helper or widen the policy. A matching signature cannot establish business meaning.
 
+## Which Kit issued a ticket?
+
+**Unreleased.** Two local compilers can share a package version. [The build](../../build.rs) computes a source fingerprint once. [Ticket creation and composition](../../src/compose.rs) include it in `base`. [Document generation](../../src/derive.rs) includes it in `revision`. The author still receives the same card shape. The controller must keep the original ticket or reviewed revision. On C006 or S004, inspect the change before issuing another approval.
+
+The fingerprint covers selected source files under `src` and `core`, runtime templates, manifests, the lockfiles, generation examples and the build script. It uses sorted relative paths and file contents. A source comment or formatting change in these inputs can invalidate a ticket. The product book, external test fixtures, cache directories, timestamps and absolute checkout path stay outside this identity. See the [classifier checks](../../tests/kit_sources.rs).
+
+The [historical fixture](../../tests/kit_revision.rs) loses both previous identifiers while the generated application artifact stays the same. The source fingerprint does not identify a specific binary, build flags, the installed VM or an approving person. Record the exact executable separately for release. Running services are not stopped by this change.
+
 ## Ask for one lesson or edit
 
 ```sh

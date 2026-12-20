@@ -193,6 +193,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
     let revision = runtime::shape_id(
         &json!([
             env!("CARGO_PKG_VERSION"),
+            env!("AIV_KIT_SOURCES"),
             "document-v1",
             id,
             args.change,
@@ -204,7 +205,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
         && pin != &revision
     {
         return Err(error(
-            "Stale approval. Review the current specification, change and artifact before delivery.",
+            "Stale approval. Review the current Kit, specification, change and artifact before delivery.",
         ));
     }
     let app = project::check_config(&config, &mut expected.clone())?;

@@ -30,6 +30,7 @@ fn snapshot(
         hash.update(text.as_bytes());
     };
     field(VERSION);
+    field(env!("AIV_KIT_SOURCES"));
     field(extension);
     field(&config);
     // Keep product prose and operator evidence out of author cards. A change to

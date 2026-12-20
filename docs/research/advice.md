@@ -90,6 +90,8 @@ Use `aivk discover review.main service --args next.title --to Bool` to find the 
 
 ## Pin and verify a change
 
+The unreleased [Kit source fingerprint](reference.md#which-kit-issued-a-ticket) invalidates earlier generation approvals. The specification digest, approved revision, generated artifact, policy and storage layout answer different questions. A stale revision can refer to an identical generated program. Review the current compiler and inputs before renewing a pin.
+
 Review the preview, including its access report, rule, operation, witness and external obligations. Give the controller the approved revision separately. The following commands assume it supplies `APPROVED_REVISION` and a trusted parent for the new directory. Use exactly the same change string and service role as in the preview.
 
 ```sh

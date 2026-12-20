@@ -14,6 +14,7 @@ These local changes follow [the dev.15 preview](https://github.com/adnumaro/aivl
 - [A queue revision](bench/priority/README.md) shows why a current ticket can still carry obsolete behavior. The test runs the unmodified entry point against 322 reference decisions in a separate process. The cases are public.
 - Use `just acceptance` to replay these local checks, including [the emitted read filter](tests/role_filter.rs) and in-memory receipt handling. The full database tests remain in `just test`.
 - Removed seven unnecessary clones in analysis, type checking, path traversal and Erlang emission. The core library now passes `cargo clippy --locked --offline -p aiv-core --lib --no-deps -- -D warnings`. No speedup is inferred from this cleanup.
+- [Scoped tickets and generated revisions](docs/research/reference.md#which-kit-issued-a-ticket) include a build-time source fingerprint. Tickets and generation approvals issued before this change are stale even if both binaries say dev.15. Review the current inputs before requesting new ones. Application data and access policy digests are unchanged.
 
 ## 0.2.0-dev.15
 

@@ -8,6 +8,7 @@ These are development observations from 20 December 2026. The strongest result c
 
 | Question | Check | Limit |
 |---|---|---|
+| Can different Kit inputs share a version? | [Earlier dev.15 controls](../../tests/kit_revision.rs) returned C006 and S004 after adding the source fingerprint. The generated artifact stayed identical. | A source change can invalidate a pin even if behavior is unchanged. |
 | Will review flag newly disclosed data, uses, weaker approvals and removed sections? | [43 comparisons](../../tests/review_delta.rs) in both modes. Eighteen blocked under strict review. An additional mixed change failed ordinary review. | Inputs are declared policies. |
 | Do the reported reader changes happen in the emitted filter? | [Three services](../../tests/role_filter.rs) yielded six directed comparisons. The 24 reported changes matched all observed changes across 36 field decisions. | The probe runs the policy and filter extracted from the compiled service. It skips identity lookup and persistence. |
 | Does the declared text policy match a finite reference? | Four profiles and 376 votes, detailed below. | An accepted specification can still encode the wrong choice. |
