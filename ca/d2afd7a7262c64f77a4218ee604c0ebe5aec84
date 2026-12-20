@@ -1,0 +1,21 @@
+justfile
+  s_42796af6be6179::t_7627fab5fc3e42 54-57,121
+packages/postgres/test.sh
+  s_42796af6be6179::t_00a329bf0760bc 16-17,21,74-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cad2afd7a7262c64f77a4218ee604c0ebe5aec84",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
