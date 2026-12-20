@@ -209,7 +209,11 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
                     )
                 })
                 .unwrap_or_default();
-            let web = app.web.as_ref().map(|web| web.host()).unwrap_or_default();
+            let web = app
+                .web
+                .as_ref()
+                .map(|web| format!("{}\n{}", web.host(), include_str!("../runtime/https.hrl")))
+                .unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
             let modes = if app.gate.is_some() {
@@ -369,6 +373,7 @@ pub(crate) fn serve(
     port: u16,
     key_env: &str,
     guarded: bool,
+    https: Option<&Path>,
 ) -> Result<(), Diagnostic> {
     if std::env::var_os("AIV_DATABASE_URL").is_none() {
         return Err(Diagnostic::project(
@@ -383,6 +388,9 @@ pub(crate) fn serve(
     let mut cmd = aivlang::beam_command("escript", &inputs);
     cmd.arg(program)
         .args(["--postgres", namespace, "--port", &port.to_string()]);
+    if let Some(path) = https {
+        cmd.arg("--https").arg(path);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

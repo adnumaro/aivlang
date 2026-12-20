@@ -197,3 +197,52 @@ fn guarded_queries_cannot_add_side_effects_even_via_a_helper() {
         ) + "\nlog hours!Print =\n  let _ = ~p\"unexpected\"\n  hours\n";
     error(&config, DOMAIN, &task, "P420");
 }
+
+#[test]
+fn https_requires_a_web_service_postgres_and_an_absolute_file() {
+    let plain = project(MANIFEST.split("[access]").next().unwrap(), DOMAIN, TASK);
+    let guarded = project(MANIFEST.split("[web]").next().unwrap(), DOMAIN, TASK);
+    let web = project(MANIFEST, DOMAIN, TASK);
+    let file = web.path().join("https.json");
+    for (root, path, postgres, message) in [
+        (plain.path(), file.as_path(), true, "I004"),
+        (guarded.path(), file.as_path(), true, "I004"),
+        (web.path(), Path::new("relative.json"), true, "I004"),
+        (web.path(), file.as_path(), false, "--postgres"),
+    ] {
+        let mut cmd = Command::new(KIT);
+        cmd.env_clear()
+            .arg("serve")
+            .arg(root)
+            .arg("--https")
+            .arg(path);
+        if postgres {
+            cmd.args(["--postgres", "sample"]);
+        }
+        let out = cmd.output().unwrap();
+        assert!(!out.status.success());
+        assert!(out.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&out.stderr).contains(message));
+        assert!(!root.join("build").exists());
+    }
+    // A caller can bypass the Kit and invoke an existing artifact directly.
+    for root in [plain.path(), guarded.path()] {
+        let built = aivlang::beam_command(KIT, &[])
+            .arg("build")
+            .arg(root)
+            .output()
+            .unwrap();
+        assert!(built.status.success());
+        for mode in ["--ledger", "--postgres"] {
+            let out = aivlang::beam_command("escript", &[])
+                .current_dir(root)
+                .arg(root.join("build/task.escript"))
+                .args([mode, "sample", "--port", "0", "--https"])
+                .arg(&file)
+                .output()
+                .unwrap();
+            assert_eq!(out.status.code(), Some(64));
+            assert!(out.stdout.is_empty());
+        }
+    }
+}

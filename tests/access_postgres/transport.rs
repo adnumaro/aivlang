@@ -1,0 +1,298 @@
+//! Exercise the guarded task service with a separate, verifying TLS client.
+use super::*;
+use std::{os::unix::fs::PermissionsExt, process::Output};
+
+// Bound both the client and startup refusal checks. Replies fit in a pipe.
+fn finish(mut child: Child) -> Output {
+    let deadline = Instant::now() + Duration::from_secs(12);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("Transport test process timed out");
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    child.wait_with_output().unwrap()
+}
+
+fn openssl(dir: &Path, args: &str, input: &str) -> Vec<u8> {
+    let mut child = Command::new("openssl")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .current_dir(dir)
+        .args(args.split_ascii_whitespace())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    // Bearer credentials go only through stdin.
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let out = finish(child);
+    assert!(out.status.success(), "OpenSSL failed");
+    out.stdout
+}
+
+fn https_config(f: &Fixture) -> (PathBuf, Value) {
+    let dir = f.root.path();
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).unwrap();
+    openssl(
+        dir,
+        "req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+         -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem",
+        "",
+    );
+    let path = dir.join("https.json");
+    let config = json!({
+        "host":"localhost", "bind":"127.0.0.1",
+        "cert_file":dir.join("cert.pem"), "key_file":dir.join("key.pem")
+    });
+    fs::write(&path, config.to_string()).unwrap();
+    for file in ["cert.pem", "key.pem", "https.json"] {
+        fs::set_permissions(dir.join(file), fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    (path, config)
+}
+
+fn start_https(f: &Fixture, project: &Path, config: &Path) -> Host {
+    let child = f
+        .cli(project, "serve")
+        .arg("--https")
+        .arg(config)
+        .env("AIV_TRACE", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut host = Host {
+        child,
+        address: String::new(),
+    };
+    let stdout = host.child.stdout.take().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    thread::spawn(move || {
+        let _ = tx.send(BufReader::new(stdout).lines().next());
+    });
+    let line = rx
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap()
+        .expect("HTTPS service failed to start")
+        .unwrap();
+    let port: u16 = line
+        .strip_prefix("https://localhost:")
+        .unwrap()
+        .strip_suffix('/')
+        .unwrap()
+        .parse()
+        .unwrap();
+    host.address = format!("127.0.0.1:{port}");
+    host
+}
+
+fn no_http(address: &str, request: &str) {
+    let mut socket =
+        TcpStream::connect_timeout(&address.parse().unwrap(), Duration::from_secs(3)).unwrap();
+    socket
+        .set_read_timeout(Some(Duration::from_secs(8)))
+        .unwrap();
+    let start = Instant::now();
+    socket.write_all(request.as_bytes()).unwrap();
+    let mut bytes = vec![];
+    if let Err(e) = socket.read_to_end(&mut bytes) {
+        assert_eq!(e.kind(), std::io::ErrorKind::ConnectionReset);
+    }
+    assert!(!bytes.windows(5).any(|s| s == b"HTTP/"));
+    if request.is_empty() {
+        eprintln!(
+            "Idle TLS handshake closed in {} ms",
+            start.elapsed().as_millis()
+        );
+        assert!(
+            start.elapsed() >= Duration::from_secs(4),
+            "handshake closed immediately"
+        );
+    }
+}
+
+#[test]
+fn https_requires_tls_exact_authority_and_one_bearer() {
+    let f = Fixture::new();
+    let (project, _) = tasks(&f);
+    let (config, _) = https_config(&f);
+    let mut host = start_https(&f, &project, &config);
+    let addr = &host.address;
+    let host_header = format!("Host: {}\r\n", addr.replace("127.0.0.1", "localhost"));
+    let owner = format!("Authorization: Bearer {}\r\n", f.owner);
+    let member = format!("Authorization: Bearer {}\r\n", f.member);
+
+    let send = |request: &str, expected: u16| {
+        let response = openssl(
+            f.root.path(),
+            &format!(
+                "s_client -quiet -connect {addr} -tls1_3 -verify_return_error \
+                -verify_hostname localhost -servername localhost -CAfile cert.pem"
+            ),
+            request,
+        );
+        let (head, text) = std::str::from_utf8(&response)
+            .unwrap()
+            .split_once("\r\n\r\n")
+            .expect("missing HTTPS envelope");
+        let status: u16 = head
+            .strip_prefix("HTTP/1.1 ")
+            .unwrap()
+            .split_ascii_whitespace()
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert_eq!(status, expected);
+        serde_json::from_str::<Value>(text).unwrap()
+    };
+    let get =
+        |headers: &str, expected| send(&format!("GET {TASK} HTTP/1.1\r\n{headers}\r\n"), expected);
+    let create = json!({"id":"create","version":0,
+        "value":{"title":"Build shelves","status":"Open","effort":9,"notes":PRIVATE}})
+    .to_string();
+    let put = format!(
+        "PUT {TASK} HTTP/1.1\r\n{host_header}{owner}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{create}",
+        create.len()
+    );
+    assert!(send(&put, 200)["version"] == 1);
+    assert!(get(&host_header, 403) == json!({"error":"denied"}));
+    get(&format!("Host: {addr}\r\n{member}"), 400);
+    get(&format!("Host: localhost\r\n{member}"), 400);
+    get(
+        &format!("{}{member}", host_header.to_ascii_uppercase()),
+        400,
+    );
+    get(&member, 400);
+    let duplicate = host_header.to_ascii_lowercase();
+    get(&format!("{host_header}{duplicate}{member}"), 400);
+    let duplicate = member.replace("Authorization", "authorization");
+    get(&format!("{host_header}{owner}{duplicate}"), 400);
+    get(&format!("{host_header}{member}{duplicate}"), 400);
+    get(
+        &format!(
+            "{host_header}Authorization: Bearer {}, Bearer {}\r\n",
+            f.owner, f.member
+        ),
+        403,
+    );
+    get(&format!("{host_header}{member}X-Other: x\r\n {owner}"), 400);
+    get(
+        &format!("{host_header}{member}X-Other: x\r\n\t{host_header}"),
+        400,
+    );
+
+    // Exceed the acceptor count before checking that HTTPS still works.
+    for _ in 0..17 {
+        no_http(addr, &format!("GET {TASK} HTTP/1.1\r\n{host_header}\r\n"));
+    }
+    no_http(addr, "");
+    // A completed handshake gets a separate, bounded HTTP read deadline.
+    let start = Instant::now();
+    send(&format!("GET {TASK} HTTP/1.1\r\n{host_header}"), 400);
+    eprintln!(
+        "Incomplete HTTPS request refused in {} ms",
+        start.elapsed().as_millis()
+    );
+    assert!(start.elapsed() >= Duration::from_secs(4));
+    assert!(
+        get(&format!("{host_header}{member}"), 200)
+            == json!({
+                "key":"a","version":1,"value":{"title":"Build shelves","status":"Open","effort":9}
+            })
+    );
+    let mut stderr = host.child.stderr.take().unwrap();
+    drop(host);
+    let mut log = vec![];
+    stderr.read_to_end(&mut log).unwrap();
+    f.assert_redacted(&log, "PRIVATE KEY", "Build shelves");
+    assert!(!log.is_empty());
+    for line in log.split(|&b| b == b'\n').filter(|line| !line.is_empty()) {
+        assert!(serde_json::from_slice::<Value>(line).is_ok());
+    }
+}
+
+#[test]
+fn https_refuses_invalid_deployments_before_announcing_a_listener() {
+    use std::os::unix::fs::symlink;
+    let f = Fixture::new();
+    let (project, _) = tasks(&f);
+    let (file, config) = https_config(&f);
+    let dir = f.root.path();
+    // Build once. Test the same packaged entry point used after Kit exec.
+    assert!(
+        aivlang::beam_command(KIT, &[])
+            .arg("build")
+            .arg(&project)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    let refused = || {
+        let service = aivlang::beam_command("escript", &[])
+            .arg(project.join("build/task.escript"))
+            .args(["--postgres", &f.ns, "--port", "0", "--https"])
+            .arg(&file)
+            .env("AIV_TRACE", "1")
+            .env("AIV_DATABASE_URL", &f.db)
+            .env("AIV_IDENTITY_FILE", dir.join("directory"))
+            .env("AIV_EDITORIAL_KEY", &f.key)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let out = finish(service);
+        assert_eq!(out.status.code(), Some(74));
+        assert!(out.stdout.is_empty());
+        f.assert_redacted(&out.stderr, "PRIVATE KEY", "secret-marker");
+        assert!(out.stderr.starts_with(b"Aiv HTTPS unavailable."));
+        assert_eq!(out.stderr.as_slice().lines().count(), 1);
+    };
+
+    for name in ["https.json", "cert.pem", "key.pem"] {
+        let path = dir.join(name);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+        refused();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let linked = dir.join("link.pem");
+    symlink(dir.join("key.pem"), &linked).unwrap();
+    for (field, invalid) in [
+        ("key_file", json!(linked)),
+        ("key_file", json!("key.pem")),
+        ("cert_file", json!(dir.join("absent.pem"))),
+        ("host", json!("localhost:443")),
+        ("host", json!("*.localhost")),
+        ("host", json!("other.test")),
+        ("host", json!("localhost\r\nsecret-marker")),
+        ("bind", json!("127.1")),
+        ("bind", json!("localhost")),
+        ("password", json!("secret-marker")),
+    ] {
+        let mut bad = config.clone();
+        bad[field] = invalid;
+        fs::write(&file, bad.to_string()).unwrap();
+        refused();
+    }
+    let duplicate = format!(r#"{{"host":"localhost",{}"#, &config.to_string()[1..]);
+    fs::write(&file, duplicate).unwrap();
+    refused();
+
+    fs::write(&file, config.to_string()).unwrap();
+    fs::write(dir.join("key.pem"), "secret-marker").unwrap();
+    refused();
+    openssl(dir, "genrsa -out key.pem 2048", "");
+    refused();
+}
