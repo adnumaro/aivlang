@@ -127,11 +127,16 @@ escape c =
   c >= 32 && c <= 126 && !word(c) -> c
   _ -> 0-1
 
+unsupported_escape = unsupported("ARM64 R118 · Unsupported pattern escape in matches().\n")
+
+digits items = expand(48,57,items,False)
+
 escaped builder p chain =
   let b = machine.byte(p)
   b == 98 -> assertion(builder,p,chain,6)
+  b == 100 -> single(builder,p+1,chain,8,digits(0))
   b == 122 -> assertion(builder,p,chain,5)
-  escape(b) < 0 -> 0
+  escape(b) < 0 -> unsupported_escape()
   _ -> single(builder,p+1,chain,16+escape(b),0)
 
 group_start p stop =
@@ -155,15 +160,32 @@ members builder p stop chain ignore op items =
   c < 0 || b == 91 -> 0
   b == 93 && items == 0 -> 0
   b == 93 -> single(builder,p+1,chain,op,items)
-  b == 92 && escape(machine.byte(p+1)) < 0 -> 0
-  b == 92 -> members(builder,p+2,stop,chain,ignore,op,prepend(escape(machine.byte(p+1)),items))
-  c < 128 && p+2 < stop && machine.byte(p+1) == 45 && machine.byte(p+2) != 93 -> range(builder,p+2,stop,chain,ignore,op,items,c)
-  _ -> members(builder,p+codec.width(c),stop,chain,ignore,op,prepend(fold(c,ignore),items))
+  b == 92 && machine.byte(p+1) == 100 && range_follows(p+2,stop) -> 0
+  b == 92 && machine.byte(p+1) == 100 -> members(builder,p+2,stop,chain,ignore,op,digits(items))
+  b == 92 -> member(builder,p+2,stop,chain,ignore,op,items,escaped_scalar(p+1,stop))
+  _ -> member(builder,p+codec.width(c),stop,chain,ignore,op,items,c)
+
+escaped_scalar p stop =
+  p == stop || machine.byte(p) == 100 -> 0-1
+  escape(machine.byte(p)) < 0 -> unsupported_escape()
+  _ -> escape(machine.byte(p))
+
+range_follows p stop = p+1 < stop && machine.byte(p) == 45 && machine.byte(p+1) != 93
+
+member builder p stop chain ignore op items c =
+  c < 0 -> 0
+  range_follows(p,stop) -> range(builder,p+1,stop,chain,ignore,op,items,c)
+  _ -> members(builder,p,stop,chain,ignore,op,prepend(fold(c,ignore),items))
 
 range builder p stop chain ignore op items first =
-  let last = machine.byte(p)
-  last >= 128 || last < first -> 0
-  _ -> members(builder,p+1,stop,chain,ignore,op,expand(first,last,items,ignore))
+  let last = scalar_at(p,stop)
+  machine.byte(p) == 92 -> finish_range(builder,p+2,stop,chain,ignore,op,items,first,escaped_scalar(p+1,stop))
+  _ -> finish_range(builder,p+codec.width(last),stop,chain,ignore,op,items,first,last)
+
+finish_range builder p stop chain ignore op items first last =
+  last < first -> 0
+  last >= 128 -> unsupported("ARM64 R118 · matches() supports only ASCII ranges.\n")
+  _ -> members(builder,p,stop,chain,ignore,op,expand(first,last,items,ignore))
 
 expand first last items ignore =
   first > last -> items

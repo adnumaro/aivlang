@@ -16,7 +16,7 @@ fn example(src: &str, grants: bool) -> TempDir {
     dir
 }
 
-fn rejects(project: &TempDir, flags: &[&str], why: &str) {
+fn rejects(project: &TempDir, flags: &[&str], why: &str) -> String {
     let out = Command::new(KIT)
         .arg("build")
         .arg(project.path())
@@ -28,6 +28,7 @@ fn rejects(project: &TempDir, flags: &[&str], why: &str) {
     assert!(!out.status.success());
     assert!(message.contains(why), "{message}");
     assert!(!project.path().join("build/main.elf").exists());
+    message.into_owned()
 }
 
 #[test]
@@ -88,6 +89,34 @@ fn rejects_unsupported_values_and_partial_options() {
     rejects(&example("main = 9223372036854775808", true), FLAGS, "N003");
     rejects(&example("main = 0", true), &FLAGS[..2], "--freestanding");
     rejects(&example("main = 0", true), &FLAGS[2..], "--target");
+}
+
+#[test]
+fn unsupported_patterns_point_to_the_literal_without_echoing_arguments() {
+    for (module, pattern, reason) in [
+        ("json", r"^sensitive\\w$", "pattern escape"),
+        ("text", r"^sensitive[\u{5c}w]$", "pattern escape"),
+        ("json", r"^sensitive[\\b]$", "pattern escape"),
+        ("json", r"^sensitive[é-ë]$", "ASCII ranges"),
+        ("text", r"^sensitive[a-\u{e9}]$", "ASCII ranges"),
+    ] {
+        let line = format!(r#"  let ok = {module}.matches("subject","{pattern}")"#);
+        let column = line.find(r#""^sensitive"#).unwrap() + 1;
+        let src = format!("main =\n{line}\n  ok -> 0\n  _ -> 1\n");
+        let p = example(&src, false);
+        let path = p.path().join("aiv.toml");
+        let manifest = fs::read_to_string(&path)
+            .unwrap()
+            .replace("aiv/machine", &format!("aiv/{module}"));
+        fs::write(path, manifest).unwrap();
+        let msg = rejects(&p, FLAGS, "N005");
+        assert!(msg.contains(reason), "{msg}");
+        assert!(msg.contains(&format!("src/main.aivl:2:{column}")), "{msg}");
+        assert!(
+            !msg.contains("subject") && !msg.contains("sensitive"),
+            "{msg}"
+        );
+    }
 }
 
 #[test]

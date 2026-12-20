@@ -289,3 +289,42 @@ fn rejects_both_deep_input_and_deep_generated_trees() {
         reject(&format!("{TRANSFER}set epoch = {term}"), "R004");
     }
 }
+
+#[test]
+fn selected_queries_approve_exactly_the_named_exports_and_fields() {
+    let service = SERVICE.replace("edition=3", "edition=4");
+    let selection = "queries.estimate=['effort','status']";
+    let config = format!("{service}{selection}");
+    let m = manifest(&config).unwrap();
+    let web = m.web.unwrap();
+    assert_eq!(web.projections["estimate"], ["effort", "status"]);
+    assert_eq!(web.post["estimate"], "task.estimate");
+    assert_eq!(
+        m.modules["task"].exports,
+        BTreeSet::from(["main".into(), "estimate".into()])
+    );
+    assert!(m.modules["task"].grants.is_empty());
+    manifest_error(&format!("{SERVICE}{selection}"), "H005");
+    for (extra, code) in [
+        ("queries={}", "H005"),
+        ("queries.estimate=[]", "H005"),
+        ("queries.estimate=['effort','effort']", "H005"),
+        ("queries.estimate=['*']", "H005"),
+        ("queries.estimate=['a/b']", "H005"),
+        ("queries.estimate=['a.b']", "H005"),
+        ("queries.estimate=['credential-marker']", "H005"),
+        ("queries.estimate='credential-marker'", "A000"),
+        ("queries.estimate=['effort',1]", "A000"),
+        ("queries.main=['title']", "H003"),
+        ("queries.publish=['title']", "H003"),
+        ("queries.bad=['title']\n[web.post]", "H003"),
+    ] {
+        let issue = manifest_error(&format!("{service}{extra}"), code);
+        assert!(!issue.message.contains("credential-marker"));
+    }
+    let many = (0..256)
+        .map(|id| format!("'f{id}'"))
+        .collect::<Vec<_>>()
+        .join(",");
+    manifest_error(&format!("{service}queries.large=[{many}]"), "H005");
+}

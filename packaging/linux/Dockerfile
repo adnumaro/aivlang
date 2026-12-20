@@ -14,10 +14,34 @@ RUN --mount=type=cache,id=aiv-linux-crates,target=/usr/local/cargo/registry,shar
     cargo build --locked --release -p aivlang -p aiv-transition && \
     install -D -t /out target/release/aivk target/release/aivc && rm -rf target
 
-# Match the OTP release in the Elixir build stage. The native transition
-# compiler invokes clang++ at run time, including on an offline machine.
-FROM erlang:29-slim@sha256:bef861ec135904f9e0e3db5544764ae70e2b537c0ca2eb6cab24f19365497288 AS toolchain
+# The small Kit and server targets share one OTP base and compiler layer.
+FROM erlang:29-slim@sha256:bef861ec135904f9e0e3db5544764ae70e2b537c0ca2eb6cab24f19365497288 AS otp
 COPY --from=rust /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+ENV LANG=C.UTF-8 HOME=/home/aiv
+RUN useradd --uid 10001 --user-group --create-home aiv && \
+    install -d -o aiv -g aiv /work
+COPY core/LICENCE core/README.md /opt/aiv/notices/core/
+COPY core/licences/ /opt/aiv/notices/core/licences/
+COPY runtime/arm64/UNICODE-LICENSE.txt /opt/aiv/notices/arm64/
+
+FROM otp AS kit
+COPY --from=compiler /out/aivk /usr/local/bin/
+USER 10001:10001
+WORKDIR /work
+RUN --network=none aivk new hello && aivk prepare hello && \
+    test "$(aivk run hello)" = 'Hello, Aiv!' && rm -rf hello && \
+    test ! -e /usr/local/bin/aiv-beam && test ! -e /usr/local/bin/aiv-libs && \
+    test ! -e /usr/local/bin/aivc
+ENTRYPOINT ["aivk"]
+CMD ["--help"]
+
+# Export a checked Kit for a compatible host that already provides OTP.
+FROM scratch AS kit-files
+COPY --from=kit /usr/local/bin/aivk /bin/
+COPY --from=kit /opt/aiv/notices/ /notices/
+
+# The separate transition compiler invokes clang++ at run time.
+FROM otp AS toolchain
 RUN rm /etc/apt/sources.list.d/debian.sources && \
     snapshot='https://snapshot.debian.org/archive' && \
     opts='[check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.pgp]' && \
@@ -46,6 +70,13 @@ RUN --network=none mix deps.compile && \
     cd /driver/_build/prod/lib && cp -R --parents */ebin /opt/aiv/lib/ && \
     cd /usr/local/lib/elixir/lib && cp -R --parents elixir/ebin logger/ebin /opt/aiv/lib/
 
+FROM kit AS server
+COPY --from=driver /opt/aiv/notices/ /opt/aiv/notices/
+COPY --from=driver /opt/aiv/lib/ /usr/local/bin/aiv-libs/
+RUN --network=none aivk new workshop --web && aivk prepare workshop && \
+    aivk bundle workshop --out service && rm -rf workshop service && \
+    test ! -e /usr/local/bin/aiv-beam
+
 # Reuse the driver's Elixir distribution and the runtime's HTTPS client.
 # The final image receives only the adapter modules and their notices.
 FROM toolchain AS adapters
@@ -67,14 +98,10 @@ COPY runtime/beam/install.sh ./
 RUN sh install.sh
 
 FROM toolchain AS aiv
-ENV LANG=C.UTF-8 ERL_LIBS=/opt/aiv/lib HOME=/home/aiv
-RUN useradd --uid 10001 --user-group --create-home aiv && \
-    install -d -o aiv -g aiv /work
-COPY --from=driver /opt/aiv/ /opt/aiv/
+ENV ERL_LIBS=/usr/local/bin/aiv-libs
+COPY --from=driver /opt/aiv/notices/ /opt/aiv/notices/
+COPY --from=driver /opt/aiv/lib/ /usr/local/bin/aiv-libs/
 COPY --from=adapters /adapters/bin/aiv-beam/ /usr/local/bin/aiv-beam/
-COPY core/LICENCE core/README.md /opt/aiv/notices/core/
-COPY core/licences/ /opt/aiv/notices/core/licences/
-COPY runtime/arm64/UNICODE-LICENSE.txt /opt/aiv/notices/arm64/
 COPY examples/equations/ /opt/aiv/examples/equations/
 COPY examples/external/ /opt/aiv/examples/external/
 COPY examples/tasks/ /opt/aiv/examples/tasks/

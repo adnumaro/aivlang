@@ -2,6 +2,8 @@ emit result:Bool!Print =
   result -> ~p"hit"
   _ -> ~p"miss"
 
+dynamic input:String regex:String = text.matches(input,regex)
+
 repeat unit:String count:Int =
   count == 0 -> ""
   count%2 == 1 -> unit <> repeat(unit,count-1)

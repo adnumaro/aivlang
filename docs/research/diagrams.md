@@ -34,6 +34,7 @@ The [worked policy](reference.md#generate-a-finite-decision) resolves twelve com
 
 ```diagram
 Project | aivk new with --web or --records creates the edition 4 domain, operation and manifest
+Preparation | aivk prepare verifies the local driver or installs it from the embedded lockfile
 Compiler | aivk dev checks the source, derives codecs and compiles one BEAM program
 Development database | The Kit provisions separate logins on disposable loopback PostgreSQL
 Access | A deployment login activates the private directory. The service login checks the installed policy

@@ -4,7 +4,7 @@
 
 The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.34` before comparing a local binary to a published one.
 
-The [Linux ARM64 experiment](arm64.md) provides direct ELF generation and a separate runtime. It uses explicit raw memory and kernel access. Test it with standalone programs and keep service credentials away from the experiment.
+The [Linux ARM64 experiment](arm64.md) provides direct ELF generation and a separate runtime. It uses explicit raw memory and kernel access. Test it with standalone programs and keep service credentials away from the experiment. [Unsupported escapes and ranges](arm64.md#pattern-escapes) can stop a native build or terminate a running process.
 
 The unreleased [Aiv UI 0.1.0](ui.md) library is an opt-in source package for Edition 4. A calendar selector uses the component layer and checks the revision of each action. Prisma also uses portable rules, layout and hit testing. Its Aiv tests cover 19 controls, two designs and two display sizes on OTP, JavaScript and Linux ARM64. The browser derives DOM updates. The generic pixel adapter accepts 64 taps per session. The portable subset covers containers, single-line text and actions. Native text editing, accessibility services, general font shaping and GPU scenes are open.
 
@@ -18,6 +18,8 @@ A [synthetic reply check](ui.md#replay-out-of-order-replies) compares Aiv snapsh
 
 ## What runs now
 
+The unreleased [preparation command](external.md#prepare-a-project) installs verified optional components beside a trusted Kit. The [Linux targets](linux.md#choose-an-image) separate console and server builders. The compiler still includes server templates and Rust database dependencies.
+
 The [BEAM emitter](evidence.md#literal-emission-and-string-guards) identifies the use of corrected literal aliases during generation. For [record services](records.md#activate-a-new-rule) the host binds that change to deployment authority. This check covers one known compiler behavior change. It cannot certify two arbitrary compiler outputs as equivalent.
 
 [Text measurements](reference.md#measure-text) distinguish byte limits from code point limits. The Kit exposes both through the existing pure text module. The experimental machine target remains separate.
@@ -26,11 +28,15 @@ The [capacity rule](records.md#count-records-or-units) can count children or sum
 
 The [record service](records.md) accepts typed commands for one child family per project. The host supplies actor and time, assigns keys and positions, persists encrypted decisions and checks the active rule. [Live tests](evidence.md#record-commands) cover quotas, archive races, failed batches and additive defaults. Project-level locks serialize editors. The host reads [up to eight current children](records.md#read-a-batch) at a time, keeping the project locked across the batch. Arbitrary joins, automatic deletion and distributed record batches are outside this profile.
 
+The unreleased [edition 4 role lists](access.md#group-approved-reads-by-role) produce the same field map as a reviewed flat policy. The compiler has no rule that turns a field use, query, link or room into a grant. [Checks on four services](evidence.md#grouping-read-approvals) compare the generated host and API. Collection writers and SQL exposure need independent decisions.
+
 The [collections preview](related.md) supports a single aggregate with checked links and atomic batches. [Independent documents](documents.md) use the same project grants and separate encrypted histories. A write protects external references and can update one document. Each vote sees only immutable project metadata and the local lists. [Live rooms](collaboration.md) announce revisions and temporary presence. Additional servers can share one PostgreSQL primary.
 
 The host [authenticates revisions](indexes.md) separately from document bodies. A [key migration](storage.md) rotates an existing history. A distinct [offline split](repartition.md) checks both votes and reconstructs document membership and inbound links on one primary. Original receipts stay with the aggregate. A database constraint blocks reactivation of the retired namespace. Rollback transfers this constraint after verifying an untouched copy.
 
 A new deployment can [distribute projects](shards.md) across 2–8 PostgreSQL endpoints. The compiler fixes the topology and derives the initial placement. The optional [controller](rebalance.md) moves projects while the application runs. It balances grant counts, including keys without data. [Cluster audit](shards.md#deploy-and-verify) checks each endpoint. Active audit also checks current ownership in the movable profile. Operators must coordinate grant changes. Changing the server set online, replica promotion, cross-document votes and durable replay of cursors remain open.
+
+The [two-module web service](web.md#generate-the-query-record) can bind a separate list of member fields to each named query. Adding a readable field leaves the query closed. The compiler copies nested nominal types. A compatible change of type can pass compilation and still invalidate the approved directory. [Offline controls](evidence.md#generating-query-records) compare the generated reports, run query codecs and check a stale directory against the packaged executable. Directory activation and independent review remain operator responsibilities.
 
 The [edition 4 transaction entry](operations.md#derive-the-vote-signature) derives the key and prior types from its host contract and the proposed record. The compiler checks the completed signature. The task template protects unlisted fields by comparing the proposal with the old record after one allowed update. Other programs still choose their own transition rules.
 

@@ -1,9 +1,10 @@
 # Start a web application
 
-Use the Kit with its PostgreSQL driver and OTP tools. From a [source checkout](../../README.md#build-and-run), run `just build driver` and add `bin/` to your path. Start the local Docker engine. Choose a new directory and run the task service on a disposable PostgreSQL database.
+Use the Kit with its PostgreSQL driver and OTP tools. From a [source checkout](../../README.md#build-and-run), run `just kit` and add `bin/` to your path. Start the local Docker engine. Choose a new directory and run the task service on a disposable PostgreSQL database.
 
 ```sh
 aivk new workshop --web
+aivk prepare workshop
 aivk dev workshop
 ```
 
@@ -17,9 +18,9 @@ curl -q --config "$member" "$url"
 curl -q --config "$member" --data '{"hours_per_day":4}' "$url/estimate"
 ```
 
-Ask the Kit for only the step you need. `aivk teach --starter` gives the two creation commands. `aivk teach --collection --bundle` combines the pagination contract with the deployment command. `aivk teach --beam` reports import restrictions.
+Ask the Kit for only the step you need. `aivk teach --starter` includes [component preparation](external.md#prepare-a-project). `aivk teach --collection --bundle` combines the pagination contract with the deployment command. `aivk teach --beam` reports import restrictions.
 
-For host-assigned keys, deadlines, parent quotas and atomic child edits, start with [record operations](records.md). `aivk teach --records=start` prints only the creation and launch instructions for that profile.
+For host-assigned keys, deadlines, parent quotas and atomic child edits, start with [record operations](records.md). `aivk teach --records=start` prints the creation, preparation and launch instructions for that profile.
 
 ## What to change
 
@@ -29,9 +30,9 @@ The [development controller](../../src/dev.rs) binds a single key named `demo` t
 
 | File | Responsibility |
 |---|---|
-| [src/domain.aivl](../../examples/tasks/src/domain.aivl) | Define the task, status, member view, estimate request, reply and domain error. |
+| [src/domain.aivl](../../src/starter.rs) | Define the task, status, estimate request, reply and domain error. |
 | [src/task.aivl](../../examples/tasks/src/task.aivl) | Decide which writes to accept and calculate the estimate. |
-| [aiv.toml](../../src/starter.rs) | Bind the service name, route, visible fields, database role and encryption key reference. Review this contract before adapting the example. |
+| [aiv.toml](../../src/starter.rs) | Bind the service name, route, visible fields, database role and encryption key reference. The compiler [generates the query record](web.md#generate-the-query-record) from `queries.estimate`. Review this contract before adapting the example. |
 
 The owner can create an open task and mark it done. Members can see its title, status and effort. The estimate query gets only status and effort, even when called by the owner. Notes stay private to the owner. [Try the routes](web.md#run-the-task-tracker) and check the response to an invalid estimate.
 
@@ -43,13 +44,15 @@ These commands use no database or credentials. Building the executable requires 
 
 ```sh
 aivk check workshop
+aivk teach task.estimate workshop
+aivk inspect workshop --json
 aivk inspect workshop --web
 aivk build workshop
 ```
 
 The [starter tests](../../tests/starter.rs) compare the generated policy, storage, effects and OpenAPI document with the [explicit task project](../../examples/tasks/aiv.toml). The generator writes the name `AIV_TASKS_KEY`. It never writes a key, database password or access token. Keep identities and secrets outside the project. Changing the directory name does not isolate database roles or history. Use separate namespaces and credentials for independent deployments.
 
-Both o200k_base and cl100k_base count eight tokens for `aivk new workshop --web` and six for `aivk dev workshop`, including line endings. The generated manifest and two Aiv sources contain [335 tokens](evidence.md#deriving-a-transaction-signature). This measures a fixed template. Adapting it to a new requirement, reading context and repairing errors still cost model tokens.
+Both o200k_base and cl100k_base count eight tokens for `aivk new workshop --web` and six for `aivk dev workshop`, including line endings. The [grouped approvals](access.md#group-approved-reads-by-role) bring the generated manifest and two Aiv sources to [318 tokens](evidence.md#grouping-read-approvals). This measures a fixed template. Adapting it to a new requirement, reading context and repairing errors still cost model tokens.
 
 ## Test against PostgreSQL
 

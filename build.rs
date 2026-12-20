@@ -19,6 +19,7 @@ pub(crate) const FILES: &[&str] = &[
     "runtime/beam/install.sh",
     "runtime/beam/aiv_bridge.erl",
     "runtime/beam/link.escript",
+    "runtime/postgres/install-driver.sh",
     "runtime/postgres/mix.exs",
     "runtime/postgres/mix.lock",
     "examples/hello/aiv.toml",

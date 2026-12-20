@@ -61,7 +61,7 @@ fn count_the_request_separately_from_the_generated_program() {
         let generated = encoder.encode_ordinary(&source).len();
         let annotated = encoder.encode_ordinary(&explicit).len();
         println!("{name} new={generate} dev={start} explicit={annotated} generated={generated}");
-        assert_eq!((generate, start, annotated, generated), (8, 6, 343, 335));
+        assert_eq!((generate, start, annotated, generated), (8, 6, 326, 318));
     }
 }
 
@@ -76,6 +76,15 @@ fn web_starter_is_a_checked_two_module_application() {
     assert_eq!(config["edition"].as_integer(), Some(4));
     assert!(!config.contains_key("entry") && !config.contains_key("modules"));
     assert_eq!(config["web"]["service"].as_str(), Some("task"));
+    assert_eq!(
+        json!(config["web"]["queries"]["estimate"]),
+        json!(["effort", "status"])
+    );
+    assert!(
+        !fs::read_to_string(app.join("src/domain.aivl"))
+            .unwrap()
+            .contains("Summary")
+    );
     assert_eq!(fs::read_dir(&app).unwrap().count(), 6);
     assert_eq!(fs::read_dir(app.join("src")).unwrap().count(), 2);
     for file in [

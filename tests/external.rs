@@ -189,6 +189,41 @@ fn discovery_respects_the_effects_of_the_operation() {
 }
 
 #[test]
+fn authorized_but_unreferenced_adapters_need_decisions_without_installed_libraries() {
+    let manifest = MANIFEST.replace("strict", "skip");
+    let source = "main!Print = ~p\"decimal.add and gleam_string.reverse\"\n";
+    reject(&manifest.replace("\"External\", ", ""), source, &["X105"]);
+    reject(&manifest.replace("skip", "ignore"), source, &["X101"]);
+    let root = project(&manifest, source);
+    let report = kit(&root, &["inspect", "--json"]);
+    assert!(report.status.success(), "{report:?}");
+    let info: Value = serde_json::from_slice(&report.stdout).unwrap();
+    assert_eq!(info["effects"]["main.main"], json!(["Print"]));
+    assert_eq!(info["external"][0]["name"], "decimal");
+    assert_eq!(info["external"][1]["name"], "gleam_stdlib");
+
+    // Neither the compiler nor the generated program can use a local Kit installation.
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("aivk");
+    fs::copy(KIT, &binary).unwrap();
+    let build = Command::new(binary)
+        .arg("build")
+        .current_dir(root.path())
+        .env_remove("ERL_LIBS")
+        .output()
+        .unwrap();
+    assert!(build.status.success(), "{build:?}");
+    let out = aivlang::beam_command("escript", &[])
+        .arg(root.path().join("build/main.escript"))
+        .current_dir(dir.path())
+        .env_remove("ERL_LIBS")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(out.stdout, b"decimal.add and gleam_string.reverse\n");
+}
+
+#[test]
 fn project_cannot_supply_a_missing_kit() {
     let dir = tempfile::tempdir().unwrap();
     let root = project(&MANIFEST.replace("strict", "skip"), SOURCE);
@@ -206,6 +241,75 @@ fn project_cannot_supply_a_missing_kit() {
         "{out:?}"
     );
     assert!(!root.path().join("build/main.escript").exists());
+}
+
+#[test]
+#[ignore = "requires installed adapter modules and OTP, run just external-check"]
+fn each_single_adapter_archive_contains_only_its_modules_and_notices() {
+    // Both imports stay authorized in both projects. Inspect the emitted
+    // archive before loading it in a VM without the Kit's own library path.
+    let probe = r#"
+        [Result|Names] = init:get_plain_arguments(),
+        {ok, Sections} = escript:extract("build/main.escript", []),
+        {archive, Archive} = lists:keyfind(archive, 1, Sections),
+        {ok, Files} = zip:extract(Archive, [memory]),
+        Expected = lists:sort(["aivapp@@main.beam", "aiv_entry.beam", "aiv_bridge.beam" | Names]),
+        Expected = lists:sort([Name || {Name, _} <- Files]),
+        lists:foreach(fun({Name, Bytes}) ->
+            true = byte_size(Bytes) > 0,
+            case Name of
+                "AIV-LICENSE-" ++ _ -> ok;
+                _ ->
+                    Module = list_to_atom(filename:rootname(Name)),
+                    {module, Module} = code:load_binary(Module, Name, Bytes)
+            end
+        end, Files),
+        Answer = list_to_binary(Result),
+        {ok, Answer} = 'aivapp@@main':main(),
+        halt()."#;
+    for (source, answer, files) in [
+        (
+            "main!External = decimal.add(\"0.1\",\"0.2\")\n",
+            "0.3",
+            &[
+                "Elixir.Decimal.beam",
+                "Elixir.Decimal.Context.beam",
+                "Elixir.Process.beam",
+                "AIV-LICENSE-decimal-ELIXIR-LICENSE",
+                "AIV-LICENSE-decimal-LICENSE.txt",
+                "AIV-LICENSE-decimal-NOTICE",
+            ][..],
+        ),
+        (
+            "main!External = gleam_string.reverse(\"abc\")\n",
+            "cba",
+            &[
+                "gleam@string.beam",
+                "gleam_stdlib.beam",
+                "AIV-LICENSE-gleam_stdlib-LICENCE",
+            ][..],
+        ),
+    ] {
+        let root = project(&MANIFEST.replace("strict", "skip"), source);
+        let built = kit(&root, &["build"]);
+        assert!(built.status.success(), "{built:?}");
+        let check = aivlang::beam_command("erl", &[])
+            .current_dir(root.path())
+            .env_remove("ERL_LIBS")
+            .env_remove("ERL_FLAGS")
+            .args([
+                "-noshell",
+                "-no_dot_erlang",
+                "-eval",
+                probe,
+                "-extra",
+                answer,
+            ])
+            .args(files)
+            .output()
+            .unwrap();
+        assert!(check.status.success(), "{check:?}");
+    }
 }
 
 #[test]

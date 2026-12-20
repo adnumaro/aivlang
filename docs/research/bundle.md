@@ -7,8 +7,8 @@ Build the [task tracker](web.md#run-the-task-tracker) once, then copy one execut
 From the checkout, prepare the [locked driver](../../runtime/postgres/mix.lock) and make its compiled libraries available to the Kit. An installed Kit with its own driver paths can skip the checkout setup.
 
 ```sh
-just build
-just driver
+just kit
+bin/aivk prepare examples/tasks
 bin/aivk bundle examples/tasks --out build/task-service
 ```
 
