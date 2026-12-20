@@ -4,6 +4,7 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 
 | Question | Current chapters |
 |---|---|
+| How do I share components and styles while giving a product its own design? | [Aiv UI and Prisma](ui.md) |
 | Can I use one view for web, native pixels and a terminal? | [Savia task manager](savia.md) |
 | How do I generate a static executable? | [Freestanding Linux ARM64](arm64.md) |
 | How do I ship a service? | [Starter](starter.md), [Linux](linux.md), [collections](collection.md), [deployment](bundle.md), [BEAM compatibility](../../bench/beam/README.md) |

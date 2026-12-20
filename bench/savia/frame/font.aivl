@@ -53,12 +53,16 @@ draw p src end x y n limit ink c size bits!Machine =
   _ -> stamp(p,src,end,x,y,n,limit,ink,c,size,bits)
 
 stamp p src end x y n limit ink c size bits!Machine =
-  let down = c == 103 || c == 106 || c == 112 || c == 113 || c == 121
+  let down = c == 44 || c == 103 || c == 106 || c == 112 || c == 113 || c == 121
   let top = case down
     True -> y+2*n
     False -> y
   let _ = case c
     106 -> paint.box(p,x+2*n,y,n,n,ink)
+    193 | 201 | 211 | 218 -> paint.box(p,x+3*n,y-n,n,n,ink)
+    205 -> paint.box(p,x+2*n,y-n,n,n,ink)
+    209 -> rows(p,x+4*n,y-n,n,ink,9)
+    220 -> rows(p,x+4*n,y-n,n,ink,10)
     241 -> rows(p,x+3*n,y-n,n,ink,325)
     _ -> 0
   let _ = rows(p,x+(size-1)*n,top,n,ink,bits)
@@ -82,6 +86,7 @@ g w a b c d e f h = Glyph(w,a+32*(b+32*(c+32*(d+32*(e+32*(f+32*h))))))
 
 glyph c = case c
   32 -> g(2,0,0,0,0,0,0,0)
+  44 -> g(2,0,0,0,0,1,1,2)
   45 -> g(3,0,0,0,7,0,0,0)
   46 -> g(1,0,0,0,0,0,0,1)
   47 -> g(3,1,1,2,2,2,4,4)
@@ -147,6 +152,13 @@ glyph c = case c
   120 -> g(5,0,0,17,10,4,10,17)
   121 -> g(4,9,9,9,9,7,1,14)
   122 -> g(4,0,0,15,1,6,8,15)
+  193 -> g(5,4,14,17,31,17,17,17)
+  201 -> g(4,2,15,8,14,8,8,15)
+  205 -> g(3,2,7,2,2,2,2,7)
+  209 -> g(5,22,17,25,21,19,17,17)
+  211 -> g(5,4,14,17,17,17,17,14)
+  218 -> g(5,4,17,17,17,17,17,14)
+  220 -> g(5,0,17,17,17,17,17,14)
   225 -> g(4,2,4,14,1,7,9,7)
   233 -> g(4,2,4,6,9,15,8,7)
   237 -> g(2,1,2,0,2,2,2,2)

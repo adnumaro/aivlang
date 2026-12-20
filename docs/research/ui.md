@@ -1,0 +1,107 @@
+# Design a shared interface with Aiv UI
+
+Aiv UI 0.1.0 is a source library for Edition 4. A product supplies ordinary functions that return a tree of controls and a list of style rules. The same Aiv code can then place controls, draw a picture and decide what a press means on a web page or a Linux ARM64 display. A host that already owns its layout can consume the tree alone.
+
+## Try Prisma
+
+Prisma builds a geometric print. Select a shape, color palette and number of layers. Switch between Papel and Espacio. On a wide screen the controls change sides. On a narrow screen they stay below the artwork. Both layouts keep the edits. The Espacio web enhancement extrudes the layers into a 3D object that follows the pointer.
+
+Run these commands from the Kit checkout. The web build needs Node and npm. Set `npm_config_offline=true` to require cached packages. The native build has no web dependencies.
+
+```sh
+just ui
+just ui-check
+just ui-native
+```
+
+| Artifact under `target/ui/` | Contents |
+|---|---|
+| `portable.html` | Generated HTML, minified JavaScript and CSS, portable graphics and notices |
+| `index.html` | Same client with selected Tailwind utilities, Bootstrap utility CSS and Three.js |
+| `prisma.elf` | Static Linux ARM64 application and Aiv rasterizer |
+| `prisma.bgra` | Five 412 × 915 frames from the initial state and four taps |
+
+Open either HTML file directly. Neither page fetches code, fonts or images. Changes live in memory until reload. The [pixel protocol](../../bench/ui/frame/README.md) describes the stream, host requirements and tap limit. The local Docker socket and an existing image are needed for native execution outside Linux ARM64. Keep that test separate from the offline suite.
+
+To check compatibility with a service Kit, run `AIVK=/absolute/path/to/aivk just ui-otp`. This needs only an existing Kit, a shell and OTP. A separate dev.30 build checked Prisma's nine modules and 95 functions, then ran the layout, selector and Prisma oracles successfully. This includes state transitions, component trees, styles, placement and hit testing. Generating browser modules and freestanding ELF still requires a Kit with the corresponding experimental backends.
+
+## Start with a component
+
+[Install the sources](../../runtime/ui/INSTALL.md) into a copy of an Edition 4 project. The installer copies only declared modules, leaves existing grants alone and rejects conflicting files. Both example directories are templates. The checks stage them in temporary directories. The library version is independent of the Kit version.
+
+```sh
+mkdir -p target/ui
+project=$(mktemp -d "$PWD/target/ui/example.XXXXXXXX")
+cp -R examples/selector/{src,aiv.toml} "$project/"
+bash runtime/ui/install.sh "$project" --components
+bash runtime/ui/install.sh "$project" --components --check
+bin/aivk check "$project"
+```
+
+The [selector](../../examples/selector/src/selector.aivl) builds four choices and a conditional detail group. A component can be as small as this function in a module importing `ui` and `compose`.
+
+```aiv
+period selected:Int =
+  let day = compose.segment("Day","mode",10,"day",selected == 10)
+  let week = compose.segment("Week","mode",20,"week",selected == 20)
+  compose.group("period",[day,week])
+```
+
+A segment emits an action with an accessible label, selection state and child caption. Its default tokens are `segment`, `segment.selected` and their `.label` variants. For a different structure use `compose.button` with arbitrary non-interactive children. Prisma's [palette swatch](../../examples/prisma/src/screen.aivl) uses four color panels inside a button. It needs no new constructor, compiler keyword or platform widget.
+
+Use a stable pair of action name and integer key. Reserve the value for the payload. Reversing the row must leave the meaning of key 20 intact. At a process boundary send the displayed revision too. The selector checks the revision and the full offered action before changing state. Product authorization stays with the receiver. An action arriving from another process is untrusted.
+
+## Give the product its own design
+
+Start by agreeing on what the user manipulates, which actions must survive rearrangement, which visual details carry meaning and what remains usable without optional hardware. For Prisma, the print consists of colored planar layers. The [print functions](../../examples/prisma/src/print.aivl) calculate the size, order, offset and color of every disc. The [theme](../../examples/prisma/src/theme.aivl) sets the page composition, rhythm, typography and selection treatment. Either presenter can use those decisions without understanding what a print is.
+
+A rule binds a token to values. Use `compose.rule` for defaults and update only the fields that matter.
+
+```aiv
+period_rule =
+  let base = compose.rule("period")
+  design.Rule(..base,axis: design.Across,height: 48,gap: 4,pad: 4,radius: 12,fill: compose.rgb(237,235,229))
+```
+
+Supply one rule per token used by the tree, including the four segment and caption tokens in the example. For a full working sheet see [Prisma's style functions](../../examples/prisma/src/theme.aivl).
+
+| Module | Contract |
+|---|---|
+| [ui](../../runtime/ui/src/ui.aivl) | The unchanged [Savia](savia.md) types, including `Node`, `Action`, `Input` and `Plan` |
+| [design](../../runtime/ui/src/design.aivl) | Integer geometry, type size and weight, RGB colors, direction, alignment, drawing items and hits |
+| [compose](../../runtime/ui/src/compose.aivl) | Groups, text, buttons, segments, headings, hints, default rules and RGB packing |
+| [layout](../../runtime/ui/src/layout.aivl) | Validation, projection in paint order and hit testing |
+
+`layout.valid(tree,rules)` checks the portable subset. It rejects missing and duplicate style tokens, unsupported nodes, invalid ranges, nested actions, empty action names or labels and duplicate name/key pairs. The portable nodes are `Box`, `Text`, `Action` and `Empty`. Rich controls in the older contract still require a specialized host. Validation checks shape and ranges. It cannot guarantee that content will fit.
+
+`layout.project(tree,rules,width,height)` returns a flat list of panels, captions and controls. Invalid inputs and an empty view both yield an empty list. The [rejection check](../../bench/ui/reject.sh) injects a missing style. The packer refuses to write HTML and the native process exits with status 3 before writing a frame. Check validity before sending a tree to a native host. The root occupies the viewport. In a row or column the parent applies padding and gaps. Zero-sized children share the remaining length and fill the cross axis. Empty children use no space. Layers use offsets relative to the padded origin. A fill of −1 is transparent. A control without visible children gets a caption from its label.
+
+`layout.hit(items,x,y)` returns the last control covering that point. The left and top edges are included. The bottom and right edges are excluded. Both hosts deliver the same name, key and payload to [app.receive](../../examples/prisma/src/app.aivl). Shared layout gives the hosts the same rectangles at the same size. A bitmap font and the browser's system font have different glyph metrics.
+
+## Choose a presenter
+
+The [web profile](../../examples/prisma/web.json) associates style tokens with optional utility classes, identifies headings and one-shot commands, and chooses the scene and its constituent panels. The [packer](../../runtime/ui/web/pack.mjs) validates the requested utility names. Keep geometry and essential state in Aiv. Framework-specific CSS is an enhancement and can override shared geometry if the author requests conflicting utilities.
+
+For a new product, copy the five client modules and manifest into an empty project, install the full library and build the client with `bin/aivk build PROJECT --target javascript`. The web host expects `app.start(initial)`, `app.view(model,width)`, `app.draw(model,width,height)` and `app.receive(model,name,key,value)`. The native adapter also expects a `domain.Model`. Replace the print, screen and theme functions freely while preserving those calls.
+
+```sh
+node runtime/ui/web/pack.mjs PROJECT PROFILE.json OUTPUT.html
+node runtime/ui/web/pack.mjs PROJECT PROFILE.json PORTABLE.html --bare
+node runtime/ui/web/pack.mjs PROJECT PROFILE.json CUSTOM.html ./presenter.mjs
+```
+
+The optional last argument selects a trusted, build-time JavaScript adapter for a configured scene. It exports a default function taking the root and scene settings, returning an update function that receives the projected rows and a map from row ID to element. See the [Three.js presenter](../../runtime/ui/web/discs.mjs). Only hide the underlying drawing after successful initialization. Restore it on context loss. Include notices for any dependencies added by a custom presenter. A profile cannot supply executable module paths.
+
+The [DOM host](../../runtime/ui/web/browser.mjs) reuses the initial HTML. Each change recomputes the Aiv projection and writes only the DOM differences. It retains buttons by action identity and restores surviving focus across moves. Non-interactive layers use positional identity. The native presenter draws a complete frame. Neither renderer asks an application author to predict which elements changed.
+
+## Evidence and limits
+
+- [Layout checks](../../bench/ui/oracle/checks.aivl) cover eight groups including boundaries, empty children, layering, bad styles and duplicate identities. A temporary mutation that included the right edge failed the hit check.
+- [Selector checks](../../bench/ui/selector/checks.aivl) compare the expected trees and transitions on OTP, JavaScript and ARM64, including a reversed row and invalid or stale events.
+- [Prisma checks](../../bench/ui/prisma/checks.aivl) verify 19 controls, both themes, 412 × 915 and 1120 × 764 layouts, visible edits and state preservation on all three targets. Copies with frozen artwork, lost edits or the wrong wide ordering failed.
+- Run `AIV_UI_AUDIT=1 just ui` for an instrumented build. After every change, it compares the ordered tags, attributes and text with freshly generated HTML before enhancement. A local browser run matched 11 enhanced projections and four portable projections, including reordering, a resize and a layer count change. This comparison excludes canvas pixels and native text rendering. Run `just ui` again for normal output.
+- At this snapshot the portable and enhanced pages measured 58,938 and 689,434 bytes respectively, including notices. The optional libraries account for most of the difference. The ARM64 executable measured 269,912 bytes. These are build sizes, not response time or memory measurements.
+- The four library sources cost 2,287 o200k_base tokens. Prisma's five Aiv files cost 4,171 and the selector cost 406, measured per file with tiktoken 0.14.0. These counts exclude manifests, adapters, tests, repairs and review. No fresh model trial or cost comparison was run.
+- Early attempts exposed a multiline function parse error, a shadowed label helper and an untyped equality unsupported on ARM64. Compiling a model-returning client directly as a native entry also failed. The machine adapter now supplies the integer exit status. The historical benchmark replay required a readable local Gleam 1.19.2 binary after an empty tool placeholder produced three mismatches.
+
+This is a small-tree experiment. Duplicate checks and style lookup can take quadratic time. Native drawing uses a finite arena, fixed dimensions, a limited Latin font and a 64-tap session. Editable text, platform accessibility integration, persistence, complex shaping, native 3D and WebAssembly remain open. No syntax change or new compiler privilege was needed. Revisit the library boundary when a second independent product needs a capability that the current contracts cannot express.

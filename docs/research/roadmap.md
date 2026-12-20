@@ -17,7 +17,7 @@ The [freestanding compiler experiment](arm64.md) has its own acceptance tests. R
 
 ## Independent web applications
 
-**Shared UI experiment.** [Savia](savia.md) now drives a browser, a 412 × 915 native raster surface and a terminal. The browser can apply Aiv action replacements when membership and order stay stable. Next, try a second screen with semantic controls independent of style names. Preserve keyboard focus, text composition and accessible labels while a row moves. Replay stale input and malformed snapshots, then measure allocations and redraw cost over long sessions. Keep host permissions separate and require evidence from complete edits before claiming a lower authoring cost.
+**Shared UI experiment.** [Savia](savia.md) drives three presenters. [Aiv UI 0.1.0](ui.md) extracts the contract and adds shared components and styles. The selector checks stale presses after reordering. Prisma demonstrates a responsive web layout, native pixels and an optional 3D presentation of the same layers. Next, carry one editable field through keyboard focus, composition, reordering and restoration on both targets. Require native accessibility semantics, diagnostics that locate failed rules, and bounded memory and redraw cost over long sessions. Measure complete edits before claiming lower authoring cost.
 
 **Dev.27.** [Related lists](related.md) cover atomic changes across resource types within one aggregate. [Independent documents](documents.md) separate revisions when votes can stay local. An editor can change a sibling document while the first is locked. [Room updates](collaboration.md) share the same grant and revision boundary. These are opt-in profiles of the existing service contract.
 

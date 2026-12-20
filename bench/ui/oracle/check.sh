@@ -2,8 +2,8 @@
 # Keep the behavioral oracle in Aiv. The default check is offline JavaScript.
 # --arm64 uses the local Docker socket on hosts other than Linux ARM64.
 set -euo pipefail
-if [[ $# -gt 1 || ( $# -eq 1 && $1 != --js && $1 != --arm64 ) ]]; then
-    echo "Usage: $0 [--js|--arm64]" >&2
+if [[ $# -gt 1 || ( $# -eq 1 && $1 != --js && $1 != --arm64 && $1 != --otp ) ]]; then
+    echo "Usage: $0 [--js|--arm64|--otp]" >&2
     exit 2
 fi
 cd "$(dirname "$0")/../../.."
@@ -13,7 +13,7 @@ stage=$(mktemp -d "$PWD/target/ui-check.XXXXXXXX")
 trap 'rm -r "$stage"' EXIT
 mkdir "$stage/src"
 cp bench/ui/oracle/checks.aivl "$stage/src/"
-if [[ ${1:-} == --arm64 ]]; then
+if [[ ${1:-} == --arm64 || ${1:-} == --otp ]]; then
     cp bench/ui/oracle/runner.aivl "$stage/src/"
     sed 's/^entry = "checks"/entry = "runner"/' bench/ui/oracle/aiv.toml > "$stage/aiv.toml"
     cat >> "$stage/aiv.toml" <<'MANIFEST'
@@ -27,7 +27,9 @@ else
     cp bench/ui/oracle/aiv.toml "$stage/"
 fi
 bash runtime/ui/install.sh "$stage"
-if [[ ${1:-} == --arm64 ]]; then
+if [[ ${1:-} == --otp ]]; then
+    actual=$("$kit" run "$stage")
+elif [[ ${1:-} == --arm64 ]]; then
     "$kit" build "$stage" --target aarch64-linux --freestanding
     if [[ $(uname -sm) == 'Linux aarch64' ]]; then
         actual=$("$stage/build/runner.elf")

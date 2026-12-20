@@ -1,0 +1,20 @@
+{
+  "title": "Prisma · Estudio de láminas",
+  "lang": "es",
+  "initial": 0,
+  "commands": ["mix"],
+  "headings": {"heading":1},
+  "viewport": { "min": 360, "max": 1160, "wide": 900, "portrait": 915, "low": 686, "high": 782 },
+  "tailwind": {
+    "brand": ["tracking-[-0.06em]"],
+    "heading": ["tracking-[-0.045em]"],
+    "title": ["tracking-[-0.065em]"],
+    "serial": ["tracking-[0.12em]"],
+    "value": ["tabular-nums"]
+  },
+  "bootstrap": {
+    "paper": ["shadow"],
+    "mark": ["user-select-none"]
+  },
+  "scene": { "target": "sculpture", "parts": "disc" }
+}

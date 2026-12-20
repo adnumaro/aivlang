@@ -2,6 +2,8 @@
 
 **0.2.0-dev.27 · Edition 4 · 20 December 2026**
 
+**Aiv UI 0.1.0** · [Build a shared interface](ui.md) with a source library. Run `just ui` for two standalone Prisma pages and `just ui-native` for Linux ARM64 pixels. The same Aiv styles determine geometry and color. The enhanced page adds optional Tailwind and Bootstrap utilities and a Three.js scene.
+
 **UI experiment** · Run `just savia` and open `examples/savia/build/index.html` or serve its sibling `site/` directory. [Savia](savia.md) emits minified assets and can update one or two controls in place. Run `just savia-frame` to check a [native Aiv rasterizer](../../bench/savia/frame/README.md) on Linux ARM64. The browser, pixel surface and terminal share one view and synthetic data.
 
 **Unreleased work** · [Build a static Linux ARM64 program](arm64.md) using `aivk build examples/arm64 --target aarch64-linux --freestanding`. The prototype has a separate Aiv runtime, explicit raw memory and kernel access, fixed-width arithmetic and a limited language subset. The Kit now writes ELF directly. [Local Qwen inference](arm64.md#local-qwen-inference) runs on an ARM64 CPU.

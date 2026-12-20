@@ -4,6 +4,8 @@ Can the same Aiv program decide which tasks to show and what happens when someon
 
 ## Try the browser
 
+The [Aiv UI library](ui.md) preserves this pilot's view types and offers a smaller portable layout profile. Savia still uses its specialized adapters for rich fields and task editing. Run `bash runtime/ui/install.sh examples/savia --core --check` to verify its frozen copy.
+
 From the repository root, use stable Rust, Node and npm. The first run installs the locked esbuild package in `runtime/surface` if missing. For a cached, offline installation run `npm_config_offline=true just savia-tools`. The image and font in the native build need none of these web tools.
 
 ```sh
