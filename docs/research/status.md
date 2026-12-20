@@ -6,6 +6,8 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## What runs now
 
+The [HTTPS listener](transport.md) uses OTP TLS 1.3 when a deployment explicitly supplies an address, certificate and host. Plain HTTP stays on loopback. This is a controlled-network preview with operator-managed identities. The storage connection still requires local PostgreSQL.
+
 The [Linux image](linux.md) compiles and runs Aiv. A [service bundle](bundle.md) carries the Postgrex driver and Elixir runtime modules inside one OTP archive. The application author writes the rules in Aiv. [A shared VM](../../bench/beam/README.md) does not make arbitrary packages importable. A new [collection route](collection.md) requires explicit approval and filters discovery by the caller's current grants.
 
 The [dev.24 starter](starter.md) runs outside the Kit checkout. Aiv handles the application logic. The Kit builds the server and manages temporary PostgreSQL, access, encryption and receipts. Development mode starts with one preapproved key on every invocation. Use the deployment commands for persistent storage. The driver is installed once by the Kit builder.

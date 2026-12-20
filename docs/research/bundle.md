@@ -34,7 +34,7 @@ Provision the PostgreSQL role and schema separately with the Kit. For the task t
 ./app.escript --postgres tasks --port 9186
 ```
 
-The existing HTTP policy, receipt checks and loopback restriction still apply. Omit `--port` for the transaction pipe. A protected email project uses `--protected NAME` instead. The [launcher](../../runtime/aiv_bundle.erl) excludes administrative commands and file ledgers. Projects with separate infrastructure plans require their original host.
+Plain HTTP stays on loopback. [HTTPS](transport.md) uses the same service permissions and receipts. Omit `--port` for the transaction pipe. A protected email project uses `--protected NAME` instead. The [launcher](../../runtime/aiv_bundle.erl) excludes administrative commands and file ledgers. Projects with separate infrastructure plans require their original host.
 
 ## Verification
 

@@ -43,6 +43,7 @@ const chapters = [
   ['Run', 'web', 'Typed HTTP services'],
   ['Run', 'collection', 'List accessible records'],
   ['Run', 'bundle', 'Deploy a single executable'],
+  ['Run', 'transport', 'HTTPS deployment'],
   ['Run', 'storage', 'Storage and audit'],
   ['Run', 'dispatch', 'Delivery and recovery'],
   ['Run', 'observability', 'Observability'],
@@ -120,6 +121,7 @@ const groups = [
 ];
 
 function permitted(path) {
+  if (path === '.github/workflows/linux.yml') return true;
   if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);
   if (/^packaging\/linux\/(?:Dockerfile(?:\.dockerignore)?|[a-z-]+\.sh)$/.test(path)) return true;
   if (!/^(src|tests|examples|runtime|bench|docs|core)\//.test(path)) return false;
