@@ -4,7 +4,7 @@
 
 The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.34` before comparing a local binary to a published one.
 
-The [Linux ARM64 experiment](arm64.md) uses an optional Rust backend and a separate Aiv runtime. Only `just native-kit` enables the backend. The console and server Kits compile without either set of sources. It uses explicit raw memory and kernel access. Test it with standalone programs and keep service credentials away from the experiment. [Unsupported escapes, ranges and group prefixes](arm64.md#pattern-escapes) can stop a native build or terminate a running process.
+The [Linux ARM64 experiment](arm64.md) uses an optional Rust backend and a separate Aiv runtime. `just kit-for` selects it for standalone Machine programs. `just native-kit` enables explicit cross-compilation. The console and server Kits compile without either set of sources. It uses explicit raw memory and kernel access. Test it with standalone programs and keep service credentials away from the experiment. [Unsupported escapes, ranges and group prefixes](arm64.md#pattern-escapes) can stop a native build or terminate a running process.
 
 ## What runs now
 

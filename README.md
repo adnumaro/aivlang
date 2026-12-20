@@ -12,7 +12,7 @@ From the [multi-project workspace](docs/research/workspace.md), run `just kit-fo
 
 ## Build for Linux ARM64
 
-The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. Use `just native-kit` to build the optional compiler. The console and server Kits omit this backend. Run `bin/native/aivk build examples/arm64 --target aarch64-linux --freestanding`. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.
+The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. Use `just kit-for examples/arm64 /tmp/aiv-arm64-kit` for a fresh installation with notices, or `just native-kit` for a local compiler in `bin/native/`. Run `bin/native/aivk build examples/arm64 --target aarch64-linux --freestanding`. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.
 
 ## Try a web service
 
