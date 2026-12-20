@@ -161,11 +161,11 @@ rp_pin() -> <<"{old_pin}{new_pin}">>.
         let program = runtime::compile_with_admin(&new, stage.path(), &admin)?;
         let failed = || {
             invalid(
-                "Repartition unconfirmed. Audit both namespaces before retrying. Check both keys, the driver and the deployment login.",
+                "Repartition unconfirmed. Audit both namespaces before retrying. Check both keys and the deployment login.",
             )
         };
         let out =
-            runtime::driver_command(&[&source.key_env, &target.key_env, "AIV_ADMIN_DATABASE_URL"])
+            runtime::service_command(&[&source.key_env, &target.key_env, "AIV_ADMIN_DATABASE_URL"])
                 .arg(program)
                 .args([
                     "--repartition",

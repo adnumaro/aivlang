@@ -16,9 +16,6 @@ pub mod policy;
 
 pub const CONNECT: &str = include_str!("../connect.hrl");
 pub const QUERY: &str = include_str!("../query.hrl");
-pub const MIX: &[u8] = include_bytes!("../mix.exs");
-pub const LOCK: &[u8] = include_bytes!("../mix.lock");
-pub const INSTALL: &[u8] = include_bytes!("../install-driver.sh");
 
 pub struct Plans {
     entity_projection: bool,

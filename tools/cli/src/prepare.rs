@@ -1,10 +1,8 @@
 //! Resolve optional components from the checked program. Only the Kit owns
 //! installers, paths and package pins. Never run a project installation hook.
-use crate::{Diagnostic, database::Storage, external, project::Checked, runtime};
+use crate::{Diagnostic, external, project::Checked, runtime};
 use serde_json::json;
 use std::{fs, io, path::Path, process::Stdio};
-
-const DRIVER: &str = "postgres";
 
 fn invalid(message: impl Into<String>) -> Diagnostic {
     Diagnostic::project("X107", message)
@@ -22,68 +20,15 @@ fn directory(path: &Path) -> Result<bool, Diagnostic> {
 }
 
 fn verify(app: &Checked, bin: &Path, name: &str) -> Result<(), Diagnostic> {
-    if name == DRIVER {
-        return verify_driver(&bin.join("aiv-libs"));
-    }
     let temp = tempfile::tempdir()?;
     external::link_at(app, temp.path(), &bin.join("aiv-beam"), &[name])
 }
 
-#[cfg(not(feature = "server"))]
-fn verify_driver(_: &Path) -> Result<(), Diagnostic> {
-    Err(crate::server_required())
-}
-
-#[cfg(feature = "server")]
-fn verify_driver(driver: &Path) -> Result<(), Diagnostic> {
-    let temp = tempfile::tempdir()?;
-    fs::write(
-        temp.path().join("bundle.escript"),
-        include_bytes!("../../../runtime/beam/bundle.escript"),
-    )?;
-    let out = aivlang::beam_command("escript", &[])
-        .env_remove("ERL_LIBS")
-        .env("ERL_FLAGS", "+S 1:1 +A 1")
-        .current_dir(temp.path())
-        .args(["bundle.escript", "--check-driver"])
-        .arg(driver)
-        .stdin(Stdio::null())
-        .output()?;
-    if !out.status.success() || out.stdout != b"OK\n" {
-        return Err(invalid(
-            "PostgreSQL driver verification failed. Check OTP and the Kit driver inventory.",
-        ));
-    }
-    Ok(())
-}
-
 fn install(app: &Checked, bin: &Path, name: &str) -> Result<bool, Diagnostic> {
     let adapters = bin.join("aiv-beam");
-    let relative = if name == DRIVER {
-        Path::new("aiv-libs").to_path_buf()
-    } else {
-        Path::new("aiv-beam").join(name)
-    };
+    let relative = Path::new("aiv-beam").join(name);
     let dest = bin.join(&relative);
-    // The operator's code path also takes precedence in driver_command.
-    // Never install into it or approve an ambiguous set of search paths.
-    if name == DRIVER
-        && let Some(paths) = std::env::var_os("ERL_LIBS")
-    {
-        let paths = std::env::split_paths(&paths).collect::<Vec<_>>();
-        if paths.len() != 1 || !paths[0].is_absolute() {
-            return Err(invalid(
-                "Unset ERL_LIBS or supply a single absolute driver directory.",
-            ));
-        }
-        if paths[0] != dest {
-            verify_driver(&paths[0])?;
-            return Ok(false);
-        }
-    }
-    if name != DRIVER {
-        directory(&adapters)?;
-    }
+    directory(&adapters)?;
     if directory(&dest)? {
         verify(app, bin, name)?;
         return Ok(false);
@@ -93,15 +38,13 @@ fn install(app: &Checked, bin: &Path, name: &str) -> Result<bool, Diagnostic> {
     // directory so there is no stale lock file after interruption.
     let lock = fs::File::open(bin)?;
     lock.lock()?;
-    if name != DRIVER {
-        directory(&adapters)?;
-    }
+    directory(&adapters)?;
     if directory(&dest)? {
         verify(app, bin, name)?;
         return Ok(false);
     }
 
-    // Both installers operate in a fresh tree with only compiler-owned inputs.
+    // The adapter installer operates in a fresh tree with only compiler-owned inputs.
     // A package must pass its normal inventory check before it becomes visible.
     let mut staging = tempfile::Builder::new();
     #[cfg(unix)]
@@ -116,37 +59,9 @@ fn install(app: &Checked, bin: &Path, name: &str) -> Result<bool, Diagnostic> {
         .env_remove("ERL_FLAGS")
         .env_remove("ERL_LIBS")
         .stdin(Stdio::null())
-        .arg("install.sh");
-    if name == DRIVER {
-        #[cfg(not(feature = "server"))]
-        return Err(crate::server_required());
-        #[cfg(feature = "server")]
-        {
-            // Respect the operator's toolchain and offline registry. Never
-            // resolve a project-relative path or inherit application secrets.
-            for key in [
-                "MIX_HOME",
-                "MIX_ARCHIVES",
-                "MIX_REBAR3",
-                "HEX_HOME",
-                "HEX_CACERTS_PATH",
-            ] {
-                if let Some(value) = std::env::var_os(key)
-                    && Path::new(&value).is_absolute()
-                {
-                    cmd.env(key, value);
-                }
-            }
-            let dir = root.join("packages/postgres");
-            fs::create_dir_all(&dir)?;
-            fs::write(dir.join("mix.exs"), aiv_postgres::MIX)?;
-            fs::write(dir.join("mix.lock"), aiv_postgres::LOCK)?;
-            fs::write(root.join("install.sh"), aiv_postgres::INSTALL)?;
-        }
-    } else {
-        fs::write(root.join("install.sh"), aiv_adapters::INSTALL)?;
-        cmd.arg(name);
-    }
+        .arg("install.sh")
+        .arg(name);
+    fs::write(root.join("install.sh"), aiv_adapters::INSTALL)?;
     // Keep tool output (which may include local paths or proxy settings) out of
     // the machine-readable result. Never fall back to another package or origin.
     if !cmd
@@ -161,7 +76,7 @@ fn install(app: &Checked, bin: &Path, name: &str) -> Result<bool, Diagnostic> {
     }
     let staged_bin = root.join("bin");
     verify(app, &staged_bin, name)?;
-    if name != DRIVER && !directory(&adapters)? {
+    if !directory(&adapters)? {
         fs::create_dir(&adapters)?;
     }
     if directory(&dest)? {
@@ -173,10 +88,7 @@ fn install(app: &Checked, bin: &Path, name: &str) -> Result<bool, Diagnostic> {
 }
 
 pub(crate) fn run(app: &Checked, infra: bool, plan: bool) -> Result<(), Diagnostic> {
-    let mut required = external::required(app);
-    if matches!(app.storage, Some(Storage::Transaction(..))) && !runtime::embedded_postgres(app) {
-        required.push(DRIVER);
-    }
+    let required = external::required(app);
     let server = infra || app.storage.is_some() || app.web.is_some();
     if plan {
         let kit = if server { "server" } else { "console" };
