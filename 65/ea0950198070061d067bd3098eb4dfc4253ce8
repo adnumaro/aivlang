@@ -1,0 +1,29 @@
+tools/cli/tests/access_postgres/issuer.rs
+  s_7d02c5a702f13b::t_0f7c414f8a2569 3-5
+tools/cli/tests/access_postgres/issuer/load.rs
+  s_7d02c5a702f13b::t_5d943ed976ab5f 69,71,75
+  s_7d02c5a702f13b::t_4a2fe174a991e6 168-176,263-271,279,281-285
+  s_7d02c5a702f13b::t_0129fb26a88150 16-17,24-43,52-54,58
+  s_7d02c5a702f13b::t_5c8d269218e77e 1-15,18-23,44-51,55-57,59-68,70,72-74,76-95,101-107,111,115,121-157,162-167,177-182,187-214,219-262,272-278,280,286
+  s_7d02c5a702f13b::t_9a5222c6fce07b 96-100,108-110,112-114,116-120,158-161,183-186,215-218
+  s_7d02c5a702f13b::t_5568bfe4a1730d 287-304
+docs/research/issuer.md
+  s_7d02c5a702f13b::t_e35f3410ec58aa 151
+  s_7d02c5a702f13b::t_e53379ef23382e 91,113-150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "65ea0950198070061d067bd3098eb4dfc4253ce8",
+  "prompts": {},
+  "sessions": {
+    "s_7d02c5a702f13b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940d-0ea7-7fa1-8197-dd0499764fda",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
