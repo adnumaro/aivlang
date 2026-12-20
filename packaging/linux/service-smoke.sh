@@ -24,8 +24,9 @@ cleanup() {
         if [ -s "$file" ]; then
             docker rm -fv "$(cat "$file")" >/dev/null || result=1
         fi
+        if [ -f "$file" ]; then rm "$file" || result=1; fi
     done
-    rm -rf "$work" || result=1
+    rmdir "$work" || result=1
     exit "$result"
 }
 trap cleanup EXIT
