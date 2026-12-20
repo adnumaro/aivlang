@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 3 · 0.2.0-dev.19.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 3 · 0.2.0-dev.20.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -89,9 +89,54 @@ The fingerprint covers selected source files under `src` and `core`, runtime tem
 
 The [historical fixture](../../tests/kit_revision.rs) loses both previous identifiers while the generated application artifact stays the same. The source fingerprint does not identify a specific binary, build flags, the installed VM or an approving person. Record the exact executable separately for release. Running services are not stopped by this change.
 
+## Generate a finite decision
+
+The [decision generator](../../src/decision.rs) accepts two sources of authority. Start a new operation with a total policy. Change an existing operation with a reviewed baseline and the exact rows that should flip. The Kit needs no author-written function body for either path. It never grants access from a prose description.
+
+The [visibility policy](../../examples/decisions/visibility.toml) has twelve inputs in its table. A role is one of three values. Ownership and suspension are Boolean.
+
+```toml
+operation = "visible"
+inputs = ["role:Role", "owner:Bool", "paused:Bool"]
+allow = [{owner=true, paused=false}, {role=["Member","Editor"], paused=false}]
+default = false
+
+[types]
+Role = ["Guest", "Member", "Editor"]
+```
+
+The [resolver](../../src/decision/contract.rs) treats omitted parameters as wildcards and lists as alternatives. Each selector matches the conjunction of its fields. `{}` matches every row. Rules have no priority. A row selected by both `allow` and `deny` is a conflict (G906), even with a default. A missing decision needs a product choice (G907). Only an explicit `default` may fill gaps. Scope is zero to eight inputs with at most 256 combinations. Names must be distinct, unreserved ASCII identifiers. A policy or invariant file must be regular UTF-8 up to 64 KiB.
+
+Keep the [reviewer's obligations](../../examples/decisions/invariants.toml) separate. They check the resolved answers, including inherited ones. They cannot fill a missing decision.
+
+```toml
+must_deny = [{paused=true}, {role="Guest", owner=false}]
+must_allow = [{role="Editor", paused=false}]
+```
+
+```sh
+bin/aivk decide examples/decisions/visibility.toml --invariants examples/decisions/invariants.toml
+```
+
+Add `--brief` for an agent that only needs the outcome counts. It performs the same compilation and verification and preserves full failure diagnostics. The complete preview is required to obtain the controller's revision.
+
+The preview creates a temporary edition 3 project, compiles it, loads its packaged function in an isolated VM and checks the answers on every input. It never runs `main`. Five rows return true. Three obligations cover nine distinct rows. `first_unprotected` is the first row outside those obligations. The reviewer can decide whether a guest who owns a document should see it during normal operation. G908 identifies an invalid obligation or reports the first offending input and expected result.
+
+Have the controller retain the reviewed `revision` outside the editable project. Replace `PIN` below with that revision. Use a fresh directory under an existing, trusted parent. For an edit, keep it outside the baseline tree.
+
+```sh
+bin/aivk decide examples/decisions/visibility.toml --invariants examples/decisions/invariants.toml --revision PIN --output candidate
+bin/aivk decide examples/decisions/visibility.toml --invariants examples/decisions/invariants.toml --revision PIN --verify candidate
+bin/aivk build candidate
+```
+
+The [emitter](../../src/decision/emit.rs) tries every remaining input as the next split, groups identical answers and reuses solved subtables. It chooses the shortest generated candidate in bytes with a lexical tie break. This bounded search makes no global minimality claim. It emits exhaustive patterns for every enum, even when today's result is constant. A new role therefore stops compilation until the patterns are reviewed. A fresh generation from an edited policy requires review of any applicable default.
+
+G909 rejects invalid inputs or an unsafe destination. G910 rejects a stale pin, including a removed invariant file. G911 detects changes to generated compiler inputs. G912 stops delivery if the compiled answers disagree with the table. Verification compares the manifest, all application sources, infrastructure, product and decision files byte for byte, and compiles the corresponding private snapshot. `artifact_base` is the ticket base for these inputs and the Kit. Existing build outputs, other files, authorship, external callers and deployment are outside this check. Keep the approved pin, inputs, compiler and release gate independently controlled.
+
 ## Compare a Boolean decision
 
-`aivk witness MODULE.FUNCTION PROJECT --against BASE` checks two source trees and runs their compiled functions in separate BEAM processes. No application entry point is started. It enumerates up to 256 ordered input tuples. Every parameter and the result must be `Bool`. The operation must be exported, pure and have zero to eight parameters. A zero-argument decision has one case. Both projects keep the same manifest, product, decision file, infrastructure, parameter names, labels and order.
+`aivk witness MODULE.FUNCTION PROJECT --against BASE` checks two source trees and runs their compiled functions in separate BEAM processes. No application entry point is started. The exported pure function must return `Bool`. It accepts zero to eight inputs and at most 256 tuples. Inputs may be `Bool` or nominal public application enums without type parameters, payloads, opacity or colliding BEAM tags. A zero-argument decision has one case. Both projects keep the same manifest, product, decision file, infrastructure, parameter names, labels, order, nominal identities and constructor order. Use JSON booleans and exact case-sensitive constructor strings such as `["Editor",false,true]`. The rightmost input varies fastest, with `false` before `true` and enums in declaration order.
 
 For example, take two versions of an exported decision in `main`. Keep `main` and its manifest identical. Replace only the body below in the candidate.
 
@@ -128,6 +173,19 @@ Only the non-owner member row can change. Every unlisted input must keep its ear
 
 Both a successful `--expect` check and a W007 mismatch include the SHA-256 of the review file and both project bases. Keep the approved file and baseline under separate control. A reviewer can require an exact change while preserving an unsafe baseline. Compare the candidate separately with a reference operation for rules that must always hold. See [the eight inherited errors](evidence.md#what-an-approved-change-can-miss). The Kit enforces an expectation once supplied. It cannot establish who approved it.
 
+## Generate an exact change
+
+The same five-field review can drive generation. The [Kit](../../src/decision.rs) observes the baseline, changes exactly the listed decisions, then tests all required decisions against `--invariants FILE` if supplied. It [replaces just the checked body](../../src/operation.rs), preserves signatures and effect restrictions and rechecks the generated function against the full table. Any untouched error outside the obligations will survive. An empty change keeps the original bytes. Only newly emitted bodies acquire exhaustive enum patterns.
+
+```sh
+bin/aivk decide main.allow --from baseline --expect review.json
+bin/aivk decide main.allow --from baseline --expect review.json --revision PIN --output candidate
+bin/aivk decide main.allow --from baseline --expect review.json --revision PIN --verify candidate
+bin/aivk witness main.allow candidate --against baseline --expect review.json
+```
+
+Use the same invariant file at every step of `decide` when it formed part of the approval. Choose a named, editable operation with distinct named inputs. The generation directory contains compiler inputs only. The original source tree and unrelated working files remain in place.
+
 ## Collect operator evidence
 
 `aivk evidence PROJECT` emits a redacted point check. `--profile soc2` adds operator review areas. `--require-base` pins the project and Kit, `--postgres` requests live history and `--inbox` adds local delivery reconciliation. [Collection and verification](evidence.md#collect-a-record) cover failure records, custody and limits.
@@ -138,6 +196,7 @@ Both a successful `--expect` check and a W007 mismatch include the SHA-256 of th
 bin/aivk teach --function --conditions=guard,case --loops=list
 bin/aivk teach --field=int,string
 bin/aivk teach --witness --expect
+bin/aivk teach --decide --policy --invariants
 bin/aivk teach --transfer
 bin/aivk teach --error E201
 bin/aivk teach main.allowed examples/approval
@@ -147,7 +206,7 @@ printf '%s\n' 'distinct_count(chapter.approvers) >= policy.minimum' | bin/aivk f
 
 Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are `tail` and `list`. Keep a diagnostic or operation query separate. A scoped card lists checked dependencies, including a named inspection callback. Request `--reference` only when a wider interface is needed.
 
-`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 130 lessons took at most 84 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
+`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 143 lessons took at most 84 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
 
 `fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
 

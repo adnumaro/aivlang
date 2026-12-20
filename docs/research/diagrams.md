@@ -15,6 +15,19 @@ Reviewer | Checks the approved input against the delivered tree and runs indepen
 
 [Derivation](advice.md) handles one document profile. Its evidence binds an approved requirement to generated artifacts. A sentence may contradict the choices. Recognition of a narrow quorum change leaves that wider problem open. The controller must keep its approval outside the editable directory.
 
+### Finite decisions and authorized edits
+
+```diagram
+Reviewer | Fix a total policy or supply a baseline ticket and exact change list
+Resolver | Enumerate the finite domain and stop at conflicting or undecided inputs
+Independent rules | Block inherited or proposed decisions that violate protected outcomes
+Generator | Factor the table into checked Aiv patterns or replace one typed body
+Observer | Execute the packaged predicate on every tuple and compare the results
+Controller | Keep the reviewed pin and reproduce the exact compiler inputs before delivery
+```
+
+The [worked policy](reference.md#generate-a-finite-decision) resolves twelve combinations. Three obligations cover nine of them. A perfect match on all twelve still leaves three product decisions without a second check.
+
 ## 2. Source to executable
 
 ```diagram

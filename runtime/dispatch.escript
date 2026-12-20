@@ -186,6 +186,14 @@ reconcile(Reader,Ns,Seal,{Field,Tag,Key,Scope},Writer,S,Limit) ->
         reconcile_queue(Queue,S,Read,Limit)
     end).
 
+%% Both an idle replay and an explicit inspection must reject equal totals
+%% with the wrong owner, including a real owner from an earlier attempt.
+receipt_pairs(S) ->
+    <<"NOT EXISTS(SELECT 1 FROM ",S/binary,".jobs j FULL JOIN ",S/binary,".inbox i USING(ticket) "
+      "LEFT JOIN ",S/binary,".ownership o ON (o.ticket,o.attempt,o.owner)=(j.ticket,j.attempt,j.owner) "
+      "WHERE (j.state='sent') IS DISTINCT FROM (i.ticket IS NOT NULL) "
+      "OR (i.ticket IS NOT NULL AND (j.owner IS DISTINCT FROM i.owner OR o.ticket IS NULL)))">>.
+
 %% Status uses the same authenticated selection but never stages a job, sweeps
 %% an expired lease or retrieves a ticket. One statement observes queue state
 %% while a concurrent worker may still be completing a delivery.
@@ -194,10 +202,8 @@ reconcile_queue(Queue,S,Read,status) ->
         pg_query(Queue, <<
             "WITH trail AS (SELECT ticket,count(*) n,min(attempt) lo,max(attempt) hi "
             "FROM ",S/binary,".ownership GROUP BY ticket) "
-            "SELECT NOT EXISTS(SELECT ticket FROM ",S/binary,".jobs EXCEPT SELECT ticket FROM pg_temp.aiv_selection),"
-            "NOT EXISTS(SELECT 1 FROM ",S/binary,".jobs j FULL JOIN ",S/binary,".inbox i USING(ticket) "
-            "WHERE (j.state='sent') IS DISTINCT FROM (i.ticket IS NOT NULL) "
-            "OR (i.ticket IS NOT NULL AND j.owner IS DISTINCT FROM i.owner)),"
+            "SELECT NOT EXISTS(SELECT ticket FROM ",S/binary,".jobs EXCEPT SELECT ticket FROM pg_temp.aiv_selection),",
+            (receipt_pairs(S))/binary,","
             "NOT EXISTS(SELECT 1 FROM ",S/binary,".jobs j LEFT JOIN trail t USING(ticket) "
             "LEFT JOIN ",S/binary,".ownership o ON o.ticket=j.ticket AND o.attempt=j.attempt "
             "WHERE coalesce(t.n,0)<>j.attempt OR t.lo<>1 OR t.hi<>j.attempt "
@@ -215,8 +221,9 @@ reconcile_queue(Queue,S,Read,status) ->
 %% Counterpart to replay deduplication. Never dispatch orphaned jobs
 %% after restoring an older or inconsistent source database.
 reconcile_queue(Queue,S,Read,Limit) ->
-        #{rows := [[true,Matched,Available,Existing]]} = pg_query(Queue, <<
-            "SELECT NOT EXISTS(SELECT ticket FROM ",S/binary,".jobs EXCEPT SELECT ticket FROM pg_temp.aiv_selection),"
+        #{rows := [[true,true,Matched,Available,Existing]]} = pg_query(Queue, <<
+            "SELECT NOT EXISTS(SELECT ticket FROM ",S/binary,".jobs EXCEPT SELECT ticket FROM pg_temp.aiv_selection),",
+            (receipt_pairs(S))/binary,","
             "(SELECT count(*) FROM pg_temp.aiv_selection),"
             "greatest($1::bigint-count(*) FILTER(WHERE state IN ('pending','active')),0),count(*) "
             "FROM ",S/binary,".jobs"
@@ -229,10 +236,11 @@ reconcile_queue(Queue,S,Read,Limit) ->
         #{scanned=>Read,matched=>Matched,staged=>Added,backlog=>Matched-Existing-Added}.
 
 status(Pool,S) ->
-    #{rows := [[Pending,Active,Sent,Cancelled,Dead,Sent]]} = pg_query(Pool, <<
+    #{rows := [[Pending,Active,Sent,Cancelled,Dead,Sent,true]]} = pg_query(Pool, <<
         "SELECT count(*) FILTER(WHERE state='pending'),count(*) FILTER(WHERE state='active'),"
         "count(*) FILTER(WHERE state='sent'),count(*) FILTER(WHERE state='cancelled'),"
-        "count(*) FILTER(WHERE state='dead'),(SELECT count(*) FROM ",S/binary,".inbox) "
+        "count(*) FILTER(WHERE state='dead'),(SELECT count(*) FROM ",S/binary,".inbox),",
+        (receipt_pairs(S))/binary," "
         "FROM ",S/binary,".jobs"
     >>,[]),
     #{rows := Tickets} = pg_query(Pool, <<

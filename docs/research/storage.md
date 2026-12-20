@@ -128,6 +128,35 @@ The self path checks the file and reads the encrypted record twice. Cross-owner 
 The same evidence file includes one repeat of the ordinary transaction HTTP and migration tests while other checks ran. The 1,024-row cipher change took 1,728 ms and verified 1,024 receipts. Deep audit took 1,384 ms. The HTTP and pipe workloads use different transports, operations and authorization. Their timing difference cannot isolate the cost of confidentiality.
 
 
+## Where encryption runs
+
+The compiler owns the approved cipher and key reference. The [Aiv runtime](../../runtime/seal.hrl) owns key separation, the authenticated frame layout and validation. A project does not import a cryptography package or choose its own key handling. [OTP crypto](https://www.erlang.org/doc/apps/crypto/crypto_app.html) calls the native provider, OpenSSL on the test machine. This preserves a maintained implementation of standardized primitives. [OWASP's storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html) discusses authenticated modes and the risks of custom algorithms.
+
+```sh
+bin/aivk inspect examples/booking --crypto
+bin/aivk teach --crypto
+```
+
+The [local probe](../../runtime/crypto_check.escript) uses the selected algorithm, a disposable random key and a synthetic record. It reports the local provider, OTP version, round trip and rejection of a changed tag, changed revision and wrong scope. P423 withholds confirmation if a check fails. The [test](../../tests/seal_lookup.rs) runs both ciphers with unusable deployment inputs. The command never loads a deployment key, opens a database or executes an application. Use `audit --deep` separately for a real deployment. This probe cannot establish provider certification, key custody or the identity of a running service.
+
+### Measuring encryption changes
+
+The [recorded samples](../../bench/postgres/dev20.json) cover two isolated experiments and four series of real HTTP requests on this development machine. These experiments changed neither the stored frame format nor the released encryption path.
+
+1. `just postgres-prepared-bench` compares the current API with [prepared OTP handles](https://www.erlang.org/doc/apps/crypto/crypto.html#crypto_one_time_aead/4). Prepared calls append the tag to the ciphertext. Converting to the existing order costs work. At 1 KiB the paired median change in seal and open time was −4.3% and −1.4% with AES, and −3.8% and −2.7% with ChaCha. At 512 KiB opening took 1.9% and 1.7% longer respectively. Both readers opened both writers' frames and rejected all 192 negative checks in this run.
+2. `just postgres-lookup-bench` stages a [request-scoped index experiment](../../bench/postgres/reuse.patch) in a temporary directory. For a 63-byte synthetic AES request the medians of eight round means changed from 7.54 to 3.85 microseconds for the local write work and from 5.27 to 4.11 for a read. These include index derivation, with a fresh nonce on each write. They exclude SQL, transport, authorization and durability.
+
+The [HTTP test](../../tests/native_host.rs) used AES-256-GCM and a fresh namespace per run. Each run checked 32 warmups and 512 requests per cell for three operations at one and eight clients. All 28 runs checked 1,056 stored commits each. The 86,016 timed requests exclude warmups. Each series compared the unchanged implementation to the indicated variant, with balanced order, on its own disposable loopback PostgreSQL 19.0 cluster. Values are changes in arithmetic mean requests per second relative to the control in the same series.
+
+| Variant | Runs | Commit 1 / 8 | Replay 1 / 8 | Read 1 / 8 |
+|---|---:|---:|---:|---:|
+| Reuse indexes | 4 | −14.0% / +3.0% | +9.7% / −0.8% | +6.5% / +3.2% |
+| Reuse indexes, repeat | 8 | −13.4% / +0.1% | +0.4% / −1.6% | +3.2% / −8.9% |
+| Reuse and combine lookups | 8 | +3.1% / +2.6% | −5.6% / −3.1% | −9.0% / −3.2% |
+| Combine lookups only | 8 | −1.6% / +8.5% | −8.6% / −4.8% | −5.3% / −2.2% |
+
+The [query variant](../../bench/postgres/query.patch) selects a receipt or the latest revision in one statement after acquiring both transaction locks. With eight clients all four paired commit rates improved and mean p95 fell from 7,782 to 7,460 microseconds. All four replay rates fell. Even the unchanged standalone read path fluctuated by several percent. The data do not establish the cause of these movements or a general end-to-end gain. Keep the existing implementation and repeat on a controlled host with a preselected workload and tail latency budget. The [reproduction notes](../../bench/postgres/dev20.md) retain each treatment separately.
+
 ## Storage contract and key custody
 
 Every durable transaction entry, including the raw compatibility entry, requires a [manifest](../../examples/booking/aiv.toml). The vote, types and request remain unchanged. The key stays outside the source tree. No encryption setting is needed for a program that never persists data.

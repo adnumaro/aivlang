@@ -7,6 +7,7 @@ mod compose;
 mod context;
 mod database;
 mod db_policy;
+mod decision;
 mod derive;
 mod describe;
 mod discover;
@@ -149,6 +150,8 @@ enum Action {
     Advise(advice::Args),
     /// Preview, derive or verify a pinned document service from a product specification.
     Derive(derive::Args),
+    /// Generate and exhaustively check a finite decision or a reviewed change.
+    Decide(decision::Args),
     /// Compare a pure Boolean decision over every input of its bounded signature.
     Witness {
         operation: String,
@@ -300,6 +303,9 @@ enum Action {
     Inspect {
         #[arg(default_value = ".")]
         path: PathBuf,
+        /// Probe the selected storage cipher with a disposable key. Returns JSON.
+        #[arg(long)]
+        crypto: bool,
         #[arg(long)]
         json: bool,
     },
@@ -437,6 +443,7 @@ fn execute(
         Evidence(_) => unreachable!("evidence owns both output streams"),
         Advise(opts) => return advice::run(opts),
         Derive(opts) => return derive::run(opts),
+        Decide(opts) => return decision::run(opts),
         Witness {
             operation,
             path,
@@ -616,6 +623,7 @@ fn execute(
         | Evidence(_)
         | Witness { .. }
         | Derive(_)
+        | Decide(_)
         | Advise(_)
         | Protocol { .. }
         | Single { .. }
@@ -645,6 +653,7 @@ fn execute(
             let functions = if count == 1 { "function" } else { "functions" };
             println!("OK · {n} {modules} · {count} {functions} · types, architecture, and effects");
         }
+        Inspect { crypto: true, .. } => database::probe_cipher(&app)?,
         Inspect { json: true, .. } => {
             let mut info =
                 json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects});
@@ -741,6 +750,7 @@ fn main() -> ExitCode {
                 Action::Impact { json: true, .. }
                     | Action::Witness { .. }
                     | Action::Derive(_)
+                    | Action::Decide(_)
                     | Action::Advise(advice::Args { json: true, .. })
                     | Action::Protocol { json: true, .. }
                     | Action::Audit { json: true, .. }
@@ -757,6 +767,7 @@ fn main() -> ExitCode {
                     | Action::Focus { .. }
                     | Action::Check { json: true, .. }
                     | Action::Inspect { json: true, .. }
+                    | Action::Inspect { crypto: true, .. }
                     | Action::Context { json: true, .. }
             ),
             if is_gleam { gleam::EXT } else { EXT },

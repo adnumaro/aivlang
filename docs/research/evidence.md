@@ -2,6 +2,24 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## Decisions without an author body
+
+The [generator regression](../../tests/decision.rs) uses the frozen gallery baseline and review described below. The test rebinds the review to the current Kit for replay. `decide` changed 25 decisions, opened 24 and closed one. The other 231 retained their earlier value. A second check compared the emitted code to the separately written Aiv reference on all 256 inputs. There were zero mismatches. Generation required no model call once the review existed. The generated main module took 105 o200k_base tokens against 86 for the reference module, including the header. Generation removes the need to author those tokens. It does not imply smaller generated code or cheaper requirements.
+
+The [typed example](../../examples/decisions/visibility.toml) returns true for five of twelve inputs. The [invariants](../../examples/decisions/invariants.toml) cover nine distinct cases, counting overlap once. A separate owner-based baseline already accepted suspended owners. G908 blocks a valid one-row edit against that baseline because of an inherited violation. In another trial, an early emitter used `role != domain.Guest`. It matched every current input and would have accepted an unreviewed fourth role. The current generator names every constructor. Extending the domain now produces T001 on the existing generated body, including a constant decision.
+
+The [representation control](../../tests/review_cover.rs) includes each legend, operation, frozen pin and parameter order. It finds a minimum cover by grouping only Boolean rows with the same authorized direction. The grouped gallery uses seven allow patterns and one deny pattern. A separate expander verifies all 256 rows. These experimental formats remain outside the CLI.
+
+| Input to the review experiment | Explicit rows | Ungrouped bit patterns | Grouped patterns | Grouped named selectors |
+|---|---:|---:|---:|---:|
+| Gallery, o200k_base | 300 | 194 | 132 | 332 |
+| One changed row, o200k_base | 83 | 98 | 98 | 120 |
+| Odd parity, 128 rows, o200k_base | 1,226 | 606 | 606 | 4,565 |
+
+The shorter spelling accounts for most savings here. Grouping adds nothing on parity and the legend makes a single change more expensive. These are serialized token counts. The experiment measures neither reviewer mistakes nor provider billing. The exact raw JSON remains the input to the [witness](reference.md#authorize-one-exact-change).
+
+In the [edit size test](../../tests/decision_scale.rs), the same rule changed in projects with three and 67 modules. The generated body was identical. Both `--brief` previews occupied 85 bytes and 26 tokens with either tokenizer, including the final newline. The full previews needed 626 bytes each and 234 and 236 o200k_base tokens respectively, including the approval digests. A type error in an unused module still stopped the edit. The short response omits approval data. It bounds successful feedback for this fixture, without bounding the work of checking dependencies or the context needed to choose the right rule.
+
 ## A fresh decision edit
 
 Two new GPT-5.6 Luna sessions at xhigh edited an eight-argument gallery rule from a [natural-language request](../../bench/decisions/requirement.md). Both programs compiled. A separately authored Aiv reference and a separately enumerated change list agreed on all 256 inputs. The first submission matched every case. The second matched 255. It let a paying nonmember with an invitation and a curator role see a preview. One W007 example was enough for that session to correct the rule in its next attempt.
@@ -186,6 +204,8 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+The dev.20 workspace run passed **4,187 tests** with zero failures on disposable PostgreSQL 19. **484** belong to the Kit and transition packages and **3,703** to compiler core and supporting crates. All seven opt-in jobs ran separately and passed, including the [interrupted queue](dispatch.md#transfer-and-recovery-under-load). The acceptance and replay commands passed 91 overlapping checks. The saved gallery response that missed one decision still misses it before repair. No model was invoked to repeat that trial.
 
 The dev.19 run passed **4,161 tests** with zero failures on disposable PostgreSQL 19. **458** belong to the Kit and transition packages and **3,703** to compiler core and supporting crates. All six optional jobs passed separately. The [new gallery replay](../../bench/decisions/README.md) verified the saved reference and reproduced the missed row and the correction. The older cold replay still accepts five of ten submissions. Compiler checks, saved answers and fresh authorship are separate measures.
 

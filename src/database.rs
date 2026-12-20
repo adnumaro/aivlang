@@ -150,6 +150,54 @@ pub(crate) fn contract(app: &Checked) -> Result<(&Seal, &str)> {
     }
 }
 
+/// Run only the trusted codec under the local provider. Application source,
+/// environment key references and credentials never enter the probe.
+pub(crate) fn probe_cipher(app: &Checked) -> Result<()> {
+    let (seal, _) = contract(app)?;
+    let fail = || {
+        Diagnostic::project(
+            "P423",
+            "Could not confirm the configured cipher with the local OTP storage codec.",
+        )
+    };
+    let stage = tempfile::tempdir()?;
+    let script = concat!(
+        include_str!("../runtime/crypto_check.escript"),
+        "\n",
+        include_str!("../runtime/seal.hrl")
+    );
+    fs::write(stage.path().join("probe.escript"), script)?;
+    let output = aivlang::beam_command("escript", &[])
+        .current_dir(stage.path())
+        .env_remove("ERL_LIBS")
+        .env("ERL_FLAGS", "+S 1:1 +A 1")
+        .arg("probe.escript")
+        .arg(&seal.cipher)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|_| fail())?;
+    let result: Value = serde_json::from_slice(&output.stdout).map_err(|_| fail())?;
+    if !output.status.success()
+        || result["cipher"] != seal.cipher
+        || result["round_trip"] != true
+        || result["rejected"] != json!(["changed_tag", "changed_revision", "wrong_scope"])
+        || !result["providers"]
+            .as_array()
+            .is_some_and(|libs| !libs.is_empty() && libs.iter().all(Value::is_string))
+        || !result["otp"].is_string()
+    {
+        return Err(fail());
+    }
+    println!(
+        "{}",
+        json!({"ok":true,"scope":"local_storage_codec","cipher":seal.cipher,
+        "providers":result["providers"],"otp":result["otp"],"round_trip":true,"rejected":result["rejected"],
+        "unverified":["deployment_key","database","service_process"]})
+    );
+    Ok(())
+}
+
 /// Keep the generated service's catalog gate identical to the CLI audit.
 /// The only substitution is a validated identifier. The developer's role
 /// may not collide with the schema placeholder (longer than a role).

@@ -1,0 +1,106 @@
+diff --git a/runtime/access.hrl b/runtime/access.hrl
+index 037f0f5..05eda97 100644
+--- a/runtime/access.hrl
++++ b/runtime/access.hrl
+@@ -192,7 +192,7 @@ gate_transact(Input, {guarded,Source,Ns,{postgres,Pool,Storage}}=State) ->
+         {ok,{Result,Outcome}} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
+             ok = pg_authorize(Conn,Storage,Fingerprint),
+             {Actor,Role,_} = Scope = gate_actor(Directory,Ns,Digest,Key),
+-            Live = {postgres,Conn,Storage},
++            Live = {postgres,Conn,pg_request(Storage,Parsed)},
+             Answer = case Parsed of
+                 {read,_} ->
+                     {V,Stored} = row(Key,Live),
+diff --git a/runtime/contact_store.hrl b/runtime/contact_store.hrl
+index 6c39ff6..a5355d5 100644
+--- a/runtime/contact_store.hrl
++++ b/runtime/contact_store.hrl
+@@ -27,7 +27,7 @@ provision(Name) ->
+             pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
+             pg_audit(Conn, Ns),
+             pg_contract(Conn, Schema, Seal, <<"read committed">>),
+-            provision_one(Conn, {Schema, Seal}, Command, Bytes)
++            provision_one(Conn, pg_request({Schema, Seal}, {write, Command}), Command, Bytes)
+         end, [{timeout, 5000}]),
+         json:encode(#{ok => true, version => Version})
+     end).
+diff --git a/runtime/ledger.hrl b/runtime/ledger.hrl
+index ab5fe83..c39b592 100644
+--- a/runtime/ledger.hrl
++++ b/runtime/ledger.hrl
+@@ -213,7 +213,7 @@ transact(Bytes, {postgres, Pool, Storage} = State) ->
+                 %% Invalid requests retain the same availability and policy checks as writes.
+                 {ok, {Code, Reply, _, Outcome}} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+                     pg_authorize(Conn, Storage),
+-                    decide(Bytes, Parsed, {postgres, Conn, Storage})
++                    decide(Bytes, Parsed, {postgres, Conn, pg_request(Storage, Parsed)})
+                 end, [{timeout, 5000}]),
+                 {Code, Reply, State, Outcome}
+         end
+diff --git a/runtime/postgres.hrl b/runtime/postgres.hrl
+index 4249ac2..fae4b66 100644
+--- a/runtime/postgres.hrl
++++ b/runtime/postgres.hrl
+@@ -32,6 +32,14 @@ pg_namespace(Name) ->
+ pg_schema(Ns) -> <<"aiv_tx_", Ns/binary>>.
+ pg_keys(Ns, Policy) -> seal_keys(<<"postgres", Ns/binary>>, Policy).
+
++%% Never install these request-local values in the pool or the service state.
++pg_request({Schema, Seal}, {write, #{<<"id">> := Id, <<"key">> := Key}}) ->
++    {Schema, seal_write(Seal, Id, Key)};
++pg_request({Schema, Seal}, {publish, Key, Id, _}) ->
++    {Schema, seal_write(Seal, Id, Key)};
++pg_request({Schema, Seal}, {read, Key}) -> {Schema, seal_read(Seal, Key)};
++pg_request(Storage, invalid) -> Storage.
++
+ pg_open(Name) ->
+     Ns = pg_namespace(Name),
+     Storage = {pg_schema(Ns), pg_keys(Ns, aiv_storage())},
+@@ -195,7 +203,8 @@ pg_latest(Schema) ->
+ %% Standalone reads use one SELECT and one snapshot for both the contract
+ %% and the latest frame. A missing contract yields no row and fails closed.
+ %% Only an authenticated contract with no matching entity yields version 0.
+-pg_read(Pool, {Schema, Seal}, Key) ->
++pg_read(Pool, {Schema, Base}, Key) ->
++    Seal = seal_read(Base, Key),
+     Entity = seal_index(Seal, <<"entity">>, Key),
+     #{rows := [Row]} = pg_cached(Pool, <<"aiv_read">>, <<
+         "SELECT ", (pg_contract_fields())/binary, ", "
+diff --git a/runtime/seal.hrl b/runtime/seal.hrl
+index c48f755..59341a4 100644
+--- a/runtime/seal.hrl
++++ b/runtime/seal.hrl
+@@ -20,9 +20,21 @@ seal_keys(Scope, {Cipher, KeyId, Env, _Role}) ->
+       data => Expand(<<"frame">>), index => Expand(<<"lookup">>),
+       proof => binary:encode_hex(Expand(<<"proof">>), lowercase)}.
+
++%% A lookup belongs to one validated request. Compute it from the caller's
++%% identifiers, never from a stored index. On open, only an exact match of
++%% purpose, derived key and decoded identifier can reuse that computation.
++%% Different identifiers in prior revisions still require a fresh MAC.
++seal_index(#{index := K, request := {K, Id, Mac}}, <<"request">>, Id) -> Mac;
++seal_index(#{index := K, entity := {K, Key, Mac}}, <<"entity">>, Key) -> Mac;
+ seal_index(#{index := Index}, Kind, Value) ->
+     crypto:mac(hmac, sha256, Index, [Kind, 0, Value]).
+
++seal_read(#{index := K} = Seal, Key) ->
++    Seal#{entity => {K, Key, seal_index(Seal, <<"entity">>, Key)}}.
++
++seal_write(#{index := K} = Seal, Id, Key) ->
++    (seal_read(Seal, Key))#{request => {K, Id, seal_index(Seal, <<"request">>, Id)}}.
++
+ seal_metadata(Seal, #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V}) ->
+     [seal_index(Seal, <<"request">>, Id), seal_index(Seal, <<"entity">>, Key), V + 1].
+
+diff --git a/tests/fixtures/access_host.escript b/tests/fixtures/access_host.escript
+index c38c8b5..8ecbbf8 100644
+--- a/tests/fixtures/access_host.escript
++++ b/tests/fixtures/access_host.escript
+@@ -116,6 +116,7 @@ key(Cipher) ->
+
+ field(K,V,Acc) -> false = maps:is_key(K,Acc), Acc#{K=>V}.
+ pg_open(_) -> error(unexpected).
++pg_request(_,_) -> error(unexpected).
+ pg_authorize(_,_) -> error(unexpected).
+ pg_authorize(_,_,_) -> error(unexpected).
+ pg_row(_,_,_) -> error(unexpected).

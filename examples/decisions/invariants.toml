@@ -1,0 +1,2 @@
+must_deny = [{paused=true}, {role="Guest", owner=false}]
+must_allow = [{role="Editor", paused=false}]

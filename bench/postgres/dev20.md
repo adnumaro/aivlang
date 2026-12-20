@@ -1,0 +1,11 @@
+# Storage experiments for dev.20
+
+Use a disposable local PostgreSQL 19.0 database for HTTP measurements. The two frame exercises need only OTP 28.4 or newer. [Samples](dev20.json) contain the raw rounds and per-run HTTP results. The [storage chapter](../../docs/research/storage.md#where-encryption-runs) explains the decision.
+
+- Run `just postgres-prepared-bench` for eight balanced rounds per cipher and frame size. The [program](prepared.escript) checks the authenticated frame in both directions. Each timed reader receives the same stored frame. Timing excludes initial key setup.
+- Run `just postgres-lookup-bench` for eight rounds of 10,000 iterations per cipher. The [wrapper](lookups.sh) reconstructs the experimental codec in a private temporary directory. The [program](lookups.escript) checks purpose, identifier, scope and revision separation before timing.
+- Start from separate clean copies of this preview. Leave the control unchanged. For the other arms apply `git apply bench/postgres/reuse.patch`, `git apply bench/postgres/query.patch` or both in the order query then reuse. Use only a disposable copy. The patches record tested alternatives and are excluded from the delivered runtime.
+- In each copy run `just driver`, source `runtime/postgres/env`, set `AIV_TEST_DATABASE_URL` to the disposable loopback administrator connection and run `cargo test --locked --test native_host postgres_http_measurement -- --ignored --nocapture`. Leave `AIV_BENCH_CIPHER` unset for AES. Precompile with `cargo test --locked --test native_host --no-run`. Each invocation provisions fresh roles, namespace and synthetic key material. The test removes its database objects.
+- The recorded runs compiled the same test against staged debug Kit binaries. Compilation was outside the timers. A is the ordinary host. B is the named treatment. Run sequences were ABBA for reuse, BAABABBA for its repeat, ABBABAAB for both, and BAABABBA for the query alone. Use the same cluster within each series. Different series used fresh clusters. Compare individual pairs and distributions as well as mean throughput.
+
+The test does not model an Internet connection, production credentials, remote failover or a fixed CPU allocation. Driver scheduling, other local activity and the order of the workloads can affect timing.

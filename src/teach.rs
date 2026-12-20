@@ -81,8 +81,12 @@ topics! {
     privacy => "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)\nImport aiv/privacy. Owner only. privacy.deny() refuses. No effects.",
     encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
     audit => "aivk audit PROJECT --postgres NS --json. --deep verifies history. --active checks AIV_IDENTITY_FILE against enabled grants.",
+    crypto => "aivk inspect PROJECT --crypto. Local provider and frame checks with a disposable key. Use audit --deep for stored data.",
     evidence => "aivk evidence PROJECT --out FILE [--require-base BASE] [--postgres NS] [--profile soc2]. Keep stdout separately. aivk evidence --verify FILE --sha256 PIN. A point check only.",
-    witness => "aivk witness MODULE.FUNCTION PROJECT --against BASE [--expect FILE]. Public pure Bool decision, 0-8 Bool inputs. Keep signature and policy fixed.",
+    witness => "aivk witness MODULE.FUNCTION PROJECT --against BASE [--expect FILE]. Public pure Bool result, 0-8 Bool or finite enum inputs, at most 256 rows. Keep signature and policy fixed.",
+    decide => "aivk decide POLICY.toml or aivk decide MODULE.FUNCTION --from BASE --expect REVIEW.json. Keep --invariants FILE fixed. --brief counts only. Controller retains full preview. --revision PIN --output NEW or --revision PIN --verify TREE.",
+    policy => "operation='visible'\ninputs=['role:Role','paused:Bool']\nallow=[{role='Editor',paused=false}]\ndefault=false\n[types]\nRole=['Guest','Editor']",
+    invariants => "Separate TOML for decide --invariants FILE. Omitted inputs match all.\nmust_deny=[{paused=true}]\nmust_allow=[{role='Editor',paused=false}]",
     expect => r#"Reviewer JSON for witness --expect FILE. {"baseline_base":"TICKET_BASE","operation":"main.allow","parameters":["owner","member"],"allow":[[false,true]],"deny":[]}. Every listed row must flip in that direction. All others must stay unchanged."#,
     grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all.",
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
@@ -602,17 +606,51 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."
         }
+        "G901" => {
+            "Check operation, inputs, allow, deny, default and types. Use aivk teach --policy."
+        }
+        "G902" => {
+            "Give each input a distinct unreserved name and a type. Use a simple operation name."
+        }
+        "G903" => {
+            "Use Bool or a declared finite type. Keep constructor names unique and remove unused declarations."
+        }
+        "G904" => {
+            "Split the decision into reviewed finite operations with at most eight inputs and 256 combinations each."
+        }
+        "G905" => {
+            "Check each selector against its input type. Use a Boolean or exact constructor name, or a nonempty array of them."
+        }
+        "G906" => {
+            "Check the reported input against both rules. Narrow the conflicting selectors with the product owner."
+        }
+        "G907" => "Resolve the missing combination with the product owner. Never guess a default.",
+        "G908" => {
+            "Keep the independent obligations fixed. Check must_allow and must_deny and correct the policy at the reported input."
+        }
+        "G909" => {
+            "Use a regular UTF-8 input of at most 64 KiB and a new output directory under a trusted parent."
+        }
+        "G910" => {
+            "Review the current Kit, inputs, invariant file and generated artifact against the separately retained revision."
+        }
+        "G911" => {
+            "Check the generated project's exact manifest, sources and product inputs. Regenerate in a new directory."
+        }
+        "G912" => {
+            "Stop delivery. The generated decision did not reproduce its full input table. Retain the contract and report the compiler discrepancy."
+        }
         "W001" => {
-            "Select an exported pure top-level function with up to eight Bool parameters and a Bool result."
+            "Select an exported pure Bool function with up to eight Bool or public payload-free enum inputs and at most 256 combinations."
         }
         "W002" => {
             "Keep parameter names, order, labels, manifest, product, decision and infrastructure fixed across both projects."
         }
         "W003" => {
-            "Check OTP and termination on every Boolean input. A failed or incomplete observation cannot establish agreement."
+            "Check OTP and termination on every input. A failed or incomplete observation cannot establish agreement."
         }
         "W004" => {
-            "Use a regular JSON file up to 64 KiB with baseline_base, operation, parameters, allow and deny. List each complete Boolean row once in parameter order."
+            "Use a regular JSON file up to 64 KiB with baseline_base, operation, parameters, allow and deny. List each row once in order with booleans or constructor names."
         }
         "W005" => {
             "Check the reviewed baseline ticket, operation and ordered parameter names. Have the reviewer resolve stale expectations before continuing."
@@ -637,6 +675,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P422" => {
             "Check the grant epoch with audit --json. Use the approved private AIV_IDENTITY_FILE for this guarded namespace. Retry audit --active."
+        }
+        "P423" => {
+            "Check OTP, its native provider and support for the selected cipher. Keep the approved storage policy fixed. Retry inspect --crypto."
         }
         "P420" => {
             "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."

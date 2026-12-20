@@ -7,7 +7,7 @@ The user gives the product requirement. The agent owns implementation and verifi
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.19
+just chapter changelog 0.2.0-dev.20
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language
@@ -16,6 +16,8 @@ just chapter language
 `just chapter` accepts a chapter ID and an optional unique heading prefix. The offline book contains the same chapters. Read the `aiv-state` JSON at the top for the version, summary, paths and IDs. Each live chapter is an `article[data-live]`. Source files live in `details[data-path]`. The earlier studies through dev.11 are folded into one historical section. Their syntax, setup and results belong to those snapshots.
 
 ## First session
+
+For a finite decision begin with `bin/aivk teach --decide`. Prefer a [reviewed change](reference.md#generate-an-exact-change) over asking an agent to reproduce the truth table by hand. Keep `--invariants FILE` fixed. A controller needs the complete preview. A model checking progress can request `--brief`. Check the first uncovered case and run an independent reference before trusting a retained rule.
 
 For a change of compiler, keep the exact binary under reviewer control. The [source identity](reference.md#which-kit-issued-a-ticket) can invalidate edits even if the package version is unchanged. Review the previous decision before requesting a new revision. A source fingerprint cannot confer approval.
 

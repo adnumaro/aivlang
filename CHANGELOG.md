@@ -2,6 +2,14 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.20
+
+- [Generate a finite predicate](docs/research/reference.md#generate-a-finite-decision) from typed selectors or an exact reviewed edit. The Kit rejects contradictory or incomplete rules, checks separate invariants, compiles the result, runs every tuple and pins the exact compiler inputs. `--brief` returns progress counts without approval data.
+- [Compare nominal enums](tests/witness.rs) alongside Booleans. A changed constructor order or nominal identity invalidates a comparison. New emitted patterns require review when a domain grows.
+- [Replay a gallery change](tests/decision.rs) without authoring a body. [Compare review sizes](tests/review_cover.rs) and [increase the number of unrelated modules](tests/decision_scale.rs) without skipping their checks.
+- [Distinguish a committed receipt from an expired grant](runtime/dispatch_pool.hrl) and reject a historical owner substitution even during idle replay. [Four interrupted batches](docs/research/dispatch.md#transfer-and-recovery-under-load) check every local receipt and ownership attempt on PostgreSQL 19.
+- Check the configured provider and codec locally with `aivk inspect examples/booking --crypto`. [Measure native encryption and lookup costs](docs/research/storage.md#where-encryption-runs) separately from HTTP and PostgreSQL. The stored frame format, key contract and supported algorithms remain unchanged.
+
 ## 0.2.0-dev.19
 
 - [Two new gallery edits](bench/decisions/README.md) passed compilation. One differed on a single input out of 256. The saved first response and repair replay with `just decision-check`.

@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.19 · Edition 3 · 20 December 2026**
+**0.2.0-dev.20 · Edition 3 · 20 December 2026**
+
+**Dev.20** · [Generate a typed decision](reference.md#generate-a-finite-decision) or [apply a reviewed change](reference.md#generate-an-exact-change) with `aivk decide`. The Kit compiles the result and runs every supported input. It reports separately how many outcomes have additional obligations. [Check what that saved](evidence.md#decisions-without-an-author-body) and [what survives a worker transfer](dispatch.md#transfer-and-recovery-under-load).
 
 **Dev.19** · [Authorize only the requested decisions](reference.md#authorize-one-exact-change) and [check inherited mistakes separately](evidence.md#what-an-approved-change-can-miss). [Replay two new submissions](evidence.md#a-fresh-decision-edit) with `just decision-check`. [Transfer a handle](protocol.md#move-a-handle) with an ordinary local binding. The compiler tracks the current owner without additional annotations.
 
@@ -23,7 +25,8 @@ Product owner | Defines outcomes, authority, permitted visibility and independen
 Product advisor | Finds contradictions in explicit choices and shows a concrete case
 Aiv agent | Implements an operation or asks the Kit to derive a supported contract
 Compiler | Checks syntax, imports, nominal types, transitive effects and selected lifetime rules
-Decision witness | Compares both compiled decisions for every Boolean input in the supported signature
+Decision generator | Fills only determined rows, checks separate invariants and preserves the selected body boundary
+Decision witness | Runs each supported Boolean and domain enum combination on the compiled function
 BEAM host | Authenticates guarded requests, checks current state and runs the pure Aiv vote
 PostgreSQL | Stores an encrypted proposal with its revision and any approved plaintext fields
 Dispatcher | Reconstructs local obligations after interruption

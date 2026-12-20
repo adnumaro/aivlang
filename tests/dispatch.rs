@@ -10,6 +10,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 use tempfile::{TempDir, tempdir};
 
+#[path = "dispatch/ownership.rs"]
+mod ownership;
+#[path = "dispatch/recovery.rs"]
+mod recovery;
+
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const VOTER: &str = r#"
 import aiv/tx
@@ -140,7 +145,11 @@ impl Fixture {
     #[track_caller]
     fn exec(&self, mut c: Command, success: bool) -> Output {
         let is_evidence = c.get_args().next().is_some_and(|s| s == "evidence");
-        let out = c.output().unwrap();
+        self.checked_output(c.output().unwrap(), success, is_evidence)
+    }
+
+    #[track_caller]
+    fn checked_output(&self, out: Output, success: bool, is_evidence: bool) -> Output {
         for stream in [&out.stdout, &out.stderr] {
             let text = String::from_utf8_lossy(stream);
             for secret in [
@@ -216,6 +225,10 @@ impl Fixture {
     }
 
     fn publish(&self, count: usize) {
+        self.publish_range(0..count);
+    }
+
+    fn publish_range(&self, ids: std::ops::Range<usize>) -> Instant {
         let mut host = Command::new("escript")
             .arg(self.project.path().join("build/main.escript"))
             .args(["--postgres", &self.ns])
@@ -245,12 +258,15 @@ impl Fixture {
         };
         ask("rejected".into(), "Published", "");
         ask("draft".into(), "Draft", MARK);
-        for i in 0..count {
+        let mut first_ack = None;
+        for i in ids {
             ask(format!("r{i}"), "Published", MARK);
+            first_ack.get_or_insert_with(Instant::now);
         }
         ask("r0".into(), "Published", MARK);
         drop(input);
         assert!(host.wait().unwrap().success());
+        first_ack.unwrap()
     }
 }
 
@@ -360,9 +376,15 @@ run("after",Pool,S) ->
     #{rows:=[[Old]]} = pg_query(Pool,<<"SELECT owner FROM ",S/binary,
                           ".ownership WHERE ticket=$1 AND attempt=1">>,[Ticket]),
     true = Old =/= Fresh,
-    ok = deliver(Pool,S,Ticket,Old),
+    no_authority = deliver(Pool,S,Ticket,Old),
     #{rows:=[[0]]} = pg_query(Pool,<<"SELECT count(*) FROM ",S/binary,".inbox">>,[]),
-    ok = deliver(Pool,S,Ticket,Fresh),
+    committed = deliver(Pool,S,Ticket,Fresh),
+    wait_for_kill();
+run("partial",Pool,S) ->
+    Committed = claim(Pool,S,4),
+    4 = length(Committed),
+    4 = length(claim(Pool,S,4)),
+    lists:foreach(fun({Ticket,Owner}) -> committed = deliver(Pool,S,Ticket,Owner) end,Committed),
     wait_for_kill();
 run("supervisor",Pool,S) ->
     #{claims:=2,worker_failures:=1} = wave(Pool,S,2,before_commit),
@@ -419,15 +441,30 @@ fn scheduler(f: &Fixture, mode: &str) -> Command {
 }
 
 fn interrupt(f: &Fixture, mode: &str) {
+    use std::os::unix::process::ExitStatusExt;
     let mut actor = scheduler(f, mode).stdout(Stdio::piped()).spawn().unwrap();
-    let mut ready = String::new();
-    BufReader::new(actor.stdout.take().unwrap())
-        .read_line(&mut ready)
-        .unwrap();
+    let pipe = actor.stdout.take().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    thread::spawn(move || {
+        let mut ready = String::new();
+        let _ = BufReader::new(pipe).read_line(&mut ready);
+        let _ = tx.send(ready);
+    });
+    let ready = rx.recv_timeout(Duration::from_secs(30));
     let _ = actor.kill();
     let result = actor.wait().unwrap();
-    assert_eq!(ready, "ready\n", "{mode} barrier failed {result:?}");
-    assert!(!result.success());
+    assert_eq!(
+        ready.as_deref(),
+        Ok("ready\n"),
+        "{mode} barrier failed {result:?}"
+    );
+    assert_eq!(result.signal(), Some(9));
+}
+
+#[test]
+#[ignore = "bounded load and process kills, requires disposable PostgreSQL and the BEAM driver"]
+fn dispatch_sustained_recovery() {
+    recovery::run();
 }
 
 #[test]

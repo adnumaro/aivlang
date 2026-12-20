@@ -30,6 +30,25 @@ An inspection can succeed with dead work because the observed state is consisten
 - A single guarded SQL statement moves the job to `sent` and inserts the ticket into `inbox`. The inbox primary key prevents a second materialization. A lost acknowledgement after commit cannot reopen the job. The inbox is a local notification marker. It holds no recipient, document, address or message body. It does disclose equality, cardinality, state and timing to its operator. Sending email, charging a card or contacting another service would need a separate [idempotent receiver](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html).
 - Protect the dispatcher and its accounts. The dispatcher can decrypt the source. Its sender login can modify job state. Database administrators, hostile runtime processes and coordinated rollback or deletion of both histories fall outside the guarantee. Preserve the inbox and ledger together in backups. The ordinary ledger audit remains scoped to the source. The sender checks its own binding and selected privilege constraints at startup.
 
+## Transfer and recovery under load
+
+The trusted pool now distinguishes three internal outcomes. `committed` means the guarded update inserted its receipt. A zero-row update requires a fresh observation. `confirmed` requires the same ticket, latest attempt, current owner and matching durable inbox entry. `no_authority` means this worker cannot confirm completion. An inconsistent receipt stops the command. A worker can fail even if its committed receipt survives. The public `worker_failures` count still reports the process failure separately.
+
+The [live transfer test](../../tests/dispatch/ownership.rs) pauses a sender, expires its grant and gives the job to a second process. The original owner tries to complete and release the job before and after the new owner commits. Neither attempt changes the database. The test then substitutes the real historical owner in the inbox. Both tables still have two deliveries. Inspection and ordinary replay both fail with Q502. A test operator directly adjusts lease times to separate ordering from startup speed.
+
+Run `just dispatch-load` for the separate [bounded load test](../../tests/dispatch/recovery.rs) against disposable PostgreSQL 19. Four waves publish 260 eligible commits each. A scheduler commits four local receipts and is killed while holding four more jobs. Two dispatchers with four workers each compete, overlapping the next producer in the first three waves. Recovery waits for genuine lease expiration, then a final pass reconciles all identities and attempt counts.
+
+The run finished with 1,040 distinct local inbox entries, 1,056 ownership attempts and 16 retries. The outstanding unstaged counts after each wave were 260, 260, 260 and zero. The idle replay made zero claims. The scan still reads the whole history. This verifies recovery over a bounded schedule. Continuous arrivals, machine loss, external side effects and recovery from an independently restored backup require separate tests.
+
+| Wave | Oldest acknowledgement before staging, ms | Two competing commands, ms | Kill to final confirmation, ms | Combined child RSS sample maximum, KiB |
+|---:|---:|---:|---:|---:|
+| 1 | 918 | 1,408 | 2,670 | 186,928 |
+| 2 | 2,989 | 1,809 | 2,846 | 186,048 |
+| 3 | 3,247 | 1,942 | 2,841 | 186,560 |
+| 4 | 3,290 | 2,999 | 4,105 | 186,272 |
+
+These are timings from one dev.20 run. Recovery includes the competing commands, any overlapping producer, lease expiry and the final dispatch. Each competing command claimed 126 jobs per wave. At the fourth wave each scanned 1,041 entries. Sampling the two commands' children can miss peaks or count shared pages twice and excludes PostgreSQL and the producer. Measure sustained queue age before extrapolating to a busy service.
+
 ## Reproduce the evidence
 
 Set `AIV_TEST_DATABASE_URL` for a disposable database, run `just driver`, source `runtime/postgres/env` and run `cargo test --locked --test dispatch -- --nocapture`. The [fixture](../../tests/dispatch.rs) creates synthetic records and isolated logins. Its test-only scheduler runs the production lease protocol with barriers before and after a real local commit. The tests kill two BEAM processes, force reassignment, deny a late acknowledgement, exhaust a retry budget and check the ownership trail. A concurrent run with 128 eligible commits and two processes of four workers each produced 128 local inbox rows and 128 claims in 871 ms including startup. This single development-machine observation is not a throughput estimate.

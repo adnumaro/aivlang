@@ -208,6 +208,181 @@ fn reviewed(old: &Path, parameters: &[&str]) -> Value {
         "parameters":parameters,"allow":[], "deny":[]})
 }
 
+const DOMAIN: &str = "pub type Role { TeamLead Admin Reader }\npub type Stage { InReview Draft }";
+
+fn finite(domain: &str, rule: &str) -> TempDir {
+    let dir = project(rule);
+    let manifest = MANIFEST.replace("\"aiv/observe\"", "\"aiv/observe\", \"domain\", \"other\"");
+    fs::write(
+        dir.path().join("aiv.toml"),
+        format!("{manifest}\n[modules.domain]\nexports=[]\n[modules.other]\nexports=[]\n"),
+    )
+    .unwrap();
+    fs::write(dir.path().join("src/domain.aivl"), domain).unwrap();
+    fs::write(
+        dir.path().join("src/other.aivl"),
+        "pub type Role { TeamLead Admin Reader }",
+    )
+    .unwrap();
+    dir
+}
+
+#[test]
+fn mixed_domains_compare_exact_rows_in_declaration_order() {
+    let make = |body: &str| {
+        finite(
+            DOMAIN,
+            &format!("allow role:domain.Role verified:Bool stage:domain.Stage = {body}"),
+        )
+    };
+    let old = make("role == domain.TeamLead && !verified");
+    let new = make("verified && stage == domain.InReview");
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("review.json");
+    let mut review = reviewed(old.path(), &["role", "verified", "stage"]);
+    // Review order is independent of enumeration order.
+    review["allow"] = json!([
+        ["Reader", true, "InReview"],
+        ["Admin", true, "InReview"],
+        ["TeamLead", true, "InReview"]
+    ]);
+    review["deny"] = json!([
+        ["TeamLead", false, "Draft"],
+        ["TeamLead", false, "InReview"]
+    ]);
+    fs::write(&path, review.to_string()).unwrap();
+    let check =
+        |candidate: &Path, code| witness(old.path(), candidate, "main.allow", Some(&path), code);
+    let report = check(new.path(), None);
+    assert_eq!(report["cases"], 12);
+    assert_eq!(report["changed"], 5);
+    assert_eq!(report["newly_allowed"], 3);
+    assert_eq!(report["newly_denied"], 2);
+    assert_eq!(report["expectation"]["status"], "match");
+    assert_eq!(
+        report["first_newly_allowed"]["inputs"],
+        json!(["TeamLead", true, "InReview"])
+    );
+    assert_eq!(
+        report["first_newly_denied"]["inputs"],
+        json!(["TeamLead", false, "InReview"])
+    );
+
+    let wrong = make("verified && stage == domain.Draft");
+    let mismatch = check(wrong.path(), Some("W007"));
+    let details = &mismatch["details"];
+    assert_eq!(details["missing"], 3);
+    assert_eq!(details["unexpected"], 3);
+    assert_eq!(
+        details["first_missing"]["inputs"],
+        json!(["TeamLead", true, "InReview"])
+    );
+    assert_eq!(
+        details["first_unexpected"]["inputs"],
+        json!(["TeamLead", true, "Draft"])
+    );
+    review["allow"] = json!([["TeamLead", false, "InReview"]]);
+    review["deny"] = json!([]);
+    fs::write(&path, review.to_string()).unwrap();
+    check(new.path(), Some("W006"));
+}
+
+#[test]
+fn reject_wrong_enum_or_boolean_cells_before_observation() {
+    let old = finite(
+        DOMAIN,
+        "allow role:domain.Role verified:Bool = verified && allow(role,verified)",
+    );
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("review.json");
+    let mut review = reviewed(old.path(), &["role", "verified"]);
+    for bad in [
+        json!([["Admin", false], ["Admin", false]]),
+        json!([["Draft", true]]),
+        json!([["team_lead", false]]),
+        json!([["domain.Reader", false]]),
+        json!([["Reader", "false"]]),
+        json!([[true, false]]),
+        json!([[0, false]]),
+        json!([["Reader"]]),
+        json!([[["Reader"], false]]),
+    ] {
+        review["allow"] = bad;
+        fs::write(&path, review.to_string()).unwrap();
+        witness(
+            old.path(),
+            old.path(),
+            "main.allow",
+            Some(&path),
+            Some("W004"),
+        );
+    }
+}
+
+#[test]
+fn nominal_identity_and_constructor_order_are_part_of_the_contract() {
+    let rule = "allow role:domain.Role = True";
+    let old = finite(DOMAIN, rule);
+    for new in [
+        finite(DOMAIN, "allow role:other.Role = True"),
+        finite(DOMAIN, "allow role:Bool = True"),
+        finite(
+            "pub type Rank { TeamLead Admin Reader }",
+            "allow role:domain.Rank = True",
+        ),
+        finite("pub type Role { Admin TeamLead Reader }", rule),
+        finite("pub type Role { TeamLead Admin Author }", rule),
+        finite("pub type Role { TeamLead Admin }", rule),
+    ] {
+        compare(old.path(), new.path(), "main.allow", Some("W002"));
+    }
+}
+
+#[test]
+fn repeated_enum_parameters_can_reach_the_exact_table_limit() {
+    let domain = "pub type Role { TeamLead Admin Reader Author }";
+    let make = |body| {
+        finite(
+            domain,
+            &format!("allow a:domain.Role b:domain.Role c:domain.Role d:domain.Role = {body}"),
+        )
+    };
+    let old = make("False");
+    let new = make("d == domain.Author || c == domain.Admin");
+    let report = compare(old.path(), new.path(), "main.allow", None);
+    assert_eq!(report["cases"], 256);
+    assert_eq!(report["changed"], 112);
+    assert_eq!(
+        report["first_newly_allowed"]["inputs"],
+        json!(["TeamLead", "TeamLead", "TeamLead", "Author"])
+    );
+}
+
+#[test]
+fn reject_unsupported_enums_colliding_tags_and_excess_combinations() {
+    let rule = "allow role:domain.Role = True";
+    for (domain, rule) in [
+        ("pub type Role { Guest Member(Int) }", rule),
+        ("pub opaque type Role { Guest Member }", rule),
+        (
+            "pub type Role(a) { Guest Member(a) }",
+            "allow role:domain.Role(Int) = True",
+        ),
+        (DOMAIN, "allow a:domain.Role b:other.Role = True"),
+        (
+            DOMAIN,
+            "allow a:domain.Role b:domain.Role c:domain.Role d:domain.Role e:domain.Role f:Bool = True",
+        ),
+        (
+            "pub type One { Unit }",
+            "allow a:domain.One b:domain.One c:domain.One d:domain.One e:domain.One f:domain.One g:domain.One h:domain.One i:domain.One = True",
+        ),
+    ] {
+        let p = finite(domain, rule);
+        compare(p.path(), p.path(), "main.allow", Some("W001"));
+    }
+}
+
 #[test]
 fn one_invited_member_exception_does_not_authorize_another_person() {
     let make = |body: &str| {

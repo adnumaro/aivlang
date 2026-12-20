@@ -33,6 +33,8 @@ aiv-check:
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
     {{ CARGO }} test --locked --offline --bin aivk advice::comparison
+    {{ CARGO }} test --locked --offline --bin aivk decision::
+    {{ CARGO }} test --locked --offline --test decision --test decision_scale --test review_cover --test seal_lookup -- --nocapture
     {{ CARGO }} test --locked --offline --test kit_revision --test kit_sources --test review_delta --test role_filter --test derived_text --test vote_delta --test priority --test access_offline --test assurance --test witness --test witness_cost --test witness_synthesis -- --nocapture
 
 # Run the compiler and local-only Kit suites with cached crates and no database or sockets.
@@ -71,6 +73,10 @@ bench-check:
 postgres-grants-bench: driver
     sh runtime/postgres/test.sh --grant-load
 
+# Stress competing workers and kill leased dispatchers on disposable PostgreSQL.
+dispatch-load: driver
+    sh runtime/postgres/test.sh --dispatch-load
+
 # Time an isolated PostgreSQL service using AIV_TEST_DATABASE_URL.
 postgres-bench: driver
     . runtime/postgres/env && {{ CARGO }} test --locked --test native_host postgres_http_measurement -- --ignored --nocapture
@@ -86,6 +92,14 @@ postgres-restore: build driver
 # Compare one in-memory encode/decode cycle on identical frame bytes.
 postgres-frame-bench:
     escript bench/postgres/frame.escript
+
+# Compare native OTP preparation costs and check existing frame compatibility.
+postgres-prepared-bench:
+    escript bench/postgres/prepared.escript
+
+# Charge index preparation to each encrypted request, excluding SQL and transport.
+postgres-lookup-bench:
+    sh bench/postgres/lookups.sh
 
 # Measure key migration and deep verification with the full CLI.
 postgres-migration-bench: driver

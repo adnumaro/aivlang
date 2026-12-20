@@ -1,0 +1,131 @@
+diff --git a/runtime/access.hrl b/runtime/access.hrl
+index 037f0f5..f0b43d6 100644
+--- a/runtime/access.hrl
++++ b/runtime/access.hrl
+@@ -144,18 +144,16 @@ gate_parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
+     end.
+
+ %% An authorized retry by the same subject precedes the new quorum check.
+-gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) ->
++gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,_,_}=Live) ->
+     {_,Field,Minimum,_} = gate_policy(),
+     gate_require(Field =/= <<>>),
+     case prior(Id,Key,Live) of
+         #{<<"key">> := Key, <<"version">> := V, <<"actor">> := Publisher,
+           <<"value">> := #{Field := <<"Published">>}} = Saved ->
+             {receipt(Saved),replay};
+-        none ->
+-            %% pg_prior locked the request and document. Open the author
+-            %% and the value from one authenticated version of that row.
+-            Draft = pg_current_command(Conn,Storage,Key),
+-            {Current,Previous} = pg_value(Key,Draft),
++        {current, {Current,Previous}, Draft} ->
++            %% Both the author and value came from the same authenticated
++            %% row under the request and entity locks.
+             gate_require(V =:= Current andalso maps:get(Field,Previous) =:= <<"Draft">>),
+             #{<<"actor">> := Author} = Draft,
+             gate_require(Publisher =/= Author),
+diff --git a/runtime/contact_store.hrl b/runtime/contact_store.hrl
+index 6c39ff6..34d952e 100644
+--- a/runtime/contact_store.hrl
++++ b/runtime/contact_store.hrl
+@@ -36,8 +36,7 @@ provision_one(Conn, Storage, #{<<"id">> := Id, <<"key">> := Key,
+                               <<"version">> := V} = Command, Bytes) ->
+     case pg_prior(Conn, Storage, Id, Key) of
+         Command -> V + 1;
+-        none ->
+-            {V, _} = pg_row(Conn, Storage, Key),
++        {current, {V, _}, _} ->
+             ok = pg_insert(Conn, Storage, Command, Bytes),
+             V + 1
+     end.
+diff --git a/runtime/ledger.hrl b/runtime/ledger.hrl
+index ab5fe83..15adc6f 100644
+--- a/runtime/ledger.hrl
++++ b/runtime/ledger.hrl
+@@ -152,21 +152,18 @@ row(Key, {postgres, Conn, Storage}) -> pg_row(Conn, Storage, Key).
+
+ %% Old receipts remain addressable even when a newer state exists. Keep only
+ %% file positions in the id index. Compare the entire original JSON value.
+-prior(Id, _, #ledger{ids = Ids} = State) ->
++prior(Id, Key, #ledger{ids = Ids} = State) ->
+     case maps:find(Id, Ids) of
+         {ok, N} -> load(State, N);
+-        error -> none
++        error -> {current, row(Key, State), none}
+     end;
+ prior(Id, Key, {postgres, Conn, Storage}) -> pg_prior(Conn, Storage, Id, Key).
+
+ check(#{<<"id">> := Id, <<"key">> := K, <<"version">> := V} = Command, State) ->
+     case prior(Id, K, State) of
+         Command -> replay;
+-        none ->
+-            case row(K, State) of
+-                {V, Previous} -> {new, Previous};
+-                _ -> stale
+-            end;
++        {current, {V, Previous}, _} -> {new, Previous};
++        {current, _, _} -> stale;
+         _ -> conflict
+     end.
+
+diff --git a/runtime/postgres.hrl b/runtime/postgres.hrl
+index 4249ac2..76f77c4 100644
+--- a/runtime/postgres.hrl
++++ b/runtime/postgres.hrl
+@@ -172,7 +172,7 @@ pg_count(Conn, Schema, N) ->
+ %% 32 bytes and compare the authenticated original identifiers as well.
+ pg_prior(Conn, {Schema, Seal}, Id, Key) ->
+     <<IdLock:32/signed, _/binary>> = Request = seal_index(Seal, <<"request">>, Id),
+-    <<KeyLock:32/signed, _/binary>> = seal_index(Seal, <<"entity">>, Key),
++    <<KeyLock:32/signed, _/binary>> = Entity = seal_index(Seal, <<"entity">>, Key),
+     %% The second lock consumes the row produced by the first. Keep the
+     %% lookup in a separate statement so it sees commits made while waiting.
+     pg_cached(Conn, <<"aiv_lock_both">>, <<
+@@ -180,12 +180,24 @@ pg_prior(Conn, {Schema, Seal}, Id, Key) ->
+         "SELECT pg_catalog.pg_advisory_xact_lock(1095325201, $1), $2::integer AS key_lock) "
+         "SELECT pg_catalog.pg_advisory_xact_lock(1095325202, key_lock) FROM request_lock"
+     >>, [IdLock, KeyLock]),
+-    case pg_load(Conn, Seal, <<"aiv_by_id">>, <<
+-        "SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
+-        ".ledger WHERE request_id=$1"
+-    >>, [Request]) of
+-        none -> none;
+-        #{<<"id">> := Id} = Command -> Command
++    %% A prior receipt wins even if a newer revision exists. A miss needs
++    %% the current value in this same post-lock snapshot, with no second trip.
++    #{rows := Rows} = pg_cached(Conn, <<"aiv_receipt_or_latest">>, <<
++        "WITH receipt AS MATERIALIZED (SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
++        ".ledger WHERE request_id=$1) "
++        "SELECT true," ?AIV_COLUMNS " FROM receipt UNION ALL "
++        "(SELECT false," ?AIV_COLUMNS " FROM ", Schema/binary,
++        ".ledger WHERE entity_key=$2 AND NOT EXISTS (SELECT FROM receipt) "
++        "ORDER BY revision DESC LIMIT 1)"
++    >>, [Request, Entity]),
++    case Rows of
++        [] -> {current, {0, #{}}, none};
++        [[true | Frame]] ->
++            {#{<<"id">> := Id} = Seen, _} = pg_auth_frame(Seal, Frame),
++            Seen;
++        [[false | Frame]] ->
++            {Latest, _} = pg_auth_frame(Seal, Frame),
++            {current, pg_value(Key, Latest), Latest}
+     end.
+
+ pg_latest(Schema) ->
+diff --git a/tests/fixtures/access_host.escript b/tests/fixtures/access_host.escript
+index c38c8b5..08879e3 100644
+--- a/tests/fixtures/access_host.escript
++++ b/tests/fixtures/access_host.escript
+@@ -94,9 +94,9 @@ pg_insert(_, {Old,New}, Command, Bytes) ->
+     Command = Reopened,
+     undefined = put(inserted,Reopened).
+
++pg_prior(#{receipt:=none,draft:=#{<<"key">>:=Key,<<"version">>:=V,<<"value">>:=Value}=Draft},_,_,Key) ->
++    {current,{V+1,Value},Draft};
+ pg_prior(#{receipt:=Receipt},_,_,_) -> Receipt.
+-pg_current_command(#{draft:=Draft},_,_) -> Draft.
+-pg_value(Key,#{<<"key">>:=Key,<<"version">>:=V,<<"value">>:=Value}) -> {V+1,Value}.
+
+ %% Vote yes only on the ordinary four-field envelope.
+ invoke(#{<<"intent">>:=Command,<<"state">>:=Previous}) ->

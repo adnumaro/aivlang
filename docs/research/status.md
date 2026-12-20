@@ -1,8 +1,8 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.19 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.20 · Edition 3.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.19 changes](../../CHANGELOG.md) add [exact decision checks](reference.md#authorize-one-exact-change) and [local transfers](protocol.md#move-a-handle). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` to exercise the [local comparisons](evidence.md#what-counts-as-text) and [revised queue policy](../../bench/priority/README.md). Run `just chapter changelog 0.2.0-dev.19` before comparing a local binary to a published one.
+The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.20` before comparing a local binary to a published one.
 
 ## What runs now
 
@@ -16,7 +16,8 @@ The [review observer](../../bench/observer/README.md) accepts sequential decisio
 | Core maintenance | Removed redundant copies in the compiler. Strict Clippy check on the core library. | `cargo clippy --locked --offline -p aiv-core --lib --no-deps -- -D warnings` |
 | Revision tracking | Scoped edits and document approvals bind [Kit source inputs](reference.md#which-kit-issued-a-ticket) at build time | [Old and new identifiers](../../tests/kit_revision.rs) and [input selection](../../tests/kit_sources.rs) |
 | Author workflow | Focused lessons, type-directed discovery, scoped tickets and batch checks | [Typed operations](operations.md), [ticket tests](../../tests/compose.rs) |
-| Change review | Finite Boolean comparisons with actual compiled functions | [Witness tests](../../tests/witness.rs) |
+| Change review | Pure Boolean decisions with up to 256 combinations of Boolean and nominal enum inputs | [Witness tests](../../tests/witness.rs) |
+| Decision generation | Total policies, baseline deltas, optional invariant coverage and pinned output | [Compiled decisions](../../tests/decision.rs), [scale control](../../tests/decision_scale.rs) |
 | Operator review | Pinned input, storage, product, optional database and delivery checks | [Record tests](../../tests/assurance.rs) and [live delivery checks](../../tests/dispatch.rs) |
 | Product review | 20 standalone findings and 6 additional checks against an earlier specification | [Unsafe fixture](../../examples/review/unsafe.toml), `advise --explain ID02` and [comparison tests](../../tests/review_delta.rs) |
 | Service generation | One approved document profile, quorum delta and pinned verification | [Decision workflow](advice.md) |
@@ -30,7 +31,7 @@ The [review observer](../../bench/observer/README.md) accepts sequential decisio
 | [Guarded records](access.md) | Top-level field access, author per revision, current actor on retries, SQL-ordered grant activation, deliberate SQL exposure | Identity proof, non-reassigned subjects, instantaneous revocation across providers |
 | [Protected email](storage.md#owner-only-email-replies) | One opaque reply to the verified owner on a private pipe | Arbitrary decrypted values in generic programs |
 | [Local handles](protocol.md) | Single-use votes and view-bound requests | Freshness across arbitrary processes and remote sessions |
-| [Dispatcher](dispatch.md) | Bounded admission, leases, local marker recovery | External recipient acknowledgement and sustained-load recovery |
+| [Dispatcher](dispatch.md) | Bounded admission, fenced leases, durable local receipts and repeated process loss in four waves | External recipient acknowledgement, continuous load and bounded history cost |
 | [Impact](impact.md) | Conservative review set for supported changes | Permission to skip tests or proof of behavior |
 
 ## Still unproven

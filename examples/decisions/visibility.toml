@@ -1,0 +1,7 @@
+operation = "visible"
+inputs = ["role:Role", "owner:Bool", "paused:Bool"]
+allow = [{owner=true, paused=false}, {role=["Member","Editor"], paused=false}]
+default = false
+
+[types]
+Role = ["Guest", "Member", "Editor"]

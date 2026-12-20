@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.19 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.20 · Edition 3.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | 0.1 | Working compiler and in-memory example | Preserve the baseline on every change |
 | 0.2 | Scoped authority, typed votes and local receipts | Independently verify the requirement against the actual change |
-| 0.3 | One generated service and a limited rule change | Complete an unseen request and a revision autonomously |
+| 0.3 | A document service and verified generation for finite predicates | Complete an unseen request and a revision autonomously |
 | 0.4 | Local protocol checks and executable controls | Justify the added cost and test freshness beyond one invocation |
 | 0.5 | Recoverable delivery to a local inbox | Bound recovery and queue growth under sustained failures |
 | 0.6 | Local HTTP, PostgreSQL, migration and restore experiments | Demonstrate a safe rollout and recovery across deployments |
@@ -22,6 +22,8 @@ The [first snapshot](releases.json) records 30 tests for version 0.1.0. The comp
 The [original experiment](results.md) found two programs with the same permissions that reported different outcomes after a denial. This is why later acceptance checks compare stored state and receipts as well as replies.
 
 ## 0.2 Authority and acceptance
+
+**Dev.20 checkpoint.** [Invariants](reference.md#generate-a-finite-decision) supplied by a separate file can now block both a new rule and an exact edit that carries an old mistake forward. The preview counts distinct protected rows and shows one gap. The next step is an independently retained policy and oracle with authority over release. Matching a self-authored file cannot establish that control.
 
 **Dev.18 checkpoint.** [Operator evidence](evidence.md#collect-a-record) records strict declarations, compiler checks, intended storage and optional live probes. A previously retained ticket can block drift before a live check. The next control must bind an independent acceptance result to the artifact actually served. Keep target identity, collection gaps and human review separate.
 
@@ -49,6 +51,8 @@ The original [publication requirements](specification.md) still govern the test.
 
 ## 0.3 Autonomous changes
 
+**Dev.20 checkpoint.** The [generator](reference.md#generate-an-exact-change) accepts a policy or a reviewed change. It reproduced 256 gallery decisions without a model writing the function. Updating a nominal domain forces review of generated patterns. The [cost comparison](evidence.md#decisions-without-an-author-body) still charges for the input specification. Test new product requests where the cost of obtaining those decisions is observable.
+
 **Dev.19 checkpoint.** [Exact decision changes](reference.md#authorize-one-exact-change) catch a one-row substitution even when the number of additions is correct. The [five-input experiment](evidence.md#what-an-approved-change-can-miss) also preserves eight inherited errors until a second reference checks the whole rule. Next test an independently authored invariant and a new requested change on the same operation.
 
 **Dev.18 experiment.** [Decision witnesses](reference.md#compare-a-boolean-decision) compare actual compiled pure functions across the complete domain of up to eight Boolean inputs. Next, require a separately controlled list of the exact authorized changes. Reject any missing or unexpected decision even if the total number of changes matches.
@@ -74,6 +78,8 @@ For an existing operation, use `discover` to find authorized calls, `teach` for 
 
 ## 0.4 Types and lifetimes
 
+**Dev.20 checkpoint.** The [dispatcher](dispatch.md#transfer-and-recovery-under-load) now distinguishes a committed delivery, an existing matching receipt and a lost grant across real processes. This is a runtime guarantee for a particular resource. Before extending the local checker, test whether an operation contract can generate the same obligations for a second resource with different cancellation rules.
+
 **Dev.19 checkpoint.** [Direct local moves](protocol.md#move-a-handle) now work with live loans and requests. The compiler rejects references hidden inside guarded containers and values exported through a nested final binding. Future delegation needs proof that every path in the callee consumes exactly the transferred authority.
 
 **Decision.** Keep [single-use votes and view requests](protocol.md) optional. The local checker rejects a second vote, a borrowed handle escaping through a closure and an old request applied to a reopened view. Correct cancellations and matched replies run on BEAM. A named callback now appears on the operation card without satisfying a requirement to call it directly.
@@ -83,6 +89,8 @@ The original [controls](../../tests/protocol.rs) exposed two safe patterns the c
 **Exit test.** Repeat valid and invalid transfers on unseen code. Apply a delayed reply already waiting when the view closed. Require the current owner to check freshness at application time. Expand the type system only when a measured reduction in escaped errors warrants the added rejections, compilation time and author effort.
 
 ## 0.5 Concurrency and recovery
+
+**Dev.20 checkpoint.** [Four overlapping batches](dispatch.md#transfer-and-recovery-under-load) exercised repeated loss, concurrent producers, ownership transfer, queue age and memory sampling. Scanning prior history remains a cost. Compare an incremental scan with the full authenticated replay after late commits, cancellation, restoration and concurrent key changes. A simple maximum identifier could skip a late commit.
 
 **Dev.18 experiment.** [Inbox inspection](dispatch.md#inspect-without-delivery) checks actual ownership and delivery pairs. It identifies exhausted jobs, expired leases and retries without making progress on behalf of a worker. Queue age and behavior under sustained contention still need measurement.
 

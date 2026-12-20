@@ -15,13 +15,14 @@ supervise(Pool,S,Workers,Budget,Report) ->
                 {Pid,Ref} = spawn_monitor(fun() ->
                     receive
                         {deliver,Parent,Ticket,Owner} ->
-                            ok = deliver(Pool,S,Ticket,Owner)
+                            exit({delivery,deliver(Pool,S,Ticket,Owner)})
                     after 5000 -> exit(expired) end
                 end),
                 Pid ! {deliver,Parent,Ticket,Owner},
                 {Pid,Ref,Ticket,Owner}
             end,Leases),
-            Failures = lists:sum([settle(Pool,S,Actor) || Actor <- Watch]),
+            Results = [settle(Pool,S,Actor) || Actor <- Watch],
+            Failures = length([failed || {worker_failed,_} <- Results]),
             N = length(Leases),
             Next = Report#{claims:=maps:get(claims,Report)+N,
                            worker_failures:=maps:get(worker_failures,Report)+Failures},
@@ -53,21 +54,48 @@ claim(Pool,S,Count) ->
         end || [Ticket] <- Rows]
     end).
 
-%% UPDATE and INSERT form a single SQL statement. A lost acknowledgement
-%% never produces a second materialization. A late worker loses its fence.
+%% Both completion and release require the recorded current attempt. Never
+%% overwrite evidence of a conflicting receipt during recovery.
+live_grant(S) ->
+    <<"j.ticket=$1 AND j.state='active' AND j.owner=$2 AND j.expires>clock_timestamp() "
+      "AND EXISTS (SELECT FROM ",S/binary,".ownership o "
+      "WHERE (o.ticket,o.attempt,o.owner)=(j.ticket,j.attempt,j.owner)) "
+      "AND NOT EXISTS (SELECT FROM ",S/binary,".inbox i WHERE i.ticket=j.ticket)">>.
+
+%% UPDATE and INSERT form a single SQL statement. Zero affected rows alone
+%% cannot distinguish a lost acknowledgement from a lost grant.
 deliver(Pool,S,Ticket,Owner) ->
     #{num_rows := Affected} = pg_query(Pool, <<
-        "WITH completed AS (UPDATE ",S/binary,".jobs SET state='sent',expires=NULL "
-        "WHERE ticket=$1 AND state='active' AND owner=$2 AND expires>clock_timestamp() "
+        "WITH completed AS (UPDATE ",S/binary,".jobs j SET state='sent',expires=NULL "
+        "WHERE ",(live_grant(S))/binary," "
         "RETURNING ticket,owner) "
         "INSERT INTO ",S/binary,".inbox(ticket,owner) SELECT * FROM completed"
     >>,[Ticket,Owner]),
-    true = Affected =:= 0 orelse Affected =:= 1,
-    ok.
+    case Affected of
+        1 -> committed;
+        0 -> receipt(Pool,S,Ticket,Owner)
+    end.
+
+%% Use a fresh statement snapshot after any competing update has committed.
+%% Only an exact current grant with its own durable receipt can confirm.
+receipt(Pool,S,Ticket,Owner) ->
+    #{rows:=Rows} = pg_query(Pool, <<
+        "SELECT j.state='sent',j.owner=$2,i.ticket IS NOT NULL,i.owner=j.owner "
+        "FROM ",S/binary,".jobs j JOIN ",S/binary,".ownership o USING(ticket,attempt,owner) "
+        "LEFT JOIN ",S/binary,".inbox i USING(ticket) WHERE j.ticket=$1"
+    >>,[Ticket,Owner]),
+    case Rows of
+        [[true,true,true,true]] -> confirmed;
+        [[true,false,true,true]] -> no_authority;
+        [[false,_,false,_]] -> no_authority;
+        _ -> exit(inconsistent_receipt)
+    end.
 
 settle(Pool,S,{Pid,Ref,Ticket,Owner}) ->
     receive
-        {'DOWN',Ref,process,Pid,normal} -> 0;
+        {'DOWN',Ref,process,Pid,{delivery,Outcome}}
+          when Outcome =:= committed; Outcome =:= confirmed; Outcome =:= no_authority -> Outcome;
+        {'DOWN',Ref,process,Pid,inconsistent_receipt} -> exit(inconsistent_receipt);
         {'DOWN',Ref,process,Pid,_} -> release(Pool,S,Ticket,Owner)
     after 6000 ->
         exit(Pid,kill),
@@ -75,12 +103,15 @@ settle(Pool,S,{Pid,Ref,Ticket,Owner}) ->
         release(Pool,S,Ticket,Owner)
     end.
 
-%% The owner token must still match. If the SQL commit beat a process exit,
-%% this update touches no row. A dead supervisor leaves a timed lease.
+%% A worker can fail even when its receipt survives. Count the worker exit
+%% independently of the durable outcome. A dead supervisor leaves a lease.
 release(Pool,S,Ticket,Owner) ->
-    pg_query(Pool, <<
-        "UPDATE ",S/binary,".jobs SET expires=NULL,"
+    #{num_rows:=Affected} = pg_query(Pool, <<
+        "UPDATE ",S/binary,".jobs j SET expires=NULL,"
         "state=CASE WHEN attempt=3 THEN 'dead' ELSE 'pending' END "
-        "WHERE ticket=$1 AND state='active' AND owner=$2"
+        "WHERE ",(live_grant(S))/binary
     >>,[Ticket,Owner]),
-    1.
+    case Affected of
+        1 -> {worker_failed,released};
+        0 -> {worker_failed,receipt(Pool,S,Ticket,Owner)}
+    end.
