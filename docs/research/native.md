@@ -4,15 +4,15 @@
 
 ## What was built from scratch
 
-The [independent Rust crate](../../core/transition/Cargo.toml) reads the manifest, tokenizes the selected body, parses typed expressions, checks fields and routes, and builds a single plan. Its build graph contains no Gleam compiler or Erlang dependency. The source language is intentionally narrow. It can express movements between balances, status returns, arithmetic checks and simultaneous metadata updates. It cannot compile an arbitrary Aiv module.
+The [independent Rust crate](../../compiler/transition/Cargo.toml) reads the manifest, tokenizes the selected body, parses typed expressions, checks fields and routes, and builds a single plan. Its build graph contains no Gleam compiler or Erlang dependency. The source language is intentionally narrow. It can express movements between balances, status returns, arithmetic checks and simultaneous metadata updates. It cannot compile an arbitrary Aiv module.
 
 | Stage | Responsibility |
 |---|---|
-| Input | The [manifest](../../core/transition/src/manifest.rs) fixes names, argument order, state layout and optional movement authority. The [scanner](../../core/transition/src/lexer.rs) preserves original byte offsets |
-| Typed plan | [Expression typing](../../core/transition/src/expression.rs) separates Boolean guards and integer terms. The [parser](../../core/transition/src/lib.rs) requires one movement and rejects illegal writes |
+| Input | The [manifest](../../compiler/transition/src/manifest.rs) fixes names, argument order, state layout and optional movement authority. The [scanner](../../compiler/transition/src/lexer.rs) preserves original byte offsets |
+| Typed plan | [Expression typing](../../compiler/transition/src/expression.rs) separates Boolean guards and integer terms. The [parser](../../compiler/transition/src/lib.rs) requires one movement and rejects illegal writes |
 | Application | Kit lowers the plan to a pure function. The existing core checks the complete application, effects and exports, then emits Erlang for BEAM |
-| Native | [aivc](../../core/transition/src/main.rs) compiles one declared transition. The [emitter](../../core/transition/src/native.rs) writes a C++23 header. Clang does machine code generation and linking |
-| Review | A bounded [interpreter](../../core/transition/src/witness.rs) can compare two bodies. A separate [runner](../../bench/native_validation/witness.py) verifies the reported outputs in the actual native executables |
+| Native | [aivc](../../compiler/transition/src/main.rs) compiles one declared transition. The [emitter](../../compiler/transition/src/native.rs) writes a C++23 header. Clang does machine code generation and linking |
+| Review | A bounded [interpreter](../../compiler/transition/src/witness.rs) can compare two bodies. A separate [runner](../../bench/native_validation/witness.py) verifies the reported outputs in the actual native executables |
 
 Building a new machine-code generator, modifying the Erlang VM and maintaining a separate scheduler would each introduce a new maintenance and validation problem. The prototype reuses Clang and its [checked arithmetic builtins](https://clang.llvm.org/docs/LanguageExtensions.html#checked-arithmetic-builtins). It leaves the normal runtime intact. Erlang already [generates native instructions with BeamAsm](https://www.erlang.org/doc/apps/erts/beamasm.html). The different data layouts, dispatch paths and integer representations all contribute to this result. The trial cannot isolate the cost of the virtual machine.
 

@@ -15,7 +15,7 @@ Tool versions go to standard error. The final JSON report on standard output inc
 3. [Read the abstract forms](pair.escript) from each stock BEAM. Change only the module name attribute to `aivapp@@review`, the identity expected by the compiled host. Recompile those forms with OTP, check the vote's imports and exports and replace just that archive entry. Reopen the result and require identical launch sections, module names and bytes for every other entry including `aiv_entry.beam`.
 4. Load each package in a fresh VM and invoke the exported pure `main/1` on typed tuples. Compare each adapted Gleam vote with its original stock BEAM in the same VM. Then compare each Aiv and Gleam answer at the same ordinal. A discrepancy, unexpected interface, unexpected count or missed mutant fails the run.
 
-The [finite profile](../../tests/vote_delta.rs) uses both statuses and six strings for each of title and content. These are the empty string, one space, two spaces, `"A"`, `" A "` and `"0"`. This gives 72 ordered inputs per profile and 288 paired observations.
+The [finite profile](../../tools/cli/tests/vote_delta.rs) uses both statuses and six strings for each of title and content. These are the empty string, one space, two spaces, `"A"`, `" A "` and `"0"`. This gives 72 ordered inputs per profile and 288 paired observations.
 
 | Profile | Fields rejecting whitespace-only input | Expected positive votes |
 |---|---|---:|

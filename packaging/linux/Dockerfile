@@ -1,34 +1,57 @@
 # Build from the repository root. See docs/research/linux.md.
 FROM rust:1.100.1-slim-trixie@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819 AS rust
 
-FROM rust AS compiler
+FROM rust AS workspace
 WORKDIR /src
-COPY Cargo.toml Cargo.lock build.rs ./
-COPY src/ src/
-COPY core/ core/
-COPY runtime/ runtime/
+COPY Cargo.toml Cargo.lock ./
+COPY tools/cli/ tools/cli/
+COPY compiler/ compiler/
+COPY backends/beam/ backends/beam/
+COPY packages/ packages/
+COPY runtime/beam/ runtime/beam/
 COPY examples/ examples/
 ENV CARGO_BUILD_JOBS=2 CARGO_PROFILE_DEV_DEBUG=0
-# A reused target directory can hide source changes with older timestamps.
-RUN --mount=type=cache,id=aiv-linux-crates,target=/usr/local/cargo/registry,sharing=locked \
-    cargo build --locked --release -p aivlang -p aiv-transition && \
-    install -D -t /out target/release/aivk target/release/aivc && rm -rf target
 
-# The small Kit and server targets share one OTP base and compiler layer.
+# These are independent builds. A console export needs neither aivc nor the
+# PostgreSQL clients. Share only the registry cache between invocations.
+# A reused target directory can hide source changes with older timestamps.
+FROM workspace AS kit-compiler
+RUN --mount=type=cache,id=aiv-linux-crates,target=/usr/local/cargo/registry,sharing=locked \
+    cargo build --release --locked -p aivlang --bin aivk --no-default-features && \
+    test ! -e target/release/aivc && \
+    install -D -t /out target/release/aivk && rm -rf target
+
+FROM workspace AS server-compiler
+RUN --mount=type=cache,id=aiv-linux-crates,target=/usr/local/cargo/registry,sharing=locked \
+    cargo build --release --locked -p aivlang --bin aivk && \
+    install -D -t /out target/release/aivk && rm -rf target
+
+FROM workspace AS transition-compiler
+RUN --mount=type=cache,id=aiv-linux-crates,target=/usr/local/cargo/registry,sharing=locked \
+    cargo build --release --locked -p aiv-transition --bin aivc && \
+    install -D -t /out target/release/aivc && rm -rf target
+
+# All runtime images share OTP and upstream notices.
 FROM erlang:29-slim@sha256:bef861ec135904f9e0e3db5544764ae70e2b537c0ca2eb6cab24f19365497288 AS otp
 COPY --from=rust /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 ENV LANG=C.UTF-8 HOME=/home/aiv
 RUN useradd --uid 10001 --user-group --create-home aiv && \
     install -d -o aiv -g aiv /work
-COPY core/LICENCE core/README.md /opt/aiv/notices/core/
-COPY core/licences/ /opt/aiv/notices/core/licences/
+COPY compiler/LICENCE compiler/README.md /opt/aiv/notices/core/
+COPY compiler/licences/ /opt/aiv/notices/core/licences/
 
 FROM otp AS kit
-COPY --from=compiler /out/aivk /usr/local/bin/
+COPY --from=kit-compiler /out/aivk /usr/local/bin/
 USER 10001:10001
 WORKDIR /work
-RUN --network=none aivk new hello && aivk prepare hello && \
-    test "$(aivk run hello)" = 'Hello, Aiv!' && rm -rf hello && \
+RUN --network=none aivk new hello && aivk prepare hello --plan >plan.json && \
+    grep -F '"kit":"console"' plan.json && grep -F '"required":[]' plan.json && \
+    aivk prepare hello && test "$(aivk run hello)" = 'Hello, Aiv!' && \
+    aivk new workshop --web && aivk prepare workshop --plan >plan.json && \
+    grep -F '"kit":"server"' plan.json && grep -F '"required":["postgres"]' plan.json && \
+    ! aivk prepare workshop >plan.json 2>diagnosis && \
+    test ! -s plan.json && grep -F '"code":"X107"' diagnosis && \
+    rm -rf hello workshop plan.json diagnosis && \
     test ! -e /usr/local/bin/aiv-beam && test ! -e /usr/local/bin/aiv-libs && \
     test ! -e /usr/local/bin/aivc
 ENTRYPOINT ["aivk"]
@@ -61,7 +84,7 @@ WORKDIR /driver
 ADD --checksum=sha256:9eec4db0594ceb1b05d100d253e67191388028203a3f466ed6118fa0db8f885f \
     https://codeload.github.com/hexpm/hex/tar.gz/refs/tags/v2.8.0 /tmp/hex.tar.gz
 RUN --network=none tar -xzf /tmp/hex.tar.gz -C /tmp && cd /tmp/hex-2.8.0 && mix install
-COPY runtime/postgres/mix.exs runtime/postgres/mix.lock ./
+COPY packages/postgres/mix.exs packages/postgres/mix.lock ./
 RUN mix deps.get --only prod --check-locked
 RUN --network=none mix deps.compile && \
     mkdir -p /opt/aiv/lib /opt/aiv/notices && \
@@ -69,12 +92,17 @@ RUN --network=none mix deps.compile && \
     cd /driver/_build/prod/lib && cp -R --parents */ebin /opt/aiv/lib/ && \
     cd /usr/local/lib/elixir/lib && cp -R --parents elixir/ebin logger/ebin /opt/aiv/lib/
 
-FROM kit AS server
+FROM otp AS server
+COPY --from=server-compiler /out/aivk /usr/local/bin/
 COPY --from=driver /opt/aiv/notices/ /opt/aiv/notices/
 COPY --from=driver /opt/aiv/lib/ /usr/local/bin/aiv-libs/
+USER 10001:10001
+WORKDIR /work
 RUN --network=none aivk new workshop --web && aivk prepare workshop && \
-    aivk bundle workshop --out service && rm -rf workshop service && \
-    test ! -e /usr/local/bin/aiv-beam
+    aivk bundle workshop --out service && test "$(escript service/app.escript --check)" = OK && \
+    rm -rf workshop service && test ! -e /usr/local/bin/aiv-beam && test ! -e /usr/local/bin/aivc
+ENTRYPOINT ["aivk"]
+CMD ["--help"]
 
 # Reuse the driver's Elixir distribution and the runtime's HTTPS client.
 # The final image receives only the adapter modules and their notices.
@@ -93,7 +121,7 @@ RUN case "$TARGETARCH" in \
         -o gleam.tar.gz && \
     echo "$sha  gleam.tar.gz" | sha256sum -c - && \
     tar -xzf gleam.tar.gz -C /usr/local/bin gleam
-COPY runtime/beam/install.sh ./
+COPY packages/adapters/install.sh ./
 RUN sh install.sh
 
 FROM toolchain AS aiv
@@ -108,7 +136,8 @@ COPY examples/records/ /opt/aiv/examples/records/
 COPY examples/transfer/ /opt/aiv/examples/transfer/
 # A local checkout may create source files with mode 0600.
 RUN --network=none chmod -R a+rX /opt/aiv/examples
-COPY --from=compiler /out/ /usr/local/bin/
+COPY --from=server-compiler /out/aivk /usr/local/bin/
+COPY --from=transition-compiler /out/aivc /usr/local/bin/
 USER 10001:10001
 WORKDIR /work
 RUN --network=none aivk --version && aivc --version && \

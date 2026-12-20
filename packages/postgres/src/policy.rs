@@ -1,0 +1,543 @@
+//! Each sealed ledger occupies one private PostgreSQL schema. Readers can
+//! select frames. Transaction services can also append them. Only the deployer
+//! can rewrite history during rotation. No key material belongs in the DDL.
+mod catalog;
+
+use postgres::{Client, IsolationLevel, Transaction};
+
+#[derive(Clone, Copy)]
+pub struct Plan<'a> {
+    pub namespace: &'a str,
+    pub role: &'a str,
+    pub read_only: bool,
+    pub projected: bool,
+    pub guarded: bool,
+    pub shape: &'a str,
+    pub cipher: &'a str,
+    pub key_id: &'a str,
+    pub proof: &'a str,
+}
+
+fn checked_schema(namespace: &str, role: &str) -> Result<String, String> {
+    let valid = |s: &str| {
+        s.len() <= 41
+            && s.starts_with(|c: char| c.is_ascii_lowercase())
+            && s.bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+    };
+    if !valid(namespace) || !valid(role) || role.starts_with("pg_") {
+        return Err("Invalid PostgreSQL namespace or service role.".into());
+    }
+    Ok(format!("aiv_tx_{namespace}"))
+}
+
+pub fn guard(
+    namespace: &str,
+    role: &str,
+    read_only: bool,
+    projected: bool,
+    guarded: bool,
+) -> Result<String, String> {
+    let schema = checked_schema(namespace, role)?;
+    Ok(format!(
+        "SELECT NOT EXISTS ({})",
+        catalog::issues(&schema, role, read_only, projected, guarded)
+    ))
+}
+
+impl Plan<'_> {
+    fn schema(&self) -> Result<String, String> {
+        checked_schema(self.namespace, self.role)
+    }
+
+    fn contract(&self) -> [&(dyn postgres::types::ToSql + Sync); 4] {
+        [&self.shape, &self.cipher, &self.key_id, &self.proof]
+    }
+}
+
+// Each check uses PostgreSQL's canonical spelling so it can also be compared
+// with pg_get_expr. Never take a catalog fingerprint from the installed DB.
+type Column = (&'static str, &'static str, &'static str);
+const CONTRACT: &[Column] = &[
+    ("singleton", "boolean", "singleton"),
+    (
+        "shape",
+        "text",
+        "((shape = 'raw'::text) OR (shape ~ '^[0-9a-f]{64}$'::text))",
+    ),
+    (
+        "cipher",
+        "text",
+        "((cipher = 'aes-256-gcm'::text) OR (cipher = 'chacha20-poly1305'::text))",
+    ),
+    (
+        "key_id",
+        "text",
+        "(key_id ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$'::text)",
+    ),
+    ("proof", "text", "(proof ~ '^[0-9a-f]{64}$'::text)"),
+];
+const LEDGER: &[Column] = &[
+    ("request_id", "bytea", "(octet_length(request_id) = 32)"),
+    ("entity_key", "bytea", "(octet_length(entity_key) = 32)"),
+    ("revision", "bigint", "(revision > 0)"),
+    (
+        "frame",
+        "bytea",
+        "((octet_length(frame) >= 29) AND (octet_length(frame) <= 1048604))",
+    ),
+];
+const VISIBLE: Column = ("visible", "text", "(octet_length(visible) <= 1048576)");
+fn projections(projected: bool) -> impl Iterator<Item = Column> {
+    projected.then_some(VISIBLE).into_iter()
+}
+const GRANTS: &[Column] = &[
+    ("grant_epoch", "bigint", "(grant_epoch >= 0)"),
+    (
+        "grant_digest",
+        "text",
+        "((grant_digest = ''::text) OR (grant_digest ~ '^[0-9a-f]{64}$'::text))",
+    ),
+];
+fn grants(guarded: bool) -> impl Iterator<Item = Column> {
+    GRANTS.iter().copied().filter(move |_| guarded)
+}
+const TABLES: &[(&str, &[Column])] = &[("contract", CONTRACT), ("ledger", LEDGER)];
+const KEYS: &[(&str, &str, &str)] = &[
+    ("contract", "contract_pkey", "PRIMARY KEY (singleton)"),
+    ("ledger", "ledger_pkey", "PRIMARY KEY (request_id)"),
+    (
+        "ledger",
+        "ledger_entity_key_revision_key",
+        "UNIQUE (entity_key, revision)",
+    ),
+];
+const OWNER: &str = "(CURRENT_USER = SESSION_USER)";
+fn service(role: &str) -> String {
+    format!("({OWNER} AND (CURRENT_USER = '{role}'::name))")
+}
+
+const SETUP: &[&str] = &[
+    "SET LOCAL search_path = pg_catalog, pg_temp",
+    "SET LOCAL row_security = on",
+    "SET LOCAL quote_all_identifiers = off",
+    "SET LOCAL lock_timeout = '5s'",
+];
+
+fn ddl(schema: &str, role: &str, read_only: bool, projected: bool, guarded: bool) -> Vec<String> {
+    let mut statements = vec![
+        format!("CREATE SCHEMA {schema}"),
+        format!("REVOKE ALL ON SCHEMA {schema} FROM PUBLIC"),
+        format!(r#"GRANT USAGE ON SCHEMA {schema} TO "{role}""#),
+    ];
+    let allowed = service(role);
+    for &(table, columns) in TABLES {
+        let name = format!("{schema}.{table}");
+        let fields = columns
+            .iter()
+            .copied()
+            .chain(projections(projected && table == "ledger"))
+            .chain(grants(guarded && table == "contract"))
+            .map(|(column, ty, check)| {
+                let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
+                format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
+            });
+        let keys = KEYS
+            .iter()
+            .filter(|k| k.0 == table)
+            .map(|&(_, key, def)| format!("CONSTRAINT {key} {def}"));
+        let fields = fields.chain(keys).collect::<Vec<_>>().join(",\n    ");
+        statements.extend([
+            format!("CREATE TABLE {name} (\n    {fields}\n)"),
+            format!("REVOKE ALL ON TABLE {name} FROM PUBLIC"),
+            format!("ALTER TABLE {name} ENABLE ROW LEVEL SECURITY"),
+            format!("ALTER TABLE {name} FORCE ROW LEVEL SECURITY"),
+            format!("CREATE POLICY deployment ON {name} FOR ALL TO CURRENT_USER USING {OWNER} WITH CHECK {OWNER}"),
+            format!(r#"CREATE POLICY service_read ON {name} FOR SELECT TO "{role}" USING {allowed}"#),
+            format!(r#"GRANT SELECT ON TABLE {name} TO "{role}""#),
+        ]);
+    }
+    if !read_only {
+        statements.extend([
+            format!(r#"CREATE POLICY service_append ON {schema}.ledger FOR INSERT TO "{role}" WITH CHECK {allowed}"#),
+            format!(r#"GRANT INSERT ON TABLE {schema}.ledger TO "{role}""#),
+        ]);
+    }
+    statements
+}
+
+fn insert(schema: &str, guarded: bool) -> String {
+    let (columns, values) = if guarded {
+        (", grant_epoch, grant_digest", ", 0, ''")
+    } else {
+        ("", "")
+    };
+    format!(
+        "INSERT INTO {schema}.contract (singleton, shape, cipher, key_id, proof{columns}) VALUES (true, $1, $2, $3, $4{values})"
+    )
+}
+
+/// Review text only. The key confirmation is always bound separately.
+pub fn sql(plan: &Plan<'_>) -> Result<String, String> {
+    let schema = plan.schema()?;
+    let setup = SETUP.join(";\n");
+    let create = ddl(
+        &schema,
+        plan.role,
+        plan.read_only,
+        plan.projected,
+        plan.guarded,
+    )
+    .join(";\n");
+    let bind = insert(&schema, plan.guarded);
+    Ok(format!(
+        "-- Review only. Deploy checks the live catalog before commit.\n\
+         BEGIN;\n{setup};\n{create};\n\
+         -- Bound parameters are shape, cipher, key id and key confirmation.\n\
+         {bind};\nCOMMIT;\n"
+    ))
+}
+
+/// The legacy importer owns the transaction and locks. Postgrex prepares
+/// each statement separately, checks the penultimate result, then binds
+/// the same four contract parameters as a new deployment.
+pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
+    let schema = plan.schema()?;
+    let mut statements: Vec<_> = SETUP.iter().map(|s| s.to_string()).collect();
+    statements.extend(ddl(
+        &schema,
+        plan.role,
+        plan.read_only,
+        plan.projected,
+        plan.guarded,
+    ));
+    statements.push(guard(
+        plan.namespace,
+        plan.role,
+        plan.read_only,
+        plan.projected,
+        plan.guarded,
+    )?);
+    statements.push(insert(&schema, plan.guarded));
+    Ok(statements)
+}
+
+// Never interpolate the driver's message, detail, row data or URL.
+fn failure(e: postgres::Error) -> String {
+    match e.code() {
+        Some(code) => format!(
+            "PostgreSQL policy check or deployment failed (SQLSTATE {}).",
+            code.code()
+        ),
+        None => "PostgreSQL policy check or deployment could not complete.".into(),
+    }
+}
+
+fn configure(tx: &mut Transaction<'_>) -> Result<(), String> {
+    tx.batch_execute(&SETUP.join("; ")).map_err(failure)
+}
+
+fn findings(
+    tx: &mut Transaction<'_>,
+    plan: &Plan<'_>,
+    schema: &str,
+) -> Result<Vec<String>, String> {
+    let query = catalog::issues(
+        schema,
+        plan.role,
+        plan.read_only,
+        plan.projected,
+        plan.guarded,
+    );
+    let mut issues: Vec<String> = tx
+        .query(&query, &[])
+        .map_err(failure)?
+        .into_iter()
+        .map(|row| row.get(0))
+        .collect();
+    // A view, rule or a compromised policy must never be executed as the
+    // administrator. Only inspect the row after checking the entire catalog.
+    if issues.is_empty() {
+        let grants = if plan.guarded {
+            " AND (grant_epoch > 0 OR grant_digest = '')"
+        } else {
+            ""
+        };
+        let sql = format!(
+            "SELECT singleton AND shape=$1 AND cipher=$2 AND key_id=$3 AND proof=$4{grants} FROM {schema}.contract"
+        );
+        let rows = tx.query(&sql, &plan.contract()).map_err(failure)?;
+        if rows.len() != 1 || !rows[0].get::<_, bool>(0) {
+            issues.push(
+                "Missing or incompatible contract, shape, cipher, key id, key confirmation or grant epoch."
+                    .into(),
+            );
+        }
+    }
+    Ok(issues)
+}
+
+pub fn audit(db: &mut Client, plan: &Plan<'_>) -> Result<Vec<String>, String> {
+    Ok(audit_state(db, plan)?.issues)
+}
+
+pub struct Audit {
+    pub issues: Vec<String>,
+    pub grants: Option<GrantState>,
+}
+
+// Keep the directory fingerprint out of diagnostics and external reports.
+#[derive(PartialEq, Eq)]
+pub struct GrantState {
+    pub epoch: i64,
+    pub split_fenced: bool,
+    digest: String,
+}
+
+impl GrantState {
+    pub fn new(epoch: i64, digest: String) -> Self {
+        Self {
+            epoch,
+            digest,
+            split_fenced: false,
+        }
+    }
+
+    pub fn enabled(&self) -> bool {
+        !self.split_fenced && self.epoch > 0 && !self.digest.is_empty()
+    }
+
+    pub fn matches(&self, fingerprint: &str) -> bool {
+        self.enabled() && self.digest == fingerprint
+    }
+}
+
+// Call only with a validated schema under the contract lock, after the
+// catalog has verified the exact CHECK expression and its enforcement.
+fn split_fence(schema: &str) -> String {
+    format!(
+        "EXISTS (SELECT FROM pg_catalog.pg_constraint
+        WHERE conrelid='{schema}.contract'::regclass AND conname='aiv_split_fence')"
+    )
+}
+
+pub fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, String> {
+    let schema = plan.schema()?;
+    let mut tx = db
+        .build_transaction()
+        .isolation_level(IsolationLevel::RepeatableRead)
+        .read_only(true)
+        .start()
+        .map_err(failure)?;
+    configure(&mut tx)?;
+    // Take the snapshot after any in-flight migration releases both tables.
+    // ACCESS SHARE allows concurrent appends in this read-only transaction.
+    let lock =
+        format!("LOCK TABLE ONLY {schema}.contract, ONLY {schema}.ledger IN ACCESS SHARE MODE");
+    if let Err(e) = tx.batch_execute(&lock) {
+        return match e.code().map(|c| c.code()) {
+            Some("3F000" | "42P01" | "42501" | "42809") => Ok(Audit {
+                grants: None,
+                issues: vec![
+                    "Contract or ledger missing, inaccessible or of the wrong kind.".into(),
+                ],
+            }),
+            _ => Err(failure(e)),
+        };
+    }
+    let issues = findings(&mut tx, plan, &schema)?;
+    let grants = if plan.guarded && issues.is_empty() {
+        let query = format!(
+            "SELECT grant_epoch, grant_digest, {} FROM {schema}.contract WHERE singleton",
+            split_fence(&schema)
+        );
+        let row = tx.query_one(&query, &[]).map_err(failure)?;
+        let mut state = GrantState::new(row.get(0), row.get(1));
+        state.split_fenced = row.get(2);
+        Some(state)
+    } else {
+        None
+    };
+    tx.commit().map_err(failure)?;
+    Ok(Audit { issues, grants })
+}
+
+// All readers take ACCESS SHARE before reading the binding. The operator
+// waits for their commits, including replies served from existing receipts.
+fn lock_grants<'a>(
+    db: &'a mut Client,
+    plan: &Plan<'_>,
+    schema: &str,
+) -> Result<Transaction<'a>, String> {
+    if !plan.guarded {
+        return Err("A guarded contract is required.".into());
+    }
+    let mut tx = db
+        .build_transaction()
+        .isolation_level(IsolationLevel::ReadCommitted)
+        .start()
+        .map_err(failure)?;
+    configure(&mut tx)?;
+    tx.batch_execute("SET LOCAL synchronous_commit = on")
+        .map_err(failure)?;
+    tx.query_one(
+        "SELECT pg_advisory_xact_lock(1095325200, hashtext($1))",
+        &[&plan.namespace],
+    )
+    .map_err(failure)?;
+    tx.batch_execute(&format!(
+        "LOCK TABLE ONLY {schema}.contract IN ACCESS EXCLUSIVE MODE"
+    ))
+    .map_err(failure)?;
+    Ok(tx)
+}
+
+pub fn activate(
+    db: &mut Client,
+    plan: &Plan<'_>,
+    expected: i64,
+    digest: &str,
+) -> Result<i64, String> {
+    let schema = plan.schema()?;
+    let mut tx = lock_grants(db, plan, &schema)?;
+    let issues = findings(&mut tx, plan, &schema)?;
+    if !issues.is_empty() {
+        return Err(issues.join(" "));
+    }
+    let sql = format!(
+        "UPDATE ONLY {schema}.contract SET grant_epoch=grant_epoch+1, grant_digest=$1
+                       WHERE singleton AND grant_epoch=$2 AND NOT {} RETURNING grant_epoch",
+        split_fence(&schema)
+    );
+    let row = tx
+        .query_opt(&sql, &[&digest, &expected])
+        .map_err(failure)?
+        .ok_or("Grant epoch changed. Audit before retrying.")?;
+    tx.commit().map_err(failure)?;
+    Ok(row.get(0))
+}
+
+// This changes only the SQL protocol binding. Existing sealed frames,
+// request indexes and dispatch identities deliberately keep their format.
+pub fn upgrade_access(db: &mut Client, plan: &Plan<'_>, old_shape: &str) -> Result<(), String> {
+    let schema = plan.schema()?;
+    let mut tx = lock_grants(db, plan, &schema)?;
+    tx.batch_execute(&format!(
+        "LOCK TABLE ONLY {schema}.ledger IN ACCESS EXCLUSIVE MODE"
+    ))
+    .map_err(failure)?;
+    let old = Plan {
+        guarded: false,
+        shape: old_shape,
+        ..*plan
+    };
+    if !findings(&mut tx, &old, &schema)?.is_empty() {
+        return Err("Expected the original guarded schema, role, shape and key binding.".into());
+    }
+    for (column, ty, check) in GRANTS {
+        let (collation, default) = if *ty == "text" {
+            (r#" COLLATE "C""#, "''")
+        } else {
+            ("", "0")
+        };
+        tx.batch_execute(&format!(
+            "ALTER TABLE ONLY {schema}.contract ADD COLUMN {column} {ty}{collation} NOT NULL DEFAULT {default} CHECK ({check});
+             ALTER TABLE ONLY {schema}.contract ALTER COLUMN {column} DROP DEFAULT"
+        )).map_err(failure)?;
+    }
+    tx.execute(
+        &format!("UPDATE ONLY {schema}.contract SET shape=$1 WHERE singleton"),
+        &[&plan.shape],
+    )
+    .map_err(failure)?;
+    let issues = findings(&mut tx, plan, &schema)?;
+    if !issues.is_empty() {
+        return Err(issues.join(" "));
+    }
+    tx.commit().map_err(failure)
+}
+
+fn legacy(tx: &mut Transaction<'_>, namespace: &str) -> Result<bool, String> {
+    // Serialize with the dev.12 bootstrap as well as an explicit v1 import.
+    tx.query_one("SELECT pg_advisory_xact_lock(1095325200, 0)", &[])
+        .map_err(failure)?;
+    for table in ["public.aiv_contract_v1", "public.aiv_ledger_v1"] {
+        // A view, row filter or inherited table could hide existing history.
+        let legacy = tx
+            .query_opt("SELECT c.relkind='r' AND NOT c.relrowsecurity AND NOT c.relhasrules
+                    AND NOT EXISTS (SELECT FROM pg_inherits i WHERE c.oid IN (i.inhparent, i.inhrelid))
+                    AND EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid=c.oid
+                        AND a.attname='namespace' AND a.atttypid='text'::regtype
+                        AND a.attgenerated='' AND NOT a.attisdropped)
+                FROM pg_class c WHERE c.oid=to_regclass($1)", &[&table])
+            .map_err(failure)?
+            .map(|r| r.get::<_, bool>(0));
+        if legacy == Some(false) {
+            return Err("Unexpected v1 relation. Inspect legacy storage before deploying.".into());
+        }
+        if legacy.is_some() {
+            let query = format!("SELECT EXISTS (SELECT FROM {table} WHERE namespace = $1)");
+            if tx.query_one(&query, &[&namespace]).map_err(failure)?.get(0) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+pub fn deploy(db: &mut Client, plan: &Plan<'_>) -> Result<(), String> {
+    let schema = plan.schema()?;
+    let mut tx = db.transaction().map_err(failure)?;
+    configure(&mut tx)?;
+    tx.batch_execute("SET LOCAL synchronous_commit = on")
+        .map_err(failure)?;
+    let ready: bool = tx
+        .query_one(
+            "SELECT current_user = session_user AND current_user <> $1
+                AND EXISTS (SELECT FROM pg_roles WHERE rolname=$1 AND rolcanlogin)",
+            &[&plan.role],
+        )
+        .map_err(failure)?
+        .get(0);
+    if !ready {
+        return Err("Provision the service login first and deploy as a separate owner.".into());
+    }
+    tx.query_one(
+        "SELECT pg_advisory_xact_lock(1095325200, hashtext($1))",
+        &[&plan.namespace],
+    )
+    .map_err(failure)?;
+    let exists: bool = tx
+        .query_one(
+            "SELECT EXISTS (SELECT FROM pg_namespace WHERE nspname=$1)",
+            &[&schema],
+        )
+        .map_err(failure)?
+        .get(0);
+    if !exists {
+        if legacy(&mut tx, plan.namespace)? {
+            return Err(
+                "Existing v1 namespace. Import its history before deploying a sealed ledger."
+                    .into(),
+            );
+        }
+        tx.batch_execute(
+            &ddl(
+                &schema,
+                plan.role,
+                plan.read_only,
+                plan.projected,
+                plan.guarded,
+            )
+            .join("; "),
+        )
+        .map_err(failure)?;
+        tx.execute(&insert(&schema, plan.guarded), &plan.contract())
+            .map_err(failure)?;
+    }
+    let issues = findings(&mut tx, plan, &schema)?;
+    if !issues.is_empty() {
+        return Err(issues.join(" "));
+    }
+    tx.commit().map_err(failure)
+}

@@ -58,7 +58,7 @@ approve = "project.approve"
 
 ## Actor and time
 
-Declare a public context record with just the needed fields. The [compiler](../../src/web/records.rs) selects that subset from the host context and reserves these names in the top-level client input.
+Declare a public context record with just the needed fields. The [compiler](../../tools/cli/src/web/records.rs) selects that subset from the host context and reserves these names in the top-level client input.
 
 | Context field | Aiv type | Meaning |
 |---|---|---|
@@ -90,7 +90,7 @@ aivk inspect app --json | jq -c '.web.records.tasks.operations'
 
 The condition concerns the original creator of every affected record. Both the single and batch POST carry it. The JSON inspection report carries the same hint under `.web.records.tasks.operations.edit.requires` or the corresponding operation. Check current access separately. Deadline, approval status and all other business rules still apply. The actual decision stays in the Aiv handler.
 
-The [typed analysis](../../src/web/records/authority.rs) recognizes a direct comparison of the first parameter's actor and author within a conjunction guarding the only successful branch. Reversing the operands preserves the requirement. An alternative successful branch, unresolved helper or a comparison on client data is insufficient. Missing metadata means **unknown**. A condition on the deadline or submitted values can still reject the update. A 403 alone does not distinguish an exhausted capacity from denied access. An authorized replay can return an earlier receipt even after the rule changes.
+The [typed analysis](../../tools/cli/src/web/records/authority.rs) recognizes a direct comparison of the first parameter's actor and author within a conjunction guarding the only successful branch. Reversing the operands preserves the requirement. An alternative successful branch, unresolved helper or a comparison on client data is insufficient. Missing metadata means **unknown**. A condition on the deadline or submitted values can still reject the update. A 403 alone does not distinguish an exhausted capacity from denied access. An authorized replay can return an earlier receipt even after the rule changes.
 
 ## Count records or units
 
@@ -121,7 +121,7 @@ For POST to `$url/tasks/edit`, substitute the returned keys and current versions
 {"id":"rename","items":[{"key":"7","version":1,"input":{"title":"New A"}},{"key":"9","version":1,"input":{"title":"New B"}}]}
 ```
 
-Each key can appear once. One failed decision, stale version or exhausted quota rolls back the batch. The [host](../../runtime/records.hrl) locks the parent through commit, including for a single child update. An archive and a creation therefore take effect in one order. Independent edits on a hot project still contend. Each handler sees its own prior record and the shared parent. A batch cannot inspect arbitrary siblings, change the parent or span projects. Separate reads can straddle a commit. Keep the HTTP body and each stored command, including the batch receipt, within 1 MiB.
+Each key can appear once. One failed decision, stale version or exhausted quota rolls back the batch. The [host](../../packages/server/records.hrl) locks the parent through commit, including for a single child update. An archive and a creation therefore take effect in one order. Independent edits on a hot project still contend. Each handler sees its own prior record and the shared parent. A batch cannot inspect arbitrary siblings, change the parent or span projects. Separate reads can straddle a commit. Keep the HTTP body and each stored command, including the batch receipt, within 1 MiB.
 
 ## Read a batch
 

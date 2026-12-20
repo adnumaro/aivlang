@@ -26,11 +26,11 @@ The compiler binds the movable profile to both the authorization policy and the 
 
 ## What the planner decides
 
-Every approved project key counts once, including a key whose metadata has yet to be created. Initial placement follows [rendezvous hashing](shards.md#declare-the-primaries). The [planner](../../runtime/rebalance.hrl) divides the count by the number of primaries. It assigns spare slots to the busiest by count, breaking ties by primary name. It moves only the excess, selecting keys in lexical order. This minimizes moves for equally weighted projects. A second pass on an unchanged, balanced directory writes nothing.
+Every approved project key counts once, including a key whose metadata has yet to be created. Initial placement follows [rendezvous hashing](shards.md#declare-the-primaries). The [planner](../../packages/server/rebalance.hrl) divides the count by the number of primaries. It assigns spare slots to the busiest by count, breaking ties by primary name. It moves only the excess, selecting keys in lexical order. This minimizes moves for equally weighted projects. A second pass on an unchanged, balanced directory writes nothing.
 
 For eight grants on east and none on west, the planner selects four. Growing, shrinking or reactivating the approved directory may change placement. Coordinate grant changes on every primary. A project absent from the directory has no serving grant and is outside the plan. Removing a grant never deletes history.
 
-Each confirmed pass prints a JSON object with no project names. The [planner test](../../tests/fixtures/placement.escript) checks the minimal transfer count, balance and stability on a second pass for 2,275 starting assignments. It also checks cold routing through a chain of three logical owners and rejection of an alternative at the same generation.
+Each confirmed pass prints a JSON object with no project names. The [planner test](../../tools/cli/tests/fixtures/placement.escript) checks the minimal transfer count, balance and stability on a second pass for 2,275 starting assignments. It also checks cold routing through a chain of three logical owners and rejection of an alternative at the same generation.
 
 | Field | Meaning |
 |---|---|
@@ -45,12 +45,12 @@ Each confirmed pass prints a JSON object with no project names. The [planner tes
 ## How writes cross the boundary
 
 1. **Prepare.** The controller acquires a namespace planner lock. The old owner drains in-flight transactions for one project under an exclusive lock and records the next generation and destination. Each subsequent write appends a sealed list of its changed physical revisions in the same transaction. Reads continue.
-2. **Copy.** The [transfer worker](../../runtime/transfer.hrl) checks both histories in bounded batches. It checks revision continuity and the exact bytes of reused receipts, re-encrypts under the target key and verifies the returned frames. It includes metadata, deleted documents, catalogs and incoming references. A newly issued request can commit during this scan.
+2. **Copy.** The [transfer worker](../../packages/server/transfer.hrl) checks both histories in bounded batches. It checks revision continuity and the exact bytes of reused receipts, re-encrypts under the target key and verifies the returned frames. It includes metadata, deleted documents, catalogs and incoming references. A newly issued request can commit during this scan.
 3. **Catch up.** The worker reads journal entries after the checkpoint taken before the source snapshot. It accepts overlapping entries only when the bytes match. After up to three warm passes it locks this project, verifies both generations again and drains the tail. It commits the destination as **staged**, still unable to serve.
 4. **Release.** Only after confirming that commit can the source commit its **away** marker. If this step rolls back, the old owner continues journaling and the next pass verifies the staged prefix again.
 5. **Activate.** The controller reads the committed release and activates the matching staged generation. It can repeat this check after a crash. A stale worker cannot consume a later generation. The old encrypted frames remain in the append-only history.
 
-The [router](../../runtime/shards.hrl) holds a shared project lock for the entire authorized transaction. A 4,096-slot local hint table can shorten the route. An [authenticated marker](../../runtime/move.hrl) decides authority on each access. A host that cannot enter a transaction can search for a strictly newer confirmed owner. It never submits an action again after entering the transaction. Clients retry an uncertain commit with the original ID and exact payload.
+The [router](../../packages/server/shards.hrl) holds a shared project lock for the entire authorized transaction. A 4,096-slot local hint table can shorten the route. An [authenticated marker](../../packages/server/move.hrl) decides authority on each access. A host that cannot enter a transaction can search for a strictly newer confirmed owner. It never submits an action again after entering the transaction. Clients retry an uncertain commit with the original ID and exact payload.
 
 Project lists lock membership in a fixed order on all primaries. They require one active owner per visible key. A gap causes a bounded retry. A missing primary cancels the whole page. [Room subscriptions](collaboration.md) for a moved project close on refresh. Reconnect for the current snapshot. Ephemeral cursors and peer IDs expire across a handoff.
 
@@ -70,4 +70,4 @@ Warm transfer currently scans both complete encrypted ledgers per project. This 
 
 ## Reproduce
 
-Run `just moves-check` for [restart and return](../../tests/rebalance.rs), [invalid history](../../tests/transfer.rs) and [room](../../tests/move_rooms.rs) cases. Then run `just moves-bench west` and `just moves-bench east` separately. The [load harness](../../tests/shard_moves.rs) uses disposable servers, kills one PostgreSQL container and verifies every acknowledged edit after restart. See [measurements](evidence.md#online-project-moves).
+Run `just moves-check` for [restart and return](../../tools/cli/tests/rebalance.rs), [invalid history](../../tools/cli/tests/transfer.rs) and [room](../../tools/cli/tests/move_rooms.rs) cases. Then run `just moves-bench west` and `just moves-bench east` separately. The [load harness](../../tools/cli/tests/shard_moves.rs) uses disposable servers, kills one PostgreSQL container and verifies every acknowledged edit after restart. See [measurements](evidence.md#online-project-moves).

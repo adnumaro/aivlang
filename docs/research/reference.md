@@ -10,7 +10,7 @@ See [record operations](records.md) for host context and sealed replies. Select 
 printf '%s\n' 'main!Print = ~p(greeting("Aiv"))' 'greeting name = f"Hello, $name!"' | bin/aivk single
 ```
 
-This prints `Hello, Aiv!`. Add `--check --json` to check without executing. [Single input](../../tests/single.rs) accepts one UTF-8 equation module up to 65,536 bytes, with a zero-argument `main` and only the console import and `Print` grant. It cannot inherit a nearby project's authority.
+This prints `Hello, Aiv!`. Add `--check --json` to check without executing. [Single input](../../tools/cli/tests/single.rs) accepts one UTF-8 equation module up to 65,536 bytes, with a zero-argument `main` and only the console import and `Print` grant. It cannot inherit a nearby project's authority.
 
 ## Functions and decisions
 
@@ -29,23 +29,23 @@ label n =
 
 - Start a declaration in column one. Write `name arg1 arg2 = expression`. Use spaces between parameters and positional calls such as `add(x,y)`. Call a nullary function as `ready()`. Keep a single expression on the header line. Its value and type are the result.
 - For local bindings, put the first `let name = expression` on the next line, indented by two spaces. Keep each binding and final expression on its own line. A binding can open a `case` with arms another two spaces deeper. Use `let _ = ~p"one"` to sequence a print. Discarding a `Result` still fails with T004.
-- [Decision rows](../../tests/decision_rows.rs) evaluate Boolean conditions in order. The first true row wins. End with `_ -> result`. Use `&&`, `||` and `!`. Repeated conditions and literal Booleans are rejected as decision rows.
-- [Pattern matching](../../tests/case_layout.rs) uses an exhaustive `case` with aligned arms. Write the subject beside `=` and indent arms by two spaces. The guard `x if x > 0 -> x` refines a pattern. Use recursion for iteration.
-- [Equation limits](../../src/equations.rs) include eight leading bindings and sixteen decision conditions plus the fallback. Factor larger bodies into typed helpers. Keep comments and explicit imports out of [equation modules](../../tests/equations.rs).
+- [Decision rows](../../tools/cli/tests/decision_rows.rs) evaluate Boolean conditions in order. The first true row wins. End with `_ -> result`. Use `&&`, `||` and `!`. Repeated conditions and literal Booleans are rejected as decision rows.
+- [Pattern matching](../../tools/cli/tests/case_layout.rs) uses an exhaustive `case` with aligned arms. Write the subject beside `=` and indent arms by two spaces. The guard `x if x > 0 -> x` refines a pattern. Use recursion for iteration.
+- [Equation limits](../../tools/cli/src/equations.rs) include eight leading bindings and sixteen decision conditions plus the fallback. Factor larger bodies into typed helpers. Keep comments and explicit imports out of [equation modules](../../tools/cli/tests/equations.rs).
 
 ### Pass a result forward
 
-A [chain](../../src/equations/chain.rs) occupies the whole right side of a one-line equation. Write `|>` once, then at least two named functions separated by spaces. The first takes all comma-separated inputs. Each later function takes the previous result as its first argument. Put extra variables or literal numbers, strings and Booleans in parentheses directly after that stage. An optional final `~p` prints a String and returns Nil. Above, `sum` receives the list and zero. Its list patterns choose the branch. `label` receives the sum and returns the string that `~p` prints.
+A [chain](../../tools/cli/src/equations/chain.rs) occupies the whole right side of a one-line equation. Write `|>` once, then at least two named functions separated by spaces. The first takes all comma-separated inputs. Each later function takes the previous result as its first argument. Put extra variables or literal numbers, strings and Booleans in parentheses directly after that stage. An optional final `~p` prints a String and returns Nil. Above, `sum` receives the list and zero. Its list patterns choose the branch. `label` receives the sum and returns the string that `~p` prints.
 
 `adjust price fee = price,fee |> add scale(2) cap(100)` calls `add` with two inputs, doubles its result using `scale`, then sends that value and 100 to `cap`. The names refer to application functions. The compiler checks their real signatures. Omit empty parentheses on a stage. Supply all initial arguments before the marker. Extra computed arguments belong in a binding or a helper.
 
-Use a direct call for just one stage. When a complete result fits the chain grammar, the compiler rejects nested calls for the same linear sequence. Inside branches, arithmetic and arguments, use direct calls. A nullary producer keeps its parentheses. Parenthesize operators in a chain input. Check `bin/aivk teach --pipe` or run the [chain examples](../../tests/chains.rs).
+Use a direct call for just one stage. When a complete result fits the chain grammar, the compiler rejects nested calls for the same linear sequence. Inside branches, arithmetic and arguments, use direct calls. A nullary producer keeps its parentheses. Parenthesize operators in a chain input. Check `bin/aivk teach --pipe` or run the [chain examples](../../tools/cli/tests/chains.rs).
 
 ### Edition boundaries
 
 `new`, `single` and new generated projects select edition 4. A checked change preserves the target project’s edition. One manifest governs all its modules. A [data module](../../examples/approval/src/domain.aivl) holds public types and plain imports. Function declarations use equations. Braces delimit record declarations and JSON objects only. The compiler rejects explicit instruction blocks, repeated pipe markers, lowercase Boolean literals, named call arguments, redundant contract types and direct calls to the print primitive. Use `aivk teach --error P007` for repair guidance.
 
-The [paired checks](../../tests/canonical.rs) compare with edition 3. They cover syntax and a bounded set of equivalent calls. The checker cannot decide whether arbitrary algorithms are equivalent. Spaces around operators and empty lines can still differ. The Kit owns the whitespace after `=` during a scoped edit. Preserve the project edition when replaying earlier work.
+The [paired checks](../../tools/cli/tests/canonical.rs) compare with edition 3. They cover syntax and a bounded set of equivalent calls. The checker cannot decide whether arbitrary algorithms are equivalent. Spaces around operators and empty lines can still differ. The Kit owns the whitespace after `=` during a scoped edit. Preserve the project edition when replaying earlier work.
 
 ## Types and authority
 
@@ -55,15 +55,15 @@ A project has `aiv.toml` and `src/*.aivl` modules. The manifest selects `edition
 allowed chapter policy = distinct_count(chapter.approvers) >= policy.minimum
 ```
 
-The [approval manifest](../../examples/approval/aiv.toml) supplies `["chapter:domain.Chapter", "policy:domain.Policy"]` under `[inputs]` for `"main.allowed"`. The [operation](../../examples/approval/src/main.aivl) returns `Bool`. Names, order and [nominal identities](../../tests/input_contracts.rs) must agree. Outside that contract use annotations such as `chapter:domain.Chapter` when inference needs help.
+The [approval manifest](../../examples/approval/aiv.toml) supplies `["chapter:domain.Chapter", "policy:domain.Policy"]` under `[inputs]` for `"main.allowed"`. The [operation](../../examples/approval/src/main.aivl) returns `Bool`. Names, order and [nominal identities](../../tools/cli/tests/input_contracts.rs) must agree. Outside that contract use annotations such as `chapter:domain.Chapter` when inference needs help.
 
 | Need | Accepted form |
 |---|---|
 | Shared data | [Domain declaration](../../examples/approval/src/domain.aivl) such as `pub type Policy { Policy(minimum: Int) }`. Construct with `domain.Policy(2)` and read `policy.minimum`. |
-| Local alternatives | [Private variants](../../tests/variants.rs) such as `Signal = Idle | Sample(Int)`. Match `Idle` and `Sample(n)`. |
-| Strings | Write `"Aiv"` for a literal, `f"Hello $name"` for [interpolation](../../tests/string_syntax.rs) and `<>` to join expressions. An interpolated binding must be a String. |
-| Structured values | `#(x,y)` is a tuple. `#{ok:True,count:n}` builds a [JSON object](../../tests/object_syntax.rs) with the authorized `aiv/json` import. |
-| JSON input | `r@user@id` reads a raw value. A [path](../../tests/field_syntax.rs) has at most 16 keys and one optional final literal default, such as `r@qty(0)`. Missing or wrong types use the default without coercion. Use bare keys when possible and `json.get` for dynamic keys. Use `json.has(r,"qty")` to distinguish absence from null. |
+| Local alternatives | [Private variants](../../tools/cli/tests/variants.rs) such as `Signal = Idle | Sample(Int)`. Match `Idle` and `Sample(n)`. |
+| Strings | Write `"Aiv"` for a literal, `f"Hello $name"` for [interpolation](../../tools/cli/tests/string_syntax.rs) and `<>` to join expressions. An interpolated binding must be a String. |
+| Structured values | `#(x,y)` is a tuple. `#{ok:True,count:n}` builds a [JSON object](../../tools/cli/tests/object_syntax.rs) with the authorized `aiv/json` import. |
+| JSON input | `r@user@id` reads a raw value. A [path](../../tools/cli/tests/field_syntax.rs) has at most 16 keys and one optional final literal default, such as `r@qty(0)`. Missing or wrong types use the default without coercion. Use bare keys when possible and `json.get` for dynamic keys. Use `json.has(r,"qty")` to distinguish absence from null. |
 
 ## Measure text
 
@@ -82,11 +82,11 @@ A precomposed é takes two bytes. An e followed by a combining acute accent take
 
 [Literal strings and guards](evidence.md#literal-emission-and-string-guards) preserve U+FFFE and U+FFFF, including their escaped forms. A doubled backslash before an escape keeps the text literal. A prefix alias used in a guard has the same UTF-8 bytes as the matched prefix.
 
-Run `aivk teach --text=bytes` for one signature. Use `--text=length` for code points. [Tests](../../tests/text_bytes.rs) check both units, discovery, teaching and the type error for an integer.
+Run `aivk teach --text=bytes` for one signature. Use `--text=length` for code points. [Tests](../../tools/cli/tests/text_bytes.rs) check both units, discovery, teaching and the type error for an integer.
 
 ## Effects and failures
 
-An equation without an effect row is pure. An effectful caller declares required effects in alphabetical order, as in `main!Print,Trace`. Its module needs the corresponding imports and grants. [Checked example](../../tests/canonical.rs). An intent can require `via = "~p"`. The same spelling appears in discovery, context, descriptions and effect errors.
+An equation without an effect row is pure. An effectful caller declares required effects in alphabetical order, as in `main!Print,Trace`. Its module needs the corresponding imports and grants. [Checked example](../../tools/cli/tests/canonical.rs). An intent can require `via = "~p"`. The same spelling appears in discovery, context, descriptions and effect errors.
 
 | Expression | Result and permission |
 |---|---|
@@ -94,7 +94,7 @@ An equation without an effect row is pure. An effectful caller declares required
 | `~t(expr)` | Evaluates once and preserves the value and type. Requires `aiv/observe` and `Trace`. Enable site and shape events with `AIV_TRACE=1`. |
 | `~e"missing"` or `~e(domain.Error("Username","reserved"))` | Constructs a typed `Error` value. It neither throws nor logs. Pair with `Ok(value)` and match both cases. |
 
-[Typed errors](../../tests/canonical.rs) accept positional payloads in constructor order. Two swapped strings can still type-check. Use distinct nominal types when the distinction matters. [T004](../../tests/sigils.rs) rejects discarded direct results. It cannot verify the product meaning of a handler.
+[Typed errors](../../tools/cli/tests/canonical.rs) accept positional payloads in constructor order. Two swapped strings can still type-check. Use distinct nominal types when the distinction matters. [T004](../../tools/cli/tests/sigils.rs) rejects discarded direct results. It cannot verify the product meaning of a handler.
 
 ## Module names on BEAM
 
@@ -102,11 +102,11 @@ Edition 4 console programs can [import two reviewed adapters](external.md). `aiv
 
 Aiv, Elixir, Erlang and Gleam targeting Erlang can run on one BEAM instance. The [compatibility check](../../bench/beam/README.md) passes integers and tagged results between three compiled modules. The caller deliberately matches the representation of each value. It uses internal module names that a future compiler may change.
 
-An application cannot load arbitrary packages into the Aiv type and effect system. The [PostgreSQL adapter](../../runtime/postgres.hrl) calls Postgrex through a Kit-owned boundary. A dependency must have a checked signature, a declared capability, a pinned implementation and a defined failure mapping before it can become a general Aiv operation. An Elixir macro also needs an expansion step. Installing its bytecode alone does not teach the Aiv compiler that syntax.
+An application cannot load arbitrary packages into the Aiv type and effect system. The [PostgreSQL adapter](../../packages/server/postgres.hrl) calls Postgrex through a Kit-owned boundary. A dependency must have a checked signature, a declared capability, a pinned implementation and a defined failure mapping before it can become a general Aiv operation. An Elixir macro also needs an expansion step. Installing its bytecode alone does not teach the Aiv compiler that syntax.
 
-Use normal module names such as `queue`, `maps`, `json` or `erlang` in source, imports, diagnostics and tickets. The [code generator](../../core/compiler/src/erlang.rs) distinguishes references to application code from external OTP calls. A call to `list.length` in an application module named `erlang` still uses the real OTP primitive.
+Use normal module names such as `queue`, `maps`, `json` or `erlang` in source, imports, diagnostics and tickets. The [code generator](../../compiler/core/src/erlang.rs) distinguishes references to application code from external OTP calls. A call to `list.length` in an application module named `erlang` still uses the real OTP primitive.
 
-Direct BEAM consumers must update internal names. The [backend](../../src/backend.rs) maps `queue` to `aivapp@@queue` and `shop/queue` to `aivapp@@shop@queue`. Compiler libraries retain their own names. Very long paths use a digest after `aivapp@@@`. `aivk build` prints the executable path. The [package tests](../../tests/package.rs) cover both a cross-module program and a long nested entry. The compiler still reserves `aiv`, `aiv/*`, `aiv_rt`, `aiv_json`, `aiv_entry` and `gleam` for Aiv projects.
+Direct BEAM consumers must update internal names. The [backend](../../tools/cli/src/backend.rs) maps `queue` to `aivapp@@queue` and `shop/queue` to `aivapp@@shop@queue`. Compiler libraries retain their own names. Very long paths use a digest after `aivapp@@@`. `aivk build` prints the executable path. The [package tests](../../tools/cli/tests/package.rs) cover both a cross-module program and a long nested entry. The compiler still reserves `aiv`, `aiv/*`, `aiv_rt`, `aiv_json`, `aiv_entry` and `gleam` for Aiv projects.
 
 ## Find permitted calls
 
@@ -120,19 +120,19 @@ bin/aivk discover main.username examples/errors --name domain.Error
 
 The three searches return `distinct_count(List(a))->Int`, `valid(List(domain.Item))->Bool` and the ordered fields of `domain.Error`. Choose `--args` for the entire argument list in order, or `--from` for any position. Add `--to` for the result. Quote type selectors containing parentheses. Use `--all` alone for the full inventory.
 
-[Discovery](../../tests/discovery_types.rs) needs a checked project. Limit output by field, type or name. There is no `--limit` flag. `none` means no permitted match in this scope. Do not invent a helper or widen the policy. A matching signature cannot establish business meaning.
+[Discovery](../../tools/cli/tests/discovery_types.rs) needs a checked project. Limit output by field, type or name. There is no `--limit` flag. `none` means no permitted match in this scope. Do not invent a helper or widen the policy. A matching signature cannot establish business meaning.
 
 ## Which Kit issued a ticket?
 
-Two local compilers can share a package version. [The build](../../build.rs) computes a source fingerprint once. [Ticket creation and composition](../../src/compose.rs) include it in `base`. [Document generation](../../src/derive.rs) includes it in `revision`. The author still receives the same card shape. The controller must keep the original ticket or reviewed revision. On C006 or S004, inspect the change before issuing another approval.
+Two local compilers can share a package version. [The build](../../tools/cli/build.rs) computes a source fingerprint once. [Ticket creation and composition](../../tools/cli/src/compose.rs) include it in `base`. [Document generation](../../tools/cli/src/derive.rs) includes it in `revision`. The author still receives the same card shape. The controller must keep the original ticket or reviewed revision. On C006 or S004, inspect the change before issuing another approval.
 
-The fingerprint covers selected source files under `src` and `core`, runtime templates, manifests, the lockfiles, generation examples and the build script. It uses sorted relative paths and file contents. A source comment or formatting change in these inputs can invalidate a ticket. The product book, external test fixtures, cache directories, timestamps and absolute checkout path stay outside this identity. See the [classifier checks](../../tests/kit_sources.rs).
+The fingerprint covers the selected server feature, sources under `tools/cli/src`, `compiler`, `backends`, `packages` and `runtime`, installer inputs, manifests, lockfiles, generation examples and the build script. It uses sorted relative paths and file contents. A source comment or formatting change in these inputs can invalidate a ticket. The product book, external test fixtures, cache directories, timestamps and absolute checkout path stay outside this identity. See the [classifier checks](../../tools/cli/tests/kit_sources.rs).
 
-The [historical fixture](../../tests/kit_revision.rs) loses both previous identifiers while the generated application artifact stays the same. The source fingerprint does not identify a specific binary, build flags, the installed VM or an approving person. Record the exact executable separately for release. Running services are not stopped by this change.
+The [historical fixture](../../tools/cli/tests/kit_revision.rs) loses both previous identifiers while the generated application artifact stays the same. The source fingerprint does not identify a specific binary, all compiler flags, the installed VM or an approving person. Record the exact executable separately for release. Running services are not stopped by this change.
 
 ## Generate a finite decision
 
-The [decision generator](../../src/decision.rs) accepts two sources of authority. Start a new operation with a total policy. Change an existing operation with a reviewed baseline and the exact rows that should flip. The Kit needs no author-written function body for either path. It never grants access from a prose description.
+The [decision generator](../../tools/cli/src/decision.rs) accepts two sources of authority. Start a new operation with a total policy. Change an existing operation with a reviewed baseline and the exact rows that should flip. The Kit needs no author-written function body for either path. It never grants access from a prose description.
 
 The [visibility policy](../../examples/decisions/visibility.toml) has twelve inputs in its table. A role is one of three values. Ownership and suspension are Boolean.
 
@@ -146,7 +146,7 @@ default = false
 Role = ["Guest", "Member", "Editor"]
 ```
 
-The [resolver](../../src/decision/contract.rs) treats omitted parameters as wildcards and lists as alternatives. Each selector matches the conjunction of its fields. `{}` matches every row. Rules have no priority. A row selected by both `allow` and `deny` is a conflict (G906), even with a default. A missing decision needs a product choice (G907). Only an explicit `default` may fill gaps. Scope is zero to eight inputs with at most 256 combinations. Names must be distinct, unreserved ASCII identifiers. A policy or invariant file must be regular UTF-8 up to 64 KiB.
+The [resolver](../../tools/cli/src/decision/contract.rs) treats omitted parameters as wildcards and lists as alternatives. Each selector matches the conjunction of its fields. `{}` matches every row. Rules have no priority. A row selected by both `allow` and `deny` is a conflict (G906), even with a default. A missing decision needs a product choice (G907). Only an explicit `default` may fill gaps. Scope is zero to eight inputs with at most 256 combinations. Names must be distinct, unreserved ASCII identifiers. A policy or invariant file must be regular UTF-8 up to 64 KiB.
 
 Keep the [reviewer's obligations](../../examples/decisions/invariants.toml) separate. They check the resolved answers, including inherited ones. They cannot fill a missing decision.
 
@@ -171,7 +171,7 @@ bin/aivk decide examples/decisions/visibility.toml --invariants examples/decisio
 bin/aivk build candidate
 ```
 
-The [emitter](../../src/decision/emit.rs) tries every remaining input as the next split, groups identical answers and reuses solved subtables. It chooses the shortest generated candidate in bytes with a lexical tie break. This bounded search makes no global minimality claim. It emits exhaustive patterns for every enum, even when today's result is constant. A new role therefore stops compilation until the patterns are reviewed. A fresh generation from an edited policy requires review of any applicable default.
+The [emitter](../../tools/cli/src/decision/emit.rs) tries every remaining input as the next split, groups identical answers and reuses solved subtables. It chooses the shortest generated candidate in bytes with a lexical tie break. This bounded search makes no global minimality claim. It emits exhaustive patterns for every enum, even when today's result is constant. A new role therefore stops compilation until the patterns are reviewed. A fresh generation from an edited policy requires review of any applicable default.
 
 G909 rejects invalid inputs or an unsafe destination. G910 rejects a stale pin, including a removed invariant file. G911 detects changes to generated compiler inputs. G912 stops delivery if the compiled answers disagree with the table. Verification compares the manifest, all application sources, infrastructure, product and decision files byte for byte, and compiles the corresponding private snapshot. `artifact_base` is the ticket base for these inputs and the Kit. Existing build outputs, other files, authorship, external callers and deployment are outside this check. Keep the approved pin, inputs, compiler and release gate independently controlled.
 
@@ -193,9 +193,9 @@ allow owner:Bool member:Bool = member
 bin/aivk witness main.allow candidate --against baseline
 ```
 
-The [compiled comparison](../../tests/witness.rs) finds two changes among four cases. A member who is not the owner gains access. An owner who is not a member loses it. `first_newly_allowed` has inputs `[false,true]` and `first_newly_denied` has `[true,false]`. It also detects changes inside a helper. The report includes both ticket bases. Success means every row completed, including when decisions changed. Only the selected function over these finite inputs was observed. It says nothing about which version the owner intended, which callers reach those inputs or what is running in production.
+The [compiled comparison](../../tools/cli/tests/witness.rs) finds two changes among four cases. A member who is not the owner gains access. An owner who is not a member loses it. `first_newly_allowed` has inputs `[false,true]` and `first_newly_denied` has `[true,false]`. It also detects changes inside a helper. The report includes both ticket bases. Success means every row completed, including when decisions changed. Only the selected function over these finite inputs was observed. It says nothing about which version the owner intended, which callers reach those inputs or what is running in production.
 
-W001 rejects an unsupported operation. W002 refuses contract drift. W003 withholds the comparison when packaging or execution fails. The [worker](../../runtime/witness.escript) gets a heap limit of one million BEAM words and two seconds for a whole table. The Kit limits each observer VM to eight seconds after packaging. These limits exclude compilation and do not bound total VM memory.
+W001 rejects an unsupported operation. W002 refuses contract drift. W003 withholds the comparison when packaging or execution fails. The [worker](../../runtime/beam/witness.escript) gets a heap limit of one million BEAM words and two seconds for a whole table. The Kit limits each observer VM to eight seconds after packaging. These limits exclude compilation and do not bound total VM memory.
 
 ## Authorize one exact change
 
@@ -210,13 +210,13 @@ bin/aivk ticket main.allow baseline
 bin/aivk witness main.allow candidate --against baseline --expect review.json
 ```
 
-Only the non-owner member row can change. Every unlisted input must keep its earlier answer. An empty pair of lists requests unchanged behavior. Each row is a complete tuple in parameter order. The [checker](../../src/witness.rs) accepts a regular JSON object up to 64 KiB with exactly the five named fields. W004 rejects malformed, repeated or conflicting rows. W005 rejects stale pins, a different operation or parameter drift. W006 rejects a direction that would keep an old result. W007 reports how many changes are missing and how many were unexpected, with the first concrete example in each category. A mismatch fails even when the totals agree.
+Only the non-owner member row can change. Every unlisted input must keep its earlier answer. An empty pair of lists requests unchanged behavior. Each row is a complete tuple in parameter order. The [checker](../../tools/cli/src/witness.rs) accepts a regular JSON object up to 64 KiB with exactly the five named fields. W004 rejects malformed, repeated or conflicting rows. W005 rejects stale pins, a different operation or parameter drift. W006 rejects a direction that would keep an old result. W007 reports how many changes are missing and how many were unexpected, with the first concrete example in each category. A mismatch fails even when the totals agree.
 
 Both a successful `--expect` check and a W007 mismatch include the SHA-256 of the review file and both project bases. Keep the approved file and baseline under separate control. A reviewer can require an exact change while preserving an unsafe baseline. Compare the candidate separately with a reference operation for rules that must always hold. See [the eight inherited errors](evidence.md#what-an-approved-change-can-miss). The Kit enforces an expectation once supplied. It cannot establish who approved it.
 
 ## Generate an exact change
 
-The same five-field review can drive generation. The [Kit](../../src/decision.rs) observes the baseline, changes exactly the listed decisions, then tests all required decisions against `--invariants FILE` if supplied. It [replaces just the checked body](../../src/operation.rs), preserves signatures and effect restrictions and rechecks the generated function against the full table. Any untouched error outside the obligations will survive. An empty change keeps the original bytes. Only newly emitted bodies acquire exhaustive enum patterns.
+The same five-field review can drive generation. The [Kit](../../tools/cli/src/decision.rs) observes the baseline, changes exactly the listed decisions, then tests all required decisions against `--invariants FILE` if supplied. It [replaces just the checked body](../../tools/cli/src/operation.rs), preserves signatures and effect restrictions and rechecks the generated function against the full table. Any untouched error outside the obligations will survive. An empty change keeps the original bytes. Only newly emitted bodies acquire exhaustive enum patterns.
 
 ```sh
 bin/aivk decide main.allow --from baseline --expect review.json
@@ -252,11 +252,11 @@ bin/aivk ticket main.allowed examples/approval
 printf '%s\n' 'distinct_count(chapter.approvers) >= policy.minimum' | bin/aivk fill main.allowed examples/approval
 ```
 
-Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are `tail` and `list`. Keep a diagnostic or operation query separate. A scoped card lists checked dependencies, including a named inspection callback. Request `--reference` only when a wider interface is needed.
+Combine [topics](../../tools/cli/tests/teaching.rs) in one request. The loop selectors are `tail` and `list`. Keep a diagnostic or operation query separate. A scoped card lists checked dependencies, including a named inspection callback. Request `--reference` only when a wider interface is needed.
 
-`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 159 lessons took at most 87 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
+`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tools/cli/tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 159 lessons took at most 87 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
 
-`fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
+`fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tools/cli/tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
 
 ## Choose a service boundary
 
@@ -272,4 +272,4 @@ Use `aivk audit PROJECT --postgres NAME --active --json` to check the private di
 
 - [Booking](../../examples/booking/src/reserve.aivl) receives a key, a typed proposal and prior state. `Error(Nil)` denotes absence. The host owns the write. The operation returns `tx.Commit` or `tx.Reject(reason)`.
 - [Protocols](protocol.md) add local single-use votes and view requests. An opted-in transaction binds `let t = protocol.begin(next)` and ends every returning path with `protocol.commit(t)` or `protocol.cancel(t,"reason")`.
-- [Review](../../examples/review/aiv.toml) separates read roles from SQL exposure. `Exp` allows plaintext projection. Omitted read roles default to owner. [Product advice](../../tests/advice.rs) examines declared rules before generation. [Delivery](dispatch.md) covers a local inbox.
+- [Review](../../examples/review/aiv.toml) separates read roles from SQL exposure. `Exp` allows plaintext projection. Omitted read roles default to owner. [Product advice](../../tools/cli/tests/advice.rs) examines declared rules before generation. [Delivery](dispatch.md) covers a local inbox.

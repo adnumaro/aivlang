@@ -1,5 +1,7 @@
 #!/bin/sh
-# Usage from the dev.13 project root: sh bench/postgres/compare.sh DEV12_TREE NEW_DIRECTORY
+# Compare the current workspace with dev.12 from the repository root.
+# Use the original script in the dev.13 checkout to replay that comparison.
+# sh bench/postgres/compare.sh DEV12_TREE NEW_DIRECTORY
 # Every arm uses the same server, driver and process flags. Use a disposable DB.
 set -eu
 : "${AIV_TEST_DATABASE_URL:?Set an isolated test database URL}"
@@ -7,7 +9,7 @@ base=$(cd "${1:?Supply a clean dev.12 tree at 5f25510}" && pwd)
 grep -qx 'version = "0.2.0-dev.12"' "$base/Cargo.toml"
 mkdir "${2:?Supply a fresh result directory}"
 out=$(cd "$2" && pwd)
-. runtime/postgres/env
+. packages/postgres/env
 export AIV_DATABASE_URL="$AIV_TEST_DATABASE_URL"
 export CARGO_TERM_COLOR=never
 # Compile first so that the timed cells never include compilation.

@@ -10,7 +10,7 @@ A fresh GPT-5.6 Luna session at xhigh received this task, an installed developme
 
 The author reported reading the three chapters and the `web`, `function`, `vote`, `matching` and `encryption` lessons. It reported **six substantive repairs** plus setup and command mistakes. The failures included module and entry setup, the transaction signature, case indentation and the transaction import. The initial attempts were not independently recorded. The [manifest](parcels/aiv.toml), [domain](parcels/src/domain.aivl) and [operations](parcels/src/parcel.aivl) preserve the submission except for one trailing blank line removed from the manifest. The archived files total 1,135 bytes, 320 o200k_base tokens and 319 cl100k_base tokens. Actual context usage and paid cost are unknown.
 
-The controller prepared probes separately, then deployed the result through the [shared local host setup](../../runtime/postgres/web-demo.sh). All twelve HTTP probes passed. Owner creation stored one revision. A member saw no notes. A rate of 19 for 1,001 grams returned 38. Invalid domain values returned typed 422 responses. An extra field returned 400. A replacement was denied. An identical retry succeeded. A final SQL count found one row.
+The controller prepared probes separately, then deployed the result through the [shared local host setup](../../packages/postgres/web-demo.sh). All twelve HTTP probes passed. Owner creation stored one revision. A member saw no notes. A rate of 19 for 1,001 grams returned 38. Invalid domain values returned typed 422 responses. An extra field returned 400. A replacement was denied. An identical retry succeeded. A final SQL count found one row.
 
 ## Replay
 

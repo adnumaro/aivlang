@@ -1,0 +1,951 @@
+//! Live service operations are compiled only into the server Kit.
+use super::*;
+use crate::{
+    db_policy::{self, Plan},
+    runtime,
+};
+use aiv_postgres::endpoint;
+use postgres::Client;
+use std::{fs, path::Path, process::Stdio, time::Duration};
+
+/// Run only the trusted codec under the local provider. Application source,
+/// environment key references and credentials never enter the probe.
+pub(crate) fn probe_cipher(app: &Checked) -> Result<()> {
+    let (seal, _) = contract(app)?;
+    let fail = || {
+        Diagnostic::project(
+            "P423",
+            "Could not confirm the configured cipher with the local OTP storage codec.",
+        )
+    };
+    let stage = tempfile::tempdir()?;
+    let script = [
+        include_str!("../../../../runtime/beam/crypto_check.escript"),
+        aiv_server::SEAL,
+    ]
+    .join("\n");
+    fs::write(stage.path().join("probe.escript"), script)?;
+    let output = aivlang::beam_command("escript", &[])
+        .current_dir(stage.path())
+        .env_remove("ERL_LIBS")
+        .env("ERL_FLAGS", "+S 1:1 +A 1")
+        .arg("probe.escript")
+        .arg(&seal.cipher)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|_| fail())?;
+    let result: Value = serde_json::from_slice(&output.stdout).map_err(|_| fail())?;
+    if !output.status.success()
+        || result["cipher"] != seal.cipher
+        || result["round_trip"] != true
+        || result["rejected"] != json!(["changed_tag", "changed_revision", "wrong_scope"])
+        || !result["providers"]
+            .as_array()
+            .is_some_and(|libs| !libs.is_empty() && libs.iter().all(Value::is_string))
+        || !result["otp"].is_string()
+    {
+        return Err(fail());
+    }
+    println!(
+        "{}",
+        json!({"ok":true,"scope":"local_storage_codec","cipher":seal.cipher,
+        "providers":result["providers"],"otp":result["otp"],"round_trip":true,"rejected":result["rejected"],
+        "unverified":["deployment_key","database","service_process"]})
+    );
+    Ok(())
+}
+
+/// Keep the generated service's catalog gate identical to the CLI audit.
+/// The only substitution is a validated identifier. The developer's role
+/// may not collide with the schema placeholder (longer than a role).
+pub(crate) fn policy_template(
+    role: &str,
+    read_only: bool,
+    projected: bool,
+    guarded: bool,
+) -> Result<String> {
+    let placeholder = "namespace_for_aiv_generated_policy_000000";
+    let token = format!("aiv_tx_{placeholder}");
+    let query =
+        db_policy::guard(placeholder, role, read_only, projected, guarded).map_err(invalid)?;
+    let plan = Plan {
+        namespace: placeholder,
+        read_only,
+        projected,
+        guarded,
+        role,
+        shape: "",
+        cipher: "",
+        key_id: "",
+        proof: "",
+    };
+    let statements = db_policy::import_sql(&plan).map_err(invalid)?;
+    let embed = |sql: &str| {
+        let escaped = sql
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n");
+        format!("binary:replace(<<\"{escaped}\"/utf8>>, <<\"{token}\">>, pg_schema(Ns), [global])")
+    };
+    let import = statements
+        .iter()
+        .map(|sql| {
+            if sql == &query {
+                "pg_policy_query(Ns)".to_owned()
+            } else {
+                embed(sql)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(",\n    ");
+    Ok(format!(
+        "pg_policy_query(Ns) -> {}.\npg_import_sql(Ns) -> [\n    {import}].",
+        embed(&query)
+    ))
+}
+
+/// Expose only the verified count and grant status outside the database check.
+pub(crate) struct Observation {
+    pub history_rows: Option<u64>,
+    pub split_fenced: bool,
+    pub grants: Option<(i64, bool)>,
+}
+
+fn url_name(admin: bool) -> &'static str {
+    if admin {
+        "AIV_ADMIN_DATABASE_URL"
+    } else {
+        "AIV_DATABASE_URL"
+    }
+}
+
+fn connect(admin: bool, role: &str) -> Result<Client> {
+    connect_url(
+        admin,
+        role,
+        &std::env::var(url_name(admin)).unwrap_or_default(),
+    )
+}
+
+fn connect_url(admin: bool, role: &str, url: &str) -> Result<Client> {
+    let ca = std::env::var_os("AIV_PG_CA_FILE");
+    connect_with_roots(admin, role, url, ca.as_deref().map(Path::new))
+}
+
+fn connect_with_roots(admin: bool, role: &str, url: &str, ca: Option<&Path>) -> Result<Client> {
+    let var = url_name(admin);
+    let bad = || {
+        Diagnostic::project(
+            "P402",
+            format!(
+                "Check {var}, the login and PostgreSQL trust settings. See aivk teach --postgres."
+            ),
+        )
+    };
+    let (config, tls) = endpoint::parse(url, role, admin, ca).ok_or_else(bad)?;
+    let mut client = match tls {
+        Some(connector) => config.connect(connector),
+        None => config.connect(postgres::NoTls),
+    }
+    .map_err(|_| bad())?;
+    let row = client
+        .query_one("SELECT current_user::text, session_user::text", &[])
+        .map_err(|_| bad())?;
+    if row.get::<_, &str>(0) != row.get::<_, &str>(1)
+        || Some(row.get::<_, &str>(0)) != config.get_user()
+    {
+        return Err(bad());
+    }
+    Ok(client)
+}
+
+// No secret value is passed in argv, compiled artifacts, diagnostics or JSON.
+// Postgrex is used for migration so frame encoding has exactly one owner.
+enum HostInputs<'a> {
+    Operator,
+    SelectedPrimary,
+    Local(&'a std::ffi::OsStr),
+    Cluster(&'a str, &'a str),
+}
+
+fn host(app: &Checked, program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
+    let mode = if app.shards().is_empty() {
+        HostInputs::Operator
+    } else {
+        HostInputs::SelectedPrimary
+    };
+    host_with(program, seal, args, mode)
+}
+
+fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -> Result<Vec<u8>> {
+    let key_check = args[0] == "--key-check";
+    let error = || {
+        if args[0] == "--record-activate" {
+            Diagnostic::project(
+                "P421",
+                "Record activation unconfirmed. Verify the epoch, grants, storage identity and previously adopted field defaults before retrying.",
+            )
+        } else if args[0] == "--grant-check" {
+            Diagnostic::project(
+                "P421",
+                "Check the private identity file, namespace, policy and grant records.",
+            )
+        } else if key_check {
+            Diagnostic::project(
+                "P403",
+                "Key confirmation failed. Supply a random 32-byte key as 64 hex digits through the configured variable.",
+            )
+        } else if args[0] == "--verify" {
+            Diagnostic::project(
+                "P404",
+                "History verification failed. Check frame authenticity, revision order and database availability.",
+            )
+        } else {
+            Diagnostic::project(
+                "P405",
+                "Migration did not confirm a commit. Audit the original and target contracts before retrying. Check both keys, history integrity, driver and database access.",
+            )
+        }
+    };
+    let mut inputs = vec![seal.key_env.as_str()];
+    if matches!(mode, HostInputs::SelectedPrimary) {
+        inputs.push("AIV_SHARD");
+    }
+    match args {
+        ["--grant-check", _] => inputs = vec!["AIV_IDENTITY_FILE"],
+        ["--record-activate", _, _] => {
+            inputs.extend(["AIV_ADMIN_DATABASE_URL", "AIV_IDENTITY_FILE"])
+        }
+        ["--key-check", _] => (),
+        ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
+        ["--import-v1", _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
+        ["--migrate", _, _, _, previous] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
+        _ => return Err(error()),
+    }
+    let mut cmd = if let HostInputs::Local(value) = mode {
+        let [name] = inputs.as_slice() else {
+            return Err(error());
+        };
+        let mut cmd = aivlang::beam_command("escript", &[]);
+        cmd.env(name, value);
+        cmd
+    } else {
+        runtime::driver_command(&inputs)
+    };
+    if let HostInputs::Cluster(id, url) = mode {
+        cmd.env("AIV_SHARD", id);
+        if args[0] == "--verify" {
+            cmd.env("AIV_DATABASE_URL", url);
+        }
+    }
+    let output = cmd
+        .arg(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|_| error())?;
+    if !output.status.success() {
+        return Err(error());
+    }
+    Ok(output.stdout)
+}
+
+fn directory_fingerprint(program: &Path, seal: &Seal, namespace: &str) -> Result<String> {
+    let bytes = host_with(
+        program,
+        seal,
+        &["--grant-check", namespace],
+        HostInputs::Operator,
+    )?;
+    check_fingerprint(bytes)
+}
+
+fn check_fingerprint(bytes: Vec<u8>) -> Result<String> {
+    let fingerprint = String::from_utf8(bytes).unwrap_or_default();
+    if fingerprint.len() != 64 || !fingerprint.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(Diagnostic::project("P421", "Invalid grant confirmation."));
+    }
+    Ok(fingerprint)
+}
+
+fn unconfirmed_directory() -> Diagnostic {
+    Diagnostic::project(
+        "P422",
+        "Active grants unconfirmed. Check the guarded namespace, epoch and private identity file.",
+    )
+}
+
+// Enclose every file observation in one stable database epoch. Never hold a
+// PostgreSQL lock while waiting for the local validator or history scan.
+fn audit_samples(
+    mut catalog: impl FnMut() -> Result<Option<db_policy::GrantState>>,
+    directory: Option<impl Fn() -> Result<String>>,
+    history: impl FnOnce() -> Result<Option<u64>>,
+) -> Result<(Option<db_policy::GrantState>, Option<u64>)> {
+    let grants = catalog()?;
+    let Some(read) = directory else {
+        return Ok((grants, history()?));
+    };
+    let state = grants.as_ref().ok_or_else(unconfirmed_directory)?;
+    let matches = || read().is_ok_and(|fingerprint| state.matches(&fingerprint));
+    if !matches() {
+        return Err(unconfirmed_directory());
+    }
+    let rows = history()?;
+    if (rows.is_some() && !matches()) || catalog()? != grants {
+        return Err(unconfirmed_directory());
+    }
+    Ok((grants, rows))
+}
+
+fn count(bytes: &[u8]) -> Result<u64> {
+    serde_json::from_slice::<Value>(bytes)
+        .ok()
+        .and_then(|v| v["rows"].as_u64())
+        .ok_or_else(|| {
+            Diagnostic::project(
+                "P406",
+                "No verified record count. Check the installed contract before retrying.",
+            )
+        })
+}
+
+fn check_proof(bytes: &[u8]) -> Result<&str> {
+    let proof = std::str::from_utf8(bytes).unwrap_or_default().trim();
+    if proof.len() != 64 || !proof.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(invalid("Invalid host key confirmation."));
+    }
+    Ok(proof)
+}
+
+fn reject(issues: Vec<String>) -> Result<()> {
+    if issues.is_empty() {
+        return Ok(());
+    }
+    let mut d = Diagnostic::project("P404", issues.join(" "));
+    d.issues = Some(issues.into_boxed_slice());
+    Err(d)
+}
+
+fn selected_primary(app: &Checked) -> Result<Option<String>> {
+    if app.shards().is_empty() {
+        return Ok(None);
+    }
+    let id = std::env::var("AIV_SHARD").unwrap_or_default();
+    if !app.shards().contains(&id) {
+        return Err(invalid(format!(
+            "Select one declared PostgreSQL primary with AIV_SHARD ({}) and its matching connection URL.",
+            app.shards().join(", ")
+        )));
+    }
+    Ok(Some(id))
+}
+
+fn node_report(app: &Checked, mut output: Value) -> Result<Value> {
+    if let Some(id) = selected_primary(app)? {
+        output["shard"] = Value::String(id);
+    }
+    Ok(output)
+}
+
+// Keep the shallow catalog probe and the deep OTP scan aligned with serving.
+// A standby can have the correct binding and history yet lag a revocation.
+fn audit_catalog(
+    app: &Checked,
+    db: &mut Client,
+    plan: &Plan<'_>,
+) -> Result<Option<db_policy::GrantState>> {
+    if !app.shards().is_empty()
+        && !db
+            .query_one("SELECT NOT pg_catalog.pg_is_in_recovery()", &[])
+            .is_ok_and(|row| row.get::<_, bool>(0))
+    {
+        return Err(Diagnostic::project(
+            "P404",
+            "Could not confirm a PostgreSQL primary.",
+        ));
+    }
+    let audit = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
+    reject(audit.issues)?;
+    Ok(audit.grants)
+}
+
+fn movement_worker(app: &Checked, dir: &Path) -> Result<PathBuf> {
+    runtime::compile_with_admin(
+        app,
+        dir,
+        &[aiv_server::TRANSFER, aiv_server::REBALANCE].join("\n"),
+    )
+}
+
+impl Target {
+    pub fn rebalance(&self, app: &Checked, interval: Option<u64>) -> Result<()> {
+        if !name(&self.postgres) || !app.movable() {
+            return Err(invalid(
+                "Rebalance requires a valid namespace and web.rebalance = true.",
+            ));
+        }
+        let seal = contract(app)?.0;
+        let urls = runtime::database_inputs(app);
+        let mut inputs = vec![seal.key_env.as_str(), "AIV_IDENTITY_FILE"];
+        inputs.extend(urls.iter().map(String::as_str));
+        if inputs
+            .iter()
+            .any(|key| std::env::var_os(key).is_none_or(|v| v.is_empty()))
+        {
+            return Err(invalid(
+                "Supply the storage key, identity file and each primary's service URL.",
+            ));
+        }
+        let dir = tempfile::tempdir()?;
+        let program = movement_worker(app, dir.path())?;
+        // A fresh worker on each pass rechecks the full cluster, drops every
+        // pool after failure and never inherits an administrative connection.
+        loop {
+            let result = runtime::driver_command(&inputs)
+                .arg(&program)
+                .args(["--rebalance", &self.postgres])
+                .stdin(Stdio::null())
+                .output()?;
+            if result.status.success() {
+                let report: Value = serde_json::from_slice(&result.stdout)
+                    .map_err(|_| invalid("No confirmed placement report. Rerun rebalance."))?;
+                println!("{report}");
+            } else if interval.is_some() {
+                eprintln!("Rebalance incomplete. Retrying after the watch interval.");
+            } else {
+                return Err(invalid(
+                    "Rebalance incomplete. Check all primaries, active grants and history. Rerun to resume.",
+                ));
+            }
+            match interval {
+                Some(seconds) => std::thread::sleep(Duration::from_secs(seconds)),
+                None => return Ok(()),
+            }
+        }
+    }
+
+    pub fn placement(&self, app: &Checked, key: &str) -> Result<()> {
+        if !name(&self.postgres)
+            || !(1..=128).contains(&key.len())
+            || matches!(key, "." | "..")
+            || !key
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"._:-".contains(&c))
+        {
+            return Err(invalid(
+                "Use a valid ledger namespace and a project key accepted by the HTTP route.",
+            ));
+        }
+        let owner = app
+            .shards()
+            .iter()
+            .max_by_key(|id| {
+                runtime::shape_id(&format!("aiv/shards/v1\0{}\0{key}\0{id}", self.postgres))
+            })
+            .ok_or_else(|| invalid("Placement requires web.shards."))?;
+        let mut result =
+            json!({"namespace":self.postgres, "shard":owner, "algorithm":"aiv/shards/v1"});
+        if app.movable() {
+            result["scope"] = json!("initial");
+        }
+        println!("{result}");
+        Ok(())
+    }
+
+    /// Only for a fresh local cluster. Never give the application the
+    /// deployment login. Reuse the compiled program and audit the service role.
+    pub(crate) fn prepare_dev(
+        &self,
+        app: &Checked,
+        program: &Path,
+        db: &crate::devdb::DevDb,
+        key: &str,
+        identity: &Path,
+    ) -> Result<()> {
+        let (seal, role) = contract(app)?;
+        let proof = host_with(
+            program,
+            seal,
+            &["--key-check", &self.postgres],
+            HostInputs::Local(key.as_ref()),
+        )?;
+        let digest = check_fingerprint(host_with(
+            program,
+            seal,
+            &["--grant-check", &self.postgres],
+            HostInputs::Local(identity.as_os_str()),
+        )?)?;
+        let shape = runtime::contract_shape(app);
+        let plan = self.plan(app, &shape, check_proof(&proof)?)?;
+        let mut client = connect_with_roots(true, role, db.admin_url(), None)?;
+        db_policy::deploy(&mut client, &plan).map_err(|e| Diagnostic::project("P407", e))?;
+        db_policy::activate(&mut client, &plan, 0, &digest).map_err(|_| unconfirmed_directory())?;
+        let mut service = connect_with_roots(false, role, db.service_url(), None)?;
+        let audit = db_policy::audit_state(&mut service, &plan).map_err(invalid)?;
+        reject(audit.issues)?;
+        if !audit.grants.is_some_and(|grant| grant.matches(&digest)) {
+            return Err(unconfirmed_directory());
+        }
+        Ok(())
+    }
+
+    fn plan<'a>(&'a self, app: &'a Checked, shape: &'a str, proof: &'a str) -> Result<Plan<'a>> {
+        let (seal, role) = contract(app)?;
+        if !name(&self.postgres) {
+            return Err(invalid(
+                "Use a lowercase PostgreSQL namespace matching [a-z][a-z0-9_]{0,40}.",
+            ));
+        }
+        Ok(Plan {
+            namespace: &self.postgres,
+            read_only: app.mode == Entry::Private,
+            projected: app.projected(),
+            guarded: app.gate.is_some(),
+            role,
+            shape,
+            cipher: &seal.cipher,
+            key_id: &seal.key_id,
+            proof,
+        })
+    }
+
+    fn execute<T>(
+        &self,
+        app: &Checked,
+        run: impl FnOnce(&Path, &Plan<'_>) -> Result<T>,
+    ) -> Result<T> {
+        selected_primary(app)?;
+        let shape = runtime::contract_shape(app);
+        self.plan(app, &shape, "")?;
+        let temp = tempfile::tempdir()?;
+        let program = runtime::compile(app, temp.path())?;
+        let bytes = host(
+            app,
+            &program,
+            contract(app)?.0,
+            &["--key-check", &self.postgres],
+        )?;
+        let proof = check_proof(&bytes)?;
+        run(&program, &self.plan(app, &shape, proof)?)
+    }
+
+    pub fn deploy(&self, app: &Checked, dry: bool, upgrade: bool) -> Result<()> {
+        if upgrade && app.gate.is_none() {
+            return Err(invalid(
+                "--upgrade-access requires an existing [access] ledger.",
+            ));
+        }
+        if dry {
+            print!(
+                "{}",
+                db_policy::sql(&self.plan(app, "", "")?).map_err(invalid)?
+            );
+            return Ok(());
+        }
+        self.execute(app, |_, plan| {
+            let mut db = connect(true, plan.role)?;
+            if upgrade {
+                db_policy::upgrade_access(&mut db, plan, &runtime::storage_shape(app))
+            } else {
+                db_policy::deploy(&mut db, plan)
+            }
+            .map_err(|e| Diagnostic::project("P407", e))?;
+            println!(
+                "{}",
+                node_report(
+                    app,
+                    json!({
+                        "ok": true, "namespace": plan.namespace, "role": plan.role,
+                        "cipher": plan.cipher, "key_id": plan.key_id,
+                    })
+                )?
+            );
+            Ok(())
+        })
+    }
+
+    pub fn grants(&self, app: &Checked, expect: i64, disable: bool) -> Result<()> {
+        if app.gate.is_none() || !(0..i64::MAX).contains(&expect) {
+            return Err(Diagnostic::project(
+                "P421",
+                "Use a guarded ledger and its current nonnegative grant epoch.",
+            ));
+        }
+        self.execute(app, |program, plan| {
+            if !disable && app.web.as_ref().is_some_and(|web| web.records.is_some()) {
+                let summary = host(
+                    app,
+                    program,
+                    contract(app)?.0,
+                    &["--record-activate", plan.namespace, &expect.to_string()],
+                )?;
+                let expected =
+                    json!({"ok":true,"namespace":plan.namespace,"epoch":expect + 1,"enabled":true});
+                if serde_json::from_slice::<Value>(&summary).ok().as_ref() != Some(&expected) {
+                    return Err(unconfirmed_directory());
+                }
+                println!("{expected}");
+                return Ok(());
+            }
+            let digest = if disable {
+                String::new()
+            } else {
+                directory_fingerprint(program, contract(app)?.0, plan.namespace)?
+            };
+            let mut db = connect(true, plan.role)?;
+            let epoch = db_policy::activate(&mut db, plan, expect, &digest).map_err(|_| {
+                Diagnostic::project(
+                    "P421",
+                    "Grant change unconfirmed. Audit the binding and epoch before retrying.",
+                )
+            })?;
+            println!(
+                "{}",
+                node_report(
+                    app,
+                    json!({"ok":true,"namespace":plan.namespace,"epoch":epoch,"enabled":!disable})
+                )?
+            );
+            Ok(())
+        })
+    }
+
+    pub(crate) fn observe(&self, app: &Checked, deep: bool, active: bool) -> Result<Observation> {
+        if active && app.gate.is_none() {
+            return Err(unconfirmed_directory());
+        }
+        self.execute(app, |program, plan| {
+            let seal = contract(app)?.0;
+            let mut db = connect(false, plan.role)?;
+            let (grants, history_rows) = audit_samples(
+                || audit_catalog(app, &mut db, plan),
+                active.then_some(|| directory_fingerprint(program, seal, plan.namespace)),
+                || {
+                    deep.then(|| count(&host(app, program, seal, &["--verify", plan.namespace])?))
+                        .transpose()
+                },
+            )?;
+            Ok(Observation {
+                history_rows,
+                split_fenced: grants.as_ref().is_some_and(|state| state.split_fenced),
+                grants: grants.map(|state| (state.epoch, state.enabled())),
+            })
+        })
+    }
+
+    /// Bracket all primary scans with the same grant observations. This provides
+    /// an overlapping grant interval. History is still sampled per primary.
+    pub(crate) fn observe_cluster(&self, app: &Checked, deep: bool, active: bool) -> Result<Value> {
+        if app.shards().is_empty() {
+            return Err(invalid("Cluster observation requires web.shards."));
+        }
+        let shape = runtime::contract_shape(app);
+        self.plan(app, &shape, "")?;
+        let temp = tempfile::tempdir()?;
+        let owners = app.movable() && active;
+        let program = if owners {
+            movement_worker(app, temp.path())?
+        } else {
+            runtime::compile(app, temp.path())?
+        };
+        let (seal, role) = contract(app)?;
+        let ns = &self.postgres;
+        let mut nodes = Vec::new();
+        let catalog = |db: &mut Client, proof: &str| -> Result<_> {
+            audit_catalog(app, db, &self.plan(app, &shape, proof)?)?
+                .ok_or_else(unconfirmed_directory)
+        };
+        for id in app.shards() {
+            let var = runtime::primary_url_name(id);
+            let url = std::env::var(&var)
+                .map_err(|_| invalid(format!("Set {var} for the cluster audit.")))?;
+            let mut db = connect_url(false, role, &url).map_err(|_| {
+                Diagnostic::project("P402", format!("Check {var} and its service login."))
+            })?;
+            let proof = host_with(
+                &program,
+                seal,
+                &["--key-check", ns],
+                HostInputs::Cluster(id, &url),
+            )?;
+            let grants = catalog(&mut db, check_proof(&proof)?)?;
+            nodes.push((id, url, db, proof, grants));
+        }
+        let directory = || directory_fingerprint(&program, seal, ns);
+        let digest = active.then(directory).transpose()?;
+        let mut total = 0u64;
+        let mut primaries = BTreeMap::new();
+        for (id, url, _, _, grants) in &nodes {
+            if digest.as_ref().is_some_and(|d| !grants.matches(d)) {
+                return Err(unconfirmed_directory());
+            }
+            let rows = if deep {
+                let bytes = host_with(
+                    &program,
+                    seal,
+                    &["--verify", ns],
+                    HostInputs::Cluster(id, url),
+                )?;
+                let n = count(&bytes)?;
+                total = total
+                    .checked_add(n)
+                    .ok_or_else(|| invalid("Invalid combined history size."))?;
+                Some(n)
+            } else {
+                None
+            };
+            primaries.insert((*id).clone(), json!({"history_rows":rows,"grants":{"epoch":grants.epoch,"enabled":grants.enabled()}}));
+        }
+        let ownership = if owners {
+            let urls = runtime::database_inputs(app);
+            let mut vars = vec![seal.key_env.as_str(), "AIV_IDENTITY_FILE"];
+            vars.extend(urls.iter().map(String::as_str));
+            let observed = runtime::driver_command(&vars)
+                .arg(&program)
+                .args(["--ownership", ns])
+                .stdin(Stdio::null())
+                .output()?;
+            if !observed.status.success() {
+                return Err(invalid(
+                    "Project ownership unconfirmed. Verify every primary and resume interrupted moves with rebalance.",
+                ));
+            }
+            Some(
+                serde_json::from_slice::<Value>(&observed.stdout)
+                    .map_err(|_| invalid("Invalid project ownership observation."))?,
+            )
+        } else {
+            None
+        };
+        if let Some(expected) = digest
+            && directory()? != expected
+        {
+            return Err(unconfirmed_directory());
+        }
+        for (_, _, mut db, proof, grants) in nodes {
+            if catalog(&mut db, check_proof(&proof)?)? != grants {
+                return Err(unconfirmed_directory());
+            }
+        }
+        let mut report = json!({
+            "scope":"all project primaries", "namespace":ns, "primaries":primaries,
+            "history_rows":deep.then_some(total),"active_directory_match":active.then_some(true)
+        });
+        if let Some(owners) = ownership {
+            report["ownership"] = owners;
+        }
+        Ok(report)
+    }
+
+    pub fn audit(&self, app: &Checked, deep: bool, active: bool, machine: bool) -> Result<()> {
+        if !app.shards().is_empty() && std::env::var_os("AIV_SHARD").is_none() {
+            let mut report = self.observe_cluster(app, deep, active)?;
+            if machine {
+                report["ok"] = json!(true);
+                report["storage"] = storage_report(app).expect("checked storage");
+                report["issues"] = json!([]);
+                println!("{report}");
+            } else {
+                for id in app.shards() {
+                    let node = &report["primaries"][id];
+                    println!(
+                        "OK · {id} · grant epoch {} · enabled {} · verified frames {}",
+                        node["grants"]["epoch"],
+                        node["grants"]["enabled"],
+                        node["history_rows"]
+                            .as_u64()
+                            .map_or_else(|| "unchecked".to_string(), |n| n.to_string())
+                    );
+                }
+                if active {
+                    println!("All primary grants matched the active directory.");
+                }
+                if let Some(owners) = report.get("ownership") {
+                    println!("Project ownership · {owners}");
+                }
+            }
+            return Ok(());
+        }
+        let Observation {
+            history_rows,
+            split_fenced,
+            grants,
+        } = self.observe(app, deep, active)?;
+        let (seal, role) = contract(app)?;
+        if machine {
+            let storage = storage_report(app).expect("checked storage");
+            let mut report = json!({
+                "ok": true, "namespace": self.postgres, "role": role,
+                "cipher": seal.cipher, "key_id": seal.key_id, "issues": [],
+                "history_rows": history_rows, "scope":"transaction ledger", "storage":storage,
+            });
+            if let Some((epoch, enabled)) = grants {
+                report["grants"] = json!({"epoch":epoch,"enabled":enabled});
+            }
+            if split_fenced {
+                report["split_fenced"] = json!(true);
+            }
+            if active {
+                report["active_directory_match"] = json!(true);
+            }
+            println!("{}", node_report(app, report)?);
+        } else {
+            if let Some(primary) = selected_primary(app)? {
+                println!("PostgreSQL primary · {primary}");
+            }
+            println!(
+                "OK · {} · {} · {} · {} · catalog, RLS, grants and key binding",
+                self.postgres, role, seal.cipher, seal.key_id
+            );
+            let fields = ledger_fields(app);
+            let names = if fields.is_empty() {
+                "none".to_owned()
+            } else {
+                fields.join(", ")
+            };
+            println!("SQL plaintext fields (contract) · {names}");
+            println!("Visible ledger metadata · {}", LEDGER_METADATA.join(", "));
+            if let Some((epoch, enabled)) = grants {
+                println!("Identity grants · epoch {epoch} · enabled {enabled}");
+            }
+            if split_fenced {
+                println!("Repartition fence · grant changes blocked");
+            }
+            if active {
+                println!("Private identity file matches active grants.");
+            }
+            if let Some(n) = history_rows {
+                println!("Verified {n} authenticated frames and revision continuity.");
+            } else {
+                println!("History contents unchecked. Use --deep to verify stored frames.");
+            }
+        }
+        Ok(())
+    }
+
+    pub fn migrate(&self, app: &Checked, from: Option<&Path>) -> Result<()> {
+        let (new, role) = contract(app)?;
+        if (app.mode == Entry::Private || app.gate.is_some()) && from.is_none() {
+            return Err(invalid("Protected histories have no plaintext v1 format."));
+        }
+        let old = if let Some(path) = from {
+            if path.is_symlink() || !path.is_file() {
+                return Err(invalid("--from requires the previous regular aiv.toml."));
+            }
+            let m = aiv_transition::manifest(&fs::read_to_string(path)?)?;
+            let Some(Storage::Transaction(prior, login, _)) = storage(
+                &app.mode,
+                m.encryption,
+                m.postgres,
+                !app.shards().is_empty(),
+            )?
+            else {
+                return Err(invalid("Missing previous encryption contract."));
+            };
+            if login != role || m.entry != app.entry {
+                return Err(invalid(
+                    "Keep the entry and service role unchanged during rotation.",
+                ));
+            }
+            if new.key_id == prior.key_id && new.cipher == prior.cipher {
+                return Err(invalid(
+                    "Select a different cipher or a new key_id for rotation.",
+                ));
+            }
+            Some(prior)
+        } else {
+            None
+        };
+        self.execute(app, |program, plan| {
+            let mut db = connect(true, plan.role)?;
+            let out = if let Some(ref prior) = old {
+                host(app, program, new, &[
+                    "--migrate", plan.namespace, &prior.cipher, &prior.key_id, &prior.key_env,
+                ])?
+            } else {
+                host(app, program, new, &["--import-v1", plan.namespace])?
+            };
+            let rows = count(&out)?;
+            let issues = db_policy::audit(&mut db, plan).map_err(|_| {
+                Diagnostic::project("P406", "Commit confirmed. Post-migration catalog verification failed. Run audit before serving.")
+            })?;
+            if !issues.is_empty() {
+                return Err(Diagnostic::project("P406","Commit confirmed. Catalog drift detected. Run audit before serving."));
+            }
+            println!("{}", node_report(app, json!({
+                "ok": true, "namespace": plan.namespace, "cipher": plan.cipher,
+                "key_id": plan.key_id, "rows": rows,
+            }))?);
+            Ok(())
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{audit_samples, db_policy::GrantState};
+    use std::cell::{Cell, RefCell};
+
+    #[test]
+    fn file_reads_are_inside_the_catalog_samples_even_without_history() {
+        for deep in [false, true] {
+            let events = RefCell::new(Vec::new());
+            let result = audit_samples(
+                || {
+                    events.borrow_mut().push("catalog");
+                    Ok(Some(GrantState::new(1, "current".into())))
+                },
+                Some(|| {
+                    events.borrow_mut().push("file");
+                    Ok("current".into())
+                }),
+                || {
+                    if deep {
+                        events.borrow_mut().push("history");
+                    }
+                    Ok(deep.then_some(0))
+                },
+            );
+            assert!(result.is_ok());
+            let events = events.into_inner();
+            if deep {
+                assert_eq!(events, ["catalog", "file", "history", "file", "catalog"]);
+            } else {
+                assert_eq!(events, ["catalog", "file", "catalog"]);
+            }
+        }
+    }
+
+    #[test]
+    fn changing_the_epoch_even_to_the_same_bytes_invalidates_active_audit() {
+        for deep in [false, true] {
+            let epoch = Cell::new(1);
+            let result = audit_samples(
+                || Ok(Some(GrantState::new(epoch.get(), "same".into()))),
+                Some(|| {
+                    epoch.set(3);
+                    Ok("same".into())
+                }),
+                || Ok(deep.then_some(1)),
+            );
+            assert!(result.is_err_and(|e| e.code == "P422"));
+        }
+    }
+
+    #[test]
+    fn local_file_drift_during_a_deep_scan_fails_at_the_same_epoch() {
+        let contents = Cell::new("initial");
+        let result = audit_samples(
+            || Ok(Some(GrantState::new(1, "initial".into()))),
+            Some(|| Ok(contents.get().into())),
+            || {
+                contents.set("changed");
+                Ok(Some(0))
+            },
+        );
+        assert!(result.is_err_and(|e| e.code == "P422"));
+    }
+}

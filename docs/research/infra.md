@@ -11,7 +11,7 @@ Build the Kit with `just build`. On POSIX, use Python 3 with SQLite. The standal
 ./bin/aivk serve examples/notebook --state "$(mktemp -d)"
 ```
 
-Append `/api/books` to the printed address. The response is a JSON array containing a journal, one Monday page and an empty reminder list. An unknown path returns 404. POST to the collection returns 405. A subsequent start with the same state directory preserves edits. The [integration test](../../tests/infra_http.rs) changes the title outside the server and checks the next response.
+Append `/api/books` to the printed address. The response is a JSON array containing a journal, one Monday page and an empty reminder list. An unknown path returns 404. POST to the collection returns 405. A subsequent start with the same state directory preserves edits. The [integration test](../../tools/cli/tests/infra_http.rs) changes the title outside the server and checks the next response.
 
 The [worker](../../examples/notebook/src/main.aivl) returns only `{"action":"list"}` or `{"action":"missing"}`. The [HTTP declaration](../../examples/notebook/infra/http.toml) binds the allowed action to a stored view.
 
@@ -27,15 +27,15 @@ The [read declaration](../../examples/notebook/infra/reads.toml) chooses which f
 
 ## What Kit checks and generates
 
-An optional `infra/` folder holds a closed set of TOML files. Each contract has its own typed representation in the [Rust generator](../../src/infra.rs). Ordinary Aiv and policy-checked Gleam use the same generator. The contracts describe resources. Pure Aiv code retains the same types and authority it had before.
+An optional `infra/` folder holds a closed set of TOML files. Each contract has its own typed representation in the [Rust generator](../../tools/cli/src/infra.rs). Ordinary Aiv and policy-checked Gleam use the same generator. The contracts describe resources. Pure Aiv code retains the same types and authority it had before.
 
 | Input | Derived code | Example rejection |
 |---|---|---|
 | [storage.toml](lab/storage-contract.md) | SQLite schema for a fresh database. Ordered columns, defaults, seeds, indexes and key actions | I001 if a required foreign key uses set-null deletion |
 | [reads.toml](lab/read-contract.md) | Named projections, parameterized filters, conditional columns and batched child queries | I002 if a single-row join has no unique target |
 | [maps.toml](lab/map-contract.md) | Ordered JSON field mappings, type checks and parameterized inserts for nested records | I003 if two fields bind the same column or a child points at the wrong parent |
-| [http.toml](../../src/infra/http.rs) | Local transport, exact plan validation and adapter dispatch | I004 if a transaction entry is mounted as a reader, a view is unknown or two adapters own one action |
-| [documents.toml](../../src/infra/documents.rs) | Document state, reference lists, guarded drafts, publication and withdrawal | I005 if two storage roles alias one column or the live value cannot be null |
+| [http.toml](../../tools/cli/src/infra/http.rs) | Local transport, exact plan validation and adapter dispatch | I004 if a transaction entry is mounted as a reader, a view is unknown or two adapters own one action |
+| [documents.toml](../../tools/cli/src/infra/documents.rs) | Document state, reference lists, guarded drafts, publication and withdrawal | I005 if two storage roles alias one column or the live value cannot be null |
 | [refresh.toml](lab/refresh-contract.md) | An ordered replacement plan with optional stable identities and key remapping | I006 if an undeclared child would be affected or the stable column lacks uniqueness |
 
 Unknown files and symbolic links in this directory fail with I000. Only the regular Finder metadata file is ignored. `check`, `inspect`, `check-gleam` and the ticket snapshot validate declarations. Changes to any declared input invalidate outstanding tickets. `generate` and `generate --gleam` emit only the bundle. `build` also emits the worker. Use `serve` for the standalone Aiv reader. Projects with custom adapters start their own trusted hosts.
@@ -58,7 +58,7 @@ Use `routes.bind(root, {"library": dispatch}, base=origin)` from the generated p
 
 The field vocabulary is `String`, `Int`, `Bool`, `Natural`, `Positive`, `Status`, `Strings`, `Pairs`, `Digest` and `Relative`. A digest is 64 lowercase hexadecimal characters. Relative names have restricted segments. Names alone cannot guarantee filesystem confinement. Optional `aliases` maps external `/prefix/*.suffix` digest paths to a path inside the mount. `absent` lists name-only missing actions or actions carrying status 404. `stateless` actions bypass the database and receive no connection. Other actions use one read snapshot. The standalone profile exposes only fixed, JSON-compatible projections with a row limit between 1 and 1,000. The public reader does not apply filters. A filter declaration makes a predicate available to a custom host. Only expose a view when every row is safe to return. The top-level limit does not bound the number of related rows, body bytes or SQL work. There is no authentication in this listener.
 
-The [document test](../../tests/infra_documents.rs) is a complete example of a versioned store. A required string primary key identifies a document across kinds. Map partition, draft, revision and nullable live text to distinct columns. Also map the integer ownership flag and two nullable timestamps. Each column has one role. Declare the allowed kinds and any reference lookups. A reference selects an ID and a string or constant from rows with the hidden flag cleared. Ambiguous IDs abort the operation.
+The [document test](../../tools/cli/tests/infra_documents.rs) is a complete example of a versioned store. A required string primary key identifies a document across kinds. Map partition, draft, revision and nullable live text to distinct columns. Also map the integer ownership flag and two nullable timestamps. Each column has one role. Declare the allowed kinds and any reference lookups. A reference selects an ID and a string or constant from rows with the hidden flag cleared. Ambiguous IDs abort the operation.
 
 The host first authenticates, then the [transaction protocol](service.md) checks the intent against current facts. The generated writer requires an open transaction. Start uses a new ID, save updates only the draft, publish changes both copies, and withdraw clears only the published copy. Updates compare the kind, key and revision. An unchanged document can reuse the prior bytes even when key order differs. The issuer, request fields, application-specific validation, transaction scope and receipt storage still matter. A type-correct vote can approve the wrong change.
 
@@ -66,7 +66,7 @@ The host first authenticates, then the [transaction protocol](service.md) checks
 
 A deliberate change once let a read view select the draft under the name of the published field. A disposable record returned its private value. The compiler now records the draft role declared by the document contract and rejects any direct use of that column in generated read projections, aliases, filters (including reverse foreign-key existence), ordering and fallbacks with I002. The editor still reads drafts via its own state operation. This protection depends on the approved role declaration. It does not cover arbitrary confidential fields, copied data or hand-written host queries.
 
-A separate run failed during simultaneous first use. Four initializers had finished or were starting schema work while another tried to switch SQLite journal mode. The bundle now establishes WAL before taking the schema write lock and retries only a busy mode change within a bounded interval. A crash inside DDL still has to roll the entire schema back. The [regression test](../../tests/infra_documents.rs) starts eight initializers per fresh database and checks a single seed set and the receipt table. Existing databases undergo a column compatibility check. Migrations remain explicit. Refresh applies additional shape and dependency checks.
+A separate run failed during simultaneous first use. Four initializers had finished or were starting schema work while another tried to switch SQLite journal mode. The bundle now establishes WAL before taking the schema write lock and retries only a busy mode change within a bounded interval. A crash inside DDL still has to roll the entire schema back. The [regression test](../../tools/cli/tests/infra_documents.rs) starts eight initializers per fresh database and checks a single seed set and the receipt table. Existing databases undergo a column compatibility check. Migrations remain explicit. Refresh applies additional shape and dependency checks.
 
 ## Cost in the larger application
 

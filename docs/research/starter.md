@@ -24,15 +24,15 @@ For host-assigned keys, deadlines, parent quotas and atomic child edits, start w
 
 ## What to change
 
-The [development controller](../../src/dev.rs) binds a single key named `demo` to the owner. It starts an isolated PostgreSQL 19 container on loopback with temporary storage and separate deploy and service users. It uses a fresh key in memory. It does not import the shell's deployment database URL, identity directory or data key. The server receives only the service login. Changing the program requires restarting this preview, which resets the data.
+The [development controller](../../tools/cli/src/dev.rs) binds a single key named `demo` to the owner. It starts an isolated PostgreSQL 19 container on loopback with temporary storage and separate deploy and service users. It uses a fresh key in memory. It does not import the shell's deployment database URL, identity directory or data key. The server receives only the service login. Changing the program requires restarting this preview, which resets the data.
 
-`just dev-check` exercises the [HTTP checks](../../tests/dev_web.rs) with the Kit driver installed and Mix unavailable to the application. Ctrl-C and SIGTERM trigger cleanup. A forced kill or Docker failure may leave resources. Inspect `docker ps -a --filter label=org.aivlang.dev=true` and verify ownership before removing any abandoned instance.
+`just dev-check` exercises the [HTTP checks](../../tools/cli/tests/dev_web.rs) with the Kit driver installed and Mix unavailable to the application. Ctrl-C and SIGTERM trigger cleanup. A forced kill or Docker failure may leave resources. Inspect `docker ps -a --filter label=org.aivlang.dev=true` and verify ownership before removing any abandoned instance.
 
 | File | Responsibility |
 |---|---|
-| [src/domain.aivl](../../src/starter.rs) | Define the task, status, estimate request, reply and domain error. |
+| [src/domain.aivl](../../tools/cli/src/starter.rs) | Define the task, status, estimate request, reply and domain error. |
 | [src/task.aivl](../../examples/tasks/src/task.aivl) | Decide which writes to accept and calculate the estimate. |
-| [aiv.toml](../../src/starter.rs) | Bind the service name, route, visible fields, database role and encryption key reference. The compiler [generates the query record](web.md#generate-the-query-record) from `queries.estimate`. Review this contract before adapting the example. |
+| [aiv.toml](../../tools/cli/src/starter.rs) | Bind the service name, route, visible fields, database role and encryption key reference. The compiler [generates the query record](web.md#generate-the-query-record) from `queries.estimate`. Review this contract before adapting the example. |
 
 The owner can create an open task and mark it done. Members can see its title, status and effort. The estimate query gets only status and effort, even when called by the owner. Notes stay private to the owner. [Try the routes](web.md#run-the-task-tracker) and check the response to an invalid estimate.
 
@@ -50,10 +50,10 @@ aivk inspect workshop --web
 aivk build workshop
 ```
 
-The [starter tests](../../tests/starter.rs) compare the generated policy, storage, effects and OpenAPI document with the [explicit task project](../../examples/tasks/aiv.toml). The generator writes the name `AIV_TASKS_KEY`. It never writes a key, database password or access token. Keep identities and secrets outside the project. Changing the directory name does not isolate database roles or history. Use separate namespaces and credentials for independent deployments.
+The [starter tests](../../tools/cli/tests/starter.rs) compare the generated policy, storage, effects and OpenAPI document with the [explicit task project](../../examples/tasks/aiv.toml). The generator writes the name `AIV_TASKS_KEY`. It never writes a key, database password or access token. Keep identities and secrets outside the project. Changing the directory name does not isolate database roles or history. Use separate namespaces and credentials for independent deployments.
 
 Both o200k_base and cl100k_base count eight tokens for `aivk new workshop --web` and six for `aivk dev workshop`, including line endings. The [grouped approvals](access.md#group-approved-reads-by-role) bring the generated manifest and two Aiv sources to [318 tokens](evidence.md#grouping-read-approvals). This measures a fixed template. Adapting it to a new requirement, reading context and repairing errors still cost model tokens.
 
 ## Test against PostgreSQL
 
-From the Kit repository, run `just dev-check`. The [live test](../../tests/dev_web.rs) starts a generated service outside the checkout, checks authorization, repeats a write and checks that shutdown removes the client credentials.
+From the Kit repository, run `just dev-check`. The [live test](../../tools/cli/tests/dev_web.rs) starts a generated service outside the checkout, checks authorization, repeats a write and checks that shutdown removes the client credentials.

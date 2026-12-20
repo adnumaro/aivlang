@@ -48,7 +48,7 @@ These are ordinary [equations](equations.md). Aiv has no `if`, `switch` or `whil
 - Use `--matching` for one indented match or `--conditions=case` for the existing inline spelling. Use `aivk describe MODULE.FUNCTION PROJECT --signature` for one inferred signature including effects, even for private helpers. This query cannot make a helper editable.
 - Use `--single` for the console entry or `--worker` for the typed JSON identity. `--batch` illustrates consuming JSON rows. `--array` checks raw JSON before converting it. `--branch` deliberately asks the author to use the exhaustive case subset. Pairing it with Boolean guards or a guarded tail call is rejected. `--presence` distinguishes null from an absent key.
 - Use `aivk teach MODULE.FUNCTION` for an edit. It returns the checked signature, effect row, body constraint and relevant callable spellings. The transaction entry includes the valid decision constructors. Compiler-generated JSON calls and product prose are excluded. `--reference` explicitly asks for the broader imported API. `ticket` uses the compact form. Manifest-defined transitions retain their own lesson.
-- `--error CODE` selects one diagnostic. These modes are separate from examples. `--json` keeps the versioned response envelope. [CLI tests](../../tests/teaching.rs) and [operation tests](../../tests/scoped.rs) cover order, filtering, aliases and isolation.
+- `--error CODE` selects one diagnostic. These modes are separate from examples. `--json` keeps the versioned response envelope. [CLI tests](../../tools/cli/tests/teaching.rs) and [operation tests](../../tools/cli/tests/scoped.rs) cover order, filtering, aliases and isolation.
 
 Select `--boolean`, `--returns`, `--print`, `--trace` or `--failure` independently. The last three demonstrate sigils. `--error CODE` is for a compiler diagnostic. A caller familiar with the language can skip the lessons and use only the requirements, affected source and relevant contracts.
 
@@ -66,7 +66,7 @@ policy.minimum:Int
 distinct_count(List(a))->Int
 ```
 
-The [card](../../src/teach.rs) reports direct parameter fields already read in the checked equation. It uses resolved variable origins, concrete types and alphabetical field order. Repeated reads appear once. An unrelated local named `chapter` does not add fields. A generic helper accepts any list, while the domain input still requires a list of approver IDs. This is a description of current direct reads, not a whitelist for future changes. It omits unused fields and reads through local aliases or helpers. Use `context main examples/approval --types --json` when a change needs the complete public record definitions. The [ticket and lesson tests](../../tests/scoped.rs) require identical field information.
+The [card](../../tools/cli/src/teach.rs) reports direct parameter fields already read in the checked equation. It uses resolved variable origins, concrete types and alphabetical field order. Repeated reads appear once. An unrelated local named `chapter` does not add fields. A generic helper accepts any list, while the domain input still requires a list of approver IDs. This is a description of current direct reads, not a whitelist for future changes. It omits unused fields and reads through local aliases or helpers. Use `context main examples/approval --types --json` when a change needs the complete public record definitions. The [ticket and lesson tests](../../tools/cli/tests/scoped.rs) require identical field information.
 
 ## What was measured
 

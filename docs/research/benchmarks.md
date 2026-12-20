@@ -23,7 +23,7 @@ The two rightmost columns time **2,000 events per batch**. Each value is the med
 
 ## Change one capability · a typed dictionary
 
-We added [an immutable dictionary](../../runtime/dict.gleam) backed by Erlang maps. Aiv permits it through the manifest, while the Gleam build receives the identical module. Three fresh agents per language received the same application brief plus a matching API description. All six submissions passed all 15,203 observations on the first attempt. No changes were made to the original submissions or their scores.
+We added [an immutable dictionary](../../packages/collections/dict.gleam) backed by Erlang maps. Aiv permits it through the manifest, while the Gleam build receives the identical module. Three fresh agents per language received the same application brief plus a matching API description. All six submissions passed all 15,203 observations on the first attempt. No changes were made to the original submissions or their scores.
 
 | Compiler | Three source token counts | Median tokens | Median long path, ms | Median 200 projects, ms |
 |---|---|---:|---:|---:|

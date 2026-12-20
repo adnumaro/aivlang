@@ -32,7 +32,7 @@ The [architecture experiment](../architecture-by-goal.md) expanded a list of ope
 
 **Working rule.** Product engineering sets the behavior and acceptable authority. The AI chooses the implementation. Aiv checks what it can prove and requires an identified owner for conditions that depend on the outside world.
 
-Aiv [rejects a query that writes through a helper](../../examples/rejected/src/main.aivl). [Resource-specific effects](../../tests/resources.rs) distinguish the target store. In the [conditional example](../../examples/intent/), the service can only commit the supplied request. In the [document service](access.md), the host rechecks authorization inside the transaction. An external directory can still change before commit.
+Aiv [rejects a query that writes through a helper](../../examples/rejected/src/main.aivl). [Resource-specific effects](../../tools/cli/tests/resources.rs) distinguish the target store. In the [conditional example](../../examples/intent/), the service can only commit the supplied request. In the [document service](access.md), the host rechecks authorization inside the transaction. An external directory can still change before commit.
 
 **Test.** Try a permitted solution, an attempt to expand authority and a revocation mid-operation. Verify responses and actual changes externally. In the [local acceptance model](scenario.md), checking responses alone caught 8 of 13 deliberate faults. Including writes, notifications, receipts, intermediate state and recipients caught all 13. This finding applies only to that in-memory model.
 

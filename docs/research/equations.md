@@ -23,13 +23,13 @@ The [approval project](../../examples/approval/aiv.toml) binds this particular e
 main.allowed(chapter:domain.Chapter,policy:domain.Policy)->Bool
 ```
 
-The [compiler](../../src/inputs.rs) checks the ordered parameter names and supplies missing annotations before type inference. After inference it verifies the exact module, type name and empty type argument list. A field name, variable spelling, prose goal or first call cannot select a domain type. An unused parameter remains constrained. A `Chapter` still requires a list of `ApproverId` values. A `Policy` still requires an integer minimum. The [approval tests](../../tests/approval.rs) reject swapped values, lookalike records, incorrect IDs, missing, duplicate and extra fields and mistyped values. The tally counts distinct IDs. An integer can still be negative and a vote can refer to an earlier revision.
+The [compiler](../../tools/cli/src/inputs.rs) checks the ordered parameter names and supplies missing annotations before type inference. After inference it verifies the exact module, type name and empty type argument list. A field name, variable spelling, prose goal or first call cannot select a domain type. An unused parameter remains constrained. A `Chapter` still requires a list of `ApproverId` values. A `Policy` still requires an integer minimum. The [approval tests](../../tools/cli/tests/approval.rs) reject swapped values, lookalike records, incorrect IDs, missing, duplicate and extra fields and mistyped values. The tally counts distinct IDs. An integer can still be negative and a vote can refer to an earlier revision.
 
 - The preview supports an entire parameter list of concrete nominal types from other approved application modules. Use full paths in the manifest, for example `chapter:model/domain.Chapter`. Short qualifiers must be unambiguous. Transparent aliases, primitive contracts and parameterized types are outside this form. Other functions retain ordinary inference and explicit annotations.
-- Reordering or renaming contracted parameters, changing the arity, dropping the equation or contradicting its type fails D002. Unauthorized imports fail A002. Wrong values at a call fail T001. [Tests](../../tests/input_contracts.rs) cover identical shapes, nested imports and unused parameters. Editing the trusted manifest can change the contract. Protect it separately.
+- Reordering or renaming contracted parameters, changing the arity, dropping the equation or contradicting its type fails D002. Unauthorized imports fail A002. Wrong values at a call fail T001. [Tests](../../tools/cli/tests/input_contracts.rs) cover identical shapes, nested imports and unused parameters. Editing the trusted manifest can change the contract. Protect it separately.
 - Without this contract, write `allowed chapter:domain.Chapter policy:domain.Policy = distinct_count(chapter.approvers) >= policy.minimum`. Omitting both receiver types here fails T001. The explicit source costs 22 tokens and the contracted equation costs 15 in o200k_base without a trailing newline. The manifest has a cost too. Prefer the inline form for a single standalone declaration when nothing else needs the contract.
 
-The last expression determines the return type. Calling a function returning `Nil` as the last expression propagates `Nil`. An earlier print followed by `42` returns an Int. All branches must agree. `Nil` cannot stand in for a Boolean or integer. Effects propagate even when the caller ignores the value. See [return checks](../../tests/sigils.rs). Existing functions can be polymorphic. A domain-specific restriction must appear in the types or checked operations when the body alone cannot infer it.
+The last expression determines the return type. Calling a function returning `Nil` as the last expression propagates `Nil`. An earlier print followed by `42` returns an Int. All branches must agree. `Nil` cannot stand in for a Boolean or integer. Effects propagate even when the caller ignores the value. See [return checks](../../tools/cli/tests/sigils.rs). Existing functions can be polymorphic. A domain-specific restriction must appear in the types or checked operations when the body alone cannot infer it.
 
 ## Print, trace and recoverable errors
 
@@ -54,7 +54,7 @@ Run `AIV_TRACE=1 ./bin/aivk run examples/sigils`. The [example](../../examples/s
 | `~e"missing_id"` or `~e(reason)` | Pure construction of `Error(reason)`. The literal code begins with a lowercase ASCII letter, then lowercase letters, digits or underscores. The expression accepts a typed payload. A local constructor named Error conflicts with this sigil. No logging or abort is implied. |
 | `~t(value)` | Requires `aiv/observe` and Trace. Evaluates once and returns the same typed value. With tracing enabled it emits only the site and result shape alongside the event name. |
 
-The [lexer](../../core/compiler/src/parse/lexer.rs) recognizes `~` only for equations and candidate edits. [Expansion](../../src/sigils.rs) preserves spans. Malformed prefixes or invalid error codes produce P005. Unauthorized imports fail A002 and effect checks still apply. The trace site is the enclosing qualified operation followed by a zero-based UTF-8 byte offset. It can change between revisions. Handwritten sites are rejected. The [runtime](../../runtime/aiv_rt.erl) distinguishes two-element BEAM tuples tagged ok or error from other values. A matching tuple shape cannot prove a domain outcome. An aborted expression has no result to observe. Stderr is best effort, and event presence can reveal which branch ran. Keep identifiers free of secrets. Pure workers and transaction decisions cannot acquire Trace. The `single` profile permits only Print.
+The [lexer](../../compiler/core/src/parse/lexer.rs) recognizes `~` only for equations and candidate edits. [Expansion](../../compiler/frontend/src/sigils.rs) preserves spans. Malformed prefixes or invalid error codes produce P005. Unauthorized imports fail A002 and effect checks still apply. The trace site is the enclosing qualified operation followed by a zero-based UTF-8 byte offset. It can change between revisions. Handwritten sites are rejected. The [runtime](../../runtime/beam/aiv_rt.erl) distinguishes two-element BEAM tuples tagged ok or error from other values. A matching tuple shape cannot prove a domain outcome. An aborted expression has no result to observe. Stderr is best effort, and event presence can reveal which branch ran. Keep identifiers free of secrets. Pure workers and transaction decisions cannot acquire Trace. The `single` profile permits only Print.
 
 ## Which blocks can disappear?
 
@@ -68,7 +68,7 @@ sum rows total = case rows
     Error(_) -> sum(rest, total)
 ```
 
-Write the header on one line. Start the first arm deeper than the header line. Align siblings with spaces. Put the complete pattern, any `if` guard and `->` on one line. Continue the result deeper. A dedent to the header closes this match. The [layout pass](../../src/case_layout.rs) inserts zero-width delimiters and groups each result. A nested arm cannot borrow tokens from the next row. The [regression cases](../../tests/case_layout.rs) include multiple subjects, alternatives, recursion, blank lines, CRLF, explicit blocks, malformed dedents, hidden arms and source locations. Misaligned arms can produce P006. Missing coverage and incompatible branch types still fail T001. Moving a complete row to another valid match can change the function. Test outcomes independently.
+Write the header on one line. Start the first arm deeper than the header line. Align siblings with spaces. Put the complete pattern, any `if` guard and `->` on one line. Continue the result deeper. A dedent to the header closes this match. The [layout pass](../../tools/cli/src/case_layout.rs) inserts zero-width delimiters and groups each result. A nested arm cannot borrow tokens from the next row. The [regression cases](../../tools/cli/tests/case_layout.rs) include multiple subjects, alternatives, recursion, blank lines, CRLF, explicit blocks, malformed dedents, hidden arms and source locations. Misaligned arms can produce P006. Missing coverage and incompatible branch types still fail T001. Moving a complete row to another valid match can change the function. Test outcomes independently.
 
 Keep braces for a match on one line, a split pattern or a statement block inside an arm. The operator `|` already joins alternate patterns. A proposed colon with pipe-separated arms tied the existing compact braced spelling at 36 tokens in one recursive lookup and cost 22 extra tokens across 53 simple snippets. Those counts include unsupported text. No second inline grammar was added.
 
@@ -88,7 +88,7 @@ An explicit header `select record:json.Value key:String =` produces the same int
 flag a b = #{ok:case a,b { true,true -> true _,_ -> false }, checked:true}
 ```
 
-The compiler distinguishes commas in a case subject list from object separators. Edition 3 equations accept `true` and `false` alongside `True` and `False`. Both spellings undergo the same type checks. A parameter, local function, pattern alias or bound string suffix can already own a lowercase name. Use uppercase constructors in such scopes. A literal-only field fallback such as `r@active(false)` always denotes a literal. String contents and keys retain their original spelling. Ordinary modules keep their previous grammar. The [compatibility tests](../../tests/boolean_literals.rs) also check pipelines, field names, type variables, effect errors and duplicate conditions.
+The compiler distinguishes commas in a case subject list from object separators. Edition 3 equations accept `true` and `false` alongside `True` and `False`. Both spellings undergo the same type checks. A parameter, local function, pattern alias or bound string suffix can already own a lowercase name. Use uppercase constructors in such scopes. A literal-only field fallback such as `r@active(false)` always denotes a literal. String contents and keys retain their original spelling. Ordinary modules keep their previous grammar. The [compatibility tests](../../tools/cli/tests/boolean_literals.rs) also check pipelines, field names, type variables, effect errors and duplicate conditions.
 
 ## One complete console program
 
@@ -104,7 +104,7 @@ just build
 ./bin/aivk single < examples/equations/src/main.aivl
 ```
 
-The last command prints `Hello, Aiv!`. The [single profile](../../src/single.rs) reads at most 65,536 bytes of UTF-8 from stdin. It supplies one module, exports only main and permits only console printing. No files in the current project choose permissions. The author still has to write `!Print`. Omitting it fails with E201. Explicitly granting other effects fails with E301. This profile runs a local program without a time limit or OS sandbox.
+The last command prints `Hello, Aiv!`. The [single profile](../../tools/cli/src/single.rs) reads at most 65,536 bytes of UTF-8 from stdin. It supplies one module, exports only main and permits only console printing. No files in the current project choose permissions. The author still has to write `!Print`. Omitting it fails with E201. Explicitly granting other effects fails with E301. This profile runs a local program without a time limit or OS sandbox.
 
 [The original example](../../examples/hello/src/main.aivl) was 47 source tokens with o200k_base. A [prefix-call sketch](../../bench/equations/sketch.txt) was 33 and has no compiler implementation. The executable above takes 25, including the final newline. This saves 22 tokens or 46.8%. An explicit `name:String` costs one additional token. Rewriting the two calls as `console.println greeting "Aiv"` saves only one token in this example. Parentheses distinguish nested calls from multiple arguments. We removed repeat declarations first.
 
@@ -131,7 +131,7 @@ With input `{"id":"a","n":"7"}` the reply is `{"id":"a","n":0}`. An actual integ
 - Only a final literal default can unwrap a path. `r@n(-1)` lowers to the strict `json.integer` reader. `r@name("")` and `r@active(False)` read a String or Bool. A wrong type selects the default. The separate `json.int` still accepts decimal strings. A fallback can hide a validation error. Choose a sentinel outside the accepted range, or test presence and kind.
 - For an array, check `json.kind(r@items)` and `json.size(r@items)` on raw JSON, then use `json.items(r@items)` to obtain a List. `r@items([])` and `r@item(null)` fail with P004. Match the list with `case`. Object literals construct values and cannot serve as case patterns.
 - `#{ok:True,n:2}` has unique static keys and fields of type Int, String, Bool or JSON. Quote keys containing punctuation. Wrap lists of JSON values with `json.array`. Untyped `f x = #{x:x}` fails T003. Use `f x:Int = #{x:x}` for an integer. The checker applies the same restriction to explicit `json.value` calls. Object nesting is limited to 16 levels.
-- The [string](../../tests/string_syntax.rs), [field](../../tests/field_syntax.rs) and [object](../../tests/object_syntax.rs) tests include error positions, missing permissions, rejected forms and execution on BEAM. A syntactic shortcut supplies no new grant.
+- The [string](../../tools/cli/tests/string_syntax.rs), [field](../../tools/cli/tests/field_syntax.rs) and [object](../../tools/cli/tests/object_syntax.rs) tests include error positions, missing permissions, rejected forms and execution on BEAM. A syntactic shortcut supplies no new grant.
 
 ## A decision is a list of rules
 
@@ -145,7 +145,7 @@ band prefix used limit =
   _ -> prefix <> ":open"
 ```
 
-The first true row wins. Conditions must be Boolean. Each result must have the same type. Each row occupies one physical line. The final fallback is mandatory. The compiler rejects missing or early fallbacks, duplicate conditions with identical tokens and literal Boolean conditions. Overlapping ranges and differently written equivalents can still pass. The [tests](../../tests/decision_rows.rs) check evaluation order and skipped effects. A possible effect still needs permission even on a branch the test never visits.
+The first true row wins. Conditions must be Boolean. Each result must have the same type. Each row occupies one physical line. The final fallback is mandatory. The compiler rejects missing or early fallbacks, duplicate conditions with identical tokens and literal Boolean conditions. Overlapping ranges and differently written equivalents can still pass. The [tests](../../tools/cli/tests/decision_rows.rs) check evaluation order and skipped effects. A possible effect still needs permission even on a branch the test never visits.
 
 Up to eight leading `let name = expression` bindings can precede the rows or a final expression. A binding occupies one physical line except when the value is an indented `case` with its own aligned arms. They run once in order. A decision supports up to 16 conditions plus its fallback. Split larger functions into helpers. These are experimental limits on this surface syntax. A brace block can contain several statements. A list pattern belongs in a `case`, outside the Boolean rows.
 
@@ -155,7 +155,7 @@ value signal = case signal { Idle -> 0 Sample(n) -> n }
 main = value(Sample(4))
 ```
 
-[Private variants](../../src/variants.rs) define a closed set of alternatives. The checker requires complete handling and rejects malformed fields. Keep variant types internal. A public operation cannot expose a private result type.
+[Private variants](../../tools/cli/src/variants.rs) define a closed set of alternatives. The checker requires complete handling and rejects malformed fields. Keep variant types internal. A public operation cannot expose a private result type.
 
 ## What the agent has to write
 
@@ -173,7 +173,7 @@ main = value(Sample(4))
 ./bin/aivk teach --error P003
 ```
 
-[Describe](../../src/describe.rs) derives parameter names and types, result, visibility, possible effects, direct calls and direct callers. In the first command it reports a private function accepting name of type String, returning String, called by main.main, with no effects. The compiler cannot infer the business reason for the greeting. Optional requirements live in the manifest, outside the body.
+[Describe](../../tools/cli/src/describe.rs) derives parameter names and types, result, visibility, possible effects, direct calls and direct callers. In the first command it reports a private function accepting name of type String, returning String, called by main.main, with no effects. The compiler cannot infer the business reason for the greeting. Optional requirements live in the manifest, outside the body.
 
 ```toml
 [intent."main.greeting"]
@@ -186,7 +186,7 @@ via = "aiv/console.println"
 
 A missing operation, stale parameter, absent required call, empty record or invalid description fails with D001. Goal and parameter descriptions have a 240-character single-line limit. The `declared` section holds user claims. The `inferred` section holds checked facts. No user prose enters the automatic operation card. A direct call can sit behind a condition. Its presence does not prove execution. A function can return the wrong String and type-check.
 
-[Scoped edits](../../src/operation.rs) bind the inferred types of public operations and private helpers before accepting a new body. `fill` and `compose` check replacements without rewriting the project. Changing an inferred signature fails with C008. Raw source changes outside those commands can still change inferred types.
+[Scoped edits](../../tools/cli/src/operation.rs) bind the inferred types of public operations and private helpers before accepting a new body. `fill` and `compose` check replacements without rewriting the project. Changing an inferred signature fails with C008. Raw source changes outside those commands can still change inferred types.
 
 ## Reading a working application
 

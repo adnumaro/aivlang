@@ -6,6 +6,8 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## What runs now
 
+The [multi-project workspace](workspace.md) builds a console Kit without database and service dependencies. A checked plan selects the profile and optional libraries. The [release review](release.md) tracks independent acceptance, current authority, publication and delivery.
+
 The unreleased [preparation command](external.md#prepare-a-project) installs verified optional components beside a trusted Kit. The [Linux targets](linux.md#choose-an-image) separate console and server builders. The compiler still includes server templates and Rust database dependencies.
 
 The [BEAM emitter](evidence.md#literal-emission-and-string-guards) identifies the use of corrected literal aliases during generation. For [record services](records.md#activate-a-new-rule) the host binds that change to deployment authority. This check covers one known compiler behavior change. It cannot certify two arbitrary compiler outputs as equivalent.
@@ -38,7 +40,7 @@ The [Linux image](linux.md) compiles and runs Aiv. A [service bundle](bundle.md)
 
 The [dev.24 starter](starter.md) runs outside the Kit checkout. Aiv handles the application logic. The Kit builds the server and manages temporary PostgreSQL, access, encryption and receipts. The default starter provisions one key per invocation. Private collections begin with a pair of owners and no records. Use the deployment commands for persistent storage. The driver is installed once by the Kit builder.
 
-The [dev.23 compiler](../../src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. A project can keep its earlier edition. [Tests](../../tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. P007 reports conflicting forms at source coordinates.
+The [dev.23 compiler](../../tools/cli/src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. A project can keep its earlier edition. [Tests](../../tools/cli/tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. P007 reports conflicting forms at source coordinates.
 
 The [dev.22 service form](web.md#start-with-two-modules) fixes the domain module and derives the service entry, imports, exports and POST bindings. It has no effect grants or implicit queries. Use explicit modules for a different architecture. In the [inventory exercise](../../bench/web/stock.md) one unedited project passed 23 HTTP probes. Four others failed to compile.
 
@@ -52,12 +54,12 @@ The [review observer](../../bench/observer/README.md) accepts sequential decisio
 |---|---|---|
 | Compiler | Nominal types, parameter contracts, import restrictions, transitive effects, discarded result checks | [Language examples](reference.md) and `just aiv-check` |
 | Core maintenance | Removed redundant copies in the compiler. Strict Clippy check on the core library. | `cargo clippy --locked --offline -p aiv-core --lib --no-deps -- -D warnings` |
-| Revision tracking | Scoped edits and document approvals bind [Kit source inputs](reference.md#which-kit-issued-a-ticket) at build time | [Old and new identifiers](../../tests/kit_revision.rs) and [input selection](../../tests/kit_sources.rs) |
-| Author workflow | Focused lessons, type-directed discovery, scoped tickets and batch checks | [Typed operations](operations.md), [ticket tests](../../tests/compose.rs) |
-| Change review | Pure Boolean decisions with up to 256 combinations of Boolean and nominal enum inputs | [Witness tests](../../tests/witness.rs) |
-| Decision generation | Total policies, baseline deltas, optional invariant coverage and pinned output | [Compiled decisions](../../tests/decision.rs), [scale control](../../tests/decision_scale.rs) |
-| Operator review | Pinned input, storage, product, optional database and delivery checks | [Record tests](../../tests/assurance.rs) and [live delivery checks](../../tests/dispatch.rs) |
-| Product review | 20 standalone findings and 6 additional checks against an earlier specification | [Unsafe fixture](../../examples/review/unsafe.toml), `advise --explain ID02` and [comparison tests](../../tests/review_delta.rs) |
+| Revision tracking | Scoped edits and document approvals bind [Kit source inputs](reference.md#which-kit-issued-a-ticket) at build time | [Old and new identifiers](../../tools/cli/tests/kit_revision.rs) and [input selection](../../tools/cli/tests/kit_sources.rs) |
+| Author workflow | Focused lessons, type-directed discovery, scoped tickets and batch checks | [Typed operations](operations.md), [ticket tests](../../tools/cli/tests/compose.rs) |
+| Change review | Pure Boolean decisions with up to 256 combinations of Boolean and nominal enum inputs | [Witness tests](../../tools/cli/tests/witness.rs) |
+| Decision generation | Total policies, baseline deltas, optional invariant coverage and pinned output | [Compiled decisions](../../tools/cli/tests/decision.rs), [scale control](../../tools/cli/tests/decision_scale.rs) |
+| Operator review | Pinned input, storage, product, optional database and delivery checks | [Record tests](../../tools/cli/tests/assurance.rs) and [live delivery checks](../../tools/cli/tests/dispatch.rs) |
+| Product review | 20 standalone findings and 6 additional checks against an earlier specification | [Unsafe fixture](../../examples/review/unsafe.toml), `advise --explain ID02` and [comparison tests](../../tools/cli/tests/review_delta.rs) |
 | Service generation | One approved document profile, quorum delta and pinned verification | [Decision workflow](advice.md) |
 | Runtime | Typed vote, encrypted PostgreSQL history, retry, key changes and audit | [Persistence](storage.md) and `just test` |
 | Guarded HTTP | Typed resources, pure POST queries, offline OpenAPI generation, redacted HTTP status | [Task application](../../examples/tasks/), `just tasks-check` |

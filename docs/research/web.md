@@ -17,7 +17,7 @@ Use `aivk inspect PROJECT --web` to export exactly the selected routes. Begin wi
 
 ## Run the task tracker
 
-Run `just tasks` with the [local toolchain](../../README.md#build-and-run), Docker, jq, curl and openssl. Copy the printed commands into a second terminal. The [launcher](../../runtime/postgres/tasks.sh) creates an empty PostgreSQL 19 cluster on loopback. It provisions the service login, encryption key and separate owner and member credentials in a disposable environment. Keep the two curl configuration files private. Ctrl-C removes the process, containers and temporary files. A machine crash or forced termination of the wrapper can interrupt cleanup. Use `just tasks-check` for the automated run.
+Run `just tasks` with the [local toolchain](../../README.md#build-and-run), Docker, jq, curl and openssl. Copy the printed commands into a second terminal. The [launcher](../../packages/postgres/tasks.sh) creates an empty PostgreSQL 19 cluster on loopback. It provisions the service login, encryption key and separate owner and member credentials in a disposable environment. Keep the two curl configuration files private. Ctrl-C removes the process, containers and temporary files. A machine crash or forced termination of the wrapper can interrupt cleanup. Use `just tasks-check` for the automated run.
 
 | Request | What to expect |
 |---|---|
@@ -30,7 +30,7 @@ Run `just tasks` with the [local toolchain](../../README.md#build-and-run), Dock
 
 ## Start with two modules
 
-Run `bin/aivk teach --service --encryption` for an example. Append the encryption and PostgreSQL sections to `aiv.toml`, replacing the example key reference and role with operator-approved settings. Keep the actual key out of the project. The [lesson check](../../tests/teaching.rs) compiles the printed sections and inspects the generated contract.
+Run `bin/aivk teach --service --encryption` for an example. Append the encryption and PostgreSQL sections to `aiv.toml`, replacing the example key reference and role with operator-approved settings. Keep the actual key out of the project. The [lesson check](../../tools/cli/tests/teaching.rs) compiles the printed sections and inspects the generated contract.
 
 For the [explicit task service](../../examples/tasks/aiv.toml), keep the `[access]`, `[encryption]` and `[postgres]` sections and replace the rest of the manifest with these lines. Remove the `pub type Summary` line from the domain. The [starter](starter.md) already makes both changes.
 
@@ -44,7 +44,7 @@ queries.estimate = ["effort", "status"]
 
 The compiler expects `src/domain.aivl` and `src/task.aivl`. The entry is `task.main`. Only `main` and `estimate` are exported by `task`. Its imports are `domain` and `aiv/tx`. No effect grants are added. The query maps to `task.estimate` and can see only fields authorized for members. Omit `queries` to expose no custom calculation. Read and owner write routes still exist. A publication route still requires explicit approval in `[access]`.
 
-H003 rejects combining the short form with `entry`, `modules` or `web.post`. The [manifest parser](../../core/transition/src/manifest.rs) expands the short form before the ordinary checks. A file in `src/` cannot add a module, route or permission by existing. Use explicit modules when the service needs other helpers or a distinct public route name. Keep the policy under independent review in either form.
+H003 rejects combining the short form with `entry`, `modules` or `web.post`. The [manifest parser](../../compiler/transition/src/manifest.rs) expands the short form before the ordinary checks. A file in `src/` cannot add a module, route or permission by existing. Use explicit modules when the service needs other helpers or a distinct public route name. Keep the policy under independent review in either form.
 
 The short and explicit forms produce [identical API and access reports](evidence.md#generating-a-service-module-graph). Read the explicit version when moving beyond the fixed pair of modules.
 
@@ -60,7 +60,7 @@ estimate task:domain.Summary request:domain.Estimate =
   _ -> Ok(domain.Plan((task.effort + hours - 1) / hours, False))
 ```
 
-The [compiler](../../src/web/projection.rs) copies the selected field annotations into a new domain record before inference. Its constructor follows selection order, even when the stored record lists `status` first. The ordinary web checker then verifies the exact field set, nominal types and member access. See the [two independent queries](../../examples/shipments/aiv.toml) for nested records, lists and nullable values.
+The [compiler](../../tools/cli/src/web/projection.rs) copies the selected field annotations into a new domain record before inference. Its constructor follows selection order, even when the stored record lists `status` first. The ordinary web checker then verifies the exact field set, nominal types and member access. See the [two independent queries](../../examples/shipments/aiv.toml) for nested records, lists and nullable values.
 
 ```sh
 bin/aivk teach shipment.track examples/shipments
@@ -90,7 +90,7 @@ estimate = "task.estimate"
 
 Here the [domain](../../examples/tasks/src/domain.aivl) declares `Summary` explicitly. The same [operation](../../examples/tasks/src/task.aivl) runs with either contract. The host handles HTTP, authorization, loading and field filtering.
 
-The Kit derives a closed decoder and encoder from the inferred types. A handler takes two public records and returns a public record or a `Result` with separate success and rejection records. A missing field is invalid even for a nullable field. Provide explicit JSON null for absence. Reject extra or duplicate keys, unknown enum values and ambiguous BEAM tags. Aiv lists, nested records, Booleans, integers, strings, fieldless enums and nullable values use the [same shape checker](../../src/typed_vote.rs) as the transaction. Rejections are public data for the caller. Never return credentials in an application error.
+The Kit derives a closed decoder and encoder from the inferred types. A handler takes two public records and returns a public record or a `Result` with separate success and rejection records. A missing field is invalid even for a nullable field. Provide explicit JSON null for absence. Reject extra or duplicate keys, unknown enum values and ambiguous BEAM tags. Aiv lists, nested records, Booleans, integers, strings, fieldless enums and nullable values use the [same shape checker](../../tools/cli/src/typed_vote.rs) as the transaction. Rejections are public data for the caller. Never return credentials in an application error.
 
 ```sh
 bin/aivk teach --web
@@ -104,7 +104,7 @@ bin/aivk evidence examples/tasks
 
 ## Authority and recovery
 
-[H001](../../src/web.rs) rejects a missing access contract, a reserved route such as `publish`, an invalid name or a handler outside the exported surface. Choose one lowercase base segment of up to 64 characters, starting with a letter, followed by letters, digits or underscores. The same restriction applies to each of up to 32 query names. [H002](../../tests/web.rs) rejects private fields, unknown fields and mismatched nominal types in the view. Even the owner gets the same restricted view inside a query. The [access checker](../../src/access.rs) requires the entire application to be pure. The [host](../../runtime/web.hrl) resolves only generated routes and never turns user text into an Erlang atom.
+[H001](../../tools/cli/src/web.rs) rejects a missing access contract, a reserved route such as `publish`, an invalid name or a handler outside the exported surface. Choose one lowercase base segment of up to 64 characters, starting with a letter, followed by letters, digits or underscores. The same restriction applies to each of up to 32 query names. [H002](../../tools/cli/tests/web.rs) rejects private fields, unknown fields and mismatched nominal types in the view. Even the owner gets the same restricted view inside a query. The [access checker](../../tools/cli/src/access.rs) requires the entire application to be pure. The [host](../../packages/http/web.hrl) resolves only generated routes and never turns user text into an Erlang atom.
 
 ```diagram
 HTTP request | Match method and exact path, reject ambiguous framing and duplicate keys
@@ -132,19 +132,19 @@ The [parcel delivery trial](../../bench/web/README.md) used the same compiler an
 
 1. The manifest `entry` names the module containing `main`. List the domain module too. Export `main` and the named query. Grant the vote module imports for `domain` and `aiv/tx` if it uses `tx.Commit`.
 2. In edition 4 write `main key next:domain.Parcel prior =`. The saved edition 3 trial has a fully annotated header. Use an indented `case prior` with branches for `Error(Nil)` and `Ok(old)`. Extract a helper if a branch has several decision rows.
-3. Keep the allowed fields, route bindings and deployment identity under separate review. Check with `aivk inspect PROJECT --json`. Only then activate an identity directory. The [private operator setup](access.md#activate-a-directory) and the [disposable launcher](../../runtime/postgres/web-demo.sh) serve different purposes.
+3. Keep the allowed fields, route bindings and deployment identity under separate review. Check with `aivk inspect PROJECT --json`. Only then activate an identity directory. The [private operator setup](access.md#activate-a-directory) and the [disposable launcher](../../packages/postgres/web-demo.sh) serve different purposes.
 
 ## An inventory service
 
 The [inventory trial](../../bench/web/stock.md) exercises owner-only creation and updates, a private cost field, and a typed quote for an order that may exceed current stock. Run `just stock-check` to exercise the repaired application and [an independent submission that worked on the first attempt](../../bench/web/stock-d/src/stock.aivl). Four of the five original submissions failed to compile. H002 caught the use of an entire stored record as a quote input. H004 now flags an unsupported `access.write` declaration without printing its value. Stop and review the requirement if owner-only writes are insufficient.
 
-The [HTTP worker](../../runtime/web.hrl) now receives only the fields in the checked projection. Previously the authenticated read could copy additional fields into the worker before filtering them for the Aiv function. The [generated selector](../../src/web.rs) filters before starting the process. The worker still validates the closed shape. The task grant fingerprint stays the same because the visible field set and the operation have not changed.
+The [HTTP worker](../../packages/http/web.hrl) now receives only the fields in the checked projection. Previously the authenticated read could copy additional fields into the worker before filtering them for the Aiv function. The [generated selector](../../tools/cli/src/web.rs) filters before starting the process. The worker still validates the closed shape. The task grant fingerprint stays the same because the visible field set and the operation have not changed.
 
 The [additional contention test](../../bench/web/stock.md#additional-contention-check) uses eight distinct requests for the same version. Both inventory implementations recorded one additional revision. A different actor or proposed value could not recover the winning receipt. An identical retry by the same actor could.
 
 ## What this preview covers
 
-[Live tests](../../tests/access_postgres/web.rs) exercise authenticated reads, receipt replay after restart, revoked grants, owner-only transitions, editorial publication and method rejection. A [second query](../../tests/access_postgres/query.rs) checks nested nullable lists, the worker deadline and recovery. Queries get a monitored BEAM worker with a one-second wait and four million heap words. The HTTP listener caps incoming bodies and generated query replies at 1 MiB. Execution limits do not bound total VM memory.
+[Live tests](../../tools/cli/tests/access_postgres/web.rs) exercise authenticated reads, receipt replay after restart, revoked grants, owner-only transitions, editorial publication and method rejection. A [second query](../../tools/cli/tests/access_postgres/query.rs) checks nested nullable lists, the worker deadline and recovery. Queries get a monitored BEAM worker with a one-second wait and four million heap words. The HTTP listener caps incoming bodies and generated query replies at 1 MiB. Execution limits do not bound total VM memory.
 
 Each listener serves one guarded resource family with operator-issued tokens. The default mode requires preapproved keys. [Private collections](owned.md) allocate bounded record slots per owner. Plain HTTP is restricted to loopback. A deployment can opt in to [HTTPS on a controlled network](transport.md). The optional collection route lists existing authorized records. The base record has no DELETE route. [Related lists](related.md) support removal, [independent documents](documents.md) retire deleted root IDs and [rooms](collaboration.md) stream revisions. Signup and automatic certificate renewal remain outside this preview.
 

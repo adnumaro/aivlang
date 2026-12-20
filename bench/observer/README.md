@@ -20,7 +20,7 @@ shasum -a 256 bin/aivk examples/review/build/review.escript
 just observe "$REVEALED_JSONL" "$PROGRAM_SHA256" "$CASES_SHA256"
 ```
 
-The [runner](../../tests/observer/mod.rs) verifies the program before reading the cases. It copies the committed bytes into its temporary directory, uses one package for all cases and runs each service against a newly deployed empty ledger. The Kit used for test administration is the Cargo test binary. Its digest is reported separately from the service artifact. New builds need not have identical archive bytes. A custom file requires both digests. The default public path instead builds a temporary copy of the example.
+The [runner](../../tools/cli/tests/observer/mod.rs) verifies the program before reading the cases. It copies the committed bytes into its temporary directory, uses one package for all cases and runs each service against a newly deployed empty ledger. The Kit used for test administration is the Cargo test binary. Its digest is reported separately from the service artifact. New builds need not have identical archive bytes. A custom file requires both digests. The default public path instead builds a temporary copy of the example.
 
 ## JSONL v1
 
@@ -41,7 +41,7 @@ To repeat this control, work in a disposable checkout of this revision. Build an
 
 ## Acceptance boundary
 
-The harness sends one operation at a time. Only the credential and wire request go to the server. [Expected outcomes](../../tests/observer/cases.rs) stay in the test process. Compare the exact HTTP response and one private trace with the difference between complete ordered sets of encrypted ledger rows. A commit must append one revision, keep every prior row unchanged, expose only the status and survive an immediate owner read and retry. Even if the case ends at that receipt, these probes are mandatory. Other operations must leave every row unchanged.
+The harness sends one operation at a time. Only the credential and wire request go to the server. [Expected outcomes](../../tools/cli/tests/observer/cases.rs) stay in the test process. Compare the exact HTTP response and one private trace with the difference between complete ordered sets of encrypted ledger rows. A commit must append one revision, keep every prior row unchanged, expose only the status and survive an immediate owner read and retry. Even if the case ends at that receipt, these probes are mandatory. Other operations must leave every row unchanged.
 
 For reads a `403` requires a private `denied` event. For writes or publication a `403` may also match a `reject` or `invalid` event. This profile does not distinguish *why* the product required a refusal. A stale directory, unavailable service, unknown outcome or missing trace cannot satisfy it. The final `audit --deep --active` must confirm the count, SQL exposure, grant epoch and match to the local file. Unexpected exits, extra events, transport errors or missing reports invalidate the run. Require a zero command exit **and** a complete successful report. Preserve the first failure for each case. Classify disagreements independently as an implementation defect, case defect or requirement ambiguity before repairing anything.
 

@@ -4,6 +4,7 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 
 | Question | Current chapters |
 |---|---|
+| Which Kit and release should I use? | [Workspace](workspace.md), [release readiness](release.md) |
 | How do I ship a service? | [Starter](starter.md), [Linux](linux.md), [collections](collection.md), [deployment](bundle.md), [BEAM compatibility](../../bench/beam/README.md) |
 | How can a service reserve a key, apply a deadline and evolve a task? | [Typed commands](records.md), [transaction boundaries](web.md), [scale and recovery](evidence.md#record-commands) |
 | What must change together? | [Related lists](related.md), [independent documents](documents.md), [collaboration](collaboration.md) |

@@ -36,7 +36,7 @@ Git records a reference. The caller must independently supply and protect that r
 
 In Gleam, a library can control the creation of valid values using [opaque constructors](https://tour.gleam.run/advanced-features/opaque-types/). In the [local example](precursor/src/narrative/store.gleam), the store issues the publication permit. The [recorded tests](precursor/results.txt) show that attempts to forge the permit from outside fail at compile time. The [additional checker](precursor/checker/src/main.rs) blocks forbidden imports and external functions. The [delegation test](precursor/EFFECTS.md#5-experiments-behind-the-design) reveals its limit. The web module received two store functions through an intermediary without importing the store.
 
-Aiv [rejects passing those functions as values](../../src/effects.rs), a restriction that also rules out legitimate uses. We need to find out which parts require custom syntax. Today the [front end](../../src/syntax.rs) converts `query` to `fn` and extracts the contracts. The [subsequent analysis](../../src/effects.rs) receives the annotations and the modules typed by Gleam. We could feed that same analysis from a file of per-function contracts. That would let us measure whether keeping two files in sync costs more than learning and editing the new syntax. The pilot implemented only the constrained single-function case.
+Aiv [rejects passing those functions as values](../../tools/cli/src/effects.rs), a restriction that also rules out legitimate uses. We need to find out which parts require custom syntax. Today the [front end](../../tools/cli/src/syntax.rs) converts `query` to `fn` and extracts the contracts. The [subsequent analysis](../../tools/cli/src/effects.rs) receives the annotations and the modules typed by Gleam. We could feed that same analysis from a file of per-function contracts. That would let us measure whether keeping two files in sync costs more than learning and editing the new syntax. The pilot implemented only the constrained single-function case.
 
 ## What published experiments suggest
 
@@ -50,7 +50,7 @@ Aiv [rejects passing those functions as values](../../src/effects.rs), a restric
 
 The [local probe](lab/context.py) generates tiny functions and counts tokens using `o200k_base`. Narrow grants keep the summary small by construction. Broad grants can make the summary longer than the source files. A type error in a module the entry point never called blocked the query with `T001`. [Aiv 0.1.0 measurements](lab/context.json).
 
-Policy determines how much the [signature selector](../../src/context.rs) returns. These figures exclude file reads to understand a function's intent, repair messages, and resubmitted history. In [OpenHands runs on SWE-bench Verified](https://arxiv.org/pdf/2604.22750v4#page=4), Bai et al. observed considerable variation between successful runs of the same task and accounted for cache use separately. Local sizes help us select test cases. Savings per task remain unmeasured.
+Policy determines how much the [signature selector](../../tools/cli/src/context.rs) returns. These figures exclude file reads to understand a function's intent, repair messages, and resubmitted history. In [OpenHands runs on SWE-bench Verified](https://arxiv.org/pdf/2604.22750v4#page=4), Bai et al. observed considerable variation between successful runs of the same task and accounted for cache use separately. Local sizes help us select test cases. Savings per task remain unmeasured.
 
 ## Avoiding false successes
 
@@ -74,7 +74,7 @@ By extending the HumanEval tests, [EvalPlus](https://proceedings.neurips.cc/pape
 | One context query per application module | 619 | 325 | −294 |
 | Application, manifest and all those queries | 1,052 | 685 | −34.9% |
 
-**Why the difference?** The service previously read, chose a key and wrote directly. Its context listed eight operations. Now it receives a request and has one permitted operation. The entry point takes on staging, issuance and confirmation. The shared implementation lives in [the compiler](../../src/once.rs), [the generated library](../../runtime/once.gleam) and [the runtime](../../runtime/aiv_rt.erl).
+**Why the difference?** The service previously read, chose a key and wrote directly. Its context listed eight operations. Now it receives a request and has one permitted operation. The entry point takes on staging, issuance and confirmation. The shared implementation lives in [the compiler](../../tools/cli/src/once.rs), [the generated library](../../packages/core/once.gleam) and [the runtime](../../runtime/beam/aiv_rt.erl).
 
 **Limits.** The old demo has a separate domain module and returns a duplicate error on its second call. The new demo stages the sample directly and replays a successful request. These are different workflows. The measurements count visible inputs under a fixed reading pattern. They omit the shared library, model reasoning, retries, generated output, tests, setup and maintenance. They cannot establish a saving per accepted AI task or an advantage over Gleam.
 

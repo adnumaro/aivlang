@@ -72,7 +72,7 @@ Use an authenticated streaming HTTP client with the bearer header. A browser can
 
 ## Execution and limits
 
-The [runtime](../../runtime/collaboration.hrl) uses one PostgreSQL LISTEN connection per host and primary and publishes authenticated encrypted notifications inside the existing database transaction. A rollback cancels delivery. Cursor announcements acquire a shared root lock to avoid racing a deletion. They neither write ledger rows nor run an application vote. Broker memory is ephemeral. A disconnected listener can miss notifications. Heartbeats repopulate the roster, and periodic authorized reads recover the durable revision. A grant epoch change isolates previous peers and closes old streams on refresh.
+The [runtime](../../packages/server/collaboration.hrl) uses one PostgreSQL LISTEN connection per host and primary and publishes authenticated encrypted notifications inside the existing database transaction. A rollback cancels delivery. Cursor announcements acquire a shared root lock to avoid racing a deletion. They neither write ledger rows nor run an application vote. Broker memory is ephemeral. A disconnected listener can miss notifications. Heartbeats repopulate the roster, and periodic authorized reads recover the durable revision. A grant epoch change isolates previous peers and closes old streams on refresh.
 
 The host stamps each cursor with the relevant project or document revision at announcement. An older cursor remains visible only if the host received complete invalidations at every intervening revision. A gap, a deletion affecting more than 128 rooms or eviction from the bounded continuity cache can hide previously active peers until they renew. This prevents a recycled room ID from inheriting a stale cursor even when the listener missed the deletion. The live test disconnects just one host's LISTEN session, deletes and recreates the flow, then verifies a clean roster and a fresh movement after reconnection.
 
@@ -84,15 +84,15 @@ In aggregate mode, writes serialize by project. Each mutation seals a full proje
 
 ## Verification
 
-The [delayed join test](../../tests/fixtures/room_join.escript) opens two rooms at revision 4 and delays an earlier reader from revision 2. A room that disappeared at revision 3 closes the delayed subscription. The continuously present room accepts the reader. A subscriber joining a newer relay after a gap must first check the intervening history.
+The [delayed join test](../../tools/cli/tests/fixtures/room_join.escript) opens two rooms at revision 4 and delays an earlier reader from revision 2. A room that disappeared at revision 3 closes the delayed subscription. The continuously present room accepts the reader. A subscriber joining a newer relay after a gap must first check the intervening history.
 
-[Offline contracts](../../tests/collaboration.rs) cover opt-in, compiler diagnostics, OpenAPI and storage compatibility. The [live suite](../../tests/access_postgres/collaboration.rs) covers simultaneous edits, retries after restart, role changes, revocation of a live stream, deletion and reuse, multiple tabs and expiry. The fanout exercise holds 24 distinct viewers in one room, moves a cursor three times and commits a change from another host. It checks every viewer, counts room refresh transactions and reports time through the last reader. This local exercise establishes functional behavior. Measure production latency separately.
+[Offline contracts](../../tools/cli/tests/collaboration.rs) cover opt-in, compiler diagnostics, OpenAPI and storage compatibility. The [live suite](../../tools/cli/tests/access_postgres/collaboration.rs) covers simultaneous edits, retries after restart, role changes, revocation of a live stream, deletion and reuse, multiple tabs and expiry. The fanout exercise holds 24 distinct viewers in one room, moves a cursor three times and commits a change from another host. It checks every viewer, counts room refresh transactions and reports time through the last reader. This local exercise establishes functional behavior. Measure production latency separately.
 
 ```sh
 cargo test --locked --offline --test collaboration --test related --test teaching
 # Supply AIV_TEST_DATABASE_URL for a disposable loopback PostgreSQL database.
 just driver
-. runtime/postgres/env
+. packages/postgres/env
 cargo test --locked --test access_postgres web::related::collaboration:: -- --test-threads=1 --nocapture
 ```
 
