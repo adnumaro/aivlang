@@ -1,0 +1,22 @@
+tests/shards.rs
+  s_da098396aa7296::t_27ca1da5b221b5 329-330,337,353-356,365,372-376,382-385,398,403
+  s_da098396aa7296::t_aa5ff7995a4378 331-336,338-352,357-364,366-371,377-381,386-389,394-397,399-402,404-408
+  s_da098396aa7296::t_cad0847e7559c8 390-393
+  s_da098396aa7296::t_32de07897d8d39 328
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c5fc9f7fefda5e5b48db58ae3740a6fa768f256a",
+  "prompts": {},
+  "sessions": {
+    "s_da098396aa7296": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940e-a302-7081-a05c-e05f8fbd9db7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
