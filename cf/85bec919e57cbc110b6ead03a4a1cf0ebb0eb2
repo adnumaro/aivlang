@@ -1,0 +1,60 @@
+justfile
+  s_313371c771904a::t_125cc6118dd944 192-196,198,204
+  s_313371c771904a::t_b9b0ed9132f398 212-216
+docs/research/portal/pack.mjs
+  s_313371c771904a::t_e3efa19ea8e995 37
+src/javascript.rs
+  s_313371c771904a::t_c9373ff5a29824 29-33,36-38
+  s_313371c771904a::t_d2fab1467159d8 21-28,34-35,39-51,110,114-119,151
+runtime/surface/theme.css
+  s_313371c771904a::t_4c23a31097d4e3 10
+runtime/surface/browser.mjs
+  s_313371c771904a::t_cecd951aea832a 3,9,32-33,42,125-152,161-162,189,210,214-221
+  s_313371c771904a::t_2bdc02f9b052c0 4
+runtime/surface/package.json
+  s_313371c771904a::t_1639812809e828 1-8
+docs/research/status.md
+  s_313371c771904a::t_e3efa19ea8e995 9
+CHANGELOG.md
+  s_313371c771904a::t_e3efa19ea8e995 7
+runtime/surface/pack.mjs
+  s_313371c771904a::t_1d6cc2ff97972f 1-4,6-7,12-22,24-25,30-101,103-115,117,119
+docs/research/savia.md
+  s_313371c771904a::t_e3efa19ea8e995 1,7,13,39-46,50,54-56,67-83,102,104,110-112
+bench/savia/web/check.sh
+  s_313371c771904a::t_aecdc484cda79b 1-45
+runtime/surface/.gitignore
+  s_313371c771904a::t_1639812809e828 1
+docs/research/current.md
+  s_313371c771904a::t_e3efa19ea8e995 5
+runtime/surface/art.svg
+  s_313371c771904a::t_4c23a31097d4e3 1
+tests/javascript.rs
+  s_313371c771904a::t_94bdc87a48a6e8 72,76,79-82,96-131,136-139,144
+  s_313371c771904a::t_c9373ff5a29824 132-135,140-143,145-148
+  s_313371c771904a::t_533ad0d99381d9 149-150
+docs/research/README.md
+  s_313371c771904a::t_e3efa19ea8e995 7
+docs/research/Aiv.sha256
+  s_313371c771904a::t_74171cc9ae66a5 1
+docs/research/roadmap.md
+  s_313371c771904a::t_e3efa19ea8e995 20
+runtime/surface/package-lock.json
+  s_313371c771904a::t_503acd1a9addc9 1-497
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf85bec919e57cbc110b6ead03a4a1cf0ebb0eb2",
+  "prompts": {},
+  "sessions": {
+    "s_313371c771904a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29370-ba9c-72c3-a9a5-bbd6fb740d79",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
