@@ -88,6 +88,98 @@ fn service_and_explicit_modules_agree_on_policy_storage_effects_and_http() {
 }
 
 #[test]
+fn collection_is_an_explicit_grant_in_both_manifest_forms() {
+    let inspect = |config: &str| {
+        let dir = project("examples/tasks", config);
+        (
+            read(dir.path(), &["inspect", "--json"], true),
+            read(dir.path(), &["inspect", "--web"], true),
+        )
+    };
+    let setting = |config: &str, value: &str| {
+        config.replace("[web]", &format!("[web]\ncollection = {value}"))
+    };
+    let original = inspect(TASKS);
+    assert!(original.0["web"].get("collection").is_none());
+    assert!(original.1["paths"].get("/tasks").is_none());
+    assert_eq!(inspect(&setting(TASKS, "false")), original);
+
+    let explicit = include_str!("../examples/tasks/aiv.toml");
+    let enabled = inspect(&setting(TASKS, "true"));
+    assert_eq!(inspect(&setting(explicit, "true")), enabled);
+    let (report, doc) = enabled;
+    assert_ne!(report["access"]["policy"], original.0["access"]["policy"]);
+    assert_eq!(report["transaction"], original.0["transaction"]);
+    assert_eq!(report["web"]["queries"], original.0["web"]["queries"]);
+    assert_eq!(
+        report["web"]["collection"],
+        json!({"method":"GET","path":"/tasks","read":["key","version"],
+               "default_limit":20,"max_limit":100})
+    );
+    assert_eq!(doc["security"], json!([{"bearer":[]}]));
+    let route = &doc["paths"]["/tasks"];
+    assert_eq!(route.as_object().unwrap().len(), 1);
+    let get = &route["get"];
+    assert!(get.get("requestBody").is_none());
+    assert!(get.get("security").is_none());
+    let params = get["parameters"].as_array().unwrap();
+    assert_eq!(params.len(), 2);
+    assert!(
+        params
+            .iter()
+            .all(|p| p["in"] == "query" && p["required"] != true)
+    );
+    assert_eq!(params[0]["name"], "limit");
+    assert_eq!(
+        params[0]["schema"],
+        json!({"type":"integer","minimum":1,"maximum":100,"default":20})
+    );
+    assert_eq!(params[1]["name"], "after");
+    let key = &doc["paths"]["/tasks/{key}"]["get"]["parameters"][0]["schema"];
+    assert_eq!(params[1]["schema"], *key);
+    let page = &get["responses"]["200"]["content"]["application/json"]["schema"];
+    assert_eq!(page["required"], json!(["items", "next"]));
+    assert_eq!(page["additionalProperties"], false);
+    let props = &page["properties"];
+    assert_eq!(props["next"]["anyOf"], json!([key,{"type":"null"}]));
+    assert_eq!(props["items"]["maxItems"], 100);
+    let item = &props["items"]["items"];
+    assert_eq!(item["required"], json!(["key", "version"]));
+    assert_eq!(item["additionalProperties"], false);
+    assert_eq!(
+        item["properties"],
+        json!({"key":key,"version":{"type":"integer","minimum":1,"maximum":i64::MAX}})
+    );
+}
+
+#[test]
+fn collection_rejects_non_boolean_settings_and_unguarded_access() {
+    for (config, code) in [
+        (format!("{TASKS}collection = 'true'"), "A000"),
+        (format!("{TASKS}collection = 'private_marker'"), "A000"),
+        (format!("{TASKS}collection = 1"), "A000"),
+        (format!("{TASKS}collection = {{ limit = 100 }}"), "A000"),
+        (
+            "edition = 4\n[web]\nbase = '/tasks'\nservice = 'task'\ncollection = true".into(),
+            "H001",
+        ),
+    ] {
+        let dir = project("examples/tasks", &config);
+        let issue = read(dir.path(), &["check", "--json"], false);
+        assert_eq!(issue["code"], code, "{issue}");
+        if code == "A000" {
+            assert!(
+                issue["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains("web.collection")
+            );
+            assert!(!issue.to_string().contains("private_marker"));
+        }
+    }
+}
+
+#[test]
 fn omitted_queries_leave_helpers_private_and_storage_unchanged() {
     let short = project("examples/tasks", TASKS.split_once("queries").unwrap().0);
     let args = ["inspect", "--json"];

@@ -20,10 +20,12 @@ web_dispatch(Socket, Owner, Host, Deadline) ->
     {http_request, Method, {abs_path, Path}, {1,1}} = recv(Socket, 0, Deadline),
     Headers = http_headers(Socket, Host, Deadline),
     Body = fun() -> decode(json_body(Socket, Deadline, Headers)) end,
-    Call = fun(Command) ->
-        Bytes = iolist_to_binary(json:encode(Command)),
-        true = byte_size(Bytes) =< ?MAX_FRAME,
-        dispatch(Owner, ?HTTP_BODY(Headers, Bytes))
+    Call = fun
+        ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
+        (Command) ->
+            Bytes = iolist_to_binary(json:encode(Command)),
+            true = byte_size(Bytes) =< ?MAX_FRAME,
+            dispatch(Owner, ?HTTP_BODY(Headers, Bytes))
     end,
     Route = web_route(Path),
     {Status, Reply} = web_handle(Route, Method, Headers, Body, Call),
@@ -34,18 +36,37 @@ web_route(Path) ->
     Base = web_base(),
     N = byte_size(Base),
     case Path of
+        Base -> web_collection_route([]);
+        <<Base:N/binary, "?", Query/binary>> ->
+            web_collection_route(binary:split(Query, <<"&">>, [global]));
         <<Base:N/binary, "/", Tail/binary>> ->
             [Key|Rest] = binary:split(Tail, <<"/">>, [global]),
-            case Key of
-                <<".">> -> missing;
-                <<"..">> -> missing;
-                _ ->
-                    try identifier(Key) of
-                        match -> web_resource(Key, Rest)
-                    catch error:_ -> missing end
-            end;
+            try web_key(Key) of
+                match -> web_resource(Key, Rest)
+            catch error:_ -> missing end;
         _ -> missing
     end.
+
+web_key(Key) when Key =/= <<".">>, Key =/= <<"..">> -> identifier(Key).
+
+web_collection_route(Params) ->
+    case web_collection() of
+        true -> {collection, Params};
+        false -> missing
+    end.
+
+%% Only literal web keys and canonical positive decimal limits. Reject
+%% unknown or repeated parameters instead of decoding aliases.
+web_param(<<"after=", Key/binary>>, Params) when not is_map_key('after', Params) ->
+    match = web_key(Key),
+    Params#{'after' => Key};
+web_param(<<"limit=", Raw/binary>>, Params) when not is_map_key(limit, Params) ->
+    Max = web_collection_max(),
+    true = byte_size(Raw) =< byte_size(integer_to_binary(Max)),
+    Limit = binary_to_integer(Raw),
+    Raw = integer_to_binary(Limit),
+    true = Limit >= 1 andalso Limit =< Max,
+    Params#{limit => Limit}.
 
 web_resource(Key, []) -> {record, Key};
 web_resource(Key, [<<"publish">>]) ->
@@ -61,6 +82,13 @@ web_resource(Key, [Name]) ->
 web_resource(_, _) -> missing.
 
 web_handle(missing, _, _, _, _) -> web_missing();
+web_handle({collection, Args}, 'GET', Headers, _, Call) ->
+    <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
+    Params = lists:foldl(fun web_param/2, #{}, Args),
+    Call({collection, maps:get('after', Params, <<>>),
+          maps:get(limit, Params, web_collection_default())});
+web_handle({collection, _}, _, _, _, _) ->
+    {{405, <<"GET">>}, #{<<"error">> => <<"method">>}};
 web_handle({record, Key}, 'GET', Headers, _, Call) ->
     <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
     web_read(Key, Call);
@@ -94,6 +122,52 @@ web_read(Key, Call) ->
     case Call(#{<<"key">> => Key}) of
         {200, #{<<"version">> := 0}} -> web_missing();
         Other -> Other
+    end.
+
+%% Resolve the bearer even for an empty page. The directory is bounded
+%% by snapshot/1. Apply the same role check as a record read before SQL.
+web_page({_,Tokens,Records}, Digest, After, Limit, {postgres,Conn,{Schema,Seal}}) ->
+    Actor = gate_lookup(Digest, Tokens),
+    Keys = lists:sort([Key || Key := Grant <- Records, Key > After,
+                      Key =/= <<".">>, Key =/= <<"..">>, gate_role(Actor,Grant) =/= denied]),
+    Indexes = [seal_index(Seal, <<"entity">>, Key) || Key <- Keys],
+    %% Send only keyed indexes in byte-sorted key order. Select the latest
+    %% request per existing key in one snapshot, then load at most Limit+1
+    %% frames. The catalog check binds ledger column order including visible.
+    pg_query(Conn, <<
+        "DECLARE aiv_web_page NO SCROLL CURSOR FOR "
+        "WITH page AS MATERIALIZED ("
+        "SELECT g.ord, latest.request_id FROM pg_catalog.unnest($1::bytea[]) "
+        "WITH ORDINALITY AS g(entity,ord) CROSS JOIN LATERAL ("
+        "SELECT request_id FROM ", Schema/binary, ".ledger "
+        "WHERE entity_key=g.entity ORDER BY revision DESC LIMIT 1) AS latest "
+        "ORDER BY g.ord LIMIT $2) "
+        "SELECT page.ord, l.* FROM page JOIN ", Schema/binary,
+        ".ledger AS l USING (request_id) ORDER BY page.ord"
+    >>, [Indexes, Limit + 1]),
+    Rows = web_fetch(Conn, Seal, list_to_tuple(Keys), []),
+    pg_query(Conn, <<"CLOSE aiv_web_page">>, []),
+    {Items, Next} = case length(Rows) of
+        Count when Count > Limit ->
+            {Page, [_]} = lists:split(Limit, Rows),
+            {Page, maps:get(<<"key">>, lists:last(Page))};
+        _ -> {Rows, null}
+    end,
+    {#{<<"items">> => Items, <<"next">> => Next}, read}.
+
+%% Keep a small batch of ciphertexts in memory. Authenticate the lookahead
+%% too, since its existence determines whether we disclose a cursor.
+web_fetch(Conn, Seal, Keys, Acc) ->
+    case pg_query(Conn, <<"FETCH FORWARD 8 FROM aiv_web_page">>, []) of
+        #{rows := []} -> lists:reverse(Acc);
+        #{rows := Rows} ->
+            Next = lists:foldl(fun([Pos|Frame], Items) ->
+                Key = element(Pos, Keys),
+                {Command, _} = pg_auth_frame(Seal, Frame),
+                {Version, _} = pg_value(Key, Command),
+                [#{<<"key">> => Key, <<"version">> => Version}|Items]
+            end, Acc, Rows),
+            web_fetch(Conn, Seal, Keys, Next)
     end.
 
 %% Hold no database locks while running the pure query. Give the worker

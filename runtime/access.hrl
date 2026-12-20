@@ -55,14 +55,19 @@ gate_lookup(Key,Map) ->
 gate_actor({_,Tokens,Records},Ns,Digest,Key) ->
     Actor = gate_lookup(Digest,Tokens),
     Grant = gate_lookup(Key,Records),
-    {Owner,Members,Editors} = gate_grant(Grant),
-    Editor = lists:member(Actor,Editors),
-    Role = case Actor of
-        Owner -> owner;
-        _ when Editor -> editor;
-        _ -> gate_require(lists:member(Actor,Members)), member
-    end,
+    Role = gate_role(Actor,Grant),
+    gate_require(Role =/= denied),
     {gate_ref(Ns,Key,Actor),Role,Grant}.
+
+%% Record reads and collection membership use exactly the same grants.
+gate_role(Actor,Grant) ->
+    {Owner,Members,Editors} = gate_grant(Grant),
+    case {Actor =:= Owner, lists:member(Actor,Editors), lists:member(Actor,Members)} of
+        {true,_,_} -> owner;
+        {_,true,_} -> editor;
+        {_,_,true} -> member;
+        _ -> denied
+    end.
 
 %% The directory supplies a stable, non-reassignable local subject. Scope
 %% references to one document. Keep them inside the authenticated frame,
@@ -174,45 +179,61 @@ gate_packet(<<Token:64/binary," ",Bytes/binary>>) -> {Token,Bytes}.
 
 gate_input(Input) ->
     try
-        {Token,Bytes} = gate_packet(Input),
+        {Token,Payload} = gate_packet(Input),
         hex(Token),
-        {Token,gate_parse(Bytes)}
+        {Token,gate_action(Payload)}
     catch error:_ -> throw(aiv_invalid) end.
+
+%% The HTTP router alone can supply a tuple. The authenticated pipe
+%% always supplies bytes and retains the original closed record grammar.
+-ifdef(AIV_WEB).
+gate_action({collection,After,Limit}) ->
+    true = web_collection(),
+    fun(Directory,_Ns,Digest,Live) -> web_page(Directory,Digest,After,Limit,Live) end;
+gate_action(Bytes) -> gate_record(Bytes).
+-else.
+gate_action(Bytes) -> gate_record(Bytes).
+-endif.
+
+gate_record(Bytes) ->
+    Parsed = gate_parse(Bytes),
+    Key = case Parsed of
+        {read,K} -> K;
+        {publish,K,_,_} -> K;
+        {write,#{<<"key">> := K}} -> K
+    end,
+    fun(Directory,Ns,Digest,Live) ->
+        {Actor,Role,_} = Scope = gate_actor(Directory,Ns,Digest,Key),
+        case Parsed of
+            {read,_} ->
+                {V,Stored} = row(Key,Live),
+                {#{<<"key">> => Key, <<"version">> => V,
+                   <<"value">> => gate_read(Role,Stored)},read};
+            {publish,Key,Id,Revision} -> gate_publish(Scope,Ns,Key,Id,Revision,Live);
+            {write,Command} ->
+                gate_writer(Role,Command),
+                Bound = Command#{<<"actor">> => Actor},
+                case check(Bound,Live) of
+                    replay -> {receipt(Command),replay};
+                    {new,Previous} ->
+                        ok = gate_draft(Command,Previous),
+                        ok = gate_vote(Command,Previous),
+                        _ = gate_persist(Bound,Live),
+                        {receipt(Command),commit};
+                    stale -> throw(aiv_denied);
+                    conflict -> throw(aiv_denied)
+                end
+        end
+    end.
 
 gate_transact(Input, {guarded,Source,Ns,{postgres,Pool,Storage}}=State) ->
     try
-        {Token,Parsed} = gate_input(Input),
+        {Token,Action} = gate_input(Input),
         Digest = binary:encode_hex(crypto:hash(sha256,Token),lowercase),
-        Key = case Parsed of
-            {read,K} -> K;
-            {publish,K,_,_} -> K;
-            {write,#{<<"key">> := K}} -> K
-        end,
         {Fingerprint,_,_} = Directory = gate_directory(Source,Ns),
         {ok,{Result,Outcome}} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
             ok = pg_authorize(Conn,Storage,Fingerprint),
-            {Actor,Role,_} = Scope = gate_actor(Directory,Ns,Digest,Key),
-            Live = {postgres,Conn,Storage},
-            Answer = case Parsed of
-                {read,_} ->
-                    {V,Stored} = row(Key,Live),
-                    {#{<<"key">> => Key, <<"version">> => V,
-                       <<"value">> => gate_read(Role,Stored)},read};
-                {publish,Key,Id,Revision} -> gate_publish(Scope,Ns,Key,Id,Revision,Live);
-                {write,Command} ->
-                    gate_writer(Role,Command),
-                    Bound = Command#{<<"actor">> => Actor},
-                    case check(Bound,Live) of
-                        replay -> {receipt(Command),replay};
-                        {new,Previous} ->
-                            ok = gate_draft(Command,Previous),
-                            ok = gate_vote(Command,Previous),
-                            _ = gate_persist(Bound,Live),
-                            {receipt(Command),commit};
-                        stale -> throw(aiv_denied);
-                        conflict -> throw(aiv_denied)
-                    end
-            end,
+            Answer = Action(Directory,Ns,Digest,{postgres,Conn,Storage}),
             %% Re-read authorization *inside* the database transaction.
             %% A stale grant rolls back even an INSERT that has completed.
             case gate_directory(Source,Ns) of

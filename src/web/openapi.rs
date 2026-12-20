@@ -1,6 +1,6 @@
 //! Render only closed types accepted by the wire codec. The operator can
 //! export this document offline without starting a server or opening a key.
-use super::{Checked, Ty, fields};
+use super::{COLLECTION_DEFAULT, COLLECTION_MAX, Checked, Ty, fields};
 use aiv_core::type_::PRELUDE_MODULE_NAME;
 use serde_json::{Value, json};
 
@@ -51,10 +51,12 @@ fn version(min: u64) -> Value {
     json!({"type":"integer","minimum":min,"maximum":i64::MAX - 1})
 }
 
+fn revision() -> Value {
+    json!({"type":"integer","minimum":1,"maximum":i64::MAX})
+}
+
 fn snapshot(value: Value) -> Value {
-    object(
-        json!({"key":key(),"version":{"type":"integer","minimum":1,"maximum":i64::MAX},"value":value}),
-    )
+    object(json!({"key":key(),"version":revision(),"value":value}))
 }
 
 fn key() -> Value {
@@ -82,13 +84,31 @@ fn operation(body: Option<Value>, answer: Value) -> Value {
     op
 }
 
+pub(super) fn collection() -> Value {
+    let item = object(json!({"key":key(),"version":revision()}));
+    let page = object(json!({
+        "items":{"type":"array","maxItems":COLLECTION_MAX,"items":item},
+        "next":{"anyOf":[key(),{"type":"null"}],
+            "description":"Last returned key when more results exist, otherwise null."}
+    }));
+    let mut op = operation(None, page);
+    op["description"] = json!(
+        "List existing records readable by the caller in ascending key byte order. Each page checks current grants. Omit the body and use each query parameter at most once."
+    );
+    op["parameters"] = json!([
+        {"in":"query","name":"limit","description":"Decimal digits without a sign or leading zeros.",
+         "schema":{"type":"integer","minimum":1,"maximum":COLLECTION_MAX,"default":COLLECTION_DEFAULT}},
+        {"in":"query","name":"after","allowReserved":true,
+         "description":"Return keys strictly greater than this literal key.","schema":key()}
+    ]);
+    op
+}
+
 pub(super) fn query(app: &Checked, body: &Ty, answer: &Ty, rejected: Option<&Ty>) -> Value {
     let mut op = operation(Some(schema(app, body)), snapshot(schema(app, answer)));
     if let Some(reason) = rejected {
-        let error = object(
-            json!({"key":key(),"version":{"type":"integer","minimum":1,"maximum":i64::MAX},
-            "error":schema(app,reason)}),
-        );
+        let error = object(json!({"key":key(),"version":revision(),
+            "error":schema(app,reason)}));
         op["responses"]["422"] = json!({"description":"Domain rejection","content":{"application/json":{"schema":error}}});
     }
     op
@@ -113,7 +133,7 @@ pub(super) fn resource(app: &Checked, state: &Ty, base: &str, publish: bool) -> 
         .collect();
     let write = object(json!({"id":id(),"version":version(0),"value":full}));
     let receipt = object(json!({"commit":{"const":true},"id":id(),"key":key(),
-        "version":{"type":"integer","minimum":1,"maximum":i64::MAX}}));
+        "version":revision()}));
     let mut doc = json!({
         "openapi":"3.1.1","info":{"title":format!("Aiv {base}"),"version":env!("CARGO_PKG_VERSION")},
         "components":{"securitySchemes":{"bearer":{"type":"http","scheme":"bearer"}}},

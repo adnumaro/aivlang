@@ -66,6 +66,8 @@ pub struct Access {
 pub struct Web {
     pub base: String,
     #[serde(default)]
+    pub collection: bool,
+    #[serde(default)]
     pub post: BTreeMap<String, String>,
 }
 
@@ -121,6 +123,8 @@ struct Source {
 #[serde(deny_unknown_fields)]
 struct WebSource {
     base: String,
+    #[serde(default)]
+    collection: bool,
     post: Option<BTreeMap<String, String>>,
     service: Option<String>,
     queries: Option<Vec<String>>,
@@ -141,6 +145,7 @@ impl Source {
             }
             return Ok(Web {
                 base: web.base,
+                collection: web.collection,
                 post: web.post.unwrap_or_default(),
             });
         };
@@ -187,6 +192,7 @@ impl Source {
         self.entry = Some(service);
         Ok(Web {
             base: web.base,
+            collection: web.collection,
             post,
         })
     }
@@ -221,15 +227,22 @@ impl Source {
 pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
     let m = toml::from_str::<Source>(config)
         .map_err(|error| {
-            // Diagnose a repeated policy mistake without quoting any user values.
+            // Diagnose policy mistakes without quoting any user values.
             if let Ok(table) = config.parse::<toml::Table>()
-                && table.contains_key("web")
-                && table.get("access").and_then(|a| a.get("write")).is_some()
+                && let Some(web) = table.get("web")
             {
-                return Diagnostic::project(
-                    "H004",
-                    "Unsupported access.write. The owner writes by default. List actual member fields in access.read. Do not silently drop a different write requirement.",
-                );
+                if table.get("access").and_then(|a| a.get("write")).is_some() {
+                    return Diagnostic::project(
+                        "H004",
+                        "Unsupported access.write. The owner writes by default. List actual member fields in access.read. Do not silently drop a different write requirement.",
+                    );
+                }
+                if web.get("collection").is_some_and(|v| !v.is_bool()) {
+                    return Diagnostic::project(
+                        "A000",
+                        "web.collection requires a boolean. Omit it to keep listing disabled. Use true only to publish readable keys and versions.",
+                    );
+                }
             }
             // Escaped table names can hide a sensitive section from a text search.
             if ["encryption", "postgres", "web", "\\"].iter().any(|key| config.contains(key)) {
