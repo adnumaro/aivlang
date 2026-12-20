@@ -1,16 +1,16 @@
-# Savia on two hosts
+# Savia on the web and Linux ARM64
 
 Can the same Aiv program decide which tasks to show and what happens when someone completes one, even when the host has no DOM? Savia is a local task manager built to answer that question. The [pilot contract](../../bench/savia/contract.md) fixes the application, the data each host may see and the behavior to check.
 
 ## Try the browser
 
-From the repository root, use stable Rust and Node to generate a standalone page.
+From the repository root, use stable Rust, Node and npm. The first run installs the locked esbuild package in `runtime/surface` if missing. For a cached, offline installation run `npm_config_offline=true just savia-tools`. The image and font in the native build need none of these web tools.
 
 ```sh
 just savia
 ```
 
-Open `examples/savia/build/index.html` in a browser that supports import maps. The file embeds the initial HTML, modules, artwork, CSS and license. No application server or package installation is needed to use it.
+Open `examples/savia/build/index.html` in a modern browser for a standalone copy. For HTTP hosting, serve only `examples/savia/build/site/`. Keep its `LICENSES.txt` with the hashed JS, CSS and index. No package installation is needed on the viewing device.
 
 1. Start with the eight synthetic Spanish tasks. Complete the first task and select **Completadas**. The meter should move from two completed tasks to three and the list should show three rows.
 2. Switch back to **Todas** and change the order from **Fecha** to **Prioridad**. Press a flag to cycle through high, medium and low priority. Watch the row move and the section counts change. Use the star to add the task to **Destacadas**.
@@ -36,15 +36,24 @@ snapshot model:domain.Model = domain.Snapshot(model.tasks,model.next)
 2. The [view](../../examples/savia/src/screen.aivl) returns a tree of [typed nodes](../../examples/savia/src/ui.aivl). For example, an action carries a label, name, key, value and pressed state. A meter carries completed and total counts. Each host chooses how to render those values.
 3. The host forwards an action with its key, value and input fields. Aiv maps these fields to an event. The [update function](../../examples/savia/src/logic.aivl) returns a new model. The host asks for the view again. Completing a task, updating the meter and filtering rows all happen locally.
 
-The [HTML renderer](../../runtime/surface/render.mjs) runs both when packaging the page and in the browser. The [DOM adapter](../../runtime/surface/browser.mjs) renders the current view into a template, compares it with existing elements and reuses rows and actions by key. Each event still computes a full Aiv tree. CSS and SVG supply the theme and artwork.
+The [HTML renderer](../../runtime/surface/render.mjs) runs during packaging and on the client. The [DOM adapter](../../runtime/surface/browser.mjs) attaches listeners and indexes the existing buttons when the initial civil day matches and storage is empty. Restoring a saved model or starting on a different day computes the view again. CSS and SVG supply the web theme and artwork.
+
+After an event, `app.plan(next,name,key)` selects one of two paths.
+
+- `Patches(steps)` supplies replacement actions identified by name, key and value. A priority change outside priority ordering replaces the flag. A star change outside the starred scope replaces the star and the navigation counter. Neither route builds a complete Aiv view. The host checks that it can match each target uniquely before applying the changes. Storage still serializes the entire snapshot.
+- `Redraw` regenerates the tree when the action can change order, membership, a dialog or other content. The host also falls back to this path for unresolved targets. It compares generated markup with real elements and reuses keyed rows and buttons. A new presenter can always use this path.
+
+Inspect `#surface[data-update]` in the browser. The initial mode is `attach` for fresh data, then `patch:1` for a flag, `patch:2` for a star and `redraw` after removing a task from the starred list. These modes describe the projection, not total work or layout cost. The plan is handwritten in Aiv. The compiler does not yet infer dependencies.
 
 Names of actions, fields and styles cross the host boundary as strings. A spelling mistake can compile and leave a control inert. Exercise the rendered controls as well as the typed functions. This is a feasibility test of the existing language. It adds no template syntax.
 
-## What a graphical host would need
+## Native pixels
 
 The shared unit is an Aiv function from a model to a tree. A host can walk the tree directly. It needs no HTML parser, web view or second copy of the task rules. A native adapter should keep stable keys, map controls to accessible roles and forward each rendered action to `app.receive`. For example, the flag for task 1 sends `("priority", 1, "", [])`. The updated tree contains the new label, row order and group counts. When a host cannot implement a control, suppress it explicitly as the terminal does for the editor.
 
-The current host contract leaves layout, event names and presentation coupled through string values. Before a graphical trial, separate semantics and stable keys from the CSS classes. Test text measurement, keyboard focus after a row moves, composition of accented input, screen reader labels and restoration. Repeated updates would also need a way to reclaim allocations in the freestanding runtime. These are prerequisites for replacing a platform UI layer.
+Run `just savia-frame` to build and check the [Aiv pixel adapter](../../bench/savia/frame/README.md). It uses the client's original modules with a separate machine grant. The ELF draws a complete 412 × 915 BGRA8 image with a proportional bitmap font. A presenter reads 1,507,920 bytes, sends one line with the x and y coordinates of a tap, then consumes the next image. Only the guest handles hit testing, action resolution, list ordering and drawing. The [replay](../../bench/savia/frame/check.sh) compares all five frames from the Aiv test sequence against a second run driven by stdin. The native adapter always redraws.
+
+The fixed layout accepts 64 taps and supports three filters, sort order, completion, priority and stars. A local desktop viewer also showed the transition from two to three completed tasks and the three filtered rows. There is no physical display driver, editor, scrolling, storage or accessible control bridge. Presentation still relies on style names. A reusable library needs semantic roles, text measurement, focus, composition, restoration and allocation recovery.
 
 ## Build boundary
 
@@ -55,7 +64,23 @@ bin/aivk build examples/savia --target javascript
 node runtime/surface/pack.mjs examples/savia
 ```
 
-The [Kit](../../src/javascript.rs) checks the standalone project for edition 4 syntax, imports, types and effects with the JavaScript analysis target. It uses the inherited Gleam backend to emit ECMAScript modules, a local `gleam.mjs` prelude and attribution under `build/js`. The packaging step generates the HTML. The default `aivk build` still targets OTP.
+The [Kit](../../src/javascript.rs) checks the standalone project for edition 4 syntax, imports, types and effects. The inherited JavaScript backend emits readable modules in `build/js`. The Kit redirects only the leading static imports of the root prelude to `aiv-runtime.mjs`. Its source bytes match the [upstream prelude](../../core/README.md) and its license travels in `build/js/LICENCE`. The default `aivk build` still targets OTP.
+
+The [packager](../../runtime/surface/pack.mjs) uses pinned esbuild 0.28.2 for bundling, unused code elimination and JS and CSS minification. The web distribution has a single script, a stylesheet and pre-rendered HTML with integrity checks. The upstream notice and [Apache 2.0 license](../../core/LICENCE) reside in `LICENSES.txt`. The standalone file embeds the same license as a script comment and authorizes the inline assets by digest. Neither format needs a hidden attribution template, import map or base64 module graph.
+
+### Distribution sizes
+
+The local build on 20 December 2026 used the same date and eight seed rows for both versions. These are file sizes. The last column sums per-file gzip at level 9 without HTTP headers.
+
+| Output | Raw bytes | Gzip bytes |
+|---|---:|---:|
+| Original standalone at `b9409e0` | 183,444 | 48,391 |
+| Minified standalone, including license | 72,492 | 21,743 |
+| Site index | 23,851 | 5,349 |
+| Site JavaScript | 24,483 | 8,504 |
+| Site CSS | 12,529 | 4,062 |
+| Site initial requests combined | 60,863 | 17,915 |
+| Separate site license, distributed with the site | 11,778 | 4,158 |
 
 Review **every module** before distributing a client. Generated code can include private helpers and constants. Keep service code, secrets and private records in a separate project. J001 rejects service declarations, infrastructure plans, transitions, external adapters, grants, effects and `aiv/` imports. Give the client a pure, zero-argument `main`. B003 protects edited or unmanaged output. Preserve those edits elsewhere before regenerating the directory.
 
@@ -74,14 +99,16 @@ Enter `toggle 1`, then `filter done`, then `q`. This bounded session starts at a
 
 ## Verification
 
-`just savia-check` builds the page and replays the [Aiv oracle](../../bench/savia/oracle/checks.aivl) on JavaScript and OTP. `just savia-native` adds a terminal replay and the ARM64 oracle. The [runner](../../bench/savia/oracle/check.sh) expects `savia-ok`. The [compiler tests](../../tests/javascript.rs) check rejected projects, generated imports and safe rebuilds without a network or database. Keep Docker execution separate from offline tests.
+`just savia-check` builds the page, checks the [distribution](../../bench/savia/web/check.sh) and replays the [Aiv oracle](../../bench/savia/oracle/checks.aivl) on JavaScript and OTP. `just savia-native` adds a terminal replay, the ARM64 oracle and the frame replay. The [runner](../../bench/savia/oracle/check.sh) expects `savia-ok`. The [compiler tests](../../tests/javascript.rs) check rejected projects, generated imports and safe rebuilds without a network or database. Keep Docker execution separate from offline tests.
 
-The first ten groups cover the seed data, selection, creation, edits, deletion and undo, ordering, snapshot recovery, capacity, date bounds and the rendered tree. A follow-up check covers cycling the priority. The ARM64 terminal replay also checks completion and filtering using actions extracted from the view.
+All thirteen groups passed on JavaScript, OTP and ARM64. They cover the seed data, selection, creation, edits, deletion and undo, ordering, snapshot recovery, capacity, date bounds, the rendered tree, priority cycling, action replacements and fallback. Six patch replays compare the entire patched tree with a fresh projection. Temporary negative controls produced `patch-failed` for a stale priority and `redraw-failed` for a changed membership. The ARM64 terminal replay also checks completion and filtering using actions extracted from the view.
 
 In the browser trial on a loopback origin, the first check moved progress from 2/8 to 3/8 and filtering showed the three checked rows. An empty title after trimming showed an error and retained the date, project, priority and notes. A title containing angle brackets, an ampersand and an emoji survived editing and reload with its star. Deleting and undoing recovered the row. The three flag presses moved the first task between groups and retained focus. At 320 and 390 CSS pixels the document width matched the viewport. This was an interactive inspection, with no claim of cross-browser or physical device coverage.
 
 ## Costs and failed attempts
 
-The five client files total 5,380 source tokens. The screen accounts for 2,466, logic 2,270, the entry 306, UI types 207 and domain types 131. The manifest adds 130. The terminal adapter adds 1,912. Counts use `o200k_base` in tiktoken 0.14.0, summing UTF-8 files independently with final newlines. Compiler work, the web host, artwork, test programs, prompts and repairs are outside the client count. Total authoring cost was not measured.
+The five client files total 5,622 source tokens. The screen accounts for 2,674, logic 2,270, the entry 322, UI types 225 and domain types 131. The manifest adds 136. The terminal adapter adds 1,912. The four graphics modules add 8,701 including the font and artwork. Counts use `o200k_base` in tiktoken 0.14.0, summing UTF-8 files independently with final newlines. Compiler work, web assets, test programs, prompts and repairs are outside the client count. Total authoring cost was not measured.
+
+The first offline run during the linker edit detected a mismatch between the running Kit and its changed sources. Rebuilding with the final inputs passed both identity checks and the offline suite.
 
 An early dialog exceeded the edition's limit on leading bindings and needed a helper. An untyped terminal option list failed with T001. A deliberately broken checked state produced `screen-failed` on a temporary copy. The first language run caught missing repair cards for the new J001 and J002 diagnostics. The cards now describe the client boundary and number limits. This prototype provides no fresh author trial, token savings, performance comparison or WebAssembly implementation.

@@ -1,12 +1,12 @@
 // Generic browser host for the edition 4 view ABI. No service or application rules.
 import * as app from 'aiv/app'
-import * as ui from 'aiv/ui'
-import { List, CustomType, toList } from 'aiv/gleam'
+import { Action, Box, Date as CivilDate, Empty, Field, Icon, Input, Meter, Patches, Picture, Select, Text } from 'aiv/ui'
+import { List, CustomType, toList } from 'aiv/runtime'
 import { localDay, renderer } from 'aiv/render'
 
 const root = document.getElementById('surface')
 const info = app.document()
-const mount = renderer(ui, info.locale)
+const mount = renderer({ Action, Box, Date:CivilDate, Empty, Field, Icon, Meter, Picture, Select, Text }, info.locale)
 const warning = document.getElementById('storage-error')
 const encode = value => JSON.stringify(value, (_, v) => v instanceof List ? [...v] : v)
 
@@ -29,7 +29,8 @@ function decode(example, raw) {
   return raw
 }
 
-const seed = app.start(localDay())
+const today = localDay()
+const seed = app.start(today)
 let model = seed
 let writable = true
 let saved = null
@@ -38,7 +39,7 @@ try {
   if (saved !== null) {
     if (saved.length > 5000000) throw new RangeError('Oversized snapshot')
     const value = decode(app.snapshot(seed),JSON.parse(saved))
-    model = app.resume(value,localDay())
+    model = app.resume(value,today)
     if (encode(app.snapshot(model)) !== encode(value)) throw new TypeError('Rejected snapshot')
   }
 } catch {
@@ -121,6 +122,34 @@ function patch(current, next) {
   }
 }
 
+// Aiv can return a short list of action replacements when the structure stays
+// stable. Reject ambiguous identities before touching any live element.
+const controls = new Map()
+function indexControls() {
+  controls.clear()
+  for (const el of root.querySelectorAll('button[data-action]')) {
+    const key = identity(el)
+    controls.set(key,controls.has(key) ? null : el)
+  }
+}
+
+function patchActions(plan) {
+  if (!(plan instanceof Patches)) return false
+  const changes = new Map()
+  const fragment = document.createElement('template')
+  for (const node of plan.steps) {
+    if (!(node instanceof Action)) return false
+    fragment.innerHTML = mount(node)
+    const next = fragment.content.firstElementChild
+    const current = controls.get(identity(next))
+    if (!current || !root.contains(current) || changes.has(current)) return false
+    changes.set(current,next)
+  }
+  for (const [current,next] of changes) patch(current,next)
+  root.dataset.update = 'patch:' + changes.size
+  return true
+}
+
 let returnTo, timeout
 function paint() {
   const active = document.activeElement
@@ -129,6 +158,8 @@ function paint() {
   const oldDialog = root.querySelector('dialog')
   if (oldDialog && !template.content.querySelector('dialog')) oldDialog.close()
   patch(root.firstElementChild,template.content.firstElementChild)
+  indexControls()
+  root.dataset.update = 'redraw'
   const modal = root.querySelector('dialog')
   if (modal) {
     const caption = modal.querySelector('.subheading')
@@ -155,7 +186,7 @@ function paint() {
 }
 function dispatch(name,key,value,fields=[]) {
   model = app.receive(model,name,key,value,toList(fields))
-  paint()
+  if (!patchActions(app.plan(model,name,key))) paint()
   persist()
 }
 function invoke(control,fields) {
@@ -176,9 +207,15 @@ root.addEventListener('submit',event=>{
   const fields = Array.from(form.elements).filter(el=>el.name).map(el=>{
     const text=el.value.trim()
     const n=el.type==='date'?el.valueAsNumber/86400000:Number(text)
-    return new ui.Input(el.name,text,Number.isSafeInteger(n)?n:0)
+    return new Input(el.name,text,Number.isSafeInteger(n)?n:0)
   })
   invoke(event.submitter || form.querySelector('[type=submit]'),fields)
 })
-paint()
-persist()
+// The shipped HTML already represents today's seed if storage is empty.
+// A different civil day or a local snapshot needs a fresh projection.
+if (saved === null && Number(root.dataset.day) === today) {
+  indexControls()
+  root.dataset.update = 'attach'
+} else {
+  paint()
+}

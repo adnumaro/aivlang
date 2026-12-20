@@ -34,7 +34,7 @@ const chapters = [
   ['Design', 'advice', 'Product decisions'],
   ['Build', 'setup', 'Get started', 'README.md'],
   ['Build', 'starter', 'Start a web application'],
-  ['Build', 'savia', 'One view for browser and terminal'],
+  ['Build', 'savia', 'One view for browser, pixels and terminal'],
   ['Build', 'linux', 'Linux distribution'],
   ['Build', 'arm64', 'Freestanding Linux ARM64'],
   ['Build', 'external', 'Gleam and Elixir packages'],

@@ -2,7 +2,7 @@
 
 **0.2.0-dev.27 · Edition 4 · 20 December 2026**
 
-**UI experiment** · Run `just savia` and open `examples/savia/build/index.html`. The [Savia task manager](savia.md) generates HTML and reacts locally to edits. The same Aiv view and event handlers also drive a [Linux ARM64 terminal](savia.md#try-the-terminal). All example data is synthetic.
+**UI experiment** · Run `just savia` and open `examples/savia/build/index.html` or serve its sibling `site/` directory. [Savia](savia.md) emits minified assets and can update one or two controls in place. Run `just savia-frame` to check a [native Aiv rasterizer](../../bench/savia/frame/README.md) on Linux ARM64. The browser, pixel surface and terminal share one view and synthetic data.
 
 **Unreleased work** · [Build a static Linux ARM64 program](arm64.md) using `aivk build examples/arm64 --target aarch64-linux --freestanding`. The prototype has a separate Aiv runtime, explicit raw memory and kernel access, fixed-width arithmetic and a limited language subset. The Kit now writes ELF directly. [Local Qwen inference](arm64.md#local-qwen-inference) runs on an ARM64 CPU.
 

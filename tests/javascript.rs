@@ -69,14 +69,17 @@ fn pure_modules_load_the_local_prelude_and_stale_modules_are_removed() {
     );
     let domain = fs::read_to_string(js.join("shared/domain.mjs")).unwrap();
     assert!(
-        domain.contains("../gleam.mjs") && domain.contains("export class Model"),
+        domain.contains("../aiv-runtime.mjs") && domain.contains("export class Model"),
         "{domain}"
     );
     assert_eq!(
-        fs::read_to_string(js.join("gleam.mjs")).unwrap(),
+        fs::read_to_string(js.join("aiv-runtime.mjs")).unwrap(),
         aiv_core::javascript::PRELUDE
     );
-    assert!(js.join("LICENCE").is_file());
+    assert!(!js.join("gleam.mjs").exists());
+    let notice = fs::read_to_string(js.join("LICENCE")).unwrap();
+    assert!(notice.contains("Gleam 1.19.2") && notice.contains("Aiv packaging changes"));
+    assert!(notice.ends_with(include_str!("../core/LICENCE")));
     success(root);
     assert_eq!(fs::read_to_string(js.join("app.mjs")).unwrap(), entry);
     fs::remove_file(root.join("src/shared/domain.aivl")).unwrap();
@@ -88,6 +91,61 @@ fn pure_modules_load_the_local_prelude_and_stale_modules_are_removed() {
     fs::write(root.join("src/app.aivl"), "main = 7\n").unwrap();
     success(root);
     assert!(!js.join("shared").exists());
+}
+
+#[test]
+fn link_multiline_runtime_imports_without_changing_user_paths_or_strings() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("src/nested/helpers")).unwrap();
+    fs::write(
+        root.join("aiv.toml"),
+        "edition=4
+entry='app'
+[modules.app]
+exports=['main']
+imports=['nested/helpers/aiv_runtime']
+[modules.'nested/helpers/aiv_runtime']
+exports=['literal']
+",
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/app.aivl"),
+        r#"main = ["./gleam.mjs", ..aiv_runtime.literal()]
+"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/nested/helpers/aiv_runtime.aivl"),
+        r#"literal = copy(["../../gleam.mjs","import { x } from \"../../gleam.mjs\";"])
+
+copy xs = case xs
+  [] -> []
+  [x, ..rest] -> [x, ..copy(rest)]
+"#,
+    )
+    .unwrap();
+    success(root);
+    let js = root.join("build/js");
+    let entry = fs::read_to_string(js.join("app.mjs")).unwrap();
+    assert!(
+        entry.contains(r#"from "./nested/helpers/aiv_runtime.mjs";"#),
+        "{entry}"
+    );
+    assert!(entry.contains(r#"from "./aiv-runtime.mjs";"#), "{entry}");
+    assert!(entry.contains(r#""./gleam.mjs""#), "{entry}");
+    let nested = fs::read_to_string(js.join("nested/helpers/aiv_runtime.mjs")).unwrap();
+    assert!(nested.contains("import {\n"), "{nested}");
+    assert!(
+        nested.contains(r#"} from "../../aiv-runtime.mjs";"#),
+        "{nested}"
+    );
+    assert!(nested.contains(r#""../../gleam.mjs""#), "{nested}");
+    assert!(
+        nested.contains(r#"import { x } from \"../../gleam.mjs\";"#),
+        "{nested}"
+    );
 }
 
 #[test]

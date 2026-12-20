@@ -17,7 +17,7 @@ The [freestanding compiler experiment](arm64.md) has its own acceptance tests. R
 
 ## Independent web applications
 
-**Shared UI experiment.** [Savia](savia.md) uses one Aiv view in a browser and a Linux ARM64 terminal. Before promoting a UI library, try a native graphical renderer with keyboard navigation, text editing, stable focus and accessible labels. Replay the same actions across hosts, including malformed snapshots and unsupported controls. Measure update latency, allocations and how much of the view changes. Compare a full redraw with updates limited to changed nodes. Keep host permissions separate and require evidence from complete edits before claiming a lower authoring cost.
+**Shared UI experiment.** [Savia](savia.md) now drives a browser, a 412 × 915 native raster surface and a terminal. The browser can apply Aiv action replacements when membership and order stay stable. Next, try a second screen with semantic controls independent of style names. Preserve keyboard focus, text composition and accessible labels while a row moves. Replay stale input and malformed snapshots, then measure allocations and redraw cost over long sessions. Keep host permissions separate and require evidence from complete edits before claiming a lower authoring cost.
 
 **Dev.27.** [Related lists](related.md) cover atomic changes across resource types within one aggregate. [Independent documents](documents.md) separate revisions when votes can stay local. An editor can change a sibling document while the first is locked. [Room updates](collaboration.md) share the same grant and revision boundary. These are opt-in profiles of the existing service contract.
 

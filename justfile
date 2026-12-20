@@ -189,13 +189,19 @@ docs:
 docs-check:
     node docs/research/portal/pack.mjs --check
 
-# One pure view and event model for a standalone browser page and native Linux.
+# Install only the locked build tool. The resulting page has no npm dependency.
+savia-tools:
+    npm ci --prefix runtime/surface --ignore-scripts --include=dev --no-audit --no-fund --prefer-offline
+
+# Ship a standalone page and a split web directory from one Aiv view.
 savia: build
+    test -f runtime/surface/node_modules/esbuild/package.json || just savia-tools
     bin/aivk build examples/savia --target javascript
     node runtime/surface/pack.mjs examples/savia
 
 # Local generated JavaScript and OTP. No sockets or database.
 savia-check: savia
+    bash bench/savia/web/check.sh
     bash bench/savia/oracle/check.sh --js
     bash bench/savia/oracle/check.sh
 
@@ -203,3 +209,8 @@ savia-check: savia
 savia-native: build
     bash bench/savia/oracle/check.sh --arm64
     bash bench/savia/native/run.sh
+    bash bench/savia/frame/check.sh
+
+# Independent native graphics pilot. No browser, web assets or npm required.
+savia-frame: build
+    bash bench/savia/frame/check.sh

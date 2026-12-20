@@ -6,7 +6,7 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## What runs now
 
-The unreleased [Savia experiment](savia.md) uses a standalone edition 4 client. Aiv defines the task model, updates and view. A browser adapter renders HTML, handles the DOM and saves a local snapshot. A separate Linux ARM64 adapter renders the same tree as text and accepts selected actions. The JavaScript build distributes the entire approved client. There is no service connection, graphical native toolkit or WebAssembly output.
+The unreleased [Savia experiment](savia.md) uses a standalone edition 4 client. Aiv defines the model, view and localized action updates. The web build emits a single HTML file and a directory with minified JS, CSS and separate notices. A browser adapter persists a local snapshot. A [Linux ARM64 pixel renderer](../../bench/savia/frame/README.md) draws five reproducible frames and accepts taps. The terminal accepts keyboard commands. Native use is limited to the fixed demo, with no editor or persistence. A production graphics toolkit, service connection and WebAssembly output remain open.
 
 The unreleased [Linux ARM64 target](arm64.md) accepts standalone Edition 4 programs. It emits machine instructions for calls, cases, integer and binary32 operations, NEON reductions, memory access and Linux system calls. The compiler resolves and writes the ELF internally. A pinned Qwen checkpoint runs with an Aiv tokenizer and a 512-token context. The embedded runtime implements value operations in Aiv. Its memory arena and machine grant require trusted code. Server features and general OTP compatibility remain separate.
 

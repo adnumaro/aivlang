@@ -4,7 +4,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- Compile standalone, pure edition 4 projects to JavaScript modules with `aivk build PROJECT --target javascript`. [Savia](docs/research/savia.md) shares an Aiv task model, view and actions between a locally reactive HTML page and an experimental Linux ARM64 terminal.
+- Compile pure edition 4 clients with `aivk build PROJECT --target javascript`. Link imports to `aiv-runtime.mjs` and retain the upstream attribution. [Savia](docs/research/savia.md) packages minified web assets, reuses initial HTML and updates selected actions in place. The same view drives a terminal and a [native pixel surface](bench/savia/frame/README.md) on Linux ARM64.
 
 - Write static AArch64 ELF files directly in the Kit. Add native FP32 values, BF16 reads, NEON reductions and a [Qwen2.5-0.5B-Instruct example](examples/qwen/README.md) with an Aiv tokenizer and Transformer.
 
