@@ -17,19 +17,26 @@ gate_check(Name) ->
     process_flag(sensitive,true),
     try
         {Fingerprint,_,Records} = gate_directory(gate_source(),list_to_binary(Name)),
-        maps:foreach(fun(Key,Grant) -> identifier(Key), gate_grant(Grant) end,Records),
+        gate_validate(Records),
         io:put_chars(Fingerprint)
     catch _:_ -> halt(1) end.
 
 gate_directory(Source,Ns) ->
     {Policy,_,_,_} = gate_policy(),
     Bytes = snapshot(Source),
-    #{<<"namespace">> := Ns, <<"policy">> := Policy,
-      <<"tokens">> := Tokens, <<"records">> := Records} = Map = decode(Bytes),
+    #{<<"namespace">> := Ns, <<"policy">> := Policy} = Map = decode(Bytes),
     4 = map_size(Map),
+    {Tokens,Records} = gate_bindings(Map),
+    {binary:encode_hex(crypto:hash(sha256,Bytes),lowercase),Tokens,Records}.
+
+gate_validate({owners,_}) -> ok; %% Fully validated by owned_directory.
+gate_validate(Records) ->
+    maps:foreach(fun(Key,Grant) -> identifier(Key), gate_grant(Grant) end,Records).
+
+gate_records(#{<<"tokens">> := Tokens, <<"records">> := Records}) ->
     true = is_map(Records),
     maps:foreach(fun(Digest,Person) -> hex(Digest),identifier(Person) end,Tokens),
-    {binary:encode_hex(crypto:hash(sha256,Bytes),lowercase),Tokens,Records}.
+    {Tokens,Records}.
 
 gate_grant(Grant) ->
     #{<<"owner">> := Owner, <<"members">> := Members, <<"editors">> := Editors,
@@ -184,14 +191,27 @@ gate_input(Input) ->
         {Token,gate_action(Payload)}
     catch error:_ -> throw(aiv_invalid) end.
 
-%% The HTTP router alone can supply a tuple. The authenticated pipe
-%% always supplies bytes and retains the original closed record grammar.
+%% Select both the directory grammar and every operation from the same
+%% compiled mode. Only the HTTP router can supply a collection tuple.
 -ifdef(AIV_WEB).
-gate_action({collection,After,Limit}) ->
+gate_bindings(Map) ->
+    case web_owned() of
+        0 -> gate_records(Map);
+        _ -> owned_directory(Map)
+    end.
+
+gate_action(Payload) ->
+    case web_owned() of
+        0 -> gate_web_action(Payload);
+        Quota -> owned_action(Payload,Quota)
+    end.
+
+gate_web_action({collection,After,Limit}) ->
     true = web_collection(),
     fun(Directory,_Ns,Digest,Live) -> web_page(Directory,Digest,After,Limit,Live) end;
-gate_action(Bytes) -> gate_record(Bytes).
+gate_web_action(Bytes) -> gate_record(Bytes).
 -else.
+gate_bindings(Map) -> gate_records(Map).
 gate_action(Bytes) -> gate_record(Bytes).
 -endif.
 
@@ -211,20 +231,27 @@ gate_record(Bytes) ->
                    <<"value">> => gate_read(Role,Stored)},read};
             {publish,Key,Id,Revision} -> gate_publish(Scope,Ns,Key,Id,Revision,Live);
             {write,Command} ->
-                gate_writer(Role,Command),
-                Bound = Command#{<<"actor">> => Actor},
-                case check(Bound,Live) of
-                    replay -> {receipt(Command),replay};
-                    {new,Previous} ->
-                        ok = gate_draft(Command,Previous),
-                        ok = gate_vote(Command,Previous),
-                        _ = gate_persist(Bound,Live),
-                        {receipt(Command),commit};
-                    stale -> throw(aiv_denied);
-                    conflict -> throw(aiv_denied)
-                end
+                gate_write(Role,Command,Command#{<<"actor">> => Actor},Live)
         end
     end.
+
+%% The caller sees its original request ID. Storage additionally binds
+%% authorship and, for private collections, a subject-scoped request ID.
+gate_write(Role,Command,Bound,Live) ->
+    gate_writer(Role,Command),
+    case check(Bound,Live) of
+        replay -> {receipt(Command),replay};
+        {new,Previous} ->
+            ok = gate_draft(Command,Previous),
+            gate_commit(Command,Bound,Previous,Live);
+        stale -> throw(aiv_denied);
+        conflict -> throw(aiv_denied)
+    end.
+
+gate_commit(Command,Bound,Previous,Live) ->
+    ok = gate_vote(Command,Previous),
+    _ = gate_persist(Bound,Live),
+    {receipt(Command),commit}.
 
 gate_transact(Input, {guarded,Source,Ns,{postgres,Pool,Storage}}=State) ->
     try

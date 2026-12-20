@@ -71,6 +71,11 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
             "Use one /resource base and at most 32 named POST queries.",
         ));
     }
+    if config.owned.is_some() && (gate.policy.publish.is_some() || !gate.exposed.is_empty()) {
+        return Err(invalid(
+            "Private web.owned collections cannot use publication approvals or plaintext SQL fields (Exp). Use a separate service for those records.",
+        ));
+    }
     let entry = exported(app, &app.entry, "main").unwrap();
     let state = Ty::of(
         &entry.arguments[usize::from(!gate.unary)].type_,
@@ -82,7 +87,7 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
         .filter(|(k, _)| gate.can_read("member", k))
         .collect();
     let published = gate.policy.publish.is_some();
-    let mut spec = openapi::resource(app, &state, base, published);
+    let mut spec = openapi::resource(app, &state, &config);
     let mut routes = BTreeMap::new();
     let mut names = String::new();
     let mut calls = String::new();
@@ -148,7 +153,7 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
             }
         }
         let path = format!("{base}/{{key}}/{name}");
-        let mut post = openapi::query(app, &body, answer, rejected);
+        let mut post = openapi::query(app, &body, answer, rejected, config.owned);
         post["x-aiv-operation"] = json!(operation);
         spec["paths"][&path] = json!({"post":post});
         routes.insert(
@@ -181,14 +186,24 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
         authority.push_str(&collection);
         report["collection"] = json!({"method":"GET","path":base,"read":["key","version"],
             "default_limit":COLLECTION_DEFAULT,"max_limit":COLLECTION_MAX});
-        spec["paths"][base] = json!({"get":openapi::collection()});
     }
     dispatch.push_str(&collection);
+    let owned = format!("web_owned() -> {}.\n", config.owned.unwrap_or_default());
+    if let Some(quota) = config.owned {
+        authority.push_str(&owned);
+        report["get"] = json!("owner");
+        report["put"] = json!("owner_update");
+        report["owned"] = json!({"method":"POST","path":base,"quota":quota,
+            "key":"host","request_ids":"per_owner"});
+    }
+    dispatch.push_str(&owned);
     // The checked projection in web_query already binds every field. Copy
     // only those fields into the worker without changing the grant identity.
     dispatch.push_str(&selectors);
     dispatch.push_str("web_query_fields(_) -> throw(bad_record).\n");
-    app.gate.as_mut().unwrap().digest = runtime::shape_id(&authority);
+    let gate = app.gate.as_mut().unwrap();
+    gate.digest = runtime::shape_id(&authority);
+    gate.owned = config.owned;
     Ok(Service {
         report,
         spec,
@@ -206,10 +221,11 @@ pub(crate) fn document(app: &Checked) -> Result<&Value, Diagnostic> {
 impl Service {
     pub fn host(&self) -> String {
         format!(
-            "{}\n{}\n{}",
+            "{}\n{}\n{}\n{}",
             self.dispatch,
             include_str!("../runtime/web_codec.hrl"),
-            include_str!("../runtime/web.hrl")
+            include_str!("../runtime/web.hrl"),
+            include_str!("../runtime/owned.hrl")
         )
     }
 }

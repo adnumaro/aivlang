@@ -67,6 +67,8 @@ pub struct Web {
     pub base: String,
     #[serde(default)]
     pub collection: bool,
+    /// Maximum host-assigned records per preauthorized owner.
+    pub owned: Option<u8>,
     #[serde(default)]
     pub post: BTreeMap<String, String>,
 }
@@ -125,6 +127,7 @@ struct WebSource {
     base: String,
     #[serde(default)]
     collection: bool,
+    owned: Option<u8>,
     post: Option<BTreeMap<String, String>>,
     service: Option<String>,
     queries: Option<Vec<String>>,
@@ -136,6 +139,14 @@ fn service_name(name: &str) -> bool {
 
 impl Source {
     fn expand_web(&mut self, web: WebSource) -> Result<Web, Diagnostic> {
+        if let Some(quota) = web.owned
+            && (!web.collection || !(1..=64).contains(&quota))
+        {
+            return Err(Diagnostic::project(
+                "H001",
+                "web.owned requires collection = true and a quota of 1 to 64 records per owner. Omit owned for per-record grants.",
+            ));
+        }
         let Some(service) = web.service else {
             if web.queries.is_some() {
                 return Err(Diagnostic::project(
@@ -146,6 +157,7 @@ impl Source {
             return Ok(Web {
                 base: web.base,
                 collection: web.collection,
+                owned: web.owned,
                 post: web.post.unwrap_or_default(),
             });
         };
@@ -193,6 +205,7 @@ impl Source {
         Ok(Web {
             base: web.base,
             collection: web.collection,
+            owned: web.owned,
             post,
         })
     }
@@ -241,6 +254,12 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                     return Diagnostic::project(
                         "A000",
                         "web.collection requires a boolean. Omit it to keep listing disabled. Use true only to publish readable keys and versions.",
+                    );
+                }
+                if web.get("owned").is_some_and(|v| !matches!(v.as_integer(), Some(1..=64))) {
+                    return Diagnostic::project(
+                        "A000",
+                        "web.owned requires an integer quota from 1 to 64. Omit it for per-record grants.",
                     );
                 }
             }

@@ -3,6 +3,10 @@ use super::*;
 
 #[path = "collection.rs"]
 mod collection;
+#[path = "owned.rs"]
+mod owned;
+#[path = "owned_storage.rs"]
+mod owned_storage;
 #[path = "query.rs"]
 mod query;
 
@@ -15,6 +19,13 @@ fn tasks(f: &Fixture) -> (PathBuf, Value) {
 }
 
 fn tasks_with(f: &Fixture, customize: impl FnOnce(&Path)) -> (PathBuf, Value) {
+    let (project, policy) = deploy_tasks(f, customize);
+    f.directory(&policy, 0, &[], false);
+    f.activate(&project, 0);
+    (project, policy)
+}
+
+fn deploy_tasks(f: &Fixture, customize: impl FnOnce(&Path)) -> (PathBuf, Value) {
     let source = Path::new("examples/tasks");
     let project = f.root.path().join("tasks");
     fs::create_dir_all(project.join("src")).unwrap();
@@ -33,8 +44,6 @@ fn tasks_with(f: &Fixture, customize: impl FnOnce(&Path)) -> (PathBuf, Value) {
     );
     assert_eq!(policy["access"]["sql_plaintext"], json!([]));
     output(&mut f.cli(&project, "deploy"), true);
-    f.directory(&policy, 0, &[], false);
-    f.activate(&project, 0);
     (project, policy)
 }
 
@@ -76,6 +85,7 @@ fn request(url: &str, token: &str, method: &str, path: &str, body: &str, status:
     if status == 405 {
         assert!(header(match path {
             TASK => "Allow: GET, PUT",
+            "/tasks" if method == "PUT" => "Allow: GET, POST",
             "/tasks" => "Allow: GET",
             _ => "Allow: POST",
         }));

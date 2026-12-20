@@ -87,15 +87,16 @@ fn service_and_explicit_modules_agree_on_policy_storage_effects_and_http() {
     }
 }
 
+fn inspect(config: &str) -> (Value, Value) {
+    let dir = project("examples/tasks", config);
+    (
+        read(dir.path(), &["inspect", "--json"], true),
+        read(dir.path(), &["inspect", "--web"], true),
+    )
+}
+
 #[test]
 fn collection_is_an_explicit_grant_in_both_manifest_forms() {
-    let inspect = |config: &str| {
-        let dir = project("examples/tasks", config);
-        (
-            read(dir.path(), &["inspect", "--json"], true),
-            read(dir.path(), &["inspect", "--web"], true),
-        )
-    };
     let setting = |config: &str, value: &str| {
         config.replace("[web]", &format!("[web]\ncollection = {value}"))
     };
@@ -149,6 +150,127 @@ fn collection_is_an_explicit_grant_in_both_manifest_forms() {
     assert_eq!(
         item["properties"],
         json!({"key":key,"version":{"type":"integer","minimum":1,"maximum":i64::MAX}})
+    );
+}
+
+#[test]
+fn owned_mode_and_quota_bind_storage_separately_from_routes() {
+    let collection = format!("{TASKS}collection = true\n");
+    let config = format!("{collection}owned = 2");
+    let explicit = include_str!("../examples/tasks/aiv.toml")
+        .replace("[web]", "[web]\ncollection = true\nowned = 2");
+    let private = inspect(&config);
+    assert_eq!(inspect(&explicit), private);
+    let (report, _) = private;
+    assert_eq!(report["access"]["identity"], "operator_owners");
+    assert_eq!(report["access"]["delivery"], "owner_only");
+    assert_eq!(report["web"]["get"], "owner");
+    assert_eq!(report["web"]["put"], "owner_update");
+    assert_eq!(
+        report["web"]["owned"],
+        json!({"method":"POST","path":"/tasks","quota":2,"key":"host","request_ids":"per_owner"})
+    );
+    let (ordinary, doc) = inspect(&collection);
+    assert!(ordinary["web"].get("owned").is_none());
+    assert!(doc["paths"]["/tasks"].get("post").is_none());
+    assert_eq!(report["web"]["queries"], ordinary["web"]["queries"]);
+    for other in [
+        ordinary,
+        inspect(&format!("{collection}owned = 1")).0,
+        inspect(&format!("{collection}owned = 64")).0,
+    ] {
+        assert_ne!(other["access"]["policy"], report["access"]["policy"]);
+        assert_ne!(
+            other["transaction"]["namespace_shape"],
+            report["transaction"]["namespace_shape"]
+        );
+    }
+    let (renamed, _) = inspect(&config.replace("/tasks", "/private_tasks"));
+    assert_ne!(renamed["access"]["policy"], report["access"]["policy"]);
+    assert_eq!(renamed["transaction"], report["transaction"]);
+}
+
+#[test]
+fn owned_openapi_has_host_assigned_keys_and_exact_creation_receipts() {
+    let (_, doc) = inspect(&format!("{TASKS}collection = true\nowned = 2"));
+    let routes = &doc["paths"];
+    let collection = &routes["/tasks"];
+    let record = &routes["/tasks/{key}"];
+    let query = &routes["/tasks/{key}/estimate"]["post"];
+    let post = &collection["post"];
+    let put = &record["put"];
+    let body = |v: &Value| v["content"]["application/json"]["schema"].clone();
+    let response = |op: &Value| body(&op["responses"]["200"]);
+    assert_eq!(doc["security"], json!([{"bearer":[]}]));
+    assert!(post.get("security").is_none());
+    assert!(post.get("parameters").is_none());
+    assert_eq!(post["x-aiv-owner-quota"], 2);
+    assert_eq!(post["requestBody"]["required"], true);
+    let create = body(&post["requestBody"]);
+    let update = body(&put["requestBody"]);
+    assert_eq!(create["additionalProperties"], false);
+    assert_eq!(create["required"], json!(["id", "value"]));
+    assert_eq!(create["properties"]["value"], update["properties"]["value"]);
+    assert_eq!(update["properties"]["version"]["minimum"], 1);
+    assert_eq!(response(put)["properties"]["version"]["minimum"], 2);
+    let receipt = response(post);
+    assert_eq!(receipt["additionalProperties"], false);
+    assert_eq!(
+        receipt["required"],
+        json!(["commit", "id", "key", "version"])
+    );
+    assert_eq!(receipt["properties"]["commit"]["const"], true);
+    assert_eq!(receipt["properties"]["version"]["const"], 1);
+    let key = &receipt["properties"]["key"];
+    assert_eq!(key["pattern"], "^[0-9a-f]{64}[.](01|02)$");
+    for op in [&record["get"], put, query] {
+        assert_eq!(op["parameters"][0]["schema"], *key);
+        assert_eq!(response(op)["properties"]["key"], *key);
+    }
+    let views = &response(&record["get"])["properties"]["value"]["anyOf"];
+    assert_eq!(views.as_array().unwrap().len(), 1);
+    assert_eq!(views[0]["x-aiv-role"], "owner");
+    assert_eq!(views[0]["properties"]["notes"]["type"], "string");
+    let page = response(&collection["get"]);
+    assert_eq!(
+        page["properties"]["items"]["items"]["properties"]["key"],
+        *key
+    );
+    assert_eq!(page["properties"]["next"]["anyOf"][0], *key);
+    assert_eq!(page["properties"]["items"]["maxItems"], 2);
+    // The exclusive lower bound can still be an arbitrary valid web key.
+    assert_ne!(collection["get"]["parameters"][1]["schema"], *key);
+}
+
+#[test]
+fn owned_rejects_implicit_quotas_publication_and_plaintext_projections() {
+    let reject = |root, config: &str, code: &str| {
+        let dir = project(root, config);
+        let issue = read(dir.path(), &["check", "--json"], false);
+        assert_eq!(issue["code"], code, "{issue}");
+        assert!(issue["message"].as_str().unwrap().contains("web.owned"));
+        assert!(!issue.to_string().contains("private_marker"));
+    };
+    for (setting, code) in [
+        ("owned = 2", "H001"),
+        ("collection = false\nowned = 2", "H001"),
+        ("collection = true\nowned = 0", "H001"),
+        ("collection = true\nowned = 65", "H001"),
+        ("collection = true\nowned = 256", "A000"),
+        ("collection = true\nowned = -1", "A000"),
+        ("collection = true\nowned = true", "A000"),
+        ("collection = true\nowned = 'private_marker'", "A000"),
+    ] {
+        reject("examples/tasks", &format!("{TASKS}{setting}"), code);
+    }
+    let quota = "collection = true\nowned = 2";
+    let projected = TASKS.replace("notes = \"owner\"", "notes = \"owner Exp\"");
+    reject("examples/tasks", &format!("{projected}{quota}"), "H001");
+    let publishing = include_str!("../examples/review/aiv.toml").replace("member Exp", "member");
+    reject(
+        "examples/review",
+        &format!("{publishing}\n[web]\nbase = '/docs'\n{quota}"),
+        "H001",
     );
 }
 

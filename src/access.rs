@@ -9,6 +9,7 @@ pub(crate) struct Gate {
     pub policy: Access,
     pub digest: String,
     pub unary: bool,
+    pub owned: Option<u8>,
     pub exposed: Vec<String>,
     roles: BTreeMap<String, String>,
 }
@@ -112,6 +113,7 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
     Ok(Gate {
         policy,
         digest,
+        owned: None,
         exposed,
         roles,
         unary,
@@ -126,7 +128,12 @@ impl Gate {
     }
 
     pub fn report(&self) -> Value {
-        json!({"policy":self.digest,"vote":if self.unary {"predicate"}else{"decision"},"read":self.roles,"sql_plaintext":self.exposed,"write":"owner","publish":self.policy.publish,"minimum":self.policy.minimum,"identity":"operator_directory","delivery":"filtered","writer":"sealed_per_revision","receipts":"same_actor"})
+        let mut report = json!({"policy":self.digest,"vote":if self.unary {"predicate"}else{"decision"},"read":self.roles,"sql_plaintext":self.exposed,"write":"owner","publish":self.policy.publish,"minimum":self.policy.minimum,"identity":"operator_directory","delivery":"filtered","writer":"sealed_per_revision","receipts":"same_actor"});
+        if self.owned.is_some() {
+            report["identity"] = json!("operator_owners");
+            report["delivery"] = json!("owner_only");
+        }
+        report
     }
     pub fn host(&self) -> String {
         let field = self.policy.publish.as_deref().unwrap_or("");

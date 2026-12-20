@@ -1,0 +1,77 @@
+%% A separate, operator-provisioned directory grammar. A subject may have
+%% multiple credentials, but a token alone never provisions an owner.
+owned_directory(#{<<"tokens">> := Tokens, <<"owners">> := Owners}) ->
+    maps:foreach(fun(Digest,Subject) -> hex(Digest), hex(Subject) end, Tokens),
+    lists:foreach(fun hex/1, Owners),
+    Set = sets:from_list(Owners),
+    true = sets:size(Set) =:= length(Owners),
+    {Tokens,{owners,Set}}.
+
+%% Only the exact HTTP collection route can construct a create intent.
+%% Pipe commands and keyed PUTs always go through the update-only path.
+owned_action(Payload, Quota) ->
+    Intent = case Payload of
+        {create,_,_} -> Payload;
+        {collection,_,_} -> Payload;
+        Bytes -> parse(Bytes)
+    end,
+    fun({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
+        Subject = gate_lookup(Digest, Tokens),
+        gate_require(sets:is_element(Subject, Set)),
+        Prefix = owned_hash(<<"keys">>, Ns, Subject, <<>>),
+        Keys = [<<Prefix/binary, $., ($0 + I div 10), ($0 + I rem 10)>>
+                || I <- lists:seq(1, Quota)],
+        owned_apply(Intent, {Ns,Subject,Prefix,Keys}, Live)
+    end.
+
+%% Opaque, permanent subjects are independent of bearer and seal rotations.
+%% Both inputs after the domain separator are validated identifiers.
+owned_hash(Label, Ns, Subject, Suffix) ->
+    binary:encode_hex(crypto:hash(sha256,
+        [<<"aiv/owned/v1/">>,Label,0,Ns,0,Subject,0,Suffix]), lowercase).
+
+owned_apply({collection,After,Limit}, {_,_,_,Keys}, Live) ->
+    web_page_keys([K || K <- Keys, K > After], Limit, Live);
+owned_apply({read,Key}, {_,_,_,Keys}, Live) ->
+    gate_require(lists:member(Key, Keys)),
+    {Version,Value} = row(Key, Live),
+    {#{<<"key">> => Key, <<"version">> => Version, <<"value">> => Value},read};
+owned_apply({write,#{<<"key">> := Key, <<"version">> := V, <<"id">> := Id} = Command},
+            {Ns,Subject,_,Keys}, Live) ->
+    gate_require(V > 0 andalso lists:member(Key, Keys)),
+    Bound = Command#{<<"id">> := owned_hash(<<"request">>, Ns, Subject, Id),
+                      <<"actor">> => gate_ref(Ns, Key, Subject)},
+    gate_write(owner, Command, Bound, Live);
+owned_apply({create,Id,Value}, {Ns,Subject,Prefix,Keys}, Live) ->
+    Request = owned_hash(<<"request">>, Ns, Subject, Id),
+    %% pg_prior locks the scoped request and then this owner's allocation
+    %% space through commit. The bare prefix is never a valid record key.
+    %% After waiting, read the receipt in a fresh READ COMMITTED statement.
+    Saved = prior(Request, Prefix, Live),
+    Key = case Saved of
+        none -> owned_free(Keys, Live);
+        #{<<"key">> := Existing} ->
+            gate_require(lists:member(Existing, Keys)),
+            Existing
+    end,
+    Command = #{<<"key">> => Key, <<"id">> => Id, <<"version">> => 0, <<"value">> => Value},
+    Bound = Command#{<<"id">> := Request, <<"actor">> => gate_ref(Ns, Key, Subject)},
+    case Saved of
+        none -> gate_commit(Command, Bound, #{}, Live);
+        Bound -> {receipt(Command),replay};
+        _ -> throw(aiv_denied)
+    end;
+owned_apply(_, _, _) -> throw(aiv_invalid).
+
+%% Never infer ownership from a stored row. Probe only the preauthorized
+%% slots, with no plaintext key in SQL. A rejected vote consumes no slot.
+owned_free(Keys, {postgres,Conn,{Schema,Seal}}) ->
+    Indexes = [seal_index(Seal, <<"entity">>, Key) || Key <- Keys],
+    case pg_cached(Conn, <<"aiv_owned_free">>, <<
+        "SELECT g.ord FROM pg_catalog.unnest($1::bytea[]) WITH ORDINALITY AS g(entity,ord) "
+        "WHERE NOT EXISTS (SELECT FROM ", Schema/binary, ".ledger WHERE entity_key=g.entity) "
+        "ORDER BY g.ord LIMIT 1"
+    >>, [Indexes]) of
+        #{rows := [[Pos]]} -> lists:nth(Pos, Keys);
+        #{rows := []} -> throw(aiv_denied)
+    end.
