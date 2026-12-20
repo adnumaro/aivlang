@@ -146,7 +146,7 @@ pub(super) fn execute(
             "Follower operation unconfirmed. Verify the ledger, receiver, credentials and bindings before retrying.",
         )
     };
-    let mut child = runtime::driver_command(&inputs)
+    let mut child = runtime::service_command(&inputs)
         .arg(&host)
         .arg(&opts.db.postgres)
         .arg(on)

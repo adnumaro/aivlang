@@ -157,7 +157,7 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
                 break;
             }
             return Err(fail(
-                "The development service exited. Check OTP and the installed PostgreSQL driver.",
+                "The development service exited. Check OTP and PostgreSQL availability.",
             ));
         }
         if listening {
@@ -186,7 +186,7 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
 pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<()> {
     *sources = project::load(root)?;
     let app = project::check(root, sources)?;
-    if runtime::embedded_postgres(&app) {
+    if runtime::has_ui(&app) {
         return Err(fail(
             "A [web.ui] service requires HTTPS. Use serve with --https or run just editor for the local example.",
         ));
@@ -218,7 +218,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
     let work = builder.prefix("aiv-dev-").tempdir()?;
     let dir = work.path().canonicalize()?;
     let program = runtime::compile(&app, &dir)?;
-    let service = crate::bundle::link(&app, &dir)?;
+    let service = crate::bundle::link(&dir)?;
     let clients = Clients::for_service(gate, web);
     let route = if clients == Clients::Owned {
         base.to_owned()
@@ -241,9 +241,8 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
         if stopped() {
             return Ok(());
         }
-        let mut cmd = aivlang::beam_command("escript", &[]);
-        cmd.env_remove("ERL_LIBS")
-            .arg(service)
+        let mut cmd = runtime::service_command(&[]);
+        cmd.arg(service)
             .args(["--postgres", NAMESPACE, "--port", "0"])
             .current_dir(&dir)
             .env("AIV_DATABASE_URL", db.service_url())

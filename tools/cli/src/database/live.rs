@@ -164,16 +164,13 @@ fn connect_with_roots(admin: bool, role: &str, url: &str, ca: Option<&Path>) -> 
 // The same host performs migration so frame encoding has exactly one owner.
 enum HostInputs<'a> {
     Operator,
-    Embedded,
     SelectedPrimary,
     Local(&'a std::ffi::OsStr),
     Cluster(&'a str, &'a str),
 }
 
 fn host(app: &Checked, program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
-    let mode = if runtime::embedded_postgres(app) {
-        HostInputs::Embedded
-    } else if app.shards().is_empty() {
+    let mode = if app.shards().is_empty() {
         HostInputs::Operator
     } else {
         HostInputs::SelectedPrimary
@@ -207,7 +204,7 @@ fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -
         } else {
             Diagnostic::project(
                 "P405",
-                "Migration did not confirm a commit. Audit the original and target contracts before retrying. Check both keys, history integrity, driver and database access.",
+                "Migration did not confirm a commit. Audit the original and target contracts before retrying. Check both keys, history integrity and database access.",
             )
         }
     };
@@ -230,13 +227,11 @@ fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -
         let [name] = inputs.as_slice() else {
             return Err(error());
         };
-        let mut cmd = aivlang::beam_command("escript", &[]);
+        let mut cmd = runtime::service_command(&[]);
         cmd.env(name, value);
         cmd
-    } else if matches!(mode, HostInputs::Embedded) || args[0] == "--grant-check" {
-        runtime::embedded_command(&inputs)
     } else {
-        runtime::driver_command(&inputs)
+        runtime::service_command(&inputs)
     };
     if let HostInputs::Cluster(id, url) = mode {
         cmd.env("AIV_SHARD", id);
@@ -421,10 +416,10 @@ impl Target {
         }
         let dir = tempfile::tempdir()?;
         let program = movement_worker(app, dir.path())?;
-        // A fresh worker on each pass rechecks the full cluster, drops every
-        // pool after failure and never inherits an administrative connection.
+        // A fresh worker on each pass rechecks the full cluster, closes every
+        // connection after failure and never inherits an administrative connection.
         loop {
-            let result = runtime::driver_command(&inputs)
+            let result = runtime::service_command(&inputs)
                 .arg(&program)
                 .args(["--rebalance", &self.postgres])
                 .stdin(Stdio::null())
@@ -748,7 +743,7 @@ impl Target {
             let urls = runtime::database_inputs(app);
             let mut vars = vec![seal.key_env.as_str(), "AIV_IDENTITY_FILE"];
             vars.extend(urls.iter().map(String::as_str));
-            let observed = runtime::driver_command(&vars)
+            let observed = runtime::service_command(&vars)
                 .arg(&program)
                 .args(["--ownership", ns])
                 .stdin(Stdio::null())
