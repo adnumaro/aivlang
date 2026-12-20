@@ -4,6 +4,9 @@ use super::*;
 use sha2::{Digest, Sha256};
 use std::os::unix::fs::OpenOptionsExt;
 
+#[path = "followers/concurrent.rs"]
+mod concurrent;
+
 pub(super) struct Followers {
     pub(super) f: Fixture,
     seed: String,

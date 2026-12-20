@@ -80,3 +80,23 @@ cargo test --locked --offline -p aivlang --test dispatch followers -- --test-thr
 The [audience checks](../../tools/cli/tests/dispatch/followers.rs) compare real operator responses and recipient lookups using Edition 4 oracles. They exercise a denied quorum, rollback, a waiting registration, a disabled receiver during publication, concurrent delivery, permission drift, profile changes, rotation and a damaged projection. The [recovery checks](../../tools/cli/tests/dispatch/follower_recovery.rs) observe actual lock waiters and terminate the isolated receiver session before the insert or during the post-commit acknowledgement. They also cover withdrawal, rejoining and a corrupted receipt.
 
 These are public synthetic cases. The first local build exposed a hex formatting mismatch. The first oracle run rejected lowercase booleans and a later check caught the Edition 4 binding limit. The corrected checks use canonical booleans and fewer bindings. No independent or reserved acceptance cases were used.
+
+## Reconnect two senders for three chapters
+
+The [concurrent delivery test](../../tools/cli/tests/dispatch/followers/concurrent.rs) uses four synthetic readers and one receiver login. Each chapter has two eligible readers. Two publications have the same committed revision. Counts alone would miss a notice delivered to the wrong reader or assigned to the wrong publication.
+
+| Chapter | Reviewed → committed | Expected inboxes | Boundary exercised |
+|---|---|---|---|
+| `k` | 1 → 2 | Ash, Bea | Ash leaves after acceptance. The original notice remains. |
+| `east` | 2 → 3 | Ash, Dee | Bea leaves before publication. Cy leaves and rejoins before recovery. |
+| `west` | 1 → 2 | Bea, Cy | Bea joins during the outage. Ash leaves before delivery. Dee joins too late. |
+
+The test holds the inbox insert for `east`, disables new receiver logins and terminates the blocked PostgreSQL session. A fresh delivery attempt also fails. The application still publishes `west` and records subscription changes. Restoring the login allows two new `deliver` processes to compete. The test observes one PostgreSQL session waiting to insert and the other waiting on the first session's namespace lock before it releases the insert.
+
+A separate [OTP reader](../../tools/cli/tests/dispatch/followers/readback.escript) opens the authenticated ledger frames with the storage codec. It derives publication references from the original bytes and recipient references from the fixture's registration digests. The [Edition 4 oracle](../../tools/cli/tests/dispatch/followers/concurrent.aivl) compares those references with all twelve chapter and bearer lookups and their physical inbox rows. It must also reject four altered copies of the observations containing a same-revision swap, a duplicate, an omission and a receipt disclosed to another reader.
+
+**Local result on PostgreSQL 19.0, 0.3.0-dev.1.** Two notices survived the outage. Four were pending and two had been withdrawn. One process inserted four rows and the other inserted zero. The retry left all six rows unchanged, including their proofs and PostgreSQL insertion transaction IDs. Each expected pair had one notice and the six other pairs returned no notice. A request combining Bea's token with Ash's registration digest failed. The oracle rejected all four altered observations.
+
+To isolate this case, use the same local setup and run `cargo test --locked --offline -p aivlang --test dispatch followers::concurrent::`. Cargo's `--offline` uses cached dependencies. The test still requires PostgreSQL and stays outside `just offline`.
+
+The first oracle check failed with `P007` because a single expression started below its equation header. Moving the expression onto the header fixed the syntax. The initial run exercised a refused login. The strengthened case also interrupts an established connection. It uses fresh processes for recovery on the same primary. It does not simulate failover.
