@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.31 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.32 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -14,6 +14,8 @@
 | 0.6 | Local HTTP, PostgreSQL, migration and restore experiments | Demonstrate a safe rollout and recovery across deployments |
 
 ## Independent web applications
+
+**Dev.32.** The compiler [derives a weighted limit](records.md#count-records-or-units) using the final accepted values, and [reports simple author requirements](records.md#discover-who-can-act). Test the next proposed invariant against concurrent requests, partial failure and exact retries. Independent limits for several pools, overlapping time ranges and converting a populated count-only namespace remain open.
 
 **Dev.31.** [Record operations](records.md) introduce context-bound decisions, parent-scoped batches and additive readers. The [scale trial](evidence.md#record-commands) checks the number of rows touched by one edit. Next compare contention on one hot project with the same work across projects. Evaluate support for independent child edits only if a design preserves the archive, quota, replay and activation tests. Preserve the separate document placement contract.
 

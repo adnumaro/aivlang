@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.32
+
+- Set `units` beside `capacity` in a fresh [record family](docs/research/records.md#count-records-or-units) to limit the sum of an Int field. The generated host maintains an encrypted balance and checks the final batch under the project lock. Count-only layouts retain their identity.
+- Inspect [necessary actor conditions](docs/research/records.md#discover-who-can-act) for single and batch updates in OpenAPI. The compiler recognizes a direct comparison between the verified caller and original creator. Unknown cases omit the hint. The host still checks access and executes the original rule.
+- Start with `aivk teach --records=capacity` or `--records=context`. The template points directly to its contract.
+
 ## 0.2.0-dev.31
 
 - Create a checked service with `aivk new app --records` and start it with `aivk dev app`. Use `aivk teach --records=start` for the two commands.

@@ -103,22 +103,42 @@ rec_additions() ->
         rec_key({Type,Default})
     end,rec_defaults()).
 
+-ifdef(REC_UNITS).
+rec_units() -> ?REC_UNITS.
+-else.
+rec_units() -> <<>>.
+-endif.
+
+%% Count allocates positions. Only a weighted namespace stores a distinct
+%% charge. A missing charge on an existing weighted head is never zero.
 rec_head(Project,Live) ->
-    Key = rec_key({head,Project}),
-    {V,Meta} = row(Key,Live),
-    {V,maps:get(<<"count">>,Meta,0)}.
+    case row(rec_key({head,Project}),Live) of
+        {0,_} -> {0,0,0};
+        {V,#{<<"count">> := Count}=Meta} when is_integer(Count), Count >= 0 ->
+            Used = case rec_units() of
+                <<>> -> Count;
+                _ -> maps:get(<<"used">>,Meta)
+            end,
+            true = is_integer(Used) andalso Used >= 0,
+            {V,Count,Used}
+    end.
 
 rec_parent(#{<<"key">> := Project, <<"value">> := Parent},Live) ->
-    {_,Count} = rec_head(Project,Live),
-    rec_quota(Parent,Count).
+    {_,_,Used} = rec_head(Project,Live),
+    rec_quota(Parent,Used).
 
-rec_quota(Parent,Count) ->
+rec_quota(Parent,Used) ->
     case rec_capacity() of
-        <<>> -> ok;
+        <<>> -> gate_require(rec_units() =:= <<>>);
         Field ->
             Max = maps:get(Field,Parent),
-            gate_require(is_integer(Max) andalso Max >= Count)
+            gate_require(is_integer(Max) andalso Used >= 0 andalso Max >= Used)
     end.
+
+rec_weight(Field,Value) ->
+    Weight = maps:get(Field,Value),
+    gate_require(is_integer(Weight) andalso Weight >= 0 andalso Weight =< 9223372036854775807),
+    Weight.
 
 rec_upgrade(Old) ->
     Row = maps:merge(rec_defaults(),Old),
@@ -157,18 +177,29 @@ rec_write(Project,Actor,Id,Request,#{<<"op">> := Op,<<"items">> := Items,
                                     <<"batch">> := Batch}=Intent,Live) ->
     {PV,Parent} = row(Project,Live),
     gate_require(PV > 0),
-    {V,Count} = rec_head(Project,Live),
+    {V,Count,Used} = rec_head(Project,Live),
     NewCount = case Op of <<"create">> -> Count+length(Items); _ -> Count end,
-    rec_quota(Parent,NewCount),
+    Initial = case rec_units() of
+        <<>> -> rec_quota(Parent,NewCount), NewCount;
+        _ -> Used
+    end,
     {Now,Test} = rec_now(),
     Evidence = #{<<"now">> => Now, <<"rule">> => rec_rule(), <<"test">> => Test,
                  <<"project_version">> => PV},
-    Results = lists:zipwith(fun(Item,I) ->
-        rec_change(Project,Actor,Op,Item,Parent,Count+I,Request,I,Evidence,Live)
-    end,Items,lists:seq(1,length(Items))),
-    case NewCount =/= Count of
+    %% The parent lock covers the whole batch. A later item can release
+    %% units needed by an earlier one, so check only the final balance.
+    {Results,{_,NewUsed}} = lists:mapfoldl(fun(Item,{I,Total}) ->
+        {Result,Delta} = rec_change(Project,Actor,Op,Item,Parent,Count+I,Request,I,Evidence,Live),
+        {Result,{I+1,Total+Delta}}
+    end,{1,Initial},Items),
+    Header = case rec_units() of
+        <<>> -> #{<<"count">> => NewCount};
+        _ ->
+            rec_quota(Parent,NewUsed),
+            #{<<"count">> => NewCount,<<"used">> => NewUsed}
+    end,
+    case NewCount =/= Count orelse NewUsed =/= Used of
         true ->
-            Header = #{<<"count">> => NewCount},
             rec_store(rec_key({head,Project}),rec_key({advance,Request}),V,Header,Actor,Live);
         false -> ok
     end,
@@ -196,10 +227,16 @@ rec_change(Project,Actor,Op,Item,Parent,Next,Request,I,#{<<"now">> := Now}=Evide
     Public = #{<<"key">> => Key,<<"created">> => Created,<<"position">> => Position},
     Context = Public#{<<"actor">> => Actor,<<"author">> => Author,<<"now">> => Now},
     Value = rec_decide(Op,Context,Parent,Old,Input),
+    %% Charge the approved output, never a caller-supplied estimate.
+    Delta = case rec_units() of
+        <<>> -> 0;
+        Field when V =:= 0 -> rec_weight(Field,Value);
+        Field -> rec_weight(Field,Value) - rec_weight(Field,Old)
+    end,
     Stored = maps:merge(Evidence,Public#{<<"author">> => Author,<<"value">> => Value,
                                         <<"request">> => Request}),
     rec_store(Physical,rec_key({item,Request,I}),V,Stored,Actor,Live),
-    Public#{<<"version">> => V+1}.
+    {Public#{<<"version">> => V+1},Delta}.
 
 %% Evaluate only pure Aiv code in a bounded worker, never in the connection
 %% owner. Failure at any item aborts the same PostgreSQL transaction.

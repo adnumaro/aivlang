@@ -99,6 +99,7 @@ pub struct Records {
     #[serde(default = "owner")]
     pub write: String,
     pub capacity: Option<String>,
+    pub units: Option<String>,
     #[serde(default)]
     pub update: BTreeMap<String, String>,
     #[serde(default)]

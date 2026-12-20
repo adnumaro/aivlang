@@ -292,11 +292,21 @@ fn record_lessons_are_selective_composable_and_match_the_compiler() {
         String::from_utf8(out.stdout).unwrap()
     };
     let topics = [
-        "start", "types", "context", "clock", "request", "batch", "evolve",
+        "start", "types", "context", "capacity", "clock", "request", "batch", "evolve",
     ];
     let cards = topics.map(|name| teach(&[&format!("--records={name}")]));
-    let [start, types, context, clock, request, batch, evolve] = &cards;
+    let [
+        start,
+        types,
+        context,
+        capacity,
+        clock,
+        request,
+        batch,
+        evolve,
+    ] = &cards;
     assert!(start.contains("aivk dev app"));
+    assert!(capacity.contains("whole batch"));
     assert_eq!(teach(&["--records"]), cards.concat());
     assert_eq!(
         teach(&["--records=context,clock", "--records=clock,evolve"]),
@@ -311,6 +321,7 @@ fn record_lessons_are_selective_composable_and_match_the_compiler() {
         "new app --records",
         "project.create",
         "ctx.actor",
+        "units=",
         "AIV_TEST_RECORD_TIME",
         "/{record}/edit",
         "512",
@@ -327,5 +338,51 @@ fn record_lessons_are_selective_composable_and_match_the_compiler() {
     let sample = inspect(&format!("{base}{declaration}\n"), DOMAIN, PROJECT);
     let operations = &sample["web"]["records"]["tasks"]["operations"];
     assert_eq!(operations["edit"]["operation"], "project.edit");
-    assert!(operations.get("approve").is_none());
+    assert_eq!(operations["approve"]["operation"], "project.approve");
+    assert_eq!(operations["edit"]["requires"], "author");
+    assert_eq!(operations["approve"]["requires"], "other-actor");
+    assert!(context.contains("ctx.actor != ctx.author"));
+}
+
+#[test]
+fn units_bind_the_original_weight_and_capacity_fields_to_the_storage_contract() {
+    let domain = DOMAIN.replace("approved: Bool)", "approved: Bool, weight: Int, size: Int)");
+    let program = PROJECT.replace("input.title, False)", "input.title, False, 1, 2)");
+    let counted = inspect(MANIFEST, &domain, &program);
+    let config = MANIFEST.replace(
+        "capacity = \"quota\"",
+        "capacity = \"quota\"\nunits = \"weight\"",
+    );
+    let weighted = inspect(&config, &domain, &program);
+    assert_eq!(weighted["web"]["records"]["tasks"]["units"], "weight");
+    assert_eq!(
+        counted["access"]["sql_plaintext"],
+        weighted["access"]["sql_plaintext"]
+    );
+    let api = cli(&config, &domain, &program, "--web", true);
+    assert_eq!(api["x-aiv-capacity"]["sum"], "weight");
+    assert_eq!(api["x-aiv-capacity"]["parent"], "quota");
+    assert_eq!(api["x-aiv-capacity"]["checked"], "final_batch");
+    for other in [
+        counted,
+        inspect(&config.replace("weight", "size"), &domain, &program),
+        inspect(
+            &config.replace("capacity = \"quota\"", "capacity = \"closes_at\""),
+            &domain,
+            &program,
+        ),
+    ] {
+        assert_ne!(
+            other["transaction"]["namespace_shape"],
+            weighted["transaction"]["namespace_shape"]
+        );
+    }
+    for bad in [
+        config.replace("capacity = \"quota\"", ""),
+        config.replace("weight", "approved"),
+        config.replace("weight", "missing"),
+        config.replace("units =", "defaults={weight=0}\nunits ="),
+    ] {
+        reject(&bad, &domain, &program, "H001");
+    }
 }

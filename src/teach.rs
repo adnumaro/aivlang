@@ -264,10 +264,11 @@ step rest n v =
 create='project.create'
 write='editor'
 capacity='quota'
-update={edit='project.edit'}
+update={edit='project.edit',approve='project.approve'}
 Edition 4, explicit modules, [access], web.base only. Export pure create(ctx,parent,input) and edit(ctx,parent,old,input) returning Result(Task,Nil). Use public records. Parent matches main. Writer reads parent and tasks. quota is a parent Int."#,
         context => r#"pub type Review { Review(now: Int, actor: String, author: String) }
-Select only needed context fields. actor, author, key are String. now, created, position are Int. Compare ctx.actor == ctx.author for creator edits. Keep context out of client input."#,
+Select only needed context fields. actor, author, key are String. now, created, position are Int. For creator edits use ctx.actor == ctx.author. For independent approval use ctx.actor != ctx.author. Keep context out of client input. inspect --web may infer x-aiv-requires. Absence means unknown."#,
+        capacity => "capacity='quota' counts child records against parent Int quota. Add units='weight' to sum the stored child Int weight (0..2^63-1) after each whole batch. A weighted layout requires a fresh namespace.",
         clock => "ctx.now is Unix seconds, fixed per batch. For an isolated fixture set test_clock=true under [web.records.tasks], activate its own grants and serve with AIV_TEST_RECORD_TIME=64800. Omit both settings in production.",
         request => r#"POST /projects/{key}/tasks {"id":"a","input":{"title":"First"}}
 GET /projects/{key}/tasks/{record}

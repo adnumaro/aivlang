@@ -67,12 +67,18 @@ pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diag
             "The web starter requires edition 4. Omit --edition.",
         ));
     }
-    let (files, name) = match profile {
-        Profile::Tasks => (FILES, "task"),
-        Profile::Records => (RECORDS, "record"),
+    let (files, message) = match profile {
+        Profile::Tasks => (
+            FILES,
+            "Created a task service. Inside the project, run aivk inspect --web or aivk dev.",
+        ),
+        Profile::Records => (
+            RECORDS,
+            "Created a record service. Inside the project, run aivk dev. For the rules, use aivk teach --records=context or aivk inspect --web.",
+        ),
     };
     install(path, files)?;
-    println!("Created a {name} service. Inside the project, run aivk inspect --web or aivk dev.");
+    println!("{message}");
     Ok(())
 }
 

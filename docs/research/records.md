@@ -1,6 +1,6 @@
 # Create and change records under a project
 
-Use the dev.31 preview when an operation needs the current project, one child record and trusted facts about the caller or time. The client submits an intention such as a new title. A pure Aiv function constructs the task. The host chooses its key, time and position and writes an encrypted receipt in the same PostgreSQL transaction.
+Use this profile when an operation needs the current project, one child record and trusted facts about the caller or time. The client submits an intention such as a new title. A pure Aiv function constructs the task. The host chooses its key, time and position and writes an encrypted receipt in the same PostgreSQL transaction.
 
 ## Try the service
 
@@ -11,7 +11,7 @@ aivk new app --records
 aivk dev app
 ```
 
-In a second terminal assign `url`, `owner` and `editor` from the readiness JSON. The URL ends in `/projects/demo`. The third file belongs to a member who cannot read tasks. Keep all three credential files private. Create the project as owner, then create and edit a task as editor.
+In a second terminal assign `url`, `owner` and `editor` from the readiness JSON. The URL ends in `/projects/demo`. The third file belongs to a member who cannot read tasks. Keep all three credential files private. These curl files already set the content type. Supplying the header twice produces HTTP 400. Create the project as owner, then create and edit a task as editor.
 
 ```sh
 curl -q --config "$owner" -X PUT --data '{"id":"init","version":0,"value":{"archived":false,"quota":10,"closes_at":4102444800}}' "$url"
@@ -72,6 +72,40 @@ Declare a public context record with just the needed fields. The [compiler](../.
 The example allows only the author to edit and only another authorized actor to approve. The host seals actor, time, clock mode, parent revision and rule identity with the child operation. Public receipts omit private evidence. Avoid copying actor references into the task value. An actor reference has type String. The compiler does not prevent an explicit copy into a visible field. Keep the corresponding program and manifest for review. A deep audit authenticates stored frames without re-executing the decision.
 
 For an isolated clock fixture, add `test_clock = true` under `[web.records.tasks]` **before** activating its own policy. Run `serve` with `AIV_TEST_RECORD_TIME` set to canonical Unix seconds. To test a project with `closes_at = 64800`, use separate processes at 64799, 64800 and 64801 with distinct request IDs. Only the first new task should be accepted. A replay keeps its original decision time. Production omits both settings. A mismatched clock configuration prevents startup.
+
+## Discover who can act
+
+Run `aivk inspect app --web` offline. The operations for the example expose these extra fields.
+
+| Update | Required project role in x-aiv-write | Necessary condition in x-aiv-requires |
+|---|---|---|
+| edit | editor or owner | `author` |
+| approve | editor or owner | `other-actor` |
+
+To request just the operations of the example, use the JSON report.
+
+```sh
+aivk inspect app --json | jq -c '.web.records.tasks.operations'
+```
+
+The condition concerns the original creator of every affected record. Both the single and batch POST carry it. The JSON inspection report carries the same hint under `.web.records.tasks.operations.edit.requires` or the corresponding operation. Check current access separately. Deadline, approval status and all other business rules still apply. The actual decision stays in the Aiv handler.
+
+The [typed analysis](../../src/web/records/authority.rs) recognizes a direct comparison of the first parameter's actor and author within a conjunction guarding the only successful branch. Reversing the operands preserves the requirement. An alternative successful branch, unresolved helper or a comparison on client data is insufficient. Missing metadata means **unknown**. A condition on the deadline or submitted values can still reject the update. A 403 alone does not distinguish an exhausted capacity from denied access. An authorized replay can return an earlier receipt even after the rule changes.
+
+## Count records or units
+
+A parent `quota` of ten can mean ten loads or ten units of cargo. Use `capacity = "quota"` alone for ten loads. To charge by weight in a **fresh namespace**, the child must contain an original Int field called `weight`. Add one line beside capacity.
+
+```toml
+capacity = "quota"
+units = "weight"
+```
+
+Ask for `aivk teach --records=capacity`. The host charges the value produced by the Aiv handler. The `minimum` and `maximum` of `x-aiv-capacity` apply to **each approved child weight**, from 0 through 9,223,372,036,854,775,807. The named parent field limits their sum. Set a weight to zero through an approved update to release all its units. The position stays reserved. If zero should be forbidden, require a positive weight in your rule.
+
+Two loads of 4 and 6 can become 9 and 1 in one batch. The sum is checked only after all votes succeed. A failed batch has no visible writes. Lowering the parent quota below usage fails. Replaying a receipt never charges twice. The host maintains the balance in the same encrypted header as the count. New commands remain ordered on the project lock.
+
+A weighted layout binds the parent and child field names. Switching a populated count-only service to units requires a separate data migration. An additive default cannot select a weight field. This profile covers one sum per project. It does not infer a scheduling policy, check interval overlap or decide which states should consume units.
 
 ## Atomic batches
 

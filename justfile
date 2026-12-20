@@ -80,7 +80,7 @@ aiv-check:
 
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
-    {{ CARGO }} test --locked --offline --test records_compiler --test related --test documents --test document_api --test collaboration
+    {{ CARGO }} test --locked --offline --test record_authority --test records_compiler --test related --test documents --test document_api --test collaboration
     {{ CARGO }} test --locked --offline --test starter --test web --test web_service --test task_update --test typed_records --test pipes --test canonical --test chains --test chain_failures
     {{ CARGO }} test --locked --offline --bin aivk advice::comparison
     {{ CARGO }} test --locked --offline --bin aivk decision::

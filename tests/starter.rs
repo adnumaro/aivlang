@@ -162,7 +162,8 @@ fn record_starter_installs_checked_sources_and_one_policy() {
         run(root, &args, false);
         assert!(!root.join("app").exists());
     }
-    run(root, &["new", "app", "--records"], true);
+    let message = run(root, &["new", "app", "--records"], true);
+    assert!(message.contains("aivk teach --records=context"));
     let app = root.join("app");
     let reference = Path::new("examples/records").canonicalize().unwrap();
     let mut source = String::new();

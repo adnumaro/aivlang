@@ -2,6 +2,18 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## Capacity and actor discovery
+
+The [two-listener PostgreSQL test](../../tests/access_postgres/records_units.rs) starts with separate parent and load records. It changes 4 + 6 to 9 + 1 in one commit, releases units, rejects negative weights and a lower parent quota, races two requests for the remaining capacity and checks position continuity. The [compiler controls](../../tests/records_compiler.rs) reject missing, non-integer and added fields. The unmodified task example retained the same access policy, storage layout and rule identity when inspected with dev.31 and dev.32.
+
+The [mixed-version test](../../tests/access_postgres/records.rs) used a real dev.31 release binary for initial deployment and creation. With both instances live, dev.31 and dev.32 recovered each other's receipts, edited each other's records, rejected creation beyond the count limit and verified eleven frames at grant epoch 1. This covers the unchanged count-only program. To repeat, set `AIV_TEST_LEGACY_KIT` to an absolute path to the trusted dev.31 executable, set up the [test database and driver](../../README.md), then run the test below on an isolated database.
+
+```sh
+cargo test --locked -p aivlang --test access_postgres -- --ignored --exact web::records::count_only_records_share_dev31_grants_and_receipts_across_live_hosts
+```
+
+The [actor tests](../../tests/record_authority.rs) cover single and batch operations, reversing both the relation and operands, extra successful branches, disjunction, unrelated comparisons and a client field of the exact host context type. The hints describe a limited syntactic proof over typed expressions. They do not evaluate a request.
+
 ## Record commands
 
 The [starter measurement](../../tests/starter.rs) counts eight tokens for `aivk new app --records` and six for `aivk dev app`, including newlines, with both o200k_base and cl100k_base. The generated manifest and two Aiv sources total 440 and 441 tokens respectively. The [outside-checkout trial](../../tests/dev_web.rs) used a fresh folder and a disabled Mix executable. It created a project, checked author-only editing and independent approval, recovered the exact original receipt and removed the private credentials on shutdown. Run `just dev-check`. This measures a fixed template. It excludes selecting the profile, reading generated code, adapting business rules, model reasoning and repairs.
@@ -12,7 +24,9 @@ Ten simultaneous requests across two listeners filled ten and nine places respec
 
 Run `just records-bench` separately. The [scale trial](../../tests/access_postgres/records_scale.rs) seeds 40 batches of 250 children. A shape change adds an optional note and a required priority with a declared default. The trial reads, edits and reads every child, replays all 40 creation receipts and authenticates 20,250 ledger frames. The activation adds one namespace descriptor. Older frames stay sealed in their original form.
 
-For 32 edits at each size, PostgreSQL reported 128 ledger index scans, 96 index-fetched tuples, zero sequential tuples and 64 inserted frames both at 500 and 10,000 children. On a shared Mac with concurrent checks, median and p95 request times were 7.43 and 11.45 ms at 500, then 66.97 and 231.70 ms at 10,000. A separate earlier trial on this host had faster median times at 10,000. The load varied within both trials. The database counters support bounded access to records in this workload. They cannot establish constant latency or a speedup.
+In the dev.31 trial, for 32 edits at each size, PostgreSQL reported 128 ledger index scans, 96 index-fetched tuples, zero sequential tuples and 64 inserted frames both at 500 and 10,000 children. On a shared Mac with concurrent checks, median and p95 request times were 7.43 and 11.45 ms at 500, then 66.97 and 231.70 ms at 10,000. A separate earlier trial on this host had faster median times at 10,000. The load varied within both trials. The database counters support bounded access to records in this workload. They cannot establish constant latency or a speedup.
+
+A dev.32 repeat of the count-only workload passed all 20,250 frames, both complete reads and all 40 original batch receipts. The 32 edits at each size had the same database counters as dev.31. Local median and p95 were 17.82 and 58.34 ms at 500 children, then 16.76 and 43.05 ms at 10,000. The entire test took 107.36 seconds. Different background activity precludes comparing wall time between versions. The weighted profile has separate correctness controls. These timings apply to count-only quotas.
 
 The [document continuity tests](../../tests/shards/continuity.rs) run under `just moves-check` with two disposable primaries. They verify the final linked document and actor-specific receipts, deny a foreign reference, close a stream on revocation and check reconnects on a restarted process. These tests cover the distributed document profile. The [record service](records.md) uses one primary.
 
@@ -458,6 +472,12 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+Dev.32 passed **4,380** workspace tests on disposable PostgreSQL 19 with zero failures. The Kit and transition packages account for **677** and the compiler core and supporting crates for **3,703**. The run skipped 31 optional tests. The additional dev.31 interoperability test ran separately with both released binaries. Separate runs passed the three starter checks, the 10,000-record upgrade, seven two-primary transfer checks and the three-service TLS address change. Replaying the saved author attempts reproduced the earlier outcomes, including five rejected cold answers. No new model session was charged for these replays.
+
+Dev.31 passed **4,373** workspace tests on disposable PostgreSQL 19 with zero failures. The count excludes 31 optional tests, including the scale and handoff trials. The external starter check passed all three profiles. The seven move checks passed on two fresh primaries. Replays of saved attempts reproduced both successes and errors. The cold fixture includes five accepted and five rejected programs across its attempts.
+
+The clean dev.30 workspace passed **4,356** tests with zero failures and 27 optional exclusions. The local checkout stalled on an unavailable example file during an initial run. The complete rerun used the same committed source from a local Git archive.
 
 The dev.30 [network trial](#database-address-changes) runs separately from the ordinary workspace suite.
 

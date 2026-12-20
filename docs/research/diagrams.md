@@ -95,6 +95,7 @@ Listener | Check the active directory, actor and operation before replay
 Transaction | Lock the project and look up this actor's request ID
 Prior receipt | Return only the matching command's original result under current access
 Fresh command | Read the parent, allocate positions or check child versions, then apply the pure rule
+Balance | Sum the accepted changes in units when selected and check capacity on the final total
 Commit | Persist children, counter when needed and sealed evidence together, or roll back all changes
 ```
 

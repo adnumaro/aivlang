@@ -1,6 +1,8 @@
 # Aiv today
 
-**0.2.0-dev.31 · Edition 4 · 20 December 2026**
+**0.2.0-dev.32 · Edition 4 · 20 December 2026**
+
+**Dev.32** · [Count units instead of rows](records.md#count-records-or-units) in a fresh project. The compiler derives the balance update from the stored value. For actor restrictions, inspect [the generated contract](records.md#discover-who-can-act). A requirement can explain a denial. It cannot grant permission. [Read the controls](evidence.md#capacity-and-actor-discovery).
 
 **Dev.31** · [Build a project with independently stored tasks](records.md). Specify what an operation accepts and how it decides. The host derives allocation, actor binding, time, atomic batches, replay and the rule change boundary. Start with `aivk new app --records`. Use `aivk teach --records=types,context` and [check the measurements](evidence.md#record-commands). This profile uses one PostgreSQL primary.
 

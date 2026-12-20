@@ -3,6 +3,8 @@ use super::*;
 
 #[path = "records_scale.rs"]
 mod scale;
+#[path = "records_units.rs"]
+mod units;
 
 fn records(f: &Fixture) -> (PathBuf, Value) {
     records_with(f, |_| {})
@@ -25,8 +27,15 @@ fn records_with(f: &Fixture, configure: impl FnOnce(&Path)) -> (PathBuf, Value) 
         .replace("AIV_RECORDS_KEY", "AIV_EDITORIAL_KEY");
     fs::write(project.join("aiv.toml"), config).unwrap();
     configure(&project);
+    deploy_records(f, project)
+}
+
+fn deploy_records(f: &Fixture, project: PathBuf) -> (PathBuf, Value) {
     let policy = output(
-        Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
+        Command::new(&f.kit)
+            .arg("inspect")
+            .arg(&project)
+            .arg("--json"),
         true,
     );
     assert_eq!(policy["access"]["sql_plaintext"], json!([]));
@@ -57,6 +66,87 @@ fn launch(f: &Fixture, path: &Path, now: i64) -> Host {
 }
 
 const TASKS: &str = "/projects/a/tasks";
+
+#[test]
+#[ignore = "requires AIV_TEST_LEGACY_KIT pointing to a trusted dev.31 aivk"]
+fn count_only_records_share_dev31_grants_and_receipts_across_live_hosts() {
+    let mut f = Fixture::new();
+    let legacy = PathBuf::from(std::env::var_os("AIV_TEST_LEGACY_KIT").unwrap());
+    let version = Command::new(&legacy).arg("--version").output().unwrap();
+    assert!(version.status.success());
+    assert_eq!(version.stdout, b"aivk 0.2.0-dev.31\n");
+    f.kit = legacy.clone();
+    let (project, previous) = records(&f);
+    let directory = f.root.path().join("directory");
+    let original = fs::read(&directory).unwrap();
+    let old = launch(&f, &project, 310);
+    let a = &old.address;
+    parent(a, &f, "a", 0, 2, false);
+    let first = r#"{"id":"first","input":{"title":"Before"}}"#;
+    let one = request(a, &f.editor, "POST", TASKS, first, 200);
+    assert_eq!(one["created"], 310);
+    assert_eq!(one["position"], 1);
+
+    // Keep the original program, directory, namespace and grant epoch.
+    f.kit = KIT.into();
+    let current = output(
+        Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
+        true,
+    );
+    assert_eq!(previous["access"]["policy"], current["access"]["policy"]);
+    assert_eq!(
+        previous["transaction"]["namespace_shape"],
+        current["transaction"]["namespace_shape"]
+    );
+    let new = launch(&f, &project, 320);
+    let b = &new.address;
+    assert_eq!(request(b, &f.editor, "POST", TASKS, first, 200), one);
+    let second = r#"{"id":"second","input":{"title":"During"}}"#;
+    let two = request(b, &f.editor, "POST", TASKS, second, 200);
+    assert_eq!(two["created"], 320);
+    assert_eq!(two["position"], 2);
+    assert_eq!(request(a, &f.editor, "POST", TASKS, second, 200), two);
+
+    for (writer, peer, receipt, body) in [(b, a, one, first), (a, b, two, second)] {
+        let key = receipt["key"].as_str().unwrap();
+        let item = format!("{TASKS}/{key}");
+        let path = format!("{item}/edit");
+        let edit =
+            json!({"id":format!("edit_{key}"),"version":1,"input":{"title":"Updated"}}).to_string();
+        let edited = request(writer, &f.editor, "POST", &path, &edit, 200);
+        assert_eq!(edited["version"], 2);
+        assert_eq!(request(peer, &f.editor, "POST", &path, &edit, 200), edited);
+        assert_eq!(
+            request(writer, &f.editor, "POST", TASKS, body, 200),
+            receipt
+        );
+        let row = request(peer, &f.owner, "GET", &item, "", 200);
+        assert_eq!(row["value"]["title"], "Updated");
+        assert_eq!(row["version"], 2);
+        assert_eq!(row["position"], receipt["position"]);
+        assert_eq!(row["created"], receipt["created"]);
+    }
+    let extra = r#"{"id":"extra","input":{"title":"Full"}}"#;
+    for host in [a, b] {
+        request(host, &f.editor, "POST", TASKS, extra, 403);
+    }
+    assert!(
+        fs::read(&directory).unwrap() == original,
+        "directory changed"
+    );
+    for kit in [legacy, KIT.into()] {
+        f.kit = kit;
+        let audit = output(
+            f.cli(&project, "audit")
+                .args(["--active", "--deep", "--json"])
+                .env("AIV_IDENTITY_FILE", &directory),
+            true,
+        );
+        assert_eq!(audit["grants"], json!({"epoch":1,"enabled":true}));
+        // One parent, two creates with counters and two edits with receipts.
+        assert_eq!(audit["history_rows"], 11);
+    }
+}
 
 #[test]
 fn root_with_matching_intent_and_reply_cannot_supply_a_child_receipt() {

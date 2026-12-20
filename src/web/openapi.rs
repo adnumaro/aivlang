@@ -500,7 +500,7 @@ pub(super) fn record_paths(
     family: &str,
     role: &str,
     item: &Ty,
-    inputs: &std::collections::BTreeMap<&str, Ty>,
+    inputs: &std::collections::BTreeMap<&str, super::records::Request>,
 ) {
     let path = format!("{base}/{{key}}/{family}");
     let parent = project_key();
@@ -536,8 +536,8 @@ pub(super) fn record_paths(
         op
     };
     paths[format!("{path}/{{record}}")]["get"] = route(None, object(snapshot), true);
-    for (&name, input) in inputs {
-        let input = schema(app, input);
+    for (&name, command) in inputs {
+        let input = schema(app, &command.input);
         if name == "create" {
             let one = object(json!({"id":id(),"input":input}));
             let many = object(json!({"id":id(),"items":batch(&input)}));
@@ -550,9 +550,23 @@ pub(super) fn record_paths(
             let one = object(json!({"id":id(),"version":version(1),"input":input}));
             let row = object(json!({"key":record,"version":version(1),"input":input}));
             let many = object(json!({"id":id(),"items":batch(&row)}));
-            paths[format!("{path}/{{record}}/{name}")]["post"] =
-                route(Some(one), receipt.clone(), true);
-            paths[format!("{path}/{name}")]["post"] = route(Some(many), multiple.clone(), false);
+            let update = |body, response, by_id| {
+                let mut op = route(Some(body), response, by_id);
+                if let Some(requires) = command.requires {
+                    op["x-aiv-requires"] = json!(requires);
+                    let actor = match requires {
+                        "author" => "the original author",
+                        "other-actor" => "someone other than the original author",
+                        _ => unreachable!("checked actor relation"),
+                    };
+                    op["description"] = json!(format!(
+                        "For a new change the caller must be {actor} of each record. Other rules still apply. All items commit together. Retry the identical request to recover its receipt under current access."
+                    ));
+                }
+                op
+            };
+            paths[format!("{path}/{{record}}/{name}")]["post"] = update(one, receipt.clone(), true);
+            paths[format!("{path}/{name}")]["post"] = update(many, multiple.clone(), false);
         }
     }
 }

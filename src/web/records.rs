@@ -1,5 +1,7 @@
 //! Bind child operations to nominal domain records and a host-owned context.
 //! Only the signatures selected by this contract can write a child record.
+mod authority;
+
 use super::{
     Checked, Diagnostic, Ty, Web, backend, exported, fields, invalid, openapi, related::builtin,
     runtime, segment, typed_vote,
@@ -67,8 +69,14 @@ fn additions(
     Ok(defaults)
 }
 
+pub(super) struct Request {
+    pub input: Ty,
+    // Optional evidence for the caller. Never part of admission or storage.
+    pub requires: Option<&'static str>,
+}
+
 struct Handler {
-    input: Ty,
+    request: Request,
     context: Vec<String>,
     item: Ty,
     code: String,
@@ -149,7 +157,10 @@ fn handler(
     end;\n"
     );
     Ok(Handler {
-        input: input.clone(),
+        request: Request {
+            input: input.clone(),
+            requires: prior.and_then(|_| authority::relation(fun)),
+        },
         context: selected.into_keys().collect(),
         item: item.clone(),
         code,
@@ -208,6 +219,17 @@ pub(super) fn check(
     let schema = typed_vote::web_record(item, &app.modules)?;
     let defaults = additions(app, item, config)?;
     let capacity = config.capacity.as_deref().unwrap_or("");
+    if let Some(units) = &config.units
+        && (capacity.is_empty()
+            || defaults.contains_key(units)
+            || !fields(app, item)
+                .get(units)
+                .is_some_and(|ty| scalar(ty, "Int")))
+    {
+        return Err(invalid(
+            "Record units require capacity on the parent and an original Int field on the child.",
+        ));
+    }
     let test_clock = config.test_clock;
     // Render constant bytes, never concatenate an application string literal
     // into the generated module. The decoder accepts only validated scalars.
@@ -230,15 +252,22 @@ rec_rule() -> <<\"{rule}\">>.
 rec_schema() -> {schema}.
 rec_defaults() -> json:decode(<<{literal}>>).\n"
     );
+    if let Some(units) = &config.units {
+        // This name has already resolved to a field of the typed child.
+        writeln!(dispatch, "-define(REC_UNITS, <<\"{units}\">>).").unwrap();
+    }
     let mut calls = create.code;
     let mut operations = json!({"create":{"operation":config.create,"context":create.context}});
-    let mut inputs = BTreeMap::from([("create", create.input)]);
+    let mut inputs = BTreeMap::from([("create", create.request)]);
     for (name, operation) in &config.update {
         let update = handler(app, parent, name, operation, Some(item))?;
         writeln!(dispatch, "rec_updatable(<<\"{name}\">>) -> true;").unwrap();
         calls.push_str(&update.code);
-        inputs.insert(name, update.input);
         operations[name] = json!({"operation":operation,"context":update.context});
+        if let Some(requires) = update.request.requires {
+            operations[name]["requires"] = json!(requires);
+        }
+        inputs.insert(name, update.request);
     }
     dispatch.push_str("rec_updatable(_) -> false.\n");
     dispatch.push_str(&calls);
@@ -255,11 +284,24 @@ rec_defaults() -> json:decode(<<{literal}>>).\n"
 
     // Keep storage independent of the OpenAPI renderer and rule versions.
     let base = typed_vote::record_baseline(item, &app.modules, |k| defaults.contains_key(k))?;
-    let shape = runtime::shape_id(&json!(["aiv/records/v1", family, base]).to_string());
-    let report = json!({family:{
+    // Never reinterpret a count-only header as a weighted balance, even
+    // when the parent and child types have exactly the same fields.
+    let layout = match &config.units {
+        None => json!(["aiv/records/v1", family, base]),
+        Some(field) => json!(["aiv/records/units/v1", family, base, capacity, field]),
+    };
+    let shape = runtime::shape_id(&layout.to_string());
+    let mut report = json!({family:{
         "write":role,"read":role,"capacity":config.capacity,"rule":rule,
         "operations":operations,"defaults":defaults,"max_batch":512,"test_clock":test_clock
     }});
+    if let Some(units) = &config.units {
+        report[family]["units"] = json!(units);
+        spec["x-aiv-capacity"] = json!({
+            "family":family, "parent":capacity, "sum":units, "scope":"project",
+            "checked":"final_batch", "minimum":0, "maximum":i64::MAX
+        });
+    }
     Ok(Family {
         shape,
         report,
