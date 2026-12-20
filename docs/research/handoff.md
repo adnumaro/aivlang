@@ -4,6 +4,8 @@ The user gives the product requirement. The agent owns implementation and verifi
 
 ## Read the minimum
 
+For storage changes, distinguish [a page proof](indexes.md), [a stopped split on one primary](repartition.md) and [placement in a fresh distributed namespace](shards.md). Check the generation of both contracts before rollback. Use the full set of service URLs for cluster evidence. Keep deployment credentials outside the serving environment.
+
 For list changes choose [one project revision](related.md) or [independent documents](documents.md) before writing a vote. Ask for `aivk teach --related` or `--documents` and add `--collaborate` only for shared editing. Recheck access, replay scope and storage identity whenever a relationship changes.
 
 For foreign calls, use `aivk teach --beam` and inspect the [release policy](external.md). Keep the approved policy unchanged during an author task. For HTTP creation check whether the service uses [operator-assigned keys](collection.md) or [per-owner slots](owned.md).
@@ -11,7 +13,7 @@ For foreign calls, use `aivk teach --beam` and inspect the [release policy](exte
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.27
+just chapter changelog 0.2.0-dev.28
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language

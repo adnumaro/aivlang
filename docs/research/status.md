@@ -1,14 +1,16 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.27 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.28 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.27` before comparing a local binary to a published one.
+The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.28` before comparing a local binary to a published one.
 
 ## What runs now
 
 The [collections preview](related.md) supports a single aggregate with checked links and atomic batches. [Independent documents](documents.md) use the same project grants and separate encrypted histories. A write protects external references and can update one document. Each vote sees only immutable project metadata and the local lists. [Live rooms](collaboration.md) announce revisions and temporary presence. Additional servers can share one PostgreSQL primary.
 
-Existing applications must keep their current storage shape. A [key migration](storage.md) cannot repartition a project, rebuild derived indexes or transfer old receipts into a different contract. Cross-document votes, multi-primary storage and durable replay of cursor movements remain outside this preview.
+The host [authenticates revisions](indexes.md) separately from document bodies. A [key migration](storage.md) rotates an existing history. A distinct [offline split](repartition.md) checks both votes and reconstructs document membership and inbound links on one primary. Original receipts stay with the aggregate. A database constraint blocks reactivation of the retired namespace. Rollback transfers this constraint after verifying an untouched copy.
+
+A new deployment can [distribute projects](shards.md) across 2–8 local PostgreSQL endpoints. The compiler fixes the topology and derives the placement of each project, including its receipts and rooms. [The cluster audit](shards.md#deploy-and-verify) verifies each endpoint. Controllers must coordinate grant changes. Automatic movement of existing data, replica promotion, cross-document votes and durable replay of cursor movements remain open.
 
 The [edition 4 transaction entry](operations.md#derive-the-vote-signature) derives the key and prior types from its host contract and the proposed record. The compiler checks the completed signature. The task template protects unlisted fields by comparing the proposal with the old record after one allowed update. Other programs still choose their own transition rules.
 

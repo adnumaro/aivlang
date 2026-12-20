@@ -17,6 +17,8 @@
 | `audit --deep` | The selected ledger passed the current history checks | Whether a rule was correct, a complete history was retained or a recipient was reached |
 | Dispatch report | Work observed during a scan and worker activity | An external consumer's final outcome |
 
+For [distributed documents](shards.md), omit `AIV_SHARD` and supply every restricted connection to audit the cluster. With `--active` the Kit brackets the scans with directory and grant checks. Each history has its own observation time. Cluster `evidence` requires all primaries even if a local selector is present. It reports the primary count and total verified rows without disclosing names. The [split procedure](repartition.md) exposes `split_fenced` in the retired namespace's audit. A [page proof](indexes.md) establishes the stored revision. Check the full document or run `audit --deep` to authenticate the body.
+
 ## Separate a read from its HTTP result
 
 On a [web resource](web.md), `AIV_TRACE=1` adds an `http` event with route category, status and duration in microseconds. The status describes the selected response. It cannot confirm delivery to the client. A successful transaction read can precede a missing record, a 400 input failure, a 422 application rejection or a 503 worker timeout. The [live fixture](../../tests/access_postgres/query.rs) checks that the next request can succeed and that neither event contains a key, credential, field value or URL. With concurrent clients, event order alone cannot pair a particular response and read.

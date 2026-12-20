@@ -2,6 +2,66 @@
 
 These are development observations from 20 December 2026. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate dev.15 builds. Their measurements predate the final change to draft authorship.
 
+## Document pages and placement
+
+These [page](../../bench/postgres/pages.sh), [placement](../../tests/shard_load.rs) and [cutover](../../tests/access_postgres/repartition.rs) runs use synthetic data and disposable PostgreSQL 19 servers on one ARM64 Mac. Each has a separate correctness check. The timings cover that machine only.
+
+The [raw observations](../../bench/postgres/dev28.json) include both Kit source identities, timings by HTTP operation, ordered batches, verified rollback times and the original listener control. Follow the [reproduction guide](../../bench/README.md#document-storage-on-postgresql-19) to repeat the comparisons.
+
+### Paired listing test
+
+The [page script](../../bench/postgres/pages.sh) runs the same document application without rooms, with capacity 128, and opens a fresh database for every run. Each of 101 flows has a node with 768 KiB of text. The editor creates each document over HTTP. The member requests three limits seven times each. The script checks the exact ordered IDs, revisions, lookahead and last page. We ran dev.27, dev.28, dev.28 and dev.27 in that order. Each median pools the two runs of that version. This is a whole-build comparison.
+
+| HTTP operation | Samples per build | dev.27 median | dev.28 median | Time reduction |
+|---|---:|---:|---:|---:|
+| List one item | 14 | 12.39 ms | 10.20 ms | 17.7% |
+| List 20 items | 14 | 44.48 ms | 10.75 ms | 75.8% |
+| List 100 items | 14 | 162.03 ms | 28.09 ms | 82.7% |
+| Create a document | 202 | 18.86 ms | 14.56 ms | 22.8% |
+
+The 100-item response stayed at 2,524 bytes. The two dev.28 medians for this read were 18.11 and 35.13 ms, compared with 157.09 and 163.86 ms in dev.27. For the indexed rows the 101 revisions required 6,868 bytes of [authenticated prefixes](indexes.md) in place of about 75.75 MiB of text plus metadata. These counts describe the selected frame data. Physical disk I/O, transport headers and the separate catalog are outside them.
+
+The index adds 40 bytes to each eligible frame. No separate index write is needed. The 95th percentile of create times was 64.61 ms in dev.27 and 42.66 ms in dev.28 by nearest rank. The slowest create took 159.55 and 174.61 ms respectively. The experiment cannot assign a causal write speedup to the new format or establish a tail latency guarantee.
+
+### One or two PostgreSQL primaries
+
+The [load test](../../tests/shard_load.rs) keeps the eight project keys and eight concurrent HTTP writers fixed. Each layout has one BEAM listener using one scheduler, four pooled connections per primary and the same Aiv code. For each layout we excluded 32 warm-up edits. Each of the six possible layout orders appears twice per run. Each batch contains 32 sequential edits by each writer. Two runs produced 24 measured batches per layout and 18,432 edits in total.
+
+| Placement of eight projects | Run 1 median | Run 2 median | Pooled median per 256 edits |
+|---|---:|---:|---:|
+| Single server | 779.39 ms | 454.66 ms | 601.70 ms |
+| Two servers, four projects each | 643.61 ms | 435.46 ms | 540.00 ms |
+| Two servers, all on the first | 779.40 ms | 462.97 ms | 620.96 ms |
+
+Balanced placement completed sooner in 19 of 24 matched rounds. Its pooled median was 10.3% lower. Concentrating every project on one of the two primaries cost 3.2% more than the single-server median. Both balanced runs placed 1,536 measured edits on each primary. The concentrated runs left the second database empty. The test restarted each listener, read every final value, retried the last requests and checked exact physical row counts and authenticated history.
+
+The balanced layout also doubles the available pool capacity. The two runs varied considerably even on a single server. These results do not isolate connection count, predict throughput over a network or show a benefit for one hot project. Placement uses project IDs and ignores traffic volume.
+
+### Application hosts on a shared primary
+
+We also repeated the [dev.27 listener experiment](documents.md#verification) on four new databases. It places eight flows in the same project with a shared sheet. One primary served all 8,192 measured edits. Across 16 rounds per routing choice, the elapsed time per 256 edits had a median of 449 ms for one listener and 339.5 ms for two, a 24.4% reduction. The earlier dev.27 run recorded 455 and 409 ms. Those builds ran at different times. Compare host counts within each run. This control uses a different workload from the eight-project trial above.
+
+### Interrupted migration and return
+
+The [timed cutover](../../tests/access_postgres/repartition.rs) used a fresh single primary for each of three trials. Two projects had five aggregate revisions. The last two aggregate requests totaled 735,802 bytes. Each trial stopped the migration connection after observing a destination readback query. The interrupted process returned in a median of 2.053 s. No target schema remained. The source grant epoch and encrypted history were unchanged.
+
+| CLI operation including compilation | Trial 1 | Trial 2 | Trial 3 | Median |
+|---|---:|---:|---:|---:|
+| Retry the split under the same name | 2.997 s | 1.926 s | 1.804 s | 1.926 s |
+| Verify and roll back | 2.179 s | 1.758 s | 1.719 s | 1.758 s |
+
+Every retry constructed 256 documents, 256 incoming references and 458 destination rows in total. Both sets of encrypted ledger rows matched their respective pre-rollback bytes. The [separate refusal tests](repartition.md#verification) cover changed votes, an incompatible cross-document reference, tampered history, enabling the retired source, stale epochs and an edit followed by an undo. This migration had no predecessor in dev.27. The timings measure an offline maintenance window on small inputs.
+
+### Cost to the author
+
+Enabling placement on a fresh document service adds `shards=['east','west']` and a newline under `[web]`. It adds seven source tokens to the [example manifest](../../examples/documents/aiv.toml) with either tokenizer. The full manifest goes from 335 to 342 tokens with `o200k_base` and 326 to 333 with `cl100k_base`. The Aiv functions, requests and routes stay the same. The host chooses the primary and authenticates the page metadata. The operator must still provision databases, logins, identities, keys and backups.
+
+The optional `teach --shards` and `teach --repartition` replies count 79 and 77 tokens respectively, including the final newline, with both encodings from `tiktoken-rs` 0.12.1. The [lesson test](../../tests/teaching.rs) applies the suggested declaration and checks two placements. No new model authoring trial is implied by these counts.
+
+### Limits of verification
+
+The [standby exercise](../../runtime/postgres/standby.sh) observed the new encrypted row in both databases. The standby reported recovery mode and an active streaming receiver. Replacing only the east URL with this synchronized replica made startup, verification and both forms of audit fail. Cluster evidence failed with P404 even with the selector pointing to west. These controls check a primary's observed recovery state. They cannot detect two independently promoted copies.
+
 ## What a document boundary removes
 
 The first [independent document](documents.md) implementation copied the [aggregate vote](../../examples/narrative/src/project.aivl) verbatim. It scanned the nodes of a flow and the layers of a scene to check their membership. The document contract already requires those lists to belong to the same parent and resolves child references locally. Removing the scans leaves the product rules in [six Aiv functions](../../examples/documents/src/project.aivl).
@@ -42,7 +102,7 @@ For a separate manual check, run `aivk dev` on a disposable copy of `examples/do
 | 20 | 524 | 44.6 ms |
 | 100 | 2,524 | 165.2 ms |
 
-The [page reader](../../runtime/web.hrl) authenticates up to one more complete document than the response contains. The largest page therefore opened about 75.75 MiB of text plus metadata. The tests ran alongside other checks. These are observations of read amplification, with no production latency target. A smaller authenticated listing index must preserve independent writes, key rotation and rollback.
+The dev.27 page reader authenticated up to one more complete document than the response contained. The largest page therefore opened about 75.75 MiB of text plus metadata. The tests ran alongside other checks. The [dev.28 reader](indexes.md) still checks the lookahead revision.
 
 ### Integration findings
 
@@ -342,6 +402,14 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 **Disclosure.** Reports contain codes, counts, timing, fixed labels and fingerprints. The [tests](../../tests/assurance.rs) and [live directory check](../../tests/access_postgres.rs) cover sensitive source, credentials, paths and identity data. Identifiers and counts can still correlate deployments. Restrict access. Never put secrets in command arguments. Keep operator identity, target, schedule, missed collections, investigation and approval in a separately controlled record. The `soc2` profile organizes review questions under the five areas above. It offers no compliance score. Approval, deployed behavior, target identity and period coverage stay explicitly unverified.
 
 ## Verification for this snapshot
+
+The frozen dev.28 workspace passed **4,353 tests** with disposable PostgreSQL 19 and zero failures. **650** belong to the Kit and transition packages and **3,703** to the compiler core and supporting crates. All 157 acceptance checks and 129 language checks passed. They overlap the workspace total. `just bench-check` and `just cold-check` replayed saved submissions with both successful and unsuccessful outcomes.
+
+The workspace skipped 21 optional tests. Twelve ran separately and passed. These covered four two-primary correctness tests, the three-layout load comparison, the interrupted cutover, the two-host routing control, a genuine dev.27 history upgrade, a relocated bundle, two generated service launches and the discovery replay. The remaining nine optional checks were not repeated. The [paired HTTP benchmark](#paired-listing-test) and [streaming standby test](shards.md#reproduce-the-checks) are separate scripts.
+
+The initial integration run had four failures. The offline relay fixture called the earlier broker and reader interface. Updating the fixture restored the delayed-subscription check. The source-identity, evidence and decision-scale tests also spanned different Kit builds while compilation was in progress. All passed in isolation and again in the complete run with the implementation frozen.
+
+### Dev.27
 
 The final dev.27 workspace passed **4,342 tests** with disposable PostgreSQL 19 and zero failures. **639** cover the Kit and transition packages and **3,703** cover the compiler core and supporting crates. All 155 acceptance tests and 128 language checks passed and overlap this total. The workspace skips 14 opt-in checks. Five ran separately and passed, covering document routing, two out-of-tree starter checks, a relocated bundle and the cross-language discovery replay. The remaining nine optional checks were not repeated. `just bench-check` and `just cold-check` replayed saved answers, including their expected failures.
 

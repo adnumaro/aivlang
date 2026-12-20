@@ -55,6 +55,52 @@ fn link(manifest: &str, root: &str, target: &str) -> String {
 }
 
 #[test]
+fn primary_names_are_canonical_bound_and_limited_to_documents() {
+    let contract = config();
+    let nodes = |s: &str| contract.replace("[web]", &format!("[web]\nshards = {s}"));
+    let report = inspect(&nodes("['east', 'west']"), true);
+    assert_eq!(
+        report["web"]["distribution"],
+        json!({
+            "unit":"project","algorithm":"aiv/shards/v1","primaries":["east","west"]
+        })
+    );
+    assert_eq!(report, inspect(&nodes("['west', 'east']"), true));
+    for bad in [
+        "[]",
+        "['a']",
+        "['east', 'east']",
+        "['a', 'West']",
+        "['a', '2']",
+        "['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i']",
+        "['a', 'postgres://private_marker']",
+        "['a', 'private_marker_longer_than_24']",
+    ] {
+        reject(&nodes(bad), "H001", "web.shards");
+    }
+    reject(
+        &MANIFEST.replace("[web]", "[web]\nshards=['a','b']"),
+        "H001",
+        "web.shards",
+    );
+    for name in ["AIV_DATABASE_URL_EAST", "AIV_SHARD"] {
+        let changed = nodes("['east','west']")
+            .lines()
+            .map(|line| {
+                if line.starts_with("key_env =") {
+                    format!("key_env = '{name}'")
+                } else {
+                    line.into()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        reject(&changed, "P401", "key_env");
+        inspect(&changed.replace("shards = ['east','west']", ""), true);
+    }
+}
+
+#[test]
 fn document_vote_omits_joins_enforced_by_ownership() {
     // The initial document example reused the aggregate vote verbatim.
     // Keep the new contract fixed and exclude the aggregate's dialogue query.

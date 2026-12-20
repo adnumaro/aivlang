@@ -198,7 +198,48 @@ web_page({_,Tokens,Records}, Digest, After, Limit, Live) ->
 web_page_keys(Keys, Limit, Live) ->
     web_page_keys(Keys, Limit, fun doc_project_key/1, Live).
 
-web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}}) ->
+-ifdef(AIV_DOCUMENTS).
+%% Only the document profile can omit the body. Projected services still
+%% compare every visible column with its authenticated source. Old document
+%% rows travel in full and must pass the original frame and identity checks.
+web_page_columns() ->
+    <<"l.request_id, l.entity_key, l.revision, pg_catalog.octet_length(l.frame), "
+      "CASE WHEN pg_catalog.substr(l.frame,1,8)='AIVDOC01'::bytea "
+      "THEN pg_catalog.substr(l.frame,1,68) ELSE l.frame END">>.
+
+web_page_revision({postgres, Conn, {Schema, Seal}}, Physical,
+                  [Request, Entity, Revision, Size, <<"AIVDOC01", _/binary>> = Header]) ->
+    68 = byte_size(Header),
+    Entity = seal_index(Seal, <<"entity">>, Physical),
+    AAD = seal_aad(Seal, 0, Request, Entity, Revision),
+    case seal_header(Seal, AAD, Size, Header) of
+        {indexed, _} -> Revision;
+        unverified ->
+            %% A legacy nonce may share the marker. Retrieve precisely
+            %% the cursor's immutable request, never a newer revision.
+            #{rows := [[Frame]]} = pg_cached(Conn, <<"aiv_legacy_header">>, <<
+                "SELECT frame FROM ", Schema/binary,
+                ".ledger WHERE request_id=$1 AND entity_key=$2 AND revision=$3"
+            >>, [Request, Entity, Revision]),
+            Size = byte_size(Frame),
+            Header = binary:part(Frame, 0, 68),
+            web_full_revision(Seal, Physical, [Request, Entity, Revision, Frame])
+    end;
+web_page_revision({postgres, _, {_, Seal}}, Physical, [Request, Entity, Revision, Size, Frame]) ->
+    Size = byte_size(Frame),
+    web_full_revision(Seal, Physical, [Request, Entity, Revision, Frame]).
+-else.
+web_page_columns() -> <<"l.*">>.
+web_page_revision({postgres, _, {_, Seal}}, Physical, Frame) ->
+    web_full_revision(Seal, Physical, Frame).
+-endif.
+
+web_full_revision(Seal, Physical, Frame) ->
+    {Command, _} = pg_auth_frame(Seal, Frame),
+    {Version, _} = pg_value(Physical, Command),
+    Version.
+
+web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
     Pairs = [{Key, StorageKey(Key)} || Key <- Keys],
     Indexes = [seal_index(Seal, <<"entity">>, Physical) || {_, Physical} <- Pairs],
     %% Send only keyed indexes in byte-sorted key order. Select the latest
@@ -212,10 +253,10 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}}) ->
         "SELECT request_id FROM ", Schema/binary, ".ledger "
         "WHERE entity_key=g.entity ORDER BY revision DESC LIMIT 1) AS latest "
         "ORDER BY g.ord LIMIT $2) "
-        "SELECT page.ord, l.* FROM page JOIN ", Schema/binary,
+        "SELECT page.ord, ", (web_page_columns())/binary, " FROM page JOIN ", Schema/binary,
         ".ledger AS l USING (request_id) ORDER BY page.ord"
     >>, [Indexes, Limit + 1]),
-    Rows = web_fetch(Conn, Seal, list_to_tuple(Pairs), []),
+    Rows = web_fetch(Live, list_to_tuple(Pairs), []),
     pg_query(Conn, <<"CLOSE aiv_web_page">>, []),
     {Items, Next} = case length(Rows) of
         Count when Count > Limit ->
@@ -227,17 +268,16 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}}) ->
 
 %% Keep a small batch of ciphertexts in memory. Authenticate the lookahead
 %% too, since its existence determines whether we disclose a cursor.
-web_fetch(Conn, Seal, Keys, Acc) ->
+web_fetch({postgres, Conn, _} = Live, Keys, Acc) ->
     case pg_query(Conn, <<"FETCH FORWARD 8 FROM aiv_web_page">>, []) of
         #{rows := []} -> lists:reverse(Acc);
         #{rows := Rows} ->
             Next = lists:foldl(fun([Pos|Frame], Items) ->
                 {Key, Physical} = element(Pos, Keys),
-                {Command, _} = pg_auth_frame(Seal, Frame),
-                {Version, _} = pg_value(Physical, Command),
+                Version = web_page_revision(Live, Physical, Frame),
                 [#{<<"key">> => Key, <<"version">> => Version}|Items]
             end, Acc, Rows),
-            web_fetch(Conn, Seal, Keys, Next)
+            web_fetch(Live, Keys, Next)
     end.
 
 %% Hold no database locks while running the pure query. Give the worker

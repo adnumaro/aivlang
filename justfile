@@ -93,7 +93,7 @@ offline:
     for file in tests/*.rs; do
         name=$(basename "$file" .rs)
         case "$name" in
-            infra_*|access_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import) continue ;;
+            infra_*|access_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load) continue ;;
         esac
         set -- "$@" --test "$name"
     done
@@ -122,6 +122,26 @@ bench-check:
 # Measure authorized reads and disable the directory while two hosts are active.
 postgres-grants-bench: driver
     sh runtime/postgres/test.sh --grant-load
+
+# Exercise authorization, routing, placement and recovery on fresh primaries.
+shards-check: driver
+    sh runtime/postgres/shards.sh check
+
+# Substitute a synchronized physical standby for an owner and check refusal.
+standby-check: build driver
+    sh runtime/postgres/standby.sh
+
+# Alternate one and two PostgreSQL primaries on the same machine.
+shards-bench: driver
+    sh runtime/postgres/shards.sh load
+
+# Time large document writes and authenticated pages on a disposable service.
+pages-bench: build driver
+    sh bench/postgres/pages.sh
+
+# Interrupt a split, retry and verify the exact rollback on a fresh primary.
+cutover-bench: driver
+    sh runtime/postgres/test.sh --cutover
 
 # Stress competing workers and kill leased dispatchers on disposable PostgreSQL.
 dispatch-load: driver

@@ -78,6 +78,7 @@ pub(crate) fn storage(
     mode: &Entry,
     encryption: Option<Encryption>,
     postgres: Option<Postgres>,
+    distributed: bool,
 ) -> Result<Option<Storage>> {
     match (mode, encryption, postgres) {
         (
@@ -108,6 +109,9 @@ pub(crate) fn storage(
                     .bytes()
                     .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
                 || aivlang::BEAM_ENV.contains(&seal.key_env.as_str())
+                || distributed
+                    && (seal.key_env.starts_with("AIV_DATABASE_URL_")
+                        || seal.key_env == "AIV_SHARD")
                 || matches!(
                     seal.key_env.as_str(),
                     "AIV_ADMIN_DATABASE_URL"
@@ -262,6 +266,7 @@ pub(crate) struct Target {
 /// Expose only the verified count and grant status outside the database check.
 pub(crate) struct Observation {
     pub history_rows: Option<u64>,
+    pub split_fenced: bool,
     pub grants: Option<(i64, bool)>,
 }
 
@@ -319,16 +324,23 @@ fn connect_url(admin: bool, role: &str, url: &str) -> Result<Client> {
 
 // No secret value is passed in argv, compiled artifacts, diagnostics or JSON.
 // Postgrex is used for migration so frame encoding has exactly one owner.
-fn host(program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
-    host_with(program, seal, args, None)
+enum HostInputs<'a> {
+    Operator,
+    SelectedPrimary,
+    Local(&'a std::ffi::OsStr),
+    Cluster(&'a str, &'a str),
 }
 
-fn host_with(
-    program: &Path,
-    seal: &Seal,
-    args: &[&str],
-    local: Option<&std::ffi::OsStr>,
-) -> Result<Vec<u8>> {
+fn host(app: &Checked, program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
+    let mode = if app.shards().is_empty() {
+        HostInputs::Operator
+    } else {
+        HostInputs::SelectedPrimary
+    };
+    host_with(program, seal, args, mode)
+}
+
+fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -> Result<Vec<u8>> {
     let key_check = args[0] == "--key-check";
     let error = || {
         if args[0] == "--grant-check" {
@@ -354,6 +366,9 @@ fn host_with(
         }
     };
     let mut inputs = vec![seal.key_env.as_str()];
+    if matches!(mode, HostInputs::SelectedPrimary) {
+        inputs.push("AIV_SHARD");
+    }
     match args {
         ["--grant-check", _] => inputs = vec!["AIV_IDENTITY_FILE"],
         ["--key-check", _] => (),
@@ -362,7 +377,7 @@ fn host_with(
         ["--migrate", _, _, _, previous] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
         _ => return Err(error()),
     }
-    let mut cmd = if let Some(value) = local {
+    let mut cmd = if let HostInputs::Local(value) = mode {
         let [name] = inputs.as_slice() else {
             return Err(error());
         };
@@ -372,6 +387,12 @@ fn host_with(
     } else {
         runtime::driver_command(&inputs)
     };
+    if let HostInputs::Cluster(id, url) = mode {
+        cmd.env("AIV_SHARD", id);
+        if args[0] == "--verify" {
+            cmd.env("AIV_DATABASE_URL", url);
+        }
+    }
     let output = cmd
         .arg(program)
         .args(args)
@@ -386,7 +407,12 @@ fn host_with(
 }
 
 fn directory_fingerprint(program: &Path, seal: &Seal, namespace: &str) -> Result<String> {
-    let bytes = host(program, seal, &["--grant-check", namespace])?;
+    let bytes = host_with(
+        program,
+        seal,
+        &["--grant-check", namespace],
+        HostInputs::Operator,
+    )?;
     check_fingerprint(bytes)
 }
 
@@ -457,7 +483,76 @@ fn reject(issues: Vec<String>) -> Result<()> {
     Err(d)
 }
 
+fn selected_primary(app: &Checked) -> Result<Option<String>> {
+    if app.shards().is_empty() {
+        return Ok(None);
+    }
+    let id = std::env::var("AIV_SHARD").unwrap_or_default();
+    if !app.shards().contains(&id) {
+        return Err(invalid(format!(
+            "Select one declared PostgreSQL primary with AIV_SHARD ({}) and its matching connection URL.",
+            app.shards().join(", ")
+        )));
+    }
+    Ok(Some(id))
+}
+
+fn node_report(app: &Checked, mut output: Value) -> Result<Value> {
+    if let Some(id) = selected_primary(app)? {
+        output["shard"] = Value::String(id);
+    }
+    Ok(output)
+}
+
+// Keep the shallow catalog probe and the deep OTP scan aligned with serving.
+// A standby can have the correct binding and history yet lag a revocation.
+fn audit_catalog(
+    app: &Checked,
+    db: &mut Client,
+    plan: &Plan<'_>,
+) -> Result<Option<db_policy::GrantState>> {
+    if !app.shards().is_empty()
+        && !db
+            .query_one("SELECT NOT pg_catalog.pg_is_in_recovery()", &[])
+            .is_ok_and(|row| row.get::<_, bool>(0))
+    {
+        return Err(Diagnostic::project(
+            "P404",
+            "Could not confirm a PostgreSQL primary.",
+        ));
+    }
+    let audit = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
+    reject(audit.issues)?;
+    Ok(audit.grants)
+}
+
 impl Target {
+    pub fn placement(&self, app: &Checked, key: &str) -> Result<()> {
+        if !name(&self.postgres)
+            || !(1..=128).contains(&key.len())
+            || matches!(key, "." | "..")
+            || !key
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"._:-".contains(&c))
+        {
+            return Err(invalid(
+                "Use a valid ledger namespace and a project key accepted by the HTTP route.",
+            ));
+        }
+        let owner = app
+            .shards()
+            .iter()
+            .max_by_key(|id| {
+                runtime::shape_id(&format!("aiv/shards/v1\0{}\0{key}\0{id}", self.postgres))
+            })
+            .ok_or_else(|| invalid("Placement requires web.shards."))?;
+        println!(
+            "{}",
+            json!({"namespace":self.postgres, "shard":owner, "algorithm":"aiv/shards/v1"})
+        );
+        Ok(())
+    }
+
     /// Only for a fresh local cluster. Never give the application the
     /// deployment login. Reuse the compiled program and audit the service role.
     pub(crate) fn prepare_dev(
@@ -473,13 +568,13 @@ impl Target {
             program,
             seal,
             &["--key-check", &self.postgres],
-            Some(key.as_ref()),
+            HostInputs::Local(key.as_ref()),
         )?;
         let digest = check_fingerprint(host_with(
             program,
             seal,
             &["--grant-check", &self.postgres],
-            Some(identity.as_os_str()),
+            HostInputs::Local(identity.as_os_str()),
         )?)?;
         let shape = runtime::contract_shape(app);
         let plan = self.plan(app, &shape, check_proof(&proof)?)?;
@@ -520,11 +615,17 @@ impl Target {
         app: &Checked,
         run: impl FnOnce(&Path, &Plan<'_>) -> Result<T>,
     ) -> Result<T> {
+        selected_primary(app)?;
         let shape = runtime::contract_shape(app);
         self.plan(app, &shape, "")?;
         let temp = tempfile::tempdir()?;
         let program = runtime::compile(app, temp.path())?;
-        let bytes = host(&program, contract(app)?.0, &["--key-check", &self.postgres])?;
+        let bytes = host(
+            app,
+            &program,
+            contract(app)?.0,
+            &["--key-check", &self.postgres],
+        )?;
         let proof = check_proof(&bytes)?;
         run(&program, &self.plan(app, &shape, proof)?)
     }
@@ -552,10 +653,13 @@ impl Target {
             .map_err(|e| Diagnostic::project("P407", e))?;
             println!(
                 "{}",
-                json!({
-                    "ok": true, "namespace": plan.namespace, "role": plan.role,
-                    "cipher": plan.cipher, "key_id": plan.key_id,
-                })
+                node_report(
+                    app,
+                    json!({
+                        "ok": true, "namespace": plan.namespace, "role": plan.role,
+                        "cipher": plan.cipher, "key_id": plan.key_id,
+                    })
+                )?
             );
             Ok(())
         })
@@ -583,7 +687,10 @@ impl Target {
             })?;
             println!(
                 "{}",
-                json!({"ok":true,"namespace":plan.namespace,"epoch":epoch,"enabled":!disable})
+                node_report(
+                    app,
+                    json!({"ok":true,"namespace":plan.namespace,"epoch":epoch,"enabled":!disable})
+                )?
             );
             Ok(())
         })
@@ -597,28 +704,124 @@ impl Target {
             let seal = contract(app)?.0;
             let mut db = connect(false, plan.role)?;
             let (grants, history_rows) = audit_samples(
-                || {
-                    let audit = db_policy::audit_state(&mut db, plan)
-                        .map_err(|e| Diagnostic::project("P404", e))?;
-                    reject(audit.issues)?;
-                    Ok(audit.grants)
-                },
+                || audit_catalog(app, &mut db, plan),
                 active.then_some(|| directory_fingerprint(program, seal, plan.namespace)),
                 || {
-                    deep.then(|| count(&host(program, seal, &["--verify", plan.namespace])?))
+                    deep.then(|| count(&host(app, program, seal, &["--verify", plan.namespace])?))
                         .transpose()
                 },
             )?;
             Ok(Observation {
                 history_rows,
+                split_fenced: grants.as_ref().is_some_and(|state| state.split_fenced),
                 grants: grants.map(|state| (state.epoch, state.enabled())),
             })
         })
     }
 
+    /// Bracket all primary scans with the same grant observations. This provides
+    /// an overlapping grant interval. History is still sampled per primary.
+    pub(crate) fn observe_cluster(&self, app: &Checked, deep: bool, active: bool) -> Result<Value> {
+        if app.shards().is_empty() {
+            return Err(invalid("Cluster observation requires web.shards."));
+        }
+        let shape = runtime::contract_shape(app);
+        self.plan(app, &shape, "")?;
+        let temp = tempfile::tempdir()?;
+        let program = runtime::compile(app, temp.path())?;
+        let (seal, role) = contract(app)?;
+        let ns = &self.postgres;
+        let mut nodes = Vec::new();
+        let catalog = |db: &mut Client, proof: &str| -> Result<_> {
+            audit_catalog(app, db, &self.plan(app, &shape, proof)?)?
+                .ok_or_else(unconfirmed_directory)
+        };
+        for id in app.shards() {
+            let var = runtime::primary_url_name(id);
+            let url = std::env::var(&var)
+                .map_err(|_| invalid(format!("Set {var} for the cluster audit.")))?;
+            let mut db = connect_url(false, role, &url).map_err(|_| {
+                Diagnostic::project("P402", format!("Check {var} and its service login."))
+            })?;
+            let proof = host_with(
+                &program,
+                seal,
+                &["--key-check", ns],
+                HostInputs::Cluster(id, &url),
+            )?;
+            let grants = catalog(&mut db, check_proof(&proof)?)?;
+            nodes.push((id, url, db, proof, grants));
+        }
+        let directory = || directory_fingerprint(&program, seal, ns);
+        let digest = active.then(directory).transpose()?;
+        let mut total = 0u64;
+        let mut primaries = BTreeMap::new();
+        for (id, url, _, _, grants) in &nodes {
+            if digest.as_ref().is_some_and(|d| !grants.matches(d)) {
+                return Err(unconfirmed_directory());
+            }
+            let rows = if deep {
+                let bytes = host_with(
+                    &program,
+                    seal,
+                    &["--verify", ns],
+                    HostInputs::Cluster(id, url),
+                )?;
+                let n = count(&bytes)?;
+                total = total
+                    .checked_add(n)
+                    .ok_or_else(|| invalid("Invalid combined history size."))?;
+                Some(n)
+            } else {
+                None
+            };
+            primaries.insert((*id).clone(), json!({"history_rows":rows,"grants":{"epoch":grants.epoch,"enabled":grants.enabled()}}));
+        }
+        if let Some(expected) = digest
+            && directory()? != expected
+        {
+            return Err(unconfirmed_directory());
+        }
+        for (_, _, mut db, proof, grants) in nodes {
+            if catalog(&mut db, check_proof(&proof)?)? != grants {
+                return Err(unconfirmed_directory());
+            }
+        }
+        Ok(json!({
+            "scope":"all project primaries", "namespace":ns, "primaries":primaries,
+            "history_rows":deep.then_some(total),"active_directory_match":active.then_some(true)
+        }))
+    }
+
     pub fn audit(&self, app: &Checked, deep: bool, active: bool, machine: bool) -> Result<()> {
+        if !app.shards().is_empty() && std::env::var_os("AIV_SHARD").is_none() {
+            let mut report = self.observe_cluster(app, deep, active)?;
+            if machine {
+                report["ok"] = json!(true);
+                report["storage"] = storage_report(app).expect("checked storage");
+                report["issues"] = json!([]);
+                println!("{report}");
+            } else {
+                for id in app.shards() {
+                    let node = &report["primaries"][id];
+                    println!(
+                        "OK · {id} · grant epoch {} · enabled {} · verified frames {}",
+                        node["grants"]["epoch"],
+                        node["grants"]["enabled"],
+                        node["history_rows"]
+                            .as_u64()
+                            .map_or_else(|| "unchecked".to_string(), |n| n.to_string())
+                    );
+                }
+                if active {
+                    println!("All primary grants matched the active directory.");
+                }
+            }
+            return Ok(());
+        }
         let Observation {
             history_rows,
+            split_fenced,
             grants,
         } = self.observe(app, deep, active)?;
         let (seal, role) = contract(app)?;
@@ -632,11 +835,17 @@ impl Target {
             if let Some((epoch, enabled)) = grants {
                 report["grants"] = json!({"epoch":epoch,"enabled":enabled});
             }
+            if split_fenced {
+                report["split_fenced"] = json!(true);
+            }
             if active {
                 report["active_directory_match"] = json!(true);
             }
-            println!("{report}");
+            println!("{}", node_report(app, report)?);
         } else {
+            if let Some(primary) = selected_primary(app)? {
+                println!("PostgreSQL primary · {primary}");
+            }
             println!(
                 "OK · {} · {} · {} · {} · catalog, RLS, grants and key binding",
                 self.postgres, role, seal.cipher, seal.key_id
@@ -651,6 +860,9 @@ impl Target {
             println!("Visible ledger metadata · {}", LEDGER_METADATA.join(", "));
             if let Some((epoch, enabled)) = grants {
                 println!("Identity grants · epoch {epoch} · enabled {enabled}");
+            }
+            if split_fenced {
+                println!("Repartition fence · grant changes blocked");
             }
             if active {
                 println!("Private identity file matches active grants.");
@@ -674,8 +886,12 @@ impl Target {
                 return Err(invalid("--from requires the previous regular aiv.toml."));
             }
             let m = aiv_transition::manifest(&fs::read_to_string(path)?)?;
-            let Some(Storage::Transaction(prior, login, _)) =
-                storage(&app.mode, m.encryption, m.postgres)?
+            let Some(Storage::Transaction(prior, login, _)) = storage(
+                &app.mode,
+                m.encryption,
+                m.postgres,
+                !app.shards().is_empty(),
+            )?
             else {
                 return Err(invalid("Missing previous encryption contract."));
             };
@@ -696,11 +912,11 @@ impl Target {
         self.execute(app, |program, plan| {
             let mut db = connect(true, plan.role)?;
             let out = if let Some(ref prior) = old {
-                host(program, new, &[
+                host(app, program, new, &[
                     "--migrate", plan.namespace, &prior.cipher, &prior.key_id, &prior.key_env,
                 ])?
             } else {
-                host(program, new, &["--import-v1", plan.namespace])?
+                host(app, program, new, &["--import-v1", plan.namespace])?
             };
             let rows = count(&out)?;
             let issues = db_policy::audit(&mut db, plan).map_err(|_| {
@@ -709,10 +925,10 @@ impl Target {
             if !issues.is_empty() {
                 return Err(Diagnostic::project("P406","Commit confirmed. Catalog drift detected. Run audit before serving."));
             }
-            println!("{}", json!({
+            println!("{}", node_report(app, json!({
                 "ok": true, "namespace": plan.namespace, "cipher": plan.cipher,
                 "key_id": plan.key_id, "rows": rows,
-            }));
+            }))?);
             Ok(())
         })
     }

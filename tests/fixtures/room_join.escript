@@ -11,7 +11,7 @@
 main([]) ->
     Broker = spawn_link(fun() ->
         [ets:new(T, [named_table]) || T <- [aiv_roster, aiv_seen, aiv_closed]],
-        live_broker(unused, unused, unused, #{}, #{})
+        live_broker(#{}, #{}, #{})
     end),
     true = register(aiv_live, Broker),
     %% Both rooms have a new relay starting at 4. Only one disappeared at 3.
@@ -45,11 +45,11 @@ close_socket({_, {To, Tag}}) -> To ! {Tag, closed}, ok.
 
 %% The real reader checks intervening revisions against this short history.
 doc_room_key(_, _, Room) -> Room.
-gate_input({Room, _}) ->
-    {<<"reader">>, fun(_, _, _, _) ->
+gate_input({Room, {presence, project, flows, Room, read}}) ->
+    {<<"reader">>, {project, fun(_, _, _, _) ->
         {{project, Room, #{<<"version">> => 5, <<"self">> => reader}}, read}
-    end}.
-gate_authorized(Digest, Check, Room) -> Check(unused, unused, Digest, Room).
+    end}}.
+gate_authorized(Digest, {project, Check}, Room) -> Check(unused, unused, Digest, Room).
 gate_require(true) -> ok;
 gate_require(false) -> throw(aiv_denied).
 related_revision(reused, 3, reused) -> #{flows => []};

@@ -39,6 +39,8 @@ Only a caller who could read the web record as owner, editor or member may disco
 
 The [host](../../runtime/web.hrl) resolves the token against the [active directory](access.md#activate-a-directory) under the same PostgreSQL contract lock as individual reads. It filters the directory, orders the eligible keys and sends their keyed indexes to PostgreSQL. One SQL cursor selects the latest revision of each existing record in a single snapshot. The host opens at most `limit + 1` sealed frames in batches of eight, checks the original keys and any SQL projections, then rechecks the directory before commit. The extra frame determines whether another page exists. The directory scan still scales with the size of the grant file, which is limited to 1 MiB.
 
+The [independent document profile](indexes.md) can authenticate project and document revisions from short frame prefixes, including the lookahead. A [distributed project listing](shards.md) uses a separate cursor and a bound of `limit + 1` revisions per primary before merging the results.
+
 A missing or invalid bearer, disabled grants, a stale directory or a failed frame check produces the same 403 denial. Invalid query parameters or a nonempty GET body produce 400. Unsupported methods on the enabled base produce 405 with `Allow: GET` for operator-assigned keys or `Allow: GET, POST` for private collections. An unpublished base returns 404. The authenticated pipe keeps its existing single-record commands.
 
 ## Verification

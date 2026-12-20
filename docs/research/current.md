@@ -1,6 +1,10 @@
 # Aiv today
 
-**0.2.0-dev.27 · Edition 4 · 20 December 2026**
+**0.2.0-dev.28 · Edition 4 · 20 December 2026**
+
+**Dev.28** · [List large documents](indexes.md) using an authenticated revision prefix. [Rehearse a split and rollback](repartition.md) on one PostgreSQL server. For new distributed services, [route each project to one primary](shards.md). Run `aivk teach --repartition` or `--shards` for the specific deployment step. [Measurements](evidence.md#document-pages-and-placement) separate the cost of a page, a cutover and a concurrent edit.
+
+On one ARM64 Mac, the median time to list 100 large documents fell from 162.03 to 28.09 ms. With eight writers, balancing projects across two PostgreSQL primaries reduced median batch time by 10.3%. Concentrating all eight on the first cost 3.2% more than using one server. [Scope and workload](evidence.md#one-or-two-postgresql-primaries) matter when choosing a deployment.
 
 **Dev.27** · [Update related lists atomically](related.md) or [give each document a revision](documents.md) in a new namespace. Choose the smallest state that can decide the whole rule. [Live rooms](collaboration.md) add cursors and revision updates. Try `aivk teach --related` or `aivk dev examples/documents`. [Verification](evidence.md#verification-for-this-snapshot) covers PostgreSQL on one primary.
 

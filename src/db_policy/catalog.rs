@@ -53,6 +53,15 @@ pub(super) fn issues(
     }
 
     let column_count = columns.len();
+    // A verified split may only narrow the contract to disabled grants.
+    // Preserve the exact comparison for all other constraints, including
+    // lookalikes. The validation and enforcement checks below still apply.
+    let fence = if guarded {
+        " AND NOT (r.relname = 'contract' AND k.conname = 'aiv_split_fence'
+          AND k.contype = 'c' AND pg_get_constraintdef(k.oid) = $$CHECK ((grant_digest = ''::text))$$)"
+    } else {
+        ""
+    };
     let service = service(role);
     // A grant or a policy alone is drift, even if the other layer still
     // prevents writes. Match the exact set for each mode independently.
@@ -84,9 +93,9 @@ pub(super) fn issues(
         ),
         compare(
             "Unexpected ledger or contract constraints.",
-            "SELECT r.relname::text, k.conname::text, pg_get_constraintdef(k.oid)
+            &format!("SELECT r.relname::text, k.conname::text, pg_get_constraintdef(k.oid)
              FROM relations r JOIN pg_constraint k ON k.conrelid = r.oid
-             WHERE k.contype <> 'n'",
+             WHERE k.contype <> 'n'{fence}"),
             &format!("VALUES {}", constraints.join(", ")),
         ),
         compare(

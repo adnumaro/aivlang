@@ -82,7 +82,7 @@ doc_project(Bytes) ->
         {write, #{<<"key">> := K}} -> K
     end,
     Physical = doc_project_key(Key),
-    fun(Directory, Ns, Digest, Live) ->
+    {Key, fun(Directory, Ns, Digest, Live) ->
         {Actor, Role, _} = gate_actor(Directory, Ns, Digest, Key),
         case Parsed of
             {read, _} ->
@@ -99,12 +99,19 @@ doc_project(Bytes) ->
                     {new, Previous} ->
                         ok = related_capacity(Value, web_collections()),
                         ok = gate_vote(Command#{<<"value">> := doc_context(Value)}, Previous),
+                        ok = doc_creation_lock(Live),
                         _ = gate_persist(Bound, Live),
                         {receipt(Command), commit};
                     _ -> throw(aiv_denied)
                 end
         end
-    end.
+    end}.
+
+-ifdef(AIV_SHARDS).
+doc_creation_lock(Live) -> shard_membership(create, Live).
+-else.
+doc_creation_lock(_) -> ok.
+-endif.
 
 %% Empty lists are part of the local Aiv vote, never placeholders the
 %% client has to send or a reader might mistake for the project's contents.
@@ -229,10 +236,19 @@ doc_locks(Keys, {postgres, Conn, {_, Seal}}) ->
     >>, [Locks]),
     ok.
 
-doc_list(Key, Name, Params, Live) ->
-    case row(doc_project_key(Key), Live) of
-        {0, _} -> {#{<<"error">> => <<"missing">>}, missing};
-        {1, _} -> doc_page(Key, Name, Params, Live)
+doc_list(Key, Name, Params, {postgres, Conn, {Schema, Seal}} = Live) ->
+    %% Listing needs proof that the project exists, never its title or
+    %% other (potentially large) immutable metadata.
+    Physical = doc_project_key(Key),
+    Entity = seal_index(Seal, <<"entity">>, Physical),
+    case pg_cached(Conn, <<"aiv_doc_project_revision">>, <<
+        "SELECT ", (web_page_columns())/binary, " FROM ", Schema/binary,
+        ".ledger AS l WHERE l.entity_key=$1 ORDER BY l.revision DESC LIMIT 1"
+    >>, [Entity]) of
+        #{rows := []} -> {#{<<"error">> => <<"missing">>}, missing};
+        #{rows := [Frame]} ->
+            1 = web_page_revision(Live, Physical, Frame),
+            doc_page(Key, Name, Params, Live)
     end.
 
 doc_page(Key, Name, Params, Live) ->
@@ -241,11 +257,13 @@ doc_page(Key, Name, Params, Live) ->
     {_, State} = row(Catalog, Live),
     After = maps:get('after', Params, <<>>),
     Limit = maps:get(limit, Params, web_collection_default()),
-    Ids = [Id || Id <- maps:get(<<"ids">>, State, []), Id > After],
+    Ids = lists:sublist([Id || Id <- maps:get(<<"ids">>, State, []), Id > After], Limit + 1),
     {Page, read} = web_page_keys(Ids, Limit, fun(Id) -> doc_key(Key, Name, Id) end, Live),
     Items = [#{<<"id">> => Id, <<"version">> => V}
              || #{<<"key">> := Id, <<"version">> := V} <- maps:get(<<"items">>, Page)],
-    true = length(Items) =:= min(length(Ids), Limit),
+    %% A missing row, even the lookahead, contradicts the sealed catalog.
+    true = [Id || #{<<"id">> := Id} <- Items] =:= lists:sublist(Ids, Limit),
+    true = (maps:get(<<"next">>, Page) =/= null) =:= (length(Ids) > Limit),
     {Page#{<<"items">> := Items}, read}.
 
 %% Derived objects are encrypted append-only ledger entities. They use a

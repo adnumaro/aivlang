@@ -44,6 +44,10 @@ pub struct Checked {
 }
 
 impl Checked {
+    pub fn shards(&self) -> &[String] {
+        self.web.as_ref().map_or(&[], |web| &web.shards)
+    }
+
     pub fn projected(&self) -> bool {
         self.gate.as_ref().is_some_and(|g| !g.exposed.is_empty())
     }
@@ -217,7 +221,8 @@ pub fn check_config(
     let guarded = access.is_some();
     let bind = |app: &mut Checked| -> Result<(), Diagnostic> {
         app.gate = access.map(|a| crate::access::check(app, a)).transpose()?;
-        app.storage = crate::database::storage(&app.mode, encryption, postgres)?;
+        let distributed = web.as_ref().is_some_and(|web| !web.shards.is_empty());
+        app.storage = crate::database::storage(&app.mode, encryption, postgres, distributed)?;
         if let Some(web) = web {
             app.web = Some(crate::web::check(app, web)?);
         }

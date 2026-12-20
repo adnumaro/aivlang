@@ -175,6 +175,8 @@ The [compiler](../../src/database.rs) rejects missing settings, unsupported algo
 
 The [host](../../runtime/seal.hrl) uses [OTP authenticated encryption](https://www.erlang.org/doc/apps/crypto/crypto.html) on the original request before SQL. A fresh 12-byte nonce and a 16-byte authentication tag accompany the ciphertext. The scope, shape, algorithm, key version, position, two indexes and revision are authenticated. Separate labels derive the frame key, lookup key and stored confirmation from the random root using [HKDF-Expand](https://www.rfc-editor.org/rfc/rfc5869#section-2.3). The confirmation lets a service reject an incorrect key even for an empty history. It cannot decrypt a record. Never reuse root keys across deployments.
 
+[Authenticated document pages](indexes.md) use a separate derivation label for revision proofs. Reading a value, auditing history and rotating keys still require complete frame verification.
+
 | Location | Available information |
 |---|---|
 | Agent and repository | Approved algorithm, non-secret key label, variable name, login and domain types |

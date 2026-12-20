@@ -183,6 +183,11 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
 pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<()> {
     *sources = project::load(root)?;
     let app = project::check(root, sources)?;
+    if !app.shards().is_empty() {
+        return Err(fail(
+            "Development mode starts one temporary database. Use deploy, grants and serve for web.shards.",
+        ));
+    }
     let (Some(web), Some(gate)) = (&app.web, &app.gate) else {
         return Err(fail(
             "Use a guarded [web] project. Start one with aivk new NAME --web.",

@@ -65,6 +65,8 @@ fn index_only_lists_selectors_without_loading_a_project() {
         "--function",
         "--related",
         "--documents",
+        "--repartition",
+        "--shards",
         "--collaborate",
         "--matching",
         "--conditions[=guard,case]",
@@ -82,6 +84,41 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert!(style.contains("Edition 4") && style.contains("direct f(x)"));
     assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("[inputs]"));
     assert!(fs::read_dir(dir.path()).unwrap().next().is_none());
+}
+
+#[test]
+fn storage_lessons_stay_separate_and_predict_the_document_owner() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let placement = success(root, &["teach", "--shards"]);
+    let split = success(root, &["teach", "--repartition"]);
+    assert_eq!(
+        success(root, &["teach", "--shards", "--repartition"]),
+        format!("{placement}{split}")
+    );
+    assert!(split.contains("--expect-documents") && !split.contains("AIV_DATABASE_URL_EAST"));
+    assert!(placement.contains("AIV_DATABASE_URL_WEST") && !placement.contains("--rollback"));
+    let line = placement.lines().nth(1).unwrap();
+    let manifest =
+        include_str!("../examples/documents/aiv.toml").replace("[web]", &format!("[web]\n{line}"));
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    fs::write(
+        root.join("src/domain.aivl"),
+        include_str!("../examples/documents/src/domain.aivl"),
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/project.aivl"),
+        include_str!("../examples/documents/src/project.aivl"),
+    )
+    .unwrap();
+    for (key, node) in [("harbour", "east"), ("coast", "west")] {
+        let out = success(root, &["placement", "--postgres", "studio", "--key", key]);
+        let report: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(report["shard"], node);
+        assert!(!out.contains(key));
+    }
 }
 
 #[test]

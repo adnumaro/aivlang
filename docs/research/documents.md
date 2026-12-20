@@ -28,7 +28,7 @@ An explicit `within` names the field on the child. An ambiguous choice produces 
 - Required links must allow a first creation. If every flow needs a sheet and every sheet needs a flow, H001 reports the cycle, including mandatory children along the way. Make a link nullable only if the product allows an intermediate state. Otherwise keep a shared revision. A cycle entirely inside one document can be created as a batch. This check covers declared references. A business vote can still reject every initial state.
 - A child ID belongs to one list inside one document. Two flows can both have node `a`. Local references must resolve in the resulting document. A link to another document names its root in the same project. Links to children in another document are rejected at compile time.
 - Root limits count active documents of that kind in each project. Child limits apply to one document. Both range from 1 to 256. Select 1–16 list collections in total. Add `collaborate` to enable partial edits and select shared root lists for presence and event streaming.
-- The profile requires per-project grants, `collection = true` and a new storage namespace. A changed partition or reference layout cannot reinterpret an existing ledger. Moving from one aggregate requires a separately reviewed data migration. Role and room changes require a matching grant activation and retain the same storage layout.
+- The profile requires per-project grants, `collection = true` and a new storage namespace. A changed partition or reference layout cannot reinterpret an existing ledger. For an existing aggregate, review the [migration procedure](repartition.md). Role and room changes require a matching grant activation and retain the same storage layout.
 - This profile excludes private parent allocation, publication approvals, plaintext SQL fields and project-wide named queries. Omitting `documents` preserves previous services.
 
 ## Try it locally
@@ -113,11 +113,11 @@ Each target has a separate inbound index per source root collection. Read author
 
 ### Operating limits
 
-Document listing holds a shared catalog lock while authenticating up to `limit + 1` complete frames. A short response can still require substantial I/O. Use small pages for large objects. Restart pagination after changes to visibility even if a visible reference revision appears unchanged. Deep audit authenticates stored histories. It does not reconstruct indexes from source documents. Capacity changes also affect the storage identity.
+Document listing holds a shared catalog lock while authenticating up to `limit + 1` revisions. [Authenticated document pages](indexes.md) normally use a 68-byte prefix per revision. Older frames and commands within 40 bytes of the maximum can require complete reads. Drain old hosts before the first upgraded write. Restart pagination after changes to visibility even if a visible reference revision appears unchanged. Deep audit authenticates stored histories. It does not reconstruct indexes from source documents. Capacity changes also affect the storage identity.
 
 - Each request and each sealed command has a 1 MiB limit. Different documents in the same project can exceed 1 MiB in total. The metadata uses the existing separate 511 KiB visibility budgets in services allowing editor writes.
 - A batch can change links to at most 64 distinct external targets. A single target accepts up to 1,024 inbound uses per source root collection. Smaller commits keep lock duration and index work bounded. Deleting a frequently referenced target requires detaching its uses first.
-- Independent application hosts can serve the same namespace. The PostgreSQL primary, metadata reads and namespace notification delivery are shared. Concurrent edits to a single document still serialize. Membership changes serialize within a catalog and link changes can contend on a popular target. This profile provides no automatic database sharding or cross-project transactions.
+- Independent application hosts can serve the same namespace. By default they share one PostgreSQL primary. [Distribute projects](shards.md) to assign each project to one of several primaries. Concurrent edits to a single document still serialize. Membership changes serialize within a catalog and link changes can contend on a popular target. Transactions stay within one project.
 - The [room limits](collaboration.md#execution-and-limits) still apply. The local document replaces the project as the revision and invalidation boundary.
 
 ## Verification

@@ -6,7 +6,10 @@ gate_source() ->
     absolute = filename:pathtype(Path),
     {Path, effective_uid()}.
 
-gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}=Db) ->
+gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}=Db) -> gate_start(Ns,Db);
+gate_start({shards,Ns,_}=Db) -> gate_start(Ns,Db).
+
+gate_start(Ns,Db) ->
     Source = gate_source(),
     _ = gate_directory(Source,Ns),
     {guarded,Source,Ns,Db}.
@@ -226,7 +229,9 @@ gate_action(Payload) ->
 
 gate_web_action({collection,After,Limit}) ->
     true = web_collection(),
-    fun(Directory,_Ns,Digest,Live) -> web_page(Directory,Digest,After,Limit,Live) end;
+    {{collection,Limit},fun(Directory,_Ns,Digest,Live) ->
+        web_page(Directory,Digest,After,Limit,Live)
+    end};
 gate_web_action({changes,Key,Id,_,_}=Intent) ->
     0 = map_size(web_documents()),
     fun(Directory,Ns,Digest,Live) ->
@@ -234,15 +239,15 @@ gate_web_action({changes,Key,Id,_,_}=Intent) ->
         related_changes(Intent,Actor,Role,gate_request(Actor,Id),Live)
     end;
 gate_web_action({presence,Key,Name,Id,Action}) ->
-    fun(Directory,Ns,Digest,Live) ->
+    {Key,fun(Directory,Ns,Digest,Live) ->
         {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
         live_action(Key,Name,Id,Action,Actor,Role,Live)
-    end;
+    end};
 gate_web_action({document,Key,Root,Operation}) ->
-    fun(Directory,Ns,Digest,Live) ->
+    {Key,fun(Directory,Ns,Digest,Live) ->
         {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
         doc_action(Key,Root,Operation,Actor,Role,Live)
-    end;
+    end};
 gate_web_action(Bytes) ->
     case map_size(web_documents()) of
         0 -> gate_record(Bytes);
@@ -313,8 +318,17 @@ gate_transact(Input, State) ->
         _:_ -> gate_refusal(State,unavailable)
     end.
 
-gate_authorized(Digest, Action, {guarded,Source,Ns,{postgres,Pool,Storage}}) ->
-    {Fingerprint,_,_} = Directory = gate_directory(Source,Ns),
+gate_authorized(Digest, Intent, {guarded,Source,Ns,Db}) ->
+    Directory = gate_directory(Source,Ns),
+    gate_route(Intent,{Source,Ns,Digest,Directory},Db).
+
+-ifndef(AIV_SHARDS).
+gate_route({_,Action},Context,Db) -> gate_transaction(Action,Context,Db);
+gate_route(Action,Context,Db) -> gate_transaction(Action,Context,Db).
+-endif.
+
+gate_transaction(Action, {Source,Ns,Digest,Directory}, {postgres,Pool,Storage}) ->
+    {Fingerprint,_,_} = Directory,
     {ok,Result} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
         {ok,Epoch} = pg_authorize(Conn,Storage,Fingerprint),
         {Schema,Seal} = Storage,

@@ -290,21 +290,35 @@ pub(crate) struct Audit {
 #[derive(PartialEq, Eq)]
 pub(crate) struct GrantState {
     pub epoch: i64,
+    pub split_fenced: bool,
     digest: String,
 }
 
 impl GrantState {
     pub fn new(epoch: i64, digest: String) -> Self {
-        Self { epoch, digest }
+        Self {
+            epoch,
+            digest,
+            split_fenced: false,
+        }
     }
 
     pub fn enabled(&self) -> bool {
-        self.epoch > 0 && !self.digest.is_empty()
+        !self.split_fenced && self.epoch > 0 && !self.digest.is_empty()
     }
 
     pub fn matches(&self, fingerprint: &str) -> bool {
         self.enabled() && self.digest == fingerprint
     }
+}
+
+// Call only with a validated schema under the contract lock, after the
+// catalog has verified the exact CHECK expression and its enforcement.
+fn split_fence(schema: &str) -> String {
+    format!(
+        "EXISTS (SELECT FROM pg_catalog.pg_constraint
+        WHERE conrelid='{schema}.contract'::regclass AND conname='aiv_split_fence')"
+    )
 }
 
 pub(crate) fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, String> {
@@ -333,10 +347,14 @@ pub(crate) fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, Str
     }
     let issues = findings(&mut tx, plan, &schema)?;
     let grants = if plan.guarded && issues.is_empty() {
-        let query =
-            format!("SELECT grant_epoch, grant_digest FROM {schema}.contract WHERE singleton");
+        let query = format!(
+            "SELECT grant_epoch, grant_digest, {} FROM {schema}.contract WHERE singleton",
+            split_fence(&schema)
+        );
         let row = tx.query_one(&query, &[]).map_err(failure)?;
-        Some(GrantState::new(row.get(0), row.get(1)))
+        let mut state = GrantState::new(row.get(0), row.get(1));
+        state.split_fenced = row.get(2);
+        Some(state)
     } else {
         None
     };
@@ -388,7 +406,8 @@ pub(crate) fn activate(
     }
     let sql = format!(
         "UPDATE ONLY {schema}.contract SET grant_epoch=grant_epoch+1, grant_digest=$1
-                       WHERE singleton AND grant_epoch=$2 RETURNING grant_epoch"
+                       WHERE singleton AND grant_epoch=$2 AND NOT {} RETURNING grant_epoch",
+        split_fence(&schema)
     );
     let row = tx
         .query_opt(&sql, &[&digest, &expected])

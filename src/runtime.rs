@@ -124,6 +124,15 @@ pub(crate) fn tool(
 }
 
 pub(crate) fn storage_shape(app: &Checked) -> String {
+    let shape = local_storage_shape(app);
+    if app.shards().is_empty() {
+        shape
+    } else {
+        shape_id(&format!("aiv/shards/v1 {shape} {}", app.shards().join(",")))
+    }
+}
+
+fn local_storage_shape(app: &Checked) -> String {
     if app.mode == Entry::Private {
         // Never allow an unrestricted transaction reader to open this history.
         shape_id("aiv/privacy.Email owner-only v1")
@@ -208,6 +217,15 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
 }
 
 pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
+    compile_with_admin(app, dir, "")
+}
+
+/// Extra maintenance entry points belong only in temporary, offline workers.
+pub(crate) fn compile_with_admin(
+    app: &Checked,
+    dir: &Path,
+    admin: &str,
+) -> Result<PathBuf, Diagnostic> {
     let entry = backend::beam_name(&app.entry);
     let wrapper = if app.mode == Entry::Private {
         let service = concat!(
@@ -259,6 +277,25 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
         if app.mode == Entry::Transaction {
             // Only a checked pure transaction may opt into hosting its own ledger.
             let storage = storage_host(app)?;
+            let (topology, routing) = if app.shards().is_empty() {
+                (String::new(), "")
+            } else {
+                let nodes = app
+                    .shards()
+                    .iter()
+                    .map(|id| format!("<<\"{id}\">>"))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                (
+                    format!("-define(AIV_SHARDS, [{nodes}]).\n"),
+                    include_str!("../runtime/shards.hrl"),
+                )
+            };
+            let maintenance = if admin.is_empty() {
+                ""
+            } else {
+                "main([\"--repartition\" | Args]) -> repartition(Args);\n"
+            };
             let guarded = if app.web.is_some() {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true)."
             } else if app.gate.is_some() {
@@ -296,11 +333,11 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
                 )
             };
             format!(
-                "{modes}main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
+                "{modes}{maintenance}main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
-                 {fallback}{tail}\n{guarded}\n{}\n{access}\n{web}\n{storage}",
+                 {fallback}{tail}\n{topology}{guarded}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
                 include_str!("../runtime/ledger.hrl")
             )
         } else {
@@ -386,12 +423,15 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
     }
     let tmp = tempfile::tempdir()?;
     let program = compile(app, tmp.path())?;
+    let urls = database_inputs(app);
     let inputs = if protected || guarded {
         let key = crate::database::contract(app)?.0.key_env.as_str();
         if provision {
             vec![key, "AIV_ADMIN_DATABASE_URL"]
         } else {
-            vec![key, "AIV_IDENTITY_FILE", "AIV_DATABASE_URL"]
+            let mut vars = vec![key, "AIV_IDENTITY_FILE"];
+            vars.extend(urls.iter().map(String::as_str));
+            vars
         }
     } else {
         vec!["AIV_TRACE"]
@@ -444,22 +484,38 @@ pub(crate) fn shape_id(schema: &str) -> String {
         .collect()
 }
 
+pub(crate) fn primary_url_name(id: &str) -> String {
+    format!("AIV_DATABASE_URL_{}", id.to_ascii_uppercase())
+}
+
+fn database_inputs(app: &Checked) -> Vec<String> {
+    if app.shards().is_empty() {
+        vec!["AIV_DATABASE_URL".into()]
+    } else {
+        app.shards().iter().map(|id| primary_url_name(id)).collect()
+    }
+}
+
 pub(crate) fn serve(
     program: &Path,
     namespace: &str,
     port: u16,
-    key_env: &str,
-    guarded: bool,
+    app: &Checked,
     https: Option<&Path>,
 ) -> Result<(), Diagnostic> {
-    if std::env::var_os("AIV_DATABASE_URL").is_none() {
+    let urls = database_inputs(app);
+    if let Some(missing) = urls
+        .iter()
+        .find(|var| std::env::var_os(var).is_none_or(|v| v.is_empty()))
+    {
         return Err(Diagnostic::project(
             "I004",
-            "Set AIV_DATABASE_URL for a loopback PostgreSQL database.",
+            format!("Set {missing} for a loopback PostgreSQL database."),
         ));
     }
-    let mut inputs = vec!["AIV_TRACE", "AIV_DATABASE_URL", key_env];
-    if guarded {
+    let mut inputs = vec!["AIV_TRACE", &crate::database::contract(app)?.0.key_env];
+    inputs.extend(urls.iter().map(String::as_str));
+    if app.gate.is_some() {
         inputs.push("AIV_IDENTITY_FILE");
     }
     let mut cmd = driver_command(&inputs);

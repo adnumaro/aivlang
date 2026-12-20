@@ -5,6 +5,8 @@ use super::*;
 mod collaboration;
 #[path = "documents.rs"]
 mod documents;
+#[path = "repartition.rs"]
+mod repartition;
 
 const ROOT: &str = "/projects/a";
 const COLLABORATE: &str = r#"collaborate = ["flows", "scenes"]"#;

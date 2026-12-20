@@ -224,13 +224,24 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
             postgres: namespace.clone(),
         };
         let guarded = app.gate.is_some();
-        controls["postgres"] = match target.observe(&app, true, guarded) {
-            Ok(obs) => json!({
-                "status":"pass", "history_rows":obs.history_rows,
-                "grant_epoch":obs.grants.map(|(epoch, _)| epoch),
-                "active_directory_match":guarded.then_some(true),
-            }),
-            Err(d) => failed(d),
+        controls["postgres"] = if !app.shards().is_empty() {
+            match target.observe_cluster(&app, true, true) {
+                Ok(report) => json!({
+                    "status":"pass","primary_count":app.shards().len(),
+                    "history_rows":report["history_rows"],
+                    "active_directory_match":true,
+                }),
+                Err(d) => failed(d),
+            }
+        } else {
+            match target.observe(&app, true, guarded) {
+                Ok(obs) => json!({
+                    "status":"pass", "history_rows":obs.history_rows,
+                    "grant_epoch":obs.grants.map(|(epoch, _)| epoch),
+                    "active_directory_match":guarded.then_some(true),
+                }),
+                Err(d) => failed(d),
+            }
         };
         if args.inbox && controls["postgres"]["status"] == "pass" {
             controls["inbox"] = match crate::dispatch::observe(&app, target, args.on.clone()) {

@@ -117,17 +117,20 @@ live_publish(Conn, #{algorithm := Algorithm} = Seal, Event) ->
     _ = pg_cached(Conn, <<"aiv_notify">>, <<"SELECT pg_catalog.pg_notify($1,$2)">>, [Channel, Payload]),
     ok.
 
-%% One independent LISTEN connection per web host, shared by every room.
+%% One independent LISTEN connection per primary, shared by every room.
 %% The broker owns the expiring cache. It never keeps credentials or rows.
 web_start(pipe, _) -> ok;
 web_start(_, {postgres, _, {_, Seal}}) ->
+    live_start([{"AIV_DATABASE_URL", Seal}]);
+web_start(_, {shards, _, Nodes}) ->
+    live_start([{Env, Seal} || {_, {postgres, _, {_, #{shard_env := Env} = Seal}}}
+                              <- maps:to_list(Nodes)]).
+
+live_start(Sources) ->
     case map_size(web_rooms()) of
         0 -> ok;
         _ ->
-            Options = [{auto_reconnect, true} | proplists:delete(pool_size, pg_options("AIV_DATABASE_URL"))],
-            {ok, Listener} = 'Elixir.Postgrex.Notifications':start_link(Options),
-            Channel = live_channel(Seal),
-            Transport = {maps:get(algorithm, Seal), seal_index(Seal, <<"live/transport/v1">>, <<>>), Channel},
+            Listeners = lists:map(fun live_listen/1, Sources),
             Parent = self(),
             Pid = spawn_link(fun() ->
                 process_flag(sensitive, true),
@@ -135,19 +138,29 @@ web_start(_, {postgres, _, {_, Seal}}) ->
                 aiv_roster = ets:new(aiv_roster, [named_table, protected, {read_concurrency, true}]),
                 aiv_seen = ets:new(aiv_seen, [named_table, protected, {read_concurrency, true}]),
                 aiv_closed = ets:new(aiv_closed, [named_table, private]),
-                {ok, Ref} = 'Elixir.Postgrex.Notifications':listen(Listener, Channel),
+                Channels = maps:from_list([begin
+                    {ok, Ref} = 'Elixir.Postgrex.Notifications':listen(Listener, Channel),
+                    {{Listener, Ref}, Transport}
+                end || {Listener, {_, _, Channel} = Transport} <- Listeners]),
                 erlang:send_after(1000, self(), expire),
                 Parent ! {listening, self()},
-                live_broker(Listener, Ref, Transport, #{}, #{})
+                live_broker(Channels, #{}, #{})
             end),
-            receive {listening, Pid} -> ok after 5000 -> error(listener_timeout) end
+            receive {listening, Pid} -> ok after 5000 * length(Listeners) -> error(listener_timeout) end
     end.
+
+live_listen({Env, Seal}) ->
+    Options = [{auto_reconnect, true} | proplists:delete(pool_size, pg_options(Env))],
+    {ok, Listener} = 'Elixir.Postgrex.Notifications':start_link(Options),
+    Channel = live_channel(Seal),
+    {Listener, {maps:get(algorithm, Seal), seal_index(Seal, <<"live/transport/v1">>, <<>>), Channel}}.
 
 %% Each active room has one local relay. A movement schedules at most one
 %% refresh per room per host, independent of the number of open streams.
-live_broker(Listener, Ref, Transport, Streams, Rooms) ->
+live_broker(Channels, Streams, Rooms) ->
     {Next, Active} = receive
-        {notification, Listener, Ref, _, Payload} ->
+        {notification, Listener, Ref, _, Payload} when is_map_key({Listener, Ref}, Channels) ->
+            Transport = maps:get({Listener, Ref}, Channels),
             Safe = try live_deliver(Transport, Payload, Rooms) catch _:_ -> Rooms end,
             {Streams, Safe};
         expire ->
@@ -189,7 +202,7 @@ live_broker(Listener, Ref, Transport, Streams, Rooms) ->
                 _ -> {Rest, Rooms}
             end
     end,
-    live_broker(Listener, Ref, Transport, Next, Active).
+    live_broker(Channels, Next, Active).
 
 live_wake(_, {Relay, Root, Since, Count, ready}) ->
     Relay ! changed,
@@ -325,7 +338,7 @@ live_peers(Root, Room, V) ->
 %% identical public room data within that epoch. A change cuts the stream.
 live_reader(Owner, Headers, {events, Key, Name, Id}) ->
     Physical = doc_room_key(Key, Name, Id),
-    {Token, Action} = gate_input(?HTTP_BODY(Headers, {presence, Key, Name, Id, read})),
+    {Token, {Key, Action}} = gate_input(?HTTP_BODY(Headers, {presence, Key, Name, Id, read})),
     Digest = binary:encode_hex(crypto:hash(sha256, Token), lowercase),
     fun(Previous) ->
         Start = erlang:monotonic_time(microsecond),
@@ -340,7 +353,7 @@ live_reader(Owner, Headers, {events, Key, Name, Id}) ->
             end, lists:seq(Previous + 1, max(Previous, Current - 1)))),
             Result
         end,
-        try gate_authorized(Digest, Check, Owner) of
+        try gate_authorized(Digest, {Key, Check}, Owner) of
             {Result, read} ->
                 request_trace(transaction, outcome, refresh, 200, Start),
                 Result

@@ -1,6 +1,6 @@
 # Aiv language reference
 
-**Edition 4 · 0.2.0-dev.27.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
+**Edition 4 · 0.2.0-dev.28.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
 ## Run one program
 
@@ -221,6 +221,8 @@ bin/aivk teach --transfer
 bin/aivk teach --related
 bin/aivk teach --collaborate
 bin/aivk teach --documents
+bin/aivk teach --shards
+bin/aivk teach --repartition
 bin/aivk teach --error E201
 bin/aivk teach main.allowed examples/approval
 bin/aivk ticket main.allowed examples/approval
@@ -234,6 +236,8 @@ Combine [topics](../../tests/teaching.rs) in one request. The loop selectors are
 `fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
 
 ## Choose a service boundary
+
+[Independent documents](documents.md) have a separate revision per root item. For a stopped aggregate, [split and verify the copy](repartition.md) before activation. A [distributed service](shards.md) assigns a whole project to one primary at a time. Use `aivk placement PROJECT --postgres NAME --key ID` to compute this assignment offline. Use `aivk audit PROJECT --postgres NAME --deep --active --json` with all restricted URLs and no `AIV_SHARD` to check every primary. The selected-primary form requires `AIV_SHARD` and the matching `AIV_DATABASE_URL`.
 
 In edition 4 use `main key next:domain.Item prior =` for a [typed vote](operations.md#derive-the-vote-signature). The entry supplies `String` and `Result(domain.Item,Nil)` for the first and last arguments. The author still chooses the record, valid changes and refusal reasons. See `aivk teach --transaction`.
 

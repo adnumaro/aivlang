@@ -20,6 +20,7 @@ const DOCUMENT_MAX_TARGETS: usize = 64;
 const DOCUMENT_MAX_USES: usize = 1024;
 
 pub(crate) struct Service {
+    pub shards: Vec<String>,
     pub report: Value,
     spec: Value,
     dispatch: String,
@@ -193,6 +194,15 @@ pub(crate) fn check(app: &mut Checked, mut config: Web) -> Result<Service, Diagn
     let mut authority = format!("aiv/web v1\n{}\n{dispatch}", gate.digest);
     let mut report = json!({"base":base,"transport":"loopback","authentication":"bearer",
         "get":"filtered","put":"owner","publish":published,"queries":routes});
+    if !config.shards.is_empty() {
+        let binding = format!(
+            "aiv/shards/v1\n{}\n",
+            config.shards.iter().cloned().collect::<Vec<_>>().join(",")
+        );
+        authority.push_str(&binding);
+        report["distribution"] =
+            json!({"algorithm":"aiv/shards/v1","unit":"project","primaries":config.shards});
+    }
     let collection = format!(
         "web_collection() -> {}.\nweb_collection_default() -> {COLLECTION_DEFAULT}.\nweb_collection_max() -> {COLLECTION_MAX}.\n",
         config.collection
@@ -278,6 +288,7 @@ pub(crate) fn check(app: &mut Checked, mut config: Web) -> Result<Service, Diagn
     gate.documents = !config.documents.is_empty();
     gate.related = related.map(|layout| layout.shape);
     Ok(Service {
+        shards: config.shards.into_iter().collect(),
         report,
         spec,
         dispatch,

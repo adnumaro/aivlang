@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.28
+
+- [Authenticate page metadata](docs/research/indexes.md) from a 68-byte prefix of a sealed document. Existing histories remain readable and rotation reissues the proofs. A full read or deep audit checks the body.
+- [Split an aggregate](docs/research/repartition.md) into a fresh namespace on the same primary with `aivk repartition`. Replay the old votes, check each new vote and verify the resulting membership and inbound links. Keep the original receipts and reject rollback after an intervening write.
+- [Route whole projects](docs/research/shards.md) to two through eight named PostgreSQL primaries with `web.shards`. Check the owner offline with `aivk placement`. Audit all primaries with their service credentials. See the [measurements and limitations](docs/research/evidence.md#document-pages-and-placement).
+
 ## 0.2.0-dev.27
 
 - [Publish typed lists](docs/research/related.md) with ordered atomic changes, checked references, filtered reverse lookups and receipts scoped to authorized writers. Existing services keep their storage and grant identities when these features are absent.

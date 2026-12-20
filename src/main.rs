@@ -30,6 +30,7 @@ mod once;
 mod operation;
 mod project;
 mod protocol;
+mod repartition;
 mod resources;
 mod runtime;
 mod sigils;
@@ -390,6 +391,15 @@ enum Action {
         #[arg(long)]
         json: bool,
     },
+    /// Move stopped aggregate projects to independent documents or verify a safe rollback.
+    Repartition(repartition::Args),
+    /// Predict the PostgreSQL owner of a project key without contacting the servers.
+    Placement {
+        #[command(flatten)]
+        db: database::Target,
+        #[arg(long)]
+        key: String,
+    },
     /// Re-encrypt a complete transaction history in a single maintenance transaction.
     Migrate {
         #[command(flatten)]
@@ -600,8 +610,10 @@ fn execute(
             web: false,
         } => return create(path, *edition),
         Dev { path } => return dev::run(path, sources),
+        Repartition(args) => return args.run(),
         Single { check, json } => return single::run(sources, *check, *json),
         Deploy { db, .. }
+        | Placement { db, .. }
         | Grants { db, .. }
         | Audit { db, .. }
         | Migrate { db, .. }
@@ -633,6 +645,7 @@ fn execute(
     }
     match cmd {
         Dispatch(opts) => dispatch::run(&app, opts)?,
+        Placement { db, key } => db.placement(&app, key)?,
         Deploy {
             db,
             dry_run,
@@ -663,6 +676,7 @@ fn execute(
             ..
         } => describe::show(&app, operation, *json, *signature)?,
         Impact { .. }
+        | Repartition(_)
         | Evidence(_)
         | Witness { .. }
         | Derive(_)
@@ -776,14 +790,7 @@ fn execute(
                 ));
             }
             let artifact = bundle.build(root, &app)?;
-            runtime::serve(
-                &artifact,
-                namespace,
-                *port,
-                &database::contract(&app)?.0.key_env,
-                app.gate.is_some(),
-                https.as_deref(),
-            )?;
+            runtime::serve(&artifact, namespace, *port, &app, https.as_deref())?;
         }
         Serve { port, workers, .. } => bundle.serve(root, &app, *port, *workers)?,
     }

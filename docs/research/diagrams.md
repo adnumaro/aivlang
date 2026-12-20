@@ -87,6 +87,29 @@ Room | Notify subscribers after commit and recheck permission when refreshing th
 
 The [aggregate](related.md) can enforce a business rule across all lists. In [document mode](documents.md) a change affects one root item and its children. The host maintains inbound references to other roots. A vote cannot count those other roots. Keep a project-wide rule in one aggregate or redesign the rule before splitting the data.
 
+### Placing and reading a project
+
+```diagram
+Manifest | Declare stable primary names once for the document service
+Compiler | Bind the sorted names and routing algorithm to the storage contract
+Listener | Check each primary's identity at startup and the relevant grant on each request
+Router | Select the same owner for every operation on a project, even during an outage
+Primary | Commit changes, references and receipts together or authenticate the requested page
+Project listing | Merge authorized pages from all primaries and fail if any page is missing
+```
+
+[Document pages](indexes.md) use the local owner. Only a project listing spans the [deployment](shards.md). Deep audit checks each primary separately. A stopped split uses a different, single-primary protocol.
+
+```diagram
+Operator | Stop writers, save a backup and disable aggregate grants
+Temporary worker | Replay the authenticated history and both applications' checks
+PostgreSQL | Verify the new namespace and block grant activation on the old one in the same commit
+Controller | Check both histories and activate just one grant directory
+Rollback | Disable both, verify unchanged copies and transfer the constraint before reusing the source
+```
+
+See [split and rollback](repartition.md) for the precise checks and the point at which a new write requires a different recovery plan.
+
 ## 3. Who sees a private document
 
 ```diagram

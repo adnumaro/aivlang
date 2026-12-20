@@ -58,12 +58,24 @@ run_host(Mode, State) ->
     %% further inheritance and does not guarantee erasure from OS memory.
     {_, _, Env, _} = aiv_storage(),
     true = os:unsetenv(Env),
-    true = os:unsetenv("AIV_DATABASE_URL"),
+    ok = ledger_clear_database(),
     Ready = ?INIT_GUARD(State),
     case Mode of
         pipe -> pipe(Ready);
         {Port, Open} -> listen(Port, Open, Ready)
     end.
+
+-ifdef(AIV_SHARDS).
+ledger_clear_database() ->
+    lists:foreach(fun(Id) -> true = os:unsetenv(shard_env(Id)) end, ?AIV_SHARDS),
+    true = os:unsetenv("AIV_SHARD"),
+    true = os:unsetenv("AIV_DATABASE_URL"),
+    ok.
+-else.
+ledger_clear_database() ->
+    true = os:unsetenv("AIV_DATABASE_URL"),
+    ok.
+-endif.
 
 %% A persistent exclusive loopback binding is a process lease for one host.
 %% The OS releases it on kill. An unrelated port collision fails closed.
@@ -259,9 +271,11 @@ decide(Bytes, Parsed, State) ->
 
 %% Bad votes, excessive memory use and nontermination must not poison the
 %% owner. Suppress application crash reports containing request data.
-vote(Command, Previous) ->
+vote(Command, Previous) -> vote(Command, Previous, fun invoke/1).
+
+vote(Command, Previous, Invoke) ->
     {Pid, Ref} = spawn_opt(fun() ->
-        Result = try invoke(#{<<"intent">> => Command, <<"state">> => Previous})
+        Result = try Invoke(#{<<"intent">> => Command, <<"state">> => Previous})
                  catch _:_ -> failed end,
         exit({vote, Result})
     end, [monitor, {max_heap_size, #{size => 4000000, kill => true, error_logger => false}}]),

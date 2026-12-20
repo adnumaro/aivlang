@@ -572,6 +572,206 @@ fn total_project_content_can_exceed_one_frame_without_rewriting_siblings() {
 }
 
 #[test]
+fn document_pages_check_the_header_and_lookahead_but_do_not_open_large_bodies() {
+    let mut f = Fixture::new();
+    let (project, _) = documents(&f);
+    let host = f.start(&project);
+    let url = &host.address;
+    let table = format!("aiv_tx_{}.ledger", f.ns);
+    let first = "/projects/a/flows?limit=1";
+    let list = |path, status| request(url, &f.member, "GET", path, "", status);
+    let set_frame = |db: &mut Client, id: &[u8], bytes: &[u8]| {
+        let query = format!("UPDATE {table} SET frame=$1 WHERE request_id=$2");
+        assert_eq!(db.execute(&query, &[&bytes, &id]).unwrap(), 1);
+    };
+    let mut metadata = parent();
+    metadata["value"]["title"] = json!("p".repeat(256 * 1024));
+    request(url, &f.owner, "PUT", ROOT, &metadata.to_string(), 200);
+    let largest = |db: &mut Client| {
+        let query = format!(
+            "SELECT request_id, frame FROM {table} ORDER BY octet_length(frame) DESC LIMIT 1"
+        );
+        let row = db.query_one(&query, &[]).unwrap();
+        let frame: Vec<u8> = row.get(1);
+        assert!(frame.starts_with(b"AIVDOC01"));
+        (row.get::<_, Vec<u8>>(0), frame)
+    };
+    let (parent_id, parent_frame) = largest(&mut f.admin);
+    write(url, &f.editor, MAIN, &flow("main"), 200);
+    let mut side = flow("side");
+    side["changes"][1]["put"]["text"] = json!("x".repeat(300 * 1024));
+    write(url, &f.editor, SIDE, &side, 200);
+    let (id, frame) = largest(&mut f.admin);
+    assert!(frame.len() > 300 * 1024);
+    let page = json!({"items":[{"id":"main","version":1}],"next":"main"});
+    let projects = json!({"items":[{"key":"a","version":1}],"next":null});
+    assert_eq!(list(first, 200), page);
+
+    // A one-byte change in any part of the prefix or in the bound frame
+    // length must prevent disclosure, even for an item beyond the page.
+    for pos in [0, 8, 40, 52] {
+        let mut damaged = frame.clone();
+        damaged[pos] ^= 1;
+        set_frame(&mut f.admin, &id, &damaged);
+        list(first, 403);
+        list(SIDE, 403);
+        if pos == 8 {
+            output(f.cli(&project, "audit").args(["--deep", "--json"]), false);
+        }
+    }
+    // Neither a valid header for another entity nor stripping the header
+    // to select the original encoding can authenticate the wrong body.
+    let mut swapped = frame.clone();
+    swapped[..68].copy_from_slice(&parent_frame[..68]);
+    for changed in [&swapped[..], &frame[..frame.len() - 1], &frame[40..]] {
+        set_frame(&mut f.admin, &id, changed);
+        list(first, 403);
+        list(SIDE, 403);
+    }
+    set_frame(&mut f.admin, &id, &frame);
+    for field in ["request_id", "entity_key", "revision"] {
+        let change = if field == "revision" {
+            "revision = 3 - revision".to_owned()
+        } else {
+            format!("{field}=set_byte({field},0,get_byte({field},0) # 1)")
+        };
+        let query = format!("UPDATE {table} SET {change} WHERE frame=$1");
+        assert_eq!(f.admin.execute(&query, &[&frame]).unwrap(), 1);
+        list(first, 403);
+        assert_eq!(f.admin.execute(&query, &[&frame]).unwrap(), 1);
+        assert_eq!(list(first, 200), page);
+    }
+    let mut broken = parent_frame.clone();
+    broken[8] ^= 1;
+    set_frame(&mut f.admin, &parent_id, &broken);
+    list("/projects", 403);
+    list(FLOWS, 403);
+
+    // Deliberately damage only the ciphertext. Revision reads still work.
+    // Reading the value or auditing the entire history must reject it.
+    for (request_id, original, path) in [(&parent_id, &parent_frame, ROOT), (&id, &frame, SIDE)] {
+        let mut damaged = original.clone();
+        damaged[68] ^= 1;
+        set_frame(&mut f.admin, request_id, &damaged);
+        assert_eq!(list("/projects", 200), projects);
+        assert_eq!(list(first, 200), page);
+        assert_eq!(list(FLOWS, 200)["items"][1]["id"], "side");
+        list(path, 403);
+        if path == SIDE {
+            output(f.cli(&project, "audit").args(["--deep", "--json"]), false);
+        }
+        set_frame(&mut f.admin, request_id, original);
+    }
+    assert_eq!(list(SIDE, 200)["version"], 1);
+}
+
+#[test]
+fn document_pages_keep_the_full_command_budget_and_authenticate_legacy_rows() {
+    let mut f = Fixture::new();
+    let (project, _) = documents(&f);
+    let host = f.start(&project);
+    let url = &host.address;
+    init(&f, url, "a");
+    // Two equal-length IDs give equal command overhead. Size the second
+    // command to fill the original 1 MiB budget down to its last byte.
+    let table = format!("aiv_tx_{}.ledger", f.ns);
+    let sample_size = 8192;
+    let mut sample = flow("main");
+    sample["changes"][1]["put"]["text"] = json!("x".repeat(sample_size));
+    write(url, &f.editor, MAIN, &sample, 200);
+    let encoded: i32 = f
+        .admin
+        .query_one(
+            &format!("SELECT max(octet_length(frame)) FROM {table}"),
+            &[],
+        )
+        .unwrap()
+        .get(0);
+    let size = 1_048_576 - (encoded as usize - 68 - sample_size);
+    let mut full = flow("side");
+    full["changes"][1]["put"]["text"] = json!("x".repeat(size));
+    write(url, &f.editor, SIDE, &full, 200);
+    let row = f
+        .admin
+        .query_one(
+            &format!("SELECT frame FROM {table} WHERE octet_length(frame)=1048604"),
+            &[],
+        )
+        .unwrap();
+    let frame: Vec<u8> = row.get(0);
+    assert!(!frame.starts_with(b"AIVDOC01"));
+    let expected =
+        json!({"items":[{"id":"main","version":1},{"id":"side","version":1}],"next":null});
+    assert_eq!(read(url, &f.member, FLOWS), expected);
+    let flip = format!(
+        "UPDATE {table} SET frame=set_byte(frame,100,get_byte(frame,100) # 1)
+         WHERE octet_length(frame)=1048604"
+    );
+    assert_eq!(f.admin.execute(&flip, &[]).unwrap(), 1);
+    request(url, &f.member, "GET", "/projects/a/flows?limit=1", "", 403);
+    assert_eq!(f.admin.execute(&flip, &[]).unwrap(), 1);
+    drop(host);
+    let rows = history_rows(&mut f);
+    f.rotate_and_audit(&project, rows);
+    let host = f.start(&project);
+    assert_eq!(read(&host.address, &f.member, FLOWS), expected);
+    assert_eq!(
+        write(&host.address, &f.editor, SIDE, &full, 200)["version"],
+        1
+    );
+}
+
+#[test]
+#[ignore = "requires AIV_TEST_LEGACY_KIT pointing to a trusted dev.27 aivk"]
+fn document_pages_read_a_real_dev27_history_through_upgrade_and_rotation() {
+    let mut f = Fixture::new();
+    f.kit = std::env::var_os("AIV_TEST_LEGACY_KIT").unwrap().into();
+    let version = Command::new(&f.kit).arg("--version").output().unwrap();
+    assert!(version.status.success());
+    assert_eq!(version.stdout, b"aivk 0.2.0-dev.27\n");
+    let (project, _) = documents(&f);
+    let old = f.start(&project);
+    init(&f, &old.address, "a");
+    let receipt = write(&old.address, &f.editor, MAIN, &flow("main"), 200);
+    write(&old.address, &f.editor, SIDE, &flow("side"), 200);
+    drop(old);
+    let rows = history_rows(&mut f);
+    let indexed = |f: &mut Fixture| {
+        let sql = format!(
+            "SELECT count(*) FROM aiv_tx_{}.ledger WHERE substr(frame,1,8)='AIVDOC01'::bytea",
+            f.ns
+        );
+        f.admin.query_one(&sql, &[]).unwrap().get::<_, i64>(0)
+    };
+    assert_eq!(indexed(&mut f), 0);
+
+    f.kit = KIT.into();
+    let upgraded = f.start(&project);
+    let url = &upgraded.address;
+    assert_eq!(read(url, &f.member, "/projects")["items"][0]["key"], "a");
+    assert_eq!(read(url, &f.member, FLOWS)["items"][0]["version"], 1);
+    assert_eq!(write(url, &f.editor, MAIN, &flow("main"), 200), receipt);
+    let change = edit("after", 1, json!({"text":"After upgrade"}));
+    assert_eq!(write(url, &f.editor, MAIN, &change, 200)["version"], 2);
+    let expected =
+        json!({"items":[{"id":"main","version":2},{"id":"side","version":1}],"next":null});
+    assert_eq!(read(url, &f.member, FLOWS), expected);
+    assert_eq!(indexed(&mut f), 1);
+    drop(upgraded);
+
+    f.rotate_and_audit(&project, rows + 1);
+    assert_eq!(indexed(&mut f), rows + 1);
+    let recovered = f.start(&project);
+    let url = &recovered.address;
+    assert_eq!(read(url, &f.member, FLOWS), expected);
+    assert_eq!(write(url, &f.editor, MAIN, &flow("main"), 200), receipt);
+    assert_eq!(
+        read(url, &f.member, MAIN)["value"]["nodes"][0]["text"],
+        "After upgrade"
+    );
+}
+
+#[test]
 fn the_number_of_changed_targets_is_bounded_even_for_one_batch_of_small_items() {
     let mut f = Fixture::new();
     let (project, _) = documents(&f);

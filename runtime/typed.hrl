@@ -1,7 +1,9 @@
 %% The decoder is generated from the same nominal type as the Aiv entry.
 %% No field defaults. No conversion of arbitrary input to atoms.
-invoke(#{<<"intent">> := #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V, <<"value">> := Value} = Intent,
-         <<"state">> := State} = Input) when map_size(Input) =:= 2,
+invoke(Input) -> typed_invoke(Input, fun aiv_vote/3).
+
+typed_invoke(#{<<"intent">> := #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V, <<"value">> := Value} = Intent,
+               <<"state">> := State} = Input, Vote) when map_size(Input) =:= 2,
         map_size(Intent) =:= 4, is_integer(V), V >= 0, V < 9223372036854775807 ->
     identifier(Id), identifier(Key),
     try
@@ -12,7 +14,7 @@ invoke(#{<<"intent">> := #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V,
             {0, _} -> throw(bad_record);
             _ -> {ok, decode_record(Shape, State)}
         end,
-        case aiv_vote(Key, Next, Prior) of
+        case Vote(Key, Next, Prior) of
             commit -> #{<<"commit">> => true};
             {reject, Reason} -> #{<<"reject">> => Reason}
         end

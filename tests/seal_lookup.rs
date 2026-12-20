@@ -2,6 +2,17 @@
 use std::process::Command;
 
 #[test]
+fn original_document_nonce_can_share_the_page_marker() {
+    let output = aivlang::beam_command("escript", &[])
+        .arg("tests/fixtures/document_frames.escript")
+        .env("ERL_FLAGS", "+S 1:1 +A 1")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(output.stdout.is_empty() && output.stderr.is_empty());
+}
+
+#[test]
 fn request_scoped_indexes_preserve_frame_authentication_and_identity() {
     let output = Command::new("sh")
         .args(["bench/postgres/lookups.sh", "--check"])

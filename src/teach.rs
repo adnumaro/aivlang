@@ -110,6 +110,12 @@ Extend an existing web service in a new namespace. Use List records with id: Str
 POST /base/{key}/changes
 {"id":"r1","version":1,"changes":[{"collection":"nodes","remove":"a"}]}
 Use the current project version. One complete put or remove per item. All references must resolve after the batch. GET /base/{key}/nodes?flow=main or /base/{key}/flows/main/references."#,
+    shards => r#"[web] # with documents
+shards=['east','west']
+One project stays on one primary. Use a fresh namespace. Deploy and activate grants separately on each AIV_SHARD. Serve with AIV_DATABASE_URL_EAST and AIV_DATABASE_URL_WEST. Predict placement with aivk placement PATH --postgres NS --key ID. Drain writers before changing topology. No automatic relocation."#,
+    repartition => r#"Stop writers. Back up the aggregate. Disable grants on SOURCE. Keep its receipts.
+aivk repartition AGGREGATE DOCUMENTS --postgres SOURCE --into FRESH --expect DISABLED_EPOCH
+Audit both before activating only one. Roll back an unchanged split with the same command using current disabled epochs and --rollback --expect-documents EPOCH. One PostgreSQL primary."#,
     documents => r#"aiv.toml (+ --encryption)
 edition=4
 [access]
@@ -819,6 +825,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P425" => {
             "Run aivk dev on one guarded [web] project with the Kit driver installed. Create a fresh project with aivk new NAME --web."
+        }
+        "P426" => {
+            "Check both layouts, votes, disabled grant epochs and keys. Rollback requires the exact original copy. Audit both namespaces before retrying. See aivk teach --repartition."
         }
         "P420" => {
             "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."

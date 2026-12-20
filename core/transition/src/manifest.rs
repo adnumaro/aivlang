@@ -102,6 +102,9 @@ pub struct Web {
     /// Each item of these lists gets an independent revision and transaction.
     #[serde(default)]
     pub documents: BTreeSet<String>,
+    /// Stable logical primary IDs. Connection strings are deployment secrets.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub shards: BTreeSet<String>,
     /// One room per existing item in each selected shared list.
     #[serde(default)]
     pub collaborate: BTreeSet<String>,
@@ -174,6 +177,7 @@ struct WebSource {
     owned: Option<u8>,
     collections: Option<BTreeMap<String, Collection>>,
     documents: Option<Vec<String>>,
+    shards: Option<Vec<String>>,
     collaborate: Option<Vec<String>>,
     post: Option<BTreeMap<String, String>>,
     service: Option<String>,
@@ -251,6 +255,26 @@ impl Source {
         }
         let collections = web.collections.unwrap_or_default();
         let documents = select_collections("documents", web.documents, &collections, web.owned)?;
+        let mut shards = BTreeSet::new();
+        if let Some(ids) = web.shards {
+            if documents.is_empty()
+                || web.owned.is_some()
+                || !(2..=8).contains(&ids.len())
+                || !ids.into_iter().all(|id| {
+                    (1..=24).contains(&id.len())
+                        && id.starts_with(|c: char| c.is_ascii_lowercase())
+                        && id
+                            .bytes()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+                        && shards.insert(id)
+                })
+            {
+                return Err(Diagnostic::project(
+                    "H001",
+                    "web.shards requires web.documents and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
+                ));
+            }
+        }
         let collaborate =
             select_collections("collaborate", web.collaborate, &collections, web.owned)?;
         if !documents.is_empty() && !collaborate.is_subset(&documents) {
@@ -272,6 +296,7 @@ impl Source {
                 owned: web.owned,
                 collections,
                 documents,
+                shards,
                 collaborate,
                 post: web.post.unwrap_or_default(),
             });
@@ -323,6 +348,7 @@ impl Source {
             owned: web.owned,
             collections,
             documents,
+            shards,
             collaborate,
             post,
         })

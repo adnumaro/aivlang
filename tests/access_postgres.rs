@@ -41,6 +41,7 @@ fn fingerprint(bytes: &[u8]) -> String {
 }
 
 struct Fixture {
+    kit: PathBuf,
     root: TempDir,
     admin: Client,
     admin_url: String,
@@ -89,6 +90,7 @@ impl Fixture {
             .unwrap();
         let db = format!("postgresql://{login}:{password}@{endpoint}");
         Self {
+            kit: KIT.into(),
             root: tempdir().unwrap(),
             admin,
             admin_url,
@@ -169,7 +171,7 @@ impl Fixture {
         );
     }
     fn cli(&self, project: &Path, action: &str) -> Command {
-        let mut c = Command::new(KIT);
+        let mut c = Command::new(&self.kit);
         c.arg(action)
             .arg(project)
             .args(["--postgres", &self.ns])

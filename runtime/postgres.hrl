@@ -30,6 +30,13 @@ pg_namespace(Name) ->
     Ns.
 
 pg_schema(Ns) -> <<"aiv_tx_", Ns/binary>>.
+-ifdef(AIV_SHARDS).
+%% Only administrative entry points accept a single target. The serving
+%% path opens the complete set compiled into the storage contract.
+pg_keys(Ns, Policy) ->
+    shard_keys(Ns, Policy, list_to_binary(os:getenv("AIV_SHARD"))).
+pg_open(Name) -> shard_open(pg_namespace(Name)).
+-else.
 pg_keys(Ns, Policy) -> seal_keys(<<"postgres", Ns/binary>>, Policy).
 
 pg_open(Name) ->
@@ -40,13 +47,16 @@ pg_open(Name) ->
         pg_start(Conn, Ns, Storage)
     end, [{timeout, 5000}]),
     {postgres, Pool, Storage}.
+-endif.
 
-pg_connect(Env) ->
+pg_connect(Env) -> pg_connect(Env, Env =:= "AIV_DATABASE_URL").
+
+pg_connect(Env, Service) ->
     ok = logger:set_primary_config(level, none),
     Options = pg_options(Env),
     {_, _, _, Role} = aiv_storage(),
     Login = proplists:get_value(username, Options),
-    true = (Login =:= Role) =:= (Env =:= "AIV_DATABASE_URL"),
+    true = (Login =:= Role) =:= Service,
     {ok, _} = application:ensure_all_started(postgrex),
     %% Elixir installs its own logger configuration on startup. Reapply the
     %% silent policy before any pool worker can report connection failures.
@@ -97,10 +107,16 @@ pg_check_binding(Seal, Isolation, [Role, Role, Isolation, <<"on">>, Shape, Ciphe
     [Shape, Cipher, Id, Proof] = pg_binding(Seal),
     {Role, Rest}.
 
+-ifdef(AIV_SHARDS).
+-define(AIV_PRIMARY, " AND NOT pg_catalog.pg_is_in_recovery()").
+-else.
+-define(AIV_PRIMARY, "").
+-endif.
+
 pg_contract(Conn, Schema, Seal, Isolation) ->
     #{rows := [Row]} = pg_cached(Conn, <<"aiv_contract">>, <<
         "SELECT ", (pg_contract_fields())/binary, " "
-        "FROM ", Schema/binary, ".contract WHERE singleton"
+        "FROM ", Schema/binary, ".contract WHERE singleton" ?AIV_PRIMARY
     >>, []),
     {Role, []} = pg_check_binding(Seal, Isolation, Row),
     Role.
@@ -133,7 +149,7 @@ pg_authorize(Conn, {Schema, Seal}, Fingerprint) ->
     pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
     #{rows := [Row]} = pg_cached(Conn, <<"aiv_grant">>, <<
         "SELECT ", (pg_contract_fields())/binary, ", grant_epoch, grant_digest "
-        "FROM ", Schema/binary, ".contract WHERE singleton"
+        "FROM ", Schema/binary, ".contract WHERE singleton" ?AIV_PRIMARY
     >>, []),
     {_, _, _, Role} = aiv_storage(),
     {Role, [Epoch,Active]} = pg_check_binding(Seal, <<"read committed">>, Row),

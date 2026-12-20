@@ -6,6 +6,20 @@ Run `cargo test --locked --offline --test priority -- --nocapture` for the [queu
 
 The unreleased compiler isolates application modules on BEAM. The direct BEAM probes understand earlier archives and the new names. Historical results retain their original driver hashes. The corresponding earlier sources are available in the [dev.15 tree](https://github.com/adnumaro/aivlang/tree/f1490e09212bc77daf05c5c391ce61ef75bf513c/bench). The strict instruction comparison includes the module name, so a name change alone can invalidate equality.
 
+## Document storage on PostgreSQL 19
+
+Use Docker, the local toolchain, `curl`, `jq` and `openssl`. Run these tasks serially from the repository root. Each launches its own disposable databases. Keep real service credentials out of the environment.
+
+| Question | Command | What it checks |
+|---|---|---|
+| What does the listing index save? | `just pages-bench` | 101 large HTTP writes and seven reads per page size, including ordered IDs and the last cursor |
+| Can we return to the original aggregate? | `just cutover-bench` | Interrupted copy, safe retry, 458 target rows, verified rollback |
+| Are all project operations colocated? | `just shards-check` | Placement, credentials, failures, edits, concurrent membership, events and rotation |
+| Can a replica substitute for an owner? | `just standby-check` | Real streaming standby, matching history and refusal of service, audit and evidence |
+| Which distribution helps eight writers? | `just shards-bench` | Single, balanced and concentrated routing, followed by restarts, retries and audits |
+
+For the [paired comparison](../docs/research/evidence.md#document-pages-and-placement), install a trusted dev.27 Kit in a separate directory with its matching driver. Run `AIVK=/absolute/path/to/old/bin/aivk sh bench/postgres/pages.sh` and `sh bench/postgres/pages.sh` against the same checkout. Repeat in reverse order. Time each request at the HTTP client. The page script includes document creation and excludes the initial project setup from the write sample.
+
 ## Reproduce field and identity measurements
 
 Run `cargo test --locked --test visibility_tokens -- --nocapture` for the spelling comparison. Point psql at a disposable UTF-8 PostgreSQL 19 database and run `psql -X -qAt -v ON_ERROR_STOP=1 -f bench/postgres/types.sql`. All tables are temporary and the transaction rolls back. Compare [the captured sizes](postgres/types.json). Random indexes can occupy a different number of pages on each run.
