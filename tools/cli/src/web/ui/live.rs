@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const SOURCE: &str = include_str!("../../../../../packages/ui/src/live.aivl");
 const MODULE: &str = "aiv/live";
-const OPERATIONS: [&str; 4] = ["snapshot", "retry", "state", "restore"];
+const OPERATIONS: [&str; 5] = ["snapshot", "retry", "state", "restore", "autosave"];
 
 pub(crate) fn browser_policy() -> Result<String, Diagnostic> {
     compile(SOURCE)
@@ -47,7 +47,7 @@ fn checked(source: &str) -> Result<TypedModule, Diagnostic> {
         || rows.values().any(|row| !row.is_empty())
     {
         return Err(invalid(
-            "The browser policy requires exactly four pure decisions.",
+            "The browser policy requires exactly five pure decisions.",
         ));
     }
     Ok(module)
@@ -62,6 +62,10 @@ fn compile(source: &str) -> Result<String, Diagnostic> {
         let (browser, parameters): (&str, &[&str]) = match name {
             "snapshot" if result.is_int() => ("aivSnapshot", &["dirty", "newer", "writable"]),
             "retry" if result.is_int() => ("aivRetry", &["failures"]),
+            "autosave" if result.is_int() => (
+                "aivAutosave",
+                &["enabled", "connected", "dirty", "review", "busy"],
+            ),
             "state" if result.is_string() => (
                 "aivState",
                 &["connected", "dirty", "review", "restored", "writable"],
@@ -119,10 +123,11 @@ mod tests {
     fn browser_contract() {
         let js = browser_policy().unwrap();
         assert_eq!(js, browser_policy().unwrap());
-        assert_eq!(js.matches("function ").count(), 4);
+        assert_eq!(js.matches("function ").count(), 5);
         for signature in [
             "function aivSnapshot(dirty, newer, writable)",
             "function aivRetry(failures)",
+            "function aivAutosave(enabled, connected, dirty, review, busy)",
             "function aivState(connected, dirty, review, restored, writable)",
             "function aivRestore(writable, edited, valid, newer)",
         ] {
@@ -182,7 +187,12 @@ check row!Print =
   snapshot(c, d, e) != expected_action(row % 8) -> ~p"snapshot"
   state(a, b, c, d, e) != expected_state(a, b, c, d, e) -> ~p"state"
   restore(b, c, d, e) != (row % 16 == 10) -> ~p"restore"
+  autosave(a, b, c, d, e) != expected_delay(row) -> ~p"autosave"
   _ -> check(row + 1)
+
+expected_delay mask =
+  mask == 28 -> 850
+  _ -> 0
 
 expected_action mask =
   mask % 2 == 0 -> 3

@@ -2,7 +2,7 @@
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.3.0-dev.1** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
+**Aiv 0.3.0-dev.2** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 This branch is for development. [Download the stable 0.2.0 release](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) for its verified book and observation.
 
@@ -16,7 +16,7 @@ From the [multi-project workspace](docs/research/workspace.md), run `just kit-fo
 
 ## Serve Aiv UI from the same HTTPS listener
 
-Run `just editor` to try the [server-rendered editor](docs/research/ssr.md). To start your own copy, run `bin/aivk new notebook --ui` and `just editor notebook`. Its [Aiv view](examples/editor/src/screen.aivl) imports `aiv/ui` for a title, multiline text, stage selector, progress meter and expandable help. Open two separate browser profiles with the owner and editor credentials to try [shared edits](docs/research/ssr.md). One Aiv process tree serves the page, stylesheet, forms and JSON API. The service uses OTP 29 and PostgreSQL. The browser needs no scripts. The local launcher also uses Docker, jq, OpenSSL and curl. Run `just editor-check` for the live tests.
+Run `just editor` to try the [server-rendered editor](docs/research/ssr.md). To start your own copy, run `bin/aivk new notebook --ui` and `just editor notebook`. Its [Aiv view](examples/editor/src/screen.aivl) imports `aiv/ui` for a title, multiline text, stage selector, progress meter and expandable help. Open two separate browser profiles with the owner and editor credentials to try [shared edits](docs/research/ssr.md). One Aiv process tree serves the page, stylesheet, forms and JSON API. The service uses OTP 29 and PostgreSQL. The Kit compiles the live decisions from Aiv and serves the browser module with the page. Committed changes and shared cursors appear without navigation. Turn on autosave per tab to save after a pause in typing. A disconnected writer can recover a draft in the same authenticated tab. With browser scripting disabled the server-rendered forms still work. Run `just live-check` for a [two-browser acceptance trial](bench/live/README.md). The local launcher also uses Docker, jq, OpenSSL and curl. Run `just editor-check` for the live tests.
 
 ## Try a web service
 
@@ -359,4 +359,4 @@ Use `just postgres-grants-bench` to time authorized reads and disable the active
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 
-Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.3.0-dev.1` for this development build. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).
+Read the [syntax and command reference](docs/research/reference.md), explore the [roadmap](docs/research/roadmap.md) or open the [product book](docs/research/README.md). Run `just docs` to generate `docs/research/Aiv.html` from the checkout. Use `just chapters` to list topics and `just chapter changelog 0.3.0-dev.2` for this development build. The repository tracks the sources and digest. Standalone HTML downloads accompany [published previews](https://github.com/adnumaro/aivlang/releases).

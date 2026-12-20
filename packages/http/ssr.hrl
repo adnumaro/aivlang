@@ -5,18 +5,25 @@
 
 ssr_start() ->
     persistent_term:put(aiv_login_key, crypto:strong_rand_bytes(32)),
-    ssr_sessions_start().
+    ok = ssr_sessions_start(),
+    case ssr_shared() of
+        true -> ssr_sync_start();
+        false -> ok
+    end.
 
 ssr_route(Path) ->
     Base = web_base(),
     N = byte_size(Base),
     case Path of
         <<Base:N/binary, "/ui/style.css">> -> css;
+        <<Base:N/binary, "/ui/live.mjs">> -> browser;
         <<Base:N/binary, "/", Tail/binary>> ->
             case binary:split(Tail, <<"/">>) of
                 [Key, <<"ui">>] -> {page, Key};
                 [Key, <<"ui/login">>] -> {login, Key};
                 [Key, <<"ui/logout">>] -> {logout, Key};
+                [Key, <<"ui/live">>] -> {live, Key};
+                [Key, <<"ui/cursor">>] -> {cursor, Key};
                 _ -> api
             end;
         _ -> api
@@ -46,6 +53,11 @@ ssr_request(Route, {ssl, _} = Socket, Owner, Host, Deadline, Method, Headers) ->
 ssr_request(_, _, _, _, _, Method, _) ->
     {ui, 404, #{<<"error">> => <<"missing">>}, Method =:= 'HEAD'}.
 
+ssr_get(browser, _, _, _) ->
+    case ssr_shared() of
+        true -> {200, {ui, script, [], persistent_term:get(aiv_browser)}};
+        false -> ssr_error(404)
+    end;
 ssr_get(css, _, _, _) -> {200, {ui, css, [], ssr_css()}};
 ssr_get({page, Key}, Owner, Host, Headers) ->
     Path = ssr_path(Key),
@@ -70,6 +82,17 @@ ssr_logout_form(Host, Path, Secret) ->
      <<"<button type=\"submit\">Sign out</button></form></footer>">>].
 
 ssr_editor(Host, Path, Secret, Version, Stored, SignOut, Writable, Notice) ->
+    Form = ssr_controls(Host, Path, Secret, Version, Stored, Writable),
+    Header = [<<"<header>Aiv <span>Revision ">>, integer_to_binary(Version), <<"</span></header>">>],
+    case ssr_shared() of
+        false -> ssr_page([], [Header, Notice, Form, SignOut]);
+        true ->
+            Bar = ssr_live_bar(Host, Path, Secret, Writable),
+            Page = ssr_document([Header, Bar, Notice, Form, SignOut], ssr_browser_tag()),
+            {200, {ui, live_html, [], Page}}
+    end.
+
+ssr_controls(Host, Path, Secret, Version, Stored, Writable) ->
     V = integer_to_binary(Version),
     Projection = maps:with(ssr_fields(), Stored),
     Editor = ssr_worker(fun() ->
@@ -81,13 +104,9 @@ ssr_editor(Host, Path, Secret, Version, Stored, SignOut, Writable, Notice) ->
         true -> Editor;
         false -> [<<"<p class=\"notice\">Read only</p><fieldset disabled>">>, Editor, <<"</fieldset>">>]
     end,
-    ssr_page([], [
-        <<"<header>Aiv <span>Revision ">>, V, <<"</span></header>">>, Notice,
-        <<"<form class=\"editor\" method=\"post\" action=\"">>, Path, <<"\">">>,
-        ssr_hidden(<<"csrf">>, ssr_mac(Secret, Host, Path, V)),
-        ssr_hidden(<<"version">>, V), Controls, <<"</form>">>,
-        SignOut
-    ]).
+    [<<"<form class=\"editor\" method=\"post\" action=\"">>, Path, <<"\">">>,
+     ssr_hidden(<<"csrf">>, ssr_mac(Secret, Host, Path, V)),
+     ssr_hidden(<<"version">>, V), Controls, <<"</form>">>].
 
 ssr_login(Host, Path) ->
     %% Pre-login POSTs must also come from a page issued by this listener.
@@ -129,7 +148,12 @@ ssr_post({logout, Key}, _, Host, Headers, Socket, Deadline) ->
     Form = ssr_form(Headers, Socket, Deadline, []),
     ssr_verify(Form, Secret, Host, Path, <<"logout">>),
     ok = ssr_sessions_drop(Id),
+    case ssr_shared() of true -> ssr_presence_drop(Id); false -> ok end,
     ssr_redirect(Path, ssr_cookie(?SSR_SESSION, <<>>, 0));
+ssr_post({Kind, Key}, Owner, Host, Headers, Socket, Deadline)
+        when Kind =:= live orelse Kind =:= cursor ->
+    true = ssr_shared(),
+    ssr_sync(Kind, Key, Owner, Host, Headers, Socket, Deadline);
 ssr_post({page, Key}, Owner, Host, Headers, Socket, Deadline) ->
     Path = ssr_path(Key),
     {Id, Digest, Secret} = ssr_require(Headers),
@@ -250,17 +274,26 @@ ssr_read(Owner, Digest, Key) ->
         {_, Role, _} = gate_actor(Directory, Ns, Subject, Key),
         {{Result, ssr_writable(Role)}, read}
     end,
-    case ssr_attempt(Owner, Digest, Action) of
+    case ssr_attempt(Owner, Digest, Action, read) of
         {200, {#{<<"value">> := Value, <<"version">> := V}, Writable}} when V > 0 ->
             {V, Value, Writable};
         _ -> throw({ui, 403})
     end.
 
-ssr_attempt(Owner, Digest, Action) ->
+ssr_attempt(Owner, Digest, Action) -> ssr_attempt(Owner, Digest, Action, write).
+ssr_attempt(Owner, Digest, Action, Mode) ->
     Start = erlang:monotonic_time(microsecond),
     {Code, Result, _, Outcome} = gate_attempt(fun() -> {Digest, Action} end, Owner),
-    request_trace(transaction, outcome, Outcome, Code, Start),
-    {Code, Result}.
+    %% A temporary read failure cannot confirm that an existing writer
+    %% lost access. Keep the form closed until a fresh read succeeds.
+    case Mode =:= read andalso (Outcome =:= stale_directory orelse Outcome =:= unavailable) of
+        true ->
+            request_trace(transaction, outcome, Outcome, 503, Start),
+            throw({ui, 503});
+        false ->
+            request_trace(transaction, outcome, Outcome, Code, Start),
+            {Code, Result}
+    end.
 
 ssr_worker(Fun) ->
     %% No socket, credential, session or transaction is passed into Aiv.
@@ -343,16 +376,19 @@ ssr_hidden(Name, Value) ->
 ssr_page(Cookies, Content) ->
     {200, {ui, html, Cookies, ssr_document(Content)}}.
 
-ssr_document(Content) ->
+ssr_document(Content) -> ssr_document(Content, []).
+
+ssr_document(Content, Script) ->
     [<<"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
        "<title>Aiv editor</title><link rel=\"stylesheet\" href=\"">>,
-     web_base(), <<"/ui/style.css\"></head><body><main>">>, Content, <<"</main></body></html>">>].
+     web_base(), <<"/ui/style.css\">">>, Script, <<"</head><body><main>">>, Content, <<"</main></body></html>">>].
 
 ssr_error(Code) ->
     Message = case Code of
         400 -> <<"Check the form and try again.">>;
         403 -> <<"Unable to confirm this request. Check the latest revision before trying again.">>;
+        404 -> <<"Page unavailable.">>;
         405 -> <<"This page does not accept that method.">>;
         409 -> <<"This page has changed. Your edit was not saved. Go back to copy it before reloading.">>;
         503 -> <<"This page is temporarily unavailable.">>
@@ -365,18 +401,29 @@ ssr_send({ssl, Socket}, Code, {ui, Type, Extra, Content}, Head) ->
         303 -> <<"303 See Other">>;
         400 -> <<"400 Bad Request">>;
         403 -> <<"403 Forbidden">>;
+        404 -> <<"404 Not Found">>;
         405 -> <<"405 Method Not Allowed">>;
         409 -> <<"409 Conflict">>;
         503 -> <<"503 Service Unavailable">>
     end,
-    Mime = case Type of html -> <<"text/html">>; css -> <<"text/css">> end,
+    Mime = case Type of
+        html -> <<"text/html">>;
+        live_html -> <<"text/html">>;
+        css -> <<"text/css">>;
+        script -> <<"text/javascript">>;
+        json -> <<"application/json">>
+    end,
+    Scripts = case Type of
+        live_html -> [<<"'sha256-">>, persistent_term:get(aiv_browser_hash), <<"'; connect-src 'self'">>];
+        _ -> <<"'none'">>
+    end,
     N = iolist_size(Content),
     true = N =< ?MAX_FRAME,
     Body = case Head of true -> <<>>; false -> Content end,
     ssl:send(Socket, [
         <<"HTTP/1.1 ">>, Status, <<"\r\nContent-Type: ">>, Mime, <<"; charset=utf-8\r\nContent-Length: ">>,
         integer_to_binary(N), <<"\r\nCache-Control: no-store\r\n"
-        "Content-Security-Policy: default-src 'none'; script-src 'none'; style-src 'self'; "
+        "Content-Security-Policy: default-src 'none'; script-src ">>, Scripts, <<"; style-src 'self'; "
         "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'\r\n"
         "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n"
         "Referrer-Policy: same-origin\r\nCross-Origin-Resource-Policy: same-origin\r\n"

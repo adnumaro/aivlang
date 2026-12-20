@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.1 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.2 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -97,7 +97,7 @@ The original [publication requirements](specification.md) still govern the test.
 
 ## 0.3 Autonomous changes
 
-The [HTTPS editor](ssr.md#edit-together) reconciles separate fields on save. Two writers can compare the original, local and stored values before resolving an overlap. The [live test](../../tools/cli/tests/access_postgres/ssr.rs) checks revocation and verifies the committed record after restart. Next, preserve an unsent draft across a disconnect without exposing it to a new session. Test reconnects, changes in authority and live presence independently of the save path.
+The [HTTPS editor](ssr.md#edit-together) reconciles separate fields on save. Two writers can compare the original, local and stored values before resolving an overlap. The [live test](../../tools/cli/tests/access_postgres/ssr.rs) checks revocation and verifies the committed record after restart. The [0.3.0-dev.2 browser trial](../../bench/live/README.md) adds live updates, cursor positions, opt-in autosave, a disconnected writer, draft recovery and two-browser convergence after review. Use the same acceptance path for a separate implementation and collect independent author costs before comparing languages.
 
 **0.3.0-dev.1.** The [two-stage trial](../../bench/revision/README.md) checked 810 initial decisions and 2,430 revised decisions against an independent Aiv oracle. An explicit handoff gave a second author context the first submission. The next trial should carry one unseen change from the request through the running service and independent acceptance. The [0.2.0 evidence](release.md) remains pinned to the original build.
 

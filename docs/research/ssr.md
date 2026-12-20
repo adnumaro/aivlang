@@ -1,6 +1,6 @@
 # Serve Aiv UI from Aiv
 
-A checked service can render a page, deliver its stylesheet and accept an edit on the same HTTPS listener as its JSON API. The browser sends ordinary forms. The [example](../../examples/editor/aiv.toml) needs no JavaScript, separate frontend server, framework or optional library. The generated service runs on OTP 29 and uses an [embedded PostgreSQL client](../../packages/postgres/README.md).
+A checked service can render a page, deliver its stylesheet and accept an edit on the same HTTPS listener as its JSON API. The [example](../../examples/editor/aiv.toml) uses ordinary forms even with browser scripting disabled. Shared pages also receive a live module from the service. The application author writes Aiv. No frontend server, framework or optional library is required. The generated service runs on OTP 29 and uses an [embedded PostgreSQL client](../../packages/postgres/README.md).
 
 For design background, compare [Lustre's server rendering](https://lustre.hexdocs.pm/guide/05-server-side-rendering.html), [Plug's session protection](https://plug.hexdocs.pm/1.18.5/Plug.CSRFProtection.html) and [Askama's HTML escaping](https://docs.rs/askama_escape/latest/askama_escape/). Aiv implements the presenter, request checks and form handling in its own server. These references add no package to the application.
 
@@ -13,9 +13,13 @@ Use an isolated client that trusts only the displayed test certificate for this 
 ## Edit together
 
 1. Open the same URL in a second isolated browser profile. Sign in with the editor token. Two tabs in one profile normally share a session.
-2. Starting at the same revision, change the title as the owner and change the body as the editor. Save both. Reload to see both edits.
-3. Starting from this new revision in both profiles, change the same field differently. The second save returns HTTP 409. Compare **Original**, **Your edit** and **Saved**. Edit the proposed combination before saving again or discard it to reload the latest revision.
-4. Sign out in each profile. A restart of the service discards sessions. Committed changes survive when the same database and keys are retained. The disposable launcher removes its database when stopped.
+2. Wait for **Live**. Select some existing text. Look for its marker in the other profile. Change the title as the owner and the body as the editor. Save both. Each clean page receives the new revision without navigation.
+3. On a clean page click **Autosave off** to turn it on for this tab. Type a title and pause for 850 ms. The server still checks every save. The other profile sees the committed title. Draft text stays local until a save.
+4. Take the editor offline. Type a title. In the other profile save a different title. Reconnect. A pending draft stays in the form. Reconnecting never submits it. A reload in the same authenticated tab can also recover it once the session and permission have been checked.
+5. Save the draft to compare **Original**, **Your edit** and **Saved** on HTTP 409. Edit the proposed combination and save again or choose **Discard draft**. Autosave switches off on disconnect, conflict or failed save. Enable it again on a clean revision.
+6. Sign out in each profile. A restart of the service discards sessions. Committed changes survive when the same database and keys are retained. The disposable launcher removes its database when stopped.
+
+Run `just live-check` to repeat the [two-browser trial](../../bench/live/README.md) with a local Chromium executable. Use `AIV_CHROMIUM=/absolute/path/to/chromium` if needed.
 
 ## Create a project
 
@@ -75,6 +79,9 @@ The [presenter](../../packages/http/ssr_html.hrl) supports panel boxes, heading,
 | GET `/pages/demo/ui` | Sign-in form or an authorized fresh projection. A revoked user can still sign out. |
 | POST `/pages/demo/ui/login` | Check the pre-login challenge and authorize a read before issuing a new session. |
 | GET `/pages/ui/style.css` | Fixed CSS embedded in the service. No application values enter the stylesheet. |
+| GET `/pages/ui/live.mjs` | Fixed browser module on shared services only. Contains no session values. |
+| POST `/pages/demo/ui/live` | Read a stream of authorized revisions, edit capability and cursor positions. A dedicated form token authorizes this stream. |
+| POST `/pages/demo/ui/cursor` | Writers submit a field, two UTF-16 offsets and a revision with a separate token. An empty field clears the position. |
 | POST `/pages/demo/ui` | Check session, origin, CSRF token and revision. Apply the pure edit to the authenticated base projection. Submit the merged record to the guarded transaction. |
 | POST `/pages/demo/ui/logout` | A separate CSRF token authorizes invalidating the session. |
 | GET or PUT `/pages/demo` | Existing JSON interface with explicit bearer authentication. A browser cookie grants no API access. |
@@ -87,11 +94,19 @@ Omit `shared` for owner-only edits and a strict revision check. Enabling it auth
 
 For shared forms, the server compares the pure update with the authenticated original. Only changed fields move forward onto the latest full record. A stale form that transforms its submitted values requires review. Automatic reconciliation also requires the pure update on the current record to agree with the proposed combination. The review form keeps the author's original inputs so that confirmation cannot apply a transformation twice. It checks up to 16 intervening revisions and refuses to merge an overlapping change automatically, even if a writer subsequently undid it. Older submissions require review. The vote sees the complete resulting record and its actual predecessor. The new sealed revision identifies the author who submitted the form. Conflict pages include only member-visible fields and a token for the current revision. An intervening save can require another review.
 
-The browser receives updates on save or reload. The [live room protocol](collaboration.md) for collection clients is separate. This page does not keep a shared cursor or persist unsent drafts after the browser closes.
+### Live updates and recovery
+
+The Kit compiles the [Aiv decisions](../../packages/ui/src/live.aivl) for reconciliation, reconnect delay, status, restoration and autosave to JavaScript. The [browser adapter](../../packages/ui/src/browser.mjs) connects them to DOM, storage and network APIs. A fresh server-rendered form replaces a clean form in place. A dirty form retains its input and original revision for server review. The [live room protocol](collaboration.md) for collection clients is separate.
+
+The [HTTPS stream](../../packages/http/ssr_stream.hrl) uses the [server-sent event format](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) over a same-origin POST. The listener admits at most 32 streams. Each lasts at most 60 seconds before automatic renewal. The [reader](../../packages/http/ssr_sync.hrl) checks the session and database authority every 500 ms, sends changed snapshots and emits a heartbeat about every two seconds. Reconnection starts with a fresh projection. Losing write permission clears local edits and losing read access removes the form when the browser learns of it.
+
+The [presence process](../../packages/http/ssr_presence.hrl) holds one ephemeral position per session on this listener. It scopes positions to a record, grant epoch and revision. Offsets refer to committed text and must end on a UTF-16 character boundary. A silent position expires after six seconds. Cursor hints carry no draft text or account name. This editor reconciles fields and has no character-level merge.
+
+The [draft adapter](../../packages/ui/src/draft.mjs) stores the fields, original revision and its form token in [session storage](https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage). Web Crypto encrypts them with AES-GCM, a fresh random IV, a session and page key and authenticated origin and path. The key stays out of storage. Restoration requires a valid writer session and a draft less than 15 minutes old. Wait for the local write before reloading. If storage or encryption fails, keep the page open. There is no plaintext fallback. A confirmed save, discard or sign-out clears the local copy. Do not rely on recovery across tabs, session expiry, a service restart or a closed browser. Code executing with the page's own privileges could still read the form.
 
 ## Security boundaries
 
-- **Rendering.** Only the host produces markup. It escapes UTF-8 data for text and quoted attributes, fixes tag and attribute names, and admits no raw HTML, script, dynamic URLs or inline CSS. Responses prohibit script, framing and base changes, restrict styles and form targets to the same origin, disable MIME sniffing and request no storage by caches. See [OWASP on output contexts](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html).
+- **Rendering.** Only the host produces markup. It escapes UTF-8 data for text and quoted attributes, fixes tag and attribute names, and admits no raw HTML, script, dynamic URLs or inline CSS. Responses prohibit framing and base changes, restrict styles and form targets to the same origin, disable MIME sniffing and request no storage by caches. Only authenticated shared pages allow the exact [script hash](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src) and same-origin connections. The service supplies matching integrity metadata. See [OWASP on output contexts](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html).
 - **Requests.** TLS is mandatory for this listener. Browser writes require the exact configured HTTPS origin. Present Fetch Metadata must agree. Each form binds its token to the listener authority, page and purpose. An edit also binds the revision. The login challenge expires after five minutes. The [handler](../../packages/http/ssr.hrl) rejects mixed credentials and checks CSRF before changing state. See [OWASP on CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
 - **Sessions.** Use a dedicated hostname with all TLS ports under one operator. Cookies are shared across ports. The [session store](../../packages/http/ssr_sessions.hrl) holds a digest of the authorized credential and an independent secret. The opaque `__Host-` cookies use Secure, HttpOnly, SameSite=Strict, Path=/ and no Domain. Sessions last at most 15 minutes. A restart loses all sessions. The listener accepts at most 1,024 concurrent sessions. See [cookie scope](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie).
 - **Input.** The [form decoder](../../packages/http/ssr_form.hrl) requires a bounded URL-encoded body of at most 16 KiB, literal field names and one value per expected field. It decodes once and rejects invalid UTF-8, ASCII controls and values over 4,096 bytes. Only explicitly named multiline inputs accept LF or CRLF. The server stores LF. The browser can submit arbitrary strings even for selects. The vote must enforce product constraints on all clients.

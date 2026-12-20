@@ -2,7 +2,7 @@
 
 ## A server-rendered page
 
-Use `aivk new notebook --ui` for the [Aiv UI starter](ssr.md). Both Kits can create it offline. The server Kit serves the page and JSON API over HTTPS and includes the PostgreSQL client. Run `just editor notebook` from a checkout for a disposable database, certificate and separate owner and editor credentials. This profile requires HTTPS even on loopback.
+Use `aivk new notebook --ui` for the [Aiv UI starter](ssr.md). Both Kits can create it offline. The server Kit serves the page and JSON API over HTTPS and includes the PostgreSQL client. Run `just editor notebook` from a checkout for a disposable database, certificate and separate owner and editor credentials. This profile requires HTTPS even on loopback. Use two browser profiles for [shared cursors, autosave and draft recovery](ssr.md#edit-together).
 
 ## A task API
 

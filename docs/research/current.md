@@ -1,10 +1,10 @@
 # Aiv today
 
-**0.3.0-dev.1 · Edition 4 · 20 December 2026**
+**0.3.0-dev.2 · Edition 4 · 20 December 2026**
 
 **Development build** · [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) is the stable release. This branch starts the [autonomous revision trials](roadmap.md#0-3-autonomous-changes). Run `just revision-check` for the [two-stage decision trial](../../bench/revision/README.md). Both answers matched the reference. The wider 0.3 exit test remains open.
 
-Run `just editor` for a [shared notebook](ssr.md#edit-together) rendered by the Aiv HTTPS server. Open two browser profiles to try saving separate fields and comparing overlapping changes. Use `aivk new notebook --ui` to generate your own project. Run `just editor-check` to verify sessions, edits, conflict handling and restart.
+Run `just editor` for a [shared notebook](ssr.md#edit-together) rendered by the Aiv HTTPS server. Open two browser profiles. Committed changes and cursors appear without reloading. Turn on autosave in a clean tab to share changes after a pause. Test an offline draft, reconnect and compare overlapping changes. Run `just live-check` to repeat the [browser trial](../../bench/live/README.md). Use `aivk new notebook --ui` to generate your own project. Run `just editor-check` to verify sessions, edits, conflict handling and restart.
 
 All generated database services use the [embedded PostgreSQL client](../../packages/postgres/README.md). Rebuild older bundles with the server Kit. The driver needs no separate download.
 

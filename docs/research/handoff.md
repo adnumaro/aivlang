@@ -25,7 +25,7 @@ For foreign calls, use `aivk teach --beam` and inspect the [release policy](exte
 ```sh
 just brief
 just chapters
-just chapter changelog 0.3.0-dev.1
+just chapter changelog 0.3.0-dev.2
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language
@@ -58,6 +58,7 @@ For service manifest changes, use `aiv_transition::manifest`. It normalizes the 
 | Syntax or type inference | [Canonical forms](../../tools/cli/src/equations/canonical.rs), [chains](../../tools/cli/src/equations/chain.rs), [parser](../../compiler/core/src/parse.rs), [project](../../tools/cli/src/project.rs), [reference](reference.md) | `just aiv-check` and `just core-test` |
 | Effects or authorization | [Effect analysis](../../tools/cli/src/effects.rs), [access checks](../../tools/cli/src/access.rs), [runtime](../../packages/server/access.hrl) | `cargo test --locked --test advice --test protocol` plus authenticated PostgreSQL cases |
 | Agent guidance | [Lessons](../../tools/cli/src/teach.rs), [signatures](../../tools/cli/src/describe.rs), [type search](../../tools/cli/src/discover.rs) | `just bench-check` and `just cold-check` |
+| Live editor | [UI](ssr.md), [Aiv decisions](../../packages/ui/src/live.aivl), [reader](../../packages/http/ssr_sync.hrl) | `just editor-check` and `just live-check` on a disposable primary with Chromium |
 | HTTP applications | [Service](web.md), [compiler](../../tools/cli/src/web.rs), [transport](../../packages/http/web.hrl) | `just tasks-check` and the live [query tests](../../tools/cli/tests/access_postgres/query.rs) |
 | Data or delivery | [PostgreSQL](../../tools/cli/src/database.rs), [catalog](../../packages/postgres/src/policy/catalog.rs), [worker](../../packages/server/dispatch_pool.hrl) | `just test` with disposable PostgreSQL, then targeted recovery trials |
 | Product intent | [Example requirement](../../examples/review/product.toml), [advisor](../../tools/cli/src/advice.rs), [generator](../../tools/cli/src/derive.rs) | Run `just acceptance` for public controls. Verify the approved revision separately and run independent behavior cases |

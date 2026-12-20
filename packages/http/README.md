@@ -10,6 +10,8 @@
 
 The [UI handler](ssr.hrl), [closed decoder](ssr_form.hrl), [presenter](ssr_html.hrl)
 and [sessions](ssr_sessions.hrl) are selected only for a checked [web UI](../../docs/research/ssr.md).
+Shared pages use the [authorized reader](ssr_sync.hrl), bounded [event streams](ssr_stream.hrl)
+and ephemeral [cursor positions](ssr_presence.hrl) on the same HTTPS listener.
 The Kit combines these constants with generated routes and the appropriate
 [aiv-server](../server/README.md) fragments. Certificates and private keys
 stay outside the package. The listener reads them at startup.

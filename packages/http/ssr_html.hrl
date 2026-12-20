@@ -404,13 +404,22 @@ ssr_css() ->
       background: transparent;
       border: 2px solid currentColor;
     }
+    #aiv-autosave, #aiv-discard {
+      margin-bottom: 1rem;
+      padding-inline: 1rem;
+      font-size: .875rem;
+    }
+    #aiv-autosave[aria-pressed=false] {
+      border-color: #79918e;
+      background: transparent;
+      color: var(--ink);
+    }
+    #aiv-autosave[aria-pressed=false]:hover { background: #dcebe6 }
     #aiv-discard {
       margin: 0 0 1rem auto;
-      padding-inline: 1rem;
       border-color: #b47d72;
       background: #fff;
       color: #842e20;
-      font-size: .875rem;
     }
     #aiv-discard:hover { background: #ffede6 }
     .aiv-peers {

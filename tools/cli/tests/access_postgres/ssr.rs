@@ -1,6 +1,9 @@
 //! Observe the editor through a verifying HTTPS client and its separate JSON API.
 use super::*;
 
+#[path = "ssr/live.rs"]
+mod live;
+
 const API: &str = "/pages/demo";
 const UI: &str = "/pages/demo/ui";
 const SIGN_IN: &str = "/pages/demo/ui/login";
@@ -65,7 +68,7 @@ impl Reply {
         );
     }
 
-    fn page_headers(&self) {
+    fn page_headers(&self, live: bool) {
         assert!(self.headers("X-Content-Type-Options").eq(["nosniff"]));
         assert!(self.headers("Cache-Control").eq(["no-store"]));
         assert!(
@@ -75,9 +78,28 @@ impl Reply {
         let mut policies = self.headers("Content-Security-Policy");
         let policy = policies.next().expect("missing CSP");
         assert!(policies.next().is_none());
+        let script = if live {
+            let hash = live::script_hash(&self.body);
+            format!("script-src 'sha256-{hash}'")
+        } else {
+            for marker in ["<script", "data-draft=", "data-cursor=", "data-live="] {
+                assert!(!self.body.contains(marker), "unexpected {marker}");
+            }
+            "script-src 'none'".to_owned()
+        };
+        assert!(!policy.contains("unsafe-") && !policy.contains("script-src-"));
+        let mut connections = policy
+            .split(';')
+            .map(str::trim)
+            .filter(|s| s.starts_with("connect-src"));
+        if live {
+            assert!(connections.eq(["connect-src 'self'"]));
+        } else {
+            assert!(connections.all(|s| s == "connect-src 'none'"));
+        }
         for expected in [
             "default-src 'none'",
-            "script-src 'none'",
+            script.as_str(),
             "form-action 'self'",
             "frame-ancestors 'none'",
             "base-uri 'none'",
@@ -270,7 +292,7 @@ impl Browser<'_> {
     fn login_page(&self) -> Reply {
         let page = self.send("GET", UI, "", "");
         page.media("text/html");
-        page.page_headers();
+        page.page_headers(false);
         page.anonymous();
         let challenge = csrf(form(&page.body, 1));
         assert!(page.cookie(LOGIN).split_once('=').unwrap().1 != challenge);
@@ -351,7 +373,7 @@ impl Browser<'_> {
         assert_eq!(self.submit(UI, session, &body).status, 403);
         let denied = self.get(UI, session);
         assert_eq!(denied.status, 403);
-        denied.page_headers();
+        denied.page_headers(false);
         denied.anonymous();
         assert_eq!(denied.body.matches("<form").count(), 1);
         assert!(!denied.body.contains("name=\"title\"") && !denied.body.contains("name=\"token\""));
@@ -472,6 +494,10 @@ fn exercise_editor(bundled: bool) {
     browser.reject_login();
     browser.member_read_only();
     if !bundled {
+        assert_eq!(
+            browser.send("GET", "/pages/ui/live.mjs", "", "").status,
+            404
+        );
         let session = browser.login(&browser.login_page(), &f.editor);
         let page = browser.get(UI, &session);
         page.read_only();
@@ -524,7 +550,7 @@ fn exercise_editor(bundled: bool) {
     browser.stored(2, TITLE);
     let saved = browser.get(UI, session);
     saved.media("text/html");
-    saved.page_headers();
+    saved.page_headers(bundled);
     assert!(hidden(form(&saved.body, 1), "version") == "2");
     assert!(
         saved
@@ -653,7 +679,7 @@ fn two_authors_merge_separate_fields_review_overlaps_and_reopen_after_restart() 
     );
     let conflict = browser.submit(UI, &bob, &pending);
     assert_eq!(conflict.status, 409);
-    conflict.page_headers();
+    conflict.page_headers(true);
     for marker in [
         "Review changes",
         "Original",
@@ -682,7 +708,7 @@ fn two_authors_merge_separate_fields_review_overlaps_and_reopen_after_restart() 
     );
     let updated = browser.submit(UI, &bob, &reconciled);
     assert_eq!(updated.status, 409);
-    updated.page_headers();
+    updated.page_headers(true);
     assert_eq!(hidden(form(&updated.body, 1), "version"), "5");
     for cell in [
         "Original</strong><pre dir=\"auto\">\n\nFirst draft</pre>",
@@ -729,7 +755,7 @@ fn two_authors_merge_separate_fields_review_overlaps_and_reopen_after_restart() 
     // The title merge is the 17th change. Even the untouched stage now needs review.
     let review = browser.submit(UI, &bob, &beyond_limit);
     assert_eq!(review.status, 409);
-    review.page_headers();
+    review.page_headers(true);
     let proposal = form(&review.body, 1);
     assert_eq!(hidden(proposal, "version"), "25");
     for marker in ["At limit", "Pass 16", "value=\"ready\" selected"] {

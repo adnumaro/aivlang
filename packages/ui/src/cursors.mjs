@@ -38,10 +38,11 @@ function aivCursors(form, peers) {
     layers.set(control, span(view, "aiv-cursors"));
     for (const peer of cursors) {
       peer.badge = span(view, "aiv-peer-label " + peer.color);
-      peer.badge.textContent = peer.user + " · " + control.name + " · " + peer.position;
+      const label = control.labels?.[0]?.textContent || control.name;
+      peer.badge.textContent = "Writer " + peer.user.slice(-6).toUpperCase() + " · " + label + " · " + peer.position;
     }
   }
-  form.after(view);
+  Element.prototype.after.call(form, view);
 
   function place(node, left, top, width, height) {
     node.style.left = left + "px";

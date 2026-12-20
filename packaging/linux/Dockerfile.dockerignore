@@ -29,7 +29,8 @@
 !packages/*/*.hrl
 !packages/*/*.escript
 !packages/adapters/install.sh
-!packages/ui/src/ui.aivl
+!packages/ui/src/*.aivl
+!packages/ui/src/*.mjs
 !examples/editor/aiv.toml
 !examples/editor/src/domain.aivl
 !examples/editor/src/page.aivl

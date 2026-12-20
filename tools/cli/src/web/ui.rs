@@ -117,7 +117,7 @@ pub(super) fn check(
     let lines = binary_fields(&areas);
     let keys = binary_fields(&selected);
     let names = binary_fields(&inputs);
-    let dispatch = format!(
+    let mut dispatch = format!(
         "-define(AIV_SSR, true).
 ssr_fields() -> [{keys}].
 ssr_inputs() -> [{names}].
@@ -132,6 +132,28 @@ ssr_update(Value, Form) ->
 "
     );
 
+    // Only the shared form host ships the browser target. Encode the
+    // asset as data, outside Erlang source syntax, and bind it to the grant.
+    if *shared {
+        let client = [
+            live::browser_policy()?.as_str(),
+            include_str!("../../../../packages/ui/src/draft.mjs"),
+            include_str!("../../../../packages/ui/src/cursors.mjs"),
+            include_str!("../../../../packages/ui/src/browser.mjs"),
+        ]
+        .join("\n");
+        if client.len() >= 262144 {
+            return Err(invalid("The browser module exceeds its delivery limit."));
+        }
+        dispatch.push_str("ssr_browser() -> binary:decode_hex(<<\"");
+        for byte in client.as_bytes() {
+            write!(dispatch, "{byte:02x}").unwrap();
+        }
+        dispatch.push_str("\">>).\n");
+    } else {
+        dispatch.push_str("ssr_browser() -> <<>>.\n");
+    }
+
     // A changed helper can change the page or write without changing a
     // signature. Bind the emitted code in stable module order to the grant.
     let mut authority = format!("aiv/ssr/v2\n{dispatch}");
@@ -140,7 +162,7 @@ ssr_update(Value, Form) ->
         writeln!(authority, "{name} {hash}").unwrap();
     }
     let path = format!("{base}/{{key}}/ui");
-    let report = json!({
+    let mut report = json!({
         "path":path, "transport":"https", "authentication":"cookie",
         "stylesheet":format!("{base}/ui/style.css"), "postgres":"embedded",
         "view":view, "update":update,
@@ -155,6 +177,18 @@ ssr_update(Value, Form) ->
             {"method":"POST","path":format!("{path}/logout")}
         ]
     });
+    if *shared {
+        let script = format!("{base}/ui/live.mjs");
+        report["live"] = json!({
+            "stream": "text/event-stream", "script": script, "updates": "committed",
+            "cursor_unit": "utf16", "draft_scope": "session-tab", "draft_ttl_seconds": 900
+        });
+        report["routes"].as_array_mut().unwrap().extend([
+            json!({"method":"GET","path":script}),
+            json!({"method":"POST","path":format!("{path}/live")}),
+            json!({"method":"POST","path":format!("{path}/cursor")}),
+        ]);
+    }
     Ok(Page {
         dispatch,
         authority,
@@ -367,6 +401,9 @@ pub type Node { Text(String, String) }";
         let area = check("shared=true\nmultiline=['title']");
         let policy = |app: &Checked| app.gate.as_ref().unwrap().digest.clone();
         let report = |app: &Checked| app.web.as_ref().unwrap().report["ui"].clone();
+        assert!(report(&private).get("live").is_none());
+        assert_eq!(report(&shared)["live"]["cursor_unit"], "utf16");
+        assert_eq!(report(&shared)["routes"].as_array().unwrap().len(), 7);
         assert_eq!(report(&private)["writers"], json!(["owner"]));
         assert_eq!(report(&shared)["writers"], json!(["owner", "editor"]));
         assert_eq!(report(&area)["multiline"], json!(["title"]));

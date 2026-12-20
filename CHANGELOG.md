@@ -2,6 +2,14 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.2
+
+- Stream committed revisions and [shared cursors](docs/research/ssr.md#edit-together) over the existing Aiv HTTPS listener. The Kit compiles the browser decisions from [Aiv](packages/ui/src/live.aivl) and serves the browser adapter from the bundle. Keep basic SSR forms available with scripts disabled.
+- Offer autosave on a clean revision after 850 ms of idle time. Turn it off on network loss, failed saves and conflict review.
+- Preserve unsent edits across a network interruption and a reload of the same authenticated tab. Keep the original revision for conflict review. A failed save never triggers an automatic write retry.
+- Require fresh authorization during delivery. Restrict browser code to the integrity-pinned module. Scope cursor updates and recovery to the current session and record. Rebuild and review the new shared UI policy before activating it.
+- Run `just live-check` for the two-browser trial and `just live-compare /absolute/path/to/launcher` for the [same scenario](bench/live/README.md) against another target.
+
 ## 0.3.0-dev.1
 
 - Create a checked editor project with `aivk new NAME --ui`. Both Kits can generate the files offline. Preview the starter with `just editor NAME` from the source checkout.

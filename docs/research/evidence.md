@@ -698,6 +698,24 @@ bin/aivk evidence examples/review --require-base BASE --postgres chapters --inbo
 
 ## Verification for this snapshot
 
+### Live editor in 0.3.0-dev.2
+
+The [browser driver](../../tools/cli/tests/live_browser.rs) ran against the release Kit, a disposable PostgreSQL primary and two isolated Chromium contexts. The first save and cursor crossed between profiles without navigation. A disconnected editor recovered the original draft and submitted it for comparison. An intentional reload during review preserved the pending proposal and required a second HTTP 409. Confirmation converged on one title. Autosave stayed off after a second outage and the writer discarded that draft.
+
+| Local repetition | Save to visible | Caret to visible | Reconnect to review | Typing to autosave visible |
+|---|---:|---:|---:|---:|
+| 1 | 468 ms | 527 ms | 104 ms | 1,311 ms |
+| 2 | 518 ms | 473 ms | 103 ms | 1,110 ms |
+| 3 | 496 ms | 530 ms | 104 ms | 1,101 ms |
+
+The autosave interval includes the 850 ms pause. Other local tests ran concurrently. These observations cannot establish throughput or a cross-language ranking. The [comparison procedure](../../bench/live/README.md) records the source counts separately from the Kit. The public starter is an existing answer.
+
+The [HTTPS test](../../tools/cli/tests/access_postgres/ssr/live.rs) checked the browser module hash against the served bytes, page and session boundaries, rejected cursor offsets, separate purpose tokens, escaped updates, read-only views, logout and revoked access. While a replacement directory awaited activation, a new stream and page read each returned 503. They did not disclose a projection. Separate desktop and narrow viewport runs displayed a selection over the same text. Reverting a restored title to the current value restored its revision and removed the encrypted copy.
+
+The first browser scenario missed a reload inside conflict review. A stronger control timed out at the second review against the earlier adapter. It had stored the comparison's confirmation token as the new base. Keeping the original revision and its token in the encrypted draft fixed this. A stream ending without a final event also left autosave enabled. The adapter now renews before the listener deadline and treats unexpected closure as a disconnect. The first book build refused a stale access chapter version. Two intermediate workspace runs were stopped to incorporate fixes before retesting the complete candidate. The interrupted database run lost its temporary primary during teardown. Its partial results are excluded.
+
+### Earlier verification
+
 **Embedded service client.** The [workspace check](../../tests/workspace.sh) built the task, record, booking, privacy, document and editor archives in isolation. It inspected the service modules and imports with an unusable driver directory on the library path. The [room listener](../../packages/server/collaboration.hrl) received committed notifications over verified database TLS in a local exercise. It ignored an unrelated 7,999-byte payload, received nothing for a rolled-back transaction and resumed after its backend was terminated. This exercise used a disposable primary and did not measure throughput.
 
 **Database reconnect.** The first [network trial](../../packages/postgres/remote.sh) stopped while waiting for three idle clients to reconnect to a replacement address. The embedded pool opens a new connection on checkout. In the repeated trial the first read through each Linux instance succeeded without a retry. The primary confirmed three distinct TLS clients. All services stayed up, and the original receipt and both ledger revisions survived. A separate [portable check](../../packaging/linux/portable.sh) loaded the task service on Linux ARM64 with only OTP.

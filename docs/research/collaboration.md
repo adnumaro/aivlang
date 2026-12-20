@@ -1,6 +1,6 @@
 # Collaborative rooms and concurrent edits
 
-Use the [shared Aiv UI editor](ssr.md#edit-together) for script-free HTML forms with revision comparisons. This chapter covers live collection clients. The [room broker](../../packages/server/collaboration.hrl) now uses one dedicated Aiv PostgreSQL connection per primary for [LISTEN](https://www.postgresql.org/docs/19/sql-listen.html). It resubscribes on reconnect. An authenticated notification triggers a refresh. The service rechecks grants and persisted state before returning data.
+Use the [shared Aiv UI editor](ssr.md#edit-together) for server-rendered forms with live revision updates, shared cursors and a script-free fallback. This chapter covers live collection clients. The [room broker](../../packages/server/collaboration.hrl) now uses one dedicated Aiv PostgreSQL connection per primary for [LISTEN](https://www.postgresql.org/docs/19/sql-listen.html). It resubscribes on reconnect. An authenticated notification triggers a refresh. The service rechecks grants and persisted state before returning data.
 
 Two editors can open the same flow, see each other's cursors and change different fields of the same node concurrently. The host checks membership, enforces each field's type and runs the existing Aiv vote on the merged project. The author declares which records have rooms in one line under `[web]` in a [related collection service](related.md).
 

@@ -202,6 +202,9 @@ fn ui_starter_matches_the_editor_and_needs_no_optional_packages() {
     assert_eq!(ui["multiline"], json!(["body"]));
     assert_eq!(ui["writers"], json!(["owner", "editor"]));
     assert_eq!(ui["merge_window"], 16);
+    assert_eq!(ui["live"]["script"], "/pages/ui/live.mjs");
+    assert_eq!(ui["live"]["stream"], "text/event-stream");
+    assert_eq!(ui["live"]["draft_scope"], "session-tab");
     assert_eq!(report["access"]["read"]["notes"], "owner");
     assert_eq!(report["access"]["sql_plaintext"], json!([]));
     assert_eq!(&inspect(&app, "--web")["x-aiv-ui"], ui);

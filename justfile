@@ -22,6 +22,14 @@ kit-for project destination: console-kit
 workspace-check: build console-kit
     sh tests/workspace.sh
 
+# Exercise two isolated browser contexts against the real Aiv HTTPS server.
+live-check: build
+    env -u AIV_LIVE_LAUNCHER {{ CARGO }} test -p aivlang --locked --test live_browser -- --ignored --nocapture
+
+# Use the same browser scenario with an explicitly selected local implementation.
+live-compare launcher:
+    AIV_LIVE_LAUNCHER={{quote(launcher)}} {{ CARGO }} test -p aivlang --locked --test live_browser -- --ignored --nocapture
+
 # Run console tests without replacing the server binary in target/debug.
 console-test:
     CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/console" {{ CARGO }} test -p aivlang --locked --offline --no-default-features
@@ -150,7 +158,7 @@ offline:
     for file in tools/cli/tests/*.rs; do
         name=$(basename "$file" .rs)
         case "$name" in
-            infra_*|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
+            infra_*|live_browser|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
         esac
         set -- "$@" --test "$name"
     done

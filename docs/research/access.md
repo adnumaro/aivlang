@@ -1,6 +1,8 @@
 # Authenticated document access
 
-In 0.3.0-dev.1, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted storage. See [network deployment](transport.md) before connecting to a remote database.
+In the 0.3.0-dev.2 review application, a member can read a draft's title, an editor can publish the approved revision and only the owner can change its text. The [review application](../../examples/review/src/review.aivl) decides whether the title and content are nonempty. The generated host handles identity, permissions, persistence and retries. This profile requires encrypted storage. See [network deployment](transport.md) before connecting to a remote database.
+
+In a [shared browser form](ssr.md#edit-together), an editor can also submit changes to checked member fields. This permission does not apply to a full-record PUT. Cursor positions expire and are isolated by record, active grant epoch and revision.
 
 For a fresh guarded project, the [online issuer](issuer.md) can order revocation with in-flight operations. The [publication tests](publication.md) cover concurrent editors, policy activation and lost replies. An active directory check alone cannot establish issuer availability.
 

@@ -1,12 +1,12 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.1 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.2 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.3.0-dev.1` before comparing a local binary to a published one.
+The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.3.0-dev.2` before comparing a local binary to a published one.
 
 ## What runs now
 
-[Server-rendered Aiv UI](ssr.md) supports one existing guarded record on one PostgreSQL primary. Browser edits require a session, a same-origin form and the original revision. The application owns the view, update and transaction vote. Shared forms can merge independent changes by field. The host checks up to 16 intervening revisions and asks the writer to review conflicts. Updates appear on save or reload. Streaming cursors and graph interactions remain open.
+[Server-rendered Aiv UI](ssr.md) supports one existing guarded record on one PostgreSQL primary. Browser edits require a session, a same-origin form and the original revision. The application owns the view, update and transaction vote. Shared forms can merge independent changes by field. The host checks up to 16 intervening revisions and asks the writer to review conflicts. A shared page streams committed revisions and cursor positions. Optional autosave stops on a network interruption or conflict. A draft can survive a network cut and a reload of the same authenticated tab. The [browser trial](../../bench/live/README.md) covers two clients on one listener. Simultaneous character merging and graph interactions remain open.
 
 All BEAM database profiles use Aiv's [PostgreSQL client](../../packages/postgres/README.md). Generated services require OTP 29. Regenerate older archives to remove the previous driver. The Kit retains its separate Rust administrative client.
 

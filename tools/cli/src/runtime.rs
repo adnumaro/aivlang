@@ -358,7 +358,10 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                         [
                             aiv_http::SSR_FORM,
                             aiv_http::SSR_HTML,
+                            aiv_http::SSR_PRESENCE,
                             aiv_http::SSR_SESSIONS,
+                            aiv_http::SSR_STREAM,
+                            aiv_http::SSR_SYNC,
                             aiv_http::SSR,
                         ]
                         .join("\n")
@@ -654,7 +657,10 @@ fn postgres_hosts_always_embed_the_client_but_only_ui_selects_browser_code() {
             "-define(AIV_HTTPS_ONLY,true).",
             aiv_http::SSR_FORM,
             aiv_http::SSR_HTML,
+            aiv_http::SSR_PRESENCE,
             aiv_http::SSR_SESSIONS,
+            aiv_http::SSR_STREAM,
+            aiv_http::SSR_SYNC,
             aiv_http::SSR,
         ] {
             assert_eq!(host.contains(fragment), ui, "{name}");
