@@ -1,0 +1,137 @@
+runtime/postgres.hrl
+  s_6d1e72bcbf1605::t_39bc46d9a9781b 129-138,145-146
+  s_6d1e72bcbf1605::t_b1f82440d24959 139-142,144
+  s_6d1e72bcbf1605::t_3883b1377b8986 143
+  s_6d1e72bcbf1605::t_c3adfc4856c033 87
+docs/research/diagrams.md
+  s_6d1e72bcbf1605::t_b3498e45e1788c 35-36,40,49-50
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_8ba906576ff1a2 1
+tests/access_postgres.rs
+  s_6d1e72bcbf1605::t_dd0a2c2f2c4749 417-423,428,430,432-435,437-447,459,462,469,474,486-488,493-494,499,501-518,520,522-523,525,530-532,545,550-556,562-563,603-604
+  s_6d1e72bcbf1605::t_1501ed8da071a0 298-301,448-452,463-468,479,533,536
+  s_6d1e72bcbf1605::t_70706525cd468c 179-180,186-189,203,378-383,424-427,429,436,460-461,470-473,475-478,480-485,489-492,495-498,500,519,521,524,526-529,534-535,537-544,546-549,557-561
+  s_6d1e72bcbf1605::t_b863d65d22d1e7 308,453-458,637-638,640-644,655
+  s_6d1e72bcbf1605::t_2297ea990ac890 181-185,190-194,295-297,302-307,309-312,321,344,347,360,367,370-371,391,396,398,611,672,699,725,731,735,752,771,792
+  s_6d1e72bcbf1605::t_f9a14bbee749a4 199,566-572,576-601
+  s_6d1e72bcbf1605::t_fb055f7ceddd76 196,198,612-623,627-630,632-633,635-636,645-654
+  s_6d1e72bcbf1605::t_3883b1377b8986 431,564-565,573-575,602,607,624-626,639
+  s_ae18bc081bca57::t_f930aa659ae567 168,195,200,416
+src/db_policy.rs
+  s_6d1e72bcbf1605::t_f9a14bbee749a4 261-265
+  s_6d1e72bcbf1605::t_3883b1377b8986 267,272
+  s_6d1e72bcbf1605::t_9a11686275d3d8 281-289,314,318-322,324-328,334-336,342,345-347,354-356,363-368,376-382,388-389,399-402,408-412,418-422
+  s_6d1e72bcbf1605::t_c3adfc4856c033 8,14,39,44,127,140,192,219,221,500
+  s_6d1e72bcbf1605::t_1c833411901746 96-100,184-191,207-213,245-251,304-309,315-317,329-333,337-341,343-344,348-353,357-362,369-375,383-387,390-398,403-407,413-417,489-499
+  s_6d1e72bcbf1605::t_39bc46d9a9781b 94-95,101-104,169-174,176
+tests/vote_delta.rs
+  s_6d1e72bcbf1605::t_275366d34ba951 1-35,38-39,41-62,67-69,81-84,91,96-103,109-121,131-180
+  s_6d1e72bcbf1605::t_507b0caeb3d878 36-37,40,80,90
+  s_6d1e72bcbf1605::t_eb33f21538366d 70-79
+  s_6d1e72bcbf1605::t_f52d16162b5d6b 63-66,85-89,92-95,104-108,122-130
+docs/research/README.md
+  s_6d1e72bcbf1605::t_b3498e45e1788c 14
+src/database.rs
+  s_6d1e72bcbf1605::t_1c833411901746 156-161,164-165,258-261,363-365,380-381,395-398,404-408,416-429,433-434,452,469
+  s_6d1e72bcbf1605::t_c3adfc4856c033 170,335,349
+  s_6d1e72bcbf1605::t_3ffe5ef9059971 257,262,281,361-362,366,376-379,393-394,399-403,409-415,435,447-451,453-455,470-471
+docs/research/reference.md
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 3,66,86,105
+docs/research/status.md
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 3,5,24
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 10,41
+docs/research/current.md
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 3,5,47
+README.md
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 5,71,270
+docs/research/storage.md
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 186
+docs/research/advice.md
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 16,35,71,93
+tests/fixtures/access_host.escript
+  s_6d1e72bcbf1605::t_b1f82440d24959 86
+  s_6d1e72bcbf1605::t_c3adfc4856c033 120
+  s_6d1e72bcbf1605::t_83464aab23345b 31-32
+tests/dispatch.rs
+  s_6d1e72bcbf1605::t_43fcecaed4a5ce 114,120,528-535,537-548,575-577
+docs/research/dispatch.md
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 29
+docs/research/access.md
+  s_6d1e72bcbf1605::t_b3498e45e1788c 32-33,173
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 3
+  s_6d1e72bcbf1605::t_0d55e5fe5fea27 37,56-82,141-143,148,158,161,192
+runtime/access.hrl
+  s_6d1e72bcbf1605::t_39bc46d9a9781b 3,7-10,14-23,26,28,32,34,36,42-43,58
+  s_6d1e72bcbf1605::t_b1f82440d24959 44-57,63,103-104,110,116,118,123-127,129-131,149,157-161,165,167-170,175,179-184,191,193-194,209,212-213,225-228,230-233
+  s_6d1e72bcbf1605::t_fb055f7ceddd76 97-102
+  s_6d1e72bcbf1605::t_3883b1377b8986 128,218-221,229
+src/db_policy/catalog.rs
+  s_6d1e72bcbf1605::t_1c833411901746 19-25
+  s_6d1e72bcbf1605::t_c3adfc4856c033 34
+justfile
+  s_6d1e72bcbf1605::t_1501ed8da071a0 28
+  s_6d1e72bcbf1605::t_eb4c99f91fe226 40
+docs/research/specification.md
+  s_6d1e72bcbf1605::t_b3498e45e1788c 5,58,69
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 115,121
+src/teach.rs
+  s_6d1e72bcbf1605::t_0d55e5fe5fea27 83
+  s_6d1e72bcbf1605::t_3ffe5ef9059971 598-600
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 3,26,38-39
+src/main.rs
+  s_6d1e72bcbf1605::t_3ffe5ef9059971 311-324,546
+  s_6d1e72bcbf1605::t_1c833411901746 526-530,556-565
+docs/research/innovation.md
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 7
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_0d55e5fe5fea27 5,7-9,12
+  s_6d1e72bcbf1605::t_b3498e45e1788c 10-11
+runtime/ledger.hrl
+  s_6d1e72bcbf1605::t_3883b1377b8986 255
+Cargo.toml
+  s_6d1e72bcbf1605::t_7417ed5ab15be7 37
+tests/grant_upgrade.rs
+  s_6d1e72bcbf1605::t_9798ca4209dbcc 1-19,24-35,38-46,52,59-97,104-115,120-125,130,136-140,153-155,160,167-172,179,181,183-184,186-189,197-200,205-206,214,242
+  s_6d1e72bcbf1605::t_ee8ea3e149812f 20-23,36-37,47-51,53-58,98-103,116-119,126-129,131-135,141-152,161-166,173-178,180,182,185,190-196,201-204,207-213,215-241
+  s_6d1e72bcbf1605::t_de7ec1f4c3e215 156-159
+runtime/typed.hrl
+  s_6d1e72bcbf1605::t_3883b1377b8986 19
+docs/research/evidence.md
+  s_6d1e72bcbf1605::t_4e0fae8b1b5171 7,26
+docs/research/observability.md
+  s_6d1e72bcbf1605::t_b3498e45e1788c 3,71-75
+  s_ae18bc081bca57::t_e2300789746d7f 76
+src/runtime.rs
+  s_6d1e72bcbf1605::t_3883b1377b8986 165-169,171
+  s_6d1e72bcbf1605::t_1c833411901746 109-118
+  s_6d1e72bcbf1605::t_39bc46d9a9781b 96-106
+  s_6d1e72bcbf1605::t_c3adfc4856c033 214-215
+Cargo.lock
+  s_6d1e72bcbf1605::t_6a65b596af1779 108,166,177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3e6193f75b73c49d58bba32c155dcc7518ef4213",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_ae18bc081bca57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e41-97a5-77c2-a2ae-c01aec3ca6ec",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
