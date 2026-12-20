@@ -1,0 +1,24 @@
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_352e3de446cf76 1
+src/runtime.rs
+  s_6d1e72bcbf1605::t_352e3de446cf76 95-100,107-112
+  s_6d1e72bcbf1605::t_3caed07929dc8f 101-106,315,333
+src/external.rs
+  s_6d1e72bcbf1605::t_3caed07929dc8f 119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "09e15e176a39d7855cc734a9721f8d70941db336",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
