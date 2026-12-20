@@ -6,7 +6,7 @@ Aiv is an experimental, statically typed programming language for the Erlang VM 
 
 ## Build for Linux ARM64
 
-The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. With the new Kit, a Clang assembler and LLD installed, run `bin/aivk build examples/arm64 --target aarch64-linux --freestanding`. Only the build host needs those tools. Reserve the raw `Machine` grant for trusted system code.
+The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. With the new Kit, run `bin/aivk build examples/arm64 --target aarch64-linux --freestanding`. The Kit writes a static ELF directly. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.
 
 ## Try a web service
 

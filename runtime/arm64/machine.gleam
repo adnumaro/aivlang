@@ -45,3 +45,44 @@ pub fn parse(s: String) -> json.Value
 
 @external(erlang, "aiv_arm64_intrinsic", "dump")
 pub fn dump(x: json.Value) -> String
+
+// Float values use IEEE binary32. Block operations read 128 adjacent elements.
+@external(erlang, "aiv_arm64_intrinsic", "f32")
+pub fn f32(p: Int) -> Float
+
+@external(erlang, "aiv_arm64_intrinsic", "bf16")
+pub fn bf16(p: Int) -> Float
+
+@external(erlang, "aiv_arm64_intrinsic", "put_f32")
+pub fn put_f32(p: Int, x: Float) -> Float
+
+@external(erlang, "aiv_arm64_intrinsic", "sqrt")
+pub fn sqrt(x: Float) -> Float
+
+@external(erlang, "aiv_arm64_intrinsic", "float")
+pub fn float(x: Int) -> Float
+
+@external(erlang, "aiv_arm64_intrinsic", "trunc")
+pub fn trunc(x: Float) -> Int
+
+@external(erlang, "aiv_arm64_intrinsic", "to_bits")
+pub fn to_bits(x: Float) -> Int
+
+@external(erlang, "aiv_arm64_intrinsic", "from_bits")
+pub fn from_bits(x: Int) -> Float
+
+@external(erlang, "aiv_arm64_intrinsic", "dot_bf16")
+pub fn dot_bf16(w: Int, x: Int, n: Int) -> Float
+
+@external(erlang, "aiv_arm64_intrinsic", "dot_f32")
+pub fn dot_f32(a: Int, b: Int, n: Int) -> Float
+
+@external(erlang, "aiv_arm64_intrinsic", "bf16_block")
+pub fn bf16_block(w: Int, x: Int) -> Float
+
+@external(erlang, "aiv_arm64_intrinsic", "f32_block")
+pub fn f32_block(a: Int, b: Int) -> Float
+
+// Half-width reduction for 64-element rows.
+@external(erlang, "aiv_arm64_intrinsic", "f32_block64")
+pub fn f32_block64(a: Int, b: Int) -> Float

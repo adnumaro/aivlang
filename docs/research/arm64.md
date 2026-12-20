@@ -4,7 +4,7 @@ This unreleased experiment adds an independent output path to `aivk build`. It c
 
 ## Build a program
 
-Use a Rust build of this Kit, an assembler supplied by Clang with AArch64 support, and LLD. The driver accepts `AIV_CLANG` and `AIV_LD_LLD` for explicit tool paths. Otherwise it uses `clang`, looks for the Rust distribution's `rust-lld` and falls back to `ld.lld`. The compiler runs on the build host. It supports cross-building from an Apple Silicon Mac. The resulting executable runs on Linux ARM64.
+Build the Kit with stable Rust or use a prebuilt Kit from this branch. The Kit includes its own encoder and ELF writer. The compiler runs on the build host and supports cross-building from an Apple Silicon Mac. The resulting executable runs on Linux ARM64.
 
 ```sh
 just build
@@ -16,7 +16,7 @@ The [example](../../examples/arm64/src/main.aivl) obtains its Linux process ID a
 
 ## Compiler boundary
 
-The ordinary parser, type checker and [effect checker](../../src/effects.rs) validate the project. Analysis currently retains the core's Erlang target conventions. The [native emitter](../../src/arm64/emit.rs) consumes the resolved typed syntax tree directly. It emits AArch64 instructions into `build/NAME.s`. The [driver](../../src/arm64/mod.rs) invokes the assembler and links only the resulting object. A linker removes unreachable sections. There is no Erlang source generation, BEAM bytecode, C or C++ translation step in this build. The output needs no dynamic loader or external libraries.
+The ordinary parser, type checker and [effect checker](../../src/effects.rs) validate the project. Analysis currently retains the core's Erlang target conventions. The [native emitter](../../src/arm64/emit.rs) consumes the resolved typed syntax tree directly. It emits AArch64 instructions into `build/NAME.s`. The [layout pass](../../src/arm64/layout.rs) selects reachable functions and literal pools, resolves labels and calls the Kit’s [instruction encoder](../../src/arm64/encode.rs). The [ELF writer](../../src/arm64/elf.rs) creates separate segments for the header, code, literals and writable memory. No assembler or linker executable is invoked. The instruction vocabulary is private to the compiler. There is no Erlang source generation, BEAM bytecode, C or C++ translation step in this build. The output needs no dynamic loader or external libraries.
 
 The compiler emits `_start`, records the initial stack pointer, initializes the runtime, calls the project entry, then exits through the runtime. Its private calling convention passes up to 16 single-word arguments in x0 through x15. A return value occupies x0. Tail calls release their stack frame. The internal representation and calling convention are experimental and unsuitable for foreign library calls.
 
@@ -33,8 +33,18 @@ The [primitive signatures](../../runtime/arm64/machine.gleam) supply types only.
 
 `machine.sys(number,a,b,c,d,e,f)` invokes the Linux ARM64 system call with the given number and six register arguments. The raw return word includes negative kernel errors. Other operations expose the initial stack, memory arena, byte and word loads and stores, pointers, strings, copying and JSON conversion. The grant confers raw access to the process address space and every system call permitted to the process by Linux. It does not enforce memory safety, ownership, syscall filtering or privilege separation. Grant it only to trusted modules. Use ordinary typed values and limited grants elsewhere.
 
+## Native arithmetic
+
+A native Float occupies the low 32 bits of a word. Binary32 arithmetic uses the AArch64 floating-point instructions and IEEE comparisons. Float division by zero can produce infinities or NaN. This target can differ from OTP in precision, exceptional values and evaluation. Finite literals outside binary32 range are rejected. Numeric intrinsics expose square roots, integer conversions, bit reinterpretation and raw reads or writes. The [Aiv reductions](../../runtime/arm64/numeric.aivl) combine NEON blocks with a scalar tail. BF16 is expanded into binary32 by shifting the high bytes into place. The instructions use standard AArch64 Advanced SIMD, with no BF16 extension requirement.
+
+## Local Qwen inference
+
+The [worked example](../../examples/qwen/README.md) implements a restricted Qwen2.5-0.5B-Instruct engine in Edition 4. It loads the pinned BF16 tensors through a read-only Linux mapping, reads the byte-pair vocabulary and merge ranks, and runs all 24 layers. It returns incremental UTF-8 output on a pipe. The compiler supplies machine operations and has no model-specific path.
+
+Run `just arm64-check` for arithmetic and model-independent layer tests. Run `just qwen-check` with Docker for the full check, including the tokenizer and checkpoint. The latter downloads about one gigabyte on the first run. Set `QWEN_CACHE` to an existing directory and `AIV_OFFLINE=1` for a cached run. The test needs the pinned ARM64 container image in the local Docker cache for offline use.
+
 ## Scope and verification
 
-The subset covers integer and Boolean expressions, strings, records, direct calls, cases, list patterns, selected guards and selected library operations. Only concrete representable types support structural equality. General floating point, callbacks, OTP services, transitions, external adapters and arbitrary library calls are outside the target. Native integers are signed 64-bit. Arithmetic overflow exits with status 123. A bad arena reset exits with 119, exhaustion with 120, console write failure with 121 and a failed pattern with 122. Deep non-tail recursion can exhaust the process stack.
+The subset covers integer and Boolean expressions, strings, records, direct calls, cases, list patterns, selected guards and selected library operations. Only concrete representable types support structural equality. Decimal JSON, general floating-point library functions, callbacks, OTP services, transitions, external adapters and arbitrary library calls are outside the target. Native integers are signed 64-bit. Arithmetic overflow exits with status 123. A bad arena reset exits with 119, exhaustion with 120, console write failure with 121 and a failed pattern with 122. Deep non-tail recursion can exhaust the process stack.
 
 Run `just arm64-check` to check grants, rejected constructs, static ELF headers, reproducible compilation and execution. [Compiler tests](../../tests/arm64.rs) run without sockets. The [execution tests](../../bench/arm64/check.sh) use the local Linux ARM64 kernel or a read-only ARM64 container with networking disabled. The latter requires Docker and a pinned image. These tests cover the example, JSON and Unicode, overlapping memory copies, 200,000 recursive steps, patterns and signed overflow. They do not prove equivalence for all Aiv programs.

@@ -30,6 +30,9 @@ fn symbol(rt: bool, module: &str, name: &str) -> String {
 }
 
 fn kind(t: &Type) -> Result<u32> {
+    if t.is_float() {
+        return Ok(4);
+    }
     if t.is_string() {
         return Ok(1);
     }
@@ -219,6 +222,16 @@ impl Code {
         }
         Ok(())
     }
+    fn decimal(&mut self, value: &str) -> Result<()> {
+        let value = value
+            .replace('_', "")
+            .parse::<f32>()
+            .map_err(|_| error("Invalid Float literal"))?;
+        if !value.is_finite() {
+            return Err(error("Float literal exceeds binary32 range"));
+        }
+        self.number(&value.to_bits().to_string())
+    }
     fn literal(&mut self, value: &str) -> Result<()> {
         let bytes = string_bytes(value)?;
         let name = self.label();
@@ -270,6 +283,7 @@ impl Code {
         let base = self.slots;
         match e {
             E::Int { int_value, .. } => self.number(&int_value.to_string())?,
+            E::Float { value, .. } => self.decimal(value)?,
             E::String { value, .. } => self.literal(value)?,
             E::Var {
                 name, constructor, ..
@@ -487,7 +501,21 @@ impl Code {
         }
         let label = match module {
             "aiv/machine" | "aiv/internal/machine" => {
+                if matches!(name, "bf16_block" | "f32_block" | "f32_block64") {
+                    self.vector_block(
+                        name == "bf16_block",
+                        if name == "f32_block64" { 4 } else { 8 },
+                    );
+                    return Ok(());
+                }
                 let inline = match name {
+                    "f32" => Some("ldr w0,[x0]"),
+                    "bf16" => Some("ldrh w0,[x0]\nlsl w0,w0,#16"),
+                    "put_f32" => Some("str w1,[x0]\nmov w0,w1"),
+                    "to_bits" | "from_bits" => Some("mov w0,w0"),
+                    "float" => Some("scvtf s0,x0\nfmov w0,s0"),
+                    "trunc" => Some("fmov s0,w0\nfcvtzs x0,s0"),
+                    "sqrt" => Some("fmov s0,w0\nfsqrt s0,s0\nfmov w0,s0"),
                     "ptr" | "str" => Some(""),
                     "load" => Some("ldr x0,[x0]"),
                     "store" => Some("str x1,[x0]\nmov x0,x1"),
@@ -507,6 +535,7 @@ impl Code {
                 match name {
                     "mark" | "reset" | "alloc" | "copy" => symbol(true, "mem", name),
                     "parse" | "dump" => symbol(true, "codec", name),
+                    "dot_f32" | "dot_bf16" => symbol(true, "numeric", name),
                     _ => return Err(error(format!("Unsupported operation {key}"))),
                 }
             }
@@ -540,7 +569,7 @@ impl Code {
                 }
                 "decimal" => {
                     return Err(error(
-                        "Floating point is unavailable on the freestanding target",
+                        "Decimal JSON values are unavailable on the freestanding target",
                     ));
                 }
                 "length" => symbol(true, "codec", "units_of_string"),
@@ -553,6 +582,49 @@ impl Code {
         };
         self.call(&label, tail);
         Ok(())
+    }
+
+    // A fixed-width NEON reduction. BF16 is expanded by shifting its raw
+    // 16-bit lanes into the high halves of FP32, even on pre-BF16 CPUs.
+    fn vector_block(&mut self, mixed: bool, groups: usize) {
+        for i in 0..4 {
+            op!(self, "movi v{i}.4s,#0");
+        }
+        for i in 0..groups {
+            if mixed {
+                op!(self, "ldp q16,q17,[x0,#{}]", 32 * i);
+                for j in 0..2 {
+                    op!(
+                        self,
+                        "shll v{}.4s,v{}.4h,#16\nshll2 v{}.4s,v{}.8h,#16",
+                        4 + 2 * j,
+                        16 + j,
+                        5 + 2 * j,
+                        16 + j
+                    );
+                }
+            } else {
+                op!(
+                    self,
+                    "ldp q4,q5,[x0,#{}]\nldp q6,q7,[x0,#{}]",
+                    64 * i,
+                    64 * i + 32
+                );
+            }
+            op!(
+                self,
+                "ldp q18,q19,[x1,#{}]\nldp q20,q21,[x1,#{}]",
+                64 * i,
+                64 * i + 32
+            );
+            for j in 0..4 {
+                op!(self, "fmla v{j}.4s,v{}.4s,v{}.4s", 4 + j, 18 + j);
+            }
+        }
+        op!(
+            self,
+            "fadd v0.4s,v0.4s,v1.4s\nfadd v2.4s,v2.4s,v3.4s\nfadd v0.4s,v0.4s,v2.4s\nfaddp v0.4s,v0.4s,v0.4s\nfaddp s0,v0.2s\nfmov w0,s0"
+        );
     }
 
     fn begin(&mut self, operator: BinOp) -> (usize, String) {
@@ -602,6 +674,28 @@ impl Code {
                 "sdiv x2,x0,x1\nmsub x0,x2,x1,x0\ncmp x1,#0\ncsel x0,xzr,x0,eq"
             ),
             Concatenate => self.call("rt_3_mem_join", tail),
+            AddFloat | SubFloat | MultFloat | DivFloat => {
+                let ins = match operator {
+                    AddFloat => "fadd",
+                    SubFloat => "fsub",
+                    MultFloat => "fmul",
+                    _ => "fdiv",
+                };
+                op!(self, "fmov s0,w0\nfmov s1,w1\n{ins} s0,s0,s1\nfmov w0,s0");
+            }
+            LtFloat | LtEqFloat | GtFloat | GtEqFloat => {
+                let cond = match operator {
+                    LtFloat => "mi",
+                    LtEqFloat => "ls",
+                    GtFloat => "gt",
+                    _ => "ge",
+                };
+                op!(self, "fmov s0,w0\nfmov s1,w1\nfcmp s0,s1\ncset x0,{cond}");
+            }
+            Eq | NotEq if t.is_float() => {
+                let cond = if operator == Eq { "eq" } else { "ne" };
+                op!(self, "fmov s0,w0\nfmov s1,w1\nfcmp s0,s1\ncset x0,{cond}");
+            }
             Eq | NotEq => {
                 let k = kind(t)?;
                 if k == 0 {
@@ -658,6 +752,7 @@ impl Code {
             }
             Guard::Constant(c) => match c {
                 Constant::Int { int_value, .. } => self.number(&int_value.to_string())?,
+                Constant::Float { value, .. } => self.decimal(value)?,
                 Constant::String { value, .. } => self.literal(value)?,
                 Constant::Record { name, type_, .. } if type_.is_bool() => {
                     self.number(if name == "True" { "1" } else { "0" })?

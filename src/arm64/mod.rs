@@ -1,6 +1,9 @@
 //! Direct AArch64 code generation for the checked, first-order Aiv subset.
-//! The assembler and static linker run only on the build machine.
+//! Instruction encoding and static ELF layout are internal to the Kit.
+mod elf;
 mod emit;
+mod encode;
+mod layout;
 
 use crate::{
     Diagnostic, Policy,
@@ -10,7 +13,6 @@ use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 type Result<T> = std::result::Result<T, Diagnostic>;
@@ -20,6 +22,11 @@ fn runtime() -> Result<Checked> {
     let mut policies = BTreeMap::new();
     for (name, body, imports) in [
         ("mem", include_str!("../../runtime/arm64/mem.aivl"), ""),
+        (
+            "numeric",
+            include_str!("../../runtime/arm64/numeric.aivl"),
+            "",
+        ),
         (
             "codec",
             include_str!("../../runtime/arm64/codec.aivl"),
@@ -75,40 +82,6 @@ fn runtime() -> Result<Checked> {
     })
 }
 
-fn invoke(mut command: Command, dir: &Path) -> Result<()> {
-    let program = command.get_program().to_string_lossy().to_string();
-    let out = command
-        .current_dir(dir)
-        .output()
-        .map_err(|e| Diagnostic::project("N004", format!("{program}: {e}")))?;
-    if !out.status.success() {
-        return Err(Diagnostic::project(
-            "N004",
-            format!("{program}: {}", String::from_utf8_lossy(&out.stderr)),
-        ));
-    }
-    Ok(())
-}
-
-fn linker() -> Command {
-    if let Some(path) = std::env::var_os("AIV_LD_LLD") {
-        return Command::new(path);
-    }
-    // A standard Rust distribution also supplies an LLD driver.
-    if let Ok(out) = Command::new("rustc")
-        .args(["--print", "target-libdir"])
-        .output()
-        && out.status.success()
-        && let Some(base) = Path::new(String::from_utf8_lossy(&out.stdout).trim()).parent()
-        && base.join("bin/rust-lld").is_file()
-    {
-        let mut cmd = Command::new(base.join("bin/rust-lld"));
-        cmd.args(["-flavor", "gnu"]);
-        return cmd;
-    }
-    Command::new("ld.lld")
-}
-
 pub(super) fn build(root: &Path, app: &Checked) -> Result<PathBuf> {
     if !app.canonical
         || app.mode != Entry::Console
@@ -134,34 +107,14 @@ pub(super) fn build(root: &Path, app: &Checked) -> Result<PathBuf> {
     fs::create_dir_all(&dir)?;
     let tmp = tempfile::tempdir_in(&dir)?;
     let work = tmp.path();
+    let bytes = layout::assemble(&assembly).map_err(|err| Diagnostic::project("N004", err))?;
     fs::write(work.join("program.s"), assembly)?;
-    let mut assembler =
-        Command::new(std::env::var_os("AIV_CLANG").unwrap_or_else(|| "clang".into()));
-    assembler.args([
-        "--target=aarch64-linux-gnu",
-        "-c",
-        "program.s",
-        "-o",
-        "program.o",
-    ]);
-    invoke(assembler, work)?;
-    let mut ld = linker();
-    ld.args([
-        "-m",
-        "aarch64elf",
-        "-static",
-        "--no-undefined",
-        "--gc-sections",
-        "--fatal-warnings",
-        "-z",
-        "noexecstack",
-        "-e",
-        "_start",
-        "-o",
-        "program",
-        "program.o",
-    ]);
-    invoke(ld, work)?;
+    fs::write(work.join("program"), bytes)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(work.join("program"), fs::Permissions::from_mode(0o755))?;
+    }
     let stem = app.entry.replace('/', "_");
     let dest = dir.join(format!("{stem}.elf"));
     fs::rename(work.join("program.s"), dir.join(format!("{stem}.s")))?;

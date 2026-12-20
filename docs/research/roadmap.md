@@ -2,7 +2,7 @@
 
 **Current development build · 0.2.0-dev.27 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
-The [freestanding compiler experiment](arm64.md) has its own acceptance tests. Require reproducible ELF output, bounded memory tests and negative capability checks. Extend the differential test corpus before increasing language coverage. Raw machine access is for trusted system modules only.
+The [freestanding compiler experiment](arm64.md) has its own acceptance tests. Require reproducible ELF output, bounded memory tests and negative capability checks. Extend the differential test corpus before increasing language coverage. For the Qwen experiment compare logits against an independent implementation, extend Unicode normalization and measure memory, response times and accuracy on real devices. Raw machine access is for trusted system modules only.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 

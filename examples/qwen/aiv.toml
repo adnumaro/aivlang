@@ -1,0 +1,22 @@
+edition = 4
+entry = "infer"
+
+[modules.infer]
+imports = ["aiv/machine","aiv/json","aiv/console","weights","bpe","transformer"]
+grants = ["Machine","Print"]
+exports = ["main"]
+
+[modules.weights]
+imports = ["aiv/machine","aiv/json"]
+grants = ["Machine"]
+exports = ["load","map"]
+
+[modules.bpe]
+imports = ["aiv/machine"]
+grants = ["Machine"]
+exports = ["init","encode","piece","complete"]
+
+[modules.transformer]
+imports = ["aiv/machine"]
+grants = ["Machine"]
+exports = ["init","step"]

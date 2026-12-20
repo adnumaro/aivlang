@@ -1,4 +1,4 @@
-//! These rejection tests run before either assembler or linker is invoked.
+//! Native builds require only the Kit, including on hosts without a cross toolchain.
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
@@ -21,7 +21,7 @@ fn rejects(project: &TempDir, flags: &[&str], why: &str) {
         .arg("build")
         .arg(project.path())
         .args(flags)
-        .env("AIV_CLANG", "/missing/assembler")
+        .env("PATH", "")
         .output()
         .unwrap();
     let message = String::from_utf8_lossy(&out.stderr);
@@ -69,7 +69,6 @@ fn rejects_unsupported_values_and_partial_options() {
 }
 
 #[test]
-#[ignore = "Requires an AArch64-capable Clang assembler and LLD on the build host"]
 fn freestanding_binary_is_reproducible_without_beam_and_has_static_headers() {
     let p = example(include_str!("../examples/arm64/src/main.aivl"), true);
     let build = || {
@@ -77,6 +76,7 @@ fn freestanding_binary_is_reproducible_without_beam_and_has_static_headers() {
             .arg("build")
             .arg(p.path())
             .args(FLAGS)
+            .env("PATH", "")
             .status()
             .unwrap();
         assert!(status.success());
@@ -99,4 +99,39 @@ fn freestanding_binary_is_reproducible_without_beam_and_has_static_headers() {
         assert_ne!(header[4] & 3, 3, "Writable executable mapping");
     }
     assert!(!p.path().join("build/main.escript").exists());
+}
+
+#[test]
+fn all_qwen_sources_build_without_external_programs() {
+    use std::path::Path;
+    let dir = tempdir().unwrap();
+    fs::create_dir(dir.path().join("src")).unwrap();
+    for file in [
+        "aiv.toml",
+        "src/bpe.aivl",
+        "src/infer.aivl",
+        "src/weights.aivl",
+        "src/transformer.aivl",
+    ] {
+        fs::copy(Path::new("examples/qwen").join(file), dir.path().join(file)).unwrap();
+    }
+    let status = Command::new(KIT)
+        .arg("build")
+        .arg(dir.path())
+        .args(FLAGS)
+        .env("PATH", "")
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let bytes = fs::read(dir.path().join("build/infer.elf")).unwrap();
+    assert_eq!(&bytes[16..20], &[2, 0, 183, 0]);
+    let assembly = fs::read_to_string(dir.path().join("build/infer.s")).unwrap();
+    for expected in [
+        "fmla v",
+        "shll2 v",
+        "aiv_11_transformer_step",
+        "aiv_3_bpe_encode",
+    ] {
+        assert!(assembly.contains(expected), "Missing {expected}");
+    }
 }

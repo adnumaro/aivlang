@@ -1,4 +1,5 @@
 equal a:Int b:Int kind:Int =
+  kind == 4 -> machine.from_bits(a) == machine.from_bits(b)
   a == b -> True
   kind == 0 -> False
   kind == 1 -> same_text(a,b)

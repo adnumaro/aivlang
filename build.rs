@@ -9,6 +9,7 @@ pub(crate) const FILES: &[&str] = &[
     "build.rs",
     "runtime/arm64/machine.gleam",
     "runtime/arm64/mem.aivl",
+    "runtime/arm64/numeric.aivl",
     "runtime/arm64/compare.aivl",
     "runtime/arm64/codec.aivl",
     "runtime/arm64/pattern.aivl",

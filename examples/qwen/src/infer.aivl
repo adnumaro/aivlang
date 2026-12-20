@@ -1,0 +1,136 @@
+main!Machine,Print =
+  let table = weights.load("/model/model.safetensors")
+  let data = weights.map("/model/tokenizer.json",7031645)
+  table == 0 || data == 0 -> 71
+  _ -> launch(table,bpe.init(data,7031645))
+
+launch table tok!Machine,Print =
+  let model = transformer.init(table)
+  let buf = machine.alloc(4144)
+  let _ = machine.store(buf,0)
+  let _ = machine.store(buf+8,0)
+  let _ = machine.store(buf+16,0)
+  let _ = machine.store(buf+24,0)
+  tok == 0 -> 72
+  _ -> loop(model,tok,buf,machine.mark())
+
+loop model tok buf mark!Machine,Print =
+  let _ = machine.reset(mark)
+  let length = line(buf,machine.load(buf))
+  length == 0 -> 0
+  length < 0 -> 73
+  _ -> request(model,tok,buf,mark,length)
+
+line buf n!Machine =
+  n >= 4096 -> 0-1
+  _ -> next_byte(buf,n,machine.sys(63,0,buf+40+n,1,0,0,0))
+
+next_byte buf n got!Machine =
+  got == 0-4 -> line(buf,n)
+  got <= 0 -> got
+  machine.byte(buf+40+n) == 10 -> n+1
+  _ -> line(buf,n+1)
+
+request model tok buf mark length!Machine,Print =
+  let _ = machine.store(buf,0)
+  let _ = machine.store(buf+32,length-1)
+  let _ = machine.put(buf+39+length,0)
+  let job = machine.parse(machine.str(buf+32))
+  let _ = answer(model,tok,buf,job)
+  loop(model,tok,buf,mark)
+
+pending buf!Machine =
+  let _ = machine.store(buf+8,4294967296)
+  let rc = machine.sys(73,buf+8,1,buf+16,0,8,0)
+  rc <= 0 || machine.byte(buf+14)%2 == 0 -> False
+  machine.sys(63,0,buf+40,1,0,0,0) != 1 -> False
+  _ -> machine.store(buf,1) == 1
+
+millis!Machine =
+  let spec = machine.alloc(16)
+  machine.sys(113,1,spec,0,0,0,0) != 0 -> 0
+  _ -> machine.load(spec)*1000 + machine.load(spec+8)/1000000
+
+answer model tok buf job!Machine,Print =
+  let id = job@id(0)
+  let prompt = json.trim(job@prompt(""))
+  let limit = job@limit(64)
+  id == 0 -> 0
+  id < 0 || prompt == "" || limit < 1 || limit > 128 -> failure(id,"request")
+  _ -> begin(model,tok,buf,id,prompt,job@context(""),limit)
+
+failure id:Int reason:String!Machine,Print =
+  let _ = ~p(machine.dump(#{id:id,done:True,text:"",error:reason}))
+  0
+
+begin model:Int tok:Int buf:Int id:Int prompt context limit:Int!Machine,Print =
+  let start = millis()
+  let ids = machine.alloc(512*8)
+  let size = template(tok,ids,prompt,context)
+  let job = #{id:id,model:model,tok:tok,buf:buf,limit:limit,size:size,start:start}
+  size <= 0 || size+limit > 512 -> failure(id,"context")
+  _ -> prefill(job,ids,0)
+
+template tok p prompt context!Machine =
+  let system = json.trim("Responde en español en una frase breve. " <> context)
+  let n = role(tok,p,8948,system,256)
+  n <= 0 -> 0-1
+  _ -> user(tok,p,n,prompt)
+
+user tok p n text!Machine =
+  let m = role(tok,p+n*8,872,text,509-n)
+  m <= 0 -> 0-1
+  _ -> assistant(p+(n+m)*8,n+m)
+
+assistant p offset!Machine =
+  let _ = machine.store(p,151644)
+  let _ = machine.store(p+8,77091)
+  let _ = machine.store(p+16,198)
+  offset+3
+
+role tok p name text capacity!Machine =
+  let _ = machine.store(p,151644)
+  let _ = machine.store(p+8,name)
+  let _ = machine.store(p+16,198)
+  let count = bpe.encode(tok,text,p+24,capacity-5)
+  count <= 0 -> 0-1
+  _ -> close_role(p+24+count*8,count+5)
+
+close_role p count!Machine =
+  let _ = machine.store(p,151645)
+  let _ = machine.store(p+8,198)
+  count
+
+prefill job ids pos!Machine,Print =
+  pending(job@buf(0)) -> 0
+  _ -> advance(job,ids,pos,machine.load(ids+pos*8))
+
+advance job ids pos token!Machine,Print =
+  let last = pos+1 == job@size(0)
+  let id = transformer.step(job@model(0),token,pos,last)
+  id < 0 -> failure(job@id(0),"prefill")
+  last -> decode(job,id,pos+1,0,"","")
+  _ -> prefill(job,ids,pos+1)
+
+decode job id pos count raw visible!Machine,Print =
+  pending(job@buf(0)) -> 0
+  id >= 151643 && id <= 151665 -> send(job,visible,count,True)
+  id < 0 || id >= 151643 -> failure(job@id(0),"token")
+  _ -> append(job,id,pos,count+1,raw <> bpe.piece(job@tok(0),id),visible)
+
+append job id pos count raw visible!Machine,Print =
+  let ready = bpe.complete(raw)
+  let text = case ready
+    True -> raw
+    False -> visible
+  let done = count >= job@limit(0) || machine.load(machine.ptr(raw)) > 2500
+  let _ = case ready || done
+    True -> send(job,text,count,done)
+    False -> 0
+  done -> count
+  _ -> decode(job,transformer.step(job@model(0),id,pos,True),pos+1,count,raw,text)
+
+send job text:String count:Int done:Bool!Machine,Print =
+  let delta = millis() - job@start(0)
+  let _ = ~p(machine.dump(#{id:job@id,text:text,done:done,tokens:count,promptTokens:job@size,elapsedMs:delta}))
+  count

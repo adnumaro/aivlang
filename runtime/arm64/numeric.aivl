@@ -1,0 +1,14 @@
+dot_bf16 w x n = mixed(w,x,n,0.0)
+
+mixed w x n total =
+  n >= 128 -> mixed(w+256,x+512,n-128,total +. machine.bf16_block(w,x))
+  n > 0 -> mixed(w+2,x+4,n-1,total +. machine.bf16(w) *. machine.f32(x))
+  _ -> total
+
+dot_f32 a b n = single(a,b,n,0.0)
+
+single a b n total =
+  n >= 128 -> single(a+512,b+512,n-128,total +. machine.f32_block(a,b))
+  n >= 64 -> single(a+256,b+256,n-64,total +. machine.f32_block64(a,b))
+  n > 0 -> single(a+4,b+4,n-1,total +. machine.f32(a) *. machine.f32(b))
+  _ -> total

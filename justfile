@@ -73,8 +73,14 @@ vote-host: build
 
 # Cross-build and execute the isolated Linux ARM64 fixtures.
 arm64-check: build
-    {{ CARGO }} test --locked --test arm64 -- --include-ignored
+    {{ CARGO }} test --locked --test arm64
+    {{ CARGO }} test --locked --bin aivk arm64::
     bash bench/arm64/check.sh
+    bash bench/qwen/numeric.sh
+
+# Fetch the pinned checkpoint once, then run the native engine without a network.
+qwen-check: build
+    bash bench/qwen/check.sh
 
 aiv-check:
     {{ CARGO }} test --locked --test discovery_policy --test discovery_types --test typed_records --test teaching --test repair_catalog --test sigils --test error_forms --test error_values --test entity_contract --test privacy --test visibility_tokens --test advice --test review_delta --test impact --test protocol
