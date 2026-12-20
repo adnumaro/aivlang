@@ -25,6 +25,7 @@ pub enum Entry {
 }
 
 pub struct Checked {
+    pub external: Vec<serde_json::Value>,
     pub canonical: bool,
     pub entry: String,
     pub mode: Entry,
@@ -95,6 +96,7 @@ fn scan(
             || name == "aiv_rt"
             || name == "aiv_json"
             || name == "aiv_entry"
+            || name == "aiv_bridge"
             || name == "gleam"
         {
             return Err(Diagnostic::project(
@@ -200,6 +202,7 @@ pub fn check_config(
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
     let Manifest {
+        external,
         access,
         web,
         edition,
@@ -219,6 +222,10 @@ pub fn check_config(
             app.web = Some(crate::web::check(app, web)?);
         }
         app.manifest_hash = runtime::shape_id(config);
+        app.external = crate::external::validate(
+            app,
+            external.as_ref().map_or("strict", |e| e.policy.as_str()),
+        )?;
         Ok(())
     };
     let profile = Profile::Aiv(
@@ -267,6 +274,16 @@ pub fn check_modules(
         ));
     }
     let canonical = matches!(profile, Profile::Aiv(4, ..));
+    if !canonical
+        && policies
+            .values()
+            .any(|p| p.imports.iter().any(|i| i.starts_with("aiv/external/")))
+    {
+        return Err(Diagnostic::project(
+            "X105",
+            "External adapters require Aiv edition 4.",
+        ));
+    }
     let equations = matches!(profile, Profile::Aiv(3 | 4, ..));
     let guarded = matches!(profile, Profile::Aiv(3 | 4, _, true));
     let mut inputs = crate::inputs::Contracts::new();
@@ -486,6 +503,7 @@ pub fn check_modules(
         crate::protocol::verify(&entry, &modules, &effects)?;
     }
     Ok(Checked {
+        external: Vec::new(),
         canonical,
         entry,
         mode,

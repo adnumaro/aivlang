@@ -67,6 +67,7 @@ fn the_same_ticket_identifies_code_without_claiming_unobserved_controls() {
     assert_eq!(c["baseline"]["status"], "pass");
     assert_eq!(c["postgres"]["status"], "not_requested");
     assert_eq!(c["storage"]["status"], "not_declared");
+    assert!(c.get("external").is_none());
     assert_eq!(c["product"]["status"], "not_declared");
     assert_eq!(r["assurance"]["period_coverage"], "unverified");
     assert_eq!(r["profile"]["areas"]["availability"]["evidence"], json!([]));
@@ -85,6 +86,64 @@ fn the_same_ticket_identifies_code_without_claiming_unobserved_controls() {
     );
     assert_eq!(stale["controls"]["baseline"]["code"], "V003");
     assert_eq!(stale["controls"]["postgres"]["status"], "blocked");
+}
+
+#[test]
+fn omitted_hex_checks_remain_unverified_in_silent_and_retained_evidence() {
+    let dir = project();
+    let root = dir.path();
+    fs::write(
+        root.join("aiv.toml"),
+        r#"edition = 4
+entry = "main"
+[external]
+policy = "skip"
+[modules.main]
+imports = ["aiv/external/decimal", "aiv/external/gleam_string"]
+grants = ["External"]
+exports = ["main"]
+"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/main.aivl"),
+        format!("main!External = gleam_string.uppercase(\"{PRIVATE}\")\n"),
+    )
+    .unwrap();
+    let report = read(root, &["evidence", "--profile", "soc2"], false);
+    assert_eq!(report["ok"], false);
+    assert_eq!(report["controls"]["compiler"]["status"], "pass");
+    assert_eq!(
+        report["controls"]["external"],
+        json!({
+            "scope":"hex_release_metadata", "status":"unverified", "policy":"skip", "packages":2,
+            "clear":0, "flagged":0, "unknown":0, "skipped":2
+        })
+    );
+    assert!(
+        report["profile"]["areas"]["security"]["evidence"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("external"))
+    );
+    for name in ["decimal", "gleam_stdlib", "gleam_string"] {
+        assert!(!report.to_string().contains(name));
+    }
+
+    let receipt = read(root, &["evidence", "--out", "record.json"], false);
+    let verify = read(
+        root,
+        &[
+            "evidence",
+            "--verify",
+            "record.json",
+            "--sha256",
+            receipt["sha256"].as_str().unwrap(),
+        ],
+        false,
+    );
+    assert_eq!(verify["integrity"], "match");
+    assert_eq!(verify["ok"], false);
 }
 
 #[test]

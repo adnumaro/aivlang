@@ -74,6 +74,7 @@ pub struct Web {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
+    pub external: Option<External>,
     pub access: Option<Access>,
     pub web: Option<Web>,
     pub encryption: Option<Encryption>,
@@ -90,6 +91,12 @@ pub struct Manifest {
     pub inputs: BTreeMap<String, Vec<String>>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct External {
+    pub policy: String,
+}
+
 pub fn valid_name(name: &str) -> bool {
     name.split('/').all(|segment| {
         segment.starts_with(|c: char| c.is_ascii_lowercase())
@@ -104,6 +111,7 @@ pub fn valid_name(name: &str) -> bool {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Source {
+    external: Option<External>,
     access: Option<Access>,
     web: Option<WebSource>,
     encryption: Option<Encryption>,
@@ -210,6 +218,7 @@ impl Source {
             ));
         };
         Ok(Manifest {
+            external: self.external,
             access: self.access,
             web,
             encryption: self.encryption,
@@ -255,6 +264,14 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             }
         })?
         .normalize()?;
+    if let Some(settings) = &m.external
+        && !matches!(settings.policy.as_str(), "strict" | "warn" | "skip")
+    {
+        return Err(Diagnostic::project(
+            "X101",
+            "Use strict, warn or skip for external.policy.",
+        ));
+    }
     let equations = matches!(m.edition, Some(3 | 4));
     if m.web.is_some() && (!equations || m.access.is_none()) {
         return Err(Diagnostic::project(

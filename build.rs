@@ -7,6 +7,9 @@ pub(crate) const FILES: &[&str] = &[
     "Cargo.lock",
     "Cargo.toml",
     "build.rs",
+    "runtime/beam/install.sh",
+    "runtime/beam/aiv_bridge.erl",
+    "runtime/beam/link.escript",
     "runtime/postgres/mix.exs",
     "runtime/postgres/mix.lock",
     "examples/hello/aiv.toml",
@@ -31,7 +34,7 @@ fn sources(root: &Path, dir: &str, paths: &mut Vec<String>) -> io::Result<()> {
             continue;
         }
         if kind.is_dir() {
-            // Only the two pinned driver inputs above belong to the identity.
+            // Only explicitly listed driver and adapter inputs belong to the identity.
             if dir != "runtime" {
                 sources(root, &relative, paths)?;
             }

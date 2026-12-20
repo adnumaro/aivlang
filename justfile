@@ -12,6 +12,17 @@ build:
 driver:
     sh runtime/postgres/install-driver.sh
 
+# Install the optional, pinned Gleam and Elixir adapter libraries next to aivk.
+beam-libs:
+    sh runtime/beam/install.sh
+    sh runtime/beam/install.sh --check
+
+# Check exact Hex releases, then run offline boundary and packaged-program tests.
+external-check: beam-libs
+    {{ CARGO }} test -p aivlang --locked --bin aivk hex_policy::tests::live_hex_metadata -- --ignored --exact
+    env -u ERL_LIBS -u ERL_FLAGS escript bench/beam/boundary.escript bin/aiv-beam
+    {{ CARGO }} test -p aivlang --locked --test external -- --include-ignored
+
 # Set AIV_TEST_DATABASE_URL or let Docker allocate a disposable database.
 test: driver docs-check
     sh runtime/postgres/test.sh

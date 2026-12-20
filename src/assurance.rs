@@ -55,6 +55,39 @@ fn failed(d: Diagnostic) -> Value {
     json!({"status":"fail","code":d.code})
 }
 
+// Report only aggregate release observations. The compiler may allow a
+// warning or a skipped check, but neither establishes a clean observation.
+fn external(rows: &[Value]) -> Value {
+    let policy = match rows.first().and_then(|row| row["policy"].as_str()) {
+        Some(p @ ("strict" | "warn" | "skip")) if rows.iter().all(|row| row["policy"] == p) => p,
+        _ => "unknown",
+    };
+    let count = |state: &str| rows.iter().filter(|row| row["status"] == state).count();
+    let clear = count("clear");
+    let skipped = count("skipped");
+    let flagged = count("flagged");
+    let unknown = rows.len() - clear - skipped - flagged;
+    let findings = rows
+        .iter()
+        .any(|row| row["count"].as_u64().is_some_and(|n| n > 0) || row["retired"] == true);
+    let status = if flagged > 0 || findings {
+        "fail"
+    } else if matches!(policy, "strict" | "warn")
+        && clear == rows.len()
+        && rows
+            .iter()
+            .all(|row| row["count"] == 0 && row["retired"] == false)
+    {
+        "pass"
+    } else {
+        "unverified"
+    };
+    json!({
+        "scope":"hex_release_metadata", "status":status, "policy":policy, "packages":rows.len(),
+        "clear":clear, "flagged":flagged, "unknown":unknown, "skipped":skipped
+    })
+}
+
 // Only source bytes and their logical locations. Unlike a ticket, this stays
 // comparable when the Kit or an adjacent declaration changes.
 fn program_id(config: &str, sources: &crate::operation::Sources, inputs: &infra::Inputs) -> String {
@@ -167,6 +200,9 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
         "status":"pass","modules":app.policies.len(),"transitions":app.transitions.len(),
         "infrastructure_files":inputs.len(),
     });
+    if !app.external.is_empty() {
+        controls["external"] = external(&app.external);
+    }
     controls["storage"] = storage(&app, &bundle);
     if let Some(web) = &app.web {
         controls["compiler"]["web"] = json!({
@@ -267,6 +303,10 @@ fn collect(args: &Args) -> Value {
     if let Err(d) = observe(args, root, &mut report) {
         report["controls"]["compiler"] = failed(d);
     }
+    if args.profile.is_some() && report["controls"].get("external").is_some() {
+        report["profile"]["areas"]["security"]["evidence"] =
+            json!(["compiler", "external", "baseline", "postgres"]);
+    }
     report["finished_unix_ms"] = json!(timestamp());
     report["ok"] = json!(passed(&report["controls"]));
     report
@@ -275,6 +315,7 @@ fn collect(args: &Args) -> Value {
 fn passed(controls: &Value) -> bool {
     let status = |key: &str| controls[key]["status"].as_str();
     status("compiler") == Some("pass")
+        && (controls.get("external").is_none() || status("external") == Some("pass"))
         && matches!(status("storage"), Some("declared" | "not_declared"))
         && matches!(status("decision"), Some("present" | "not_declared"))
         && matches!(status("product"), Some("pass" | "not_declared"))
@@ -366,5 +407,33 @@ pub(crate) fn run(args: &Args) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn external_evidence_distinguishes_findings_from_missing_observations() {
+        let clear = json!({"policy":"warn","status":"clear","count":0,"retired":false});
+        let mut row = clear.clone();
+        let status = |r: &Value| external(&[clear.clone(), r.clone()])["status"].clone();
+        assert_eq!(status(&row), "pass");
+        row["status"] = json!("unknown");
+        row["count"] = Value::Null;
+        assert_eq!(status(&row), "unverified");
+        row["retired"] = json!(true);
+        assert_eq!(status(&row), "fail");
+        row["status"] = json!("flagged");
+        row["retired"] = json!(false);
+        row["count"] = json!(1);
+        assert_eq!(status(&row), "fail");
+        row["advisories"] = json!(["private_advisory_canary"]);
+        assert!(
+            !external(&[row])
+                .to_string()
+                .contains("private_advisory_canary")
+        );
     }
 }

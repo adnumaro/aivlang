@@ -9,24 +9,29 @@ use std::path::{Path, PathBuf};
 pub const TX: &str = include_str!("../runtime/tx.gleam");
 pub const JSON: &str = include_str!("../runtime/json.gleam");
 
+pub(crate) fn kit_bin() -> std::io::Result<PathBuf> {
+    let exe = std::env::current_exe()?;
+    let parent = exe.parent().ok_or(std::io::ErrorKind::NotFound)?;
+    if matches!(
+        parent.file_name().and_then(|n| n.to_str()),
+        Some("debug" | "release")
+    ) && let Some(build) = parent.parent()
+        && build.ends_with("target")
+        && let Some(repo) = build.parent()
+    {
+        return Ok(repo.join("bin"));
+    }
+    Ok(parent.to_path_buf())
+}
+
 /// Use only an operator-supplied path or libraries installed next to this
 /// Kit. Never search the application directory for executable driver code.
 pub(crate) fn driver_command(inputs: &[&str]) -> std::process::Command {
     let mut cmd = aivlang::beam_command("escript", inputs);
     if std::env::var_os("ERL_LIBS").is_none()
-        && let Ok(exe) = std::env::current_exe()
-        && let Some(parent) = exe.parent()
+        && let Ok(bin) = kit_bin()
     {
-        let mut libs = parent.join("aiv-libs");
-        if matches!(
-            parent.file_name().and_then(|n| n.to_str()),
-            Some("debug" | "release")
-        ) && let Some(build) = parent.parent()
-            && build.ends_with("target")
-            && let Some(repo) = build.parent()
-        {
-            libs = repo.join("bin/aiv-libs");
-        }
+        let libs = bin.join("aiv-libs");
         if libs.join("postgrex/ebin/postgrex.app").is_file() {
             cmd.env("ERL_LIBS", libs);
         }
@@ -35,6 +40,20 @@ pub(crate) fn driver_command(inputs: &[&str]) -> std::process::Command {
 }
 
 pub const BUILTINS: &[(&str, &str)] = &[
+    (
+        "aiv/external/decimal",
+        r#"@external(erlang, "aiv_bridge", "decimal_add")
+pub fn add(left: String, right: String) -> Result(String, Nil)
+"#,
+    ),
+    (
+        "aiv/external/gleam_string",
+        r#"@external(erlang, "aiv_bridge", "gleam_reverse")
+pub fn reverse(text: String) -> Result(String, Nil)
+@external(erlang, "aiv_bridge", "gleam_uppercase")
+pub fn uppercase(text: String) -> Result(String, Nil)
+"#,
+    ),
     (crate::protocol::MODULE, crate::protocol::LIBRARY),
     ("aiv/privacy", include_str!("../runtime/privacy.gleam")),
     ("aiv/tx", TX),
@@ -73,8 +92,10 @@ pub fn matches(s: String, regex: String) -> Bool
     ),
 ];
 
-fn tool(program: &str, dir: &Path, args: &[String]) -> Result<(), Diagnostic> {
+pub(crate) fn tool(program: &str, dir: &Path, args: &[String]) -> Result<(), Diagnostic> {
     let out = aivlang::beam_command(program, &[])
+        .env_remove("ERL_LIBS")
+        .env_remove("ERL_FLAGS")
         .args(args)
         .current_dir(dir)
         .output()
@@ -294,6 +315,7 @@ pub fn compile(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
         dir.join("package.escript"),
         include_str!("../runtime/package.escript"),
     )?;
+    crate::external::link(app, dir)?;
     tool("escript", dir, &["package.escript".into()])?;
     Ok(dir.join("program.escript"))
 }
@@ -356,6 +378,9 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
     } else {
         aivlang::beam_command("escript", &inputs)
     };
+    if !app.external.is_empty() {
+        command.env_remove("ERL_LIBS").env_remove("ERL_FLAGS");
+    }
     command.arg(program);
     if let Some(ns) = namespace {
         command.args([

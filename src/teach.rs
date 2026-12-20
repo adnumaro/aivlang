@@ -97,7 +97,7 @@ topics! {
     starter => "aivk new app --web\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
     bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime.",
     collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval.",
-    beam => "Aiv modules and approved aiv/* imports only. No @external or arbitrary BEAM packages. Use aivk discover MODULE.FUNCTION --all.",
+    beam => "Edition 4 console. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
     web => "[web]\nservice='task'\nbase='/tasks'\nqueries=['estimate']\nPure (member view, request) -> reply or Result(reply,reason). Public records. Keep [access]. aivk inspect PROJECT --web.",
     service => r#"aiv.toml (+ --encryption)
 edition=4
@@ -548,6 +548,24 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
 
 pub fn repair(code: &str) -> Result<String, Diagnostic> {
     let help = match code {
+        "X101" => {
+            "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."
+        }
+        "X102" => {
+            "Hex metadata conflicts with the pinned release. Check the trusted Kit and release identity before proceeding."
+        }
+        "X103" => {
+            "Restore HTTPS access to Hex and retry. Strict policy needs a complete advisory response."
+        }
+        "X104" => {
+            "A pinned dependency is retired or has a published advisory. Update the Kit or remove the affected import."
+        }
+        "X105" => {
+            "Use aivk teach --beam. Only edition 4 console programs with approved imports and External grants can link these adapters."
+        }
+        "X106" => {
+            "Install and check the pinned adapters in the trusted Kit with just beam-libs. Never load a project-supplied BEAM."
+        }
         "A000" | "A001" | "A004" | "A005" => {
             "Check edition, source names and manifest declarations. Aiv uses .aivl and checked Gleam uses .gleam."
         }

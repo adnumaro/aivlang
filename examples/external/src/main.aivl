@@ -1,0 +1,9 @@
+main!External,Print =
+  let total = display(decimal.add("0.1","0.2"))
+  let label = display(gleam_string.uppercase("straße"))
+  let sample = display(gleam_string.reverse("abc"))
+  ~p"$label $total $sample"
+
+display result = case result
+  Ok(text) -> text
+  Error(Nil) -> "invalid"

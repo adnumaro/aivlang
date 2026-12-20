@@ -41,6 +41,9 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         "aiv/dict.new" | "aiv/dict.get" | "aiv/dict.insert" | "aiv/dict.delete"
         | "aiv/dict.size" => return Some(Primitive::Pure),
         "aiv/console.println" => Some("Print"),
+        "aiv/external/decimal.add"
+        | "aiv/external/gleam_string.reverse"
+        | "aiv/external/gleam_string.uppercase" => Some("External"),
         "aiv/observe.tap" => Some("Trace"),
         "aiv/clock.now" => Some("Clock"),
         "aiv/store.get" => Some("Read"),

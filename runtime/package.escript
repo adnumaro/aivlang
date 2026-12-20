@@ -17,7 +17,7 @@ main([]) ->
     end, Files),
     ok = escript:create("program.escript",
         [shebang, {comment, "generated"}, {emu_args, "-escript main aiv_entry"},
-         {archive, Files, []}]).
+         {archive, Files ++ lists:sort(filelib:wildcard("AIV-LICENSE-*")), []}]).
 
 %% External calls can bypass a generated wrapper. Follow the actual BEAM
 %% imports so both direct and wrapped calls pull in the right dependencies.

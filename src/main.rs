@@ -18,8 +18,10 @@ mod dispatch;
 mod effects;
 mod equations;
 mod evidence;
+mod external;
 mod field_syntax;
 mod gleam;
+mod hex_policy;
 mod impact;
 mod infra;
 mod inputs;
@@ -55,7 +57,9 @@ use std::{
 
 pub const EXT: &str = "aivl";
 const MANIFEST: &str = "aiv.toml";
-const KNOWN: &[&str] = &["Read", "Write", "Print", "Trace", "Clock", "Abort"];
+const KNOWN: &[&str] = &[
+    "Read", "Write", "Print", "Trace", "Clock", "Abort", "External",
+];
 type Effects = BTreeMap<String, BTreeSet<String>>;
 
 impl From<aiv_transition::Diagnostic> for Diagnostic {
@@ -615,6 +619,7 @@ fn execute(
     *sources = project::load(root)?;
     let app = project::check(root, sources)?;
     let bundle = infra::compile(&infra::inputs(root)?, &app)?;
+    hex_policy::announce(&app.external);
     let n = app.policies.len();
     if matches!(
         cmd,
@@ -684,7 +689,9 @@ fn execute(
             ..
         } => context::show(&app, module, *types, *json)?,
         Check { json: true, .. } => {
-            println!("{}", json!({"ok":true,"entry":app.entry,"modules":n}))
+            let mut info = json!({"ok":true,"entry":app.entry,"modules":n});
+            external::report(&app, &mut info);
+            println!("{info}")
         }
         Check { .. } => {
             let modules = if n == 1 { "module" } else { "modules" };
@@ -697,6 +704,7 @@ fn execute(
         Inspect { json: true, .. } => {
             let mut info =
                 json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects});
+            external::report(&app, &mut info);
             if app.mode == project::Entry::Private {
                 info["privacy"] = json!({"principal":"authenticated","release":"owner","value":"Email","output":"Reply","effects":[]});
             }
