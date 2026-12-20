@@ -1,0 +1,51 @@
+packages/http/Cargo.toml
+  s_da098396aa7296::t_8d42d904bb0665 1-9
+packages/server/Cargo.toml
+  s_da098396aa7296::t_537d15d70b1e86 1-9
+packages/server/src/lib.rs
+  s_da098396aa7296::t_8fb4f7b97d879c 1-50
+Cargo.toml
+  s_da098396aa7296::t_0817be02ee7e37 16-17,48-49
+src/database.rs
+  s_da098396aa7296::t_0f900ff849a224 174,176-178
+  s_da098396aa7296::t_a78036ac80e432 540
+packages/server/tests/templates.rs
+  s_da098396aa7296::t_5e60bf9951b689 1-20,25,30-49
+  s_da098396aa7296::t_0f900ff849a224 21-24,26-29
+packages/server/README.md
+  s_da098396aa7296::t_b462293c430080 1-24
+packages/http/README.md
+  s_da098396aa7296::t_1339647f565b71 1-25
+src/repartition.rs
+  s_da098396aa7296::t_0f900ff849a224 159
+src/web.rs
+  s_da098396aa7296::t_0f900ff849a224 358-363
+packages/http/src/lib.rs
+  s_da098396aa7296::t_99d964486ca324 1-16
+src/dispatch.rs
+  s_da098396aa7296::t_a78036ac80e432 169-171
+src/runtime.rs
+  s_da098396aa7296::t_0f900ff849a224 236-238,260,279,306,310,343-344,355-356,385
+  s_da098396aa7296::t_a78036ac80e432 254-256,283-284
+packages/http/tests/templates.rs
+  s_da098396aa7296::t_89f13e1f66663e 1-20,25,30-48
+  s_da098396aa7296::t_0f900ff849a224 21-24,26-29
+Cargo.lock
+  s_da098396aa7296::t_ff5f129c937c0e 164-171,188-189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e4f3360606315f09cb19cb3e1976e08f03fc3220",
+  "prompts": {},
+  "sessions": {
+    "s_da098396aa7296": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940e-a302-7081-a05c-e05f8fbd9db7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
