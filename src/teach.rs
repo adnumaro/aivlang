@@ -96,7 +96,34 @@ topics! {
     pipe => "main!Print = [1,2],0 |> sum label ~p\nWhole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p.",
     starter => "aivk new app --web\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
     bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime.",
-    collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval.",
+    collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. For shared lists see aivk teach --collaborate.",
+    collaborate => r#"aiv.toml (+ --encryption)
+edition=4
+[access]
+read={flows='member',scenes='member',nodes='member'}
+[web]
+service='project'
+base='/projects'
+collection=true
+collaborate=['flows','scenes']
+[web.collections.flows]
+limit=64
+write='editor'
+[web.collections.scenes]
+limit=64
+write='editor'
+[web.collections.nodes]
+limit=64
+write='editor'
+refs={flow='flows'}
+
+Use actual project fields like flows: List(Flow). Each public item record needs id: String. Put write on each editable list. Omit owned, publish and Exp.
+aivk dev examples/narrative prints owner, editor and member config paths. First PUT the full project as owner at version 0.
+GET /projects/{key}/flows/{item}/presence for an existing flow. Readers can POST {"session":"tab1","cursor":{"x":1,"y":2}} there. Use a distinct session per tab and integer coordinates or a null cursor. Renew before 15s. POST {"session":"tab1","leave":true} to exit.
+GET /projects/{key}/flows/{item}/events streams SSE snapshots of key, version, self and peers. Reread the project when version changes.
+POST /projects/{key}/changes
+{"id":"r1","version":1,"changes":[{"collection":"nodes","edit":"a","set":{"text":"Hello"}}]}
+Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "Edition 4 console. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
     web => "[web]\nservice='task'\nbase='/tasks'\nqueries=['estimate']\nPure (member view, request) -> reply or Result(reply,reason). Public records. Keep [access]. aivk inspect PROJECT --web.",
     service => r#"aiv.toml (+ --encryption)
@@ -661,7 +688,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "L005" => "Keep the handle owner pure. Move effects outside its function.",
         "H001" => {
-            "Map each query to an exported pure operation on a member view and request. Return a public record or Result(reply,reason). Keep one guarded /resource base. See aivk teach --web."
+            "Map each query to an exported pure operation on a member view and request. Return a public record or Result(reply,reason). Keep one guarded /resource base. See aivk teach --web or --collaborate."
         }
         "H002" => {
             "Use a view containing only member-readable fields with their original types. Keep access policy fixed."

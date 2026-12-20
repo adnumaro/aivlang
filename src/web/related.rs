@@ -65,6 +65,11 @@ pub(super) fn check(
                 "Each {name} item requires an id: String field."
             )));
         }
+        if web.collaborate.contains(name) && !gate.can_read("editor", name) {
+            return Err(invalid(format!(
+                "Remove {name} from web.collaborate or explicitly grant member or editor read access in access.read. Owner-only fields cannot host rooms."
+            )));
+        }
         if !matches!(collection.write.as_str(), "owner" | "editor")
             || !gate.can_read(&collection.write, name)
             || (web.owned.is_some() && collection.write != "owner")

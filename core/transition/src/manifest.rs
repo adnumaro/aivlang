@@ -86,6 +86,9 @@ pub struct Web {
     pub owned: Option<u8>,
     #[serde(default)]
     pub collections: BTreeMap<String, Collection>,
+    /// One room per existing item in each selected shared list.
+    #[serde(default)]
+    pub collaborate: BTreeSet<String>,
     #[serde(default)]
     pub post: BTreeMap<String, String>,
 }
@@ -154,6 +157,7 @@ struct WebSource {
     collection: bool,
     owned: Option<u8>,
     collections: Option<BTreeMap<String, Collection>>,
+    collaborate: Option<Vec<String>>,
     post: Option<BTreeMap<String, String>>,
     service: Option<String>,
     queries: Option<Vec<String>>,
@@ -182,6 +186,41 @@ impl Source {
             ));
         }
         let collections = web.collections.unwrap_or_default();
+        let mut collaborate = BTreeSet::new();
+        if let Some(rooms) = web.collaborate {
+            if web.owned.is_some() {
+                return Err(Diagnostic::project(
+                    "H001",
+                    "web.collaborate requires shared records. Omit collaborate for web.owned.",
+                ));
+            }
+            if rooms.is_empty() || collections.is_empty() {
+                return Err(Diagnostic::project(
+                    "H001",
+                    "List at least one declared web.collections field in web.collaborate. Omit collaborate to disable rooms and partial edits.",
+                ));
+            }
+            for (i, room) in rooms.into_iter().enumerate() {
+                if !collections.contains_key(&room) {
+                    return Err(Diagnostic::project(
+                        "H001",
+                        format!(
+                            "Entry {} in web.collaborate must name a declared web.collections field. Use the field name without a path.",
+                            i + 1
+                        ),
+                    ));
+                }
+                if !collaborate.insert(room) {
+                    return Err(Diagnostic::project(
+                        "H001",
+                        format!(
+                            "Remove the duplicate at entry {} in web.collaborate. List each room collection once.",
+                            i + 1
+                        ),
+                    ));
+                }
+            }
+        }
         let Some(service) = web.service else {
             if web.queries.is_some() {
                 return Err(Diagnostic::project(
@@ -194,6 +233,7 @@ impl Source {
                 collection: web.collection,
                 owned: web.owned,
                 collections,
+                collaborate,
                 post: web.post.unwrap_or_default(),
             });
         };
@@ -243,6 +283,7 @@ impl Source {
             collection: web.collection,
             owned: web.owned,
             collections,
+            collaborate,
             post,
         })
     }
@@ -300,7 +341,21 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                         "web.owned requires an integer quota from 1 to 64. Omit it for per-record grants.",
                     );
                 }
+                if web.get("collaborate").is_some_and(|v|
+                    !v.as_array().is_some_and(|names| names.iter().all(|n| n.as_str().is_some()))
+                ) {
+                    return Diagnostic::project(
+                        "A000",
+                        "web.collaborate requires an array of collection names. Use collaborate = ['flows', 'scenes'] under [web] or omit it.",
+                    );
+                }
                 if let Some(raw) = web.get("collections") {
+                    if raw.as_table().is_some_and(|fields| fields.values().any(|entry| entry.get("collaborate").is_some())) {
+                        return Diagnostic::project(
+                            "A000",
+                            "Move collaborate to [web] before the collection tables. List the shared fields in one array.",
+                        );
+                    }
                     let parsed: Result<BTreeMap<String, Collection>, _> = raw.clone().try_into();
                     if parsed.is_err() {
                         return Diagnostic::project(

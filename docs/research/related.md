@@ -4,6 +4,8 @@ A project can own flows, nodes, connections, character sheets, scenes, layers, p
 
 Use this for small graphs that fit in a single encrypted record and benefit from one conflict boundary. The [example contract](../../examples/narrative/aiv.toml) publishes eight collections under one base. The [record definitions](../../examples/narrative/src/domain.aivl) supply the item types. The [Aiv application](../../examples/narrative/src/project.aivl) checks business rules and renders dialogue.
 
+The same example enables [collaborative rooms](collaboration.md) for flows and scenes. Omit `web.collaborate` to use only strict whole-item changes.
+
 ## Try it locally
 
 With the Kit, its PostgreSQL driver and local Docker installed, run these commands from the repository root.
@@ -13,7 +15,7 @@ aivk inspect examples/narrative --web
 aivk dev examples/narrative
 ```
 
-Keep the development process running. In another terminal, set `url`, `owner` and `member` to the corresponding values in its readiness JSON. The URL already includes `/projects/demo`. The two files are private curl configurations. Stop the process after the trial to remove its disposable database and credentials.
+Keep the development process running. In another terminal, set `url`, `owner`, `editor` and `member` to the corresponding values in its readiness JSON. The URL already includes `/projects/demo`. The three files are private curl configurations. Stop the process after the trial to remove its disposable database and credentials.
 
 ```sh
 curl -q --config "$owner" -X PUT "$url" --data '{
@@ -82,7 +84,7 @@ Discovery at `GET /projects` still returns only readable project keys and revisi
 
 Lists accept at most one exact reference filter. Both page forms use the [collection rules](collection.md) for literal parameters, an exclusive cursor, default limit 20 and maximum 100. The references route uses only `limit` and `after`, sorted by the full byte string `collection.field.id`. The ID can contain dots. Hidden sources contribute neither entries nor cursors. Each GET checks live permissions and returns the parent revision. Restart pagination if versions differ and the client needs a consistent view.
 
-A batch contains a request `id`, a positive current `version` and 1–64 changes. Each change names a collection and provides exactly one complete `put` item or a `remove` ID. Use a collection and ID pair once. Replacements retain their position, inserts append, and removing an absent item fails. Removal of a referenced item requires fixing all its links in the same commit. For example, after the trial an owner can remove the destination and its incoming edge together.
+A batch contains a request `id`, a positive base `version` and 1–64 changes. Each change names a collection and provides a complete `put` item, a `remove` ID or a [collaborative edit](collaboration.md#edit-concurrently). Any put or removal requires the current version. Use a collection and ID pair once. Replacements retain their position, inserts append, and removing an absent item fails. Removal of a referenced item requires fixing all its links in the same commit. For example, after the trial an owner can remove the destination and its incoming edge together.
 
 ```json
 {"id":"trim","version":2,"changes":[
@@ -105,7 +107,7 @@ Start with a fresh namespace. The storage contract includes the typed shape, rel
 
 Every edit serializes and stores the full encrypted root. The stored frame and incoming HTTP body are each limited to 1 MiB. Services allowing editor writes reserve separate limits of 511 KiB each for the compact JSON objects of editor-visible and owner-only fields, with the remaining space reserved for metadata. This prevents an editor from measuring private content by filling the frame. Review any application rule that can reject an editor change based on hidden data. All project readers can observe that the revision changed.
 
-The host opens one project and scans bounded in-memory lists. Pagination bounds replies. It does not reduce the work to decrypt a project. No independent item revisions, cross-project joins, automatic cascades, tombstones, persistent reverse indexes or multi-project transactions are provided. Two writers starting from the same revision compete even when changing unrelated lists. Large collaborative graphs need finer transaction boundaries and indexed relationships before deployment.
+The host opens one project and scans bounded in-memory lists. Pagination bounds replies. It does not reduce the work to decrypt a project. No independent item revisions, cross-project joins, automatic cascades, tombstones, persistent reverse indexes or multi-project transactions are provided. Two strict writes starting from the same revision compete even when changing unrelated lists. Collaborative edits can merge changes to independent fields. Large collaborative graphs need finer transaction boundaries and indexed relationships before deployment.
 
 ## Verification
 

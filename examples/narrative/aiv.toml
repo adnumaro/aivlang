@@ -16,6 +16,7 @@ service = "project"
 queries = ["dialogue"]
 base = "/projects"
 collection = true
+collaborate = ["flows", "scenes"]
 
 [web.collections.sheets]
 limit = 64

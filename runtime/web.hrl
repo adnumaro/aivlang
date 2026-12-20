@@ -14,7 +14,10 @@ http_request(Socket, Owner, Host, Deadline) ->
     %% query or a failed worker. Only record the final HTTP status here.
     Code = case Status of {405, _} -> 405; _ -> Status end,
     request_trace(http, route, Kind, Code, Start),
-    web_respond(Socket, Status, Reply, Head).
+    case Reply of
+        {stream, _, _, _, _} -> live_handoff(Socket, Reply);
+        _ -> web_respond(Socket, Status, Reply, Head)
+    end.
 
 web_dispatch(Socket, Owner, Host, Deadline) ->
     {http_request, Method, {abs_path, Path}, {1,1}} = recv(Socket, 0, Deadline),
@@ -24,13 +27,19 @@ web_dispatch(Socket, Owner, Host, Deadline) ->
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
         ({create,_,_} = Create) -> dispatch(Owner, ?HTTP_BODY(Headers, Create));
         ({changes,_,_,_,_} = Changes) -> dispatch(Owner, ?HTTP_BODY(Headers, Changes));
+        ({presence,_,_,_,_} = Presence) -> dispatch(Owner, ?HTTP_BODY(Headers, Presence));
         (Command) ->
             Bytes = iolist_to_binary(json:encode(Command)),
             true = byte_size(Bytes) =< ?MAX_FRAME,
             dispatch(Owner, ?HTTP_BODY(Headers, Bytes))
     end,
     Route = web_route(Path),
-    {Status, Reply} = web_handle(Route, Method, Headers, Body, Call),
+    {Status, Result} = web_handle(Route, Method, Headers, Body, Call),
+    Reply = case Result of
+        {stream, Root, Room, Snapshot} ->
+            {stream, Root, Room, Snapshot, live_reader(Owner, Headers, Route)};
+        _ -> Result
+    end,
     Kind = case Route of missing -> missing; _ -> element(1, Route) end,
     {Kind, Status, Reply, Method =:= 'HEAD'}.
 
@@ -92,6 +101,11 @@ web_resource(Key, [Name, Id | Tail]) ->
 web_resource(_, _) -> missing.
 
 web_handle(missing, _, _, _, _) -> web_missing();
+web_handle({Kind, Key, Name, Id}, Method, Headers, Body, Call)
+        when Kind =:= presence; Kind =:= events ->
+    live_handle(Kind, Method, Headers, Body, fun(Action) ->
+        Call({presence, Key, Name, Id, Action})
+    end);
 web_handle({changes, Key}, 'POST', _, Body, Call) ->
     #{<<"id">> := Id, <<"version">> := V, <<"changes">> := Changes} = Input = Body(),
     3 = map_size(Input),
@@ -248,6 +262,7 @@ web_respond(Socket, Code, Reply, Head) ->
         403 -> {<<"403 Forbidden">>, []};
         404 -> {<<"404 Not Found">>, []};
         {405, Allow} -> {<<"405 Method Not Allowed">>, [<<"Allow: ">>, Allow, <<"\r\n">>]};
+        409 -> {<<"409 Conflict">>, []};
         422 -> {<<"422 Unprocessable Content">>, []};
         503 -> {<<"503 Service Unavailable">>, []}
     end,

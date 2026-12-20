@@ -1,6 +1,9 @@
 //! Render only closed types accepted by the wire codec. The operator can
 //! export this document offline without starting a server or opening a key.
-use super::{COLLECTION_DEFAULT, COLLECTION_MAX, Checked, Ty, Web, fields};
+use super::{
+    COLLECTION_DEFAULT, COLLECTION_MAX, Checked, EDIT_WINDOW, ROOM_MAX_PEERS, ROOM_TTL_SECONDS, Ty,
+    Web, fields,
+};
 use aiv_core::type_::PRELUDE_MODULE_NAME;
 use serde_json::{Value, json};
 
@@ -135,14 +138,63 @@ fn page_parameters(after: Value, description: &str) -> Vec<Value> {
     ]
 }
 
-fn item_operation(parent: &Value, reader: &str, answer: Value) -> Value {
-    let mut get = operation(Some(parent), None, answer);
-    get["x-aiv-read"] = json!(reader);
-    get["parameters"]
+fn item_operation(parent: &Value, reader: &str, body: Option<Value>, answer: Value) -> Value {
+    let mut op = operation(Some(parent), body, answer);
+    op["x-aiv-read"] = json!(reader);
+    op["parameters"]
         .as_array_mut()
         .unwrap()
         .push(json!({"in":"path","name":"item","required":true,"schema":key(None)}));
-    get
+    op
+}
+
+fn room_paths(paths: &mut Value, route: &str, parent: &Value, reader: &str) {
+    let peer = json!({"type":"string","pattern":"^[0-9a-f]{64}$"});
+    let coordinate = json!({"type":"integer","minimum":-1_000_000,"maximum":1_000_000});
+    let point = object(json!({"x":coordinate,"y":coordinate}));
+    let cursor = json!({"anyOf":[point,{"type":"null"}]});
+    let participant = object(json!({"peer":peer,"cursor":cursor}));
+    let presence = object(json!({
+        "key":parent,"version":revision(),"self":peer,
+        "peers":{"type":"array","maxItems":ROOM_MAX_PEERS,"items":participant}
+    }));
+    let mut get = item_operation(parent, reader, None, presence.clone());
+    get["description"] = json!("Show one peer per actor with their latest cursor across sessions.");
+    let mut update = object(json!({"cursor":cursor}));
+    let mut leave = object(json!({"leave":{"const":true}}));
+    // Both operations accept an optional tab identifier. Keep it out of
+    // the required fields, responses and event stream.
+    for variant in [&mut update, &mut leave] {
+        variant["properties"]["session"] = key(None);
+    }
+    let body = json!({"oneOf":[update, leave]});
+    let reply = object(json!({"key":parent,"version":revision(),"peer":peer}));
+    let mut post = item_operation(parent, reader, Some(body), reply);
+    post["responses"]["503"]["description"] =
+        json!("Room, peer or tab capacity reached. Retry after a lease expires.");
+    post["description"] = json!(format!(
+        "Readers can join or refresh presence for {ROOM_TTL_SECONDS} seconds with a cursor or null, or leave the room. Give each tab a distinct session key to leave independently. Presence does not update the record."
+    ));
+    for op in [&mut get, &mut post] {
+        op["responses"]["405"]["headers"]["Allow"]["schema"] =
+            json!({"type":"string","const":"GET, POST"});
+    }
+    paths[format!("{route}/{{item}}/presence")] = json!({"get":get,"post":post});
+
+    // OpenAPI 3.1 describes the event stream as text. Publish the exact
+    // schema for each JSON data field alongside the wire representation.
+    let mut events = item_operation(parent, reader, None, Value::Null);
+    events["responses"]["503"]["description"] =
+        json!("Stream capacity reached or room service unavailable. Reconnect with backoff.");
+    events["responses"]["405"]["headers"]["Allow"]["schema"] =
+        json!({"type":"string","const":"GET"});
+    events["responses"]["200"] = json!({
+        "description":"Server-sent events named snapshot. Each data field is the JSON response from GET presence.",
+        "content":{"text/event-stream":{
+            "schema":{"type":"string"},"x-aiv-event":"snapshot","x-aiv-data-schema":presence
+        }}
+    });
+    paths[format!("{route}/{{item}}/events")] = json!({"get":events});
 }
 
 fn references(parent: &Value, reader: &str) -> Value {
@@ -161,7 +213,7 @@ fn references(parent: &Value, reader: &str) -> Value {
         "next":{"anyOf":[cursor,{"type":"null"}],
             "description":"Last returned collection.field.id cursor when more results exist, otherwise null."}
     }));
-    let mut get = item_operation(parent, reader, page);
+    let mut get = item_operation(parent, reader, None, page);
     get["description"] = json!(
         "List visible references to an existing item within this record in ascending byte order of the complete collection.field.id cursor. Omit the body. Only limit and after are accepted, each at most once."
     );
@@ -181,6 +233,7 @@ fn related_paths(
 ) {
     let item_id = key(None);
     let mut changes = Vec::new();
+    let mut has_edits = false;
     for (name, collection) in &web.collections {
         let route = format!("{path}/{name}");
         let reader = ["member", "editor", "owner"]
@@ -208,14 +261,29 @@ fn related_paths(
         }
         paths[&route] = json!({"get":list});
 
-        let get = item_operation(parent, reader, snapshot(parent, item.clone()));
+        let get = item_operation(parent, reader, None, snapshot(parent, item.clone()));
         paths[format!("{route}/{{item}}")] = json!({"get":get});
         paths[format!("{route}/{{item}}/references")] = json!({"get":references(parent, reader)});
+        if web.collaborate.contains(name) {
+            room_paths(paths, &route, parent, reader);
+        }
 
         for (action, schema) in [("put", item), ("remove", &item_id)] {
             let mut change = object(json!({"collection":{"const":name}, (action):schema}));
             change["x-aiv-write"] = json!(collection.write);
             changes.push(change);
+        }
+        // An ID-only record can have a room but no editable fields.
+        if !web.collaborate.is_empty() && item["properties"].as_object().unwrap().len() > 1 {
+            has_edits = true;
+            let mut props = item["properties"].clone();
+            props.as_object_mut().unwrap().remove("id");
+            let set = json!({
+                "type":"object","properties":props,"additionalProperties":false,"minProperties":1
+            });
+            let mut edit = object(json!({"collection":{"const":name},"edit":item_id,"set":set}));
+            edit["x-aiv-write"] = json!(collection.write);
+            changes.push(edit);
         }
     }
     let body = object(json!({
@@ -228,6 +296,17 @@ fn related_paths(
     post["description"] = json!(
         "Apply all changes to one existing record at its current version. Put a complete item or remove an existing item by ID. Use each collection and ID pair at most once. Every reference must resolve within the resulting record."
     );
+    if has_edits {
+        post["description"] = json!(format!(
+            "Put, remove or edit items atomically. Use each collection and ID pair once at most. All references must resolve in the result. For edits, set one or more complete fields except id. Only batches consisting entirely of edits can rebase across up to {EDIT_WINDOW} revisions. All other batches require the current record version."
+        ));
+        post["x-aiv-edit-window"] = json!(EDIT_WINDOW);
+        let conflict = object(json!({"error":{"const":"conflict"},"version":revision()}));
+        post["responses"]["409"] = json!({
+            "description":"Edit conflict. Read the latest item, merge the intended changes and submit the result at the new parent version.",
+            "content":{"application/json":{"schema":conflict,"example":{"error":"conflict","version":9}}}
+        });
+    }
     post["x-aiv-request-scope"] = json!(if web.owned.is_some() {
         "per_owner"
     } else {

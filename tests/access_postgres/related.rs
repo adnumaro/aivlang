@@ -1,7 +1,11 @@
 //! Exercise related collections through the narrative listener and a disposable ledger.
 use super::*;
 
+#[path = "collaboration.rs"]
+mod collaboration;
+
 const ROOT: &str = "/projects/a";
+const COLLABORATE: &str = r#"collaborate = ["flows", "scenes"]"#;
 const CHANGES: &str = "/projects/a/changes";
 const CAPTAIN_USES: &str = "/projects/a/sheets/captain/references";
 const NODE_USES: &str = "/projects/a/nodes/a/references";
@@ -19,6 +23,7 @@ fn deploy_narrative(f: &Fixture, private: bool) -> (PathBuf, Value) {
         .replace("AIV_NARRATIVE_KEY", "AIV_EDITORIAL_KEY");
     if private {
         config = config
+            .replace(COLLABORATE, "")
             .replace("[web]", "[web]\nowned = 1")
             .replace("write = \"editor\"", "write = \"owner\"");
     }
@@ -352,27 +357,30 @@ fn connected_edits_are_atomic_local_to_one_project_and_recoverable() {
 
 // Both hosts observe one project. Hold the winner at INSERT until the
 // second host is waiting on its transaction, without relying on sleeps.
-fn compete(f: &Fixture, left: &str, right: &str, batch: &Value) -> Value {
+fn compete(
+    f: &Fixture,
+    left: &str,
+    right: &str,
+    batch: &Value,
+    rival: &Value,
+    rival_status: u16,
+) -> (Value, Value) {
     let mut blocker = Client::connect(&f.admin_url, NoTls).unwrap();
     let mut lock = blocker.transaction().unwrap();
     let table = format!("aiv_tx_{}.ledger", f.ns);
     lock.batch_execute(&format!("LOCK TABLE {table} IN SHARE MODE"))
         .unwrap();
     let (editor, owner) = (f.editor.as_str(), f.owner.as_str());
-    let rival = json!({"id":"rival","version":1,"changes":[
-        {"collection":"notes","remove":"memo"}
-    ]});
     thread::scope(|scope| {
         let winner = scope.spawn(|| change(left, editor, batch, 200));
         let pid = blocked(
             &mut lock,
             &format!("relation='{table}'::regclass AND mode='RowExclusiveLock'"),
         );
-        let contender = scope.spawn(|| change(right, owner, &rival, 403));
+        let contender = scope.spawn(|| change(right, owner, rival, rival_status));
         blocked(&mut lock, &format!("{pid}=ANY(pg_blocking_pids(pid))"));
         lock.commit().unwrap();
-        contender.join().unwrap();
-        winner.join().unwrap()
+        (winner.join().unwrap(), contender.join().unwrap())
     })
 }
 
@@ -402,7 +410,10 @@ fn bounds_concurrent_edits_and_rechecks_grants_even_for_retries() {
         change(url, &f.owner, &invalid, 400);
     }
     let batch = json!({"id":"passengers","version":1,"changes":ops[..64]});
-    let receipt = compete(&f, url, peer, &batch);
+    let rival = json!({"id":"rival","version":1,"changes":[
+        {"collection":"notes","remove":"memo"}
+    ]});
+    let (receipt, _) = compete(&f, url, peer, &batch, &rival, 403);
     assert_eq!(
         receipt,
         json!({"id":"passengers","key":"a","version":2,"commit":true})
@@ -592,7 +603,11 @@ fn structural_binding_survives_rotation_and_private_uses_never_affect_cursors() 
     // Swapping targets or removing collections must not reopen an existing ledger.
     for incompatible in [
         config.replace("speaker = \"sheets\"", "speaker = \"scenes\""),
-        config.split("[web.collections.").next().unwrap().into(),
+        config
+            .split("[web.collections.")
+            .next()
+            .unwrap()
+            .replace(COLLABORATE, ""),
     ] {
         fs::write(&path, incompatible).unwrap();
         let other = output(

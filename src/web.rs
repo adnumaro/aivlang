@@ -13,6 +13,9 @@ use std::fmt::Write;
 
 const COLLECTION_DEFAULT: usize = 20;
 const COLLECTION_MAX: usize = 100;
+const ROOM_TTL_SECONDS: usize = 15;
+const ROOM_MAX_PEERS: usize = 64;
+const EDIT_WINDOW: usize = 16;
 
 pub(crate) struct Service {
     pub report: Value,
@@ -206,6 +209,28 @@ pub(crate) fn check(app: &mut Checked, config: Web) -> Result<Service, Diagnosti
         report["collections"] = json!(config.collections);
     }
     dispatch.push_str(&collections);
+    let entries = config
+        .collaborate
+        .iter()
+        .map(|name| format!("<<\"{name}\">> => true"))
+        .collect::<Vec<_>>()
+        .join(",");
+    let rooms = format!("web_rooms() -> #{{{entries}}}.\n");
+    if !config.collaborate.is_empty() {
+        report["collaborate"] = json!({
+            "rooms":config.collaborate, "ttl_seconds":ROOM_TTL_SECONDS,
+            "max_peers":ROOM_MAX_PEERS, "edit_window":EDIT_WINDOW
+        });
+        // Rooms and edits affect grants. The persisted record is unchanged.
+        authority.push_str(&rooms);
+        writeln!(authority, "{}", report["collaborate"]).unwrap();
+    }
+    dispatch.push_str(&rooms);
+    writeln!(
+        dispatch,
+        "web_edit_window() -> {EDIT_WINDOW}.\nweb_peer_limit() -> {ROOM_MAX_PEERS}.\nweb_lease_us() -> {ROOM_TTL_SECONDS} * 1000000."
+    )
+    .unwrap();
     // The checked projection in web_query already binds every field. Copy
     // only those fields into the worker without changing the grant identity.
     dispatch.push_str(&selectors);
@@ -231,12 +256,13 @@ pub(crate) fn document(app: &Checked) -> Result<&Value, Diagnostic> {
 impl Service {
     pub fn host(&self) -> String {
         format!(
-            "{}\n{}\n{}\n{}\n{}",
+            "{}\n{}\n{}\n{}\n{}\n{}",
             self.dispatch,
             include_str!("../runtime/web_codec.hrl"),
             include_str!("../runtime/web.hrl"),
             include_str!("../runtime/owned.hrl"),
-            include_str!("../runtime/related.hrl")
+            include_str!("../runtime/related.hrl"),
+            include_str!("../runtime/collaboration.hrl")
         )
     }
 }

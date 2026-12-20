@@ -18,6 +18,8 @@ related_route(Key, Segment) ->
     end.
 
 related_item(Key, Name, Id, []) -> {item, Key, Name, Id};
+related_item(Key, Name, Id, [<<"presence">>]) -> live_route(presence, Key, Name, Id);
+related_item(Key, Name, Id, [<<"events">>]) -> live_route(events, Key, Name, Id);
 related_item(Key, Name, Id, [<<"references">>]) -> {references, Key, Name, {Id, []}};
 related_item(Key, Name, Id, [<<"references?", Query/binary>>]) ->
     {references, Key, Name, {Id, binary:split(Query, <<"&">>, [global])}};
@@ -154,18 +156,29 @@ related_changes({changes, Key, Id, V, Changes}, Actor, Role, StoredId, Live) ->
         gate_require(not is_map_key({Name, Item}, Seen)),
         {{Name, Item, Action}, Seen#{{Name, Item} => true}}
     end, #{}, Changes),
+    %% A rebased receipt stores the actual prior revision. Bind its original
+    %% base to the intent as well. Preserve existing strict batch receipts.
+    HasEdit = lists:any(fun({_, _, Op}) -> is_tuple(Op) end, Ops),
+    Intent = case HasEdit of
+        true -> [<<"aiv/related/v1/edits">>, 0, <<V:64>>];
+        false -> [<<"aiv/related/v1/changes">>, 0]
+    end,
     Patch = binary:encode_hex(crypto:hash(sha256,
-        [<<"aiv/related/v1/changes">>, 0, term_to_binary(Changes, [deterministic])]), lowercase),
+        [Intent, term_to_binary(Changes, [deterministic])]), lowercase),
     case prior(StoredId, Key, Live) of
-        #{<<"key">> := Key, <<"version">> := V, <<"actor">> := Actor, <<"patch">> := Patch} = Saved ->
+        #{<<"key">> := Key, <<"version">> := Base, <<"actor">> := Actor, <<"patch">> := Patch} = Saved
+                when HasEdit orelse V =:= Base ->
             {receipt(Saved#{<<"id">> := Id}), replay};
         none ->
             {Current, Previous} = row(Key, Live),
-            gate_require(V =:= Current),
-            Next = lists:foldl(fun related_apply/2, Previous, Ops),
-            Command = #{<<"key">> => Key, <<"id">> => Id, <<"version">> => V, <<"value">> => Next},
-            Bound = Command#{<<"id">> := StoredId, <<"actor">> => Actor, <<"patch">> => Patch},
-            gate_commit(Command, Bound, Previous, Live);
+            case related_base(Ops, Key, V, Current, Previous, Live) of
+                conflict -> {#{<<"error">> => <<"conflict">>, <<"version">> => Current}, conflict};
+                ok ->
+                    Next = lists:foldl(fun related_apply/2, Previous, Ops),
+                    Command = #{<<"key">> => Key, <<"id">> => Id, <<"version">> => Current, <<"value">> => Next},
+                    Bound = Command#{<<"id">> := StoredId, <<"actor">> => Actor, <<"patch">> => Patch},
+                    gate_commit(Command, Bound, Previous, Live)
+            end;
         _ -> throw(aiv_denied)
     end.
 
@@ -173,7 +186,59 @@ related_op(#{<<"collection">> := Name, <<"put">> := #{<<"id">> := Id} = Row} = O
         when map_size(Op) =:= 2 -> {Name, Id, Row};
 related_op(#{<<"collection">> := Name, <<"remove">> := Id} = Op)
         when map_size(Op) =:= 2 -> {Name, Id, remove};
+related_op(#{<<"collection">> := Name, <<"edit">> := Id, <<"set">> := Fields} = Op)
+        when map_size(Op) =:= 3, map_size(Fields) > 0, not is_map_key(<<"id">>, Fields) ->
+    gate_require(map_size(web_rooms()) > 0),
+    {Name, Id, {edit, Fields}};
 related_op(_) -> throw(aiv_denied).
+
+%% Only partial edits can move forward. The same request and root locks
+%% acquired by prior/3 cover the history check, the new vote and the write.
+related_base(Ops, Key, V, Current, Previous, Live) ->
+    case lists:all(fun({_, _, Op}) -> is_tuple(Op) end, Ops) of
+        false -> gate_require(V =:= Current);
+        true ->
+            gate_require(Current > 0),
+            case V =< Current andalso Current - V =< web_edit_window() of
+                false -> conflict;
+                true ->
+                    Fields = related_fields(Ops, Previous),
+                    case Fields =/= missing andalso
+                         related_history(Key, V, Current, Ops, Fields, Live) of
+                        true -> ok;
+                        false -> conflict
+                    end
+            end
+    end.
+
+related_fields(Ops, Value) ->
+    try
+        [case [Row || #{<<"id">> := K} = Row <- maps:get(Name, Value), K =:= Id] of
+            [Item] ->
+                Part = maps:with(maps:keys(Fields), Item),
+                gate_require(map_size(Part) =:= map_size(Fields)),
+                Part;
+            [] -> throw(missing_item)
+        end || {Name, Id, {edit, Fields}} <- Ops]
+    catch throw:missing_item -> missing end.
+
+%% Check every intervening revision, including a change that was later
+%% undone, and detect deletion followed by reuse of the same item ID.
+%% Authenticate one frame at a time instead of loading 16 MiB per writer.
+related_history(_, Current, Current, _, _, _) -> true;
+related_history(Key, V, Current, Ops, Fields, Live) ->
+    Fields =:= related_fields(Ops, related_revision(Key, V, Live)) andalso
+        related_history(Key, V + 1, Current, Ops, Fields, Live).
+
+related_revision(Key, V, {postgres, Conn, {Schema, Seal}}) ->
+    Entity = seal_index(Seal, <<"entity">>, Key),
+    #{rows := [Frame]} = pg_cached(Conn, <<"aiv_edit_revision">>, <<
+        "SELECT request_id,entity_key,revision,frame FROM ", Schema/binary,
+        ".ledger WHERE entity_key=$1 AND revision=$2"
+    >>, [Entity, V]),
+    {Command, _} = pg_auth_frame(Seal, Frame),
+    {V, AtVersion} = pg_value(Key, Command),
+    AtVersion.
 
 %% Replacing an item preserves the application's list order. New items
 %% append in request order. Only page reads sort by ID.
@@ -181,6 +246,8 @@ related_apply({Name, Id, Action}, Value) ->
     Rows = maps:get(Name, Value),
     {Before, From} = lists:splitwith(fun(Row) -> maps:get(<<"id">>, Row) =/= Id end, Rows),
     Next = case {Action, From} of
+        {{edit, _}, []} -> throw(aiv_denied);
+        {{edit, Fields}, [Old | Rest]} -> [maps:merge(Old, Fields) | Rest];
         {remove, []} -> throw(aiv_denied);
         {remove, [_ | Rest]} -> Rest;
         {Row, []} -> [Row];

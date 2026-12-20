@@ -201,6 +201,7 @@ gate_unpatch(#{<<"patch">> := Hash} = Stored) ->
 gate_unpatch(Stored) -> Stored.
 
 gate_integrity(#{<<"value">> := Value}) -> related_validate(Value, web_collections()).
+gate_emit(Command, Previous, Live) -> live_commit(Command, Previous, Live).
 
 %% Shared projects have independent actors issuing both replacements and
 %% batches. Keep pre-existing services on their original request namespace.
@@ -231,10 +232,16 @@ gate_web_action({changes,Key,Id,_,_}=Intent) ->
         {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
         related_changes(Intent,Actor,Role,gate_request(Actor,Id),Live)
     end;
+gate_web_action({presence,Key,Name,Id,Action}) ->
+    fun(Directory,Ns,Digest,Live) ->
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
+        live_action(Key,Name,Id,Action,Actor,Role,Live)
+    end;
 gate_web_action(Bytes) -> gate_record(Bytes).
 -else.
 gate_unpatch(Stored) -> Stored.
 gate_integrity(_) -> ok.
+gate_emit(_,_,_) -> ok.
 gate_request(_,Id) -> Id.
 gate_bindings(Map) -> gate_records(Map).
 gate_action(Bytes) -> gate_record(Bytes).
@@ -278,25 +285,16 @@ gate_commit(Command,Bound,Previous,Live) ->
     ok = gate_integrity(Command),
     ok = gate_vote(Command,Previous),
     _ = gate_persist(Bound,Live),
+    ok = gate_emit(Command,Previous,Live),
     {receipt(Command),commit}.
 
-gate_transact(Input, {guarded,Source,Ns,{postgres,Pool,Storage}}=State) ->
+gate_transact(Input, State) ->
     try
         {Token,Action} = gate_input(Input),
         Digest = binary:encode_hex(crypto:hash(sha256,Token),lowercase),
-        {Fingerprint,_,_} = Directory = gate_directory(Source,Ns),
-        {ok,{Result,Outcome}} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
-            ok = pg_authorize(Conn,Storage,Fingerprint),
-            Answer = Action(Directory,Ns,Digest,{postgres,Conn,Storage}),
-            %% Re-read authorization *inside* the database transaction.
-            %% A stale grant rolls back even an INSERT that has completed.
-            case gate_directory(Source,Ns) of
-                {Fingerprint,_,_} -> ok;
-                _ -> throw(aiv_stale_directory)
-            end,
-            Answer
-        end,[{timeout,5000}]),
-        {200,Result,State,Outcome}
+        {Result,Outcome} = gate_authorized(Digest, Action, State),
+        Status = case Outcome of conflict -> 409; capacity -> 503; _ -> 200 end,
+        {Status,Result,State,Outcome}
     catch
         throw:aiv_invalid -> gate_refusal(State,invalid);
         throw:aiv_denied -> gate_refusal(State,denied);
@@ -304,5 +302,22 @@ gate_transact(Input, {guarded,Source,Ns,{postgres,Pool,Storage}}=State) ->
         throw:aiv_stale_directory -> gate_refusal(State,stale_directory);
         _:_ -> gate_refusal(State,unavailable)
     end.
+
+gate_authorized(Digest, Action, {guarded,Source,Ns,{postgres,Pool,Storage}}) ->
+    {Fingerprint,_,_} = Directory = gate_directory(Source,Ns),
+    {ok,Result} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
+        {ok,Epoch} = pg_authorize(Conn,Storage,Fingerprint),
+        {Schema,Seal} = Storage,
+        Active = {Schema,Seal#{grant_epoch => Epoch}},
+        Answer = Action(Directory,Ns,Digest,{postgres,Conn,Active}),
+        %% Re-read authorization *inside* the database transaction.
+        %% A stale grant rolls back even an INSERT that has completed.
+        case gate_directory(Source,Ns) of
+            {Fingerprint,_,_} -> ok;
+            _ -> throw(aiv_stale_directory)
+        end,
+        Answer
+    end,[{timeout,5000}]),
+    Result.
 
 gate_refusal(State,Outcome) -> {403,#{<<"error">> => <<"denied">>},State,Outcome}.
