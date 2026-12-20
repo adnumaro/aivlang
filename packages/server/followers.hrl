@@ -108,7 +108,7 @@ connect(Env) ->
     Pool.
 
 tx(Pool,Fun) ->
-    {ok,Result} = 'Elixir.Postgrex':transaction(Pool,Fun,[{timeout,60000}]),
+    {ok,Result} = pg_transaction(Pool,Fun,[{timeout,60000}]),
     Result.
 
 parse(Bytes) ->
