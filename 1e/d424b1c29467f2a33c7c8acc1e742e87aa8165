@@ -1,0 +1,49 @@
+bench/arm64/strings/prefix.aivl
+  s_a6077da2705782::t_274f33ef0cd33a 16-18,38-40
+  s_6d1e72bcbf1605::t_a13d775aadb91f 41-42
+docs/research/status.md
+  s_a6077da2705782::t_d1f58a6fb81343 9
+docs/research/roadmap.md
+  s_a6077da2705782::t_d1f58a6fb81343 5
+docs/research/arm64.md
+  s_a6077da2705782::t_7bc81835c48598 105
+  s_a6077da2705782::t_d1f58a6fb81343 101,104
+  s_a6077da2705782::t_a4a434ea08bcfe 81,102-103
+CHANGELOG.md
+  s_a6077da2705782::t_d1f58a6fb81343 7-8
+bench/arm64/strings.sh
+  s_a6077da2705782::t_274f33ef0cd33a 77-78,84
+tests/string_syntax.rs
+  s_a6077da2705782::t_274f33ef0cd33a 73-82
+  s_6d1e72bcbf1605::t_57a86693629261 72
+core/compiler/src/erlang.rs
+  s_a6077da2705782::t_c03ccd9cafd071 3247-3248,3250-3252,3747-3752,3754-3758
+docs/research/current.md
+  s_a6077da2705782::t_d1f58a6fb81343 5
+docs/research/Aiv.sha256
+  s_a6077da2705782::t_0d3c67d43adcbe 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1ed424b1c29467f2a33c7c8acc1e742e87aa8165",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_a6077da2705782": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a292da-e05c-7cb2-849a-2d6f027b8b71",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
