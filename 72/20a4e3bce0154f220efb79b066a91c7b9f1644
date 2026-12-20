@@ -1,0 +1,88 @@
+packages/postgres/src/policy.rs
+  s_7d02c5a702f13b::t_02955257d1c6be 579-580
+  s_7d02c5a702f13b::t_a0cf035d8d4d90 403-405,407-413,421
+  s_7d02c5a702f13b::t_3b6068ae9fc262 389
+  s_7d02c5a702f13b::t_8a953d11104c6a 5,406,422,521-528,577-578,581-583
+  s_7d02c5a702f13b::t_5b65c9c0a6bae0 423,434-437
+  s_7d02c5a702f13b::t_c3548e15f95f9f 424-433
+  s_7d02c5a702f13b::t_11b150c0e9081c 402,438
+packages/postgres/src/bin/aiv-issuer/registry.rs
+  s_7d02c5a702f13b::t_942ee2ae9b698b 207-208
+  s_7d02c5a702f13b::t_1f98a750abff50 1-96,105-111,139-148,156-176,189-194,196-206,209-228
+  s_7d02c5a702f13b::t_541fbfe7b5df12 97-99,112-115,117-138
+  s_7d02c5a702f13b::t_eca4a9d6e0b371 149-155,195
+  s_7d02c5a702f13b::t_9dc64b8464cb70 177-188
+  s_7d02c5a702f13b::t_0a4980b4fb5f26 100-104,116
+tools/cli/tests/access_postgres.rs
+  s_7d02c5a702f13b::t_29d774d48ab580 6-7
+tools/cli/src/database/live.rs
+  s_7d02c5a702f13b::t_e7ac65a4494612 259-263,272-275,632-639
+  s_7d02c5a702f13b::t_8a953d11104c6a 551-565,567-568,586
+  s_7d02c5a702f13b::t_a0cf035d8d4d90 256-258,270-271,276-277,626-627,629
+  s_7d02c5a702f13b::t_be0cbaedcec7df 566
+packages/postgres/Cargo.toml
+  s_7d02c5a702f13b::t_29d774d48ab580 16-18
+packages/server/access.hrl
+  s_7d02c5a702f13b::t_82e44c821fc433 33,39-42,49-68,70-89,394-401,403-407,411-445
+  s_7d02c5a702f13b::t_3b6068ae9fc262 69
+  s_42796af6be6179::t_7cfa50da9e9537 446
+tools/cli/tests/access_postgres/issuer.rs
+  s_7d02c5a702f13b::t_b1351f91980d5e 82-90,329,432-436,454-455,467,480-482
+  s_7d02c5a702f13b::t_9daf56c0f77139 368
+  s_7d02c5a702f13b::t_fa3f94ec15e9e8 192,217,238
+  s_7d02c5a702f13b::t_942ee2ae9b698b 31
+  s_7d02c5a702f13b::t_8311f752c9eca5 169-191,527-555,559,561,564-565,572
+  s_7d02c5a702f13b::t_c3548e15f95f9f 45-48,213,227,255-256,263,560
+  s_7d02c5a702f13b::t_5cfd99852eff76 193-212,214-216,218-226,228-234,239-240,253-254,257,264-265,558,562-563
+  s_7d02c5a702f13b::t_7ea309b9d5faf1 241-252,258-262,320-327,340,352-353,358-367,372-376,440-442,444-446,448,450,452,456,573
+  s_7d02c5a702f13b::t_2fd6b9c411dcbc 1-30,32-43,51-81,91-168,266-272,274-319,328,330-339,341-351,377-431,437-439,443,447,449,451,453,457-466,468-479,483-526,556-557,566-571,574-579
+  s_7d02c5a702f13b::t_02955257d1c6be 235-237,354-357,369-371
+  s_7d02c5a702f13b::t_5b65c9c0a6bae0 44,49-50,273
+packages/postgres/src/bin/aiv-issuer/main.rs
+  s_7d02c5a702f13b::t_02955257d1c6be 39-41
+  s_7d02c5a702f13b::t_3b6068ae9fc262 30-31,37
+  s_7d02c5a702f13b::t_284fa71ea120e8 1-6,9-16,20-23,27,34,42-46,49-57,66-72,77-98
+  s_7d02c5a702f13b::t_abb02414d4f3e7 7-8
+  s_7d02c5a702f13b::t_b626d2797ad022 17-19,24-25,28-29,32-33,58-65,73-76
+  s_7d02c5a702f13b::t_942ee2ae9b698b 26,35-36,38,47-48
+packages/postgres/src/policy/issuer.rs
+  s_7d02c5a702f13b::t_a1585129218b6c 1-8,21-25,28,34,42-49,57-60,64-103
+  s_7d02c5a702f13b::t_3b6068ae9fc262 9-20,26-27,29-33,35-41
+  s_7d02c5a702f13b::t_02955257d1c6be 50-56,61-63
+packages/postgres/src/bin/aiv-issuer/peer.rs
+  s_7d02c5a702f13b::t_abb02414d4f3e7 1-44,50-59,61,63,65-67,73-76,79-80
+  s_7d02c5a702f13b::t_4c668bc04840e6 45-49,60,62,64,68-72,77-78
+packages/postgres/src/bin/aiv-issuer/socket.rs
+  s_7d02c5a702f13b::t_4c668bc04840e6 95
+  s_7d02c5a702f13b::t_b626d2797ad022 21-23,26-28,35-37,52-56,59-69,72-74,85,96-97
+  s_7d02c5a702f13b::t_010866af6df70f 1-20,24-25,29-34,38-51,57-58,70-71,75-84,86-94,98-104
+packages/server/postgres.hrl
+  s_7d02c5a702f13b::t_02955257d1c6be 190-196,198
+  s_7d02c5a702f13b::t_ef4a3d9b6b9180 175-186,189,200,203
+Cargo.lock
+  s_7d02c5a702f13b::t_0a3f65a65f8c85 193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7220a4e3bce0154f220efb79b066a91c7b9f1644",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_7d02c5a702f13b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940d-0ea7-7fa1-8197-dd0499764fda",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
