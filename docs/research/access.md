@@ -174,6 +174,8 @@ The guarded handler returns HTTP 403 with `{"error":"denied"}` for missing autho
 
 ## What the tests establish
 
+Run `just postgres-grants-bench` with Docker for an isolated two-host exercise. Each host processes one probe at a time so the private event can be attributed to that probe. The client records start and finish around HTTP exchange. `after` counts requests started after successful CLI exit. `during.late_200` separates a successful request that started earlier and returned later. The [results](evidence.md#verification-for-this-snapshot) do not equate CLI duration with database lock time.
+
 For the database tests, supply `AIV_TEST_DATABASE_URL` for a disposable loopback database whose test administrator can create schemas and roles. Use the driver environment loaded above.
 
 ```sh

@@ -4,6 +4,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## 0.2.0-dev.16
 
+- The first observer calibration missed a vote that allowed an empty body. [Three cases](bench/observer/public.jsonl) now distinguish the incomplete vote from the reference. The [evidence](docs/research/evidence.md#testing-the-observer) retains both outcomes.
+- `just postgres-grants-bench` measures two hosts during a directory disable and verifies each private outcome. [Recorded runs](bench/postgres/dev16.json) include 48 requests started after the operator returned.
+- The [operator evidence map](docs/research/evidence.md#evidence-for-a-service-operator) distinguishes point-in-time checks from service controls that need operational records over time.
 - [The review observer](bench/observer/README.md) checks an independent JSONL sequence against HTTP, private events and PostgreSQL. `just observe` runs the public calibration. A revealed trial requires the precommitted program and case digests.
 - `just vote-host` substitutes a [stock Gleam vote](bench/vote_host/README.md) without changing the other package entries. It includes a deliberately incomplete vote to check the sensitivity of the comparison.
 

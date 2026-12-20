@@ -63,6 +63,10 @@ bench-check:
     {{ CARGO }} test --locked --test discovery_trials -- --ignored --nocapture
     {{ CARGO }} test --locked --test sigils --test error_forms --test error_values -- --nocapture
 
+# Measure authorized reads and disable the directory while two hosts are active.
+postgres-grants-bench: driver
+    sh runtime/postgres/test.sh --grant-load
+
 # Time an isolated PostgreSQL service using AIV_TEST_DATABASE_URL.
 postgres-bench: driver
     . runtime/postgres/env && {{ CARGO }} test --locked --test native_host postgres_http_measurement -- --ignored --nocapture

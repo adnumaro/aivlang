@@ -7,10 +7,10 @@
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven.
 
 - **Working today** · A checked operation can become a typed PostgreSQL service. The host owns the exact write, encryption, revision checks and retry receipt.
-- **New experiments** · Review product decisions before coding, generate one document service, enforce field access, check single-use votes and recover a local inbox.
+- **New evidence** · [Two hosts](evidence.md#verification-for-this-snapshot) denied 48 of 48 probes started after disable. [One missing rule](evidence.md#testing-the-observer) survived the first 11 public steps. A third case detected it. [Gleam matched 288 vote decisions](evidence.md#replacing-one-vote-under-the-same-host) under the same packaged host.
 - **First open decision** · Can an independent observer reject a plausible implementation that contradicts the request even when all generated checks pass? [Calibrate the runner](../../bench/observer/README.md) with `just observe`.
 - **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL.
-- **Read only what changed** · [Agent handoff](handoff.md) · [Roadmap](roadmap.md) · [Changelog](../../CHANGELOG.md) · [Language](reference.md) · [Evidence](evidence.md).
+- **Read only what changed** · [Agent handoff](handoff.md) · [Roadmap](roadmap.md) · [Changelog](../../CHANGELOG.md) · [Language](reference.md) · [Evidence](evidence.md) · [SOC 2 and operator responsibilities](evidence.md#evidence-for-a-service-operator).
 
 ```diagram
 Product owner | Defines outcomes, authority, permitted visibility and independent acceptance cases

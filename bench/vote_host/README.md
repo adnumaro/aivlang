@@ -26,6 +26,8 @@ The [finite profile](../../tests/vote_delta.rs) uses both statuses and six strin
 
 Every profile rejects empty strings. The [mutant](src/mutant.gleam) omits the content check in the plain profile. It must allow ten additional inputs. The first is a draft with a single space as its title and empty content.
 
+The [recorded run](observed.json) is a snapshot from dev.16. Check the counts and within-pair identities when reproducing it. Archive timestamps, tools and installation paths may change whole-package digests.
+
 ## Limits
 
 The observer calls the vote directly. It does not start the host, test authorization or exercise persistence, publication, retries or recovery. A shared helper can agree with itself on a defect. The corpus is public and finite. Agreement establishes substitutability only for these observations. The stock compiler must retain abstract code for the name adaptation.

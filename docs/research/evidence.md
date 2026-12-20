@@ -27,11 +27,17 @@ The [paired control](../../bench/vote_host/README.md) compiles four predicates w
 
 The first development run used Gleam 1.19.2, OTP 29 and an intermediate dev.16 Kit with SHA-256 `9ace0f9a15eca0102ac5c4cd6ac0eb0f60d3228fd054ef2226a6c24a1d40d051`. It compared 72 cases for each predicate. The four acceptance counts were 50 for nonempty fields, 30 for a nonblank title, 30 for nonblank content and 18 for both nonblank. There were no disagreements across the 288 pairs. A control that dropped the content check accepted 10 extra inputs.
 
+The [repeat with the release build](../../bench/vote_host/observed.json) reproduced those four counts, 288 agreements and 10 differences for the incomplete vote. The release host binary changed from the development snapshot. Within each pair it stayed identical. The first failing case was a draft with a single space as title and an empty body.
+
 This makes the competing explanation stronger. For these decisions the host can use either implementation. `just vote-host` calls pure functions directly. It measures neither safety under arbitrary user code nor the success rate or cost of independent authors. Keep the host fixed when testing an unseen requirement.
 
 ## Testing the observer
 
-The [public calibration](../../bench/observer/README.md) compares wire response, private outcome and exact encrypted ledger changes. `just observe` uses a fresh PostgreSQL 19 cluster. Across 11 declared steps, the review case ended with two authenticated rows and the reset case with zero. Each commit also triggered an immediate full read and retry. The [negative controls](../../tests/observer/cases.rs) include a spurious write on replay, a response with an extra private field, a denial caused by an unavailable host and malformed evidence. The public cases remain visible to the implementer. Keep the next requirement and its acceptance cases under independent custody.
+The [public calibration](../../bench/observer/README.md) compares wire response, private outcome and exact encrypted ledger changes. `just observe` uses a fresh PostgreSQL 19 cluster. Across the initial 11 declared steps, the review case ended with two authenticated rows and the reset case with zero. Each commit also triggered an immediate full read and retry. The [negative controls](../../tests/observer/cases.rs) include a spurious write on replay, a response with an extra private field, a denial caused by an unavailable host and malformed evidence. The public cases remain visible to the implementer. Keep the next requirement and its acceptance cases under independent custody.
+
+The second run used a previously built service (SHA-256 `3b04f1a6658184cf659c7af1e3cfc64eb3203f8118c34ca6d19b20117f1a11c5`) and pinned public input (SHA-256 `7c95d5add8a438d29ad689a242626b5c4d5d1d7e82a5ef81537056b263bb88f5`). It reproduced both outcomes. A deliberate disagreement kept the first four review steps and required only `title` on the member read. The same package returned `status` too. The observer reported `Mismatch` at zero-based step 3 and exited unsuccessfully. This establishes detection of an extra field. It does not decide which interpretation was intended.
+
+**A missed defect.** The same live runner accepted a copy of the actual three-argument service with its empty-content check removed (package `05308eb6364490fde86f7c0a984f25cd4682948701025273dbc82cf169ee5ca1`). The [first two cases](https://github.com/adnumaro/aivlang/blob/2c0f80cdd8f1fab0ce097e103875a1bc270d66b8/bench/observer/public.jsonl) did exercise the empty title. They supplied valid content in every write. We added an authorized proposal with a valid title and empty body, an absence check and a valid retry with the same ID. The incomplete package passed the first two cases and failed `required_content` at step zero. The same reference package passed all 14 steps in [the expanded calibration](../../bench/observer/public.jsonl), leaving 2, 0 and 1 rows in the three ledgers. Inputs were public throughout. Neither package was changed between these two runs.
 
 ## Checking both directions of an approval change
 
@@ -97,7 +103,35 @@ At 16 modules those artifacts used 102, 163 and 146 visible tokens respectively.
 
 The private applications and fixtures are excluded. The public cases above exercise the same mechanisms and cannot reproduce the private measurements. The [earlier measurements](measurements.md) retain the failed trials and comparator results. The [roadmap](roadmap.md) defines the next independent test. A new model task must use unseen requirements and its own protected acceptance cases.
 
+## Evidence for a service operator
+
+SOC 2 examines controls over a defined service organization's system. Aiv is one component of that system. This engineering map uses the [AICPA Trust Services Criteria](https://www.aicpa-cima.com/resources/download/2017-trust-services-criteria-with-revised-points-of-focus-2022) and [system description criteria](https://www.aicpa-cima.com/resources/download/get-description-criteria-for-your-organizations-soc-2-r-report). It makes no attestation or coverage claim. The operator defines the service commitments and system boundary with the auditor.
+
+| Area | Evidence Aiv can produce | Evidence still needed from the operator |
+|---|---|---|
+| Security | [PostgreSQL role and policy checks](storage.md), [local revocation order](access.md) and [scoped changes](impact.md) | Identity issuance and removal, privileged access reviews, release approvals and incident handling |
+| Confidentiality | [Encrypted payloads and explicit SQL projections](storage.md), protected contact replies | Key custody, exposure through other systems, retention and destruction of backups |
+| Processing integrity | [Observed writes, version conflicts and retry receipts](../../bench/observer/README.md) | Independent requirements, completeness of incoming requests and reconciliation with downstream systems |
+| Availability | [Local recovery](../../tests/dispatch.rs) and a restore to a second database in one cluster | Production objectives, monitoring, recovery after losing the cluster and key recovery exercises |
+| Privacy | [Collection and purpose change warnings](advice.md) for declared email use | Actual use, notices, rights requests, retention, deletion and disclosures across the service |
+
+For example, `aivk audit PROJECT --postgres NAME --deep --json` checks a snapshot of the installed policy and retained history. A passing result today cannot establish who reviewed yesterday's change, whether a discarded suffix ever existed or whether every request was logged. [Private events](observability.md) are optional diagnostics. They can be lost. They do not form a durable access log.
+
+For a period review, retain the deployed revision, control owner, time, target, sanitized result and any exception with its follow-up in a separate protected system. Check for missing runs and retain the review decisions. The service operator must establish which controls actually operated during the period under examination. See the [AICPA illustrative Type 2 report](https://www.aicpa-cima.com/resources/download/illustrative-service-auditors-soc-2-r-type-2-report).
+
 ## Verification for this snapshot
+
+The expanded dev.16 suite passed **4,126 tests** with zero failures, including **423** for Aiv Kit and transition packages and **3,703** for compiler core and supporting crates. These totals count the inherited suite separately from Kit work. Run the independent jobs explicitly. `just bench-check` passed 24 checks including the saved cross-language replay. `just cold-check` reproduced all ten recorded answers, including five rejected submissions. No model was called. `just observe` and the separate PostgreSQL measurement jobs exercise live services.
+
+The [development measurements](../../bench/postgres/dev16.json) include 6,144 measured HTTP requests across two ciphers, 1,024 receipts verified after a cipher and key change and 1,024 protected contact requests. A separate [grant test](../../tests/grant_load/mod.rs) took 128 authorized samples in each of three runs. With two hosts reading during `grants --disable`, 768 requests began before operator acknowledgement. Of those, eight were already denied. All **48** requests initiated after acknowledgement were denied with corresponding private events. Each deep audit found exactly one original draft.
+
+The three authorized p95 observations ranged from 6.455 to 6.527 ms. The p99 ranged from 7.850 to 31.655 ms. The complete disable command took 1.034 to 1.497 seconds, including process startup and validation. This is a local service measurement under load. It gives no upper bound for issuer propagation, waiting time under sustained contention or network delivery.
+
+The first dev.16 workspace run that completed successfully used disposable PostgreSQL 19. It passed **4,122 tests** including 419 in the Kit and transition packages and 3,703 in the core and supporting crates. It preceded the four additional observer calibrations. `just acceptance` passed 20 checks overlapping that total. The [access tests](../../tests/access_postgres.rs) observed both lock orders, one winner for two publication IDs and the distinction between refusal and unavailability. The [upgrade fixture](../../tests/grant_upgrade.rs) reconstructed the prior SQL contract around a current sealed row. A separate dev.15 deployment confirmed the old shape.
+
+Earlier attempts exposed a test run sharing a debug executable between two compiler versions, a missing offline stub, an operator process starting inside a timed race and a test fixture requiring mutable access. The corrected race waits for the operator's database lock before starting the timed request. The final result excludes failed runs. No production timeout was raised.
+
+`just postgres-restore` restored a logical backup to a second database on the same cluster. The original key recovered the receipt and value. Absent and wrong keys failed. One row remained after retry. The protected contact timing run exceeded its 60-second limit under heavy machine load on the first attempt. The dev.16 retry verified 512 owner reads and 512 cross-owner denials after warm-up. These are functional observations. The machine was shared with unrelated work, so we draw no comparative speed conclusion.
 
 The dev.15 workspace run with disposable PostgreSQL passed **4,095 tests** with zero failures. Of these, 392 cover the Kit and transition packages and 3,703 cover the compiler core and supporting crates, including inherited tests. Four tests are skipped by the default command. The held-out replay ran separately. The three historical timing experiments were not repeated for this snapshot. No new speed claim follows from these checks.
 

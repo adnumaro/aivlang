@@ -262,10 +262,10 @@ Aiv trusts the manifest, the code that issues requests and the runtime. An issue
 - `just acceptance` checks [document votes and readers](docs/research/advice.md), in-memory publication decisions and [queue priority](bench/priority/README.md) with local OTP and cached crates. The fixtures are public.
 - `just offline` runs the compiler and Kit suites that need no sockets using cached dependencies. `just cold-check` replays the saved Luna and Astra programs with Aiv and OTP.
 - `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` for a disposable database or let Docker start a temporary PostgreSQL 19 container. `just bench-check` also needs Go and stock Gleam.
-- `just observe` runs two [public document cases](bench/observer/README.md) on a fresh PostgreSQL 19 cluster with Docker. It compares responses, private traces, encrypted rows and retries. The same runner accepts a precommitted package and revealed cases.
+- `just observe` runs three [public document cases](bench/observer/README.md) on a fresh PostgreSQL 19 cluster with Docker. It compares responses, private traces, encrypted rows and retries. The same runner accepts a precommitted package and revealed cases.
 - `just vote-host` compares Aiv and stock Gleam decisions in [otherwise identical service packages](bench/vote_host/README.md). It exercises the vote directly without a database.
 
-Use `just postgres-restore` to rehearse recovery with an encrypted logical backup in a temporary PostgreSQL 19 cluster. This exercise needs Docker, Bash, openssl and jq. See the [performance procedure](bench/README.md) to compare the algorithms and the previous release.
+Use `just postgres-grants-bench` to time authorized reads and disable the active directory with two servers on a disposable cluster. Use `just postgres-restore` to rehearse recovery with an encrypted logical backup in a temporary PostgreSQL 19 cluster. This exercise needs Docker, Bash, openssl and jq. See the [performance procedure](bench/README.md) to compare the algorithms and the previous release.
 
 The published trials include incorrect first drafts and the code that checked them. They support testing the contracts further. We have no evidence yet of a general token or performance advantage over Gleam.
 

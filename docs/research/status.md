@@ -6,6 +6,8 @@ The [dev.16 changes](../../CHANGELOG.md) extend diagnostic help, comparisons wit
 
 ## What runs now
 
+[Live controls](evidence.md#verification-for-this-snapshot) include a two-host grant change, a sealed-history upgrade and per-request evidence for the three public review cases. Issuer latency and the independence of the next trial remain open.
+
 The [review observer](../../bench/observer/README.md) accepts sequential decisions for one guarded profile. A public calibration and a precommitted trial have different evidentiary value. Billable cost, independent requirements and protected evaluation remain open.
 
 | Area | Available | How to check |

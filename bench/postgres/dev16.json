@@ -1,0 +1,249 @@
+{
+  "version": "0.2.0-dev.16",
+  "date": "2026-12-20",
+  "database": "PostgreSQL 19, disposable loopback cluster",
+  "scope": "Three grant runs and one pass per remaining workload under variable host contention. Use the counts for functional checks. The times do not establish comparative performance.",
+  "grants": [
+    {
+      "after": {
+        "denied": 16,
+        "requests": 16,
+        "unexpected_200": 0
+      },
+      "disable_cli_us": 1115435,
+      "during": {
+        "denied": 4,
+        "late_200": 0,
+        "requests": 259
+      },
+      "history_rows": 1,
+      "member": {
+        "denied": 0,
+        "p50_us": 4120,
+        "p95_us": 6455,
+        "p99_us": 7850,
+        "requests": 128,
+        "warmup": 8
+      },
+      "poll_ms": 1,
+      "readers": 2,
+      "transport": "http"
+    },
+    {
+      "after": {
+        "denied": 16,
+        "requests": 16,
+        "unexpected_200": 0
+      },
+      "disable_cli_us": 1496800,
+      "during": {
+        "denied": 2,
+        "late_200": 0,
+        "requests": 247
+      },
+      "history_rows": 1,
+      "member": {
+        "denied": 0,
+        "p50_us": 4324,
+        "p95_us": 6527,
+        "p99_us": 9800,
+        "requests": 128,
+        "warmup": 8
+      },
+      "poll_ms": 1,
+      "readers": 2,
+      "transport": "http"
+    },
+    {
+      "after": {
+        "denied": 16,
+        "requests": 16,
+        "unexpected_200": 0
+      },
+      "disable_cli_us": 1033572,
+      "during": {
+        "denied": 2,
+        "late_200": 0,
+        "requests": 262
+      },
+      "history_rows": 1,
+      "member": {
+        "denied": 0,
+        "p50_us": 4317,
+        "p95_us": 6472,
+        "p99_us": 31655,
+        "requests": 128,
+        "warmup": 8
+      },
+      "poll_ms": 1,
+      "readers": 2,
+      "transport": "http"
+    }
+  ],
+  "tests": {
+    "grants": "tests/grant_load/mod.rs::postgres_grant_measurement",
+    "http": "tests/native_host.rs::postgres_http_measurement",
+    "rotation": "tests/native_host.rs::postgres_migration_measurement",
+    "privacy": "tests/privacy_postgres.rs::postgres_privacy_measurement"
+  },
+  "http": [
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "commit",
+      "p50_us": 4030,
+      "p95_us": 5900,
+      "p99_us": 7934,
+      "requests": 512,
+      "rps": 236
+    },
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "replay",
+      "p50_us": 2072,
+      "p95_us": 3317,
+      "p99_us": 3982,
+      "requests": 512,
+      "rps": 457
+    },
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "read",
+      "p50_us": 668,
+      "p95_us": 1772,
+      "p99_us": 3882,
+      "requests": 512,
+      "rps": 1144
+    },
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 8,
+      "operation": "commit",
+      "p50_us": 14773,
+      "p95_us": 19399,
+      "p99_us": 21491,
+      "requests": 512,
+      "rps": 525
+    },
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 8,
+      "operation": "replay",
+      "p50_us": 7060,
+      "p95_us": 10126,
+      "p99_us": 11615,
+      "requests": 512,
+      "rps": 1079
+    },
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 8,
+      "operation": "read",
+      "p50_us": 1681,
+      "p95_us": 2830,
+      "p99_us": 3240,
+      "requests": 512,
+      "rps": 4364
+    },
+    {
+      "cipher": "chacha20-poly1305",
+      "clients": 1,
+      "operation": "commit",
+      "p50_us": 6040,
+      "p95_us": 26833,
+      "p99_us": 142433,
+      "requests": 512,
+      "rps": 85
+    },
+    {
+      "cipher": "chacha20-poly1305",
+      "clients": 1,
+      "operation": "replay",
+      "p50_us": 2798,
+      "p95_us": 7067,
+      "p99_us": 13379,
+      "requests": 512,
+      "rps": 289
+    },
+    {
+      "cipher": "chacha20-poly1305",
+      "clients": 1,
+      "operation": "read",
+      "p50_us": 832,
+      "p95_us": 2471,
+      "p99_us": 4931,
+      "requests": 512,
+      "rps": 918
+    },
+    {
+      "cipher": "chacha20-poly1305",
+      "clients": 8,
+      "operation": "commit",
+      "p50_us": 14249,
+      "p95_us": 79288,
+      "p99_us": 219702,
+      "requests": 512,
+      "rps": 323
+    },
+    {
+      "cipher": "chacha20-poly1305",
+      "clients": 8,
+      "operation": "replay",
+      "p50_us": 7894,
+      "p95_us": 17108,
+      "p99_us": 28378,
+      "requests": 512,
+      "rps": 870
+    },
+    {
+      "cipher": "chacha20-poly1305",
+      "clients": 8,
+      "operation": "read",
+      "p50_us": 1718,
+      "p95_us": 3588,
+      "p99_us": 4203,
+      "requests": 512,
+      "rps": 4159
+    }
+  ],
+  "rotation": {
+    "deep_audit_ms": 1483,
+    "entity_key_bytes": 32768,
+    "frame_bytes": 1133396,
+    "from": "aes-256-gcm",
+    "lookup_bytes": 65536,
+    "migration_ms": 1824,
+    "plaintext_frame_bytes": 1104724,
+    "receipts_verified": 1024,
+    "request_id_bytes": 32768,
+    "rows": 1024,
+    "to": "chacha20-poly1305",
+    "value_bytes": 1024
+  },
+  "privacy": [
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "owner",
+      "p50_us": 5570,
+      "p95_us": 26262,
+      "p99_us": 54384,
+      "requests": 512,
+      "transport": "pipe",
+      "warmup": 32
+    },
+    {
+      "cipher": "aes-256-gcm",
+      "clients": 1,
+      "operation": "cross_owner_denied",
+      "p50_us": 1591,
+      "p95_us": 9467,
+      "p99_us": 24334,
+      "requests": 512,
+      "transport": "pipe",
+      "warmup": 32
+    }
+  ]
+}

@@ -1,9 +1,14 @@
 #!/bin/sh
 # Use a caller-designated test database or a disposable loopback-only cluster.
 set -eu
+mode=workspace
 if [ "$#" -ne 0 ]; then
-    if [ "$#" -ne 4 ] || [ "$1" != "--observe" ]; then
-        echo 'Expected --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
+    if [ "$#" -eq 1 ] && [ "$1" = "--grant-load" ]; then
+        mode=load
+    elif [ "$#" -eq 4 ] && [ "$1" = "--observe" ]; then
+        mode=observe
+    else
+        echo 'Expected --grant-load or --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
         exit 64
     fi
     unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL
@@ -27,7 +32,11 @@ if [ -z "${AIV_TEST_DATABASE_URL:-}" ]; then
 fi
 export AIV_DATABASE_URL="$AIV_TEST_DATABASE_URL"
 export INSTA_UPDATE=no
-if [ "$#" -ne 0 ]; then
+if [ "$mode" = load ]; then
+    "${CARGO:-cargo}" test --workspace --locked --test access_postgres -- --ignored --exact grant_load::postgres_grant_measurement --nocapture
+    exit
+fi
+if [ "$mode" = observe ]; then
     export AIV_OBSERVER_CASES="$2"
     export AIV_OBSERVER_PROGRAM_SHA="$3"
     export AIV_OBSERVER_CASE_SHA="$4"
