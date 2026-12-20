@@ -7,14 +7,6 @@ pub(crate) const FILES: &[&str] = &[
     "Cargo.lock",
     "Cargo.toml",
     "build.rs",
-    "runtime/arm64/machine.gleam",
-    "runtime/arm64/mem.aivl",
-    "runtime/arm64/numeric.aivl",
-    "runtime/arm64/compare.aivl",
-    "runtime/arm64/codec.aivl",
-    "runtime/arm64/pattern.aivl",
-    "runtime/arm64/casefold.aivl",
-    "runtime/arm64/grapheme.aivl",
     "runtime/beam/install.sh",
     "runtime/beam/aiv_bridge.erl",
     "runtime/beam/link.escript",
@@ -41,6 +33,7 @@ fn sources(root: &Path, dir: &str, paths: &mut Vec<String>) -> io::Result<()> {
         let relative = format!("{dir}/{name}");
         let kind = entry.file_type()?;
         if name.starts_with('.')
+            || (!cfg!(feature = "native") && relative == "src/arm64")
             || matches!(name.as_str(), "snapshots" | "target" | "deps" | "_build")
         {
             continue;
@@ -51,6 +44,7 @@ fn sources(root: &Path, dir: &str, paths: &mut Vec<String>) -> io::Result<()> {
                 sources(root, &relative, paths)?;
             }
         } else if name == "Cargo.toml"
+            || (dir == "runtime/native" && name.ends_with(".aivl"))
             || matches!(
                 name.rsplit_once('.').map(|(_, ext)| ext),
                 Some("rs" | "cpp" | "gleam" | "erl" | "hrl" | "escript" | "mjs" | "mts")
@@ -67,7 +61,15 @@ fn sources(root: &Path, dir: &str, paths: &mut Vec<String>) -> io::Result<()> {
 
 pub(crate) fn fingerprint(root: &Path, mut watch: impl FnMut(&str)) -> io::Result<String> {
     let mut paths: Vec<_> = FILES.iter().map(|p| p.to_string()).collect();
-    for dir in ["src", "core", "runtime"] {
+    for dir in [
+        "src",
+        "core",
+        "runtime",
+        #[cfg(feature = "native")]
+        "backends/native",
+        #[cfg(feature = "native")]
+        "runtime/native",
+    ] {
         watch(dir);
         sources(root, dir, &mut paths)?;
     }

@@ -5,6 +5,8 @@
 !Cargo.toml
 !build.rs
 !src/**/*.rs
+!backends/native/Cargo.toml
+!backends/native/src/**/*.rs
 !core/*/Cargo.toml
 !core/**/*.rs
 !core/transition/src/runner.cpp
@@ -17,9 +19,9 @@
 !runtime/*.erl
 !runtime/*.hrl
 !runtime/*.gleam
-!runtime/arm64/*.gleam
-!runtime/arm64/*.aivl
-!runtime/arm64/UNICODE-LICENSE.txt
+!runtime/native/*.gleam
+!runtime/native/*.aivl
+!runtime/native/UNICODE-LICENSE.txt
 !runtime/*.escript
 !runtime/beam/install.sh
 !runtime/beam/aiv_bridge.erl

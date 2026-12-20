@@ -1,4 +1,5 @@
 //! Native builds require only the Kit, including on hosts without a cross toolchain.
+#![cfg(feature = "native")]
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");

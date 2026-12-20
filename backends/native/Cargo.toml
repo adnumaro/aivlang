@@ -1,0 +1,9 @@
+[package]
+name = "aiv-native"
+version.workspace = true
+edition = "2024"
+publish = false
+description = "Internal Aiv assembler and static Linux AArch64 ELF writer"
+
+[lib]
+path = "src/lib.rs"

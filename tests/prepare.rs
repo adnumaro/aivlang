@@ -55,7 +55,16 @@ fn plans_come_from_checked_types_and_storage_without_installing() {
             json!({"ok":true,"plan":true,"required":["postgres"],"installed":[]})
         );
     }
-    for name in ["approval", "worker", "hello", "intent", "arm64", "qwen"] {
+    for name in [
+        "approval",
+        "worker",
+        "hello",
+        "intent",
+        #[cfg(feature = "native")]
+        "arm64",
+        #[cfg(feature = "native")]
+        "qwen",
+    ] {
         let project = PathBuf::from("examples").join(name);
         let info = report(prepare(&binary, &project, false));
         assert_eq!(
@@ -83,6 +92,36 @@ fn plans_come_from_checked_types_and_storage_without_installing() {
     assert!(!bad.status.success());
     assert!(String::from_utf8_lossy(&bad.stderr).contains("E201"));
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+#[cfg(not(feature = "native"))]
+fn minimal_kit_rejects_machine_and_never_falls_back_to_an_escript() {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = kit(dir.path());
+    let project = tempfile::tempdir().unwrap();
+    let app = project.path();
+    fs::create_dir(app.join("src")).unwrap();
+    fs::write(app.join("src/main.aivl"), "main = 0\n").unwrap();
+    let manifest = "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
+    fs::write(app.join("aiv.toml"), manifest).unwrap();
+    let out = Command::new(&binary)
+        .arg("build")
+        .arg(app)
+        .args(["--target", "aarch64-linux", "--freestanding"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--target"));
+    assert!(!app.join("build").exists());
+    for declaration in ["imports = [\"aiv/machine\"]", "grants = [\"Machine\"]"] {
+        fs::write(app.join("aiv.toml"), format!("{manifest}{declaration}\n")).unwrap();
+        let out = prepare(&binary, app, true);
+        assert!(!out.status.success(), "{out:?}");
+        let err: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(err["code"], "N001");
+        assert!(err["message"].as_str().unwrap().contains("native feature"));
+    }
 }
 
 #[test]

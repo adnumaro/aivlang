@@ -22,7 +22,7 @@ source_file 16.0.0 CaseFolding.txt 6f1f9c588eb4a5c718d9e8f93b782685e5c7fec872cf0
 source_file 17.0.0 CaseFolding-17.txt ff8d8fefbf123574205085d6714c36149eb946d717a0c585c27f0f4ef58c4183
 rustc --edition 2021 bench/arm64/unicode/fold/data.rs -o "$dir/pack"
 "$dir/pack" "$cache/CaseFolding.txt" "$cache/CaseFolding-17.txt" "$dir"
-cmp runtime/arm64/casefold.aivl "$dir/casefold.aivl"
+cmp runtime/native/casefold.aivl "$dir/casefold.aivl"
 cp "$dir/pairs.aivl" bench/arm64/unicode/fold/check.aivl "$dir/src/"
 cat > "$dir/aiv.toml" <<'END'
 edition = 4

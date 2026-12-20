@@ -50,9 +50,10 @@ pub(crate) fn driver_command(inputs: &[&str]) -> std::process::Command {
 }
 
 pub const BUILTINS: &[(&str, &str)] = &[
+    #[cfg(feature = "native")]
     (
         "aiv/machine",
-        include_str!("../runtime/arm64/machine.gleam"),
+        include_str!("../runtime/native/machine.gleam"),
     ),
     (
         "aiv/external/decimal",

@@ -8,9 +8,9 @@ build:
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivc" bin/aivc
 
-# Install a standalone Kit without the separate native transition CLI.
+# Install a BEAM-only Kit for application and service builds.
 kit:
-    {{ CARGO }} build --release --locked -p aivlang --bin aivk
+    {{ CARGO }} build --release --locked -p aivlang --bin aivk --no-default-features
     mkdir -p bin
     install -m 755 "${CARGO_TARGET_DIR:-target}/release/aivk" bin/aivk
 
@@ -83,8 +83,9 @@ vote-host: build
 
 # Cross-build and execute the isolated Linux ARM64 fixtures.
 arm64-check: build
-    {{ CARGO }} test --locked --test arm64
-    {{ CARGO }} test --locked --bin aivk arm64::
+    {{ CARGO }} test --locked -p aiv-native
+    {{ CARGO }} test --locked -p aivlang --test arm64 --test kit_sources
+    {{ CARGO }} test --locked -p aivlang --no-default-features --test prepare --test kit_sources
     bash bench/arm64/check.sh
     bash bench/qwen/numeric.sh
 

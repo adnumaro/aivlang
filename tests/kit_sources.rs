@@ -37,6 +37,16 @@ fn source_identity_tracks_inputs_but_ignores_cache_and_review_files() {
         "runtime/access.hrl",
         "runtime/protocol.gleam",
         "src/runner.cpp",
+        #[cfg(feature = "native")]
+        "backends/native/Cargo.toml",
+        #[cfg(feature = "native")]
+        "backends/native/src/encode.rs",
+        #[cfg(feature = "native")]
+        "runtime/native/machine.gleam",
+        #[cfg(feature = "native")]
+        "runtime/native/mem.aivl",
+        #[cfg(feature = "native")]
+        "src/arm64/emit.rs",
     ];
     for path in kit::FILES.iter().chain(&files) {
         write(first.path(), path, "baseline");
@@ -53,6 +63,12 @@ fn source_identity_tracks_inputs_but_ignores_cache_and_review_files() {
         "core/compiler/src/snapshots/old.snap",
         "runtime/postgres/deps/driver/src/runtime.erl",
         "runtime/postgres/_build/driver.beam",
+        #[cfg(not(feature = "native"))]
+        "backends/native/src/encode.rs",
+        #[cfg(not(feature = "native"))]
+        "runtime/native/mem.aivl",
+        #[cfg(not(feature = "native"))]
+        "src/arm64/emit.rs",
     ] {
         write(first.path(), path, "excluded");
     }

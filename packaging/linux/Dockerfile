@@ -1,14 +1,27 @@
 # Build from the repository root. See docs/research/linux.md.
 FROM rust:1.100.1-slim-trixie@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819 AS rust
 
-FROM rust AS compiler
+FROM rust AS sources
 WORKDIR /src
 COPY Cargo.toml Cargo.lock build.rs ./
-COPY src/ src/
+COPY --exclude=arm64 src/ src/
 COPY core/ core/
-COPY runtime/ runtime/
+COPY --exclude=native runtime/ runtime/
 COPY examples/ examples/
+# Cargo resolves workspace manifests even for optional dependencies.
+COPY backends/native/Cargo.toml backends/native/
 ENV CARGO_BUILD_JOBS=2 CARGO_PROFILE_DEV_DEBUG=0
+
+# The Kit export and server compile without any ARM64 modules or runtime.
+FROM sources AS kit-compiler
+RUN --mount=type=cache,id=aiv-linux-crates,target=/usr/local/cargo/registry,sharing=locked \
+    cargo build --locked --release -p aivlang --bin aivk --no-default-features && \
+    install -D -t /out target/release/aivk && rm -rf target
+
+FROM sources AS compiler
+COPY backends/native/src/ backends/native/src/
+COPY src/arm64/ src/arm64/
+COPY runtime/native/ runtime/native/
 # A reused target directory can hide source changes with older timestamps.
 RUN --mount=type=cache,id=aiv-linux-crates,target=/usr/local/cargo/registry,sharing=locked \
     cargo build --locked --release -p aivlang -p aiv-transition && \
@@ -22,10 +35,9 @@ RUN useradd --uid 10001 --user-group --create-home aiv && \
     install -d -o aiv -g aiv /work
 COPY core/LICENCE core/README.md /opt/aiv/notices/core/
 COPY core/licences/ /opt/aiv/notices/core/licences/
-COPY runtime/arm64/UNICODE-LICENSE.txt /opt/aiv/notices/arm64/
 
 FROM otp AS kit
-COPY --from=compiler /out/aivk /usr/local/bin/
+COPY --from=kit-compiler /out/aivk /usr/local/bin/
 USER 10001:10001
 WORKDIR /work
 RUN --network=none aivk new hello && aivk prepare hello && \
@@ -99,6 +111,7 @@ RUN sh install.sh
 
 FROM toolchain AS aiv
 ENV ERL_LIBS=/usr/local/bin/aiv-libs
+COPY runtime/native/UNICODE-LICENSE.txt /opt/aiv/notices/native/
 COPY --from=driver /opt/aiv/notices/ /opt/aiv/notices/
 COPY --from=driver /opt/aiv/lib/ /usr/local/bin/aiv-libs/
 COPY --from=adapters /adapters/bin/aiv-beam/ /usr/local/bin/aiv-beam/

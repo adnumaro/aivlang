@@ -1,5 +1,6 @@
 mod access;
 mod advice;
+#[cfg(feature = "native")]
 mod arm64;
 mod assurance;
 mod backend;
@@ -357,14 +358,16 @@ enum Action {
         #[arg(long)]
         plan: bool,
     },
-    /// Generate an escript or a freestanding Linux ARM64 executable in build/.
+    /// Generate an executable in build/. The default output is an escript.
     Build {
         #[arg(default_value = ".")]
         path: PathBuf,
         /// Select the experimental freestanding AArch64 emitter.
+        #[cfg(feature = "native")]
         #[arg(long, value_parser = ["aarch64-linux"], requires = "freestanding")]
         target: Option<String>,
         /// Use the native Aiv runtime without libc or OTP.
+        #[cfg(feature = "native")]
         #[arg(long, requires = "target")]
         freestanding: bool,
     },
@@ -802,6 +805,7 @@ fn execute(
                 }
             }
         }
+        #[cfg(feature = "native")]
         Build {
             target: Some(_), ..
         } => {

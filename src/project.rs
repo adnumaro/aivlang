@@ -305,6 +305,15 @@ pub(crate) fn check_modules_inner(
         ));
     }
     let canonical = matches!(profile, Profile::Aiv(4, ..));
+    let declares_machine = policies
+        .values()
+        .any(|p| p.imports.contains("aiv/machine") || p.grants.contains("Machine"));
+    if !cfg!(feature = "native") && declares_machine {
+        return Err(Diagnostic::project(
+            "N001",
+            "Machine requires a Kit built with the native feature.",
+        ));
+    }
     if !canonical
         && policies
             .values()
@@ -402,9 +411,10 @@ pub(crate) fn check_modules_inner(
         .any(|p| p.imports.contains(crate::protocol::MODULE));
     // The unexported primitive namespace is reserved for embedded Aiv source.
     // Application code can only use the explicitly effect-checked module.
+    #[cfg(feature = "native")]
     if compiler_runtime {
         let name = "aiv/internal/machine";
-        let src = include_str!("../runtime/arm64/machine.gleam");
+        let src = include_str!("../runtime/native/machine.gleam");
         parsed.insert(name.into(), backend::parse(name, src)?);
         sources.insert(name.into(), src.into());
     }
@@ -573,9 +583,7 @@ pub(crate) fn check_modules_inner(
     // Reject even unused declarations before prepare can select any service components.
     if !compiler_runtime
         && (!canonical || mode != Entry::Console || guarded || web.is_some())
-        && policies
-            .values()
-            .any(|p| p.imports.contains("aiv/machine") || p.grants.contains("Machine"))
+        && declares_machine
     {
         return Err(Diagnostic::project(
             "N001",

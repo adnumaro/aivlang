@@ -119,6 +119,7 @@ if (mode === '--read') {
 const groups = [
   ['project', 'Project files', ''],
   ['src', 'Compiler and tools', 'src/'],
+  ['backends', 'Compiler backends', 'backends/'],
   ['runtime', 'Runtime', 'runtime/'],
   ['packaging', 'Distribution', 'packaging/'],
   ['examples', 'Applications', 'examples/'],
@@ -135,7 +136,7 @@ function permitted(path) {
   if (path === '.github/workflows/linux.yml') return true;
   if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);
   if (/^packaging\/linux\/(?:Dockerfile(?:\.dockerignore)?|[a-z-]+\.sh)$/.test(path)) return true;
-  if (!/^(src|tests|examples|runtime|bench|docs|core)\//.test(path)) return false;
+  if (!/^(src|tests|examples|runtime|bench|docs|core|backends)\//.test(path)) return false;
   if (path === docs + '/Aiv.html' || path === docs + '/Aiv.sha256') return false;
   if (path.endsWith('.html') && !path.startsWith(portal + '/')) return false;
   if (/(^|\/)(?:\.(?!gitignore$)|_build\/|deps\/|vendor\/|node_modules\/|target\/|dist\/|logs?\/|tmp\/|cache\/|output\/)/i.test(path)) return false;
