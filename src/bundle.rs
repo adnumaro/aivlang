@@ -40,6 +40,20 @@ pub(crate) fn build(
     let stage = staging.tempdir_in(parent)?;
     let dir = stage.path();
     runtime::compile(app, dir)?;
+    let archive = link(dir)?;
+    // Reserve the directory exclusively, even if a concurrent build won
+    // the race after the original check. Never overwrite an existing file.
+    fs::create_dir(out)?;
+    let dest = out.join(APP);
+    if let Err(error) = fs::hard_link(archive, &dest) {
+        let _ = fs::remove_dir(out);
+        return Err(error.into());
+    }
+    Ok(dest)
+}
+
+/// Link the program once, before credentials or deployment files exist.
+pub(crate) fn link(dir: &Path) -> Result<PathBuf, Diagnostic> {
     fs::write(
         dir.join("bundle.escript"),
         include_str!("../runtime/bundle.escript"),
@@ -48,7 +62,7 @@ pub(crate) fn build(
         dir.join("aiv_bundle.erl"),
         include_str!("../runtime/aiv_bundle.erl"),
     )?;
-    let pack = aivlang::beam_command("escript", &[])
+    let pack = runtime::driver_command()
         .current_dir(dir)
         .env("ERL_FLAGS", "+S 2:2 +A 1")
         .arg("bundle.escript")
@@ -57,7 +71,7 @@ pub(crate) fn build(
     if !pack.status.success() {
         return Err(Diagnostic::project(
             "B002",
-            "Could not package the pinned Postgrex driver. Run just driver and source runtime/postgres/env, or use the Kit's installed ERL_LIBS.",
+            "Could not package Postgrex. Install the Kit driver with just driver or check the builder's ERL_LIBS.",
         ));
     }
 
@@ -82,13 +96,5 @@ pub(crate) fn build(
     let archive = dir.join(APP);
     #[cfg(unix)]
     fs::set_permissions(&archive, fs::Permissions::from_mode(0o755))?;
-    // Reserve the directory exclusively, even if a concurrent build won
-    // the race after the original check. Never overwrite an existing file.
-    fs::create_dir(out)?;
-    let dest = out.join(APP);
-    if let Err(error) = fs::hard_link(archive, &dest) {
-        let _ = fs::remove_dir(out);
-        return Err(error.into());
-    }
-    Ok(dest)
+    Ok(archive)
 }

@@ -6,6 +6,8 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 ## What runs now
 
+The [Linux image](linux.md) compiles and runs Aiv. A [service bundle](bundle.md) carries the Postgrex driver and Elixir runtime modules inside one OTP archive. The application author writes the rules in Aiv. [A shared VM](../../bench/beam/README.md) does not make arbitrary packages importable. A new [collection route](collection.md) requires explicit approval and filters discovery by the caller's current grants.
+
 The [dev.24 starter](starter.md) runs outside the Kit checkout. Aiv handles the application logic. The Kit builds the server and manages temporary PostgreSQL, access, encryption and receipts. Development mode starts with one preapproved key on every invocation. Use the deployment commands for persistent storage. The driver is installed once by the Kit builder.
 
 The [dev.23 compiler](../../src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. A project can keep its earlier edition. [Tests](../../tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. P007 reports conflicting forms at source coordinates.

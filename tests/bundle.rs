@@ -63,7 +63,7 @@ fn an_incomplete_driver_never_publishes_a_partial_service() {
 }
 
 #[test]
-#[ignore = "run after just driver and sourcing runtime/postgres/env"]
+#[ignore = "requires the precompiled Kit driver from just driver"]
 fn relocated_archive_starts_the_driver_without_loading_project_files_or_external_libraries() {
     let source = tempfile::tempdir().unwrap();
     let root = source.path();

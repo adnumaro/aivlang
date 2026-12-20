@@ -1,5 +1,7 @@
 # Typed HTTP services
 
+Use the [web starter](starter.md) to create a new application. Add [collection access](collection.md) only if readers may discover the keys of existing records. Build a [single executable](bundle.md) to run the application on another OTP host.
+
 ## Run the task tracker
 
 Run `just tasks` with the [local toolchain](../../README.md#build-and-run), Docker, jq, curl and openssl. Copy the printed commands into a second terminal. The [launcher](../../runtime/postgres/tasks.sh) creates an empty PostgreSQL 19 cluster on loopback. It provisions the service login, encryption key and separate owner and member credentials in a disposable environment. Keep the two curl configuration files private. Ctrl-C removes the process, containers and temporary files. A machine crash or forced termination of the wrapper can interrupt cleanup. Use `just tasks-check` for the automated run.
@@ -111,4 +113,4 @@ The [additional contention test](../../bench/web/stock.md#additional-contention-
 
 [Live tests](../../tests/access_postgres/web.rs) exercise authenticated reads, receipt replay after restart, revoked grants, owner-only transitions, editorial publication and method rejection. A [second query](../../tests/access_postgres/query.rs) checks nested nullable lists, the worker deadline and recovery. Queries get a monitored BEAM worker with a one-second wait and four million heap words. The HTTP listener caps incoming bodies and generated query replies at 1 MiB. Execution limits do not bound total VM memory.
 
-The current target is one guarded resource family per listener on loopback, with operator-issued tokens and a preapproved set of record keys. This example has no account signup, arbitrary record discovery, collection pagination, deletion, multiple related stores, streaming or public TLS listener. Do not expose it directly to the Internet. The [roadmap](roadmap.md) tracks the next steps toward a general application service.
+The current target is one guarded resource family per listener on loopback, with operator-issued tokens and a preapproved set of record keys. The optional collection route can list existing authorized records. This example has no account signup, arbitrary key creation, deletion, multiple related stores, streaming or public TLS listener. Do not expose it directly to the Internet. The [roadmap](roadmap.md) tracks the next steps toward a general application service.

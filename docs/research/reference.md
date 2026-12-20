@@ -77,6 +77,10 @@ An equation without an effect row is pure. An effectful caller declares required
 
 ## Module names on BEAM
 
+Aiv, Elixir, Erlang and Gleam targeting Erlang can run on one BEAM instance. The [compatibility check](../../bench/beam/README.md) passes integers and tagged results between three compiled modules. The caller deliberately matches the representation of each value. It uses internal module names that a future compiler may change.
+
+An application cannot load arbitrary packages into the Aiv type and effect system. The [PostgreSQL adapter](../../runtime/postgres.hrl) calls Postgrex through a Kit-owned boundary. A dependency must have a checked signature, a declared capability, a pinned implementation and a defined failure mapping before it can become a general Aiv operation. An Elixir macro also needs an expansion step. Installing its bytecode alone does not teach the Aiv compiler that syntax.
+
 Use normal module names such as `queue`, `maps`, `json` or `erlang` in source, imports, diagnostics and tickets. The [code generator](../../core/compiler/src/erlang.rs) distinguishes references to application code from external OTP calls. A call to `list.length` in an application module named `erlang` still uses the real OTP primitive.
 
 Direct BEAM consumers must update internal names. The [backend](../../src/backend.rs) maps `queue` to `aivapp@@queue` and `shop/queue` to `aivapp@@shop@queue`. Compiler libraries retain their own names. Very long paths use a digest after `aivapp@@@`. `aivk build` prints the executable path. The [package tests](../../tests/package.rs) cover both a cross-module program and a long nested entry. The compiler still reserves `aiv`, `aiv/*`, `aiv_rt`, `aiv_json`, `aiv_entry` and `gleam` for Aiv projects.

@@ -122,7 +122,6 @@ fn serve(mut server: Server, dir: &Path, base: &str) -> Result<()> {
                 listening = true;
             }
             Err(mpsc::RecvTimeoutError::Timeout) if started.elapsed() < Duration::from_secs(30) => {
-                ()
             }
             _ => {
                 return Err(fail(
@@ -159,6 +158,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
     let work = builder.prefix("aiv-dev-").tempdir()?;
     let dir = work.path().canonicalize()?;
     let program = runtime::compile(&app, &dir)?;
+    let service = crate::bundle::link(&dir)?;
     identity(&dir, &gate.digest)?;
     let file = dir.join("identity.json");
     let key = devdb::random_hex(32)?;
@@ -175,8 +175,9 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
         if stopped() {
             return Ok(());
         }
-        let mut cmd = runtime::driver_command();
-        cmd.arg(program)
+        let mut cmd = aivlang::beam_command("escript", &[]);
+        cmd.env_remove("ERL_LIBS")
+            .arg(service)
             .args(["--postgres", NAMESPACE, "--port", "0"])
             .current_dir(&dir)
             .env("AIV_DATABASE_URL", db.service_url())

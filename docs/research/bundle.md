@@ -9,7 +9,6 @@ From the checkout, prepare the [locked driver](../../runtime/postgres/mix.lock) 
 ```sh
 just build
 just driver
-. runtime/postgres/env
 bin/aivk bundle examples/tasks --out build/task-service
 ```
 
@@ -39,7 +38,7 @@ The existing HTTP policy, receipt checks and loopback restriction still apply. O
 
 ## Verification
 
-Run the [archive tests](../../tests/bundle.rs) with the driver environment set on the builder.
+Run the [archive tests](../../tests/bundle.rs) after installing the Kit driver.
 
 ```sh
 cargo test --locked --test bundle -- --include-ignored

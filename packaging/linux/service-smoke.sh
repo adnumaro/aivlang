@@ -75,7 +75,9 @@ set -eu
 umask 077
 test "$(id -u)" -ne 0
 cd /work
-cp -R /opt/aiv/examples/tasks .
+aivk new tasks --web
+aivk bundle tasks --out service
+env -u ERL_LIBS escript service/app.escript --check
 aivk inspect tasks --json > inspect.json
 export AIV_IDENTITY_FILE=/work/identity.json
 export ERL_CRASH_DUMP_SECONDS=0
@@ -98,7 +100,7 @@ aivk grants tasks --postgres tasks --expect 0
 unset owner AIV_ADMIN_DATABASE_URL
 export AIV_DATABASE_URL="postgresql://aiv_tasks:${service:?}@127.0.0.1:5432/tasks"
 unset service
-aivk serve tasks --postgres tasks --port 9186 >address &
+env -u ERL_LIBS escript service/app.escript --postgres tasks --port 9186 >address &
 pid=$!
 i=0
 until [ -s address ]; do

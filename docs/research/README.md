@@ -4,6 +4,7 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 
 | Question | Current chapters |
 |---|---|
+| How do I ship a service? | [Starter](starter.md), [Linux](linux.md), [collections](collection.md), [deployment](bundle.md), [BEAM compatibility](../../bench/beam/README.md) |
 | What works and what comes next? | [Status](status.md), [roadmap](roadmap.md), [changelog](../../CHANGELOG.md) |
 | What belongs in the language? | [Principles](principles.md), [architecture](diagrams.md), [decisions](choices.md), [research](innovation.md) |
 | What can a product require? | [Use cases](use-cases.md), [worked requirements](specification.md), [observability](observability.md) |

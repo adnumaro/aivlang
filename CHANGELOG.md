@@ -4,6 +4,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## 0.2.0-dev.24
 
+- [Build on Linux](docs/research/linux.md) with native compiler executables. [Bundle a PostgreSQL service](docs/research/bundle.md) as one executable for a compatible OTP host.
+- Enable [collection pages](docs/research/collection.md) explicitly. The service lists keys and revisions accessible under the live grant policy. Unpublished collections remain absent.
+- [Check BEAM interoperability](bench/beam/README.md) with `just beam-check`. The probe passes typed results across language boundaries and verifies that unapproved application imports still fail.
+
 - [Create and run an Aiv web application](docs/research/starter.md) with `aivk new NAME --web` and `aivk dev NAME`. The starter derives the module graph from two modules and a guarded service declaration.
 - [Development mode](src/dev.rs) compiles once, provisions a fresh local PostgreSQL 19 database, activates an owner and a member and checks the deployed policy using the service login before opening a loopback port. A normal stop removes the database and temporary client files.
 - The [end-to-end check](tests/dev_web.rs) runs outside the checkout with Mix unavailable. It checks access, retry receipts, projections, typed calculations and cleanup. The automatically installed driver still includes Postgrex and Elixir BEAM modules.

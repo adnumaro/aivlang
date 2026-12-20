@@ -6,6 +6,8 @@ Aiv is an experimental, statically typed programming language for the Erlang VM 
 
 ## Try a web service
 
+Use the [Linux Kit](docs/research/linux.md) to build on Linux, or use the source checkout below. The [bundle command](docs/research/bundle.md) produces a single service executable for a compatible OTP installation. Its dependencies are built into the archive. The application needs PostgreSQL and operator credentials.
+
 With the [Kit and PostgreSQL driver](#build-and-run) installed, start Docker and run these commands from the repository root.
 
 ```sh

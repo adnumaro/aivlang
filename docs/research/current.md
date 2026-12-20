@@ -2,7 +2,7 @@
 
 **0.2.0-dev.24 · Edition 4 · 20 December 2026**
 
-**Dev.24** · [Start a web application](starter.md) with `aivk new workshop --web` and `aivk dev workshop`. Run `just dev-check` to repeat the HTTP exercise against temporary PostgreSQL. The application uses Aiv for both write decisions and read calculations. The Kit handles HTTP, permissions, storage and cleanup.
+**Dev.24** · [Start a web application](starter.md) with `aivk new workshop --web` and `aivk dev workshop`. [Build on Linux](linux.md), publish a [collection](collection.md) explicitly and [package the service](bundle.md) to run on OTP without a separate application host. `just beam-check` tests [which values cross languages](../../bench/beam/README.md).
 
 **Dev.23** · [Prefer one concise spelling](principles.md#4-prefer-one-concise-spelling) for each [operation shape](reference.md#functions-and-decisions). New projects, generated code and `single` use edition 4. Try `bin/aivk teach --pipe`. Run `just acceptance` for [canonical spelling checks](../../tests/canonical.rs), [executable chains](../../tests/chains.rs) and replay of the previous edition. [Two tokenizers](innovation.md#call-order-and-token-cost) show a one-token cost on the short example and three saved on the longer one. Two further examples remove six and four levels of nested calls respectively.
 

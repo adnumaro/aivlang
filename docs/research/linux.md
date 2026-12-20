@@ -8,7 +8,7 @@ Run the build script from the repository root on the target architecture. These 
 
 ```sh
 packaging/linux/build.sh arm64
-image=aiv:0.2.0-dev.23-linux-arm64
+image=aiv:0.2.0-dev.24-linux-arm64
 docker run --rm --network none "$image" --version
 docker run --rm -i --network none "$image" single < examples/equations/src/main.aivl
 ```
@@ -32,7 +32,7 @@ The integration script requires OpenSSL on the host. It uses sockets and a real 
 packaging/linux/service-smoke.sh "$image"
 ```
 
-The script creates an isolated database, provisions separate deployment and service logins, and starts the [edition 4 task service](../../examples/tasks/aiv.toml). The two containers share only loopback networking. No host port is published. The script generates disposable credentials, supplies them through standard input or inside the containers, and stores the identity file and the database on temporary memory filesystems. It removes both containers on exit.
+The script creates an isolated database and separate logins. It runs the [web starter](starter.md), [bundles the result](bundle.md) and starts the executable with `ERL_LIBS` removed. The two containers share only loopback networking. No host port is published. The script generates disposable credentials, supplies them through standard input or inside the containers, and stores the identity file and the database on temporary memory filesystems. It removes both containers on exit.
 
 Two authenticated PUT requests must return the same version 1 receipt. The script checks the active grants, audits the encrypted history with `--deep` and counts one ledger row through SQL. This checks local startup and a retry. The PostgreSQL adapter requires loopback and the exercise provides no public endpoint or persistent deployment.
 
@@ -44,7 +44,7 @@ On an x86-64 Linux host, build and run both checks with one command.
 packaging/linux/build.sh amd64 --service
 ```
 
-This loads `aiv:0.2.0-dev.23-linux-amd64` into the local engine. The manual workflow in `.github/workflows/linux.yml` runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing. Prefer native runners. An emulated amd64 trial on Apple Silicon failed in OTP's `prim_tty` during startup before Hex compiled.
+This loads `aiv:0.2.0-dev.24-linux-amd64` into the local engine. The manual workflow in `.github/workflows/linux.yml` runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing. Prefer native runners. An emulated amd64 trial on Apple Silicon failed in OTP's `prim_tty` during startup before Hex compiled.
 
 ## Build inputs
 
