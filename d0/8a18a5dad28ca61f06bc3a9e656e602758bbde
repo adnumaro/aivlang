@@ -1,0 +1,21 @@
+bench/acceptance-020/verify.escript
+  s_42796af6be6179::t_8653c0562871e7 1-51
+bench/acceptance-020/README.md
+  s_42796af6be6179::t_45ab8683849ee9 18-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d08a18a5dad28ca61f06bc3a9e656e602758bbde",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
