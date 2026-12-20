@@ -1,5 +1,8 @@
 //! The service and external issuer have separate logins on one disposable primary.
 //! Observe ordering in PostgreSQL itself, independently of HTTP response ordering.
+#[path = "issuer/load.rs"]
+mod load;
+
 use super::*;
 use std::os::unix::{
     fs::{FileTypeExt, PermissionsExt},
