@@ -16,6 +16,10 @@ The author received one [brief](../../bench/acceptance-020/brief.txt) and return
 
 Read the [original commitments](specification.md#keep-the-original-acceptance-criteria). These are separate experiments. The blind vote, issuer cutoff, publication race and follower delivery each have their own fixtures.
 
+## Upgrade an existing service
+
+Build all readers and writers from the same revision before accepting new publications. New encrypted frames preserve publication intent. A historical `Published` value without that evidence is readable but cannot be treated as a protected publication for replay or follower dispatch. Check [compatibility](followers.md) before upgrading. Keep existing local identity namespaces local. Provision a fresh namespace for the online issuer. Regenerate infrastructure and renew approvals that include the Kit identity.
+
 ## Verify a candidate
 
 Before the repository layout changed, `b4d4294` passed 4,419 tests with 38 ignored. The Kit and transition accounted for 715 passes, the inherited compiler core and supporting crates for 3,704. Recheck the exact candidate from a clean checkout and record its counts separately.

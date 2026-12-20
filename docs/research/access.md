@@ -4,6 +4,8 @@ In 0.2.0, a member can read a draft's title, an editor can publish the approved 
 
 For a fresh guarded project, the [online issuer](issuer.md) can order revocation with in-flight operations. The [publication tests](publication.md) cover concurrent editors, policy activation and lost replies. An active directory check alone cannot establish issuer availability.
 
+Upgrade every reader before writing the new protected publication format. A prior unmarked published value cannot attest to intent. See the [upgrade boundary](release.md#upgrade-an-existing-service).
+
 ## What the compiler checks
 
 The [domain](../../examples/review/src/domain.aivl) defines a `Document` with fields `status`, `title` and `content`. The [manifest](../../examples/review/aiv.toml) adds this contract.
