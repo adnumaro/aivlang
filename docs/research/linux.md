@@ -1,0 +1,53 @@
+# Run Aiv on Linux
+
+The local image includes native `aivk` and `aivc` executables, Erlang/OTP 29, Clang 19 and the compiled Postgrex driver. Build it from a clean checkout with a local Docker Engine, Buildx and a POSIX shell. The first build downloads dependencies. The host needs neither Rust nor Mix.
+
+## Install and run
+
+Run the build script from the repository root on the target architecture. These commands work on Linux ARM64 and on an Apple Silicon Mac with a Linux ARM64 Docker engine.
+
+```sh
+packaging/linux/build.sh arm64
+image=aiv:0.2.0-dev.23-linux-arm64
+docker run --rm --network none "$image" --version
+docker run --rm -i --network none "$image" single < examples/equations/src/main.aivl
+```
+
+The last command prints `Hello, Aiv!`. The entry point is `aivk`. To compile and run the [native transition](../../examples/transfer/src/inventory.aivl), use a shell in the same image.
+
+```sh
+docker run --rm --network none --entrypoint sh "$image" -ec '
+  aivc build inventory.step /opt/aiv/examples/transfer -o inventory
+  echo "10 0 0 9 2 1 4 9" | ./inventory
+'
+```
+
+Expect `6 4 0 10 9 0`. The console project uses edition 4. The transfer project retains its own manifest edition. Each container runs as UID and GID 10001 in a writable `/work`. Copy bundled projects there before running commands that write a project build directory. Mount only the intended project when working with local files.
+
+## Check a real service
+
+The integration script requires OpenSSL on the host. It uses sockets and a real PostgreSQL 19 container. It is separate from the offline checks.
+
+```sh
+packaging/linux/service-smoke.sh "$image"
+```
+
+The script creates an isolated database, provisions separate deployment and service logins, and starts the [edition 4 task service](../../examples/tasks/aiv.toml). The two containers share only loopback networking. No host port is published. The script generates disposable credentials, supplies them through standard input or inside the containers, and stores the identity file and the database on temporary memory filesystems. It removes both containers on exit.
+
+Two authenticated PUT requests must return the same version 1 receipt. The script checks the active grants, audits the encrypted history with `--deep` and counts one ledger row through SQL. This checks local startup and a retry. The PostgreSQL adapter requires loopback and the exercise provides no public endpoint or persistent deployment.
+
+## Verify amd64
+
+On an x86-64 Linux host, build and run both checks with one command.
+
+```sh
+packaging/linux/build.sh amd64 --service
+```
+
+This loads `aiv:0.2.0-dev.23-linux-amd64` into the local engine. The manual workflow in `.github/workflows/linux.yml` runs the same checks on a native runner for each architecture. It has read access to repository contents and publishes nothing. Prefer native runners. An emulated amd64 trial on Apple Silicon failed in OTP's `prim_tty` during startup before Hex compiled.
+
+## Build inputs
+
+`packaging/linux/Dockerfile` pins multi-architecture image digests and signed Debian snapshots. Cargo builds both release executables with the workspace lockfile and two jobs. The adjacent `Dockerfile.dockerignore` allows the sources used by [the Kit fingerprint](../../build.rs), notices and selected example files. It excludes Git metadata, host binaries, environment files, project build output and the top-level test and benchmark directories.
+
+The Elixir stage builds Hex 2.8.0 from a checksum-pinned archive because the prebuilt archive failed to load on OTP 29. Mix checks the driver lockfile, then compiles dependencies without network access. The final image sets `ERL_LIBS=/opt/aiv/lib` for the Elixir, Logger and driver bytecode. The compiler checks run without networking and verify the image architecture, ELF headers, versions, driver startup and both example results. The pins make the inputs repeatable. Image digests can still vary with build metadata.
