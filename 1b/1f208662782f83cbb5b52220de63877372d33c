@@ -1,0 +1,46 @@
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_8d238c92e4c52d 122
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_8d238c92e4c52d 7-8
+docs/research/linux.md
+  s_6d1e72bcbf1605::t_cdf77afde4ca93 47
+README.md
+  s_6d1e72bcbf1605::t_8d238c92e4c52d 9-10
+docs/research/web.md
+  s_6d1e72bcbf1605::t_8d238c92e4c52d 116
+docs/research/portal/pack.mjs
+  s_6d1e72bcbf1605::t_cdf77afde4ca93 46,124
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_30a6379fdd67d7 1
+docs/research/status.md
+  s_6d1e72bcbf1605::t_8d238c92e4c52d 9-10
+docs/research/bundle.md
+  s_6d1e72bcbf1605::t_1e8b232f2d7e04 37
+tests/access_postgres/transport.rs
+  s_6d1e72bcbf1605::t_eb2fe2d97a4e5b 67-72,75-76
+  s_6d1e72bcbf1605::t_cdf77afde4ca93 63-66,73-74,77-87,148-156,160
+bench/postgres/dev24.json
+  s_6d1e72bcbf1605::t_4cc48d6498dac4 1-254
+docs/research/evidence.md
+  s_6d1e72bcbf1605::t_92d37fdb2c8131 262-267
+  s_6d1e72bcbf1605::t_7487c63ee875d8 260-261
+docs/research/transport.md
+  s_6d1e72bcbf1605::t_1e8b232f2d7e04 58
+  s_6d1e72bcbf1605::t_8d238c92e4c52d 31,34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1b1f208662782f83cbb5b52220de63877372d33c",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
