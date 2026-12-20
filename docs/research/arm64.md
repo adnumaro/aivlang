@@ -112,7 +112,7 @@ Run [`bash bench/arm64/strings-nfc.sh`](../../bench/arm64/strings-nfc.sh) separa
 
 Run [`bash bench/arm64/pattern/check.sh`](../../bench/arm64/pattern/check.sh) after `just build`, or run `just arm64-strings` for the full suite. Each [probe](../../bench/arm64/pattern/probe.aivl) runs as a separate process with only the `Print` grant. The test compares normal output with OTP and checks the native exit status and exact standard error separately. It saves the source and captures under `target/pattern-limit.*`.
 
-The probes construct strings at run time. `json.matches` uses ASCII input. `text.matches` uses 2,047 copies of é plus one, two or three ASCII letters. Both inputs end in `a`. The two patterns are `a$` and `b$`. The table shows both answers in that order.
+The input limit probes construct strings at run time. `json.matches` uses ASCII input. `text.matches` uses 2,047 copies of é plus one, two or three ASCII letters. Both inputs end in `a`. The two patterns are `a$` and `b$`. The table shows both answers in that order.
 
 | Input bytes | OTP 29.0.6 | ARM64 at `5ae6ec0` | ARM64 now |
 | --- | --- | --- | --- |
@@ -128,9 +128,25 @@ ARM64 R118 · matches() supports at most 4096 input bytes.
 
 The same diagnostic code names the other native limits when reached. The tests exercise 32 and 33 nested groups, 128 and 129 counted repetitions on one atom, and 2,048 and 2,049 pattern states including the accepting state. They also check short-circuit evaluation, malformed patterns and the shared pattern size policy at 1,023, 1,024 and 1,025 bytes.
 
-`R118` is a terminal runtime error. A supervisor must check process status. Keep calls on unbounded input out of long-lived critical processes such as PID 1. This check covers numeric limits only.
+`R118` is a terminal runtime error. A supervisor must check process status. Keep calls on unbounded input and unreviewed patterns out of long-lived critical processes such as PID 1.
 
-A separate syntax probe still differs. `json.matches("1","^\\d$")` returned `True` on OTP and `False` on ARM64. The native escape parser handles a subset of the OTP grammar. A future native compiler diagnostic should identify unsupported literal syntax at the call site without including user input. For dynamic patterns, a recoverable result should distinguish a successful match, a normal miss and an unsupported operation.
+### Pattern escapes
+
+At `a623f25`, `json.matches("1","^\\d$")` returned `True` on OTP and `False` on ARM64. Both `json.matches` and `text.matches` now interpret the pattern escape `\d` as `[0-9]` on ARM64, including inside character classes. This matches the [OTP options](../../runtime/aiv_json.erl) used by Aiv. Arabic-Indic ١ and fullwidth １ fall outside this set.
+
+| Aiv expression | Result on both targets |
+| --- | --- |
+| `json.matches("1","^\\d$")` | `True` |
+| `text.matches("d","^\\d$")` | `False` |
+| `json.matches("\\d","^\\\\d$")` | `True` for a literal backslash followed by d |
+
+The [ARM64 emitter](../../src/arm64/emit.rs) checks escapes and ranges in the decoded second argument when it is a direct string literal. For example, `"^\\w$"` produces `N005` at that argument without printing the source line. Run `bin/aivk teach --error N005` for repair guidance. The [runtime](../../runtime/arm64/pattern.aivl) reports `R118` if it reaches an unsupported escape or non-ASCII range in a computed pattern. It leaves standard output empty for that call and excludes both arguments from the error. The 1,024-byte pattern policy still takes precedence.
+
+The [probes](../../bench/arm64/pattern/check.sh) also caught a range parser error. The first implementation read the backslash as the upper bound in `[A-\n]` and matched `A`. The runtime now consumes a complete escaped character at either end of a range. A descending range or a range with `\d` as an endpoint returns `False`, as on OTP.
+
+A second probe, `json.matches("1","^[é-\\d]$")`, initially matched because the parser treated the dash after é as a literal. The parser now recognizes a range after any scalar and rejects that invalid endpoint. Valid ranges must use ASCII endpoints on ARM64. For example, `[é-ë]` triggers the unsupported range diagnostic. Use `[éêë]` for those three characters. Individual Unicode characters can share a class with ASCII ranges, as in `[éA-C]`.
+
+Other unsupported regex constructs can still produce ordinary misses. A recoverable result for dynamic patterns remains open.
 
 ### Recoverable input check
 

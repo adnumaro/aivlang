@@ -59,7 +59,7 @@ fn kind(t: &Type) -> Result<u32> {
     )))
 }
 
-fn string_bytes(source: &str) -> Result<Vec<u8>> {
+fn decode_string(source: &str) -> Result<String> {
     let mut chars = source.chars();
     let mut decoded = String::new();
     while let Some(c) = chars.next() {
@@ -85,7 +85,60 @@ fn string_bytes(source: &str) -> Result<Vec<u8>> {
         };
         decoded.push(c);
     }
-    Ok(decoded.into_bytes())
+    Ok(decoded)
+}
+
+// Mirror escapes and range endpoints in pattern.aivl after Aiv string decoding.
+// Malformed ranges still return false. Only valid non-ASCII ranges need a diagnostic.
+fn pattern_issue(pattern: &str) -> Option<&'static str> {
+    if pattern.len() > 1024 {
+        return None; // Both targets reject oversized patterns before parsing.
+    }
+    let mut in_class = false;
+    let mut first = None;
+    let mut chars = pattern.chars().peekable();
+    while let Some(c) = chars.next() {
+        let scalar = match c {
+            '[' if !in_class => {
+                in_class = true;
+                chars.next_if_eq(&'^');
+                continue;
+            }
+            ']' => {
+                in_class = false;
+                first = None;
+                continue;
+            }
+            '\\' => match chars.next()? {
+                'd' => {
+                    first = None; // A digit class cannot be a range endpoint.
+                    continue;
+                }
+                'b' | 'z' if !in_class => continue,
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                ' ' => ' ',
+                c if c.is_ascii_punctuation() && c != '_' => c,
+                _ => {
+                    return Some(
+                        "Unsupported ARM64 pattern escape in matches(). Use an explicit character class or build for OTP.",
+                    );
+                }
+            },
+            _ => c,
+        };
+        if let Some(start) = first.take() {
+            if !scalar.is_ascii() && scalar >= start {
+                return Some(
+                    "ARM64 matches() supports only ASCII ranges. List the characters explicitly or build for OTP.",
+                );
+            }
+        } else if in_class && chars.next_if_eq(&'-').is_some() {
+            first = Some(scalar);
+        }
+    }
+    None
 }
 
 const BOOT: &str = r#"
@@ -139,6 +192,7 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
                     .ok_or_else(|| error("Anonymous function"))?;
                 let label = symbol(rt, module, name);
                 let mut c = Code {
+                    module,
                     rt,
                     code: String::new(),
                     literals: String::new(),
@@ -175,7 +229,8 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
 }
 
 #[derive(Default)]
-struct Code {
+struct Code<'a> {
+    module: &'a str,
     rt: bool,
     code: String,
     literals: String,
@@ -185,7 +240,7 @@ struct Code {
     vars: BTreeMap<String, usize>,
 }
 
-impl Code {
+impl Code<'_> {
     fn label(&mut self) -> String {
         self.serial += 1;
         format!(".L{}", self.serial)
@@ -240,7 +295,7 @@ impl Code {
         self.number(&value.to_bits().to_string())
     }
     fn literal(&mut self, value: &str) -> Result<()> {
-        let bytes = string_bytes(value)?;
+        let bytes = decode_string(value)?.into_bytes();
         let name = self.label();
         writeln!(
             self.literals,
@@ -581,6 +636,13 @@ impl Code {
                     }
                 }
                 "matches" => {
+                    if let E::String {
+                        value, location, ..
+                    } = args[1]
+                        && let Some(message) = pattern_issue(&decode_string(value)?)
+                    {
+                        return Err(Diagnostic::at("N005", self.module, location.start, message));
+                    }
                     // Pattern matching has no escaping references.
                     self.call("rt_3_mem_mark", false);
                     let mark = self.save(0);

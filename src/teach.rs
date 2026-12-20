@@ -738,6 +738,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "N004" => {
             "Inspect the failing input. Native execution rejects overflowing intermediates. Use BEAM for unrestricted integers."
         }
+        "N005" => {
+            "Check the pattern literal in json.matches or text.matches. Use ASCII ranges such as [0-9] or list characters explicitly. Use OTP for escapes or ranges outside the ARM64 subset."
+        }
         "I000" => {
             "Use regular, supported files under infra/. Check names and generated output paths."
         }

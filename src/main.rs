@@ -110,7 +110,10 @@ impl Diagnostic {
             let row = prefix.bytes().filter(|b| *b == b'\n').count();
             line = Some(row + 1);
             col = Some(prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1);
-            excerpt = source.lines().nth(row);
+            // The pattern and the subject can share the same source line.
+            if self.code != "N005" {
+                excerpt = source.lines().nth(row);
+            }
         }
         let hint = teach::hint(&self.code, &self.message);
         if as_json {

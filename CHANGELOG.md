@@ -5,6 +5,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 ## Unreleased
 
 - Add an experimental [Linux ARM64 target](docs/research/arm64.md) for standalone Edition 4 programs. Measure string behavior, resource limits and a local inference example separately from the OTP service runtime.
+- Match ASCII digits with `\d` on ARM64. [Unsupported escapes and non-ASCII ranges](docs/research/arm64.md#pattern-escapes) produce N005 in direct pattern literals and terminate the native process with R118 when encountered in dynamic patterns.
 
 ## 0.2.0-dev.34
 

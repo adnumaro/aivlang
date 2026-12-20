@@ -27,7 +27,11 @@ END
     run_arm "$project/build/main.elf" > "$project/arm" 2> "$project/arm.err" || status=$?
     printf '%s\n' "$status" > "$project/arm.status"
     if [[ $# == 4 ]]; then
-        reason="ARM64 R118 · matches() supports at most $4."
+        case "$4" in
+            escape) reason='ARM64 R118 · Unsupported pattern escape in matches().' ;;
+            unicode-range) reason='ARM64 R118 · matches() supports only ASCII ranges.' ;;
+            *) reason="ARM64 R118 · matches() supports at most $4." ;;
+        esac
         printf '%s\n' "$reason" > "$project/diagnostic"
         if [[ $status != 118 || -s "$project/arm" ]] || ! cmp -s "$project/diagnostic" "$project/arm.err"; then
             failed=1
@@ -39,6 +43,44 @@ END
     fi
     printf '%-22s OTP=%-4s ARM64=%-4s status=%s %s\n' "$name" "$expected" "$(cat "$project/arm")" "$status" "$(cat "$project/arm.err")"
 }
+
+# Aiv string decoding precedes pattern decoding. A quoted backslash consumes
+# the escape, so a following d or w is just text.
+probe digit-hit 'json.matches("1","^\\d$")' hit
+probe digit-miss 'json.matches("d","^\\d$")' miss
+probe digit-width 'json.matches("１","^\\d$")' miss
+probe digit-class 'text.matches("x09","^[x\\d]{3}$")' hit
+probe digit-negated 'json.matches("7","^[^\\d]$")' miss
+probe digit-dash 'json.matches("-","^[\\d-]$")' hit
+probe digit-invalid-start 'json.matches("1","^[\\d-A]$")' miss
+probe digit-invalid-end 'json.matches("A","^[A-\\d]$")' miss
+probe digit-unicode-end 'json.matches("1","^[é-\\d]$")' miss
+probe digit-unicode-start 'dynamic("1","^[\\d-é]$")' miss
+probe digit-escaped-dash 'json.matches("1","^[é\\-\\d]$")' hit
+probe unicode-final-dash 'json.matches("-","^[é-]$")' hit
+probe negated-leading-dash 'json.matches("1","^[^-é]$")' hit
+probe mixed-range 'json.matches("éB1","^[éA-C\\d]{3}$")' hit
+probe mixed-range-miss 'dynamic("D","^[éA-C\\d]$")' miss
+probe unicode-descending 'dynamic("a","^[é-a]$")' miss
+probe unicode-range 'dynamic("ê","^[é-ë]$")' hit unicode-range
+probe mixed-endpoints 'dynamic("b","^[a-é]$")' hit unicode-range
+probe digit-json-dynamic 'json.matches("1","^" <> repeat("\\d",1) <> "$")' hit
+probe digit-json-miss 'json.matches("d","^" <> repeat("\\d",1) <> "$")' miss
+probe escaped-range-start 'json.matches("1","^[\\n-A]$")' hit
+probe escaped-range-end 'json.matches("]","^[A-\\]]$")' hit
+probe escaped-range-invalid 'json.matches("A","^[A-\\n]$")' miss
+probe escaped-range-short 'json.matches("A","^[A-\\")' miss
+probe digit-dynamic 'dynamic("09","^\\d+$")' hit
+probe digit-dynamic-miss 'dynamic("١","^\\d$")' miss
+probe digit-scalar 'text.matches("1","^\u{5c}d$")' hit
+probe quoted-escape 'json.matches("\\d\\w","^\\\\d\\\\w$")' hit
+probe quoted-miss 'dynamic("1","^\\\\d$")' miss
+probe unsupported-dynamic 'dynamic("x","^\\w$")' hit escape
+probe unsupported-set 'dynamic("x","^[\\w]$")' hit escape
+probe unsupported-skipped 'False && dynamic("x","^\\w$")' miss
+probe digit-repeat-limit 'dynamic("1","^\\d{129}$")' miss '128 repetitions'
+printf -v padding '%01023d' 0
+probe oversized-escape 'json.matches("x","'"$padding"'\\w")' miss
 
 for bytes in 4095 4096 4097; do
     for method in subject wide; do
