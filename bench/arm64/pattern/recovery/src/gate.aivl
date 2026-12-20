@@ -1,0 +1,47 @@
+main request:json.Value =
+  let id = request@id(0)
+  let result = check(request@text)
+  #{id:id,status:result}
+
+check field:json.Value =
+  let s = json.text(field,"")
+  json.kind(field) != "string" -> "invalid"
+  !fits(s) -> "too_long"
+  json.matches(s,"a$") -> "hit"
+  _ -> "miss"
+
+fits s:String =
+  let n = text.length(s)
+  n > 4096 -> False
+  n <= 1024 -> True
+  _ -> bounded(s,n,json.utf16(s))
+
+bounded s n units =
+  let upper = 2*n+units
+  let bmp = 2*n-units
+  upper <= 4096 -> True
+  upper-2*bmp > 4096 -> False
+  _ -> ascii(s,upper,bmp,json.split(widths.one(),"\u{800}"))
+
+count s c = list.length(json.split(s,c)) - 1
+
+ascii s upper remaining letters = case letters
+  [] -> pairs(s,upper,remaining)
+  [c, ..more] -> subtract(s,upper,remaining,more,count(s,c))
+
+subtract s upper remaining more found =
+  let next = upper-2*found
+  next <= 4096 -> True
+  _ -> ascii(s,next,remaining-found,more)
+
+pairs s upper remaining =
+  upper-remaining > 4096 -> False
+  _ -> scan(s,upper,json.split(widths.two(),"\u{800}"))
+
+scan s upper letters = case letters
+  [] -> upper <= 4096
+  [c, ..more] -> step(s,upper-count(s,c),more)
+
+step s next more =
+  next <= 4096 -> True
+  _ -> scan(s,next,more)

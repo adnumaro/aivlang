@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Exercise [recoverable UTF-8 size checks](docs/research/arm64.md#recoverable-input-check) in a pure Edition 4 worker and an ARM64 replay. Reuse the original native string when `json.split` finds no separator.
+
 - Report [native matcher limits](docs/research/arm64.md#pattern-limits) on Linux ARM64 with a fixed `R118` diagnostic and exit 118. Keep OTP's 1,024-byte pattern policy on both targets.
 
 - Match OTP 29 on ARM64 for literal prefix patterns, combining marks at trim boundaries and simple case folding. Run `just arm64-strings` to compare [String behavior on OTP and ARM64](docs/research/arm64.md#string-parity) with explicit UTF-8 byte fixtures, rejected inputs and Unicode boundary cases. Run `bash bench/arm64/strings-nfc.sh` for the separate NFC control.

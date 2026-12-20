@@ -82,6 +82,8 @@ arm64-check: build
 arm64-strings: build
     bash bench/arm64/strings.sh
     bash bench/arm64/pattern/check.sh
+    {{ CARGO }} test --locked --test arm64_recovery
+    bash bench/arm64/pattern/recovery/check.sh
     bash bench/arm64/unicode/trim/check.sh
     bash bench/arm64/unicode/fold/check.sh
 

@@ -112,6 +112,25 @@ The same diagnostic code names the other native limits when reached. The tests e
 
 A separate syntax probe still differs. `json.matches("1","^\\d$")` returned `True` on OTP and `False` on ARM64. The native escape parser handles a subset of the OTP grammar. A future native compiler diagnostic should identify unsupported literal syntax at the call site without including user input. For dynamic patterns, a recoverable result should distinguish a successful match, a normal miss and an unsupported operation.
 
+### Recoverable input check
+
+An existing Edition 4 [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) can check the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity.
+
+| Decoded text | UTF-8 bytes | Worker response |
+| --- | --- | --- |
+| 4,096 copies of a | 4,096 | `hit` |
+| 4,097 copies of a | 4,097 | `too_long` |
+| 2,048 copies of é | 4,096 | `miss` |
+| 2,047 copies of é followed by 中 | 4,097 | `too_long` |
+| Next request containing a | 1 | `hit` |
+
+The last two long strings have the same scalar count `S` and UTF-16 unit count `U`. For valid Unicode there are `U − S` supplementary scalars and `2S − U` scalars in the basic multilingual plane. Charging four bytes for each supplementary scalar and three for the rest gives an upper bound of `2S + U`. Subtract two for each one-byte scalar and one for each two-byte scalar to get the exact byte count. The check stops as soon as either bound settles the answer. In ambiguous cases it counts occurrences using `json.split` and [generated lists](../../bench/arm64/pattern/recovery/widths.sh) of every scalar from U+0000 through U+07FF. This uses the existing operations without a new primitive.
+
+- [Worker test](../../tests/arm64_recovery.rs) · `cargo test --locked --test arm64_recovery` sends 18 requests to one OTP worker over a private pipe, reading each reply before sending the next. Cases include escaped JSON, false length claims, embedded NUL, all one- and two-byte scalars, and a wrong field type. The existing [worker frame limit](../../runtime/worker.erl) still applies before this rule runs.
+- [Native replay](../../bench/arm64/pattern/recovery/check.sh) · `bash bench/arm64/pattern/recovery/check.sh` compares 39 ordered calls to the same rule on OTP and in one ARM64 ELF. Twenty consecutive oversize rejections are followed by a hit and a miss. The freestanding target only supports a console entry. The replay supplies decoded values in memory and grants `Print` only to its test harness.
+
+This establishes bounded recovery. It does not establish suitability for a critical loop. At `289cc61` a stress run with 1,366 copies of 中 per input exhausted the 128 MiB arena after 15 complete rejections. [Native split](../../runtime/arm64/codec.aivl) now reuses the original string if a separator is absent. All 20 rejections completed after that change. A worst case still needs 2,048 scans and allocates temporary lists. A critical process would need a cheap trusted byte count and a way to reclaim per-request storage. No general worker support was added to ARM64.
+
 ## Local Qwen inference
 
 The [worked example](../../examples/qwen/README.md) implements a restricted Qwen2.5-0.5B-Instruct engine in Edition 4. It loads the pinned BF16 tensors through a read-only Linux mapping, reads the byte-pair vocabulary and merge ranks, and runs all 24 layers. It normalizes input to NFC, reserves 48 MiB for a 2,048-position key/value cache and returns incremental UTF-8 output on a pipe. Generation can select the maximum or sample with a seed, temperature, top-k and top-p. The compiler supplies machine operations and has no model-specific path.

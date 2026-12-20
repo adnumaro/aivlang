@@ -166,6 +166,7 @@ split s:String sep:String =
   _ -> scan_parts(p+8,p+8,limit(p),q+8,head(q),0)
 
 scan_parts start p end_at q n rev =
+  p+n > end_at && rev == 0 -> pair(start-8,0)
   p+n > end_at -> reverse(pair(machine.ptr(slice(start,end_at)),rev),0)
   prefix(p,q,n) -> scan_parts(p+n,p+n,end_at,q,n,pair(machine.ptr(slice(start,p)),rev))
   _ -> scan_parts(start,p+1,end_at,q,n,rev)
