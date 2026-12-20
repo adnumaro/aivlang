@@ -4,6 +4,7 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 
 | Question | Current chapters |
 |---|---|
+| Can I use one view in a browser and on Linux? | [Savia task manager](savia.md) |
 | How do I generate a static executable? | [Freestanding Linux ARM64](arm64.md) |
 | How do I ship a service? | [Starter](starter.md), [Linux](linux.md), [collections](collection.md), [deployment](bundle.md), [BEAM compatibility](../../bench/beam/README.md) |
 | What must change together? | [Related lists](related.md), [independent documents](documents.md), [collaboration](collaboration.md) |

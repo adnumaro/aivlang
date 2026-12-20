@@ -1,0 +1,28 @@
+main = start(20807)
+
+start today:Int = logic.start(today)
+
+restore tasks:List(domain.Task) next:Int today:Int = logic.restore(tasks,next,today)
+
+update model:domain.Model event:domain.Event = logic.update(model,event)
+
+view model:domain.Model = screen.render(model)
+
+document = ui.Document("Savia · Mis tareas","es-ES","savia.local.v1","No se han podido leer o guardar las tareas. Los cambios solo duran esta sesión.","Otra pestaña ha cambiado las tareas. Esta copia ya no guarda cambios. Recarga para ver la última versión.","Activa JavaScript para editar esta copia local.")
+
+snapshot model:domain.Model = domain.Snapshot(model.tasks,model.next)
+
+resume state:domain.Snapshot today:Int = restore(state.tasks,state.next,today)
+
+receive model:domain.Model name:String key:Int value:String fields:List(ui.Input) =
+  let title = field(fields,"title",value)
+  let project = field(fields,"project","")
+  let day = field(fields,"day","")
+  let priority = field(fields,"priority","")
+  let notes = field(fields,"notes","")
+  update(model,domain.Event(name,key,title.value,project.number,day.number,priority.number,notes.value))
+
+field fields:List(ui.Input) name fallback = case fields
+  [] -> ui.Input(name,fallback,0)
+  [head, ..rest] if head.name == name -> head
+  [_, ..rest] -> field(rest,name,fallback)

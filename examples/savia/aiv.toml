@@ -1,0 +1,20 @@
+edition = 4
+entry = "app"
+
+[modules.domain]
+exports = []
+
+[modules.ui]
+exports = []
+
+[modules.logic]
+imports = ["domain"]
+exports = ["start", "restore", "update", "visible", "scoped", "count", "pending", "item", "matches"]
+
+[modules.app]
+imports = ["domain", "logic", "ui", "screen"]
+exports = ["main", "start", "restore", "update", "view", "document", "snapshot", "resume", "receive"]
+
+[modules.screen]
+imports = ["domain", "logic", "ui"]
+exports = ["render"]

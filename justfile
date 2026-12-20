@@ -188,3 +188,18 @@ docs:
 # Check the chapter registry, changelog, internal links and saved digest.
 docs-check:
     node docs/research/portal/pack.mjs --check
+
+# One pure view and event model for a standalone browser page and native Linux.
+savia: build
+    bin/aivk build examples/savia --target javascript
+    node runtime/surface/pack.mjs examples/savia
+
+# Local generated JavaScript and OTP. No sockets or database.
+savia-check: savia
+    bash bench/savia/oracle/check.sh --js
+    bash bench/savia/oracle/check.sh
+
+# Optional Linux ARM64 runtime. Other hosts use a local Docker socket and cached image.
+savia-native: build
+    bash bench/savia/oracle/check.sh --arm64
+    bash bench/savia/native/run.sh

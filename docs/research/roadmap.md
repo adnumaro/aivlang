@@ -17,6 +17,8 @@ The [freestanding compiler experiment](arm64.md) has its own acceptance tests. R
 
 ## Independent web applications
 
+**Shared UI experiment.** [Savia](savia.md) uses one Aiv view in a browser and a Linux ARM64 terminal. Before promoting a UI library, try a native graphical renderer with keyboard navigation, text editing, stable focus and accessible labels. Replay the same actions across hosts, including malformed snapshots and unsupported controls. Measure update latency, allocations and how much of the view changes. Compare a full redraw with updates limited to changed nodes. Keep host permissions separate and require evidence from complete edits before claiming a lower authoring cost.
+
 **Dev.27.** [Related lists](related.md) cover atomic changes across resource types within one aggregate. [Independent documents](documents.md) separate revisions when votes can stay local. An editor can change a sibling document while the first is locked. [Room updates](collaboration.md) share the same grant and revision boundary. These are opt-in profiles of the existing service contract.
 
 **Next storage experiment.** Rehearse a reversible migration before distributing data across databases. Build a fresh namespace from a fixed aggregate, reconstruct and compare membership and reverse references, and verify authorized reads, old receipt handling, interruption and rollback. Refuse an import that cannot preserve a business invariant or account for an earlier successful request. Measure the cost of listing near-limit documents and a hot target under sustained load on one primary first.

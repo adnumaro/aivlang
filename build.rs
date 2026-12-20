@@ -7,6 +7,7 @@ pub(crate) const FILES: &[&str] = &[
     "Cargo.lock",
     "Cargo.toml",
     "build.rs",
+    "core/LICENCE",
     "runtime/arm64/machine.gleam",
     "runtime/arm64/mem.aivl",
     "runtime/arm64/numeric.aivl",

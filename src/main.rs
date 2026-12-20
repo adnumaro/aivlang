@@ -26,6 +26,7 @@ mod hex_policy;
 mod impact;
 mod infra;
 mod inputs;
+mod javascript;
 mod object_syntax;
 mod once;
 mod operation;
@@ -341,15 +342,15 @@ enum Action {
         #[arg(long)]
         json: bool,
     },
-    /// Generate an escript or a freestanding Linux ARM64 executable in build/.
+    /// Generate an escript, a freestanding Linux ARM64 executable or JavaScript modules in build/.
     Build {
         #[arg(default_value = ".")]
         path: PathBuf,
-        /// Select the experimental freestanding AArch64 emitter.
-        #[arg(long, value_parser = ["aarch64-linux"], requires = "freestanding")]
+        /// JavaScript emits the entire pure edition 4 client project. Keep service code separate.
+        #[arg(long, value_parser = ["aarch64-linux", "javascript"])]
         target: Option<String>,
-        /// Use the native Aiv runtime without libc or OTP.
-        #[arg(long, requires = "target")]
+        /// Use the native Aiv runtime without libc or OTP. Required only for aarch64-linux.
+        #[arg(long, requires = "target", required_if_eq("target", "aarch64-linux"))]
         freestanding: bool,
     },
     /// Package a PostgreSQL service and its precompiled driver for OTP.
@@ -624,6 +625,23 @@ fn execute(
         | Context { path, .. } => path,
     };
     *sources = project::load(root)?;
+    if let Build {
+        target: Some(target),
+        freestanding,
+        ..
+    } = cmd
+        && target == "javascript"
+    {
+        if *freestanding {
+            return Err(Diagnostic::project(
+                "J001",
+                "Omit --freestanding for JavaScript.",
+            ));
+        }
+        let dest = javascript::build(root, sources)?;
+        println!("Built JavaScript · {}", dest.display());
+        return Ok(());
+    }
     let app = project::check(root, sources)?;
     let bundle = infra::compile(&infra::inputs(root)?, &app)?;
     hex_policy::announce(&app.external);

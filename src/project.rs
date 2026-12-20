@@ -129,10 +129,14 @@ pub fn load_sources(root: &Path, extension: &str) -> Result<BTreeMap<String, Str
     Ok(sources)
 }
 
-fn order(parsed: &BTreeMap<String, UntypedModule>) -> Result<Vec<String>, Diagnostic> {
+fn order(
+    parsed: &BTreeMap<String, UntypedModule>,
+    target: Target,
+) -> Result<Vec<String>, Diagnostic> {
     fn visit(
         name: &str,
         parsed: &BTreeMap<String, UntypedModule>,
+        target: Target,
         stack: &mut Vec<String>,
         seen: &mut BTreeSet<String>,
         out: &mut Vec<String>,
@@ -141,7 +145,7 @@ fn order(parsed: &BTreeMap<String, UntypedModule>) -> Result<Vec<String>, Diagno
             return Ok(());
         }
         stack.push(name.to_owned());
-        for (dep, span) in parsed[name].dependencies(Target::Erlang) {
+        for (dep, span) in parsed[name].dependencies(target) {
             let dep = dep.as_str();
             if let Some(start) = stack.iter().position(|m| m == dep) {
                 let cycle = stack[start..].join(" → ");
@@ -160,7 +164,7 @@ fn order(parsed: &BTreeMap<String, UntypedModule>) -> Result<Vec<String>, Diagno
                     format!("Module {dep} does not exist."),
                 ));
             }
-            visit(dep, parsed, stack, seen, out)?;
+            visit(dep, parsed, target, stack, seen, out)?;
         }
         stack.pop();
         seen.insert(name.to_owned());
@@ -170,7 +174,7 @@ fn order(parsed: &BTreeMap<String, UntypedModule>) -> Result<Vec<String>, Diagno
     let mut out = vec![];
     let mut seen = BTreeSet::new();
     for name in parsed.keys() {
-        visit(name, parsed, &mut vec![], &mut seen, &mut out)?;
+        visit(name, parsed, target, &mut vec![], &mut seen, &mut out)?;
     }
     Ok(out)
 }
@@ -201,6 +205,18 @@ pub fn check_config(
     config: &str,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
+    check_target(config, sources, Target::Erlang)
+}
+
+pub(crate) fn check_target(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+    target: Target,
+) -> Result<Checked, Diagnostic> {
+    let spec = manifest(config)?;
+    if target.is_javascript() {
+        crate::javascript::validate(&spec)?;
+    }
     let Manifest {
         external,
         access,
@@ -213,7 +229,7 @@ pub fn check_config(
         inputs,
         postgres,
         encryption,
-    } = manifest(config)?;
+    } = spec;
     let guarded = access.is_some();
     let bind = |app: &mut Checked| -> Result<(), Diagnostic> {
         app.gate = access.map(|a| crate::access::check(app, a)).transpose()?;
@@ -234,7 +250,7 @@ pub fn check_config(
         guarded,
     );
     if transitions.is_empty() {
-        let mut app = check_modules(entry, modules, sources, profile)?;
+        let mut app = check_modules_inner(entry, modules, sources, profile, false, target)?;
         bind(&mut app)?;
         app.intent = intent;
         crate::describe::validate(&app)?;
@@ -262,7 +278,7 @@ pub fn check_modules(
     sources: &mut BTreeMap<String, String>,
     profile: Profile,
 ) -> Result<Checked, Diagnostic> {
-    check_modules_inner(entry, policies, sources, profile, false)
+    check_modules_inner(entry, policies, sources, profile, false, Target::Erlang)
 }
 
 pub(crate) fn check_modules_inner(
@@ -271,6 +287,7 @@ pub(crate) fn check_modules_inner(
     sources: &mut BTreeMap<String, String>,
     profile: Profile,
     compiler_runtime: bool,
+    target: Target,
 ) -> Result<Checked, Diagnostic> {
     let mut contracts = Effects::new();
     let is_gleam = matches!(profile, Profile::Gleam(_));
@@ -346,7 +363,7 @@ pub(crate) fn check_modules_inner(
             contracts.extend(rows);
             parse_application(name, &lowered)?
         };
-        for (dep, span) in ast.dependencies(Target::Erlang) {
+        for (dep, span) in ast.dependencies(target) {
             if !policy.imports.contains(dep.as_str()) {
                 return Err(Diagnostic::at(
                     "A002",
@@ -445,7 +462,7 @@ pub(crate) fn check_modules_inner(
         }
     }
 
-    let order = order(&parsed)?;
+    let order = order(&parsed, target)?;
     let mixed = if canonical
         && !private
         && contracts
@@ -472,7 +489,7 @@ pub(crate) fn check_modules_inner(
     };
     // The loader reserves aiv/ for the compiler, including generated stores.
     let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) =
-        backend::infer(&order, parsed, sources)
+        backend::infer(&order, parsed, sources, target)
             .map_err(explain_vote)?
             .into_iter()
             .partition(|(name, _)| name.starts_with("aiv/"));

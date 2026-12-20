@@ -66,6 +66,7 @@ fn runtime() -> Result<Checked> {
         &mut sources,
         Profile::Aiv(4, Default::default(), false),
         true,
+        aiv_core::build::Target::Erlang,
     )
     .map_err(|e| {
         let line = sources

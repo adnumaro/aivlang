@@ -2,6 +2,8 @@
 
 **0.2.0-dev.27 · Edition 4 · 20 December 2026**
 
+**UI experiment** · Run `just savia` and open `examples/savia/build/index.html`. The [Savia task manager](savia.md) generates HTML and reacts locally to edits. The same Aiv view and event handlers also drive a [Linux ARM64 terminal](savia.md#try-the-terminal). All example data is synthetic.
+
 **Unreleased work** · [Build a static Linux ARM64 program](arm64.md) using `aivk build examples/arm64 --target aarch64-linux --freestanding`. The prototype has a separate Aiv runtime, explicit raw memory and kernel access, fixed-width arithmetic and a limited language subset. The Kit now writes ELF directly. [Local Qwen inference](arm64.md#local-qwen-inference) runs on an ARM64 CPU.
 
 **Dev.27** · [Update related lists atomically](related.md) or [give each document a revision](documents.md) in a new namespace. Choose the smallest state that can decide the whole rule. [Live rooms](collaboration.md) add cursors and revision updates. Try `aivk teach --related` or `aivk dev examples/documents`. [Verification](evidence.md#verification-for-this-snapshot) covers PostgreSQL on one primary.

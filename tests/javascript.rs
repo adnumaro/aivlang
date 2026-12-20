@@ -1,0 +1,165 @@
+//! Local compilation only. The Kit needs neither Node nor OTP to emit modules.
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Output},
+};
+use tempfile::{TempDir, tempdir};
+
+const CLIENT: &str = "edition=4
+entry='app'
+[modules.app]
+exports=['main']
+imports=['shared/domain']
+[modules.'shared/domain']
+exports=[]
+";
+
+fn client() -> TempDir {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("src/shared")).unwrap();
+    fs::write(root.join("aiv.toml"), CLIENT).unwrap();
+    fs::write(
+        root.join("src/shared/domain.aivl"),
+        "pub type Model { Model(title: String) }\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/app.aivl"),
+        "main = domain.Model(\"Ready\")\n",
+    )
+    .unwrap();
+    dir
+}
+
+fn build(dir: &Path) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_aivk"));
+    cmd.args(["build", "--target", "javascript"])
+        .arg(dir)
+        .env("PATH", "");
+    cmd
+}
+
+#[track_caller]
+fn success(dir: &Path) {
+    let out = build(dir).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+}
+
+#[track_caller]
+fn refused(out: Output, why: &str) {
+    assert!(!out.status.success(), "{out:?}");
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains(why),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn pure_modules_load_the_local_prelude_and_stale_modules_are_removed() {
+    let dir = client();
+    let root = dir.path();
+    let js = root.join("build/js");
+    success(root);
+    let entry = fs::read_to_string(js.join("app.mjs")).unwrap();
+    assert!(
+        entry.contains("export function main()") && entry.contains("./shared/domain.mjs"),
+        "{entry}"
+    );
+    let domain = fs::read_to_string(js.join("shared/domain.mjs")).unwrap();
+    assert!(
+        domain.contains("../gleam.mjs") && domain.contains("export class Model"),
+        "{domain}"
+    );
+    assert_eq!(
+        fs::read_to_string(js.join("gleam.mjs")).unwrap(),
+        aiv_core::javascript::PRELUDE
+    );
+    assert!(js.join("LICENCE").is_file());
+    success(root);
+    assert_eq!(fs::read_to_string(js.join("app.mjs")).unwrap(), entry);
+    fs::remove_file(root.join("src/shared/domain.aivl")).unwrap();
+    fs::write(
+        root.join("aiv.toml"),
+        CLIENT.split_once("imports").unwrap().0,
+    )
+    .unwrap();
+    fs::write(root.join("src/app.aivl"), "main = 7\n").unwrap();
+    success(root);
+    assert!(!js.join("shared").exists());
+}
+
+#[test]
+fn unapproved_targets_and_services_never_emit_a_client() {
+    let dir = client();
+    let root = dir.path();
+    refused(
+        build(root).arg("--freestanding").output().unwrap(),
+        "--freestanding",
+    );
+    for spec in [
+        CLIENT.replace("edition=4", "edition=3"),
+        CLIENT.replace("imports=", "grants=['Machine']\nimports="),
+        CLIENT.replace("['shared/domain']", "['shared/domain','aiv/console']"),
+        include_str!("../examples/tasks/aiv.toml").to_string(),
+        format!("{CLIENT}[external]\npolicy='strict'\n"),
+    ] {
+        fs::write(root.join("aiv.toml"), spec).unwrap();
+        refused(build(root).output().unwrap(), "J001");
+    }
+    fs::write(root.join("aiv.toml"), CLIENT).unwrap();
+    fs::create_dir(root.join("infra")).unwrap();
+    fs::write(root.join("infra/http.toml"), "").unwrap();
+    refused(build(root).output().unwrap(), "J001");
+    assert!(!root.join("build/js").exists());
+}
+
+#[test]
+fn types_spelling_and_effects_are_checked_before_publishing() {
+    let dir = client();
+    let root = dir.path();
+    for (body, code) in [
+        ("main = domain.Model(3)", "T001"),
+        ("main =\n  True", "P007"),
+        ("main!Print = 1", "J001"),
+        ("main = 9007199254740993", "J002"),
+    ] {
+        fs::write(root.join("src/app.aivl"), body).unwrap();
+        refused(build(root).output().unwrap(), code);
+    }
+    assert!(!root.join("build/js").exists());
+}
+
+#[test]
+#[cfg(unix)]
+fn never_follow_output_symlinks() {
+    let dir = client();
+    let target = tempdir().unwrap();
+    let root = dir.path();
+    std::os::unix::fs::symlink(target.path(), root.join("build")).unwrap();
+    refused(build(root).output().unwrap(), "B003");
+    assert!(!target.path().join("js").exists());
+}
+
+#[test]
+fn preserve_previous_and_unmanaged_outputs() {
+    let dir = client();
+    let root = dir.path();
+    let js = root.join("build/js");
+    success(root);
+    let entry = js.join("app.mjs");
+    let previous = fs::read(&entry).unwrap();
+    fs::write(root.join("src/app.aivl"), "main = domain.Model(3)").unwrap();
+    refused(build(root).output().unwrap(), "T001");
+    assert_eq!(fs::read(&entry).unwrap(), previous);
+    fs::write(root.join("src/app.aivl"), "main = 8").unwrap();
+    let extra = js.join("shared/other.mjs");
+    fs::write(&extra, "unmanaged").unwrap();
+    refused(build(root).output().unwrap(), "B003");
+    assert_eq!(fs::read_to_string(&extra).unwrap(), "unmanaged");
+    fs::remove_file(extra).unwrap();
+    fs::write(&entry, "edited").unwrap();
+    refused(build(root).output().unwrap(), "B003");
+    assert_eq!(fs::read_to_string(&entry).unwrap(), "edited");
+}
