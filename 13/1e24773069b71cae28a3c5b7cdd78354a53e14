@@ -1,0 +1,94 @@
+docs/research/history.md
+  s_7d02c5a702f13b::t_1732d78974fb49 55,59,63,69-74,87
+compiler/frontend/src/string_syntax.rs
+  s_7d02c5a702f13b::t_1732d78974fb49 1-3
+.github/workflows/linux.yml
+  s_7d02c5a702f13b::t_1732d78974fb49 18,23-29
+docs/research/topics.md
+  s_7d02c5a702f13b::t_1732d78974fb49 51,69
+docs/research/Aiv.sha256
+  s_7d02c5a702f13b::t_649367d9b32e01 1
+docs/research/implementation.md
+  s_7d02c5a702f13b::t_1732d78974fb49 37-42
+bench/postgres/compare.sh
+  s_7d02c5a702f13b::t_1732d78974fb49 2-4
+bench/README.md
+  s_7d02c5a702f13b::t_1732d78974fb49 96
+docs/research/portal/pack.mjs
+  s_7d02c5a702f13b::t_1732d78974fb49 302-308
+docs/research/systems.md
+  s_7d02c5a702f13b::t_1732d78974fb49 7,36,124
+packages/postgres/src/policy.rs
+  s_7d02c5a702f13b::t_1732d78974fb49 422
+docs/research/language.md
+  s_7d02c5a702f13b::t_1732d78974fb49 24,42,63,70,81,100,110,112,173,175,189,201,207,219,229,238,244,268,282,325,354,358
+docs/research/results.md
+  s_7d02c5a702f13b::t_1732d78974fb49 37
+tools/cli/src/runtime.rs
+  s_7d02c5a702f13b::t_1732d78974fb49 274,286,289,291,294-295,297
+compiler/frontend/src/field_syntax.rs
+  s_7d02c5a702f13b::t_1732d78974fb49 1-3
+compiler/frontend/src/object_syntax.rs
+  s_7d02c5a702f13b::t_1732d78974fb49 1-3
+bench/web/README.md
+  s_7d02c5a702f13b::t_1732d78974fb49 13
+docs/research/current.md
+  s_7d02c5a702f13b::t_1732d78974fb49 7
+docs/research/teaching.md
+  s_7d02c5a702f13b::t_1732d78974fb49 11,58
+tools/cli/src/web.rs
+  s_7d02c5a702f13b::t_1732d78974fb49 390
+docs/research/delivery.md
+  s_7d02c5a702f13b::t_1732d78974fb49 9,11,24,46
+docs/research/decisions.md
+  s_7d02c5a702f13b::t_1732d78974fb49 17,27,37,58,87,119
+bench/beam/boundary.escript
+  s_7d02c5a702f13b::t_1732d78974fb49 23,25-26
+docs/research/science.md
+  s_7d02c5a702f13b::t_1732d78974fb49 5,33
+docs/research/benchmarks.md
+  s_7d02c5a702f13b::t_1732d78974fb49 26
+tests/workspace.sh
+  s_7d02c5a702f13b::t_1732d78974fb49 40-51,104
+docs/research/interaction.md
+  s_7d02c5a702f13b::t_1732d78974fb49 9,11
+README.md
+  s_7d02c5a702f13b::t_1732d78974fb49 351
+docs/research/evaluation.md
+  s_7d02c5a702f13b::t_1732d78974fb49 39,53,77
+compiler/frontend/src/sigils.rs
+  s_7d02c5a702f13b::t_1732d78974fb49 1-3
+docs/research/prior-art.md
+  s_7d02c5a702f13b::t_1732d78974fb49 9,64
+tools/cli/tests/repair_catalog.rs
+  s_7d02c5a702f13b::t_1732d78974fb49 84-89
+docs/research/functional.md
+  s_7d02c5a702f13b::t_1732d78974fb49 77,115
+docs/research/proposal.md
+  s_7d02c5a702f13b::t_1732d78974fb49 97-98
+docs/research/infra.md
+  s_7d02c5a702f13b::t_1732d78974fb49 14,30,37-38,61,69
+docs/research/release.md
+  s_7d02c5a702f13b::t_1732d78974fb49 29,38-47,52
+  s_7d02c5a702f13b::t_ce42ffbe440592 53
+docs/research/equations.md
+  s_7d02c5a702f13b::t_1732d78974fb49 26,29,32,57,71,91,107,134,148,158,176,189
+docs/research/native.md
+  s_7d02c5a702f13b::t_1732d78974fb49 7,11-12,14-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "131e24773069b71cae28a3c5b7cdd78354a53e14",
+  "prompts": {},
+  "sessions": {
+    "s_7d02c5a702f13b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940d-0ea7-7fa1-8197-dd0499764fda",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
