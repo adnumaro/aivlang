@@ -4,6 +4,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Add `just ui-equivalence` for a deterministic [selector replay](docs/research/ui.md#replay-a-moving-control). Compare incremental changes with a fresh projection, seed three defects in temporary copies and check browser focus and ARM64 pixels separately.
+
 - Add [Aiv UI 0.1.0](docs/research/ui.md), an optional Edition 4 source library. Install only the shared types, add components, or include rules and layout. The selector checks view revisions. Prisma shares art, styles and actions across generated HTML and an ARM64 pixel surface. Optional browser enhancements include Tailwind utilities, Bootstrap utilities and a Three.js scene.
 
 - Compile pure edition 4 clients with `aivk build PROJECT --target javascript`. Link imports to `aiv-runtime.mjs` and retain the upstream attribution. [Savia](docs/research/savia.md) packages minified web assets, reuses initial HTML and updates selected actions in place. The same view drives a terminal and a [native pixel surface](bench/savia/frame/README.md) on Linux ARM64.

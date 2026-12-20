@@ -94,6 +94,29 @@ The optional last argument selects a trusted, build-time JavaScript adapter for 
 
 The [DOM host](../../runtime/ui/web/browser.mjs) reuses the initial HTML. Each change recomputes the Aiv projection and writes only the DOM differences. It retains buttons by action identity and restores surviving focus across moves. Non-interactive layers use positional identity. The native presenter draws a complete frame. Neither renderer asks an application author to predict which elements changed.
 
+## Replay a moving control
+
+With an existing Edition 4 Kit and OTP, run `just ui-equivalence`. Set `AIVK` to an absolute binary path to use a service-only Kit. This command runs offline without Node, a browser or a Docker socket. The same check passed with the service Kits dev.30 and dev.31. It succeeds only when the original passes and each [temporary mutation](../../bench/ui/equivalence/check.sh) fails with the expected diagnostic.
+
+The [trace](../../bench/ui/equivalence/journey.aivl) drives the production selector. The Month action and the row's order action both have key 30. The action name distinguishes them. Year, key 40, is the focus target.
+
+| Step | Event | Expected observation |
+|---|---|---|
+| 0 | Start on Day | Revision 0, Year last |
+| 1 | Select Month | Revision 1, details appear |
+| 2 | Reverse the choices | Revision 2, Year first, Month still selected |
+| 3 | Deliver a Week press from revision 1 | Unchanged revision, order, selection and handles |
+| 4 | Repeat the same press at revision 2 | Revision 3, Week selected, details removed |
+| 5 | Rebuild directly from revision 3, key 20 and reversed order | Same final projection as step 4 |
+
+**Pure Aiv.** The [oracle](../../bench/ui/equivalence/checks.aivl) threads the model through the events and compares ordered drawing items against a fresh view from independently specified expected states. The [reference patcher](../../bench/ui/equivalence/patch.aivl) retains handles, applies changes and drops omitted items. It models logical focus by following the original Year handle. Its serial allocation assumes fewer than 100 items per view in this fixture. Positional identity and key-only identity each produce `identity-failed`. Keeping an outdated item produces `rebuild-failed`. These checks exercise a reference algorithm. They cannot observe browser objects.
+
+**Browser.** With the experimental JavaScript backend and cached build dependencies, run `just ui-equivalence-dom`. This runs the pure oracle in generated JavaScript and builds two standalone pages under `target/ui/equivalence/`. Open both in a browser to execute the DOM checks. The [Aiv driver](../../bench/ui/equivalence/dom/app.aivl) supplies actions, validates the refreshed payload and decides the verdict. The [observer](../../bench/ui/equivalence/dom/observe.mjs) measures actual element references, ordered DOM equality and `document.activeElement` through the production adapter. At the final step it probes the order action's changed payload without changing selection. In a local browser `index.html` reported `dom-equivalence-ok` at step 5. The positional build `positional.html` reported `dom-identity-failed` at step 2. HTML still matched while focus had moved to Day. A build alone provides no DOM result.
+
+**Linux ARM64.** Run `just ui-equivalence-native` with the experimental native backend. It tests the same pure inputs and runs a [frame comparison](../../bench/ui/equivalence/native/check.sh). On other hosts this uses the local Docker socket and cached image. Four taps advance the scripted trace. The rasterizer redraws every frame. Steps 1, 2 and 4 changed pixels, the stale press left the bytes unchanged, and an independent fresh process produced exactly the final 1,507,920 bytes. The surface has no DOM or keyboard focus.
+
+During development a multiline chain needed an explicit binding and the native checker required concrete integer types on positional equality. The first browser fixture moved the order button when details appeared, catching the positional defect at step 1. Placing that button first isolated the reversal at step 2. The new Aiv sources measured 1,617 o200k_base tokens for the pure trace and checks, 290 for the browser driver and 81 for the native shim. This excludes repairs, wrappers and the existing library.
+
 ## Evidence and limits
 
 - [Layout checks](../../bench/ui/oracle/checks.aivl) cover eight groups including boundaries, empty children, layering, bad styles and duplicate identities. A temporary mutation that included the right edge failed the hit check.

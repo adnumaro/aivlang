@@ -247,3 +247,18 @@ ui-native: build
     bash bench/ui/prisma.sh --arm64
     bash bench/ui/build.sh --native
     bash bench/ui/reject.sh --native
+
+# Independent check with an existing Kit, including service-only builds.
+ui-equivalence:
+    bash bench/ui/equivalence/check.sh
+
+# Generate self-reporting pages and run the pure oracle in generated JavaScript.
+ui-equivalence-dom:
+    test -f runtime/ui/web/node_modules/esbuild/package.json || just ui-tools
+    bash bench/ui/equivalence/check.sh --js
+    bash bench/ui/equivalence/check.sh --dom
+
+# Native oracle and pixel comparison. Requires Linux ARM64 or local Docker.
+ui-equivalence-native:
+    bash bench/ui/equivalence/check.sh --arm64
+    bash bench/ui/equivalence/check.sh --pixels

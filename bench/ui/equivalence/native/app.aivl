@@ -1,0 +1,9 @@
+start mode:Int =
+  mode == 1 -> domain.Model(5)
+  _ -> domain.Model(0)
+
+draw m:domain.Model width:Int height:Int = journey.draw(m.index,width,height)
+
+receive m:domain.Model name:String key:Int value:String =
+  m.index < 4 -> domain.Model(m.index+1)
+  _ -> m
