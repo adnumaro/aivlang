@@ -2,6 +2,7 @@ packaging/linux/service-smoke.sh
   s_a6077da2705782::t_e69a3b61a928e1 27,29
 docs/research/linux.md
   s_a6077da2705782::t_e69a3b61a928e1 48-49
+  s_6d1e72bcbf1605::t_8d3f32e901ff72 47
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -9,6 +10,14 @@ docs/research/linux.md
   "base_commit_sha": "6979719e961092b18428185c394d23f9999ae7ae",
   "prompts": {},
   "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
     "s_a6077da2705782": {
       "agent_id": {
         "tool": "codex",
