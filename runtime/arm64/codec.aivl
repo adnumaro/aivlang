@@ -209,7 +209,6 @@ units p stop wide n =
   _ -> units(p+4,stop,wide,n+1)
 
 space c = c >= 9 && c <= 13 || c == 32 || c == 133 || c == 8232 || c == 8233
-trim_space c = space(c) || c == 8206 || c == 8207
 blank_space c = space(c) || c == 160 || c == 5760 || c >= 8192 && c <= 8202 || c == 8239 || c == 8287 || c == 12288
 
 nonblank s:String =
@@ -224,18 +223,32 @@ visible p stop =
 trim s:String =
   let p = machine.ptr(s)
   let first = trim_start(p+8,limit(p))
-  let last = trim_stop(first,limit(p),first)
+  let last = trim_stop(first,limit(p))
   first == p+8 && last == limit(p) -> s
+  first == last -> ""
   _ -> slice(first,last)
 
 trim_start p stop =
-  p >= stop || !trim_space(scalar(p,stop)) -> p
-  _ -> trim_start(p+width(scalar(p,stop)),stop)
+  p >= stop -> p
+  _ -> trim_leading(p,stop,scalar(p,stop))
 
-trim_stop p stop last =
-  p >= stop -> last
-  trim_space(scalar(p,stop)) -> trim_stop(p+width(scalar(p,stop)),stop,last)
-  _ -> trim_stop(p+width(scalar(p,stop)),stop,p+width(scalar(p,stop)))
+trim_leading p stop c =
+  let after = p+width(c)
+  !grapheme.separator(c) -> p
+  grapheme.can_extend(c) && after < stop && machine.byte(after) >= 128 && grapheme.extends_space(scalar(after,stop)) -> p
+  _ -> trim_start(after,stop)
+
+trim_stop first stop =
+  first >= stop -> stop
+  _ -> trim_trailing(first,stop,scalar_start(first,stop-1,3))
+
+scalar_start first p left =
+  p <= first || left == 0 || machine.byte(p) < 128 || machine.byte(p) >= 192 -> p
+  _ -> scalar_start(first,p-1,left-1)
+
+trim_trailing first stop p =
+  grapheme.separator(scalar(p,stop)) -> trim_stop(first,p)
+  _ -> stop
 
 decimal_byte c = c >= 48 && c <= 57
 

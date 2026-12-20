@@ -78,6 +78,12 @@ arm64-check: build
     bash bench/arm64/check.sh
     bash bench/qwen/numeric.sh
 
+# Compare portable Aiv strings on OTP and Linux ARM64. NFC stays opt-in.
+arm64-strings: build
+    bash bench/arm64/strings.sh
+    bash bench/arm64/unicode/trim/check.sh
+    bash bench/arm64/unicode/fold/check.sh
+
 # Fetch the pinned checkpoint once, then run the native engine without a network.
 qwen-check: build
     bash bench/qwen/check.sh

@@ -21,6 +21,16 @@ fn runtime() -> Result<Checked> {
     let mut sources = BTreeMap::new();
     let mut policies = BTreeMap::new();
     for (name, body, imports) in [
+        (
+            "casefold",
+            include_str!("../../runtime/arm64/casefold.aivl"),
+            "",
+        ),
+        (
+            "grapheme",
+            include_str!("../../runtime/arm64/grapheme.aivl"),
+            "",
+        ),
         ("mem", include_str!("../../runtime/arm64/mem.aivl"), ""),
         (
             "numeric",
@@ -30,7 +40,7 @@ fn runtime() -> Result<Checked> {
         (
             "codec",
             include_str!("../../runtime/arm64/codec.aivl"),
-            "mem",
+            "mem grapheme",
         ),
         (
             "compare",
@@ -40,7 +50,7 @@ fn runtime() -> Result<Checked> {
         (
             "pattern",
             include_str!("../../runtime/arm64/pattern.aivl"),
-            "codec mem",
+            "codec mem casefold",
         ),
     ] {
         let mut policy = Policy::default();

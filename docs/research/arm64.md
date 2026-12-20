@@ -25,7 +25,7 @@ The compiler emits `_start`, records the initial stack pointer, initializes the 
 - [Memory](../../runtime/arm64/mem.aivl) manages a 128 MiB arena per process. Allocation rounds up to eight bytes. Mark and reset allow a long-running loop to reclaim temporary data. Persist any surviving values outside a reclaimed region. Memory after reset can contain previous bytes. The runtime has no tracing collector.
 - [Values](../../runtime/arm64/compare.aivl) compare records and lists structurally. Strings carry a 64-bit byte count followed by UTF-8 bytes and a zero terminator. Integers and Booleans occupy one word. An empty list is zero. A cons cell holds a head and a tail pointer.
 - [JSON](../../runtime/arm64/codec.aivl) implements integer JSON values, validation, serialization, UTF-8 handling, Unicode escapes and field access. Malformed input, duplicate object keys and unsupported decimals produce a null result from `machine.parse`. A valid JSON null is indistinguishable from this failure. The parser bounds nesting at 64.
-- [Pattern matching](../../runtime/arm64/pattern.aivl) implements a bounded subset including alternatives, groups, ASCII ranges, character sets, anchors, word boundaries and common quantifiers. Case folding covers ASCII and Latin-1. The limits are 1,024 pattern bytes, 4,096 input bytes, depth 32, 2,048 states and counted repetitions up to 128 on individual atoms. Match failure can indicate an unsupported pattern. Avoid using this subset to enforce security policy.
+- [Pattern matching](../../runtime/arm64/pattern.aivl) implements a bounded subset including alternatives, groups, ASCII ranges, character sets, anchors, word boundaries and common quantifiers. A leading `(?i)` enables [simple Unicode case folding](#regression-cases). The limits are 1,024 pattern bytes, 4,096 input bytes, depth 32, 2,048 states and counted repetitions up to 128 on individual atoms. Match failure can indicate an unsupported pattern. Avoid using this subset to enforce security policy.
 
 ## Machine access
 
@@ -47,9 +47,11 @@ Treat the `Machine` grant as full process authority. A profile relying on constr
 
 ## String parity
 
-Run [`bash bench/arm64/strings.sh`](../../bench/arm64/strings.sh) after building the Kit. The test uses standard OTP and an isolated ARM64 process. Outside Linux ARM64 it needs Docker with the pinned image already cached. It saves raw outputs and diagnostics under the printed `target/string-parity.*` path. Only `Print` is granted to the [portable entry](../../bench/arm64/strings/main.aivl). The shared [cases](../../bench/arm64/strings/cases.aivl) have no grants.
+Run `just arm64-strings` with OTP 29, stable Rust and Linux ARM64 or Docker with the pinned image already cached. The first run downloads two checksummed Unicode data files for the host tests. Set `AIV_OFFLINE=1` to require the local `target/ucd16` cache or supply `UCD_FOLD_CACHE`. Building the Kit alone requires neither download.
 
-With compiler `0311c0d` and OTP 29.0.6 the two targets preserved all ten rows byte for byte. The check compares both outputs against independent UTF-8 bytes, verifies exact key lookup, scalar and UTF-16 counts, split behavior and a pattern containing an embedded NUL. The comparison includes one newline per row.
+For a quick check with an existing Kit, run [`bash bench/arm64/strings.sh`](../../bench/arm64/strings.sh). It saves outputs and diagnostics under the printed `target/string-parity.*` path. Only `Print` is granted to the [portable entry](../../bench/arm64/strings/main.aivl). The shared [cases](../../bench/arm64/strings/cases.aivl) have no grants. The two targets run identical source and must match the independent expected bytes as well as each other.
+
+On OTP 29.0.6 and Linux ARM64 all ten rows matched byte for byte. The check verifies exact key lookup, scalar and UTF-16 counts, split behavior and a pattern containing an embedded NUL. The comparison includes one newline per row.
 
 | String input | Ordinary UTF-8 on both targets | Explicit NFC |
 | --- | --- | --- |
@@ -64,17 +66,27 @@ With compiler `0311c0d` and OTP 29.0.6 the two targets preserved all ten rows by
 | U+FFFD | `ef bf bd` | unchanged |
 | U+10FFFF | `f4 8f bf bf` | unchanged |
 
-The explicit control calls OTP's Unicode normalizer on the ordinary output and the existing [native NFC lab](../../bench/arm64/strings/lab.aivl) on the same strings. All ten rows matched after normalization. The lab alone needs machine access. No public normalization operation is introduced. Composed and decomposed keys remain distinct. Preserve original bytes for receipts, authenticated inputs and vocabularies.
-
 Both builds rejected surrogate escapes U+D800 and U+DFFF and the out-of-range U+110000 escape with `P001`. Overlong UTF-8, a truncated sequence, an encoded surrogate and an encoding above U+10FFFF failed source loading with `IO01`. These are shared front-end rejections. They say nothing about an arbitrary buffer supplied through raw memory.
 
-Three probes intentionally report known differences separately. Unrecognized outcomes fail the test.
+### Regression cases
 
-| Operation | OTP | ARM64 |
+Replaying `b88734f` reproduced three differences. The portable check now fails on any of them.
+
+| Operation | Previous ARM64 result | Required result on both targets |
 | --- | --- | --- |
-| `json.trim` on space, U+0301, e, space | Preserves the space carrying the combining mark | Removes both spaces, leaving the leading combining mark |
-| `json.matches` on Ω with `(?i)^ω$` | Match | Miss with the limited case folding |
-| [String prefix pattern](../../bench/arm64/strings/prefix.aivl) `"é" <> rest` | Extracts the suffix on exact bytes only | Rejected at build time with `N003` |
+| `json.trim` on space, U+0301, e, space | Removed both spaces | Keep the space carrying the mark and remove the final space |
+| `json.matches` on Ω with `(?i)^ω$` | Miss | Match |
+| [String prefix pattern](../../bench/arm64/strings/prefix.aivl) `"é" <> rest` | Build error `N003` | Bind the suffix of `é💻` to `💻` and reject the decomposed prefix |
+
+The [trim generator](../../bench/arm64/unicode/trim/generate.escript) derives the separators from OTP 29 and checks all Unicode scalar values next to a space using binary `string:trim`. With Unicode 17 it finds 2,619 scalars in 334 ranges that keep a leading space. The native scanner uses one scalar of lookahead and scans backward over trailing separators. The [trim suite](../../bench/arm64/unicode/trim/check.aivl) compares 3,217 scalars including adjacent gaps at three boundaries, plus 12 controls covering CRLF, joiners, spacing marks, interior bytes and runs of 65,536 spaces. This table is specific to trimming.
+
+The [fold generator](../../bench/arm64/unicode/fold/data.rs) packs the 1,484 common and simple mappings from [Unicode 16](https://www.unicode.org/Public/16.0.0/ucd/CaseFolding.txt) into 210 ranges. On this host OTP uses PCRE2 10.47. Its Unicode regex mode matched all those pairs in both directions and excluded all 28 additional simple pairs in [Unicode 17](https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt). The [same Aiv checks](../../bench/arm64/unicode/fold/check.aivl) cover positive and negative brackets, case-sensitive literals, final sigma, sharp S, Turkish I and ASCII word boundaries. Word boundaries use the original scalars. No multi-scalar expansion or locale tailoring occurs. Both data tables ship under the [Unicode license](../../runtime/arm64/UNICODE-LICENSE.txt).
+
+The 16 prefix cases include empty and discarded suffixes, multibyte strings, interior NULs, aliases, failed guards, alternatives, lists and tuples. The [native comparison](../../runtime/arm64/compare.aivl) checks length before reading any prefix bytes. A match with a nonempty prefix and a bound nonempty suffix copies the suffix into the arena. A later guard failure leaves that allocation in place until reset. `just arm64-check` also exercises [unaligned storage and allocation sizes](../../tests/fixtures/arm64/prefix_bounds.aivl) and [arena exhaustion](../../tests/fixtures/arm64/prefix_exhaust.aivl), which exits with status 120 before output.
+
+### Explicit NFC control
+
+Run [`bash bench/arm64/strings-nfc.sh`](../../bench/arm64/strings-nfc.sh) separately. It calls OTP's Unicode normalizer on the ordinary output and the existing [native NFC lab](../../bench/arm64/strings/lab.aivl) on the same strings. All ten rows matched after normalization. Only the lab needs machine access. No public normalization operation is introduced. Composed and decomposed keys remain distinct. Preserve original bytes for receipts, authenticated inputs and vocabularies.
 
 ## Local Qwen inference
 

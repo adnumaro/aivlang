@@ -11,8 +11,32 @@ insensitive p stop = p+4 <= stop && machine.byte(p) == 40 && machine.byte(p+1) =
 fold c enabled =
   !enabled -> c
   c >= 65 && c <= 90 -> c+32
-  c >= 192 && c <= 222 && c != 215 -> c+32
-  _ -> c
+  c < 128 -> c
+  _ -> unicode_fold(c,machine.ptr(casefold.ranges()))
+
+unicode_fold c table = search_fold(c,table+8,0,machine.load(table)/12)
+
+search_fold c p lo hi =
+  lo == hi -> c
+  _ -> fold_range(c,p,lo,hi,(lo+hi)/2)
+
+fold_range c p lo hi i =
+  let row = p+12*i
+  let first = fold_field(row)
+  c < first -> search_fold(c,p,lo,i)
+  c > fold_field(row+4) -> search_fold(c,p,i+1,hi)
+  _ -> translate(c,first,fold_field(row+8))
+
+translate c first mapping =
+  mapping%2 == 1 && (c-first)%2 == 1 -> c
+  _ -> mapping/2 + (c-first)
+
+fold_field p = digit6(p)*262144 + digit6(p+1)*4096 + digit6(p+2)*64 + digit6(p+3)
+
+digit6 p =
+  let b = machine.byte(p)
+  b == 126 -> 44
+  _ -> b-48
 
 compile start finish p stop =
   let builder = mem.alloc(16)
@@ -225,8 +249,8 @@ scalar_at p stop =
 
 scan start finish p right root ignore base top out =
   let q = previous(start,p)
-  let left = fold(scalar_at(q,p),ignore)
-  let result = drain(push(top,root),out,p,start,finish,left,right)
+  let left = scalar_at(q,p)
+  let result = drain(push(top,root),out,p,start,finish,left,right,fold(left,ignore))
   result == 0 -> True
   p == start -> False
   result == out && (machine.load(root) == 5 || machine.load(root) == 4 && p < finish) -> False
@@ -236,7 +260,7 @@ push top n =
   let _ = machine.store(top+8,n)
   top+8
 
-drain top out p start finish left right =
+drain top out p start finish left right folded =
   let n = machine.load(top)
   let op = machine.load(n)
   let dest = machine.load(n+8)
@@ -245,8 +269,8 @@ drain top out p start finish left right =
   let _ = machine.store(n+24,p)
   op == 0 -> out
   op == 1 -> 0
-  visited == p -> drain(top-8,out,p,start,finish,left,right)
-  op == 2 && arg != 0 -> drain(push(push(top-8,dest),arg),out,p,start,finish,left,right)
-  op == 2 || op <= 6 && asserted(op,p,start,finish,left,right) -> drain(push(top-8,dest),out,p,start,finish,left,right)
-  op >= 7 && consumes(op,arg,left) -> drain(top-8,push(out,dest),p,start,finish,left,right)
-  _ -> drain(top-8,out,p,start,finish,left,right)
+  visited == p -> drain(top-8,out,p,start,finish,left,right,folded)
+  op == 2 && arg != 0 -> drain(push(push(top-8,dest),arg),out,p,start,finish,left,right,folded)
+  op == 2 || op <= 6 && asserted(op,p,start,finish,left,right) -> drain(push(top-8,dest),out,p,start,finish,left,right,folded)
+  op >= 7 && consumes(op,arg,folded) -> drain(top-8,push(out,dest),p,start,finish,left,right,folded)
+  _ -> drain(top-8,out,p,start,finish,left,right,folded)

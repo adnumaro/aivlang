@@ -13,6 +13,8 @@ pub(crate) const FILES: &[&str] = &[
     "runtime/arm64/compare.aivl",
     "runtime/arm64/codec.aivl",
     "runtime/arm64/pattern.aivl",
+    "runtime/arm64/casefold.aivl",
+    "runtime/arm64/grapheme.aivl",
     "runtime/beam/install.sh",
     "runtime/beam/aiv_bridge.erl",
     "runtime/beam/link.escript",

@@ -29,6 +29,16 @@ for test_case in codec native; do
     echo "$actual"
     test "$actual" = "$test_case-ok"
 done
+cp tests/fixtures/arm64/prefix_bounds.aivl "$stage/src/main.aivl"
+compile
+test "$(run_elf)" = bounds-ok
+cp tests/fixtures/arm64/prefix_exhaust.aivl "$stage/src/main.aivl"
+compile
+status=0
+run_elf >"$stage/exhausted" || status=$?
+test "$status" = 120
+test ! -s "$stage/exhausted"
+echo 'Prefix bounds and arena exhaustion passed.'
 for expression in '9223372036854775807+1' '9223372036854775807*2' '(0-9223372036854775807-1)/(0-1)' '(0-9223372036854775807-1) - 1'; do
     printf 'main = %s\n' "$expression" >"$stage/src/main.aivl"
     compile

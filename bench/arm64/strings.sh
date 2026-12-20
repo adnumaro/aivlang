@@ -1,24 +1,9 @@
 #!/bin/bash
-# Keep the portable source identical for both targets. Run the NFC lab separately.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-kit=${AIVK:-"$PWD/bin/aivk"}
-export ERL_FLAGS=${ERL_FLAGS:-'+S 2:2'}
-mkdir -p target
+source bench/arm64/strings/common.sh
 dir=$(mktemp -d "$PWD/target/string-parity.XXXXXX")
 echo "String captures in $dir"
-fixture=bench/arm64/strings
-flags=(--target aarch64-linux --freestanding)
-run_arm() {
-    if [[ $(uname -sm) == 'Linux aarch64' ]]; then
-        "$1"
-    else
-        docker run --rm --pull=never --platform linux/arm64 --network none --read-only \
-            --cpus=1 --user 10002:10002 --cap-drop ALL --security-opt no-new-privileges \
-            --mount "type=bind,src=$1,dst=/entry,readonly" \
-            --entrypoint /entry rust@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819
-    fi
-}
 
 project="$dir/portable"
 mkdir -p "$project/src"
@@ -29,17 +14,6 @@ escript "$project/build/main.escript" > "$dir/otp"
 "$kit" build "$project" "${flags[@]}"
 run_arm "$project/build/main.elf" > "$dir/arm"
 
-# Independent UTF-8 bytes. Never put output containing NUL into shell variables.
-expected() {
-    printf '\xc3\xa9\n'
-    if [[ $1 == nfc ]]; then printf '\xc3\xa9\n\xc3\xa9\n'
-    else printf 'e\xcc\x81\ne\xcc\x81\n'; fi
-    printf '\xe6\x9d\xb1\xe4\xba\xac\n\xf0\x9f\x98\x80\n'
-    printf '\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb\n'
-    if [[ $1 == nfc ]]; then printf '\xea\xb0\x80\n'
-    else printf '\xe1\x84\x80\xe1\x85\xa1\n'; fi
-    printf '1234567\x00\xf0\x9f\x8c\x8dabcd\n\xef\xbf\xbd\n\xf4\x8f\xbf\xbf\n'
-}
 expected raw > "$dir/expected"
 for target in otp arm; do
     test "$(wc -l < "$dir/$target")" -eq 12
@@ -49,24 +23,10 @@ done
 cmp "$dir/otp.raw" "$dir/arm.raw"
 echo 'Raw strings, exact keys, scalar and UTF-16 counts passed. All 10 rows match byte for byte.'
 
-# Two scope probes. Allow a future fix, fail on any unrecognized outcome.
-probe() {
-    local row=$1 label=$2
-    printf '%b\n' "$3" > "$dir/$label.expected"
-    printf '%b\n' "$4" > "$dir/$label.known"
-    for target in otp arm; do
-        tail -n 2 "$dir/$target" | sed -n "${row}p" > "$dir/$label.$target"
-    done
-    cmp "$dir/$label.expected" "$dir/$label.otp"
-    if cmp -s "$dir/$label.otp" "$dir/$label.arm"; then
-        echo "$label matches OTP"
-    else
-        cmp "$dir/$label.known" "$dir/$label.arm"
-        echo "Known difference in $label"
-    fi
-}
-probe 1 trim ' \xcc\x81e' '\xcc\x81e'
-probe 2 caseless-greek match miss
+printf ' \xcc\x81e\nmatch\n' > "$dir/expected.helpers"
+tail -n 2 "$dir/otp" | cmp - "$dir/expected.helpers"
+cmp "$dir/otp" "$dir/arm"
+echo 'The combining-mark trim and caseless Greek match agree with OTP.'
 
 invalid() {
     local label=$1 expected=$2 file where target
@@ -113,41 +73,12 @@ grants = ["Print"]
 END
 "$kit" build "$prefix"
 escript "$prefix/build/main.escript" > "$prefix/otp"
-printf '\xf0\x9f\x92\xbb\nnone\n' | cmp - "$prefix/otp"
-if "$kit" build "$prefix" "${flags[@]}" > "$prefix/build.log" 2>&1; then
-    run_arm "$prefix/build/main.elf" > "$prefix/arm"
-    cmp "$prefix/otp" "$prefix/arm"
-    echo 'Prefix patterns match OTP'
-else
-    grep -q '^N003 .*Unsupported native pattern' "$prefix/build.log"
-    test ! -e "$prefix/build/main.elf"
-    echo 'Known difference in prefix patterns (N003)'
-fi
-
-# The host reference and the native Unicode 17 adapter are test-only controls.
-(cd "$dir" && erl -noshell -eval '
-    {ok, Raw} = file:read_file("otp.raw"),
-    ok = file:write_file("otp.nfc", unicode:characters_to_nfc_binary(Raw)),
-    halt().')
-lab="$dir/explicit"
-mkdir -p "$lab/src"
-cp "$fixture"/{cases,lab}.aivl examples/qwen/src/{nfc,nfc_data}.aivl "$lab/src/"
-cat > "$lab/aiv.toml" <<'END'
-edition = 4
-entry = "lab"
-[modules.lab]
-imports = ["aiv/console","aiv/machine","cases","nfc"]
-grants = ["Machine","Print"]
-exports = ["main"]
-[modules.cases]
-imports = ["aiv/json"]
-exports = ["rows"]
-END
-sed -n '/^\[modules.nfc\]/,/^\[modules.transformer\]/ { /^\[modules.transformer\]/!p; }' examples/qwen/aiv.toml >> "$lab/aiv.toml"
-"$kit" build "$lab" "${flags[@]}"
-run_arm "$lab/build/lab.elf" > "$dir/arm.nfc"
-expected nfc > "$dir/expected.nfc"
-cmp "$dir/expected.nfc" "$dir/otp.nfc"
-cmp "$dir/otp.nfc" "$dir/arm.nfc"
-echo 'Explicit NFC matched all 10 expected rows. Two decomposed accents and one Hangul sequence changed.'
-(cd "$dir" && shasum -a 256 otp.raw arm.raw otp.nfc arm.nfc)
+{
+    printf '\xf0\x9f\x92\xbb\nnone\n\nnone\n\xe6\x9d\xb1\x00\xe4\xba\xac\xf0\x9f\x92\xbb\nnone\nnone\nyes\n!\xce\xa9\n?\n\xf0\x9f\x92\xbb\n'
+    printf '\xf0\x9f\xab\xa7\xce\xa9\xc3\xa9\n!a\x00\n\xce\xa9\xc3\xa9\nempty\n?!\n'
+} | cmp - "$prefix/otp"
+"$kit" build "$prefix" "${flags[@]}"
+run_arm "$prefix/build/main.elf" > "$prefix/arm"
+cmp "$prefix/otp" "$prefix/arm"
+echo 'All 16 prefix pattern cases match OTP.'
+(cd "$dir" && shasum -a 256 otp.raw arm.raw prefix/otp prefix/arm)

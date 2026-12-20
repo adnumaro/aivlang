@@ -12,6 +12,15 @@ same_text a b =
   let n = machine.load(a)
   n == machine.load(b) && bytes(a+8,b+8,n)
 
+prefix literal text bind:Bool =
+  let n = machine.load(literal)
+  let size = machine.load(text)
+  n > size -> 0
+  !bytes(literal+8,text+8,n) -> 0
+  !bind || n == 0 -> text
+  n == size -> machine.ptr("")
+  _ -> machine.ptr(codec.slice(text+8+n,text+8+size))
+
 bytes a b n =
   n == 0 -> True
   n >= 8 -> machine.load(a) == machine.load(b) && bytes(a+8,b+8,n-8)

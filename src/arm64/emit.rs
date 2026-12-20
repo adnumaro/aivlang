@@ -862,6 +862,29 @@ impl Code {
                 self.call("rt_7_compare_same_text", false);
                 op!(self, "cbz x0,{next}");
             }
+            Pattern::StringPrefix {
+                left_side_string,
+                left_side_assignment,
+                right_side_assignment,
+                ..
+            } => {
+                self.literal(left_side_string)?;
+                if let Some(alias) = left_side_assignment {
+                    let prefix = self.save(0);
+                    self.vars.insert(alias.name.to_string(), prefix);
+                }
+                let suffix = right_side_assignment.assigned_name();
+                self.load(1, slot);
+                // Zero signals a miss. A match returns a string pointer,
+                // with no need to copy the tail for a discard.
+                op!(self, "mov x2,#{}", u8::from(suffix.is_some()));
+                self.call("rt_7_compare_prefix", false);
+                op!(self, "cbz x0,{next}");
+                if let Some(name) = suffix {
+                    let rest = self.save(0);
+                    self.vars.insert(name.to_string(), rest);
+                }
+            }
             Pattern::Constructor {
                 type_,
                 name,

@@ -91,6 +91,20 @@ fn rejects_unsupported_values_and_partial_options() {
 }
 
 #[test]
+fn string_prefix_bindings_build_without_machine_grants() {
+    let p = example(include_str!("../bench/arm64/strings/prefix.aivl"), false);
+    let status = Command::new(KIT)
+        .arg("build")
+        .arg(p.path())
+        .args(FLAGS)
+        .env("PATH", "")
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert!(p.path().join("build/main.elf").exists());
+}
+
+#[test]
 fn freestanding_binary_is_reproducible_without_beam_and_has_static_headers() {
     let p = example(include_str!("../examples/arm64/src/main.aivl"), true);
     let build = || {
