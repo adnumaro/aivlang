@@ -2,6 +2,8 @@
 
 A publication has one durable cause. The encrypted transaction frame is both the accepted change and the source of pending work. A separate Kit operation reads a consistent snapshot and derives one opaque notification per qualifying commit. No application write, callback, extra application grant or second commit is needed to make the event recoverable. This is an experiment for the 0.2 and 0.5 milestones.
 
+For recipient-visible delivery use [follower inboxes](followers.md). The commands in this chapter run the separate local marker queue. A sent marker alone gives no information about any follower.
+
 ## Roles and operation
 
 Use the [review example](../../examples/review/aiv.toml) and a fresh PostgreSQL 19 database. Deploy its encrypted ledger first. Follow [the service setup](../../README.md#run-a-postgresql-service) to load Postgrex. For a remote database set [PostgreSQL TLS](transport.md#connect-to-a-postgresql-host) for installation, observation and delivery. Use the same namespace throughout. The sender needs its own existing LOGIN NOINHERIT account with CONNECT, TEMP and no application privileges. The operator assigns roles, supplies keys and approves the selector.

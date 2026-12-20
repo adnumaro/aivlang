@@ -2,9 +2,14 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.2.0
 
-- Split the [workspace](docs/research/workspace.md) into compiler, backend, runtime, CLI and official package projects. Select the console or server Kit with `just kit-for PROJECT DESTINATION`. Plans now include `kit`. Build identities include the selected profile. Keep the existing language version and edition.
+- Tie [independent acceptance](docs/research/independent.md) to a precommitted case set, evaluator, compiler, guarded service, authority and database target. Keep the [first submission](bench/acceptance-020/README.md) separate from the release observations.
+- Check current approvals against an optional [online issuer](docs/research/issuer.md). Exercise [publication races](docs/research/publication.md) across independent HTTP processes and recover the original receipt after losing the reply.
+- Add [in-app notification](docs/research/followers.md) per eligible follower on the publication primary. Keep local marker dispatch available separately. Run `just publication-check` with Docker and PostgreSQL 19.
+- Retain edition 4. Regenerate infrastructure and renew approvals that depend on the Kit identity before deploying this version.
+
+- Split the [workspace](docs/research/workspace.md) into compiler, backend, runtime, CLI and official package projects. Select the console or server Kit with `just kit-for PROJECT DESTINATION`. Plans now include `kit`. Build identities include the selected profile.
 
 - [Prepare a checked project](docs/research/external.md#prepare-a-project) with `aivk prepare PROJECT` or preview it with `--plan`. Install the PostgreSQL driver or referenced BEAM adapters beside a standalone Kit. [Linux builds](docs/research/linux.md#choose-an-image) offer `kit` and `server` targets alongside the existing full image.
 

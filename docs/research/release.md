@@ -1,24 +1,20 @@
-# Readiness for 0.2.0
+# Release record for 0.2.0
 
-**Independent acceptance remains open.** The [workspace version](../../Cargo.toml) identifies the compiler build. Edition 4 selects the language rules. The [roadmap](roadmap.md) groups work by outcome and allows parallel development. Work on autonomous changes can begin while 0.2 remains under review.
+The [0.2 exit test](roadmap.md#0-2-authority-and-acceptance) applies to a guarded review service. The [release assets](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) identify the exact revision, reported observations, checks and exclusions. Verify these alongside the book digest. Historical results cannot approve a rebuild. The stable language default remains edition 4.
 
 ## What closes 0.2
 
-The [0.2 exit test](roadmap.md#0-2-authority-and-acceptance) requires the issuer, approved policy and acceptance cases to stay outside the author's write access. Reject omitted writes, a substituted target, widened authority and false success after denial. Accept equivalent policy representations within the declared comparison. If a valid receipt disagrees with observed history, stop delivery and preserve the discrepancy for review.
+The author received one [brief](../../bench/acceptance-020/brief.txt) and returned a [vote](../../bench/acceptance-020/submission.aivl) for the existing edition 3 example. The proposal rejects identical title and body except for an exact match on `Index`. A separate evaluator fixed six cases and 28 steps before authoring. The [trial record](../../bench/acceptance-020/README.md) preserves the commitments, scope, token counts, budget and first answer.
 
-| Question | Existing evidence | Still open |
+| Decision | Required observation | Boundary |
 |---|---|---|
-| Can the evaluator reject the wrong behavior? | The [public observer](evidence.md#testing-the-observer) checks HTTP responses, private outcomes and encrypted history. A missing rule passed the first 11 steps. A new case caught it. | Repeat on an unseen change under independent control. Include a plausible implementation that passes generated checks but contradicts the request. |
-| Did the approved program serve the request? | The [runner](../../tools/cli/tests/observer/mod.rs) checks pinned program and case bytes. [Operator evidence](../../tools/cli/src/assurance.rs) records requested checks at one point in time. | Bind the decision to the exact compiler, deployed program, target and approving authority. A matching digest alone cannot establish approval. |
-| Are equivalent permissions preserved? | [Grouped reads](evidence.md#grouping-read-approvals) reproduce the approved field map. [Projection tests](../../tools/cli/tests/projection_grants.rs) reject stale grants after changes. | Demonstrate both acceptance of equivalent forms and rejection of expanded access on the candidate. Keep SQL exposure separate. |
+| Accept the intended change | The [operator](independent.md) verifies the approved compiler, evaluator, policy, authority, exact service, namespace, responses and committed effects. The unchanged baseline and the version missing the exception must fail. | Independent roles in a controlled trial. A signature attests to approval of that service run. It does not certify every possible program or a production rollout. |
+| Reject a false claim | Omitted writes, target substitution, wider reads or SQL exposure, and false success after denial block acceptance. Retain the discrepancy. Equivalent approved projections must pass. | Compare declared fields and SQL exposure separately. The [public calibration](evidence.md#testing-the-observer) is a replay. |
+| PUB-01 · Current approvals | [Online issuer](issuer.md) checks current approvals and stable subjects. Observe delayed revocation and loss of the issuer during a blocked request. | Fresh namespace, trusted issuer and a common PostgreSQL primary. No proof of human identity. |
+| PUB-02 · One publication | [Independent listeners](publication.md) race different editors and command IDs, reverse the policy order, lose the reply and restart. Inspect the ledger and local inbox. | One winning transition. A timeout alone cannot tell the caller whether a commit happened. |
+| PUB-03 · Recoverable notification | [Recipient inboxes](followers.md) survive receiver downtime and an acknowledgement loss. Exclude late joins and withdrawals. | In-app delivery on the same primary. No guarantee about email, push, attention or sustained queue growth. |
 
-The [publication commitments](specification.md#keep-the-original-acceptance-criteria) still govern the example. The [pending cases](specification.md#cases-to-keep-pending) describe ways to test them.
-
-| Commitment | Existing evidence | Still open |
-|---|---|---|
-| PUB-01 · Current approvals | [Local activation](access.md#activate-a-directory) orders grant changes against writes. | Define the revocation cutoff during issuer delay and disconnection. Verify stable, non-reassigned identities. |
-| PUB-02 · One publication | The [two-request race](../../tools/cli/tests/access_postgres.rs) uses one editor and one host. | Race distinct eligible editors across hosts. Check lost replies, restart, retry and overlapping policy changes against the ledger and inbox. |
-| PUB-03 · Recoverable notification | [Dispatch](dispatch.md) recovers a local marker from the committed publication. | Verify delivery per eligible follower, excluding late followers and subsequent opt-outs. Exercise an outage and a lost acknowledgement. |
+Read the [original commitments](specification.md#keep-the-original-acceptance-criteria). These are separate experiments. The blind vote, issuer cutoff, publication race and follower delivery each have their own fixtures.
 
 ## Verify a candidate
 
@@ -30,10 +26,11 @@ just workspace-check console-test
 just aiv-check acceptance offline
 just bench-check cold-check
 just docs docs-check test
+just publication-check external-check
 just observe
 ```
 
-The author checks replay saved attempts. The [PostgreSQL runner](../../packages/postgres/test.sh) needs a disposable database for the workspace suite. The separate public calibration uses Docker. Follow the [observer protocol](../../bench/observer/README.md) to freeze the artifact before revealing independently held cases. Keep release authority separate from the author. Check the [book inventory](README.md) for private data and attach the generated HTML and matching checksum to the GitHub preview.
+The author checks replay saved attempts. The [PostgreSQL runner](../../packages/postgres/test.sh) needs a disposable database for the workspace suite. The separate public calibration uses Docker. Follow the [observer protocol](../../bench/observer/README.md) to freeze the artifact before revealing independently held cases. Keep release authority separate from the author. Check the [book inventory](README.md) for private data and attach the generated HTML and matching checksum to the GitHub release.
 
 ## What the workspace rehearsal covered
 
@@ -41,7 +38,7 @@ The server Kit built from `64a7211` passed the [public calibration](../../bench/
 
 In disposable copies of that revision, changing only the workspace version and resolving offline initially moved the compiler's `itertools` dependency from 0.16.0 to 0.14.0. Updating the 12 version-inheriting workspace entries together with the manifest kept all other lockfile bytes intact. `cargo metadata --locked --offline --format-version 1` accepted both proposed versions. When starting from a stable number, select lockfile records by package identity to avoid changing unrelated packages that share the same number.
 
-For both `0.2.0` and `0.3.0-dev.1`, the book generator rejected a stale status header and passed generation and verification after updating the headers in those copies. This tested version consistency only. Neither candidate was built as a release or tagged.
+For both `0.2.0` and `0.3.0-dev.1`, the book generator rejected a stale status header and passed generation and verification after updating the headers in those copies. This tested version consistency only. That rehearsal produced no release or tag.
 
 ## Promote a verified revision
 

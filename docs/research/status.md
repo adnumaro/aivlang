@@ -1,14 +1,14 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.34 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.34` before comparing a local binary to a published one.
+The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0` before comparing a local binary to a published one.
 
 ## What runs now
 
 The [multi-project workspace](workspace.md) builds a console Kit without database and service dependencies. A checked plan selects the profile and optional libraries. The [release review](release.md) tracks independent acceptance, current authority, publication and delivery.
 
-The unreleased [preparation command](external.md#prepare-a-project) installs verified optional components beside a trusted Kit. The [Linux targets](linux.md#choose-an-image) separate console and server builders. The compiler still includes server templates and Rust database dependencies.
+The [preparation command](external.md#prepare-a-project) installs verified optional components beside a trusted Kit. The [Linux targets](linux.md#choose-an-image) separate console and server builders. The compiler still includes server templates and Rust database dependencies.
 
 The [BEAM emitter](evidence.md#literal-emission-and-string-guards) identifies the use of corrected literal aliases during generation. For [record services](records.md#activate-a-new-rule) the host binds that change to deployment authority. This check covers one known compiler behavior change. It cannot certify two arbitrary compiler outputs as equivalent.
 
@@ -18,7 +18,7 @@ The [capacity rule](records.md#count-records-or-units) can count children or sum
 
 The [record service](records.md) accepts typed commands for one child family per project. The host supplies actor and time, assigns keys and positions, persists encrypted decisions and checks the active rule. [Live tests](evidence.md#record-commands) cover quotas, archive races, failed batches and additive defaults. Project-level locks serialize editors. The host reads [up to eight current children](records.md#read-a-batch) at a time, keeping the project locked across the batch. Arbitrary joins, automatic deletion and distributed record batches are outside this profile.
 
-The unreleased [edition 4 role lists](access.md#group-approved-reads-by-role) produce the same field map as a reviewed flat policy. The compiler has no rule that turns a field use, query, link or room into a grant. [Checks on four services](evidence.md#grouping-read-approvals) compare the generated host and API. Collection writers and SQL exposure need independent decisions.
+The [edition 4 role lists](access.md#group-approved-reads-by-role) produce the same field map as a reviewed flat policy. The compiler has no rule that turns a field use, query, link or room into a grant. [Checks on four services](evidence.md#grouping-read-approvals) compare the generated host and API. Collection writers and SQL exposure need independent decisions.
 
 The [collections preview](related.md) supports a single aggregate with checked links and atomic batches. [Independent documents](documents.md) use the same project grants and separate encrypted histories. A write protects external references and can update one document. Each vote sees only immutable project metadata and the local lists. [Live rooms](collaboration.md) announce revisions and temporary presence. Additional servers can share one PostgreSQL primary.
 
@@ -66,6 +66,8 @@ The [review observer](../../bench/observer/README.md) accepts sequential decisio
 | Evaluation | Operation-level rejection, saved author trials and replay of failed attempts | [Author experiments](../../bench/cold/README.md), `just bench-check` and `just cold-check` |
 
 ## Opt-in boundaries
+
+Run `just publication-check` for the [issuer cutoff](issuer.md), [publication race](publication.md) and [in-app delivery](followers.md). These tests use independent clients and a disposable primary. The [acceptance operator](independent.md) covers a fixed guarded service with an external approver.
 
 | Selected feature | Enforced here | Outside that guarantee |
 |---|---|---|

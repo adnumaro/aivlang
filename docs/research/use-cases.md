@@ -6,7 +6,7 @@ The first case requires preserving an operation. The second requires discarding 
 
 **Request.** “Publish the current revision of a chapter only once when two different people have approved it. Notify its followers.”
 
-The [worked specification](specification.md) defines a supported subset. The [guarded service](access.md) publishes a stored revision after the configured quorum. The [dispatcher](dispatch.md) materializes a local marker. The missing decision is what counts as notification for a particular recipient. The original [interactive case](scenario.md) covers twelve situations in a model. A local marker cannot establish receipt by followers.
+The [worked specification](specification.md) defines a supported subset. The [guarded service](access.md) publishes a stored revision after the configured quorum. The [dispatcher](dispatch.md) materializes a local marker. For [in-app delivery](followers.md), count a durable notice retrievable by the eligible follower. A person's attention and delivery by email are outside this contract. The original [interactive case](scenario.md) covers twelve situations in a model. A local marker cannot establish receipt by followers.
 
 ## 02 · Search on a mobile screen
 

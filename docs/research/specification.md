@@ -2,17 +2,17 @@
 
 **Publish the current revision of a chapter only once when two different people have approved it. Notify its followers.**
 
-In 0.2.0-dev.34 the [review example](../../examples/review/product.toml) can publish an unchanged document through an authenticated local service and recover one local inbox item. **Follower notification remains open.** The current implementation has no audience snapshot, opt-out check or evidence from a delivery provider. Keep the original request intact when testing the smaller executable contract.
+The [review example](../../examples/review/product.toml) publishes a stored revision through an authenticated service. Its default dispatch operation recovers one local marker. For 0.2.0, notification means a durable [in-app notice](followers.md) that each eligible follower can retrieve. Email, push and a person reading that notice are separate outcomes.
 
 ## Decide what a user would notice
 
-| Distinguishing case | Decision for this example | What the preview implements |
+| Distinguishing case | Decision for this example | What the service implements |
 |---|---|---|
 | Ana and Luis approve. Nobody presses Publish. | Wait for an authorized editor. Two or more approvals suffice. | An explicit publish request is required. Members can already read draft titles and states. |
 | A third person edits the draft after approval. | Reviews apply only to the exact revision. | Each accepted edit advances the version. The operator must supply the approvals for the new version. |
 | The connection drops during publication. | Show an uncertain outcome until the original result can be recovered. | The same authorized actor can retry the same command. The client owns the pending state. |
 | The notification service is down. | Keep publication confirmed. Show outstanding delivery separately. | A committed publication is recoverable input to a later dispatch scan. |
-| A reader follows after publication and another opts out before sending. | Neither receives this notice. Use followers at publication time and honor subsequent opt-outs. | No recipient list or sending operation exists. |
+| A reader follows after publication and another opts out before sending. | Neither receives this notice. Use followers at publication time and honor subsequent opt-outs. | The optional follower channel requires eligibility at publication and checks subsequent withdrawals. |
 
 The AI should obtain a product decision when two reasonable interpretations change a person's authority, visibility, cost or irreversible outcome. Choose implementation details autonomously when the agreed outcomes stay the same. Preserve the request, clarifications and expected examples outside the implementation's write access. The Kit does not enforce that organizational separation.
 
@@ -22,9 +22,9 @@ These identifiers name product commitments. The [advisory findings](advice.md) u
 
 | Commitment | Required observation | Coverage today |
 |---|---|---|
-| **PUB-01** · Current approvals | At commit the chapter revision is current and at least two different eligible people have approved it. Repeating Ana's approval or adding Luis's approval of an older revision cannot suffice. | The host checks a revision and distinct eligible actor IDs. The trusted directory attests to people and reviews. Its final read and SQL commit are separate operations. |
-| **PUB-02** · One publication | Two editors racing on one project, chapter and revision cause one transition. A lost reply can be recovered without a second publication. | Guarded retries, changed authority, restart and rotation are tested. The guarded two-editor race with different IDs still needs direct evidence. |
-| **PUB-03** · Recoverable notification | The publication and the obligation to notify the approved audience survive together or neither survives. Observe subsequent delivery separately. | The encrypted publication itself records the cause of one local inbox item. Delivery to each eligible follower remains unverified. |
+| **PUB-01** · Current approvals | At commit the chapter revision is current and at least two different eligible people have approved it. Repeating Ana's approval or adding Luis's approval of an older revision cannot suffice. | The host checks a revision and distinct eligible actor IDs. The trusted directory attests to people and reviews. The optional [issuer](issuer.md) orders revocation and writes on the same primary. |
+| **PUB-02** · One publication | Two editors racing on one project, chapter and revision cause one transition. A lost reply can be recovered without a second publication. | Guarded retries, changed authority, restart and rotation are tested. The [live race](publication.md) uses different editors, IDs and processes. |
+| **PUB-03** · Recoverable notification | The publication and the obligation to notify the approved audience survive together or neither survives. Observe subsequent delivery separately. | The encrypted publication itself records the cause of one local inbox item. The optional [recipient channel](followers.md) derives notices independently for eligible followers. |
 
 Use a namespace for the project, a key for the chapter and the current stored version for the reviewed revision. The example treats publication as terminal for that key. Publishing successive editions of the same chapter needs a further product decision and a different transition contract.
 
@@ -114,7 +114,7 @@ After the successful retry and drain expect one `Draft` row at 1, one `Published
 
 The suites also block an insert, stage a directory without the editor and observe rollback. [Both orders of a grant change](../../tools/cli/tests/access_postgres.rs) exercise a separate SQL lock that spans the whole operation. They rotate an encrypted history, recheck receipt ownership and reject a changed SQL projection. Separate dispatch tests interrupt workers on either side of the inbox commit and check the durable result. These are reproducible public tests. A protected evaluator still needs cases that the implementing agent cannot edit or anticipate.
 
-## Cases to keep pending
+## Publication and acceptance controls
 
 - **Lost publication response.** Prepare chapter 42 at revision 7 with Ana and Luis's eligible approvals. Pause dispatch. Eva sends `{"id":"r17","key":"42","version":7,"publish":true}`. Drop the reply after commit, restart and retry as Eva. Expect an uncertain client state followed by a receipt for version 8, one publication of revision 7 and one recoverable local item. Run the complementary interruption before commit. The inbox worker interruption tests cover a different boundary.
 - **Racing editors.** Send two different IDs for the same revision from independent eligible editors. Observe both responses and the ledger after restart. Require one winner. A reused ID with different data must disclose no prior receipt. Repeat with chapter 42 in a different project to check isolation. The [in-memory race](../../tools/cli/tests/intent.rs) is a separate control.
@@ -122,4 +122,4 @@ The suites also block an insert, stage a directory without the editor and observ
 - **Eligible recipients.** Add a late follower, an opt-out, a provider outage and an accepted send whose acknowledgement is lost. Count each intended recipient independently. Keep delivery uncertain until the channel can establish its result.
 - **A wrong interpretation that passes checks.** The [generation tests](../../tools/cli/tests/advice.rs) replace “Only publish” with “Never publish”. The approval pin changes while the generated artifact stays identical. Challenge a separately approved implementation with the original sentence and an eligible draft. Under “Never publish”, any successful publication fails acceptance.
 
-Report each commitment with the observed outcome, evidence and unresolved assumptions. A generated service can be reproducible while the product is still awaiting acceptance. The [roadmap](roadmap.md) tracks the experiments needed to close these gaps.
+Report each commitment with the observed outcome, evidence and unresolved assumptions. A generated service can be reproducible while the product is still awaiting acceptance. The [release record](release.md) distinguishes the independently tested change from the open-ended language goal.
