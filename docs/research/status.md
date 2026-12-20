@@ -1,10 +1,12 @@
 # Delivery status
 
-**Aiv 0.2.0-dev.23 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.2.0-dev.24 · Edition 4.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
-The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.23` before comparing a local binary to a published one.
+The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.24` before comparing a local binary to a published one.
 
 ## What runs now
+
+The [dev.24 starter](starter.md) runs outside the Kit checkout. Aiv handles the application logic. The Kit builds the server and manages temporary PostgreSQL, access, encryption and receipts. Development mode starts with one preapproved key on every invocation. Use the deployment commands for persistent storage. The driver is installed once by the Kit builder.
 
 The [dev.23 compiler](../../src/equations/canonical.rs) checks the source spelling, then resolves typed functions and constructors. A project can keep its earlier edition. [Tests](../../tests/chains.rs) exercise linear chains and a final print on BEAM. Single expressions stay inline. Only bindings, decision rows and pattern arms introduce more lines in a function. P007 reports conflicting forms at source coordinates.
 

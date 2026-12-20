@@ -7,7 +7,7 @@ The user gives the product requirement. The agent owns implementation and verifi
 ```sh
 just brief
 just chapters
-just chapter changelog 0.2.0-dev.23
+just chapter changelog 0.2.0-dev.24
 just chapter changelog 0.2.0-dev.16
 just chapter roadmap 0.2
 just chapter language

@@ -1,0 +1,218 @@
+//! A new project must serve real requests outside the checkout with no operator setup.
+#![cfg(unix)]
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    os::unix::fs::{PermissionsExt, symlink},
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ready {
+    url: String,
+    owner: PathBuf,
+    member: PathBuf,
+    disposable: bool,
+}
+
+fn kit(root: &Path) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_aivk"));
+    cmd.current_dir(root).env_clear().stdin(Stdio::null());
+    for name in [
+        "HOME",
+        "TMPDIR",
+        "XDG_RUNTIME_DIR",
+        "DOCKER_CONFIG",
+        "DOCKER_CONTEXT",
+        "DOCKER_HOST",
+    ] {
+        if let Some(value) = env::var_os(name) {
+            cmd.env(name, value);
+        }
+    }
+    let path = env::var_os("PATH").unwrap();
+    let dirs = std::iter::once(root.to_owned()).chain(env::split_paths(&path));
+    cmd.env("PATH", env::join_paths(dirs).unwrap());
+    cmd
+}
+
+struct Service(Child);
+
+impl Service {
+    fn ready(&mut self, log: &Path) -> Ready {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        loop {
+            if let Some(status) = self.0.try_wait().unwrap() {
+                panic!("aivk dev exited before readiness ({status})");
+            }
+            let bytes = fs::read(log).unwrap();
+            if bytes.ends_with(b"\n") {
+                return serde_json::from_slice(&bytes).expect("invalid readiness line");
+            }
+            assert!(Instant::now() < deadline, "aivk dev did not start in time");
+            thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    fn terminate(&mut self) -> bool {
+        if !matches!(self.0.try_wait(), Ok(None)) {
+            return false;
+        }
+        let sent = Command::new("kill")
+            .arg("-TERM")
+            .arg(self.0.id().to_string())
+            .status()
+            .is_ok_and(|s| s.success());
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while sent && Instant::now() < deadline {
+            if let Ok(Some(status)) = self.0.try_wait() {
+                return status.success();
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+        false
+    }
+}
+
+impl Drop for Service {
+    fn drop(&mut self) {
+        // Give the launcher a chance to clean up its cluster even on a failed assertion.
+        self.terminate();
+    }
+}
+
+fn request(
+    config: Option<&Path>,
+    method: &str,
+    url: &str,
+    body: Option<&Value>,
+    status: u16,
+) -> Value {
+    let mut curl = Command::new("curl");
+    curl.arg("-q");
+    if let Some(path) = config {
+        curl.arg("--config").arg(path);
+    }
+    if let Some(data) = body {
+        curl.arg("--data").arg(data.to_string());
+    }
+    let output = curl
+        .args([
+            "--no-fail",
+            "--silent",
+            "--noproxy",
+            "*",
+            "--max-time",
+            "10",
+        ])
+        .args(["--write-out", "\n%{http_code}", "--request", method, url])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "curl failed for {method}");
+    let text = std::str::from_utf8(&output.stdout).unwrap();
+    let (reply, code) = text.rsplit_once('\n').unwrap();
+    assert_eq!(code, status.to_string(), "{method}");
+    serde_json::from_str(reply).unwrap()
+}
+
+#[test]
+#[ignore = "requires Docker and PostgreSQL"]
+fn fresh_project_serves_private_tasks_and_removes_credentials_on_term() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let reject = if Path::new("/usr/bin/false").exists() {
+        "/usr/bin/false"
+    } else {
+        "/bin/false"
+    };
+    symlink(reject, root.join("mix")).unwrap();
+    let app = root.join("my tasks");
+    assert!(
+        kit(root)
+            .arg("new")
+            .arg(&app)
+            .arg("--web")
+            .status()
+            .unwrap()
+            .success()
+    );
+    let log = root.join("readiness");
+    let mut service = Service(
+        kit(root)
+            .arg("dev")
+            .arg(&app)
+            .stdout(fs::File::create(&log).unwrap())
+            .spawn()
+            .unwrap(),
+    );
+    let info = service.ready(&log);
+    assert!(info.disposable);
+    let port = info
+        .url
+        .strip_prefix("http://127.0.0.1:")
+        .unwrap()
+        .strip_suffix("/tasks/demo")
+        .unwrap();
+    assert!(port.parse::<u16>().unwrap() > 0);
+    for path in [&info.owner, &info.member] {
+        assert!(path.is_absolute() && !path.starts_with(&app));
+        let file = path.symlink_metadata().unwrap();
+        assert!(file.is_file() && file.permissions().mode() & 0o077 == 0);
+        let parent = path.parent().unwrap().symlink_metadata().unwrap();
+        assert!(parent.is_dir() && parent.permissions().mode() & 0o777 == 0o700);
+    }
+    let owner = Some(info.owner.as_path());
+    let member = Some(info.member.as_path());
+    let url = &info.url;
+    let task = json!({"title":"Build shelves","status":"Open","effort":9,"notes":"Owner only"});
+    let create = json!({"id":"create","version":0,"value":task});
+    let denied = json!({"error":"denied"});
+    assert_eq!(request(None, "GET", url, None, 403), denied);
+    assert_eq!(request(member, "PUT", url, Some(&create), 403), denied);
+    for _ in 0..2 {
+        assert_eq!(
+            request(owner, "PUT", url, Some(&create), 200),
+            json!({"commit":true,"id":"create","key":"demo","version":1})
+        );
+    }
+    assert_eq!(
+        request(owner, "GET", url, None, 200),
+        json!({"key":"demo","version":1,"value":task})
+    );
+    assert_eq!(
+        request(member, "GET", url, None, 200),
+        json!({"key":"demo","version":1,"value":{"title":"Build shelves","status":"Open","effort":9}})
+    );
+    let query = format!("{url}/estimate");
+    assert_eq!(
+        request(
+            member,
+            "POST",
+            &query,
+            Some(&json!({"hours_per_day":4})),
+            200
+        ),
+        json!({"key":"demo","version":1,"value":{"days":3,"completed":false}})
+    );
+    assert_eq!(
+        request(
+            member,
+            "POST",
+            &query,
+            Some(&json!({"hours_per_day":0})),
+            422
+        ),
+        json!({"key":"demo","version":1,"error":{"field":"hours_per_day"}})
+    );
+    assert!(service.terminate(), "aivk dev did not exit cleanly on TERM");
+    assert!(!info.owner.try_exists().unwrap() && !info.member.try_exists().unwrap());
+    assert_eq!(fs::read_to_string(log).unwrap().lines().count(), 1);
+}

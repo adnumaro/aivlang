@@ -11,6 +11,7 @@ build:
 # Install the pinned BEAM driver for typed PostgreSQL services.
 driver:
     cd runtime/postgres && mix deps.get --check-locked && mix deps.compile
+    sh runtime/postgres/install-driver.sh
 
 # Set AIV_TEST_DATABASE_URL or let Docker allocate a disposable database.
 test: driver docs-check
@@ -23,6 +24,10 @@ tasks: build driver
 # Exercise the same temporary service and remove the test cluster.
 tasks-check: build driver
     sh runtime/postgres/tasks.sh --check
+
+# Test a generated application outside the checkout with a disposable database.
+dev-check: driver
+    {{ CARGO }} test --locked -p aivlang --test dev_web -- --ignored --nocapture
 
 # Test an independent Aiv service through the same HTTP and database setup.
 parcels-check: build driver
@@ -49,7 +54,7 @@ aiv-check:
 
 # Local behavior checks for public fixtures. Requires cached crates and OTP.
 acceptance:
-    {{ CARGO }} test --locked --offline --test web --test web_service --test pipes --test canonical --test chains --test chain_failures
+    {{ CARGO }} test --locked --offline --test starter --test web --test web_service --test pipes --test canonical --test chains --test chain_failures
     {{ CARGO }} test --locked --offline --bin aivk advice::comparison
     {{ CARGO }} test --locked --offline --bin aivk decision::
     {{ CARGO }} test --locked --offline --test decision --test decision_scale --test review_cover --test seal_lookup -- --nocapture

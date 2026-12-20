@@ -65,6 +65,15 @@ fn name(s: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
 }
 
+pub(crate) fn valid_service_role(role: &str) -> bool {
+    name(role)
+        && !role.starts_with("pg_")
+        && !matches!(
+            role,
+            "public" | "postgres" | "current_user" | "session_user"
+        )
+}
+
 pub(crate) fn storage(
     mode: &Entry,
     encryption: Option<Encryption>,
@@ -113,13 +122,7 @@ pub(crate) fn storage(
                     "Set key_env to a dedicated uppercase environment variable name. Never include a key in aiv.toml.",
                 ));
             }
-            if !name(&role)
-                || role.starts_with("pg_")
-                || matches!(
-                    role.as_str(),
-                    "public" | "postgres" | "current_user" | "session_user"
-                )
-            {
+            if !valid_service_role(&role) {
                 return Err(invalid(
                     "Use a dedicated non-owner PostgreSQL login with a short lowercase identifier.",
                 ));
@@ -262,19 +265,30 @@ pub(crate) struct Observation {
     pub grants: Option<(i64, bool)>,
 }
 
-fn connect(admin: bool, role: &str) -> Result<Client> {
-    let var = if admin {
+fn url_name(admin: bool) -> &'static str {
+    if admin {
         "AIV_ADMIN_DATABASE_URL"
     } else {
         "AIV_DATABASE_URL"
-    };
+    }
+}
+
+fn connect(admin: bool, role: &str) -> Result<Client> {
+    connect_url(
+        admin,
+        role,
+        &std::env::var(url_name(admin)).unwrap_or_default(),
+    )
+}
+
+fn connect_url(admin: bool, role: &str, url: &str) -> Result<Client> {
+    let var = url_name(admin);
     let bad = || {
         Diagnostic::project(
             "P402",
             format!("Set {var} to a loopback PostgreSQL URL with the correct login."),
         )
     };
-    let url = std::env::var(var).map_err(|_| bad())?;
     if !(url.starts_with("postgresql://") || url.starts_with("postgres://"))
         || url.contains(['?', '#'])
     {
@@ -306,6 +320,15 @@ fn connect(admin: bool, role: &str) -> Result<Client> {
 // No secret value is passed in argv, compiled artifacts, diagnostics or JSON.
 // Postgrex is used for migration so frame encoding has exactly one owner.
 fn host(program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
+    host_with(program, seal, args, None)
+}
+
+fn host_with(
+    program: &Path,
+    seal: &Seal,
+    args: &[&str],
+    local: Option<&std::ffi::OsStr>,
+) -> Result<Vec<u8>> {
     let key_check = args[0] == "--key-check";
     let error = || {
         if args[0] == "--grant-check" {
@@ -339,7 +362,16 @@ fn host(program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
         ["--migrate", _, _, _, previous] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
         _ => return Err(error()),
     }
-    let mut cmd = aivlang::beam_command("escript", &inputs);
+    let mut cmd = if let Some(value) = local {
+        let [name] = inputs.as_slice() else {
+            return Err(error());
+        };
+        let mut cmd = aivlang::beam_command("escript", &[]);
+        cmd.env(name, value);
+        cmd
+    } else {
+        aivlang::beam_command("escript", &inputs)
+    };
     let output = cmd
         .arg(program)
         .args(args)
@@ -355,6 +387,10 @@ fn host(program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
 
 fn directory_fingerprint(program: &Path, seal: &Seal, namespace: &str) -> Result<String> {
     let bytes = host(program, seal, &["--grant-check", namespace])?;
+    check_fingerprint(bytes)
+}
+
+fn check_fingerprint(bytes: Vec<u8>) -> Result<String> {
     let fingerprint = String::from_utf8(bytes).unwrap_or_default();
     if fingerprint.len() != 64 || !fingerprint.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(Diagnostic::project("P421", "Invalid grant confirmation."));
@@ -404,6 +440,14 @@ fn count(bytes: &[u8]) -> Result<u64> {
         })
 }
 
+fn check_proof(bytes: &[u8]) -> Result<&str> {
+    let proof = std::str::from_utf8(bytes).unwrap_or_default().trim();
+    if proof.len() != 64 || !proof.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(invalid("Invalid host key confirmation."));
+    }
+    Ok(proof)
+}
+
 fn reject(issues: Vec<String>) -> Result<()> {
     if issues.is_empty() {
         return Ok(());
@@ -414,6 +458,43 @@ fn reject(issues: Vec<String>) -> Result<()> {
 }
 
 impl Target {
+    /// Only for a fresh local cluster. Never give the application the
+    /// deployment login. Reuse the compiled program and audit the service role.
+    pub(crate) fn prepare_dev(
+        &self,
+        app: &Checked,
+        program: &Path,
+        db: &crate::devdb::DevDb,
+        key: &str,
+        identity: &Path,
+    ) -> Result<()> {
+        let (seal, role) = contract(app)?;
+        let proof = host_with(
+            program,
+            seal,
+            &["--key-check", &self.postgres],
+            Some(key.as_ref()),
+        )?;
+        let digest = check_fingerprint(host_with(
+            program,
+            seal,
+            &["--grant-check", &self.postgres],
+            Some(identity.as_os_str()),
+        )?)?;
+        let shape = runtime::contract_shape(app);
+        let plan = self.plan(app, &shape, check_proof(&proof)?)?;
+        let mut client = connect_url(true, role, db.admin_url())?;
+        db_policy::deploy(&mut client, &plan).map_err(|e| Diagnostic::project("P407", e))?;
+        db_policy::activate(&mut client, &plan, 0, &digest).map_err(|_| unconfirmed_directory())?;
+        let mut service = connect_url(false, role, db.service_url())?;
+        let audit = db_policy::audit_state(&mut service, &plan).map_err(invalid)?;
+        reject(audit.issues)?;
+        if !audit.grants.is_some_and(|grant| grant.matches(&digest)) {
+            return Err(unconfirmed_directory());
+        }
+        Ok(())
+    }
+
     fn plan<'a>(&'a self, app: &'a Checked, shape: &'a str, proof: &'a str) -> Result<Plan<'a>> {
         let (seal, role) = contract(app)?;
         if !name(&self.postgres) {
@@ -444,10 +525,7 @@ impl Target {
         let temp = tempfile::tempdir()?;
         let program = runtime::compile(app, temp.path())?;
         let bytes = host(&program, contract(app)?.0, &["--key-check", &self.postgres])?;
-        let proof = std::str::from_utf8(&bytes).unwrap_or_default().trim();
-        if proof.len() != 64 || !proof.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(invalid("Invalid host key confirmation."));
-        }
+        let proof = check_proof(&bytes)?;
         run(&program, &self.plan(app, &shape, proof)?)
     }
 

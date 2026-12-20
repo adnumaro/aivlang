@@ -26,6 +26,7 @@ camino = "1"
 imbl = "7"
 clap = { version = "4", features = ["derive"] }
 postgres = { version = "0.19", features = ["with-serde_json-1"] }
+ctrlc = { version = "3.5.4", features = ["termination"] }
 
 [profile.dev]
 debug = 0
@@ -34,7 +35,7 @@ debug = 0
 strip = true
 
 [workspace.package]
-version = "0.2.0-dev.23"
+version = "0.2.0-dev.24"
 
 [workspace]
 exclude = ["bench/cold/oracle"]

@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.2.0-dev.24
+
+- [Create and run an Aiv web application](docs/research/starter.md) with `aivk new NAME --web` and `aivk dev NAME`. The starter derives the module graph from two modules and a guarded service declaration.
+- [Development mode](src/dev.rs) compiles once, provisions a fresh local PostgreSQL 19 database, activates an owner and a member and checks the deployed policy using the service login before opening a loopback port. A normal stop removes the database and temporary client files.
+- The [end-to-end check](tests/dev_web.rs) runs outside the checkout with Mix unavailable. It checks access, retry receipts, projections, typed calculations and cleanup. The automatically installed driver still includes Postgrex and Elixir BEAM modules.
+
 ## 0.2.0-dev.23
 
 - [Prefer one concise spelling](docs/research/principles.md#4-prefer-one-concise-spelling) when guarantees agree. Track source tokens, nesting and cost per correct delivery separately.

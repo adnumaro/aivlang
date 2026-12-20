@@ -726,6 +726,12 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "P423" => {
             "Check OTP, its native provider and support for the selected cipher. Keep the approved storage policy fixed. Retry inspect --crypto."
         }
+        "P424" => {
+            "Use a running local Docker engine with a Unix socket and the PostgreSQL 19 image. Retry aivk dev. Keep deployment credentials separate."
+        }
+        "P425" => {
+            "Run aivk dev on one guarded [web] project with the Kit driver installed. Create a fresh project with aivk new NAME --web."
+        }
         "P420" => {
             "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."
         }

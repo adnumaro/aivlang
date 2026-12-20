@@ -33,6 +33,7 @@ const chapters = [
   ['Design', 'specification', 'Publication requirements'],
   ['Design', 'advice', 'Product decisions'],
   ['Build', 'setup', 'Get started', 'README.md'],
+  ['Build', 'starter', 'Start a web application'],
   ['Build', 'language', 'Language reference', docs + '/reference.md'],
   ['Build', 'operations', 'Typed operations'],
   ['Build', 'impact', 'Review a change'],
@@ -103,6 +104,7 @@ const groups = [
   ['project', 'Project files', ''],
   ['src', 'Compiler and tools', 'src/'],
   ['runtime', 'Runtime', 'runtime/'],
+  ['packaging', 'Distribution', 'packaging/'],
   ['examples', 'Applications', 'examples/'],
   ['tests', 'Tests', 'tests/'],
   ['core', 'Core libraries and fixtures', 'core/'],
@@ -115,6 +117,7 @@ const groups = [
 
 function permitted(path) {
   if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);
+  if (/^packaging\/linux\/(?:Dockerfile(?:\.dockerignore)?|[a-z-]+\.sh)$/.test(path)) return true;
   if (!/^(src|tests|examples|runtime|bench|docs|core)\//.test(path)) return false;
   if (path === docs + '/Aiv.html' || path === docs + '/Aiv.sha256') return false;
   if (path.endsWith('.html') && !path.startsWith(portal + '/')) return false;

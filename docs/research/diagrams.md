@@ -30,6 +30,21 @@ The [worked policy](reference.md#generate-a-finite-decision) resolves twelve com
 
 ## 2. Source to executable
 
+### Start a local service
+
+```diagram
+Project | aivk new creates the edition 4 domain, operation and manifest
+Compiler | aivk dev checks the source, derives codecs and compiles one BEAM program
+Development database | The Kit provisions separate logins on disposable loopback PostgreSQL
+Access | A deployment login activates the private directory. The service login checks the installed policy
+Application | The generated listener calls the typed Aiv decision and returns a receipt or a filtered reply
+Shutdown | The local controller removes temporary credentials, the listener and database
+```
+
+The [development controller](../../src/dev.rs) keeps the deployment login away from the generated program. The [HTTP test](../../tests/dev_web.rs) exercises the installed service outside the source tree.
+
+### Compiler pipeline
+
 ```diagram
 Edition 4 | Enforce one source grammar per project and resolve ordered parameter contracts
 Chain | Feed all inputs to the first stage. Each later stage takes the result first and any fixed arguments next.

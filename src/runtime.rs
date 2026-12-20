@@ -9,6 +9,31 @@ use std::path::{Path, PathBuf};
 pub const TX: &str = include_str!("../runtime/tx.gleam");
 pub const JSON: &str = include_str!("../runtime/json.gleam");
 
+/// Use only an operator-supplied path or libraries installed next to this
+/// Kit. Never search the application directory for executable driver code.
+pub(crate) fn driver_command() -> std::process::Command {
+    let mut cmd = aivlang::beam_command("escript", &[]);
+    if std::env::var_os("ERL_LIBS").is_none()
+        && let Ok(exe) = std::env::current_exe()
+        && let Some(parent) = exe.parent()
+    {
+        let mut libs = parent.join("aiv-libs");
+        if matches!(
+            parent.file_name().and_then(|n| n.to_str()),
+            Some("debug" | "release")
+        ) && let Some(build) = parent.parent()
+            && build.ends_with("target")
+            && let Some(repo) = build.parent()
+        {
+            libs = repo.join("bin/aiv-libs");
+        }
+        if libs.join("postgrex/ebin/postgrex.app").is_file() {
+            cmd.env("ERL_LIBS", libs);
+        }
+    }
+    cmd
+}
+
 pub const BUILTINS: &[(&str, &str)] = &[
     (crate::protocol::MODULE, crate::protocol::LIBRARY),
     ("aiv/privacy", include_str!("../runtime/privacy.gleam")),

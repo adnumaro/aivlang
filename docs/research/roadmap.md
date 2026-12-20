@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.2.0-dev.23 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
+**Current development build · 0.2.0-dev.24 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Work on later milestones can run in parallel while earlier acceptance criteria remain open. No release beyond this development build is implied.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
 
@@ -12,6 +12,12 @@
 | 0.4 | Local protocol checks and executable controls | Justify the added cost and test freshness beyond one invocation |
 | 0.5 | Recoverable delivery to a local inbox | Bound recovery and queue growth under sustained failures |
 | 0.6 | Local HTTP, PostgreSQL, migration and restore experiments | Demonstrate a safe rollout and recovery across deployments |
+
+## Independent web applications
+
+**Dev.24.** The [starter](starter.md) removes the application-specific setup script. The operator still chooses the deployment policy, identity source and storage credentials. A local demo uses a temporary database with synthetic identities and grants.
+
+**Next acceptance tests.** A new user must be able to create a record without the operator editing a grant file for each key. Require an authenticated owner, collision-safe retries and immediate denial after revocation. Test two users, concurrent creation, process loss and enumeration. Then test a second resource family with a transaction that must either update both resources or leave both unchanged. Keep rollback and old receipts valid through a schema change.
 
 ## 0.1 Working compiler
 

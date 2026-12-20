@@ -10,6 +10,8 @@ mod db_policy;
 mod decision;
 mod derive;
 mod describe;
+mod dev;
+mod devdb;
 mod discover;
 mod dispatch;
 mod effects;
@@ -29,6 +31,7 @@ mod resources;
 mod runtime;
 mod sigils;
 mod single;
+mod starter;
 mod string_syntax;
 mod suggestions;
 mod syntax;
@@ -278,8 +281,16 @@ enum Action {
     /// Create a project in a new directory.
     New {
         path: PathBuf,
+        /// Start a typed, guarded PostgreSQL service using edition 4.
+        #[arg(long)]
+        web: bool,
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
         edition: u8,
+    },
+    /// Run a local web project on a fresh disposable PostgreSQL database.
+    Dev {
+        #[arg(default_value = ".")]
+        path: PathBuf,
     },
     /// Check types, architecture, and effects without running the program.
     Check {
@@ -562,7 +573,17 @@ fn execute(
             *sources = project::load(path)?;
             return suggestions::show(path, sources);
         }
-        New { path, edition } => return create(path, *edition),
+        New {
+            path,
+            edition,
+            web: true,
+        } => return starter::web(path, *edition),
+        New {
+            path,
+            edition,
+            web: false,
+        } => return create(path, *edition),
+        Dev { path } => return dev::run(path, sources),
         Single { check, json } => return single::run(sources, *check, *json),
         Deploy { db, .. }
         | Grants { db, .. }
@@ -631,6 +652,7 @@ fn execute(
         | Advise(_)
         | Protocol { .. }
         | Single { .. }
+        | Dev { .. }
         | New { .. }
         | Teach { .. }
         | Suggest { .. }
