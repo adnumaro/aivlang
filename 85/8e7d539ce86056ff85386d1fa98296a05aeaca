@@ -1,0 +1,41 @@
+compiler/frontend/src/lib.rs
+  s_39914be5f94244::t_eeced22c65a3cf 55-60,72-124,126-127
+  s_39914be5f94244::t_ab04471d067cd3 1-54,61-71,125
+compiler/frontend/README.md
+  s_39914be5f94244::t_1fb28af690f17b 1-55
+compiler/frontend/Cargo.toml
+  s_39914be5f94244::t_ab04471d067cd3 1-13
+src/equations.rs
+  s_39914be5f94244::t_eeced22c65a3cf 14
+  s_39914be5f94244::t_359d5648f3ddfc 599-602
+compiler/frontend/src/sigils.rs
+  s_39914be5f94244::t_eeced22c65a3cf 1-143
+compiler/frontend/tests/lowering.rs
+  s_39914be5f94244::t_359d5648f3ddfc 1-134
+compiler/frontend/src/object_syntax.rs
+  s_39914be5f94244::t_eeced22c65a3cf 1-221
+compiler/frontend/src/string_syntax.rs
+  s_39914be5f94244::t_eeced22c65a3cf 1-104
+Cargo.toml
+  s_39914be5f94244::t_eeced22c65a3cf 16,47
+compiler/frontend/src/field_syntax.rs
+  s_39914be5f94244::t_eeced22c65a3cf 1-167
+Cargo.lock
+  s_39914be5f94244::t_bc728f531276a5 164-171,188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "858e7d539ce86056ff85386d1fa98296a05aeaca",
+  "prompts": {},
+  "sessions": {
+    "s_39914be5f94244": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940b-780b-7032-bffc-cdb8c4c4f49d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
