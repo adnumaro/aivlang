@@ -82,6 +82,32 @@ fn index_only_lists_selectors_without_loading_a_project() {
 }
 
 #[test]
+fn web_lifecycle_cards_are_separate_and_composable() {
+    let dir = tempfile::tempdir().unwrap();
+    let read = |args: &[&str]| success(dir.path(), args);
+    let starter = read(&["teach", "--starter"]);
+    assert!(starter.starts_with("aivk new app --web\naivk dev app\n"));
+    assert!(!starter.contains("bundle") && !starter.contains("collection"));
+    let pages = read(&["teach", "--collection"]);
+    assert!(pages.contains("collection") && !pages.contains("aivk dev"));
+    let archive = read(&["teach", "--bundle"]);
+    assert!(archive.starts_with("aivk bundle app --out dist\n"));
+    let beam = read(&["teach", "--beam"]);
+    assert!(beam.contains("@external") && !beam.contains("PostgreSQL"));
+    assert_eq!(
+        read(&[
+            "teach",
+            "--collection",
+            "--starter",
+            "--bundle",
+            "--beam",
+            "--starter"
+        ]),
+        format!("{pages}{starter}{archive}{beam}")
+    );
+}
+
+#[test]
 fn service_and_encryption_cards_build_a_checked_two_module_project() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

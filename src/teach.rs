@@ -94,6 +94,10 @@ topics! {
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
     pipe => "main!Print = [1,2],0 |> sum label ~p\nWhole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p.",
+    starter => "aivk new app --web\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
+    bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime.",
+    collection => "[web]\ncollection=true\nGET /base?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval.",
+    beam => "Aiv modules and approved aiv/* imports only. No @external or arbitrary BEAM packages. Use aivk discover MODULE.FUNCTION --all.",
     web => "[web]\nservice='task'\nbase='/tasks'\nqueries=['estimate']\nPure (member view, request) -> reply or Result(reply,reason). Public records. Keep [access]. aivk inspect PROJECT --web.",
     service => r#"aiv.toml (+ --encryption)
 edition=4
