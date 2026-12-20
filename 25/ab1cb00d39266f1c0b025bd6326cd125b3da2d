@@ -1,0 +1,101 @@
+bench/ui/stage.sh
+  s_1262371cc23234::t_2b300a8c9845eb 8
+backends/javascript/Cargo.toml
+  s_1262371cc23234::t_070ccbed41d42e 1-10
+docs/research/savia.md
+  s_1262371cc23234::t_9e4a95f577eee6 7
+  s_1262371cc23234::t_52d61339bf1bf1 62,69
+tests/javascript.rs
+  s_1262371cc23234::t_c82d69c062713e 44,60-76,114,170,196,214,224
+CHANGELOG.md
+  s_1262371cc23234::t_52d61339bf1bf1 7-8
+bench/ui/activation/check.sh
+  s_1262371cc23234::t_2b300a8c9845eb 9,11
+justfile
+  s_1262371cc23234::t_070ccbed41d42e 4,6,11,149,330
+  s_1262371cc23234::t_2b300a8c9845eb 294,298,312,331
+bench/ui/install.sh
+  s_1262371cc23234::t_7c09cc95ce26ec 36-50
+  s_1262371cc23234::t_2b300a8c9845eb 11,26,66
+bench/ui/selector.sh
+  s_1262371cc23234::t_2b300a8c9845eb 14-15
+README.md
+  s_1262371cc23234::t_52d61339bf1bf1 11-14
+bench/ui/equivalence/stage.sh
+  s_1262371cc23234::t_2b300a8c9845eb 8
+packages/ui/install.sh
+  s_1262371cc23234::t_7c09cc95ce26ec 1-147
+docs/research/portal/pack.mjs
+  s_1262371cc23234::t_070ccbed41d42e 124-125,143
+docs/research/current.md
+  s_1262371cc23234::t_52d61339bf1bf1 11
+bench/ui/web.sh
+  s_1262371cc23234::t_2b300a8c9845eb 34
+packaging/linux/Dockerfile.dockerignore
+  s_1262371cc23234::t_070ccbed41d42e 8-9
+packages/ui/INSTALL.md
+  s_1262371cc23234::t_320402f6fd1c4d 3
+  s_1262371cc23234::t_7c09cc95ce26ec 1-2,4-30
+Cargo.toml
+  s_1262371cc23234::t_070ccbed41d42e 15-17,19,50
+src/main.rs
+  s_1262371cc23234::t_070ccbed41d42e 29,362,366-368,675
+  s_1262371cc23234::t_24ed74b059b9d1 369-372
+packaging/linux/Dockerfile
+  s_1262371cc23234::t_070ccbed41d42e 8
+docs/research/Aiv.sha256
+  s_1262371cc23234::t_40cfcfc9f5bd0a 1
+backends/javascript/src/lib.rs
+  s_1262371cc23234::t_24ed74b059b9d1 16-23,37-39,42-52,108-113
+  s_1262371cc23234::t_4d1d937599ceb5 1-15,24-36,40-41,53-56,58-85,118
+  s_1262371cc23234::t_75e7a10ef6dea8 57,86-107,114-117
+bench/ui/build.sh
+  s_1262371cc23234::t_2b300a8c9845eb 13-14
+bench/ui/oracle/check.sh
+  s_1262371cc23234::t_2b300a8c9845eb 29
+bench/ui/equivalence/dom.sh
+  s_1262371cc23234::t_2b300a8c9845eb 21-22,27-28
+backends/javascript/README.md
+  s_1262371cc23234::t_85c09a469d958c 7
+  s_1262371cc23234::t_52d61339bf1bf1 1-6,8-22
+src/javascript.rs
+  s_1262371cc23234::t_4d1d937599ceb5 5-6,74-75,77-84,87
+build.rs
+  s_1262371cc23234::t_c82d69c062713e 70-77,83-86,90-92
+docs/research/ui.md
+  s_1262371cc23234::t_9e4a95f577eee6 48,54-55,88-91,101,106-108,111,113,117
+  s_1262371cc23234::t_71a9423e87a6db 44-45
+  s_1262371cc23234::t_52d61339bf1bf1 9,28-40
+  s_1262371cc23234::t_85c09a469d958c 42-43
+  s_1262371cc23234::t_ab7e16e28f9486 41
+docs/research/status.md
+  s_1262371cc23234::t_52d61339bf1bf1 11-12
+docs/research/roadmap.md
+  s_1262371cc23234::t_52d61339bf1bf1 24
+tests/kit_sources.rs
+  s_1262371cc23234::t_24ed74b059b9d1 36-39
+  s_1262371cc23234::t_c82d69c062713e 27-35,40-50,66-70
+  s_1262371cc23234::t_617a75f87614c3 26
+src/project.rs
+  s_1262371cc23234::t_070ccbed41d42e 231,233-237
+bench/ui/reject.sh
+  s_1262371cc23234::t_2b300a8c9845eb 14
+Cargo.lock
+  s_1262371cc23234::t_bd50a14eeeb006 164-171,188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "25ab1cb00d39266f1c0b025bd6326cd125b3da2d",
+  "prompts": {},
+  "sessions": {
+    "s_1262371cc23234": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29409-6900-75b0-b9d9-467937b99721",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
