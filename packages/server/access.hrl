@@ -30,22 +30,63 @@ gate_start(Ns,Db) ->
     {guarded,Source,Ns,Db}.
 
 %% The operator validates every record before activating the exact bytes.
-%% Only the commitment crosses the private pipe to the deployment process.
+%% Only the commitment and optional authority name cross the private pipe.
 gate_check(Name) ->
     process_flag(sensitive,true),
     try
         {Fingerprint,_,Records} = gate_directory(gate_source(),list_to_binary(Name)),
         gate_validate(Records),
-        io:put_chars(Fingerprint)
+        case Fingerprint of
+            {issuer,Id,_,Hash} -> io:put_chars([Hash,<<":">>,Id]);
+            Hash -> io:put_chars(Hash)
+        end
     catch _:_ -> halt(1) end.
 
 gate_directory(Source,Ns) ->
     {Policy,_,_,_} = gate_policy(),
     Bytes = snapshot(Source),
     #{<<"namespace">> := Ns, <<"policy">> := Policy} = Map = decode(Bytes),
-    4 = map_size(Map),
-    {Tokens,Records} = gate_bindings(Map),
-    {binary:encode_hex(crypto:hash(sha256,Bytes),lowercase),Tokens,Records}.
+    Hash = binary:encode_hex(crypto:hash(sha256,Bytes),lowercase),
+    case Map of
+        #{<<"issuer">> := Issuer} when map_size(Map) =:= 5 ->
+            gate_issued(Hash,Issuer,Map);
+        _ when map_size(Map) =:= 4 ->
+            {Tokens,Records} = gate_bindings(Map),
+            {Hash,Tokens,Records}
+    end.
+
+%% The publication profile has a single PostgreSQL primary. Keep local
+%% directories, private collections and sharded routes on their own grammar.
+-ifdef(AIV_SHARDS).
+gate_issued(_,_,_) -> error(issuer).
+-else.
+gate_issued(Hash,Issuer,Map) when map_size(Issuer) =:= 3 ->
+    {_,Field,_,_} = gate_policy(),
+    true = Field =/= <<>>,
+    #{<<"id">> := Id,<<"serial">> := Serial,<<"subjects">> := Subjects} = Issuer,
+    true = is_integer(Serial) andalso Serial > 0 andalso Serial < 1 bsl 63,
+    true = is_binary(Id),
+    match = re:run(Id, <<"\\A[a-z][a-z0-9_]{0,40}\\z">>, [{capture,none}]),
+    Unique = sets:from_list(maps:values(Subjects)),
+    true = sets:size(Unique) =:= map_size(Subjects),
+    Names = maps:map(fun(Subject,Person) ->
+        [begin
+             true = is_binary(S),
+             match = re:run(S, <<"\\A[A-Za-z0-9_-]{1,64}\\z">>, [{capture,none}])
+         end || S <- [Subject,Person]],
+        <<Id/binary,":",Subject/binary>>
+    end,Subjects),
+    {Tokens,Records} = gate_records(Map),
+    Bound = maps:map(fun(_,Subject) -> maps:get(Subject,Names) end,Tokens),
+    Grants = maps:map(fun(_,Grant) ->
+        maps:map(fun
+            (<<"revision">>,Revision) -> Revision;
+            (<<"owner">>,Owner) -> maps:get(Owner,Names);
+            (_,List) -> [maps:get(S,Names) || S <- List]
+        end,Grant)
+    end,Records),
+    {{issuer,Id,Serial,Hash},Bound,Grants}.
+-endif.
 
 gate_validate({owners,_}) -> ok; %% Fully validated by owned_directory.
 gate_validate(Records) ->
@@ -350,15 +391,57 @@ gate_transaction(Action, {Source,Ns,Digest,Directory}, {postgres,Pool,Storage}) 
         {ok,Epoch} = pg_authorize(Conn,Storage,Fingerprint),
         {Schema,Seal} = Storage,
         Active = {Schema,Seal#{grant_epoch => Epoch}},
-        Answer = Action(Directory,Ns,Digest,{postgres,Conn,Active}),
-        %% Re-read authorization *inside* the database transaction.
-        %% A stale grant rolls back even an INSERT that has completed.
-        case gate_directory(Source,Ns) of
-            {Fingerprint,_,_} -> ok;
-            _ -> throw(aiv_stale_directory)
+        Operation = fun() ->
+            Answer = Action(Directory,Ns,Digest,{postgres,Conn,Active}),
+            %% A stale grant rolls back even an INSERT that has completed.
+            case gate_directory(Source,Ns) of
+                {Fingerprint,_,_} -> ok;
+                _ -> throw(aiv_stale_directory)
+            end,
+            Answer
         end,
-        Answer
+        case Fingerprint of
+            {issuer,Id,Serial,Hash} ->
+                gate_online(Conn,Source,Ns,Id,Serial,Hash,Operation);
+            _ -> Operation()
+        end
     end,[{timeout,5000}]),
     Result.
+
+%% No fallback to a local snapshot, including on replay and read. Keep
+%% the same connection across the vote, any SQL waits and the final probe.
+gate_online(Conn,{Path,Uid},Ns,Id,Serial,Hash,Operation) ->
+    Socket = Path ++ ".issuer",
+    {ok,#file_info{type=directory,uid=Uid,mode=Parent}} =
+        file:read_link_info(filename:dirname(Socket)),
+    8#700 = Parent band 8#7777,
+    {ok,#file_info{uid=Uid,mode=Mode}} = file:read_link_info(Socket),
+    8#140600 = Mode band 8#177777,
+    {ok,S} = gen_tcp:connect({local,Socket},0,
+          [binary,{active,false},{send_timeout,300},{send_timeout_close,true}],300),
+    try
+        gate_probe(Conn,S,Ns,Id,Serial,Hash),
+        Answer = Operation(),
+        gate_probe(Conn,S,Ns,Id,Serial,Hash),
+        Answer
+    after gen_tcp:close(S) end.
+
+%% A copied response or a listener impersonating the issuer lacks the
+%% matching fresh lock under the pinned login on this exact primary.
+gate_probe(Conn,S,Ns,Id,Serial,Hash) ->
+    Challenge = <<Serial:64,(crypto:strong_rand_bytes(16))/binary,Hash/binary>>,
+    <<Hi:32,Lo:32,_/binary>> = crypto:hash(sha256,[<<"aiv/issuer/1",0>>,Ns,Challenge]),
+    ok = gen_tcp:send(S,Challenge),
+    {ok,<<Pid:32>>} = gen_tcp:recv(S,4,300),
+    #{rows := [[true]]} = pg_query(Conn,<<
+        "SELECT EXISTS (SELECT FROM pg_catalog.pg_locks l "
+        "JOIN pg_catalog.pg_stat_activity a ON a.pid=l.pid AND a.datid=l.database "
+        "WHERE l.locktype='advisory' AND l.granted AND l.mode='ExclusiveLock' "
+        "AND l.objsubid=1 AND l.classid=$1 AND l.objid=$2 AND l.pid=$3 "
+        "AND a.datname=pg_catalog.current_database() AND a.usename=$4)"
+    >>,[Hi,Lo,Pid,Id]),
+    ok = gen_tcp:send(S,<<1>>),
+    {ok,<<1>>} = gen_tcp:recv(S,1,300),
+    ok.
 
 gate_refusal(State,Outcome) -> {403,#{<<"error">> => <<"denied">>},State,Outcome}.
