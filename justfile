@@ -63,6 +63,10 @@ kit-for project destination: console-kit
 workspace-check: build console-kit
     sh tests/workspace.sh
 
+# Run console tests without replacing the server binary in target/debug.
+console-test:
+    CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/console" {{ CARGO }} test -p aivlang --locked --offline --no-default-features
+
 # Install a service-capable Kit without the separate transition CLI.
 kit:
     {{ CARGO }} build --release --locked -p aivlang --bin aivk

@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Fault injection on two disposable primaries. Only the test administrator
 //! can change old rows. All edits, retries and moves use the real service.
 #![cfg(unix)]

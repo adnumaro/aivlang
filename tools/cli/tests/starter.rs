@@ -34,6 +34,7 @@ fn inspect(root: &Path, flag: &str) -> Value {
 }
 
 #[test]
+#[cfg(feature = "server")]
 fn dev_rejects_an_unguarded_project_before_provisioning() {
     let dir = tempfile::tempdir().unwrap();
     run(dir.path(), &["new", "console"], true);
@@ -114,14 +115,17 @@ fn web_starter_is_a_checked_two_module_application() {
     );
     assert_eq!(inspect(&app, "--web"), inspect(reference, "--web"));
 
-    run(&app, &["build"], true);
-    let executable = fs::read(app.join("build/task.escript")).unwrap();
-    assert!(executable.starts_with(b"#!"));
-    assert!(
-        !executable
-            .windows(CANARY.len())
-            .any(|s| s == CANARY.as_bytes())
-    );
+    #[cfg(feature = "server")]
+    {
+        run(&app, &["build"], true);
+        let executable = fs::read(app.join("build/task.escript")).unwrap();
+        assert!(executable.starts_with(b"#!"));
+        assert!(
+            !executable
+                .windows(CANARY.len())
+                .any(|s| s == CANARY.as_bytes())
+        );
+    }
 }
 
 #[test]

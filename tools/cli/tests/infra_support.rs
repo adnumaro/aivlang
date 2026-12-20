@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! All test writes run in disposable schemas on the explicitly configured test server.
 use postgres::{Client, NoTls};
 use std::time::{SystemTime, UNIX_EPOCH};

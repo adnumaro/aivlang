@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Exercise the task vote and its generated record decoder without HTTP or storage.
 use serde_json::{Value, json};
 use std::{fs, io::Write, process::Stdio};

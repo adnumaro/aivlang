@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Fail closed before building persistence into a project.
 use serde_json::Value;
 use std::{fs, path::Path, process::Command};

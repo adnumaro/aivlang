@@ -59,6 +59,9 @@ cargo tree --locked -p aivlang --edges normal,build --no-default-features
 cargo tree --locked -p aivlang --edges normal,build --no-default-features --features native
 cargo tree --locked -p aivlang --edges normal,build
 just workspace-check
+just console-test
 ```
 
-The [cross-profile check](../../tests/workspace.sh) inspects all three dependency graphs, moves just the executables and examples to an empty directory, compares console and worker results and tests preparation with an empty tool path. `just arm64-check` also [selects the native Kit](../../tests/native-kit.sh), checks its notices and builds the example with an empty tool path. See [measurements and limitations](evidence.md#selecting-optional-components).
+The [cross-profile check](../../tests/workspace.sh) inspects all three dependency graphs, moves just the executables and examples to an empty directory, compares console and worker results and tests preparation with an empty tool path. The console test suite uses a separate Cargo target directory to avoid replacing the executable under a concurrent server test.
+
+`just arm64-check` also [selects the native Kit](../../tests/native-kit.sh), checks its notices and builds the example with an empty tool path. See [measurements and limitations](evidence.md#selecting-optional-components).

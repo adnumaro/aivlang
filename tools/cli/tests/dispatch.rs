@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Only the Aiv host decides a write. Exercise a separate pair of sender and
 //! ledger logins in disposable PostgreSQL schemas with generated credentials.
 #![cfg(unix)]

@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Exercise the packaged directory check without sockets, a database or credentials.
 #![cfg(unix)]
 

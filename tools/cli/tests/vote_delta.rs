@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Differential observation of the packaged, pure Document -> Bool vote.
 //! Only the two enum cases are exhaustive. Strings use six fixed representatives.
 //! A match cannot approve a delivery, establish equivalence or test the access gate.

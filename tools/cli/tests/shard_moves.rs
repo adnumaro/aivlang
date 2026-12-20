@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Two long-lived HTTP hosts. One writer and one reader per project run
 //! continuously through redistribution, loss of a primary and its recovery.
 #![cfg(unix)]

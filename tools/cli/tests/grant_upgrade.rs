@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! PostgreSQL 19 regression for the original guarded contract. Only the SQL
 //! binding changes. The old history format, seal and receipts must survive.
 #![cfg(unix)]

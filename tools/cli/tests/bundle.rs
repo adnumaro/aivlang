@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! No database, sockets or service credentials. The positive archive test
 //! additionally needs the Kit's precompiled Postgrex build dependencies.
 use std::{fs, path::Path, process::Command};

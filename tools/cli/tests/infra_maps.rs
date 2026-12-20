@@ -1,3 +1,4 @@
+#![cfg(feature = "server")]
 //! Check the generated maps from a fresh project, including the PostgreSQL boundary.
 mod infra_support;
 use std::{fs, process::Command};

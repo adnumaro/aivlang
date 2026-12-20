@@ -102,6 +102,7 @@ pub pure request() { log.request(key: "k", revision: 1, id: "id") }"#,
     );
 }
 
+#[cfg(feature = "server")]
 #[test]
 fn only_used_json_helpers_survive_transaction_linking() {
     check(
