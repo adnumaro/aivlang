@@ -88,7 +88,7 @@ fn decode_string(source: &str) -> Result<String> {
     Ok(decoded)
 }
 
-// Mirror escapes and range endpoints in pattern.aivl after Aiv string decoding.
+// Mirror escapes, group prefixes and range endpoints after Aiv string decoding.
 // Malformed ranges still return false. Only valid non-ASCII ranges need a diagnostic.
 fn pattern_issue(pattern: &str) -> Option<&'static str> {
     if pattern.len() > 1024 {
@@ -96,9 +96,22 @@ fn pattern_issue(pattern: &str) -> Option<&'static str> {
     }
     let mut in_class = false;
     let mut first = None;
-    let mut chars = pattern.chars().peekable();
+    let mut chars = pattern
+        .strip_prefix("(?i)")
+        .unwrap_or(pattern)
+        .chars()
+        .peekable();
     while let Some(c) = chars.next() {
         let scalar = match c {
+            '(' if !in_class => match chars.next_if(|c| matches!(*c, '?' | '*')) {
+                None => continue,
+                Some('?') if chars.next_if_eq(&':').is_some() => continue,
+                _ => {
+                    return Some(
+                        "Unsupported ARM64 group prefix in matches(). Use OTP for lookaround or other group extensions.",
+                    );
+                }
+            },
             '[' if !in_class => {
                 in_class = true;
                 chars.next_if_eq(&'^');

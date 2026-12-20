@@ -99,9 +99,15 @@ fn unsupported_patterns_point_to_the_literal_without_echoing_arguments() {
         ("json", r"^sensitive[\\b]$", "pattern escape"),
         ("json", r"^sensitive[é-ë]$", "ASCII ranges"),
         ("text", r"^sensitive[a-\u{e9}]$", "ASCII ranges"),
+        ("json", "^a(?=b)", "group prefix"),
+        ("text", "^a(?!b)", "group prefix"),
+        ("json", r"^sensitive\u{28}?<=a)b$", "group prefix"),
+        ("text", "(?i)^a(?i:b)$", "group prefix"),
+        ("json", "(*FAIL)", "group prefix"),
     ] {
-        let line = format!(r#"  let ok = {module}.matches("subject","{pattern}")"#);
-        let column = line.find(r#""^sensitive"#).unwrap() + 1;
+        let call = format!(r#"  let ok = {module}.matches("subject","#);
+        let column = call.len() + 1;
+        let line = format!(r#"{call}"{pattern}")"#);
         let src = format!("main =\n{line}\n  ok -> 0\n  _ -> 1\n");
         let p = example(&src, false);
         let path = p.path().join("aiv.toml");
@@ -113,7 +119,7 @@ fn unsupported_patterns_point_to_the_literal_without_echoing_arguments() {
         assert!(msg.contains(reason), "{msg}");
         assert!(msg.contains(&format!("src/main.aivl:2:{column}")), "{msg}");
         assert!(
-            !msg.contains("subject") && !msg.contains("sensitive"),
+            !msg.contains("subject") && !msg.contains("sensitive") && !msg.contains(pattern),
             "{msg}"
         );
     }

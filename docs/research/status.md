@@ -4,7 +4,7 @@
 
 The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.2.0-dev.34` before comparing a local binary to a published one.
 
-The [Linux ARM64 experiment](arm64.md) provides direct ELF generation and a separate runtime. It uses explicit raw memory and kernel access. Test it with standalone programs and keep service credentials away from the experiment. [Unsupported escapes and ranges](arm64.md#pattern-escapes) can stop a native build or terminate a running process.
+The [Linux ARM64 experiment](arm64.md) provides direct ELF generation and a separate runtime. It uses explicit raw memory and kernel access. Test it with standalone programs and keep service credentials away from the experiment. [Unsupported escapes, ranges and group prefixes](arm64.md#pattern-escapes) can stop a native build or terminate a running process.
 
 The unreleased [Aiv UI 0.1.0](ui.md) library is an opt-in source package for Edition 4. A calendar selector uses the component layer and checks the revision of each action. Prisma also uses portable rules, layout and hit testing. Its Aiv tests cover 19 controls, two designs and two display sizes on OTP, JavaScript and Linux ARM64. The browser derives DOM updates. The generic pixel adapter accepts 64 taps per session. The portable subset covers containers, single-line text and actions. Native text editing, accessibility services, general font shaping and GPU scenes are open.
 
