@@ -1,0 +1,257 @@
+docs/research/decisions.md
+  s_1262371cc23234::t_cd2126f910fffc 17,27,37,58,87,119
+docs/research/history.md
+  s_1262371cc23234::t_cd2126f910fffc 55,59,63,69-74,87
+bench/arm64/portable.sh
+  s_1262371cc23234::t_cd2126f910fffc 5
+runtime/native/numeric.aivl
+  s_1262371cc23234::t_cd2126f910fffc 1-8
+runtime/native/UNICODE-LICENSE.txt
+  s_1262371cc23234::t_cd2126f910fffc 1-39
+bench/arm64/unicode/trim/generate.escript
+  s_1262371cc23234::t_cd2126f910fffc 4-5
+tools/cli/src/runtime.rs
+  s_1262371cc23234::t_cd2126f910fffc 53,56,274,286,289,291,294-295,297,403
+bench/ui/selector.sh
+  s_1262371cc23234::t_9d8ba6aa1fcbf4 42,52
+backends/javascript/README.md
+  s_1262371cc23234::t_801732cf13e08a 20-21
+docs/research/Aiv.sha256
+  s_1262371cc23234::t_d2e9a868903ff8 1
+runtime/native/pattern.aivl
+  s_1262371cc23234::t_cd2126f910fffc 1-315
+examples/qwen/README.md
+  s_1262371cc23234::t_cd2126f910fffc 7-8,12,15
+bench/postgres/compare.sh
+  s_1262371cc23234::t_cd2126f910fffc 2-4
+bench/ui/equivalence/check.sh
+  s_1262371cc23234::t_9d8ba6aa1fcbf4 39,42
+docs/research/functional.md
+  s_1262371cc23234::t_cd2126f910fffc 77,115
+packages/postgres/src/policy.rs
+  s_1262371cc23234::t_cd2126f910fffc 422
+compiler/frontend/src/sigils.rs
+  s_1262371cc23234::t_cd2126f910fffc 1-3
+backends/native/src/encode.rs
+  s_1262371cc23234::t_cd2126f910fffc 1-347
+docs/research/equations.md
+  s_1262371cc23234::t_cd2126f910fffc 26,29,32,57,71,91,107,134,148,158,176,189
+docs/research/workspace.md
+  s_1262371cc23234::t_ee634bb784bccd 31
+  s_1262371cc23234::t_801732cf13e08a 23,30,34-45,75
+  s_1262371cc23234::t_cd2126f910fffc 65,67,81
+tools/cli/src/prepare.rs
+  s_1262371cc23234::t_cd2126f910fffc 193-199,201-207
+  s_1262371cc23234::t_56d70e60586c51 175-186
+tools/cli/src/main.rs
+  s_1262371cc23234::t_cd2126f910fffc 3,175-186,386-388,390,398-399,704-712,715,719-726,893
+  s_1262371cc23234::t_dfa2399ee2fe84 394-397,895-896
+docs/research/delivery.md
+  s_1262371cc23234::t_cd2126f910fffc 9,11,24,46
+docs/research/infra.md
+  s_1262371cc23234::t_cd2126f910fffc 14,30,37-38,61,69
+bench/qwen/parity/README.md
+  s_1262371cc23234::t_cd2126f910fffc 6
+docs/research/science.md
+  s_1262371cc23234::t_cd2126f910fffc 5,33
+tools/cli/src/arm64/mod.rs
+  s_1262371cc23234::t_cd2126f910fffc 2,23,28,33,38,43,48,53,122
+tools/cli/tests/repair_catalog.rs
+  s_1262371cc23234::t_cd2126f910fffc 84-89
+compiler/frontend/src/string_syntax.rs
+  s_1262371cc23234::t_cd2126f910fffc 1-3
+bench/qwen/nfc/check.sh
+  s_1262371cc23234::t_cd2126f910fffc 5
+bench/web/README.md
+  s_1262371cc23234::t_cd2126f910fffc 13
+backends/native/Cargo.toml
+  s_1262371cc23234::t_cd2126f910fffc 1-9
+docs/research/external.md
+  s_1262371cc23234::t_cd2126f910fffc 7
+bench/qwen/parity/check.sh
+  s_1262371cc23234::t_cd2126f910fffc 5
+docs/research/topics.md
+  s_1262371cc23234::t_cd2126f910fffc 51,69
+runtime/native/compare.aivl
+  s_1262371cc23234::t_cd2126f910fffc 1-42
+docs/research/native.md
+  s_1262371cc23234::t_cd2126f910fffc 7,11-12,14-15
+backends/native/src/elf.rs
+  s_1262371cc23234::t_cd2126f910fffc 1-178
+tools/cli/Cargo.toml
+  s_1262371cc23234::t_cd2126f910fffc 14,43
+docs/research/portal/pack.mjs
+  s_1262371cc23234::t_cd2126f910fffc 305-311
+tests/workspace.sh
+  s_1262371cc23234::t_cd2126f910fffc 22,25-31,49-50
+  s_1262371cc23234::t_9efac68fe30427 32,36-37,46-48,51-57,110
+packaging/linux/Dockerfile.dockerignore
+  s_1262371cc23234::t_cd2126f910fffc 9-10,23
+  s_1262371cc23234::t_58d69d855ad812 24
+bench/README.md
+  s_1262371cc23234::t_cd2126f910fffc 96
+tools/cli/tests/prepare.rs
+  s_1262371cc23234::t_2c3867519b4e12 67
+  s_1262371cc23234::t_cd2126f910fffc 147-231
+bench/qwen/numeric.sh
+  s_1262371cc23234::t_cd2126f910fffc 6
+compiler/frontend/src/object_syntax.rs
+  s_1262371cc23234::t_cd2126f910fffc 1-3
+docs/research/benchmarks.md
+  s_1262371cc23234::t_cd2126f910fffc 26
+bench/beam/boundary.escript
+  s_1262371cc23234::t_cd2126f910fffc 23,25-26
+docs/research/proposal.md
+  s_1262371cc23234::t_cd2126f910fffc 97-98
+docs/research/teaching.md
+  s_1262371cc23234::t_cd2126f910fffc 11,58
+README.md
+  s_1262371cc23234::t_801732cf13e08a 17
+  s_1262371cc23234::t_cd2126f910fffc 21,359
+runtime/native/machine.gleam
+  s_1262371cc23234::t_cd2126f910fffc 1-94
+bench/qwen/check.sh
+  s_1262371cc23234::t_cd2126f910fffc 5
+docs/research/README.md
+  s_1262371cc23234::t_cd2126f910fffc 11
+bench/savia/frame/README.md
+  s_1262371cc23234::t_9f2ae8b1287fd7 7,10
+docs/research/interaction.md
+  s_1262371cc23234::t_cd2126f910fffc 9,11
+.github/workflows/linux.yml
+  s_1262371cc23234::t_cd2126f910fffc 18,23-29
+docs/research/implementation.md
+  s_1262371cc23234::t_cd2126f910fffc 37-42
+docs/research/current.md
+  s_1262371cc23234::t_cd2126f910fffc 7,11
+  s_1262371cc23234::t_801732cf13e08a 13
+docs/research/prior-art.md
+  s_1262371cc23234::t_cd2126f910fffc 9,64
+tools/cli/src/project.rs
+  s_1262371cc23234::t_cd2126f910fffc 46-51,231-283,290,384-400,493,496,665
+bench/ui/replies/check.sh
+  s_1262371cc23234::t_9d8ba6aa1fcbf4 37,40
+bench/savia/native/README.md
+  s_1262371cc23234::t_9f2ae8b1287fd7 7,10
+docs/research/ui.md
+  s_1262371cc23234::t_9f2ae8b1287fd7 36,40
+  s_1262371cc23234::t_801732cf13e08a 38-39,44
+tools/cli/tests/kit_sources.rs
+  s_1262371cc23234::t_e9819e96fbe95f 53-61,69-78,81-98,106,108-109,111-113,118,120,132,147-149
+bench/savia/oracle/check.sh
+  s_1262371cc23234::t_9d8ba6aa1fcbf4 30,39
+packaging/kit.sh
+  s_1262371cc23234::t_635205c9615330 2,7-16,30,33-35,53,57-58
+bench/qwen/nfc/README.md
+  s_1262371cc23234::t_cd2126f910fffc 3
+CHANGELOG.md
+  s_1262371cc23234::t_cd2126f910fffc 9-12
+  s_1262371cc23234::t_801732cf13e08a 8
+docs/research/release.md
+  s_1262371cc23234::t_cd2126f910fffc 29,38-47,52
+  s_1262371cc23234::t_e0cd66b2e3bd8a 53
+tools/cli/tests/teaching.rs
+  s_1262371cc23234::t_cd2126f910fffc 121-129
+backends/native/src/lib.rs
+  s_1262371cc23234::t_cd2126f910fffc 1-60
+bench/ui/frame/README.md
+  s_1262371cc23234::t_9f2ae8b1287fd7 10,23
+tools/cli/tests/javascript.rs
+  s_1262371cc23234::t_462875b9b6db82 60-106,119
+docs/research/roadmap.md
+  s_1262371cc23234::t_cd2126f910fffc 7
+  s_1262371cc23234::t_801732cf13e08a 26
+tests/javascript-kit.sh
+  s_1262371cc23234::t_462875b9b6db82 1-36
+docs/research/status.md
+  s_1262371cc23234::t_cd2126f910fffc 7
+  s_1262371cc23234::t_b699a880f01151 11
+docs/research/results.md
+  s_1262371cc23234::t_cd2126f910fffc 37
+bench/ui/prisma.sh
+  s_1262371cc23234::t_9d8ba6aa1fcbf4 45,55
+compiler/frontend/src/field_syntax.rs
+  s_1262371cc23234::t_cd2126f910fffc 1-3
+bench/ui/frame/build.sh
+  s_1262371cc23234::t_9d8ba6aa1fcbf4 10
+docs/research/linux.md
+  s_1262371cc23234::t_cd2126f910fffc 5
+packaging/linux/Dockerfile
+  s_1262371cc23234::t_cd2126f910fffc 10-11
+  s_1262371cc23234::t_4a3491118ac278 12
+bench/qwen/parity/trace.sh
+  s_1262371cc23234::t_cd2126f910fffc 6
+runtime/native/grapheme.aivl
+  s_1262371cc23234::t_cd2126f910fffc 1-20
+bench/arm64/README.md
+  s_1262371cc23234::t_cd2126f910fffc 3,6
+runtime/native/mem.aivl
+  s_1262371cc23234::t_cd2126f910fffc 1-81
+Cargo.toml
+  s_1262371cc23234::t_cd2126f910fffc 23
+bench/qwen/performance.sh
+  s_1262371cc23234::t_cd2126f910fffc 7
+docs/research/evaluation.md
+  s_1262371cc23234::t_cd2126f910fffc 39,53,77
+bench/arm64/check.sh
+  s_1262371cc23234::t_cd2126f910fffc 5
+backends/native/src/layout.rs
+  s_1262371cc23234::t_cd2126f910fffc 1-140
+bench/arm64/kernels.sh
+  s_1262371cc23234::t_cd2126f910fffc 7
+bench/arm64/strings/common.sh
+  s_1262371cc23234::t_cd2126f910fffc 2
+runtime/native/casefold.aivl
+  s_1262371cc23234::t_cd2126f910fffc 1
+bench/ui/oracle/check.sh
+  s_1262371cc23234::t_9d8ba6aa1fcbf4 30,32
+docs/research/systems.md
+  s_1262371cc23234::t_cd2126f910fffc 7,36,124
+runtime/native/codec.aivl
+  s_1262371cc23234::t_cd2126f910fffc 1-547
+docs/research/savia.md
+  s_1262371cc23234::t_9f2ae8b1287fd7 93-94
+tools/cli/src/web/projection.rs
+  s_1262371cc23234::t_cd2126f910fffc 204-209
+justfile
+  s_1262371cc23234::t_cd2126f910fffc 23-62
+  s_1262371cc23234::t_462875b9b6db82 64-65,71-74,180,314,320,349,372
+docs/research/arm64.md
+  s_1262371cc23234::t_cd2126f910fffc 7,10-11,17,21,27-30,34,40,46-50,81,91,105,111,119,149,177,194
+docs/research/language.md
+  s_1262371cc23234::t_cd2126f910fffc 24,42,63,70,81,100,110,112,173,175,189,201,207,219,229,238,244,268,282,325,354,358
+bench/arm64/unicode/fold/check.sh
+  s_1262371cc23234::t_cd2126f910fffc 25
+bench/savia/frame/check.sh
+  s_1262371cc23234::t_9d8ba6aa1fcbf4 4
+bench/arm64/unicode/trim/check.sh
+  s_1262371cc23234::t_cd2126f910fffc 10
+tools/cli/tests/arm64.rs
+  s_1262371cc23234::t_cd2126f910fffc 2,10
+bench/savia/native/run.sh
+  s_1262371cc23234::t_9d8ba6aa1fcbf4 5
+Cargo.lock
+  s_1262371cc23234::t_f2b1e741f27280 196-199,247
+backends/javascript/Cargo.toml
+  s_1262371cc23234::t_6b7fc246c5faf6 8-10
+tools/cli/build.rs
+  s_1262371cc23234::t_3e1d6d7c796de4 74,83,107-114,125-126
+tools/cli/src/javascript.rs
+  s_1262371cc23234::t_7fdfbadb60dd08 4,15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "48010b352c61ed8722f4eb76ca61b725cc104cb4",
+  "prompts": {},
+  "sessions": {
+    "s_1262371cc23234": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29409-6900-75b0-b9d9-467937b99721",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
