@@ -83,6 +83,8 @@ The type separates calls that had no effect from calls that may have had one. Th
 
 A provider can echo the token. The host rejects a reply when a declared string contains it, including a JSON-escaped spelling. It cannot recognize a transformed copy, such as Base64. Treat an approved provider as trusted with its own credential.
 
+An artifact started directly, without `aivk run`, returns `Denied` when its credential is missing or malformed.
+
 By default the host trusts the system roots. Set `AIV_OUTBOUND_CA_FILE` to an absolute PEM path to trust only those roots.
 
 ## Settle an uncertain payment
@@ -147,7 +149,7 @@ just payment-check
 - **[Offline decision](../../tools/cli/tests/payment.rs).** An [independent Aiv oracle](../../tools/cli/tests/payment/oracle.aivl) checks all 25 stage pairs and every failure. It detects eleven planted defects.
 - **[Live trial](../../tools/cli/tests/payment_postgres.rs).** `just payment-check` uses a disposable PostgreSQL 19. It drops replies after a charge, kills the host while the provider holds the reply, races four hosts, repeats and reorders events and lets a key expire. The provider records one attempt and at most one charge per payment.
 
-One failed attempt is worth keeping. The first observer registered two test names for one address in separate calls. The second call replaced the first name, and some of 40 concurrent calls failed as `Unreachable`. The client was correct. The provider now counts every connection, which made the missing calls visible.
+One failed attempt is worth keeping. The first observer registered two test names for one address in separate calls. The second call replaced the first name, and some of 40 concurrent calls failed as `Unreachable`. The client was correct. The provider's connection count made the missing calls visible.
 
 ## Limits
 
