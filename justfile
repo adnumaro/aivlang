@@ -83,6 +83,10 @@ editor-check:
     sh packages/postgres/test.sh --editor
     {{ CARGO }} test -p aivlang --locked --test embedded_postgres -- --ignored
 
+# Page through rendered records without scripts on a fresh PostgreSQL 19 primary.
+rows-check:
+    sh packages/postgres/test.sh --rows
+
 # Run the task service on a disposable PostgreSQL 19 cluster until interrupted.
 tasks: build
     sh packages/postgres/tasks.sh

@@ -525,6 +525,134 @@ pub type Node { Text(String, String) }";
         }
     }
 
+    #[test]
+    fn a_row_is_a_pure_member_view_bound_to_the_policy() {
+        let config = format!("{TASKS}{HANDLERS}")
+            .replace("[\"view\", \"update\"]", "[\"view\", \"update\", \"row\"]");
+        let screen =
+            format!("{SCREEN}\nrow item:domain.Alternate = ui.Text(\"heading\", item.title)");
+        let listed = format!("{config}row = 'screen.row'");
+        let app = compile(&listed, TYPES, &screen, HELPER).unwrap();
+        let page = &app.web.as_ref().unwrap().report["ui"];
+        assert_eq!(
+            page["rows"],
+            json!({"path":"/tasks","row":"screen.row","fields":["title"],"order":"key","page_size":20})
+        );
+        assert_eq!(page["routes"].as_array().unwrap().len(), 7);
+        assert_eq!(page["routes"][4], json!({"method":"GET","path":"/tasks"}));
+        // Declaring the route changes authority. Exporting a function does not
+        // publish one, and the JSON listing stays closed.
+        let web = app.web.as_ref().unwrap();
+        assert!(web.report.get("collection").is_none());
+        assert!(web.spec["paths"].get("/tasks").is_none());
+        let policy = |app: &Checked| app.gate.as_ref().unwrap().digest.clone();
+        let single = compile(&config, TYPES, &screen, HELPER).unwrap();
+        assert!(
+            single.web.as_ref().unwrap().report["ui"]
+                .get("rows")
+                .is_none()
+        );
+        assert_ne!(policy(&app), policy(&single));
+        assert_eq!(
+            runtime::storage_shape(&app),
+            runtime::storage_shape(&single)
+        );
+
+        for operation in ["screen.missing", "screen.update", "row", "screen.row'"] {
+            let bad = config.clone() + &format!("row = \"{operation}\"");
+            reject(&bad, TYPES, &screen, "H001");
+        }
+        let text = screen.replace("ui.Text(\"heading\", item.title)", "item.title");
+        reject(&listed, TYPES, &text, "H001");
+        for field in ["notes: String", "absent: String"] {
+            let types = TYPES.replace("Alternate(title: String)", &format!("Alternate({field})"));
+            let fixed = screen.replace("item.title)", "\"fixed\")");
+            let fixed = fixed.replace("helper.label(\"fixed\")", "helper.label(item.title)");
+            reject(&listed, &types, &fixed, "H002");
+        }
+        for name in ["login", "logout"] {
+            let taken = listed.replace(
+                "[web.post]",
+                &format!("[web.post]\n{name} = 'task.estimate'"),
+            );
+            reject(&taken, TYPES, &screen, "H001");
+            compile(
+                &taken.replace("row = 'screen.row'", ""),
+                TYPES,
+                &screen,
+                HELPER,
+            )
+            .unwrap();
+        }
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
+    fn generated_list_routes_and_pages_need_no_listener_or_script() {
+        let load = |root: &str| {
+            let root = std::path::Path::new(root);
+            project::check(root, &mut project::load(root).unwrap()).unwrap()
+        };
+        let run = |app: &Checked, probe: &str| {
+            let dir = tempfile::tempdir().unwrap();
+            runtime::compile(app, dir.path()).unwrap();
+            let probe = format!(
+                "{{ok,aiv_entry,Bin}} = compile:file(\"aiv_entry.erl\", [binary,export_all]),
+                 {{module,aiv_entry}} = code:load_binary(aiv_entry, \"aiv_entry.erl\", Bin),
+                 {probe} halt()."
+            );
+            let args = ["-noshell".into(), "-eval".into(), probe.into()];
+            runtime::tool(app, "erl", dir.path(), &args).unwrap();
+        };
+        run(
+            &load("../../examples/catalog"),
+            r#"
+            Route = fun aiv_entry:ssr_route/1,
+            {list, <<>>} = Route(<<"/entries">>),
+            {list, <<"a.1">>} = Route(<<"/entries?after=a.1">>),
+            {login, list} = Route(<<"/entries/ui/login">>),
+            {logout, list} = Route(<<"/entries/ui/logout">>),
+            {page, <<"ui">>} = Route(<<"/entries/ui/ui">>),
+            css = Route(<<"/entries/ui/style.css">>),
+            [api = Route(P) || P <- [<<"/entries/a">>, <<"/entries?limit=5">>, <<"/entries?after=">>,
+                                     <<"/entries/">>, <<"/entries/ui">>, <<"/entriesx">>]],
+            [<<"stage">>, <<"title">>] = aiv_entry:ssr_row_fields(),
+            Row = fun(Key, Title) -> {Key, #{<<"title">> => Title, <<"stage">> => <<"draft">>}} end,
+            Page = fun(After, Rows, Next) ->
+                iolist_to_binary(aiv_entry:ssr_list_page(After, Rows, Next, <<"<footer></footer>">>))
+            end,
+            %% The second row exceeds its text budget and the third is not text.
+            Html = Page(<<>>, [Row(<<"a">>, <<"<script>x</script>">>),
+                               Row(<<"b">>, binary:copy(<<"y">>, 5000)), Row(<<"c">>, <<0>>)], <<"c">>),
+            Links = [K || [K] <- element(2, re:run(Html, <<"<li><a class=\"panel\" href=\"/entries/([a-z]+)/ui\">">>,
+                                                   [global, {capture, all_but_first, binary}]))],
+            [<<"a">>, <<"b">>, <<"c">>] = Links,
+            {_,_} = binary:match(Html, <<"&lt;script&gt;x&lt;/script&gt;">>),
+            {_,_} = binary:match(Html, <<"<p class=\"hint\">b</p>">>),
+            {_,_} = binary:match(Html, <<"<p class=\"hint\">c</p>">>),
+            {_,_} = binary:match(Html, <<"<a rel=\"next\" href=\"/entries?after=c\">">>),
+            [_] = binary:matches(Html, <<"<h1">>),
+            nomatch = binary:match(Html, [<<"<script">>, <<"rel=\"first\"">>, <<"yyy">>]),
+            Last = Page(<<"c">>, [Row(<<"d">>, <<"D">>)], null),
+            {_,_} = binary:match(Last, <<"<a rel=\"first\" href=\"/entries\">">>),
+            nomatch = binary:match(Last, <<"rel=\"next\"">>),
+            {_,_} = binary:match(Page(<<>>, [], null), <<"No records.">>),
+            {_,_} = binary:match(aiv_entry:ssr_css(), <<".rows">>),
+            {_,_} = binary:match(iolist_to_binary(aiv_entry:ssr_back()), <<"href=\"/entries\"">>),
+            "#,
+        );
+        // A single-record service has none of these routes, links or styles.
+        run(
+            &load("../../examples/editor"),
+            r#"
+            [api = aiv_entry:ssr_route(P) || P <- [<<"/pages">>, <<"/pages?after=a">>,
+                                                   <<"/pages/ui/login">>, <<"/pages/ui/logout">>]],
+            [] = aiv_entry:ssr_back(),
+            nomatch = binary:match(aiv_entry:ssr_css(), <<".rows">>),
+            "#,
+        );
+    }
+
     #[cfg(feature = "server")]
     #[test]
     fn generated_page_dispatch_projects_reads_and_writes_without_a_listener() {

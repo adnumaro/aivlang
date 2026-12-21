@@ -6,7 +6,7 @@ fn check(cases: &str) {
     let setup = r#"
 {ok, Forms} = epp:parse_file("../../packages/http/ssr_html.hrl", [], []),
 Header = [{attribute,1,module,ssr_test},
-          {attribute,1,export,[{ssr_html,5},{ssr_css,0},{ssr_escape,1}]}],
+          {attribute,1,export,[{ssr_html,5},{ssr_item,1},{ssr_css,0},{ssr_escape,1}]}],
 {ok, ssr_test, Beam, []} = compile:forms(Header ++ Forms, [binary,return_errors,return_warnings,warnings_as_errors]),
 {module, ssr_test} = code:load_binary(ssr_test, "ssr_test.erl", Beam),
 Render = fun(Node, Specs) ->
@@ -326,6 +326,37 @@ end,
 Remaining = 131072 - 4096 - 10,
 _ = Render(Page(Remaining), {Only, Only}),
 Reject(Page(Remaining + 1), {Only, Only}),
+"#,
+    );
+}
+
+#[test]
+fn list_rows_admit_only_noninteractive_text_within_one_link() {
+    check(
+        r#"
+Item = fun(Node) -> iolist_to_binary(ssr_test:ssr_item(Node)) end,
+Refuse = fun(Node) ->
+    try Item(Node) of _ -> error({unexpected_row, Node}) catch error:bad_ssr_node -> ok end
+end,
+Text = fun(Style, Value) -> {text, Style, Value} end,
+Html = Item(Panel([Text(<<"eyebrow">>, <<"draft">>), Text(<<"heading">>, <<"A <b> & \"c\"">>), {meter,1,3}])),
+%% The host owns the only first-level heading on a list page.
+{_,_} = binary:match(Html, <<"<h2 class=\"heading\" dir=\"auto\">A &lt;b&gt; &amp; &quot;c&quot;</h2>">>),
+nomatch = binary:match(Html, [<<"<h1">>, <<"<b>">>, <<"<a ">>, <<"<input">>, <<"<button">>]),
+Area = {area, <<"area">>, <<"title">>, <<"Title">>, <<"x">>, <<>>},
+Pick = {select, <<"field">>, <<"title">>, <<"Title">>, <<"a">>, [{option, <<"a">>, <<"A">>}]},
+lists:foreach(fun(Node) -> Refuse(Panel([Text(<<"hint">>, <<"ok">>), Node])) end,
+    [Field, Area, Pick, Save, {details, <<"More">>, [Text(<<"hint">>, <<"x">>)]}, {icon, <<"help">>},
+     setelement(3, Field, row), Text(<<"hint">>, <<0>>)]),
+%% A link without text has no accessible name.
+lists:foreach(Refuse, [empty, Panel([]), Panel([Text(<<"heading">>, <<>>)])]),
+_ = Item(Panel(lists:duplicate(62, empty) ++ [Text(<<"hint">>, <<"x">>)])),
+Refuse(Panel(lists:duplicate(63, empty) ++ [Text(<<"hint">>, <<"x">>)])),
+Long = fun(N) -> Text(<<"hint">>, binary:copy(<<"\"">>, N)) end,
+Refuse(Long(4097)),
+%% Twenty rows at both limits still leave room under the 1 MiB response.
+Full = Panel([Long(4096 - 61 * 6) | lists:duplicate(61, {meter, 10, 1000})]),
+true = byte_size(Item(Full)) * 20 < 1000000,
 "#,
     );
 }
