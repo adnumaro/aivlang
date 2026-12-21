@@ -17,12 +17,14 @@ if [ "$#" -ne 0 ]; then
         mode=issuer_load
     elif [ "$#" -eq 1 ] && [ "$1" = "--editor" ]; then
         mode=editor
+    elif [ "$#" -eq 1 ] && [ "$1" = "--payments" ]; then
+        mode=payments
     elif [ "$#" -eq 1 ] && [ "$1" = "--publication" ]; then
         mode=publication
     elif [ "$#" -eq 4 ] && [ "$1" = "--observe" ]; then
         mode=observe
     else
-        echo 'Expected --grant-load, --dispatch-load, --cutover, --records, --contention, --publication, --editor, --issuer-load or --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
+        echo 'Expected --grant-load, --dispatch-load, --cutover, --records, --contention, --publication, --payments, --editor, --issuer-load or --observe FILE PROGRAM_SHA256 CASES_SHA256.' >&2
         exit 64
     fi
     unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL
@@ -72,6 +74,10 @@ if [ "$mode" = records ]; then
 fi
 if [ "$mode" = cutover ]; then
     "${CARGO:-cargo}" test -p aivlang --locked --test access_postgres -- --ignored --exact web::related::repartition::timed_cutover --nocapture
+    exit
+fi
+if [ "$mode" = payments ]; then
+    "${CARGO:-cargo}" test -p aivlang --locked --test payment_postgres
     exit
 fi
 if [ "$mode" = dispatch ]; then

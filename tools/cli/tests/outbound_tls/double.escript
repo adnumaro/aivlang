@@ -2,14 +2,19 @@
 %% A local HTTPS provider that misbehaves on request. Each path of the honest
 %% listener selects one reply. The others present a certificate or a transport
 %% that a verifying client must refuse. All keys and names are disposable.
-%% stdin: "report" prints what arrived. EOF stops the provider.
+%% /v1/charges remembers each charge by its idempotency key. The order name
+%% selects what happens to the reply.
+%% stdin: "report" prints what arrived. "sign AGE JSON" prints a signed event.
+%% EOF stops the provider.
 -mode(compile).
 -include_lib("public_key/include/public_key.hrl").
 
-main([CaFile, Secret]) ->
+main([CaFile, Secret]) -> main([CaFile, Secret, ""]);
+main([CaFile, Secret, Webhook]) ->
     ok = logger:set_primary_config(level, none),
     {ok, _} = application:ensure_all_started(ssl),
     ets:new(seen, [named_table, public]),
+    ets:new(charges, [named_table, public]),
     {{Year, _, _}, _} = calendar:universal_time(),
     Valid = {{Year - 1, 1, 1}, {Year + 5, 1, 1}},
     Past = {{Year - 3, 1, 1}, {Year - 2, 1, 1}},
@@ -30,11 +35,18 @@ main([CaFile, Secret]) ->
         silent => tcp(silent, fun(S) -> gen_tcp:recv(S, 0, 60000), timer:sleep(60000) end)
     },
     print(Ports),
-    control().
+    control(Webhook).
 
-control() ->
+control(Webhook) ->
     case io:get_line("") of
-        "report\n" -> print(maps:from_list(ets:tab2list(seen))), control();
+        "report\n" -> print(maps:from_list(ets:tab2list(seen))), control(Webhook);
+        "sign " ++ Rest ->
+            [Age, Json] = string:split(string:trim(Rest), " "),
+            Body = unicode:characters_to_binary(Json),
+            Time = integer_to_binary(erlang:system_time(second) - list_to_integer(Age)),
+            Mac = binary:encode_hex(crypto:mac(hmac, sha256, Webhook, [Time, $., Body]), lowercase),
+            print(#{signature => <<"t=", Time/binary, ",v1=", Mac/binary>>, body => Body}),
+            control(Webhook);
         _ -> halt(0)
     end.
 
@@ -101,8 +113,35 @@ serve(Name, S, Secret) ->
     maps:get(<<"authorization">>, Headers, none) =:= <<"Bearer ", Secret/binary>>
         andalso count(<<"authorized">>),
     Body =:= <<>> orelse ets:insert(seen, {<<"body ", Path/binary>>, Body}),
-    is_map_key(<<"idempotency-key">>, Headers) andalso
-        ets:insert(seen, {<<"key ", Path/binary>>, maps:get(<<"idempotency-key">>, Headers)}),
+    Key = maps:get(<<"idempotency-key">>, Headers, none),
+    Key =:= none orelse ets:insert(seen, {<<"key ", Path/binary>>, Key}),
+    provide(Path, Key, Body, S, Secret).
+
+provide(<<"/v1/charges">>, Key, Body, S, _) ->
+    #{<<"order">> := Order} = Fields = json:decode(Body),
+    count(<<"attempts ", Order/binary>>),
+    case binary:split(Order, <<"-">>) of
+        [<<"declined">> | _] -> head(S, "402 Payment Required", "Content-Length: 0\r\n");
+        %% The request arrives and nothing is charged. No reply says so.
+        [<<"unrecorded">> | _] -> ok;
+        [Case | _] ->
+            Status = case Case of <<"broke">> -> <<"failed">>; _ -> <<"paid">> end,
+            New = Fields#{id => <<"ch_", Order/binary>>, status => Status},
+            ets:insert_new(charges, {Key, New}) andalso count(<<"charged ", Order/binary>>),
+            [{_, Charge}] = ets:lookup(charges, Key),
+            case Case of
+                <<"lost">> -> ok;
+                <<"broke">> -> ok;
+                <<"held">> -> ssl:recv(S, 0, 30000);
+                _ -> json(S, iolist_to_binary(json:encode(Charge)))
+            end
+    end;
+provide(<<"/v1/charges/", Quoted/binary>>, _, _, S, _) ->
+    case ets:lookup(charges, uri_string:percent_decode(Quoted)) of
+        [{_, Charge}] -> json(S, iolist_to_binary(json:encode(Charge)));
+        [] -> head(S, "404 Not Found", "Content-Length: 0\r\n")
+    end;
+provide(Path, _, _, S, Secret) ->
     reply(lists:last(binary:split(Path, <<"/">>, [global])), S, Secret).
 
 verb(Method) when is_atom(Method) -> atom_to_binary(Method);
@@ -117,8 +156,6 @@ headers(S, Seen) ->
 -define(GOOD, <<"{\"id\":\"ch_1\",\"status\":\"paid\",\"amount\":1200,\"internal\":\"dropped\"}">>).
 
 reply(<<"ok">>, S, _) -> json(S, ?GOOD);
-reply(<<"charges">>, S, _) -> json(S, ?GOOD);
-reply(<<"key-1">>, S, _) -> json(S, ?GOOD);
 reply(<<"spaced%20%2F%3Fkey">>, S, _) -> json(S, ?GOOD);
 reply(<<"early">>, S, _) ->
     ssl:send(S, "HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n\r\n"), json(S, ?GOOD);

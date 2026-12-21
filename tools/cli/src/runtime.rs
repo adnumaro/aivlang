@@ -396,9 +396,12 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 } else {
                     ""
                 };
-                format!(
-                    "{start}{record_grants}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
-                )
+                let grants = if app.payment.is_some() {
+                    ""
+                } else {
+                    "main([\"--grant-check\",Name]) -> gate_check(Name);\n"
+                };
+                format!("{start}{record_grants}{grants}")
             } else {
                 format!(
                     "{head}main([\"--ledger\" | Args]) -> ledger(files, Args);\n\

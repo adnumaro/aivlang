@@ -172,7 +172,7 @@ fn every_refusal_and_failure_is_typed_and_no_request_is_repeated() {
     assert!(same.success());
 
     let paid = json!({"ok":"probe_reply","fields":["ch_1","paid",1200]});
-    let sent = json!({"ok":"send_reply","fields":["ch_1",1200]});
+    let sent = json!({"ok":"send_reply","fields":["ch_order-1",1200]});
     let cases = [
         ("honest:ok", paid.clone()),
         ("honest:early", paid.clone()),
@@ -293,7 +293,7 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
         assert!(out.status.success(), "{out:?}");
         assert_eq!(
             String::from_utf8_lossy(&out.stdout),
-            "ch_1 paid, then ch_1 paid\n"
+            "ch_order-1 paid, then ch_order-1 paid\n"
         );
         assert!(out.stderr.is_empty(), "{out:?}");
         silent_about_the_credential(&out);

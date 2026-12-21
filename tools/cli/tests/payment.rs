@@ -185,6 +185,8 @@ fn the_contract_names_checked_operations() {
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(report["payment"]["charge"], "gateway.charge");
     assert_eq!(report["effects"]["payment.main"], serde_json::json!([]));
+    let build = kit(dir.path(), &["build"]);
+    assert!(build.status.success(), "{build:?}");
     // A raw listener would accept a settlement without the provider.
     let bundle = Command::new(KIT)
         .arg("bundle")
