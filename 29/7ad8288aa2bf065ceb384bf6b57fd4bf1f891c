@@ -1,0 +1,54 @@
+docs/research/current.md
+  s_6d1e72bcbf1605::t_b1afd24bf76872 5
+docs/research/reference.md
+  s_6d1e72bcbf1605::t_b1afd24bf76872 97
+justfile
+  s_6d1e72bcbf1605::t_2fd030bc05fcc8 27
+docs/research/status.md
+  s_6d1e72bcbf1605::t_b1afd24bf76872 13
+src/advice/comparison.rs
+  s_6d1e72bcbf1605::t_b2c6d0dbb6a702 3-4,7-9,12,37-38,44,48-90,97-111,113-116,123-124,138-143,147-149
+  s_6d1e72bcbf1605::t_b5c9411d9432a4 45-47,91-96,112,117-122,125-137,144-146
+  s_6d1e72bcbf1605::t_684ea9e7ddfef0 150
+docs/research/advice.md
+  s_6d1e72bcbf1605::t_2fd030bc05fcc8 61-68
+  s_6d1e72bcbf1605::t_b1afd24bf76872 16,43-45,51
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_b1afd24bf76872 23
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_2fd030bc05fcc8 11
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_62f5c5f1418d52 1
+AGENTS.md
+  s_6d1e72bcbf1605::t_af72db7228d0e1 5-6
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_2fd030bc05fcc8 26-27
+src/advice/comparison/tests.rs
+  s_6d1e72bcbf1605::t_3e32148276f4eb 1-31,38-76,79-115
+  s_6d1e72bcbf1605::t_152077e595301c 32-37
+  s_6d1e72bcbf1605::t_9e0072f2004e5a 77-78
+docs/research/evidence.md
+  s_6d1e72bcbf1605::t_2fd030bc05fcc8 17-22
+  s_6d1e72bcbf1605::t_b1afd24bf76872 11
+src/advice.rs
+  s_6d1e72bcbf1605::t_b2c6d0dbb6a702 5,15,193-195,330,347-349
+tests/review_delta.rs
+  s_6d1e72bcbf1605::t_af72db7228d0e1 64,73-81,90-94,99-107,112-131,134,138-139,155-156,294-298
+  s_6d1e72bcbf1605::t_b5c9411d9432a4 82-89,95-98,108-111,132-133,135-137,140-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "297ad8288aa2bf065ceb384bf6b57fd4bf1f891c",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

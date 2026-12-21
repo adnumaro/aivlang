@@ -1,0 +1,35 @@
+docs/research/starter.md
+  s_6d1e72bcbf1605::t_447cd14f7f9f82 20-21
+src/bundle.rs
+  s_6d1e72bcbf1605::t_447cd14f7f9f82 65
+src/dispatch.rs
+  s_6d1e72bcbf1605::t_447cd14f7f9f82 204
+justfile
+  s_6d1e72bcbf1605::t_fb51644420c6aa 35-38
+src/database.rs
+  s_6d1e72bcbf1605::t_447cd14f7f9f82 373
+docs/research/bundle.md
+  s_6d1e72bcbf1605::t_fb51644420c6aa 41-44
+src/runtime.rs
+  s_6d1e72bcbf1605::t_447cd14f7f9f82 14-15,350-354,412
+docs/research/choices.md
+  s_6d1e72bcbf1605::t_3d21230966b307 16-22
+packaging/linux/portable.sh
+  s_6d1e72bcbf1605::t_00cc94f76002f7 1-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "703e138e895a74e4950a4f9a76c62d98fbf4ace7",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+tools/cli/tests/ssr_sessions.rs
+  s_7d02c5a702f13b::t_f8717e2588c724 84-91
+  s_7d02c5a702f13b::t_722abf08e3aa06 1-83,92-185
+packages/http/ssr_sessions.hrl
+  s_7d02c5a702f13b::t_4b6152c04ab82e 12,17-18
+  s_7d02c5a702f13b::t_f8717e2588c724 30,98-107,114-115,117
+  s_7d02c5a702f13b::t_37adc86d56a494 1-11,13-16,19-29,31-97,108-113,116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e9ab0d00e6ca2791f153500147a0f7870f0bea96",
+  "prompts": {},
+  "sessions": {
+    "s_7d02c5a702f13b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940d-0ea7-7fa1-8197-dd0499764fda",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

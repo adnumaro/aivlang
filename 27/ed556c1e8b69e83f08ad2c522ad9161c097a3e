@@ -1,0 +1,211 @@
+src/effects.rs
+  s_6d1e72bcbf1605::t_cf798afd26cf07 396-402,463-467
+  s_6d1e72bcbf1605::t_e729caec6111e6 34,78-79,96-120,217,351-365,373,409-410,445-453,455
+docs/research/portal/edition.py
+  s_6d1e72bcbf1605::t_08cc2324a86ec7 137-144,183,189-190,204
+src/project.rs
+  s_6d1e72bcbf1605::t_e729caec6111e6 2-3,28,177-180,323,340
+  s_6d1e72bcbf1605::t_01aa1a019608db 19,33-40,54,63,69,73,85-86,102-105,117,168-171,173-176,182,184-185,187-211,229-235,251-258,260
+docs/research/portal/build.py
+  s_6d1e72bcbf1605::t_cdc0bbcbc79605 16,55-56,229-230,265,268-269,319-324,336-337
+src/main.rs
+  s_6d1e72bcbf1605::t_c199707736f38d 4,6,59,65,106-120,135-139,190-202,218-220,269,275
+  s_6d1e72bcbf1605::t_10d2c46b743cd8 276-277,282
+bench/agents/overlay.py
+  s_6d1e72bcbf1605::t_30ba2b732cc82e 1-82,85,90,98-100,103-112,114-144,146-157,159-160,162-185
+  s_6d1e72bcbf1605::t_092b2c940da87c 83-84,86-89,91-97,101-102,113,145,158,161
+tests/grouping.rs
+  s_6d1e72bcbf1605::t_838017b9ba320e 1-21,27-34,38-51,56,65-71,74-75,78-88,91-101,106-108
+  s_6d1e72bcbf1605::t_977705685ab29a 22-26,35-37,52-55,57-64,72-73,76-77,89-90,102-105
+  s_6d1e72bcbf1605::t_bb59d66d660041 109-125
+bench/edition/replay.py
+  s_6d1e72bcbf1605::t_9be7c96ffb08d3 1-193
+core/compiler/src/parse/tests.rs
+  s_6d1e72bcbf1605::t_99e058de7b9746 3-4,19-60
+  s_6d1e72bcbf1605::t_7bce64911e48f5 61
+bench/durable/driver.escript
+  s_6d1e72bcbf1605::t_86b031cf33f783 1-40
+src/operation.rs
+  s_6d1e72bcbf1605::t_e729caec6111e6 43-47,120,125
+  s_6d1e72bcbf1605::t_977705685ab29a 1-42,48-119,121-124,126-134
+src/gleam.rs
+  s_6d1e72bcbf1605::t_b852d59bfa97a7 1-131
+.gitignore
+  s_6d1e72bcbf1605::t_cdc0bbcbc79605 8-9
+bench/durable/host.py
+  s_6d1e72bcbf1605::t_e63c8320d98583 1-201
+tests/operation.rs
+  s_6d1e72bcbf1605::t_cf798afd26cf07 1-123
+  s_6d1e72bcbf1605::t_e033c3297b4495 124-129
+docs/research/portal/read.py
+  s_6d1e72bcbf1605::t_08cc2324a86ec7 20,22-25
+docs/research/portal/embedded.py
+  s_6d1e72bcbf1605::t_08cc2324a86ec7 89-95,100,102,106,148
+bench/runs/check.py
+  s_6d1e72bcbf1605::t_bf8e251a7c2c16 36,44,49-50,85
+  s_6d1e72bcbf1605::t_44a90066a757a5 1-35,37-43,45-48,51-84
+core/compiler/src/parse.rs
+  s_6d1e72bcbf1605::t_8a048057dd7d9b 3-4,170-188,192,252,268,861-871,2052-2054
+  s_6d1e72bcbf1605::t_977705685ab29a 1003-1012,2055-2057
+  s_6d1e72bcbf1605::t_243445f3723d45 872-873,1013-1016,2058-2061,2080,2086,2096
+src/backend.rs
+  s_6d1e72bcbf1605::t_0a6c95e6e0fa6b 45-57
+justfile
+  s_6d1e72bcbf1605::t_cdc0bbcbc79605 7,32-36,46,56,58
+AGENTS.md
+  s_6d1e72bcbf1605::t_2073bb97e87521 5
+Cargo.lock
+  s_6d1e72bcbf1605::t_08706a2a6c37f5 108,167
+Cargo.toml
+  s_6d1e72bcbf1605::t_a33065a365217a 31
+README.md
+  s_6d1e72bcbf1605::t_b0e27281352d64 5,35,37,67-78,110
+bench/README.md
+  s_6d1e72bcbf1605::t_840848eac12fb3 3,7,19,30-48
+bench/agents/aiv.txt
+  s_6d1e72bcbf1605::t_2b79c54a09adba 1-3
+bench/agents/dict/aiv/1/first/workflow.aivl
+  s_6d1e72bcbf1605::t_cefd3398d4a99f 1-96
+bench/agents/dict/aiv/2/first/workflow.aivl
+  s_6d1e72bcbf1605::t_7f3221f90df088 1-97
+bench/agents/dict/aiv/3/first/workflow.aivl
+  s_6d1e72bcbf1605::t_0aa36af558127b 1-99
+bench/agents/dict/gleam/1/first/workflow.gleam
+  s_6d1e72bcbf1605::t_553025675f428b 1-87
+bench/agents/dict/gleam/2/first/workflow.gleam
+  s_6d1e72bcbf1605::t_8429a154431825 1-87
+bench/agents/dict/gleam/3/first/workflow.gleam
+  s_6d1e72bcbf1605::t_40eca6275e5aeb 1-100
+bench/agents/flow.txt
+  s_6d1e72bcbf1605::t_ca037af78ad3e7 1
+bench/agents/flow/aiv/1/first/workflow.aivl
+  s_6d1e72bcbf1605::t_96ce823ab1c0ef 1-68
+bench/agents/flow/aiv/2/first/workflow.aivl
+  s_6d1e72bcbf1605::t_3e5603e58eb05f 1-63
+bench/agents/flow/aiv/3/first/workflow.aivl
+  s_6d1e72bcbf1605::t_69c76f2d1f8389 1-72
+bench/agents/flow/gleam/1/first/workflow.gleam
+  s_6d1e72bcbf1605::t_450fca24846f27 1-71
+bench/agents/flow/gleam/2/first/workflow.gleam
+  s_6d1e72bcbf1605::t_8b9621078c94f2 1-67
+bench/agents/flow/gleam/3/first/workflow.gleam
+  s_6d1e72bcbf1605::t_9959d316b8ac56 1-64
+bench/agents/gleam.txt
+  s_6d1e72bcbf1605::t_2ce646d0f4a6f1 1-3
+bench/agents/measure.py
+  s_6d1e72bcbf1605::t_5bd0a5a85bc797 1-133
+bench/agents/overlay.json
+  s_6d1e72bcbf1605::t_a5555920249a4b 1-146
+bench/agents/plan.json
+  s_6d1e72bcbf1605::t_9685dfbd242804 1-14
+bench/agents/results.json
+  s_6d1e72bcbf1605::t_16c066c667dd7b 1-4499
+bench/durable/HOST.md
+  s_6d1e72bcbf1605::t_b839a6b5e0d863 1-44
+bench/durable/aiv.txt
+  s_6d1e72bcbf1605::t_dcc060597a7543 1
+bench/durable/body.txt
+  s_6d1e72bcbf1605::t_4dc1350673b781 1
+bench/durable/brief.md
+  s_6d1e72bcbf1605::t_c7f7c7e64d848b 1-5
+bench/durable/gleam.txt
+  s_6d1e72bcbf1605::t_97be997256cd77 1
+bench/durable/oracle.py
+  s_6d1e72bcbf1605::t_7e30e173b0a8a6 1-161
+bench/durable/results.json
+  s_6d1e72bcbf1605::t_6c118ddf30f594 1-299
+bench/durable/solutions/aiv/first/allocation.aivl
+  s_6d1e72bcbf1605::t_83ad41a5eea9c0 1-9
+bench/durable/solutions/body/first/body.txt
+  s_6d1e72bcbf1605::t_57adb8129da189 1-5
+bench/durable/solutions/gleam/first/allocation.gleam
+  s_6d1e72bcbf1605::t_b65e42280c3c21 1-7
+bench/durable/test_host.py
+  s_6d1e72bcbf1605::t_2198b663f1b545 1-181
+bench/durable/trial.py
+  s_6d1e72bcbf1605::t_6cce87d575c5af 1-170
+bench/edition/README.md
+  s_6d1e72bcbf1605::t_8abaf8ce713f4f 1-40
+bench/edition/results.json
+  s_6d1e72bcbf1605::t_ff9a85b4f3264c 1-181
+bench/runs/dev4/contention.json
+  s_6d1e72bcbf1605::t_d3a1ab7d90b263 1-734
+bench/runs/dev4/indexed.json
+  s_6d1e72bcbf1605::t_ae812f0ba96375 1-2306
+bench/runs/dev4/results.json
+  s_6d1e72bcbf1605::t_03d7c187258583 1-1065
+bench/runs/dev4/scale.json
+  s_6d1e72bcbf1605::t_f3f064b7a8b1ef 1-214
+bench/runs/dev4/speed.json
+  s_6d1e72bcbf1605::t_630f92153af967 1-2889
+core/README.md
+  s_6d1e72bcbf1605::t_7f55424d8ec3a0 8,32
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_79b65c6e803301 1
+docs/research/benchmarks.md
+  s_6d1e72bcbf1605::t_dc7f88b8031c69 3
+docs/research/changelog.md
+  s_6d1e72bcbf1605::t_daf1f1c89d8155 11,15,20,23
+docs/research/decisions.md
+  s_6d1e72bcbf1605::t_140c9f4a992097 3,93-107
+docs/research/delivery.md
+  s_6d1e72bcbf1605::t_0c51a26a11864d 1-91
+docs/research/diagrams.md
+  s_6d1e72bcbf1605::t_f2ae971f291cf0 3
+docs/research/evaluation.md
+  s_6d1e72bcbf1605::t_893e1db7a20101 100-103
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_df5a3f4768a9af 3
+docs/research/history.md
+  s_6d1e72bcbf1605::t_325b840ab483c1 5,78-81
+docs/research/language.md
+  s_6d1e72bcbf1605::t_f167868c40cedd 5,165-171,183-229,236
+docs/research/observability.md
+  s_6d1e72bcbf1605::t_87a4b1fe4e79a8 7-8
+docs/research/portal/compiler.html
+  s_6d1e72bcbf1605::t_c943ebf485f760 4,8
+docs/research/portal/delivery.html
+  s_6d1e72bcbf1605::t_1c0ca96806d1a3 1-41
+docs/research/portal/delivery.js
+  s_6d1e72bcbf1605::t_6b9a022a5db83f 1-81
+docs/research/portal/diagrams.html
+  s_6d1e72bcbf1605::t_0f852d9d726626 2,13-14,19,23
+docs/research/portal/home.html
+  s_6d1e72bcbf1605::t_b1f61bf77cc771 5,15
+docs/research/releases.json
+  s_6d1e72bcbf1605::t_1c97f361580c85 13435-17331,17335-17338,17340-17342,17344-17345,17352,17360-17362,17364,17371,17382-17383,17386,19210,19212,20385,20390-20391,20393-20395,20397,20399-20400,20403-20404,20412,20416
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_831237b9f73fd4 19-21,31,35,54
+docs/research/status.md
+  s_6d1e72bcbf1605::t_f1bf8f7eae0a78 3,15-18,40,85-86,94-96
+docs/research/tracking.json
+  s_6d1e72bcbf1605::t_c42a468c93f564 2,5-8,10-12,14-15
+examples/hello/aiv.toml
+  s_6d1e72bcbf1605::t_50d0c0de6db4ed 1
+examples/stream/aiv.toml
+  s_6d1e72bcbf1605::t_8955b6d7ec9e16 1-7
+examples/stream/src/main.aivl
+  s_6d1e72bcbf1605::t_f39de9c99bc2b0 1-45
+runtime/flow.gleam
+  s_6d1e72bcbf1605::t_3453acad59616b 1-69
+tests/flow.rs
+  s_6d1e72bcbf1605::t_f3b9caadc40c65 1-119
+tests/gleam.rs
+  s_6d1e72bcbf1605::t_b9ee5f65aa970d 1-201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "27ed556c1e8b69e83f08ad2c522ad9161c097a3e",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

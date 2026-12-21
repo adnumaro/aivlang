@@ -1,0 +1,100 @@
+tests/access_postgres/records_guard.rs
+  s_6d1e72bcbf1605::t_27770dcb673c5d 1-81,83-116
+  s_6d1e72bcbf1605::t_0b7f5acd6b585e 82,117-165
+tests/worker.rs
+  s_6d1e72bcbf1605::t_21a217cc74d3f7 255-263
+  s_6d1e72bcbf1605::t_fabea268b341ab 232-239,245-254,264-273
+  s_6d1e72bcbf1605::t_e5d57eacfef68c 240-244
+  s_6d1e72bcbf1605::t_7e709f99b18604 231
+core/erlang-generation/src/lib.rs
+  s_6d1e72bcbf1605::t_fabea268b341ab 1551-1553,2329,2346,2373,2387,2424-2431,2823,3047,3487,3501-3503,3505-3517,3754-3785
+  s_6d1e72bcbf1605::t_d17cdfc146b444 3786
+core/compiler/src/erlang/tests/bit_arrays.rs
+  s_6d1e72bcbf1605::t_fabea268b341ab 446-455
+  s_6d1e72bcbf1605::t_22efc259a38b50 445
+core/compiler/src/erlang.rs
+  s_6d1e72bcbf1605::t_b7064b25580ea8 3246-3247,3766-3771,3775-3776,3780
+  s_6d1e72bcbf1605::t_f1813ac5725de5 3252
+  s_6d1e72bcbf1605::t_0fc6f1e9454a7b 109-114,130,226,3251,3253-3256,3258-3260,3620,3626-3636,3640,3773-3774,3777-3779
+tests/text_bytes.rs
+  s_6d1e72bcbf1605::t_e5d57eacfef68c 113-132
+  s_313371c771904a::t_889810f838bd7f 95-112,133-148
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_5de683aac123b7 5-11
+Cargo.lock
+  s_6d1e72bcbf1605::t_12b4dcf6762984 108,166,177
+Cargo.toml
+  s_6d1e72bcbf1605::t_e442ff69db50b0 40
+README.md
+  s_6d1e72bcbf1605::t_bf8dcccca54109 5,326,335
+bench/guards/aiv.toml
+  s_6d1e72bcbf1605::t_14d0896987ad1b 1-6
+bench/guards/src/main.aivl
+  s_6d1e72bcbf1605::t_625c2eef869427 1-21
+core/compiler/src/erlang/tests/snapshots/aiv_core__erlang__tests__bit_arrays__literal_noncharacters_preserve_segment_encoding.snap
+  s_6d1e72bcbf1605::t_438f00dd162450 1-19
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_a470f0bf443c34 1
+docs/research/README.md
+  s_6d1e72bcbf1605::t_c7ac8be810e572 19
+docs/research/access.md
+  s_6d1e72bcbf1605::t_01dd97847e593d 3
+docs/research/current.md
+  s_6d1e72bcbf1605::t_eb844325534e9d 3-7
+docs/research/diagrams.md
+  s_6d1e72bcbf1605::t_9365a47493a9ea 56-57
+docs/research/evidence.md
+  s_6d1e72bcbf1605::t_324db4418dca25 5-19,26-67,566-569
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_ee3a706b0b9194 7-8,28
+docs/research/linux.md
+  s_6d1e72bcbf1605::t_e103ee12620b6d 13,55
+docs/research/records.md
+  s_6d1e72bcbf1605::t_be9f9a9eb99c28 136-137
+docs/research/reference.md
+  s_6d1e72bcbf1605::t_3b94e4140fdd22 3,83
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_60fffb809e05f9 3,18-20
+docs/research/specification.md
+  s_6d1e72bcbf1605::t_722f53b918cfa9 5
+docs/research/status.md
+  s_6d1e72bcbf1605::t_550ccc894004ff 3,5,9-10
+justfile
+  s_6d1e72bcbf1605::t_b76772a208b5bd 79-83
+src/backend.rs
+  s_6d1e72bcbf1605::t_92222b2d4ccec7 161-167
+src/runtime.rs
+  s_6d1e72bcbf1605::t_41d55328fb09ad 409,411-417
+src/web.rs
+  s_313371c771904a::t_409f1e88b1e716 25,297-310,326
+tests/access_postgres/records.rs
+  s_6d1e72bcbf1605::t_a72c3b004e39bf 8-9
+tests/guard_behavior.rs
+  s_6d1e72bcbf1605::t_cb58259f4ea66d 1-201
+tests/records_compiler.rs
+  s_6d1e72bcbf1605::t_20c04af33372a4 389-425
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b6dc6af040981cb5d8a5f2b6f5cecd5e330c6a39",
+  "prompts": {},
+  "sessions": {
+    "s_313371c771904a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29370-ba9c-72c3-a9a5-bbd6fb740d79",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

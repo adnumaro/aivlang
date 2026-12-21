@@ -1,0 +1,69 @@
+docs/research/web.md
+  s_6d1e72bcbf1605::t_e8e46f4945bfa5 3-4,116
+justfile
+  s_6d1e72bcbf1605::t_ce1ec692aa6c7c 31-37
+  s_a6077da2705782::t_d2cb763b63724f 38
+src/dev.rs
+  s_6d1e72bcbf1605::t_e8e46f4945bfa5 161,178-180
+bench/beam/run.sh
+  s_6d1e72bcbf1605::t_caf05e54aa3812 123-135
+  s_6d1e72bcbf1605::t_12cd0b45f652e2 1-122,136
+bench/beam/README.md
+  s_6d1e72bcbf1605::t_aca20b7720f00d 1-9
+docs/research/README.md
+  s_6d1e72bcbf1605::t_213524c9607ea3 7
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_240217cfd230f9 1
+tests/bundle.rs
+  s_6d1e72bcbf1605::t_e8e46f4945bfa5 66
+docs/research/reference.md
+  s_6d1e72bcbf1605::t_213524c9607ea3 80-83
+README.md
+  s_6d1e72bcbf1605::t_213524c9607ea3 9-10
+docs/research/bundle.md
+  s_6d1e72bcbf1605::t_e8e46f4945bfa5 41
+src/bundle.rs
+  s_6d1e72bcbf1605::t_e8e46f4945bfa5 43-56,65,74,99
+docs/research/portal/pack.mjs
+  s_6d1e72bcbf1605::t_ce1ec692aa6c7c 37,52
+  s_6d1e72bcbf1605::t_e8e46f4945bfa5 44-45
+docs/research/current.md
+  s_6d1e72bcbf1605::t_213524c9607ea3 5
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_213524c9607ea3 7-10
+packaging/linux/service-smoke.sh
+  s_6d1e72bcbf1605::t_ce1ec692aa6c7c 78-80,103
+docs/research/status.md
+  s_6d1e72bcbf1605::t_213524c9607ea3 9-10
+docs/research/linux.md
+  s_6d1e72bcbf1605::t_800d72c1dacd5d 11,47
+  s_6d1e72bcbf1605::t_9794d4c94f0cea 35
+runtime/postgres/env
+  s_6d1e72bcbf1605::t_a6064f841c6b1d 1-2
+runtime/postgres/install-driver.sh
+  s_6d1e72bcbf1605::t_b6de4339d3d98a 2-3,6,8-16,21,24,29-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2626a98e70746074d174e7631973567a954ae58b",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_a6077da2705782": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a292da-e05c-7cb2-849a-2d6f027b8b71",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+packages/http/ssr_html.hrl
+  s_1262371cc23234::t_f1b0ceeddafbcd 47-62,73-78,94-110
+  s_1262371cc23234::t_de0a4b4ba7e467 203-214,257-296,311-313,338-344,346-374,376-377,379-380
+  s_42796af6be6179::t_ddbd33a2eaedde 111
+packages/ui/src/ui.aivl
+  s_1262371cc23234::t_f1b0ceeddafbcd 9,11
+tools/cli/tests/ssr_html.rs
+  s_1262371cc23234::t_00d09f58477995 95-167,250-276,287-289
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eb75c5826c22f36ef610dc65147a763316659847",
+  "prompts": {},
+  "sessions": {
+    "s_1262371cc23234": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29409-6900-75b0-b9d9-467937b99721",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

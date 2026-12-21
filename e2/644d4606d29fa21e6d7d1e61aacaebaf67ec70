@@ -1,0 +1,64 @@
+runtime/ui/src/layout.aivl
+  s_313371c771904a::t_450bc1b85ade69 45
+  s_313371c771904a::t_47ee515ff9476f 2-9,12-20,22-23,26-27,29,48-147
+  s_313371c771904a::t_120ab058299329 1,10-11,21,24-25,28,30-44,46-47
+bench/ui/oracle/check.sh
+  s_313371c771904a::t_bacb198f58746d 1-44
+examples/selector/src/state.aivl
+  s_313371c771904a::t_4566612f03916e 1-2
+bench/ui/selector/runner.aivl
+  s_313371c771904a::t_4566612f03916e 1
+runtime/ui/INSTALL.md
+  s_313371c771904a::t_fd334723d1092b 1-12,22-25
+  s_313371c771904a::t_17bc55820a8fe7 13-21
+  s_313371c771904a::t_a6a73a6b356b82 26-31
+bench/ui/oracle/checks.aivl
+  s_313371c771904a::t_8d21dd38aaf8ce 1-94
+runtime/ui/modules.toml
+  s_313371c771904a::t_49cea15399d891 1-15
+runtime/ui/src/compose.aivl
+  s_313371c771904a::t_545dd713ca1469 1
+  s_313371c771904a::t_7d54a434767333 2-8,10-19
+  s_313371c771904a::t_15497f2eff0897 9
+bench/ui/oracle/runner.aivl
+  s_313371c771904a::t_f5488ea81c93ee 1
+bench/ui/selector.sh
+  s_313371c771904a::t_4566612f03916e 1-56
+examples/selector/aiv.toml
+  s_313371c771904a::t_4566612f03916e 1-9
+runtime/ui/src/ui.aivl
+  s_313371c771904a::t_e5b3e3cfe1aa0d 1-22
+runtime/ui/install.sh
+  s_313371c771904a::t_17bc55820a8fe7 7,15-17,36,66,79
+  s_313371c771904a::t_a6a73a6b356b82 5,23-27,80,122-124
+  s_313371c771904a::t_dcb14919cb8ee1 1-4,6,8-14,18-22,28-35,37-65,67-78,81-121,125-147
+runtime/ui/src/design.aivl
+  s_313371c771904a::t_a62c5b8de08aa0 1-3,5-9
+  s_313371c771904a::t_545dd713ca1469 4
+bench/ui/install.sh
+  s_313371c771904a::t_17bc55820a8fe7 36-49
+  s_313371c771904a::t_651db88f22f510 1-35,50-78,80-96
+  s_313371c771904a::t_a6a73a6b356b82 79
+examples/selector/src/selector.aivl
+  s_313371c771904a::t_4566612f03916e 1-30
+bench/ui/oracle/aiv.toml
+  s_313371c771904a::t_24d56e225a51c3 1-6
+bench/ui/selector/checks.aivl
+  s_313371c771904a::t_4566612f03916e 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e2644d4606d29fa21e6d7d1e61aacaebaf67ec70",
+  "prompts": {},
+  "sessions": {
+    "s_313371c771904a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29370-ba9c-72c3-a9a5-bbd6fb740d79",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+packages/postgres/src/bin/aiv-issuer/registry.rs
+  s_42796af6be6179::t_d35742547caba4 1-228
+tools/cli/tests/access_postgres/issuer.rs
+  s_42796af6be6179::t_d35742547caba4 1-273,275-416,418-581
+  s_42796af6be6179::t_e2159f66cdf93e 274,417
+tools/cli/src/database/live.rs
+  s_42796af6be6179::t_d35742547caba4 256-263,270-277,551-568,586,626-627,629,632-639
+packages/postgres/src/bin/aiv-issuer/socket.rs
+  s_42796af6be6179::t_d35742547caba4 1-104
+packages/postgres/src/bin/aiv-issuer/peer.rs
+  s_42796af6be6179::t_d35742547caba4 1-80
+packages/postgres/src/policy/issuer.rs
+  s_42796af6be6179::t_d35742547caba4 1-103
+packages/postgres/src/bin/aiv-issuer/main.rs
+  s_42796af6be6179::t_d35742547caba4 1-98
+packages/server/postgres.hrl
+  s_42796af6be6179::t_d35742547caba4 175-186,189-196,198,200,203
+packages/postgres/Cargo.toml
+  s_42796af6be6179::t_d35742547caba4 16-18
+tools/cli/tests/access_postgres.rs
+  s_42796af6be6179::t_d35742547caba4 6-7
+  s_42796af6be6179::t_579d7fe52b8faa 11-12
+packages/postgres/test.sh
+  s_42796af6be6179::t_e2159f66cdf93e 82
+packages/server/access.hrl
+  s_42796af6be6179::t_d35742547caba4 33,39-42,49-89,404-411,413-417,421-455
+  s_42796af6be6179::t_40cdc1671d929d 456
+packages/postgres/src/policy.rs
+  s_42796af6be6179::t_d35742547caba4 5,389,402-413,421-438,521-528,577-583
+Cargo.lock
+  s_42796af6be6179::t_8bdfa882e88e0c 193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a31492199667a1dc7febcf8e92c964e8128be349",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

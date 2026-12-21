@@ -1,0 +1,52 @@
+docs/research/arm64.md
+  s_a6077da2705782::t_7e29afad72b23b 115-133
+bench/arm64/pattern/recovery/replay.aivl
+  s_a6077da2705782::t_64d3bac7c53258 1-8,12-16,38-47
+  s_a6077da2705782::t_8c8e9e6b1c4821 9-11
+  s_a6077da2705782::t_9b9de11d63cbff 17-37
+runtime/arm64/codec.aivl
+  s_a6077da2705782::t_0b894d67c78c1c 169
+docs/research/Aiv.sha256
+  s_a6077da2705782::t_7e3f43b16ad245 1
+tests/arm64_recovery.rs
+  s_a6077da2705782::t_99219344832928 32-33,52-54
+  s_a6077da2705782::t_f75e3c5c712b0c 37-40,71-74,77-80
+  s_a6077da2705782::t_c824231ba4bc48 1-11,15-31,34-36,41-51,55-70,75-76,81-82
+  s_a6077da2705782::t_66f210feea0d46 12-14
+bench/arm64/pattern/recovery/widths.sh
+  s_a6077da2705782::t_ae8f11cefe5819 1-14
+CHANGELOG.md
+  s_a6077da2705782::t_53636b24691c72 7-8
+bench/arm64/pattern/recovery/aiv.toml
+  s_a6077da2705782::t_3a2905b63de8cb 1-9
+bench/arm64/pattern/recovery/check.sh
+  s_a6077da2705782::t_34b0eb786321a7 1-32
+bench/arm64/pattern/recovery/src/gate.aivl
+  s_a6077da2705782::t_fc8c543fb0561d 1-47
+bench/arm64/pattern/recovery/src/widths.aivl
+  s_a6077da2705782::t_8f45d20e00a45f 1-2
+docs/research/current.md
+  s_a6077da2705782::t_8dd1bc7cc67e8d 5
+docs/research/roadmap.md
+  s_a6077da2705782::t_18db055da7a2a3 5
+docs/research/status.md
+  s_a6077da2705782::t_863855c298c4a2 9
+justfile
+  s_a6077da2705782::t_f4864955fbf5d9 85-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "00098a37d64108a681727a210880745e0e09c4c1",
+  "prompts": {},
+  "sessions": {
+    "s_a6077da2705782": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a292da-e05c-7cb2-849a-2d6f027b8b71",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_42796af6be6179::t_182790de433254 10
+docs/research/access.md
+  s_42796af6be6179::t_182790de433254 7-8
+docs/research/release.md
+  s_42796af6be6179::t_182790de433254 19-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c7995b3d1f5f2da0314220c63e018491895a95fc",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,85 @@
+tests/prepare.rs
+  s_42796af6be6179::t_9841bba5066bda 1-220
+packaging/linux/Dockerfile
+  s_42796af6be6179::t_fa8e947005d21b 17-18,20-43,72-78,100-102
+src/prepare.rs
+  s_42796af6be6179::t_1331e1f0eeaf2f 1-63,67-68,72-200
+  s_42796af6be6179::t_a08d6cea4fa1b7 64-66,69-71
+docs/research/Aiv.sha256
+  s_42796af6be6179::t_a08d6cea4fa1b7 1
+packaging/linux/service-smoke.sh
+  s_42796af6be6179::t_fa8e947005d21b 80
+docs/research/linux.md
+  s_42796af6be6179::t_5f0635f0585543 5-27,90
+src/bundle.rs
+  s_42796af6be6179::t_1331e1f0eeaf2f 74
+docs/research/external.md
+  s_42796af6be6179::t_5f0635f0585543 5-32,38-39,92,94
+docs/research/evidence.md
+  s_42796af6be6179::t_5f0635f0585543 20-32
+README.md
+  s_42796af6be6179::t_5f0635f0585543 7-10,22,24,74,222-230
+  s_42796af6be6179::t_e5361517220f66 231
+CHANGELOG.md
+  s_42796af6be6179::t_25cec47f821cad 7-8
+build.rs
+  s_42796af6be6179::t_c99ad96c70e3eb 13
+core/README.md
+  s_42796af6be6179::t_a898aff375f8d7 8,33
+docs/research/bundle.md
+  s_42796af6be6179::t_9671ceaa6c7ab3 10-11
+docs/research/choices.md
+  s_42796af6be6179::t_f54ed456865cc9 7-8
+docs/research/current.md
+  s_42796af6be6179::t_52bf43bffcbdeb 5-6
+docs/research/diagrams.md
+  s_42796af6be6179::t_3b3b6d116b0ce8 37
+docs/research/roadmap.md
+  s_42796af6be6179::t_a93c6d7581d83f 18-19
+docs/research/starter.md
+  s_42796af6be6179::t_625153cd1fe062 3,7,21,23
+docs/research/status.md
+  s_42796af6be6179::t_42bf78a5e15b52 9-10
+justfile
+  s_42796af6be6179::t_106b19dcc3a551 11-16
+packaging/linux/Dockerfile.dockerignore
+  s_42796af6be6179::t_9cc4371bdcb311 25
+runtime/beam/README.md
+  s_42796af6be6179::t_95c0a3a16c1e43 10,17
+runtime/beam/install.sh
+  s_42796af6be6179::t_dcc58a9434bd6b 2,9,40-44,52-59,62,66-71,73-76,93-97,104-134,138-140,142-148
+runtime/bundle.escript
+  s_42796af6be6179::t_e67cce595101ba 3-4,8-18,25,32-73,75,83-90
+src/external.rs
+  s_42796af6be6179::t_0b93c248187c39 9,39-61,106-131,143,146-147,164,167-223
+src/main.rs
+  s_42796af6be6179::t_17d0387307bcfa 31,348-355,650,748,874
+src/runtime.rs
+  s_42796af6be6179::t_2afbe84c37d098 13-16
+src/starter.rs
+  s_42796af6be6179::t_bba938f08f6824 78,82
+src/teach.rs
+  s_42796af6be6179::t_3635efef2732da 98,265,671-674
+tests/external.rs
+  s_42796af6be6179::t_1ae90f0296921a 191-225,246-314
+tests/records_compiler.rs
+  s_42796af6be6179::t_08ab834bad18df 328
+tests/teaching.rs
+  s_42796af6be6179::t_7bde015c8a0f18 162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "178061345033ca3dee76c98205b666e74414fbe5",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

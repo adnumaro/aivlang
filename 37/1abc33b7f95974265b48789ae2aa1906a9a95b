@@ -1,0 +1,155 @@
+core/README.md
+  s_7d02c5a702f13b::t_411ec33435d3be 8,33
+tests/projections.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 1-441
+src/runtime.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 13-16
+tests/shards.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 63-71,328-406
+  s_7d02c5a702f13b::t_b202055828ea4d 407-408
+docs/research/choices.md
+  s_7d02c5a702f13b::t_411ec33435d3be 7-8
+docs/research/current.md
+  s_7d02c5a702f13b::t_411ec33435d3be 5-7
+  s_7d02c5a702f13b::t_41635c0f6bcb32 8
+runtime/beam/README.md
+  s_7d02c5a702f13b::t_411ec33435d3be 10,17
+packaging/linux/service-smoke.sh
+  s_7d02c5a702f13b::t_411ec33435d3be 80
+docs/research/web.md
+  s_7d02c5a702f13b::t_411ec33435d3be 35,42,51-78,91,125
+docs/research/linux.md
+  s_7d02c5a702f13b::t_41635c0f6bcb32 5-6
+  s_7d02c5a702f13b::t_411ec33435d3be 7-28,92
+docs/research/Aiv.sha256
+  s_7d02c5a702f13b::t_6e484ffc871b23 1
+tests/teaching.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 162,191-207,273,299
+tests/compose.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 434-470
+src/web/projection.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 1-212
+CHANGELOG.md
+  s_7d02c5a702f13b::t_411ec33435d3be 7-10
+  s_7d02c5a702f13b::t_41635c0f6bcb32 11-12
+docs/research/status.md
+  s_7d02c5a702f13b::t_411ec33435d3be 11-12,21-22,29
+  s_7d02c5a702f13b::t_64ec6d444c0930 30
+examples/shipments/aiv.toml
+  s_7d02c5a702f13b::t_411ec33435d3be 1-18
+docs/research/external.md
+  s_7d02c5a702f13b::t_411ec33435d3be 5-32,38-39,92,94
+docs/research/bundle.md
+  s_7d02c5a702f13b::t_411ec33435d3be 10-11
+src/project.rs
+  s_7d02c5a702f13b::t_89283d05436943 573-575,579-584
+  s_7d02c5a702f13b::t_cfd92c1a771cc0 576-578
+  s_7d02c5a702f13b::t_cd2545cf041b82 284
+  s_7d02c5a702f13b::t_411ec33435d3be 60-66,237,255,259,275,293,319-320,328,330,471-473
+src/web.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 4,12,172-180,368-402
+  s_7d02c5a702f13b::t_f02b693f1975eb 403-405
+tests/access_postgres/related.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 63-72,255-261
+tests/external.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 191-225,246-313
+  s_7d02c5a702f13b::t_bfbea3d7f0c8d4 314
+docs/research/roadmap.md
+  s_7d02c5a702f13b::t_411ec33435d3be 20-21,44-52
+src/arm64/mod.rs
+  s_7d02c5a702f13b::t_89283d05436943 77
+tests/starter.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 64,79-87
+core/transition/src/tests.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 292-330
+docs/research/shards.md
+  s_7d02c5a702f13b::t_411ec33435d3be 77-78
+src/external.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 9,39-61,106-131,143,146-147,164,167-223
+docs/research/arm64.md
+  s_7d02c5a702f13b::t_49ecb6ebdfd10d 17-18
+src/prepare.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 1-200
+src/main.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 32,352-359,660,758,896
+runtime/bundle.escript
+  s_7d02c5a702f13b::t_411ec33435d3be 3-4,8-18,25,32-73,75,83-90
+tests/collection_roles.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 1-148
+docs/research/diagrams.md
+  s_7d02c5a702f13b::t_411ec33435d3be 37
+src/bundle.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 74
+packaging/linux/Dockerfile
+  s_7d02c5a702f13b::t_411ec33435d3be 17-18,20-24,26-44,73-79,101-103
+  s_7d02c5a702f13b::t_cd2545cf041b82 25
+docs/research/documents.md
+  s_7d02c5a702f13b::t_411ec33435d3be 34-35
+tests/access_postgres/documents.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 337-344
+src/starter.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 16-17,22-29,50,78,82
+tests/projection_grants.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 1-224
+tests/access_roles.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 1-345
+docs/research/related.md
+  s_7d02c5a702f13b::t_411ec33435d3be 57-68
+docs/research/starter.md
+  s_7d02c5a702f13b::t_411ec33435d3be 3,7,21,23,33,35,47-48,55
+core/transition/src/manifest.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 138-140,184,199-280,296-303,397-398,408-413,448,473-485,487,498-512,531,541-549,558,576-578,581,584-592,656
+runtime/beam/install.sh
+  s_7d02c5a702f13b::t_411ec33435d3be 2,9,40-44,52-59,62,66-71,73-76,93-97,104-134,138-140,142-148
+tests/records_compiler.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 97-115,328
+  s_7d02c5a702f13b::t_8b6820104d4cdb 96
+build.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 21
+examples/shipments/src/shipment.aivl
+  s_7d02c5a702f13b::t_411ec33435d3be 1-13
+justfile
+  s_7d02c5a702f13b::t_411ec33435d3be 11-16,126-128
+src/teach.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 71,98,127,153,178,184,186,265,671-674,783-786,873-874
+  s_7d02c5a702f13b::t_1dc28a382914c9 875
+tests/prepare.rs
+  s_7d02c5a702f13b::t_cfd92c1a771cc0 105-110,116-119
+  s_7d02c5a702f13b::t_411ec33435d3be 1-57,59-84,122-257
+  s_7d02c5a702f13b::t_89283d05436943 58,85-104,111-115,120-121
+src/web/related.rs
+  s_7d02c5a702f13b::t_411ec33435d3be 126,200
+README.md
+  s_7d02c5a702f13b::t_41635c0f6bcb32 10,13
+  s_7d02c5a702f13b::t_411ec33435d3be 7-9,26,28,78,226-234
+  s_7d02c5a702f13b::t_40bd240d1ef1ef 235
+docs/research/reference.md
+  s_7d02c5a702f13b::t_411ec33435d3be 257,267-269
+examples/shipments/src/domain.aivl
+  s_7d02c5a702f13b::t_411ec33435d3be 1-10
+docs/research/access.md
+  s_7d02c5a702f13b::t_411ec33435d3be 25-26,31-60
+  s_7d02c5a702f13b::t_a9702a2c0d5381 61
+docs/research/evidence.md
+  s_7d02c5a702f13b::t_411ec33435d3be 20-32,339-458,461,473
+docs/research/handoff.md
+  s_7d02c5a702f13b::t_411ec33435d3be 40,54
+packaging/linux/Dockerfile.dockerignore
+  s_7d02c5a702f13b::t_411ec33435d3be 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "371abc33b7f95974265b48789ae2aa1906a9a95b",
+  "prompts": {},
+  "sessions": {
+    "s_7d02c5a702f13b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940d-0ea7-7fa1-8197-dd0499764fda",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

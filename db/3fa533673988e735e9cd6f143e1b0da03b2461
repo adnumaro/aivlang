@@ -1,0 +1,84 @@
+docs/research/linux.md
+  s_7d02c5a702f13b::t_671ced0503eb96 5
+backends/native/src/lib.rs
+  s_7d02c5a702f13b::t_c477b2fdc2756c 1-60
+src/runtime.rs
+  s_7d02c5a702f13b::t_467f7d8f0afd4e 56
+  s_7d02c5a702f13b::t_76c20e12d9b4ea 53
+backends/native/Cargo.toml
+  s_7d02c5a702f13b::t_76c20e12d9b4ea 7-9
+  s_7d02c5a702f13b::t_c477b2fdc2756c 1-6
+src/arm64/mod.rs
+  s_7d02c5a702f13b::t_76c20e12d9b4ea 2,117
+  s_7d02c5a702f13b::t_467f7d8f0afd4e 23,28,31,34,39,44,49
+Cargo.toml
+  s_7d02c5a702f13b::t_76c20e12d9b4ea 15-18,20,51
+tests/kit_sources.rs
+  s_7d02c5a702f13b::t_8e363e409c262b 40-49,66-71
+docs/research/Aiv.sha256
+  s_7d02c5a702f13b::t_15906586f924db 1
+bench/arm64/unicode/trim/generate.escript
+  s_7d02c5a702f13b::t_6bc061b8bd1a1d 4-5
+docs/research/arm64.md
+  s_7d02c5a702f13b::t_467f7d8f0afd4e 27-30,34,40,105,111,149,194
+  s_7d02c5a702f13b::t_96c06dcbf138de 7,21,46-50
+bench/arm64/unicode/trim/check.sh
+  s_7d02c5a702f13b::t_6bc061b8bd1a1d 10
+docs/research/roadmap.md
+  s_7d02c5a702f13b::t_a1aa59c28c102c 5
+CHANGELOG.md
+  s_7d02c5a702f13b::t_2b0acc29a6f2cf 7-8
+build.rs
+  s_7d02c5a702f13b::t_76c20e12d9b4ea 36,47,64-72
+docs/research/portal/pack.mjs
+  s_7d02c5a702f13b::t_39df655a10acdd 122,139
+src/main.rs
+  s_7d02c5a702f13b::t_76c20e12d9b4ea 3,361,366,370,808
+packaging/linux/Dockerfile
+  s_7d02c5a702f13b::t_39df655a10acdd 4,7,9,11-12,14-24,40,114
+bench/arm64/unicode/fold/check.sh
+  s_7d02c5a702f13b::t_6bc061b8bd1a1d 25
+docs/research/external.md
+  s_7d02c5a702f13b::t_fb4b916703b909 7
+README.md
+  s_7d02c5a702f13b::t_a4534ea178ac4b 13
+examples/qwen/README.md
+  s_7d02c5a702f13b::t_6bc061b8bd1a1d 7-8
+src/project.rs
+  s_7d02c5a702f13b::t_76c20e12d9b4ea 308-316,414,586
+  s_7d02c5a702f13b::t_467f7d8f0afd4e 417
+bench/arm64/README.md
+  s_7d02c5a702f13b::t_6bc061b8bd1a1d 3
+tests/arm64.rs
+  s_7d02c5a702f13b::t_8e363e409c262b 2
+tests/prepare.rs
+  s_7d02c5a702f13b::t_8e363e409c262b 58,63-67,97-108,111,114-124
+  s_7d02c5a702f13b::t_5c00f3069f4291 59-62,109-110,112-113
+  s_7d02c5a702f13b::t_9ead9e8a7d570d 125-126
+docs/research/current.md
+  s_7d02c5a702f13b::t_d10ffc521cb795 9
+justfile
+  s_7d02c5a702f13b::t_8e363e409c262b 11,13,86-88
+packaging/linux/Dockerfile.dockerignore
+  s_7d02c5a702f13b::t_39df655a10acdd 8-9,22-24
+docs/research/status.md
+  s_7d02c5a702f13b::t_c0c0e013fdbb0d 7
+Cargo.lock
+  s_7d02c5a702f13b::t_b834c20da5761b 164-167,184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "db3fa533673988e735e9cd6f143e1b0da03b2461",
+  "prompts": {},
+  "sessions": {
+    "s_7d02c5a702f13b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940d-0ea7-7fa1-8197-dd0499764fda",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+docs/research/placement-verification.md
+  s_5e04342030126e::t_729571165cdb37 1-2,4-37,39-46
+  s_5e04342030126e::t_8d815cc214e9cd 3,38
+tests/shards/continuity.rs
+  s_5e04342030126e::t_c1d2f014732513 1-11,15-40,42-43,57-58,60-61,95,101-109,112-113,133,143,147,158,160-162,203,205
+  s_5e04342030126e::t_1016769d9f3033 182-185
+  s_5e04342030126e::t_f81e13f456fb68 12-14,41,44-56,59,62-94,96-100,110-111,114-132,134-142,144-146,148-157,159,163-181,186-202,204
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dca95519a92c34c9e3316e5958570ce085b4c30e",
+  "prompts": {},
+  "sessions": {
+    "s_5e04342030126e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a292db-0673-7391-9db1-5046935b8a4b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

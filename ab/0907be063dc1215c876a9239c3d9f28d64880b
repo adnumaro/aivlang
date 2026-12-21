@@ -1,0 +1,54 @@
+docs/research/status.md
+  s_6d1e72bcbf1605::t_9b260137a58318 13
+src/compose.rs
+  s_6d1e72bcbf1605::t_aaeb7b8775e894 33
+docs/research/current.md
+  s_6d1e72bcbf1605::t_bcc127302f722b 5
+tests/kit_revision.rs
+  s_6d1e72bcbf1605::t_1c5f01dccc078d 1-18,25-43,49-66
+  s_6d1e72bcbf1605::t_ecd0814868d8b0 19-24,44-48
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_7ff99be2839706 1
+docs/research/portal/pack.mjs
+  s_6d1e72bcbf1605::t_aaeb7b8775e894 116
+tests/kit_sources.rs
+  s_6d1e72bcbf1605::t_ab843127a03936 1-68
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_9b260137a58318 20-21
+docs/research/evidence.md
+  s_6d1e72bcbf1605::t_9b260137a58318 11
+build.rs
+  s_6d1e72bcbf1605::t_ab843127a03936 6,51,54,61
+  s_6d1e72bcbf1605::t_aaeb7b8775e894 1-5,14-19,24-25,29-36,41-50,52-53,55-60,62-78,82-84
+  s_6d1e72bcbf1605::t_72e3b4de8f59f3 7-13,20-23,26-28,37-40,79-81
+docs/research/advice.md
+  s_6d1e72bcbf1605::t_9b260137a58318 93-94
+src/derive.rs
+  s_6d1e72bcbf1605::t_aaeb7b8775e894 196,208
+docs/research/reference.md
+  s_6d1e72bcbf1605::t_9b260137a58318 84-91
+Cargo.toml
+  s_6d1e72bcbf1605::t_aaeb7b8775e894 88-90
+justfile
+  s_6d1e72bcbf1605::t_ab843127a03936 28
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_9b260137a58318 30-31
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_9b260137a58318 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ab0907be063dc1215c876a9239c3d9f28d64880b",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

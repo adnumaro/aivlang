@@ -1,0 +1,53 @@
+justfile
+  s_42796af6be6179::t_06f5240bf0f5b3 74-75
+tests/workspace.sh
+  s_42796af6be6179::t_ba90fb8058e539 54,60-63
+  s_42796af6be6179::t_dd21dc57c9e9a7 59
+tools/cli/tests/teaching.rs
+  s_42796af6be6179::t_dd21dc57c9e9a7 168-170
+packages/postgres/editor.sh
+  s_42796af6be6179::t_06f5240bf0f5b3 7-9,41,43-47
+docs/research/evidence.md
+  s_42796af6be6179::t_64999fda7e3ca5 705-706
+docs/research/Aiv.sha256
+  s_42796af6be6179::t_b5c6898447fc75 1
+docs/research/ssr.md
+  s_42796af6be6179::t_ba90fb8058e539 13-24,26
+  s_42796af6be6179::t_dd21dc57c9e9a7 25
+CHANGELOG.md
+  s_42796af6be6179::t_ba90fb8058e539 7
+docs/research/current.md
+  s_42796af6be6179::t_ba90fb8058e539 7
+docs/research/starter.md
+  s_42796af6be6179::t_ba90fb8058e539 3-8
+tools/cli/tests/starter.rs
+  s_42796af6be6179::t_ab2c97652873cc 14,166-171,178-188,193-205,210-232
+  s_42796af6be6179::t_38023a8fd26138 172-177,189-192,206-209
+  s_42796af6be6179::t_c2106344f003c5 233
+README.md
+  s_42796af6be6179::t_ba90fb8058e539 19
+tools/cli/build.rs
+  s_42796af6be6179::t_026a2dc38d5afb 23-26
+tools/cli/src/main.rs
+  s_42796af6be6179::t_f08a65610fb1c2 308-310,644,646-648
+tools/cli/src/starter.rs
+  s_42796af6be6179::t_1d84634093aa7d 35,38-53,101-104
+tools/cli/src/teach.rs
+  s_42796af6be6179::t_a0b733614e5c5f 99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c5b5ba2099e53f36664f9f073ccd5cbd10561cfa",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

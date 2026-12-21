@@ -1,0 +1,126 @@
+bench/qwen/parity/metrics.jq
+  s_a6077da2705782::t_2f205143118925 2
+  s_a6077da2705782::t_7b5251953f8390 1,3-9
+examples/qwen/src/nfc.aivl
+  s_a6077da2705782::t_858fb147c4746a 1-227
+bench/qwen/parity/trace.sh
+  s_a6077da2705782::t_4f97f4a16b48bd 1-35
+examples/qwen/UNICODE-LICENSE.txt
+  s_a6077da2705782::t_694873580d528d 1-39
+justfile
+  s_a6077da2705782::t_9ac69abe652e7e 85-96
+examples/qwen/aiv.toml
+  s_a6077da2705782::t_575b899f6c6d55 15,19-26
+  s_a6077da2705782::t_302441e4448cc5 31
+  s_b08f69227f45b0::t_e63fc9e895f03a 27
+examples/qwen/src/nfc_data.aivl
+  s_a6077da2705782::t_858fb147c4746a 1-6
+bench/qwen/parity/measure.sh
+  s_a6077da2705782::t_63d68ab33886a1 1-3,5-19,21-22
+  s_a6077da2705782::t_2d41ea481e828e 4,20
+bench/qwen/parity/README.md
+  s_a6077da2705782::t_2d41ea481e828e 26
+  s_a6077da2705782::t_545582d1de04e7 27-40
+  s_a6077da2705782::t_c5dbe525ef8661 1-25
+bench/qwen/nfc/check.sh
+  s_a6077da2705782::t_313aa9ab37407e 1-41
+examples/qwen/src/bpe.aivl
+  s_a6077da2705782::t_858fb147c4746a 149,192-194,199,204-205,209-210,214,218,220,227-228,232-239
+  s_a6077da2705782::t_ab3a6224ac5511 240
+bench/qwen/parity/Cargo.toml
+  s_a6077da2705782::t_0cb200e1dafd76 1-18
+docs/research/roadmap.md
+  s_a6077da2705782::t_2d41ea481e828e 5
+bench/qwen/parity/fixtures/cases.jsonl
+  s_a6077da2705782::t_0cb200e1dafd76 1-60
+bench/qwen/check.sh
+  s_a6077da2705782::t_0fbcc891966225 55-67
+  s_a6077da2705782::t_575b899f6c6d55 13,22
+docs/research/status.md
+  s_a6077da2705782::t_2d41ea481e828e 9
+tests/arm64.rs
+  s_a6077da2705782::t_ac830b96f7dc39 53-73
+  s_a6077da2705782::t_575b899f6c6d55 134-135
+  s_a6077da2705782::t_98fda210584f07 52
+docs/research/Aiv.sha256
+  s_a6077da2705782::t_65de1faa1b5a15 1
+bench/qwen/numeric.aivl
+  s_a6077da2705782::t_c7713a74bdf0b1 9,25,48,55-57,59,91-102
+docs/research/arm64.md
+  s_a6077da2705782::t_539fec43371191 42-43,45-46
+  s_a6077da2705782::t_2d41ea481e828e 38-41,50,54
+  s_a6077da2705782::t_c469a5928eb6f8 44
+  s_a6077da2705782::t_8378bc3013751e 55
+bench/qwen/nfc/aiv.toml
+  s_a6077da2705782::t_ce6fd75c2a374b 5
+  s_a6077da2705782::t_dbaf07a8dc20b3 1-4,6-25
+bench/qwen/nfc/conformance.aivl
+  s_a6077da2705782::t_9e39d2ccb83067 1-24
+bench/qwen/tokenizer.aivl
+  s_a6077da2705782::t_575b899f6c6d55 6,34-38
+  s_b08f69227f45b0::t_113b8edfb489ed 39
+bench/qwen/parity/check.sh
+  s_a6077da2705782::t_b2058830e9e290 38,50
+  s_a6077da2705782::t_0dd622a7768d4b 1-37,39-49,51
+docs/research/current.md
+  s_a6077da2705782::t_a55a14afd4cd23 5
+bench/qwen/parity/capture.sh
+  s_a6077da2705782::t_4ae19f62b6c811 1-34
+CHANGELOG.md
+  s_a6077da2705782::t_cca74546b54bb0 7-8
+bench/qwen/parity/src/bin/oracle.rs
+  s_a6077da2705782::t_018d6bb474c131 16,64,93,95,107,133,176
+  s_a6077da2705782::t_0cb200e1dafd76 1-15,17-63,65-82,90-92,96-105,108-132,134-175,179-186
+  s_a6077da2705782::t_2e90b004a1a4d2 83-89,94,106,177-178
+examples/qwen/README.md
+  s_a6077da2705782::t_5edfce5e4aaa31 27-28,33-44,52-54
+bench/qwen/nfc/data.rs
+  s_a6077da2705782::t_264593eab7b509 11,15,18-20,26,28,31-32,36-37,40,44,47-51,56-68,70,73-75,77,82-97,100-107,111-117,119,121-122,124,127,132-135,137-151,153-159,170-175
+  s_a6077da2705782::t_63c04877112377 53,136
+  s_a6077da2705782::t_de500a5c06c951 128-131,161-169
+  s_a6077da2705782::t_da1f02ef51a0c1 1-10,12-14,16-17,21-25,27,29-30,33-35,38-39,41-43,45-46,52,54-55,69,71-72,76,78-81,98-99,108-110,118,120,123,125-126,152,160,176
+  s_a6077da2705782::t_3a1612b5f07651 177-179
+bench/qwen/parity/summarize.sh
+  s_a6077da2705782::t_53f3eb654e365e 1-3,5,13-20,22-31
+  s_a6077da2705782::t_2d41ea481e828e 4,6-12,21
+bench/qwen/nfc/README.md
+  s_a6077da2705782::t_adc5c5bf83e4b0 1-33
+bench/qwen/parity/src/bin/audit.rs
+  s_a6077da2705782::t_2d41ea481e828e 17,126-129,139-142
+  s_a6077da2705782::t_eea81a44968651 39,121-125,130-138,143,350-352,354-357,361-379,381-399,402,405-435
+  s_a6077da2705782::t_5da260b9d3a75e 1-16,18-38,40-120,144-349,353,358-360,380,400-401,403-404,436-437
+bench/qwen/numeric.sh
+  s_a6077da2705782::t_0cfbdd16f562b7 24
+bench/qwen/parity/Cargo.lock
+  s_a6077da2705782::t_d915f9d996b4e5 1-1466
+bench/qwen/performance.sh
+  s_a6077da2705782::t_3f13a53c9105ea 1-18
+examples/qwen/src/infer.aivl
+  s_a6077da2705782::t_9ee0ac7e3e0b56 9,25,60,63-73,80,83,93
+examples/qwen/src/transformer.aivl
+  s_a6077da2705782::t_d8f74ab0e3e1a7 2,4,14-15,26,69,135-142,144,146-149,157,199-200,222-248,250-272,274-293,295-297
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0311c0d0e9594e11cfda94b5bf1aae490df03ecb",
+  "prompts": {},
+  "sessions": {
+    "s_a6077da2705782": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a292da-e05c-7cb2-849a-2d6f027b8b71",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_b08f69227f45b0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b6dc954f-e445-4ee7-9a4b-46cf33e0fd86",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

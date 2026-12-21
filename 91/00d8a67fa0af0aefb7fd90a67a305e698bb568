@@ -1,0 +1,58 @@
+bench/revision/oracle/aiv.toml
+  s_42796af6be6179::t_33c7ccf5488511 1-6
+docs/research/current.md
+  s_42796af6be6179::t_fdf6dcbf764e43 5
+bench/revision/contract.txt
+  s_42796af6be6179::t_33c7ccf5488511 1
+bench/revision/change.txt
+  s_42796af6be6179::t_33c7ccf5488511 1
+docs/research/roadmap.md
+  s_42796af6be6179::t_fdf6dcbf764e43 100
+bench/revision/base.txt
+  s_42796af6be6179::t_33c7ccf5488511 1-14
+bench/revision/frozen.sha256
+  s_42796af6be6179::t_33c7ccf5488511 1-6
+bench/revision/initial.json
+  s_42796af6be6179::t_33c7ccf5488511 1-55
+docs/research/status.md
+  s_42796af6be6179::t_fdf6dcbf764e43 9
+bench/revision/oracle/src/main.aivl
+  s_42796af6be6179::t_33c7ccf5488511 1-25
+bench/revision/answers.sha256
+  s_42796af6be6179::t_35a69d31880d18 1-2
+tools/cli/tests/autonomous_revision.rs
+  s_42796af6be6179::t_0ffd5408bed001 1-14,17-19,21-22,40-43,65-66,68-71,78-81,102,105,113,127,132-136
+  s_42796af6be6179::t_751fef07b3adb5 44-64,67
+  s_42796af6be6179::t_63e7e136059732 15-16,20,23-39,72-77,82-101,103-104,106-112,114-126,128-131
+bench/revision/app.toml
+  s_42796af6be6179::t_33c7ccf5488511 1-6
+CHANGELOG.md
+  s_42796af6be6179::t_fdf6dcbf764e43 7
+bench/revision/README.md
+  s_42796af6be6179::t_fdf6dcbf764e43 3
+  s_42796af6be6179::t_e7fbfd8be90d47 1-2,4-29
+justfile
+  s_42796af6be6179::t_37df53ef4bcb62 64-72
+packages/postgres/test.sh
+  s_42796af6be6179::t_37df53ef4bcb62 16-17,23,76,84-91,94,96
+bench/revision/revised.json
+  s_42796af6be6179::t_35a69d31880d18 1-63
+docs/research/Aiv.sha256
+  s_42796af6be6179::t_ef14d4d9ff994a 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9100d8a67fa0af0aefb7fd90a67a305e698bb568",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+bench/beam/README.md
+  s_6d1e72bcbf1605::t_2dd8b4564e0291 3-4
+bench/postgres/dev25.json
+  s_6d1e72bcbf1605::t_4975555dba75a2 1-254
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_1e14de51f5bace 1
+docs/research/linux.md
+  s_6d1e72bcbf1605::t_c361b8c12c3052 51-53
+  s_6d1e72bcbf1605::t_52f5e9bcfc6f5b 57-58
+docs/research/evidence.md
+  s_6d1e72bcbf1605::t_2dd8b4564e0291 5-24,284-287,294
+  s_6d1e72bcbf1605::t_52f5e9bcfc6f5b 282-283
+  s_6d1e72bcbf1605::t_c361b8c12c3052 280-281
+docs/research/external.md
+  s_6d1e72bcbf1605::t_52f5e9bcfc6f5b 69-70
+docs/research/current.md
+  s_6d1e72bcbf1605::t_c361b8c12c3052 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "94cd46b429c2576bca4c779f0202e324e6b61bfb",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

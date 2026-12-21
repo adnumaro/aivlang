@@ -1,0 +1,53 @@
+tests/worker.rs
+  s_a6077da2705782::t_9ff583dca296ec 242-243,249-252,256-257
+  s_a6077da2705782::t_74812825ee7f7c 232-241,244-248,253-255,258-261
+  s_a6077da2705782::t_75b175b7ddbee3 231
+docs/research/status.md
+  s_a6077da2705782::t_f202674d610b09 9
+docs/research/arm64.md
+  s_a6077da2705782::t_f202674d610b09 77,79-85
+bench/arm64/bytes/check.sh
+  s_a6077da2705782::t_9ff583dca296ec 29-30,57
+docs/research/current.md
+  s_a6077da2705782::t_f202674d610b09 5
+docs/research/roadmap.md
+  s_a6077da2705782::t_f202674d610b09 5
+docs/research/Aiv.sha256
+  s_a6077da2705782::t_fb8699ddb2daa9 1
+bench/arm64/bytes/main.aivl
+  s_a6077da2705782::t_9ff583dca296ec 20-21
+CHANGELOG.md
+  s_a6077da2705782::t_f202674d610b09 7-8
+core/compiler/src/erlang/tests/bit_arrays.rs
+  s_a6077da2705782::t_74812825ee7f7c 446-455
+  s_6d1e72bcbf1605::t_9535cb0a92555e 445
+core/erlang-generation/src/lib.rs
+  s_a6077da2705782::t_c9e34fbeed53fe 1551-1553,2329,2346,2373,2387,2424-2431,2823,3047,3487,3501-3503,3505-3517,3754-3785
+  s_6d1e72bcbf1605::t_690eb657d11242 3786
+core/compiler/src/erlang/tests/snapshots/aiv_core__erlang__tests__bit_arrays__literal_noncharacters_preserve_segment_encoding.snap
+  s_a6077da2705782::t_c073cb8422dd66 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "72d64b3c3d10d20adc06f98f5a19531b6112def8",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_a6077da2705782": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a292da-e05c-7cb2-849a-2d6f027b8b71",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

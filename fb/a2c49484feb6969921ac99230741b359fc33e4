@@ -1,0 +1,424 @@
+docs/research/portal/benchmarks.css
+  s_6d1e72bcbf1605::t_eca55924fbae4e 17-18
+bench/onboarding/README.md
+  s_6d1e72bcbf1605::t_5a06862a639088 1-49,54-86
+  s_6d1e72bcbf1605::t_052cb6a3a40ab7 50-53,87-96
+justfile
+  s_6d1e72bcbf1605::t_6359a04b9760e5 38-39,57-58
+  s_6d1e72bcbf1605::t_490711a7a66639 45
+  s_6d1e72bcbf1605::t_941653e775332a 8,11,40-44,46,59
+bench/native/run.py
+  s_6d1e72bcbf1605::t_9cfc587a822b4b 1-28,30-51,53-60,62-65,68-69,71-80,83-184
+  s_6d1e72bcbf1605::t_6aeb3fd826aad6 29,52,61,66-67,70,81-82
+bench/native_stream/check.py
+  s_6d1e72bcbf1605::t_3c9480f518237f 139-141
+  s_6d1e72bcbf1605::t_07978a9a4159d0 1-138,142-146
+core/transition/src/native/tests.rs
+  s_6d1e72bcbf1605::t_ef80fc8d9ebcbd 10
+  s_6d1e72bcbf1605::t_896941cb0ad0fb 74-124
+  s_6d1e72bcbf1605::t_e22ac37df9c705 4-9,11-73
+  s_6d1e72bcbf1605::t_850551d0d86b06 1-3
+src/teach.rs
+  s_6d1e72bcbf1605::t_ef80fc8d9ebcbd 3,10,19,36,38-39,42-43,48-72,77,84,98-99,109,113-114,133-135,188-203
+  s_6d1e72bcbf1605::t_0f26bfe82b6640 1-2,4-9,11-12,15-18,20-25,28-29,37,40,44-45,80,89-91,108,144-150,223,236,240,247-249
+  s_6d1e72bcbf1605::t_346f3ea46e9ac2 115-131,139,231
+  s_6d1e72bcbf1605::t_509ba07e17dfda 224-226
+  s_6d1e72bcbf1605::t_f02355f4861e8f 112,138,140-142,185-187
+  s_6d1e72bcbf1605::t_6359a04b9760e5 13-14,26-27,30-35,41,46-47,73-76,78-79,81-83,85-88,92-97,100-107,110-111,132,136-137,143,151-184,204-222,227-230,232-235,237-239,241-246
+docs/research/portal/native.html
+  s_6d1e72bcbf1605::t_46db09cd5dc052 1,6,9-22
+  s_6d1e72bcbf1605::t_454c8273598ba6 2-5,7-8
+bench/counterexamples/check.py
+  s_6d1e72bcbf1605::t_a432160f3b4f5b 1-45,47-54,57-62,64-94,97-111
+  s_6d1e72bcbf1605::t_ea73c3543e45ac 46,55-56,63,95-96
+tests/teaching.rs
+  s_6d1e72bcbf1605::t_8fde9a36767009 1-26,31-63,74-79,84-91,94-109,111-113,118-120,128-137,142-146,151-174,180
+  s_6d1e72bcbf1605::t_cf4e92f377db47 27-30,64-73,80-83,92-93,110,114-117,121-127,138-141,147-150,175-179
+  s_6d1e72bcbf1605::t_6d0a4d35a01ade 181-211
+docs/research/portal/build.py
+  s_6d1e72bcbf1605::t_f4c6c2f5880a64 55-57,233-234,269,273
+  s_6d1e72bcbf1605::t_46db09cd5dc052 274
+AGENTS.md
+  s_6d1e72bcbf1605::t_eca55924fbae4e 9-10
+  s_6d1e72bcbf1605::t_04cb43cdbd3849 5
+bench/native/adapter.cpp
+  s_6d1e72bcbf1605::t_9cfc587a822b4b 1-15
+docs/research/portal/trials.js
+  s_6d1e72bcbf1605::t_46db09cd5dc052 24-25,36,48,59,65,68-103
+  s_6d1e72bcbf1605::t_f18fa95f3f066f 1-23,26-35,37-47,49-58,60-64,66-67,104-106
+bench/native_stream/stream.cpp
+  s_6d1e72bcbf1605::t_98de49f7d98894 1-84
+tests/gleam_edit.rs
+  s_6d1e72bcbf1605::t_153747b7e5dc48 1-167
+src/compose.rs
+  s_6d1e72bcbf1605::t_3375c855152108 2,5,19-23,94-99,115-118,124-133,137-140
+  s_6d1e72bcbf1605::t_7b0773ce292bf3 1,3-4,6-18,24-93,100-114,119-123,134-136,141-143
+docs/research/portal/home.html
+  s_6d1e72bcbf1605::t_f4c6c2f5880a64 5-6,16
+core/transition/src/tests.rs
+  s_6d1e72bcbf1605::t_ef80fc8d9ebcbd 4-30,38-160
+  s_6d1e72bcbf1605::t_b94c46f042b90c 31-37
+  s_6d1e72bcbf1605::t_f5d154f05eee92 1-3
+src/project.rs
+  s_6d1e72bcbf1605::t_941653e775332a 9,157-159
+  s_6d1e72bcbf1605::t_5f5ae27a796ce8 23,162,167-172,180-197
+  s_6d1e72bcbf1605::t_3a103037e333ab 160-161,198-199,355
+src/context.rs
+  s_6d1e72bcbf1605::t_80cbdb3d13556a 18-20,103-110,114,193-195,197-208,210-211
+  s_6d1e72bcbf1605::t_1546d0aedac743 196,209
+bench/native/README.md
+  s_6d1e72bcbf1605::t_b96ef90dadfd5c 75-78
+  s_6d1e72bcbf1605::t_d30354523b5f67 10-38
+  s_6d1e72bcbf1605::t_47a36404f17417 1-9,39-74,79-93
+  s_6d1e72bcbf1605::t_5d7ff3976fd8fc 94-100
+core/transition/src/main.rs
+  s_6d1e72bcbf1605::t_15710f95e05395 32-38,98,128-132,139
+  s_6d1e72bcbf1605::t_490711a7a66639 1-31,39-97,99-127,133-138,140-159
+  s_6d1e72bcbf1605::t_eafd3e169df1d0 160-166
+tests/compose.rs
+  s_6d1e72bcbf1605::t_fa82585373f483 1-108,110-153,155-168,170-190,192-194,196-215,217-242,244-302,304-310,312,314-318,320-333
+  s_6d1e72bcbf1605::t_b1a1b068282ae3 109,154,169,191,195,216,243,303,311,313,319,334-392
+src/gleam.rs
+  s_6d1e72bcbf1605::t_bcdeb82f1bf712 43-53,57-64,136,141
+src/main.rs
+  s_6d1e72bcbf1605::t_d2b042af2757b0 2,14,17,31-34,36,142-159,234-236,238-251,253,262-265,271-275,277-280,288,305-312,363-371,377-379
+  s_6d1e72bcbf1605::t_0573dcb17978d8 13,105-122,126-127,134-135,223-226,252,254-261,266-270,282
+  s_6d1e72bcbf1605::t_314b244d3ecde4 237
+bench/counterexamples/runner.cpp
+  s_6d1e72bcbf1605::t_dd6f0834f73588 6-31
+  s_6d1e72bcbf1605::t_594a89d0d97ee3 1-5,32-42
+core/transition/src/witness.rs
+  s_6d1e72bcbf1605::t_245eb08e577559 113,127-128,156-158,258-263
+  s_6d1e72bcbf1605::t_147bcac2414a17 209-223,227-235,237-246,250-253,256-257,264-283,289,293-299,306-307,309-315,317,319,321,323-324
+  s_6d1e72bcbf1605::t_495277949ec584 159,254-255
+  s_6d1e72bcbf1605::t_53cbaef777756f 1-103,110-112,114-126,129-155,164-185,193-194,197-208
+  s_6d1e72bcbf1605::t_fb0a476928cc88 104-109,160-163,186-192,195-196,224-226,236,247-249,284-288,290-292,300-305,308,316,318,320,322
+  s_6d1e72bcbf1605::t_30f6bb6d655d16 325-340
+src/operation.rs
+  s_6d1e72bcbf1605::t_6359a04b9760e5 114-118,166-176,189,200-204,298,300-303,309,324-325
+  s_6d1e72bcbf1605::t_bcd22334c988c3 30-33,35,53-54,211-217,227,229,231,236-238,241,245-246,248-251,253,296,316,327-331,333
+  s_6d1e72bcbf1605::t_cfd0c146b47db2 232-233,252,259,272-278,281-282,304-306
+  s_6d1e72bcbf1605::t_98986a14c1d90b 1-2,107,109,119-121,163-165,177-188,190-199,205-206,218-226,228,230,234-235,239-240,254-258,260-269,271,279-280,283-284,286-295,320,334-336
+  s_6d1e72bcbf1605::t_509ba07e17dfda 4,110-113,122-162,270
+  s_6d1e72bcbf1605::t_93f3fd8b767dcd 3,26-29,52,55-61,83-88,91-106,315,317-319,321-323
+  s_6d1e72bcbf1605::t_cf21ba98fda3ca 5-7,14-15,36,38,108,314,326,332,337,339-362
+core/transition/src/native.rs
+  s_6d1e72bcbf1605::t_9fa82559a627fa 98-100
+  s_6d1e72bcbf1605::t_3fae4e7bc0e594 4-60,70-85,92,105-106,112-134,136-145,152-154,163,185,189,191,230-233
+  s_6d1e72bcbf1605::t_51affcb7efe928 61-69,146-151
+  s_6d1e72bcbf1605::t_9d35749e9c2501 86-91,93-97,101-104,107-111,135,155-158,164-173,175-184,187-188,190,192-229
+  s_6d1e72bcbf1605::t_b457e7eda9c96c 159-162,174,186
+  s_6d1e72bcbf1605::t_b4af1baaee7dd8 1-3
+bench/native_stream/README.md
+  s_6d1e72bcbf1605::t_3c9480f518237f 1-62
+core/transition/src/runner.cpp
+  s_6d1e72bcbf1605::t_941653e775332a 4-42
+  s_6d1e72bcbf1605::t_c67f7172722798 1-3
+core/transition/src/manifest.rs
+  s_6d1e72bcbf1605::t_aa5be1b6eb08ab 53-54
+  s_6d1e72bcbf1605::t_04a51ef2685740 4-52,55-70
+  s_6d1e72bcbf1605::t_9289da5e19676b 1-3
+tests/transitions.rs
+  s_6d1e72bcbf1605::t_346f3ea46e9ac2 170-171
+  s_6d1e72bcbf1605::t_04a51ef2685740 1-143,145-169,172-200
+  s_6d1e72bcbf1605::t_ec838df4fc9255 144,201-207
+core/transition/Cargo.toml
+  s_6d1e72bcbf1605::t_04a51ef2685740 1-17
+  s_6d1e72bcbf1605::t_09644212230fae 18-20
+core/transition/src/lib.rs
+  s_6d1e72bcbf1605::t_346f3ea46e9ac2 1-3,249-253,438-442
+  s_6d1e72bcbf1605::t_15710f95e05395 11
+  s_6d1e72bcbf1605::t_b94c46f042b90c 70,81,117-123,154-156,158,175-182,184-194,366-367,371-374,376,378,395-396
+  s_6d1e72bcbf1605::t_490711a7a66639 210-213
+  s_6d1e72bcbf1605::t_ef80fc8d9ebcbd 4-10,12-69,71-80,82-116,124-153,159-174,183,195-209,214-248,254-365,368-370,375,377,379-394,397-437,443-503
+  s_6d1e72bcbf1605::t_797232231931b9 157
+README.md
+  s_6d1e72bcbf1605::t_296b44dd30cdd6 5,65-66,72,78-80,84-95
+  s_6d1e72bcbf1605::t_8aa0984c61da2f 96,128
+bench/counterexamples/programs.py
+  s_6d1e72bcbf1605::t_0c658a44f4431e 1-203
+Cargo.lock
+  s_6d1e72bcbf1605::t_0b3c01c5120551 108,165-175,178,181,188
+Cargo.toml
+  s_6d1e72bcbf1605::t_f82ba902a18125 13-14,33,39
+bench/README.md
+  s_6d1e72bcbf1605::t_a0f56941d7e907 3-13,29
+bench/counterexamples/README.md
+  s_6d1e72bcbf1605::t_00d6bf4ee458f3 1-44
+bench/counterexamples/driver.escript
+  s_6d1e72bcbf1605::t_e1b3890e12cf1a 1-28
+bench/native/initial.json
+  s_6d1e72bcbf1605::t_68b54e8dd636b3 1-798
+bench/native/initial.txt
+  s_6d1e72bcbf1605::t_8d695cf5c80ece 1-176
+bench/native/results.json
+  s_6d1e72bcbf1605::t_4d3535d092206f 1-888
+bench/native_validation/README.md
+  s_6d1e72bcbf1605::t_9b31bd27e95a44 1-38
+bench/native_validation/check.py
+  s_6d1e72bcbf1605::t_49eae7a0fa184f 1-166
+bench/native_validation/cli.py
+  s_6d1e72bcbf1605::t_a605bc6f2eee27 1-57
+bench/native_validation/edges.aivl
+  s_6d1e72bcbf1605::t_058c11737c09f9 1-12
+bench/native_validation/edges.py
+  s_6d1e72bcbf1605::t_908a3e1b9613b4 1-62
+bench/native_validation/results.json
+  s_6d1e72bcbf1605::t_3c061c760c7968 1-81
+bench/native_validation/runner.cpp
+  s_6d1e72bcbf1605::t_8022ac46f82f29 1-61
+bench/native_validation/witness.json
+  s_6d1e72bcbf1605::t_c72175eff6b88b 1-119
+bench/native_validation/witness.py
+  s_6d1e72bcbf1605::t_40006fd676e941 1-79
+bench/onboarding/driver.escript
+  s_6d1e72bcbf1605::t_9bff79383e1363 1-64
+bench/onboarding/engine.py
+  s_6d1e72bcbf1605::t_8c2d76587ed628 1-58
+bench/onboarding/plan.json
+  s_6d1e72bcbf1605::t_7e0b1e85ec2c59 1-18
+bench/onboarding/projects.py
+  s_6d1e72bcbf1605::t_1a23c6498ef78c 1-87
+bench/onboarding/results.json
+  s_6d1e72bcbf1605::t_1fb7e178bf9ba8 1-464
+bench/onboarding/submissions/pool/bare/first.txt
+  s_6d1e72bcbf1605::t_ce57b32c2cb67b 1-16
+bench/onboarding/submissions/pool/bare/task.md
+  s_6d1e72bcbf1605::t_ad0ae67840d1bf 1-11
+bench/onboarding/submissions/pool/gleam/first.txt
+  s_6d1e72bcbf1605::t_3d6d15e12e0d21 1-18
+bench/onboarding/submissions/pool/gleam/task.md
+  s_6d1e72bcbf1605::t_f5afd8f541d994 1-12
+bench/onboarding/submissions/pool/guided/first.txt
+  s_6d1e72bcbf1605::t_fc9fffc89d799f 1-23
+bench/onboarding/submissions/pool/guided/task.md
+  s_6d1e72bcbf1605::t_b569d6872d7556 1-12
+bench/onboarding/submissions/pool/outline/feedback.txt
+  s_6d1e72bcbf1605::t_7a1d2bb554f8ea 1-13
+bench/onboarding/submissions/pool/outline/first.txt
+  s_6d1e72bcbf1605::t_1624bb8ad69069 1-10
+bench/onboarding/submissions/pool/outline/repair.txt
+  s_6d1e72bcbf1605::t_344c2345cb0620 1-10
+bench/onboarding/submissions/pool/outline/task.md
+  s_6d1e72bcbf1605::t_a685c4d76511ec 1-14
+bench/onboarding/submissions/pool/rules/first.txt
+  s_6d1e72bcbf1605::t_b3c4f95c0be99f 1-10
+bench/onboarding/submissions/pool/rules/task.md
+  s_6d1e72bcbf1605::t_1bd2beb0aab2a7 1-19
+bench/onboarding/submissions/power/bare/first.txt
+  s_6d1e72bcbf1605::t_7957110c10054e 1-16
+bench/onboarding/submissions/power/bare/task.md
+  s_6d1e72bcbf1605::t_d80200b392a3aa 1-11
+bench/onboarding/submissions/power/gleam/first.txt
+  s_6d1e72bcbf1605::t_743c25d6eb53d1 1-19
+bench/onboarding/submissions/power/gleam/task.md
+  s_6d1e72bcbf1605::t_357e3e00d8aaa5 1-12
+bench/onboarding/submissions/power/guided/first.txt
+  s_6d1e72bcbf1605::t_05a3ed94bc9417 1-25
+bench/onboarding/submissions/power/guided/task.md
+  s_6d1e72bcbf1605::t_4e4005c476790e 1-12
+bench/onboarding/submissions/power/outline/feedback.txt
+  s_6d1e72bcbf1605::t_59bec3682eb09d 1-13
+bench/onboarding/submissions/power/outline/first.txt
+  s_6d1e72bcbf1605::t_7e0e392317b3b1 1-8
+bench/onboarding/submissions/power/outline/repair.txt
+  s_6d1e72bcbf1605::t_17c5ca10febbd9 1-8
+bench/onboarding/submissions/power/outline/task.md
+  s_6d1e72bcbf1605::t_ab8c4091f77ca7 1-14
+bench/onboarding/submissions/power/rules/first.txt
+  s_6d1e72bcbf1605::t_075d2a61955cbd 1-8
+bench/onboarding/submissions/power/rules/task.md
+  s_6d1e72bcbf1605::t_d084dc4e9af1b0 1-19
+bench/onboarding/submissions/signal/bare/feedback.txt
+  s_6d1e72bcbf1605::t_d86b4b2e3a7387 1-6
+bench/onboarding/submissions/signal/bare/first.txt
+  s_6d1e72bcbf1605::t_ab2c84a2cf0541 1-13
+bench/onboarding/submissions/signal/bare/repair.txt
+  s_6d1e72bcbf1605::t_fdbae86e011361 1-22
+bench/onboarding/submissions/signal/bare/task.md
+  s_6d1e72bcbf1605::t_210e898608ce62 1-8
+bench/onboarding/submissions/signal/gleam/first.txt
+  s_6d1e72bcbf1605::t_f3ece11ada1199 1-14
+bench/onboarding/submissions/signal/gleam/task.md
+  s_6d1e72bcbf1605::t_3555cac4a5434c 1-9
+bench/onboarding/submissions/signal/guided/first.txt
+  s_6d1e72bcbf1605::t_38b7156ba16bb1 1-15
+bench/onboarding/submissions/signal/guided/task.md
+  s_6d1e72bcbf1605::t_923a2a7192559d 1-9
+bench/onboarding/tasks/pool/brief.md
+  s_6d1e72bcbf1605::t_8b4e95711a52dc 1-5
+bench/onboarding/tasks/pool/oracle.py
+  s_6d1e72bcbf1605::t_5e7a053d2eaf16 1-64
+bench/onboarding/tasks/power/brief.md
+  s_6d1e72bcbf1605::t_e4f3f929a95364 1-5
+bench/onboarding/tasks/power/oracle.py
+  s_6d1e72bcbf1605::t_aab880a0a77d74 1-70
+bench/onboarding/tasks/signal/brief.md
+  s_6d1e72bcbf1605::t_2e3d9fb276d22a 1-3
+bench/onboarding/tasks/signal/oracle.py
+  s_6d1e72bcbf1605::t_db741ff9256d10 1-52
+bench/onboarding/trial.py
+  s_6d1e72bcbf1605::t_dbe7816355a967 1-117
+bench/team/README.md
+  s_6d1e72bcbf1605::t_10a972687f79a4 1-17
+bench/team/check.escript
+  s_6d1e72bcbf1605::t_3221b4b505d7c7 1-23
+bench/team/check.py
+  s_6d1e72bcbf1605::t_dbb4822a963b49 1-132
+bench/team/fixture/aiv.toml
+  s_6d1e72bcbf1605::t_ac09ff9938a2c3 1-18
+bench/team/fixture/src/access.aivl
+  s_6d1e72bcbf1605::t_38f2c01404eb83 1-4
+bench/team/fixture/src/driver.aivl
+  s_6d1e72bcbf1605::t_379fe121796221 1-16
+bench/team/fixture/src/rack.aivl
+  s_6d1e72bcbf1605::t_62095d0b17df05 1-2
+bench/team/gate.md
+  s_6d1e72bcbf1605::t_baf747f093d8bf 1
+bench/team/gate/first.txt
+  s_6d1e72bcbf1605::t_10f736da3f1dcd 1-13
+bench/team/gate/request.md
+  s_6d1e72bcbf1605::t_fd3d38ebc0a788 1-6
+bench/team/results.json
+  s_6d1e72bcbf1605::t_5dc29ffad7b1ad 1-33
+bench/team/step.md
+  s_6d1e72bcbf1605::t_511c38aa5b817d 1
+bench/team/step/first.txt
+  s_6d1e72bcbf1605::t_d9a42ecbceed45 1-6
+bench/team/step/request.md
+  s_6d1e72bcbf1605::t_570e64ad1da55d 1-12
+bench/team/units.md
+  s_6d1e72bcbf1605::t_777511239ba654 1
+bench/team/units/first.txt
+  s_6d1e72bcbf1605::t_9d4bb32e037085 1-10
+bench/team/units/request.md
+  s_6d1e72bcbf1605::t_c40dfcded53a94 1-6
+bench/transfers/README.md
+  s_6d1e72bcbf1605::t_05df8d95b1a6ee 1-19
+bench/transfers/api.aivl
+  s_6d1e72bcbf1605::t_dc16f5c67ba236 1-34
+bench/transfers/contract.toml
+  s_6d1e72bcbf1605::t_a257b3167e2a6e 1-4
+bench/transfers/helpers.txt
+  s_6d1e72bcbf1605::t_e45b753abf30d4 1-2
+bench/transfers/helpers/1/base.aivl
+  s_6d1e72bcbf1605::t_ac13e6627d41fb 1-13
+bench/transfers/helpers/1/changed.aivl
+  s_6d1e72bcbf1605::t_ae285b856387bc 1-15
+bench/transfers/helpers/2/base.aivl
+  s_6d1e72bcbf1605::t_119e8bd1421642 1-13
+bench/transfers/helpers/2/changed.aivl
+  s_6d1e72bcbf1605::t_6862e87d20b3db 1-15
+bench/transfers/helpers/3/base.aivl
+  s_6d1e72bcbf1605::t_deedbbd6119194 1-13
+bench/transfers/helpers/3/changed.aivl
+  s_6d1e72bcbf1605::t_7798080c2352db 1-15
+bench/transfers/plain.txt
+  s_6d1e72bcbf1605::t_6db5f641d6b0b6 1
+bench/transfers/plain/1/base.aivl
+  s_6d1e72bcbf1605::t_e069c58bbb1414 1-27
+bench/transfers/plain/1/changed.aivl
+  s_6d1e72bcbf1605::t_f88f365cb33769 1-30
+bench/transfers/plain/2/base.aivl
+  s_6d1e72bcbf1605::t_426aaabc33c28b 1-22
+bench/transfers/plain/2/changed.aivl
+  s_6d1e72bcbf1605::t_5b1881418ba3d4 1-25
+bench/transfers/plain/3/base.aivl
+  s_6d1e72bcbf1605::t_3043f1312aa2c8 1-26
+bench/transfers/plain/3/changed.aivl
+  s_6d1e72bcbf1605::t_fd6331179e7eb2 1-29
+bench/transfers/replay.py
+  s_6d1e72bcbf1605::t_e0fb89b38992cb 1-171
+bench/transfers/results.json
+  s_6d1e72bcbf1605::t_a1f15ae72c4e21 1-401
+bench/transfers/rules.txt
+  s_6d1e72bcbf1605::t_d7b4398395dcba 1-6
+bench/transfers/rules/1/base.aivl
+  s_6d1e72bcbf1605::t_fe7fa02ad28455 1-15
+bench/transfers/rules/1/changed.aivl
+  s_6d1e72bcbf1605::t_f957f836faad2b 1-17
+bench/transfers/rules/2/base.aivl
+  s_6d1e72bcbf1605::t_926f1aa0b0e407 1-15
+bench/transfers/rules/2/changed.aivl
+  s_6d1e72bcbf1605::t_343f14a6a534b5 1-17
+bench/transfers/rules/3/base.aivl
+  s_6d1e72bcbf1605::t_c911d769d4dcd0 1-15
+bench/transfers/rules/3/changed.aivl
+  s_6d1e72bcbf1605::t_67777c4e0ac360 1-17
+bench/transfers/schema.txt
+  s_6d1e72bcbf1605::t_c725d50b1331ec 1
+bench/transfers/signature.aivl
+  s_6d1e72bcbf1605::t_9abcb3e405095f 1-5
+core/README.md
+  s_6d1e72bcbf1605::t_3c8509bd16e975 12,33,37,42-43
+core/compiler/src/tests.rs
+  s_6d1e72bcbf1605::t_30c5d31064aa42 1-5,161
+core/transition/src/expression.rs
+  s_6d1e72bcbf1605::t_4fc1efc9720f31 1-174
+core/transition/src/lexer.rs
+  s_6d1e72bcbf1605::t_d57351421b5e3d 1-184
+core/transition/tests/cli.rs
+  s_6d1e72bcbf1605::t_d4cd39330b25ef 1-114
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_2eb6b0799e5999 1
+docs/research/decisions.md
+  s_6d1e72bcbf1605::t_d55393767e11dc 3,17,108-122
+docs/research/delivery.md
+  s_6d1e72bcbf1605::t_67170b9102d565 3
+docs/research/diagrams.md
+  s_6d1e72bcbf1605::t_95f50a9e2edf0a 3,7,15
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_2cbf9b3d66ad73 3-5,9
+docs/research/history.md
+  s_6d1e72bcbf1605::t_32224102bfebb3 5,82-87
+docs/research/implementation.md
+  s_6d1e72bcbf1605::t_3ceb1a34c1935f 3
+docs/research/language.md
+  s_6d1e72bcbf1605::t_befbf2022d8a25 5,197,200-201,232-307,314
+docs/research/native.md
+  s_6d1e72bcbf1605::t_31ace03e8b4bb5 1-86
+docs/research/portal/compiler.html
+  s_6d1e72bcbf1605::t_b55e528e960296 8-9
+docs/research/portal/diagrams.html
+  s_6d1e72bcbf1605::t_ee2231a05bd515 2,7-12,20,29
+docs/research/portal/edition.py
+  s_6d1e72bcbf1605::t_7287214e6dd8cf 64,143-149
+docs/research/portal/embedded.py
+  s_6d1e72bcbf1605::t_6d43dd732b6cfb 92-93
+docs/research/portal/read.py
+  s_6d1e72bcbf1605::t_14250bb9ea1836 23-24
+docs/research/portal/teaching.html
+  s_6d1e72bcbf1605::t_53ca0c0030d2a6 1-13
+docs/research/releases.json
+  s_6d1e72bcbf1605::t_dcbd5b2d5dcd89 17332-21289,21293-21295,21297-21298,21300-21301,21303-21304,21309,21318,21323,21329-21330,21348-21350,21353,23217,24349-24361,24364,24372-24374,24378-24380,24382-24383,24392,24396,24398
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_d440263bd2aa51 21-23
+docs/research/status.md
+  s_6d1e72bcbf1605::t_9ca9a14e795cd4 3,10,15-16,22,41
+docs/research/teaching.md
+  s_6d1e72bcbf1605::t_dd6a9ec2895c52 1-61
+docs/research/tracking.json
+  s_6d1e72bcbf1605::t_0cd385a9207254 2,5-8,10-12,14-15
+examples/transfer/aiv.toml
+  s_6d1e72bcbf1605::t_204bdc0b287626 1-16
+examples/transfer/src/inventory.aivl
+  s_6d1e72bcbf1605::t_953d2f1d8802e6 1-8
+examples/transfer/src/main.aivl
+  s_6d1e72bcbf1605::t_bb8b86b0da826f 1-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fba2c49484feb6969921ac99230741b359fc33e4",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

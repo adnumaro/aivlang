@@ -1,0 +1,23 @@
+src/teach.rs
+  s_6d1e72bcbf1605::t_a37d75ed9c18b4 97-98,100
+  s_6d1e72bcbf1605::t_29723a5ef92d14 99
+tests/teaching.rs
+  s_6d1e72bcbf1605::t_a37d75ed9c18b4 85-109
+  s_6d1e72bcbf1605::t_7cc419ff26f9a7 84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bba7c02af9ac95e8de0586bc7c2de67eca6ae5f6",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

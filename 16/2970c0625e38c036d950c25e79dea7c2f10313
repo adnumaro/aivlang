@@ -1,0 +1,94 @@
+src/arm64/emit.rs
+  s_a6077da2705782::t_dacc4c04626be3 505-508
+  s_a6077da2705782::t_088805dce5388d 226-228,504,589,591,593,595,597-604,607-612,614-619,621,624-627,678-684,687-693,696-697
+  s_a6077da2705782::t_a8e6a3b86b9d76 33-35,225,229-234,286,509-510,512-518,538,572,587-588,590,592,594,596,605-606,613,620,622-623,628,677,685-686,694-695,698,755
+  s_a6077da2705782::t_18562619f609f4 629
+examples/qwen/src/transformer.aivl
+  s_a6077da2705782::t_b36f078603e6e3 1-143
+  s_a6077da2705782::t_3c9614192c94a0 144-225
+runtime/arm64/machine.gleam
+  s_a6077da2705782::t_088805dce5388d 48-88
+justfile
+  s_a6077da2705782::t_088805dce5388d 76-77,79-83
+src/arm64/layout.rs
+  s_a6077da2705782::t_7bbfba2b11384c 1-106,108-140
+  s_a6077da2705782::t_428c2576945c76 107
+src/arm64/encode.rs
+  s_a6077da2705782::t_f3aa4d14bd992b 1-10,13,17-226
+  s_a6077da2705782::t_67583d6d519fda 11-12,14-16
+  s_a6077da2705782::t_9331db9b494757 227-341
+examples/qwen/fetch.sh
+  s_a6077da2705782::t_a9b6d03f854f17 1-27
+README.md
+  s_a6077da2705782::t_9f32946ee899e3 9
+examples/qwen/README.md
+  s_a6077da2705782::t_83fe2c0701b1fe 1-41
+src/arm64/elf.rs
+  s_a6077da2705782::t_65999e7aa846a1 170
+  s_a6077da2705782::t_3549b03c5173da 1-61,63-72,91,99,101,107-109,111-129,138-169,171-178
+  s_a6077da2705782::t_0124af6845eeb2 75-83,130-137
+  s_a6077da2705782::t_e11e456d833ade 62,73-74,84-90,92-98,100,102-106,110
+docs/research/Aiv.sha256
+  s_a6077da2705782::t_ab854233e1e7fe 1
+docs/research/current.md
+  s_a6077da2705782::t_ab854233e1e7fe 5
+examples/qwen/src/weights.aivl
+  s_a6077da2705782::t_aa9b64786428b0 1-59,61-78
+  s_a6077da2705782::t_c3c6073f2ed875 60
+  s_a6077da2705782::t_7167474b82ac3d 79-80
+docs/research/roadmap.md
+  s_a6077da2705782::t_ab854233e1e7fe 5
+bench/qwen/tokenizer.aivl
+  s_a6077da2705782::t_242edd029554a3 1-54
+docs/research/status.md
+  s_a6077da2705782::t_ab854233e1e7fe 9
+runtime/arm64/compare.aivl
+  s_a6077da2705782::t_a8e6a3b86b9d76 2
+runtime/arm64/numeric.aivl
+  s_a6077da2705782::t_088805dce5388d 1-14
+bench/qwen/check.sh
+  s_a6077da2705782::t_de84d893ec8bf9 1-58
+build.rs
+  s_a6077da2705782::t_a8e6a3b86b9d76 12
+CHANGELOG.md
+  s_a6077da2705782::t_ab854233e1e7fe 7-8
+examples/qwen/src/bpe.aivl
+  s_a6077da2705782::t_c465b90648eeae 203
+  s_a6077da2705782::t_660051db71b813 13-14,17-20,23-27,315
+  s_a6077da2705782::t_31cda8fa9ebb63 148-202,204-239,241-314,316-386
+  s_a6077da2705782::t_315be9ea48fec3 240
+  s_a6077da2705782::t_2fdc1050c68043 1-12,15-16,21-22,28-147
+examples/qwen/aiv.toml
+  s_a6077da2705782::t_a8de2a819be16d 1-22
+examples/qwen/src/infer.aivl
+  s_a6077da2705782::t_73c409ef6f7c68 1-65,67-136
+  s_a6077da2705782::t_baf05ba072cbdb 66
+docs/research/arm64.md
+  s_a6077da2705782::t_ab854233e1e7fe 7,19,36-45,48
+bench/qwen/numeric.aivl
+  s_a6077da2705782::t_e4bb3f7ef78e41 1-90
+bench/qwen/numeric.sh
+  s_a6077da2705782::t_158ff8c7db3c82 1-37
+src/arm64/mod.rs
+  s_a6077da2705782::t_8b521540cddcf2 2-3,5-6,25-29,110,112-117
+tests/arm64.rs
+  s_a6077da2705782::t_a0d1b953585180 1,24,79,103-137
+tests/fixtures/arm64/native.aivl
+  s_a6077da2705782::t_762c84034d8dfb 2,41-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "162970c0625e38c036d950c25e79dea7c2f10313",
+  "prompts": {},
+  "sessions": {
+    "s_a6077da2705782": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a292da-e05c-7cb2-849a-2d6f027b8b71",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

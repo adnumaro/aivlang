@@ -1,0 +1,21 @@
+Cargo.toml
+  s_42796af6be6179::t_4a50db13beba52 8
+Cargo.lock
+  s_42796af6be6179::t_eab096c2380cad 108,112,116,174,182,186,190,203,207,211,215,226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5ce0f74da190e01d18e57c94ce280b5143fbd60b",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

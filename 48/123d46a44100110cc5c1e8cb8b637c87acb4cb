@@ -1,0 +1,39 @@
+docs/research/status.md
+  s_6d1e72bcbf1605::t_25a42045d17b20 12
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_25a42045d17b20 18-19
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_35da33486d598b 1
+core/compiler/src/type_/environment.rs
+  s_6d1e72bcbf1605::t_0b22be05bf6edc 882,916
+core/compiler/src/analyse.rs
+  s_6d1e72bcbf1605::t_0b22be05bf6edc 1252
+docs/research/current.md
+  s_6d1e72bcbf1605::t_25a42045d17b20 12
+core/compiler/src/type_/expression.rs
+  s_6d1e72bcbf1605::t_0b22be05bf6edc 3011
+core/compiler/src/io.rs
+  s_6d1e72bcbf1605::t_0b22be05bf6edc 270
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_25a42045d17b20 16
+core/compiler/src/erlang.rs
+  s_6d1e72bcbf1605::t_0b22be05bf6edc 3347
+core/compiler/src/type_/prelude.rs
+  s_6d1e72bcbf1605::t_0b22be05bf6edc 262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "48123d46a44100110cc5c1e8cb8b637c87acb4cb",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

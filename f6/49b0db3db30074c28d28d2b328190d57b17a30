@@ -1,0 +1,64 @@
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_3205f6e468e152 5-10
+docs/research/reference.md
+  s_6d1e72bcbf1605::t_6d0dacf0d0463a 80
+  s_6d1e72bcbf1605::t_729f4cf51ccc88 3
+  s_6d1e72bcbf1605::t_92571d7b3e1b7b 81
+docs/research/collection.md
+  s_6d1e72bcbf1605::t_6d0dacf0d0463a 3-4
+  s_6d1e72bcbf1605::t_3205f6e468e152 40
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_7bb3f6595a57e4 1
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_729f4cf51ccc88 3
+  s_6d1e72bcbf1605::t_6d0dacf0d0463a 20-22
+docs/research/owned.md
+  s_6d1e72bcbf1605::t_3205f6e468e152 51
+docs/research/specification.md
+  s_6d1e72bcbf1605::t_729f4cf51ccc88 5
+docs/research/current.md
+  s_6d1e72bcbf1605::t_729f4cf51ccc88 3
+  s_6d1e72bcbf1605::t_6d0dacf0d0463a 5
+  s_6d1e72bcbf1605::t_14c7ff70645d40 4
+docs/research/external.md
+  s_6d1e72bcbf1605::t_9de573b2c044cc 1-74
+docs/research/portal/pack.mjs
+  s_6d1e72bcbf1605::t_6d0dacf0d0463a 38,46
+docs/research/diagrams.md
+  s_6d1e72bcbf1605::t_3205f6e468e152 131-142
+docs/research/choices.md
+  s_6d1e72bcbf1605::t_6d0dacf0d0463a 21
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_6d0dacf0d0463a 7-8
+  s_6d1e72bcbf1605::t_729f4cf51ccc88 12
+docs/research/access.md
+  s_6d1e72bcbf1605::t_729f4cf51ccc88 3
+docs/research/linux.md
+  s_6d1e72bcbf1605::t_6d0dacf0d0463a 7-8
+  s_6d1e72bcbf1605::t_729f4cf51ccc88 13,49
+docs/research/web.md
+  s_6d1e72bcbf1605::t_729f4cf51ccc88 116
+docs/research/status.md
+  s_6d1e72bcbf1605::t_729f4cf51ccc88 3,5,17
+  s_6d1e72bcbf1605::t_6d0dacf0d0463a 9-12
+README.md
+  s_6d1e72bcbf1605::t_729f4cf51ccc88 5,321
+  s_6d1e72bcbf1605::t_3205f6e468e152 9,52-62
+  s_6d1e72bcbf1605::t_7ba949381db7d6 63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f649b0db3db30074c28d28d2b328190d57b17a30",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,116 @@
+tools/cli/tests/infra_documents.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/infra_support.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/access_postgres.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+justfile
+  s_1262371cc23234::t_2ad80d601cb162 76-78
+  s_42796af6be6179::t_e8e60f3e139ad8 79
+tools/cli/tests/infra_maps.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/infra_http.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/move_rooms.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/role_filter.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/seal_lookup.rs
+  s_1262371cc23234::t_2ad80d601cb162 35
+docs/research/release.md
+  s_1262371cc23234::t_2ad80d601cb162 29,38-44
+  s_1262371cc23234::t_c241782e4f8b2b 45
+tools/cli/tests/transfer.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/vote_delta.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/worker.rs
+  s_1262371cc23234::t_2ad80d601cb162 164,184
+tools/cli/tests/infra_refresh.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/rebalance.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+docs/research/Aiv.sha256
+  s_1262371cc23234::t_60a0c6f74ec920 1
+tools/cli/tests/infra_reads.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/assurance.rs
+  s_1262371cc23234::t_2ad80d601cb162 81,83-84
+tools/cli/tests/protocol.rs
+  s_1262371cc23234::t_2ad80d601cb162 113,142,658
+tools/cli/tests/shard_moves.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/entity_storage.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+docs/research/workspace.md
+  s_1262371cc23234::t_2ad80d601cb162 88
+  s_1262371cc23234::t_95d3391a445bb8 89,92-94
+tools/cli/tests/shards.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/starter.rs
+  s_1262371cc23234::t_2ad80d601cb162 37,118-128
+compiler/README.md
+  s_1262371cc23234::t_2ad80d601cb162 13-14,34
+tools/cli/tests/dev_web.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/storage_policy.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/task_update.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+docs/research/evidence.md
+  s_1262371cc23234::t_2ad80d601cb162 24-25
+tools/cli/tests/native_host.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/grant_upgrade.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/entity_contract.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/privacy_postgres.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/teaching.rs
+  s_1262371cc23234::t_2ad80d601cb162 121-122,130,144-154
+docs/research/reference.md
+  s_1262371cc23234::t_2ad80d601cb162 129,131
+tools/cli/tests/infra_storage.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/web.rs
+  s_1262371cc23234::t_2ad80d601cb162 360
+tools/cli/tests/typed_records.rs
+  s_1262371cc23234::t_2ad80d601cb162 2-4,6-8,12,48,100,106,111,156,196,248,273,369,386
+tools/cli/tests/bundle.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/package.rs
+  s_1262371cc23234::t_2ad80d601cb162 105
+tools/cli/tests/dispatch.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/history_import.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/projection_grants.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+tools/cli/tests/shard_load.rs
+  s_1262371cc23234::t_2ad80d601cb162 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a99af439c052193125f7d68df8065212b4a1c143",
+  "prompts": {},
+  "sessions": {
+    "s_1262371cc23234": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29409-6900-75b0-b9d9-467937b99721",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

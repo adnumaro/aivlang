@@ -1,0 +1,49 @@
+docs/research/current.md
+  s_42796af6be6179::t_945d64c7415e43 5,113
+  s_42796af6be6179::t_4ed3b3311f8924 3
+  s_42796af6be6179::t_383c6ad6b644ff 4
+docs/research/handoff.md
+  s_42796af6be6179::t_4ed3b3311f8924 28
+docs/research/README.md
+  s_42796af6be6179::t_4ed3b3311f8924 20
+docs/research/reference.md
+  s_42796af6be6179::t_4ed3b3311f8924 3
+Cargo.toml
+  s_42796af6be6179::t_0f9ff7f9fede2f 8
+docs/research/roadmap.md
+  s_42796af6be6179::t_945d64c7415e43 3,100
+  s_42796af6be6179::t_4de1c536cf703c 101
+docs/research/status.md
+  s_42796af6be6179::t_4ed3b3311f8924 3,5
+  s_42796af6be6179::t_945d64c7415e43 9-10
+README.md
+  s_42796af6be6179::t_945d64c7415e43 7,358
+  s_42796af6be6179::t_4ed3b3311f8924 5
+  s_42796af6be6179::t_54cc0828bf06d8 6
+docs/research/linux.md
+  s_42796af6be6179::t_4ed3b3311f8924 36,78
+docs/research/access.md
+  s_42796af6be6179::t_4ed3b3311f8924 3
+CHANGELOG.md
+  s_42796af6be6179::t_945d64c7415e43 5-8
+Cargo.lock
+  s_42796af6be6179::t_18677c6ab7f767 108,112,116,174,182,186,190,204,208,212,216,227
+docs/research/Aiv.sha256
+  s_42796af6be6179::t_30d5d4b190aab6 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a05c0762f40ca6d1163c38949c419edb8ba1ef80",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

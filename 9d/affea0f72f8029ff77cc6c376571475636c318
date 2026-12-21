@@ -1,0 +1,30 @@
+packages/ui/src/live.aivl
+  s_39914be5f94244::t_de393d69e06cad 6,12
+  s_39914be5f94244::t_1033e1a73bbe34 14-20
+  s_39914be5f94244::t_b9dff06decaacb 13,21-22
+  s_39914be5f94244::t_d30edbe3adbf79 7-11
+  s_39914be5f94244::t_369b351ab4f4f1 1-5
+tools/cli/src/web/ui.rs
+  s_39914be5f94244::t_4b70bba347b409 3-4
+tools/cli/src/web/ui/live.rs
+  s_39914be5f94244::t_1d2512267c69a0 65-71,75-77,131-140
+  s_39914be5f94244::t_8312f79d41791c 1,16,24,41-43,45-48,50,59-64,72,74,78-84,91-92,117,121-130,141-159,164-175,181,185-220
+  s_39914be5f94244::t_97a881ec4e3bd6 160-163,176-180,182-184
+  s_39914be5f94244::t_de393d69e06cad 2-15,17-23,25-40,44,49,51-58,73,85-90,93-116,118-120,221-222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9daffea0f72f8029ff77cc6c376571475636c318",
+  "prompts": {},
+  "sessions": {
+    "s_39914be5f94244": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940b-780b-7032-bffc-cdb8c4c4f49d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

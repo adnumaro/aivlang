@@ -1,0 +1,37 @@
+packages/server/postgres.hrl
+  s_7d02c5a702f13b::t_07a6e150eec754 62-80,82,84-87,90,93-94,96-97,100,102-103,105-114,117-120,123-158,160-162,164,166-176,178,183-203,206,208-227,229-230,235-236,238
+  s_7d02c5a702f13b::t_494695e7939f48 285
+  s_7d02c5a702f13b::t_ba633a018bd37e 81,83,88-89,91-92,116,121,159,163,165,177,179-182,204-205,207,228,231-234,237
+packages/server/contact_store.hrl
+  s_7d02c5a702f13b::t_9999992676ed5d 26
+packages/server/dispatch_pool.hrl
+  s_7d02c5a702f13b::t_57f9706b15b5a9 2
+packages/server/followers.hrl
+  s_7d02c5a702f13b::t_917ba78666d442 111
+packages/server/move.hrl
+  s_7d02c5a702f13b::t_66150df9aab6dc 74
+packages/server/rebalance.hrl
+  s_7d02c5a702f13b::t_83f969006fcccc 35,45
+packages/server/records.hrl
+  s_7d02c5a702f13b::t_459242f7e22fd9 297
+packages/server/repartition.hrl
+  s_7d02c5a702f13b::t_06bf37436d0c3f 12
+packages/server/shards.hrl
+  s_7d02c5a702f13b::t_8a690920b8ca01 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "45fe0303438a27aeb48d05e99902b65029e11d6b",
+  "prompts": {},
+  "sessions": {
+    "s_7d02c5a702f13b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940d-0ea7-7fa1-8197-dd0499764fda",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

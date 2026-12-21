@@ -1,0 +1,26 @@
+tools/cli/tests/embedded_postgres.rs
+  s_da098396aa7296::t_c0a0b523f490dc 120,122-127,142,154-155,160-161
+  s_da098396aa7296::t_d33233768c521c 144-146,156-159
+  s_da098396aa7296::t_e33e26372f5f67 143
+tools/cli/tests/fixtures/embedded_postgres.escript
+  s_da098396aa7296::t_77a528a063cc10 91-110,134-168
+  s_da098396aa7296::t_e43d44443dc481 55,111-133
+packages/postgres/query.hrl
+  s_da098396aa7296::t_62ad9731912abd 1,5-10,17,41,46,60-61,64,69-79,84-89,91-100,107,109,118,131-134,137-139,141,146,153,161,163,165-168,171-179,193-200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "588650218835e665a97f0897a1ad342a2d4eeb56",
+  "prompts": {},
+  "sessions": {
+    "s_da098396aa7296": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940e-a302-7081-a05c-e05f8fbd9db7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

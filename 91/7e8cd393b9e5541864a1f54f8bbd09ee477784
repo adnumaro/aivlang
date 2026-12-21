@@ -1,0 +1,49 @@
+tests/fixtures/arm64/native.aivl
+  s_a6077da2705782::t_d981be8a65ad2a 2,50-51,55-62,65,72-81,83-106
+  s_a6077da2705782::t_35655c0a47ab14 82
+bench/arm64/kernels.aivl
+  s_a6077da2705782::t_adbfd48596e4d3 7-8,30-31,38-39,41,55,57-66
+  s_a6077da2705782::t_2459ec5f355118 1-6,9-29,32-37,40,42-54,56,67-99
+src/arm64/emit.rs
+  s_a6077da2705782::t_2e90b004a1a4d2 616-623,626-629,631-634,646-649,658-661
+  s_a6077da2705782::t_857838a1d6848d 123-128,177,511-523,529,608-615,624-625,630,635-645,650-657,662-667,706
+bench/arm64/simd.aivl
+  s_a6077da2705782::t_adbfd48596e4d3 1-11
+runtime/arm64/numeric.aivl
+  s_a6077da2705782::t_2b176829d30e68 1-2,5-7
+bench/arm64/kernels.sh
+  s_a6077da2705782::t_a6427b7895f198 1-64
+bench/arm64/README.md
+  s_a6077da2705782::t_bc856224e35d7d 1-23
+bench/arm64/portable/view.aivl
+  s_a6077da2705782::t_fc44497a9b23e9 1-26
+src/arm64/encode.rs
+  s_a6077da2705782::t_2b176829d30e68 142,148,199,203,207,269-271,329-332
+  s_a6077da2705782::t_2e90b004a1a4d2 149
+bench/arm64/scalar.aivl
+  s_a6077da2705782::t_adbfd48596e4d3 1-12
+bench/arm64/portable/domain.aivl
+  s_a6077da2705782::t_39ec34945c5718 1-3
+runtime/arm64/machine.gleam
+  s_a6077da2705782::t_2b176829d30e68 80-85
+bench/arm64/portable.sh
+  s_a6077da2705782::t_c5507d6f923ce9 1-60
+bench/arm64/portable/overflow.aivl
+  s_a6077da2705782::t_d91aa3541a30f1 1-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "917e8cd393b9e5541864a1f54f8bbd09ee477784",
+  "prompts": {},
+  "sessions": {
+    "s_a6077da2705782": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a292da-e05c-7cb2-849a-2d6f027b8b71",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

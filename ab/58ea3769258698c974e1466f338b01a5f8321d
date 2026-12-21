@@ -1,0 +1,319 @@
+AGENTS.md
+  s_6d1e72bcbf1605::t_18dd5176c9c5bb 5,9
+Cargo.lock
+  s_6d1e72bcbf1605::t_cfdad693fb975d 108,166,177
+Cargo.toml
+  s_6d1e72bcbf1605::t_8f6381b385c301 33
+README.md
+  s_6d1e72bcbf1605::t_78f86103be40e2 5,14,18,102-111,121,167,171
+bench/README.md
+  s_6d1e72bcbf1605::t_f680ed1d539069 3,7-8
+bench/drafts/replay.py
+  s_6d1e72bcbf1605::t_7281c0a656fa9f 70
+bench/luna/README.md
+  s_6d1e72bcbf1605::t_b506356fde2ecb 5
+bench/luna/replay.py
+  s_6d1e72bcbf1605::t_947d2ae5c50601 99,103-106
+bench/onboarding/README.md
+  s_6d1e72bcbf1605::t_92b88b4b979c35 65
+bench/replay_onboarding.py
+  s_6d1e72bcbf1605::t_2c5021092b1aec 1-32
+bench/service/access/replay.py
+  s_6d1e72bcbf1605::t_73bb0ce54188e9 89
+bench/service/check.py
+  s_6d1e72bcbf1605::t_4dd51aa15a4402 38
+bench/service/historical_card.py
+  s_6d1e72bcbf1605::t_382d045d10722f 6-14
+bench/team/check.py
+  s_6d1e72bcbf1605::t_15b3955177f94b 56-57,59-62
+bench/topics/README.md
+  s_6d1e72bcbf1605::t_3b5751543b3d5b 1-34
+bench/topics/authors/astra1/change.txt
+  s_6d1e72bcbf1605::t_8702f116c06a0c 1-99
+bench/topics/authors/astra1/draft.txt
+  s_6d1e72bcbf1605::t_c90615088f779c 1-80
+bench/topics/authors/astra2/change.txt
+  s_6d1e72bcbf1605::t_470918d6a94d36 1-82
+bench/topics/authors/astra2/draft.txt
+  s_6d1e72bcbf1605::t_f198708fbea9b7 1-66
+bench/topics/authors/astra3/change.txt
+  s_6d1e72bcbf1605::t_05c08cef4b079b 1-101
+bench/topics/authors/astra3/draft.txt
+  s_6d1e72bcbf1605::t_71940cc0b3dd52 1-84
+bench/topics/authors/batch1/draft.txt
+  s_6d1e72bcbf1605::t_4d85eb98a2c465 1-106
+bench/topics/authors/batch1/feedback.txt
+  s_6d1e72bcbf1605::t_9cf1f978f0f1da 1
+bench/topics/authors/batch1/repair.txt
+  s_6d1e72bcbf1605::t_d4a84f6222bb9e 1-104
+bench/topics/authors/batch2/draft.txt
+  s_6d1e72bcbf1605::t_e7b0b5fb08edc7 1-78
+bench/topics/authors/batch2/feedback.txt
+  s_6d1e72bcbf1605::t_1aea7a12c1a705 1
+bench/topics/authors/batch2/repair.txt
+  s_6d1e72bcbf1605::t_44636a6fbe7f73 1-78
+bench/topics/authors/batch3/draft.txt
+  s_6d1e72bcbf1605::t_4e4e87875cb4a7 1-76
+bench/topics/authors/batch3/feedback.txt
+  s_6d1e72bcbf1605::t_26442cf9dd2c17 1
+bench/topics/authors/batch3/repair.txt
+  s_6d1e72bcbf1605::t_e0a8ccbc639d31 1-76
+bench/topics/authors/clear1/change.txt
+  s_6d1e72bcbf1605::t_ae22b0e5b59e0c 1-144
+bench/topics/authors/clear1/draft.txt
+  s_6d1e72bcbf1605::t_f11f5c552aedf4 1-111
+bench/topics/authors/clear2/change.txt
+  s_6d1e72bcbf1605::t_4bc066f858b779 1-145
+bench/topics/authors/clear2/draft.txt
+  s_6d1e72bcbf1605::t_bb47a101527b6d 1-115
+bench/topics/authors/clear3/change.txt
+  s_6d1e72bcbf1605::t_55711fd83e72c0 1-151
+bench/topics/authors/clear3/draft.txt
+  s_6d1e72bcbf1605::t_398bb8d3c74c5a 1-119
+bench/topics/authors/compact1/draft.txt
+  s_6d1e72bcbf1605::t_484316295b8d7e 1-16
+bench/topics/authors/compact1/feedback.txt
+  s_6d1e72bcbf1605::t_3bfa75d0cf6ad7 1
+bench/topics/authors/compact1/repair.txt
+  s_6d1e72bcbf1605::t_7cf81761c09204 1-16
+bench/topics/authors/compact2/draft.txt
+  s_6d1e72bcbf1605::t_894d7e5953a82c 1-50
+bench/topics/authors/compact2/feedback.txt
+  s_6d1e72bcbf1605::t_972eafebb04928 1
+bench/topics/authors/compact2/repair.txt
+  s_6d1e72bcbf1605::t_2bba5443a83297 1-66
+bench/topics/authors/compact3/draft.txt
+  s_6d1e72bcbf1605::t_18e42093a681fb 1-44
+bench/topics/authors/compact3/feedback.txt
+  s_6d1e72bcbf1605::t_0fb6c9bc6aef95 1
+bench/topics/authors/compact3/repair.txt
+  s_6d1e72bcbf1605::t_673ed0921a238d 1-43
+bench/topics/authors/deep1/change.txt
+  s_6d1e72bcbf1605::t_9f83cea2af57fc 1-121
+bench/topics/authors/deep1/draft.txt
+  s_6d1e72bcbf1605::t_56e426432c346a 1-92
+bench/topics/authors/deep1/retry-feedback.txt
+  s_6d1e72bcbf1605::t_7d5041682e5ab8 1
+bench/topics/authors/deep1/retry.txt
+  s_6d1e72bcbf1605::t_d3394bc29ff7c4 1-124
+bench/topics/authors/deep2/change.txt
+  s_6d1e72bcbf1605::t_f0da3a9785b19d 1-118
+bench/topics/authors/deep2/draft.txt
+  s_6d1e72bcbf1605::t_014ac8737b5325 1-94
+bench/topics/authors/deep3/change.txt
+  s_6d1e72bcbf1605::t_adb603bd61526e 1-131
+bench/topics/authors/deep3/draft.txt
+  s_6d1e72bcbf1605::t_648c74ac0880cc 1-104
+bench/topics/authors/lookup1/change.txt
+  s_6d1e72bcbf1605::t_09a6a623b8d428 1-99
+bench/topics/authors/lookup1/draft.txt
+  s_6d1e72bcbf1605::t_5a74944671e03f 1-77
+bench/topics/authors/lookup2/draft.txt
+  s_6d1e72bcbf1605::t_8d82603c4f76a5 1-106
+bench/topics/authors/lookup2/feedback.txt
+  s_6d1e72bcbf1605::t_4870fdef4fa79d 1
+bench/topics/authors/lookup2/repair.txt
+  s_6d1e72bcbf1605::t_c4ace63ef22729 1-100
+bench/topics/authors/lookup3/draft.txt
+  s_6d1e72bcbf1605::t_ffec19c80810a8 1-61
+bench/topics/authors/lookup3/feedback.txt
+  s_6d1e72bcbf1605::t_84b8a2fec7c03f 1
+bench/topics/authors/lookup3/repair.txt
+  s_6d1e72bcbf1605::t_6bc3e916048599 1-61
+bench/topics/authors/pro1/change.txt
+  s_6d1e72bcbf1605::t_c27761029080a9 1-90
+bench/topics/authors/pro1/draft.txt
+  s_6d1e72bcbf1605::t_c0605ba5f432ef 1-77
+bench/topics/authors/pro2/change.txt
+  s_6d1e72bcbf1605::t_5e99f71aa3601f 1-91
+bench/topics/authors/pro2/draft.txt
+  s_6d1e72bcbf1605::t_8450297606534f 1-75
+bench/topics/authors/pro3/change.txt
+  s_6d1e72bcbf1605::t_c582a76f7b5a58 1-87
+bench/topics/authors/pro3/draft.txt
+  s_6d1e72bcbf1605::t_c7e93eca337f1f 1-71
+bench/topics/authors/typed1/draft.txt
+  s_6d1e72bcbf1605::t_2c820f0d879788 1-118
+bench/topics/authors/typed1/feedback.txt
+  s_6d1e72bcbf1605::t_e1390ba99efaeb 1
+bench/topics/authors/typed1/repair.txt
+  s_6d1e72bcbf1605::t_369d904eecd766 1-118
+bench/topics/authors/typed2/draft.txt
+  s_6d1e72bcbf1605::t_b3b0e4852f9461 1-70
+bench/topics/authors/typed2/feedback.txt
+  s_6d1e72bcbf1605::t_0a30e1e45edc7c 1
+bench/topics/authors/typed2/repair.txt
+  s_6d1e72bcbf1605::t_da887f24bc9c87 1-70
+bench/topics/authors/typed3/draft.txt
+  s_6d1e72bcbf1605::t_0936113bf36155 1-70
+bench/topics/authors/typed3/feedback.txt
+  s_6d1e72bcbf1605::t_d032bc4a53b47c 1
+bench/topics/authors/typed3/repair.txt
+  s_6d1e72bcbf1605::t_a01680452367fd 1-70
+bench/topics/band.args
+  s_6d1e72bcbf1605::t_71d89efb2ab890 1
+bench/topics/band.txt
+  s_6d1e72bcbf1605::t_9413eafe3c6d2c 1-7
+bench/topics/bands/astra1.txt
+  s_6d1e72bcbf1605::t_bf12c2421e681a 1-7
+bench/topics/bands/astra2.txt
+  s_6d1e72bcbf1605::t_22da674957d43a 1-7
+bench/topics/bands/astra3.txt
+  s_6d1e72bcbf1605::t_919bf47e541120 1-7
+bench/topics/bands/deep1.txt
+  s_6d1e72bcbf1605::t_4cd30885345d6d 1-7
+bench/topics/bands/deep2.txt
+  s_6d1e72bcbf1605::t_220d57f264d2b5 1-7
+bench/topics/bands/deep3.txt
+  s_6d1e72bcbf1605::t_75dd05ad8e49ca 1-7
+bench/topics/bands/old1.txt
+  s_6d1e72bcbf1605::t_1572c8cba9ecbf 1-6
+bench/topics/bands/old2.txt
+  s_6d1e72bcbf1605::t_e69dbab2b4ad5b 1-6
+bench/topics/bands/old3.txt
+  s_6d1e72bcbf1605::t_6d058b5cd350c0 1-7
+bench/topics/bands/raw1.txt
+  s_6d1e72bcbf1605::t_25237fae5901ad 1-15
+bench/topics/bands/raw2.txt
+  s_6d1e72bcbf1605::t_d9834e9e7e28cc 1-17
+bench/topics/bands/raw3.txt
+  s_6d1e72bcbf1605::t_bb7973d0b922d2 1-20
+bench/topics/bands/short1.txt
+  s_6d1e72bcbf1605::t_1b6c51005420e5 1-6
+bench/topics/bands/short2.txt
+  s_6d1e72bcbf1605::t_8a4abd2c4670fd 1-7
+bench/topics/bands/short3.txt
+  s_6d1e72bcbf1605::t_d15460fd2caa88 1-7
+bench/topics/base.args
+  s_6d1e72bcbf1605::t_daf82a1f2fc5ba 1
+bench/topics/base.txt
+  s_6d1e72bcbf1605::t_24b128cf9fd0ae 1-19
+bench/topics/batch.args
+  s_6d1e72bcbf1605::t_23a23fea830d56 1
+bench/topics/batch.txt
+  s_6d1e72bcbf1605::t_a5f19670ee72eb 1-18
+bench/topics/change.args
+  s_6d1e72bcbf1605::t_0133753f7ac5e0 1
+bench/topics/change.txt
+  s_6d1e72bcbf1605::t_e734fd98fc2d07 1
+bench/topics/explicit.args
+  s_6d1e72bcbf1605::t_bd15807af64b1f 1
+bench/topics/explicit.txt
+  s_6d1e72bcbf1605::t_b313e39821b34c 1-25
+bench/topics/fields-compact.aivl
+  s_6d1e72bcbf1605::t_7eaec95432acdd 1
+bench/topics/fields-explicit.aivl
+  s_6d1e72bcbf1605::t_670a8b548ba801 1
+bench/topics/hello-compact.aivl
+  s_6d1e72bcbf1605::t_d0f70b0c830def 1-2
+bench/topics/hello-explicit.aivl
+  s_6d1e72bcbf1605::t_857510f040fa66 1-2
+bench/topics/replay.py
+  s_6d1e72bcbf1605::t_c079cb70d2b798 1-219
+bench/topics/results.json
+  s_6d1e72bcbf1605::t_72d73c71d55d3e 1-1290
+bench/topics/short.args
+  s_6d1e72bcbf1605::t_2874f7b2339543 1
+bench/topics/short.txt
+  s_6d1e72bcbf1605::t_61700f816a5408 1-7
+bench/topics/typed.args
+  s_6d1e72bcbf1605::t_c6d0fe68cfa078 1
+bench/topics/typed.txt
+  s_6d1e72bcbf1605::t_ec93d8e53c7654 1-20
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_49e444547a5834 1
+docs/research/decisions.md
+  s_6d1e72bcbf1605::t_33ea140f701b86 3,168-180
+docs/research/diagrams.md
+  s_6d1e72bcbf1605::t_11e002ab0fc36e 3,82
+docs/research/equations.md
+  s_6d1e72bcbf1605::t_03e4294ada252d 3,25-47,103-108
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_94fb3b7ade765a 5,10
+docs/research/history.md
+  s_6d1e72bcbf1605::t_9c731a68ae0513 5,102-105
+docs/research/language.md
+  s_6d1e72bcbf1605::t_6b5817e15f85db 7,10-11,352
+docs/research/luna.md
+  s_6d1e72bcbf1605::t_bc6a1955c21940 3-4,28-29
+docs/research/portal/benchmarks.css
+  s_6d1e72bcbf1605::t_97b7dfe901e2c0 20-24
+docs/research/portal/build.py
+  s_6d1e72bcbf1605::t_f96fe594b301d5 46-47,238,284
+docs/research/portal/diagrams.html
+  s_6d1e72bcbf1605::t_61d025c11d4f59 2,13,29,113,131,147,150,152
+docs/research/portal/edition.py
+  s_6d1e72bcbf1605::t_5a84535e7389ef 75
+docs/research/portal/topics.html
+  s_6d1e72bcbf1605::t_7919edca5ab277 1-11
+docs/research/portal/trials.js
+  s_6d1e72bcbf1605::t_3a69a9d944df56 58-106
+docs/research/releases.json
+  s_6d1e72bcbf1605::t_a5a56a18792f5b 37069-41065,41069-41071,41073,41075-41078,41087-41088,41095,41098,41102,41112,41124,41126,41128,41140,41144,41146,41148,41151,44120,44128,44130-44131,44135-44136,44140-44141,44151,44156,44158-44159
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_7db3f6dd07effa 47-48
+docs/research/status.md
+  s_6d1e72bcbf1605::t_4561de9df74ffa 3,16,43
+docs/research/teaching.md
+  s_6d1e72bcbf1605::t_6a62b2a981ced7 3,15-17
+docs/research/topics.md
+  s_6d1e72bcbf1605::t_e9b26ee294aedb 1-99
+docs/research/tracking.json
+  s_6d1e72bcbf1605::t_5ace70412d215a 2,5-6,10,14,16
+justfile
+  s_6d1e72bcbf1605::t_32e07ebd4a572f 26,47,72
+runtime/aiv_json.erl
+  s_6d1e72bcbf1605::t_b370ce2861b5a8 3,7-10
+runtime/json.gleam
+  s_6d1e72bcbf1605::t_111dab5a199b35 4-10
+src/compose.rs
+  s_6d1e72bcbf1605::t_a629c88c695c54 63
+src/describe.rs
+  s_6d1e72bcbf1605::t_c898fc88a38ee1 11,13-14,23,41-70
+src/effects.rs
+  s_6d1e72bcbf1605::t_b54729a0f78dc9 85,101-114,328-335
+src/equations.rs
+  s_6d1e72bcbf1605::t_52e95e5e7fac8f 531-555
+src/field_syntax.rs
+  s_6d1e72bcbf1605::t_ca288fb64e2721 1-158
+src/main.rs
+  s_6d1e72bcbf1605::t_aaadb2f24866d5 7,10,17,24,146-150,298-302,345-346,350-365,494-496,498
+src/object_syntax.rs
+  s_6d1e72bcbf1605::t_b6ba23f89dcebd 1-203
+src/string_syntax.rs
+  s_6d1e72bcbf1605::t_9ad13df0847bb2 1-104
+src/teach.rs
+  s_6d1e72bcbf1605::t_906b92acc07cea 12-54,57-125,127-213,220,238,246,255-261,455-460,462
+tests/description.rs
+  s_6d1e72bcbf1605::t_0d873c35210843 136
+tests/equation_edits.rs
+  s_6d1e72bcbf1605::t_7f630bc3fe0171 81-97,102-104,193-202
+tests/field_syntax.rs
+  s_6d1e72bcbf1605::t_ef6a48bd078646 1-236
+tests/object_syntax.rs
+  s_6d1e72bcbf1605::t_4da0e0fa997665 1-223
+tests/scoped.rs
+  s_6d1e72bcbf1605::t_ff036b382ae0ac 1-179
+tests/string_syntax.rs
+  s_6d1e72bcbf1605::t_c11099e828603f 1-158
+tests/teaching.rs
+  s_6d1e72bcbf1605::t_5afc066265af47 59,63-151,191,215-219,254,259,284,300,302,312,361-408
+tests/worker.rs
+  s_6d1e72bcbf1605::t_8e4b24ed970075 250,256-279
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ab58ea3769258698c974e1466f338b01a5f8321d",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

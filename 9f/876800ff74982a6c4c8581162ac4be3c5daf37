@@ -1,0 +1,167 @@
+src/equations.rs
+  s_6d1e72bcbf1605::t_73e8da088cb813 351-352,354-361,365,370-376,378-383,385-395,398-405,464-466,500
+  s_6d1e72bcbf1605::t_36db4f4b5f4951 362-364,377,396-397,410,637-643,645,656
+  s_6d1e72bcbf1605::t_005839d74c9dc9 8,353,366-369,384,515,555,590
+tests/boolean_literals.rs
+  s_6d1e72bcbf1605::t_a57b1840b55c60 119-126
+  s_6d1e72bcbf1605::t_36db4f4b5f4951 168-183
+  s_6d1e72bcbf1605::t_5b8151d99a90dc 1-88,95-96,98-99,116-118,127-167,184-193
+  s_6d1e72bcbf1605::t_26e47cb992a487 100-115
+  s_6d1e72bcbf1605::t_2135bb1ef71036 89-94,97
+tests/object_syntax.rs
+  s_6d1e72bcbf1605::t_86f02aae908f52 95-113
+  s_6d1e72bcbf1605::t_ed72740e9a050a 94
+src/field_syntax.rs
+  s_6d1e72bcbf1605::t_73e8da088cb813 39-43,120-126
+tests/sigils.rs
+  s_6d1e72bcbf1605::t_ae5b334392307b 33-36,149-152
+  s_6d1e72bcbf1605::t_5f484183b7a27f 61-66,77-90,195-199
+  s_6d1e72bcbf1605::t_b2146889d4aff9 46-47,92,110,116-118,127-128,130,132-133,136-137,160-162,170-172,188,200-205,213,215,219
+  s_6d1e72bcbf1605::t_0850fd9c455108 1-32,37-45,48-60,91,93-97,99-101,106-109,111-115,119-126,129,131,134-135,138-148,153-159,163-169,173-187,189-193,206-212,214,216-218,220-222
+  s_6d1e72bcbf1605::t_947b8d64f2f65d 98,102-105,194
+  s_6d1e72bcbf1605::t_02e846fd7fdaa5 67-76
+src/effects.rs
+  s_6d1e72bcbf1605::t_cbda4102c0d7bc 113-116
+  s_6d1e72bcbf1605::t_d38ed5fa1e1d3c 42,102-112,117-118
+src/runtime.rs
+  s_6d1e72bcbf1605::t_d38ed5fa1e1d3c 21-23
+  s_6d1e72bcbf1605::t_4b9dcf8a8779c0 20
+core/compiler/src/parse/token.rs
+  s_6d1e72bcbf1605::t_3d6cbfce8241c7 85,167,271,299
+  s_6d1e72bcbf1605::t_4c1e4cb8494dc8 3-4
+core/compiler/src/parse/lexer.rs
+  s_6d1e72bcbf1605::t_3d6cbfce8241c7 18,59-65,69,168
+  s_6d1e72bcbf1605::t_5c630c75099ae3 3-4
+src/object_syntax.rs
+  s_6d1e72bcbf1605::t_86f02aae908f52 102-116,126,133-135
+runtime/aiv_rt.erl
+  s_6d1e72bcbf1605::t_d38ed5fa1e1d3c 4,12-24,131-139
+AGENTS.md
+  s_6d1e72bcbf1605::t_d941a29be6e8ba 5
+Cargo.lock
+  s_6d1e72bcbf1605::t_cca30d6b0b5583 108,166,177
+Cargo.toml
+  s_6d1e72bcbf1605::t_f4115324688563 33
+README.md
+  s_6d1e72bcbf1605::t_ebe4be65e53cb9 5,20-31,183
+bench/README.md
+  s_6d1e72bcbf1605::t_7eb45598900a7d 3,7-8
+bench/runs/README.md
+  s_6d1e72bcbf1605::t_c85cb71f30cc7f 5
+bench/runs/archive/runtime.rs.txt
+  s_6d1e72bcbf1605::t_1eb511e0a895df 1-142
+bench/runs/check.py
+  s_6d1e72bcbf1605::t_50a115722c1f53 25
+bench/sigils/README.md
+  s_6d1e72bcbf1605::t_edcb40fdf388b2 1-9
+bench/sigils/compact.aivl
+  s_6d1e72bcbf1605::t_0b6ca45399f7a5 1-10
+bench/sigils/compact1/answer.txt
+  s_6d1e72bcbf1605::t_ea478b639ddf9e 1-11
+bench/sigils/compact1/predictions.txt
+  s_6d1e72bcbf1605::t_536a11be58a278 1
+bench/sigils/compact2/answer.txt
+  s_6d1e72bcbf1605::t_1eb48b05a068f4 1-11
+bench/sigils/compact2/predictions.txt
+  s_6d1e72bcbf1605::t_d519c4334ce05d 1
+bench/sigils/compact3/answer.txt
+  s_6d1e72bcbf1605::t_1ebb0411db29bd 1-11
+bench/sigils/compact3/predictions.txt
+  s_6d1e72bcbf1605::t_a9c719181b0a8e 1
+bench/sigils/explicit.aivl
+  s_6d1e72bcbf1605::t_a660ffbbe218fa 1-10
+bench/sigils/explicit1/answer.txt
+  s_6d1e72bcbf1605::t_7089b04c8a3ee3 1-11
+bench/sigils/explicit1/predictions.txt
+  s_6d1e72bcbf1605::t_1d8546953c02dd 1
+bench/sigils/explicit2/answer.txt
+  s_6d1e72bcbf1605::t_7aaf631478bb52 1-11
+bench/sigils/explicit2/predictions.txt
+  s_6d1e72bcbf1605::t_de4d35e2381102 1
+bench/sigils/explicit3/answer.txt
+  s_6d1e72bcbf1605::t_2b01cecb281bb9 1-11
+bench/sigils/explicit3/predictions.txt
+  s_6d1e72bcbf1605::t_b9bf8e8bee4faa 1
+bench/sigils/replay.py
+  s_6d1e72bcbf1605::t_f12f2e545886be 1-101
+bench/sigils/results.json
+  s_6d1e72bcbf1605::t_57e7644a19d2ff 1-75
+bench/sigils/task.txt
+  s_6d1e72bcbf1605::t_13fffee1ac4e7a 1
+bench/topics/README.md
+  s_6d1e72bcbf1605::t_cb4404d545dfe7 32-33
+bench/topics/results.json
+  s_6d1e72bcbf1605::t_32e8025abda64f 17-36,584-585,587-588
+core/README.md
+  s_6d1e72bcbf1605::t_7da6cb0a0a8814 8,33
+core/compiler/src/parse.rs
+  s_6d1e72bcbf1605::t_ec2bfd877319d6 4408,4495,5090,5171
+core/compiler/src/parse/error.rs
+  s_6d1e72bcbf1605::t_50b83853ae7267 3-4,573
+docs/research/decisions.md
+  s_6d1e72bcbf1605::t_6b02952dfb79b9 3,181-193
+docs/research/diagrams.md
+  s_6d1e72bcbf1605::t_4c66a75ff01702 3,83-84
+docs/research/equations.md
+  s_6d1e72bcbf1605::t_36b5be16121a86 3-48
+docs/research/history.md
+  s_6d1e72bcbf1605::t_62a30335d66d19 5,106-109
+docs/research/language.md
+  s_6d1e72bcbf1605::t_a3fff6146b44d3 12-13,20-21,121,356
+docs/research/portal/build.py
+  s_6d1e72bcbf1605::t_2acb2f235202b6 46-47
+docs/research/portal/diagrams.html
+  s_6d1e72bcbf1605::t_b5ebe3dfdff9af 2,29,113,131,147,152,154,157
+docs/research/proposal.md
+  s_6d1e72bcbf1605::t_8fd588f29714de 39-40,43-44
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_ef42eb62be8244 47-48
+docs/research/status.md
+  s_6d1e72bcbf1605::t_90a04d7cae531d 3-5,18,45
+docs/research/topics.md
+  s_6d1e72bcbf1605::t_6394326c54c393 3,34-35,97-115
+docs/research/tracking.json
+  s_6d1e72bcbf1605::t_5a742c64c2eed7 2,5-6,10
+examples/approval/aiv.toml
+  s_6d1e72bcbf1605::t_64340b82c4ea49 1-10
+examples/approval/src/domain.aivl
+  s_6d1e72bcbf1605::t_08a80a7261511f 1-3
+examples/approval/src/main.aivl
+  s_6d1e72bcbf1605::t_4af5805151d506 1-19
+examples/sigils/aiv.toml
+  s_6d1e72bcbf1605::t_f47ab075dd8033 1-7
+examples/sigils/src/main.aivl
+  s_6d1e72bcbf1605::t_2d2a44b2091cb4 1-10
+justfile
+  s_6d1e72bcbf1605::t_0f56c6679d2bf2 27
+src/context.rs
+  s_6d1e72bcbf1605::t_a3f97dbddff81d 161-164
+src/main.rs
+  s_6d1e72bcbf1605::t_77b1bb2fe19758 16,37
+src/operation.rs
+  s_6d1e72bcbf1605::t_dcf9c1288da04f 6,204
+src/sigils.rs
+  s_6d1e72bcbf1605::t_e34ed6ab8c9478 1-122
+src/teach.rs
+  s_6d1e72bcbf1605::t_03b642a52ef339 61-65,460-462
+src/variants.rs
+  s_6d1e72bcbf1605::t_19a14563a2cec2 59,100-106
+tests/approval.rs
+  s_6d1e72bcbf1605::t_420863a1c9a257 1-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9f876800ff74982a6c4c8581162ac4be3c5daf37",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

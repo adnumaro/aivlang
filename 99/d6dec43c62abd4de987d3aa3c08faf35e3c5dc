@@ -1,0 +1,21 @@
+tests/projection_grants.rs
+  s_39914be5f94244::t_7e8695bdc2afbd 173-224
+docs/research/Aiv.sha256
+  s_39914be5f94244::t_310d78dbbb250d 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "99d6dec43c62abd4de987d3aa3c08faf35e3c5dc",
+  "prompts": {},
+  "sessions": {
+    "s_39914be5f94244": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940b-780b-7032-bffc-cdb8c4c4f49d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

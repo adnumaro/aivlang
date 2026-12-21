@@ -1,0 +1,96 @@
+README.md
+  s_6d1e72bcbf1605::t_30568ca1b0dd34 217
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 5,33-34,331
+runtime/postgres/remote.sh
+  s_6d1e72bcbf1605::t_06dc01d9a8518b 77,107,119-122,143,172-175,180,212,214-219,221,235-237,251
+  s_6d1e72bcbf1605::t_579e316bfac573 1-76,78-106,108-118,123-142,144-171,176-179,181-211,213,220,222-234,238-250,252-257
+src/database.rs
+  s_6d1e72bcbf1605::t_a185975f335e45 10,21,120,292-296,306-309,311,639,642
+  s_6d1e72bcbf1605::t_f70d19af4c4ef3 301-303
+docs/research/handoff.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 7-8,20
+docs/research/shards.md
+  s_6d1e72bcbf1605::t_cf60cf67b4e8c5 31
+docs/research/status.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 3,5,13,21
+docs/research/roadmap.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 3,24
+  s_6d1e72bcbf1605::t_565fa3cd04b87e 25
+docs/research/specification.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 5
+tests/storage_policy.rs
+  s_6d1e72bcbf1605::t_adbb90e95b4bad 46,146,178
+docs/research/linux.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 13,55
+docs/research/transport.md
+  s_6d1e72bcbf1605::t_cf60cf67b4e8c5 1,5-9,11-23,60,64
+  s_6d1e72bcbf1605::t_8f94670e214471 10
+  s_6d1e72bcbf1605::t_c88df9b73759f7 65
+docs/research/dispatch.md
+  s_6d1e72bcbf1605::t_1cc572e3f321f1 7,10
+justfile
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 34-37
+docs/research/evidence.md
+  s_6d1e72bcbf1605::t_30568ca1b0dd34 5-10,448-450
+  s_6d1e72bcbf1605::t_73fbab9e350517 451
+Cargo.toml
+  s_6d1e72bcbf1605::t_542ef7e808ed16 30
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 40
+  s_6d1e72bcbf1605::t_93e42ed038b848 29
+docs/research/web.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 128-130
+src/teach.rs
+  s_6d1e72bcbf1605::t_8f94670e214471 85
+  s_6d1e72bcbf1605::t_a185975f335e45 866
+docs/research/current.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 3-4
+  s_6d1e72bcbf1605::t_30568ca1b0dd34 5
+docs/research/storage.md
+  s_6d1e72bcbf1605::t_1cc572e3f321f1 189-191
+src/runtime.rs
+  s_6d1e72bcbf1605::t_4b4db2efadae2c 31-37,537
+docs/research/rebalance.md
+  s_6d1e72bcbf1605::t_cf60cf67b4e8c5 67
+runtime/postgres.hrl
+  s_6d1e72bcbf1605::t_b8eb0be53bcad0 67-93,105-106
+tests/teaching.rs
+  s_6d1e72bcbf1605::t_adbb90e95b4bad 70,96-98
+docs/research/bundle.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 31
+docs/research/access.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 3
+docs/research/README.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 18
+src/database/endpoint.rs
+  s_6d1e72bcbf1605::t_adbb90e95b4bad 46-47
+  s_6d1e72bcbf1605::t_a6c11380e209b4 1-2,11-15,20-21,27-41,48-56,60-65,69-130,141-145,155-157
+  s_6d1e72bcbf1605::t_f70d19af4c4ef3 3-10,16-19,22-26,57-59,66-68,131-140,146-154
+  s_6d1e72bcbf1605::t_93e42ed038b848 42-45
+CHANGELOG.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 5-9
+docs/research/reference.md
+  s_6d1e72bcbf1605::t_79dc8d894a92a4 3
+  s_6d1e72bcbf1605::t_30568ca1b0dd34 216
+Cargo.lock
+  s_6d1e72bcbf1605::t_c6147081b33fb9 108,135,166,177,187,194,393-414,449-454,615-616,718-726,950-951,969-979,1059-1064,1219-1224,1919-1928,2353-2358,2827-2861,3103-3112,3369-3389,3430-3453,4018-4029
+docs/research/Aiv.sha256
+  s_6d1e72bcbf1605::t_03b0cc27194d94 1
+docs/research/portal/pack.mjs
+  s_6d1e72bcbf1605::t_5259ffa9484abd 55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3ea871474439642f6bbcc3699b5efb99dac94fd4",
+  "prompts": {},
+  "sessions": {
+    "s_6d1e72bcbf1605": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e4a-f203-7f12-9f2e-102bf46294a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

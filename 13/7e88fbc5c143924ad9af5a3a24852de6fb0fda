@@ -1,0 +1,43 @@
+docs/research/current.md
+  s_7d02c5a702f13b::t_1c867ace18ee79 11
+docs/research/arm64.md
+  s_7d02c5a702f13b::t_cfa8699cb36b4d 15-16
+packaging/kit.sh
+  s_7d02c5a702f13b::t_09121c7ddf4dbf 35,51-57
+  s_7d02c5a702f13b::t_5601a508ec4c44 16-22,27-34,36-45,48-50,58-59
+justfile
+  s_7d02c5a702f13b::t_1de8ea6645cf3d 24-25
+docs/research/workspace.md
+  s_7d02c5a702f13b::t_a257725ec9ac36 12-13,23,32,64
+docs/research/status.md
+  s_7d02c5a702f13b::t_ecdf040bc42cce 7
+docs/research/roadmap.md
+  s_7d02c5a702f13b::t_8288ff08ed553e 7
+CHANGELOG.md
+  s_7d02c5a702f13b::t_63dc3f96f765b5 7,9
+tests/workspace.sh
+  s_7d02c5a702f13b::t_1de8ea6645cf3d 46
+README.md
+  s_7d02c5a702f13b::t_03578dbfabc479 15
+docs/research/Aiv.sha256
+  s_7d02c5a702f13b::t_f7c5407ee44631 1
+tests/native-kit.sh
+  s_7d02c5a702f13b::t_09121c7ddf4dbf 6
+  s_7d02c5a702f13b::t_1de8ea6645cf3d 1-5,7-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "137e88fbc5c143924ad9af5a3a24852de6fb0fda",
+  "prompts": {},
+  "sessions": {
+    "s_7d02c5a702f13b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2940d-0ea7-7fa1-8197-dd0499764fda",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
