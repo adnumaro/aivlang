@@ -1,0 +1,69 @@
+docs/Aiv-tour.html
+  s_42796af6be6179::t_f6299df175a5d7 1-10240
+docs/Aiv-tour.sha256
+  s_42796af6be6179::t_68a115f4cb065a 1
+docs/Aiv.html
+  s_42796af6be6179::t_e7a9164a72b84d 1-520104
+docs/Aiv.sha256
+  s_42796af6be6179::t_acc7753bd14b96 1
+docs/SHA256SUMS
+  s_42796af6be6179::t_80878f7609f881 1-11
+docs/archive.js
+  s_42796af6be6179::t_21f203a25185b7 1-69
+docs/branching-stories/index.html
+  s_42796af6be6179::t_0fdbbaceb1888f 1-341
+docs/branching-stories/meter.csv
+  s_42796af6be6179::t_65b1dfcdf4d243 1-37
+docs/branching-stories/prompt.txt
+  s_42796af6be6179::t_6189d01a63ffc9 1-23
+docs/index.html
+  s_42796af6be6179::t_5f6dd0bdccb50b 1-4063
+docs/site.css
+  s_42796af6be6179::t_62b424e3fdfad7 1-210
+pages/README.md
+  s_42796af6be6179::t_bda70c31c13ff3 1-72
+pages/archive.js
+  s_42796af6be6179::t_aff72fd56201a4 1-69
+pages/branching-stories/index.html
+  s_42796af6be6179::t_49b5cc29172aae 1-341
+pages/branching-stories/meter.csv
+  s_42796af6be6179::t_fc3700b45edcc2 1-37
+pages/branching-stories/prompt.txt
+  s_42796af6be6179::t_90db567b7a12a7 1-23
+pages/browser-check.js
+  s_42796af6be6179::t_73e67c36b6c8d5 1-74
+pages/build.mjs
+  s_42796af6be6179::t_3f2077d61ee85d 1-160
+pages/current.json
+  s_42796af6be6179::t_1eb5556ebc2d54 1-442
+pages/experiments.json
+  s_42796af6be6179::t_540e221b418d35 1-1112
+pages/history.json
+  s_42796af6be6179::t_b98623e01510ca 1-942
+pages/render.mjs
+  s_42796af6be6179::t_b5c13963764cb6 1-169
+pages/serve.mjs
+  s_42796af6be6179::t_ec5f15e3bf032e 1-25
+pages/services.json
+  s_42796af6be6179::t_27e26ac890305b 1-682
+pages/site.css
+  s_42796af6be6179::t_de1ee0eb720c79 1-210
+pages/versions.json
+  s_42796af6be6179::t_8fa6f79632bd26 1-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "50aef796b12c4d5a3d8f7f1ffa8328b6cebe614a",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
