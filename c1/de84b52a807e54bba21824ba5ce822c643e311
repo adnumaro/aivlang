@@ -1,0 +1,84 @@
+tools/cli/src/runtime.rs
+  s_4f3f8cbc966a2a::t_1903b2ff5a4cd1 518-520
+  s_4f3f8cbc966a2a::t_a9928d09956e35 3,449-452,513-517,521-528,535
+compiler/transition/src/lib.rs
+  s_4f3f8cbc966a2a::t_51b1c9fe17ae67 11,19
+packages/outbound/Cargo.toml
+  s_4f3f8cbc966a2a::t_b77eb5a7e28612 1-9
+tools/cli/src/main.rs
+  s_4f3f8cbc966a2a::t_a9928d09956e35 34,798
+compiler/transition/src/outbound.rs
+  s_4f3f8cbc966a2a::t_51b1c9fe17ae67 1-334,337-339
+  s_4f3f8cbc966a2a::t_1903b2ff5a4cd1 335-336
+tools/cli/src/resources.rs
+  s_4f3f8cbc966a2a::t_a9928d09956e35 33
+tools/cli/tests/outbound.rs
+  s_4f3f8cbc966a2a::t_1903b2ff5a4cd1 1-204,206-250,252-259
+  s_4f3f8cbc966a2a::t_0ad5db1db4b5e7 205,251
+tools/cli/tests/outbound_tls/observe.escript
+  s_4f3f8cbc966a2a::t_7d32130367ec78 1-6,10,12-13,15-22,29-35,37-44,46
+  s_4f3f8cbc966a2a::t_7f02d1d811a195 36
+  s_4f3f8cbc966a2a::t_7cb864a1a73746 14,45,47-51
+  s_4f3f8cbc966a2a::t_e80655ec4b3286 7-9,11,23-28
+compiler/transition/src/manifest.rs
+  s_4f3f8cbc966a2a::t_51b1c9fe17ae67 4,185-186,224-225,349,633,668-675,748,766-772
+tools/cli/tests/outbound_tls.rs
+  s_4f3f8cbc966a2a::t_0b50dfe6daf223 1-60,62-86,94,102-138,140-161,173-205,207-208,211-230,232-317,322-331
+  s_4f3f8cbc966a2a::t_1903b2ff5a4cd1 87-93,95-101,209-210,318-321
+  s_4f3f8cbc966a2a::t_7f02d1d811a195 61,206
+  s_4f3f8cbc966a2a::t_e80655ec4b3286 139,162-172,231
+packages/outbound/client.hrl
+  s_4f3f8cbc966a2a::t_b77eb5a7e28612 1-225,227
+  s_4f3f8cbc966a2a::t_1ed83bc061c1d1 226
+tools/cli/src/effects.rs
+  s_4f3f8cbc966a2a::t_a9928d09956e35 4,28-31,383-397
+packages/outbound/src/lib.rs
+  s_4f3f8cbc966a2a::t_b77eb5a7e28612 1-5
+justfile
+  s_4f3f8cbc966a2a::t_1903b2ff5a4cd1 54-57,165
+tools/cli/src/outbound.rs
+  s_4f3f8cbc966a2a::t_1ed83bc061c1d1 1-45,47-203
+  s_4f3f8cbc966a2a::t_a9928d09956e35 46
+examples/outbound/aiv.toml
+  s_4f3f8cbc966a2a::t_08ac0cefec7331 6
+  s_4f3f8cbc966a2a::t_182fdd7b6c8756 1-5,7-33
+tools/cli/tests/outbound_tls/double.escript
+  s_4f3f8cbc966a2a::t_0b50dfe6daf223 28-29
+  s_4f3f8cbc966a2a::t_7f02d1d811a195 44,48-50
+  s_4f3f8cbc966a2a::t_7d32130367ec78 1-27,30-43,45-47,51-58,61-65,73-188
+  s_4f3f8cbc966a2a::t_fcc13a6e4c25d1 59-60,66-72
+tools/cli/Cargo.toml
+  s_4f3f8cbc966a2a::t_a9928d09956e35 33
+tools/cli/src/syntax.rs
+  s_4f3f8cbc966a2a::t_a9928d09956e35 35,42,45,48
+tools/cli/src/context.rs
+  s_4f3f8cbc966a2a::t_a9928d09956e35 134-136
+runtime/beam/package.escript
+  s_4f3f8cbc966a2a::t_a9928d09956e35 30
+tools/cli/src/teach.rs
+  s_4f3f8cbc966a2a::t_1903b2ff5a4cd1 179,657-659
+tools/cli/src/project.rs
+  s_4f3f8cbc966a2a::t_a9928d09956e35 36,68,222,243,261,315,318-319,326,329,345,418-423,581
+Cargo.lock
+  s_4f3f8cbc966a2a::t_e34b0d5b866642 188-191,239
+examples/outbound/src/gateway.aivl
+  s_4f3f8cbc966a2a::t_2e80e82c4bfafa 1-16
+examples/outbound/src/main.aivl
+  s_4f3f8cbc966a2a::t_adffbee5f3ece7 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c1de84b52a807e54bba21824ba5ce822c643e311",
+  "prompts": {},
+  "sessions": {
+    "s_4f3f8cbc966a2a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d8ba0ca-ad76-4a1d-9a31-b53c50ef1cc4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
