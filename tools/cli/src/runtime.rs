@@ -501,6 +501,12 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
 }
 
 pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<(), Diagnostic> {
+    if app.payment.is_some() {
+        return Err(Diagnostic::project(
+            "N201",
+            "A [payment] project runs with aivk pay submit, reconcile, events or status.",
+        ));
+    }
     let protected = app.mode == Entry::Private;
     let guarded = app.gate.is_some();
     if namespace.is_some() != (protected || guarded) || (provision && !protected) {

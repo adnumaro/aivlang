@@ -187,6 +187,11 @@ fn the_contract_names_checked_operations() {
     assert_eq!(report["effects"]["payment.main"], serde_json::json!([]));
     let build = kit(dir.path(), &["build"]);
     assert!(build.status.success(), "{build:?}");
+    let run = kit(dir.path(), &["run"]);
+    assert!(
+        String::from_utf8_lossy(&run.stderr).contains("aivk pay"),
+        "{run:?}"
+    );
     // A raw listener would accept a settlement without the provider.
     let bundle = Command::new(KIT)
         .arg("bundle")
