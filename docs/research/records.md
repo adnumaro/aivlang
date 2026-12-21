@@ -92,6 +92,59 @@ The condition concerns the original creator of every affected record. Both the s
 
 The [typed analysis](../../tools/cli/src/web/records/authority.rs) recognizes a direct comparison of the first parameter's actor and author within a conjunction guarding the only successful branch. Reversing the operands preserves the requirement. An alternative successful branch, unresolved helper or a comparison on client data is insufficient. Missing metadata means **unknown**. A condition on the deadline or submitted values can still reject the update. A 403 alone does not distinguish an exhausted capacity from denied access. An authorized replay can return an earlier receipt even after the rule changes.
 
+## Check the rule with independent cases
+
+Types accept a rule written upside down. In [one trial](../../bench/readings/README.md) an author returned an approval rule that let a teammate approve a large expense and refused the manager. It compiled. Have somebody other than the rule's author write cases from the request, keep that file outside the author's write access and run them against the compiled rule.
+
+```sh
+aivk check-rule app --cases cases.json --against approved
+```
+
+`approved` is the project whose grants were reviewed. The case file is a JSON list with one entry per operation. This excerpt covers `edit`.
+
+```json
+[{"operation": "project.edit", "cases": [
+  {"name": "the author renames a draft", "actor": "ana", "author": "ana",
+   "given": {"context": {"now": 10},
+             "parent": {"archived": false, "quota": 5, "closes_at": 100},
+             "old": {"title": "Draft", "approved": false},
+             "input": {"title": "Final"}},
+   "expect": {"title": "Final", "approved": false}},
+  {"name": "another editor cannot rename it", "actor": "bo", "author": "ana",
+   "given": {"context": {"now": 10},
+             "parent": {"archived": false, "quota": 5, "closes_at": 100},
+             "old": {"title": "Draft", "approved": false},
+             "input": {"title": "Final"}},
+   "expect": null}]}]
+```
+
+`expect` is the complete stored value or `null` for a refusal. The Kit places `actor` and `author` where the host would. On creation omit `author` and `old`, because the actor becomes the author. See the [complete set for the example](../../tools/cli/tests/fixtures/rule_records.json).
+
+An exported pure function that returns `Bool` works too. Name the parameter or field that holds each identity and use the function's own parameter names. This is the start of the [cases for the three expense sentences](../../tools/cli/tests/fixtures/rule_expenses.json).
+
+```json
+[{"operation": "rule.main", "actor": "who.name", "author": "expense.author", "cases": [
+  {"name": "a teammate approves a small expense", "actor": "luis", "author": "ana",
+   "given": {"who": {"manager": false}, "expense": {"amount": 20, "approved": false}},
+   "expect": true}]}]
+```
+
+The command stops at the first step that fails.
+
+| Step | What it requires | Code |
+|---|---|---|
+| Grants | The same readers for every stored field, nested fields included, and the same SQL projection as the approved project. A lost reader also needs a new baseline. | K005 |
+| Cases | Every case returns its expected outcome on the compiled rule. Each mismatch lists the whole case and the actual answer. | K004 |
+| Variants | At least one case fails when a comparison of the actor is removed or inverted. | K007 |
+
+For the variants the Kit takes every `==` or `!=` with the acting identity on one side from the checked syntax tree. It follows field reads, `let` names, case guards and calls to named functions. It builds the program again with that comparison always true, always false and inverted. Cases that only show allowed actions miss the first one. The failure then names the comparison and `missing_case`, usually the same action under a different actor. `rule_returns` there is what the rule does today. Decide the expected outcome from the request.
+
+When `missing_case` is null, changing the actor of the supplied cases never changes the answer. Add a case where only that comparison decides, or delete it if an earlier row already covers it.
+
+K003 stops the check if the actor reaches something the Kit cannot follow, such as a list or a text function. It also stops an update or a decision that receives the actor and the author and never compares them. K001 and K002 reject an unusable case file or operation. Every record operation that compares the actor needs cases.
+
+**Limits.** The cases check the rule against whoever wrote the cases. They cannot show that the cases match what the operator meant. The report repeats this in `limit`. Only identity comparisons get variants. A wrong deadline or amount is caught only if a case exposes it. The command runs the pure rule. Roles, capacity, versions, receipts and storage belong to the host and need separate tests. Reproduce the failures with `just rule-check`. The [tests](../../tools/cli/tests/check_rule.rs) include the inverted expense rule, a weak case set and an undeclared disclosure.
+
 ## Count records or units
 
 A parent `quota` of ten can mean ten loads or ten units of cargo. Use `capacity = "quota"` alone for ten loads. To charge by weight in a **fresh namespace**, the child must contain an original Int field called `weight`. Add one line beside capacity.
