@@ -1,0 +1,33 @@
+justfile
+  s_cc42442172c151::t_d57ed9bdd8c158 86-89
+packages/postgres/test.sh
+  s_cc42442172c151::t_5a08a290b01634 21,25,63
+  s_cc42442172c151::t_d57ed9bdd8c158 20,22-24,31,61-62
+tools/cli/src/web/ui.rs
+  s_cc42442172c151::t_5a08a290b01634 627,631-633,635,637-638,641
+  s_cc42442172c151::t_d57ed9bdd8c158 528-626,628-630,634,636,639-640,642-655
+tools/cli/tests/access_postgres/ssr.rs
+  s_cc42442172c151::t_d57ed9bdd8c158 6-7
+tools/cli/tests/ssr_html.rs
+  s_cc42442172c151::t_d57ed9bdd8c158 9,333-357,359
+  s_cc42442172c151::t_5a08a290b01634 358
+  s_cc42442172c151::t_92f2f2ec34998f 360-363
+tools/cli/tests/access_postgres/ssr/rows.rs
+  s_cc42442172c151::t_d57ed9bdd8c158 1-462
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9491bf73114d2076ea6a8f014ea6c3dee75d85c6",
+  "prompts": {},
+  "sessions": {
+    "s_cc42442172c151": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f440e90-c03f-4710-bca6-7bcdcb98f3dd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
