@@ -133,8 +133,11 @@ ssr_list_page(After, Rows, Next, SignOut) ->
         null -> [];
         _ -> [<<"<a rel=\"next\" href=\"">>, Base, <<"?after=">>, Next, <<"\">Next page</a>">>]
     end,
-    ssr_document([<<"<header><h1>Records</h1></header>">>, List,
-                  <<"<nav aria-label=\"Pages\">">>, First, More, <<"</nav>">>, SignOut]).
+    Nav = case {First, More} of
+        {[], []} -> [];
+        _ -> [<<"<nav aria-label=\"Pages\">">>, First, More, <<"</nav>">>]
+    end,
+    ssr_document([<<"<header><h1>Records</h1></header>">>, List, Nav, SignOut]).
 
 %% One row that cannot be rendered must not hide the rest of the page.
 %% Fall back to its key, which the link already discloses.
