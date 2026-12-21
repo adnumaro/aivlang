@@ -1,0 +1,21 @@
+packages/http/ssr.hrl
+  s_cc42442172c151::t_b0966d506dd02f 136-140
+tools/cli/src/web/ui.rs
+  s_cc42442172c151::t_b0966d506dd02f 639-641
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6892e048b8ca99213a0a679d06e6d3bf7a3ad5d8",
+  "prompts": {},
+  "sessions": {
+    "s_cc42442172c151": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f440e90-c03f-4710-bca6-7bcdcb98f3dd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
