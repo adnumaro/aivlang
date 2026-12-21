@@ -123,20 +123,35 @@ pub fn infer(
             Outcome::PartialFailure(module, errors) => (module.names, errors),
             Outcome::TotalFailure(errors) => (Default::default(), errors),
         };
-        let failed = FailedModule {
-            names: Box::new(names),
-            path: path(name),
-            src: source.as_str().into(),
-            errors,
-        };
-        return Err(diagnostic(
-            "T001",
-            name,
-            Error::Type {
-                skipped_modules: Vec::new(),
-                failed_modules: HashMap::from([(name.as_str().into(), failed)]),
-            },
-        ));
+        // Report the first error and keep the rest of this module for `aivk repair`.
+        let mut found = errors.into_iter().map(|error| {
+            let typing = crate::repair::Typing {
+                evidence: crate::repair::evidence(&error, &names),
+                others: Vec::new(),
+            };
+            let failed = FailedModule {
+                names: Box::new(names.clone()),
+                path: path(name),
+                src: source.as_str().into(),
+                errors: vec![error].try_into().expect("one error"),
+            };
+            let mut report = diagnostic(
+                "T001",
+                name,
+                Error::Type {
+                    skipped_modules: Vec::new(),
+                    failed_modules: HashMap::from([(name.as_str().into(), failed)]),
+                },
+            );
+            report.typing = Some(Box::new(typing));
+            report
+        });
+        let mut first = found.next().expect("a failed module has an error");
+        let others = found.collect();
+        if let Some(typing) = &mut first.typing {
+            typing.others = others;
+        }
+        return Err(first);
     }
     if let Some(name) = parsed.keys().next() {
         return Err(Diagnostic::at("T002", name, 0, "Module was not analyzed"));

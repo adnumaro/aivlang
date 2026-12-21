@@ -34,6 +34,7 @@ mod operation;
 mod prepare;
 mod project;
 mod protocol;
+mod repair;
 #[cfg(feature = "server")]
 mod repartition;
 mod resources;
@@ -83,6 +84,7 @@ impl From<aiv_transition::Diagnostic> for Diagnostic {
 #[derive(Debug)]
 pub struct Diagnostic {
     grouping: bool,
+    typing: Option<Box<repair::Typing>>,
     issues: Option<Box<[String]>>,
     details: Option<Box<serde_json::Value>>,
     code: String,
@@ -94,6 +96,7 @@ impl Diagnostic {
     pub fn at(code: &str, module: &str, offset: u32, message: impl Into<String>) -> Self {
         Self {
             grouping: false,
+            typing: None,
             issues: None,
             details: None,
             code: code.into(),
@@ -104,6 +107,13 @@ impl Diagnostic {
     }
     fn project(code: &str, message: impl Into<String>) -> Self {
         Self::at(code, "", 0, message)
+    }
+    /// One-based line and column of the failing byte.
+    fn position(&self, source: &str) -> (usize, usize) {
+        let prefix = &source[..source.floor_char_boundary(self.offset as usize)];
+        let row = prefix.bytes().filter(|b| *b == b'\n').count();
+        let col = prefix.rsplit('\n').next().unwrap_or("").chars().count();
+        (row + 1, col + 1)
     }
     fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str, stdin: bool) {
         let mut file = None;
@@ -116,11 +126,10 @@ impl Diagnostic {
             } else {
                 format!("src/{}.{extension}", self.module)
             });
-            let prefix = &source[..source.floor_char_boundary(self.offset as usize)];
-            let row = prefix.bytes().filter(|b| *b == b'\n').count();
-            line = Some(row + 1);
-            col = Some(prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1);
-            excerpt = source.lines().nth(row);
+            let (row, pos) = self.position(source);
+            line = Some(row);
+            col = Some(pos);
+            excerpt = source.lines().nth(row - 1);
         }
         let hint = teach::hint(&self.code, &self.message);
         if as_json {
@@ -295,6 +304,17 @@ enum Action {
     Suggest {
         #[arg(default_value = ".")]
         path: PathBuf,
+    },
+    /// Print each diagnostic with its contract and prechecked repairs as JSON. Apply one by identifier.
+    Repair {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Project fingerprint printed by the preview.
+        #[arg(long, requires = "apply")]
+        base: Option<String>,
+        /// Write exactly this repair. Rejected without writes if the project changed.
+        #[arg(long, value_name = "ID", requires = "base")]
+        apply: Option<String>,
     },
     /// Create a project in a new directory.
     New {
@@ -636,6 +656,9 @@ fn execute(
             *sources = project::load(path)?;
             return suggestions::show(path, sources);
         }
+        Repair { path, base, apply } => {
+            return repair::run(path, base.as_deref().zip(apply.as_deref()));
+        }
         New {
             path,
             edition,
@@ -750,6 +773,7 @@ fn execute(
         | New { .. }
         | Teach { .. }
         | Suggest { .. }
+        | Repair { .. }
         | Ticket { .. }
         | Compose { .. }
         | Focus { .. }
@@ -909,6 +933,7 @@ fn main() -> ExitCode {
                     | Action::Describe { json: true, .. }
                     | Action::Discover { json: true, .. }
                     | Action::Suggest { .. }
+                    | Action::Repair { .. }
                     | Action::Generate { .. }
                     | Action::Ticket { .. }
                     | Action::Compose { .. }

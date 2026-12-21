@@ -16,14 +16,14 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Read each input once. Hash the raw inputs in module order, before checking
 /// installs trusted libraries or expands a transition into generated source.
-fn snapshot(
+/// A project that fails its check still has a fingerprint.
+pub(crate) fn read(
     root: &Path,
     is_gleam: bool,
-    sources: &mut Sources,
-) -> Result<(String, String), Diagnostic> {
+) -> Result<(String, Sources, crate::infra::Inputs, String), Diagnostic> {
     let extension = if is_gleam { gleam::EXT } else { EXT };
     let config = operation::config(root, is_gleam)?;
-    *sources = project::load_sources(root, extension)?;
+    let sources = project::load_sources(root, extension)?;
     let (product, decision) = if is_gleam {
         (None, None)
     } else {
@@ -33,18 +33,28 @@ fn snapshot(
         )
     };
     let inputs = crate::infra::inputs(root)?;
-    if !inputs.is_empty() {
-        let app = operation::check(&config, is_gleam, sources)?;
-        crate::infra::compile(&inputs, &app)?;
-    }
     let base = input_base(
         extension,
         &config,
         product.as_deref(),
         decision.as_deref(),
         &inputs,
-        sources,
+        &sources,
     );
+    Ok((config, sources, inputs, base))
+}
+
+fn snapshot(
+    root: &Path,
+    is_gleam: bool,
+    sources: &mut Sources,
+) -> Result<(String, String), Diagnostic> {
+    let (config, loaded, inputs, base) = read(root, is_gleam)?;
+    *sources = loaded;
+    if !inputs.is_empty() {
+        let app = operation::check(&config, is_gleam, sources)?;
+        crate::infra::compile(&inputs, &app)?;
+    }
     Ok((config, base))
 }
 
