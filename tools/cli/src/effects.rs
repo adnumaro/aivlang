@@ -71,7 +71,7 @@ pub(crate) fn function_name(expr: &TypedExpr) -> Option<String> {
     Some(format!("{module}.{name}"))
 }
 
-pub(crate) fn is_constructor(expr: &TypedExpr) -> bool {
+fn is_constructor(expr: &TypedExpr) -> bool {
     match expr {
         TypedExpr::Var { constructor, .. } => constructor.variant.is_record(),
         TypedExpr::ModuleSelect {

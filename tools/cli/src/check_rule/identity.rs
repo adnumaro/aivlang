@@ -199,7 +199,7 @@ impl<'ast> Visit<'ast> for Walk<'_> {
                     n.split_once('.')
                         .is_some_and(|(m, _)| self.app.modules.contains_key(m))
                 });
-                let stores = effects::is_constructor(fun) && !self.comparing;
+                let stores = fun.is_record_constructor_function() && !self.comparing;
                 self.arguments(arguments, name.is_some() || stores);
                 if let Some(name) = name {
                     let paths: Vec<_> = arguments

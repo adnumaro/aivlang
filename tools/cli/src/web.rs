@@ -99,8 +99,9 @@ pub(crate) fn readers(app: &Checked) -> BTreeMap<String, String> {
     let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
     let entry = exported(app, &app.entry, "main").unwrap();
     let state = ty(&entry.arguments[usize::from(!gate.unary)].type_);
+    let roles = &gate.report()["read"];
     for (field, ty) in fields(app, &state) {
-        let role = &gate.roles[&field];
+        let role = roles[&field].as_str().unwrap();
         add(app, field, &ty, role, &mut rows);
     }
     for (family, report) in record_families(app) {
