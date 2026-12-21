@@ -141,7 +141,7 @@ fn a_limit_that_no_sentence_gives_is_open_in_all_six_replies() {
         let open = report["open"].as_array().unwrap();
         let choice = open.iter().find(|o| o["literal"] == limit).expect(author);
         let row = &report["rows"][choice["row"].as_u64().unwrap() as usize - 1];
-        // The author cites sentence 3 for this row. The number is still a guess.
+        // As mapped, this row cites sentence 3. The number is still a guess.
         assert_eq!(row["from"], "3", "{author}");
         let operator = choice["operator"].as_str().unwrap();
         assert!(
