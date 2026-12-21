@@ -1,0 +1,56 @@
+tools/cli/src/project.rs
+  s_4f3f8cbc966a2a::t_9fa7f9d25e1f89 37,224,245-254,593
+tools/cli/tests/payment.rs
+  s_4f3f8cbc966a2a::t_58bf644087f72c 1-250
+packages/server/src/lib.rs
+  s_4f3f8cbc966a2a::t_69ab725f933928 19,45
+compiler/transition/src/lib.rs
+  s_4f3f8cbc966a2a::t_69ab725f933928 19
+packages/server/payment.hrl
+  s_4f3f8cbc966a2a::t_fab98b625f33fb 1-89,92-93,101-102
+  s_4f3f8cbc966a2a::t_69ab725f933928 90-91,94-100,103-217
+examples/payments/src/payment.aivl
+  s_4f3f8cbc966a2a::t_79d9bfe9f625e0 1
+  s_4f3f8cbc966a2a::t_a282ac09515e30 2-24
+compiler/transition/src/outbound.rs
+  s_4f3f8cbc966a2a::t_69ab725f933928 28-41
+tools/cli/src/runtime.rs
+  s_4f3f8cbc966a2a::t_9fa7f9d25e1f89 324-325,384-391,409,523-525
+tools/cli/src/payment.rs
+  s_4f3f8cbc966a2a::t_9fa7f9d25e1f89 1-203
+tools/cli/src/bundle.rs
+  s_4f3f8cbc966a2a::t_9fa7f9d25e1f89 20-25
+tools/cli/src/main.rs
+  s_4f3f8cbc966a2a::t_9fa7f9d25e1f89 35,208-210,543-544,700,712-713,808-810,870-873,876
+tools/cli/src/outbound.rs
+  s_4f3f8cbc966a2a::t_9fa7f9d25e1f89 6,61,63,66-67,70,73-80,95,205-216
+  s_4f3f8cbc966a2a::t_dc154b7fdf9000 217-218
+compiler/transition/src/manifest.rs
+  s_4f3f8cbc966a2a::t_9fa7f9d25e1f89 4-7
+  s_4f3f8cbc966a2a::t_69ab725f933928 190,230,639
+tools/cli/tests/payment/oracle.aivl
+  s_4f3f8cbc966a2a::t_3e536562dfdc4d 37,47,50,62
+  s_4f3f8cbc966a2a::t_58bf644087f72c 1-36,38-46,48-49,51-61,63-100
+examples/payments/aiv.toml
+  s_4f3f8cbc966a2a::t_d3a222ccafd625 1-51
+examples/payments/src/domain.aivl
+  s_4f3f8cbc966a2a::t_30213fb3b3915e 1-2
+examples/payments/src/gateway.aivl
+  s_4f3f8cbc966a2a::t_ca2533995b210e 1-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac81cca2a3fa4b013c0f7f7e3518198ac1c1c122",
+  "prompts": {},
+  "sessions": {
+    "s_4f3f8cbc966a2a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3d8ba0ca-ad76-4a1d-9a31-b53c50ef1cc4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
