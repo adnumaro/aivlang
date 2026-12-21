@@ -46,6 +46,7 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 | [packages/ui](../../packages/ui/src/ui.aivl) | Built-in `aiv/ui` node types shared with the HTTPS presenter |
 | [packages/adapters](../../packages/adapters/Cargo.toml) | External signatures, pins, linking and installer |
 | [packages/http](../../packages/http/Cargo.toml) and [server](../../packages/server/Cargo.toml) | Optional listener, request, transaction and maintenance templates |
+| [packages/outbound](../../packages/outbound/Cargo.toml) | [Restricted HTTPS client](outbound.md) template |
 | [packages/postgres](../../packages/postgres/Cargo.toml) | Rust client, catalog checks, embedded OTP client and database exercises |
 | [tools/cli](../../tools/cli/Cargo.toml) | Project checks, effect analysis, planning, generation, commands and integration tests |
 

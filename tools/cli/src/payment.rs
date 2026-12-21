@@ -1,9 +1,9 @@
 //! Bind the operations that settle an uncertain external effect. The program
 //! decides every transition. The packaged host commits the intent, calls the
 //! provider with no transaction open and commits what the program concluded.
-use crate::{Diagnostic, backend, operation::InterfaceType as Ty, outbound, project::Checked};
+use crate::{Diagnostic, operation::InterfaceType as Ty, outbound, project::Checked};
 #[cfg(feature = "server")]
-use crate::{database, runtime};
+use crate::{backend, database, runtime};
 use aiv_core::{ast::TypedFunction, type_::PRELUDE_MODULE_NAME};
 use aiv_transition::Payment;
 use std::collections::BTreeMap;
