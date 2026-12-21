@@ -74,6 +74,56 @@ The [compiler](../../tools/cli/src/web/ui.rs) checks two pure functions with the
 
 The [presenter](../../packages/http/ssr_html.hrl) supports panel boxes, heading, eyebrow and hint text, single-line fields, multiline areas, selects, meters, disclosure groups, empty nodes and one primary save action. It consumes each permitted input exactly once. An unsupported node, style, duplicate option or missing control fails rendering. Trees have a depth limit of 16, a shared budget of 256 nodes and options and 128 KiB of input text. The worker has a one-second wait and four million heap words.
 
+## List records across pages
+
+**Unreleased work · Edition 4.** Add `row` to `[web.ui]` to render the records a session may read. The [catalog example](../../examples/catalog/aiv.toml) uses it.
+
+```toml
+[modules.screen]
+exports = ["row", "view", "update"]
+imports = ["domain", "aiv/ui"]
+
+[web.ui]
+row = "screen.row"
+view = "screen.view"
+update = "screen.update"
+```
+
+```aiv
+row entry:domain.Summary = ui.Box("panel", [ui.Text("eyebrow", entry.stage), ui.Text("heading", entry.title)])
+```
+
+The application owns the content of one row. `row` is an exported pure function from a member-visible record to `ui.Node`. Its record can differ from the one in `view`. The host owns everything else.
+
+| Decision | Host rule |
+|---|---|
+| Route | `GET /entries` for the list and `GET /entries?after=KEY` for later pages. Sign-in and sign-out forms post to `/entries/ui/login` and `/entries/ui/logout`. |
+| Membership | Owners, editors and members of a record in the active directory. The check runs on every request, before any record is queried. |
+| Order | Ascending ASCII byte order of the record key. Edits never move a record. |
+| Page size | 20 records. The host reads one more key to decide whether **Next page** appears. The URL cannot change the size. |
+| Row | One link to the record's existing edit page. A record page links back to the list. |
+
+Pages use plain links and forms. The list sends no script, even when `shared` is on. The [session, form tokens and edit checks](#security-boundaries) are the ones a single record already uses, and one sign-in covers the list and its records.
+
+Paging moves forward from the last key shown. A record inserted between two requests cannot push another record out of a page or repeat it. An insert after the cursor appears on a later page. An insert at or before it appears when the list is opened again. There is no snapshot across requests.
+
+A row admits text, meters, boxes and empty nodes. A heading becomes a second-level heading. Controls, disclosure groups and actions have no place inside a link. Each row has 64 nodes and 4,096 bytes of text. If a row breaks these rules, fails or shows no text, the host shows the record's key in its place and keeps the rest of the page. Bound the fields you show in the vote.
+
+### What a hidden record can reveal
+
+The host filters the directory first. Counts, page boundaries, order and the **Next page** link therefore depend only on records the session may read. The live test adds hidden records before, between and after the visible ones, edits them and adds more than a page of them. Every reply stays byte-for-byte identical, including pages opened with a hidden key as the cursor. Opening a hidden record gives the same 403 as opening one that does not exist.
+
+Response time is outside this check. The directory scan grows with the size of the whole grant file, including grants for other people. Keys appear in URLs, so choose keys that every reader of that record may see.
+
+### Limits
+
+- `row` requires the same guarded single-resource service as `[web.ui]`. Keep `collection`, `owned` and the other record profiles out of that service. The [JSON key listing](collection.md) stays closed.
+- Declaring `row` changes the access policy. Review it and activate a matching directory. Services without `row` keep their policy, pages and stylesheet.
+- The names `login` and `logout` are unavailable for POST queries in the same service.
+- The browser can list and edit existing records. Creating one still needs a granted key and the JSON API. Filters, other orders, a previous-page link and a custom page title are not available.
+
+Run `just rows-check` to repeat the live checks on a disposable PostgreSQL 19 primary. To see a list in a browser, add `row` to a project from `aivk new notebook --ui`, run `just editor notebook` and remove `/demo/ui` from the printed URL.
+
 ## Adapt a form to its container
 
 **Unreleased work · Edition 4.** Write controls in reading order. Within each panel or disclosure group, the [presenter](../../packages/http/ssr_html.hrl) groups adjacent `ui.Field` and `ui.Select` controls after evaluating the view. It skips `ui.Empty`. A text area (`ui.Area`) occupies a row of its own and ends the group. The browser fits controls side by side when space permits and stacks them as the form narrows. The Kit supplies the HTML and CSS. No layout tags, breakpoints or user-agent checks are required.
@@ -169,6 +219,6 @@ build/editor/app.escript --check
 
 The plan selects the server Kit with an empty optional component list. Follow [deployment](bundle.md) and [listener configuration](transport.md) with a dedicated database, service credentials, active grants and a trusted certificate. Supply the restricted `AIV_DATABASE_URL`, `AIV_EDITORIAL_KEY` and the absolute path of the owner-only `AIV_IDENTITY_FILE`. Keep the deployment login out of the service. Start the archive with `--postgres NAME --port PORT --https /absolute/config.json`. The operator must create the initial record via a trusted client. The loopback HTTP development command cannot serve a browser session.
 
-[Live tests](../../tools/cli/tests/access_postgres/ssr.rs) exercise the Kit and a relocated executable with only OTP. [Offline tests](../../tools/cli/tests/ssr_html.rs) check escaping and rendering limits. Separate tests check the [decoder](../../tools/cli/tests/ssr_forms.rs), [session expiry](../../tools/cli/tests/ssr_sessions.rs) and [PostgreSQL transport](../../tools/cli/tests/embedded_postgres.rs).
+[Live tests](../../tools/cli/tests/access_postgres/ssr.rs) exercise the Kit and a relocated executable with only OTP. [List tests](../../tools/cli/tests/access_postgres/ssr/rows.rs) page through 21 records, vary hidden data, refuse forged edits and read a saved edit after a restart. [Offline tests](../../tools/cli/tests/ssr_html.rs) check escaping and rendering limits. Separate tests check the [decoder](../../tools/cli/tests/ssr_forms.rs), [session expiry](../../tools/cli/tests/ssr_sessions.rs) and [PostgreSQL transport](../../tools/cli/tests/embedded_postgres.rs).
 
-This development profile supports one existing record at a time and one server-side update. Other profiles cover publication, record collections, collaboration streams and sharding. Rich-text editing, account provisioning, rate limiting, availability under sustained load, multiple listener session sharing and public deployment remain outside these tests.
+This development profile edits one existing record at a time through one server-side update. An optional [list](#list-records-across-pages) links those records. Other profiles cover publication, private and related collections, collaboration streams and sharding. Rich-text editing, account provisioning, rate limiting, availability under sustained load, multiple listener session sharing and public deployment remain outside these tests.
