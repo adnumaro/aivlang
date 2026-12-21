@@ -52,6 +52,15 @@ fn invalid(code: &str, message: impl Into<String>) -> Diagnostic {
     Diagnostic::project(code, message)
 }
 
+fn qualified(ty: &str) -> String {
+    let module = if matches!(ty, "Bool" | "Int" | "String") {
+        ""
+    } else {
+        "domain."
+    };
+    format!("{module}{ty}")
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
@@ -113,12 +122,7 @@ impl Request {
                 .ok_or_else(|| {
                     invalid("RD01", format!("Expected a name:Type input · {input:?}"))
                 })?;
-            let module = if matches!(ty, "Bool" | "Int" | "String") {
-                ""
-            } else {
-                "domain."
-            };
-            request.header += &format!(" {name}:{module}{ty}");
+            request.header += &format!(" {name}:{}", qualified(ty));
         }
         request.header += " =";
         let app = request.compile(&format!("{} False\n", request.header), sources)?;
@@ -822,12 +826,7 @@ fn observe(
     let mut header = String::from("ask");
     for (name, input) in names.iter().zip(&request.inputs) {
         let ty = input.split_once(':').expect("validated input").1;
-        let module = if matches!(ty, "Bool" | "Int" | "String") {
-            ""
-        } else {
-            "domain."
-        };
-        header += &format!(" {name}:{module}{ty}");
+        header += &format!(" {name}:{}", qualified(ty));
     }
     let mut probe = format!(
         "bit ok = case ok\n  True -> \"1\"\n  False -> \"0\"\n\n{header} = {}\n",
