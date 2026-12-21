@@ -107,7 +107,7 @@ Pages use plain links and forms. The list sends no script, even when `shared` is
 
 Paging moves forward from the last key shown. A record inserted between two requests cannot push another record out of a page or repeat it. An insert after the cursor appears on a later page. An insert at or before it appears when the list is opened again. There is no snapshot across requests.
 
-A row admits text, meters, boxes and empty nodes. A heading becomes a second-level heading. Controls, disclosure groups and actions have no place inside a link. Each row has 64 nodes and 4,096 bytes of text. If a row breaks these rules, fails or shows no text, the host shows the record's key in its place and keeps the rest of the page. Bound the fields you show in the vote.
+A row admits text, meters, boxes and empty nodes. A heading becomes a second-level heading. Controls, disclosure groups and actions have no place inside a link. Each row has 64 nodes and 4,096 bytes of text. If a row breaks these rules, fails or shows no text, the host shows the record's key in its place and keeps the rest of the page. Bound the fields you show in the vote. All rows of a page share one second of rendering time. A slower page returns 503.
 
 ### What a hidden record can reveal
 
@@ -118,11 +118,11 @@ Response time is outside this check. The directory scan grows with the size of t
 ### Limits
 
 - `row` requires the same guarded single-resource service as `[web.ui]`. Keep `collection`, `owned` and the other record profiles out of that service. The [JSON key listing](collection.md) stays closed.
-- Declaring `row` changes the access policy. Review it and activate a matching directory. Services without `row` keep their policy, pages and stylesheet.
+- Declaring `row` changes the access policy. Review it with `aivk inspect PROJECT --json`, where `web.ui.rows` lists the route, fields, order and page size. Then activate a matching directory. Services without `row` keep their policy, pages and stylesheet.
 - The names `login` and `logout` are unavailable for POST queries in the same service.
 - The browser can list and edit existing records. Creating one still needs a granted key and the JSON API. Filters, other orders, a previous-page link and a custom page title are not available.
 
-Run `just rows-check` to repeat the live checks on a disposable PostgreSQL 19 primary. To see a list in a browser, add `row` to a project from `aivk new notebook --ui`, run `just editor notebook` and remove `/demo/ui` from the printed URL.
+Run `just rows-check` to repeat the live checks on a disposable PostgreSQL 19 primary. To see a list in a browser, create a project with `bin/aivk new ../notebook --ui`, add and export `row`, run `just editor ../notebook` and remove `/demo/ui` from the printed URL.
 
 ## Adapt a form to its container
 
