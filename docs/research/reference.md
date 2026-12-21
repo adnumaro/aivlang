@@ -140,6 +140,30 @@ The fingerprint covers the selected server feature, sources under `tools/cli/src
 
 The [historical fixture](../../tools/cli/tests/kit_revision.rs) loses both previous identifiers while the generated application artifact stays the same. The source fingerprint does not identify a specific binary, all compiler flags, the installed VM or an approving person. Record the exact executable separately for release. Running services are not stopped by this change.
 
+## Repair a failing project
+
+```sh
+bin/aivk repair PROJECT
+bin/aivk repair PROJECT --base BASE --apply ID
+```
+
+The [first command](../../tools/cli/src/repair.rs) never writes. It prints the project fingerprint as `base` and one entry per diagnostic. Each entry has the failing file, line and column, the contract expected there and one action. `expected` holds the names that type-check, the required and given types, the manifest entry or the rule for that code. A project-level failure has a null location. Type errors come from the first failing module, so a dependent module can report more after a repair.
+
+| Action | Meaning |
+|---|---|
+| `repair` | The Kit applied `edits` in memory and checked the project again. This diagnostic is gone and the edited module shows no new one. `remaining` lists what would still fail. An empty list means the project checks. |
+| `decide` | No mechanical repair exists. `reason` says why. Edit the project against `expected` and preview again. |
+
+| Class | Edit | Condition |
+|---|---|---|
+| `name` | One unknown name | Exactly one known name type-checks there, and the unknown one is a misspelling of it. |
+| `grouping` | `(a + b)` to `{a + b}` | The same edits as `aivk suggest`, limited to one module. |
+| `import`, `export` | One string in a module's list | The checker needs exactly that entry, and the module already holds any grant it uses. |
+
+Types determine a name only when every other one fails. Two `Int` parameters leave the choice to the author. So does a lone candidate with a different spelling, because the definition could be missing. Each word must keep its first letter, so `valid` never becomes `invalid`. No repair edits a comparison, connective, negation, literal, call restriction or grant. An inverted comparison type-checks and produces no diagnostic. Only [independent cases](independent.md) can catch it. Adapters under `aiv/external/` also stay with the owner.
+
+The second command writes one file and prints the next preview. `base` is the [ticket fingerprint](#which-kit-issued-a-ticket). It covers the Kit, manifest, sources, `product.toml`, `decision.json` and infrastructure contracts. If any of them changed, the Kit returns F001. An identifier missing from that preview returns F002. Neither refusal writes. A repair changes the base, so an identifier works once. The [fixtures](../../tools/cli/tests/repair.rs) check each class, five kinds of drift and unchanged bytes after every refusal. This command reads Aiv projects only, not checked Gleam.
+
 ## Generate a finite decision
 
 The [decision generator](../../tools/cli/src/decision.rs) accepts two sources of authority. Start a new operation with a total policy. Change an existing operation with a reviewed baseline and the exact rows that should flip. The Kit needs no author-written function body for either path. It never grants access from a prose description.
@@ -256,6 +280,7 @@ bin/aivk teach --documents
 bin/aivk teach --shards
 bin/aivk teach --rebalance
 bin/aivk teach --repartition
+bin/aivk teach --repair
 bin/aivk teach --error E201
 bin/aivk teach main.allowed examples/approval
 bin/aivk ticket main.allowed examples/approval
@@ -264,7 +289,7 @@ printf '%s\n' 'distinct_count(chapter.approvers) >= policy.minimum' | bin/aivk f
 
 Combine [topics](../../tools/cli/tests/teaching.rs) in one request. The loop selectors are `tail` and `list`. Keep a diagnostic or operation query separate. A scoped card lists checked dependencies, including a named inspection callback. Request `--reference` only when a wider interface is needed.
 
-`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tools/cli/tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 159 lessons took at most 87 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
+`bin/aivk teach --error L003` explains how to replace a stale handle. `bin/aivk teach --error ID02` gives the affected decision and recommended action. `bin/aivk advise --explain ID02` adds the risk and a witness. None needs a working project. Unknown codes return C001. The [catalog test](../../tools/cli/tests/repair_catalog.rs) checks the source inventory against the executable, including the field and action of each product rule. The 162 lessons took at most 87 o200k_base tokens each. This measures the response alone. Use `bin/aivk teach --grants` for [operator activation](access.md#activate-a-directory) and `--error P421` for an unconfirmed change.
 
 `fill` checks a body from stdin without writing files. Omit the declaration and leading equals sign. For coordinated edits, [compose](../../tools/cli/tests/compose.rs) checks one array of objects with `operation`, `base` from the ticket and `body`. Repeat `--allow` once per authorized operation. Use [impact](impact.md) to prioritize review across two snapshots. Recheck behavior independently after applying the result.
 
