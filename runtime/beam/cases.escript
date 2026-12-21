@@ -1,0 +1,73 @@
+#!/usr/bin/env escript
+%%! -noinput
+-mode(compile).
+
+%% Run supplied cases on the compiled rule, then on each variant of the one
+%% module that changed. The Kit appends the host's own record decoder and
+%% encoder. Never invoke the entry wrapper.
+main([]) ->
+    code:del_path("."),
+    {ok, Sections} = escript:extract("program.escript", []),
+    {archive, Archive} = lists:keyfind(archive, 1, Sections),
+    {ok, Files} = zip:extract(Archive, [memory]),
+    [load(list_to_atom(filename:rootname(Path)), Bytes) || {Path, Bytes} <- Files],
+    {ok, Request} = file:read_file("request.json"),
+    Results = [operation(Run, Files) || Run <- json:decode(Request)],
+    ok = file:write_file("results.json", json:encode(Results), [exclusive]).
+
+load(Name, Bytes) ->
+    code:purge(Name),
+    {module, Name} = code:load_binary(Name, "", Bytes).
+
+operation(#{<<"module">> := Module, <<"function">> := Function, <<"arguments">> := Arguments,
+            <<"result">> := Result, <<"inputs">> := Inputs, <<"variants">> := Variants}, Files) ->
+    M = binary_to_existing_atom(Module, utf8),
+    F = binary_to_existing_atom(Function, utf8),
+    Shapes = [shape(Text) || Text <- Arguments],
+    true = erlang:function_exported(M, F, length(Shapes)),
+    Type = shape(Result),
+    Run = fun() -> run(fun(Input) -> answer(M, F, Shapes, Type, Input) end, Inputs) end,
+    [Run() | [begin
+        {ok, Changed, Beam} = compile:file(binary_to_list(File), [binary]),
+        load(Changed, Beam),
+        Answers = Run(),
+        {_, Original} = lists:keyfind(atom_to_list(Changed) ++ ".beam", 1, Files),
+        load(Changed, Original),
+        Answers
+    end || File <- Variants]].
+
+%% Only the checked declarations supply this text.
+shape(Text) ->
+    {ok, Tokens, _} = erl_scan:string(binary_to_list(Text) ++ "."),
+    {ok, Shape} = erl_parse:parse_term(Tokens),
+    Shape.
+
+run(Answer, Inputs) ->
+    Parent = self(),
+    Heap = #{size => 1000000, kill => true, error_logger => false,
+             include_shared_binaries => true},
+    {Pid, Ref} = spawn_opt(fun() ->
+        Parent ! {self(), [Answer(Input) || Input <- Inputs]}
+    end, [monitor, {max_heap_size, Heap}]),
+    receive
+        {Pid, Answers} -> erlang:demonitor(Ref, [flush]), Answers;
+        {'DOWN', Ref, process, Pid, _} -> halt(70)
+    after 2000 -> halt(70)
+    end.
+
+answer(M, F, Shapes, Type, Input) ->
+    case arguments(Shapes, Input, 0, []) of
+        {malformed, I} -> #{malformed => I};
+        Args ->
+            try #{value => web_encode(Type, apply(M, F, Args))}
+            catch _:_ -> #{failed => true}
+            end
+    end.
+
+arguments([], [], _, Args) -> lists:reverse(Args);
+arguments([Shape | Shapes], [Value | Values], I, Args) ->
+    try decode_record(Shape, Value) of
+        Arg -> arguments(Shapes, Values, I + 1, [Arg | Args])
+    catch throw:bad_record -> {malformed, I}
+    end.
+
