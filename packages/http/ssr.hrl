@@ -84,13 +84,13 @@ ssr_logout_form(Host, Path, Secret) ->
 ssr_editor(Host, Path, Secret, Version, Stored, SignOut, Writable, Notice) ->
     Form = ssr_controls(Host, Path, Secret, Version, Stored, Writable),
     Header = [<<"<header>Aiv <span>Revision ">>, integer_to_binary(Version), <<"</span></header>">>],
-    case ssr_shared() of
-        false -> ssr_page([], [Header, Notice, Form, SignOut]);
+    {Type, Bar, Script} = case ssr_shared() of
+        false -> {html, [], []};
         true ->
-            Bar = ssr_live_bar(Host, Path, Secret, Writable),
-            Page = ssr_document([Header, Bar, Notice, Form, SignOut], ssr_browser_tag()),
-            {200, {ui, live_html, [], Page}}
-    end.
+            {live_html, ssr_live_bar(Host, Path, Secret, Writable), ssr_browser_tag()}
+    end,
+    Page = ssr_document([Header, Bar, Notice, Form, SignOut], Script, ssr_wide()),
+    {200, {ui, Type, [], Page}}.
 
 ssr_controls(Host, Path, Secret, Version, Stored, Writable) ->
     V = integer_to_binary(Version),
@@ -376,13 +376,15 @@ ssr_hidden(Name, Value) ->
 ssr_page(Cookies, Content) ->
     {200, {ui, html, Cookies, ssr_document(Content)}}.
 
-ssr_document(Content) -> ssr_document(Content, []).
+ssr_document(Content) -> ssr_document(Content, [], false).
 
-ssr_document(Content, Script) ->
+ssr_document(Content, Script, Wide) ->
+    Main = case Wide of true -> <<"<main class=\"workspace\">">>; false -> <<"<main>">> end,
     [<<"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
        "<title>Aiv editor</title><link rel=\"stylesheet\" href=\"">>,
-     web_base(), <<"/ui/style.css\">">>, Script, <<"</head><body><main>">>, Content, <<"</main></body></html>">>].
+     web_base(), <<"/ui/style.css\">">>, Script, <<"</head><body>">>, Main,
+     Content, <<"</main></body></html>">>].
 
 ssr_error(Code) ->
     Message = case Code of

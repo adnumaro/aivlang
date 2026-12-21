@@ -32,19 +32,32 @@ ssr_ui_label(Bin, State) ->
 ssr_ui_node(Node, Depth, State) when Depth > 0 ->
     ssr_ui_render(Node, Depth, ssr_ui_step(State)).
 
-ssr_ui_children([], _, State, Acc) -> {lists:reverse(Acc), State};
-ssr_ui_children([Child | Rest], Depth, State, Acc) ->
+%% Group only adjacent single-line controls within this parent. A view can
+%% compute its children, so decide after each node passes the usual checks.
+ssr_ui_children([], _, State, Fields, Acc) ->
+    {lists:reverse(ssr_ui_fields(Fields, Acc)), State};
+ssr_ui_children([Child | Rest], Depth, State, Fields, Acc) ->
     {Html, Next} = ssr_ui_node(Child, Depth, State),
-    ssr_ui_children(Rest, Depth, Next, [Html | Acc]).
+    case Child of
+        empty -> ssr_ui_children(Rest, Depth, Next, Fields, Acc);
+        _ when element(1, Child) =:= field; element(1, Child) =:= select ->
+            ssr_ui_children(Rest, Depth, Next, [Html | Fields], Acc);
+        _ -> ssr_ui_children(Rest, Depth, Next, [], [Html | ssr_ui_fields(Fields, Acc)])
+    end.
+
+ssr_ui_fields([], Acc) -> Acc;
+ssr_ui_fields([One], Acc) -> [One | Acc];
+ssr_ui_fields(Fields, Acc) ->
+    [[<<"<div class=\"aiv-fields\">">>, lists:reverse(Fields), <<"</div>">>] | Acc].
 
 ssr_ui_render(empty, _, State) -> {[], State};
 ssr_ui_render({box, <<"panel">>, Children}, Depth, State) ->
-    {Body, Next} = ssr_ui_children(Children, Depth - 1, State, []),
+    {Body, Next} = ssr_ui_children(Children, Depth - 1, State, [], []),
     {[<<"<section class=\"panel\">">>, Body, <<"</section>">>], Next};
 ssr_ui_render({details, Label, Children}, Depth, State) ->
     {Title, S1} = ssr_ui_label(Label, State),
     %% Collapsed controls still belong to the enclosing form.
-    {Body, Next} = ssr_ui_children(Children, Depth - 1, S1, []),
+    {Body, Next} = ssr_ui_children(Children, Depth - 1, S1, [], []),
     {[<<"<details><summary dir=\"auto\">">>, Title, <<"</summary>">>,
       Body, <<"</details>">>], Next};
 ssr_ui_render({meter, Completed, Total}, _, State)
@@ -152,6 +165,30 @@ ssr_escape(Bin) when is_binary(Bin), byte_size(Bin) =< 1048576 ->
         (<<"'">>) -> <<"&#39;">>
     end, [global]).
 
+%% Only modern bundles include this enhancement. Native block flow and the
+%% intrinsic grid below still apply when a browser ignores the query.
+-ifdef(AIV_SSR_MODERN).
+-define(SSR_EXTRA_CSS, """
+
+    .panel, details, .login { container-type: inline-size }
+    @container (min-width: 34rem) {
+      .login label,
+      .panel > .field:has(> input, > select),
+      details > .field:has(> input, > select) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        align-items: center;
+        column-gap: 1rem;
+      }
+      .login input, .panel > .field input, .panel > .field select,
+      details > .field input, details > .field select { margin-top: 0 }
+      .field small { grid-column: 2 }
+    }
+    """).
+-else.
+-define(SSR_EXTRA_CSS, "").
+-endif.
+
 %% Served as a separate static stylesheet. No view data enters CSS.
 ssr_css() ->
     <<"""
@@ -173,12 +210,19 @@ ssr_css() ->
       background:
         radial-gradient(ellipse at 2% 0%, #d9eee6, transparent 48%),
         radial-gradient(ellipse at 100% 100%, #e1ecef, transparent 45%);
+      overflow-wrap: break-word;
       overflow-wrap: anywhere;
     }
     main {
-      width: min(100% - 2rem, 42rem);
-      margin-inline: auto;
-      padding-block: clamp(1.5rem, 7vh, 5rem) 2rem;
+      width: calc(100% - 1.5rem);
+      max-width: 42rem;
+      margin: 0 auto;
+      padding-block: clamp(1.25rem, 7vh, 5rem) 2rem;
+    }
+    main.workspace { max-width: 56rem }
+    header > *, footer > *, .aiv-live > *, .aiv-peers > *, .meter > * {
+      min-width: 0;
+      max-width: 100%;
     }
     header, footer {
       display: flex;
@@ -221,7 +265,7 @@ ssr_css() ->
     .panel, .login {
       position: relative;
       isolation: isolate;
-      padding: clamp(1.25rem, 6vw, 3rem);
+      padding: clamp(1rem, 6vw, 3rem);
       border: 1px solid var(--edge);
       border-radius: 1.5rem;
       background: #fff;
@@ -261,8 +305,14 @@ ssr_css() ->
       text-wrap: balance;
     }
     .hint, .login p { margin-top: .85rem; max-width: 54ch; color: var(--muted) }
-    .field, details { margin-top: 1.35rem; min-width: 0 }
-    .hint + .field, .login label { margin-top: 2rem }
+    .field, .aiv-fields, details { margin-top: 1.35rem; min-width: 0 }
+    .hint + .field, .hint + .aiv-fields, .login label { margin-top: 2rem }
+    .aiv-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+      gap: 1.35rem 1rem;
+    }
+    .aiv-fields > .field { margin-top: 0 }
     details {
       padding-inline: 1rem;
       border: 1px solid var(--edge);
@@ -284,7 +334,7 @@ ssr_css() ->
       border-width: 1px 0 0;
       border-radius: 0;
     }
-    details > summary + .field { margin-top: 1rem }
+    details > summary + .field, details > summary + .aiv-fields { margin-top: 1rem }
     .meter {
       display: flex;
       flex-wrap: wrap;
@@ -333,6 +383,7 @@ ssr_css() ->
       cursor: pointer;
     }
     .primary, .login button { margin-top: 1.8rem; box-shadow: 0 3px 6px #114a4220 }
+    .primary { min-width: min(100%, 14rem) }
     .login button { width: 100% }
     button:hover { background: #004e44 }
     button:active { background: var(--ink) }
@@ -483,7 +534,7 @@ ssr_css() ->
     .aiv-selection { opacity: .18 }
     .comparison {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
       gap: 1rem;
       margin-block: 1rem;
     }
@@ -500,18 +551,6 @@ ssr_css() ->
       tab-size: 4;
       font: .875rem/1.6 ui-monospace, monospace;
     }
-    @media (max-width: 40rem) {
-      .comparison { grid-template-columns: minmax(0, 1fr) }
-    }
-    @media (max-width: 32rem) {
-      main { width: calc(100% - 1.5rem); padding-top: 1.25rem }
-      header { gap: .5rem; margin-bottom: 1rem }
-      .primary { width: 100% }
-      .panel, .login { padding: 1.25rem 1rem; border-radius: 1rem }
-      details, .conflict { padding-inline: .75rem }
-      .aiv-live:not([hidden]) { gap: 0 }
-      #aiv-discard { width: 100% }
-    }
     @media (forced-colors: active) {
       :focus-visible { outline-color: Highlight }
       button { border-color: ButtonText }
@@ -520,4 +559,4 @@ ssr_css() ->
         background: Highlight;
       }
     }
-    """>>.
+    """, ?SSR_EXTRA_CSS>>.

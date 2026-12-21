@@ -4,7 +4,7 @@
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
-**The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit.
+**The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
 | Milestone | Evidence available | What still decides it |
 |---|---|---|
@@ -16,6 +16,10 @@
 | 0.6 | Local HTTP, PostgreSQL, migration and restore experiments | Demonstrate a safe rollout and recovery across deployments |
 
 ## Independent web applications
+
+Use the [edition 4 syntax inventory](tour.md#inventory) as a baseline for syntax changes. Before removing a spelling, test both editions, its expansion and a case where an apparently similar expression changes a binding or result. Extend the sample as new operations appear. The measured counts apply to the sampled contexts only.
+
+Track [Aiv source, manifests and infrastructure](tour.md#inventory) separately. Keep the [parenthesis probes](Aiv-tour.html#tour-syntax-review) and [annotation cases](Aiv-tour.html#tour-explicit-parameters) reproducible in the original edition when testing a candidate grammar.
 
 **0.2.0 distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately. Before separating Rust features, verify that compiler identities distinguish different capabilities and retain all policy checks.
 
@@ -97,6 +101,78 @@ The original [publication requirements](specification.md) still govern the test.
 
 ## 0.3 Autonomous changes
 
+### Proposed dev.3 sequence
+
+Use one application for these trials. Freeze the manifest, projections, trusted identity source, types, independent Aiv tests and author budget before each change. The 0.3 exit test below remains open.
+
+1. **Make diagnostics actionable.** On a broken project, identify the failing location, expected contract and next valid action. Let the agent select and apply one prechecked repair in a single step. Change the source or contract between preview and selection and require rejection without writes.
+2. **Check the agent's business rule.** Test an allowed action and its refusal under a different actor using independent cases. Remove or invert the ownership check and require the tests to catch both errors. Preserve existing grants and reject any new disclosure outside the approved projection.
+3. **Render a collection on the server in Aiv.** With JavaScript disabled, page through 21 authorized records in groups of 20 and 1. Check for omissions, duplicates and hidden records. Enforce authorization on the server for reads and edits. Reject forged writes with missing or invalid CSRF tokens. Verify a saved edit in PostgreSQL after restart.
+4. **Reconnect two writers.** Verify live updates without reloading. Edit text offline while the other writer replaces a picture online. Require both changes to survive reconnection in both browsers. Then edit the same field on both sides and require explicit conflict resolution. Repeat with optional local CSS and verify the same behavior without it.
+
+**Later.** Share control definitions with a native client only after the same inputs produce equivalent actions, validation and accessible labels on both targets.
+
+**Measure each step.** Divide total trial cost, including failed attempts, by independently accepted deliveries. Report zero acceptances explicitly. Separate source tokens, guidance, repairs, verification and elapsed time. Keep fresh author trials separate from replays.
+
+#### Experimental imports across web frameworks
+
+Study components from any web framework or standard JavaScript against one framework-independent typed contract. Aiv should render the HTML on the server and ship only the behavior and assets the page needs. Keep npm optional. Reject an import explicitly if the contract cannot be preserved. The 0.3 goal is to test whether a bounded profile transfers across ecosystems. General compatibility is neither promised nor required for release.
+
+Freeze the profile and acceptance cases before revealing a pinned component from a third ecosystem, Svelte. Derive behavior without package-specific rules. Compare keyboard actions, focus, accessible names, roles and states, ordered event traces and the submitted form field name and value with the original. Reaching the same state with an extra click must fail. Reject undeclared effects and require a fresh review after a version change.
+
+Measure build time, dependencies and build downloads separately from bytes transferred to the browser. Report the incremental cost when the page already shares some of the code.
+
+### Parallel service research
+
+These proposals can run alongside the 0.3 trials. They add no release requirements. Use synthetic data and freeze the expected outcomes in independent Aiv tests.
+
+#### Find projects and move a resource
+
+Extend [key listing](collection.md) with typed filters to find aggregate roots such as projects. Restrict candidates and filter fields to what the caller may read. Vary hidden data and require identical results, ordering, counts and page boundaries.
+
+A [batch of children](records.md#atomic-batches) belongs to one project. Try moving a resource between two projects and reserving the last destination slot atomically on one PostgreSQL primary. Lock both roots in key order and recheck each permission and expected revision. Race two moves, revoke one grant and inject failure after the first write in separate runs. Readers using one snapshot must see either the entire move or none of it. [Retry the whole transaction](https://www.postgresql.org/docs/current/mvcc-serialization-failure-handling.html) on serialization failure. If the reply is lost, replay the same request and require the original receipt without reserving twice.
+
+#### Search encrypted text
+
+Study full-text search separately from typed filters. Keep content encrypted at rest. On the trusted Aiv server, restrict candidates by access before decrypting only the fields the caller may read. Compare a scan with an ephemeral in-memory positional index partitioned by access scope and projection. Keep plaintext terms out of SQL and persistent storage. Use [GIN](https://www.postgresql.org/docs/current/textsearch-indexes.html) only as a separate plaintext reference. Never enable [`Exp`](access.md) implicitly.
+
+Compare an optional [PostgreSQL extension](https://www.postgresql.org/docs/current/extend-extensions.html) with equivalent parameterized SQL for batch reads of opaque, versioned index pages. The extension would fetch encrypted pages. Only Aiv would decrypt and search them. Have Aiv verify coverage and freshness against authorized revisions and fall back to a scan on gaps or stale pages. Preserve the extension-free path for managed databases. Compare exact terms, phrases, prefixes, relevance, pagination and counts against the scan. After revocation or deletion, repeat with an old cursor and check for leaks. Measure accuracy, end-to-end p50, p95 and p99 latency, memory, update and rebuild costs before accepting a dependency.
+
+#### Protect confidential fields and audit access
+
+The unreleased [entity projection](storage.md#entity-projections) records `PII` and omits the value from SQL. The separate [protected email profile](storage.md#owner-only-email-replies) returns the address to its verified owner over a private pipe. Elsewhere, code can copy an [actor reference](records.md#actor-and-time) into a visible string.
+
+Test a service that requires encryption, verified consent and a durable access record for each protected operation. Deny use, search and disclosure by default. Bind each authorization to the authenticated principal, operation, purpose, record and destination. An agent may propose the contract. Only an independent operator may activate it. Reject changes that weaken the classification without review, even when the SQL stays identical.
+
+Log approvals and denials with the time, policy revision, purpose, field and opaque record reference. Identify the executing service and any principal it represents. Record the authenticated reader or mark the identity unknown if authentication fails. Omit values and search terms. Require a durable entry before the host decrypts and another before it releases data to a named channel. Record each attempt and its outcome separately. Delivery cannot establish that a person read the data. Give the history separate custody and revocable read permissions. Audit reads of the history itself.
+
+Send a verification message to a synthetic owner through a fake mailer. Expect one delivery and a generic acknowledgement. Drop the mailer's reply and require an unknown outcome. In separate runs, revoke access after the host read or interrupt the audit write. Require zero deliveries in both.
+
+Measure the ordinary path before and after the change on the same workload. Require unchanged database round trips and no reproducible regression in throughput or tail latency. On the protected path, measure the cost of each safeguard separately. Accept only unavoidable overhead tied to a required guarantee.
+
+#### Limit exposure after a compromise
+
+Deny access by default for people, agents and services. Run isolated trials with synthetic records. Give each actor only the permissions needed for one operation.
+
+- **Account or session.** A stolen session may still exercise valid grants. Require independent confirmation for sensitive releases. Check that another account's records stay private and that revocation blocks the next request.
+- **Database.** Test direct SQL, a restored backup and a [superuser exempt from row policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html). Keep keys outside PostgreSQL and exclude plaintext copies from tables and indexes. Record visible metadata, including sizes and revisions.
+- **Independent evidence.** Aiv alone cannot observe direct SQL or reads of a stolen copy. Correlate independent database access, export and key use records by opaque IDs. Exclude values and query text. Restore an older backup and require [external checkpoints](storage.md#generated-postgresql-policies-and-audit) to reveal the rollback before reopening access.
+- **Application server.** [Today a host holding the key can read the record](access.md#limits-of-trust). Test a separate service that holds the keys, independently verifies a short-lived, revocable grant for the exact operation, record and destination, and delivers directly to the approved channel. Require a compromised application to receive only an acknowledgement and have no authority over audit history. Compromise of the key service or recipient remains a risk.
+
+#### Resolve an uncertain payment
+
+Persist the payment intent and bind a stable idempotency key to its exact payload. Call the provider outside the transaction. Drop the reply after a successful charge. Record the outcome as unknown, distinct from a confirmed failure. Reconcile through an authenticated lookup or verified webhooks. Deliver duplicate events out of order. Require the host to deduplicate them and preserve confirmed outcomes. Verify a single charge. Escalate unresolved payments for review if the key expires or the [provider’s retry guarantees](https://docs.stripe.com/error-low-level) are insufficient.
+
+#### Restrict outbound HTTPS
+
+Test typed clients separately from the [inbound HTTP server](web.md) and [local dispatch](dispatch.md). Deny outbound traffic by default. Allow only [approved destinations](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html), methods and request templates. Check resolved addresses, validate TLS certificates and hostnames, and refuse redirects. Inject secrets in the host outside model inputs and outputs. Bound time and response size. Use a local test double to verify typed errors and prevent [blind retries of writes](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2).
+
+**Combined trial.** Find a project by text, commit the move and payment intent together, then lose the payment reply. Restart and reconcile through the test double. Check one reservation, one receipt and one charge in the [0.5 recovery](#0-5-concurrency-and-recovery) and [0.6 adapter](#0-6-adapters-and-deployment) trials.
+
+### Existing evidence and open experiments
+
+**Unreleased SSR layout.** Compare the [two compatibility targets](ssr.md#adapt-a-form-to-its-container) on the same single-record form. Require a usable edit at narrow widths with scripts and container queries disabled. Record browser versions and repeat the [upgrade checks](ssr.md#review-each-kit-upgrade) when the Kit changes its layout rules. Collection paging and picture updates remain separate exit tests.
+
 The [HTTPS editor](ssr.md#edit-together) reconciles separate fields on save. Two writers can compare the original, local and stored values before resolving an overlap. The [live test](../../tools/cli/tests/access_postgres/ssr.rs) checks revocation and verifies the committed record after restart. The [0.3.0-dev.2 browser trial](../../bench/live/README.md) adds live updates, cursor positions, opt-in autosave, a disconnected writer, draft recovery and two-browser convergence after review. Use the same acceptance path for a separate implementation and collect independent author costs before comparing languages.
 
 **0.3.0-dev.1.** The [two-stage trial](../../bench/revision/README.md) checked 810 initial decisions and 2,430 revised decisions against an independent Aiv oracle. An explicit handoff gave a second author context the first submission. The next trial should carry one unseen change from the request through the running service and independent acceptance. The [0.2.0 evidence](release.md) remains pinned to the original build.
@@ -135,6 +211,10 @@ bin/aivk derive examples/review --change "Require 3 approvals."
 For an existing operation, use `discover` to find authorized calls, `teach` for missing syntax and `ticket` for a scoped edit. The [impact experiment](impact.md) selected every function with an observed change among 32 candidate signatures in four finite comparisons. It also selected an unreachable case. Keep full verification even when the reading list shrinks. A changed policy requires broader review. Work on a partly broken tree and reliable explanations of missing context remain open.
 
 **Exit test.** Give an agent a new requirement followed by an unannounced change, including the quorum revision and a response to a reopened view. Require a plan, checked implementation, tests, formatted artifact and a report connecting each requirement to an observation. A business clarification is allowed. A manual code repair disqualifies the run. A confidently generated service that contradicts the prose must fail independent acceptance.
+
+### Ideas beyond the roadmap
+
+The [ideas chapter](ideas.md) collects experiments that move away from objects and functions as the unit of a program. The first one [keeps every reading of a request alive](ideas.md#keep-every-reading-alive) and acts where they agree. It adds no release requirement. Run `just readings-check` to replay its prototype.
 
 ### The Kit directs the agent
 

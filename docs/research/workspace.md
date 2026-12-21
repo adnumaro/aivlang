@@ -1,5 +1,7 @@
 # Workspace and packages
 
+The offline tour separates [Aiv UI on the server](Aiv-tour.html#tour-ui-projection), [generated read plans](Aiv-tour.html#tour-native-reads) and the [standalone integer transition](Aiv-tour.html#tour-native). Run `just tour-native-check` to reproduce the last example with the local transition compiler.
+
 An application owns its manifest and Aiv sources. It can live outside the compiler checkout. The operator chooses a trusted Kit for the build machine. A deployed [service bundle](bundle.md) only needs a compatible OTP installation, its configured database and operator inputs.
 
 ## Select a Kit

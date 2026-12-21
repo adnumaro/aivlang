@@ -1,0 +1,88 @@
+{
+  "manifest": "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\",\"board\"]\nimports = [\n  \"aiv/console\",\"aiv/text\",\"aiv/json\",\"aiv/observe\",\n  \"aiv/list\",\"aiv/dict\",\"aiv/flow\",\"aiv/ui\",\"aiv/tx\",\n  \"aiv/protocol\",\"aiv/clock\",\"aiv/store\"\n]\ngrants = [\"Print\", \"Trace\", \"Clock\", \"Read\", \"Write\"]",
+  "replacement": "town <> \" / \" <> gate",
+  "prelude": [
+    [
+      "Int",
+      "Whole numbers and integer arithmetic. Division uses / and the remainder uses %.",
+      "division"
+    ],
+    [
+      "Float",
+      "Fractional numbers. Use +., -., *., /. and dotted comparisons.",
+      "floats"
+    ],
+    [
+      "Bool",
+      "True or False. Negate with ! and combine conditions with && or ||.",
+      "logic"
+    ],
+    [
+      "String",
+      "Double-quoted text. Use <> to join strings and f before a template.",
+      "string-templates"
+    ],
+    [
+      "Nil",
+      "The single value Nil. A print returns it. Nil also marks absence in Result(T,Nil).",
+      "effectful-helper"
+    ],
+    [
+      "List(a)",
+      "Ordered elements of one type. Match [] or [first, ..rest].",
+      "type-variables"
+    ],
+    [
+      "Result(a,b)",
+      "A success carries a and a failure carries b. Construct with Ok and ~e, then match both cases.",
+      "typed-result"
+    ],
+    [
+      "BitArray",
+      "Binary segments between << and >>. A segment can specify an encoding.",
+      "codepoint-types"
+    ],
+    [
+      "UtfCodepoint",
+      "One Unicode code point obtained from a bit array pattern.",
+      "codepoint-types"
+    ]
+  ],
+  "shapes": [
+    [
+      "#(String,Int)",
+      "Tuple with fixed arity. Use .0 and .1 to access positions.",
+      "typed-pair"
+    ],
+    [
+      "a",
+      "A lowercase variable connects types across arguments and results. The caller passes ordinary values.",
+      "type-variables"
+    ],
+    [
+      "Seat",
+      "A local sum type names alternatives. Each constructor can carry its own payload.",
+      "local-variants"
+    ],
+    [
+      "domain.Seat",
+      "A public record has a module-qualified identity. A matching field list alone does not make two types interchangeable.",
+      "domain-records"
+    ],
+    [
+      "dict.Dict(String,List(String))",
+      "A parameterized dictionary from an imported module. Lookups return Result.",
+      "typed-dictionary"
+    ],
+    [
+      "fn(a) -> b",
+      "Function shape shown by the Kit. Ordinary higher-order parameters are restricted. Specific built-ins accept named pure callbacks.",
+      "pure-flow"
+    ],
+    [
+      "Result(domain.Page,Nil)",
+      "A transaction receives Ok(old) or Error(Nil). The wire schema accepts only a subset of language types.",
+      "server-setup"
+    ]
+  ]
+}

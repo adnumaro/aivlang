@@ -20,6 +20,7 @@ pub const QUERY: &str = include_str!("../query.hrl");
 pub struct Plans {
     entity_projection: bool,
     schema: String,
+    contract_digest: String,
     tables: Vec<String>,
     reads: Value,
     routes: Value,
@@ -44,6 +45,36 @@ fn checked(path: &Path) -> Result<String> {
         return Err("Missing or linked artifact".into());
     }
     Ok(fs::read_to_string(path)?)
+}
+
+// Omitted fields leave no trace in the DDL. Pin their PII classification
+// across rebuilds without storing an inventory of private names in PostgreSQL.
+fn contract_digest(schema: &str, entities: Option<&str>) -> Result<String> {
+    let Some(source) = entities else {
+        return Ok(hash(schema));
+    };
+    let report: Value = serde_json::from_str(source)?;
+    let mut pii = Vec::new();
+    for (entity, model) in report.as_object().ok_or("Invalid entity plan")? {
+        let fields = model["fields"].as_object().ok_or("Invalid entity fields")?;
+        for (name, field) in fields {
+            let metadata = field.as_object().ok_or("Invalid entity field")?;
+            let Some(classification) = metadata.get("classification") else {
+                continue;
+            };
+            if classification != "PII" || field["projection"] != "omitted" {
+                return Err("Expected PII classification on an omitted field.".into());
+            }
+            pii.push((entity, name, string(&field["type"])?));
+        }
+    }
+    if pii.is_empty() {
+        // Existing contracts have exactly the SHA-256 of schema.sql.
+        return Ok(hash(schema));
+    }
+    pii.sort_unstable();
+    let contract = serde_json::to_string(&("aiv/entity-pii/v1", schema, pii))?;
+    Ok(hash(&contract))
 }
 
 /// A consistency check for local builds. Only load a project compiled by a trusted producer.
@@ -91,6 +122,8 @@ impl Plans {
                 return Err("Incomplete bundle. Rebuild with aivk.".into());
             }
         }
+        let schema = files.remove("schema.sql").unwrap_or_default();
+        let entities = files.get("entities.json").map(String::as_str);
         let plan = |name: &str| -> Result<Value> {
             Ok(serde_json::from_str(
                 files.get(name).map_or("null", String::as_str),
@@ -102,14 +135,15 @@ impl Plans {
             .transpose()?
             .unwrap_or_default();
         Ok(Self {
-            entity_projection: files.contains_key("entities.json"),
+            entity_projection: entities.is_some(),
+            contract_digest: contract_digest(&schema, entities)?,
+            schema,
             tables,
             reads: plan("reads.json")?,
             routes: plan("routes.json")?,
             maps: plan("maps.json")?,
             documents: plan("documents.json")?,
             refresh: plan("refresh.json")?,
-            schema: files.remove("schema.sql").unwrap_or_default(),
         })
     }
 
@@ -142,7 +176,7 @@ impl Plans {
             let columns = self.catalog(&mut tx)?;
             tx.execute(
                 "INSERT INTO aiv_contract VALUES ($1,$2)",
-                &[&hash(&self.schema), &columns],
+                &[&self.contract_digest, &columns],
             )?;
         } else {
             self.check_schema(&mut tx)?;
@@ -176,7 +210,7 @@ impl Plans {
         let token = db
             .query_opt("SELECT digest, columns FROM aiv_contract", &[])?
             .ok_or("Missing schema metadata")?;
-        if token.get::<_, String>(0) != hash(&self.schema)
+        if token.get::<_, String>(0) != self.contract_digest
             || token.get::<_, Value>(1) != self.catalog(db)?
         {
             return Err("Incompatible schema. Migrate before serving.".into());

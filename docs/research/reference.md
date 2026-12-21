@@ -2,6 +2,10 @@
 
 **Edition 4 · 0.3.0-dev.2.** Run commands from the repository root after [building the Kit](../../README.md) with `just build`. For one operation, start with its checked signature. Request only the missing syntax or callable types.
 
+Start with the [language tour](tour.md) for executable examples, or compare the [spellings and diagnostics](tour.md#inventory) for one operation. Run `just tour-check` to reproduce them with the current Kit.
+
+Browse the [built-in types](Aiv-tour.html#tour-reference) and [imported signatures](Aiv-tour.html#tour-api). In `board town:String gate:String = town <> " at " <> gate` the body constrains both arguments to String. Either annotation can be omitted. In `row seat:#(String,Int) = seat.0` the compiler needs the tuple shape. Compare the [four headers](Aiv-tour.html#tour-op-both-strings), [tuple access](Aiv-tour.html#tour-typed-pair) and [module policy](Aiv-tour.html#tour-policy-module).
+
 See [record operations](records.md) for host context and sealed replies. Select `aivk teach --records=start,types,context,capacity,clock,request,batch,evolve` with only the required topics.
 
 ## Run one program
@@ -42,6 +46,8 @@ A [chain](../../tools/cli/src/equations/chain.rs) occupies the whole right side 
 Use a direct call for just one stage. When a complete result fits the chain grammar, the compiler rejects nested calls for the same linear sequence. Inside branches, arithmetic and arguments, use direct calls. A nullary producer keeps its parentheses. Parenthesize operators in a chain input. Check `bin/aivk teach --pipe` or run the [chain examples](../../tools/cli/tests/chains.rs).
 
 ### Edition boundaries
+
+Position matters. Both `Error(code)` and `~e(code)` match the same result in the [tour](tour.md#inventory). Use `Error(code)` in a pattern and `~e"missing"` to construct a simple failure. A dollar sign also changes the literal rule. Both `~p"Ticket $$5"` and `~p("Ticket $5")` print `Ticket $5`. With a string variable `s`, `~p(s)` and `~p"$s"` print its value. The ordinary string in `~p("$s")` prints the characters `$s`.
 
 `new`, `single` and new generated projects select edition 4. A checked change preserves the target project’s edition. One manifest governs all its modules. A [data module](../../examples/approval/src/domain.aivl) holds public types and plain imports. Function declarations use equations. Braces delimit record declarations and JSON objects only. The compiler rejects explicit instruction blocks, repeated pipe markers, lowercase Boolean literals, named call arguments, redundant contract types and direct calls to the print primitive. Use `aivk teach --error P007` for repair guidance.
 

@@ -177,6 +177,33 @@ Reject({details, <<"Notes">>, [Save | invalid]}, []),
 }
 
 #[test]
+fn groups_single_line_siblings_without_reordering_or_crossing_boundaries() {
+    check(
+        r#"
+Area = {area, <<"area">>, <<"notes">>, <<"Notes">>, <<"Text">>, <<>>},
+Pick = {select, <<"field">>, <<"kind">>, <<"Kind">>, <<"a">>, [{option, <<"a">>, <<"A">>}]},
+Spec = {[<<"title">>, <<"kind">>, <<"notes">>], [<<"notes">>]},
+Wrap = <<"<div class=\"aiv-fields\">">>,
+Details = fun(Nodes) -> {details, <<"More">>, Nodes} end,
+lists:foreach(fun(Nodes) ->
+    nomatch = binary:match(Render(Panel(Nodes), Spec), Wrap)
+end, [[Field, Area, Pick, Save], [Area, Field, Details([Pick]), Save],
+      [Area, Field, {text, <<"hint">>, <<"Help">>}, Pick, Save]]),
+lists:foreach(fun(Nodes) ->
+    Html = Render(Panel(Nodes), Spec),
+    [_] = binary:matches(Html, Wrap),
+    {Grid,_} = binary:match(Html, Wrap),
+    {First,_} = binary:match(Html, <<"name=\"title\"">>),
+    {Second,_} = binary:match(Html, <<"name=\"kind\"">>),
+    {End,_} = binary:match(Html, <<"</select></div></div>">>),
+    {Last,_} = binary:match(Html, <<"name=\"notes\"">>),
+    true = Grid < First andalso First < Second andalso Second < End andalso End < Last
+end, [[Field, empty, Pick, Area, Save], [Details([Field, Pick]), Area, Save]]),
+"#,
+    );
+}
+
+#[test]
 fn meter_has_an_accessible_scale_and_never_submits_a_value() {
     check(
         r#"

@@ -2,6 +2,12 @@
 
 **0.3.0-dev.2 · Edition 4 · 20 December 2026**
 
+**Unreleased work** · [Server-rendered forms](ssr.md#adapt-a-form-to-its-container) can place adjacent short controls side by side when space permits. The default `baseline` layout needs no manifest change. Choose `modern` for additional container queries.
+
+In an [entity projection](storage.md#entity-projections), write `contact_email String PII` to require stronger protection. The compiler keeps the address out of SQL and records its classification for review. Review changes even when the generated SQL stays identical.
+
+Read the [language tour](tour.md), browse [types and calls](Aiv-tour.html#tour-reference) or filter the [syntax inventory](tour.md#inventory). Of 147 sampled Aiv source operations, 33 have several counted spellings. Four of 21 manifest rows and none of four infrastructure rows have several. Run `just tour-check` to replay the examples and `just docs` to build the book and `docs/research/Aiv-tour.html`.
+
 **Development build** · [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) is the stable release. This branch starts the [autonomous revision trials](roadmap.md#0-3-autonomous-changes). Run `just revision-check` for the [two-stage decision trial](../../bench/revision/README.md). Both answers matched the reference. The wider 0.3 exit test remains open.
 
 Run `just editor` for a [shared notebook](ssr.md#edit-together) rendered by the Aiv HTTPS server. Open two browser profiles. Committed changes and cursors appear without reloading. Turn on autosave in a clean tab to share changes after a pause. Test an offline draft, reconnect and compare overlapping changes. Run `just live-check` to repeat the [browser trial](../../bench/live/README.md). Use `aivk new notebook --ui` to generate your own project. Run `just editor-check` to verify sessions, edits, conflict handling and restart.
@@ -95,7 +101,7 @@ In the [worked example](advice.md), the owner requests three approvals for futur
 | Run your first program | [Setup](../../README.md), [syntax](reference.md) | Build, check and execute an Aiv operation |
 | Run a typed HTTP service | [Task tracker](web.md), [second author trial](../../bench/web/README.md) | Exercise permissions, retries, projections and typed calculations with PostgreSQL |
 | Review one requirement | [Product decisions](advice.md), [change impact](impact.md) | Find explicit risks and affected callers |
-| Understand the design | [Principles](principles.md), [architecture](diagrams.md), [decisions](choices.md) | Boundaries, evidence owners and alternatives |
+| Understand the design | [Principles](principles.md), [architecture](diagrams.md), [decisions](choices.md) | Boundaries, [context on demand](principles.md#5-generate-information-on-demand), evidence owners and alternatives |
 | Evaluate a promise | [Use cases](use-cases.md), [requirements](specification.md), [observability](observability.md) | Supported behavior, counterexamples and evidence still needed |
 | Write a function | [Typed operations](operations.md), [single-use handles](protocol.md) | Types, calls, errors and a local lifetime check |
 | Operate a service | [Identity](access.md), [storage](storage.md), [delivery](dispatch.md) | Trust assumptions, key changes, audit and local recovery |

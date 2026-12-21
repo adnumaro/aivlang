@@ -47,6 +47,7 @@ pub(super) fn check(
         update,
         shared,
         multiline,
+        compatibility,
     } = ui;
     let bad_view = || {
         invalid(
@@ -161,11 +162,22 @@ ssr_update(Value, Form) ->
         let hash = runtime::shape_id(&backend::generate(module));
         writeln!(authority, "{name} {hash}").unwrap();
     }
+    // Presentation does not change grants. Reserve room for a three-way
+    // review or adjacent single-line controls. The view determines adjacency.
+    let wide = *shared || inputs.len() - areas.len() >= 2;
+    writeln!(dispatch, "ssr_wide() -> {wide}.").unwrap();
+    let compatibility = match compatibility {
+        aiv_transition::UiCompatibility::Baseline => "baseline",
+        aiv_transition::UiCompatibility::Modern => {
+            dispatch.push_str("-define(AIV_SSR_MODERN, true).\n");
+            "modern"
+        }
+    };
     let path = format!("{base}/{{key}}/ui");
     let mut report = json!({
         "path":path, "transport":"https", "authentication":"cookie",
         "stylesheet":format!("{base}/ui/style.css"), "postgres":"embedded",
-        "view":view, "update":update,
+        "view":view, "update":update, "compatibility":compatibility,
         "shared":shared, "multiline":areas.keys().collect::<Vec<_>>(),
         "writers":if *shared { json!(["owner","editor"]) } else { json!(["owner"]) },
         "merge_window":if *shared { super::EDIT_WINDOW } else { 0 },

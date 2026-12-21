@@ -4,7 +4,15 @@
 
 The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enforce separately supplied invariants and test [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Run `just chapter changelog 0.3.0-dev.2` before comparing a local binary to a published one.
 
+## Unreleased work
+
+[Entity projections](storage.md#entity-projections) accept `PII` on a data field and reject plaintext exposure or indexing of that field. The PostgreSQL adapter checks the classification against the installed contract. The projection omits the value entirely. [Operation consent and a history of access](roadmap.md#protect-confidential-fields-and-audit-access) remain service requirements under investigation.
+
+[Adaptive form layout](ssr.md#adapt-a-form-to-its-container) covers the single-record SSR profile. The Kit reports the selected target in JSON and OpenAPI. Browser coverage is limited to the versions exercised for each Kit. The [upgrade checks](ssr.md#review-each-kit-upgrade) cover reflow, keyboard order, form submission and fallback behavior.
+
 ## What runs now
+
+The [language tour](tour.md) compares 172 operation contexts across 76 complete lessons. The [inventory](tour.md#inventory) separates equivalent spellings from formatting, older forms and changes in behavior. The 629 edition 4 inputs cover program output, worker streams, service routes, generated files and diagnostics. Nine guides include separate adapter and native transition replays. Live UI and database checks remain separate.
 
 [Server-rendered Aiv UI](ssr.md) supports one existing guarded record on one PostgreSQL primary. Browser edits require a session, a same-origin form and the original revision. The application owns the view, update and transaction vote. Shared forms can merge independent changes by field. The host checks up to 16 intervening revisions and asks the writer to review conflicts. A shared page streams committed revisions and cursor positions. Optional autosave stops on a network interruption or conflict. A draft can survive a network cut and a reload of the same authenticated tab. The [browser trial](../../bench/live/README.md) covers two clients on one listener. Simultaneous character merging and graph interactions remain open.
 
@@ -86,5 +94,7 @@ Run `just publication-check` for the [issuer cutoff](issuer.md), [publication ra
 ## Still unproven
 
 Aiv has no general natural-language compiler, independent acceptance service, remote authentication stack or production failover claim. The two [application trials](evidence.md) cover selected workflows. Neither replaces a whole product. Aiv still needs a measured improvement over a credible library and equivalent host, using unseen work and total cost per accepted change.
+
+Whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work remains open. A smaller first response can lead to more lookups and repairs.
 
 Use [the handoff](handoff.md) to pick up the first unresolved guarantee.

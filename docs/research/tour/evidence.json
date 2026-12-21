@@ -1,0 +1,6014 @@
+{
+  "version": "0.3.0-dev.2",
+  "edition": 4,
+  "fingerprint": "72dc9c6e07de2c4d1fdd1d68380e125c74ae90a46bb64bdeb8ad05ebb48c5ba5",
+  "reference": {
+    "api": {
+      "available": {
+        "aiv/clock.now": {
+          "effects": [
+            "Clock"
+          ],
+          "signature": "fn() -> Int"
+        },
+        "aiv/dict.delete": {
+          "effects": [],
+          "signature": "fn(dict.Dict(a, b), a) -> dict.Dict(a, b)"
+        },
+        "aiv/dict.get": {
+          "effects": [],
+          "signature": "fn(dict.Dict(a, b), a) -> Result(b, Nil)"
+        },
+        "aiv/dict.insert": {
+          "effects": [],
+          "signature": "fn(dict.Dict(a, b), a, b) -> dict.Dict(a, b)"
+        },
+        "aiv/dict.new": {
+          "effects": [],
+          "signature": "fn() -> dict.Dict(a, b)"
+        },
+        "aiv/dict.size": {
+          "effects": [],
+          "signature": "fn(dict.Dict(a, b)) -> Int"
+        },
+        "aiv/flow.run": {
+          "effects": [],
+          "signature": "fn(List(a), b, fn(a) -> c, fn(b, a) -> flow.Gate(d, e), fn(b, a, Int) -> Result(b, e), fn(b, Int, e) -> f, flow.Codes(e)) -> List(f)"
+        },
+        "aiv/json.array": {
+          "effects": [],
+          "signature": "fn(List(json.Value)) -> json.Value"
+        },
+        "aiv/json.at": {
+          "effects": [],
+          "signature": "fn(json.Value, Int) -> json.Value"
+        },
+        "aiv/json.bool": {
+          "effects": [],
+          "signature": "fn(json.Value, Bool) -> Bool"
+        },
+        "aiv/json.decimal": {
+          "effects": [],
+          "signature": "fn(json.Value, Float) -> Float"
+        },
+        "aiv/json.flag": {
+          "effects": [],
+          "signature": "fn(Bool) -> json.Value"
+        },
+        "aiv/json.get": {
+          "effects": [],
+          "signature": "fn(json.Value, String) -> json.Value"
+        },
+        "aiv/json.has": {
+          "effects": [],
+          "signature": "fn(json.Value, String) -> Bool"
+        },
+        "aiv/json.int": {
+          "effects": [],
+          "signature": "fn(json.Value, Int) -> Int"
+        },
+        "aiv/json.integer": {
+          "effects": [],
+          "signature": "fn(json.Value, Int) -> Int"
+        },
+        "aiv/json.items": {
+          "effects": [],
+          "signature": "fn(json.Value) -> List(json.Value)"
+        },
+        "aiv/json.keys": {
+          "effects": [],
+          "signature": "fn(json.Value) -> List(String)"
+        },
+        "aiv/json.kind": {
+          "effects": [],
+          "signature": "fn(json.Value) -> String"
+        },
+        "aiv/json.matches": {
+          "effects": [],
+          "signature": "fn(String, String) -> Bool"
+        },
+        "aiv/json.null": {
+          "effects": [],
+          "signature": "fn() -> json.Value"
+        },
+        "aiv/json.num": {
+          "effects": [],
+          "signature": "fn(Int) -> json.Value"
+        },
+        "aiv/json.obj": {
+          "effects": [],
+          "signature": "fn(List(#(String, json.Value))) -> json.Value"
+        },
+        "aiv/json.size": {
+          "effects": [],
+          "signature": "fn(json.Value) -> Int"
+        },
+        "aiv/json.split": {
+          "effects": [],
+          "signature": "fn(String, String) -> List(String)"
+        },
+        "aiv/json.str": {
+          "effects": [],
+          "signature": "fn(String) -> json.Value"
+        },
+        "aiv/json.text": {
+          "effects": [],
+          "signature": "fn(json.Value, String) -> String"
+        },
+        "aiv/json.trim": {
+          "effects": [],
+          "signature": "fn(String) -> String"
+        },
+        "aiv/json.utf16": {
+          "effects": [],
+          "signature": "fn(String) -> Int"
+        },
+        "aiv/json.value": {
+          "effects": [],
+          "signature": "fn(a) -> json.Value"
+        },
+        "aiv/list.length": {
+          "effects": [],
+          "signature": "fn(List(a)) -> Int"
+        },
+        "aiv/protocol.ask": {
+          "effects": [],
+          "signature": "fn(protocol.View) -> protocol.Request"
+        },
+        "aiv/protocol.begin": {
+          "effects": [],
+          "signature": "fn(a) -> protocol.Transaction(a)"
+        },
+        "aiv/protocol.borrow": {
+          "effects": [],
+          "signature": "fn(protocol.Transaction(a)) -> protocol.Borrow(a)"
+        },
+        "aiv/protocol.cancel": {
+          "effects": [],
+          "signature": "fn(protocol.Transaction(a), String) -> tx.Decision"
+        },
+        "aiv/protocol.close": {
+          "effects": [],
+          "signature": "fn(protocol.View) -> Nil"
+        },
+        "aiv/protocol.commit": {
+          "effects": [],
+          "signature": "fn(protocol.Transaction(a)) -> tx.Decision"
+        },
+        "aiv/protocol.drop": {
+          "effects": [],
+          "signature": "fn(protocol.Request) -> Nil"
+        },
+        "aiv/protocol.inspect": {
+          "effects": [],
+          "signature": "fn(protocol.Transaction(a), fn(a) -> b) -> b"
+        },
+        "aiv/protocol.open": {
+          "effects": [],
+          "signature": "fn(String, Int) -> protocol.View"
+        },
+        "aiv/protocol.read": {
+          "effects": [],
+          "signature": "fn(protocol.Borrow(a)) -> a"
+        },
+        "aiv/protocol.reopen": {
+          "effects": [],
+          "signature": "fn(protocol.View) -> protocol.View"
+        },
+        "aiv/protocol.reply": {
+          "effects": [],
+          "signature": "fn(protocol.View, protocol.Request, Int, a) -> Result(a, protocol.Failure)"
+        },
+        "aiv/store.get": {
+          "effects": [
+            "Read"
+          ],
+          "signature": "fn(String) -> Result(String, Nil)"
+        },
+        "aiv/store.put": {
+          "effects": [
+            "Write"
+          ],
+          "signature": "fn(String, String) -> Nil"
+        },
+        "aiv/text.bytes": {
+          "effects": [],
+          "signature": "fn(String) -> Int"
+        },
+        "aiv/text.length": {
+          "effects": [],
+          "signature": "fn(String) -> Int"
+        },
+        "aiv/text.matches": {
+          "effects": [],
+          "signature": "fn(String, String) -> Bool"
+        },
+        "aiv/text.nonblank": {
+          "effects": [],
+          "signature": "fn(String) -> Bool"
+        },
+        "aiv/text.trim": {
+          "effects": [],
+          "signature": "fn(String) -> String"
+        },
+        "~p": {
+          "effects": [
+            "Print"
+          ],
+          "signature": "fn(String) -> Nil"
+        }
+      },
+      "grants": [
+        "Clock",
+        "Print",
+        "Read",
+        "Trace",
+        "Write"
+      ],
+      "local": {
+        "main.board": {
+          "effects": [],
+          "signature": "fn(String, String) -> String"
+        },
+        "main.main": {
+          "effects": [
+            "Print"
+          ],
+          "signature": "fn() -> Nil"
+        }
+      },
+      "module": "main",
+      "ok": true,
+      "types": {
+        "aiv/dict.Dict": {
+          "constructors": [],
+          "parameters": [
+            "key",
+            "value"
+          ]
+        },
+        "aiv/flow.Codes": {
+          "constructors": [
+            "Codes(success: code, conflict: code, stale: code)"
+          ],
+          "parameters": [
+            "code"
+          ]
+        },
+        "aiv/flow.Gate": {
+          "constructors": [
+            "Read",
+            "Deny(code)",
+            "Change(id, Int)"
+          ],
+          "parameters": [
+            "id",
+            "code"
+          ]
+        },
+        "aiv/json.Value": {
+          "constructors": []
+        },
+        "aiv/protocol.Borrow": {
+          "opaque": true,
+          "parameters": [
+            "a"
+          ]
+        },
+        "aiv/protocol.Failure": {
+          "constructors": [
+            "Expired"
+          ]
+        },
+        "aiv/protocol.Request": {
+          "opaque": true
+        },
+        "aiv/protocol.Transaction": {
+          "opaque": true,
+          "parameters": [
+            "a"
+          ]
+        },
+        "aiv/protocol.View": {
+          "opaque": true
+        },
+        "aiv/tx.Decision": {
+          "constructors": [
+            "Commit",
+            "Reject(String)"
+          ]
+        },
+        "aiv/ui.Document": {
+          "constructors": [
+            "Document(title: String, locale: String, storage: String, storage_warning: String, conflict: String, no_script: String)"
+          ]
+        },
+        "aiv/ui.Input": {
+          "constructors": [
+            "Input(name: String, value: String, number: Int)"
+          ]
+        },
+        "aiv/ui.Node": {
+          "constructors": [
+            "Box(style: String, children: List(Node))",
+            "Text(style: String, value: String)",
+            "Icon(name: String)",
+            "Action(style: String, label: String, name: String, key: Int, value: String, pressed: Bool, children: List(Node))",
+            "Field(style: String, name: String, label: String, value: String, hint: String)",
+            "Area(style: String, name: String, label: String, value: String, hint: String)",
+            "Select(style: String, name: String, label: String, value: String, options: List(Option))",
+            "Details(label: String, children: List(Node))",
+            "Date(style: String, day: Int, label: String)",
+            "Meter(completed: Int, total: Int)",
+            "Picture(name: String)",
+            "Empty"
+          ]
+        },
+        "aiv/ui.Option": {
+          "constructors": [
+            "Option(value: String, label: String)"
+          ]
+        },
+        "aiv/ui.Plan": {
+          "constructors": [
+            "Redraw",
+            "Patches(steps: List(Node))"
+          ]
+        }
+      }
+    },
+    "signature": "main.board(town:String,gate:String)->String",
+    "discovery": "json.utf16(String)->Int\ntext.bytes(String)->Int\ntext.length(String)->Int",
+    "fill": "{\"ok\":true,\"operation\":\"main.board\"}",
+    "decision": "{\"allowed\":5,\"cases\":12,\"changed\":null,\"ok\":true,\"phase\":\"preview\",\"protected_cases\":9}"
+  },
+  "results": {
+    "hello": {
+      "stdout": "ok\n"
+    },
+    "print-literal/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 14,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Use ~p\"text\" for a literal or ~p\"$name\" for interpolation.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "print-literal/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 14,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Use ~p\"text\" for a literal or ~p\"$name\" for interpolation.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "print-literal/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 14,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Use ~p\"text\" for a literal or ~p\"$name\" for interpolation.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "print-literal/3": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 14,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Print with ~p\"text\" or ~p(expression).",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "print-literal/4": {
+      "diagnostic": {
+        "code": "P005",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Expected ~p, ~t or ~e followed immediately by its argument.",
+        "ok": false
+      },
+      "project4": "P005",
+      "project3": "P005"
+    },
+    "print-literal/5": {
+      "diagnostic": {
+        "code": "P005",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Replace ~print with ~p. Keep the argument unchanged.",
+        "ok": false
+      },
+      "project4": "P005",
+      "project3": "P005"
+    },
+    "declare-print/0": {
+      "stdout": "ok\n"
+    },
+    "declare-print/1": {
+      "diagnostic": {
+        "code": "E201",
+        "column": 8,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Print exceeds the contract of main.main (main.main → ~p).",
+        "ok": false
+      },
+      "project4": "E201",
+      "project3": "E201"
+    },
+    "declare-print/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 5,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 1,
+        "message": "Separate equation parameters with spaces.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "expressions": {
+      "stdout": "Hello, Aiv!\n"
+    },
+    "print-expression/0": {
+      "stdout": "Hello, Aiv!\n"
+    },
+    "print-expression/1": {
+      "diagnostic": {
+        "code": "P005",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Expected ~p, ~t or ~e followed immediately by its argument.",
+        "ok": false
+      },
+      "project4": "P005",
+      "project3": "P005"
+    },
+    "print-expression/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nThe <> operator expects arguments of this type:\n\n    String\n\nBut this argument has this type:\n\n    Nil",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "print-expression/3": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 14,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Print with ~p\"text\" or ~p(expression).",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "print-text": {
+      "stdout": "Aiv\n"
+    },
+    "print-variable/0": {
+      "stdout": "Aiv\n"
+    },
+    "print-variable/1": {
+      "stdout": "$s\n"
+    },
+    "print-variable/2": {
+      "stdout": "Aiv\n"
+    },
+    "print-variable/3": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 3,
+        "message": "Use ~p\"text\" for a literal or ~p\"$name\" for interpolation.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "print-variable/4": {
+      "diagnostic": {
+        "code": "P005",
+        "column": 3,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Expected ~p, ~t or ~e followed immediately by its argument.",
+        "ok": false
+      },
+      "project4": "P005",
+      "project3": "P005"
+    },
+    "terminal-print/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 17,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 2,
+        "message": "Use one complete, single-line equation: result x y = x,y |> first second.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "print-price": {
+      "stdout": "Ticket $5\n"
+    },
+    "print-dollar/0": {
+      "stdout": "Ticket $5\n"
+    },
+    "print-dollar/1": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 24,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Use $lower_name for a String variable or $$ for a literal dollar.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "truth": {
+      "stdout": "yes\n"
+    },
+    "true-value/0": {
+      "stdout": "yes\n"
+    },
+    "true-value/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 19,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Write Boolean values and patterns as True or False.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "true-value/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 19,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Unknown variable\nDid you mean `True`?\nThe custom type variant constructor `TRUE` is not in scope here.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "true-value/3": {
+      "stdout": "no\n"
+    },
+    "precedence": {
+      "stdout": "fourteen\n"
+    },
+    "arithmetic/0": {
+      "stdout": "fourteen\n"
+    },
+    "arithmetic/1": {
+      "stdout": "fourteen\n"
+    },
+    "arithmetic/2": {
+      "stdout": "other\n"
+    },
+    "arithmetic/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 23,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nThe + operator expects arguments of this type:\n\n    Int\n\nBut this argument has this type:\n\n    Float\nThe +. operator can be used with Floats\n",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "equality/0": {
+      "stdout": "fourteen\n"
+    },
+    "equality/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 29,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 1,
+        "message": "Syntax error\nI was not expecting this\nFound `=`, expected one of: \n- `}`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "equality/2": {
+      "diagnostic": {
+        "code": "P001",
+        "column": 29,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Invalid token in source (InvalidTripleEqual)",
+        "ok": false
+      },
+      "project4": "P001",
+      "project3": "P001"
+    },
+    "equality/3": {
+      "stdout": "other\n"
+    },
+    "integers": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/0": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/1": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/2": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/3": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/4": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/5": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/6": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 8,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 2,
+        "message": "Syntax error\nI was not expecting this\nFound `->`, expected one of: \n- `}`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "division": {
+      "stdout": "two full, one left\n"
+    },
+    "quotient/0": {
+      "stdout": "two full, one left\n"
+    },
+    "quotient/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 8,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 2,
+        "message": "Syntax error\nI was not expecting this\nFound `->`, expected one of: \n- `}`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "quotient/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 21,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nUse / instead\nThe /. operator can only be used on Floats.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "quotient/3": {
+      "stdout": "other\n"
+    },
+    "remainder/0": {
+      "stdout": "two full, one left\n"
+    },
+    "remainder/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 8,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 2,
+        "message": "Syntax error\nI was not expecting this\nFound `->`, expected one of: \n- `}`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "remainder/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 8,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 2,
+        "message": "Syntax error\nI was not expecting this\nFound `->`, expected one of: \n- `}`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "floats": {
+      "stdout": "enough\n"
+    },
+    "float-literal/0": {
+      "stdout": "enough\n"
+    },
+    "float-literal/1": {
+      "stdout": "enough\n"
+    },
+    "float-literal/2": {
+      "stdout": "enough\n"
+    },
+    "float-literal/3": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 8,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 2,
+        "message": "Syntax error\nI was not expecting this\nFound `->`, expected one of: \n- `}`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "float-product/0": {
+      "stdout": "enough\n"
+    },
+    "float-product/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 19,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nThe >=. operator expects arguments of this type:\n\n    Float\n\nBut this argument has this type:\n\n    Int\nThe >= operator can be used with Ints\n",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "float-order/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 30,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nUse >=. instead\nThe >= operator can only be used on Ints.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "float-order/1": {
+      "stdout": "short\n"
+    },
+    "logic": {
+      "stdout": "yes\n"
+    },
+    "negation/0": {
+      "stdout": "yes\n"
+    },
+    "negation/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 19,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Unknown variable\nThe name `not` is not in scope here.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "negation/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 20,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    Bool\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "and/0": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 8,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 2,
+        "message": "Syntax error\nI was not expecting this\nFound `->`, expected one of: \n- `}`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "and/1": {
+      "diagnostic": {
+        "code": "P001",
+        "column": 29,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Invalid token in source (UnrecognizedToken { token: '&' })",
+        "ok": false
+      },
+      "project4": "P001",
+      "project3": "P001"
+    },
+    "or/0": {
+      "stdout": "yes\n"
+    },
+    "or/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 39,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 1,
+        "message": "Syntax error\nI was not expecting this\nFound a name, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "or/2": {
+      "stdout": "no\n"
+    },
+    "linear-chain": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-two/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 14,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Write a chain of two or more functions as inputs |> first second, with optional final ~p.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "chain-two/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 30,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Write |> only once. Separate stages with spaces.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "chain-two/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 14,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Move the first call into the chain, as in x |> first second(2) third.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "chain-two/3": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-two/4": {
+      "stdout": "To [Lima]\n"
+    },
+    "chain-two/5": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-stage/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 35,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "chain-stage/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 35,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "chain-stage/2": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-arguments": {
+      "stdout": "[A3]\n"
+    },
+    "chain-inputs/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 25,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Put all inputs to the first stage before |>.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "chain-inputs/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 18,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 1,
+        "message": "Syntax error\nI was not expecting this\nFound `,`, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P005"
+    },
+    "chain-inputs/2": {
+      "stdout": "[A3]\n"
+    },
+    "fixed-arguments/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 35,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "fixed-arguments/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 34,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "fixed-arguments/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 34,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "fixed-arguments/3": {
+      "stdout": "[A3]\n"
+    },
+    "no-arguments": {
+      "stdout": "All aboard\n"
+    },
+    "zero-parameters/0": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 6,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Separate equation parameters with spaces.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "zero-parameters/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 4,
+        "message": "Put the expression or case header on the same line as '='.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "zero-parameters/2": {
+      "stdout": "All aboard\n"
+    },
+    "zero-arguments/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 17,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    fn() -> String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "zero-arguments/1": {
+      "diagnostic": {
+        "code": "E203",
+        "column": 17,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Indirect call without an effect contract. Call the function directly.",
+        "ok": false
+      },
+      "project4": "E203",
+      "project3": "E203"
+    },
+    "zero-arguments/2": {
+      "stdout": "All aboard\n"
+    },
+    "print-nullary/0": {
+      "diagnostic": {
+        "code": "P005",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Expected ~p, ~t or ~e followed immediately by its argument.",
+        "ok": false
+      },
+      "project4": "P005",
+      "project3": "P005"
+    },
+    "ordered-arguments": {
+      "stdout": "Lima at B2\n"
+    },
+    "parameter-list/0": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 6,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Separate equation parameters with spaces.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "parameter-list/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 11,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Separate equation parameters with spaces.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "parameter-list/2": {
+      "stdout": "Lima at B2\n"
+    },
+    "parameter-list/3": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 18,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Syntax error\nI was not expecting this\nFound `>`, expected one of: \n- `}`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "argument-list/0": {
+      "stdout": "Lima at B2\n"
+    },
+    "argument-list/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 34,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Omit the trailing comma.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "argument-list/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 23,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Unexpected labelled argument\nThis argument has been given a label but the function does\nnot expect any. Please remove the label `town`.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "argument-list/3": {
+      "stdout": "B2 at Lima\n"
+    },
+    "print-call/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 26,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Supply at least two named stages, then optionally ~p. Use calls for a single stage.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "local-types": {
+      "stdout": "To Lima\n"
+    },
+    "parameter-type/0": {
+      "stdout": "To Lima\n"
+    },
+    "parameter-type/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    Int\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "parameter-type/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 11,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Separate equation parameters with spaces.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "parameter-type/3": {
+      "stdout": "To Lima\n"
+    },
+    "direct-call/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 21,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Supply at least two named stages, then optionally ~p. Use calls for a single stage.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "direct-call/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 22,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 1,
+        "message": "Syntax error\nI was not expecting this\nFound a String, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "direct-call/2": {
+      "stdout": "To Lima\n"
+    },
+    "local-bindings": {
+      "stdout": "[Gate B2] [Gate B2]\n"
+    },
+    "let-name/0": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 4,
+        "message": "Write one 'let name = expression' per line.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "let-name/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 4,
+        "message": "Put the expression or case header on the same line as '='.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P003"
+    },
+    "let-name/2": {
+      "stdout": "[Gate B2] [Gate B2]\n"
+    },
+    "let-name/3": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 4,
+        "message": "Write one 'let name = expression' per line.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "return-expression/0": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 10,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 6,
+        "message": "Syntax error\nI was not expecting this\nFound a name, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "return-expression/1": {
+      "stdout": "[Gate B2] [Gate B2]\n"
+    },
+    "return-expression/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 6,
+        "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "decision-rows": {
+      "stdout": "Board\n"
+    },
+    "condition-row/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 4,
+        "message": "Put the expression or case header on the same line as '='.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P003"
+    },
+    "condition-row/1": {
+      "stdout": "Board\n"
+    },
+    "condition-row/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.",
+        "line": 5,
+        "message": "Repeated decision condition.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "final-row/0": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.",
+        "line": 6,
+        "message": "A literal Boolean is not a decision condition. Use '_' for the fallback.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "final-row/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 23,
+        "file": "<stdin>",
+        "hint": "Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.",
+        "line": 6,
+        "message": "Finish the decision with '_ -> result'.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "final-row/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "<stdin>",
+        "line": 6,
+        "message": "Type mismatch\nThis case clause was found to return a different type than the previous\none, but all case clauses must return the same type.\n\nExpected type:\n\n    String\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "row-order/0": {
+      "stdout": "Wait\n"
+    },
+    "row-order/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.",
+        "line": 4,
+        "message": "Write one condition -> result per line.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "boolean-choice": {
+      "stdout": "Enter\n"
+    },
+    "choose-boolean/0": {
+      "stdout": "Enter\n"
+    },
+    "choose-boolean/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 15,
+        "file": "<stdin>",
+        "hint": "Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.",
+        "line": 3,
+        "message": "Syntax error\nGleam doesn't have if expressions\nIf you want to write a conditional expression you can use a `case`:\n\n    case condition {\n      True -> todo\n      False -> todo\n    }\n\nSee: https://tour.gleam.run/flow-control/case-expressions/",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "choose-boolean/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 13,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 3,
+        "message": "Put leading bindings and condition rows below '='.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "choose-boolean/3": {
+      "stdout": "Enter\n"
+    },
+    "effectful-helper": {
+      "stdout": "Board now\nDoors closing\n"
+    },
+    "effect-declaration/0": {
+      "diagnostic": {
+        "code": "E201",
+        "column": 17,
+        "file": "<stdin>",
+        "line": 5,
+        "message": "Print exceeds the contract of main.announce (main.announce → ~p).",
+        "ok": false
+      },
+      "project4": "E201",
+      "project3": "P003"
+    },
+    "effect-declaration/1": {
+      "stdout": "Board now\nDoors closing\n"
+    },
+    "effect-declaration/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 21,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 5,
+        "message": "Duplicate effect Print.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "effect-declaration/3": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 15,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 5,
+        "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P003"
+    },
+    "discard-nil/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 2,
+        "message": "Put the expression or case header on the same line as '='.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P003"
+    },
+    "discard-nil/1": {
+      "diagnostic": {
+        "code": "T004",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Return or handle the Result. See aivk teach --error T004.",
+        "line": 2,
+        "message": "main.main discards a Result. Return it, match Ok and Error, or pass it to a handler.",
+        "ok": false
+      },
+      "project4": "T004",
+      "project3": "P003"
+    },
+    "discard-nil/2": {
+      "stdout": "Board now\nDoors closing\n"
+    },
+    "nested-calls": {
+      "stdout": "[To Lima]\n"
+    },
+    "branch-composition/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 18,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 4,
+        "message": "Use one complete, single-line equation: result x y = x,y |> first second.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P003"
+    },
+    "branch-composition/1": {
+      "stdout": "[To Lima]\n"
+    },
+    "branch-composition/2": {
+      "stdout": "[To Lima]\n"
+    },
+    "branch-composition/3": {
+      "diagnostic": {
+        "code": "E203",
+        "column": 11,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "Indirect call without an effect contract. Call the function directly.",
+        "ok": false
+      },
+      "project4": "E203",
+      "project3": "E203"
+    },
+    "explicit-parameters": {
+      "stdout": "Lima at B2\n"
+    },
+    "both-strings/0": {
+      "stdout": "Lima at B2\n"
+    },
+    "both-strings/1": {
+      "stdout": "Lima at B2\n"
+    },
+    "both-strings/2": {
+      "stdout": "Lima at B2\n"
+    },
+    "both-strings/3": {
+      "stdout": "Lima at B2\n"
+    },
+    "both-strings/4": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 12,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Expected a parameter type or a space before the next parameter.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "both-strings/5": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 31,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Syntax error\nI was not expecting this\nFound `->`, expected one of: \n- `)`\n- a function parameter",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "both-strings/6": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 18,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Expected a parameter type or a space before the next parameter.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "typed-call/0": {
+      "stdout": "Lima at B2\n"
+    },
+    "typed-call/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 29,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 1,
+        "message": "Syntax error\nI was not expecting this\nFound `:`, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "typed-call/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 30,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 1,
+        "message": "Syntax error\nI was not expecting this\nFound a String, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "typed-call/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 30,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "mixed-parameters": {
+      "stdout": "reduced\n"
+    },
+    "scalar-annotations/0": {
+      "stdout": "reduced\n"
+    },
+    "scalar-annotations/1": {
+      "stdout": "reduced\n"
+    },
+    "scalar-annotations/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Unknown type\nDid you mean `Bool`?\nThe type `Boolean` is not defined or imported in this module.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "scalar-annotations/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 29,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    Int\n\nFound type:\n\n    Float",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "mixed-call/0": {
+      "stdout": "regular\n"
+    },
+    "mixed-call/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 29,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    Float\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "mixed-call/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    Bool\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "mixed-call/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    Bool\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "typed-pair": {
+      "stdout": "C\n"
+    },
+    "pair-annotation/0": {
+      "stdout": "C\n"
+    },
+    "pair-annotation/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 12,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Type mismatch\nWhat type is this?\nTo index into a tuple we need to know its size, but we don't know anything\nabout this type yet. Please add some type annotations so we can continue.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "pair-annotation/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 9,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Syntax error\nI was expecting a type after this\nSee: https://tour.gleam.run/basics/assignments/",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "pair-annotation/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 10,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Unknown type\nThe type `Tuple` is not defined or imported in this module.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "pair-annotation/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 17,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "pair-argument/0": {
+      "stdout": "C\n"
+    },
+    "pair-argument/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 17,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Incorrect arity\nExpected 1 argument, got 2",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "pair-argument/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 21,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    #(String, Int)\n\nFound type:\n\n    #(String, String)",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "pair-argument/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 21,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    #(String, Int)\n\nFound type:\n\n    #(String, Int, Bool)",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "type-variables": {
+      "stdout": "Lima\n"
+    },
+    "generic-list/0": {
+      "stdout": "Lima\n"
+    },
+    "generic-list/1": {
+      "stdout": "Lima\n"
+    },
+    "generic-list/2": {
+      "stdout": "Lima\n"
+    },
+    "generic-list/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "<stdin>",
+        "line": 6,
+        "message": "Unknown type\nThe type `A` is not defined or imported in this module.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "generic-list/4": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 14,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 6,
+        "message": "Expected a parameter type or a space before the next parameter.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "generic-list/5": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "<stdin>",
+        "line": 8,
+        "message": "Type mismatch\nThis case clause was found to return a different type than the previous\none, but all case clauses must return the same type.\n\nExpected type:\n\n    b\n\nFound type:\n\n    a",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "generic-list/6": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 20,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "generic-invocation/0": {
+      "stdout": "Lima\n"
+    },
+    "generic-invocation/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 2,
+        "message": "Incorrect arity\nExpected 2 arguments, got 3",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "generic-invocation/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 36,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 2,
+        "message": "Syntax error\nI was not expecting this\nFound `,`, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "generic-invocation/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 29,
+        "file": "<stdin>",
+        "line": 2,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "typed-result": {
+      "stdout": "C7 / missing\n"
+    },
+    "result-input/0": {
+      "stdout": "C7 / missing\n"
+    },
+    "result-input/1": {
+      "stdout": "C7 / missing\n"
+    },
+    "result-input/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "<stdin>",
+        "line": 6,
+        "message": "Incorrect arity\nExpected 2 type arguments, got 1\n`Result` requires 2 type arguments but 1 where provided.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "result-input/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 6,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "Type mismatch\nThe <> operator expects arguments of this type:\n\n    String\n\nBut this argument has this type:\n\n    Nil",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "result-input/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "<stdin>",
+        "line": 6,
+        "message": "Unknown type\nThe type `Option` is not defined or imported in this module.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "result-input/5": {
+      "diagnostic": {
+        "code": "P001",
+        "column": 17,
+        "file": "<stdin>",
+        "line": 6,
+        "message": "Invalid token in source (UnrecognizedToken { token: '?' })",
+        "ok": false
+      },
+      "project4": "P001",
+      "project3": "P001"
+    },
+    "result-argument/0": {
+      "stdout": "C7 / missing\n"
+    },
+    "result-argument/1": {
+      "stdout": "C7 / D2\n"
+    },
+    "result-argument/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 17,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 3,
+        "message": "Construct a failure with ~e\"code\" or ~e(payload). Match with Error(payload).",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "result-argument/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 36,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "Type mismatch\nExpected type:\n\n    Result(String, Nil)\n\nFound type:\n\n    Result(String, String)",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "result-argument/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 36,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "Type mismatch\nDid you mean to wrap this in an `Error`?\nExpected type:\n\n    Result(String, Nil)\n\nFound type:\n\n    Nil",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "typed-dictionary": {
+      "stdout": "Bo\n"
+    },
+    "dictionary-input/0": {
+      "stdout": "Bo\n"
+    },
+    "dictionary-input/1": {
+      "stdout": "Bo\n"
+    },
+    "dictionary-input/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Unknown type\nThe type `Dict` is not defined or imported in this module.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "dictionary-input/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Incorrect arity\nExpected 2 type arguments, got 1\n`Dict` requires 2 type arguments but 1 where provided.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "dictionary-input/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    dict.Dict(String, String)\n\nFound type:\n\n    dict.Dict(String, List(String))",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "dictionary-input/5": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    dict.Dict(Int, List(String))\n\nFound type:\n\n    dict.Dict(String, List(String))",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "dictionary-value/0": {
+      "stdout": "empty\n"
+    },
+    "dictionary-value/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    dict.Dict(String, List(String))\n\nFound type:\n\n    dict.Dict(String, String)",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "dictionary-value/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    dict.Dict(String, List(String))\n\nFound type:\n\n    dict.Dict(String, List(Int))",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "named-parameters": {
+      "stdout": "B2\n"
+    },
+    "nominal-input/0": {
+      "stdout": "B2\n"
+    },
+    "nominal-input/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "Unknown type for record access\nI don't know what type this is\nIn order to access a record field we need to know what type it is, but I\ncan't tell the type here. Try adding type annotations to your function and\ntry again.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "nominal-input/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Unknown type\nThe type `Gate` is not defined or imported in this module.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "nominal-input/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    domain.Hall\n\nFound type:\n\n    domain.Gate",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "nominal-input/4": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 11,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 5,
+        "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P003"
+    },
+    "local-variant-input/0": {
+      "stdout": "B2\n"
+    },
+    "local-variant-input/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 28,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Unknown type\nThe type `Open` is not defined or imported in this module.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "local-variant-input/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 28,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Unknown module type\nThe module `domain` does not have a `Mode` type.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "local-variant-input/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 40,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    Bool\n\nFound type:\n\n    Mode",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "nominal-call/0": {
+      "stdout": "B2\n"
+    },
+    "nominal-call/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    domain.Gate\n\nFound type:\n\n    domain.Hall",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "nominal-call/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    domain.Gate\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "codepoint-types": {
+      "stdout": "letter A\n"
+    },
+    "bits-input/0": {
+      "stdout": "letter A\n"
+    },
+    "bits-input/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 12,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Unknown type\nThe type `Bytes` is not defined or imported in this module.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "bits-input/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    BitArray",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "bits-input/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    List(Int)\n\nFound type:\n\n    BitArray",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "codepoint-input/0": {
+      "stdout": "letter A\n"
+    },
+    "codepoint-input/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 12,
+        "file": "<stdin>",
+        "line": 7,
+        "message": "Unknown type\nThe type `Char` is not defined or imported in this module.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "codepoint-input/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 36,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    UtfCodepoint",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "codepoint-input/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 36,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "Type mismatch\nExpected type:\n\n    Int\n\nFound type:\n\n    UtfCodepoint",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "encode-text/0": {
+      "stdout": "letter A\n"
+    },
+    "encode-text/1": {
+      "stdout": "unknown\n"
+    },
+    "encode-text/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    BitArray\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "select-policy": {
+      "stdout": "book / wait\n"
+    },
+    "policy-value/0": {
+      "stdout": "book / book\n"
+    },
+    "policy-value/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 51,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    Policy\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "policy-value/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 51,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    Policy\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "policy-value/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 51,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    Policy\n\nFound type:\n\n    fn(Int) -> Policy",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "results": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "new-error/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 17,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 8,
+        "message": "Use ~e\"code\" for a literal error code.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "new-error/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 17,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 8,
+        "message": "Construct a failure with ~e\"code\" or ~e(payload). Match with Error(payload).",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "new-error/2": {
+      "diagnostic": {
+        "code": "P005",
+        "column": 17,
+        "file": "<stdin>",
+        "line": 8,
+        "message": "Replace ~error with ~e. Keep the argument unchanged.",
+        "ok": false
+      },
+      "project4": "P005",
+      "project3": "P005"
+    },
+    "new-error/3": {
+      "diagnostic": {
+        "code": "P005",
+        "column": 17,
+        "file": "<stdin>",
+        "line": 8,
+        "message": "Expected ~p, ~t or ~e followed immediately by its argument.",
+        "ok": false
+      },
+      "project4": "P005",
+      "project3": "P005"
+    },
+    "new-error/4": {
+      "stdout": "Hello missing / Hello Ada\n"
+    },
+    "match-error/0": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "match-error/1": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "match-error/2": {
+      "diagnostic": {
+        "code": "P005",
+        "column": 3,
+        "file": "<stdin>",
+        "line": 5,
+        "message": "Expected ~p, ~t or ~e followed immediately by its argument.",
+        "ok": false
+      },
+      "project4": "P005",
+      "project3": "P005"
+    },
+    "new-ok/0": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "new-ok/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 15,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 9,
+        "message": "Omit the trailing comma.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "new-ok/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "<stdin>",
+        "line": 9,
+        "message": "Type mismatch\nThis case clause was found to return a different type than the previous\none, but all case clauses must return the same type.\n\nExpected type:\n\n    Result(a, String)\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "string-templates": {
+      "stdout": "Seat B7 • $5\n"
+    },
+    "embed-name/0": {
+      "stdout": "Seat B7 • $5\n"
+    },
+    "embed-name/1": {
+      "stdout": "Seat $seat • $5\n"
+    },
+    "embed-name/2": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 22,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Use $lower_name for a String variable or $$ for a literal dollar.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "embed-name/3": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 22,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Use $lower_name for a String variable or $$ for a literal dollar.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "text-join/0": {
+      "stdout": "Seat B7 • $5\n"
+    },
+    "text-join/1": {
+      "stdout": "Seat B7 • $5\n"
+    },
+    "text-join/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 17,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "currency-literal/0": {
+      "stdout": "Seat B7 • $5\n"
+    },
+    "currency-literal/1": {
+      "stdout": "Seat B7 • $5\n"
+    },
+    "currency-literal/2": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 37,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Use $lower_name for a String variable or $$ for a literal dollar.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "unicode-length": {
+      "stdout": "four\n"
+    },
+    "string-bytes/0": {
+      "stdout": "shorter or longer\n"
+    },
+    "string-bytes/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Unknown type for record access\nI don't know what type this is\nIn order to access a record field we need to know what type it is, but I\ncan't tell the type here. Try adding type annotations to your function and\ntry again.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "string-bytes/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Unknown variable\nThe name `bytes` is not in scope here.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "unicode-source/0": {
+      "stdout": "four\n"
+    },
+    "unicode-source/1": {
+      "stdout": "shorter or longer\n"
+    },
+    "unicode-source/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 22,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Omit f on a plain string.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "tuple-fields": {
+      "stdout": "B\n"
+    },
+    "tuple-make/0": {
+      "stdout": "B\n"
+    },
+    "tuple-make/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 27,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 2,
+        "message": "Omit the trailing comma.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "tuple-make/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 18,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 2,
+        "message": "Syntax error\nI was not expecting this\nFound `,`, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "tuple-read/0": {
+      "stdout": "north\n"
+    },
+    "tuple-read/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 10,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Syntax error\nI was not expecting this\nFound `[`, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "tuple-read/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 10,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Out of bounds tuple index\nThis index is too large\nThe index being accessed for this tuple is 2, but this tuple has 2 elements\nso the highest valid index is 1.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "list-head": {
+      "stdout": "Ada\n"
+    },
+    "list-literal/0": {
+      "stdout": "Ada\n"
+    },
+    "list-literal/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 25,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 2,
+        "message": "Omit the trailing comma.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "list-literal/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 21,
+        "file": "<stdin>",
+        "line": 2,
+        "message": "Type mismatch\nAll elements of a list must be the same type, but this one doesn't\nmatch the one before it.\n\nExpected type:\n\n    String\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "list-prepend/0": {
+      "stdout": "Ada\n"
+    },
+    "list-prepend/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 22,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Syntax error\nI was not expecting this\nFound `.`, expected one of: \n- `]`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "list-prepend/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 20,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Type mismatch\nAll elements of a list must be the same type, but this one doesn't\nmatch the one before it.\n\nExpected type:\n\n    String\n\nFound type:\n\n    List(String)",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "list-prepend/3": {
+      "diagnostic": {
+        "code": "P001",
+        "column": 20,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Invalid token in source (UnsupportedProceduralOperator)",
+        "ok": false
+      },
+      "project4": "P001",
+      "project3": "P001"
+    },
+    "list-first/0": {
+      "stdout": "Ada\n"
+    },
+    "list-first/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "<stdin>",
+        "line": 5,
+        "message": "Inexhaustive patterns\nThis case expression does not have a pattern for all possible values. If it\nis run on one of the values without a pattern then it will crash.\n\nThe missing patterns are:\n\n    [_, _, ..]",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "list-first/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 12,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 7,
+        "message": "Syntax error\nI was not expecting this\nFound `.`, expected one of: \n- `]`\n- a pattern",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "list-recursion": {
+      "stdout": "ABC\n"
+    },
+    "list-tail/0": {
+      "stdout": "ABC\n"
+    },
+    "list-tail/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 9,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 5,
+        "message": "Syntax error\nI was not expecting this\nFound `.`, expected one of: \n- `]`\n- a pattern",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "list-tail/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 6,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 5,
+        "message": "Syntax error\nI was not expecting this\nFound `|`, expected one of: \n- `]`\n- a pattern",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "list-tail/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Inexhaustive patterns\nThis case expression does not have a pattern for all possible values. If it\nis run on one of the values without a pattern then it will crash.\n\nThe missing patterns are:\n\n    [_]\n    [_, _, _, ..]",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "recur-tail/0": {
+      "stdout": "ABC\n"
+    },
+    "recur-tail/1": {
+      "stdout": "CBA\n"
+    },
+    "recur-tail/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 18,
+        "file": "<stdin>",
+        "line": 5,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "case-guards": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-choice/0": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-choice/1": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-choice/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 5,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 7,
+        "message": "Syntax error\nI was not expecting this\nFound `||`, expected one of: \n- `->`\nDid you mean to wrap a multi line clause in curly braces?",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "pattern-guard/0": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-guard/1": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-guard/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 5,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 8,
+        "message": "Syntax error\nI was not expecting this\nFound a name, expected one of: \n- `->`\nDid you mean to wrap a multi line clause in curly braces?",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "pattern-guard/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "<stdin>",
+        "line": 8,
+        "message": "Type mismatch\nExpected type:\n\n    Bool\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "case-layout/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 24,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 6,
+        "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "case-layout/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "<stdin>",
+        "line": 6,
+        "message": "Inexhaustive patterns\nThis case expression does not have a pattern for all possible values. If it\nis run on one of the values without a pattern then it will crash.\n\nThe missing patterns are:\n\n    _",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "string-prefix": {
+      "stdout": "Row B7\n"
+    },
+    "prefix-pattern/0": {
+      "stdout": "Row B7\n"
+    },
+    "prefix-pattern/1": {
+      "stdout": "seat:B7\n"
+    },
+    "prefix-pattern/2": {
+      "stdout": "Row :B7\n"
+    },
+    "prefix-pattern/3": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 4,
+        "message": "Syntax error\nThis must be a string literal\nWe can't tell what size this prefix should be so we don't know\nhow to handle this pattern.\n\nIf you want to match one character consider using `pop_grapheme`\nfrom the stdlib's `gleam/string` module.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "prefix-pattern/4": {
+      "diagnostic": {
+        "code": "P001",
+        "column": 11,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "Invalid token in source (UnsupportedProceduralOperator)",
+        "ok": false
+      },
+      "project4": "P001",
+      "project3": "P001"
+    },
+    "prefix-pattern/5": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 17,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 4,
+        "message": "Syntax error\nThis pattern is not allowed\nA string pattern can only match on a literal string prefix.\n\nMatching on a literal suffix is not possible, because `id` would have an\nunknown size.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "local-variants": {
+      "stdout": "Ada\n"
+    },
+    "variant-declaration/0": {
+      "stdout": "Ada\n"
+    },
+    "variant-declaration/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 13,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 1,
+        "message": "Separate variant constructors with '|'.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "variant-declaration/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 2,
+        "message": "Start declarations at column one. Indent each body, continuation or case arm by two spaces.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "variant-declaration/3": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 2,
+        "message": "Put the expression or case header on the same line as '='.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "variant-declaration/4": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 8,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 1,
+        "message": "Expected a variant constructor.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "variant-build/0": {
+      "stdout": "available\n"
+    },
+    "variant-build/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 23,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Incorrect arity\nExpected 1 argument, got 0",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "variant-build/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 28,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "variant-match/0": {
+      "stdout": "Ada\n"
+    },
+    "variant-match/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "<stdin>",
+        "line": 7,
+        "message": "Incorrect arity\nExpected 1 argument, got 0",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "variant-match/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "<stdin>",
+        "line": 7,
+        "message": "Incorrect arity\nExpected 1 argument, got 2",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "print-constructor/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 23,
+        "file": "<stdin>",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 3,
+        "message": "Supply at least two named stages, then optionally ~p. Use calls for a single stage.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P005"
+    },
+    "domain-records": {
+      "stdout": "B\n"
+    },
+    "record-definition/0": {
+      "stdout": "B\n"
+    },
+    "record-definition/1": {
+      "stdout": "B\n"
+    },
+    "record-definition/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 28,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Use of private value\n`domain` does define `Seat`, but it is private and cannot be accessed by\nother modules.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "record-definition/3": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 1,
+        "file": "src/domain.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Write functions as equations. Put public domain types in a data module.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "T001"
+    },
+    "record-construct/0": {
+      "stdout": "B\n"
+    },
+    "record-construct/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 33,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Pass arguments positionally in declaration order.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "record-construct/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 21,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Unknown variable\nThe custom type variant constructor `Seat` is not in scope here.\nDid you mean:\n\n  - domain.Seat\n",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "record-construct/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 33,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "record-field/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 24,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nThis is not a tuple\nTo index into this value it needs to be a tuple, however it has this type:\n\n    domain.Seat",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "record-field/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 22,
+        "file": "src/main.aivl",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Expected exactly one expression on the right of '='.",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "record-field/2": {
+      "diagnostic": {
+        "code": "A002",
+        "column": 24,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "JSON syntax requires an approved aiv/json import.",
+        "ok": false
+      },
+      "project4": "A002",
+      "project3": "A002"
+    },
+    "record-field/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    Int",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "dictionary": {
+      "stdout": "Ada\n"
+    },
+    "dict-add/0": {
+      "stdout": "Ada\n"
+    },
+    "dict-add/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 20,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Use of private value\n`aiv/dict` does define `put`, but it is private and cannot be accessed by\nother modules.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "dict-add/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 27,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Type mismatch\nExpected type:\n\n    dict.Dict(String, dict.Dict(a, b))\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "dict-read/0": {
+      "stdout": "Ada\n"
+    },
+    "dict-read/1": {
+      "stdout": "no booking\n"
+    },
+    "dict-read/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 12,
+        "file": "src/main.aivl",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 6,
+        "message": "Syntax error\nI was not expecting this\nFound `->`, expected one of: \n- `}`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "dict-read/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 30,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Type mismatch\nExpected type:\n\n    dict.Dict(a, String)\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "json-objects": {
+      "stdout": "B\n"
+    },
+    "json-build/0": {
+      "stdout": "B\n"
+    },
+    "json-build/1": {
+      "stdout": "B\n"
+    },
+    "json-build/2": {
+      "stdout": "B\n"
+    },
+    "json-build/3": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 16,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 2,
+        "message": "Use a bare identifier for this object key.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "json-build/4": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 28,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Expected ':' after the object key.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "json-build/5": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 24,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Duplicate object key.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "json-string/0": {
+      "stdout": "B\n"
+    },
+    "json-string/1": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 24,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Place the fallback directly after the field name.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "json-string/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 20,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    json.Value\n\nIt does not have any fields.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "json-string/3": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 23,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Use one literal Int, String or Bool fallback.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "json-paths": {
+      "stdout": "string\n"
+    },
+    "json-nested/0": {
+      "stdout": "string\n"
+    },
+    "json-nested/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 24,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 3,
+        "message": "Read a literal JSON field with row@field. Use json.get for dynamic keys.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "json-nested/2": {
+      "stdout": "null\n"
+    },
+    "json-nested/3": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 20,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Write the field without spaces, as in req@id.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "json-nested/4": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 29,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Use a field path with at most one final fallback.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "json-nested/5": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 24,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected a field name after '@'.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "json-kind/0": {
+      "stdout": "string\n"
+    },
+    "json-kind/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 12,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    json.Value\n\nIt does not have any fields.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "json-kind/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 11,
+        "file": "src/main.aivl",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 4,
+        "message": "Syntax error\nI was not expecting this\nFound the keyword `type`, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "json-numbers": {
+      "stdout": "zero\n"
+    },
+    "json-integer/0": {
+      "stdout": "zero\n"
+    },
+    "json-integer/1": {
+      "stdout": "seven\n"
+    },
+    "json-integer/2": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 21,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Use one literal Int, String or Bool fallback.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "json-integer/3": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 21,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Use one literal Int, String or Bool fallback.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "json-integer/4": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 21,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Use one literal Int, String or Bool fallback.",
+        "ok": false
+      },
+      "project4": "P004",
+      "project3": "P004"
+    },
+    "json-worker": {
+      "stdout": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}\n"
+    },
+    "worker-entry/0": {
+      "stdout": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}\n"
+    },
+    "worker-entry/1": {
+      "stdout": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}\n"
+    },
+    "worker-entry/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Unknown type\nThe type `Value` is not defined or imported in this module.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "worker-entry/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 13,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Type mismatch\nExpected type:\n\n    json.Value\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "json-presence/0": {
+      "stdout": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}\n"
+    },
+    "json-presence/1": {
+      "stdout": "{\"found\":false}\n{\"found\":false}\n{\"found\":true}\n"
+    },
+    "json-presence/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "json-presence/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 28,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    json.Value",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "list-module": {
+      "stdout": "{\"count\":2}\n{\"count\":0}\n{\"count\":0}\n"
+    },
+    "json-items/0": {
+      "stdout": "{\"count\":2}\n{\"count\":0}\n{\"count\":0}\n"
+    },
+    "json-items/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 23,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    List(a)\n\nFound type:\n\n    json.Value",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "json-items/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 26,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Type mismatch\nExpected type:\n\n    json.Value\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "list-count/0": {
+      "stdout": "{\"count\":2}\n{\"count\":0}\n{\"count\":0}\n"
+    },
+    "list-count/1": {
+      "stdout": "{\"count\":2}\n{\"count\":2}\n{\"count\":0}\n"
+    },
+    "list-count/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    List(json.Value)\n\nIt does not have any fields.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "list-count/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 16,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Unknown module value\nDid you mean `length`?\nThe module `aiv/list` does not have a `size` value.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "list-count/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 23,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    List(a)\n\nFound type:\n\n    json.Value",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "text-module": {
+      "stdout": "B12\n"
+    },
+    "trim-text/0": {
+      "stdout": "B12\n"
+    },
+    "trim-text/1": {
+      "stdout": "invalid\n"
+    },
+    "trim-text/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 18,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    String\n\nIt does not have any fields.\n\nGleam is not object oriented, so if you are trying to call a method on this\nvalue you may want to use the function syntax instead.\n\n    trim(value)",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "trim-text/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 19,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Unknown module value\nThe module `aiv/text` does not have a `strip` value.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "regex-match/0": {
+      "stdout": "B12\n"
+    },
+    "regex-match/1": {
+      "stdout": "invalid\n"
+    },
+    "regex-match/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "regex-match/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    String\n\nIt does not have any fields.\n\nGleam is not object oriented, so if you are trying to call a method on this\nvalue you may want to use the function syntax instead.\n\n    matches(value)",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "pure-flow": {
+      "stdout": "two / five / two\n"
+    },
+    "flow-callbacks/0": {
+      "stdout": "two / five / two\n"
+    },
+    "flow-callbacks/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 32,
+        "file": "src/main.aivl",
+        "line": 7,
+        "message": "Incorrect arity\nExpected 1 argument, got 0",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "flow-callbacks/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 32,
+        "file": "src/main.aivl",
+        "line": 7,
+        "message": "Type mismatch\nExpected type:\n\n    fn(Event) -> a\n\nFound type:\n\n    fn(b, Event) -> flow.Gate(Int, c)",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "flow-callbacks/3": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 38,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 7,
+        "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "E203"
+    },
+    "flow-replay/0": {
+      "stdout": "two / five / two\n"
+    },
+    "flow-replay/1": {
+      "stdout": "two / five / conflict\n"
+    },
+    "flow-replay/2": {
+      "stdout": "two / five / stale\n"
+    },
+    "flow-replay/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 30,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Incorrect arity\nExpected 3 arguments, got 2",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "flow-purity/0": {
+      "stdout": "two / five / two\n"
+    },
+    "flow-purity/1": {
+      "diagnostic": {
+        "code": "E207",
+        "column": 32,
+        "file": "src/main.aivl",
+        "line": 7,
+        "message": "Callback main.key must be pure. Its effects are {\"Print\"}.",
+        "ok": false
+      },
+      "project4": "E207",
+      "project3": "P003"
+    },
+    "module-boundaries": {
+      "stdout": "To Lima\n"
+    },
+    "public-call/0": {
+      "diagnostic": {
+        "code": "A010",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "main.main cannot call routes.code. Allowed operations: {\"routes.label\"}",
+        "ok": false
+      },
+      "project4": "A010",
+      "project3": "A010"
+    },
+    "public-call/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 24,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Use of private value\n`routes` does define `hidden`, but it is private and cannot be accessed by\nother modules.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "public-call/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Unknown variable\nThe name `label` is not in scope here.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "public-call/3": {
+      "stdout": "To Lima\n"
+    },
+    "public-exports/0": {
+      "diagnostic": {
+        "code": "A010",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Operation unavailable to main in aiv.toml · routes.label",
+        "ok": false
+      },
+      "project4": "A010",
+      "project3": "A010"
+    },
+    "public-exports/1": {
+      "diagnostic": {
+        "code": "A006",
+        "column": 1,
+        "file": "src/routes.aivl",
+        "line": 1,
+        "message": "Declared operation routes.missing is missing or private.",
+        "ok": false
+      },
+      "project4": "A006",
+      "project3": "A006"
+    },
+    "public-exports/2": {
+      "stdout": "To Lima\n"
+    },
+    "required-call": {
+      "stdout": "To Lima\n"
+    },
+    "obligatory-call/0": {
+      "diagnostic": {
+        "code": "D001",
+        "column": null,
+        "file": null,
+        "hint": "Check the operation, parameter and required call in the intent contract.",
+        "line": null,
+        "message": "main.main · Expected a direct call to \"main.sign\".",
+        "ok": false
+      },
+      "project4": "D001",
+      "project3": "D001"
+    },
+    "obligatory-call/1": {
+      "diagnostic": {
+        "code": "D001",
+        "column": null,
+        "file": null,
+        "hint": "Check the operation, parameter and required call in the intent contract.",
+        "line": null,
+        "message": "main.main · Expected a direct call to \"main.sign\".",
+        "ok": false
+      },
+      "project4": "D001",
+      "project3": "D001"
+    },
+    "obligatory-call/2": {
+      "stdout": "To Quito\n"
+    },
+    "intent-via/0": {
+      "diagnostic": {
+        "code": "D001",
+        "column": null,
+        "file": null,
+        "hint": "Check the operation, parameter and required call in the intent contract.",
+        "line": null,
+        "message": "main.main · Expected a direct call to \"sign\".",
+        "ok": false
+      },
+      "project4": "D001",
+      "project3": "D001"
+    },
+    "intent-via/1": {
+      "diagnostic": {
+        "code": "D001",
+        "column": null,
+        "file": null,
+        "hint": "Check the operation, parameter and required call in the intent contract.",
+        "line": null,
+        "message": "main.main · Expected a direct call to \"main.indirect\".",
+        "ok": false
+      },
+      "project4": "D001",
+      "project3": "D001"
+    },
+    "intent-via/2": {
+      "diagnostic": {
+        "code": "A000",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "aiv.toml · TOML parse error at line 10, column 1\n   |\n10 | call = \"main.sign\"\n   | ^^^^\nunknown field `call`, expected one of `goal`, `params`, `via`\n",
+        "ok": false
+      },
+      "project4": "A000",
+      "project3": "A000"
+    },
+    "intent-via/3": {
+      "stdout": "To Lima\n"
+    },
+    "scoped-resource": {
+      "stdout": "Map\n"
+    },
+    "resource-effect/0": {
+      "diagnostic": {
+        "code": "E201",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Write<pages> exceeds the contract of main.main (main.main → aiv/store/pages.put).",
+        "ok": false
+      },
+      "project4": "E201",
+      "project3": "P003"
+    },
+    "resource-effect/1": {
+      "diagnostic": {
+        "code": "E201",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Write<pages> exceeds the contract of main.main (main.main → aiv/store/pages.put).",
+        "ok": false
+      },
+      "project4": "E201",
+      "project3": "P003"
+    },
+    "resource-effect/2": {
+      "diagnostic": {
+        "code": "E201",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Write<pages> exceeds the contract of main.main (main.main → aiv/store/pages.put).",
+        "ok": false
+      },
+      "project4": "E201",
+      "project3": "P003"
+    },
+    "resource-effect/3": {
+      "stdout": "Map\n"
+    },
+    "resource-effect/4": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 25,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "List effects in alphabetical order.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "P003"
+    },
+    "resource-key/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 21,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    pages.Key\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "P003"
+    },
+    "resource-key/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 21,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    pages.Key\n\nFound type:\n\n    users.Key",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "P003"
+    },
+    "resource-key/2": {
+      "stdout": "missing\n"
+    },
+    "view-generation": {
+      "stdout": "applied / expired\n"
+    },
+    "open-request/0": {
+      "diagnostic": {
+        "code": "L003",
+        "column": 29,
+        "file": "src/main.aivl",
+        "line": 10,
+        "message": "main.answer · The handle was moved, consumed or invalidated. Use its live binding.",
+        "ok": false
+      },
+      "project4": "L003",
+      "project3": "P003"
+    },
+    "open-request/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 29,
+        "file": "src/main.aivl",
+        "line": 10,
+        "message": "Type mismatch\nExpected type:\n\n    protocol.View\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "P003"
+    },
+    "open-request/2": {
+      "stdout": "applied / expired\n"
+    },
+    "reply-request/0": {
+      "diagnostic": {
+        "code": "L003",
+        "column": 31,
+        "file": "src/main.aivl",
+        "line": 11,
+        "message": "main.answer · The handle was moved, consumed or invalidated. Use its live binding.",
+        "ok": false
+      },
+      "project4": "L003",
+      "project3": "P003"
+    },
+    "reply-request/1": {
+      "diagnostic": {
+        "code": "L003",
+        "column": 37,
+        "file": "src/main.aivl",
+        "line": 12,
+        "message": "main.answer · The handle was moved, consumed or invalidated. Use its live binding.",
+        "ok": false
+      },
+      "project4": "L003",
+      "project3": "P003"
+    },
+    "reply-request/2": {
+      "stdout": "expired / expired\n"
+    },
+    "reply-request/3": {
+      "diagnostic": {
+        "code": "T004",
+        "column": 3,
+        "file": "src/main.aivl",
+        "hint": "Return or handle the Result. See aivk teach --error T004.",
+        "line": 12,
+        "message": "main.answer discards a Result. Return it, match Ok and Error, or pass it to a handler.",
+        "ok": false
+      },
+      "project4": "T004",
+      "project3": "P003"
+    },
+    "policy-module": {
+      "stdout": "allow\n"
+    },
+    "policy-implementation/0": {
+      "stdout": "refuse\n"
+    },
+    "policy-implementation/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 13,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nExpected type:\n\n    domain.Reader\n\nFound type:\n\n    domain.Writer",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "policy-implementation/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 23,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    Bool",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "policy-implementation/3": {
+      "stdout": "allow\n"
+    },
+    "policy-dispatch/0": {
+      "diagnostic": {
+        "code": "E203",
+        "column": 14,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "main.decide accepts a function without an effect contract. Use a direct call.",
+        "ok": false
+      },
+      "project4": "E203",
+      "project3": "E203"
+    },
+    "policy-dispatch/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 16,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "Type mismatch\nExpected type:\n\n    domain.Writer\n\nFound type:\n\n    domain.Reader",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "contract-inputs": {
+      "stdout": "fits\n"
+    },
+    "contract-header/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 6,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 6,
+        "message": "This parameter already has a type in [inputs]. Write its name only.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "contract-header/1": {
+      "diagnostic": {
+        "code": "D002",
+        "column": 6,
+        "file": "src/main.aivl",
+        "hint": "Match the ordered input contract in aiv.toml. See aivk teach --error D002.",
+        "line": 6,
+        "message": "main.fits · Expected item:domain.Item from the input contract.",
+        "ok": false
+      },
+      "project4": "D002",
+      "project3": "D002"
+    },
+    "contract-call/0": {
+      "stdout": "fits\n"
+    },
+    "contract-call/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Type mismatch\nExpected type:\n\n    domain.Item\n\nFound type:\n\n    domain.Limit",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "trace-values": {
+      "stdout": "checkpoint\n"
+    },
+    "effect-order/0": {
+      "stdout": "checkpoint\n"
+    },
+    "effect-order/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 12,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "List effects in alphabetical order.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "ok"
+    },
+    "effect-order/2": {
+      "diagnostic": {
+        "code": "E201",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Trace exceeds the contract of main.main (main.main → ~t).",
+        "ok": false
+      },
+      "project4": "E201",
+      "project3": "E201"
+    },
+    "trace-expression/0": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 23,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 1,
+        "message": "Use ~t(expression). The compiler supplies the site.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "E203"
+    },
+    "trace-expression/1": {
+      "diagnostic": {
+        "code": "P005",
+        "column": 23,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Use ~t(expression). The compiler supplies the site.",
+        "ok": false
+      },
+      "project4": "P005",
+      "project3": "P005"
+    },
+    "transaction-vote": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}"
+      ]
+    },
+    "reject-write/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nThis case clause was found to return a different type than the previous\none, but all case clauses must return the same type.\n\nExpected type:\n\n    Result(a, String)\n\nFound type:\n\n    tx.Decision",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "reject-write/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nThis case clause was found to return a different type than the previous\none, but all case clauses must return the same type.\n\nExpected type:\n\n    fn(String) -> tx.Decision\n\nFound type:\n\n    tx.Decision",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "commit-write/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nThis value is being called as a function but its type is:\n\n    tx.Decision",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "commit-write/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nThis value is being called as a function but its type is:\n\n    tx.Decision",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "projected-query": {
+      "checked": true,
+      "routes": [
+        "GET /rooms/{key}",
+        "PUT /rooms/{key}",
+        "POST /rooms/{key}/fits"
+      ]
+    },
+    "query-view/0": {
+      "diagnostic": {
+        "code": "H005",
+        "column": 6,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Route fits generates domain.Room. Choose a fresh name outside the domain and prelude. Omit the manual declaration.",
+        "ok": false
+      },
+      "project4": "H005",
+      "project3": "H005"
+    },
+    "query-view/1": {
+      "diagnostic": {
+        "code": "H005",
+        "column": 6,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Name a fresh domain record on the first query parameter. Keep its fields in web.queries.",
+        "ok": false
+      },
+      "project4": "H005",
+      "project3": "H005"
+    },
+    "query-error/0": {
+      "checked": true,
+      "routes": [
+        "GET /rooms/{key}",
+        "PUT /rooms/{key}",
+        "POST /rooms/{key}/fits"
+      ]
+    },
+    "query-error/1": {
+      "diagnostic": {
+        "code": "D004",
+        "column": null,
+        "file": null,
+        "hint": "Use a closed record. See aivk teach --error D004.",
+        "line": null,
+        "message": "Typed transaction · T must be a non-empty public record.",
+        "ok": false
+      },
+      "project4": "D004",
+      "project3": "H005"
+    },
+    "query-error/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 39,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 6,
+        "message": "Pass arguments positionally in declaration order.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "H005"
+    },
+    "server-form": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-field/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Incorrect arity\nExpected 5 arguments, got 4\nThis call accepts these additional labelled arguments:\n\n  - hint",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "ui-field/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 53,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 3,
+        "message": "Pass arguments positionally in declaration order.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "H001"
+    },
+    "ui-box/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.ui.view requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "ui-box/1": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-update/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-update/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.ui.update requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as web.ui.view.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "server-setup": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}"
+      ]
+    },
+    "resource-path/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use one /resource base and at most 32 named POST queries.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "P427"
+    },
+    "resource-path/1": {
+      "diagnostic": {
+        "code": "A000",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Invalid aiv.toml near byte 35. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material.",
+        "ok": false
+      },
+      "project4": "A000",
+      "project3": "A000"
+    },
+    "data-key/0": {
+      "diagnostic": {
+        "code": "P401",
+        "column": null,
+        "file": null,
+        "hint": "See aivk teach --error P401. Keep unapproved fields private.",
+        "line": null,
+        "message": "Set key_env to a dedicated uppercase environment variable name. Never include a key in aiv.toml.",
+        "ok": false
+      },
+      "project4": "P401",
+      "project3": "P427"
+    },
+    "data-key/1": {
+      "diagnostic": {
+        "code": "A000",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Invalid aiv.toml near byte 99. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material.",
+        "ok": false
+      },
+      "project4": "A000",
+      "project3": "A000"
+    },
+    "vote-prior/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}"
+      ]
+    },
+    "vote-prior/1": {
+      "diagnostic": {
+        "code": "D004",
+        "column": 1,
+        "file": "src/main.aivl",
+        "hint": "Use a closed record. See aivk teach --error D004.",
+        "line": 1,
+        "message": "Typed transaction · Expected main(String, T, Result(T, Nil)) with the same nominal T.\nTo derive the key and previous value types, annotate only the second parameter of main.",
+        "ok": false
+      },
+      "project4": "D004",
+      "project3": "P427"
+    },
+    "publication": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "POST /pages/{key}/publish"
+      ]
+    },
+    "minimum-review/0": {
+      "diagnostic": {
+        "code": "P420",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Pair publish with minimum between 1 and 64, or omit both for owner writes.",
+        "ok": false
+      },
+      "project4": "P420",
+      "project3": "P427"
+    },
+    "minimum-review/1": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "POST /pages/{key}/publish"
+      ]
+    },
+    "finish-vote/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 24,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Type mismatch\nExpected type:\n\n    protocol.Transaction(a)\n\nFound type:\n\n    domain.Page",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "P427"
+    },
+    "finish-vote/1": {
+      "diagnostic": {
+        "code": "L002",
+        "column": 24,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "main.main · Use the current named handle directly.",
+        "ok": false
+      },
+      "project4": "L002",
+      "project3": "P427"
+    },
+    "postgres-ledger": {
+      "checked": true,
+      "routes": [
+        "GET /meters/{key}",
+        "PUT /meters/{key}"
+      ],
+      "sql": [
+        "CREATE SCHEMA aiv_tx_tour;",
+        "GRANT SELECT ON TABLE aiv_tx_tour.contract TO \"aiv_tour\";",
+        "ALTER TABLE aiv_tx_tour.ledger FORCE ROW LEVEL SECURITY;",
+        "GRANT SELECT ON TABLE aiv_tx_tour.ledger TO \"aiv_tour\";",
+        "GRANT INSERT ON TABLE aiv_tx_tour.ledger TO \"aiv_tour\";"
+      ]
+    },
+    "postgres-service-graph/0": {
+      "checked": true,
+      "routes": [
+        "GET /meters/{key}",
+        "PUT /meters/{key}"
+      ]
+    },
+    "postgres-service-graph/1": {
+      "diagnostic": {
+        "code": "H003",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "With web.service omit entry, modules and web.post. Use web.queries for named routes.",
+        "ok": false
+      },
+      "project4": "H003",
+      "project3": "H003"
+    },
+    "postgres-role/0": {
+      "diagnostic": {
+        "code": "A000",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Invalid aiv.toml near byte 171. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material.",
+        "ok": false
+      },
+      "project4": "A000",
+      "project3": "A000"
+    },
+    "postgres-role/1": {
+      "diagnostic": {
+        "code": "P401",
+        "column": null,
+        "file": null,
+        "hint": "See aivk teach --error P401. Keep unapproved fields private.",
+        "line": null,
+        "message": "Use a dedicated non-owner PostgreSQL login with a short lowercase identifier.",
+        "ok": false
+      },
+      "project4": "P401",
+      "project3": "P427"
+    },
+    "postgres-role/2": {
+      "checked": true,
+      "routes": [
+        "GET /meters/{key}",
+        "PUT /meters/{key}"
+      ]
+    },
+    "postgres-prior/0": {
+      "checked": true,
+      "routes": [
+        "GET /meters/{key}",
+        "PUT /meters/{key}"
+      ]
+    },
+    "postgres-prior/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    Result(domain.Meter, Nil)\n\nIt does not have any fields.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "P427"
+    },
+    "postgres-reads": {
+      "checked": true,
+      "routes": [
+        "GET /tickets/{key}",
+        "PUT /tickets/{key}"
+      ],
+      "sql": [
+        "visible text COLLATE \"C\" NOT NULL CHECK ((octet_length(visible) <= 1048576)),"
+      ]
+    },
+    "postgres-read-map/0": {
+      "checked": true,
+      "routes": [
+        "GET /tickets/{key}",
+        "PUT /tickets/{key}"
+      ]
+    },
+    "postgres-read-map/1": {
+      "diagnostic": {
+        "code": "P427",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use edition 4 for role lists. Do not mix them or sql_plaintext with access.read.",
+        "ok": false
+      },
+      "project4": "P427",
+      "project3": "P427"
+    },
+    "postgres-sql-exposure/0": {
+      "checked": true,
+      "routes": [
+        "GET /tickets/{key}",
+        "PUT /tickets/{key}"
+      ]
+    },
+    "postgres-sql-exposure/1": {
+      "diagnostic": {
+        "code": "P427",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Entry 1 in access.sql_plaintext needs an explicit read role.",
+        "ok": false
+      },
+      "project4": "P427",
+      "project3": "P427"
+    },
+    "postgres-private": {
+      "checked": true,
+      "routes": [
+        "GET /notes",
+        "POST /notes",
+        "GET /notes/{key}",
+        "PUT /notes/{key}"
+      ],
+      "sql": [
+        "CONSTRAINT ledger_pkey PRIMARY KEY (request_id),"
+      ]
+    },
+    "postgres-private-limit/0": {
+      "checked": true,
+      "routes": [
+        "GET /notes",
+        "POST /notes",
+        "GET /notes/{key}",
+        "PUT /notes/{key}"
+      ]
+    },
+    "postgres-private-limit/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.owned requires collection = true and a quota of 1 to 64 records per owner. Omit owned for per-record grants.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "postgres-private-limit/2": {
+      "diagnostic": {
+        "code": "A000",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.owned requires an integer quota from 1 to 64. Omit it for per-record grants.",
+        "ok": false
+      },
+      "project4": "A000",
+      "project3": "A000"
+    },
+    "postgres-private-route/0": {
+      "checked": true,
+      "routes": [
+        "GET /notes",
+        "POST /notes",
+        "GET /notes/{key}",
+        "PUT /notes/{key}"
+      ]
+    },
+    "postgres-private-route/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.owned requires collection = true and a quota of 1 to 64 records per owner. Omit owned for per-record grants.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "postgres-capacity": {
+      "checked": true,
+      "routes": [
+        "GET /trips/{key}",
+        "PUT /trips/{key}",
+        "POST /trips/{key}/loads",
+        "GET /trips/{key}/loads/{record}"
+      ]
+    },
+    "postgres-units/0": {
+      "checked": true,
+      "routes": [
+        "GET /trips/{key}",
+        "PUT /trips/{key}",
+        "POST /trips/{key}/loads",
+        "GET /trips/{key}/loads/{record}"
+      ]
+    },
+    "postgres-units/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Record units require capacity on the parent and an original Int field on the child.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "postgres-clock/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 9,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Unknown record field\nDid you mean `kg`?\nThe value being accessed has this type:\n\n    domain.Request\n\nIt has these accessible fields:\n\n    .kg",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "postgres-clock/1": {
+      "checked": true,
+      "routes": [
+        "GET /trips/{key}",
+        "PUT /trips/{key}",
+        "POST /trips/{key}/loads",
+        "GET /trips/{key}/loads/{record}"
+      ]
+    },
+    "postgres-pack/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "Type mismatch\nThis case clause was found to return a different type than the previous\none, but all case clauses must return the same type.\n\nExpected type:\n\n    Result(a, Nil)\n\nFound type:\n\n    domain.Load",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "postgres-pack/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 23,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 6,
+        "message": "Pass arguments positionally in declaration order.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "H001"
+    },
+    "postgres-actor": {
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ],
+      "sql": [
+        "CONSTRAINT ledger_entity_key_revision_key UNIQUE (entity_key, revision)"
+      ]
+    },
+    "postgres-author/0": {
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ]
+    },
+    "postgres-author/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 9,
+        "file": "src/main.aivl",
+        "line": 8,
+        "message": "Unknown record field\nDid you mean `title`?\nThe value being accessed has this type:\n\n    domain.Title\n\nIt has these accessible fields:\n\n    .title",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "postgres-preserve/0": {
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ]
+    },
+    "postgres-preserve/1": {
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ]
+    },
+    "postgres-preserve/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 29,
+        "file": "src/main.aivl",
+        "line": 11,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1\nThis call accepts these additional labelled arguments:\n\n  - rank",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "postgres-writer/0": {
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ]
+    },
+    "postgres-writer/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use owner or editor for record write. The writer must also be allowed to read every parent field used by the operation.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "postgres-edit-input/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Keep host context fields out of client input.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "postgres-edit-input/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Keep host context fields out of client input.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "linked-lists": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "POST /events/{key}/changes",
+        "GET /events/{key}/talks",
+        "GET /events/{key}/talks/{item}",
+        "GET /events/{key}/talks/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "linked-reference/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "POST /events/{key}/changes",
+        "GET /events/{key}/talks",
+        "GET /events/{key}/talks/{item}",
+        "GET /events/{key}/talks/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "linked-reference/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Reference talks.track requires a declared collection as its target.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "P427"
+    },
+    "linked-reference/2": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use a String or Result(String, Nil) field for each reference in talks. Reserve id, limit and after.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "P427"
+    },
+    "linked-key/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Each tracks item requires an id: String field.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "P427"
+    },
+    "linked-key/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Each tracks item requires an id: String field.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "P427"
+    },
+    "linked-duration/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "POST /events/{key}/changes",
+        "GET /events/{key}/talks",
+        "GET /events/{key}/talks/{item}",
+        "GET /events/{key}/talks/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "linked-duration/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 41,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Type mismatch\nExpected type:\n\n    List(domain.Talk)\n\nFound type:\n\n    domain.Talk",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "P427"
+    },
+    "document-roots": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/speakers",
+        "GET /events/{key}/speakers/{item}",
+        "POST /events/{key}/speakers/{item}/changes",
+        "GET /events/{key}/speakers/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "document-owner/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/speakers",
+        "GET /events/{key}/speakers/{item}",
+        "POST /events/{key}/speakers/{item}/changes",
+        "GET /events/{key}/speakers/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "document-owner/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.collections.talks.within requires a non-null String reference on the item.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "P427"
+    },
+    "document-owner/2": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Set web.collections.talks.within to the name of a refs field pointing directly to a root in web.documents.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "P427"
+    },
+    "document-optional/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Several required references on talks point to document roots. Set web.collections.talks.within to the field that owns the item.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "P427"
+    },
+    "document-optional/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use a String or Result(String, Nil) field for each reference in talks. Reserve id, limit and after.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "P427"
+    },
+    "document-budget/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/speakers",
+        "GET /events/{key}/speakers/{item}",
+        "POST /events/{key}/speakers/{item}/changes",
+        "GET /events/{key}/speakers/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "document-budget/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 56,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "P427"
+    },
+    "track-rooms": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/events",
+        "GET /events/{key}/tracks/{item}/presence",
+        "POST /events/{key}/tracks/{item}/presence",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "track-room/0": {
+      "diagnostic": {
+        "code": "A000",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.collaborate requires an array of collection names. Use collaborate = ['flows', 'scenes'] under [web] or omit it.",
+        "ok": false
+      },
+      "project4": "A000",
+      "project3": "A000"
+    },
+    "track-room/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Entry 1 in web.collaborate must name a declared web.collections field. Use the field name without a path.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "track-placement/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/events",
+        "GET /events/{key}/tracks/{item}/presence",
+        "POST /events/{key}/tracks/{item}/presence",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "track-placement/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.shards requires web.documents and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "track-placement/2": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.shards requires web.documents and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "track-match/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/events",
+        "GET /events/{key}/tracks/{item}/presence",
+        "POST /events/{key}/tracks/{item}/presence",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "track-match/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 18,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    List(domain.Track)\n\nIt does not have any fields.",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "P427"
+    },
+    "ui-projection": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "visible-fields/0": {
+      "diagnostic": {
+        "code": "H002",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.ui cannot select note. Use a member field with the same nominal type as the stored record.",
+        "ok": false
+      },
+      "project4": "H002",
+      "project3": "H001"
+    },
+    "visible-fields/1": {
+      "diagnostic": {
+        "code": "H002",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.ui cannot select tag. Use a member field with the same nominal type as the stored record.",
+        "ok": false
+      },
+      "project4": "H002",
+      "project3": "H001"
+    },
+    "visible-fields/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "heading-node/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1\nThis call accepts these additional labelled arguments:\n\n  - value",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "heading-node/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 40,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Unknown record field\nDid you mean `title`?\nThe value being accessed has this type:\n\n    domain.Summary\n\nIt has these accessible fields:\n\n    .title",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "heading-node/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-multiline": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "area-node/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Incorrect arity\nExpected 5 arguments, got 4\nThis call accepts these additional labelled arguments:\n\n  - hint",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "area-node/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 54,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Type mismatch\nExpected type:\n\n    String\n\nFound type:\n\n    Nil",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "area-node/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "area-policy/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Choose only form fields for web.ui.multiline.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "area-policy/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Declare each multiline form field once.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "area-policy/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "primary-action/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Incorrect arity\nExpected 7 arguments, got 3\nThis call accepts these additional labelled arguments:\n\n  - children\n  - key\n  - pressed\n  - value",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "primary-action/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 53,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 3,
+        "message": "Write Boolean values and patterns as True or False.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "H001"
+    },
+    "primary-action/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-options": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "option-pair/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1\nThis call accepts these additional labelled arguments:\n\n  - label",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "option-pair/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 25,
+        "file": "src/main.aivl",
+        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "line": 2,
+        "message": "Pass arguments positionally in declaration order.",
+        "ok": false
+      },
+      "project4": "P007",
+      "project3": "H001"
+    },
+    "option-pair/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "select-node/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 59,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Type mismatch\nExpected type:\n\n    List(ui.Option)\n\nFound type:\n\n    ui.Option",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "select-node/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 59,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Type mismatch\nExpected type:\n\n    List(ui.Option)\n\nFound type:\n\n    List(String)",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "select-node/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "menu-vote/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "menu-vote/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 25,
+        "file": "src/page.aivl",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 2,
+        "message": "Syntax error\nI was not expecting this\nFound a name, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "H001"
+    },
+    "ui-feedback": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "meter-node/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 29,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Type mismatch\nExpected type:\n\n    Int\n\nFound type:\n\n    String",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "meter-node/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1\nThis call accepts these additional labelled arguments:\n\n  - total",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "meter-node/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "empty-node/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 16,
+        "file": "src/main.aivl",
+        "line": 11,
+        "message": "Type mismatch\nThis value is being called as a function but its type is:\n\n    ui.Node",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "empty-node/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 25,
+        "file": "src/main.aivl",
+        "line": 8,
+        "message": "Type mismatch\nAll elements of a list must be the same type, but this one doesn't\nmatch the one before it.\n\nExpected type:\n\n    ui.Node\n\nFound type:\n\n    Nil",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "empty-node/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "details-node/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 31,
+        "file": "src/main.aivl",
+        "line": 12,
+        "message": "Type mismatch\nExpected type:\n\n    List(ui.Node)\n\nFound type:\n\n    ui.Node",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "details-node/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 31,
+        "file": "src/main.aivl",
+        "line": 12,
+        "message": "Type mismatch\nExpected type:\n\n    List(ui.Node)\n\nFound type:\n\n    List(String)",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "ui-partial-update": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "edit-copy/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "edit-copy/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 9,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1\nThis call accepts these additional labelled arguments:\n\n  - section",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "edit-copy/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 20,
+        "file": "src/main.aivl",
+        "line": 9,
+        "message": "Type mismatch\nExpected type:\n\n    domain.Summary\n\nFound type:\n\n    domain.Edit",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "H001"
+    },
+    "edit-copy/3": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "edit-keys/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use 1 to 16 String fields in the web.ui form. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "edit-keys/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use 1 to 16 String fields in the web.ui form. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "edit-keys/2": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use 1 to 16 String fields in the web.ui form. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "owner-only-form/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "owner-only-form/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Shared forms need exactly the same String fields as the member projection.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "ui-sharing": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout",
+        "GET /pages/ui/live.mjs",
+        "POST /pages/{key}/ui/live",
+        "POST /pages/{key}/ui/cursor"
+      ]
+    },
+    "shared-shape/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Shared forms need exactly the same String fields as the member projection.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "shared-shape/1": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout",
+        "GET /pages/ui/live.mjs",
+        "POST /pages/{key}/ui/live",
+        "POST /pages/{key}/ui/cursor"
+      ]
+    },
+    "shared-wiring/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.ui.view requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "shared-wiring/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "web.ui.update requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as web.ui.view.",
+        "ok": false
+      },
+      "project4": "H001",
+      "project3": "H001"
+    },
+    "live-policy/0": {
+      "diagnostic": {
+        "code": "A000",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Declare view and update in [web.ui]. Optional shared is a boolean, multiline is an array of input names and compatibility accepts \"baseline\" (default) or \"modern\".",
+        "ok": false
+      },
+      "project4": "A000",
+      "project3": "A000"
+    },
+    "live-policy/1": {
+      "diagnostic": {
+        "code": "A000",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Invalid aiv.toml near byte 284. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material.",
+        "ok": false
+      },
+      "project4": "A000",
+      "project3": "A000"
+    },
+    "live-policy/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout",
+        "GET /pages/ui/live.mjs",
+        "POST /pages/{key}/ui/live",
+        "POST /pages/{key}/ui/cursor"
+      ]
+    },
+    "ui-autosave": {
+      "stdout": "850 ms / off\n"
+    },
+    "autosave-conditions/0": {
+      "stdout": "off / 850 ms\n"
+    },
+    "autosave-conditions/1": {
+      "stdout": "850 ms / off\n"
+    },
+    "autosave-conditions/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 40,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 7,
+        "message": "Syntax error\nI was not expecting this\nFound a name, expected one of: \n- `)`",
+        "ok": false
+      },
+      "project4": "P003",
+      "project3": "P003"
+    },
+    "autosave-idle/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 2,
+        "message": "Incorrect arity\nExpected 5 arguments, got 4",
+        "ok": false
+      },
+      "project4": "T001",
+      "project3": "T001"
+    },
+    "autosave-idle/1": {
+      "stdout": "off / off\n"
+    },
+    "entity-schema": {
+      "checked": true,
+      "outputs": [
+        "entities.json",
+        "manifest.json",
+        "schema.sql",
+        "storage.json"
+      ],
+      "generated": "CREATE TABLE \"author\" (\n    \"id\" UUID DEFAULT pg_catalog.uuidv7() PRIMARY KEY CHECK (pg_catalog.uuid_extract_version(id) IS NOT DISTINCT FROM 7)\n);\nREVOKE ALL ON TABLE \"author\" FROM PUBLIC;\nCREATE TABLE \"book\" (\n    \"id\" UUID DEFAULT pg_catalog.uuidv7() PRIMARY KEY CHECK (pg_catalog.uuid_extract_version(id) IS NOT DISTINCT FROM 7),\n    \"author\" UUID NOT NULL,\n    \"title\" TEXT CHECK (pg_catalog.char_length(\"title\") <= 120) NOT NULL\n);\nREVOKE ALL ON TABLE \"book\" FROM PUBLIC;\nCREATE INDEX ON \"book\" (\"author\");\nALTER TABLE \"book\" ADD FOREIGN KEY (\"author\") REFERENCES \"author\" (\"id\");\n"
+    },
+    "project-field/0": {
+      "checked": true,
+      "outputs": [
+        "entities.json",
+        "manifest.json",
+        "schema.sql",
+        "storage.json"
+      ],
+      "generated": "CREATE TABLE \"author\" (\n    \"id\" UUID DEFAULT pg_catalog.uuidv7() PRIMARY KEY CHECK (pg_catalog.uuid_extract_version(id) IS NOT DISTINCT FROM 7)\n);\nREVOKE ALL ON TABLE \"author\" FROM PUBLIC;\nCREATE TABLE \"book\" (\n    \"id\" UUID DEFAULT pg_catalog.uuidv7() PRIMARY KEY CHECK (pg_catalog.uuid_extract_version(id) IS NOT DISTINCT FROM 7),\n    \"author\" UUID NOT NULL\n);\nREVOKE ALL ON TABLE \"book\" FROM PUBLIC;\nCREATE INDEX ON \"book\" (\"author\");\nALTER TABLE \"book\" ADD FOREIGN KEY (\"author\") REFERENCES \"author\" (\"id\");\n"
+    },
+    "project-field/1": {
+      "diagnostic": {
+        "code": "I007",
+        "column": null,
+        "file": null,
+        "hint": "See aivk teach --entity --ids --columns.",
+        "line": null,
+        "message": "infra/entities.aivl · line 7 · String(n) requires a positive character limit.",
+        "ok": false
+      },
+      "project4": "I007",
+      "project3": "I007"
+    },
+    "foreign-key/0": {
+      "diagnostic": {
+        "code": "I007",
+        "column": null,
+        "file": null,
+        "hint": "See aivk teach --entity --ids --columns.",
+        "line": null,
+        "message": "infra/entities.aivl · line 6 · Expected a declared EntityId, String, String(n), Bool, Bytes, Int16, Int32, Int64 or an enum. Only Exp permits plaintext.",
+        "ok": false
+      },
+      "project4": "I007",
+      "project3": "I007"
+    },
+    "foreign-key/1": {
+      "diagnostic": {
+        "code": "I007",
+        "column": null,
+        "file": null,
+        "hint": "See aivk teach --entity --ids --columns.",
+        "line": null,
+        "message": "infra/entities.aivl · line 6 · A reference is already visible. Remove Exp.",
+        "ok": false
+      },
+      "project4": "I007",
+      "project3": "I007"
+    },
+    "native-reads": {
+      "checked": true,
+      "outputs": [
+        "manifest.json",
+        "reads.json",
+        "routes.json",
+        "schema.sql",
+        "storage.json"
+      ],
+      "generated": "{\n  \"absent\": [\n    \"missing\"\n  ],\n  \"aliases\": {},\n  \"mount\": \"/api\",\n  \"plans\": {\n    \"list\": [\n      \"public\",\n      {}\n    ],\n    \"missing\": [\n      \"public\",\n      {}\n    ]\n  },\n  \"public\": {\n    \"list\": {\n      \"limit\": 20,\n      \"view\": \"books\"\n    }\n  },\n  \"schema\": \"books\",\n  \"stateless\": [\n    \"missing\"\n  ],\n  \"worker\": \"main.escript\"\n}\n"
+    },
+    "read-alias/0": {
+      "diagnostic": {
+        "code": "I002",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "infra/reads.toml · read.books: unknown column books.absent",
+        "ok": false
+      },
+      "project4": "I002",
+      "project3": "I002"
+    },
+    "read-alias/1": {
+      "checked": true,
+      "outputs": [
+        "manifest.json",
+        "reads.json",
+        "routes.json",
+        "schema.sql",
+        "storage.json"
+      ],
+      "generated": "{\n  \"absent\": [\n    \"missing\"\n  ],\n  \"aliases\": {},\n  \"mount\": \"/api\",\n  \"plans\": {\n    \"list\": [\n      \"public\",\n      {}\n    ],\n    \"missing\": [\n      \"public\",\n      {}\n    ]\n  },\n  \"public\": {\n    \"list\": {\n      \"limit\": 20,\n      \"view\": \"books\"\n    }\n  },\n  \"schema\": \"books\",\n  \"stateless\": [\n    \"missing\"\n  ],\n  \"worker\": \"main.escript\"\n}\n"
+    },
+    "public-limit/0": {
+      "diagnostic": {
+        "code": "I004",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "infra/http.toml · Expected a public action, declared view and limit 1..1000 for list.",
+        "ok": false
+      },
+      "project4": "I004",
+      "project3": "I004"
+    },
+    "public-limit/1": {
+      "diagnostic": {
+        "code": "I004",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "infra/http.toml · Expected a public action, declared view and limit 1..1000 for list.",
+        "ok": false
+      },
+      "project4": "I004",
+      "project3": "I004"
+    }
+  }
+}

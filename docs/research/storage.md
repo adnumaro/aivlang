@@ -4,7 +4,7 @@ The standalone entity projection, protected contact reader and typed ledger have
 
 ## Entity projections
 
-The [example](../../examples/entities/infra/entities.aivl) decides which values PostgreSQL can see. Keep `infra/entities.aivl` under separate review. An implementation agent must never gain SQL visibility by adding an index, widening a role or changing a function.
+The [entity example](../../examples/entities/infra/entities.aivl) decides which values PostgreSQL can see. This unreleased variant adds a contact address to the document. Keep `infra/entities.aivl` under separate review. An implementation agent must never gain SQL visibility by adding an index, widening a role or changing a function.
 
 ```aiv
 entity Workspace
@@ -20,11 +20,14 @@ entity Document
   title String(160) Exp
   content String Exp
   editor_note String
+  contact_email String PII
   status Draft | Published Exp
 
 storage
   index workspace
 ```
+
+The commands below use the original example. To inspect the classification, run them with a Kit built from this branch against a copy of the project containing the extra field.
 
 ```sh
 bin/aivk teach --entity --ids --columns
@@ -34,10 +37,18 @@ bin/aivk generate examples/entities
 
 The [compiler](../../tools/cli/src/infra/entities.rs) resolves references in two passes and emits `schema.sql`, `storage.json`, `entities.json` and `manifest.json` under `examples/entities/build/aiv_infra`. Inspect the per-field decisions before installing anything. The [adapter](../../packages/postgres/src/lib.rs) checks the schema on initialization. See [compiler cases](../../tools/cli/tests/entity_contract.rs) and [PostgreSQL cases](../../tools/cli/tests/entity_storage.rs).
 
-- `Exp` means the field appears in plaintext in this SQL projection. It grants no reader or HTTP rights. `editor_note` is omitted entirely. This projection does **not** save it elsewhere. Encrypted transaction history is a separate facility. For a typed transaction, [access fields](access.md) can opt into a separate atomic projection in the encrypted ledger. This does not populate entity tables.
+- **Default.** The compiler omits unmarked data fields such as `editor_note` from SQL. This is the baseline protection.
+- **PII.** Mark personally identifiable information directly on the field to require stronger protection. For `contact_email`, `inspect --json` and `entities.json` report `projection` as `omitted` and `classification` as `PII`. Only marked fields carry the classification. The projection neither stores nor encrypts omitted values. It keeps no history of reads.
+- **Exp.** The projection includes the field in plaintext. Existing database grants and application checks still apply. The marker grants no reader or HTTP rights. Aiv cannot account for each direct SQL read. A [typed transaction](access.md) can separately project approved fields in its encrypted ledger. Its deep audit checks retained revisions and projections. It does not populate entity tables.
 - Only a primary identity or a resolved entity reference gets automatic visibility. `external_id String` stays private. `owner UserId` must reference `User.id`, inherits its SQL type and never generates a user. An arbitrary request key in an encrypted ledger still uses a keyed index. Visible IDs reveal links between rows.
-- The [spelling test](../../tools/cli/tests/visibility_tokens.rs) adds three markers to a fixed fragment. With o200k_base and cl100k_base the original costs 29 and 28 tokens. `Exp` gives 32 and 31. Both `Expose` and `Exps` give 35 and 34. Only `Exp` is accepted. This measures spelling alone. Comprehension and repair cost remain unmeasured.
-- A projection cannot mix with other infrastructure plans or a second visibility list. An unmarked field cannot be indexed. `visible status` and general `access` blocks fail with I007. Use the separate manifest-level access policy for a typed document service.
+- The [spelling test](../../tools/cli/tests/visibility_tokens.rs) adds three markers to a fixed fragment. With o200k_base and cl100k_base the original costs 29 and 28 tokens. `Exp` gives 32 and 31. Both `Expose` and `Exps` give 35 and 34. Only `Exp` requests plaintext. This measures spelling alone. Comprehension and repair cost remain unmeasured.
+- A projection cannot mix with other infrastructure plans or a second visibility list. An omitted field cannot be indexed. `visible status` and general `access` blocks fail with I007. Use the separate manifest-level access policy for a typed document service.
+
+Use one final `PII` on a scalar field, including an enum. Combining it with `Exp` in either order, repeating it, marking an identity or reference, or indexing the field fails with `I007`. So does a stray bar such as `String | PII`, which would otherwise read as an enum and lose the classification. Existing uses of `PII` as an entity name or enum tag retain their meaning.
+
+**Review before deployment.** For a classified plan the PostgreSQL adapter includes the marked fields and their types in the existing `aiv_contract` digest check. Adding, removing, moving, renaming or retyping a marked field can leave the SQL unchanged and still invalidate the installed contract. Review the change and plan a migration or use a fresh schema. No Kit command installs or migrates an entity projection yet. Only the Rust adapter does, and it refuses the changed contract. Plans without classified fields retain the previous digest format. This check detects drift. Anyone who controls the plan producer or the database remains inside the trust boundary.
+
+**Service boundary.** The marker requires no separate permissions block and implies no role, consent or authorization. A [separate service contract](roadmap.md#protect-confidential-fields-and-audit-access) must cover encryption, verifiable consent for the specific operation and a durable access history. Deny the operation by default when those guarantees are missing.
 
 ### Identity and storage types
 
@@ -67,6 +78,8 @@ One [rollback-only trial](../../bench/postgres/types.sql) inserted 100,000 keys 
 Both text tables occupied 6,029,312 heap bytes. Random inserts can change index occupancy. Neither execution time nor model quality follows from these sizes.
 
 ## Owner-only email replies
+
+The [offline privacy example](Aiv-tour.html#tour-privacy) checks an edition 4 copy, an explicit denial and three invalid replacements.
 
 The protected email profile has **one purpose**. An authenticated person may ask for their own stored email. The [Aiv rule](../../examples/privacy/src/main.aivl) can narrow that right by returning `privacy.deny()`. It cannot grant access to another person's value.
 

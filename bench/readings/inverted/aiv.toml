@@ -1,0 +1,34 @@
+edition = 4
+entry = "live"
+
+[modules.live]
+exports = ["main"]
+imports = ["domain", "aiv/console", "opus", "sonnet_a", "sonnet_b", "haiku_a", "haiku_b", "inverted"]
+grants = ["Print"]
+
+[modules.opus]
+exports = ["main"]
+imports = ["domain"]
+
+[modules.sonnet_a]
+exports = ["main"]
+imports = ["domain"]
+
+[modules.sonnet_b]
+exports = ["main"]
+imports = ["domain"]
+
+[modules.haiku_a]
+exports = ["main"]
+imports = ["domain"]
+
+[modules.haiku_b]
+exports = ["main"]
+imports = ["domain"]
+
+[modules.domain]
+exports = []
+
+[modules.inverted]
+exports = ["main"]
+imports = ["domain"]

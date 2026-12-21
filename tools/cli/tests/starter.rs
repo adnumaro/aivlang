@@ -216,6 +216,38 @@ fn ui_starter_matches_the_editor_and_needs_no_optional_packages() {
 }
 
 #[test]
+fn ui_compatibility_is_closed_and_only_changes_presentation() {
+    let dir = tempfile::tempdir().unwrap();
+    run(dir.path(), &["new", "editor", "--ui"], true);
+    let root = dir.path().join("editor");
+    let manifest = root.join("aiv.toml");
+    let config = fs::read_to_string(&manifest).unwrap();
+    let set = |value: &str| {
+        fs::write(&manifest, format!("{config}\ncompatibility = {value}\n")).unwrap();
+    };
+    let mut report = inspect(&root, "--json");
+    assert_eq!(report["web"]["ui"]["compatibility"], "baseline");
+    set("\"baseline\"");
+    assert_eq!(inspect(&root, "--json"), report);
+    set("\"modern\"");
+    report["web"]["ui"]["compatibility"] = json!("modern");
+    assert_eq!(inspect(&root, "--json"), report);
+    assert_eq!(inspect(&root, "--web")["x-aiv-ui"], report["web"]["ui"]);
+    for bad in [
+        "true",
+        "[]",
+        "{modern = {}}",
+        "'Modern'",
+        &format!("'{CANARY}'"),
+    ] {
+        set(bad);
+        let error = run(&root, &["check"], false);
+        assert!(error.starts_with("A000") && error.contains("compatibility"));
+        assert!(error.contains("baseline") && error.contains("modern"));
+    }
+}
+
+#[test]
 fn ui_starter_requires_one_profile_edition_four_and_a_new_directory() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

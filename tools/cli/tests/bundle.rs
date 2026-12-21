@@ -48,6 +48,44 @@ fn requires_postgres_and_a_new_destination() {
 }
 
 #[test]
+fn ui_archive_contains_only_the_selected_stylesheet() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = Path::new("../../examples/editor");
+    fs::create_dir(root.join("src")).unwrap();
+    for file in ["src/page.aivl", "src/domain.aivl", "src/screen.aivl"] {
+        fs::copy(source.join(file), root.join(file)).unwrap();
+    }
+    let config = fs::read_to_string(source.join("aiv.toml")).unwrap();
+    let probe = r#"
+        {ok, Sections} = escript:extract("app.escript", []),
+        {archive, Archive} = lists:keyfind(archive, 1, Sections),
+        {ok, Files} = zip:extract(Archive, [memory]),
+        {"aiv_entry.beam", Entry} = lists:keyfind("aiv_entry.beam", 1, Files),
+        {ok, {aiv_entry, [{literals, Literals}]}} = beam_lib:chunks(Entry, [literals]),
+        [Css] = [B || {_, B} <- Literals, is_binary(B), binary:match(B, <<".aiv-fields">>) =/= nomatch],
+        {_, _} = binary:match(Css, <<"repeat(auto-fit">>),
+        nomatch = binary:match(Css, [<<"url(">>, <<"@import">>]),
+        Modern = os:getenv("PROFILE") =:= "modern",
+        Modern = binary:match(Css, <<"@container">>) =/= nomatch,
+        Modern = binary:match(Css, <<"container-type: inline-size">>) =/= nomatch,
+        halt()."#;
+    for (profile, setting) in [("baseline", ""), ("modern", "compatibility = 'modern'")] {
+        fs::write(root.join("aiv.toml"), format!("{config}\n{setting}\n")).unwrap();
+        let dest = root.join(profile);
+        let built = bundle(root, &dest).output().unwrap();
+        assert!(built.status.success(), "{built:?}");
+        let inspect = aivlang::beam_command("erl", &[])
+            .current_dir(dest)
+            .env("PROFILE", profile)
+            .args(["+S", "1:1", "+A", "1", "-noshell", "-eval", probe])
+            .output()
+            .unwrap();
+        assert!(inspect.status.success(), "{inspect:?}");
+    }
+}
+
+#[test]
 fn linker_accepts_otp_but_refuses_a_dependency_available_only_on_the_builder() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

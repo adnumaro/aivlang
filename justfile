@@ -176,6 +176,10 @@ chain-check: build
 cold-check: build
     sh bench/cold/replay.sh
 
+# Replay six readings of one vague request and the program that keeps them alive.
+readings-check: build
+    sh bench/readings/replay.sh
+
 # Replay immutable answers. Requires stock Gleam, Go and OTP.
 bench-check:
     cd bench/discovery && shasum -a 256 -c frozen.sha256 controls.sha256 matched.sha256 oracle.sha256
@@ -271,7 +275,19 @@ chapters:
 chapter id section="":
     @node docs/research/portal/pack.mjs --read {{quote(id)}} {{quote(section)}}
 
-# Generate the standalone product book and its digest.
+# Replay the tour with the installed Kit and local OTP. No sockets or database.
+tour-check:
+    node docs/research/tour/verify.mjs
+
+# Replay the separate integer transition with aivc and a local C++ toolchain.
+tour-native-check:
+    node docs/research/tour/native.mjs
+
+# Requires two already prepared console adapters. No installation or database.
+tour-adapters-check:
+    node docs/research/tour/adapters.mjs
+
+# Generate the standalone product book, language tour and digests.
 docs:
     node docs/research/portal/pack.mjs
 

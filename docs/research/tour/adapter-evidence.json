@@ -1,0 +1,85 @@
+{
+  "version": "0.3.0-dev.2",
+  "fingerprint": "9bfb5459e1270f5653732ef65aced05b78d3dc7d6bc901f69c3d0188432ebeb9",
+  "policy": {
+    "effects": [],
+    "output": "Reply",
+    "principal": "authenticated",
+    "release": "owner",
+    "value": "Email"
+  },
+  "types": {
+    "aiv/privacy.Email": {
+      "opaque": true
+    },
+    "aiv/privacy.Principal": {
+      "opaque": true
+    },
+    "aiv/privacy.Reply": {
+      "opaque": true
+    }
+  },
+  "checks": {
+    "privacy.deny()": {
+      "entry": "main",
+      "modules": 1,
+      "ok": true
+    },
+    "privacy.reply(email,viewer)": {
+      "code": "T001",
+      "column": 67,
+      "file": "src/main.aivl",
+      "line": 1,
+      "message": "Type mismatch\nExpected type:\n\n    privacy.Principal\n\nFound type:\n\n    privacy.Email",
+      "ok": false
+    },
+    "privacy.Principal(\"operator\")": {
+      "code": "T001",
+      "column": 61,
+      "file": "src/main.aivl",
+      "line": 1,
+      "message": "Use of private value\n`aiv/privacy` does define `Principal`, but it is private and cannot be\naccessed by other modules.",
+      "ok": false
+    },
+    "email": {
+      "code": "P410",
+      "column": 1,
+      "file": "src/main.aivl",
+      "hint": "Keep the protected operation pure. See aivk teach --privacy.",
+      "line": 1,
+      "message": "Importing aiv/privacy requires a pure public main(privacy.Principal, privacy.Email) -> privacy.Reply.",
+      "ok": false
+    }
+  },
+  "required": [
+    "decimal",
+    "gleam_stdlib"
+  ],
+  "calls": {
+    "aiv/external/decimal.add": {
+      "effects": [
+        "External"
+      ],
+      "signature": "fn(String, String) -> Result(String, Nil)"
+    },
+    "aiv/external/gleam_string.reverse": {
+      "effects": [
+        "External"
+      ],
+      "signature": "fn(String) -> Result(String, Nil)"
+    },
+    "aiv/external/gleam_string.uppercase": {
+      "effects": [
+        "External"
+      ],
+      "signature": "fn(String) -> Result(String, Nil)"
+    },
+    "~p": {
+      "effects": [
+        "Print"
+      ],
+      "signature": "fn(String) -> Nil"
+    }
+  },
+  "stdout": "STRASSE 0.3 cba\n"
+}

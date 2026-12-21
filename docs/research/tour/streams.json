@@ -1,0 +1,336 @@
+[
+  {
+    "id": "json-worker",
+    "title": "Read one JSON line at a time",
+    "intro": "A pure main taking and returning json.Value can run as a worker. Feed one JSON value per line. The Kit serializes each answer on its own line.",
+    "source": "main request:json.Value =\n  let key = request@field(\"gate\")\n  #{found:json.has(request,key)}\n",
+    "output": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}",
+    "operations": [
+      {
+        "id": "worker-entry",
+        "title": "Receive one JSON value",
+        "canonical": "main request:json.Value",
+        "note": "The worker receives one parameter and returns JSON.",
+        "variants": [
+          {
+            "code": "main request",
+            "kind": "equivalent",
+            "note": "The field read constrains the input to json.Value."
+          },
+          {
+            "code": "main request: json.Value",
+            "kind": "spacing"
+          },
+          {
+            "code": "main request:Value",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "main request:String",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "json-presence",
+        "title": "Check whether a dynamic key exists",
+        "canonical": "json.has(request,key)",
+        "note": "Use has when an absent key and a present null must produce different answers.",
+        "variants": [
+          {
+            "code": "json.has(request, key)",
+            "kind": "spacing"
+          },
+          {
+            "code": "json.get(request,key) != json.null()",
+            "kind": "different",
+            "note": "The comparison loses the distinction between an absent field and a present null.",
+            "output": "{\"found\":false}\n{\"found\":false}\n{\"found\":true}"
+          },
+          {
+            "code": "json.has(request)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "json.has(request,request@field)",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ],
+    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]\n",
+    "lines": [
+      [
+        "request:json.Value",
+        "One invocation receives one decoded value. The worker needs no Print grant."
+      ],
+      [
+        "json.has(request,key)",
+        "A field with value null still exists. The third input selects a different field by name."
+      ]
+    ],
+    "stdin": "{\"gate\":null}\n{}\n{\"field\":\"row\",\"row\":\"C\"}"
+  },
+  {
+    "id": "list-module",
+    "title": "Count items in a JSON array",
+    "intro": "The JSON module unwraps an array into a List. The list module can count its elements without inspecting their values.",
+    "source": "main row:json.Value =\n  let names = json.items(row@names)\n  #{count:list.length(names)}\n",
+    "output": "{\"count\":2}\n{\"count\":0}\n{\"count\":0}",
+    "operations": [
+      {
+        "id": "json-items",
+        "title": "Extract the elements of a JSON array",
+        "canonical": "json.items(row@names)",
+        "note": "Read the field as raw JSON before asking for its elements.",
+        "variants": [
+          {
+            "code": "json.items( row@names )",
+            "kind": "spacing"
+          },
+          {
+            "code": "row@names",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "json.items(row@names(\"\"))",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "list-count",
+        "title": "Count list elements",
+        "canonical": "list.length(names)",
+        "note": "Pass the list to the length function of aiv/list.",
+        "variants": [
+          {
+            "code": "list.length( names )",
+            "kind": "spacing"
+          },
+          {
+            "code": "json.size(row@names)",
+            "kind": "different",
+            "note": "json.size also counts code points in a string. The second input now contributes two.",
+            "output": "{\"count\":2}\n{\"count\":2}\n{\"count\":0}"
+          },
+          {
+            "code": "names.length",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "list.size(names)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "list.length(row@names)",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ],
+    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\", \"aiv/list\"]\n",
+    "lines": [
+      [
+        "json.items",
+        "The value becomes a List(json.Value). Non-array inputs give an empty list."
+      ],
+      [
+        "list.length",
+        "The imported function works with any element type. A JSON string is a single value until you choose how to interpret it."
+      ]
+    ],
+    "stdin": "{\"names\":[\"Ada\",\"Bo\"]}\n{\"names\":\"Cy\"}\n{}"
+  },
+  {
+    "id": "text-module",
+    "title": "Clean a gate code",
+    "intro": "Use aiv/text for whitespace and pattern checks. This helper accepts a single uppercase letter followed by one or more digits.",
+    "source": "main!Print = ~p(gate(\"  B12  \"))\n\ngate raw:String =\n  let code = text.trim(raw)\n  !text.nonblank(raw) -> \"missing\"\n  text.matches(code,\"^[A-Z][0-9]+$\") -> code\n  _ -> \"invalid\"\n",
+    "output": "B12",
+    "operations": [
+      {
+        "id": "trim-text",
+        "title": "Remove surrounding whitespace",
+        "canonical": "text.trim(raw)",
+        "note": "Pass one string to trim.",
+        "variants": [
+          {
+            "code": "text.trim( raw )",
+            "kind": "spacing"
+          },
+          {
+            "code": "raw",
+            "kind": "different",
+            "note": "The surrounding spaces prevent this code from matching.",
+            "output": "invalid"
+          },
+          {
+            "code": "raw.trim()",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "text.strip(raw)",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "regex-match",
+        "title": "Check a text pattern",
+        "canonical": "text.matches(code,\"^[A-Z][0-9]+$\")",
+        "note": "The second argument is a pattern string.",
+        "variants": [
+          {
+            "code": "text.matches(code, \"^[A-Z][0-9]+$\")",
+            "kind": "spacing"
+          },
+          {
+            "code": "text.matches(\"^[A-Z][0-9]+$\",code)",
+            "kind": "different",
+            "note": "Swapping two strings still checks. The pattern B12 does not occur inside the first argument.",
+            "output": "invalid"
+          },
+          {
+            "code": "text.matches(code)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "code.matches(\"^[A-Z][0-9]+$\")",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ],
+    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/text\"]\ngrants = [\"Print\"]\n",
+    "lines": [
+      [
+        "text.trim",
+        "Remove surrounding whitespace and return the resulting String."
+      ],
+      [
+        "text.nonblank",
+        "A Boolean tells you whether a string contains a character outside the whitespace set."
+      ],
+      [
+        "text.matches",
+        "Use ^ and $ to anchor the pattern. Without anchors a substring could match."
+      ]
+    ]
+  },
+  {
+    "id": "pure-flow",
+    "title": "Replay an event in memory",
+    "intro": "flow.run processes a list in order. The first addition produces two and the next raises the total to five. A retry of the first event returns its saved reply.",
+    "source": "Event = Add(Int,Int,Int)\n\nmain!Print =\n  let a = Add(1,0,2)\n  let events = [a,Add(2,1,3),a]\n  let codes = flow.Codes(\"ok\",\"conflict\",\"stale\")\n  let rows = flow.run(events,0,key,gate,add,show,codes)\n  ~p(join(rows))\n\nkey _event = \"A\"\n\ngate _n event = case event\n  Add(id,rev,_) -> flow.Change(id,rev)\n\nadd n event _rev = case event\n  Add(_,_,by) -> Ok(n + by)\n\nshow n _rev code =\n  code != \"ok\" -> code\n  n == 2 -> \"two\"\n  n == 5 -> \"five\"\n  _ -> \"unexpected\"\n\njoin rows = case rows\n  [a,b,c] -> a <> \" / \" <> b <> \" / \" <> c\n  _ -> \"unexpected\"\n",
+    "output": "two / five / two",
+    "operations": [
+      {
+        "id": "flow-callbacks",
+        "title": "Supply four named pure callbacks",
+        "canonical": "flow.run(events,0,key,gate,add,show,codes)",
+        "note": "Pass the list and starting state first, then the four named steps and the status codes.",
+        "variants": [
+          {
+            "code": "flow.run(events, 0, key, gate, add, show, codes)",
+            "kind": "spacing"
+          },
+          {
+            "code": "flow.run(events,0,key(),gate,add,show,codes)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "flow.run(events,0,gate,key,add,show,codes)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "flow.run(events,0,fn(e) { key(e) },gate,add,show,codes)",
+            "kind": "rejected",
+            "error": "P007"
+          }
+        ]
+      },
+      {
+        "id": "flow-replay",
+        "title": "Retry the first addition",
+        "canonical": "[a,Add(2,1,3),a]",
+        "note": "The last element reuses the first event after a second addition has succeeded.",
+        "variants": [
+          {
+            "code": "[a,Add(2,1,3),Add(1,0,2)]",
+            "kind": "equivalent",
+            "note": "Repeating the original constructor yields the same event value."
+          },
+          {
+            "code": "[a,Add(2,1,3),Add(1,0,4)]",
+            "kind": "different",
+            "note": "The same identifier now carries a different amount.",
+            "output": "two / five / conflict"
+          },
+          {
+            "code": "[a,Add(2,1,3),Add(3,0,2)]",
+            "kind": "different",
+            "note": "The new identifier requests an outdated revision.",
+            "output": "two / five / stale"
+          },
+          {
+            "code": "[a,Add(2,1,3),Add(1,0)]",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "flow-purity",
+        "title": "Keep the partition key pure",
+        "canonical": "key _event = \"A\"",
+        "note": "The callback can read its argument. Only the surrounding main command may print here.",
+        "variants": [
+          {
+            "kind": "spacing",
+            "code": "key _event=\"A\""
+          },
+          {
+            "kind": "rejected",
+            "code": "key _event!Print =\n  let _ = ~p\"seen\"\n  \"A\"",
+            "error": "E207"
+          }
+        ]
+      }
+    ],
+    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/flow\"]\ngrants = [\"Print\"]\n",
+    "lines": [
+      [
+        "Add(id,rev,by)",
+        "Each event supplies an identifier, an expected revision and an amount. The key function groups all three events into partition A."
+      ],
+      [
+        "key,gate,add,show",
+        "These four callback positions accept named pure functions. The caller prints only after the run."
+      ],
+      [
+        "flow.Change",
+        "Within one run, the same partition and identifier replay the saved reply for an identical event. A changed event with the same identifier conflicts."
+      ],
+      [
+        "flow.Codes",
+        "The three status values represent success, a reused identifier with different input and a stale revision. The receipts live only for this call."
+      ]
+    ]
+  }
+]

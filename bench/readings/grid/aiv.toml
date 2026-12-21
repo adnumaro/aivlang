@@ -1,0 +1,14 @@
+edition = 4
+entry = "probe"
+
+[modules.probe]
+exports = ["main"]
+imports = ["domain", "rule", "aiv/console"]
+grants = ["Print"]
+
+[modules.rule]
+exports = ["main"]
+imports = ["domain"]
+
+[modules.domain]
+exports = []

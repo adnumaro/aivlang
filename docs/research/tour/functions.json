@@ -1,0 +1,598 @@
+[
+  {
+    "id": "linear-chain",
+    "title": "Send a result forward",
+    "intro": "Read left to right. The first helper adds the destination label, the second adds brackets and ~p prints the result.",
+    "source": "main!Print = \"Lima\" |> label frame ~p\n\nlabel town = \"To \" <> town\nframe line = \"[\" <> line <> \"]\"",
+    "output": "[To Lima]",
+    "operations": [
+      {
+        "id": "chain-two",
+        "title": "Compose two named calls",
+        "canonical": "\"Lima\" |> label frame ~p",
+        "note": "Put a linear chain on the entire right side of the equation. Write the marker once.",
+        "variants": [
+          {
+            "code": "~p(frame(label(\"Lima\")))",
+            "kind": "historical",
+            "error": "P007",
+            "note": "The same module passes an edition 3 project check."
+          },
+          {
+            "code": "\"Lima\" |> label |> frame ~p",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "label(\"Lima\") |> frame ~p",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "\"Lima\"|>label frame ~p",
+            "kind": "spacing"
+          },
+          {
+            "code": "\"Lima\" |> frame label ~p",
+            "kind": "different",
+            "note": "The destination label now sits outside the brackets.",
+            "output": "To [Lima]"
+          },
+          {
+            "code": "(\"Lima\") |> label frame ~p",
+            "kind": "grouping"
+          }
+        ]
+      },
+      {
+        "id": "chain-stage",
+        "title": "Name a unary stage",
+        "canonical": "frame ~p",
+        "note": "Write a plain name for a stage that needs only the previous result.",
+        "variants": [
+          {
+            "code": "frame() ~p",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "frame(_) ~p",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "frame  ~p",
+            "kind": "spacing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chain-arguments",
+    "title": "Supply extra inputs",
+    "intro": "The first stage joins the two strings before the marker. The next receives the result first, then the two strings in parentheses.",
+    "source": "main!Print = \"A\",\"3\" |> join wrap(\"[\",\"]\") ~p\n\njoin a b = a <> b\nwrap s left right = left <> s <> right",
+    "output": "[A3]",
+    "operations": [
+      {
+        "id": "chain-inputs",
+        "title": "Pass two initial values",
+        "canonical": "\"A\",\"3\" |> join",
+        "note": "Put every input to the first stage before the marker.",
+        "variants": [
+          {
+            "code": "\"A\" |> join(\"3\")",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "(\"A\",\"3\") |> join",
+            "kind": "rejected",
+            "error": "P003"
+          },
+          {
+            "code": "\"A\", \"3\" |> join",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "fixed-arguments",
+        "title": "Add arguments to a later stage",
+        "canonical": "wrap(\"[\",\"]\")",
+        "note": "Use variables or simple literals. The opening parenthesis must touch the stage name.",
+        "variants": [
+          {
+            "code": "wrap (\"[\",\"]\")",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "wrap(_,\"[\",\"]\")",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "wrap(\"[\" <> \"\",\"]\")",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "wrap(\"[\", \"]\")",
+            "kind": "spacing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "no-arguments",
+    "title": "Call a function with no arguments",
+    "intro": "The expression after = supplies the result. Omit the parentheses when defining a function with no inputs. Include them when calling it.",
+    "source": "main!Print = ~p(ready())\n\nready = \"All aboard\"",
+    "output": "All aboard",
+    "operations": [
+      {
+        "id": "zero-parameters",
+        "title": "Declare a nullary function",
+        "canonical": "ready = \"All aboard\"",
+        "note": "Start in column one and keep a single expression on the same line.",
+        "variants": [
+          {
+            "code": "ready() = \"All aboard\"",
+            "kind": "rejected",
+            "error": "P003"
+          },
+          {
+            "code": "ready =\n  \"All aboard\"",
+            "kind": "historical",
+            "error": "P007",
+            "note": "The same module passes an edition 3 project check."
+          },
+          {
+            "code": "ready=\"All aboard\"",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "zero-arguments",
+        "title": "Call a nullary function",
+        "canonical": "ready()",
+        "note": "Without () you pass the function itself to the printer.",
+        "variants": [
+          {
+            "code": "ready",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "(ready)()",
+            "kind": "rejected",
+            "error": "E203"
+          },
+          {
+            "code": "ready ()",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "print-nullary",
+        "title": "Print a nullary result",
+        "canonical": "~p(ready())",
+        "note": "A call to the nullary producer and a computed argument each take parentheses in edition 4.",
+        "variants": [
+          {
+            "code": "~p ready",
+            "error": "P005",
+            "kind": "rejected",
+            "note": "The parser stops at the sigil first."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ordered-arguments",
+    "title": "Pass arguments in order",
+    "intro": "Use spaces on the left of = and commas at the call site. The first value binds to town and the second to gate.",
+    "source": "main!Print = ~p(board(\"Lima\",\"B2\"))\n\nboard town gate = town <> \" at \" <> gate",
+    "output": "Lima at B2",
+    "operations": [
+      {
+        "id": "parameter-list",
+        "title": "Declare two parameters",
+        "canonical": "board town gate =",
+        "note": "The header names both inputs before the equals sign.",
+        "variants": [
+          {
+            "code": "board(town,gate) =",
+            "kind": "rejected",
+            "error": "P003"
+          },
+          {
+            "code": "board town,gate =",
+            "kind": "rejected",
+            "error": "P003"
+          },
+          {
+            "code": "board  town  gate =",
+            "kind": "spacing"
+          },
+          {
+            "code": "board town gate =>",
+            "kind": "rejected",
+            "error": "P003"
+          }
+        ]
+      },
+      {
+        "id": "argument-list",
+        "title": "Pass two arguments",
+        "canonical": "board(\"Lima\",\"B2\")",
+        "note": "The order of arguments determines which text appears first.",
+        "variants": [
+          {
+            "code": "board(\"Lima\", \"B2\")",
+            "kind": "spacing"
+          },
+          {
+            "code": "board(\"Lima\",\"B2\",)",
+            "kind": "historical",
+            "error": "P007",
+            "note": "The same module passes an edition 3 project check."
+          },
+          {
+            "code": "board(town:\"Lima\",gate:\"B2\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "board(\"B2\",\"Lima\")",
+            "kind": "different",
+            "note": "Both arguments are strings, so reversing them checks but changes the message.",
+            "output": "B2 at Lima"
+          }
+        ]
+      },
+      {
+        "id": "print-call",
+        "title": "Print after one call",
+        "canonical": "~p(board(\"Lima\",\"B2\"))",
+        "note": "The print stage does not count towards the two named stages required in edition 4.",
+        "variants": [
+          {
+            "code": "\"Lima\",\"B2\" |> board ~p",
+            "error": "P007",
+            "kind": "rejected",
+            "note": "A single named function precedes ~p."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "local-types",
+    "title": "Annotate a parameter",
+    "intro": "Joining two strings with <> tells the compiler that town is a String. You can also write its type here because the project supplies no input contract.",
+    "source": "main!Print = ~p(sign(\"Lima\"))\n\nsign town = \"To \" <> town",
+    "output": "To Lima",
+    "operations": [
+      {
+        "id": "parameter-type",
+        "title": "Specify a string input",
+        "canonical": "sign town =",
+        "note": "Inference and the annotation agree here because <> expects strings.",
+        "variants": [
+          {
+            "code": "sign town:String =",
+            "kind": "equivalent",
+            "note": "Both headers give this helper a String input."
+          },
+          {
+            "code": "sign town:Int =",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "sign town -> String =",
+            "kind": "rejected",
+            "error": "P003"
+          },
+          {
+            "code": "sign  town =",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "direct-call",
+        "title": "Call one named helper",
+        "canonical": "~p(sign(\"Lima\"))",
+        "note": "One function followed by a print is still a direct call. A chain needs at least two named functions.",
+        "variants": [
+          {
+            "code": "\"Lima\" |> sign ~p",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "~p(sign \"Lima\")",
+            "kind": "rejected",
+            "error": "P003"
+          },
+          {
+            "code": "~p(sign((\"Lima\")))",
+            "kind": "grouping"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "local-bindings",
+    "title": "Name an intermediate value",
+    "intro": "Start the first let on the next line, indented by two spaces. Each new name is available to the following lines. The final expression supplies the result.",
+    "source": "main!Print = ~p(ticket(\"B2\"))\n\nticket gate =\n  let label = \"Gate \" <> gate\n  let line = \"[\" <> label <> \"]\"\n  line <> \" \" <> line",
+    "output": "[Gate B2] [Gate B2]",
+    "operations": [
+      {
+        "id": "let-name",
+        "title": "Bind a local name",
+        "canonical": "let label = \"Gate \" <> gate",
+        "note": "Write one binding per line, with up to eight before the final expression.",
+        "variants": [
+          {
+            "code": "let label:String = \"Gate \" <> gate",
+            "kind": "rejected",
+            "error": "P003"
+          },
+          {
+            "code": "label = \"Gate \" <> gate",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "let label=\"Gate \" <> gate",
+            "kind": "spacing"
+          },
+          {
+            "code": "let (label) = \"Gate \" <> gate",
+            "kind": "rejected",
+            "error": "P003"
+          }
+        ]
+      },
+      {
+        "id": "return-expression",
+        "title": "Return a value after bindings",
+        "canonical": "line <> \" \" <> line",
+        "note": "Finish with the value itself. No return keyword is needed.",
+        "variants": [
+          {
+            "code": "return line <> \" \" <> line",
+            "kind": "rejected",
+            "error": "P003"
+          },
+          {
+            "code": "(line <> \" \" <> line)",
+            "kind": "grouping"
+          },
+          {
+            "code": "{ line <> \" \" <> line }",
+            "kind": "historical",
+            "error": "P007",
+            "note": "The same module passes an edition 3 project check."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "decision-rows",
+    "title": "Choose the first true row",
+    "intro": "Read from top to bottom. Both tests pass for six minutes. The first result wins, and _ covers every remaining input.",
+    "source": "main!Print = ~p(status(6))\n\nstatus minutes =\n  minutes < 10 -> \"Board\"\n  minutes < 30 -> \"Wait\"\n  _ -> \"Check back\"",
+    "output": "Board",
+    "operations": [
+      {
+        "id": "condition-row",
+        "title": "Test a condition",
+        "canonical": "minutes < 10 -> \"Board\"",
+        "note": "Each row pairs a Boolean expression with a result.",
+        "variants": [
+          {
+            "code": "minutes < 10 => \"Board\"",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "(minutes < 10) -> \"Board\"",
+            "kind": "grouping"
+          },
+          {
+            "code": "minutes < 30 -> \"Board\"",
+            "kind": "rejected",
+            "error": "P003"
+          }
+        ]
+      },
+      {
+        "id": "final-row",
+        "title": "Supply a fallback",
+        "canonical": "_ -> \"Check back\"",
+        "note": "End the decision with one wildcard after all the conditions.",
+        "variants": [
+          {
+            "code": "True -> \"Check back\"",
+            "kind": "rejected",
+            "error": "P003"
+          },
+          {
+            "code": "else -> \"Check back\"",
+            "kind": "rejected",
+            "error": "P003"
+          },
+          {
+            "code": "_ -> 0",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "row-order",
+        "title": "Resolve overlapping conditions",
+        "canonical": "minutes < 10 -> \"Board\"\n  minutes < 30 -> \"Wait\"",
+        "note": "Order matters when two conditions can both hold.",
+        "variants": [
+          {
+            "code": "minutes < 30 -> \"Wait\"\n  minutes < 10 -> \"Board\"",
+            "kind": "different",
+            "note": "Swapping rows makes Wait win for six minutes.",
+            "output": "Wait"
+          },
+          {
+            "code": "minutes < 10 -> \"Board\" minutes < 30 -> \"Wait\"",
+            "kind": "rejected",
+            "error": "P003"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "boolean-choice",
+    "title": "Express a two-way choice",
+    "intro": "Aiv translates one condition and a fallback into a case on True and False. You can write that match directly, too.",
+    "source": "main!Print = ~p(access(True))\n\naccess open =\n  open -> \"Enter\"\n  _ -> \"Wait\"",
+    "output": "Enter",
+    "operations": [
+      {
+        "id": "choose-boolean",
+        "title": "Choose between two strings",
+        "canonical": "access open =\n  open -> \"Enter\"\n  _ -> \"Wait\"",
+        "note": "Both forms test open once and return the same string for each Boolean value.",
+        "variants": [
+          {
+            "code": "access open = case open\n  True -> \"Enter\"\n  False -> \"Wait\"",
+            "kind": "sugar",
+            "note": "Decision rows are shorthand for this Boolean match."
+          },
+          {
+            "code": "access open = if open then \"Enter\" else \"Wait\"",
+            "kind": "rejected",
+            "note": "The inherited diagnostic shows Gleam syntax. In Aiv, indent the arms without braces.",
+            "error": "P003"
+          },
+          {
+            "code": "access open = open -> \"Enter\"\n  _ -> \"Wait\"",
+            "kind": "historical",
+            "error": "P007",
+            "note": "The same module passes an edition 3 project check."
+          },
+          {
+            "code": "access open = case open\n  True -> \"Enter\"\n  _ -> \"Wait\"",
+            "kind": "sugar",
+            "note": "Matching True first leaves only False for the wildcard."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "effectful-helper",
+    "title": "Sequence two effects",
+    "intro": "Both the caller and the helper declare Print. The first call returns Nil. Bind it to _ to run the next call.",
+    "source": "main!Print =\n  let _ = announce(\"Board now\")\n  announce(\"Doors closing\")\n\nannounce text!Print = ~p(text)",
+    "output": "Board now\nDoors closing",
+    "operations": [
+      {
+        "id": "effect-declaration",
+        "title": "Declare a helper effect",
+        "canonical": "announce text!Print =",
+        "note": "The effect list follows the parameters. It still needs permission from the project.",
+        "variants": [
+          {
+            "code": "announce text =",
+            "kind": "rejected",
+            "error": "E201"
+          },
+          {
+            "code": "announce text ! Print =",
+            "kind": "spacing"
+          },
+          {
+            "code": "announce text!Print,Print =",
+            "kind": "rejected",
+            "error": "P003"
+          },
+          {
+            "code": "announce text!{Print} =",
+            "kind": "rejected",
+            "error": "P007"
+          }
+        ]
+      },
+      {
+        "id": "discard-nil",
+        "title": "Sequence a print",
+        "canonical": "let _ = announce(\"Board now\")",
+        "note": "Discarding Nil is allowed. Discarding an unhandled Result fails.",
+        "variants": [
+          {
+            "code": "announce(\"Board now\")",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "let _ = ~e\"closed\"",
+            "kind": "rejected",
+            "error": "T004"
+          },
+          {
+            "code": "let _=announce(\"Board now\")",
+            "kind": "spacing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "nested-calls",
+    "title": "Call helpers inside a branch",
+    "intro": "A chain needs the whole equation. Inside a decision row, nest the calls and read from the innermost argument out.",
+    "source": "main!Print = ~p(sign(True))\n\nsign open =\n  open -> frame(label(\"Lima\"))\n  _ -> \"Closed\"\nlabel town = \"To \" <> town\nframe line = \"[\" <> line <> \"]\"",
+    "output": "[To Lima]",
+    "operations": [
+      {
+        "id": "branch-composition",
+        "title": "Compose calls in a branch",
+        "canonical": "frame(label(\"Lima\"))",
+        "note": "Here label returns the argument to frame. The surrounding row selects this work only when open is True.",
+        "variants": [
+          {
+            "code": "\"Lima\" |> label frame",
+            "kind": "rejected",
+            "error": "P007"
+          },
+          {
+            "code": "frame((label(\"Lima\")))",
+            "kind": "grouping"
+          },
+          {
+            "code": "frame (label(\"Lima\"))",
+            "kind": "spacing"
+          },
+          {
+            "code": "(frame)(label(\"Lima\"))",
+            "kind": "rejected",
+            "error": "E203"
+          }
+        ]
+      }
+    ]
+  }
+]

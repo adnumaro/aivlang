@@ -32,6 +32,10 @@ storage
 "#;
 
 fn projection() -> Plans {
+    generate(ENTITIES).0
+}
+
+fn generate(contract: &str) -> (Plans, String) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
@@ -42,14 +46,15 @@ fn projection() -> Plans {
     )
     .unwrap();
     fs::write(root.join("src/main.aivl"), "main = Nil\n").unwrap();
-    fs::write(root.join("infra/entities.aivl"), ENTITIES).unwrap();
+    fs::write(root.join("infra/entities.aivl"), contract).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
         .arg("generate")
         .arg(root)
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
-    Plans::load(root).unwrap()
+    let ddl = fs::read_to_string(root.join("build/aiv_infra/schema.sql")).unwrap();
+    (Plans::load(root).unwrap(), ddl)
 }
 
 #[track_caller]
@@ -159,4 +164,45 @@ fn changing_only_the_id_generator_invalidates_an_existing_schema() {
         .unwrap();
     let error = plans.initialize(&mut db, &pg.name).unwrap_err();
     assert!(error.to_string().contains("Incompatible schema"), "{error}");
+}
+
+#[test]
+fn pii_changes_require_review_even_with_an_identical_projection() {
+    let contract = |fields: &str| {
+        generate(&format!(
+            "entity Contact\n  id Id\n  active Bool Exp\n  {fields}\n"
+        ))
+    };
+    let approved = "email String PII\n  phone String";
+    let (plan, sql) = contract(approved);
+    let pg = Database::fresh();
+    let mut db = pg.connect();
+    plan.initialize(&mut db, &pg.name).unwrap();
+    plan.initialize(&mut db, &pg.name).unwrap();
+    let catalog = db
+        .query_one(
+            "SELECT jsonb_agg(attname ORDER BY attnum),
+                    NOT EXISTS (SELECT FROM pg_index
+                                WHERE indrelid = 'contact'::regclass AND NOT indisprimary)
+             FROM pg_attribute WHERE attrelid = 'contact'::regclass
+               AND attnum > 0 AND NOT attisdropped",
+            &[],
+        )
+        .unwrap();
+    assert_eq!(catalog.get::<_, Value>(0), json!(["id", "active"]));
+    assert!(catalog.get::<_, bool>(1));
+    for fields in [
+        "email String\n  phone String",
+        "email String\n  phone String PII",
+        "email String(120) PII\n  phone String",
+    ] {
+        let (changed, ddl) = contract(fields);
+        assert_eq!(sql, ddl, "{fields}");
+        let error = changed.initialize(&mut db, &pg.name).unwrap_err();
+        assert!(
+            error.to_string().contains("Incompatible schema"),
+            "{fields} · {error}"
+        );
+    }
+    contract(approved).0.initialize(&mut db, &pg.name).unwrap();
 }

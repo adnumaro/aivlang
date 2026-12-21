@@ -1,6 +1,6 @@
 # Aiv design principles and feature admission
 
-Four principles guide the design. The [roadmap](roadmap.md) applies them to the current preview. Each proposal should identify the principle it applies, where it stops working and which test could change the decision.
+Five principles guide the design. The [roadmap](roadmap.md) applies them to the current preview. Each proposal should identify the principle it applies, where it stops working and which test could change the decision.
 
 ## 1. Bound what the AI needs to understand
 
@@ -18,7 +18,7 @@ In the [context experiment](results.md), authorizing just one function kept the 
 
 > **Every decision the compiler can resolve correctly and deterministically should disappear from the code the AI needs to write.**
 
-**Working rule.** Derive each consequence of the approved contract once. Keep the generated result, its origin and the way to verify it visible.
+**Working rule.** Derive each consequence of the approved contract once. Make the generated result, its origin and the way to verify it [available on demand](#5-generate-information-on-demand).
 
 The [architecture experiment](../architecture-by-goal.md) expanded a list of operations into a manifest with the same effective permissions in the editorial example. The compact representation took 71 tokens instead of 109. A script performed the expansion. The current CLI does not yet accept the shorthand.
 
@@ -31,6 +31,8 @@ The [architecture experiment](../architecture-by-goal.md) expanded a list of ope
 > The AI should be able to decide how to solve a problem within its domain, while the language determines which resources it may use, which boundaries it must respect and which guarantees it must satisfy.
 
 **Working rule.** Product engineering sets the behavior and acceptable authority. The AI chooses the implementation. Aiv checks what it can prove and requires an identified owner for conditions that depend on the outside world.
+
+Treat a [data classification](storage.md#entity-projections) as a minimum protection requirement. Never infer consent or a reader role from it. Let an agent see the obligation and test with synthetic values. Require independent approval to weaken it.
 
 Aiv [rejects a query that writes through a helper](../../examples/rejected/src/main.aivl). [Resource-specific effects](../../tools/cli/tests/resources.rs) distinguish the target store. In the [conditional example](../../examples/intent/), the service can only commit the supplied request. In the [document service](access.md), the host rechecks authorization inside the transaction. An external directory can still change before commit.
 
@@ -47,6 +49,20 @@ Aiv [rejects a query that writes through a helper](../../examples/rejected/src/m
 **Limit.** Fewer tokens can remove opportunities for mismatched delimiters. They can also conceal a missing check or a swapped argument. A shorter program that drops an obligation fails admission. The compiler can reject specific alternative spellings. General equivalence of arbitrary implementations lies outside this rule. The [single-deletion experiment](evidence.md#can-a-shorter-chain-hide-a-missing-step) kept the same six wrong outputs after removing eleven syntactic deletion sites.
 
 **Test.** Submit equivalent and invalid examples to the same edition. Require the accepted form to run and the alternatives to produce a local repair. Compare token counts with a declared tokenizer and newline policy. For fresh author trials, include instructions, tool responses, errors and retries. Track syntax failures separately from wrong behavior that compiled.
+
+## 5. Generate information on demand
+
+> **Any information that can be reconstructed deterministically should be generated on demand and kept out of the agent’s context until it is needed.**
+
+**Working rule.** Show the obligations that affect the decision now. Let the agent inspect the relevant detail from the same approved inputs when it needs to explain, diagnose or verify a result. Keep secrets out of both summaries and expanded views.
+
+**Example.** An agent changing who may edit a document needs the ownership check and the fields an editor may change. It can request the generated SQL when investigating a rejected write.
+
+**Limit.** If the ownership check changes, surface the change before the agent acts. If the rule cannot be reconstructed, mark it unknown and identify the missing evidence. A shorter summary that hides a new obligation fails this test.
+
+**Test.** How much less code can the agent write while preserving or strengthening the same guarantees? Compare explicit and derived code on matched tasks. For each, compare full context with details supplied on demand. Fix the permissions and independent acceptance tests in advance.
+
+Count the source tokens the agent writes, including contracts and tests. Report input tokens (including repeated reads), repair costs and verification costs separately. Include failed attempts in the [total cost per independently accepted change](evaluation.md) and report the acceptance rate.
 
 ## Questions for admitting a feature
 

@@ -1,0 +1,6 @@
+Luis 300: approve
+Luis 750: pass to a manager
+Marta, manager, 750: approve
+Luis 5000: hold and record the doubt
+Ana 20, her own: refuse
+Luis -5: hold and record the doubt

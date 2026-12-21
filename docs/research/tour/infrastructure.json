@@ -1,0 +1,135 @@
+[
+  {
+    "id": "entity-schema",
+    "title": "Generate a SQL projection",
+    "intro": "The infrastructure language lives under infra/. Generate a table for each entity. Read the resulting SQL to see which fields become columns.",
+    "focus": "infra/entities.aivl",
+    "manifest": "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]",
+    "source": "main = Nil",
+    "files": {
+      "infra/entities.aivl": "entity Author\n  id Id\n\nentity Book\n  id Id\n  author AuthorId\n  title String(120) Exp\n  notes String\n\nstorage\n  index author"
+    },
+    "generate": "schema.sql",
+    "lines": [
+      [
+        "Id",
+        "The default creates a UUIDv7 primary key. AuthorId references the primary key of Author."
+      ],
+      [
+        "Exp",
+        "The projection includes title and omits notes. This contract controls which columns exist. It supplies neither per-user permission nor a protected service."
+      ],
+      [
+        "storage",
+        "The index is on the reference. Keep this profile separate from [web] transactions and infra/reads.toml."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "project-field",
+        "title": "Expose a SQL column",
+        "canonical": "title String(120) Exp",
+        "note": "Exp requests a projected field. An ordinary String remains outside the generated table.",
+        "file": "infra/entities.aivl",
+        "variants": [
+          {
+            "code": "title String(120)",
+            "note": "The resulting table omits title.",
+            "kind": "different"
+          },
+          {
+            "code": "title String(120) Public",
+            "kind": "rejected",
+            "error": "I007"
+          }
+        ]
+      },
+      {
+        "id": "foreign-key",
+        "title": "Reference another entity",
+        "canonical": "author AuthorId",
+        "note": "A named reference needs a matching entity.",
+        "file": "infra/entities.aivl",
+        "variants": [
+          {
+            "code": "author WriterId",
+            "kind": "rejected",
+            "error": "I007"
+          },
+          {
+            "code": "author AuthorId Exp",
+            "kind": "rejected",
+            "error": "I007"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "native-reads",
+    "title": "Compile a native read plan",
+    "intro": "This separate read-only prototype uses a generated SQL plan and a pure JSON worker. The worker selects a declared public action. It receives no database login.",
+    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]\n\n[encryption.visible]\nbooks = \"id title\"",
+    "source": "main req =\n  req@path(\"\") == \"books\" -> #{action:\"list\"}\n  _ -> #{action:\"missing\"}",
+    "files": {
+      "infra/storage.toml": "[[table]]\nname = \"books\"\nprimary = \"id\"\ncolumns = [\"String id title\"]",
+      "infra/reads.toml": "[read.books]\nfields = \"id name=title\"\nfilter = { id = \"id\", search = \"like title\" }",
+      "infra/http.toml": "mount = \"/api\"\nschema = \"books\"\n\n[public]\nlist = { view = \"books\", limit = 20 }"
+    },
+    "generate": "routes.json",
+    "lines": [
+      [
+        "infra/storage.toml",
+        "Declare the books table and its primary key. The manifest approves these columns for the SQL projection."
+      ],
+      [
+        "infra/reads.toml",
+        "The fields list selects id and maps title to name. Filters are declared data. The application cannot supply a SQL fragment."
+      ],
+      [
+        "infra/http.toml",
+        "Mount the public list action under /api and bound it to 20 results. This loopback prototype is separate from the guarded web listener."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "read-alias",
+        "title": "Rename a projected field",
+        "canonical": "id name=title",
+        "note": "The left side names the output. The right side must be a declared column.",
+        "file": "infra/reads.toml",
+        "variants": [
+          {
+            "code": "id name=absent",
+            "kind": "rejected",
+            "error": "I002"
+          },
+          {
+            "code": "id title",
+            "note": "The response now uses title as its field name.",
+            "kind": "different"
+          }
+        ]
+      },
+      {
+        "id": "public-limit",
+        "title": "Bound a public read",
+        "canonical": "limit = 20",
+        "note": "Choose a limit within the public adapter range.",
+        "file": "infra/http.toml",
+        "variants": [
+          {
+            "code": "limit = 0",
+            "kind": "rejected",
+            "error": "I004"
+          },
+          {
+            "code": "limit = 1001",
+            "kind": "rejected",
+            "error": "I004"
+          }
+        ]
+      }
+    ]
+  }
+]

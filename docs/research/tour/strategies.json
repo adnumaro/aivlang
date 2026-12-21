@@ -1,0 +1,81 @@
+[
+  {
+    "id": "policy-module",
+    "title": "Swap the policy behind a call",
+    "intro": "A verified writer wants to publish a draft. Change the rule in src/policy.aivl and run again. Both versions take a Writer and return a Bool, but only one allows this request.",
+    "source": "main!Print =\n  let actor = domain.Writer(True,False)\n  ~p(decide(actor))\n\ndecide actor =\n  policy.allow(actor) -> \"allow\"\n  _ -> \"refuse\"\n",
+    "output": "allow",
+    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"domain\", \"policy\"]\ncalls = [\"policy.allow\"]\ngrants = [\"Print\"]\n\n[modules.policy]\nexports = [\"allow\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n",
+    "files": {
+      "src/domain.aivl": "pub type Writer { Writer(verified: Bool, editor: Bool) }\npub type Reader { Reader(verified: Bool, editor: Bool) }\n",
+      "src/policy.aivl": "allow actor:domain.Writer = actor.verified\n"
+    },
+    "lines": [
+      [
+        "domain.Writer(True,False)",
+        "This writer is verified and has no editor role. Reader has the same fields but a distinct type."
+      ],
+      [
+        "policy.allow(actor)",
+        "The manifest makes this one operation available to main. Replace its implementation in the project before running the program."
+      ],
+      [
+        "actor.verified && actor.editor",
+        "Requiring both flags changes the answer to refuse. Both programs type-check. The caller and manifest stay identical."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "policy-implementation",
+        "title": "Implement the writer rule",
+        "file": "src/policy.aivl",
+        "canonical": "allow actor:domain.Writer = actor.verified",
+        "note": "Replace the entire policy module. The two valid rules answer different questions for the same writer.",
+        "variants": [
+          {
+            "code": "allow actor:domain.Writer = actor.verified && actor.editor",
+            "kind": "different",
+            "output": "refuse",
+            "note": "The writer now needs both verification and an editor role."
+          },
+          {
+            "code": "allow actor:domain.Reader = actor.verified",
+            "kind": "rejected",
+            "note": "The caller passes a Writer. Matching fields cannot substitute a Reader.",
+            "error": "T001"
+          },
+          {
+            "code": "allow actor:domain.Writer = \"allow\"",
+            "kind": "rejected",
+            "note": "The caller needs a Boolean condition.",
+            "error": "T001"
+          },
+          {
+            "code": "allow actor: domain.Writer = actor.verified",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "policy-dispatch",
+        "title": "Call the selected policy",
+        "canonical": "main!Print =\n  let actor = domain.Writer(True,False)\n  ~p(decide(actor))\n\ndecide actor =\n  policy.allow(actor) -> \"allow\"\n  _ -> \"refuse\"",
+        "note": "Call the named operation directly. Ordinary helpers cannot accept and invoke an arbitrary function under this effect checker.",
+        "variants": [
+          {
+            "code": "main!Print =\n  let actor = domain.Writer(True,False)\n  ~p(decide(actor,policy.allow))\n\ndecide actor rule =\n  rule(actor) -> \"allow\"\n  _ -> \"refuse\"",
+            "kind": "rejected",
+            "note": "Passing the function itself asks the helper to make an indirect call. Special callback positions such as those in flow.run have their own rules.",
+            "error": "E203"
+          },
+          {
+            "code": "main!Print =\n  let actor = domain.Writer(True,False)\n  ~p(decide(actor))\n\ndecide actor =\n  policy.allow(domain.Reader(True,False)) -> \"allow\"\n  _ -> \"refuse\"",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ],
+    "openFiles": true
+  }
+]

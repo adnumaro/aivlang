@@ -4,6 +4,8 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 
 | Question | Current chapters |
 |---|---|
+| What does Aiv look like and how many spellings work? | [Language tour](tour.md), [syntax inventory](tour.md#inventory), [replay](tour.md#reproduce-the-sample) |
+| Where are the complete examples by subject? | [Reading paths](tour.md#reading-paths), [types](Aiv-tour.html#tour-reference), [PostgreSQL](Aiv-tour.html#tour-postgres-ledger), [frontend](Aiv-tour.html#tour-ui-projection), [native](Aiv-tour.html#tour-native) |
 | Which Kit and release should I use? | [Workspace](workspace.md), [release readiness](release.md) |
 | How can the server render an editable page? | [Server-rendered Aiv UI](ssr.md), [editor](../../examples/editor/aiv.toml) |
 | How do I ship a service? | [Starter](starter.md), [Linux](linux.md), [collections](collection.md), [deployment](bundle.md), [BEAM compatibility](../../bench/beam/README.md) |
@@ -11,6 +13,7 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 | What must change together? | [Related lists](related.md), [independent documents](documents.md), [collaboration](collaboration.md) |
 | How are documents stored and moved? | [Authenticated pages](indexes.md), [split and rollback](repartition.md), [project placement](shards.md), [online moves](rebalance.md) |
 | What works and what comes next? | [Status](status.md), [roadmap](roadmap.md), [changelog](../../CHANGELOG.md) |
+| Which unusual ideas could make Aiv a different kind of language? | [Ideas to explore](ideas.md), [first prototype](../../bench/readings/README.md) |
 | What belongs in the language? | [Principles](principles.md), [architecture](diagrams.md), [decisions](choices.md), [research](innovation.md) |
 | What can a product require? | [Use cases](use-cases.md), [worked requirements](specification.md), [observability](observability.md) |
 | How can an agent implement a request? | [Specification review](advice.md), [language](reference.md), [typed operations](operations.md), [impact](impact.md) |

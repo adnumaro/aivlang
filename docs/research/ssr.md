@@ -1,5 +1,7 @@
 # Serve Aiv UI from Aiv
 
+The [frontend lessons](Aiv-tour.html#tour-ui-projection) show complete projects for member projections, controls and edits. The [autosave example](Aiv-tour.html#tour-ui-autosave) runs a decision from the shared UI code.
+
 A checked service can render a page, deliver its stylesheet and accept an edit on the same HTTPS listener as its JSON API. The [example](../../examples/editor/aiv.toml) uses ordinary forms even with browser scripting disabled. Shared pages also receive a live module from the service. The application author writes Aiv. No frontend server, framework or optional library is required. The generated service runs on OTP 29 and uses an [embedded PostgreSQL client](../../packages/postgres/README.md).
 
 For design background, compare [Lustre's server rendering](https://lustre.hexdocs.pm/guide/05-server-side-rendering.html), [Plug's session protection](https://plug.hexdocs.pm/1.18.5/Plug.CSRFProtection.html) and [Askama's HTML escaping](https://docs.rs/askama_escape/latest/askama_escape/). Aiv implements the presenter, request checks and form handling in its own server. These references add no package to the application.
@@ -71,6 +73,48 @@ update page:domain.Summary edit:domain.Edit = domain.Summary(edit.title, edit.bo
 The [compiler](../../tools/cli/src/web/ui.rs) checks two pure functions with the same nominal projection. Only fields readable by a member may enter the view, even when the owner signs in. It checks 1–16 string fields in the form, reserves host controls and binds the generated functions and their helpers to the grant policy. Use `aivk inspect PROJECT --json` to review `web.ui` and `aivk inspect PROJECT --web` for `x-aiv-ui`. Review and activate the new policy after a change.
 
 The [presenter](../../packages/http/ssr_html.hrl) supports panel boxes, heading, eyebrow and hint text, single-line fields, multiline areas, selects, meters, disclosure groups, empty nodes and one primary save action. It consumes each permitted input exactly once. An unsupported node, style, duplicate option or missing control fails rendering. Trees have a depth limit of 16, a shared budget of 256 nodes and options and 128 KiB of input text. The worker has a one-second wait and four million heap words.
+
+## Adapt a form to its container
+
+**Unreleased work · Edition 4.** Write controls in reading order. Within each panel or disclosure group, the [presenter](../../packages/http/ssr_html.hrl) groups adjacent `ui.Field` and `ui.Select` controls after evaluating the view. It skips `ui.Empty`. A text area (`ui.Area`) occupies a row of its own and ends the group. The browser fits controls side by side when space permits and stacks them as the form narrows. The Kit supplies the HTML and CSS. No layout tags, breakpoints or user-agent checks are required.
+
+For example, the order `title, body, stage` above keeps the two short controls apart. To let the title and stage share a row, put them next to each other in the view. Keep the same form names and update function.
+
+```aiv
+ui.Box("panel", [ui.Text("heading", page.title), title, stage, body, save])
+```
+
+Omitting `compatibility` in `[web.ui]` is equivalent to `compatibility = "baseline"`. To opt in to the additional rules, add this line to the existing table.
+
+```toml
+compatibility = "modern"
+```
+
+| Target | Layout delivered by the Kit |
+|---|---|
+| `baseline` (default) | Fluid widths and CSS Grid `auto-fit` for grouped controls and the three conflict columns. |
+| `modern` | Adds [CSS container queries](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries). In a wide panel, a single ungrouped input or select can sit beside its label. Browsers that ignore `@container` retain the base layout. |
+
+Other values fail with `A000`. These targets apply only to server-rendered Aiv forms. Neither certifies [Web Platform Baseline](https://web.dev/baseline) coverage or guarantees identical results in every browser.
+
+Check `web.ui.compatibility` with `aivk inspect PROJECT --json` and `x-aiv-ui.compatibility` with `aivk inspect PROJECT --web`. Changing only the target leaves `access.policy` unchanged. Editing the view can change that policy.
+
+### Review each Kit upgrade
+
+**Reference review · 21 December 2026.** Check markup against the [HTML Living Standard](https://html.spec.whatwg.org/multipage/) and CSS features against [CSS Snapshot 2026](https://www.w3.org/TR/css-2026/). The snapshot lists specifications. Browser support needs a separate check for each feature. An existing bundle keeps its embedded stylesheet until you deliberately rebuild and deploy it.
+
+Maintainers can run two optional checks from the repository root. Builds and deployed services need neither command.
+
+- Run `sh tools/web-standards/test.sh` with `jq` to test the checker offline against local fixtures, including failed downloads and malformed data.
+- Run `sh tools/web-standards/check.sh` with network access, `curl` and `jq` to compare the HTML revision, CSS Snapshot publication and selected MDN support data against `tools/web-standards/snapshot.json`. The sample covers Grid `repeat()` and `minmax()` for `baseline`, plus `@container` and inline-size containment for `modern`, in desktop Chrome, Firefox and Safari.
+
+For the online check, exit `0` means the tracked data matched. This result cannot certify standards conformance or browser behavior. Exit `1` calls for manual review before updating the snapshot and fixtures. Exit `2` means the evidence could not be verified. Inspect the sources and extraction rules before retrying.
+
+Before adopting a new rule or changing the default, build the same form with the previous and candidate Kits. Record each Kit version, review date, target, changed rules, browser versions and results. Retain the previous bundle until these checks pass.
+
+1. Compare both reports for each target. Require omission and explicit `baseline` to agree, only `modern` to emit `@container`, and an unknown target to fail. Compare the HTML, CSS and access policy. Review any policy change before activation.
+2. Compare narrow and wide panels at the same viewport width. Check long labels, keyboard order, visible focus and a working save. At 320 CSS pixels wide, require the form to retain its content and actions without horizontal page scrolling. Repeat at 400% zoom from 1280 CSS pixels. See [WCAG 2.2 reflow guidance](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html).
+3. Test `modern` with container queries disabled. Test both targets with scripts off. Check submitted names and values, read-only access and rejection of invalid CSRF tokens. Record any untested browser or fallback explicitly.
 
 ## Follow one edit
 

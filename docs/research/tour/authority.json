@@ -1,0 +1,316 @@
+[
+  {
+    "id": "module-boundaries",
+    "title": "Call an exported function",
+    "intro": "The routes module exports two helpers. The main module imports routes and has permission to call just one helper.",
+    "source": "main!Print = ~p(routes.label(\"Lima\"))\n",
+    "output": "To Lima",
+    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"routes\", \"aiv/console\"]\ncalls = [\"routes.label\"]\ngrants = [\"Print\"]\n\n[modules.routes]\nexports = [\"label\", \"code\"]\n",
+    "files": {
+      "src/routes.aivl": "label city = \"To \" <> city\ncode city = \"[\" <> city <> \"]\"\nhidden city = \"Private \" <> city\n"
+    },
+    "lines": [
+      [
+        "routes.label",
+        "The module name comes from the manifest. Use a dot before the exported function name."
+      ],
+      [
+        "exports",
+        "The routes module also exposes code. Its hidden helper stays private."
+      ],
+      [
+        "calls",
+        "Only routes.label appears on the caller’s list. Exporting code does not grant main permission to call it."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "public-call",
+        "title": "Call a public helper",
+        "canonical": "routes.label(\"Lima\")",
+        "note": "The helper must be visible to this module and allowed at this call site.",
+        "variants": [
+          {
+            "code": "routes.code(\"Lima\")",
+            "kind": "rejected",
+            "note": "The function is public but missing from the caller’s list.",
+            "error": "A010"
+          },
+          {
+            "code": "routes.hidden(\"Lima\")",
+            "kind": "rejected",
+            "note": "The function exists but the routes module keeps it private.",
+            "error": "T001"
+          },
+          {
+            "code": "label(\"Lima\")",
+            "kind": "rejected",
+            "note": "The imported operation requires its module prefix.",
+            "error": "T001"
+          },
+          {
+            "code": "routes.label( \"Lima\" )",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "public-exports",
+        "title": "Expose an operation",
+        "canonical": "exports = [\"label\", \"code\"]",
+        "note": "Declare exports in the module that defines the functions.",
+        "file": "aiv.toml",
+        "variants": [
+          {
+            "code": "exports = [\"code\"]",
+            "kind": "rejected",
+            "error": "A010"
+          },
+          {
+            "code": "exports = [\"label\",\"missing\"]",
+            "kind": "rejected",
+            "error": "A006"
+          },
+          {
+            "code": "exports = [\"label\",\"code\"]",
+            "kind": "spacing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "required-call",
+    "title": "Require a direct call",
+    "intro": "A policy can make one call mandatory. Here the entry must use sign directly. Even the same printed text fails the check if the call disappears.",
+    "source": "main!Print = ~p(sign(\"Lima\"))\n\nsign city = \"To \" <> city\nindirect city = sign(city)\n",
+    "output": "To Lima",
+    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n\n[intent.\"main.main\"]\nvia = \"main.sign\"\n",
+    "lines": [
+      [
+        "via",
+        "Write the fully qualified operation name in the manifest."
+      ],
+      [
+        "sign",
+        "The checker looks for a direct call. It does not prove that the argument is correct or that all paths run the call."
+      ],
+      [
+        "indirect",
+        "Replacing sign with indirect would reach the same helper one call later. The entry would lose its required direct call."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "obligatory-call",
+        "title": "Keep the required call",
+        "canonical": "~p(sign(\"Lima\"))",
+        "note": "A call requirement examines the function body, even if a replacement would print the same message.",
+        "variants": [
+          {
+            "code": "~p\"To Lima\"",
+            "kind": "rejected",
+            "error": "D001"
+          },
+          {
+            "code": "~p(indirect(\"Lima\"))",
+            "kind": "rejected",
+            "error": "D001"
+          },
+          {
+            "code": "~p(sign(\"Quito\"))",
+            "kind": "different",
+            "note": "The required call remains but its input changes.",
+            "output": "To Quito"
+          }
+        ]
+      },
+      {
+        "id": "intent-via",
+        "title": "Name the required function",
+        "canonical": "via = \"main.sign\"",
+        "note": "Use the full module and function name under the caller’s intent.",
+        "file": "aiv.toml",
+        "variants": [
+          {
+            "code": "via = \"sign\"",
+            "kind": "rejected",
+            "error": "D001"
+          },
+          {
+            "code": "via = \"main.indirect\"",
+            "kind": "rejected",
+            "error": "D001"
+          },
+          {
+            "code": "call = \"main.sign\"",
+            "kind": "rejected",
+            "error": "A000"
+          },
+          {
+            "code": "via=\"main.sign\"",
+            "kind": "spacing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "scoped-resource",
+    "title": "Scope an effect to a store",
+    "intro": "Write a title and read it back in the same process. This console example uses the local BEAM store. It has no persistent database.",
+    "source": "main!Print,Read<pages>,Write<pages> =\n  let key = pages.key(\"7\")\n  let _ = pages.put(key,\"Map\")\n  let found = pages.get(key)\n  ~p(title(found))\n\ntitle result = case result\n  Ok(value) -> value\n  Error(Nil) -> \"missing\"\n",
+    "output": "Map",
+    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/store/pages\", \"aiv/store/users\"]\ngrants = [\"Print\", \"Read<pages>\", \"Write<pages>\"]\n",
+    "lines": [
+      [
+        "Read<pages>",
+        "The effect row and grants identify one store. Importing users makes its key type available without authorizing writes there."
+      ],
+      [
+        "pages.key",
+        "A key belongs to a particular resource. The same text can identify a different item in another store."
+      ],
+      [
+        "pages.get",
+        "Match Ok(value) for a hit and Error(Nil) for a miss."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "resource-effect",
+        "title": "Scope a write",
+        "canonical": "main!Print,Read<pages>,Write<pages>",
+        "note": "Declare the write effect for the same resource that the operation changes.",
+        "variants": [
+          {
+            "code": "main!Print,Read<pages>",
+            "kind": "rejected",
+            "error": "E201"
+          },
+          {
+            "code": "main!Print,Read<pages>,Write",
+            "kind": "rejected",
+            "error": "E201"
+          },
+          {
+            "code": "main!Print,Read<pages>,Write<users>",
+            "kind": "rejected",
+            "error": "E201"
+          },
+          {
+            "code": "main!Print, Read<pages>, Write<pages>",
+            "kind": "spacing"
+          },
+          {
+            "code": "main!Print,Write<pages>,Read<pages>",
+            "kind": "rejected",
+            "note": "List the effects in alphabetical order.",
+            "error": "P007"
+          }
+        ]
+      },
+      {
+        "id": "resource-key",
+        "title": "Use the right key type",
+        "canonical": "pages.put(key,\"Map\")",
+        "note": "The first input must be a pages key. A users key cannot identify a page.",
+        "variants": [
+          {
+            "code": "pages.put(\"7\",\"Map\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "pages.put(users.key(\"7\"),\"Map\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "pages.put(pages.key(\"8\"),\"Map\")",
+            "kind": "different",
+            "note": "The later read still looks up key 7.",
+            "output": "missing"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "view-generation",
+    "title": "Reject a late reply",
+    "intro": "Reopen generation 4 as generation 5. The same answer succeeds when the caller reports 5 and expires when the caller reports 4.",
+    "source": "main!Print = ~p(show(5) <> \" / \" <> show(4))\n\nshow current = case answer(4,current)\n  Ok(text) -> text\n  Error(protocol.Expired) -> \"expired\"\n\nanswer generation:Int current:Int =\n  let old = protocol.open(\"screen\",generation)\n  let fresh = protocol.reopen(old)\n  let ticket = protocol.ask(fresh)\n  let result = protocol.reply(fresh,ticket,current,\"applied\")\n  let _ = protocol.close(fresh)\n  result\n",
+    "output": "applied / expired",
+    "manifest": "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"answer\"]\nimports = [\"aiv/console\", \"aiv/protocol\"]\ngrants = [\"Print\"]\n",
+    "lines": [
+      [
+        "protocol.reopen",
+        "Opening the next generation invalidates the old view and any requests it issued."
+      ],
+      [
+        "protocol.ask",
+        "The request belongs to the new view. Reply consumes it, then close releases the view."
+      ],
+      [
+        "current",
+        "This example supplies both generations locally. A real caller must provide a trustworthy current generation. The check covers one invocation."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "open-request",
+        "title": "Request from a live view",
+        "canonical": "protocol.ask(fresh)",
+        "note": "Reopening invalidates old. Ask the view that will receive the reply.",
+        "variants": [
+          {
+            "code": "protocol.ask(old)",
+            "kind": "rejected",
+            "error": "L003"
+          },
+          {
+            "code": "protocol.ask(\"screen\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "protocol.ask( fresh )",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "reply-request",
+        "title": "Use a ticket once",
+        "canonical": "protocol.reply(fresh,ticket,current,\"applied\")",
+        "note": "A reply uses the issuing view and the request, then checks the supplied generation at runtime.",
+        "variants": [
+          {
+            "code": "protocol.reply(old,ticket,current,\"applied\")",
+            "kind": "rejected",
+            "error": "L003"
+          },
+          {
+            "code": "protocol.reply(fresh,ticket,current,\"applied\")\n  let _ = case protocol.reply(fresh,ticket,current,\"again\")\n    Ok(_) -> Nil\n    Error(_) -> Nil",
+            "kind": "rejected",
+            "note": "The first reply consumed the request. The second use fails even though both outcomes are matched.",
+            "error": "L003"
+          },
+          {
+            "code": "protocol.reply(fresh,ticket,generation,\"applied\")",
+            "kind": "different",
+            "note": "Supplying the generation from before reopen causes both replies to expire.",
+            "output": "expired / expired"
+          },
+          {
+            "code": "protocol.reply(fresh,ticket,current,\"applied\")\n  let other = protocol.reply(fresh,ticket,current,\"again\")",
+            "kind": "rejected",
+            "note": "An unused Result fails checking before the lifetime check can report the repeated request.",
+            "error": "T004"
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -2,6 +2,16 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- Add a [language tour](docs/research/tour.md) and [syntax inventory](docs/research/tour.md#inventory) to the offline guide. Replay edition 4 programs, inferred types, service routes, PostgreSQL plan excerpts, UI contracts and rejected alternatives with `just tour-check`. Run `just tour-native-check` for the separate edition 2 integer transition.
+
+- Mark a scalar [entity field](docs/research/storage.md#entity-projections) with `PII` to record its classification and keep it out of SQL. Mixing `PII` with `Exp`, indexing the field or writing `String | PII` fails with `I007`. PostgreSQL plans with classified fields now bind them to the installed contract. Review migration needs even when the SQL is unchanged.
+
+- Group adjacent short controls in [server-rendered forms](docs/research/ssr.md#adapt-a-form-to-its-container) while preserving their order. Edition 4 `[web.ui]` defaults to `compatibility = "baseline"`. Select `"modern"` to add CSS container queries with a fallback. Both inspection formats report the target.
+
+- Add an [ideas chapter](docs/research/ideas.md) about programs that hold undecided choices. Run `just readings-check` to replay a first prototype with six readings of one vague request. No language syntax changes.
+
 ## 0.3.0-dev.2
 
 - Stream committed revisions and [shared cursors](docs/research/ssr.md#edit-together) over the existing Aiv HTTPS listener. The Kit compiles the browser decisions from [Aiv](packages/ui/src/live.aivl) and serves the browser adapter from the bundle. Keep basic SSR forms available with scripts disabled.

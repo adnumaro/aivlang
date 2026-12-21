@@ -108,6 +108,28 @@ pub struct Records {
     pub nullable: Vec<String>,
 }
 
+/// Select the CSS emitted for the service, independently of browser identity.
+#[derive(Default, Deserialize)]
+#[serde(try_from = "String")]
+pub enum UiCompatibility {
+    #[default]
+    Baseline,
+    Modern,
+}
+
+// TOML also decodes a unit variant from a table. Accept only the string form.
+impl TryFrom<String> for UiCompatibility {
+    type Error = &'static str;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        match value.as_str() {
+            "baseline" => Ok(Self::Baseline),
+            "modern" => Ok(Self::Modern),
+            _ => Err("Invalid web.ui.compatibility"),
+        }
+    }
+}
+
 /// Two explicit operations share one nominal, member-visible projection.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -119,6 +141,8 @@ pub struct Ui {
     pub shared: bool,
     #[serde(default)]
     pub multiline: Vec<String>,
+    #[serde(default)]
+    pub compatibility: UiCompatibility,
 }
 
 /// Opt in to a resource listener. Exporting an operation alone never gives it a route.
@@ -642,7 +666,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                 {
                     return Diagnostic::project(
                         "A000",
-                        "Declare view and update in [web.ui]. Optional shared is a boolean and multiline is an array of input names.",
+                        "Declare view and update in [web.ui]. Optional shared is a boolean, multiline is an array of input names and compatibility accepts \"baseline\" (default) or \"modern\".",
                     );
                 }
                 if web.get("collection").is_some_and(|v| !v.is_bool()) {

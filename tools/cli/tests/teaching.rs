@@ -168,6 +168,7 @@ fn web_lifecycle_cards_are_separate_and_composable() {
     let ui = read(&["teach", "--ui"]);
     assert!(ui.starts_with("aivk new app --ui\naivk prepare app --plan\n"));
     assert!(ui.contains("aiv/ui") && ui.contains("HTTPS") && !ui.contains("aivk dev"));
+    assert!(ui.contains("compatibility=\"modern\"") && ui.contains("baseline"));
     let pages = read(&["teach", "--collection"]);
     assert!(pages.contains("collection") && !pages.contains("aivk dev"));
     assert!(pages.contains("--collaborate"));

@@ -1,0 +1,141 @@
+# What could a program leave undecided?
+
+**Ideas to explore · 21 December 2026 · Edition 4 prototype.** Nothing on this page is language syntax or a promised feature. One idea has a [small prototype](../../bench/readings/README.md) and one failed its first attempt. The rest are proposals.
+
+Objects model things. Functions model transformations. These ideas start from something an AI author changes. Writing six versions of a rule costs a person six times the work. For an AI it is cheap. So a program could hold **decisions**, including the ones that nobody has made yet.
+
+| Idea | In one sentence | State |
+|---|---|---|
+| [Keep every reading alive](#keep-every-reading-alive) | The program is every version that fits the request | Prototype |
+| [No reason, no build](#no-reason-no-build) | Each line cites the request or says that it is assumed | Reasons collected by hand |
+| [Not knowing is a value](#not-knowing-is-a-value) | An open choice has a name and a type | Sketch |
+| [Forget the code every night](#forget-the-code-every-night) | Decisions persist and code is rewritten | Proposal |
+| [Born with an opponent](#born-with-an-opponent) | Each operation grows up with its attacker | Proposal |
+| [A language without text](#a-language-without-text) | The compiler offers legal moves and the author picks | First attempt failed |
+
+## Keep every reading alive
+
+A stakeholder says what they want and goes back to work. Nobody waits by the agent to answer questions. The program has to run with whatever the request left open.
+
+Ask several authors to write the same rule without talking to each other. Keep all the versions. For each real case the program does one of these things.
+
+1. **All agree.** Answer.
+2. **They differ, and there is someone whom every version accepts.** Pass the case to that person. Work continues.
+3. **They differ and nobody fits.** Hold the case and record the doubt.
+
+A later fact discards the versions that contradict it. The fact can be a correction, a reversed approval or last year's spreadsheet. The program narrows as it is used.
+
+### What the prototype showed
+
+The request had three sentences. The team should approve expenses without the stakeholder. Nobody approves their own. A manager approves the big ones. It never says how much is big.
+
+Six authors from three model families received the request and a few lines of Aiv. They used no manual and no tool. All six rules passed the check on the first attempt. They agree in 153 of 160 situations. The other seven come from three open points: amounts from 501 to 999, exactly 1,000, and zero or less.
+
+The [live program](../../bench/readings/live/src/live.aivl) keeps the five different rules and runs on the current Kit.
+
+| Who approves an expense written by Ana | Answer |
+|---|---|
+| Luis, 300 | Approve |
+| Luis, 750 | Pass to a manager |
+| Marta, a manager, 750 | Approve |
+| Luis, 5,000 | Refuse |
+| Ana, 20 | Refuse |
+| Luis, −5 | Hold and record the doubt |
+
+**A wrong reading was contained.** Another author, working with [legal moves](#a-language-without-text), returned the rule upside down. Anyone except a manager could approve a big expense. The Kit accepted it, because its types are correct. With that reading [inside the group](../../bench/readings/inverted/src/live.aivl), the 5,000 expense is held. On its own it would have been approved.
+
+### What it does not show
+
+- **Agreement is not truth.** All six authors assumed that an approved expense cannot be approved again. The request never says so. Comparing versions cannot reveal a guess that everyone shares.
+- One wrong reading can also hold cases that the other versions would have answered correctly.
+- This is one small rule. All the authors belong to the same model provider. The AI session that ran the trial also wrote the situations and the program, and it chose part of them after reading the answers.
+
+### What could end this idea
+
+Three rules with five readings each make 125 combinations. If most cases end up held, the program protects nobody and helps nobody. If one good author plus tests catches as many errors for less, keep the author and drop the group.
+
+## No reason, no build
+
+Each condition cites the sentence that justifies it or carries the mark `assumed`. A sentence without code is an unfinished request. Code without a sentence is a guess that the operator should see.
+
+This covers what comparison misses. In the trial all six authors marked as assumed both the limit for a big expense and the rule about approved expenses. Four of them never mentioned negative amounts. Comparing versions exposed that gap.
+
+The report to the operator then needs no invention. It lists the assumptions that decided real cases, in the operator's words.
+
+**First experiment.** Plant code that nobody requested and drop one requested rule. Count how many of both a build with reasons rejects. An author can cite the wrong sentence, so check the citations with a separate reader.
+
+## Not knowing is a value
+
+Six complete rules repeat almost everything. The difference is one number. Give the open choice a name, keep its candidates and let it flow through the program.
+
+```text
+Sketch only. Edition 4 rejects this.
+
+large = ? 500 | 1000
+
+approve who expense =
+  who.name == expense.author -> False       [sentence 2]
+  expense.approved -> False                 [assumed]
+  expense.amount > large -> who.manager     [sentence 3]
+  _ -> True                                 [sentence 1]
+```
+
+Two rules that use `large` share one unknown. A fact that settles it in one rule settles it in the other. This may avoid part of the growth in combinations, because the program multiplies open choices and not whole rules.
+
+**First experiment.** Write three rules that share one unknown. Compare the number of live programs with the number of open choices.
+
+## Forget the code every night
+
+Keep the decisions, the facts and the stored data. Delete the code. Another author writes it again from what remains. Compare both programs on the same cases.
+
+If the behavior changes, someone made a decision and never recorded it. The code was the only place that knew. Code becomes a cache of the decisions, and a missing decision shows up as a difference instead of a surprise.
+
+**First experiment.** Rewrite one example service five times from its contract alone. Every difference is either a missing decision or a defect. Classify each one before changing anything. Never use a real service or real data.
+
+## Born with an opponent
+
+No operation exists alone. The Kit creates an attacker with it. The attacker sees the published contract and never the code. Each successful attack stays in the program as a permanent check, the way a body keeps an antibody. When the operation changes, its attacker changes too.
+
+The roadmap already plans [attack tickets](roadmap.md#the-kit-directs-the-agent). This idea makes the attacker part of the program and not a step in the process.
+
+**First experiment.** Plant four known defects in a disposable service. Count how many rounds pass until the attacker finds each one, and whether its checks catch the same defect after a rewrite.
+
+## A language without text
+
+An agent spends effort learning syntax. Remove the syntax. The compiler shows the legal facts and the author picks among them. An invalid program cannot be expressed, and the language can change without teaching anyone.
+
+**The first attempt failed.** Three authors chose from facts named with single letters.
+
+| Reply | Result |
+|---|---|
+| `aN eN cY i1000Y *N` | A sensible rule |
+| `aN eN h1000cN h1000Y bfY *N` | Legal and upside down |
+| `aN eN hNcY hNN *Y` | The right shape with the amount left blank |
+
+Every fact was legal and the result was still wrong. Single letters removed the names that help an author notice a mistake. The third reply is interesting for another reason. The request gives no amount, and that author left it open. That led to [not knowing as a value](#not-knowing-is-a-value).
+
+**Next attempt.** Offer the same moves with words. After each move, show one concrete case that it just decided.
+
+## Is this quantum programming?
+
+The picture is similar. Several alternatives exist at once, an observation settles them, and two rules can share an unknown that must be settled together.
+
+The mechanism is different. A quantum state holds amplitudes that can [cancel each other](https://dev.to/ki-mathias/why-quantum-computers-are-faster-the-answer-isnt-parallelism-5ef1). An algorithm arranges that cancellation so that a wrong answer becomes unlikely, and a measurement returns one outcome by chance. Here every reading is an ordinary program on an ordinary computer. Nothing cancels, more readings cost more work, and the same facts always give the same answer. A reading disappears because a fact contradicts it. Chance plays no part.
+
+Use the comparison as an image. It brings no quantum speedup.
+
+A closer relative comes from philosophy. **Supervaluation** studies vague words such as “tall”. A statement counts as true when it is [true under every acceptable way of making the word precise](https://plato.stanford.edu/entries/vagueness/). “Big expense” is a vague word, and the live program acts on what holds for every reading of it.
+
+## Who has explored parts of this?
+
+- [Socrates](https://www.cs.utexas.edu/~isil/socrates-pldi26.pdf) groups candidate programs by behavior and asks the user a multiple-choice question. It settles the program before it runs.
+- The [choice calculus](https://web.engr.oregonstate.edu/~erwig/papers/ChoiceCalculus_TOSEM11.pdf) represents software variation in general, including how to select a variant.
+- [Faceted execution](https://arxiv.org/abs/1807.09377) carries several versions of a value while a program runs. A policy decides which one each observer sees.
+
+So live alternatives are not new. The part to explore is their use as the unit of a language for AI authors. The alternatives come from readings of a request, the program acts where they agree, and facts retire them. A short search found no language built on that. It does not prove that none exists.
+
+## Next experiment
+
+Join the first two ideas. Take three rules that depend on each other, with at least one shared unknown. Use authors from more than one provider. Fix the correct outcomes and the budget before asking.
+
+Measure four things: wrong approvals, cases held for no good reason, shared assumptions that reached the report, and total cost. Compare with one author plus tests on the same budget. Continue if the group lets through fewer wrong approvals and still answers most cases by itself.

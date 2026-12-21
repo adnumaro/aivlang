@@ -335,6 +335,29 @@ impl Page<'_> {
         );
     }
 
+    fn check_review_layout(&self) {
+        // Check the generated Kit layout separately from cross-language timings.
+        if env::var_os("AIV_LIVE_LAUNCHER").is_some() {
+            return;
+        }
+        for (width, columns) in [(320, 1), (640, 2), (1280, 3)] {
+            self.call(
+                "Emulation.setDeviceMetricsOverride",
+                json!({"width":width, "height":800, "deviceScaleFactor":1, "mobile":false}),
+            );
+            let layout = self.dom(
+                r#"(() => {
+                    const root = document.documentElement;
+                    const cells = [...document.querySelectorAll('.comparison > div')];
+                    return [innerWidth, root.scrollWidth <= root.clientWidth,
+                            cells.length, new Set(cells.map(cell => cell.offsetLeft)).size];
+                })()"#,
+            );
+            assert_eq!(layout, json!([width, true, 3, columns]));
+        }
+        self.call("Emulation.clearDeviceMetricsOverride", json!({}));
+    }
+
     fn offline(&self, offline: bool) {
         self.call(
             "Network.emulateNetworkConditions",
@@ -434,6 +457,7 @@ fn two_browsers_recover_offline_work_and_resolve_a_conflict() {
         "conflict comparison",
         "!!document.querySelector('.conflict')",
     );
+    writer.check_review_layout();
     writer.same_document(&restored);
     let (context, resource) = browser
         .conflicts
