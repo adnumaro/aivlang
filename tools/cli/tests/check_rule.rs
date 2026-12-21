@@ -388,6 +388,41 @@ mod records {
     }
 
     #[test]
+    fn nested_fields_and_sql_exposure_count_in_every_guarded_profile() {
+        let absent = edit(EXPENSES, |v| v[0]["operation"] = json!("missing.main"));
+        let examples = Path::new("../../examples");
+        // An unchanged project passes the grants and stops at the operation.
+        for name in ["tasks", "shipments", "review", "narrative", "documents"] {
+            let root = examples.join(name);
+            check(&root, &absent, Some(&root), Some("K002"));
+        }
+        let read = |name: &str| fs::read_to_string(examples.join(name)).unwrap();
+        let (manifest, domain, entry) = (
+            read("shipments/aiv.toml"),
+            read("shipments/src/domain.aivl"),
+            read("shipments/src/shipment.aivl"),
+        );
+        let base = project(&manifest, &[("domain", &domain), ("shipment", &entry)]);
+        let nested = domain.replace("time: Int", "time: Int, driver: String");
+        let exposed = manifest.replace("notes = \"owner\"", "notes = \"owner Exp\"");
+        assert!(nested != domain && exposed != manifest);
+        for (manifest, domain, surface, field) in [
+            (&manifest, &nested, "read", "events.driver"),
+            (&exposed, &domain, "sql_plaintext", "notes"),
+        ] {
+            let new = project(manifest, &[("domain", domain), ("shipment", &entry)]);
+            let error = check(new.path(), &absent, Some(base.path()), Some("K005"));
+            let witnesses = error["details"]["witnesses"].as_array().unwrap();
+            assert!(
+                witnesses
+                    .iter()
+                    .any(|w| w["surface"] == surface && w["field"] == field),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
     fn every_record_operation_with_an_actor_check_needs_cases() {
         let base = approved();
         let partial = edit(CASES, |v| {

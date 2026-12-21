@@ -460,9 +460,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
         }
     }
 
-    let temp = tempfile::tempdir()?;
-    let dir = temp.path();
-    runtime::compile(&new.app, dir)?;
+    let mut modules = Vec::new();
     let mut plans = Vec::new();
     let mut requests = Vec::new();
     for suite in &suites {
@@ -499,10 +497,10 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
                     ))
                 })?;
                 let file = format!("variant{}_{}", requests.len(), files.len());
-                fs::write(
-                    dir.join(format!("{file}.erl")),
+                modules.push((
+                    format!("{file}.erl"),
                     backend::generate(&app.modules[module]),
-                )?;
+                ));
                 files.push(file);
             }
             targets.push(Target {
@@ -520,6 +518,12 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
         plans.push((suite, rule, neighbors, targets));
     }
 
+    let temp = tempfile::tempdir()?;
+    let dir = temp.path();
+    runtime::compile(&new.app, dir)?;
+    for (file, source) in modules {
+        fs::write(dir.join(file), source)?;
+    }
     let request = Value::Array(requests).to_string();
     witness::observe_in(
         dir,
