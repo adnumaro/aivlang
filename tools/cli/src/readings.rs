@@ -473,7 +473,11 @@ fn row(code: &str, line: &[Spanned], literals: &mut BTreeSet<Literal>) -> Result
             .find(|t| compares(&t.1))
             .map(|(a, _, b)| slice(*a, *b));
         open.push(Open {
-            literal: slice(*start, *end),
+            // One value has one spelling here, so 1_000 and 1000 are the same choice.
+            literal: match &literal {
+                Literal::Int(n) => n.to_string(),
+                Literal::Text(_) => slice(*start, *end),
+            },
             operator,
         });
         literals.insert(literal);
@@ -499,7 +503,7 @@ fn occurs(literal: &str, sentence: &str) -> bool {
                     && !sentence[at + text.len()..].starts_with(char::is_alphanumeric)
             });
     }
-    let Ok(wanted) = literal.replace('_', "").parse::<i64>() else {
+    let Ok(wanted) = literal.parse::<i64>() else {
         return false;
     };
     let mut at = 0;
@@ -512,7 +516,8 @@ fn occurs(literal: &str, sentence: &str) -> bool {
         let first = groups.next().unwrap_or("");
         let rest: Vec<_> = groups.collect();
         if first.is_empty()
-            || !rest.is_empty() && (first.len() > 3 || rest.iter().any(|g| g.len() != 3))
+            || !rest.is_empty()
+                && (first.len() > 3 || first.starts_with('0') || rest.iter().any(|g| g.len() != 3))
         {
             continue;
         }

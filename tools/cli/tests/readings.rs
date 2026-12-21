@@ -323,7 +323,7 @@ fn literals_match_by_value_and_two_integers_meet_without_any_literal() {
     let request = desk.file(
         "request.toml",
         r#"decision = "may the order ship?"
-sentences = ["Orders above 1,000 units or below -5 wait.", "Travel ships when the stock covers it.", "The tag vip always ships."]
+sentences = ["Orders above 1,000 units or below -5 wait, even at 0.500 or 2.5 each.", "Travel ships when the stock covers it.", "The tag vip always ships."]
 inputs = ["asked:Int", "stock:Int", "kind:Kind", "tag:String"]
 types = "pub type Kind { Travel Office }"
 "#,
@@ -341,8 +341,8 @@ types = "pub type Kind { Travel Office }"
     };
     let covered = order("covered.json", "1000", "<=");
     assert_eq!(accepted(&["check", &request, &covered])["open"], json!([]));
-    // Neither 100 inside 1,000 nor a positive 5 inside -5 counts as given.
-    for limit in ["100", "5", "1001"] {
+    // Parts of a number, a positive 5 and decimals do not count as given.
+    for limit in ["100", "5", "500", "2", "1001"] {
         let open = accepted(&["check", &request, &order("other.json", limit, "<=")]);
         assert_eq!(
             open["open"],
