@@ -228,13 +228,31 @@ fn evaluate(app: &project::Checked, request: &[u8], cases: usize) -> Option<Vec<
     let temp = tempfile::tempdir().ok()?;
     let dir = temp.path();
     runtime::compile(app, dir).ok()?;
-    fs::write(dir.join("witness.escript"), OBSERVER).ok()?;
+    observe_in(dir, OBSERVER, request, Duration::from_secs(8))?;
+    let mut replies = Vec::new();
+    fs::File::open(dir.join("votes"))
+        .ok()?
+        .take(cases as u64 + 1)
+        .read_to_end(&mut replies)
+        .ok()?;
+    (replies.len() == cases && replies.iter().all(|&b| b <= 1))
+        .then(|| replies.into_iter().map(|b| b == 1).collect())
+}
+
+/// Run one observer over the program already compiled in this directory.
+pub(crate) fn observe_in(
+    dir: &Path,
+    observer: &str,
+    request: &[u8],
+    limit: Duration,
+) -> Option<()> {
+    fs::write(dir.join("observer.escript"), observer).ok()?;
     fs::write(dir.join("request.json"), request).ok()?;
     let mut child = aivlang::beam_command("escript", &[])
         .current_dir(dir)
         .env("ERL_FLAGS", "+S 1:1 +A 1")
         .env_remove("ERL_LIBS")
-        .arg("witness.escript")
+        .arg("observer.escript")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -243,9 +261,8 @@ fn evaluate(app: &project::Checked, request: &[u8], cases: usize) -> Option<Vec<
     let start = Instant::now();
     loop {
         match child.try_wait() {
-            Ok(Some(status)) if status.success() => break,
-            Ok(Some(_)) => return None,
-            Ok(None) if start.elapsed() < Duration::from_secs(8) => {
+            Ok(Some(status)) => return status.success().then_some(()),
+            Ok(None) if start.elapsed() < limit => {
                 thread::sleep(Duration::from_millis(10));
             }
             _ => {
@@ -255,14 +272,6 @@ fn evaluate(app: &project::Checked, request: &[u8], cases: usize) -> Option<Vec<
             }
         }
     }
-    let mut replies = Vec::new();
-    fs::File::open(dir.join("votes"))
-        .ok()?
-        .take(cases as u64 + 1)
-        .read_to_end(&mut replies)
-        .ok()?;
-    (replies.len() == cases && replies.iter().all(|&b| b <= 1))
-        .then(|| replies.into_iter().map(|b| b == 1).collect())
 }
 
 #[derive(serde::Deserialize)]

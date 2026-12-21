@@ -13,7 +13,7 @@ pub(crate) struct Gate {
     pub related: Option<String>,
     pub documents: bool,
     pub exposed: Vec<String>,
-    roles: BTreeMap<String, String>,
+    pub roles: BTreeMap<String, String>,
 }
 
 fn invalid(reason: &str) -> Diagnostic {

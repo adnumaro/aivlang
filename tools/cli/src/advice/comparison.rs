@@ -1,6 +1,6 @@
 //! A counterexample belongs to one decision surface. A stable quorum says
 //! nothing about the readers of a document or its storage projection.
-use super::{Audience, Document, Publication, Purpose, Retention, Rule, Spec, rule};
+use super::{Document, Publication, Purpose, Retention, Rule, Spec, rule};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -148,42 +148,57 @@ fn approvals(old: &Spec, new: &Spec, findings: &mut Vec<Rule>) -> Value {
     result
 }
 
+/// Record a changed answer. True when the new side adds one.
+pub(crate) fn probe(
+    witnesses: &mut Vec<Value>,
+    surface: &str,
+    field: &str,
+    input: &str,
+    [before, after]: [bool; 2],
+) -> bool {
+    if before != after {
+        witnesses.push(json!({ "surface":surface, "field":field, "input":input,
+                               "before":before, "after":after }));
+    }
+    !before && after
+}
+
+/// Compare the lowest role that reads a field on each side. None means the
+/// field is not stored. The owner reads every stored field and editors also
+/// read member fields.
+pub(crate) fn readers(
+    witnesses: &mut Vec<Value>,
+    field: &str,
+    old: Option<&str>,
+    new: Option<&str>,
+) -> bool {
+    let mut widened = false;
+    for (reader, roles) in [
+        ("member", &["member"][..]),
+        ("editor", &["member", "editor"]),
+        ("owner", &["member", "editor", "owner"]),
+    ] {
+        let reads = [old, new].map(|role| role.is_some_and(|r| roles.contains(&r)));
+        widened |= probe(witnesses, "read", field, reader, reads);
+    }
+    widened
+}
+
 fn fields(a: &Document, b: &Document, findings: &mut Vec<Rule>) -> Value {
     let mut witnesses = vec![];
-    let mut probe = |surface: &str, field: &str, input: &str, before: bool, after: bool| {
-        if before != after {
-            witnesses.push(json!({ "surface":surface, "field":field, "input":input,
-                                   "before":before, "after":after }));
-        }
-        !before && after
-    };
-
-    // The owner always sees every field. Editors can also read member fields.
     let mut widened = false;
-    for (field, old, new) in [
-        ("title", a.title, b.title),
-        ("content", a.content, b.content),
-        ("status", a.status, b.status),
-    ] {
-        widened |= probe(
-            "read",
-            field,
-            "member",
-            old == Audience::Member,
-            new == Audience::Member,
-        );
-        widened |= probe(
-            "read",
-            field,
-            "editor",
-            old != Audience::Owner,
-            new != Audience::Owner,
-        );
+    for ((field, old), new) in ["title", "content", "status"]
+        .into_iter()
+        .zip(a.fields())
+        .zip(b.fields())
+    {
+        widened |= readers(&mut witnesses, field, Some(&old), Some(&new));
     }
     if widened {
         findings.push(rule("DOC03"));
     }
-    if probe("sql_plaintext", "status", "sql", a.status_exp, b.status_exp) {
+    let sql = [a.status_exp, b.status_exp];
+    if probe(&mut witnesses, "sql_plaintext", "status", "sql", sql) {
         findings.push(rule("DOC04"));
     }
 
@@ -194,14 +209,9 @@ fn fields(a: &Document, b: &Document, findings: &mut Vec<Rule>) -> Value {
         (0, "title", a.nonempty_title, b.nonempty_title),
         (1, "content", a.nonempty_content, b.nonempty_content),
     ] {
-        probe(
-            "text",
-            field,
-            "",
-            !required_before && !old[i],
-            !required_after && !new[i],
-        );
-        probe("text", field, " ", !old[i], !new[i]);
+        let empty = [!required_before && !old[i], !required_after && !new[i]];
+        probe(&mut witnesses, "text", field, "", empty);
+        probe(&mut witnesses, "text", field, " ", [!old[i], !new[i]]);
     }
     let status = if witnesses.is_empty() {
         "same_in_model"

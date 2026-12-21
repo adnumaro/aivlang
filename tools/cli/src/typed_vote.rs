@@ -45,6 +45,14 @@ pub(crate) fn web_record(
     record(ty, modules, true)
 }
 
+/// Any argument or result of a rule, with the same closed shapes as a request.
+pub(crate) fn case_value(
+    ty: &Ty,
+    modules: &BTreeMap<String, TypedModule>,
+) -> Result<String, Diagnostic> {
+    shape(ty, modules, &mut 256, 0, true, None)
+}
+
 /// Generate the stored baseline only after validating the complete current
 /// record. Omit additions at the root, never fields on nested records.
 pub(crate) fn record_baseline(

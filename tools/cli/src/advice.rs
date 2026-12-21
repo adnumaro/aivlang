@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
-mod comparison;
+pub(crate) mod comparison;
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
