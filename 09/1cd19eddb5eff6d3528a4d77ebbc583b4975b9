@@ -1,0 +1,22 @@
+tools/cli/tests/check_rule.rs
+  s_37023bfd8c87ed::t_2734b98838563d 407
+  s_37023bfd8c87ed::t_ec622a9071cd7e 390-406,408-424
+tools/cli/src/check_rule.rs
+  s_37023bfd8c87ed::t_3e6693c816dd1c 463,500-501,503,521-526
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "091cd19eddb5eff6d3528a4d77ebbc583b4975b9",
+  "prompts": {},
+  "sessions": {
+    "s_37023bfd8c87ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "efec2df5-5f91-43be-9a40-5e9d9997b4f5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
