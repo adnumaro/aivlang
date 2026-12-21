@@ -1,0 +1,100 @@
+main!Print =
+  let votes = pairs(stages(),"") <> openings(stages(),"") <> payload()
+  let replies = never_sent() <> maybe_sent() <> lookups() <> settled()
+  let later = events() <> deadlines(stages(),"")
+  let report = votes <> replies <> later
+  ~p"checked $report"
+
+stages = [domain.Pending,domain.Unknown,domain.Confirmed,domain.Failed,domain.Review]
+
+expect ok label =
+  ok -> ""
+  _ -> f"$label "
+
+record stage:domain.Stage reference = domain.Payment(stage,"order-1",1200,"EUR",reference,100)
+
+sample = record(domain.Pending,"")
+
+accepts next prior = payment.main("pay-1",next,prior) == tx.Commit
+
+allowed old:domain.Stage next:domain.Stage = case old
+  domain.Pending -> next == domain.Unknown || next == domain.Confirmed || next == domain.Failed || next == domain.Review
+  domain.Unknown -> next == domain.Confirmed || next == domain.Failed || next == domain.Review
+  domain.Review -> next == domain.Confirmed || next == domain.Failed
+  domain.Confirmed -> False
+  domain.Failed -> False
+
+pairs xs report = case xs
+  [] -> report
+  [old, ..rest] -> pairs(rest,report <> targets(old,stages(),""))
+
+targets old xs report = case xs
+  [] -> report
+  [next, ..rest] -> targets(old,rest,report <> expect(accepts(record(next,"ch_1"),Ok(record(old,""))) == allowed(old,next),"transition"))
+
+openings xs report = case xs
+  [] -> report
+  [stage, ..rest] -> openings(rest,report <> expect(accepts(record(stage,""),~e(Nil)) == (stage == domain.Pending),"opening"))
+
+payload =
+  let old = Ok(sample())
+  let next = record(domain.Confirmed,"ch_1")
+  let order = accepts(domain.Payment(..next, order: "order-2"),old)
+  let amount = accepts(domain.Payment(..next, amount: 1),old)
+  let currency = accepts(domain.Payment(..next, currency: "USD"),old)
+  let expires = accepts(domain.Payment(..next, expires: 200),old)
+  let unproven = accepts(record(domain.Confirmed,""),old)
+  let empty = accepts(domain.Payment(..sample(), amount: 0),~e(Nil))
+  expect(!order && !amount && !currency && !expires,"payload") <> expect(!unproven,"unproven") <> expect(!empty,"empty")
+
+charge_failure failure stage = expect(gateway.charged(sample(),~e(failure)) == record(stage,""),"charge")
+
+never_sent =
+  let before = charge_failure(provider.Denied,domain.Failed) <> charge_failure(provider.Unreachable,domain.Failed)
+  before <> charge_failure(provider.Tls,domain.Failed) <> charge_failure(provider.Status(402),domain.Failed)
+
+maybe_sent =
+  let lost = charge_failure(provider.Timeout,domain.Unknown) <> charge_failure(provider.Invalid,domain.Unknown)
+  let large = charge_failure(provider.TooLarge,domain.Unknown) <> charge_failure(provider.Status(302),domain.Unknown)
+  let refused = charge_failure(provider.Status(409),domain.Unknown) <> charge_failure(provider.Status(503),domain.Unknown)
+  lost <> large <> refused
+
+lookup_failure failure = expect(gateway.found(sample(),~e(failure)) == record(domain.Unknown,""),"lookup")
+
+lookups =
+  let local = lookup_failure(provider.Denied) <> lookup_failure(provider.Unreachable) <> lookup_failure(provider.Tls)
+  let remote = lookup_failure(provider.Timeout) <> lookup_failure(provider.Status(404)) <> lookup_failure(provider.Status(402))
+  local <> remote
+
+reply id status order amount currency expected label =
+  let charged = gateway.charged(sample(),Ok(provider.ChargeReply(id,status,order,amount,currency)))
+  let found = gateway.found(sample(),Ok(provider.LookupReply(id,status,order,amount,currency)))
+  expect(charged == expected && found == expected,label)
+
+settled =
+  let unknown = record(domain.Unknown,"")
+  let paid = reply("ch_1","paid","order-1",1200,"EUR",record(domain.Confirmed,"ch_1"),"paid")
+  let failed = reply("ch_1","failed","order-1",1200,"EUR",record(domain.Failed,"ch_1"),"failed")
+  let waiting = reply("ch_1","processing","order-1",1200,"EUR",unknown,"processing")
+  let order = reply("ch_1","paid","order-2",1200,"EUR",unknown,"other_order")
+  let amount = reply("ch_1","paid","order-1",1,"EUR",unknown,"other_amount")
+  let currency = reply("ch_1","paid","order-1",1200,"USD",unknown,"other_currency")
+  paid <> failed <> waiting <> order <> amount <> currency <> reply("","paid","order-1",1200,"EUR",unknown,"no_reference")
+
+events =
+  let old = record(domain.Unknown,"")
+  let paid = expect(payment.event("paid","ch_1",old) == record(domain.Confirmed,"ch_1"),"event_paid")
+  let failed = expect(payment.event("failed","ch_1",old) == record(domain.Failed,"ch_1"),"event_failed")
+  let other = expect(payment.event("processing","ch_1",old) == old && payment.event("paid","",old) == old,"event_other")
+  paid <> failed <> other
+
+deadlines xs report = case xs
+  [] -> report
+  [stage, ..rest] -> deadlines(rest,report <> deadline(stage,record(stage,"")))
+
+deadline stage:domain.Stage old =
+  let open = stage == domain.Pending || stage == domain.Unknown
+  let due = case open
+    True -> record(domain.Review,"")
+    False -> old
+  expect(payment.review(99,old) == old && payment.review(100,old) == due && payment.review(101,old) == due,"deadline")

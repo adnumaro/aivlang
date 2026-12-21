@@ -1,0 +1,51 @@
+edition = 4
+entry = "payment"
+
+[modules.domain]
+exports = []
+
+[modules.payment]
+imports = ["aiv/tx", "domain"]
+exports = ["main", "event", "review"]
+
+[modules.gateway]
+imports = ["domain"]
+exports = ["charge", "lookup", "charged", "found"]
+grants = ["Http<provider>"]
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_PAYMENTS_KEY"
+
+[postgres]
+role = "aiv_payments"
+
+[payment]
+charge = "gateway.charge"
+lookup = "gateway.lookup"
+event = "payment.event"
+review = "payment.review"
+key_seconds = 86400
+webhook_env = "PROVIDER_WEBHOOK_SECRET"
+
+[outbound.provider]
+host = "localhost"
+port = 8443
+timeout_ms = 3000
+max_bytes = 4096
+secret_env = "PROVIDER_TOKEN"
+test_loopback = true
+
+[outbound.provider.calls.charge]
+method = "POST"
+path = "/v1/charges"
+headers = { idempotency-key = "key" }
+inputs = ["key:String", "order:String", "amount:Int", "currency:String"]
+reply = ["id:String", "status:String", "order:String", "amount:Int", "currency:String"]
+
+[outbound.provider.calls.lookup]
+method = "GET"
+path = "/v1/charges/{key}"
+inputs = ["key:String"]
+reply = ["id:String", "status:String", "order:String", "amount:Int", "currency:String"]

@@ -3,7 +3,7 @@
 //! the Http grant, so declaring a destination does not give anyone access.
 use crate::{Diagnostic, Policy, project::Entry};
 use aiv_core::strings::to_snake_case;
-use aiv_transition::{Destination, Encryption, Kind, Piece, reply_type};
+use aiv_transition::{Destination, Encryption, Kind, Payment, Piece, reply_type};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -58,20 +58,26 @@ pub fn validate(
     destinations: &Destinations,
     mode: &Entry,
     encryption: Option<&Encryption>,
+    payment: Option<&Payment>,
 ) -> Result<(), Diagnostic> {
-    if destinations.is_empty() {
+    if destinations.is_empty() && payment.is_none() {
         return Ok(());
     }
-    if *mode != Entry::Console {
+    // Payment operations are the only exported effects beside a pure vote.
+    if *mode != Entry::Console && payment.is_none() {
         return Err(Diagnostic::project(
             "N101",
-            "Outbound clients run only from a console entry. Keep workers, transactions and protected replies pure.",
+            "Outbound clients run only from a console entry or the operations in [payment]. Keep workers, transactions and protected replies pure.",
         ));
     }
-    for (name, destination) in destinations {
-        let Some(env) = &destination.secret_env else {
-            continue;
-        };
+    let webhook = payment.map(|p| ("payment.webhook_env".to_owned(), &p.webhook_env));
+    let secrets = destinations.iter().filter_map(|(name, d)| {
+        Some((
+            format!("outbound.{name}.secret_env"),
+            d.secret_env.as_ref()?,
+        ))
+    });
+    for (place, env) in secrets.chain(webhook) {
         if !(1..=63).contains(&env.len())
             || !env.starts_with(|c: char| c.is_ascii_uppercase())
             || !env
@@ -86,7 +92,7 @@ pub fn validate(
             return Err(Diagnostic::project(
                 "N101",
                 format!(
-                    "outbound.{name} · Set secret_env to a dedicated uppercase environment variable name outside AIV_ and ERL_. Never include a credential in aiv.toml."
+                    "Set {place} to a dedicated uppercase environment variable name outside AIV_ and ERL_. Never include a credential in aiv.toml."
                 ),
             ));
         }
@@ -194,6 +200,20 @@ pub fn secrets(destinations: &Destinations) -> BTreeSet<&str> {
         .values()
         .filter_map(|d| d.secret_env.as_deref())
         .collect()
+}
+
+/// Stop before starting the host when an approved credential is missing.
+pub fn present(names: &[&str]) -> Result<(), Diagnostic> {
+    match names
+        .iter()
+        .find(|env| std::env::var_os(env).is_none_or(|value| value.is_empty()))
+    {
+        Some(env) => Err(Diagnostic::project(
+            "N103",
+            format!("Set {env} in the environment of the host. Never pass it as an argument."),
+        )),
+        None => Ok(()),
+    }
 }
 
 pub fn report(destinations: &Destinations, info: &mut Value) {

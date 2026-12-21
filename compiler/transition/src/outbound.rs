@@ -25,6 +25,20 @@ pub struct Destination {
     pub calls: BTreeMap<String, Call>,
 }
 
+/// Operations that settle one external effect whose reply can be lost.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Payment {
+    pub charge: String,
+    pub lookup: String,
+    pub event: String,
+    pub review: String,
+    /// How long the provider honors an idempotency key.
+    pub key_seconds: u32,
+    /// Name of the environment variable that holds the event signing secret.
+    pub webhook_env: String,
+}
+
 /// Inputs named in the path or a header go there. The rest form the JSON body.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

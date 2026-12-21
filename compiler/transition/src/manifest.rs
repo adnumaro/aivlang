@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Aiv contributors
 
-use super::{Diagnostic, Schema, outbound::Destination};
+use super::{
+    Diagnostic, Schema,
+    outbound::{Destination, Payment},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -184,6 +187,7 @@ pub struct Manifest {
     pub external: Option<External>,
     #[serde(default)]
     pub outbound: BTreeMap<String, Destination>,
+    pub payment: Option<Payment>,
     pub access: Option<Access>,
     pub web: Option<Web>,
     pub encryption: Option<Encryption>,
@@ -223,6 +227,7 @@ struct Source {
     external: Option<External>,
     #[serde(default)]
     outbound: BTreeMap<String, Destination>,
+    payment: Option<Payment>,
     access: Option<AccessSource>,
     web: Option<WebSource>,
     encryption: Option<Encryption>,
@@ -631,6 +636,7 @@ impl Source {
         Ok(Manifest {
             external: self.external,
             outbound: self.outbound,
+            payment: self.payment,
             access: self.access.map(|a| a.expand(self.edition)).transpose()?,
             web,
             encryption: self.encryption,

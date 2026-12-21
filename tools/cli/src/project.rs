@@ -34,6 +34,7 @@ pub struct Checked {
     pub web: Option<crate::web::Service>,
     pub storage: Option<crate::database::Storage>,
     pub outbound: crate::outbound::Destinations,
+    pub payment: Option<aiv_transition::Payment>,
     pub manifest_hash: String,
     pub modules: BTreeMap<String, TypedModule>,
     pub effects: Effects,
@@ -220,6 +221,7 @@ pub fn check_config(
     let Manifest {
         external,
         outbound,
+        payment,
         access,
         web,
         edition,
@@ -240,7 +242,16 @@ pub fn check_config(
     });
     let bind = |app: &mut Checked, web: Option<aiv_transition::Web>| -> Result<(), Diagnostic> {
         app.gate = access.map(|a| crate::access::check(app, a)).transpose()?;
-        crate::outbound::validate(&app.outbound, &app.mode, encryption.as_ref())?;
+        crate::outbound::validate(
+            &app.outbound,
+            &app.mode,
+            encryption.as_ref(),
+            payment.as_ref(),
+        )?;
+        if let Some(payment) = payment {
+            crate::payment::check(app, &payment)?;
+            app.payment = Some(payment);
+        }
         let distributed = web.as_ref().is_some_and(|web| !web.shards.is_empty());
         app.storage = crate::database::storage(&app.mode, encryption, postgres, distributed)?;
         if let Some(web) = web {
@@ -579,6 +590,7 @@ pub fn check_modules(
         web: None,
         storage: None,
         outbound: destinations.clone(),
+        payment: None,
         manifest_hash: String::new(),
         modules,
         effects,

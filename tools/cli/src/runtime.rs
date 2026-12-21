@@ -321,6 +321,8 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             };
             let maintenance = if admin.is_empty() {
                 ""
+            } else if app.payment.is_some() {
+                "main([\"--payment\" | Args]) -> payment(Args);\n"
             } else if app.movable() {
                 "main([\"--rebalance\",Name]) -> rebalance(Name, move);\nmain([\"--ownership\",Name]) -> rebalance(Name, audit);\n"
             } else {
@@ -379,7 +381,14 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 .unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
-            let modes = if app.gate.is_some() {
+            // Only the payment host may write settlements. A raw ledger channel
+            // would let a client claim an outcome without the provider.
+            let ledger = if app.payment.is_some() {
+                ""
+            } else {
+                "main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n"
+            };
+            let modes = if app.gate.is_some() || app.payment.is_some() {
                 // A guarded program has neither a raw decision channel nor a file host.
                 let start = head.split_once("main(").expect("worker entry").0;
                 let record_grants = if records {
@@ -397,7 +406,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 )
             };
             format!(
-                "{modes}{maintenance}main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
+                "{modes}{maintenance}{ledger}\
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
@@ -511,17 +520,9 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
         }
     } else {
         let mut vars = vec!["AIV_TRACE"];
-        for env in outbound::secrets(&app.outbound) {
-            if std::env::var_os(env).is_none_or(|value| value.is_empty()) {
-                return Err(Diagnostic::project(
-                    "N103",
-                    format!(
-                        "Set {env} in the environment of the host. Never pass it as an argument."
-                    ),
-                ));
-            }
-            vars.push(env);
-        }
+        let secrets: Vec<_> = outbound::secrets(&app.outbound).into_iter().collect();
+        outbound::present(&secrets)?;
+        vars.extend(secrets);
         if !app.outbound.is_empty() {
             vars.push(outbound::CA_FILE);
         }

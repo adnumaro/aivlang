@@ -1,0 +1,24 @@
+main key next:domain.Payment prior:Result(domain.Payment,Nil) =
+  let allowed = case prior
+    Error(Nil) -> opens(next)
+    Ok(old) -> follows(old.stage,next.stage) && next == domain.Payment(..old, stage: next.stage, reference: next.reference)
+  key == "" || !allowed -> tx.Reject("bad_transition")
+  next.stage == domain.Confirmed && next.reference == "" -> tx.Reject("unproven")
+  _ -> tx.Commit
+
+opens p:domain.Payment = p.stage == domain.Pending && p.reference == "" && p.order != "" && p.amount > 0 && p.currency != ""
+
+follows old:domain.Stage next:domain.Stage =
+  old == domain.Confirmed || old == domain.Failed -> False
+  old == domain.Review -> next == domain.Confirmed || next == domain.Failed
+  _ -> next != old && next != domain.Pending
+
+event status:String reference:String p:domain.Payment =
+  status == "paid" && reference != "" -> domain.Payment(..p, stage: domain.Confirmed, reference: reference)
+  status == "failed" -> domain.Payment(..p, stage: domain.Failed, reference: reference)
+  _ -> p
+
+review now:Int p:domain.Payment =
+  let open = p.stage == domain.Pending || p.stage == domain.Unknown
+  open && now >= p.expires -> domain.Payment(..p, stage: domain.Review)
+  _ -> p

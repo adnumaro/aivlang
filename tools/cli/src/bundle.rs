@@ -17,6 +17,12 @@ pub(crate) fn build(
     out: &Path,
 ) -> Result<PathBuf, Diagnostic> {
     database::contract(app)?;
+    if app.payment.is_some() {
+        return Err(Diagnostic::project(
+            "N201",
+            "A [payment] project has no listener to bundle. Use aivk pay.",
+        ));
+    }
     if !plans.files.is_empty() {
         return Err(Diagnostic::project(
             "P401",

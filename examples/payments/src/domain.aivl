@@ -1,0 +1,2 @@
+pub type Stage { Pending Unknown Confirmed Failed Review }
+pub type Payment { Payment(stage: Stage, order: String, amount: Int, currency: String, reference: String, expires: Int) }
