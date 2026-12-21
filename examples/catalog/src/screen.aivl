@@ -1,0 +1,9 @@
+row entry:domain.Summary = ui.Box("panel", [ui.Text("eyebrow", entry.stage), ui.Text("heading", entry.title)])
+
+view entry:domain.Summary =
+  let title = ui.Field("field", "title", "Title", entry.title, "Up to 200 UTF-8 bytes")
+  let stage = ui.Select("field", "stage", "Stage", entry.stage, [ui.Option("draft", "Draft"), ui.Option("ready", "Ready")])
+  let save = ui.Action("primary", "Save changes", "save", 0, "", False, [])
+  ui.Box("panel", [ui.Text("heading", entry.title), title, stage, save])
+
+update _entry:domain.Summary edit:domain.Edit = domain.Summary(edit.title, edit.stage)

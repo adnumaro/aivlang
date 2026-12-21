@@ -8,6 +8,16 @@ ssr_html(Node, Inputs, Multiline, Values, Writable) ->
         Body
     catch _:_ -> error(bad_ssr_node) end.
 
+%% A list row sits inside one link owned by the host. It admits text, meters
+%% and boxes. Controls have no permission to consume here, and a link cannot
+%% contain a disclosure group. A page of full rows fits the response limit.
+ssr_item(Node) ->
+    try
+        {Body, {_, _, Left}} = ssr_ui_node(Node, 16, {#{row => true}, 64, 4096}),
+        true = Left < 4096,
+        Body
+    catch _:_ -> error(bad_ssr_node) end.
+
 ssr_ui_names([], _, _, Required) -> Required;
 ssr_ui_names([Name | Rest], Multiline, Values, Required)
         when is_binary(Name), byte_size(Name) =< 64, map_size(Required) =< 64,
@@ -54,7 +64,8 @@ ssr_ui_render(empty, _, State) -> {[], State};
 ssr_ui_render({box, <<"panel">>, Children}, Depth, State) ->
     {Body, Next} = ssr_ui_children(Children, Depth - 1, State, [], []),
     {[<<"<section class=\"panel\">">>, Body, <<"</section>">>], Next};
-ssr_ui_render({details, Label, Children}, Depth, State) ->
+ssr_ui_render({details, Label, Children}, Depth, {Rules, _, _} = State)
+        when not is_map_key(row, Rules) ->
     {Title, S1} = ssr_ui_label(Label, State),
     %% Collapsed controls still belong to the enclosing form.
     {Body, Next} = ssr_ui_children(Children, Depth - 1, S1, [], []),
@@ -73,6 +84,8 @@ ssr_ui_render({meter, Completed, Total}, _, State)
 ssr_ui_render({text, Style, Value}, _, State) ->
     {Open, Close} = case Style of
         <<"eyebrow">> -> {<<"<p class=\"eyebrow\" dir=\"auto\">">>, <<"</p>">>};
+        <<"heading">> when is_map_key(row, element(1, State)) ->
+            {<<"<h2 class=\"heading\" dir=\"auto\">">>, <<"</h2>">>};
         <<"heading">> -> {<<"<h1 class=\"heading\" dir=\"auto\">">>, <<"</h1>">>};
         <<"hint">> -> {<<"<p class=\"hint\" dir=\"auto\">">>, <<"</p>">>}
     end,
@@ -187,6 +200,22 @@ ssr_escape(Bin) when is_binary(Bin), byte_size(Bin) =< 1048576 ->
     """).
 -else.
 -define(SSR_EXTRA_CSS, "").
+-endif.
+
+-ifdef(AIV_SSR_ROWS).
+-define(SSR_ROWS_CSS, """
+
+    .rows { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none }
+    .rows > li { min-width: 0 }
+    .rows a { display: block; padding: 1rem 1.25rem; color: inherit; text-decoration: none }
+    .rows a:hover { border-color: var(--accent) }
+    .rows a::before { content: none }
+    .rows .heading { margin-top: .35rem; font-size: 1.15rem; letter-spacing: normal }
+    nav { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1rem }
+    nav a { color: var(--accent); font-weight: 650 }
+    """).
+-else.
+-define(SSR_ROWS_CSS, "").
 -endif.
 
 %% Served as a separate static stylesheet. No view data enters CSS.
@@ -559,4 +588,4 @@ ssr_css() ->
         background: Highlight;
       }
     }
-    """, ?SSR_EXTRA_CSS>>.
+    """, ?SSR_EXTRA_CSS, ?SSR_ROWS_CSS>>.

@@ -45,6 +45,7 @@ pub(super) fn check(
     let aiv_transition::Ui {
         view,
         update,
+        row,
         shared,
         multiline,
         compatibility,
@@ -68,26 +69,30 @@ pub(super) fn check(
         return Err(bad_update());
     };
     let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
-    if !matches!(ty(&render.return_type), Ty::Named(_, m, n, args) if m == "aiv/ui" && n == "Node" && args.is_empty())
-    {
+    let is_node = |t| matches!(ty(t), Ty::Named(_, m, n, args) if m == "aiv/ui" && n == "Node" && args.is_empty());
+    if !is_node(&render.return_type) {
         return Err(bad_view());
     }
     let projection = ty(&state.type_);
     if ty(&prior.type_) != projection || ty(&apply.return_type) != projection {
         return Err(bad_update());
     }
-    let shape = typed_vote::web_record(&projection, &app.modules)?;
-    let selected = fields(app, &projection);
-    for (field, t) in &selected {
-        if visible.get(field) != Some(t) {
-            return Err(Diagnostic::project(
-                "H002",
-                format!(
-                    "web.ui cannot select {field}. Use a member field with the same nominal type as the stored record."
-                ),
-            ));
+    let member_record = |projection: &Ty| {
+        let shape = typed_vote::web_record(projection, &app.modules)?;
+        let selected = fields(app, projection);
+        for (field, t) in &selected {
+            if visible.get(field) != Some(t) {
+                return Err(Diagnostic::project(
+                    "H002",
+                    format!(
+                        "web.ui cannot select {field}. Use a member field with the same nominal type as the stored record."
+                    ),
+                ));
+            }
         }
-    }
+        Ok((shape, selected))
+    };
+    let (shape, selected) = member_record(&projection)?;
     let form = ty(&form.type_);
     let request = typed_vote::web_record(&form, &app.modules)?;
     let inputs = fields(app, &form);
@@ -133,6 +138,35 @@ ssr_update(Value, Form) ->
 "
     );
 
+    let listed = match row {
+        None => None,
+        Some(operation) => {
+            let bad_row = || {
+                invalid(
+                    "web.ui.row requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
+                )
+            };
+            let (handler, target) = operation_target(app, operation).ok_or_else(bad_row)?;
+            let [item] = handler.arguments.as_slice() else {
+                return Err(bad_row());
+            };
+            if !is_node(&handler.return_type) {
+                return Err(bad_row());
+            }
+            let (shape, selected) = member_record(&ty(&item.type_))?;
+            let keys = binary_fields(&selected);
+            writeln!(
+                dispatch,
+                "-define(AIV_SSR_ROWS, true).
+ssr_rows() -> true.
+ssr_row_fields() -> [{keys}].
+ssr_row(Value) -> {target}(web_project({shape}, Value))."
+            )
+            .unwrap();
+            Some((operation, selected))
+        }
+    };
+
     // Only the shared form host ships the browser target. Encode the
     // asset as data, outside Erlang source syntax, and bind it to the grant.
     if *shared {
@@ -162,6 +196,10 @@ ssr_update(Value, Form) ->
         let hash = runtime::shape_id(&backend::generate(module));
         writeln!(authority, "{name} {hash}").unwrap();
     }
+    // Without a list the grant above stays identical to earlier Kits.
+    if listed.is_none() {
+        dispatch.push_str("ssr_rows() -> false.\nssr_row_fields() -> [].\nssr_row(_) -> empty.\n");
+    }
     // Presentation does not change grants. Reserve room for a three-way
     // review or adjacent single-line controls. The view determines adjacency.
     let wide = *shared || inputs.len() - areas.len() >= 2;
@@ -189,6 +227,17 @@ ssr_update(Value, Form) ->
             {"method":"POST","path":format!("{path}/logout")}
         ]
     });
+    if let Some((operation, selected)) = listed {
+        report["rows"] = json!({
+            "path":base, "row":operation, "fields":selected.keys().collect::<Vec<_>>(),
+            "order":"key", "page_size":super::COLLECTION_DEFAULT
+        });
+        report["routes"].as_array_mut().unwrap().extend([
+            json!({"method":"GET","path":base}),
+            json!({"method":"POST","path":format!("{base}/ui/login")}),
+            json!({"method":"POST","path":format!("{base}/ui/logout")}),
+        ]);
+    }
     if *shared {
         let script = format!("{base}/ui/live.mjs");
         report["live"] = json!({

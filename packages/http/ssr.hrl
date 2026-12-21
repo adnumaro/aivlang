@@ -14,7 +14,12 @@ ssr_start() ->
 ssr_route(Path) ->
     Base = web_base(),
     N = byte_size(Base),
+    Rows = ssr_rows(),
     case Path of
+        Base when Rows -> {list, <<>>};
+        <<Base:N/binary, "?after=", Key/binary>> when Rows, Key =/= <<>> -> {list, Key};
+        <<Base:N/binary, "/ui/login">> when Rows -> {login, list};
+        <<Base:N/binary, "/ui/logout">> when Rows -> {logout, list};
         <<Base:N/binary, "/ui/style.css">> -> css;
         <<Base:N/binary, "/ui/live.mjs">> -> browser;
         <<Base:N/binary, "/", Tail/binary>> ->
@@ -68,13 +73,81 @@ ssr_get({page, Key}, Owner, Host, Headers) ->
             try ssr_read(Owner, Digest, Key) of
                 {Version, Stored, Writable} ->
                     ssr_editor(Host, Path, Secret, Version, Stored, SignOut, Writable, [])
-            catch throw:{ui, 403} ->
-                %% A revoked user still needs to end the local session.
-                Content = [<<"<h1>Page unavailable</h1>">>, SignOut],
-                {403, {ui, html, [], ssr_document(Content)}}
+            catch throw:{ui, 403} -> ssr_closed(SignOut)
+            end
+    end;
+ssr_get({list, After}, Owner, Host, Headers) ->
+    true = After =:= <<>> orelse web_key(After) =:= match,
+    Path = ssr_path(list),
+    case ssr_session(Headers) of
+        missing -> ssr_login(Host, Path);
+        {_, Digest, Secret} ->
+            SignOut = ssr_logout_form(Host, Path, Secret),
+            try ssr_list(Owner, Digest, After) of
+                {Rows, Next} -> {200, {ui, html, [], ssr_list_page(After, Rows, Next, SignOut)}}
+            catch throw:{ui, 403} -> ssr_closed(SignOut)
             end
     end;
 ssr_get(_, _, _, _) -> ssr_error(405).
+
+%% A revoked user still needs to end the local session.
+ssr_closed(SignOut) ->
+    {403, {ui, html, [], ssr_document([<<"<h1>Page unavailable</h1>">>, SignOut])}}.
+
+%% Select the page and read its rows under one directory and transaction.
+%% The directory is filtered before any query, so a hidden record cannot
+%% move a boundary. Only the checked member projection leaves the action.
+ssr_list(Owner, Digest, After) ->
+    Action = fun(Directory, _, Subject, Live) ->
+        {#{<<"items">> := Items, <<"next">> := Next}, read} =
+            web_page(Directory, Subject, After, web_collection_default(), Live),
+        %% shortcut: one indexed read per row, return values from web_fetch if pages grow
+        Rows = [begin
+            {V, Value} = row(Key, Live),
+            true = V > 0,
+            {Key, maps:with(ssr_row_fields(), Value)}
+        end || #{<<"key">> := Key} <- Items],
+        {{Rows, Next}, read}
+    end,
+    case ssr_attempt(Owner, Digest, Action, read) of
+        {200, Page} -> Page;
+        _ -> throw({ui, 403})
+    end.
+
+%% The next link repeats the last key this reader has already received.
+ssr_list_page(After, Rows, Next, SignOut) ->
+    Base = web_base(),
+    List = case Rows of
+        [] -> <<"<p class=\"hint\">No records.</p>">>;
+        _ ->
+            Items = ssr_worker(fun() ->
+                iolist_to_binary([ssr_list_item(Key, Value) || {Key, Value} <- Rows])
+            end),
+            [<<"<ul class=\"rows\" role=\"list\">">>, Items, <<"</ul>">>]
+    end,
+    First = case After of
+        <<>> -> [];
+        _ -> [<<"<a rel=\"first\" href=\"">>, Base, <<"\">First page</a>">>]
+    end,
+    More = case Next of
+        null -> [];
+        _ -> [<<"<a rel=\"next\" href=\"">>, Base, <<"?after=">>, Next, <<"\">Next page</a>">>]
+    end,
+    ssr_document([<<"<header><h1>Records</h1></header>">>, List,
+                  <<"<nav aria-label=\"Pages\">">>, First, More, <<"</nav>">>, SignOut]).
+
+%% One row that cannot be rendered must not hide the rest of the page.
+%% Fall back to its key, which the link already discloses.
+ssr_list_item(Key, Value) ->
+    Body = try ssr_item(ssr_row(Value))
+        catch _:_ -> [<<"<p class=\"hint\">">>, Key, <<"</p>">>] end,
+    [<<"<li><a class=\"panel\" href=\"">>, ssr_path(Key), <<"\">">>, Body, <<"</a></li>">>].
+
+ssr_back() ->
+    case ssr_rows() of
+        true -> [<<"<nav><a href=\"">>, web_base(), <<"\">All records</a></nav>">>];
+        false -> []
+    end.
 
 ssr_logout_form(Host, Path, Secret) ->
     [<<"<footer><form method=\"post\" action=\"">>, Path, <<"/logout\">">>,
@@ -89,7 +162,7 @@ ssr_editor(Host, Path, Secret, Version, Stored, SignOut, Writable, Notice) ->
         true ->
             {live_html, ssr_live_bar(Host, Path, Secret, Writable), ssr_browser_tag()}
     end,
-    Page = ssr_document([Header, Bar, Notice, Form, SignOut], Script, ssr_wide()),
+    Page = ssr_document([Header, ssr_back(), Bar, Notice, Form, SignOut], Script, ssr_wide()),
     {200, {ui, Type, [], Page}}.
 
 ssr_controls(Host, Path, Secret, Version, Stored, Writable) ->
@@ -136,10 +209,13 @@ ssr_post({login, Key}, Owner, Host, Headers, Socket, Deadline) ->
     Token = maps:get(<<"token">>, Form),
     match = hex(Token),
     Digest = binary:encode_hex(crypto:hash(sha256, Token), lowercase),
-    _ = ssr_read(Owner, Digest, Key),
+    _ = case Key of
+        list -> ssr_list(Owner, Digest, <<>>);
+        _ -> ssr_read(Owner, Digest, Key)
+    end,
     case ssr_sessions_new(Digest) of
         {ok, Id, _} ->
-            ssr_redirect(Path, [ssr_cookie(?SSR_SESSION, Id, 900), ssr_cookie(?SSR_LOGIN, <<>>, 0)]);
+            ssr_redirect(ssr_home(Key), [ssr_cookie(?SSR_SESSION, Id, 900), ssr_cookie(?SSR_LOGIN, <<>>, 0)]);
         full -> ssr_error(503)
     end;
 ssr_post({logout, Key}, _, Host, Headers, Socket, Deadline) ->
@@ -149,7 +225,7 @@ ssr_post({logout, Key}, _, Host, Headers, Socket, Deadline) ->
     ssr_verify(Form, Secret, Host, Path, <<"logout">>),
     ok = ssr_sessions_drop(Id),
     case ssr_shared() of true -> ssr_presence_drop(Id); false -> ok end,
-    ssr_redirect(Path, ssr_cookie(?SSR_SESSION, <<>>, 0));
+    ssr_redirect(ssr_home(Key), ssr_cookie(?SSR_SESSION, <<>>, 0));
 ssr_post({Kind, Key}, Owner, Host, Headers, Socket, Deadline)
         when Kind =:= live orelse Kind =:= cursor ->
     true = ssr_shared(),
@@ -326,6 +402,11 @@ ssr_form(Headers, Socket, Deadline, Names) ->
         _ -> ssr_decode(Bytes, All)
     end.
 
+%% Forms on the list post below the ui segment. The page itself is the base.
+ssr_home(list) -> web_base();
+ssr_home(Key) -> ssr_path(Key).
+
+ssr_path(list) -> <<(web_base())/binary, "/ui">>;
 ssr_path(Key) ->
     match = web_key(Key),
     <<(web_base())/binary,"/",Key/binary,"/ui">>.

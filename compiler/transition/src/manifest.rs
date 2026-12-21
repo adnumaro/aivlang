@@ -136,6 +136,8 @@ impl TryFrom<String> for UiCompatibility {
 pub struct Ui {
     pub view: String,
     pub update: String,
+    /// Opt in to an ordered page of readable records at the web base.
+    pub row: Option<String>,
     /// Explicit opt-in for editors to submit the member projection.
     #[serde(default)]
     pub shared: bool,
@@ -413,7 +415,7 @@ impl Source {
         {
             return Err(Diagnostic::project(
                 "H001",
-                "Use [web.ui] with one guarded edition 4 PostgreSQL resource. Omit publication, collections, owned records and shards.",
+                "Use [web.ui] with one guarded edition 4 PostgreSQL resource. Omit publication, collections, owned records and shards. Declare web.ui.row to list its records.",
             ));
         }
         if let Some(records) = &web.records
@@ -607,6 +609,15 @@ impl Source {
             return Err(Diagnostic::project(
                 "H001",
                 "Reserve the ui route for [web.ui]. Choose a different POST query name.",
+            ));
+        }
+        if web.as_ref().is_some_and(|w| {
+            w.ui.as_ref().is_some_and(|ui| ui.row.is_some())
+                && ["login", "logout"].iter().any(|name| w.post.contains_key(*name))
+        }) {
+            return Err(Diagnostic::project(
+                "H001",
+                "Reserve the login and logout routes for web.ui.row. Choose different POST query names.",
             ));
         }
         if web
