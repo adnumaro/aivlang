@@ -594,17 +594,181 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
   #tour .filters select {font-size:14px;padding-inline:7px}
 }
 </style>
+<style>
+:root { --aiv-site-height: 77px }
+/* The offline documents style all nav elements, including the book's sidebar. */
+.aiv-site-header, .aiv-site-nav, .aiv-site-nav > a { all: revert; box-sizing: border-box }
+.aiv-site-header {
+  display: block; position: sticky; top: 0; z-index: 8; height: var(--aiv-site-height);
+  border-bottom: 1px solid #d3dcd4; background: #fcfbf7;
+  font: 560 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.aiv-site-nav {
+  display: flex; align-items: center; gap: clamp(24px, 3vw, 46px);
+  width: min(90%, 1180px); height: 100%; margin-inline: auto;
+}
+.aiv-site-nav > a {
+  display: inline-flex; align-items: center; gap: .42em; min-height: 44px;
+  color: #35534b; font: inherit; white-space: nowrap; text-decoration: none; text-underline-offset: 4px;
+}
+.aiv-site-nav > .aiv-site-brand {
+  color: #006554; font: italic bold 43px/1 Georgia, "Times New Roman", serif;
+  letter-spacing: -.075em; margin-right: 1.6vw;
+}
+.aiv-site-nav > .aiv-site-github { margin-left: auto }
+.aiv-site-nav > a[aria-current] { color: #006554; background: transparent; box-shadow: none }
+.aiv-site-nav > a[aria-current]:not(.aiv-site-brand) {
+  text-decoration: underline 2px; text-underline-offset: 7px;
+}
+.aiv-site-nav > a:hover { background: transparent; color: #006554 }
+.aiv-site-nav > a:not(.aiv-site-brand):hover { text-decoration: underline }
+.aiv-site-nav > a:focus-visible { outline: 3px solid #bf4a1f; outline-offset: 2px; border-radius: 2px }
+@media (max-width: 760px) {
+  :root { --aiv-site-height: 65px }
+  .aiv-site-nav { width: calc(100% - 40px); gap: 20px }
+  .aiv-site-nav > .aiv-site-brand { font-size: 37px; margin-right: auto }
+  .aiv-site-nav > .aiv-site-github { margin-left: 0 }
+}
+@media (max-width: 565px) {
+  .aiv-site-nav { gap: clamp(10px, 3vw, 17px); font-size: 14px }
+  .aiv-site-nav > .aiv-site-github { display: none }
+}
+@media (max-width: 400px) {
+  .aiv-site-nav { width: calc(100% - 30px); gap: 10px; font-size: 13px }
+  .aiv-site-nav > .aiv-site-brand { font-size: 32px }
+}
+@media (max-width: 359px) {
+  :root { --aiv-site-height: 87px }
+  .aiv-site-nav { flex-wrap: wrap; justify-content: space-between; gap: 0 }
+  .aiv-site-nav > .aiv-site-brand { flex-basis: 100%; min-height: 42px; justify-content: center }
+}
+@media print {
+  :root { --aiv-site-height: 0px }
+  .aiv-site-header { display: none }
+}
+</style><style>
+@media screen {
+  :root {
+    --ink: #142e2c;
+    --green: #006554;
+    --line: #d3dcd4;
+    --muted: #506760;
+    --mint: #e6f3eb;
+    --paper: #fcfbf7;
+    --rust: #9c3d1c;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --edge: max(5%, (100% - 1180px) / 2);
+    scroll-padding-top: calc(var(--aiv-site-height) + 18px);
+  }
+  body { font-family: var(--sans); background: var(--paper); color: var(--ink) }
+  :focus-visible { outline: 3px solid #bf4a1f; outline-offset: 3px }
+  .skip:focus { z-index: 10 }
+  @media (max-width: 760px) { :root { --edge: 20px } }
+  @media (max-width: 386px) { :root { --edge: 16px } }
+}
+
+@media screen {
+  /* The tour already reserves its tabs and column titles in scroll-margin.
+     Add the primary header and the two one-pixel rules above a targeted row. */
+  html:has(#tour[data-live]:not([hidden])), html:has(main#tour) { scroll-padding-top: calc(var(--aiv-site-height) + 2px) }
+  #tour { --bar: 52px; --gutter: var(--edge); --tour-top: calc(var(--aiv-site-height) + var(--bar) + 1px) }
+  #tour .tour-bar { top: var(--aiv-site-height) }
+  #tour .tour-skip:focus { position: fixed }
+  #tour-index { top: var(--tour-top); height: calc(100dvh - var(--tour-top)) }
+  #tour .columns { top: var(--tour-top) }
+  #tour.index-open #tour-index { top: var(--tour-top); height: auto }
+  #tour .lesson h2 { letter-spacing: -.042em }
+  @media (max-width: 800px) {
+    #tour { --bar: 46px }
+    #tour .tour-bar>div { display: flex; justify-content: space-between; gap: 8px }
+    #tour .tour-tabs { gap: clamp(12px, 3vw, 24px) }
+    #tour .open-index { flex: none; white-space: nowrap }
+    #tour .back-book { display: none }
+    #tour-index select { flex: none }
+  }
+  @media (max-width: 386px) {
+    #tour .tour-tabs { gap: 9px }
+    #tour .tour-tabs a, #tour .open-index { font-size: 13px }
+  }
+}
+
+@media screen {
+  :root {
+    --side: clamp(226px, 22vw, 280px);
+    --gap: clamp(34px, 5vw, 64px);
+    --soft: var(--mint);
+    --warm: var(--rust);
+  }
+  #rail {
+    top: var(--aiv-site-height);
+    left: var(--edge);
+    background: var(--paper);
+    color: var(--ink);
+    border-right: 1px solid var(--line);
+    padding-right: 20px;
+  }
+  .brandline { padding: 27px 0 17px }
+  .book-name { color: var(--ink); text-decoration: none; font: 28px/1.1 Georgia, serif; letter-spacing: -.042em }
+  .book-name:hover { color: var(--green) }
+  .searchbar { padding: 0 0 12px }
+  #find { background: white; border-color: #aebfb6; color: var(--muted); font-size: 14px; padding: 10px 12px; line-height: 1.3 }
+  #find:hover { background: #f5f7f2; border-color: var(--green) }
+  #find kbd { color: var(--muted) }
+  #map { padding: 0 6px 20px 0; scrollbar-color: #adbbb5 transparent }
+  #map h2 { font-size: 11px; color: var(--muted); margin: 24px 9px 8px; letter-spacing: .085em }
+  #map section:first-child h2 { margin-top: 12px }
+  #map a { color: #314b45; font-size: 14px; line-height: 1.38; padding: 8px 9px; margin: 0 }
+  #map a:hover, #map a[aria-current] { color: var(--green); background: var(--mint) }
+  #map a[aria-current] { box-shadow: inset 3px 0 var(--green) }
+  #map i, #legacy summary { color: var(--green) }
+  #map .archive-title { color: var(--rust) }
+  #legacy { border-color: var(--line) }
+  .footnote { color: var(--muted); border-color: var(--line); padding: 16px 0; font: 12px/1.5 var(--mono); letter-spacing: 0; text-transform: none }
+  #main { margin-left: calc(var(--edge) + var(--side)); padding: 36px var(--edge) 64px var(--gap) }
+  #main article:not(#tour) { margin-inline: 0 }
+  #main article:not(#tour) h1 { letter-spacing: -.045em }
+  .trail>span { color: var(--green); font-size: 11px }
+  .retired { top: var(--aiv-site-height) }
+  @media (max-width: 800px) {
+    html.ready { --book-top: calc(var(--aiv-site-height) + 53px); scroll-padding-top: calc(var(--book-top) + 14px) }
+    #rail { left: 0; top: auto; padding: 0 var(--edge); border: 0; border-bottom: 1px solid var(--line) }
+    .ready #rail { top: var(--aiv-site-height); max-height: calc(100dvh - var(--aiv-site-height)) }
+    .brandline { height: 52px; padding: 0; gap: 12px; flex: none }
+    .book-name { font-size: 22px; margin-right: auto }
+    .ready #menu, .ready #findSmall { color: var(--green) }
+    #menu { border-color: #9db5aa; font-weight: 560; line-height: 1.4 }
+    #findSmall { padding: 8px }
+    #map a { font-size: 16px; padding-block: 10px }
+    .retired { top: var(--book-top) }
+    #main { margin: 0; padding: 24px var(--edge) 48px }
+    .trail>span { font-size: 10px; max-width: none }
+    .contents>div { max-height: min(60dvh, 400px) }
+  }
+}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<header class="aiv-site-header">
+  <nav class="aiv-site-nav" aria-label="Main">
+    <a class="aiv-site-brand" href="index.html" aria-label="Aiv home">Aiv</a>
+    <a href="Aiv-tour.html#tour-syntax-review">Language tour</a>
+    <a href="Aiv.html" aria-current="page">Product book</a>
+    <a href="research.html">Research</a>
+    <a class="aiv-site-github" href="https://github.com/adnumaro/aivlang" aria-label="Aiv on GitHub">GitHub
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+    </a>
+  </nav>
+</header>
 <aside id="rail">
   <div class="brandline">
-    <a class="brand" href="#current">Aiv<span>Product<br>guide</span></a>
+    <a class="book-name" href="#current">Product book</a>
     <button id="findSmall" class="js" aria-label="Search the guide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg></button>
     <button id="menu" class="js" type="button" aria-controls="map" aria-expanded="false">Contents ☰</button>
   </div>
   <div class="searchbar js"><button id="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg> Search the guide <kbd>⌘ K</kbd></button></div>
-  <nav aria-label="Table of contents" id="map"><section><h2>Start here</h2><a href="#current">Aiv today<i>0.3.0-dev.2</i></a><a href="#handoff">Agent handoff</a><a href="#status">Delivery status</a><a href="#roadmap">Roadmap</a><a href="#release">Release readiness</a></section><section><h2>Design</h2><a href="#workspace">Workspace and packages</a></section><section><h2>Start here</h2><a href="#changelog">Changelog</a></section><section><h2>Design</h2><a href="#principles">Admission criteria</a><a href="#diagrams">Architecture</a><a href="#decisions">Design decisions</a><a href="#use-cases">Use cases</a><a href="#specification">Publication requirements</a><a href="#advice">Product decisions</a></section><section><h2>Build</h2><a href="#setup">Get started</a><a href="#starter">Start a web application</a><a href="#linux">Linux distribution</a><a href="#external">Gleam and Elixir packages</a><a href="#tour">Language tour</a><a href="#language">Language reference</a><a href="#operations">Typed operations</a><a href="#impact">Review a change</a><a href="#protocol">Single-use handles</a></section><section><h2>Run</h2><a href="#access">Identity and access</a><a href="#issuer">Online issuer</a><a href="#publication">Publication races</a><a href="#web">Typed HTTP services</a><a href="#ssr">Server-rendered Aiv UI</a><a href="#record-operations">Typed record operations</a><a href="#collection">List accessible records</a><a href="#owned">Create private records</a><a href="#related">Related collections</a><a href="#collaboration">Collaborative editing</a><a href="#documents">Independent documents</a><a href="#indexes">Authenticated document pages</a><a href="#repartition">Split and roll back</a><a href="#shards">PostgreSQL placement</a><a href="#rebalance">Online project moves</a><a href="#bundle">Deploy a single executable</a><a href="#transport">HTTPS and PostgreSQL TLS</a><a href="#storage">Storage and audit</a><a href="#dispatch">Delivery and recovery</a><a href="#followers">Follower inboxes</a><a href="#observability">Observability</a></section><section><h2>Evidence</h2><a href="#independent">Independent acceptance</a><a href="#evidence">Application trials</a><a href="#authors">Cold author trials</a><a href="#innovation">Research and controls</a><a href="#beam">BEAM compatibility</a><a href="#measurements">Earlier baselines</a><a href="#records">Verification history</a><a href="#archive">Source and evidence</a></section><details id="legacy"><summary>Through dev.11 · 41 chapters</summary><h2 class="archive-title">Project</h2><a href="#legacy-handoff">Project handoff</a>
+  <nav aria-label="Table of contents" id="map"><section><h2>Start here</h2><a href="#current">Aiv today<i>0.3.0-dev.2</i></a><a href="#handoff">Agent handoff</a><a href="#status">Delivery status</a><a href="#roadmap">Roadmap</a><a href="#release">Release readiness</a><a href="#changelog">Changelog</a></section><section><h2>Design</h2><a href="#workspace">Workspace and packages</a><a href="#principles">Admission criteria</a><a href="#diagrams">Architecture</a><a href="#decisions">Design decisions</a><a href="#use-cases">Use cases</a><a href="#specification">Publication requirements</a><a href="#advice">Product decisions</a></section><section><h2>Build</h2><a href="#setup">Get started</a><a href="#starter">Start a web application</a><a href="#linux">Linux distribution</a><a href="#external">Gleam and Elixir packages</a><a href="#tour">Language tour</a><a href="#language">Language reference</a><a href="#operations">Typed operations</a><a href="#impact">Review a change</a><a href="#protocol">Single-use handles</a></section><section><h2>Run</h2><a href="#access">Identity and access</a><a href="#issuer">Online issuer</a><a href="#publication">Publication races</a><a href="#web">Typed HTTP services</a><a href="#ssr">Server-rendered Aiv UI</a><a href="#record-operations">Typed record operations</a><a href="#collection">List accessible records</a><a href="#owned">Create private records</a><a href="#related">Related collections</a><a href="#collaboration">Collaborative editing</a><a href="#documents">Independent documents</a><a href="#indexes">Authenticated document pages</a><a href="#repartition">Split and roll back</a><a href="#shards">PostgreSQL placement</a><a href="#rebalance">Online project moves</a><a href="#bundle">Deploy a single executable</a><a href="#transport">HTTPS and PostgreSQL TLS</a><a href="#storage">Storage and audit</a><a href="#dispatch">Delivery and recovery</a><a href="#followers">Follower inboxes</a><a href="#observability">Observability</a></section><section><h2>Evidence</h2><a href="#independent">Independent acceptance</a><a href="#evidence">Application trials</a><a href="#authors">Cold author trials</a><a href="#innovation">Research and controls</a><a href="#beam">BEAM compatibility</a><a href="#measurements">Earlier baselines</a><a href="#records">Verification history</a><a href="#archive">Source and evidence</a></section><details id="legacy"><summary>Through dev.11 · 41 chapters</summary><h2 class="archive-title">Project</h2><a href="#legacy-handoff">Project handoff</a>
 <a href="#legacy-principles">Design principles</a>
 <a href="#legacy-diagrams">Architecture diagrams</a>
 <a href="#history">Aiv history</a>
@@ -646,7 +810,7 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
 <a href="#precursor">Gleam prototype</a>
 <a href="#early_effects">Early effect design</a>
 </details></nav>
-  <div class="footnote">Aiv 0.3.0-dev.2 <span>Offline guide</span></div>
+  <div class="footnote">Aiv 0.3.0-dev.2 <a href="#changelog">Changelog</a></div>
 </aside>
 <div id="shade"></div>
 <main id="main" tabindex="-1"><article id="current" data-live data-label="Aiv today" tabindex="-1">
@@ -1737,7 +1901,6 @@ grants = [&quot;External&quot;, &quot;Print&quot;]
 </article>
 <article id="tour" data-live data-label="Language tour" tabindex="-1"><a class="tour-skip" href="#tour-hello">Skip to first lesson</a>
     <header class="tour-bar"><div>
-      <a class="tour-brand" href="#tour"><em>Aiv</em><span>Language tour</span></a>
       <div class="tour-tabs" role="navigation" aria-label="Tour views">
         <a href="#tour" data-view="lessons">Lessons</a>
         <a href="#tour-reference" data-view="reference">Types<span> &amp; APIs</span></a>

@@ -1,5 +1,14 @@
+import { siteHeader, siteStyles } from './shell.mjs'
+
+// Review the highlights in home() whenever this version or its changelog entry changes.
+export const homeRelease = {
+  version: '0.3.0-dev.2',
+  edition: 4,
+  status: 'Development build',
+  notesDigest: '8e373ac9bb12bb821673661a56557ad9249f7b4a12443a735dd6e08023a7a56b'
+}
+
 const tour = 'Aiv-tour.html#tour-syntax-review'
-const repo = 'https://github.com/adnumaro/aivlang'
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const day = date => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date))
 const edition = version => 'v-' + version.replaceAll('.', '-')
@@ -58,8 +67,8 @@ function study({id, title, version, topic, method, result, limit, source}) {
 </details>`
 }
 
-function feature() {
-  return `<article id="branching-stories" data-topic="Authoring" data-version="0.3.0-dev.2" data-date="2026-12-20">
+function feature(id) {
+  return `<article id="${id}" class="feature" data-topic="Authoring" data-version="0.3.0-dev.2" data-date="2026-12-20">
   <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
     <path d="M11 49H24Q34 49 34 39V26Q34 16 44 16H100 M24 49H60Q70 49 70 60V72Q70 82 80 82H100 M60 49H100 M24 49Q34 49 34 59V72Q34 82 44 82H51"/>
     <g fill="#f3faf5"><circle cx="11" cy="49" r="5"/><circle cx="51" cy="16" r="5"/><circle cx="100" cy="16" r="5"/><circle cx="51" cy="49" r="5"/><circle cx="51" cy="82" r="5"/><circle cx="100" cy="82" r="5"/></g>
@@ -83,33 +92,11 @@ function section(version, date, entries) {
   </section>`
 }
 
-export function render({ versions, topics, entries, pilot }) {
-  const order = Object.keys(versions)
-  const dates = [...new Set(Object.values(versions))]
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore Aiv, an experimental language for coding agents. Read the language tour, product book and research archive by date and version.">
-  <title>Aiv · A language for coding agents</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="site.css">
-  <script defer src="archive.js"></script>
-</head>
-<body id="top">
-<a class="skip" href="#research">Skip to research</a>
-<header><nav class="wrap" aria-label="Main">
-  <a class="brand" href="#top" aria-label="Aiv home">Aiv</a>
-  <a href="${tour}">Language tour</a>
-  <a href="Aiv.html">Product book</a>
-  <a href="#research">Research</a>
-  <a class="github" href="${repo}" aria-label="Aiv on GitHub"><span>GitHub</span> ${out}</a>
-</nav></header>
-<main>
-<section class="hero wrap" aria-labelledby="headline">
+function home(version, date, pilot) {
+  if (version !== homeRelease.version) throw Error('Review the home page summary for ' + version)
+  return `<section class="hero wrap" aria-labelledby="headline">
   <div>
-    <p class="label">Edition 4 <span>·</span> ${order[0]}</p>
+    <p class="label">Edition ${homeRelease.edition} <span>·</span> ${version}</p>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
@@ -119,26 +106,74 @@ export function render({ versions, topics, entries, pilot }) {
   </div>
   ${figure()}
 </section>
-<section class="archive" id="research" aria-labelledby="archive-title">
+
+<section class="latest" aria-labelledby="latest-title">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="latest-title">What’s new in Aiv</h2>
+      <a href="Aiv.html#changelog">Full changelog ${out}</a>
+    </div>
+    <div class="release">
+      <div class="release-id">
+        <h3>${version}</h3>
+        <span>${escape(homeRelease.status)}</span>
+        <time datetime="${date}">${day(date)}</time>
+        <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
+      </div>
+      <div>
+        <h3>Language tour</h3>
+        <p>Explore 76 lessons and compare 172 operations in the <a href="Aiv-tour.html#tour-inventory">syntax inventory</a>. See which alternatives work, which change the result and why others fail.</p>
+      </div>
+      <div>
+        <h3>Live editing</h3>
+        <p>See saved edits and shared cursors without reloading. Autosave waits 850 ms and pauses on disconnect or conflict. Reopen an unsent draft in the same authenticated tab.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="wrap home-research" id="research" aria-labelledby="featured-title">
+  <div class="intro">
+    <h2 id="featured-title">Research</h2>
+    <a href="research.html">Browse the research archive ${arrow}</a>
+  </div>
+  ${pilot ? feature('featured-study') : ''}
+</section>`
+}
+
+function pagination(label) {
+  return `<nav class="pagination" aria-label="${label}" hidden>
+    <button type="button" class="previous" aria-label="Previous page"><span aria-hidden="true">←</span> Previous</button>
+    <label>Page <select aria-label="Go to page"></select> of <span class="pages"></span></label>
+    <button type="button" class="next" aria-label="Next page">Next <span aria-hidden="true">→</span></button>
+  </nav>`
+}
+
+function research({ versions, topics, entries, pilot }) {
+  const order = Object.keys(versions)
+  const dates = [...new Set(Object.values(versions))]
+  return `<section class="archive" id="research" aria-labelledby="archive-title">
 <div class="wrap">
   <div class="intro">
-    <h2 id="archive-title">Research archive</h2>
+    <h1 id="archive-title">Research archive</h1>
     <a href="#method">${info} How to read the results</a>
   </div>
-  ${pilot ? feature() : ''}
   <form role="search" aria-label="Filter research" hidden autocomplete="off">
     <label class="search">${search}<span class="sr">Search research</span><input id="query" type="search" placeholder="Search research…" maxlength="120"></label>
     <label><span class="sr">Date</span><select id="date"><option value="">All dates</option>${options(dates,day)}</select></label>
     <label><span class="sr">Version</span><select id="version"><option value="">All versions</option>${options(order)}</select></label>
     <label><span class="sr">Topic</span><select id="topic"><option value="">All topics</option>${options(topics)}</select></label>
   </form>
-  <div class="status">
-    <span role="status" id="count">${entries.length + Number(pilot)} records · ${order.length} versions</span>
-    <button hidden id="clear" type="button">Clear filters</button>
-    <a href="#top">Back to top ↑</a>
+  <div class="results-bar" id="results" tabindex="-1">
+    <div class="status">
+      <span role="status"><span id="count">${entries.length + Number(pilot)} records · ${order.length} versions</span><span class="sr" id="range"></span></span>
+      <button hidden id="clear" type="button">Clear filters</button>
+    </div>
+    ${pagination('Research pages')}
   </div>
   <p id="empty" hidden>No matching studies. Try a different term or clear the filters.</p>
+  ${pilot ? feature('branching-stories') : ''}
   ${order.map(v => section(v, versions[v], entries.filter(item => item.version === v))).join('\n')}
+  ${pagination('Research pages at end of results')}
 </div>
 </section>
 <section id="method" class="wrap">
@@ -153,13 +188,36 @@ export function render({ versions, topics, entries, pilot }) {
     <div class="actions">
       <a href="Aiv.html#principles">Design principles ${out}</a>
       <a href="Aiv.html#evidence">Evidence ${out}</a>
-      <a href="Aiv.html#records">Version history ${out}</a>
+      <a href="Aiv.html#changelog">Version history ${out}</a>
     </div>
   </div>
 </section>
+`
+}
+
+export function render(page, data) {
+  const version = Object.keys(data.versions)[0]
+  const isHome = page === 'home'
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="${isHome ? 'Explore Aiv, an experimental language for coding agents. Read the latest changes, language tour and product book.' : 'Search Aiv research by date, version and topic. Explore the methods, results and limits of each study.'}">
+  <title>${isHome ? 'Aiv · A language for coding agents' : 'Research archive · Aiv'}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="site.css">
+  ${siteStyles()}
+  <script defer src="archive.js"></script>
+</head>
+<body id="top" data-page="${page}">
+<a class="skip" href="#main">Skip to content</a>
+${siteHeader(page)}
+<main id="main">
+${isHome ? home(version, data.versions[version], data.pilot) : research(data)}
 </main>
 <footer><div class="wrap">
-  <a href="#top" class="brand" aria-label="Aiv home">Aiv</a>
+  <a href="index.html" class="brand" aria-label="Aiv home">Aiv</a>
   <a href="Aiv-tour.html#tour-hello">First lesson</a>
   <a href="Aiv.html#archive">Source archive</a>
   <a href="SHA256SUMS" download>SHA-256 checksums</a>

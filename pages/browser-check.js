@@ -1,24 +1,111 @@
 // Run with playwright-cli run-code --filename=pages/browser-check.js on the local site.
 async page => {
   const home = await page.evaluate(() => new URL('/aivlang/', location.href).href)
-  const verify = (ok, message) => { if (!ok) throw Error(message) }
+  const verify = (ok, message) => { if (!ok) throw Error(message + ' at ' + page.url()) }
   verify(/^http:\/\/127\.0\.0\.1:\d+\/aivlang\/$/.test(home), 'Open the local Pages preview first')
   const errors = []
+  page.setDefaultTimeout(7500)
   page.on('pageerror', error => errors.push(error.message))
+  const widths = [320, 390, 565, 760, 768, 800, 801, 1280]
+  const resize = width => page.setViewportSize({width, height: 844})
+  const nav = page.locator('nav.aiv-site-nav')
+  const destinations = ['index.html', 'Aiv-tour.html#tour-syntax-review', 'Aiv.html', 'research.html']
+  const visit = async index => {
+    await nav.locator('a').nth(index).click()
+    await page.waitForURL(home + destinations[index])
+  }
+  async function checkHeader(active, pilot = false) {
+    const expected = destinations.map(path => home + path)
+    const actual = await nav.locator('a').evaluateAll(links => links.map(a => a.href))
+    verify(expected.every((url, i) => url === actual[i]), 'Check the four cross-page links')
+    const current = nav.locator('a[aria-current]')
+    verify(await current.getAttribute('aria-current') === (pilot ? 'location' : 'page') &&
+      await current.evaluate(a => a.href) === expected[active], 'Wrong navigation highlight')
+    for (const width of widths) {
+      await resize(width)
+      const ok = await nav.evaluate(bar => document.documentElement.scrollWidth <= innerWidth &&
+        [...bar.querySelectorAll('a')].slice(0, 4).every(a => {
+          const r = a.getBoundingClientRect()
+          return r.left >= 0 && r.right <= innerWidth && a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        }) && [...document.querySelectorAll('.topic')].every(label =>
+          label.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight))))
+      verify(ok, 'Header obstruction, topic wrapping or overflow at ' + width)
+    }
+    await resize(390)
+  }
+  async function landed(selector) {
+    // Hash navigation can finish before the guide reveals and scrolls the chapter.
+    await page.waitForFunction(selector => {
+      const el = document.querySelector(selector)
+      if (!el) return false
+      const r = el.getBoundingClientRect()
+      return r.top >= 0 && r.top < innerHeight && el.contains(document.elementFromPoint(r.left + 5, r.top + 5))
+    }, selector, { timeout: 5000 }).catch(() => verify(false, 'Destination is obscured or offscreen: ' + selector))
+  }
+
   await page.goto(home)
+  await checkHeader(0)
+  const latest = await page.locator('.latest .release-id h3').textContent()
+  verify(!await page.locator('.study, .version').count(), 'Historical archive leaked onto home')
+  await page.locator('.latest a[href="Aiv.html#changelog"]').click()
+  await landed('#changelog h1')
+  const firstTitle = await page.locator('#changelog h2').first().textContent()
+  verify(firstTitle.includes(latest), 'Home and changelog disagree about the latest version')
+  const groups = await page.locator('#map > section > h2').allTextContents()
+  verify(groups.length && new Set(groups).size === groups.length, 'Missing or repeated book topics')
+  await checkHeader(2)
+  await page.locator('#menu').click()
+  await page.locator('#map a[href="#current"]').click()
+  await landed('#current h1')
+  await page.locator('#findSmall').click()
+  await page.locator('#q').fill('changelog')
+  await page.locator('#q').press('Enter')
+  await landed('#changelog h1')
+
+  await visit(1)
+  await landed('#tour-syntax-review h2')
+  await checkHeader(1)
+  await resize(320)
+  await page.locator('.open-index').click()
+  await page.locator('#tour-index a[href="#tour-hello"]').click()
+  await landed('#tour-hello h2')
+  // Capture the exact text sent to the clipboard without overwriting the user's clipboard.
+  const lesson = page.locator('#tour-hello .program').first()
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    configurable: true, value: {writeText: async text => { window.copiedText = text }}
+  }))
+  await lesson.locator('.clip').click()
+  verify(await lesson.evaluate(el => window.copiedText === el.querySelector('code').textContent + '\n'), 'Incorrect copy payload')
+  await page.locator('.tour-tabs a[href="#tour-inventory"]').click()
+  await landed('#tour-inventory h1')
+
+  await visit(3)
+  await checkHeader(3)
   const count = await page.locator('#count').textContent()
   const records = await page.locator('.study').count()
   const versions = await page.locator('.version').count()
   verify(count === (records + 1) + ' records · ' + versions + ' versions', 'Check the featured study count')
-  const widths = [320, 390, 565, 768, 1280]
-  for (const width of widths) {
-    await page.setViewportSize({width, height: 844})
-    const ok = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
-      [...document.querySelectorAll('.topic')].every(label => label.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight))))
-    verify(ok, 'Check topic wrapping or horizontal overflow at ' + width)
+  const firstBar = page.locator('.pagination').first()
+  const secondBar = page.locator('.pagination').last()
+  const firstRecord = page.locator('.study').first()
+  verify(await firstBar.locator('.previous').isDisabled(), 'Unexpected page before the first result')
+  await firstBar.locator('.next').click()
+  verify(await firstRecord.isHidden() && await secondBar.locator('select').inputValue() === '2', 'Next page did not advance')
+  await page.reload()
+  verify(await firstBar.locator('select').inputValue() === '2', 'Reload lost the page')
+  await secondBar.locator('.previous').click()
+  verify(await firstRecord.isVisible(), 'Previous page did not return to the start')
+  const last = await firstBar.locator('option').count()
+  const ids = await page.locator('#branching-stories, .study').evaluateAll(nodes => nodes.map(n => n.id))
+  const seen = []
+  for (let i = 1; i <= last; i++) {
+    await firstBar.locator('select').selectOption(String(i))
+    const rows = await page.locator('#branching-stories:visible, .study:visible').evaluateAll(nodes => nodes.map(n => n.id))
+    verify(rows.length > 0 && rows.length <= 13, 'Unexpected number of records on page ' + i)
+    seen.push(...rows)
   }
-  await page.setViewportSize({width: 390, height: 844})
-  await page.getByRole('link', {name:'Research', exact:true}).click()
+  verify(seen.length === ids.length && seen.every((id, i) => ids[i] === id), 'Missing, repeated or reordered study')
+  verify(await page.locator('.study').last().isVisible() && await secondBar.locator('.next').isDisabled(), 'Missing final page')
   await page.locator('#date').selectOption('2026-12-19')
   await page.locator('#version').selectOption('0.1.0')
   await page.locator('#topic').selectOption('Verification')
@@ -26,8 +113,8 @@ async page => {
   await page.locator('#query').fill('zz-empty-control')
   verify(await page.locator('#empty').isVisible(), 'Missing empty state')
   await page.locator('#clear').click()
-  verify(await page.locator('#count').textContent() === count, 'Reset did not restore all studies')
-  await page.locator('#query').fill('quorum')
+  verify(await page.locator('#count').textContent() === count && await firstRecord.isVisible(), 'Reset did not restore all studies')
+  await page.locator('#query').fill('revision access')
   const study = page.locator('#study-revision-access')
   await study.locator('summary').focus()
   await page.keyboard.press('Enter')
@@ -35,40 +122,35 @@ async page => {
   await page.reload()
   verify(await study.locator('.expanded').isVisible(), 'Permalink did not reopen the record')
   await study.getByRole('link', {name:'View evidence'}).click()
-  await page.locator('#advice-keep-a-quorum-change-in-scope').waitFor({state:'visible'})
-  await page.goto(home)
-  await page.getByRole('link', {name:'Language tour'}).click()
-  await page.locator('#tour-syntax-review').waitFor({state:'visible'})
-  await page.goto(home)
-  await page.getByRole('link', {name:'Product book'}).click()
-  await page.locator('#current').waitFor({state:'visible'})
-  await page.goto(home)
+  await landed('#advice-keep-a-quorum-change-in-scope')
+
+  // Bookmarks saved before research moved to its own page, including a late record.
+  for (const id of ['research','method','v-0-1-0','study-pilot-closure','branching-stories']) {
+    await page.goto(home + 'index.html#' + id, {waitUntil:'commit'})
+    await page.waitForURL(home + 'research.html#' + id)
+    await landed('#' + id)
+    if (id.startsWith('study-')) verify(await page.locator('#' + id + ' .expanded').isVisible(), 'Old study is closed')
+  }
   await page.locator('#branching-stories a').click()
-  const brand = page.locator('nav .brand')
-  verify(await brand.textContent() === 'Aiv' && await brand.getAttribute('href') === '../index.html', 'Check pilot branding')
-  for (const width of widths) {
-    await page.setViewportSize({width, height: 844})
-    verify(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Pilot overflow at ' + width)
-  }
-  await page.setViewportSize({width: 390, height: 844})
+  await checkHeader(3, true)
   for (const id of ['method','pairs','meter','prompt']) {
-    await page.locator('nav a[href="#' + id + '"]').click()
-    verify(await page.evaluate(() => document.querySelector(':target')?.getBoundingClientRect().top < innerHeight),
-      'Check pilot section ' + id)
+    await page.locator('.links a[href="#' + id + '"]').click()
+    await landed('#' + id)
   }
-  await page.locator('nav a[href="../index.html#research"]').click()
-  verify(page.url() === home + 'index.html#research', 'Check return link from pilot')
+  await visit(0)
+  await landed('#headline')
+
   const context = await page.context().browser().newContext({javaScriptEnabled:false})
   try {
     const plain = await context.newPage()
-    await plain.goto(home)
-    verify(await plain.locator('#count').textContent() === count && await plain.locator('form').isHidden(),
-      'Check the script-free archive')
-    await plain.locator('.study summary').first().click()
-    verify(await plain.locator('.expanded').first().isVisible(), 'Closed details without JavaScript')
+    await plain.goto(home + 'research.html')
+    verify(await plain.locator('#count').textContent() === count && await plain.locator('form').isHidden() &&
+      await plain.locator('.study:visible').count() === records, 'Missing records in the script-free archive')
+    await plain.locator('.study summary').last().click()
+    verify(await plain.locator('.expanded').last().isVisible(), 'Closed details without JavaScript')
   } finally {
     await context.close()
   }
   verify(!errors.length, 'Browser errors: ' + errors.join(', '))
-  return {count, widths, pilot: true, scriptFree: true, errors}
+  return {latest, count, pages: last, widths, pilot: true, scriptFree: true, errors}
 }

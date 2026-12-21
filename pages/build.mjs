@@ -4,7 +4,8 @@ import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSy
 import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
-import { render } from './render.mjs'
+import { homeRelease, render } from './render.mjs'
+import { decorate } from './interiors.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const docs = join(root, '..', 'docs', 'research')
@@ -30,6 +31,9 @@ const order = Object.keys(versions)
 const changelog = read(join(root, '..', 'CHANGELOG.md'))
 assert.deepEqual(order, Array.from(changelog.matchAll(/^## (\d[\w.-]*)$/gm), m => m[1]),
   'List every release in versions.json in changelog order.')
+assert.equal(order[0], homeRelease.version, 'Update the home page highlights and build status for ' + order[0])
+const notes = changelog.split(/^## /m).find(section => section.startsWith(order[0] + '\n'))
+assert.equal(digest(notes.trim()), homeRelease.notesDigest, 'Review the revised changelog against the home page highlights')
 for (const [i, version] of order.entries()) {
   const date = versions[version]
   assert(/^\d{4}-\d\d-\d\d$/.test(date) && new Date(date).toISOString().slice(0, 10) === date, 'Invalid date for ' + version)
@@ -50,30 +54,37 @@ for (const entry of entries) {
 for (const version of order) assert(entries.some(item => item.version === version), 'Missing evidence for ' + version)
 
 const site = new Map()
+const inputs = new Map()
 for (const base of ['Aiv', 'Aiv-tour']) {
   const html = read(join(docs, base + '.html'))
   const sha = read(join(docs, base + '.sha256'))
   assert.equal(sha, digest(html) + '  ' + base + '.html\n', 'Review the upstream digest for ' + base)
   const marker = base === 'Aiv' ? '"source_version":"' + order[0] + '"' : '·</b> ' + order[0] + '</span>'
   assert(html.includes(marker), 'Check the upstream version in ' + base)
-  site.set(base + '.html', html)
-  site.set(base + '.sha256', sha)
+  inputs.set(base, html)
+}
+for (const [base, html] of inputs) {
+  const decorated = decorate(base === 'Aiv' ? 'book' : 'tour', html)
+  site.set(base + '.html', decorated)
+  site.set(base + '.sha256', digest(decorated) + '  ' + base + '.html\n')
 }
 if (!preview) {
   for (const file of pilotFiles) {
     const name = pilot + '/' + file
     const text = read(join(root, name))
     if (file === 'prompt.txt') assert.equal(digest(text), promptDigest, 'Review the public pilot brief')
-    site.set(name, text)
+    site.set(name, file === 'index.html' ? decorate('pilot', text) : text)
   }
-  for (const href of ['../index.html', '../index.html#research', 'meter.csv', 'prompt.txt']) {
+  for (const href of ['../index.html', '../research.html', 'meter.csv', 'prompt.txt']) {
     assert(site.get(pilot + '/index.html').includes('href="' + href + '"'), 'Missing pilot link: ' + href)
   }
 }
 site.set('.nojekyll', '')
 site.set('site.css', read(join(root, 'site.css')))
 site.set('archive.js', read(join(root, 'archive.js')))
-site.set('index.html', render({ versions, topics, entries, pilot: !preview }))
+for (const page of ['home', 'research']) {
+  site.set(page === 'home' ? 'index.html' : 'research.html', render(page, { versions, topics, entries, pilot: !preview }))
+}
 site.set('SHA256SUMS', [...site.keys()].sort().map(file => digest(site.get(file)) + '  ' + file + '\n').join(''))
 
 function screen(name, html) {
@@ -101,13 +112,20 @@ for (const [file, text] of site) {
   targets.set(file, new Set(ids))
   assert.equal(ids.length, targets.get(file).size, 'Duplicate anchor in ' + file)
 }
+for (const [base, html] of inputs) {
+  for (const [, id] of html.matchAll(/\sid="([^"]+)"/g)) {
+    assert(targets.get(base + '.html').has(id), 'Missing original ' + base + ' anchor: ' + id)
+  }
+}
+for (const id of ids) assert(targets.get('research.html').has('study-' + id), 'Missing study: ' + id)
+assert(![...targets.get('index.html')].some(id => /^(?:study-|v-\d)/.test(id)), 'Keep the archive on research.html')
 let links = 0
 for (const file of targets.keys()) {
   for (const [, type, , url] of site.get(file).matchAll(/\s(href|src)=(["'])(.*?)\2/gi)) {
     if (url === 'data:,') continue
     if (/^https?:\/\//i.test(url)) {
       assert(type === 'href' && new URL(url).hostname, 'Unexpected external asset in ' + file)
-      if (file === 'index.html' || file.startsWith(pilot + '/')) {
+      if (file === 'index.html' || file === 'research.html' || file.startsWith(pilot + '/')) {
         assert(url === 'https://github.com/adnumaro/aivlang', 'Unexpected external link in ' + file)
       }
       continue
@@ -156,5 +174,5 @@ if (!args.has('--check')) {
 }
 verifyDirectory(target, '', true)
 console.log((preview ? 'PREVIEW WITHOUT PILOT' : 'Pages') + ' · ' + target)
-console.log(entries.length + ' research records · ' + order.length + ' versions · ' + links + ' local links · ' + site.size + ' verified files')
+console.log((entries.length + Number(!preview)) + ' research records · ' + order.length + ' versions · ' + links + ' local links · ' + site.size + ' verified files')
 console.log('SHA256SUMS  ' + digest(site.get('SHA256SUMS')))
