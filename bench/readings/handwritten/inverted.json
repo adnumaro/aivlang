@@ -1,0 +1,29 @@
+{
+  "code": "main who:domain.Person expense:domain.Expense =\n  who.name == expense.author -> False\n  expense.approved -> False\n  expense.amount >= 1000 && who.manager -> False\n  expense.amount >= 1000 -> True\n  who.name != expense.author && !expense.approved -> True\n  _ -> False\n",
+  "why": [
+    {
+      "row": 1,
+      "from": "2"
+    },
+    {
+      "row": 2,
+      "from": "assumed"
+    },
+    {
+      "row": 3,
+      "from": "3"
+    },
+    {
+      "row": 4,
+      "from": "assumed"
+    },
+    {
+      "row": 5,
+      "from": "1"
+    },
+    {
+      "row": 6,
+      "from": "assumed"
+    }
+  ]
+}

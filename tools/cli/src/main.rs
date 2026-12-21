@@ -34,6 +34,7 @@ mod operation;
 mod prepare;
 mod project;
 mod protocol;
+mod readings;
 #[cfg(feature = "server")]
 mod repartition;
 mod resources;
@@ -281,6 +282,8 @@ enum Action {
         #[arg(long)]
         gleam: bool,
     },
+    /// Read a request before implementing it. Issue the task, check replies and compare them.
+    Reading(readings::Args),
     /// Check a JSON array of ticketed bodies from stdin. Emit changed modules without writing files.
     Compose {
         #[arg(default_value = ".")]
@@ -521,6 +524,7 @@ fn execute(
         Advise(opts) => return advice::run(opts),
         Derive(opts) => return derive::run(opts),
         Decide(opts) => return decision::run(opts),
+        Reading(opts) => return readings::run(opts, sources),
         Witness {
             operation,
             path,
@@ -751,6 +755,7 @@ fn execute(
         | Teach { .. }
         | Suggest { .. }
         | Ticket { .. }
+        | Reading(_)
         | Compose { .. }
         | Focus { .. }
         | Fill { .. }
@@ -911,6 +916,7 @@ fn main() -> ExitCode {
                     | Action::Suggest { .. }
                     | Action::Generate { .. }
                     | Action::Ticket { .. }
+                    | Action::Reading(_)
                     | Action::Compose { .. }
                     | Action::Teach { json: true, .. }
                     | Action::CheckGleam { .. }

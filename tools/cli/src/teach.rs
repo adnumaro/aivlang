@@ -716,6 +716,24 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "C007" => {
             "Submit exactly one body per authorized operation. Keep the ticket base fixed and omit extra fields."
         }
+        "RD01" => {
+            "Give decision, numbered sentences in order, inputs as name:Type and the types they use. Use Bool, Int, String, fieldless enums or one record of them per input."
+        }
+        "RD02" => {
+            "Get the task with aivk reading ticket REQUEST. Return its exact JSON shape and first line."
+        }
+        "RD03" => {
+            "Give each decision row one reason. Cite the sentence that asks for it or write assumed. Never invent a citation."
+        }
+        "RD04" => {
+            "Add the behavior that the reported sentence asks for and cite it. Keep the request fixed."
+        }
+        "RD05" => {
+            "Write one function made of condition -> result rows. Compare inputs directly with inputs or literals so that every situation can be derived."
+        }
+        "RD06" => {
+            "Compare two or more replies with distinct file names. Check Erlang/OTP. Split a request that needs too many situations."
+        }
         "D002" => {
             "Match each parameter by name and order in [inputs]. Use name:module.Type with a granted, unambiguous module and a concrete nominal type. Omit redundant annotations. Keep the approved contract fixed."
         }
