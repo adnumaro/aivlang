@@ -136,6 +136,24 @@ For an existing operation, use `discover` to find authorized calls, `teach` for 
 
 **Exit test.** Give an agent a new requirement followed by an unannounced change, including the quorum revision and a response to a reopened view. Require a plan, checked implementation, tests, formatted artifact and a report connecting each requirement to an observation. A business clarification is allowed. A manual code repair disqualifies the run. A confidently generated service that contradicts the prose must fail independent acceptance.
 
+### The Kit directs the agent
+
+**Direction.** Aiv is a programming language that works directly with an agent through its Kit and compiler. Starting from an operator's requirements, they tell the agent what to implement and check what it delivers. The aim is to keep data secure and traceable and to verify the agreed contracts.
+
+Today the steps that make a change safe live in each agent's own instructions. An agent can skip a step and nobody sees it. This line moves those steps into the Kit. The Kit issues each instruction when it applies and checks the reply. It applies principles 2 and 3 of the [design principles](principles.md). It adds no release requirement. No part of it has been measured.
+
+The Kit already issues [one ticket per operation and checks the replies together](../../README.md#try-one-scoped-change). Study three kinds of ticket.
+
+1. **Implement.** Name the operation, its contract and what the author may change. After a failed check or attack, issue the next ticket with the failing case, the outstanding obligation and the permitted change.
+2. **Attack.** Derive attacks from the approved contract and run them against a disposable service. Act as another person. Read a field without a grant. Retry a request with different content. Refer to another project. Write from two clients at once. Use an instance that kept the previous rule. For a risk that the Kit cannot check deterministically, issue a ticket to an agent in a separate session that did not write the code. Name the points to probe. Supply credentials that work only on the disposable service.
+3. **Explain.** List the facts of a change from the checked program: who can now do what, which fields each role can read and which protected values become visible. Let an agent write the report in the operator's language. Reject a report that omits a required fact or adds a claim that no fact supports.
+
+Keep every deterministic check in the Kit. Use an agent only for the remainder. Turn each finding of an agent into a fixed Kit case. Accept a finding only as a request that the Kit can replay, with the expected and the observed result. Record an attack without findings as the attempts made, never as proof of safety. Keep record values out of every ticket, so that text found in data cannot reach an agent as an instruction. Only the Kit marks a change complete. Record the tickets, the accepted replies and the attacks in a form that the author cannot write. Build the operator's report from that record.
+
+**Limit.** An attack compares the service with its contract. It cannot show that the contract is the right one. The report exists so that the operator can see a wrong grant. A person still decides what the product should do. An attacker that shares code with the generator can share its blind spots. Let the attacker read only the published contract and use the public interface.
+
+**Test.** Use one small application. Before the run, plant known defects in the host and in the contract: a skipped permission check, a disclosed field, an accepted client key and a grant to the wrong role. Count the planted defects that the Kit finds and the ones that the agent finds, separately. Give the report to a reader who is not an engineer and count the wrong grants that the reader identifies. Run a control in which the same agent follows only its own instructions on the same host. Include the attack and report sessions in the cost per accepted delivery. If the control finds as many planted defects for less, keep these steps outside the Kit.
+
 ## 0.4 Types and lifetimes
 
 **Dev.20 checkpoint.** The [dispatcher](dispatch.md#transfer-and-recovery-under-load) now distinguishes a committed delivery, an existing matching receipt and a lost grant across real processes. This is a runtime guarantee for a particular resource. Before extending the local checker, test whether an operation contract can generate the same obligations for a second resource with different cancellation rules.
