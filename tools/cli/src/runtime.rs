@@ -1,6 +1,6 @@
 //! Compile and package in an isolated directory. The build command never runs the program.
 use crate::{
-    Diagnostic, backend,
+    Diagnostic, backend, outbound,
     project::{Checked, Entry},
 };
 use std::fs;
@@ -446,6 +446,10 @@ pub(crate) fn compile_with_admin(
     }
     fs::write(dir.join("aiv_rt.erl"), aiv_runtime::RUNTIME)?;
     fs::write(dir.join("aiv_json.erl"), aiv_json::BEAM)?;
+    if !app.outbound.is_empty() {
+        let file = format!("{}.erl", outbound::HOST);
+        fs::write(dir.join(file), outbound::host(&app.outbound))?;
+    }
     fs::write(dir.join("package.escript"), aiv_runtime::PACKAGE)?;
     crate::external::link(app, dir)?;
     tool(app, "escript", dir, &["package.escript".into()])?;
@@ -506,14 +510,29 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
             vars
         }
     } else {
-        vec!["AIV_TRACE"]
+        let mut vars = vec!["AIV_TRACE"];
+        for env in outbound::secrets(&app.outbound) {
+            if std::env::var_os(env).is_none_or(|value| value.is_empty()) {
+                return Err(Diagnostic::project(
+                    "N103",
+                    format!(
+                        "Set {env} in the environment of the host. Never pass it as an argument."
+                    ),
+                ));
+            }
+            vars.push(env);
+        }
+        if !app.outbound.is_empty() {
+            vars.push(outbound::CA_FILE);
+        }
+        vars
     };
     let mut command = if protected || guarded {
         service_command(&inputs)
     } else {
         aivlang::beam_command("escript", &inputs)
     };
-    if !app.external.is_empty() {
+    if !app.external.is_empty() || !app.outbound.is_empty() {
         command.env_remove("ERL_LIBS").env_remove("ERL_FLAGS");
     }
     command.arg(program);

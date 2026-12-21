@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Aiv contributors
 
-use super::{Diagnostic, Schema};
+use super::{Diagnostic, Schema, outbound::Destination};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -182,6 +182,8 @@ pub struct Web {
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     pub external: Option<External>,
+    #[serde(default)]
+    pub outbound: BTreeMap<String, Destination>,
     pub access: Option<Access>,
     pub web: Option<Web>,
     pub encryption: Option<Encryption>,
@@ -219,6 +221,8 @@ pub fn valid_name(name: &str) -> bool {
 #[serde(deny_unknown_fields)]
 struct Source {
     external: Option<External>,
+    #[serde(default)]
+    outbound: BTreeMap<String, Destination>,
     access: Option<AccessSource>,
     web: Option<WebSource>,
     encryption: Option<Encryption>,
@@ -342,7 +346,7 @@ enum Queries {
     Selected(BTreeMap<String, Vec<String>>),
 }
 
-fn service_name(name: &str) -> bool {
+pub(crate) fn service_name(name: &str) -> bool {
     name.len() <= 64 && valid_name(name) && !name.contains('/') && !super::lexer::reserved(name)
 }
 
@@ -626,6 +630,7 @@ impl Source {
         };
         Ok(Manifest {
             external: self.external,
+            outbound: self.outbound,
             access: self.access.map(|a| a.expand(self.edition)).transpose()?,
             web,
             encryption: self.encryption,
@@ -659,6 +664,14 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                         "Invalid [access]. Check publish and minimum. Use a read map or edition 4 arrays of field names under member, editor, owner and optional sql_plaintext.",
                     );
                 }
+            }
+            if let Some(outbound) = table.as_ref().and_then(|t| t.get("outbound"))
+                && BTreeMap::<String, Destination>::deserialize(outbound.clone()).is_err()
+            {
+                return Diagnostic::project(
+                    "N101",
+                    "Declare host, timeout_ms and max_bytes in [outbound.name]. Optional port, secret_env and test_loopback. In [outbound.name.calls.name] declare method, path, inputs and reply. Optional headers. Never paste a credential.",
+                );
             }
             if let Some(web) = table.as_ref().and_then(|t| t.get("web")) {
                 if let Some(raw) = web.get("ui")
@@ -732,7 +745,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                 }
             }
             // Escaped table names can hide a sensitive section from a text search.
-            if ["encryption", "postgres", "web", "access", "\\"].iter().any(|key| config.contains(key)) {
+            if ["encryption", "postgres", "web", "access", "outbound", "\\"].iter().any(|key| config.contains(key)) {
                 let location = error.span().map(|s| format!(" near byte {}", s.start)).unwrap_or_default();
                 Diagnostic::project("A000", format!(
                     "Invalid aiv.toml{location}. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material."
@@ -750,6 +763,13 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             "Use strict, warn or skip for external.policy.",
         ));
     }
+    if !m.outbound.is_empty() && m.edition != Some(4) {
+        return Err(Diagnostic::project(
+            "N101",
+            "Outbound destinations require edition 4.",
+        ));
+    }
+    super::outbound::validate(&m.outbound)?;
     let equations = matches!(m.edition, Some(3 | 4));
     if m.web.is_some() && (!equations || m.access.is_none()) {
         return Err(Diagnostic::project(

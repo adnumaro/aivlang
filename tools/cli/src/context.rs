@@ -131,7 +131,9 @@ pub(crate) fn interface(
         .names
         .clone();
     for path in app.builtins.keys() {
-        if (path.starts_with(resources::PREFIX) || path.starts_with(once::PREFIX))
+        if [resources::PREFIX, once::PREFIX, crate::outbound::PREFIX]
+            .iter()
+            .any(|prefix| path.starts_with(prefix))
             && !names.is_imported(path)
         {
             names.imported_module(

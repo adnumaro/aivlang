@@ -176,6 +176,7 @@ POST /projects/{key}/changes
 {"id":"r1","version":1,"changes":[{"collection":"nodes","edit":"a","set":{"text":"Hello"}}]}
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "Edition 4 console. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
+    outbound => "[outbound.pay] # edition 4 console, operator approval\nhost='pay.example.com'\ntimeout_ms=3000\nmax_bytes=16384\nsecret_env='PAY_TOKEN'\n[outbound.pay.calls.charge]\nmethod='POST'\npath='/v1/charges'\nheaders={idempotency-key='key'}\ninputs=['key:String','amount:Int']\nreply=['id:String']\nGrant Http<pay> to one module and declare !Http<pay>. pay.charge(key,amount) returns Result(pay.ChargeReply,pay.Failure). Nothing was sent: Denied Unreachable Tls. Unknown outcome: Timeout Invalid TooLarge. Status(Int) covers every reply outside 2xx, including redirects. The host never retries.",
     web => "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nEdition 4. Pure (generated member view,request)->reply or Result(reply,reason). Public records. Keep [access].\naivk inspect --web",
     service => r#"aiv.toml (+ --encryption)
 edition=4
@@ -653,6 +654,9 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
 
 pub fn repair(code: &str) -> Result<String, Diagnostic> {
     let help = match code {
+        "N101" | "N102" | "N103" => {
+            "See aivk teach --outbound. Only an operator approves a destination, template or grant. Do not add one to satisfy a call. Supply the named credential in the host environment."
+        }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."
         }

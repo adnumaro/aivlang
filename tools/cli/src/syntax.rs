@@ -32,20 +32,20 @@ pub(crate) fn parse_effect(
     let Some((pos, Token::UpName { name }, _)) = tokens.get(*i) else {
         return Err(err(offset(*i), "Expected an effect or '}'.".into()));
     };
-    if !KNOWN.contains(&name.as_str()) {
+    if !KNOWN.contains(&name.as_str()) && name != "Http" {
         return Err(err(
             *pos,
             format!("Unknown effect {name}. Valid effects: {}", KNOWN.join(", ")),
         ));
     }
     *i += 1;
-    if !matches!(tokens.get(*i), Some((_, Token::Less, _))) {
+    if !matches!(tokens.get(*i), Some((_, Token::Less, _))) && name != "Http" {
         return Ok(name.to_string());
     }
-    if !matches!(name.as_str(), "Read" | "Write") {
+    if !matches!(name.as_str(), "Read" | "Write" | "Http") {
         return Err(err(
             *pos,
-            format!("{name} cannot have a resource. Only Read and Write can."),
+            format!("{name} cannot have a resource. Only Read, Write and Http can."),
         ));
     }
     let scope = match tokens.get(*i + 1) {

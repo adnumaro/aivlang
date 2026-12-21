@@ -30,6 +30,7 @@ aiv-runtime = { path = "../../runtime/beam" }
 aiv-standard = { path = "../../packages/core" }
 aiv-collections = { path = "../../packages/collections" }
 aiv-json = { path = "../../packages/json" }
+aiv-outbound = { path = "../../packages/outbound" }
 aiv-adapters = { path = "../../packages/adapters" }
 aiv-postgres = { path = "../../packages/postgres", optional = true }
 aiv-server = { path = "../../packages/server", optional = true }

@@ -1,0 +1,33 @@
+edition = 4
+entry = "main"
+
+[modules.main]
+exports = ["main"]
+imports = ["aiv/console", "gateway"]
+calls = ["gateway.charge", "gateway.lookup"]
+grants = ["Print"]
+
+[modules.gateway]
+exports = ["charge", "lookup"]
+grants = ["Http<payments>"]
+
+[outbound.payments]
+host = "localhost"
+port = 8443
+timeout_ms = 2000
+max_bytes = 4096
+secret_env = "PAYMENTS_TOKEN"
+test_loopback = true
+
+[outbound.payments.calls.charge]
+method = "POST"
+path = "/v1/charges"
+headers = { idempotency-key = "key" }
+inputs = ["key:String", "order:String", "amount:Int", "currency:String"]
+reply = ["id:String", "status:String"]
+
+[outbound.payments.calls.lookup]
+method = "GET"
+path = "/v1/charges/{key}"
+inputs = ["key:String"]
+reply = ["id:String", "status:String", "amount:Int"]

@@ -27,6 +27,7 @@ imports(File) ->
 
 builtin("aiv_rt") -> true;
 builtin("aiv_json") -> true;
+builtin("aiv_outbound") -> true;
 builtin("aiv@" ++ _) -> true;
 builtin(_) -> false.
 

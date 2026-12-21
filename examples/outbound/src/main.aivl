@@ -1,0 +1,4 @@
+main!Http<payments>,Print =
+  let charged = gateway.charge("key-1","order-1",1200,"EUR")
+  let found = gateway.lookup("key-1")
+  ~p"$charged, then $found"

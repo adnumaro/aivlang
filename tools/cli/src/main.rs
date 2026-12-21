@@ -31,6 +31,7 @@ mod infra;
 mod inputs;
 mod once;
 mod operation;
+mod outbound;
 mod prepare;
 mod project;
 mod protocol;
@@ -794,6 +795,7 @@ fn execute(
             let mut info =
                 json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects});
             external::report(&app, &mut info);
+            outbound::report(&app.outbound, &mut info);
             if app.mode == project::Entry::Private {
                 info["privacy"] = json!({"principal":"authenticated","release":"owner","value":"Email","output":"Reply","effects":[]});
             }

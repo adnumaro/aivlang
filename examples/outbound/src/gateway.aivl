@@ -1,0 +1,16 @@
+charge key order amount currency!Http<payments> = case payments.charge(key,order,amount,currency)
+  Ok(payments.ChargeReply(id, status)) -> f"$id $status"
+  Error(failure) -> explain(failure)
+
+lookup key!Http<payments> = case payments.lookup(key)
+  Ok(payments.LookupReply(id, status, _)) -> f"$id $status"
+  Error(failure) -> explain(failure)
+
+explain failure = case failure
+  payments.Denied -> "denied"
+  payments.Unreachable -> "unreachable"
+  payments.Tls -> "tls"
+  payments.Timeout -> "timeout"
+  payments.TooLarge -> "too large"
+  payments.Invalid -> "invalid"
+  payments.Status(_) -> "status"
