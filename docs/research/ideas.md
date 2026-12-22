@@ -12,6 +12,7 @@ Objects model things. Functions model transformations. These ideas start from so
 | [Forget the code every night](#forget-the-code-every-night) | Decisions persist and code is rewritten | Proposal |
 | [Born with an opponent](#born-with-an-opponent) | Each operation grows up with its attacker | Proposal |
 | [A language without text](#a-language-without-text) | The compiler offers legal moves and the author picks | First attempt failed |
+| [Five forms for a list](#five-forms-for-a-list) | A list question names its rule instead of its recursion | Measured by hand |
 
 ## Keep every reading alive
 
@@ -129,6 +130,30 @@ An agent spends effort learning syntax. Remove the syntax. The compiler shows th
 Every fact was legal and the result was still wrong. Single letters removed the names that help an author notice a mistake. The third reply is interesting for another reason. The request gives no amount, and that author left it open. That led to [not knowing as a value](#not-knowing-is-a-value).
 
 **Next attempt.** Offer the same moves with words. After each move, show one concrete case that it just decided.
+
+## Five forms for a list
+
+An equation that asks something of a list is a recursion of three or four rows. Only one of them holds the rule. The examples have 25 of these recursions, outside the model runtime.
+
+| Shape | Count |
+|---|---|
+| Every element holds | 6 |
+| One of them holds | 4 |
+| The first that holds | 4 |
+| How many hold | 3 |
+| Keep or change each one | 2 |
+| Carry a state or look at the rest | 6 |
+
+Five forms with a named function would write 17 of the 25 with little change: `all`, `any`, `count`, `keep` and `first`. The Kit would write each one as a direct recursion, so no function value would exist. In 12 of the 17 the rule needs more than the element, so the function takes its other arguments the way a stage does.
+
+```text
+in_flow id flow nodes = any(nodes,holds(id,flow))
+holds node Node id flow = node.id == id && node.flow == flow
+```
+
+Six equations rewritten by hand go from 225 to 122 tokens in o200k_base. That is the case for it. Against it, an author must learn five more names, and no recorded diagnostic comes from a wrong recursion.
+
+Nothing of this is built. The Kit refuses [a recursion that cannot end](reference.md#a-recursion-that-cannot-end), which needs no new name. The next author trial counts how many list recursions an author writes, how many are wrong and what they cost. That number decides.
 
 ## Is this quantum programming?
 

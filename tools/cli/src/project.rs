@@ -511,7 +511,7 @@ fn settle(
         let place = error.offset as usize;
         // What a hole leaves open can break a rule about the whole program.
         let own = error.code.starts_with("P0")
-            || matches!(error.code.as_str(), "T001" | "E201" | "E203" | "A002");
+            || matches!(error.code.as_str(), "T001" | "T006" | "E201" | "E203" | "A002");
         let Some(source) = open
             .get_mut(&error.module)
             .filter(|_| own || closed.is_empty())

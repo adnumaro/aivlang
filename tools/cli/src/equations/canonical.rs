@@ -548,6 +548,7 @@ pub(crate) fn typed(
     }
     if edition5 {
         super::patterns::check(module, source, ast)?;
+        super::endless::check(module, source, ast)?;
         super::pipes::check_typed(module, source, ast)?;
     }
     Ok(())

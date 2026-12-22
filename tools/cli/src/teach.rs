@@ -909,6 +909,9 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
 
 pub fn repair(code: &str) -> Result<String, Diagnostic> {
     let help = match code {
+        "T006" => {
+            "A call to itself gets the same values that led to it, so it takes the same row again and never ends. Pass the tail of the list, as in [x, ..rest] -> x + sum(rest), or change the number that a row compares. The check looks at pure equations and only refuses what cannot end."
+        }
         "T005" => {
             "Match the outcome with case and a row outbound.Unknown(_, _), pass it to a parameter declared as outbound.Outcome(reply, refusal), or return it, on every path. A timeout or an unexpected reply can follow a request that worked. Never treat it as a failure and never send it again. Bind the outcome after the decisions that do not need it."
         }

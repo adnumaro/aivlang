@@ -158,6 +158,20 @@ sum xs = case xs
     x + below
 ```
 
+##### A recursion that cannot end
+
+T006 refuses a call to itself that keeps every value that led to it. An equation without effects would take the same row again, for ever.
+
+```text
+sum xs = case xs
+  [] -> 0
+  [x, ..rest] -> x + sum(xs)
+
+T006 · sum(xs) never ends. It gets the same xs and takes this row again. Pass rest.
+```
+
+It follows a value through `let`, patterns, guards and conditions, so `sum([x, ..rest])` is refused too, and so is `f(n)` below `n == 0`. It never refuses a program that could end. It does not prove that a program ends either: it leaves equations with effects, a recursion through a second equation, and a list of the same length with other values, as in `f([x + 1, ..rest])`.
+
 ##### Refusals
 
 One round of `check` names every equation at fault. The Kit puts a hole in place of each one and goes on, so the others are judged as they stand. Equal faults share a line, as in `Then P003 at 5, 12: ...`. A refusal prints the finished line if only one is possible, with every rule applied to it. The other rows to replace follow, in every module of the project. `aivk repair` writes the same rows, one module at a time. This covers the forms of Edition 4, common forms of other languages such as `if`, `fn f(x: Int) -> Int { … }`, `let y: Int`, `Order { id: "a" }`, `Stage::Paid`, `println`, `or`, a `match` with `=>` and commas, and pipes on several rows, a field that lacks its type, and an Int or a field inside a string. The Kit parses the rows before it prints them.
@@ -169,7 +183,7 @@ A finished line promises the meaning of its author. Where two readings fit, the 
 - Spellings can still change before this edition becomes the default. A published version never changes what an existing `edition = 4` project means.
 - A project of edition 4 does not switch by itself. Set `edition = 5` and run `aivk repair` until it stops. It converted 5 of the 13 examples alone. The others stop at values with two or more fields, because their fields need names.
 - One refusal names every equation at fault, each with its row. An equation with two faults shows the first one. A type declaration that does not parse ends the round, because everything can depend on it.
-- There is no function value and no form for a list, only recursion.
+- There is no function value and no form for a list, only recursion. [Five forms](ideas.md#five-forms-for-a-list) are measured and wait for the trial.
 - C008 stops a scoped edit whose body leaves a part of the result type open.
 - `aivk decide` with a policy file, `aivk derive` and `bench/readings` generate edition 4. `[transitions]` needs edition 2.
 - The other chapters of this book and most examples show edition 4. `aivk teach` and every message follow the edition of the project.

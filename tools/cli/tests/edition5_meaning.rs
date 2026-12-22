@@ -330,6 +330,60 @@ fn a_finished_row_keeps_what_the_author_wrote() {
     assert!(!message.contains("Write "), "{message}");
 }
 
+/// The refusal is certain: whatever led to the call stays the same, so the equation takes
+/// the same way again. A recursion that could end is never refused.
+#[test]
+fn a_call_to_itself_that_cannot_end_is_refused() {
+    let checks = |main: &str| {
+        let dir = project(&[("domain", USER), ("main", main)]);
+        kit(dir.path(), &["check", "--json"])
+    };
+    for main in [
+        "main = sum([1])\nsum xs = case xs\n  [] -> 0\n  [x, ..rest] -> x + sum(xs)\n",
+        "main = sum([1])\nsum xs = case xs\n  [] -> 0\n  [x, ..rest] -> x + sum([x, ..rest])\n",
+        "main = sum([1],0)\nsum xs acc = case xs\n  [] -> acc\n  [x, ..rest] -> sum(xs, acc + x)\n",
+        "main = sum([1],0)\nsum xs acc = case xs\n  [] -> acc\n  [x, ..rest] ->\n    let all = xs\n    sum(all, acc + x)\n",
+        "main = f(3)\nf n =\n  n == 0 -> 0\n  _ -> f(n) + 1\n",
+        "main = f(3)\nf n = f(n + 1)\n",
+        "main = x\nx = x + 1\n",
+        "main = f(3)\nf n =\n  let m = n * 2\n  m > 9 -> 0\n  _ -> f(n)\n",
+        "main = f(3, 1)\nf n k =\n  n > 9 -> k\n  _ -> f(n, k + 1)\n",
+        "main = f(3)\nf n = n == 0 || f(n)\n",
+        "main = f(Ok(1), 2)\nf r n = case r\n  Ok(v) if v > 1 -> n\n  Ok(v) -> f(Ok(v), n + 1)\n  Error(Nil) -> 0\n",
+        "main = f([1], 2)\nf xs n = case xs\n  [] -> n\n  all -> f(all, n + 1)\n",
+        "main = f(3)\nf n = case n > 1\n  True -> g(f(n))\n  False -> 0\ng n = n\n",
+    ] {
+        let out = checks(main);
+        let d: Value = serde_json::from_slice(&out.stderr).expect(main);
+        assert_eq!(d["code"], "T006", "{main}\n{d}");
+        assert!(d["message"].as_str().unwrap().contains("never ends"), "{d}");
+    }
+    for main in [
+        "main = sum([1])\nsum xs = case xs\n  [] -> 0\n  [x, ..rest] -> x + sum(rest)\n",
+        "main = f([1], 3)\nf xs n = case xs\n  [] -> 0\n  [x, ..rest] if n > 0 -> f(xs, n - 1)\n  _ -> 1\n",
+        "main = f([1], 3)\nf xs n = case xs\n  [] -> 0\n  [x, ..rest] if n > 0 -> 1\n  _ -> f(xs, n + 1)\n",
+        "main = f(3)\nf n =\n  n == 0 -> 0\n  _ -> f(n - 1)\n",
+        "main = f(3, 4)\nf a b =\n  a == b -> 0\n  _ -> f(b, a)\n",
+        "main = f([1, 2])\nf xs = case xs\n  [] -> 0\n  [x, ..rest] ->\n    let xs2 = rest\n    f(xs2)\n",
+        "main = f([1, 2])\nf xs = case xs\n  [] -> 0\n  [_, ..rest] ->\n    let xs = rest\n    f(xs)\n",
+        "main = f([1, 2], 0)\nf xs n = case xs\n  [x, ..rest] ->\n    let m = n + 1\n    case m > 3\n      True -> 0\n      False -> f(xs, m)\n  [] -> 0\n",
+        "main = f(1, 9)\nf n top = case n >= top\n  True -> n\n  False -> f(n + 1, top)\n",
+        "main!Print = loop()\nloop!Print =\n  let _ = print(\"a\")\n  loop()\n",
+        "main = even(4)\neven n =\n  n == 0 -> True\n  _ -> odd(n)\nodd n = even(n - 1)\n",
+    ] {
+        let out = checks(main);
+        assert!(out.status.success(), "{main}\n{out:?}");
+    }
+    // The tail that the row binds is what to pass.
+    let sum = "main = sum([1])\nsum xs = case xs\n  [] -> 0\n  [x, ..rest] -> x + sum(xs)\n";
+    let (_, line, message) = refused(USER, sum);
+    assert_eq!(line, 4);
+    assert!(
+        message.starts_with("sum(xs) never ends.") && message.ends_with("Pass rest."),
+        "{message}"
+    );
+}
+
 /// Each binding below an arrow has a row, and the last row is the value.
 #[test]
 fn a_row_can_bind_before_its_value() {

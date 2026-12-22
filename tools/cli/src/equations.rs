@@ -4,6 +4,7 @@ pub(crate) mod annotations;
 mod blocks;
 pub(crate) mod canonical;
 mod chain;
+mod endless;
 pub(crate) mod explain;
 pub(crate) mod names;
 mod patterns;
