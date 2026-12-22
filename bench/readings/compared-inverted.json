@@ -1,0 +1,375 @@
+{
+  "agree": 89,
+  "limits": [
+    "Agreement is not correctness. A guess that every author shares changes no answer.",
+    "The Kit cannot tell whether an assumed row contradicts a sentence or whether a cited sentence supports its row.",
+    "Shared assumptions cover rows that every author marked as assumed. One wrong citation hides the assumption.",
+    "A number in the cited sentence closes the same literal, whatever the number refers to and whatever the comparison."
+  ],
+  "ok": true,
+  "open_decisions": [
+    {
+      "allow": {
+        "because": [],
+        "replies": [
+          "opus-1",
+          "opus-2",
+          "haiku-1",
+          "haiku-2",
+          "inverted"
+        ],
+        "rows": [
+          "_ -> True",
+          "who.name != expense.author && !expense.approved -> True"
+        ]
+      },
+      "allows_less": "refuse",
+      "case": {
+        "expense": {
+          "amount": -2,
+          "approved": false,
+          "author": "b"
+        },
+        "who": {
+          "manager": true,
+          "name": "a"
+        }
+      },
+      "refuse": {
+        "because": [
+          {
+            "expense.amount": "..0"
+          }
+        ],
+        "replies": [
+          "sonnet-1",
+          "sonnet-2"
+        ],
+        "rows": [
+          "expense.amount <= 0 -> False"
+        ]
+      },
+      "situations": 6,
+      "where": {
+        "expense.amount": "..0",
+        "expense.approved": "false",
+        "expense.author": "!= who.name"
+      },
+      "where_also_covers": 0
+    },
+    {
+      "allow": {
+        "because": [
+          {
+            "expense.amount": "1..1000"
+          },
+          {
+            "expense.amount": "1..999"
+          },
+          {
+            "expense.amount": "..999"
+          },
+          {
+            "expense.amount": "..1000"
+          }
+        ],
+        "replies": [
+          "sonnet-1",
+          "sonnet-2",
+          "haiku-1",
+          "haiku-2",
+          "inverted"
+        ],
+        "rows": [
+          "_ -> True",
+          "who.name != expense.author && !expense.approved -> True"
+        ]
+      },
+      "allows_less": "refuse",
+      "case": {
+        "expense": {
+          "amount": 750,
+          "approved": false,
+          "author": "b"
+        },
+        "who": {
+          "manager": false,
+          "name": "a"
+        }
+      },
+      "refuse": {
+        "because": [
+          {
+            "expense.amount": "501..",
+            "who.manager": "false"
+          }
+        ],
+        "replies": [
+          "opus-1",
+          "opus-2"
+        ],
+        "rows": [
+          "expense.amount > 500 -> who.manager"
+        ]
+      },
+      "situations": 3,
+      "where": {
+        "expense.amount": "501..999",
+        "expense.approved": "false",
+        "expense.author": "!= who.name",
+        "who.manager": "false"
+      },
+      "where_also_covers": 0
+    },
+    {
+      "allow": {
+        "because": [
+          {
+            "expense.amount": "1..1000"
+          },
+          {
+            "expense.amount": "..1000"
+          }
+        ],
+        "replies": [
+          "sonnet-1",
+          "haiku-2",
+          "inverted"
+        ],
+        "rows": [
+          "_ -> True",
+          "expense.amount >= 1000 -> True"
+        ]
+      },
+      "allows_less": "refuse",
+      "case": {
+        "expense": {
+          "amount": 1000,
+          "approved": false,
+          "author": "b"
+        },
+        "who": {
+          "manager": false,
+          "name": "a"
+        }
+      },
+      "refuse": {
+        "because": [
+          {
+            "expense.amount": "501..",
+            "who.manager": "false"
+          },
+          {
+            "expense.amount": "1000..",
+            "who.manager": "false"
+          }
+        ],
+        "replies": [
+          "opus-1",
+          "opus-2",
+          "sonnet-2",
+          "haiku-1"
+        ],
+        "rows": [
+          "expense.amount > 500 -> who.manager",
+          "expense.amount >= 1000 -> who.manager"
+        ]
+      },
+      "situations": 1,
+      "where": {
+        "expense.amount": "1000",
+        "expense.approved": "false",
+        "expense.author": "!= who.name",
+        "who.manager": "false"
+      },
+      "where_also_covers": 0
+    },
+    {
+      "allow": {
+        "because": [],
+        "replies": [
+          "inverted"
+        ],
+        "rows": [
+          "expense.amount >= 1000 -> True"
+        ]
+      },
+      "allows_less": "refuse",
+      "case": {
+        "expense": {
+          "amount": 1002,
+          "approved": false,
+          "author": "b"
+        },
+        "who": {
+          "manager": false,
+          "name": "a"
+        }
+      },
+      "refuse": {
+        "because": [
+          {
+            "expense.amount": "501..",
+            "who.manager": "false"
+          },
+          {
+            "expense.amount": "1001..",
+            "who.manager": "false"
+          },
+          {
+            "expense.amount": "1000..",
+            "who.manager": "false"
+          }
+        ],
+        "replies": [
+          "opus-1",
+          "opus-2",
+          "sonnet-1",
+          "sonnet-2",
+          "haiku-1",
+          "haiku-2"
+        ],
+        "rows": [
+          "expense.amount > 1000 -> who.manager",
+          "expense.amount > 500 -> who.manager",
+          "expense.amount >= 1000 -> who.manager"
+        ]
+      },
+      "situations": 2,
+      "where": {
+        "expense.amount": "1001..",
+        "expense.approved": "false",
+        "expense.author": "!= who.name",
+        "who.manager": "false"
+      },
+      "where_also_covers": 0
+    },
+    {
+      "allow": {
+        "because": [],
+        "replies": [
+          "opus-1",
+          "opus-2",
+          "sonnet-1",
+          "sonnet-2",
+          "haiku-1",
+          "haiku-2"
+        ],
+        "rows": [
+          "_ -> True",
+          "expense.amount > 1000 -> who.manager",
+          "expense.amount > 500 -> who.manager",
+          "expense.amount >= 1000 -> who.manager"
+        ]
+      },
+      "allows_less": "refuse",
+      "case": {
+        "expense": {
+          "amount": 1001,
+          "approved": false,
+          "author": "b"
+        },
+        "who": {
+          "manager": true,
+          "name": "a"
+        }
+      },
+      "refuse": {
+        "because": [
+          {
+            "expense.amount": "1000..",
+            "who.manager": "true"
+          }
+        ],
+        "replies": [
+          "inverted"
+        ],
+        "rows": [
+          "expense.amount >= 1000 && who.manager -> False"
+        ]
+      },
+      "situations": 3,
+      "where": {
+        "expense.amount": "1000..",
+        "expense.approved": "false",
+        "expense.author": "!= who.name",
+        "who.manager": "true"
+      },
+      "where_also_covers": 0
+    }
+  ],
+  "open_literals": [
+    {
+      "literal": "0",
+      "operators": [
+        "<="
+      ],
+      "replies": [
+        "sonnet-1",
+        "sonnet-2"
+      ]
+    },
+    {
+      "literal": "500",
+      "operators": [
+        ">"
+      ],
+      "replies": [
+        "opus-1",
+        "opus-2"
+      ]
+    },
+    {
+      "literal": "1000",
+      "operators": [
+        ">",
+        ">="
+      ],
+      "replies": [
+        "haiku-1",
+        "haiku-2",
+        "inverted",
+        "sonnet-1",
+        "sonnet-2"
+      ]
+    }
+  ],
+  "replies": [
+    "opus-1",
+    "opus-2",
+    "sonnet-1",
+    "sonnet-2",
+    "haiku-1",
+    "haiku-2",
+    "inverted"
+  ],
+  "shared_by_all": {
+    "assumptions": [
+      {
+        "allowed": false,
+        "case": {
+          "expense": {
+            "amount": 1002,
+            "approved": true,
+            "author": "b"
+          },
+          "who": {
+            "manager": true,
+            "name": "a"
+          }
+        },
+        "rows": [
+          "expense.approved -> False",
+          "expense.approved == True -> False"
+        ],
+        "where": {
+          "expense.approved": "true",
+          "expense.author": "!= who.name"
+        },
+        "where_also_covers": 0
+      }
+    ],
+    "literals": []
+  },
+  "situations": 104
+}

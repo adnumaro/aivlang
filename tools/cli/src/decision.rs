@@ -52,7 +52,7 @@ fn drift() -> Diagnostic {
         "The compiler inputs differ from the generated project.",
     )
 }
-fn read(file: &Path) -> Result<String, Diagnostic> {
+pub(crate) fn read(file: &Path) -> Result<String, Diagnostic> {
     let meta = file.symlink_metadata().map_err(|_| invalid_file())?;
     if !meta.is_file() || meta.len() > 65536 {
         return Err(invalid_file());

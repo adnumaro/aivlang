@@ -1,13 +1,13 @@
 # What could a program leave undecided?
 
-**Ideas to explore · 21 December 2026 · Edition 4 prototype.** Nothing on this page is language syntax or a promised feature. One idea has a [small prototype](../../bench/readings/README.md) and one failed its first attempt. The rest are proposals.
+**Ideas to explore · 22 December 2026 · Edition 4 prototype.** Nothing on this page is language syntax or a promised language feature. One idea has a [small prototype](../../bench/readings/README.md), one has a [first step in the Kit](#read-a-request-before-implementing-it) and one failed its first attempt. The rest are proposals.
 
 Objects model things. Functions model transformations. These ideas start from something an AI author changes. Writing six versions of a rule costs a person six times the work. For an AI it is cheap. So a program could hold **decisions**, including the ones that nobody has made yet.
 
 | Idea | In one sentence | State |
 |---|---|---|
 | [Keep every reading alive](#keep-every-reading-alive) | The program is every version that fits the request | Prototype |
-| [No reason, no build](#no-reason-no-build) | Each line cites the request or says that it is assumed | Reasons collected by hand |
+| [No reason, no build](#no-reason-no-build) | Each line cites the request or says that it is assumed | The Kit checks one decision at a time |
 | [Not knowing is a value](#not-knowing-is-a-value) | An open choice has a name and a type | Sketch |
 | [Forget the code every night](#forget-the-code-every-night) | Decisions persist and code is rewritten | Proposal |
 | [Born with an opponent](#born-with-an-opponent) | Each operation grows up with its attacker | Proposal |
@@ -62,11 +62,25 @@ This covers what comparison misses. In the trial all six authors marked as assum
 
 The report to the operator then needs no invention. It lists the assumptions that decided real cases, in the operator's words.
 
+### Read a request before implementing it
+
+`aivk reading` joins this idea with the previous one, before any code enters a project. It is a tool of the Kit. Edition 4 has no new syntax and open choices exist only in the reports. No step calls a model.
+
+| Step | What it does |
+|---|---|
+| `aivk reading ticket REQUEST` | Prints the task for an author: numbered sentences, types and the reply shape. `--contrast` asks for the most different rule that still honors every sentence |
+| `aivk reading check REQUEST REPLY` | Runs the normal check. Refuses a row without a reason or a row that never decides. Reports the request as unfinished if no row cites a sentence. Lists every literal that its cited sentence never gives, with the comparison beside it |
+| `aivk reading compare REQUEST REPLY REPLY...` | Derives the situations from the literals in the rules. Reports each open decision once, with one case, the replies on each side, their reasons and the rows that clash. The reasons come from the answers, so two spellings of one rule give the same decisions. Lists what every reply assumed |
+
+On the [stored answers](../../bench/readings/README.md#read-a-request-with-the-kit) it finds the same three open points in 104 situations that nobody picked. It reports 500 or 1000 as open in all six replies. As mapped, each one cites sentence 3 for that row, and the sentence gives no number. It lists the approved expense as a guess that all six share. The upside-down rule gave no reasons, so the check refuses it.
+
+**Limits.** Agreement is not correctness. The Kit cannot tell whether an `assumed` row contradicts a sentence, or whether a cited sentence supports its row. A number in the cited sentence closes the same literal, whatever the number refers to. It reads one yes-or-no decision made of direct comparisons. It refuses arithmetic and function calls. This replayed answers that already existed. No new author has used the ticket, and nobody has measured whether it helps.
+
 **First experiment.** Plant code that nobody requested and drop one requested rule. Count how many of both a build with reasons rejects. An author can cite the wrong sentence, so check the citations with a separate reader.
 
 ## Not knowing is a value
 
-Six complete rules repeat almost everything. The difference is one number. Give the open choice a name, keep its candidates and let it flow through the program.
+Six complete rules repeat almost everything. The difference is one number. The [reading step](#read-a-request-before-implementing-it) lists such choices in a report. The program itself still cannot hold one. Give the open choice a name, keep its candidates and let it flow through the program.
 
 ```text
 Sketch only. Edition 4 rejects this.
