@@ -1,7 +1,7 @@
 //! First-order effect checking on Gleam's typed syntax tree.
 //! Grants authorize local use of primitives. A function's effects
 //! also include the effects of the operations it calls.
-use crate::{Diagnostic, Policy, once, resources};
+use crate::{Diagnostic, Policy, once, outbound, resources};
 use aiv_core::{
     ast::{
         AssignmentKind, Constant, Statement, TypedAssert, TypedAssignment, TypedClauseGuard,
@@ -22,8 +22,15 @@ pub(crate) enum Primitive {
 
 pub(crate) fn primitive(name: &str) -> Option<Primitive> {
     // This reserved, compiler-supplied module only constructs or inspects values.
-    if name.starts_with("aiv/json.") || name.starts_with("aiv/protocol.") {
+    if name.starts_with("aiv/json.")
+        || name.starts_with("aiv/protocol.")
+        || name == "aiv/outbound.header"
+    {
         return Some(Primitive::Pure);
+    }
+    if let Some(path) = name.strip_prefix(outbound::PREFIX) {
+        let (destination, _) = path.split_once('.')?;
+        return Some(Primitive::Effect(format!("Http<{destination}>")));
     }
     if let Some(path) = name.strip_prefix(resources::PREFIX) {
         let (resource, op) = path.split_once('.')?;
@@ -376,6 +383,21 @@ pub fn analyze(
             // A delegated effect may refer to a store declared by a different
             // module. The contract itself cannot introduce a new resource.
             for effect in annotations.get(&key).into_iter().flatten() {
+                // Installation accepts only declared destinations as imports.
+                if let Some(name) = outbound::scope(effect)
+                    && !policies
+                        .values()
+                        .any(|p| p.imports.contains(&format!("{}{name}", outbound::PREFIX)))
+                {
+                    return Err(Diagnostic::at(
+                        "N102",
+                        module,
+                        span.start,
+                        format!(
+                            "No module may use {effect} in {key}. An operator approves a destination in [outbound.name] and grants it to a module."
+                        ),
+                    ));
+                }
                 if let Some(store) = resources::scope(effect)
                     && !stores.contains(store)
                 {

@@ -63,6 +63,7 @@ const chapters = [
   ['Run', 'rebalance', 'Online project moves'],
   ['Run', 'bundle', 'Deploy a single executable'],
   ['Run', 'transport', 'HTTPS and PostgreSQL TLS'],
+  ['Run', 'outbound', 'Outbound calls and unknown outcomes'],
   ['Run', 'storage', 'Storage and audit'],
   ['Run', 'dispatch', 'Delivery and recovery'],
   ['Run', 'followers', 'Follower inboxes'],

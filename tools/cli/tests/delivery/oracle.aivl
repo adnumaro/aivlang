@@ -1,0 +1,90 @@
+main!Print =
+  let votes = pairs(stages(),"") <> openings(stages(),"") <> payload()
+  let sent = requests() <> refusals() <> doubts(causes(),"") <> settled()
+  let later = lookups() <> silence(causes(),"")
+  let report = votes <> sent <> later
+  ~p"checked $report"
+
+stages = [domain.Pending,domain.Unknown,domain.Confirmed,domain.Failed]
+
+causes = [outbound.Timeout,outbound.Interrupted,outbound.TooLarge,outbound.Unexpected,outbound.Status(503),outbound.Status(302)]
+
+expect ok label =
+  ok -> ""
+  _ -> f"$label "
+
+record stage:domain.Stage reference reason = domain.Payment(stage,"order-1",1200,"eur",reference,reason)
+
+sample = record(domain.Pending,"","")
+
+waiting = record(domain.Unknown,"","")
+
+accepts next prior = payment.main("pay-1",next,prior) == tx.Commit
+
+allowed old:domain.Stage next:domain.Stage = case old
+  domain.Pending -> next != domain.Pending
+  domain.Unknown -> next == domain.Confirmed || next == domain.Failed
+  domain.Confirmed -> False
+  domain.Failed -> False
+
+pairs xs report = case xs
+  [] -> report
+  [old, ..rest] -> pairs(rest,report <> targets(old,stages(),""))
+
+targets old xs report = case xs
+  [] -> report
+  [next, ..rest] -> targets(old,rest,report <> expect(accepts(record(next,"ch_1",""),Ok(record(old,"",""))) == allowed(old,next),"transition"))
+
+openings xs report = case xs
+  [] -> report
+  [stage, ..rest] -> openings(rest,report <> expect(accepts(record(stage,"",""),~e(Nil)) == (stage == domain.Pending),"opening"))
+
+payload =
+  let old = Ok(sample())
+  let next = record(domain.Confirmed,"ch_1","")
+  let order = accepts(domain.Payment(..next, order: "order-2"),old)
+  let amount = accepts(domain.Payment(..next, amount: 1),old)
+  let currency = accepts(domain.Payment(..next, currency: "usd"),old)
+  let unproven = accepts(record(domain.Confirmed,"",""),old)
+  let empty = accepts(domain.Payment(..sample(), amount: 0),~e(Nil))
+  expect(!order && !amount && !currency,"payload") <> expect(!unproven,"unproven") <> expect(!empty,"empty")
+
+requests =
+  let charge = adapter.charge("key-1",sample()) == gateway.ChargeInput("key-1",1200,"eur","order-1","key-1")
+  expect(charge && adapter.search("key-1",sample()) == gateway.SearchInput("key-1"),"request")
+
+refusals =
+  let coded = adapter.charged(sample(),outbound.Refused(402,gateway.ApiError("card_error",Ok("card_declined")),[])) == record(domain.Failed,"","card_declined")
+  let plain = adapter.charged(sample(),outbound.Refused(400,gateway.ApiError("invalid_request",~e(Nil)),[])) == record(domain.Failed,"","invalid_request")
+  let unsent = adapter.charged(sample(),outbound.Unsent(outbound.Tls)) == record(domain.Failed,"","not_sent")
+  expect(coded && plain,"refused") <> expect(unsent,"unsent")
+
+doubts xs report = case xs
+  [] -> report
+  [cause, ..rest] -> doubts(rest,report <> expect(adapter.charged(sample(),outbound.Unknown(cause,[])) == waiting(),"doubt"))
+
+answer status:gateway.Status order amount currency expected:domain.Payment label =
+  let charge = gateway.Charge("ch_1",status,amount,currency,order)
+  let sent = adapter.charged(sample(),outbound.Answered(charge,[]))
+  let found = adapter.found(waiting(),outbound.Answered(gateway.Page([charge]),[]))
+  expect(sent == expected && found == expected,label)
+
+settled =
+  let paid = answer(gateway.Succeeded,"order-1",1200,"eur",record(domain.Confirmed,"ch_1",""),"paid")
+  let failed = answer(gateway.Failed,"order-1",1200,"eur",record(domain.Failed,"ch_1","charge_failed"),"failed")
+  let order = answer(gateway.Succeeded,"order-2",1200,"eur",waiting(),"other_order")
+  let amount = answer(gateway.Succeeded,"order-1",1,"eur",waiting(),"other_amount")
+  let currency = answer(gateway.Succeeded,"order-1",1200,"usd",waiting(),"other_currency")
+  paid <> failed <> order <> amount <> currency
+
+lookups =
+  let charge = gateway.Charge("ch_1",gateway.Succeeded,1200,"eur","order-1")
+  let none = adapter.found(waiting(),outbound.Answered(gateway.Page([]),[])) == waiting()
+  let two = adapter.found(waiting(),outbound.Answered(gateway.Page([charge,charge]),[])) == waiting()
+  let refused = adapter.found(waiting(),outbound.Refused(402,gateway.ApiError("api_error",~e(Nil)),[])) == waiting()
+  let unsent = adapter.found(waiting(),outbound.Unsent(outbound.Unreachable)) == waiting()
+  expect(none && two,"ambiguous") <> expect(refused && unsent,"lookup")
+
+silence xs report = case xs
+  [] -> report
+  [cause, ..rest] -> silence(rest,report <> expect(adapter.found(waiting(),outbound.Unknown(cause,[])) == waiting(),"lookup"))

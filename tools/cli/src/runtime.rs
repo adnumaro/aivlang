@@ -1,6 +1,6 @@
 //! Compile and package in an isolated directory. The build command never runs the program.
 use crate::{
-    Diagnostic, backend,
+    Diagnostic, backend, outbound,
     project::{Checked, Entry},
 };
 use std::fs;
@@ -66,6 +66,7 @@ pub fn uppercase(text: String) -> Result(String, Nil)
     (crate::protocol::MODULE, crate::protocol::LIBRARY),
     ("aiv/privacy", aiv_standard::PRIVACY),
     ("aiv/tx", TX),
+    (outbound::OUTCOME, aiv_outbound::OUTCOME),
     ("aiv/ui", include_str!("../../../packages/ui/src/ui.aivl")),
     ("aiv/json", JSON),
     (
@@ -321,6 +322,8 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             };
             let maintenance = if admin.is_empty() {
                 ""
+            } else if app.dispatch.is_some() {
+                "main([\"--dispatch\" | Args]) -> dispatch_main(Args);\n"
             } else if app.movable() {
                 "main([\"--rebalance\",Name]) -> rebalance(Name, move);\nmain([\"--ownership\",Name]) -> rebalance(Name, audit);\n"
             } else {
@@ -446,6 +449,10 @@ pub(crate) fn compile_with_admin(
     }
     fs::write(dir.join("aiv_rt.erl"), aiv_runtime::RUNTIME)?;
     fs::write(dir.join("aiv_json.erl"), aiv_json::BEAM)?;
+    if !app.outbound.is_empty() {
+        let file = format!("{}.erl", outbound::HOST);
+        fs::write(dir.join(file), outbound::host(&app.outbound))?;
+    }
     fs::write(dir.join("package.escript"), aiv_runtime::PACKAGE)?;
     crate::external::link(app, dir)?;
     tool(app, "escript", dir, &["package.escript".into()])?;
@@ -506,14 +513,22 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
             vars
         }
     } else {
-        vec!["AIV_TRACE"]
+        let mut vars = vec!["AIV_TRACE"];
+        // A transaction only votes here. Its calls run through the dispatcher.
+        if app.mode == Entry::Console && !app.outbound.is_empty() {
+            let secrets: Vec<_> = outbound::secrets(&app.outbound).into_iter().collect();
+            outbound::present(&secrets)?;
+            vars.extend(secrets);
+            vars.push(outbound::CA_FILE);
+        }
+        vars
     };
     let mut command = if protected || guarded {
         service_command(&inputs)
     } else {
         aivlang::beam_command("escript", &inputs)
     };
-    if !app.external.is_empty() {
+    if !app.external.is_empty() || !app.outbound.is_empty() {
         command.env_remove("ERL_LIBS").env_remove("ERL_FLAGS");
     }
     command.arg(program);

@@ -31,25 +31,28 @@ supervise(Pool,S,Workers,Budget,Report) ->
 
 %% SKIP LOCKED is only for work selection. Exhausted and cancelled tickets
 %% remain tombstones. An expired final lease must be swept even after a kill.
-claim(Pool,S,Count) ->
+claim(Pool,S,Count) -> claim(Pool,S,Count,<<>>,[],2).
+
+%% An external delivery narrows the selection and holds a longer lease.
+claim(Pool,S,Count,Filter,Params,Lease) ->
     tx(Pool,fun(Conn) ->
         pg_query(Conn, <<
             "UPDATE ",S/binary,".jobs SET state='dead',expires=NULL "
             "WHERE state='active' AND attempt=3 AND expires<=clock_timestamp()"
         >>,[]),
         #{rows := Rows} = pg_query(Conn, <<
-            "SELECT ticket FROM ",S/binary,".jobs WHERE attempt<3 AND "
+            "SELECT ticket FROM ",S/binary,".jobs WHERE ",Filter/binary,"attempt<3 AND "
             "(state='pending' OR (state='active' AND expires<=clock_timestamp())) "
             "ORDER BY ticket LIMIT $1 FOR UPDATE SKIP LOCKED"
-        >>,[Count]),
+        >>,[Count|Params]),
         [begin
             Owner = crypto:strong_rand_bytes(16),
             #{num_rows:=1} = pg_query(Conn, <<
                 "WITH grant_work AS (UPDATE ",S/binary,".jobs "
-                "SET owner=$2,attempt=attempt+1,state='active',expires=clock_timestamp()+interval '2 seconds' "
+                "SET owner=$2,attempt=attempt+1,state='active',expires=clock_timestamp()+$3::bigint*interval '1 second' "
                 "WHERE ticket=$1 RETURNING ticket,attempt,owner) "
                 "INSERT INTO ",S/binary,".ownership(ticket,attempt,owner) SELECT * FROM grant_work"
-            >>,[Ticket,Owner]),
+            >>,[Ticket,Owner,Lease]),
             {Ticket,Owner}
         end || [Ticket] <- Rows]
     end).

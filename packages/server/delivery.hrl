@@ -1,0 +1,283 @@
+%% Send one approved call for each claimed commit. The dispatcher owns the
+%% selection, the lease and the attempt. This fragment adds the outcome.
+%% The order of durable steps decides what a crash can mean.
+%% 1. claim, state active       nothing left the host, another worker may retry
+%% 2. mark, state sending       bytes may leave from here on
+%% 3. commit the conclusion     the checked entry votes on it in the ledger
+%% 4. finish, a final state or unknown
+%% Only claim selects work to send, and it never selects sending or unknown.
+
+delivery(State,Pool,S,Workers,Limit,Open) ->
+    Sources = maps:from_list([{Ticket,{Source,Revision}} || [Ticket,Source,Revision] <- Open]),
+    Report = delivery_send(State,Pool,S,Sources,Workers,Limit,maps:keys(Sources),
+                           #{claims=>0,worker_failures=>0}),
+    %% A sender that died after its mark leaves an expired lease. Nobody can
+    %% tell whether the request arrived.
+    pg_query(Pool, <<"UPDATE ",S/binary,".jobs SET state='unknown',expires=NULL "
+                     "WHERE state='sending' AND expires<=clock_timestamp()">>,[]),
+    {_, Deadline} = delivery_policy(),
+    %% The claim that finds an expired third attempt only marks it dead. Its
+    %% program still has to learn that nothing was sent.
+    #{rows := Dead} = pg_query(Pool, <<
+        "SELECT ticket FROM ",S/binary,".jobs WHERE state='dead' AND ticket=ANY($1) ORDER BY ticket"
+    >>,[maps:keys(Sources)]),
+    lists:foreach(fun([Ticket]) ->
+        delivery_unsent(State,Ticket,maps:get(Ticket,Sources),{unsent,unreachable})
+    end,Dead),
+    #{rows := Unknown} = pg_query(Pool, <<
+        "SELECT j.ticket,j.owner,o.started+$2::bigint*interval '1 second'<=clock_timestamp() "
+        "FROM ",S/binary,".jobs j JOIN ",S/binary,".ownership o USING(ticket,attempt,owner) "
+        "WHERE j.state='unknown' AND j.ticket=ANY($1) ORDER BY j.ticket"
+    >>,[maps:keys(Sources),Deadline]),
+    lists:foreach(fun([Ticket,Owner,Late]) ->
+        delivery_resolve(State,Pool,S,maps:get(Ticket,Sources),Ticket,Owner,Late)
+    end,Unknown),
+    Report#{review=>delivery_review(State,Pool,S,Sources)}.
+
+%% Runs beside the temporary selection. Only this pass can find the frames.
+delivery_open(Queue,S) ->
+    #{rows := Rows} = pg_query(Queue, <<
+        "SELECT a.ticket,a.source,a.revision FROM pg_temp.aiv_selection a "
+        "JOIN ",S/binary,".jobs j USING(ticket) WHERE j.state NOT IN ('sent','refused','cancelled')"
+    >>,[]),
+    Rows.
+
+%% Each pass tries a ticket once. A peer that is down cannot use up the three
+%% attempts in a single run.
+delivery_send(_,_,_,_,_,0,_,Report) -> Report;
+delivery_send(_,_,_,_,_,_,[],Report) -> Report;
+delivery_send(State,Pool,S,Sources,Workers,Budget,Tickets,Report) ->
+    {Lease,_} = delivery_policy(),
+    case claim(Pool,S,min(Workers,Budget),<<"ticket=ANY($2) AND ">>,[Tickets],Lease) of
+        [] -> Report;
+        Leases ->
+            Watch = [begin
+                Source = maps:get(Ticket,Sources),
+                {Pid,Ref} = spawn_monitor(fun() ->
+                    process_flag(sensitive,true),
+                    delivery_one(State,Pool,S,Source,Ticket,Owner),
+                    exit(delivered)
+                end),
+                {Pid,Ref,Ticket,Owner}
+            end || {Ticket,Owner} <- Leases],
+            Failures = length([failed || Worker <- Watch, delivery_join(Pool,S,Worker) =:= failed]),
+            #{claims := Claims, worker_failures := Failed} = Report,
+            delivery_send(State,Pool,S,Sources,Workers,Budget-length(Leases),
+                          Tickets -- [Ticket || {Ticket,_} <- Leases],
+                          Report#{claims:=Claims+length(Leases),worker_failures:=Failed+Failures})
+    end.
+
+%% The client bounds the call and the database bounds each statement.
+%% Release only succeeds before the mark. After it the lease has to expire.
+delivery_join(Pool,S,{Pid,Ref,Ticket,Owner}) ->
+    receive
+        {'DOWN',Ref,process,Pid,delivered} -> ok;
+        {'DOWN',Ref,process,Pid,_} -> _ = release(Pool,S,Ticket,Owner), failed
+    end.
+
+%% Send a commit only while it is still the current revision of its record. The
+%% program settles the current record, so an answer to an older request would
+%% be applied to a decision that no longer holds.
+delivery_one(State,Pool,S,Source,Ticket,Owner) ->
+    {Key,Value} = delivery_load(State,Source),
+    {Lease,_} = delivery_policy(),
+    %% Check again under the last permission. Connecting can take a while.
+    Mark = fun() ->
+        delivery_current(State,Source) andalso delivery_mark(Pool,S,Ticket,Owner,Lease)
+    end,
+    Outcome = case delivery_current(State,Source) of
+        true -> delivery_call(send,Ticket,Value,Mark);
+        false -> {unsent,denied}
+    end,
+    case Outcome of
+        {unsent,_} ->
+            case delivery_current(State,Source) of
+                true ->
+                    _ = release(Pool,S,Ticket,Owner),
+                    %% After the last attempt the program learns that nothing was sent.
+                    case pg_query(Pool, <<"SELECT 1 FROM ",S/binary,".jobs WHERE ticket=$1 AND state='dead'">>,[Ticket]) of
+                        #{rows := [_]} -> delivery_unsent(State,Ticket,Source,Outcome);
+                        _ -> ok
+                    end;
+                false ->
+                    pg_query(Pool, <<"UPDATE ",S/binary,".jobs j SET state='cancelled',expires=NULL WHERE ",
+                                     (live_grant(S))/binary>>,[Ticket,Owner])
+            end;
+        _ ->
+            Final = delivery_state(element(1,Outcome)),
+            case delivery_conclude(State,Ticket,element(1,Outcome),Key,send,Outcome) of
+                rejected -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>);
+                _ -> delivery_finish(Pool,S,Ticket,Owner,Final)
+            end
+    end.
+
+delivery_mark(Pool,S,Ticket,Owner,Lease) ->
+    #{num_rows := N} = pg_query(Pool, <<
+        "UPDATE ",S/binary,".jobs j SET state='sending',"
+        "expires=clock_timestamp()+$3::bigint*interval '1 second' WHERE ",(live_grant(S))/binary
+    >>,[Ticket,Owner,Lease]),
+    N =:= 1.
+
+%% When a newer revision owns the record, this attempt has nothing to settle.
+delivery_unsent(State,Ticket,Source,Outcome) ->
+    case delivery_current(State,Source) of
+        true ->
+            {Key,_} = delivery_load(State,Source),
+            delivery_conclude(State,Ticket,unsent,Key,send,Outcome);
+        false -> superseded
+    end.
+
+delivery_state(answered) -> <<"sent">>;
+delivery_state(refused) -> <<"refused">>;
+delivery_state(unknown) -> <<"unknown">>.
+
+%% An unknown delivery is never sent again. First look for a conclusion that
+%% was committed just before a crash. Then ask the provider, if the operator
+%% declared how. A person takes over after the deadline.
+delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) ->
+    {Key,_} = delivery_load(State,Source),
+    Finish = fun(Final) -> delivery_finish(Pool,S,Ticket,Owner,Final) end,
+    case [Kind || Kind <- [answered,refused,lookup], delivery_concluded(State,Ticket,Kind,Key)] of
+        [refused|_] -> Finish(<<"refused">>);
+        [_|_] -> Finish(<<"sent">>);
+        [] ->
+            case delivery_conclude(State,Ticket,unknown,Key,send,{unknown,interrupted,[]}) of
+                rejected -> Finish(<<"escalated">>);
+                _ ->
+                    case delivery_lookup(State,Ticket,Key) of
+                        settled -> Finish(<<"sent">>);
+                        rejected -> Finish(<<"escalated">>);
+                        open when Late -> Finish(<<"escalated">>);
+                        open -> ok
+                    end
+            end
+    end.
+
+%% A lookup settles a delivery only with a declared response from which the
+%% program concludes something new. Its own Unknown proves nothing.
+delivery_lookup(State,Ticket,Key) ->
+    case delivery_target(lookup) of
+        none -> open;
+        _ ->
+            {_,Current} = delivery_transaction(State,fun(Ledger) -> row(Key,Ledger) end),
+            case delivery_call(lookup,Ticket,Current,fun() -> true end) of
+                Outcome when element(1,Outcome) =:= answered; element(1,Outcome) =:= refused ->
+                    case delivery_conclude(State,Ticket,lookup,Key,lookup,Outcome) of
+                        unchanged -> open;
+                        rejected -> rejected;
+                        _ -> settled
+                    end;
+                _ -> open
+            end
+    end.
+
+%% The ticket is a keyed digest of the exact committed request, so it is the
+%% same after a restart and after a storage key rotation. The host writes it
+%% into the input that the manifest names as the key, whatever the program put
+%% there. The provider then sees one key per commit.
+delivery_call(Role,Ticket,Value,Mark) ->
+    Token = binary:encode_hex(Ticket,lowercase),
+    Record = decode_record(aiv_schema(),Value),
+    case delivery_apply(fun() -> delivery_request(Role,Token,Record) end) of
+        {ok,Input} ->
+            {Call,Position} = delivery_target(Role),
+            [_|Args] = tuple_to_list(setelement(Position+1,Input,Token)),
+            aiv_outbound:deliver(Call,Args,Mark);
+        failed -> {unsent,denied}
+    end.
+
+%% The host passes the outcome that it observed. The program can choose a
+%% wrong stage for it, and the queue still records what really happened.
+delivery_conclude(State,Ticket,Kind,Key,Role,Outcome) ->
+    Id = delivery_id(Ticket,Kind),
+    delivery_transaction(State,fun(Ledger) ->
+        case prior(Id,Key,Ledger) of
+            none ->
+                {Version,Value} = row(Key,Ledger),
+                Shape = aiv_schema(),
+                Record = decode_record(Shape,Value),
+                case delivery_apply(fun() ->
+                    web_encode(Shape,delivery_settle(Role,Record,Outcome))
+                end) of
+                    {ok,Value} -> unchanged;
+                    %% A new revision with the selected tag is a new request with
+                    %% a new key. Only a client may ask for that.
+                    {ok,#{?AIV_FIELD := ?AIV_TAG}} -> rejected;
+                    {ok,Next} ->
+                        Command = #{<<"id">> => Id,<<"key">> => Key,<<"version">> => Version,<<"value">> => Next},
+                        case vote(Command,Value) of
+                            commit ->
+                                _ = persist(iolist_to_binary(json:encode(Command)),Command,Ledger),
+                                committed;
+                            _ -> rejected
+                        end;
+                    failed -> rejected
+                end;
+            _ -> duplicate
+        end
+    end).
+
+delivery_concluded(State,Ticket,Kind,Key) ->
+    delivery_transaction(State,fun(Ledger) -> prior(delivery_id(Ticket,Kind),Key,Ledger) =/= none end).
+
+delivery_id(Ticket,Kind) ->
+    binary:encode_hex(crypto:hash(sha256,[<<"aiv/delivery/1">>,0,atom_to_binary(Kind),0,Ticket]),lowercase).
+
+delivery_transaction({postgres,Pool,Storage},Fun) ->
+    {ok,Result} = pg_transaction(Pool,fun(Conn) ->
+        pg_authorize(Conn,Storage),
+        Fun({postgres,Conn,Storage})
+    end,[{timeout,5000}]),
+    Result.
+
+delivery_load(State,{Source,Revision}) ->
+    delivery_transaction(State,fun({postgres,Conn,{Schema,Seal}}) ->
+        #{<<"key">> := Key,<<"value">> := Value} = pg_load(Conn,Seal,<<"aiv_delivery">>, <<
+            "SELECT " ?AIV_COLUMNS " FROM ",Schema/binary,".ledger WHERE entity_key=$1 AND revision=$2"
+        >>,[Source,Revision]),
+        {Key,Value}
+    end).
+
+delivery_current({postgres,_,{_,Seal}} = State,{Source,Revision}) ->
+    delivery_transaction(State,fun({postgres,Conn,{Schema,_}}) ->
+        #{<<"version">> := Version} = pg_load(Conn,Seal,<<"aiv_by_key">>,pg_latest(Schema),[Source]),
+        Version+1 =:= Revision
+    end).
+
+%% Application code is pure here. Bound it like a vote, so an operation that
+%% never returns costs one second and then counts as no conclusion.
+delivery_apply(Fun) ->
+    {Pid,Ref} = spawn_opt(fun() -> exit({applied,Fun()}) end,
+        [monitor,{max_heap_size,#{size => 4000000,kill => true,error_logger => false}}]),
+    receive
+        {'DOWN',Ref,process,Pid,{applied,Result}} -> {ok,Result};
+        {'DOWN',Ref,process,Pid,_} -> failed
+    after 1000 ->
+        exit(Pid,kill),
+        receive {'DOWN',Ref,process,Pid,_} -> failed end
+    end.
+
+%% A slow sender can finish after another process called its delivery unknown.
+%% The recorded owner still holds the only answer.
+delivery_finish(Pool,S,Ticket,Owner,<<"sent">>) ->
+    pg_query(Pool, <<
+        "WITH completed AS (UPDATE ",S/binary,".jobs SET state='sent',expires=NULL "
+        "WHERE ticket=$1 AND owner=$2 AND state IN ('sending','unknown') RETURNING ticket,owner) "
+        "INSERT INTO ",S/binary,".inbox(ticket,owner) SELECT * FROM completed"
+    >>,[Ticket,Owner]);
+delivery_finish(Pool,S,Ticket,Owner,Final) ->
+    pg_query(Pool, <<
+        "UPDATE ",S/binary,".jobs SET state=$3,expires=NULL "
+        "WHERE ticket=$1 AND owner=$2 AND state IN ('sending','unknown')"
+    >>,[Ticket,Owner,Final]).
+
+%% Name the records that a person may have to look at. No field value leaves.
+delivery_review(State,Pool,S,Sources) ->
+    #{rows := Rows} = pg_query(Pool, <<
+        "SELECT ticket,state FROM ",S/binary,".jobs "
+        "WHERE state IN ('unknown','escalated','dead') AND ticket=ANY($1) ORDER BY ticket LIMIT 32"
+    >>,[maps:keys(Sources)]),
+    [begin
+        {Key,_} = delivery_load(State,maps:get(Ticket,Sources)),
+        #{key=>Key,state=>Name,ticket=>binary:encode_hex(Ticket,lowercase)}
+    end || [Ticket,Name] <- Rows].

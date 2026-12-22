@@ -3,18 +3,22 @@
 
 //! One closed, pure stock transition per module. The manifest fixes the ABI.
 //! User text never enters the generated module without parsing and type checks.
+mod delivery;
 mod expression;
 
 mod lexer;
 mod manifest;
 mod native;
+mod outbound;
 mod witness;
+pub use delivery::{Delivery, Exchange};
 use expression::{Boolean, Integer};
 use lexer::{Spanned, Token};
 pub use manifest::{
     Access, Encryption, Intent, Manifest, Policy, Postgres, Records, Seal, Ui, UiCompatibility,
     Web, manifest, valid_name,
 };
+pub use outbound::{Call, Destination, Field, Kind, Piece, Shape, Template, input_type, pascal};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;

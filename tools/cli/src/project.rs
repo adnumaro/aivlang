@@ -34,6 +34,8 @@ pub struct Checked {
     pub gate: Option<crate::access::Gate>,
     pub web: Option<crate::web::Service>,
     pub storage: Option<crate::database::Storage>,
+    pub outbound: crate::outbound::Destinations,
+    pub dispatch: Option<aiv_transition::Delivery>,
     pub manifest_hash: String,
     pub modules: BTreeMap<String, TypedModule>,
     pub effects: Effects,
@@ -65,6 +67,8 @@ pub enum Profile<'a> {
         crate::inputs::Contracts,
         bool,
         Option<&'a aiv_transition::Web>,
+        &'a crate::outbound::Destinations,
+        Option<&'a aiv_transition::Delivery>,
     ),
     Gleam(Effects),
 }
@@ -218,6 +222,8 @@ pub fn check_config(
 ) -> Result<Checked, Diagnostic> {
     let Manifest {
         external,
+        outbound,
+        dispatch,
         access,
         web,
         edition,
@@ -238,6 +244,15 @@ pub fn check_config(
     });
     let bind = |app: &mut Checked, web: Option<aiv_transition::Web>| -> Result<(), Diagnostic> {
         app.gate = access.map(|a| crate::access::check(app, a)).transpose()?;
+        if let Some(delivery) = &app.dispatch {
+            crate::delivery::check(app, delivery)?;
+        }
+        crate::outbound::validate(
+            &app.outbound,
+            &app.mode,
+            encryption.as_ref(),
+            app.dispatch.is_some(),
+        )?;
         let distributed = web.as_ref().is_some_and(|web| !web.shards.is_empty());
         app.storage = crate::database::storage(&app.mode, encryption, postgres, distributed)?;
         if let Some(web) = web {
@@ -255,6 +270,8 @@ pub fn check_config(
         crate::inputs::parse(inputs, &modules)?,
         guarded,
         web.as_ref(),
+        &outbound,
+        dispatch.as_ref(),
     );
     if transitions.is_empty() {
         let mut app = check_modules(entry, modules, sources, profile)?;
@@ -313,18 +330,23 @@ pub fn check_modules(
         ));
     }
     let equations = matches!(profile, Profile::Aiv(3 | 4, ..));
-    let guarded = matches!(profile, Profile::Aiv(3 | 4, _, true, _));
+    let guarded = matches!(profile, Profile::Aiv(3 | 4, _, true, ..));
     let mut web = None;
     let mut inputs = crate::inputs::Contracts::new();
+    let none = crate::outbound::Destinations::new();
+    let mut destinations = &none;
+    let mut dispatch = None;
     let parse_application = match profile {
         Profile::Gleam(sidecar) => {
             contracts = sidecar;
             gleam::parse
         }
         Profile::Aiv(1, ..) => backend::parse,
-        Profile::Aiv(2..=4, contracts, _, config) => {
+        Profile::Aiv(2..=4, contracts, _, config, approved, queued) => {
             inputs = contracts;
             web = config;
+            destinations = approved;
+            dispatch = queued;
             backend::parse_aiv
         }
         Profile::Aiv(n, ..) => {
@@ -341,6 +363,7 @@ pub fn check_modules(
             format!("Missing or reserved module · {name}"),
         ));
     }
+    let clients = crate::outbound::install(&mut policies, destinations)?;
     let mut stores = resources::expand(&mut policies)?;
     let mut parsed = BTreeMap::new();
     for (name, src) in sources.iter() {
@@ -412,6 +435,12 @@ pub fn check_modules(
     for resource in &stores {
         let name = format!("{}{resource}", resources::PREFIX);
         let source = resources::source(resource);
+        parsed.insert(name.clone(), backend::parse(&name, &source)?);
+        sources.insert(name, source);
+    }
+    for client in &clients {
+        let name = format!("{}{client}", crate::outbound::PREFIX);
+        let source = crate::outbound::source(client, &destinations[client]);
         parsed.insert(name.clone(), backend::parse(&name, &source)?);
         sources.insert(name, source);
     }
@@ -513,6 +542,9 @@ pub fn check_modules(
     }
     let (effects, reachable) =
         effects::analyze(&modules, &policies, &contracts, &stores, canonical)?;
+    if !clients.is_empty() {
+        crate::outcome::check(&modules)?;
+    }
     let main = modules[&entry]
         .definitions
         .functions
@@ -590,6 +622,8 @@ pub fn check_modules(
         gate: None,
         web: None,
         storage: None,
+        outbound: destinations.clone(),
+        dispatch: dispatch.cloned(),
         manifest_hash: String::new(),
         modules,
         effects,

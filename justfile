@@ -51,6 +51,10 @@ beam-libs:
     sh packages/adapters/install.sh
     sh packages/adapters/install.sh --check
 
+# Exercise the restricted HTTPS client against a local TLS provider. Opens loopback sockets.
+outbound-check:
+    {{ CARGO }} test -p aivlang --locked --offline --test outbound_tls
+
 # Check exact Hex releases, then run offline boundary and packaged-program tests.
 external-check: beam-libs
     {{ CARGO }} test -p aivlang --locked --bin aivk hex_policy::tests::live_hex_metadata -- --ignored --exact
@@ -166,7 +170,7 @@ offline:
     for file in tools/cli/tests/*.rs; do
         name=$(basename "$file" .rs)
         case "$name" in
-            infra_*|live_browser|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
+            infra_*|live_browser|outbound_tls|delivery_postgres|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
         esac
         set -- "$@" --test "$name"
     done
@@ -235,6 +239,10 @@ pages-bench: build
 # Interrupt a split, retry and verify the exact rollback on a fresh primary.
 cutover-bench:
     sh packages/postgres/test.sh --cutover
+
+# Lose replies and kill dispatchers between a TLS provider and disposable PostgreSQL.
+delivery-check:
+    sh packages/postgres/test.sh --deliveries
 
 # Stress competing workers and kill leased dispatchers on disposable PostgreSQL.
 dispatch-load:
