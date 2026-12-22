@@ -1,0 +1,82 @@
+pages/render.mjs
+  s_99de0b69f91ee2::t_3e6262489c0f49 8
+  s_99de0b69f91ee2::t_385de2669b35be 5,124-125,128-129
+CHANGELOG.md
+  s_99de0b69f91ee2::t_c97451389b2280 45-46
+  s_99de0b69f91ee2::t_6f42c2f85c0493 5,31,47
+docs/research/Aiv-tour.sha256
+  s_99de0b69f91ee2::t_c327fd123a7aa2 1
+docs/research/tour/evidence.json
+  s_99de0b69f91ee2::t_c327fd123a7aa2 2,4
+docs/research/current.md
+  s_99de0b69f91ee2::t_09ede02e38f79a 31
+  s_99de0b69f91ee2::t_6581c93fb16942 3,5,33
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_09ede02e38f79a 1
+docs/research/tour/native-evidence.json
+  s_99de0b69f91ee2::t_c327fd123a7aa2 2
+docs/research/tour/adapter-evidence.json
+  s_99de0b69f91ee2::t_c327fd123a7aa2 2
+Cargo.lock
+  s_9fe5af6fc45430::t_4c4b69fe6ef03d 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+Cargo.toml
+  s_9fe5af6fc45430::t_393c9e7e592e56 8
+README.md
+  s_9fe5af6fc45430::t_f5176d133acf3b 9,474,484
+docs/research/README.md
+  s_9fe5af6fc45430::t_ad2ab17e5bce84 29
+docs/research/access.md
+  s_9fe5af6fc45430::t_a9ff6f21bc740c 5
+docs/research/arm64.md
+  s_9fe5af6fc45430::t_b43b32cec02d37 3
+docs/research/handoff.md
+  s_9fe5af6fc45430::t_6e54c0ae9fac0c 28
+docs/research/linux.md
+  s_9fe5af6fc45430::t_34dae845817b41 38,80
+docs/research/outbound.md
+  s_9fe5af6fc45430::t_36faf385bf82e3 3,515
+docs/research/reference.md
+  s_9fe5af6fc45430::t_b17a9c7f6fe8a5 3
+docs/research/roadmap.md
+  s_9fe5af6fc45430::t_4770739ef1d08d 3,119,151,186
+docs/research/ssr.md
+  s_9fe5af6fc45430::t_704bb58cec45d4 79,134
+docs/research/status.md
+  s_9fe5af6fc45430::t_1f81baf5fe70f3 3,7,25,33,39
+docs/research/storage.md
+  s_9fe5af6fc45430::t_aff19348f13488 7
+docs/research/tour.md
+  s_9fe5af6fc45430::t_6fbb003047ae44 3
+packages/postgres/README.md
+  s_9fe5af6fc45430::t_f0c8f2c5c01390 3
+pages/README.md
+  s_9fe5af6fc45430::t_afc50d77d79668 66
+pages/current.json
+  s_9fe5af6fc45430::t_2339df028a7f1b 2-11
+pages/versions.json
+  s_9fe5af6fc45430::t_69171a65a60cf8 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7b4d18671e6b2e8e378342eb4eba15f910948652",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
