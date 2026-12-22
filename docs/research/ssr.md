@@ -109,7 +109,7 @@ Paging moves forward from the last key shown. A record inserted between two requ
 
 A row admits text, meters, boxes and empty nodes. A heading becomes a second-level heading. Controls, disclosure groups and actions have no place inside a link. Each row has 64 nodes and 4,096 bytes of text. If a row breaks these rules, fails, runs too long or has no visible text, the host shows the record's key in its place and keeps the rest of the page. Bound the fields you show in the vote.
 
-Rendering a page takes at most about one second. Rows run one after another in separate processes, each with its own memory limit. Each row may use an equal part of the time left, at least 50 ms on a full page. A slow row therefore cannot take time from the rows after it, and a page where every row is slow still lists 20 keys and its links. A busy machine can also delay an ordinary row past its share. Reload the page to see it.
+Rendering a page takes at most about one second. Rows run one after another in separate processes, each with its own memory limit. Each row may use an equal part of the time left, about 50 ms or more on a full page. A slow row therefore cannot take time from the rows after it, and a page where every row is slow still lists 20 keys and its links. A busy machine can also delay an ordinary row past its share. Reload the page to see it.
 
 ### What a hidden record can reveal
 
