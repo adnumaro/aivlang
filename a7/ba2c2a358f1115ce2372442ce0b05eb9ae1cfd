@@ -1,0 +1,21 @@
+tools/cli/src/project.rs
+  s_9fe5af6fc45430::t_da412aa96918a0 33-35,43,237,312
+tools/cli/src/contract.rs
+  s_9fe5af6fc45430::t_da412aa96918a0 976,983-984,987,2152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a7ba2c2a358f1115ce2372442ce0b05eb9ae1cfd",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
