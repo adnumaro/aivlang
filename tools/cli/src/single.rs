@@ -1,4 +1,5 @@
 //! A bounded, stdin-only equation module under a fixed console policy.
+use aiv_transition::show;
 use crate::{Diagnostic, equations, project, runtime};
 use aiv_core::ast::Definition;
 use serde_json::json;
@@ -75,16 +76,13 @@ pub fn run(
         .map_err(|_| Diagnostic::project("P003", "Single input must be UTF-8."))?;
     sources.insert("main".into(), source);
     require_profile(&sources["main"])?;
-    let app = project::check_config(CONFIG, sources)?;
+    let app = project::check_config(CONFIG, sources, &Default::default())?;
     if check {
         if json {
-            println!(
-                "{}",
-                json!({"ok":true,"profile":"single","edition":4,"entry":app.entry,
-                                 "modules":app.modules.len(),"effects":app.effects})
-            );
+            show::json(&json!({"ok":true,"profile":"single","edition":4,"entry":app.entry,
+                                 "modules":app.modules.len(),"effects":app.effects}));
         } else {
-            println!("OK · single · edition 4 · main · Print ceiling");
+            show::say("OK · single · edition 4 · main · Print ceiling".into());
         }
         return Ok(());
     }

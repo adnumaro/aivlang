@@ -18,6 +18,7 @@
 //! Two different values of one type never print alike. A String is written with
 //! its UTF-8 byte count, so its content is never read as structure. Everything
 //! else uses fixed words and delimiters that the type decides.
+use aiv_transition::show;
 use super::{Case, Rule, Suite, invalid, read, rule};
 use crate::{
     Diagnostic, arm64, backend, operation::InterfaceType as Ty, operation::Sources, project, web,
@@ -957,7 +958,7 @@ fn settle(
         let first = match &run.judged {
             Ok(Outcome::Unfinished(why)) => why.clone(),
             Ok(other) => other.report().to_string(),
-            Err(d) => d.message.clone(),
+            Err(d) => d.message.to_string(),
         };
         let unfinished = |why: String| Ok(Outcome::Unfinished(format!("{first} · {why}")));
         let judged = if late() {
@@ -1079,7 +1080,7 @@ struct Built {
 
 /// Check one case as a project of its own and build it for both targets.
 fn build(program: &Program, stage: &Path, i: usize) -> Result<Built> {
-    let app = project::check_config(&program.manifest, &mut program.modules.clone())?;
+    let app = project::check_config(&program.manifest, &mut program.modules.clone(), &Default::default())?;
     let temp = tempfile::tempdir_in(stage)?;
     fs::rename(
         arm64::build(temp.path(), &app)?,
@@ -1200,7 +1201,7 @@ fn judge(programs: Vec<Result<Program>>) -> Result<(Vec<Pair>, Vec<Twice>)> {
         let arm64 = arm64.remove(&i).unwrap()?;
         let otp = match otp.remove(&i).unwrap() {
             // Two answers of one target need no other to be a finding.
-            Err(d) if matches!(arm64, Outcome::Unstable(..)) => Outcome::Unfinished(d.message),
+            Err(d) if matches!(arm64, Outcome::Unstable(..)) => Outcome::Unfinished(d.message.to_string()),
             otp => otp?,
         };
         Ok((otp, arm64))
@@ -1211,8 +1212,10 @@ fn judge(programs: Vec<Result<Program>>) -> Result<(Vec<Pair>, Vec<Twice>)> {
 pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
     *sources = project::load(&args.path)?;
     let original = project::config(&args.path)?;
-    let app = project::check_config(&original, &mut sources.clone())?;
-    let table: Value = toml::from_str(&original).map_err(|e| invalid(e.to_string()))?;
+    let beside = project::Beside::read(&args.path)?;
+    let app = project::check_config(&original, &mut sources.clone(), &beside)?;
+    let table: Value = toml::from_str(&original)
+        .map_err(|e| invalid(show::Message::framed("".into(), &e.to_string())))?;
     let (suites, digest) = read(&args.cases)?;
     let mut names: Vec<(&Suite, &Case)> = Vec::new();
     let mut programs = Vec::new();
@@ -1301,7 +1304,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
             first,
         )
     } else {
-        println!("{report}");
+        show::json(&report);
         return Ok(());
     };
     let mut place = found.clone();
@@ -1508,7 +1511,7 @@ mod tests {
             for judged in found.values() {
                 match judged {
                     Ok(answer) => assert!(answered && *answer == text("x")),
-                    Err(d) => assert!(!answered && d.message == "No program ran. none"),
+                    Err(d) => assert!(!answered && &*d.message == "No program ran. none"),
                 }
             }
         }

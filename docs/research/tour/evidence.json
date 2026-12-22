@@ -1,7 +1,7 @@
 {
   "version": "0.3.0-dev.2",
   "edition": 4,
-  "fingerprint": "602d50ff2a79e50ed28264758d70e4db92b8bc00608924ec63b42d4d7fd8c9ea",
+  "fingerprint": "081be6de1cd7935278dec755dd5288d73e4c4c1bb424fbecc643756dfee0e21d",
   "reference": {
     "api": {
       "available": {
@@ -3870,7 +3870,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "aiv.toml · TOML parse error at line 10, column 1\n   |\n10 | call = \"main.sign\"\n   | ^^^^\nunknown field `call`, expected one of `goal`, `params`, `via`\n",
+        "message": "aiv.toml · TOML parse error at line 10, column 1\n|    |\n| 10 | call = \"main.sign\"\n|    | ^^^^\n| unknown field `call`, expected one of `goal`, `params`, `via`",
         "ok": false
       },
       "project4": "A000",

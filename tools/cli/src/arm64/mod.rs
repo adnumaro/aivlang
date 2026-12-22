@@ -2,6 +2,8 @@
 //! The aiv-native crate owns instruction encoding and static ELF layout.
 mod emit;
 
+use aiv_transition::show::{self, Name};
+use aiv_transition::shown;
 use crate::{
     Diagnostic, Policy,
     project::{self, Checked, Entry, Profile},
@@ -86,9 +88,9 @@ fn runtime() -> Result<Checked> {
             .map_or(0, |s| s.bytes().filter(|b| *b == 10).count() + 1);
         Diagnostic::project(
             "N002",
-            format!(
-                "Embedded Aiv runtime {}:{line} · {} · {}",
-                e.module, e.code, e.message
+            show::Message::framed(
+                shown!["Embedded Aiv runtime ", Name(&e.module), ":", line, " · ", Name(&e.code), " · "],
+                &e.message,
             ),
         )
     })

@@ -3,7 +3,7 @@
 use crate::Diagnostic;
 use aiv_core::parse::{Token, lexer::Spanned};
 
-fn error(module: &str, at: u32, message: &str) -> Diagnostic {
+fn error(module: &str, at: u32, message: &'static str) -> Diagnostic {
     Diagnostic::at("P003", module, at, message)
 }
 

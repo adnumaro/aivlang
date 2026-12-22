@@ -1,5 +1,7 @@
 //! A bounded review hint over two fully checked snapshots. This cannot
 //! narrow the tests, authorize an edit, or establish semantic equivalence.
+use aiv_transition::show::{self, Name};
+use aiv_transition::shown;
 use crate::{Diagnostic, effects::function_name, infra, project};
 use aiv_core::{
     ast::{
@@ -31,15 +33,14 @@ impl Snapshot {
     fn read(path: &Path) -> Result<Self, Diagnostic> {
         let manifest = project::config(path)?;
         let mut sources = project::load(path)?;
-        let app = project::check_config(&manifest, &mut sources)?;
-        let infrastructure = infra::inputs(path)?;
-        infra::compile(&infrastructure, &app)?;
+        let beside = project::Beside::read(path)?;
+        let app = project::check_config(&manifest, &mut sources, &beside)?;
         let product = crate::evidence::product(path)?;
         Ok(Self {
             manifest,
             product,
             decision: crate::evidence::decision(path)?,
-            infrastructure,
+            infrastructure: beside.infra,
             sources,
             app,
         })
@@ -250,20 +251,17 @@ pub fn run(path: &Path, baseline: &Path, json: bool) -> Result<(), Diagnostic> {
         review.roots.len() + review.callers.len()
     };
     if json {
-        println!(
-            "{}",
-            json!({
+        show::json(&json!({
                 "ok":true, "scope":scope, "reason":reason, "selected":selected, "total":total,
                 "roots":review.roots, "callers":review.callers, "verification":"full",
-            })
-        );
+            }));
     } else {
-        println!("{scope} {selected}/{total} {reason} · verify all");
+        show::say(shown![Name(scope), " ", selected, "/", total, " ", Name(reason), " · verify all"]);
         for root in review.roots {
-            println!("* {root}");
+            show::say(shown!["* ", Name(&root)]);
         }
         for caller in review.callers {
-            println!("+ {caller}");
+            show::say(shown!["+ ", Name(&caller)]);
         }
     }
     Ok(())

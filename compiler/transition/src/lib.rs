@@ -3,6 +3,7 @@
 
 //! One closed, pure stock transition per module. The manifest fixes the ABI.
 //! User text never enters the generated module without parsing and type checks.
+pub mod show;
 mod delivery;
 mod expression;
 
@@ -18,7 +19,9 @@ pub use manifest::{
     Access, Encryption, Intent, Manifest, Policy, Postgres, Records, Seal, Ui, UiCompatibility,
     Web, manifest, valid_name,
 };
-pub use outbound::{Call, Destination, Field, Kind, Piece, Shape, Template, input_type, pascal};
+pub use outbound::{
+    Approval, Call, Destination, Field, Kind, Piece, Samples, Shape, Template, input_type, pascal,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -28,11 +31,11 @@ pub struct Diagnostic {
     pub code: String,
     pub module: String,
     pub offset: u32,
-    pub message: String,
+    pub message: show::Message,
 }
 
 impl Diagnostic {
-    fn at(code: &str, module: &str, offset: u32, message: impl Into<String>) -> Self {
+    fn at(code: &str, module: &str, offset: u32, message: impl Into<show::Message>) -> Self {
         Self {
             code: code.into(),
             module: module.into(),
@@ -40,7 +43,7 @@ impl Diagnostic {
             message: message.into(),
         }
     }
-    pub fn project(code: &str, message: impl Into<String>) -> Self {
+    pub fn project(code: &str, message: impl Into<show::Message>) -> Self {
         Self::at(code, "", 0, message)
     }
 }
@@ -304,7 +307,7 @@ impl Line<'_> {
         self.tokens.first().map(|(_, t, _)| t)
     }
 
-    fn error(&self, code: &str, reason: impl Into<String>) -> Diagnostic {
+    fn error(&self, code: &str, reason: impl Into<show::Message>) -> Diagnostic {
         Diagnostic::at(
             code,
             self.module,

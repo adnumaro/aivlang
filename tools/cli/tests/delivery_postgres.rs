@@ -171,10 +171,13 @@ impl Trial {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
+        let replies = samples.matches("\nexpect = ").count();
         let root = self.variant(name, |text| {
             text.replacen(
                 "[outbound.gateway]\n",
-                &format!("[outbound.gateway]\nsamples = \"{digest}\"\n"),
+                &format!(
+                    "[outbound.gateway]\nsamples = {{ replies = {replies}, sha256 = \"{digest}\" }}\n"
+                ),
                 1,
             )
         });

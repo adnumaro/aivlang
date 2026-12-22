@@ -295,7 +295,7 @@ pub type Node { Text(String, String) }";
             .push_str(&format!("\n{types}"));
         sources.insert("screen".into(), screen.into());
         sources.insert("helper".into(), helper.into());
-        project::check_config(config, &mut sources)
+        project::check_config(config, &mut sources, &Default::default())
     }
 
     /// Compile the generated host and evaluate a probe with every function exported.
@@ -351,7 +351,7 @@ pub type Node { Text(String, String) }";
         // A pre-existing query named ui stays available without [web.ui].
         let legacy = TASKS.replace("estimate =", "ui =");
         let mut sources = project::load(std::path::Path::new("../../examples/tasks")).unwrap();
-        let app = project::check_config(&legacy, &mut sources).unwrap();
+        let app = project::check_config(&legacy, &mut sources, &Default::default()).unwrap();
         let web = app.web.as_ref().unwrap();
         assert_eq!(web.report["queries"]["ui"]["operation"], "task.estimate");
         assert!(web.report.get("ui").is_none());

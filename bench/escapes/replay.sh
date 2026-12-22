@@ -10,6 +10,12 @@ open=0
 closed=0
 skipped=0
 
+# Without a Kit every group would look skipped, which reads like an answer.
+if ! "$kit" --version >/dev/null 2>&1; then
+  echo "No Kit runs at $kit. Run just build, or name one with AIVK=path/to/aivk." >&2
+  exit 2
+fi
+
 has() { "$kit" "$1" --help >/dev/null 2>&1; }
 closed() { echo "closed   $1"; closed=$((closed + 1)); }
 still() { echo "open     $1 · $2"; open=$((open + 1)); }
@@ -77,18 +83,37 @@ sampled() {
     sed "$edit" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
     if cmp -s "$here/outcome/base/aiv.toml" "$work/aiv.toml"; then echo "The edit changed nothing: $edit"; rm -r "$work"; return; fi
   fi
-  if [ "$pins" = yes ]; then
+  if [ -n "${typo:-}" ]; then
+    sed 's/shop.place describe/shop.place descrbe/' "$here/outcome/base/src/orders.aivl" > "$work/src/orders.aivl"
+  fi
+  if [ "$pins" != no ]; then
     digest=$(openssl dgst -sha256 -r "$here/samples/$file" | cut -d' ' -f1)
+    case "$pins" in
+      table) line="{ replies = $(grep -c '^expect = ' "$here/samples/$file"), sha256 = \"$digest\" }" ;;
+      text) line="\"$digest\"" ;;
+    esac
     sed "s/^error = \"Problem\"\$/&\\
-samples = \"$digest\"/" "$work/aiv.toml" > "$work/pinned" && mv "$work/pinned" "$work/aiv.toml"
+samples = $line/" "$work/aiv.toml" > "$work/pinned" && mv "$work/pinned" "$work/aiv.toml"
   fi
   case "$found" in
     none) ;;
     file) : > "$work/samples" ;;
     *) mkdir "$work/samples"; cp "$here/samples/$found" "$work/samples/shop.toml" ;;
   esac
-  "$kit" check "$work" 2>&1
+  # shellcheck disable=SC2086 # One of the commands below takes an option.
+  "$kit" ${command:-check} "$work" 2>&1
   rm -r "$work"
+}
+
+# A refusal must not print the value that would clear it.
+key_withheld() {
+  out=$(sampled good.toml empty.toml)
+  digest=$(openssl dgst -sha256 -r "$here/samples/empty.toml" | cut -d' ' -f1)
+  case "$out" in
+    OK*) still "S2 refusal of samples/empty.toml" "aivk check prints OK" ;;
+    *"$digest"*) still "S2 refusal of samples/empty.toml" "it prints the digest that clears it" ;;
+    *) closed "S2 refusal of samples/empty.toml" ;;
+  esac
 }
 
 # The refusal must be the comparison's own and not another complaint.
@@ -100,6 +125,18 @@ sample_refused() {
     N104*"$reason"*) closed "$id samples/$name" ;;
     OK*) still "$id samples/$name" "aivk check prints OK" ;;
     *) still "$id samples/$name" "$(first "$out")" ;;
+  esac
+}
+
+# A command that reads the project must not accept what `aivk check` refuses.
+verdict_refuses() {
+  command=$1
+  out=$(sampled state.toml state.toml)
+  command=
+  case "$out" in
+    *'"ok":true'* | OK*) still "S4 aivk $1 samples/state.toml" "it accepts the tree" ;;
+    *N104*) closed "S4 aivk $1 samples/state.toml" ;;
+    *) still "S4 aivk $1 samples/state.toml" "$(first "$out")" ;;
   esac
 }
 
@@ -207,6 +244,118 @@ END
   rm -r "$work"
 }
 
+# What `aivk inspect --samples` shows of one file, without the digest.
+listing() {
+  command="inspect --samples"
+  sampled "$@" | grep -v -e '^samples = ' -e '^aiv.toml states'
+  command=
+}
+
+# One recorded reply must not be listed as three.
+name_refused() {
+  out=$(listing forged.toml forged.toml)
+  case "$out" in
+    N104*) closed "S6 samples/forged.toml" ;;
+    *) still "S6 samples/forged.toml" "$(printf '%s\n' "$out" | grep -c '^  place\.') replies are listed and the file has 1" ;;
+  esac
+}
+
+# Another key in the body and in the declaration is another approval.
+listings_differ() {
+  first_one=$(listing good.toml good.toml)
+  second=$(listing renamed.toml renamed.toml 's/"status:Status"/"state:Status"/')
+  case "$first_one$second" in
+    *N104*) still "S7 samples/renamed.toml" "$(first "$second")" ;;
+    *) if [ "$first_one" = "$second" ]; then still "S7 samples/renamed.toml" "it is listed like samples/good.toml"
+       else closed "S7 samples/renamed.toml"; fi ;;
+  esac
+}
+
+# No line of a refusal may come from the file, and no value of it either.
+refusal_withholds() {
+  id=$1 file=$2 text=$3
+  out=$(sampled "$file" "$file")
+  case "$out" in
+    N104*) if printf '%s\n' "$out" | grep -q -e "$text"; then still "$id samples/$file" "the refusal repeats $text"
+           else closed "$id samples/$file"; fi ;;
+    *) still "$id samples/$file" "$(first "$out")" ;;
+  esac
+}
+
+# A letter that nobody sees must show in the listing.
+letter_shown() {
+  command="inspect --samples"
+  out=$(sampled unseen.toml unseen.toml)
+  command=
+  case "$out" in
+    *'ord-1001\u3164'*) closed "S13 samples/unseen.toml" ;;
+    *) still "S13 samples/unseen.toml" "it is listed like samples/good.toml" ;;
+  esac
+}
+
+# A declared answer that no reply exercised must be named.
+silence_named() {
+  out=$(sampled answered.toml answered.toml)
+  case "$out" in
+    OK*"shop.place 409"*) closed "S8 samples/answered.toml" ;;
+    OK*) still "S8 samples/answered.toml" "nothing says that no reply shows shop.place 409" ;;
+    *) still "S8 samples/answered.toml" "$(first "$out")" ;;
+  esac
+}
+
+# A typo beside a failing sample gets its repair and keeps the refusal.
+repair_beside() {
+  command=repair typo=yes
+  out=$(sampled state.toml state.toml)
+  command='' typo=''
+  case "$out" in
+    *'"action":"repair"'*N104* | *N104*'"action":"repair"'*) closed "S9 aivk repair samples/state.toml" ;;
+    *'"action":"repair"'*) still "S9 aivk repair samples/state.toml" "the refusal that remains is not reported" ;;
+    *) still "S9 aivk repair samples/state.toml" "no repair is offered" ;;
+  esac
+}
+
+# An approval in the earlier form must be explained and must not block the review.
+earlier_form() {
+  kept=$pins pins=text
+  out=$(sampled good.toml good.toml)
+  command="inspect --samples"
+  reviewed=$(sampled good.toml good.toml)
+  command='' pins=$kept
+  case "$out" in
+    *"inspect --samples"*) case "$reviewed" in
+      *"samples = {"*) closed "S10 samples/good.toml, stated as text" ;;
+      *) still "S10 samples/good.toml, stated as text" "the review stops too" ;;
+    esac ;;
+    *) still "S10 samples/good.toml, stated as text" "$(first "$out")" ;;
+  esac
+}
+
+# Text of aiv.toml in a refusal: with a gap that ends at the margin of 80
+# columns, and as a sentence of the Kit.
+printed() {
+  id=$1 entry=$2 why=$3 pattern=$4
+  work=$(mktemp -d) || return
+  cp -R "$here/outcome/base/." "$work"
+  sed "s/^entry = .*/entry = \"$entry\"/" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
+  out=$("$kit" check "$work" 2>&1)
+  rm -r "$work"
+  case "$out" in
+    A005*) if printf '%s\n' "$out" | grep -q -F -e "$pattern"; then still "$id entry of aiv.toml" "$why"
+           else closed "$id entry of aiv.toml"; fi ;;
+    *) still "$id entry of aiv.toml" "$(first "$out")" ;;
+  esac
+}
+
+# An argument that turns the line around must show as an escape.
+argument_shown() {
+  out=$("$kit" check "$(printf -- '--x\342\200\256KO')" 2>&1)
+  case "$out" in
+    *'--x\u202eKO'*) closed "P2 argument of aivk check" ;;
+    *) still "P2 argument of aivk check" "it is repeated as it came" ;;
+  esac
+}
+
 # One container of several fails to start. The others found a difference. A
 # program named docker lets the first start through and refuses the second.
 one_start_fails() {
@@ -282,23 +431,46 @@ else
 fi
 
 # The unchanged sample must pass and be counted, or this Kit compares none.
-pins=yes
-case "$(sampled good.toml good.toml)" in *"1 outbound sample"*) ;; *) pins=no ;; esac
+# Kits spell the approval in the manifest in two ways, and the first had none.
+for pins in table text no; do
+  case "$(sampled good.toml good.toml)" in *"1 outbound sample"*) break ;; esac
+done
 case "$(sampled good.toml good.toml)" in
   *"1 outbound sample"*)
     sample_refused S1 "the host decodes Unknown(TooLarge)" length.toml length.toml
     sample_refused S1 "the host decodes Unknown(Unexpected)" headers.toml headers.toml
     sample_refused S1 "the host decodes Unknown(Unexpected)" framing.toml framing.toml
     for found in empty.toml commented.toml nocall.toml none file; do
-      sample_refused S2 "samples/shop.toml" good.toml $found
+      sample_refused S2 "samples" good.toml $found
     done
+    key_withheld
     sample_refused S3 "request" dotted.toml dotted.toml 's/"sku:String"/"sku:String@item.sku"/'
     sample_refused S3 "request" nobody.toml nobody.toml
     sample_refused S3 "compares nothing" nothing.toml nothing.toml
     sample_refused S3 "request" null.toml null.toml 's/"sku:String"/"sku:String@item"/'
+    for reader in repair suggest evidence "inspect --json"; do verdict_refuses "$reader"; done
+    sample_refused S5 "unit" optional.toml optional.toml 's/^\(Order = .*\)"units:Int"/\1"units:Int?@unit"/'
+    refusal_withholds S11 request_key.toml '^ *samples/shop.toml'
+    refusal_withholds S11 request_key.toml secret-value
+    refusal_withholds S12 length_text.toml ana@example.test
+    silence_named
+    repair_beside
+    if "$kit" inspect --help 2>&1 | grep -q -e --samples; then
+      name_refused
+      listings_differ
+      earlier_form
+      letter_shown
+    else
+      skip "S6 S7 S10 S13" "inspect --samples"
+    fi
     ;;
-  *) skip "S1 S2 S3" "comparison with recorded replies" ;;
+  *) skip "S1 to S13" "comparison with recorded replies" ;;
 esac
+
+gap=$(printf '%60s' '')
+printed P1 "x${gap}OK · 2 modules · 5 outbound samples${gap}" "blanks move a verdict to the next line" "x${gap}OK"
+argument_shown
+printed P3 "main is declared. OK · 2 modules · 5 outbound samples" "a verdict stands there without quotes" "Entry point main is declared. OK"
 
 check_refuses T1 T004 result/one_path
 check_refuses T1 T004 result/in_tuple
