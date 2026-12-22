@@ -7,6 +7,10 @@
 %% 4. finish, a final state or unknown
 %% Only claim selects work to send, and it never selects sending or unknown.
 
+%% The client takes the provider's credential out of the environment before
+%% this host does any work.
+delivery_start() -> aiv_outbound:start().
+
 delivery(State,Pool,S,Workers,Limit,Open) ->
     Sources = maps:from_list([{Ticket,{Source,Revision}} || [Ticket,Source,Revision] <- Open]),
     Report = delivery_send(State,Pool,S,Sources,Workers,Limit,maps:keys(Sources),

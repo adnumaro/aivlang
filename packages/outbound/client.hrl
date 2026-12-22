@@ -1,24 +1,74 @@
 %% Restricted HTTPS client. The Kit generates one plan per approved call and
 %% exports a function for it. No Aiv value selects a host, method or credential.
 
-%% The caller holds the clock and the right to send. Commit runs once, after
-%% the peer is verified and before any application byte leaves. A queue records
-%% there that sending starts. Nothing here ever repeats a request.
-out_call(#{timeout := Timeout} = Plan, Args, Commit) ->
-    ok = logger:set_primary_config(level, none),
-    Limit = erlang:monotonic_time(millisecond) + Timeout,
-    Caller = self(),
-    Ref = make_ref(),
-    {Pid, Monitor} = spawn_opt(fun() ->
+%% The vault reads every approved credential and the trusted roots once, before
+%% any application code runs, and removes each credential from the environment.
+%% It never answers with one. It starts each exchange itself, so a credential
+%% only travels to the host of its own plan. Without a vault every call is
+%% Unsent.
+out_start(Envs, Plan) ->
+    case whereis(aiv_outbound) of
+        undefined ->
+            Starter = self(),
+            {Pid, Monitor} = spawn_monitor(fun() ->
+                process_flag(sensitive, true),
+                true = register(aiv_outbound, self()),
+                Secrets = maps:from_list([{Env, out_secret(Env)} || Env <- Envs]),
+                Roots = try out_roots(os:getenv("AIV_OUTBOUND_CA_FILE")) catch _:_ -> [] end,
+                Starter ! {self(), started},
+                out_vault(Secrets#{none => none}, Roots, Plan)
+            end),
+            receive
+                {Pid, started} -> erlang:demonitor(Monitor, [flush]), ok;
+                {'DOWN', Monitor, process, Pid, _} -> ok
+            end;
+        _ -> ok
+    end.
+
+out_vault(Secrets, Roots, Plan) ->
+    receive
+        {Ref, Caller, Call, Args} when is_reference(Ref), is_pid(Caller) ->
+            Caller ! try
+                #{timeout := Timeout, secret := Env} = Approved = Plan(Call),
+                {Ref, out_worker(Ref, Caller, Approved, Args, maps:get(Env, Secrets), Roots), Timeout}
+            catch _:_ -> {Ref, denied} end;
+        _ -> ok
+    end,
+    out_vault(Secrets, Roots, Plan).
+
+%% The caller monitors the worker before it lets it start.
+out_worker(Ref, Caller, #{timeout := Timeout} = Plan, Args, Secret, Roots) ->
+    spawn(fun() ->
         process_flag(sensitive, true),
-        exit({Ref, out_exchange(Plan, Args, fun() ->
+        receive {Ref, start} -> ok after Timeout -> exit(expired) end,
+        exit({Ref, out_exchange(Plan, Args, Secret, Roots, fun() ->
             Caller ! {Ref, ready},
             receive {Ref, send} -> ok after Timeout -> exit(expired) end
         end)})
-    end, [monitor]),
-    Result = out_wait(Ref, Pid, Monitor, Limit, Commit, {unsent, unreachable}),
-    receive {Ref, ready} -> ok after 0 -> ok end,
-    Result.
+    end).
+
+%% The caller holds the clock and the right to send. Commit runs once, after
+%% the peer is verified and before any application byte leaves. A queue records
+%% there that sending starts. Nothing here ever repeats a request.
+out_call(Call, Args, Commit) ->
+    ok = logger:set_primary_config(level, none),
+    Ref = make_ref(),
+    case whereis(aiv_outbound) of
+        undefined -> {unsent, denied};
+        Vault ->
+            Vault ! {Ref, self(), Call, Args},
+            receive
+                {Ref, Pid, Timeout} ->
+                    Limit = erlang:monotonic_time(millisecond) + Timeout,
+                    Monitor = monitor(process, Pid),
+                    Pid ! {Ref, start},
+                    Result = out_wait(Ref, Pid, Monitor, Limit, Commit, {unsent, unreachable}),
+                    receive {Ref, ready} -> ok after 0 -> ok end,
+                    Result;
+                {Ref, denied} -> {unsent, denied}
+            after 5000 -> {unsent, denied}
+            end
+    end.
 
 out_wait(Ref, Pid, Monitor, Limit, Commit, Late) ->
     receive
@@ -43,21 +93,21 @@ out_result(_, _, Late) -> Late.
 
 %% Before the permit every failure is Unsent. After it, only a response that
 %% matches the declaration is an answer. The rest is Unknown.
-out_exchange(Plan, Args, Permit) ->
-    try out_open(Plan, Args) of
-        {Socket, Request, Secret} ->
+out_exchange(Plan, Args, Secret, Roots, Permit) ->
+    try out_open(Plan, Args, Secret, Roots) of
+        {Socket, Request} ->
             ok = Permit(),
             try out_reply(Plan, Socket, Request, Secret)
             catch throw:Cause -> {unknown, Cause, []}; _:_ -> {unknown, unexpected, []} end
     catch throw:Reason -> {unsent, Reason}; _:_ -> {unsent, denied} end.
 
-out_open(#{host := Host, port := Port, loopback := Loopback} = Plan, Args) ->
-    Secret = out_secret(maps:get(secret, Plan)),
+out_open(#{host := Host, port := Port, loopback := Loopback} = Plan, Args, Secret, [_ | _] = Roots) ->
+    true = Secret =/= denied,
     Request = out_request(Plan, list_to_tuple(Args), Secret),
     {ok, _} = application:ensure_all_started(ssl),
     Options = [
         binary, {active, false}, {packet, http_bin}, {packet_size, 8192},
-        {verify, verify_peer}, {cacerts, out_roots(os:getenv("AIV_OUTBOUND_CA_FILE"))},
+        {verify, verify_peer}, {cacerts, Roots},
         {server_name_indication, Host},
         {customize_hostname_check,
          [{match_fun, public_key:pkix_verify_hostname_match_fun(https)}]},
@@ -65,7 +115,7 @@ out_open(#{host := Host, port := Port, loopback := Loopback} = Plan, Args) ->
     ],
     %% Connect to the address that was checked. A second lookup could differ.
     case ssl:connect(out_address(Host, Loopback), Port, Options, infinity) of
-        {ok, Socket} -> {Socket, Request, Secret};
+        {ok, Socket} -> {Socket, Request};
         {error, {tls_alert, _}} -> throw(tls);
         {error, _} -> throw(unreachable)
     end.
@@ -108,12 +158,16 @@ out_public({203, 0, 113, _}) -> false;
 out_public({A, _, _, _}) -> A < 224.
 
 %% Exclude the characters that JSON escapes, so a reflected credential keeps
-%% its spelling when the reply is decoded.
-out_secret(none) -> none;
+%% its spelling when the reply is decoded. A missing or malformed credential
+%% denies every call that needs it.
 out_secret(Env) ->
-    Secret = list_to_binary(os:getenv(Env)),
-    match = re:run(Secret, <<"\\A[!#-\\[\\]-~]{8,4096}\\z">>, [{capture, none}]),
-    Secret.
+    try
+        Secret = list_to_binary(os:getenv(Env)),
+        match = re:run(Secret, <<"\\A[!#-\\[\\]-~]{8,4096}\\z">>, [{capture, none}]),
+        Secret
+    catch _:_ -> denied
+    after os:unsetenv(Env)
+    end.
 
 out_request(#{host := Host, port := Port, method := Method, path := Path, fixed := Fixed,
               headers := Headers, body := {Encoding, Fields}}, Values, Secret) ->

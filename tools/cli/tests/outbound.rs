@@ -7,6 +7,10 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 
+#[cfg(unix)]
+#[path = "delivery/fault.rs"]
+mod fault;
+
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const SECRET: &str = "synthetic-credential-7f3a";
 const MANIFEST: &str = include_str!("../../../examples/outbound/aiv.toml");
@@ -269,6 +273,35 @@ fn kit_output_never_contains_the_credential() {
     assert!(String::from_utf8_lossy(&out.stderr).starts_with("N103"));
 }
 
+/// The host takes the credential out of the environment before the program
+/// starts. On 3723904 this probe read SHOP_TOKEN with os:getenv.
+#[cfg(unix)]
+#[test]
+fn a_faulty_module_finds_no_credential_in_a_console_program() {
+    let dir = project(MANIFEST, ORDERS, MAIN);
+    let (path, seen) = fault::plant(
+        dir.path(),
+        "aivapp@@orders",
+        "-export([place/3, find/1]).\nplace(_, _, _) -> probe(), <<\"probed\">>.\nfind(_) -> <<\"probed\">>.\n",
+    );
+    let out = Command::new(KIT)
+        .arg("run")
+        .arg(dir.path())
+        .env("SHOP_TOKEN", SECRET)
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "probed, then probed\n"
+    );
+    let seen = fault::read(&seen);
+    assert!(seen.contains("{\"SHOP_TOKEN\",false}"), "{seen}");
+    assert!(!seen.contains(SECRET), "{seen}");
+    assert_eq!(fault::printed("0a10ff"), "10,16,255");
+}
+
 /// The address rules are pure. Check them without a resolver or a socket.
 #[test]
 fn special_purpose_addresses_are_never_public() {
@@ -276,7 +309,7 @@ fn special_purpose_addresses_are_never_public() {
     fs::write(
         dir.path().join("aiv_outbound.erl"),
         format!(
-            "-module(aiv_outbound).\n-export([out_call/3, out_allowed/2, out_request/3]).\n{}",
+            "-module(aiv_outbound).\n-export([out_start/2, out_call/3, out_allowed/2, out_request/3]).\n{}",
             include_str!("../../../packages/outbound/client.hrl")
         ),
     )

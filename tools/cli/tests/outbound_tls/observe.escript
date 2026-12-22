@@ -13,6 +13,8 @@ main([File | Cases]) ->
      || {Path, Bytes} <- Files],
     [inet_db:add_host(Address, Names) || {Address, Names} <- hosts()],
     ok = inet_db:set_lookup([file]),
+    %% The entry wrapper does this before it calls the program.
+    ok = aiv_outbound:start(),
     %% Every call has its own deadline. Run them together to bound the trial.
     Parent = self(),
     Pids = [spawn_link(fun() -> Parent ! {self(), Case, run(string:split(Case, ":", all))} end)

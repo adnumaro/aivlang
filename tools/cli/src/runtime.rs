@@ -434,7 +434,13 @@ pub(crate) fn compile_with_admin(
         Entry::Worker => aiv_runtime::worker(&entry),
         Entry::Private | Entry::Transaction => service_wrapper(app, &entry, admin)?,
         Entry::Console => format!(
-            "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain([\"--ledger\"|_]) -> halt(64);\nmain([\"--postgres\"|_]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), '{entry}':main(), ok.\n"
+            "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain([\"--ledger\"|_]) -> halt(64);\nmain([\"--postgres\"|_]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), {}'{entry}':main(), ok.\n",
+            // The client takes its credentials before the program is loaded.
+            if app.outbound.is_empty() {
+                String::new()
+            } else {
+                format!("ok = {}:start(), ", outbound::HOST)
+            }
         ),
     };
     fs::write(dir.join("aiv_entry.erl"), wrapper)?;
