@@ -5,6 +5,7 @@ mod projection;
 mod records;
 mod related;
 mod ui;
+use aiv_transition::show::{Message};
 use crate::{
     Diagnostic, backend, operation::InterfaceType as Ty, project::Checked, runtime, typed_vote,
 };
@@ -34,7 +35,7 @@ pub(crate) struct Service {
     dispatch: String,
 }
 
-fn invalid(reason: impl Into<String>) -> Diagnostic {
+fn invalid(reason: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("H001", reason)
 }
 

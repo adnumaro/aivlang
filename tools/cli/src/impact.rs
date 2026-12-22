@@ -1,5 +1,7 @@
 //! A bounded review hint over two fully checked snapshots. This cannot
 //! narrow the tests, authorize an edit, or establish semantic equivalence.
+use aiv_transition::show::{self, Name};
+use aiv_transition::shown;
 use crate::{Diagnostic, effects::function_name, infra, project};
 use aiv_core::{
     ast::{
@@ -249,20 +251,17 @@ pub fn run(path: &Path, baseline: &Path, json: bool) -> Result<(), Diagnostic> {
         review.roots.len() + review.callers.len()
     };
     if json {
-        say!(
-            "{}",
-            json!({
+        show::json(&json!({
                 "ok":true, "scope":scope, "reason":reason, "selected":selected, "total":total,
                 "roots":review.roots, "callers":review.callers, "verification":"full",
-            })
-        );
+            }));
     } else {
-        say!("{scope} {selected}/{total} {reason} · verify all");
+        show::say(shown![Name(scope), " ", selected, "/", total, " ", Name(reason), " · verify all"]);
         for root in review.roots {
-            say!("* {root}");
+            show::say(shown!["* ", Name(&root)]);
         }
         for caller in review.callers {
-            say!("+ {caller}");
+            show::say(shown!["+ ", Name(&caller)]);
         }
     }
     Ok(())

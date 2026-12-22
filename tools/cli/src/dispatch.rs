@@ -1,5 +1,6 @@
 //! Compile a typed ledger selector into a supervised local inbox consumer.
 //! The dispatcher is packaged separately from every application executable.
+use aiv_transition::show;
 use crate::{Diagnostic, database, delivery::selector, outbound, project::Checked};
 mod followers;
 
@@ -49,7 +50,7 @@ impl Args {
 
 pub(crate) fn run(app: &Checked, opts: &Args) -> Result<(), Diagnostic> {
     let report = execute(app, opts)?;
-    say!("{report}");
+    show::json(&report);
     Ok(())
 }
 

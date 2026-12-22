@@ -1,4 +1,6 @@
 //! Live service operations are compiled only into the server Kit.
+use aiv_transition::show::{self, Message, Name, Shown};
+use aiv_transition::shown;
 use super::*;
 use crate::{
     db_policy::{self, Plan},
@@ -47,12 +49,9 @@ pub(crate) fn probe_cipher(app: &Checked) -> Result<()> {
     {
         return Err(fail());
     }
-    say!(
-        "{}",
-        json!({"ok":true,"scope":"local_storage_codec","cipher":seal.cipher,
+    show::json(&json!({"ok":true,"scope":"local_storage_codec","cipher":seal.cipher,
         "providers":result["providers"],"otp":result["otp"],"round_trip":true,"rejected":result["rejected"],
-        "unverified":["deployment_key","database","service_process"]})
-    );
+        "unverified":["deployment_key","database","service_process"]}));
     Ok(())
 }
 
@@ -340,7 +339,7 @@ fn reject(issues: Vec<String>) -> Result<()> {
         return Ok(());
     }
     let mut d = Diagnostic::project("P404", issues.join(" "));
-    d.issues = Some(issues.into_boxed_slice());
+    d.issues = Some(issues.into_iter().map(Message::from).collect());
     Err(d)
 }
 
@@ -427,9 +426,9 @@ impl Target {
             if result.status.success() {
                 let report: Value = serde_json::from_slice(&result.stdout)
                     .map_err(|_| invalid("No confirmed placement report. Rerun rebalance."))?;
-                say!("{report}");
+                show::json(&report);
             } else if interval.is_some() {
-                warn!("Rebalance incomplete. Retrying after the watch interval.");
+                show::warn("Rebalance incomplete. Retrying after the watch interval.".into());
             } else {
                 return Err(invalid(
                     "Rebalance incomplete. Check all primaries, active grants and history. Rerun to resume.",
@@ -466,7 +465,7 @@ impl Target {
         if app.movable() {
             result["scope"] = json!("initial");
         }
-        say!("{result}");
+        show::json(&result);
         Ok(())
     }
 
@@ -572,10 +571,7 @@ impl Target {
             ));
         }
         if dry {
-            crate::show::out(format_args!(
-                "{}",
-                db_policy::sql(&self.plan(app, "", "")?).map_err(invalid)?
-            ));
+            show::page(&db_policy::sql(&self.plan(app, "", "")?).map_err(invalid)?);
             return Ok(());
         }
         self.execute(app, |_, plan| {
@@ -586,16 +582,13 @@ impl Target {
                 db_policy::deploy_with_issuer(&mut db, plan, issuer)
             }
             .map_err(|e| Diagnostic::project("P407", e))?;
-            say!(
-                "{}",
-                node_report(
+            show::json(&node_report(
                     app,
                     json!({
                         "ok": true, "namespace": plan.namespace, "role": plan.role,
                         "cipher": plan.cipher, "key_id": plan.key_id,
                     })
-                )?
-            );
+                )?);
             Ok(())
         })
     }
@@ -620,7 +613,7 @@ impl Target {
                 if serde_json::from_slice::<Value>(&summary).ok().as_ref() != Some(&expected) {
                     return Err(unconfirmed_directory());
                 }
-                say!("{expected}");
+                show::json(&expected);
                 return Ok(());
             }
             let (digest, issuer) = if disable {
@@ -642,13 +635,10 @@ impl Target {
                     "Grant change unconfirmed. Audit the binding and epoch before retrying.",
                 )
             })?;
-            say!(
-                "{}",
-                node_report(
+            show::json(&node_report(
                     app,
                     json!({"ok":true,"namespace":plan.namespace,"epoch":epoch,"enabled":!disable})
-                )?
-            );
+                )?);
             Ok(())
         })
     }
@@ -787,24 +777,26 @@ impl Target {
                 report["ok"] = json!(true);
                 report["storage"] = storage_report(app).expect("checked storage");
                 report["issues"] = json!([]);
-                say!("{report}");
+                show::json(&report);
             } else {
                 for id in app.shards() {
                     let node = &report["primaries"][id];
-                    say!(
-                        "OK · {id} · grant epoch {} · enabled {} · verified frames {}",
-                        node["grants"]["epoch"],
-                        node["grants"]["enabled"],
-                        node["history_rows"]
-                            .as_u64()
-                            .map_or_else(|| "unchecked".to_string(), |n| n.to_string())
-                    );
+                    show::say(shown![
+                        "OK · ",
+                        Name(id),
+                        " · grant epoch ",
+                        Shown::json(&node["grants"]["epoch"]),
+                        " · enabled ",
+                        Shown::json(&node["grants"]["enabled"]),
+                        " · verified frames ",
+                        node["history_rows"].as_u64().map_or("unchecked".into(), Shown::from)
+                    ]);
                 }
                 if active {
-                    say!("All primary grants matched the active directory.");
+                    show::say("All primary grants matched the active directory.".into());
                 }
                 if let Some(owners) = report.get("ownership") {
-                    say!("Project ownership · {owners}");
+                    show::say(shown!["Project ownership · ", Shown::json(owners)]);
                 }
             }
             return Ok(());
@@ -831,36 +823,43 @@ impl Target {
             if active {
                 report["active_directory_match"] = json!(true);
             }
-            say!("{}", node_report(app, report)?);
+            show::json(&node_report(app, report)?);
         } else {
             if let Some(primary) = selected_primary(app)? {
-                say!("PostgreSQL primary · {primary}");
+                show::say(shown!["PostgreSQL primary · ", Name(&primary)]);
             }
-            say!(
-                "OK · {} · {} · {} · {} · catalog, RLS, grants and key binding",
-                self.postgres, role, seal.cipher, seal.key_id
-            );
+            show::say(shown![
+                "OK · ",
+                Name(&self.postgres),
+                " · ",
+                Name(role),
+                " · ",
+                Name(&seal.cipher),
+                " · ",
+                Name(&seal.key_id),
+                " · catalog, RLS, grants and key binding"
+            ]);
             let fields = ledger_fields(app);
             let names = if fields.is_empty() {
                 "none".to_owned()
             } else {
                 fields.join(", ")
             };
-            say!("SQL plaintext fields (contract) · {names}");
-            say!("Visible ledger metadata · {}", LEDGER_METADATA.join(", "));
+            show::say(shown!["SQL plaintext fields (contract) · ", Name(&names)]);
+            show::say(shown!["Visible ledger metadata · ", Name(&LEDGER_METADATA.join(", "))]);
             if let Some((epoch, enabled)) = grants {
-                say!("Identity grants · epoch {epoch} · enabled {enabled}");
+                show::say(shown!["Identity grants · epoch ", epoch, " · enabled ", enabled]);
             }
             if split_fenced {
-                say!("Repartition fence · grant changes blocked");
+                show::say("Repartition fence · grant changes blocked".into());
             }
             if active {
-                say!("Private identity file matches active grants.");
+                show::say("Private identity file matches active grants.".into());
             }
             if let Some(n) = history_rows {
-                say!("Verified {n} authenticated frames and revision continuity.");
+                show::say(shown!["Verified ", n, " authenticated frames and revision continuity."]);
             } else {
-                say!("History contents unchecked. Use --deep to verify stored frames.");
+                show::say("History contents unchecked. Use --deep to verify stored frames.".into());
             }
         }
         Ok(())
@@ -915,7 +914,7 @@ impl Target {
             if !issues.is_empty() {
                 return Err(Diagnostic::project("P406","Commit confirmed. Catalog drift detected. Run audit before serving."));
             }
-            say!("{}", node_report(app, json!({
+            show::json(&node_report(app, json!({
                 "ok": true, "namespace": plan.namespace, "cipher": plan.cipher,
                 "key_id": plan.key_id, "rows": rows,
             }))?);

@@ -1,6 +1,8 @@
 //! A private PostgreSQL cluster for one invocation of `aivk dev`.
 //! Only the checked service login comes from the project. The ordinary
 //! deploy and grants commands still install and verify the actual policy.
+use aiv_transition::show::{self, Name};
+use aiv_transition::shown;
 use crate::{Diagnostic, database::valid_service_role};
 use postgres::{Config, NoTls};
 #[cfg(unix)]
@@ -22,7 +24,7 @@ const PROVISION: &str = "Could not provision the private PostgreSQL 19 developme
 const CLEANUP: &str = "Could not confirm removal of the temporary aivk dev container.";
 type Result<T> = std::result::Result<T, Diagnostic>;
 
-fn fail(message: &str) -> Diagnostic {
+fn fail(message: &'static str) -> Diagnostic {
     Diagnostic::project("P424", message)
 }
 
@@ -57,7 +59,7 @@ fn docker() -> Command {
     cmd
 }
 
-fn output(cmd: &mut Command, message: &str) -> Result<String> {
+fn output(cmd: &mut Command, message: &'static str) -> Result<String> {
     let result = cmd.output().map_err(|_| fail(message))?;
     if !result.status.success() {
         return Err(fail(message));
@@ -203,10 +205,7 @@ impl Cluster {
 impl Drop for Cluster {
     fn drop(&mut self) {
         if self.remove().is_err() {
-            warn!(
-                "{CLEANUP} Check docker container ls -a --filter id={}",
-                self.id
-            );
+            show::warn(shown![CLEANUP, " Check docker container ls -a --filter id=", Name(&self.id)]);
         }
     }
 }

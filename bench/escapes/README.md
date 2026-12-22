@@ -62,6 +62,9 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | S8 | `samples/answered.toml` | `aivk check` | `fa408c2` | `OK` without a word about the declared 409 | `OK` naming `shop.place 409` |
 | S9 | `samples/state.toml` with `descrbe` for `describe` in `orders.aivl` | `aivk repair` | `e861402`. `fa408c2` offers the edit and does not report the sample | No repair, since N104 would remain | The repair, and N104 as what remains |
 | S10 | `samples/good.toml` with the digest alone as `samples` in the manifest | `aivk check`, `aivk inspect --samples` | `e861402` | The generic N101 from both | N104 saying what changed, and the listing |
+| S11 | `samples/request_key.toml` | `aivk check` | `fa408c2` | N104 with a line that the file wrote, and with the value `secret-value` | N104 naming the field |
+| S12 | `samples/length_text.toml` | `aivk check` | `63342c1` | N104 repeating the recorded `content-length` | N104 without it |
+| S13 | `samples/unseen.toml`, whose text ends with U+3164 | `aivk inspect --samples` | `b430877` | The listing of `samples/good.toml` | A listing that shows `\u3164` |
 | N1 | `targets/alike.json` | `aivk check-targets` | `3c9445d`, declared by its author as a limit | `ok: true` for one tag `a","b` on OTP and two tags on ARM64 | N006 naming the case |
 | N2 | `targets/mark.json` | `aivk check-targets` | `3c9445d`. A comment in the code said that this input ends as incomplete | `ok: true` for four cases, the third with different answers | N006 naming `differs` |
 | N3 | `targets/plain.json` with a program named `docker` that exits 255 | `aivk check-targets` | `3c9445d` | N006 with the rule stopped on every case | N007 |
@@ -71,7 +74,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
 
-S4 to S10 came later and are not in those numbers. On `e861402`, without S6 to S10, the server Kit prints `44 closed, 4 open, 1 groups skipped`. With them it prints `44 closed, 9 open, 1 groups skipped` there and `49 closed, 4 open, 1 groups skipped` with the fixes. The four are K7 and T1 three times. S4 replays four commands. The test `tools/cli/tests/verdicts.rs` covers every command of the Kit.
+S4 to S13 came later and are not in those numbers. On `e861402`, without S6 to S10, the server Kit prints `44 closed, 4 open, 1 groups skipped`. With them it prints `44 closed, 9 open, 1 groups skipped` there and `49 closed, 4 open, 1 groups skipped` with the fixes. With S11 to S13 it prints `49 closed, 8 open, 1 groups skipped` on `b430877` and `53 closed, 4 open, 1 groups skipped` with their fixes. The four are K7 and T1 three times. S4 replays four commands. The test `tools/cli/tests/verdicts.rs` covers every command of the Kit.
 
 Cases K1 to K7 use the base and approved projects under `rule/`. The case files hold data only. K6 and K7 carry a wanted change with its own case, except `rule/negated`, so the input isolates the part that no case decides.
 

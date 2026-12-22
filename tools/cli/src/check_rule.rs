@@ -2,6 +2,8 @@
 //! author. Remove and invert every comparison of the acting identity and require
 //! the same cases to notice. Put back each difference from the approved project
 //! and require the same. Expected outcomes are data. The rule stays in Aiv.
+use aiv_transition::show::{self, Message, Name};
+use aiv_transition::shown;
 use crate::{
     Diagnostic, EXT, backend, compose, evidence, project, runtime, typed_vote, web,
 };
@@ -100,7 +102,10 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
     let app = project::check_config(&manifest, &mut sources.clone(), &beside)?;
 
     let mut settings = BTreeMap::new();
-    let table = |text: &str| toml::from_str::<Value>(text).map_err(|e| invalid(e.to_string()));
+    let table = |text: &str| {
+        toml::from_str::<Value>(text)
+            .map_err(|e| invalid(Message::framed("".into(), &e.to_string())))
+    };
     flatten(&mut settings, String::new(), table(&manifest)?);
     if product.is_some() {
         let text = fs::read_to_string(path.join("product.toml"))?;
@@ -151,7 +156,7 @@ fn flatten(rows: &mut BTreeMap<String, Value>, name: String, value: Value) {
     }
 }
 
-fn invalid(reason: impl Into<String>) -> Diagnostic {
+fn invalid(reason: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("K001", reason)
 }
 
@@ -709,8 +714,8 @@ fn line(source: &str, offset: u32) -> usize {
 }
 
 fn unusable(e: Diagnostic) -> Diagnostic {
-    let reason = format!("Cannot check the approved project · {}", e.message);
-    Diagnostic::project("K005", reason)
+    let first = "Cannot check the approved project · ".into();
+    Diagnostic::project("K005", Message::framed(first, &e.message))
 }
 
 /// What each of the application's own modules compiles to.
@@ -1353,9 +1358,9 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
                         "K003",
                         &target.module,
                         target.start,
-                        format!(
-                            "The Kit cannot build the variant where this condition {} · {}",
-                            variant.meaning, e.message
+                        Message::framed(
+                            shown!["The Kit cannot build the variant where this condition ", Name(variant.meaning), " · "],
+                            &e.message,
                         ),
                     )
                 })?;
@@ -1685,7 +1690,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
                 )
             };
             error.get_or_insert_with(|| {
-                Diagnostic::at("K009", &change.module, change.at as u32, message.trim_end())
+                Diagnostic::at("K009", &change.module, change.at as u32, message.trim_end().to_owned())
             });
             unnoticed.push(json!({"together":parts,"missing_case":seen.nearby}));
         }
@@ -1786,13 +1791,10 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             "source_text",
         ],
     };
-    say!(
-        "{}",
-        json!({"ok":true,"scope":"supplied_cases","cases_sha256":digest,"current_base":new.base,
+    show::json(&json!({"ok":true,"scope":"supplied_cases","cases_sha256":digest,"current_base":new.base,
             "baseline_base":old.as_ref().map(|o| &o.base),
             "authority":{"status":status,"compared":compared_parts,"added":added,
                 "changes":changes,"constants":decided},
-            "operations":reports,"limit":LIMIT})
-    );
+            "operations":reports,"limit":LIMIT}));
     Ok(())
 }

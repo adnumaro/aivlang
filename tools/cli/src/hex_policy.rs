@@ -1,6 +1,7 @@
 //! Release advisories for the Kit's pinned, dependency-free external packages.
 //! Local archive integrity, allowed exports and type checks apply in every mode.
 
+use aiv_transition::show::{self, Name};
 use crate::Diagnostic;
 use serde_json::{Value, json};
 use std::io::Read;
@@ -23,7 +24,7 @@ pub(crate) fn check(
 pub(crate) fn announce(rows: &[Value]) {
     for row in rows {
         for line in messages(row) {
-            warn!("{line}");
+            show::warn(Name(&line).into());
         }
     }
 }
@@ -402,7 +403,7 @@ mod tests {
         ] {
             let report = check(name, version, checksum, "warn").unwrap();
             announce(std::slice::from_ref(&report));
-            warn!("{report}");
+            show::json_error(&report);
             assert!(matches!(
                 report["status"].as_str(),
                 Some("flagged" | "clear")

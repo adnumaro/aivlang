@@ -1,5 +1,6 @@
 //! Generate one constrained, reproducible service from an approved product
 //! contract. A reviewer's digest and acceptance oracle live outside the tree.
+use aiv_transition::show;
 use crate::{Diagnostic, advice, project, runtime};
 use serde_json::json;
 use std::{
@@ -29,7 +30,7 @@ pub struct Args {
     verify: Option<PathBuf>,
 }
 
-fn error(message: &str) -> Diagnostic {
+fn error(message: &'static str) -> Diagnostic {
     Diagnostic::project("S004", message)
 }
 
@@ -237,9 +238,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
     } else {
         Some(json!({"independent_current":old.min(new),"before":old<new,"after":new<old}))
     };
-    say!(
-        "{}",
-        json!({
+    show::json(&json!({
             "ok":true,"phase":phase,"profile":"document-v1","source":id,"revision":revision,
             "artifact":artifact,"operation":"review.main","rule":rule.trim(),"record":DOMAIN.trim(),
             "text_boundary":{"input":" ","accepted_as_title":!title,"accepted_as_content":!content,"other_field":"x","preserve_input":true},
@@ -247,7 +246,6 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
             "witness":witness,"access":gate.report(),"history":runtime::storage_shape(&app),
             "obligations":["PUB-01 current grants","PUB-02 exact approved revision","PUB-03 receipt and one local inbox item"],
             "verification":"generated inputs and compiler only","requirement_interpreted":false,"inbox":"local_marker_only","authorization_source":"operator_directory","external":["authentication provider","operator grants","recipient delivery","natural language interpretation","acceptance observations"]
-        })
-    );
+        }));
     Ok(())
 }

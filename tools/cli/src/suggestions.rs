@@ -1,5 +1,6 @@
 //! A bounded, read-only repair for an observed first-draft mistake.
 //! Use parser evidence, never string matching on translated diagnostics.
+use aiv_transition::show;
 use crate::{Diagnostic, EXT, project};
 use aiv_core::parse::{Token, lexer::make_tokenizer};
 use serde_json::{Value, json};
@@ -102,10 +103,7 @@ pub fn show(root: &Path, sources: &BTreeMap<String, String>) -> Result<(), Diagn
         // Checking adds compiler modules to the map. Only carry application edits forward.
         let error = match project::check(root, &mut candidate.clone()) {
             Ok(_) => {
-                say!(
-                    "{}",
-                    json!({"ok":true, "offsets":"utf8_bytes", "edits":edits})
-                );
+                show::json(&json!({"ok":true, "offsets":"utf8_bytes", "edits":edits}));
                 return Ok(());
             }
             Err(error) => error,

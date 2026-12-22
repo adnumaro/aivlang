@@ -1,5 +1,6 @@
 //! The runner chooses the project and allowed operations, keeps ticket metadata
 //! and attaches each author's body. A base identifies the checked inputs.
+use aiv_transition::show;
 use crate::{
     Diagnostic, EXT, gleam,
     operation::{self, Sources},
@@ -97,10 +98,7 @@ pub fn ticket(
     *sources = loaded;
     let original = operation::check(&config, is_gleam, sources, &beside)?;
     let card = teach::checked_card(&original, operation, &config, is_gleam, false, sources)?;
-    say!(
-        "{}",
-        json!({"operation":operation,"base":base,"version":VERSION,"markdown":card})
-    );
+    show::json(&json!({"operation":operation,"base":base,"version":VERSION,"markdown":card}));
     Ok(())
 }
 
@@ -185,6 +183,6 @@ pub fn compose(
         .iter()
         .map(|(e, _)| (e.module, &sources[e.module]))
         .collect();
-    say!("{}", json!({"ok":true,"base":base,"modules":modules}));
+    show::json(&json!({"ok":true,"base":base,"modules":modules}));
     Ok(())
 }

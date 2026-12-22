@@ -1,6 +1,7 @@
 //! Read a request before implementing it. Issue the author's task, check each
 //! reply and compare the checked rules. No step calls a model.
 //! Open choices live in these reports. They are never Edition 4 syntax.
+use aiv_transition::show::{self, Message};
 use crate::{Diagnostic, decision, infra, operation::Sources, project, runtime};
 use aiv_core::{
     ast::{
@@ -58,7 +59,7 @@ enum Step {
     },
 }
 
-fn invalid(code: &str, message: impl Into<String>) -> Diagnostic {
+fn invalid(code: &str, message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project(code, message)
 }
 
@@ -1662,14 +1663,14 @@ fn compare(replies: &[Reply], situations: &Situations<'_>, outcomes: &[Outcome])
 pub fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> {
     match &args.step {
         Step::Ticket { request, contrast } => {
-            crate::show::out(format_args!("{}", Request::load(request, sources)?.ticket(*contrast)));
+            show::page(&Request::load(request, sources)?.ticket(*contrast));
         }
         Step::Check { request, reply } => {
             let request = Request::load(request, sources)?;
             let reply = Reply::check(&request, reply, sources)?;
             let (_, outcomes) = observe(&request, std::slice::from_ref(&reply))?;
             let decides = reply.reach(&request, outcomes.iter().map(|o| &o[0]))?;
-            say!("{}", reply.report(&decides));
+            show::json(&reply.report(&decides));
         }
         Step::Compare { request, replies } => {
             let request = Request::load(request, sources)?;
@@ -1693,7 +1694,7 @@ pub fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> {
                 let own = outcomes.iter().map(|o| &o[r]);
                 reply.reach(&request, own).map_err(|e| blame(path, e))?;
             }
-            say!("{}", compare(&checked, &situations, &outcomes));
+            show::json(&compare(&checked, &situations, &outcomes));
         }
     }
     Ok(())

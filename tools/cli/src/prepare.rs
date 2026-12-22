@@ -1,10 +1,11 @@
 //! Resolve optional components from the checked program. Only the Kit owns
 //! installers, paths and package pins. Never run a project installation hook.
+use aiv_transition::show::{self, Message};
 use crate::{Diagnostic, external, project::Checked, runtime};
 use serde_json::json;
 use std::{fs, io, path::Path, process::Stdio};
 
-fn invalid(message: impl Into<String>) -> Diagnostic {
+fn invalid(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("X107", message)
 }
 
@@ -95,7 +96,7 @@ pub(crate) fn javascript(plan: bool) -> Result<(), Diagnostic> {
     } else {
         return Err(invalid("Use a Kit built with the javascript feature."));
     };
-    say!("{report}");
+    show::json(&report);
     Ok(())
 }
 
@@ -117,10 +118,7 @@ pub(crate) fn run(app: &Checked, infra: bool, plan: bool) -> Result<(), Diagnost
         } else {
             "console"
         };
-        say!(
-            "{}",
-            json!({"ok":true, "plan":true, "kit":kit, "required":required, "installed":[]})
-        );
+        show::json(&json!({"ok":true, "plan":true, "kit":kit, "required":required, "installed":[]}));
         return Ok(());
     }
     #[cfg(not(feature = "server"))]
@@ -141,9 +139,6 @@ pub(crate) fn run(app: &Checked, infra: bool, plan: bool) -> Result<(), Diagnost
             }
         }
     }
-    say!(
-        "{}",
-        json!({"ok":true, "plan":plan, "required":required, "installed":installed})
-    );
+    show::json(&json!({"ok":true, "plan":plan, "required":required, "installed":installed}));
     Ok(())
 }

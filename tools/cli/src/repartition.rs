@@ -1,5 +1,6 @@
 //! A one-off, two-voter administrative program. No service binary contains
 //! the other application, its key reference or the repartition entry point.
+use aiv_transition::show::{self, Message};
 use crate::{
     Diagnostic, backend, database, db_policy,
     project::{self, Checked},
@@ -37,7 +38,7 @@ pub(crate) struct Args {
     expect_documents: Option<i64>,
 }
 
-fn invalid(message: impl Into<String>) -> Diagnostic {
+fn invalid(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("P426", message)
 }
 
@@ -199,7 +200,7 @@ rp_pin() -> <<"{old_pin}{new_pin}">>.
                 _ => failed(),
             });
         }
-        say!("{result}");
+        show::json(&result);
         Ok(())
     }
 }

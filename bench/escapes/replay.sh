@@ -199,6 +199,28 @@ listings_differ() {
   esac
 }
 
+# No line of a refusal may come from the file, and no value of it either.
+refusal_withholds() {
+  id=$1 file=$2 text=$3
+  out=$(sampled "$file" "$file")
+  case "$out" in
+    N104*) if printf '%s\n' "$out" | grep -q -e "$text"; then still "$id samples/$file" "the refusal repeats $text"
+           else closed "$id samples/$file"; fi ;;
+    *) still "$id samples/$file" "$(first "$out")" ;;
+  esac
+}
+
+# A letter that nobody sees must show in the listing.
+letter_shown() {
+  command="inspect --samples"
+  out=$(sampled unseen.toml unseen.toml)
+  command=
+  case "$out" in
+    *'ord-1001\u3164'*) closed "S13 samples/unseen.toml" ;;
+    *) still "S13 samples/unseen.toml" "it is listed like samples/good.toml" ;;
+  esac
+}
+
 # A declared answer that no reply exercised must be named.
 silence_named() {
   out=$(sampled answered.toml answered.toml)
@@ -317,17 +339,21 @@ case "$(sampled good.toml good.toml)" in
     sample_refused S3 "request" null.toml null.toml 's/"sku:String"/"sku:String@item"/'
     for reader in repair suggest evidence "inspect --json"; do verdict_refuses "$reader"; done
     sample_refused S5 "unit" optional.toml optional.toml 's/^\(Order = .*\)"units:Int"/\1"units:Int?@unit"/'
+    refusal_withholds S11 request_key.toml '^ *samples/shop.toml'
+    refusal_withholds S11 request_key.toml secret-value
+    refusal_withholds S12 length_text.toml ana@example.test
     silence_named
     repair_beside
     if "$kit" inspect --help 2>&1 | grep -q -e --samples; then
       name_refused
       listings_differ
       earlier_form
+      letter_shown
     else
-      skip "S6 S7 S10" "inspect --samples"
+      skip "S6 S7 S10 S13" "inspect --samples"
     fi
     ;;
-  *) skip "S1 S2 S3 S4 S5 S6 S7 S8 S9 S10" "comparison with recorded replies" ;;
+  *) skip "S1 to S13" "comparison with recorded replies" ;;
 esac
 
 check_refuses T1 T004 result/one_path

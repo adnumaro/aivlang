@@ -1,5 +1,6 @@
 //! Point-in-time observations. Only allowlisted facts cross this boundary.
 //! Never forward compiler output, project prose, identifiers or database errors.
+use aiv_transition::show;
 use crate::{Diagnostic, EXT, advice, compose, database, evidence, infra, project, runtime};
 use serde_json::{Value, json};
 use std::{
@@ -433,8 +434,7 @@ fn output(args: &Args) -> Value {
 
 pub(crate) fn run(args: &Args) -> ExitCode {
     let result = output(args);
-    let shown = crate::show::visible(&result.to_string());
-    if writeln!(io::stdout().lock(), "{shown}").is_ok() && result["ok"] == true { // show::visible
+    if show::try_json(&result).is_ok() && result["ok"] == true {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

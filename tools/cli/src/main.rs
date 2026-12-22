@@ -1,5 +1,3 @@
-#[macro_use]
-mod show;
 mod access;
 mod advice;
 #[cfg(feature = "native")]
@@ -13,6 +11,8 @@ mod check_rule;
 mod compose;
 mod context;
 mod database;
+use aiv_transition::show::{self, Message, Name, Shown};
+use aiv_transition::shown;
 #[cfg(feature = "server")]
 use aiv_postgres::policy as db_policy;
 mod decision;
@@ -97,12 +97,12 @@ impl From<aiv_transition::Diagnostic> for Diagnostic {
 pub struct Diagnostic {
     grouping: bool,
     cause: Option<Box<repair::Cause>>,
-    issues: Option<Box<[String]>>,
+    issues: Option<Box<[Message]>>,
     details: Option<Box<serde_json::Value>>,
     code: String,
     module: String,
     offset: u32,
-    message: String,
+    message: Message,
 }
 /// One-based line and column of a byte.
 fn position(text: &str, offset: usize) -> (usize, usize) {
@@ -112,7 +112,7 @@ fn position(text: &str, offset: usize) -> (usize, usize) {
     (row + 1, col + 1)
 }
 impl Diagnostic {
-    pub fn at(code: &str, module: &str, offset: u32, message: impl Into<String>) -> Self {
+    pub fn at(code: &str, module: &str, offset: u32, message: impl Into<Message>) -> Self {
         Self {
             grouping: false,
             cause: None,
@@ -124,7 +124,7 @@ impl Diagnostic {
             message: message.into(),
         }
     }
-    fn project(code: &str, message: impl Into<String>) -> Self {
+    fn project(code: &str, message: impl Into<Message>) -> Self {
         Self::at(code, "", 0, message)
     }
     fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str, stdin: bool) {
@@ -158,18 +158,13 @@ impl Diagnostic {
             if let Some(text) = hint {
                 value["hint"] = json!(text);
             }
-            warn!("{value}");
+            show::json_error(&value);
         } else {
-            // Only the Kit starts a line at the margin. A line inside a message
-            // may come from the project.
-            warn!("{} · {}", self.code, self.message.replace('\n', "\n  "));
-            if let Some(text) = hint {
-                warn!("  {text}");
-            }
+            show::refusal(&self.code, &self.message, hint);
             if let (Some(path), Some(row), Some(pos)) = (file, line, col) {
-                warn!("  {path}:{row}:{pos}");
+                show::warn(shown!["  ", Name(&path), ":", row, ":", pos]);
                 if let Some(text) = excerpt {
-                    warn!("  {text}\n  {}^", " ".repeat(pos - 1));
+                    show::excerpt(text, pos);
                 }
             }
         }
@@ -551,9 +546,13 @@ enum Action {
     },
 }
 
+fn at(path: &Path) -> Shown {
+    Name(&path.display().to_string()).into()
+}
+
 fn create(path: &Path, edition: u8) -> Result<(), Diagnostic> {
     fs::create_dir(path).map_err(|e| {
-        Diagnostic::project("IO02", format!("Could not create {} · {e}", path.display()))
+        Diagnostic::project("IO02", shown!["Could not create ", at(path), " · ", Name(&e.to_string())])
     })?;
     fs::create_dir(path.join("src"))?;
     fs::write(
@@ -577,7 +576,7 @@ fn create(path: &Path, edition: u8) -> Result<(), Diagnostic> {
     for file in ["CLAUDE.md", "GEMINI.md"] {
         fs::write(path.join(file), "@AGENTS.md\n")?;
     }
-    say!("Created project in {}", path.display());
+    show::say(shown!["Created project in ", at(path)]);
     Ok(())
 }
 fn execute(
@@ -627,11 +626,8 @@ fn execute(
                 }
                 bundle.publish(path)?;
             }
-            say!(
-                "{}",
-                json!({"ok":true,"entry":app.entry,"modules":app.modules.len(),
-                "effects":app.effects,"infrastructure":bundle.report()})
-            );
+            show::json(&json!({"ok":true,"entry":app.entry,"modules":app.modules.len(),
+                "effects":app.effects,"infrastructure":bundle.report()}));
             return Ok(());
         }
         Ticket {
@@ -678,12 +674,9 @@ fn execute(
                 teach::intro()
             };
             if *json {
-                say!(
-                    "{}",
-                    json!({"ok":true,"version":env!("CARGO_PKG_VERSION"),"operation":operation,"markdown":card})
-                );
+                show::json(&json!({"ok":true,"version":env!("CARGO_PKG_VERSION"),"operation":operation,"markdown":card}));
             } else {
-                show::out(format_args!("{card}"));
+                show::page(&card);
             }
             return Ok(());
         }
@@ -787,7 +780,7 @@ fn execute(
             ));
         }
         let dest = javascript::build(root, sources)?;
-        say!("Built JavaScript · {}", dest.display());
+        show::say(shown!["Built JavaScript · ", at(&dest)]);
         return Ok(());
     }
     // The only commands that go on without an approved comparison.
@@ -899,24 +892,26 @@ fn execute(
             let mut info = json!({"ok":true,"entry":app.entry,"modules":n});
             external::report(&app, &mut info);
             app.replies.report(&app, &mut info);
-            say!("{info}")
+            show::json(&info)
         }
         Check { .. } => {
             let modules = if n == 1 { "module" } else { "modules" };
             let count = app.effects.len();
             let functions = if count == 1 { "function" } else { "functions" };
-            let mut samples = match app.replies.landed.len() {
-                0 => String::new(),
-                1 => " · 1 outbound sample".into(),
-                n => format!(" · {n} outbound samples"),
-            };
-            if !app.replies.silent.is_empty() {
-                let silent: Vec<_> = app.replies.silent.iter().cloned().collect();
-                samples += &format!(" · no recorded reply for {}", silent.join(", "));
+            let mut line = vec![shown![
+                "OK · ", n, " ", modules, " · ", count, " ", functions,
+                " · types, architecture, and effects"
+            ]];
+            match app.replies.landed.len() {
+                0 => {}
+                1 => line.push(" · 1 outbound sample".into()),
+                n => line.push(shown![" · ", n, " outbound samples"]),
             }
-            say!(
-                "OK · {n} {modules} · {count} {functions} · types, architecture, and effects{samples}"
-            );
+            if !app.replies.silent.is_empty() {
+                let silent = app.replies.silent.iter().map(|answer| Name(answer).into());
+                line.push(shown![" · no recorded reply for ", Shown::list(silent, ", ")]);
+            }
+            show::say(Shown::join(line));
         }
         #[cfg(not(feature = "server"))]
         Deploy { .. }
@@ -932,8 +927,8 @@ fn execute(
         Prepare { plan, .. } => prepare::run(&app, !bundle.files.is_empty(), *plan)?,
         #[cfg(feature = "server")]
         Inspect { crypto: true, .. } => database::probe_cipher(&app)?,
-        Inspect { samples: true, .. } => show::out(format_args!("{}", samples::review(root, &app)?)),
-        Inspect { web: true, .. } => say!("{}", web::document(&app)?),
+        Inspect { samples: true, .. } => samples::review(root, &app)?,
+        Inspect { web: true, .. } => show::json(web::document(&app)?),
         Inspect { json: true, .. } => {
             let mut info =
                 json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects});
@@ -960,11 +955,11 @@ fn execute(
             if !bundle.files.is_empty() {
                 info["infrastructure"] = bundle.report();
             }
-            say!("{info}");
+            show::json(&info);
         }
         Inspect { .. } => {
             for (name, policy) in &app.policies {
-                say!("{name} · direct grants {:?}", policy.grants);
+                show::say(shown![Name(name), " · direct grants ", "{", context::grants(policy), "}"]);
                 for (symbol, row) in &app.effects {
                     if let Some((module, f)) = symbol.split_once('.')
                         && module == name
@@ -974,10 +969,8 @@ fn execute(
                         } else {
                             "   "
                         };
-                        say!(
-                            "  {vis} {f} ! {{{}}}",
-                            row.iter().cloned().collect::<Vec<_>>().join(", ")
-                        );
+let row = row.iter().map(|effect| Name(effect).into());
+                        show::say(shown!["  ", vis, " ", Name(f), " ! {", Shown::list(row, ", "), "}"]);
                     }
                 }
             }
@@ -994,16 +987,16 @@ fn execute(
                 ));
             }
             let dest = arm64::build(root, &app)?;
-            say!("Built Linux ARM64 · {}", dest.display());
+            show::say(shown!["Built Linux ARM64 · ", at(&dest)]);
         }
         Build { .. } => {
             let dest = bundle.build(root, &app)?;
-            say!("Built · {}", dest.display());
+            show::say(shown!["Built · ", at(&dest)]);
         }
         #[cfg(feature = "server")]
         Bundle { out, .. } => {
             let dest = bundle::build(&app, bundle, out)?;
-            say!("Bundled · {}", dest.display());
+            show::say(shown!["Bundled · ", at(&dest)]);
         }
         Run { postgres, .. } => runtime::run(&app, postgres.as_deref(), false)?,
         #[cfg(feature = "server")]
@@ -1037,9 +1030,19 @@ fn execute(
     }
     Ok(())
 }
+/// The argument parser repeats what it does not know, as it was written.
+fn argument(error: clap::Error) -> ! {
+    let hostile = |arg: std::ffi::OsString| arg.to_string_lossy().chars().any(char::is_control);
+    if std::env::args_os().any(hostile) {
+        show::warn("An argument holds a line break or another control character.".into());
+        std::process::exit(2);
+    }
+    error.exit()
+}
+
 fn main() -> ExitCode {
-    let parsed = Cli::command().get_matches();
-    let args = Cli::from_arg_matches(&parsed).unwrap_or_else(|e| e.exit());
+    let parsed = Cli::command().try_get_matches().unwrap_or_else(|e| argument(e));
+    let args = Cli::from_arg_matches(&parsed).unwrap_or_else(|e| argument(e));
     if let Action::Evidence(options) = &args.cmd {
         return assurance::run(options);
     }

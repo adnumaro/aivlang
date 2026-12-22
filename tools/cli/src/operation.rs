@@ -1,5 +1,6 @@
 //! Only the trusted client selects a project and fully typed public operations.
 //! Proposed bodies never select a path, policy or signature.
+use aiv_transition::show;
 use crate::{Diagnostic, gleam, project};
 use aiv_core::{
     ast::{ArgNames, Statement, TypeAst, TypedFunction},
@@ -385,9 +386,9 @@ fn read_body() -> Result<String, Diagnostic> {
 
 fn deliver(export: bool, operation: &str, source: &str) {
     if export {
-        crate::show::exact(source);
+        show::exact(source);
     } else {
-        say!("{}", json!({"ok":true,"operation":operation}));
+        show::json(&json!({"ok":true,"operation":operation}));
     }
 }
 
@@ -559,7 +560,7 @@ pub fn run(
         if let Some(schema) = original.transitions.get(operation) {
             view["transition"] = json!(schema);
         }
-        say!("{view}");
+        show::json(&view);
         return Ok(());
     };
 

@@ -11,6 +11,7 @@
 //! Two different values of one type never print alike. A String is written with
 //! its UTF-8 byte count, so its content is never read as structure. Everything
 //! else uses fixed words and delimiters that the type decides.
+use aiv_transition::show;
 use super::{Case, Rule, Suite, invalid, read, rule};
 use crate::{
     Diagnostic, arm64, operation::InterfaceType as Ty, operation::Sources, project, runtime, web,
@@ -396,7 +397,7 @@ fn manifest(
         imports,
         ..
     } = harness;
-    let table: Value = toml::from_str(original).map_err(|e| invalid(e.to_string()))?;
+    let table: Value = toml::from_str(original).map_err(|e| invalid(show::Message::framed("".into(), &e.to_string())))?;
     let mut needed: Vec<&String> = imports.iter().collect();
     let mut kept = BTreeSet::new();
     while let Some(name) = needed.pop() {
@@ -731,7 +732,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
     } else if !unfinished.is_empty() {
         ("N008", "The check itself did not finish", &unfinished)
     } else {
-        say!("{report}");
+        show::json(&report);
         return Ok(());
     };
     let first = &found[0];
@@ -859,7 +860,7 @@ mod tests {
             3 => Err(invalid("three")),
             _ => Ok(*job),
         });
-        assert_eq!(failed.unwrap_err().message, "three");
+        assert_eq!(&*failed.unwrap_err().message, "three");
     }
 
     #[test]

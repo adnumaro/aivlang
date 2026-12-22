@@ -1,5 +1,6 @@
 //! Source-only check for the stock Gleam subset. The build remains Gleam's.
 //! Only the exact library files below may contain trusted foreign code.
+use aiv_transition::show;
 use crate::{Diagnostic, Effects, KNOWN, MANIFEST, Policy, backend, project, runtime};
 use aiv_core::{
     ast::UntypedModule,
@@ -30,7 +31,7 @@ struct Sidecar {
 }
 
 fn invalid(reason: impl std::fmt::Display) -> Diagnostic {
-    Diagnostic::project("A000", format!("{MANIFEST} · {reason}"))
+    Diagnostic::project("A000", show::Message::framed("aiv.toml · ".into(), &reason.to_string()))
 }
 
 pub fn parse(name: &str, src: &str) -> Result<UntypedModule, Diagnostic> {
@@ -52,12 +53,9 @@ pub fn parse(name: &str, src: &str) -> Result<UntypedModule, Diagnostic> {
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<(), Diagnostic> {
     *sources = project::load_sources(root, EXT)?;
     let app = check_config(&config(root)?, sources)?;
-    say!(
-        "{}",
-        json!({
+    show::json(&json!({
             "ok": true, "entry": app.entry, "modules": app.modules.len(), "effects": app.effects,
-        })
-    );
+        }));
     Ok(())
 }
 

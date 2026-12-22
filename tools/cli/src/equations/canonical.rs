@@ -13,7 +13,7 @@ use aiv_core::{
     },
 };
 
-pub(super) fn error(module: &str, at: u32, message: &str) -> Diagnostic {
+pub(super) fn error(module: &str, at: u32, message: &'static str) -> Diagnostic {
     Diagnostic::at("P007", module, at, message)
 }
 

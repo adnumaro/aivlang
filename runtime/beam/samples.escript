@@ -8,6 +8,12 @@
 %% enters after the request was sent. samples_socket.erl stands in for the
 %% connection. This script only says where a refused reply first differs from
 %% the declaration.
+%%
+%% It renders nothing. Its own words are strings, which are lists. Everything
+%% that it reads from a sample, a declaration or the host is a binary. `say`
+%% keeps the two apart, and show.rs turns a binary into something to read. A
+%% literal written as a binary here comes out in quotes, which is the safe
+%% mistake.
 main([]) ->
     code:del_path("."),
     {ok, M, Beam} = compile:file("aiv_outbound.erl", [binary, export_all]),
@@ -23,8 +29,8 @@ sample(M, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := Headers
             <<"body">> := Body, <<"request">> := Request}) ->
     #{max := Max, accept := Accept, refuse := Refuse} = Plan = M:plan(binary_to_list(Call)),
     put(recorded, {http_bin, iolist_to_binary(wire(Status, Headers, Body))}),
-    Code = integer_to_binary(Status),
-    Size = integer_to_binary(byte_size(Body)),
+    Code = integer_to_list(Status),
+    Size = byte_size(Body),
     Stated = announced(Headers),
     Result = M:out_answer(Plan, recorded, [], none),
     {Outcome, Why} = case Result of
@@ -33,16 +39,16 @@ sample(M, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := Headers
         {refused, _, _, _} ->
             {<<"Refused">>, ["Status ", Code, " is a declared refusal and the body matches the declared error."]};
         {unknown, {status, _}, _} ->
-            {<<"Unknown(Status(", Code/binary, "))">>, ["Status ", Code, " is in neither accept nor refuse."]};
+            {iolist_to_binary(["Unknown(Status(", Code, "))"]), ["Status ", Code, " is in neither accept nor refuse."]};
         {unknown, too_large, _} ->
             {<<"Unknown(TooLarge)">>,
              [case Stated of
-                  none -> ["The body has ", Size];
-                  _ -> ["content-length states ", Stated]
-              end, " bytes and max_bytes is ", integer_to_binary(Max), "."]};
+                  none -> ["The body has ", integer_to_list(Size), " bytes and max_bytes is "];
+                  _ -> "content-length states more than max_bytes, which is "
+              end, integer_to_list(Max), "."]};
         {unknown, interrupted, _} ->
             {<<"Unknown(Interrupted)">>,
-             text(cut(Stated, Size), <<"The reply ends before the host has read a whole response.">>)};
+             text(cut(Stated, Size), "The reply ends before the host has read a whole response.")};
         {unknown, _, _} ->
             Read = case {lists:member(Status, Accept), lists:member(Status, Refuse)} of
                 {true, _} -> body(M, maps:get(reply, Plan), Body);
@@ -52,7 +58,7 @@ sample(M, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := Headers
             {<<"Unknown(Unexpected)">>,
              text(first([framing(Headers), cut(Stated, Size), Read]),
                   ["The host refuses the status line or the headers. The sample has ",
-                   integer_to_binary(map_size(Headers)), " header lines."])}
+                   integer_to_list(map_size(Headers)), " header lines."])}
     end,
     [To, _] = binary:split(Call, <<".">>),
     Shown = case Result of
@@ -65,39 +71,49 @@ sample(M, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := Headers
         {refused, _, _, _} -> shown(M, maps:get(error, Plan), Body);
         _ -> shown(M, none, Body)
     end,
-    {#{outcome => Outcome, why => iolist_to_binary(Why), request => request(M, Plan, Request),
-       fields => Fields},
+    {Difference, Built} = request(M, Plan, Request),
+    {#{outcome => Outcome, why => say(Why), request => Difference, built => Built, fields => Fields},
      [{{To, Tag}, Record} || {Tag, Record} <- Shown]}.
 
+%% The words of this script as they are, and everything else marked.
+say(Text) when is_binary(Text) -> [#{f => Text}];
+say(#{p := _} = Place) -> [Place];
+say([]) -> [];
+say([Char | _] = Words) when is_integer(Char) -> [list_to_binary(Words)];
+say(Parts) -> lists:append([say(Part) || Part <- Parts]).
+
 %% Every value of the body with its place, for the person who approves it.
-%% The labels with a space cannot be a key, because such a key is quoted.
 shown(M, Type, Body) ->
     try M:out_json(Body) of
         Json ->
             Read = maps:from_list(reads(M, Type, Json, [])),
-            Leaves = leaves(Json, []),
+            Leaves = leaves(written(Body), []),
             Seen = maps:from_list(Leaves),
-            [value(Path, json:encode(Value),
+            [value(Path, Value,
                    case Read of
                        #{Path := absent} -> absent;
                        #{Path := read} -> read;
                        _ when Type =:= none -> read;
                        _ -> unread
                    end) || {Path, Value} <- Leaves]
-            ++ [value(Path, "none", absent)
+            ++ [value(Path, none, absent)
                 || Path := absent <- maps:iterator(Read, ordered), not is_map_key(Path, Seen)]
-    catch _:_ -> [#{path => <<"text body">>, value => iolist_to_binary(json:encode(Body)), mark => read}]
+    catch _:_ -> [value(none, Body, read)]
     end.
 
-value(Path, Value, Mark) ->
-    #{path => iolist_to_binary(place(Path)), value => iolist_to_binary(Value), mark => Mark}.
+%% A text, a number as the file wrote it, or a word of JSON.
+value(Path, Text, Mark) when is_binary(Text) -> #{path => Path, text => Text, mark => Mark};
+value(Path, {number, Digits}, Mark) -> #{path => Path, number => Digits, mark => Mark};
+value(Path, Empty, Mark) when Empty =:= #{} -> #{path => Path, word => <<"{}">>, mark => Mark};
+value(Path, [], Mark) -> #{path => Path, word => <<"[]">>, mark => Mark};
+value(Path, Word, Mark) when is_atom(Word) -> #{path => Path, word => atom_to_binary(Word), mark => Mark}.
 
-place([]) -> "JSON body";
-place([Key | Path]) ->
-    [part(Key) | [case Step of _ when is_integer(Step) -> part(Step); _ -> [".", part(Step)] end || Step <- Path]].
-
-part(I) when is_integer(I) -> ["[", integer_to_binary(I), "]"];
-part(Key) -> case word(Key) of true -> Key; false -> json:encode(Key) end.
+%% The host has read this body. Read it again without turning a number into
+%% one that is only close to it.
+written(Body) ->
+    Digits = fun(Text) -> {number, Text} end,
+    {Json, _, _} = json:decode(Body, ok, #{integer => Digits, float => Digits}),
+    Json.
 
 leaves(Object, Path) when is_map(Object), map_size(Object) > 0 ->
     lists:append([leaves(Value, Path ++ [Key]) || Key := Value <- maps:iterator(Object, ordered)]);
@@ -122,8 +138,8 @@ word(Key) -> re:run(Key, <<"\\A[A-Za-z0-9_-]{1,64}\\z">>, [{capture, none}]) =:=
 
 named(Keys) ->
     {Words, Others} = lists:partition(fun word/1, Keys),
-    lists:join(", ", [quote(Key) || Key <- lists:sublist(Words, 8)]
-               ++ [[integer_to_binary(length(Others)), " that a declaration cannot name"] || Others =/= []]).
+    lists:join(", ", lists:sublist(Words, 8)
+               ++ [[integer_to_list(length(Others)), " that a declaration cannot name"] || Others =/= []]).
 
 %% Every declared record that the host read from an accepted reply, with the
 %% object it came from. out_at finds each value, as it does for the host.
@@ -139,7 +155,7 @@ records(_, _, _) -> [].
 %% says. So does the item type of a list that is always empty.
 unseen(M, Read) ->
     Groups = maps:groups_from_list(fun({Key, _}) -> Key end, fun({_, Record}) -> Record end, Read),
-    [#{destination => To, type => Tag, why => iolist_to_binary(Why)}
+    [#{destination => To, type => Tag, why => say(Why)}
      || {To, Tag} := [{Fields, _} | _] = Records <- maps:iterator(Groups, ordered),
         {Keys, Type} <- Fields,
         Why <- claim(Groups, To, Keys, Type,
@@ -192,22 +208,26 @@ announced(#{<<"content-length">> := Digits} = Headers)
   when not is_map_key(<<"transfer-encoding">>, Headers) -> Digits;
 announced(_) -> none.
 
-cut(Stated, Size) when Stated =:= none; Stated =:= Size -> none;
-cut(Stated, Size) -> ["content-length states ", Stated, " bytes and the body has ", Size, "."].
+cut(none, _) -> none;
+cut(Stated, Size) ->
+    case integer_to_binary(Size) of
+        Stated -> none;
+        _ -> ["content-length does not match the body, which has ", integer_to_list(Size), " bytes."]
+    end.
 
 framing(#{<<"transfer-encoding">> := _, <<"content-length">> := _}) ->
-    <<"The reply states both transfer-encoding and content-length. The host accepts one of them.">>;
+    "The reply states both transfer-encoding and content-length. The host accepts one of them.";
 framing(#{<<"transfer-encoding">> := Coding}) ->
     case string:lowercase(Coding) of
         <<"chunked">> -> none;
-        _ -> <<"The host reads the transfer-encoding chunked and no other.">>
+        _ -> "The host reads the transfer-encoding chunked and no other."
     end;
 framing(_) -> none.
 
 body(M, Type, Body) ->
     try M:out_json(Body) of
         Json -> place(M, Type, Json, [])
-    catch _:_ -> <<"The body is not one JSON value with distinct keys.">>
+    catch _:_ -> "The body is not one JSON value with distinct keys."
     end.
 
 text(none, Default) -> Default;
@@ -227,14 +247,11 @@ inside(M, {record, _, Fields}, Object, Path) when is_map(Object) ->
     Read = [Key || {[Key | _], _} <- Fields],
     first([field(M, Keys, Type, Object, Path, Read) || {Keys, Type} <- Fields]);
 inside(M, {list, Type}, Values, Path) when is_list(Values) ->
-    first([place(M, Type, Value, Path ++ [["[", integer_to_binary(I - 1), "]"]])
+    first([place(M, Type, Value, Path ++ [I - 1])
            || {I, Value} <- lists:enumerate(Values)]);
-inside(_, {set, Pairs}, Value, Path) when is_binary(Value) ->
+inside(_, {set, Pairs}, Text, Path) when is_binary(Text) ->
     [name(Path), " is declared one of ", lists:join(", ", [Wire || {Wire, _} <- Pairs]),
-     " and the sample has ", case re:run(Value, <<"\\A[A-Za-z][A-Za-z0-9_.-]{0,63}\\z">>, [{capture, none}]) of
-                                 match -> quote(Value);
-                                 nomatch -> "a text that a closed set cannot hold"
-                             end, "."];
+     " and the sample has another text."];
 inside(_, Type, Value, Path) ->
     [name(Path), " is declared ", declared(Type), " and the sample has ", found(Value), "."].
 
@@ -262,12 +279,7 @@ absent(_, Value, Path, Keys, _) ->
     ["The declaration reads ", name(Path ++ Keys), " and ", name(Path), " holds ", found(Value), "."].
 
 name([]) -> "The body";
-name(Path) -> quote(lists:foldl(fun(["[" | _] = Index, Seen) -> [Seen, Index];
-                                   (Key, []) -> Key;
-                                   (Key, Seen) -> [Seen, ".", Key]
-                                end, [], Path)).
-
-quote(Text) -> ["\"", Text, "\""].
+name(Path) -> #{p => Path}.
 
 declared(string) -> "String";
 declared(int) -> "Int";
@@ -287,29 +299,35 @@ found(null) -> "null".
 
 %% The request that out_request builds from the stated inputs, compared with
 %% what the sample states. The host adds headers of its own, so only the
-%% stated headers are compared. A stated body is compared whole.
-request(_, _, null) -> null;
+%% stated headers are compared. A stated body is compared whole. The first
+%% result names the part that differs and never a value. The second holds what
+%% the host sends for each stated part, for the person who reads both.
+request(_, _, null) -> {null, null};
 request(M, #{body := {Encoding, Fields}} = Plan, #{<<"inputs">> := Inputs} = Stated) ->
     Sets = #{I => Pairs || {_, {set, Pairs}, I} <- Fields},
     Values = [case Sets of
                   #{I := Pairs} -> element(2, lists:keyfind(Value, 1, Pairs));
                   _ -> Value
               end || {I, Value} <- lists:enumerate(Inputs)],
-    Difference = try iolist_to_binary(M:out_request(Plan, list_to_tuple(Values), none)) of
-        Bytes -> differ(M, Encoding, Bytes, Stated)
-    catch _:_ -> <<"The host refuses these inputs before it sends anything.">>
-    end,
-    case Difference of none -> null; _ -> iolist_to_binary(Difference) end.
+    try iolist_to_binary(M:out_request(Plan, list_to_tuple(Values), none)) of
+        Bytes ->
+            Built = built(Bytes),
+            {case differ(M, Encoding, Built, Stated) of none -> null; Difference -> say(Difference) end, Built}
+    catch _:_ -> {say("The host refuses these inputs before it sends anything."), null}
+    end.
 
-differ(M, Encoding, Bytes, #{<<"method">> := Method, <<"path">> := Path, <<"headers">> := Headers,
-                             <<"body">> := Body}) ->
-    [Head, Sent] = binary:split(Bytes, <<"\r\n\r\n">>),
+built(Bytes) ->
+    [Head, Body] = binary:split(Bytes, <<"\r\n\r\n">>),
     [Line | Lines] = binary:split(Head, <<"\r\n">>, [global]),
-    [SentMethod, SentPath, <<"HTTP/1.1">>] = binary:split(Line, <<" ">>, [global]),
-    SentHeaders = maps:from_list([begin
+    [Method, Path, <<"HTTP/1.1">>] = binary:split(Line, <<" ">>, [global]),
+    Headers = maps:from_list([begin
         [Name, Value] = binary:split(Header, <<": ">>),
         {string:lowercase(Name), Value}
     end || Header <- Lines]),
+    #{method => Method, path => Path, headers => Headers, body => Body}.
+
+differ(M, Encoding, #{method := SentMethod, path := SentPath, headers := SentHeaders, body := Sent},
+       #{<<"method">> := Method, <<"path">> := Path, <<"headers">> := Headers, <<"body">> := Body}) ->
     first([stated("Method", Method, SentMethod), stated("Path", Path, SentPath)]
           ++ [same(["Header ", Name], Value, maps:get(Name, SentHeaders, absent))
               || Name := Value <- maps:iterator(Headers, ordered)]
@@ -323,12 +341,12 @@ stated(What, Value, Sent) -> same(What, Value, Sent).
 %% so a key with a dot is not a nested key and null is not an absent key.
 whole(_, _, null, _) -> none;
 whole(_, _, Body, Body) -> none;
-whole(_, _, <<>>, _) -> <<"Body: the sample states none and the host sends one.">>;
-whole(_, _, _, <<>>) -> <<"Body: the sample states one and the host sends none.">>;
+whole(_, _, <<>>, _) -> same("Body", absent, sent);
+whole(_, _, _, <<>>) -> same("Body", stated, absent);
 whole(M, Encoding, Body, Sent) ->
     try decoded(M, Encoding, Body) of
-        Stated -> values([], Stated, decoded(M, Encoding, Sent))
-    catch _:_ -> ["The stated body is not in the declared encoding, ", atom_to_binary(Encoding), "."]
+        Stated -> values(Encoding, [], Stated, decoded(M, Encoding, Sent))
+    catch _:_ -> ["The stated body is not in the declared encoding, ", atom_to_list(Encoding), "."]
     end.
 
 decoded(M, json, Body) -> M:out_json(Body);
@@ -346,15 +364,20 @@ plain(Text) ->
     true = is_binary(Plain),
     Plain.
 
-values(Path, Stated, Sent) when is_map(Stated), is_map(Sent) ->
-    first([values(Path ++ [Key], maps:get(Key, Stated, absent), maps:get(Key, Sent, absent))
+values(Encoding, Path, Stated, Sent) when is_map(Stated), is_map(Sent) ->
+    first([values(Encoding, Path ++ [Key], maps:get(Key, Stated, absent), maps:get(Key, Sent, absent))
            || Key <- lists:usort(maps:keys(Stated) ++ maps:keys(Sent))]);
-values([], Stated, Sent) -> same("Body", Stated, Sent);
-values(Path, Stated, Sent) -> same(["Body field ", lists:join(".", Path)], Stated, Sent).
+values(_, [], Stated, Sent) -> same("Body", Stated, Sent);
+%% The host writes metadata.order as metadata[order] in a form.
+values(form, [Key], Stated, Sent) ->
+    Path = case re:run(Key, <<"\\A[\\w-]+(\\[[\\w-]+\\])+\\z">>, [{capture, none}]) of
+        match -> binary:split(Key, [<<"[">>, <<"][">>, <<"]">>], [global, trim]);
+        nomatch -> [Key]
+    end,
+    same(["Body field ", name(Path)], Stated, Sent);
+values(_, Path, Stated, Sent) -> same(["Body field ", name(Path)], Stated, Sent).
 
 same(_, Value, Value) -> none;
-same(What, absent, Sent) -> [What, ": the host sends ", show(Sent), " and the sample states nothing there."];
-same(What, Value, absent) -> [What, ": the sample states ", show(Value), " and the host sends nothing there."];
-same(What, Value, Sent) -> [What, ": the sample states ", show(Value), " and the host sends ", show(Sent), "."].
-
-show(Value) -> json:encode(Value).
+same(What, absent, _) -> [What, ": the host sends it and the sample states nothing there."];
+same(What, _, absent) -> [What, ": the sample states it and the host sends nothing there."];
+same(What, _, _) -> [What, ": the sample and the host differ."].

@@ -1,4 +1,6 @@
 //! Compile and package in an isolated directory. The build command never runs the program.
+use aiv_transition::show::{Message, Name};
+use aiv_transition::shown;
 use crate::{
     Diagnostic, backend, outbound,
     project::{Checked, Entry},
@@ -143,10 +145,11 @@ pub(crate) fn beam(
     if !out.status.success() {
         return Err(Diagnostic::project(
             "B002",
-            format!(
-                "{program} · {}{}",
-                String::from_utf8_lossy(&out.stdout),
-                String::from_utf8_lossy(&out.stderr)
+            Message::framed(
+                shown![Name(program), " · "],
+                &[out.stdout, out.stderr]
+                    .map(|text| String::from_utf8_lossy(&text).into_owned())
+                    .concat(),
             ),
         ));
     }

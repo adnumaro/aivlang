@@ -16,7 +16,7 @@ pub(crate) struct Gate {
     roles: BTreeMap<String, String>,
 }
 
-fn invalid(reason: &str) -> Diagnostic {
+fn invalid(reason: &'static str) -> Diagnostic {
     Diagnostic::project("P420", reason)
 }
 

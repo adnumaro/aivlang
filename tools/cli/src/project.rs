@@ -679,8 +679,8 @@ pub(crate) fn check_modules_inner(
                 error.module = entry.clone();
                 error.offset = span.start;
             }
-            error.message.push_str(
-                "\nTo derive the key and previous value types, annotate only the second parameter of main.",
+            error.message = std::mem::take(&mut error.message).and(
+                "To derive the key and previous value types, annotate only the second parameter of main.",
             );
         }
         error

@@ -3,6 +3,7 @@
 mod contract;
 mod emit;
 
+use aiv_transition::show;
 use crate::{Diagnostic, EXT, MANIFEST, compose, operation, project, runtime, witness};
 use contract::{Input, Plan};
 use serde_json::json;
@@ -367,6 +368,6 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
         report["compiled"] = json!(true);
         report["unverified"] = json!(["product_approval", "callers", "deployed_behavior"]);
     }
-    say!("{report}");
+    show::json(&report);
     Ok(())
 }

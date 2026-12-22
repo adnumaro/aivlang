@@ -3,7 +3,8 @@
 //! --expect checks a reviewer-supplied delta. The reviewer must control the
 //! file and choose a trusted baseline. Matching cannot establish authority or
 //! detect incorrect baseline decisions on rows the reviewer left unchanged.
-use crate::{Diagnostic, EXT, backend, compose, evidence, project, runtime, show};
+use aiv_transition::show;
+use crate::{Diagnostic, EXT, backend, compose, evidence, project, runtime};
 use aiv_core::{
     ast::{ArgNames, TypedFunction},
     strings::to_snake_case,
@@ -13,7 +14,7 @@ use serde_json::{Value, json};
 use std::{
     collections::BTreeSet,
     fs,
-    io::{self, Read, Write},
+    io::Read,
     path::Path,
     process::Stdio,
     thread,
@@ -520,6 +521,6 @@ pub(crate) fn run(
     if let Some(review) = review {
         report["expectation"] = json!({"status":"match","sha256":review.sha256});
     }
-    writeln!(io::stdout().lock(), "{}", show::visible(&report.to_string()))?;
+    show::try_json(&report)?;
     Ok(())
 }

@@ -166,7 +166,7 @@ mod tests {
         // Integer division needs a helper imported by the JavaScript backend.
         let division = SOURCE.replace("0 -> 250", "0 -> failures / failures");
         let err = compile(&division).unwrap_err();
-        assert_eq!(err.message, "The browser policy must be self-contained.");
+        assert_eq!(&*err.message, "The browser policy must be self-contained.");
     }
 
     #[test]

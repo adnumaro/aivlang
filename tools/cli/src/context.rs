@@ -1,4 +1,6 @@
 //! Expose local contracts and available operations without sending function bodies to the agent.
+use aiv_transition::show::{self, Foreign, Name, Shown};
+use aiv_transition::shown;
 use crate::{
     Diagnostic,
     effects::{Primitive, primitive},
@@ -34,6 +36,11 @@ enum Definition {
     Opaque(bool),
     Alias(String),
     Constructors(Vec<String>),
+}
+
+/// The effects that a module may use directly, each in quotes.
+pub(crate) fn grants(policy: &crate::Policy) -> Shown {
+    Shown::list(policy.grants.iter().map(|effect| Foreign(effect).into()), ", ")
 }
 
 fn parameters(names: &[SpannedString]) -> Vec<String> {
@@ -232,30 +239,30 @@ pub fn show(
         if include_types {
             report["types"] = serde_json::json!(types);
         }
-        say!("{report}");
+        show::json(&report);
     } else {
-        say!("{module} · direct grants {:?}", policy.grants);
+        show::say(shown![Name(module), " · direct grants ", "{", grants(policy), "}"]);
         for (title, functions) in [
             ("Local functions", local),
             ("Available operations", available),
         ] {
-            say!("{title}");
+            show::say(title.into());
             for (name, info) in functions {
                 let row = info.effects.into_iter().collect::<Vec<_>>().join(", ");
-                say!("  {name}  {} ! {{{row}}}", info.signature);
+                show::say(shown!["  ", Name(&name), "  ", Name(&info.signature), " ! {", Shown::list([Name(&row).into()].into_iter().filter(|_| !row.is_empty()), ""), "}"]);
             }
         }
         if include_types {
-            say!("Public types");
+            show::say("Public types".into());
             for (mut name, info) in types {
                 if !info.parameters.is_empty() {
                     name.push_str(&format!("({})", info.parameters.join(", ")));
                 }
                 match info.definition {
-                    Definition::Opaque(_) => say!("  opaque {name}"),
-                    Definition::Alias(target) => say!("  {name} = {target}"),
+                    Definition::Opaque(_) => show::say(shown!["  opaque ", Name(&name)]),
+                    Definition::Alias(target) => show::say(shown!["  ", Name(&name), " = ", Name(&target)]),
                     Definition::Constructors(variants) => {
-                        say!("  {name} {{ {} }}", variants.join(" "));
+                        show::say(shown!["  ", Name(&name), " { ", Name(&variants.join(" ")), " }"]);
                     }
                 }
             }

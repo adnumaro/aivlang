@@ -172,15 +172,15 @@ The message names the file, the call, the sample, both outcomes and the first pl
 | The message ends with | The sample has |
 |---|---|
 | `"units" is declared Int and the sample has a text.` | Another JSON type |
-| `"status" is declared one of accepted, shipped and the sample has "lost".` | A text outside the closed set |
+| `"status" is declared one of "accepted", "shipped" and the sample has another text.` | A text outside the closed set |
 | `The declaration reads "metadata.order" and the sample has no value there. Other keys there: "delivery".` | No value at a nested place |
-| `"data[1].status" is declared one of succeeded, failed and the sample has "processing".` | A wrong item in a list |
+| `"data[1].status" is declared one of "succeeded", "failed" and the sample has another text.` | A wrong item in a list |
 | `Status 201 is in neither accept nor refuse.` | An undeclared status |
 | `The body has 4135 bytes and max_bytes is 4096.` | A body over the limit |
-| `content-length states 2000000 bytes and max_bytes is 4096.` | A trimmed body under the provider's own length |
+| `content-length states more than max_bytes, which is 4096.` | A trimmed body under the provider's own length |
 | `The body is not one JSON value with distinct keys.` | Text, HTML or a repeated key |
 
-A refusal names the kind of a value and never the value, because a recorded text can be personal data. A text outside a closed set is the exception, since it is the finding, and only if the set could hold it. The same goes for a key that the declaration does not read. A key such as an e-mail address is counted and not printed: `2 that a declaration cannot name`.
+**A refusal never holds a value from the file.** It names the field and says that both sides differ, because a recorded text can be personal data and a refusal goes to logs and to authors. A key is named only if a declaration could name it. Any other key, such as an e-mail address, is counted, `2 that a declaration cannot name`, or shown as `…` in a place. `aivk inspect --samples` shows the values, also those of a sample that fails.
 
 **An expected `Unknown` is a decision too.** The `backordered` sample passes because the product does not understand that status. Add `"backordered"` to `Status` and the same sample fails with `expected Unknown, the host decodes Answered`. Somebody then decides what a backordered order means, and an operator approves the new `expect`. [examples/payments](../../examples/payments/samples/gateway.toml) keeps a `processing` charge and a 402 page from a proxy as `Unknown` in the same way.
 
@@ -194,7 +194,7 @@ The [runner](../../runtime/beam/samples.escript) also explains a refusal. It com
 
 **Write the reply as the provider sent it.** Keep `content-length` and `transfer-encoding` if you copy headers, because the check believes them. A body that was trimmed or formatted after the recording no longer matches its `content-length`, and the sample fails. Leave the header out and the body ends with the connection. A body with `transfer-encoding = "chunked"` is written without its chunk sizes and is read as one chunk. A `content-encoding` other than `identity` is refused, because the host reads no compressed reply and the text in the sample is not what was sent.
 
-The first version of this check, in `fa408c2`, called the classifier with the recorded headers and measured the body itself. A sample could state 2,000,000 bytes, 80 header lines or two framings, pass as `Answered` and be `Unknown` in production. [S1](escapes.md#ten-more-in-the-comparison-with-recorded-replies) records it.
+The first version of this check, in `fa408c2`, called the classifier with the recorded headers and measured the body itself. A sample could state 2,000,000 bytes, 80 header lines or two framings, pass as `Answered` and be `Unknown` in production. [S1](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) records it.
 
 ### State the request too
 
@@ -212,8 +212,8 @@ body = '{"sku":"sku-7","units":2}'
 The host's `out_request` builds the request from `inputs`. The check compares the method, the path, each stated header and the whole stated body with it. A part that the sample leaves out is not compared, and the host may send more headers than the sample states. A request with `inputs` alone would compare nothing, so it is refused. A stated body is the whole body. Both bodies are read in the declared encoding first, so key order, spacing and form escaping do not matter. Then they must be equal, key by key: `item.sku` is not `sku` inside `item`, `null` is not an absent key, and `body = ""` says that the request has none. Place `sku` at `item` in the manifest and the project still compiles, but:
 
 ```text
-N104 · samples/shop.toml · place.accepted · request · Body field item: the host
-sends "sku-7" and the sample states nothing there.
+N104 · samples/shop.toml · place.accepted · request · Body field "item": the host
+sends it and the sample states nothing there.
 ```
 
 Nothing else reports a missing or misplaced input before the real provider refuses the request. `inputs` gives every declared input with its declared type, and a closed set as its text. A sample never holds a credential. The check refuses `authorization`, `proxy-authorization`, `cookie` and `set-cookie` headers, never reads `secret_env` and builds the request without a bearer token.
@@ -250,20 +250,30 @@ samples/shop.toml · recorded replies: 4
     warehouse = "north" · not read
     request input key = "k-1001"
     …
-  place.backordered · Unknown(Unexpected) · "status" is declared one of accepted,
-  shipped and the sample has "backordered".
+  place.backordered · Unknown(Unexpected) · "status" is declared one of
+      … "accepted", "shipped" and the sample has another text.
     …
   find 200 · no recorded reply
 aiv.toml states another file, recorded replies: 5
-An operator who has read every value above states this file in [outbound.shop]:
+An operator who has read every value above states this file in
+[outbound.shop]:
 samples = { replies = 4, sha256 = "46c76e27…" }
 ```
 
-The listing holds every value of every reply with its place, whether or not the declaration reads it, and the request that the sample states. Two files that differ in one of them never give the same listing. A [test](../../tools/cli/tests/outbound_samples.rs) changes each word and each number of the example's samples in turn and requires another listing or a refusal. Comments, key order and spacing are not shown. The digest covers them, and only spacing can matter, through `max_bytes`, which shows as another outcome.
+The listing holds every value of every reply with its place, whether or not the declaration reads it, and the request that the sample states. Beside a stated part that differs it shows what the host sends. It is the one place that shows recorded values, because nobody can approve what they cannot see, so it can hold personal data. A sample that fails is listed too, without the line for the manifest. A manifest that states only a digest, the form of an earlier Kit, is refused with a message that says so, and this command still works on it.
 
-Values here are the recorded ones, so the listing can hold personal data. It is the one place that shows them, because nobody can approve what they cannot see. The command compares the samples first and prints no line for a file without a reply or with a sample that fails. `replies` repeats the count so that a change from 5 to 4 also shows to whoever reads the manifest. The check refuses a count that the file does not have. A manifest that states only a digest, the form of an earlier Kit, is refused with a message that says so, and this command still works on it.
+`replies` repeats the count so that a change from 5 to 4 also shows to whoever reads the manifest. The check refuses a count that the file does not have.
 
-**The file cannot draw its own listing.** A name of a call or a sample has up to 64 letters, digits, `_` or `-`. Any other name is refused and not repeated. Values are written as JSON, so a line break inside one stays inside its quotes.
+**Two files that say something different have different listings.** A [test](../../tools/cli/tests/outbound_samples.rs) changes each word and each number of the example's samples in turn and requires another listing or a refusal. Comments, the order of keys, spacing and two spellings of one value, such as `1e2` and `1.0e2`, are not told apart. The digest covers them, and only spacing can matter, through `max_bytes`, which shows as another outcome. The listing helps a person to see a difference in these ways:
+
+- Only printable ASCII appears as itself. Every other character is written as `\uXXXX`, so an invisible letter or a letter of another alphabet cannot pass for a known one.
+- A number appears with the digits that the file has. `1.00000000000000000001` does not become `1.0`.
+- More than four blanks in a row appear as a count, `\{150 spaces}`.
+- No line is wider than 78 columns. A longer one goes on after `…`, and each piece of a text has its own quotes.
+
+**The file cannot draw its own listing or its own refusal.** What came from a file, an argument, a provider or another program and what somebody reads are two types in [show.rs](../../compiler/transition/src/show.rs). An output takes the second. It is made of literals, numbers and foreign text, and foreign text has one conversion, which quotes and escapes it. A plain string does not compile there. A message that is put together elsewhere becomes one line. The [runner](../../runtime/beam/samples.escript) renders nothing: it marks what it read, and the Kit converts it. A test puts a line break and a forged row at 30 places of a sample file and at its name, and reads every line and every JSON string of five commands.
+
+The compiler's own explanations keep their lines, because they hold names and types. What a TOML parser or a tool such as `erlc` says can repeat what it read, so each further line of it starts with `|`.
 
 This does not stop an agent that may edit the manifest. It moves the removal into the file that an operator approves, together with the destination and the grants, and it makes the honest repair the shorter one: correcting the declaration is one edit, and hiding the sample is two. A project that never recorded a reply still passes, and the report names what nothing has shown.
 
@@ -305,7 +315,7 @@ The comparison is part of `aivk check`. It has no command of its own, for three 
 
 ### One verdict for every command
 
-The first versions compared the samples in `aivk check` and in four more commands. The others still called the same tree fine: `aivk repair` and `aivk suggest` printed `"ok":true`, `aivk evidence` recorded that the compiler passed and `aivk deploy` went ahead. [S4](escapes.md#ten-more-in-the-comparison-with-recorded-replies) records it.
+The first versions compared the samples in `aivk check` and in four more commands. The others still called the same tree fine: `aivk repair` and `aivk suggest` printed `"ok":true`, `aivk evidence` recorded that the compiler passed and `aivk deploy` went ahead. [S4](escapes.md#thirteen-more-in-the-comparison-with-recorded-replies) records it.
 
 There is now one definition of a checked project, `check_config` in [project.rs](../../tools/cli/src/project.rs): types, architecture and effects, then `infra/`, then the recorded replies. It takes what lies beside the manifest and `src/` as a parameter, so a caller that leaves it out does not compile. A new check goes in that function and every command has it.
 
@@ -353,7 +363,7 @@ An idle pass took 1.37 to 1.50 seconds without samples and 1.72 to 1.95 seconds 
 3. **How will the AI know what to fix?** N104 names the file, the call, the sample, both outcomes and the first place that disagrees. Its hint and `aivk teach --error N104` say to keep the recording, change the declaration and leave the approval to an operator. A malformed sample file is reported with its line and without its contents.
 4. **What is derived and what does product engineering decide?** The Kit derives the outcome of each sample and the request for its inputs, from the declaration and the host's client. The operator decides which replies to record and what the product expects for each. Whether a new status is `Answered` or stays `Unknown` is a product decision, and `expect` records it.
 5. **Would a library or the Kit suffice?** The Kit suffices. The language does not change, and the manifest gains one key. A library cannot do it, because the decoder belongs to the trusted host and a test written in Aiv would need a second one. The alternative that exists today is a local TLS provider like the repository's own, 351 lines of test and a 265-line provider, against one file and one digest per destination.
-6. **What does it cost?** One spelling and no new command. `aivk inspect` gains one option. An approval costs the reading of every recorded value, 36 lines for the five replies of the console example. The two example files have 42 and 56 lines. The Kit gained 409 lines of Rust, a 295-line runner, a 42-line stand-in for the connection and one function boundary in the client. The manifest gains one line per destination, with a count and 64 hexadecimal digits, and each new recording needs an approval. A check with samples starts one BEAM, about half a second, and a delivering pass takes 0.2 to 0.6 seconds longer, measured before samples were read as bytes. Source tokens of a sample were not counted, and no fresh author has tried the diagnostic, so repairs and total cost are not measured.
+6. **What does it cost?** One spelling and no new command. `aivk inspect` gains one option. An approval costs the reading of every recorded value, 38 lines for the five replies of the console example. The two example files have 42 and 56 lines. The Kit gained 409 lines of Rust, a 295-line runner, a 42-line stand-in for the connection and one function boundary in the client. The manifest gains one line per destination, with a count and 64 hexadecimal digits, and each new recording needs an approval. A check with samples starts one BEAM, about half a second, and a delivering pass takes 0.2 to 0.6 seconds longer, measured before samples were read as bytes. Source tokens of a sample were not counted, and no fresh author has tried the diagnostic, so repairs and total cost are not measured.
 7. **Who verifies the outcome when something fails?** At check time the host's decoder gives the verdict. In production the same decoder gives `Unknown`, and the queue keeps it. With no samples nothing is compared, and the report names those calls. Collecting them stays with the operator.
 8. **How will it evolve or be retired?** A new cause extends the report without changing a sample file. An imported provider description could generate the declaration, with samples as the independent check. Revisit the design if authors approve their own digests, if a call without samples should fail, or if 0.4 seconds per check matters enough to keep a BEAM alive. Retire it if providers publish contracts that the Kit can verify directly.
 

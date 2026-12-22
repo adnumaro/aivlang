@@ -4,6 +4,7 @@
 //! A repair spells a name or groups an expression in one source file. The manifest
 //! belongs to the operator, so a missing approval is named and never written.
 //! Comparisons, connectives, negations and literals stay with the author.
+use aiv_transition::show;
 use crate::{
     Diagnostic, MANIFEST, compose, samples,
     operation::Sources,
@@ -1006,7 +1007,7 @@ pub fn run(root: &Path, selected: Option<(&str, &str)>) -> Result<bool, Diagnost
     if let Some((_, id)) = selected {
         report["applied"] = json!(id);
     }
-    say!("{report}");
+    show::json(&report);
     Ok(ok)
 }
 
