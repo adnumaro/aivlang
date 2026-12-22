@@ -176,7 +176,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
         crate::samples::check(&opts.db.path, app)?;
         let secrets: Vec<_> = outbound::secrets(&app.outbound).into_iter().collect();
         // Before any credential is read. Status and cancellation go on.
-        crate::contract::judge(&opts.db.path)?;
+        crate::contract::judge(&opts.db.path, app, crate::contract::Need::Always)?;
         outbound::present(&secrets)?;
         inputs.extend(secrets);
         inputs.push(outbound::CA_FILE);

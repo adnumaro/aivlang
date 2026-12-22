@@ -1,0 +1,269 @@
+//! A tree can never vouch for itself: whoever writes a contract could also
+//! write its seal. So an approval and a recording carry a signature, and the
+//! keys that count come from the environment of whoever runs a command, never
+//! from the project. The Kit sees a name and a key. It does not matter whether
+//! a person or another agent holds it, as long as the author cannot reach it.
+use crate::{Diagnostic, MANIFEST, infra::identifier};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::Stdio,
+};
+
+pub const FILE: &str = "AIV_TRUST_FILE";
+const SIGNER: &str = include_str!("../../../../runtime/beam/sign.escript");
+
+pub fn wrong(why: impl Into<String>) -> Diagnostic {
+    Diagnostic::project("U011", why)
+}
+
+/// What the environment trusts: one project, and who may approve and record.
+pub struct Trust {
+    project: String,
+    approvers: BTreeMap<String, String>,
+    recorders: BTreeMap<String, String>,
+    pub approvals: usize,
+}
+
+#[derive(Clone, Copy)]
+pub enum Role {
+    Approver,
+    Recorder,
+}
+
+pub struct Key {
+    pub name: String,
+    private: String,
+}
+
+fn hex(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// A regular file that the project cannot contain. `forbidden` are the mode
+/// bits that would let somebody else read or change it.
+fn outside(root: &Path, file: &Path, forbidden: u32) -> Result<PathBuf, Diagnostic> {
+    let refuse = |why: &str| wrong(format!("The key material is not usable · {why}"));
+    let meta = file
+        .symlink_metadata()
+        .map_err(|_| refuse("The file does not exist or cannot be read."))?;
+    if !meta.is_file() {
+        return Err(refuse("Expected a regular file."));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if meta.permissions().mode() & forbidden != 0 {
+            return Err(refuse("Other accounts can reach the file."));
+        }
+    }
+    let file = file.canonicalize()?;
+    if file.starts_with(root.canonicalize()?) {
+        return Err(refuse(
+            "It lies inside the project, where an author can write.",
+        ));
+    }
+    Ok(file)
+}
+
+impl Trust {
+    /// The trust of this environment. None when it names none.
+    pub fn here(root: &Path) -> Result<Option<Self>, Diagnostic> {
+        let Some(path) = std::env::var_os(FILE).filter(|path| !path.is_empty()) else {
+            return Ok(None);
+        };
+        let path = PathBuf::from(path);
+        if !path.is_absolute() {
+            return Err(wrong(format!("{FILE} needs an absolute path.")));
+        }
+        let text = fs::read_to_string(outside(root, &path, 0o022)?)?;
+        Self::parse(&text).map(Some)
+    }
+
+    fn parse(text: &str) -> Result<Self, Diagnostic> {
+        let mut trust = Self {
+            project: String::new(),
+            approvers: BTreeMap::new(),
+            recorders: BTreeMap::new(),
+            approvals: 0,
+        };
+        for (i, line) in text.lines().enumerate().filter(|(_, l)| !l.is_empty()) {
+            let words: Vec<_> = line.split(' ').collect();
+            let fresh = match words[..] {
+                ["project", name] if identifier(name) && trust.project.is_empty() => {
+                    trust.project = name.into();
+                    true
+                }
+                ["approvals", count] if trust.approvals == 0 => {
+                    trust.approvals = count.parse().unwrap_or(0);
+                    trust.approvals > 0
+                }
+                ["approver", name, key] if identifier(name) && hex(key) => {
+                    // One key under two names would be two approvals of one.
+                    !trust.approvers.values().any(|other| other == key)
+                        && trust.approvers.insert(name.into(), key.into()).is_none()
+                }
+                ["recorder", name, key] if identifier(name) && hex(key) => {
+                    trust.recorders.insert(name.into(), key.into()).is_none()
+                }
+                _ => false,
+            };
+            if !fresh {
+                return Err(wrong(format!(
+                    "The trust file is not usable · line {} · Write project NAME once, approver NAME KEY and recorder NAME KEY for each key, and approvals N when one is not enough. Use each name and each approver's key once.",
+                    i + 1
+                )));
+            }
+        }
+        trust.approvals = trust.approvals.max(1);
+        if trust.project.is_empty() || trust.approvals > trust.approvers.len() {
+            return Err(wrong(
+                "The trust file is not usable · It names the project and at least as many approvers as it asks for.",
+            ));
+        }
+        Ok(trust)
+    }
+
+    fn keys(&self, role: Role) -> &BTreeMap<String, String> {
+        match role {
+            Role::Approver => &self.approvers,
+            Role::Recorder => &self.recorders,
+        }
+    }
+
+    /// The text that an approver signs. The seal's digest covers the name of
+    /// the destination. The project keeps one approval from serving another.
+    pub fn approval(&self, digest: &str) -> String {
+        format!("aiv/approval/v1 {} {digest}", self.project)
+    }
+
+    /// Sign with a key that this environment lists for the role, so a wrong key
+    /// is found by its holder and not by a deployment.
+    pub fn sign(&self, role: Role, key: &Key, message: &str) -> Result<String, Diagnostic> {
+        let done = run(json!({"task":"sign","private":key.private,"message":message}))?;
+        let (Some(public), Some(signature)) = (done["public"].as_str(), done["signature"].as_str())
+        else {
+            return Err(wrong("The key did not sign."));
+        };
+        if self.keys(role).get(&key.name).map(String::as_str) != Some(public) {
+            return Err(wrong(
+                "The trust of this environment does not list this key for this role under its name.",
+            ));
+        }
+        Ok(signature.into())
+    }
+
+    /// Which signatures a listed key of the role made, in the given order.
+    pub fn verify(
+        &self,
+        role: Role,
+        signed: &[(String, String, String)],
+    ) -> Result<Vec<bool>, Diagnostic> {
+        let keys = self.keys(role);
+        let known: Vec<_> = signed
+            .iter()
+            .filter(|(n, ..)| keys.contains_key(n))
+            .collect();
+        if known.is_empty() {
+            return Ok(vec![false; signed.len()]);
+        }
+        let items: Vec<_> = known
+            .iter()
+            .map(|(n, m, s)| json!([keys[n], m, s]))
+            .collect();
+        let answer = run(json!({"task":"verify","items":items}))?;
+        let mut good = answer
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|yes| yes == true);
+        Ok(signed
+            .iter()
+            .map(|(name, ..)| keys.contains_key(name) && good.next() == Some(true))
+            .collect())
+    }
+}
+
+/// The text that a recorder signs.
+pub fn recording(mark: &str) -> String {
+    format!("aiv/recording-signature/v1 {mark}")
+}
+
+impl Key {
+    pub fn read(root: &Path, file: &Path) -> Result<Self, Diagnostic> {
+        let text = fs::read_to_string(outside(root, file, 0o077)?)?;
+        match text.trim_end().split(' ').collect::<Vec<_>>()[..] {
+            ["aiv-key", name, private] if identifier(name) && hex(private) => Ok(Self {
+                name: name.into(),
+                private: private.into(),
+            }),
+            _ => Err(wrong(
+                "The key material is not usable · Expected the file that aivk contract key wrote.",
+            )),
+        }
+    }
+}
+
+/// Make a key pair. The private half goes to one new file that only its owner
+/// reads. The public half is printed, for the trust file of an operator.
+pub fn generate(name: &str, file: &Path) -> Result<(), Diagnostic> {
+    if !identifier(name) {
+        return Err(wrong("Name the holder with one lowercase identifier."));
+    }
+    let folder = file
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+        .canonicalize()?;
+    if folder.ancestors().any(|dir| dir.join(MANIFEST).exists()) {
+        return Err(wrong(
+            "Keep the private key outside every project. Nothing was written.",
+        ));
+    }
+    let pair = run(json!({"task":"generate"}))?;
+    let (Some(public), Some(private)) = (pair["public"].as_str(), pair["private"].as_str()) else {
+        return Err(wrong("No key was made."));
+    };
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options
+        .open(file)
+        .and_then(|mut out| writeln!(out, "aiv-key {name} {private}"))
+        .map_err(|e| Diagnostic::project("IO02", format!("Could not create the key file · {e}")))?;
+    println!(
+        "Created {} · Only its holder may read it.\nPublic half, for the trust file of an operator: {name} {public}",
+        file.display()
+    );
+    Ok(())
+}
+
+fn run(request: Value) -> Result<Value, Diagnostic> {
+    let temp = tempfile::tempdir()?;
+    fs::write(temp.path().join("sign.escript"), SIGNER)?;
+    let mut child = aivlang::beam_command("escript", &[])
+        .env_remove("ERL_LIBS")
+        .env_remove("ERL_FLAGS")
+        .arg("sign.escript")
+        .current_dir(temp.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| Diagnostic::project("B001", format!("Could not run escript. {e}")))?;
+    // The pipe closes at the end of this statement, which ends the request.
+    child
+        .stdin
+        .take()
+        .expect("a pipe")
+        .write_all(request.to_string().as_bytes())?;
+    let out = child.wait_with_output()?;
+    serde_json::from_slice(&out.stdout)
+        .ok()
+        .filter(|_| out.status.success())
+        .ok_or_else(|| wrong("Erlang/OTP could not use Ed25519."))
+}

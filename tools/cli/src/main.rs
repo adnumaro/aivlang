@@ -364,17 +364,20 @@ enum Action {
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
         edition: u8,
     },
-    /// Write a form in contracts/, approve a destination, record one live exchange, or fill a shape from the recordings.
+    /// Write a form in contracts/, approve a destination, record one live exchange, fill a shape from the recordings, or make a key.
     Contract {
-        /// outbound and call write a form. seal approves a destination, for an operator. record sends one request. fill lists what the recordings show.
+        /// outbound and call write a form. seal approves a destination, for an operator. record sends one request. fill lists what the recordings show. key makes the key pair of an approver or a recorder.
         kind: String,
-        /// A destination, as gateway, one of its calls, as gateway.charge, or a new sample, as gateway.charge.paid.
+        /// A destination, as gateway, one of its calls, as gateway.charge, or a new sample, as gateway.charge.paid. For key, its holder.
         name: String,
         #[arg(default_value = ".")]
         path: PathBuf,
         /// One input of the call to record. Repeat it for each input.
         #[arg(long = "input", value_name = "NAME=VALUE")]
         inputs: Vec<String>,
+        /// The private file of an approver for seal, of a recorder for record, or the new file for key. Outside every project.
+        #[arg(long, value_name = "FILE")]
+        key: Option<PathBuf>,
     },
     /// Run a local web project on a fresh disposable PostgreSQL database.
     #[cfg(feature = "server")]
@@ -745,7 +748,8 @@ fn execute(
             name,
             path,
             inputs,
-        } => return contract::create(path, kind, name, inputs),
+            key,
+        } => return contract::create(path, kind, name, inputs, key.as_deref()),
         #[cfg(feature = "server")]
         Dev { path } => return dev::run(path, sources),
         #[cfg(feature = "server")]
@@ -813,30 +817,21 @@ fn execute(
     } else {
         Default::default()
     };
-    // Recordings judge what a contract says about a provider. A seal has the rest.
-    let verdict = if matches!(
-        cmd,
-        Check { .. } | Build { .. } | Bundle { .. } | Run { .. }
-    ) {
-        contract::judge(root)?
-    } else {
-        Default::default()
+    // Recordings judge what a contract says about a provider. A seal has the
+    // rest, and only a signature makes it count where the program is let go.
+    let need = match cmd {
+        Check { .. } | Build { .. } => Some(contract::Need::Advice),
+        Run { .. } => Some(contract::Need::RealPlace),
+        Bundle { .. } => Some(contract::Need::Always),
+        _ => None,
+    };
+    let verdict = match need {
+        Some(need) => contract::judge(root, &app, need)?,
+        None => Default::default(),
     };
     if !matches!(cmd, Check { json: true, .. }) {
-        for (name, claims) in &verdict.claims {
-            eprintln!(
-                "Claimed · {name} · {} about the provider that no recording shows. An approval covers each. See contracts/outbound/{name}.seal.",
-                match claims.len() {
-                    1 => "1 statement".into(),
-                    n => format!("{n} statements"),
-                }
-            );
-        }
-        for (name, samples) in &verdict.unsealed {
-            eprintln!(
-                "Unsealed · {name} · {} · Recorded after the seal, so nothing protects it yet.",
-                samples.join(", ")
-            );
+        for note in verdict.notes() {
+            eprintln!("{note}");
         }
     }
     #[cfg(feature = "server")]
@@ -939,6 +934,8 @@ fn execute(
                 info["approved"] = json!(verdict.approved);
                 info["claims"] = json!(verdict.claims);
                 info["unsealed"] = json!(verdict.unsealed);
+                info["signed"] = json!(verdict.signed);
+                info["advisory"] = json!(verdict.advisory);
             }
             println!("{info}")
         }

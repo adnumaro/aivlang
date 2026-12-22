@@ -58,7 +58,7 @@ fn choices(types: &[(String, String)], taken: &Decl) -> Vec<String> {
 
 pub fn fill(root: &Path, name: &str) -> Result<(), Diagnostic> {
     let parts = named(root, name)?;
-    let basis = Basis::of(root, name, &parts, true)?;
+    let basis = Basis::draft(root, name, &parts)?;
     let count = basis.samples.iter().filter(|sample| sample.proves).count();
     let lowered = &basis.lowered;
     let (d, decls) = (&lowered.destination, &lowered.decls);
@@ -186,7 +186,7 @@ pub fn fill(root: &Path, name: &str) -> Result<(), Diagnostic> {
     }
     // What a new reader of the files would find.
     if let Some(parts) = super::load(root)?.remove(name)
-        && let Ok(now) = Basis::of(root, name, &parts, true)
+        && let Ok(now) = Basis::draft(root, name, &parts)
         && !now.claims.is_empty()
     {
         let claims: Vec<_> = now.claims.iter().map(|row| row.text()).collect();

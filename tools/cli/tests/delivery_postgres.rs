@@ -973,13 +973,48 @@ fn contract_files_deliver_what_their_seal_approves() {
     assert!(!refused.status.success() && said.contains("U006"), "{said}");
     assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
 
-    let sealed = Command::new(KIT)
-        .args(["contract", "seal", "gateway"])
-        .arg(&root)
-        .output()
-        .unwrap();
-    assert!(sealed.status.success(), "{sealed:?}");
-    let report = trial.dispatch(&root);
+    // The author can seal the change. For the queue that is no approval.
+    let operator = tempdir().unwrap();
+    let key = operator.path().join("alice");
+    let trust = operator.path().join("trust");
+    let contract = |args: &[&str]| {
+        let mut command = Command::new(KIT);
+        command
+            .arg("contract")
+            .args(args)
+            .env("AIV_TRUST_FILE", &trust);
+        command
+    };
+    let done = |command: &mut Command| {
+        let out = command.output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let made = done(contract(&["key", "alice", "--key"]).arg(&key));
+    let public = made.trim_end().rsplit(' ').next().unwrap();
+    fs::write(
+        &trust,
+        format!("project payments\napprover alice {public}\n"),
+    )
+    .unwrap();
+    done(contract(&["seal", "gateway"]).arg(&root));
+    let dispatch = |trial: &Trial| {
+        let mut command = trial.command("dispatch", &root);
+        command.env("AIV_TRUST_FILE", &trust);
+        command
+    };
+    let refused = trial.quiet(dispatch(&trial).output().unwrap());
+    let said = String::from_utf8_lossy(&refused.stderr).to_string();
+    assert!(!refused.status.success() && said.contains("U011"), "{said}");
+    assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
+
+    done(
+        contract(&["seal", "gateway"])
+            .arg(&root)
+            .arg("--key")
+            .arg(&key),
+    );
+    let report = trial.report(dispatch(&trial).spawn().unwrap());
     assert_eq!(counts(&report)["sent"], 2, "{report}");
     assert_eq!(counts(&report)["refused"], 1, "{report}");
     assert_eq!(

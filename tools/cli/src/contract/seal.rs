@@ -4,10 +4,9 @@
 //! contract. Nobody fills it in. The build compares it with the contracts and
 //! never repairs it.
 //!
-//! The digest covers the whole record. It has no key, so it stops a change that
-//! nobody sealed and not a person or agent who may write both the contract and
-//! the seal. A signature over this file, checked against a key that lives
-//! outside the project, would close that. `read` is its place.
+//! The digest covers the whole record and has no key. Alone it stops a change
+//! that nobody sealed and not a person or agent who may write both the contract
+//! and the seal. The signatures under it close that where `trust` checks them.
 use super::{Problem, evidence::Sample, problem};
 use crate::{MANIFEST, runtime::shape_id};
 use std::{collections::BTreeMap, fmt::Write};
@@ -35,6 +34,8 @@ pub struct Seal {
     claims: Vec<String>,
     /// `written DIGEST` or `recorded DIGEST` by name.
     samples: BTreeMap<String, String>,
+    /// Approvals of the digest, by the name of the approver.
+    pub signatures: BTreeMap<String, String>,
 }
 
 /// The authority over a destination that aiv.toml gives: which modules may
@@ -103,6 +104,7 @@ impl Seal {
                 .iter()
                 .map(|sample| (sample.name.clone(), listed(sample)))
                 .collect(),
+            signatures: BTreeMap::new(),
         };
         seal.digest = seal.identity(destination);
         seal
@@ -129,7 +131,14 @@ impl Seal {
     }
 
     pub fn text(&self) -> String {
-        format!("approved {}\n\n{}", self.digest, self.body())
+        let mut out = format!("approved {}\n\n{}", self.digest, self.body());
+        if !self.signatures.is_empty() {
+            out += "\nsignatures\n";
+        }
+        for (name, signature) in &self.signatures {
+            writeln!(out, "  {name} {signature}").unwrap();
+        }
+        out
     }
 
     /// Only the text that the Kit writes. None after an edit by hand.
@@ -151,6 +160,10 @@ impl Seal {
             rows: pairs(part()?)?,
             claims: part()?.into_iter().map(str::to_owned).collect(),
             samples: pairs(part()?)?.into_iter().collect(),
+            signatures: match part() {
+                Some(lines) => pairs(lines)?.into_iter().collect(),
+                None => BTreeMap::new(),
+            },
         };
         seal.digest = seal.identity(destination);
         (seal.text() == text).then_some(seal)
@@ -259,7 +272,7 @@ impl Seal {
         for line in after.iter().filter(|line| !before.contains(line)) {
             writeln!(out, "  + {line}").unwrap();
         }
-        if out.is_empty() && self != old {
+        if out.is_empty() && self.rows != old.rows {
             out += "  The order of the inputs changes.\n";
         }
         out

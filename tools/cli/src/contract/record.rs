@@ -1,7 +1,9 @@
 //! Make the evidence that a contract rests on: one live exchange with the
 //! provider, through the host's own client, written down as it came. This is
 //! the only place that writes a recorded origin.
-use super::{Basis, SEAL, approved, evidence, fill, named, place, report};
+use super::{
+    Basis, Key, Role, SEAL, Trust, approved, doubt, evidence, fill, named, place, report, trust,
+};
 use crate::{Diagnostic, infra::identifier, outbound};
 use aiv_transition::{Kind, Shape};
 use serde::Serialize;
@@ -40,7 +42,12 @@ fn wrong(why: impl Into<String>) -> Diagnostic {
     Diagnostic::project("U010", why)
 }
 
-pub fn record(root: &Path, target: &str, given: &[String]) -> Result<(), Diagnostic> {
+pub fn record(
+    root: &Path,
+    target: &str,
+    given: &[String],
+    key: Option<&Path>,
+) -> Result<(), Diagnostic> {
     let words: Vec<_> = target.split('.').collect();
     let [name, call, sample] = words[..] else {
         return Err(wrong(
@@ -51,14 +58,33 @@ pub fn record(root: &Path, target: &str, given: &[String]) -> Result<(), Diagnos
         return Err(wrong("Use lowercase identifiers in the name of a sample."));
     }
     let parts = named(root, name)?;
-    let basis = Basis::of(root, name, &parts, true)?;
+    let basis = Basis::draft(root, name, &parts)?;
     // This sends. What leaves and where needs an approval, as for a program.
-    let differences =
-        approved(name, &parts)?.differences(&place(name, SEAL), &basis.authority, &[], ("", &[]));
+    let seal = approved(name, &parts)?;
+    let differences = seal.differences(&place(name, SEAL), &basis.authority, &[], ("", &[]));
     if !differences.is_empty() {
         return Err(report(&differences));
     }
     let d = &basis.lowered.destination;
+    let trust = Trust::here(root)?;
+    // A loopback double is a test. Anything else acts on a trusted approval.
+    if !d.test_loopback {
+        doubt(trust.as_ref(), name, &seal, &basis.samples)??;
+    }
+    // Find a key that does not count before anything is sent.
+    let signer = match (key, &trust) {
+        (Some(file), Some(trust)) => {
+            let key = Key::read(root, file)?;
+            trust.sign(Role::Recorder, &key, "aiv/probe/v1")?;
+            Some((trust, key))
+        }
+        (None, _) if d.test_loopback => None,
+        _ => {
+            return Err(trust::wrong(
+                "A recording of a real place needs the key of a recorder that this environment trusts. Nothing was sent.",
+            ));
+        }
+    };
     let Some(spec) = d.calls.get(call) else {
         return Err(wrong(format!("{name} has no call of that name.")));
     };
@@ -179,6 +205,10 @@ pub fn record(root: &Path, target: &str, given: &[String]) -> Result<(), Diagnos
     let time = result["at"].as_str().unwrap_or("");
     let mark = evidence::mark(&at, time, call, &read[call][sample]);
     entry.origin = format!("recorded {at} {time} {mark}");
+    if let Some((trust, key)) = &signer {
+        let signature = trust.sign(Role::Recorder, key, &trust::recording(&mark))?;
+        entry.origin += &format!(" {} {signature}", key.name);
+    }
     let file = format!("samples/{name}.toml");
     let mut text = match fs::read_to_string(root.join(&file)) {
         Ok(text) => text,

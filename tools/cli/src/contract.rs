@@ -11,6 +11,7 @@ mod form;
 mod record;
 mod seal;
 mod shape;
+mod trust;
 
 use crate::{Diagnostic, MANIFEST, infra::identifier};
 use aiv_transition::{Call, Destination, input_type, request_header};
@@ -23,6 +24,7 @@ use std::{
     io::Write,
     path::Path,
 };
+use trust::{Key, Role, Trust};
 
 const DIR: &str = "contracts";
 const OUTBOUND: &str = "outbound";
@@ -749,8 +751,15 @@ fn named_inputs(manifest: &toml::Table) -> Option<String> {
 
 /// The manifest of a project: aiv.toml, then one table for each destination in
 /// contracts/. A project without contracts/ keeps its manifest byte for byte.
-pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
-    let contracts = load(root)?;
+pub fn compose(root: &Path, config: String) -> Result<String, Diagnostic> {
+    join(root, config, &load(root)?)
+}
+
+fn join(
+    root: &Path,
+    mut config: String,
+    contracts: &BTreeMap<String, Parts>,
+) -> Result<String, Diagnostic> {
     let declared = config.parse::<toml::Table>().ok();
     if let Some(name) = declared.as_ref().and_then(named_inputs) {
         return Err(Diagnostic::project(
@@ -775,7 +784,7 @@ pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
         ));
     }
     let mut destinations = BTreeMap::new();
-    for (name, parts) in &contracts {
+    for (name, parts) in contracts {
         let mut destination = lower(name, parts, false)?.destination;
         // aiv.toml states which samples were approved. Here the seal lists each
         // one, so the file that is present speaks for itself.
@@ -795,6 +804,17 @@ pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
     Ok(config)
 }
 
+/// What a command needs from an approval.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Need {
+    /// The author's own check. It never approves anything.
+    Advice,
+    /// The program runs here. A loopback test double needs no signature.
+    RealPlace,
+    /// The result leaves the author's hands, or a queue sends for real.
+    Always,
+}
+
 /// What the judges found, when they refuse nothing. All by destination.
 #[derive(Default)]
 pub struct Verdict {
@@ -804,15 +824,80 @@ pub struct Verdict {
     pub unsealed: BTreeMap<String, Vec<String>>,
     /// The digest of the seal.
     pub approved: BTreeMap<String, String>,
+    /// Who approved it, as far as this environment trusts them.
+    pub signed: BTreeMap<String, Vec<String>>,
+    /// Destinations without the approvals that this environment asks for.
+    pub advisory: Vec<String>,
+}
+
+impl Verdict {
+    /// What a reader has to know beside the result.
+    pub fn notes(&self) -> Vec<String> {
+        let mut notes = Vec::new();
+        for (name, claims) in &self.claims {
+            let count = match claims.len() {
+                1 => "1 statement".into(),
+                n => format!("{n} statements"),
+            };
+            notes.push(format!(
+                "Claimed · {name} · {count} about the provider that no recording shows. An approval covers each. See {}.",
+                place(name, SEAL)
+            ));
+        }
+        for (name, samples) in &self.unsealed {
+            notes.push(format!(
+                "Unsealed · {name} · {} · Recorded after the seal, so nothing protects it yet.",
+                samples.join(", ")
+            ));
+        }
+        for (name, by) in &self.signed {
+            notes.push(format!("Signed · {name} · {}", by.join(", ")));
+        }
+        if !self.advisory.is_empty() {
+            notes.push(format!(
+                "Advisory · {} · No approval that this environment trusts. This verdict approves nothing.",
+                self.advisory.join(", ")
+            ));
+        }
+        notes
+    }
 }
 
 /// Judge what the contracts say about the provider by the recordings, and then
-/// the rest by the seal. A program that can send comes this way before it is
-/// built or run.
-pub fn judge(root: &Path) -> Result<Verdict, Diagnostic> {
+/// the rest by the seal. `app` is the program as it was checked. A command that
+/// acts on the verdict also needs signatures from keys that the project cannot
+/// reach, over the very text that the program was built from.
+pub fn judge(
+    root: &Path,
+    app: &crate::project::Checked,
+    need: Need,
+) -> Result<Verdict, Diagnostic> {
     let mut verdict = Verdict::default();
-    for (name, parts) in &load(root)? {
-        let basis = Basis::of(root, name, parts, false)?;
+    let contracts = load(root)?;
+    let trust = Trust::here(root)?;
+    let binds = |d: &Destination| match need {
+        Need::Advice => false,
+        Need::RealPlace => !d.test_loopback,
+        Need::Always => true,
+    };
+    if contracts.is_empty() {
+        // An environment that trusts keys accepts no destination without a seal.
+        if trust.is_some() && app.outbound.values().any(binds) {
+            return Err(trust::wrong(format!(
+                "{MANIFEST} declares a destination that nobody can approve. This environment acts only on contracts with a seal."
+            )));
+        }
+        return Ok(verdict);
+    }
+    let manifest = fs::read_to_string(root.join(MANIFEST))?;
+    // One reading of the project for the program and for its judge.
+    if crate::runtime::shape_id(&join(root, manifest.clone(), &contracts)?) != app.manifest_hash {
+        return Err(trust::wrong(
+            "The project changed while it was being checked. Nothing was done.",
+        ));
+    }
+    for (name, parts) in &contracts {
+        let basis = Basis::of(root, &manifest, name, parts, false)?;
         if !basis.issues.is_empty() {
             return Err(report(&basis.issues));
         }
@@ -837,6 +922,14 @@ pub fn judge(root: &Path) -> Result<Verdict, Diagnostic> {
                 .collect();
             return Err(report(&lost));
         }
+        let doubt = doubt(trust.as_ref(), name, &seal, &basis.samples)?;
+        match doubt {
+            Ok(by) => {
+                verdict.signed.insert(name.clone(), by);
+            }
+            Err(why) if binds(&basis.lowered.destination) => return Err(why),
+            Err(_) => verdict.advisory.push(name.clone()),
+        }
         if !new.is_empty() {
             verdict.unsealed.insert(name.clone(), new);
         }
@@ -847,6 +940,68 @@ pub fn judge(root: &Path) -> Result<Verdict, Diagnostic> {
         verdict.approved.insert(name.clone(), seal.digest);
     }
     Ok(verdict)
+}
+
+/// Who approved a seal, or why this environment cannot rely on it. The outer
+/// error is a tool that failed.
+#[allow(clippy::type_complexity)]
+fn doubt(
+    trust: Option<&Trust>,
+    name: &str,
+    seal: &Seal,
+    samples: &[evidence::Sample],
+) -> Result<Result<Vec<String>, Diagnostic>, Diagnostic> {
+    let file = place(name, SEAL);
+    let Some(trust) = trust else {
+        return Ok(Err(trust::wrong(format!(
+            "{file} · This command acts on an approval, and this environment names no key that it trusts. An operator's environment does."
+        ))));
+    };
+    if let Some(unsigned) = unsigned(trust, samples)? {
+        return Ok(Err(trust::wrong(format!(
+            "samples/{name}.toml · {unsigned} · It says that the Kit recorded it, and no recorder that this environment trusts signed it."
+        ))));
+    }
+    let message = trust.approval(&seal.digest);
+    let signed: Vec<_> = seal
+        .signatures
+        .iter()
+        .map(|(by, signature)| (by.clone(), message.clone(), signature.clone()))
+        .collect();
+    let good = trust.verify(Role::Approver, &signed)?;
+    let by: Vec<_> = signed
+        .into_iter()
+        .zip(good)
+        .filter(|(_, good)| *good)
+        .map(|((by, ..), _)| by)
+        .collect();
+    Ok(if by.len() < trust.approvals {
+        Err(trust::wrong(format!(
+            "{file} · It has {} of the {} approvals that this environment asks for. An operator decides.",
+            by.len(),
+            trust.approvals
+        )))
+    } else {
+        Ok(by)
+    })
+}
+
+/// The first recording without the signature of a trusted recorder.
+fn unsigned(trust: &Trust, samples: &[evidence::Sample]) -> Result<Option<String>, Diagnostic> {
+    let recorded: Vec<_> = samples.iter().filter(|sample| sample.recorded).collect();
+    let signed: Vec<_> = recorded
+        .iter()
+        .map(|sample| {
+            let (by, signature) = sample.signed.clone().unwrap_or_default();
+            (by, trust::recording(&sample.mark), signature)
+        })
+        .collect();
+    let good = trust.verify(Role::Recorder, &signed)?;
+    Ok(recorded
+        .iter()
+        .zip(good)
+        .find(|(_, good)| !good)
+        .map(|(sample, _)| sample.name.clone()))
 }
 
 /// The seal of a destination, or why there is none.
@@ -889,11 +1044,23 @@ struct Basis {
 }
 
 impl Basis {
-    fn of(root: &Path, name: &str, parts: &Parts, draft: bool) -> Result<Self, Diagnostic> {
+    /// The state of a contract that may still have holes.
+    fn draft(root: &Path, name: &str, parts: &Parts) -> Result<Self, Diagnostic> {
+        let manifest = fs::read_to_string(root.join(MANIFEST))?;
+        Self::of(root, &manifest, name, parts, true)
+    }
+
+    fn of(
+        root: &Path,
+        manifest: &str,
+        name: &str,
+        parts: &Parts,
+        draft: bool,
+    ) -> Result<Self, Diagnostic> {
         let mut lowered = lower(name, parts, draft)?;
         let samples = evidence::samples(root, name, &lowered.destination)?;
         let (claims, issues) = evidence::judge(name, &lowered, &samples);
-        let manifest: toml::Table = fs::read_to_string(root.join(MANIFEST))?
+        let manifest: toml::Table = manifest
             .parse()
             .map_err(|_| Diagnostic::project("A001", format!("{MANIFEST} · Invalid TOML.")))?;
         // Each file, by the folder that says its kind, and the definition that
@@ -927,9 +1094,9 @@ impl Basis {
 /// Write down what the contracts of a destination need an approval for, and
 /// show what that changes. A draft can be sealed: a first recording needs an
 /// approved destination and comes before anybody knows the reply.
-fn seal(root: &Path, name: &str) -> Result<(), Diagnostic> {
+fn seal(root: &Path, name: &str, key: Option<&Path>) -> Result<(), Diagnostic> {
     let parts = &named(root, name)?;
-    let basis = Basis::of(root, name, parts, true)?;
+    let basis = Basis::draft(root, name, parts)?;
     // A sample without an origin would change once it has one.
     let unsaid = |(_, problem): &&(String, Problem)| problem.code == "U009";
     if let Some((file, problem)) = basis.issues.iter().find(unsaid) {
@@ -938,10 +1105,36 @@ fn seal(root: &Path, name: &str) -> Result<(), Diagnostic> {
             format!("{file} · {} · {}", problem.field, problem.why),
         ));
     }
-    let new = Seal::new(name, &basis.authority, &basis.claims, &basis.samples);
+    let mut new = Seal::new(name, &basis.authority, &basis.claims, &basis.samples);
     let old = parts.seal.as_ref().and_then(|text| Seal::read(name, text));
+    let old = old.unwrap_or_default();
     let file = place(name, SEAL);
-    let changes = new.changes(&old.unwrap_or_default());
+    // An author may have sealed a change already. Whoever signs sees all of what
+    // they sign, and not only what differs from an unsigned file.
+    let before = if key.is_some() {
+        &Seal::default()
+    } else {
+        &old
+    };
+    let changes = new.changes(before);
+    // An approval is of one text. Another text loses it.
+    if old.digest == new.digest {
+        new.signatures = old.signatures;
+    }
+    if let Some(key) = key {
+        let trust = Trust::here(root)?.ok_or_else(|| {
+            trust::wrong("This environment names no key that it trusts, so it cannot tell whether this one counts. Nothing was signed.")
+        })?;
+        if let Some(sample) = unsigned(&trust, &basis.samples)? {
+            return Err(trust::wrong(format!(
+                "samples/{name}.toml · {sample} · It says that the Kit recorded it, and no recorder that this environment trusts signed it. Nothing was signed."
+            )));
+        }
+        let key = Key::read(root, key)?;
+        let signature = trust.sign(Role::Approver, &key, &trust.approval(&new.digest))?;
+        println!("Signed · {name} · {}", key.name);
+        new.signatures.insert(key.name, signature);
+    }
     fs::write(root.join(&file), new.text())?;
     let digest = &new.digest;
     if changes.is_empty() {
@@ -962,16 +1155,37 @@ fn seal(root: &Path, name: &str) -> Result<(), Diagnostic> {
 /// Write a file that belongs to the Kit: a new form, or the seal of a filled
 /// destination. Every field of the definition appears in a form. The Kit cannot
 /// know a shape, so a new destination gets an empty one to declare.
-pub fn create(root: &Path, kind: &str, name: &str, inputs: &[String]) -> Result<(), Diagnostic> {
+pub fn create(
+    root: &Path,
+    kind: &str,
+    name: &str,
+    inputs: &[String],
+    key: Option<&Path>,
+) -> Result<(), Diagnostic> {
     if kind != "record" && !inputs.is_empty() {
         return Err(Diagnostic::project(
             "U000",
             "Only aivk contract record takes --input.",
         ));
     }
+    match (kind, key) {
+        ("key", Some(file)) => return trust::generate(name, file),
+        ("key", None) => {
+            return Err(trust::wrong(
+                "Name the new private file, as aivk contract key alice --key /secure/alice.key.",
+            ));
+        }
+        (SEAL | "record", _) | (_, None) => {}
+        _ => {
+            return Err(Diagnostic::project(
+                "U000",
+                "Only key, seal and record take --key.",
+            ));
+        }
+    }
     match kind {
-        SEAL => return seal(root, name),
-        "record" => return record::record(root, name, inputs),
+        SEAL => return seal(root, name, key),
+        "record" => return record::record(root, name, inputs, key),
         "fill" => return fill::fill(root, name),
         _ => {}
     }
@@ -983,7 +1197,7 @@ pub fn create(root: &Path, kind: &str, name: &str, inputs: &[String]) -> Result<
     let folder = if kind == "call" { CALL } else { kind };
     let Some(form) = form::blank(folder, call.map(input_type).as_deref()) else {
         return refuse(
-            "Write aivk contract outbound NAME, call NAME.CALL, seal NAME, record NAME.CALL.SAMPLE or fill NAME.",
+            "Write aivk contract outbound NAME, call NAME.CALL, seal NAME, record NAME.CALL.SAMPLE, fill NAME or key HOLDER.",
         );
     };
     if !identifier(destination)

@@ -402,6 +402,16 @@ fn exact(contracts: bool) {
     build(temp.path(), "another-synthetic-credential");
     fs::rename(&artifact, &other).unwrap();
     build(temp.path(), SECRET);
+    if contracts {
+        // Some of these destinations are real places, so a run needs approvals.
+        let run = Command::new(KIT)
+            .arg("run")
+            .arg(temp.path())
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&run.stderr).to_string();
+        assert!(!run.status.success() && said.contains("U011"), "{said}");
+    }
     let same = Command::new("escript")
         .args(["tests/outbound_tls/observe.escript", "--same"])
         .args([&artifact, &other])
@@ -783,6 +793,118 @@ fn the_kit_records_a_provider_that_nobody_described() {
         assert_eq!(seen[format!("attempts {order}")], 1, "{seen}");
     }
     assert_eq!(seen["authorized"], seen["honest requests"]);
+
+    // A recorder signs with a key that the project cannot reach, and only a
+    // signed recording counts for an approver.
+    let operator = tempdir().unwrap();
+    let mut trust = String::from("project payments\n");
+    for (role, name) in [("approver", "alice"), ("recorder", "rita")] {
+        let file = operator.path().join(name);
+        let said = done(
+            &provider,
+            &["contract", "key", name, "--key", file.to_str().unwrap()],
+        );
+        let public = said.trim_end().rsplit(' ').next().unwrap().to_owned();
+        trust += &format!("{role} {name} {public}\n");
+    }
+    let file = |name: &str| operator.path().join(name).to_str().unwrap().to_owned();
+    fs::write(file("trust"), trust).unwrap();
+    let trusted = |provider: &Provider, args: &[&str]| {
+        let mut command = Command::new(KIT);
+        command
+            .args(args)
+            .current_dir(root)
+            .env("GATEWAY_KEY", SECRET)
+            .env("AIV_TRUST_FILE", file("trust"));
+        let out = provider.host(&mut command);
+        silent_about_the_credential(&out);
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
+    };
+    let unsigned = samples();
+    let sign = ["contract", "seal", "gateway", "--key", &file("alice")];
+    assert!(trusted(&provider, &sign).contains("no recorder that this environment trusts"));
+    let rita = file("rita");
+    let wrong = file("alice");
+    let again = charge("again", "good-4", "t-4");
+    let again: Vec<&str> = again.iter().map(String::as_str).collect();
+    let said = trusted(&provider, &[&again[..], &["--key", &wrong]].concat());
+    assert!(said.contains("does not list this key"), "{said}");
+    assert_eq!(provider.report()["attempts good-4"], Value::Null);
+    fs::remove_file(root.join("samples/gateway.toml")).unwrap();
+    for args in [
+        &again[..],
+        &[
+            "contract",
+            "record",
+            "gateway.charge.no",
+            "--input",
+            "key=t-5",
+            "--input",
+            "amount=1250",
+            "--input",
+            "currency=eur",
+            "--input",
+            "order=declined-5",
+            "--input",
+            "delivery=t-5",
+        ][..],
+        &[
+            "contract",
+            "record",
+            "gateway.search.one",
+            "--input",
+            "delivery=t-4",
+        ][..],
+    ] {
+        let said = trusted(&provider, &[args, &["--key", &rita]].concat());
+        assert!(said.contains("Recorded samples/gateway.toml"), "{said}");
+    }
+    assert_eq!(samples().matches(" rita ").count(), 3);
+    assert!(trusted(&provider, &sign).contains("Signed · gateway · alice"));
+    let said = trusted(&provider, &["check"]);
+    assert!(
+        said.contains("Signed · gateway · alice") && !said.contains("Advisory"),
+        "{said}"
+    );
+    // A real place takes a trusted approval and a recorder's key, before any
+    // connection.
+    edit(
+        "gateway.form",
+        "test_loopback: true",
+        "test_loopback: false",
+    );
+    done(&provider, &["contract", "seal", "gateway"]);
+    refused(
+        &provider,
+        &[
+            "contract",
+            "record",
+            "gateway.search.two",
+            "--input",
+            "delivery=t-4",
+        ],
+        "names no key that it trusts",
+    );
+    let said = trusted(
+        &provider,
+        &[
+            "contract",
+            "record",
+            "gateway.search.two",
+            "--input",
+            "delivery=t-4",
+            "--key",
+            &rita,
+        ],
+    );
+    assert!(said.contains("0 of the 1 approvals"), "{said}");
+    edit(
+        "gateway.form",
+        "test_loopback: false",
+        "test_loopback: true",
+    );
+    fs::write(root.join("samples/gateway.toml"), unsigned).unwrap();
+    done(&provider, &["contract", "seal", "gateway"]);
 
     // Another place needs an approval, and then a certificate.
     let expired = provider.ports["expired"].to_string();

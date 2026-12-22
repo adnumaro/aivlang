@@ -769,32 +769,333 @@ fn only_the_kit_writes_a_seal() {
     );
 }
 
-/// The queue refuses before it reads a credential or reaches a database.
+/// An environment that the author cannot reach: private keys and the file that
+/// says which public keys count.
+struct Operator {
+    dir: TempDir,
+    public: Vec<String>,
+}
+
+impl Operator {
+    fn new() -> Self {
+        let dir = tempdir().unwrap();
+        let mut public = Vec::new();
+        for name in ["alice", "bob", "rita"] {
+            let file = dir.path().join(name);
+            let out = Command::new(KIT)
+                .args(["contract", "key", name, "--key"])
+                .arg(&file)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+            let said = String::from_utf8(out.stdout).unwrap();
+            let private = fs::read_to_string(&file).unwrap();
+            let secret = private.trim_end().rsplit(' ').next().unwrap();
+            assert!(secret.len() == 64 && !said.contains(secret), "{said}");
+            public.push(said.trim_end().rsplit(' ').next().unwrap().to_owned());
+        }
+        let operator = Self { dir, public };
+        operator.trust(&format!(
+            "project payments\napprover alice {}\nrecorder rita {}\n",
+            operator.public[0], operator.public[2]
+        ));
+        operator
+    }
+
+    fn file(&self, name: &str) -> String {
+        self.dir.path().join(name).to_str().unwrap().into()
+    }
+
+    fn trust(&self, text: &str) {
+        fs::write(self.file("trust"), text).unwrap();
+    }
+
+    fn run(&self, root: &Path, args: &[&str]) -> (bool, String) {
+        environment(root, args, Some(&self.file("trust")))
+    }
+
+    #[track_caller]
+    fn sign(&self, root: &Path, name: &str) -> String {
+        let args = ["contract", "seal", "gateway", "--key", &self.file(name)];
+        let (ok, said) = self.run(root, &args);
+        assert!(ok, "{said}");
+        said
+    }
+}
+
+fn environment(root: &Path, args: &[&str], trust: Option<&str>) -> (bool, String) {
+    let mut command = Command::new(KIT);
+    command
+        .args(args)
+        .current_dir(root)
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap());
+    if let Some(trust) = trust {
+        command.env("AIV_TRUST_FILE", trust);
+    }
+    let out = command.output().unwrap();
+    let text = [out.stdout, out.stderr].concat();
+    (out.status.success(), String::from_utf8(text).unwrap())
+}
+
+/// The queue refuses before it reads a credential or reaches a database. Without
+/// one, N103 says that every judge was satisfied.
+#[cfg(feature = "server")]
+const SEND: [&str; 4] = ["dispatch", ".", "--postgres", "payments"];
+
+#[cfg(feature = "server")]
+#[track_caller]
+fn held(result: (bool, String), why: &str) {
+    assert!(!result.0 && result.1.contains(why), "{}", result.1);
+}
+
 #[cfg(feature = "server")]
 #[test]
-fn a_delivering_pass_needs_the_seal() {
+fn only_a_signature_from_outside_the_project_counts() {
+    let operator = Operator::new();
     let dir = project();
-    let dispatch = |extra: &[&str]| {
-        let out = Command::new(KIT)
-            .arg("dispatch")
-            .arg(dir.path())
-            .args(["--postgres", "payments"])
-            .args(extra)
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap())
-            .output()
-            .unwrap();
-        assert!(!out.status.success(), "{out:?}");
-        String::from_utf8(out.stderr).unwrap()
+    let root = dir.path();
+    // The author's own verdict approves nothing, and says so.
+    let (ok, said) = environment(root, &["check"], None);
+    assert!(ok && said.contains("Advisory · gateway"), "{said}");
+    let (_, said) = environment(root, &["check", "--json"], None);
+    let report: Value = serde_json::from_str(&said).unwrap();
+    assert_eq!(report["advisory"], json!(["gateway"]));
+    held(
+        environment(root, &SEND, None),
+        "names no key that it trusts",
+    );
+    held(operator.run(root, &SEND), "0 of the 1 approvals");
+    let out = operator.dir.path().join("out");
+    let bundle = ["bundle", ".", "--out", out.to_str().unwrap()];
+    held(operator.run(root, &bundle), "0 of the 1 approvals");
+    assert!(!out.exists());
+
+    // An approver sees all of what they sign, also after an author sealed it.
+    edit(root, FORM, "timeout_ms: 3000", "timeout_ms: 4000");
+    seal(root);
+    let said = operator.sign(root, "alice");
+    for line in [
+        "+ host localhost",
+        "+ timeout_ms 4000",
+        "+ claimed Status.failed",
+    ] {
+        assert!(said.contains(line), "{said}");
+    }
+    held(operator.run(root, &SEND), "N103");
+    let (ok, said) = operator.run(root, &["check"]);
+    assert!(
+        ok && said.contains("Signed · gateway · alice") && !said.contains("Advisory"),
+        "{said}"
+    );
+    // An environment without keys learns nothing from a signature.
+    held(
+        environment(root, &SEND, None),
+        "names no key that it trusts",
+    );
+
+    // The author changes the place and seals it. The approval is gone.
+    let approved = fs::read_to_string(root.join(SEAL)).unwrap();
+    edit(root, FORM, ": localhost", ": pay.example.test");
+    held(operator.run(root, &SEND), "U006");
+    seal(root);
+    assert!(
+        !fs::read_to_string(root.join(SEAL))
+            .unwrap()
+            .contains("signatures")
+    );
+    held(operator.run(root, &SEND), "0 of the 1 approvals");
+    // The old signature under the new text is no approval either.
+    let (_, signature) = approved.split_once("\nsignatures\n").unwrap();
+    let forged = fs::read_to_string(root.join(SEAL)).unwrap() + "\nsignatures\n" + signature;
+    fs::write(root.join(SEAL), forged).unwrap();
+    assert!(environment(root, &["check"], None).0);
+    held(operator.run(root, &SEND), "0 of the 1 approvals");
+}
+
+#[cfg(feature = "server")]
+#[test]
+fn an_approval_is_of_one_project_by_enough_listed_keys() {
+    let operator = Operator::new();
+    let dir = project();
+    let root = dir.path();
+    let [alice, bob, rita] = &operator.public[..] else {
+        unreachable!()
     };
-    let sealed = dispatch(&[]);
-    assert!(sealed.contains("N103"), "{sealed}");
+    // A key that nobody listed, one under another name and one of another role.
+    let seal_with = |name: &str| {
+        ["contract", "seal", "gateway", "--key"]
+            .map(str::to_owned)
+            .into_iter()
+            .chain([operator.file(name)])
+            .collect::<Vec<_>>()
+    };
+    for name in ["bob", "rita"] {
+        let args = seal_with(name);
+        let args: Vec<_> = args.iter().map(String::as_str).collect();
+        held(operator.run(root, &args), "does not list this key");
+    }
+    operator.trust(&format!("project payments\napprover alice {bob}\n"));
+    let args = seal_with("alice");
+    let args: Vec<_> = args.iter().map(String::as_str).collect();
+    held(operator.run(root, &args), "does not list this key");
+    held(
+        environment(root, &args, None),
+        "names no key that it trusts",
+    );
+
+    operator.trust(&format!(
+        "project payments\napprover alice {alice}\napprover bob {bob}\napprovals 2\n"
+    ));
+    operator.sign(root, "alice");
+    held(operator.run(root, &SEND), "1 of the 2 approvals");
+    operator.sign(root, "bob");
+    held(operator.run(root, &SEND), "N103");
+    // The same contracts in another project have no approval.
+    operator.trust(&format!("project refunds\napprover alice {alice}\n"));
+    held(operator.run(root, &SEND), "0 of the 1 approvals");
+
+    // The file of an operator is as strict as a contract.
+    for text in [
+        String::new(),
+        format!("approver alice {alice}\n"),
+        "project payments\n".into(),
+        format!("project payments\napprover alice {alice}\napprovals 2\n"),
+        format!("project payments\napprover alice {alice}\napprover bob {alice}\n"),
+        format!("project payments\napprover alice {alice}\napprover alice {bob}\n"),
+        format!("project payments\napprover alice {}\n", &alice[1..]),
+        format!("project payments\napprover alice {alice}\nanyone\n"),
+        format!("project payments\nproject other\nrecorder rita {rita}\n"),
+    ] {
+        operator.trust(&text);
+        held(
+            operator.run(root, &["check"]),
+            "The trust file is not usable",
+        );
+    }
+    // The project cannot bring its own.
+    let own = root.join("trust");
+    fs::write(&own, format!("project payments\napprover bob {bob}\n")).unwrap();
+    held(environment(root, &SEND, own.to_str()), "inside the project");
+    held(environment(root, &SEND, Some("trust")), "absolute path");
+    held(
+        environment(root, &SEND, Some("/nonexistent/trust")),
+        "cannot be read",
+    );
+}
+
+#[cfg(all(feature = "server", unix))]
+#[test]
+fn a_private_key_stays_with_its_holder() {
+    use std::os::unix::fs::PermissionsExt;
+    let operator = Operator::new();
+    let dir = project();
+    let root = dir.path();
+    let file = operator.file("alice");
+    assert_eq!(
+        fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    // It is never replaced and never made inside a project.
+    let again = ["contract", "key", "alice", "--key", &file];
+    held(environment(root, &again, None), "IO02");
+    for inside in ["alice", "src/alice"] {
+        let args = ["contract", "key", "alice", "--key", inside];
+        held(environment(root, &args, None), "outside every project");
+        assert!(!root.join(inside).exists());
+    }
+    held(
+        environment(root, &["contract", "key", "alice"], None),
+        "Name the new private file",
+    );
+    // Other accounts must not reach it, nor change which keys count.
+    let sign = ["contract", "seal", "gateway", "--key", &file];
+    let mode = |path: &str, mode: u32| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap()
+    };
+    mode(&file, 0o640);
+    held(
+        operator.run(root, &sign),
+        "Other accounts can reach the file",
+    );
+    mode(&file, 0o600);
+    mode(&operator.file("trust"), 0o666);
+    held(
+        operator.run(root, &sign),
+        "Other accounts can reach the file",
+    );
+    mode(&operator.file("trust"), 0o644);
+    operator.sign(root, "alice");
+    assert!(
+        !fs::read_to_string(root.join(SEAL)).unwrap().contains(
+            fs::read_to_string(&file)
+                .unwrap()
+                .trim_end()
+                .rsplit(' ')
+                .next()
+                .unwrap()
+        )
+    );
+}
+
+/// The mark of a recording has no key, so an author can compute one. It passes
+/// where the author checks and nowhere else.
+#[cfg(feature = "server")]
+#[test]
+fn a_forged_recording_proves_nothing_to_an_operator() {
+    let operator = Operator::new();
+    let dir = project();
+    let root = dir.path();
+    record(root, "charge.succeeded", "localhost:8443");
+    fill(root);
+    let (ok, said) = environment(root, &["check"], None);
+    assert!(ok && said.contains("Advisory"), "{said}");
+    let why = "charge.succeeded · It says that the Kit recorded it, and no recorder";
+    let sign = [
+        "contract",
+        "seal",
+        "gateway",
+        "--key",
+        &operator.file("alice"),
+    ];
+    held(operator.run(root, &sign), why);
+    held(operator.run(root, &SEND), why);
+    // A signature that nobody made is no better.
+    let text = fs::read_to_string(root.join(SAMPLES)).unwrap();
+    let line = text
+        .lines()
+        .find(|line| line.contains("recorded localhost"))
+        .unwrap();
+    let invented = format!("{} rita {}\"", line.trim_end_matches('"'), "ab".repeat(64));
+    fs::write(root.join(SAMPLES), text.replace(line, &invented)).unwrap();
+    held(operator.run(root, &SEND), why);
+}
+
+/// Edition 4 declares a destination in aiv.toml, where nobody can approve it.
+/// That keeps its meaning, except where an environment trusts only signatures.
+#[cfg(feature = "server")]
+#[test]
+fn the_manifest_is_no_way_around_a_key() {
+    let operator = Operator::new();
+    let example = Path::new("../../examples/payments");
+    held(environment(example, &SEND, None), "N103");
+    held(operator.run(example, &SEND), "nobody can approve");
+    assert!(operator.run(example, &["check"]).0);
+}
+
+/// An operator can still look while a change waits.
+#[cfg(feature = "server")]
+#[test]
+fn looking_at_the_queue_needs_no_approval() {
+    let dir = project();
     edit(dir.path(), FORM, ": localhost", ": pay.example.test");
-    let changed = dispatch(&[]);
-    assert!(changed.contains("U006"), "{changed}");
-    // An operator can still look while a change waits.
-    let status = dispatch(&["--status"]);
-    assert!(!status.contains("U006"), "{status}");
+    held(environment(dir.path(), &SEND, None), "U006");
+    let status = [&SEND[..], &["--status"]].concat();
+    let (ok, said) = environment(dir.path(), &status, None);
+    assert!(
+        !ok && !said.contains("U006") && !said.contains("U011"),
+        "{said}"
+    );
 }
 
 #[test]

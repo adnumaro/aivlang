@@ -39,6 +39,9 @@ pub struct Sample {
     pub unsaid: bool,
     /// Comments and spacing in the file do not count.
     pub digest: String,
+    /// The mark that the Kit gave a recording, and who signed it.
+    pub mark: String,
+    pub signed: Option<(String, String)>,
     /// The Kit recorded it at the place that the contract names.
     pub proves: bool,
     call: String,
@@ -89,9 +92,18 @@ pub fn samples(root: &Path, name: &str, d: &Destination) -> Result<Vec<Sample>, 
             let entry: Entry = serde_json::from_value(value.clone()).map_err(|_| invalid())?;
             let origin = entry.origin.clone().unwrap_or_default();
             let words: Vec<_> = origin.split(' ').collect();
+            let mut signed = None;
+            let mut given = String::new();
             let (recorded, proves) = match words[..] {
                 ["written"] | [""] => (false, false),
-                ["recorded", at, time, given] if given == mark(at, time, &call, &value) => {
+                ["recorded", at, time, seen, ref by @ ..]
+                    if seen == mark(at, time, &call, &value) && matches!(by.len(), 0 | 2) =>
+                {
+                    given = seen.into();
+                    signed = by
+                        .first()
+                        .zip(by.last())
+                        .map(|(n, s)| (n.to_string(), s.to_string()));
                     (true, at == here)
                 }
                 _ => {
@@ -105,6 +117,8 @@ pub fn samples(root: &Path, name: &str, d: &Destination) -> Result<Vec<Sample>, 
                 recorded,
                 unsaid: origin.is_empty(),
                 digest,
+                mark: given,
+                signed,
                 proves,
                 call: call.clone(),
                 entry,
