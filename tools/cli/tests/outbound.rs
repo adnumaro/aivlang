@@ -10,14 +10,14 @@ use tempfile::{TempDir, tempdir};
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const SECRET: &str = "synthetic-credential-7f3a";
 const MANIFEST: &str = include_str!("../../../examples/outbound/aiv.toml");
-const GATEWAY: &str = include_str!("../../../examples/outbound/src/gateway.aivl");
+const ORDERS: &str = include_str!("../../../examples/outbound/src/orders.aivl");
 const MAIN: &str = include_str!("../../../examples/outbound/src/main.aivl");
 
-fn project(manifest: &str, gateway: &str, main: &str) -> TempDir {
+fn project(manifest: &str, orders: &str, main: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
-    fs::write(dir.path().join("src/gateway.aivl"), gateway).unwrap();
+    fs::write(dir.path().join("src/orders.aivl"), orders).unwrap();
     fs::write(dir.path().join("src/main.aivl"), main).unwrap();
     dir
 }
@@ -26,14 +26,14 @@ fn kit(root: &Path, args: &[&str]) -> Output {
     Command::new(KIT)
         .args(args)
         .arg(root)
-        .env("PAYMENTS_TOKEN", SECRET)
+        .env("SHOP_TOKEN", SECRET)
         .output()
         .unwrap()
 }
 
 #[track_caller]
-fn refused(manifest: &str, gateway: &str, main: &str, code: &str) -> String {
-    let dir = project(manifest, gateway, main);
+fn refused(manifest: &str, orders: &str, main: &str, code: &str) -> String {
+    let dir = project(manifest, orders, main);
     let out = kit(dir.path(), &["check", "--json"]);
     assert!(!out.status.success(), "expected {code}: {out:?}");
     let issue: Value = serde_json::from_slice(&out.stderr).unwrap();
@@ -50,76 +50,130 @@ fn swap(text: &str, from: &str, to: &str) -> String {
 
 #[test]
 fn only_a_granted_operation_reaches_a_declared_call() {
-    let ok = project(MANIFEST, GATEWAY, MAIN);
+    let ok = project(MANIFEST, ORDERS, MAIN);
     let out = kit(ok.path(), &["check"]);
     assert!(out.status.success(), "{out:?}");
 
     // A declaration or an import alone is not a grant.
     let imported = swap(
         MANIFEST,
-        r#"grants = ["Http<payments>"]"#,
-        r#"imports = ["aiv/outbound/payments"]"#,
+        r#"grants = ["Http<shop>"]"#,
+        r#"imports = ["aiv/outbound/shop"]"#,
     );
-    refused(&imported, GATEWAY, MAIN, "E301");
+    refused(&imported, ORDERS, MAIN, "E301");
     // The operation must declare the effect, and so must its callers.
     let hidden = swap(
-        GATEWAY,
-        "charge key order amount currency!Http<payments>",
-        "charge key order amount currency",
+        ORDERS,
+        "place key sku units!Http<shop>",
+        "place key sku units",
     );
     refused(MANIFEST, &hidden, MAIN, "E201");
-    refused(
-        MANIFEST,
-        GATEWAY,
-        &swap(MAIN, "Http<payments>,", ""),
-        "E201",
-    );
+    refused(MANIFEST, ORDERS, &swap(MAIN, "Http<shop>,", ""), "E201");
     // A caller cannot skip the gateway.
-    let direct = swap(MAIN, "gateway.charge(", "payments.charge(");
-    refused(MANIFEST, GATEWAY, &direct, "T001");
+    let direct = swap(MAIN, "orders.place(", "shop.place(");
+    refused(MANIFEST, ORDERS, &direct, "T001");
     // A template absent from the manifest has no function.
-    let undeclared = swap(GATEWAY, "payments.lookup(key)", "payments.refund(key)");
+    let undeclared = swap(ORDERS, "shop.find", "shop.cancel");
     refused(MANIFEST, &undeclared, MAIN, "T001");
     // A misplaced input is a type error before it is a request.
-    let shifted = swap(
-        GATEWAY,
-        "payments.charge(key,order,amount,currency)",
-        "payments.charge(key,amount,order,currency)",
-    );
+    let shifted = swap(ORDERS, "key,sku,units |>", "key,units,sku |>");
     refused(MANIFEST, &shifted, MAIN, "T001");
-    let short = swap(
-        GATEWAY,
-        "payments.charge(key,order,amount,currency)",
-        "payments.charge(key,order,amount)",
+    // A closed set gives the program constructors, not text.
+    let text = swap(
+        ORDERS,
+        "shop.Order(id, _, _)",
+        "shop.Order(id, \"accepted\", _)",
     );
-    refused(MANIFEST, &short, MAIN, "T001");
+    refused(MANIFEST, &text, MAIN, "T001");
+}
+
+const UNKNOWN: &str = "  outbound.Unknown(_, _) -> \"unknown\"\n";
+
+/// A lost reply must stay visible until some row decides what it means.
+#[test]
+fn no_row_can_absorb_an_unknown_outcome() {
+    let absorbed = |orders: &str| {
+        let message = refused(MANIFEST, orders, MAIN, "T005");
+        assert!(message.contains("outbound.Unknown"), "{message}");
+    };
+    // The mistake that charges twice: everything else is a failure.
+    let wildcard = swap(ORDERS, UNKNOWN, "  _ -> \"failed\"\n");
+    absorbed(&wildcard);
+    let message = refused(MANIFEST, &wildcard, MAIN, "T005");
+    assert!(message.contains("outbound.Unknown(_, _)"), "{message}");
+    absorbed(&swap(
+        ORDERS,
+        UNKNOWN,
+        "  other -> swallow(other)\n\nswallow other = describe(other)\n",
+    ));
+    // One cause does not stand for the others.
+    absorbed(&swap(
+        ORDERS,
+        UNKNOWN,
+        "  outbound.Unknown(outbound.Timeout, _) -> \"unknown\"\n  _ -> \"failed\"\n",
+    ));
+    // Containers, equality, stored values and generic helpers hide it too.
+    let kind = "outbound.Outcome(shop.Order,shop.Problem)";
+    for extra in [
+        format!(
+            "wrapped a:Result({kind},Nil) = case a\n  Ok(_) -> \"failed\"\n  Error(Nil) -> \"none\""
+        ),
+        format!("listed a:List({kind}) = case a\n  [] -> \"none\"\n  [_, .._] -> \"failed\""),
+        format!("same a:{kind} = a == outbound.Unsent(outbound.Tls)"),
+        format!("Box = Full({kind}) | Empty"),
+        "sink a = \"failed\"\n\ngone key!Http<shop> = key |> shop.find sink".into(),
+    ] {
+        absorbed(&format!("{ORDERS}\n{extra}\n"));
+    }
+    // Dropping the value is the same mistake without a row.
+    for extra in [
+        format!("lost a:{kind} = \"failed\""),
+        "gone key!Http<shop> =\n  let a = shop.find(key)\n  \"failed\"".into(),
+        "gone key!Http<shop> =\n  let _ = shop.find(key)\n  \"failed\"".into(),
+    ] {
+        refused(MANIFEST, &format!("{ORDERS}\n{extra}\n"), MAIN, "T004");
+    }
+    // Without any row the ordinary check names the missing constructor.
+    let missing = refused(MANIFEST, &swap(ORDERS, UNKNOWN, ""), MAIN, "T001");
+    assert!(missing.contains("outbound.Unknown"), "{missing}");
+
+    // After an explicit row a wildcard only covers the remaining outcomes.
+    let after = swap(ORDERS, "  outbound.Unsent(_) -> \"not sent\"\n", "");
+    let after = format!("{}{}", after.trim_end(), "\n  _ -> \"not sent\"\n");
+    let dir = project(MANIFEST, &after, MAIN);
+    assert!(kit(dir.path(), &["check"]).status.success());
+
+    // The limit of the guarantee: an author can still write a wrong decision.
+    let wrong = swap(ORDERS, "-> \"unknown\"", "-> \"failed\"");
+    let dir = project(MANIFEST, &wrong, MAIN);
+    assert!(kit(dir.path(), &["check"]).status.success());
 }
 
 #[test]
 fn source_and_grants_cannot_introduce_a_destination() {
     let grant = swap(
         MANIFEST,
-        r#"["Http<payments>"]"#,
-        r#"["Http<payments>", "Http<refunds>"]"#,
+        r#"["Http<shop>"]"#,
+        r#"["Http<shop>", "Http<refunds>"]"#,
     );
-    let message = refused(&grant, GATEWAY, MAIN, "N102");
+    let message = refused(&grant, ORDERS, MAIN, "N102");
     assert!(message.contains("operator"), "{message}");
     let import = swap(
         MANIFEST,
-        r#""gateway"]"#,
-        r#""gateway", "aiv/outbound/refunds"]"#,
+        r#""orders"]"#,
+        r#""orders", "aiv/outbound/refunds"]"#,
     );
-    refused(&import, GATEWAY, MAIN, "N102");
+    refused(&import, ORDERS, MAIN, "N102");
     let effect = swap(
-        GATEWAY,
-        "lookup key!Http<payments>",
-        "lookup key!Http<payments>,Http<refunds>",
+        ORDERS,
+        "find key!Http<shop>",
+        "find key!Http<refunds>,Http<shop>",
     );
     refused(MANIFEST, &effect, MAIN, "N102");
-    let bare = swap(GATEWAY, "lookup key!Http<payments>", "lookup key!Http");
+    let bare = swap(ORDERS, "find key!Http<shop>", "lookup key!Http");
     refused(MANIFEST, &bare, MAIN, "P002");
-    let general = swap(MANIFEST, r#"["Http<payments>"]"#, r#"["Http"]"#);
-    refused(&general, GATEWAY, MAIN, "A008");
+    let general = swap(MANIFEST, r#"["Http<shop>"]"#, r#"["Http"]"#);
+    refused(&general, ORDERS, MAIN, "A008");
 }
 
 #[test]
@@ -134,20 +188,19 @@ fn a_destination_cannot_name_another_secret() {
         "payments_token",
         SECRET,
     ] {
-        let message = refused(
-            &swap(MANIFEST, "PAYMENTS_TOKEN", env),
-            GATEWAY,
-            MAIN,
-            "N101",
-        );
+        let message = refused(&swap(MANIFEST, "SHOP_TOKEN", env), ORDERS, MAIN, "N101");
         assert!(!message.contains(env), "{message}");
     }
 }
 
 #[test]
 fn kit_output_never_contains_the_credential() {
-    let dir = project(MANIFEST, GATEWAY, MAIN);
-    let broken = project(MANIFEST, &swap(GATEWAY, "lookup(key)", "lookup(1)"), MAIN);
+    let dir = project(MANIFEST, ORDERS, MAIN);
+    let broken = project(
+        MANIFEST,
+        &swap(ORDERS, "key |> shop.find", "1 |> shop.find"),
+        MAIN,
+    );
     let quiet = |args: &[&str], root: &Path, success: bool| {
         let out = kit(root, args);
         assert_eq!(out.status.success(), success, "{args:?} {out:?}");
@@ -163,12 +216,12 @@ fn kit_output_never_contains_the_credential() {
         &["check", "--json"][..],
         &["inspect"],
         &["inspect", "--json"],
-        &["context", "gateway", "--types", "--json"],
-        &["describe", "gateway.charge", "--json"],
-        &["discover", "gateway.charge", "--all", "--json"],
-        &["teach", "gateway.charge", "--json"],
-        &["focus", "gateway.charge"],
-        &["ticket", "gateway.charge"],
+        &["context", "orders", "--types", "--json"],
+        &["describe", "orders.place", "--json"],
+        &["discover", "orders.place", "--all", "--json"],
+        &["teach", "orders.place", "--json"],
+        &["focus", "orders.place"],
+        &["ticket", "orders.place"],
         &["build"],
     ] {
         quiet(args, dir.path(), true);
@@ -179,16 +232,16 @@ fn kit_output_never_contains_the_credential() {
     // An operator can review what was approved, by name.
     let report: Value =
         serde_json::from_str(&quiet(&["inspect", "--json"], dir.path(), true)).unwrap();
-    let approved = &report["outbound"]["payments"];
+    let approved = &report["outbound"]["shop"];
     assert_eq!(approved["host"], "localhost");
-    assert_eq!(approved["secret_env"], "PAYMENTS_TOKEN");
+    assert_eq!(approved["secret_env"], "SHOP_TOKEN");
     assert_eq!(approved["test_loopback"], true);
-    assert_eq!(approved["calls"]["charge"]["method"], "POST");
+    assert_eq!(approved["calls"]["place"]["method"], "POST");
     // A missing credential stops the host before the program starts.
     let out = Command::new(KIT)
         .arg("run")
         .arg(dir.path())
-        .env_remove("PAYMENTS_TOKEN")
+        .env_remove("SHOP_TOKEN")
         .output()
         .unwrap();
     assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
@@ -202,7 +255,7 @@ fn special_purpose_addresses_are_never_public() {
     fs::write(
         dir.path().join("aiv_outbound.erl"),
         format!(
-            "-module(aiv_outbound).\n-export([out_call/2, out_allowed/2, out_request/3]).\n{}",
+            "-module(aiv_outbound).\n-export([out_call/3, out_allowed/2, out_request/3]).\n{}",
             include_str!("../../../packages/outbound/client.hrl")
         ),
     )
@@ -242,18 +295,22 @@ main([]) ->
     [true = M:out_allowed(A, true) || A <- Loopback],
 
     Plan = #{host => "pay.example.test", port => 443, method => "POST", path => ["/v1/", 1],
-             headers => [{"idempotency-key", 2}], body => [{<<"amount">>, 3}]},
+             fixed => ["api-version: 2026-11-01\r\n"], headers => [{"idempotency-key", 2}],
+             body => {form, [{[<<"amount">>], int, 3},
+                             {[<<"meta">>, <<"order">>], string, 1},
+                             {[<<"mode">>], {set, [{<<"now-or-never">>, now_or_never}]}, 4}]}},
     Request = fun(Values) ->
-        iolist_to_binary(M:out_request(Plan, Values, <<"synthetic-credential">>))
+        iolist_to_binary(M:out_request(Plan, erlang:append_element(Values, now_or_never), <<"synthetic-credential">>))
     end,
     <<"POST /v1/a%2F..%3Fb HTTP/1.1\r\nHost: pay.example.test\r\nConnection: close\r\n"
-      "Accept: application/json\r\nAuthorization: Bearer synthetic-credential\r\n"
-      "idempotency-key: k 1\r\nContent-Type: application/json\r\nContent-Length: 14\r\n\r\n"
-      "{\"amount\":-12}">> = Request({<<"a/..?b">>, <<"k 1">>, -12}),
+      "Accept: application/json\r\napi-version: 2026-11-01\r\n"
+      "Authorization: Bearer synthetic-credential\r\nidempotency-key: k 1\r\n"
+      "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: 55\r\n\r\n"
+      "amount=-12&meta%5Border%5D=a%2F..%3Fb&mode=now-or-never">> = Request({<<"a/..?b">>, <<"k 1">>, -12}),
     Rejected = [{<<>>, <<"k">>, 1}, {<<".">>, <<"k">>, 1}, {<<"..">>, <<"k">>, 1},
         {binary:copy(<<"a">>, 257), <<"k">>, 1}, {<<"a">>, <<>>, 1}, {<<"a">>, <<" k">>, 1},
         {<<"a">>, <<"k\r\nHost: other">>, 1}, {<<"a">>, <<"k\n">>, 1}, {<<"a">>, <<"k", 0>>, 1},
-        {<<"a">>, <<"caf", 195, 169>>, 1}, {<<"a">>, <<"k">>, <<255>>}],
+        {<<"a">>, <<"caf", 195, 169>>, 1}, {<<255>>, <<"k">>, 1}],
     [refused = try Request(V) catch _:_ -> refused end || V <- Rejected],
     io:put_chars("ok\n").
 "#;

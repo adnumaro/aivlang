@@ -36,11 +36,18 @@ value("crlf") -> <<"a\r\nX-Injected: 1">>;
 value("not_utf8") -> <<255>>;
 value(Text) -> uri_string:percent_decode(list_to_binary(Text)).
 
-describe({ok, Reply}) ->
-    [Tag | Fields] = tuple_to_list(Reply),
-    #{ok => Tag, fields => Fields};
-describe({error, {status, Code}}) -> #{status => Code};
-describe({error, Failure}) -> Failure.
+describe({answered, Reply, Kept}) -> #{answered => plain(Reply), kept => maps:from_list(Kept)};
+describe({refused, Status, Problem, Kept}) ->
+    #{refused => Status, with => plain(Problem), kept => maps:from_list(Kept)};
+describe({unsent, Reason}) -> #{unsent => Reason};
+describe({unknown, Cause, Kept}) -> #{unknown => plain(Cause), kept => maps:from_list(Kept)}.
+
+plain({ok, Value}) -> plain(Value);
+plain({error, nil}) -> null;
+plain({status, Code}) -> Code;
+plain(Record) when is_tuple(Record) -> [plain(V) || V <- tl(tuple_to_list(Record))];
+plain(List) when is_list(List) -> [plain(V) || V <- List];
+plain(Value) -> Value.
 
 %% One entry per address. A second entry would replace its earlier names.
 hosts() ->

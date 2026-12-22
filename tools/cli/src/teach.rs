@@ -176,8 +176,7 @@ POST /projects/{key}/changes
 {"id":"r1","version":1,"changes":[{"collection":"nodes","edit":"a","set":{"text":"Hello"}}]}
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "Edition 4 console. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
-    outbound => "[outbound.pay] # edition 4 console, operator approval\nhost='pay.example.com'\ntimeout_ms=3000\nmax_bytes=16384\nsecret_env='PAY_TOKEN'\n[outbound.pay.calls.charge]\nmethod='POST'\npath='/v1/charges'\nheaders={idempotency-key='key'}\ninputs=['key:String','amount:Int']\nreply=['id:String']\nGrant Http<pay> to one module and declare !Http<pay>. pay.charge(key,amount) returns Result(pay.ChargeReply,pay.Failure). Nothing was sent: Denied Unreachable Tls. Unknown outcome: Timeout Invalid TooLarge. Status(Int) covers every reply outside 2xx, including redirects. The host never retries.",
-    payment => "[payment] # with outbound, encryption, postgres\ncharge='gateway.charge'\nlookup='gateway.lookup'\nevent='payment.event'\nreview='payment.review'\nkey_seconds=86400\nwebhook_env='WEBHOOK_SECRET'\ncharge and lookup: (String,T)->T with Http. event: (String,String,T)->T and review: (Int,T)->T, pure. T is the record of main with stage (enum) and expires:Int. A lost reply is unknown, never failed. aivk pay submit|reconcile|events|status PROJECT --postgres NS.",
+    outbound => "[outbound.shop] # edition 4, operator approval\nhost='shop.example.com'\ntimeout_ms=3000\nmax_bytes=16384\nsecret_env='SHOP_TOKEN'\nbody='form' # default json\nfixed={api-version='2026-11-01'}\nkeep=['request-id']\nerror='Problem'\n[outbound.shop.types]\nStatus=['paid','failed']\nOrder=['id:String','status:Status','note:String?@meta.note','lines:List(Line)']\nLine=['units:Int']\nProblem=['code:String@error.code']\n[outbound.shop.calls.place]\nmethod='POST'\npath='/v1/orders'\nheaders={idempotency-key='key'}\ninputs=['key:String','sku:String@meta.sku']\nreply='Order'\nrefuse=[402]\nGrant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns outbound.Outcome(shop.Order,shop.Problem):\n  outbound.Answered(order, kept)\n  outbound.Refused(status, problem, kept)\n  outbound.Unsent(_) nothing left the host\n  outbound.Unknown(_, _) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.",
     web => "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nEdition 4. Pure (generated member view,request)->reply or Result(reply,reason). Public records. Keep [access].\naivk inspect --web",
     service => r#"aiv.toml (+ --encryption)
 edition=4
@@ -655,14 +654,11 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
 
 pub fn repair(code: &str) -> Result<String, Diagnostic> {
     let help = match code {
+        "T005" => {
+            "Add outbound.Unknown(_, _) -> ... to the case. A timeout or an unexpected reply can follow a request that worked, so never treat it as a failure and never send it again. Keep it as a state of its own until a lookup or a person settles it. Match outcomes with case, never with ==."
+        }
         "N101" | "N102" | "N103" => {
             "See aivk teach --outbound. Only an operator approves a destination, template or grant. Do not add one to satisfy a call. Supply the named credential in the host environment."
-        }
-        "N201" => {
-            "See aivk teach --payment. Match the exported operations, record fields and effects in [payment]. Keep the voter pure and omit [access] and [web]."
-        }
-        "N202" => {
-            "Never submit again to recover. Run aivk pay reconcile, then aivk pay status. A committed intent stays open until a lookup, an event or its deadline settles it."
         }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."

@@ -2,15 +2,14 @@
 %% A local HTTPS provider that misbehaves on request. Each path of the honest
 %% listener selects one reply. The others present a certificate or a transport
 %% that a verifying client must refuse. All keys and names are disposable.
-%% /v1/charges remembers each charge by its idempotency key. The order name
-%% selects what happens to the reply.
-%% stdin: "report" prints what arrived. "sign AGE JSON" prints a signed event.
-%% EOF stops the provider.
+%% /v1/charges is shaped like a payment gateway. It reads a form, requires a
+%% version header, remembers each charge by its idempotency key and answers
+%% with nested JSON. The order name selects what happens to the reply.
+%% stdin: "report" prints what arrived. EOF stops the provider.
 -mode(compile).
 -include_lib("public_key/include/public_key.hrl").
 
-main([CaFile, Secret]) -> main([CaFile, Secret, ""]);
-main([CaFile, Secret, Webhook]) ->
+main([CaFile, Secret]) ->
     ok = logger:set_primary_config(level, none),
     {ok, _} = application:ensure_all_started(ssl),
     ets:new(seen, [named_table, public]),
@@ -35,18 +34,11 @@ main([CaFile, Secret, Webhook]) ->
         silent => tcp(silent, fun(S) -> gen_tcp:recv(S, 0, 60000), timer:sleep(60000) end)
     },
     print(Ports),
-    control(Webhook).
+    control().
 
-control(Webhook) ->
+control() ->
     case io:get_line("") of
-        "report\n" -> print(maps:from_list(ets:tab2list(seen))), control(Webhook);
-        "sign " ++ Rest ->
-            [Age, Json] = string:split(string:trim(Rest), " "),
-            Body = unicode:characters_to_binary(Json),
-            Time = integer_to_binary(erlang:system_time(second) - list_to_integer(Age)),
-            Mac = binary:encode_hex(crypto:mac(hmac, sha256, Webhook, [Time, $., Body]), lowercase),
-            print(#{signature => <<"t=", Time/binary, ",v1=", Mac/binary>>, body => Body}),
-            control(Webhook);
+        "report\n" -> print(maps:from_list(ets:tab2list(seen))), control();
         _ -> halt(0)
     end.
 
@@ -115,34 +107,65 @@ serve(Name, S, Secret) ->
     Body =:= <<>> orelse ets:insert(seen, {<<"body ", Path/binary>>, Body}),
     Key = maps:get(<<"idempotency-key">>, Headers, none),
     Key =:= none orelse ets:insert(seen, {<<"key ", Path/binary>>, Key}),
-    provide(Path, Key, Body, S, Secret).
+    provide(binary:split(Path, <<"?">>), Key, Headers, Body, S, Secret).
 
-provide(<<"/v1/charges">>, Key, Body, S, _) ->
-    #{<<"order">> := Order} = Fields = json:decode(Body),
+%% A small JSON shop for the console example.
+provide([<<"/v1/orders">>], Key, _, Body, S, _) ->
+    #{<<"units">> := Units} = json:decode(Body),
+    New = #{id => <<"ord-", Key/binary>>, status => accepted, units => Units},
+    ets:insert_new(charges, {Key, New}),
+    [{_, Order}] = ets:lookup(charges, Key),
+    json(S, encode(Order));
+provide([<<"/v1/orders/", Key/binary>>], _, _, _, S, _) ->
+    [{_, Order}] = ets:lookup(charges, Key),
+    json(S, encode(Order));
+%% Without the agreed version the shapes below are not promised.
+provide([<<"/v1/charges">> | _], _, Headers, _, S, _)
+  when map_get(<<"gateway-version">>, Headers) =/= <<"2026-11-01">> ->
+    problem(S, "400 Bad Request", <<"invalid_request_error">>, <<"version_missing">>);
+provide([<<"/v1/charges">>], Key, #{<<"content-type">> := <<"application/x-www-form-urlencoded">>}, Body, S, _) ->
+    #{<<"amount">> := Amount, <<"currency">> := Currency, <<"metadata[order]">> := Order,
+      <<"metadata[delivery]">> := Key} = maps:from_list(uri_string:dissect_query(Body)),
     count(<<"attempts ", Order/binary>>),
-    case binary:split(Order, <<"-">>) of
-        [<<"declined">> | _] -> head(S, "402 Payment Required", "Content-Length: 0\r\n");
+    [Case | _] = binary:split(Order, <<"-">>),
+    case Case of
+        <<"declined">> -> problem(S, "402 Payment Required", <<"card_error">>, <<"card_declined">>);
         %% The request arrives and nothing is charged. No reply says so.
-        [<<"unrecorded">> | _] -> ok;
-        [Case | _] ->
-            Status = case Case of <<"broke">> -> <<"failed">>; _ -> <<"paid">> end,
-            New = Fields#{id => <<"ch_", Order/binary>>, status => Status},
+        <<"unrecorded">> -> ok;
+        %% The service fails before charging, with a status nobody declared.
+        <<"outage">> -> head(S, "503 Service Unavailable", "Content-Length: 0\r\n");
+        _ ->
+            Status = case Case of <<"broke">> -> failed; <<"slow">> -> processing; _ -> succeeded end,
+            New = #{id => <<"ch_", Order/binary>>, object => charge, status => Status,
+                    amount => binary_to_integer(Amount), currency => Currency,
+                    metadata => #{order => Order, delivery => Key}, livemode => false},
             ets:insert_new(charges, {Key, New}) andalso count(<<"charged ", Order/binary>>),
             [{_, Charge}] = ets:lookup(charges, Key),
             case Case of
                 <<"lost">> -> ok;
                 <<"broke">> -> ok;
                 <<"held">> -> ssl:recv(S, 0, 30000);
-                _ -> json(S, iolist_to_binary(json:encode(Charge)))
+                <<"slow">> ->
+                    json(S, encode(Charge)),
+                    ets:insert(charges, {Key, Charge#{status := succeeded}});
+                _ -> json(S, encode(Charge))
             end
     end;
-provide(<<"/v1/charges/", Quoted/binary>>, _, _, S, _) ->
-    case ets:lookup(charges, uri_string:percent_decode(Quoted)) of
-        [{_, Charge}] -> json(S, iolist_to_binary(json:encode(Charge)));
-        [] -> head(S, "404 Not Found", "Content-Length: 0\r\n")
-    end;
-provide(Path, _, _, S, Secret) ->
+provide([<<"/v1/charges">>, Query], _, _, _, S, _) ->
+    [{<<"delivery">>, Key}] = uri_string:dissect_query(Query),
+    count(<<"lookups">>),
+    Found = [Charge || {_, Charge} <- ets:lookup(charges, Key)],
+    json(S, encode(#{object => list, data => Found, has_more => false}));
+provide([Path], _, _, _, S, Secret) ->
     reply(lists:last(binary:split(Path, <<"/">>, [global])), S, Secret).
+
+encode(Term) -> iolist_to_binary(json:encode(Term)).
+
+problem(S, Status, Type, Code) ->
+    Body = encode(#{error => #{type => Type, code => Code, message => <<"Synthetic refusal.">>}}),
+    head(S, Status, ["Content-Type: application/json\r\nContent-Length: ",
+                     integer_to_list(byte_size(Body)), "\r\n"]),
+    ssl:send(S, Body).
 
 verb(Method) when is_atom(Method) -> atom_to_binary(Method);
 verb(Method) -> Method.
@@ -153,9 +176,10 @@ headers(S, Seen) ->
         {ok, {http_header, _, _, Name, Value}} -> headers(S, Seen#{string:lowercase(Name) => Value})
     end.
 
--define(GOOD, <<"{\"id\":\"ch_1\",\"status\":\"paid\",\"amount\":1200,\"internal\":\"dropped\"}">>).
+-define(GOOD, <<"{\"id\":\"ch_1\",\"status\":\"paid\",\"amount\":1200,\"extra\":{\"lines\":[]},\"internal\":\"dropped\"}">>).
 
 reply(<<"ok">>, S, _) -> json(S, ?GOOD);
+reply(<<"write_ok">>, S, _) -> json(S, ?GOOD);
 reply(<<"spaced%20%2F%3Fkey">>, S, _) -> json(S, ?GOOD);
 reply(<<"early">>, S, _) ->
     ssl:send(S, "HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n\r\n"), json(S, ?GOOD);
@@ -166,7 +190,20 @@ reply(<<"chunked">>, S, _) ->
 reply(<<"until_close">>, S, _) -> head(S, "200 OK", ""), ssl:send(S, ?GOOD);
 reply(<<"redirect">>, S, _) -> head(S, "302 Found", "Location: /v1/redirected\r\nContent-Length: 0\r\n");
 reply(<<"moved">>, S, _) -> head(S, "307 Temporary Redirect", "Location: /v1/redirected\r\nContent-Length: 0\r\n");
-reply(<<"declined">>, S, _) -> head(S, "402 Payment Required", "Content-Length: 0\r\n");
+reply(<<"declined">>, S, _) -> problem(S, "402 Payment Required", <<"card_error">>, <<"card_declined">>);
+%% A declared status with another body is not the provider's answer.
+reply(<<"declined_page">>, S, _) -> head(S, "402 Payment Required", "Content-Length: 0\r\n");
+reply(<<"created">>, S, _) ->
+    head(S, "201 Created", ["Content-Length: ", integer_to_list(byte_size(?GOOD)), "\r\n"]),
+    ssl:send(S, ?GOOD);
+reply(<<"other_status">>, S, _) ->
+    json(S, <<"{\"id\":\"ch_1\",\"status\":\"mystery\",\"amount\":1200}">>);
+reply(<<"nested">>, S, _) ->
+    json(S, <<"{\"id\":\"ch_1\",\"status\":\"paid\",\"amount\":1200,\"extra\":{\"note\":\"n\",\"lines\":[{\"n\":1},{\"n\":2}]}}">>);
+reply(<<"null_note">>, S, _) ->
+    json(S, <<"{\"id\":\"ch_1\",\"status\":\"paid\",\"amount\":1200,\"extra\":{\"note\":null,\"lines\":[]}}">>);
+reply(<<"wrong_note">>, S, _) ->
+    json(S, <<"{\"id\":\"ch_1\",\"status\":\"paid\",\"amount\":1200,\"extra\":{\"note\":5,\"lines\":[]}}">>);
 reply(<<"missing">>, S, _) -> head(S, "404 Not Found", "Content-Length: 0\r\n");
 reply(<<"broken">>, S, _) -> head(S, "503 Service Unavailable", "Content-Length: 0\r\n");
 reply(<<"slow">>, S, _) -> ssl:recv(S, 0, 30000);
@@ -204,7 +241,9 @@ reply(<<"reflect">>, S, Secret) -> json(S, reflected(Secret));
 reply(<<"reflect_escaped">>, S, Secret) ->
     json(S, reflected([io_lib:format("\\u~4.16.0b", [C]) || <<C>> <= Secret]));
 reply(<<"reflect_undeclared">>, S, Secret) ->
-    json(S, iolist_to_binary(["{\"id\":\"ch_1\",\"status\":\"paid\",\"amount\":1200,\"debug\":\"", Secret, "\"}"]));
+    Body = iolist_to_binary(["{\"id\":\"ch_1\",\"status\":\"paid\",\"amount\":1200,\"extra\":{\"lines\":[]},\"debug\":\"", Secret, "\"}"]),
+    head(S, "200 OK", ["X-Echo: ", Secret, "\r\nContent-Length: ", integer_to_list(byte_size(Body)), "\r\n"]),
+    ssl:send(S, Body);
 reply(_, S, _) -> head(S, "404 Not Found", "Content-Length: 0\r\n").
 
 reflected(Text) ->
@@ -222,4 +261,5 @@ json(S, Body) ->
                        integer_to_list(byte_size(Body)), "\r\n"]),
     ssl:send(S, Body).
 
-head(S, Status, Lines) -> ssl:send(S, ["HTTP/1.1 ", Status, "\r\n", Lines, "\r\n"]).
+head(S, Status, Lines) ->
+    ssl:send(S, ["HTTP/1.1 ", Status, "\r\nRequest-Id: req_1\r\n", Lines, "\r\n"]).

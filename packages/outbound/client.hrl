@@ -1,11 +1,10 @@
-%% Restricted HTTPS client. The Kit generates one plan and one exported
-%% function per approved call. No function accepts a host, method or credential,
-%% so an Aiv value can only fill the declared inputs of an approved template.
+%% Restricted HTTPS client. The Kit generates one plan per approved call and
+%% exports a function for it. No Aiv value selects a host, method or credential.
 
-%% The caller holds the clock and the right to send. Without its permit no
-%% application byte leaves this host, so a failure before the permit is known
-%% to have had no effect. Nothing here ever repeats a request.
-out_call(#{timeout := Timeout} = Plan, Args) ->
+%% The caller holds the clock and the right to send. Commit runs once, after
+%% the peer is verified and before any application byte leaves. A queue records
+%% there that sending starts. Nothing here ever repeats a request.
+out_call(#{timeout := Timeout} = Plan, Args, Commit) ->
     ok = logger:set_primary_config(level, none),
     Limit = erlang:monotonic_time(millisecond) + Timeout,
     Caller = self(),
@@ -14,36 +13,43 @@ out_call(#{timeout := Timeout} = Plan, Args) ->
         process_flag(sensitive, true),
         exit({Ref, out_exchange(Plan, Args, fun() ->
             Caller ! {Ref, ready},
-            receive {Ref, send} -> ok end
+            receive {Ref, send} -> ok after Timeout -> exit(expired) end
         end)})
     end, [monitor]),
-    Result = out_wait(Ref, Pid, Monitor, Limit, unreachable),
+    Result = out_wait(Ref, Pid, Monitor, Limit, Commit, {unsent, unreachable}),
     receive {Ref, ready} -> ok after 0 -> ok end,
     Result.
 
-out_wait(Ref, Pid, Monitor, Limit, Late) ->
+out_wait(Ref, Pid, Monitor, Limit, Commit, Late) ->
     receive
         {Ref, ready} ->
-            Pid ! {Ref, send},
-            out_wait(Ref, Pid, Monitor, Limit, timeout);
-        {'DOWN', Monitor, process, Pid, Reason} -> out_result(Ref, Reason, invalid)
+            case Commit() of
+                true ->
+                    Pid ! {Ref, send},
+                    out_wait(Ref, Pid, Monitor, Limit, Commit, {unknown, timeout, []});
+                false -> out_stop(Ref, Pid, Monitor, {unsent, denied})
+            end;
+        {'DOWN', Monitor, process, Pid, Reason} -> out_result(Ref, Reason, {unknown, interrupted, []})
     after max(0, Limit - erlang:monotonic_time(millisecond)) ->
-        exit(Pid, kill),
-        receive {'DOWN', Monitor, process, Pid, Reason} -> out_result(Ref, Reason, Late) end
+        out_stop(Ref, Pid, Monitor, Late)
     end.
 
-out_result(Ref, {Ref, Result}, _) -> Result;
-out_result(_, _, Failure) -> {error, Failure}.
+out_stop(Ref, Pid, Monitor, Late) ->
+    exit(Pid, kill),
+    receive {'DOWN', Monitor, process, Pid, Reason} -> out_result(Ref, Reason, Late) end.
 
-%% Before the permit an unexpected error is a refusal. After it, the request
-%% may have arrived, even if this host could not read any reply.
+out_result(Ref, {Ref, Result}, _) -> Result;
+out_result(_, _, Late) -> Late.
+
+%% Before the permit every failure is Unsent. After it, only a response that
+%% matches the declaration is an answer. The rest is Unknown.
 out_exchange(Plan, Args, Permit) ->
     try out_open(Plan, Args) of
         {Socket, Request, Secret} ->
             ok = Permit(),
-            try {ok, out_reply(Plan, Socket, Request, Secret)}
-            catch throw:Failure -> {error, Failure}; _:_ -> {error, invalid} end
-    catch throw:Failure -> {error, Failure}; _:_ -> {error, denied} end.
+            try out_reply(Plan, Socket, Request, Secret)
+            catch throw:Cause -> {unknown, Cause, []}; _:_ -> {unknown, unexpected, []} end
+    catch throw:Reason -> {unsent, Reason}; _:_ -> {unsent, denied} end.
 
 out_open(#{host := Host, port := Port, loopback := Loopback} = Plan, Args) ->
     Secret = out_secret(maps:get(secret, Plan)),
@@ -109,26 +115,43 @@ out_secret(Env) ->
     match = re:run(Secret, <<"\\A[!#-\\[\\]-~]{8,4096}\\z">>, [{capture, none}]),
     Secret.
 
-out_request(#{host := Host, port := Port, method := Method, path := Path,
-              headers := Headers, body := Body}, Values, Secret) ->
+out_request(#{host := Host, port := Port, method := Method, path := Path, fixed := Fixed,
+              headers := Headers, body := {Encoding, Fields}}, Values, Secret) ->
     Authority = case Port of 443 -> Host; _ -> [Host, $:, integer_to_list(Port)] end,
-    Json = case Body of
-        [] -> <<>>;
-        _ ->
-            Fields = [{Key, element(I, Values)} || {Key, I} <- Body],
-            iolist_to_binary(json:encode_key_value_list(Fields, fun json:encode_value/2))
-    end,
-    true = byte_size(Json) =< 1048576,
+    {Type, Body} = out_encode(Encoding, [{Keys, out_wire(Kind, element(I, Values))}
+                                         || {Keys, Kind, I} <- Fields]),
+    true = byte_size(Body) =< 1048576,
     [Method, " ", [out_piece(Piece, Values) || Piece <- Path], " HTTP/1.1\r\nHost: ", Authority,
-     "\r\nConnection: close\r\nAccept: application/json\r\n",
+     "\r\nConnection: close\r\nAccept: application/json\r\n", Fixed,
      case Secret of none -> []; _ -> ["Authorization: Bearer ", Secret, "\r\n"] end,
      [[Name, ": ", out_header(element(I, Values)), "\r\n"] || {Name, I} <- Headers],
-     case Json of
+     case Body of
          <<>> when Method =:= "GET"; Method =:= "DELETE" -> [];
          <<>> -> "Content-Length: 0\r\n";
-         _ -> ["Content-Type: application/json\r\nContent-Length: ",
-               integer_to_list(byte_size(Json)), "\r\n"]
-     end, "\r\n", Json].
+         _ -> ["Content-Type: ", Type, "\r\nContent-Length: ",
+               integer_to_list(byte_size(Body)), "\r\n"]
+     end, "\r\n", Body].
+
+out_encode(_, []) -> {none, <<>>};
+out_encode(json, Fields) ->
+    Nested = lists:foldl(fun({Keys, Value}, Acc) -> out_nest(Keys, Value, Acc) end, #{}, Fields),
+    {"application/json", iolist_to_binary(json:encode(Nested))};
+%% metadata.order becomes metadata[order].
+out_encode(form, Fields) ->
+    Body = uri_string:compose_query([{iolist_to_binary([Key | [[$[, K, $]] || K <- Keys]]), out_text(Value)}
+                                     || {[Key | Keys], Value} <- Fields]),
+    true = is_binary(Body),
+    {"application/x-www-form-urlencoded", Body}.
+
+out_nest([Key], Value, Acc) -> Acc#{Key => Value};
+out_nest([Key | Keys], Value, Acc) -> Acc#{Key => out_nest(Keys, Value, maps:get(Key, Acc, #{}))}.
+
+out_wire({set, Pairs}, Value) -> {Wire, _} = lists:keyfind(Value, 2, Pairs), Wire;
+out_wire(_, Value) -> Value.
+
+out_text(Value) when is_integer(Value) -> integer_to_binary(Value);
+out_text(Value) when is_boolean(Value) -> atom_to_binary(Value);
+out_text(Value) -> Value.
 
 out_piece(I, Values) when is_integer(I) ->
     Value = element(I, Values),
@@ -141,31 +164,52 @@ out_header(Value) ->
     match = re:run(Value, <<"\\A[!-~]([ -~]{0,254}[!-~])?\\z">>, [{capture, none}]),
     Value.
 
-out_reply(#{max := Max, reply := Reply}, Socket, Request, Secret) ->
-    ok = ssl:send(Socket, Request),
+out_reply(#{max := Max, keep := Keep, accept := Accept, refuse := Refuse} = Plan, Socket, Request, Secret) ->
+    ok = out_ok(ssl:send(Socket, Request)),
     {Status, Headers} = out_head(Socket, 64),
-    %% A redirect is a status like any other. Its location is never read.
-    Status >= 200 andalso Status < 300 orelse throw({status, Status}),
-    out_project(out_body(Socket, Headers, Max), Reply, Secret).
+    Kept = [{Name, Value} || Name <- Keep, {Key, Value} <- Headers, Key =:= Name,
+                             out_visible(Value, Secret)],
+    try
+        Answer = fun(Type) -> out_field(Type, out_json(out_body(Socket, Headers, Max)), Secret) end,
+        case {lists:member(Status, Accept), lists:member(Status, Refuse)} of
+            {true, _} -> {answered, Answer(maps:get(reply, Plan)), Kept};
+            {_, true} -> {refused, Status, Answer(maps:get(error, Plan)), Kept};
+            %% This includes every redirect. Its location is never read.
+            _ -> {unknown, {status, Status}, Kept}
+        end
+    catch throw:Cause -> {unknown, Cause, Kept}; _:_ -> {unknown, unexpected, Kept} end.
 
-%% Interim replies share one budget of header lines with the final one.
+out_visible(Value, Secret) ->
+    re:run(Value, <<"\\A[!-~]([ -~]{0,254}[!-~])?\\z">>, [{capture, none}]) =:= match
+        andalso out_free(Value, Secret).
+
+out_free(Value, Secret) -> Secret =:= none orelse binary:match(Value, Secret) =:= nomatch.
+
+out_ok({error, _}) -> throw(interrupted);
+out_ok(Result) -> Result.
+
+out_recv(Socket, Size) ->
+    {ok, Data} = out_ok(ssl:recv(Socket, Size)),
+    Data.
+
+%% Interim responses share one budget of header lines with the final one.
 out_head(Socket, Lines) ->
-    {ok, {http_response, {1, _}, Status, _}} = ssl:recv(Socket, 0),
+    {http_response, {1, _}, Status, _} = out_recv(Socket, 0),
     {Headers, Left} = out_headers(Socket, Lines, []),
     case Status of
-        101 -> throw(invalid);
+        101 -> throw(unexpected);
         _ when Status >= 100, Status < 200 -> out_head(Socket, Left);
         _ -> {Status, Headers}
     end.
 
 out_headers(Socket, Lines, Seen) when Lines > 0 ->
-    case ssl:recv(Socket, 0) of
-        {ok, http_eoh} -> {Seen, Lines - 1};
-        {ok, {http_header, _, _, Name, Value}} ->
+    case out_recv(Socket, 0) of
+        http_eoh -> {Seen, Lines - 1};
+        {http_header, _, _, Name, Value} ->
             out_headers(Socket, Lines - 1, [{string:lowercase(Name), Value} | Seen])
     end.
 
-%% Exactly one framing. Two answers about the length are an invalid reply.
+%% Exactly one framing. Two answers about the length are not a valid response.
 out_body(Socket, Headers, Max) ->
     Find = fun(Name) -> [Value || {Key, Value} <- Headers, Key =:= Name] end,
     case {Find(<<"transfer-encoding">>), Find(<<"content-length">>)} of
@@ -185,21 +229,19 @@ out_fits(Size, Max) when Size =< Max -> Size;
 out_fits(_, _) -> throw(too_large).
 
 out_take(_, 0) -> <<>>;
-out_take(Socket, Size) ->
-    {ok, Bytes} = ssl:recv(Socket, Size),
-    Bytes.
+out_take(Socket, Size) -> out_recv(Socket, Size).
 
 out_rest(Socket, Max, Seen) ->
     _ = out_fits(byte_size(Seen), Max),
     case ssl:recv(Socket, 0) of
         {ok, Bytes} -> out_rest(Socket, Max, <<Seen/binary, Bytes/binary>>);
-        {error, closed} -> Seen
+        {error, closed} -> Seen;
+        {error, _} -> throw(interrupted)
     end.
 
 out_chunks(Socket, Max, Seen) ->
     ok = ssl:setopts(Socket, [{packet, line}]),
-    {ok, Line} = ssl:recv(Socket, 0),
-    {match, [Hex]} = re:run(Line, <<"\\A([0-9A-Fa-f]{1,8})(?:;[^\\r\\n]*)?\\r\\n\\z">>,
+    {match, [Hex]} = re:run(out_recv(Socket, 0), <<"\\A([0-9A-Fa-f]{1,8})(?:;[^\\r\\n]*)?\\r\\n\\z">>,
                             [{capture, all_but_first, binary}]),
     case binary_to_integer(Hex, 16) of
         0 -> Seen;
@@ -210,18 +252,30 @@ out_chunks(Socket, Max, Seen) ->
             out_chunks(Socket, Max, <<Seen/binary, Bytes/binary>>)
     end.
 
-%% Only declared fields cross into Aiv. Undeclared ones are dropped here.
-out_project(Body, {Tag, Fields}, Secret) ->
+out_json(Body) ->
     {Json, _, Rest} = json:decode(Body, ok, #{
         object_start => fun(_) -> #{} end,
         object_push => fun(Key, Value, Acc) -> false = is_map_key(Key, Acc), Acc#{Key => Value} end,
         object_finish => fun(Object, Outer) -> {Object, Outer} end
     }),
     <<>> = string:trim(Rest, both, " \r\n\t"),
-    list_to_tuple([Tag | [out_field(Type, maps:get(Key, Json), Secret) || {Key, Type} <- Fields]]).
+    Json.
 
+%% Only declared fields cross into Aiv. A text outside its declared set, a
+%% wrong type or a missing field makes the whole response unexpected.
 out_field(int, Value, _) when is_integer(Value) -> Value;
 out_field(bool, Value, _) when is_boolean(Value) -> Value;
-out_field(string, Value, Secret) when is_binary(Value) ->
-    true = Secret =:= none orelse binary:match(Value, Secret) =:= nomatch,
-    Value.
+out_field(string, Value, Secret) when is_binary(Value) -> true = out_free(Value, Secret), Value;
+out_field({set, Pairs}, Value, _) when is_binary(Value) -> {_, Tag} = lists:keyfind(Value, 1, Pairs), Tag;
+out_field({list, Type}, Values, Secret) when is_list(Values) -> [out_field(Type, V, Secret) || V <- Values];
+out_field({record, Tag, Fields}, Object, Secret) when is_map(Object) ->
+    list_to_tuple([Tag | [case {out_at(Keys, Object), Type} of
+        {none, {optional, _}} -> {error, nil};
+        {{ok, Value}, {optional, Inner}} -> {ok, out_field(Inner, Value, Secret)};
+        {{ok, Value}, _} -> out_field(Type, Value, Secret)
+    end || {Keys, Type} <- Fields]]).
+
+%% JSON null and an absent key both mean that the provider sent no value.
+out_at(_, null) -> none;
+out_at([], Value) -> {ok, Value};
+out_at([Key | Keys], Object) when is_map(Object) -> out_at(Keys, maps:get(Key, Object, null)).

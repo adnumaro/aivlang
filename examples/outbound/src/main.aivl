@@ -1,4 +1,4 @@
-main!Http<payments>,Print =
-  let charged = gateway.charge("key-1","order-1",1200,"EUR")
-  let found = gateway.lookup("key-1")
-  ~p"$charged, then $found"
+main!Http<shop>,Print =
+  let placed = orders.place("key-1","sku-1",3)
+  let found = orders.find("key-1")
+  ~p"$placed, then $found"

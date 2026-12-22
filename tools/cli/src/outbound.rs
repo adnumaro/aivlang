@@ -3,7 +3,9 @@
 //! the Http grant, so declaring a destination does not give anyone access.
 use crate::{Diagnostic, Policy, project::Entry};
 use aiv_core::strings::to_snake_case;
-use aiv_transition::{Destination, Encryption, Kind, Payment, Piece, reply_type};
+use aiv_transition::{
+    Call, Delivery, Destination, Encryption, Field, Kind, Piece, Shape, input_type, pascal,
+};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -11,6 +13,7 @@ use std::{
 };
 
 pub const PREFIX: &str = "aiv/outbound/";
+pub const OUTCOME: &str = "aiv/outbound";
 pub(crate) const HOST: &str = "aiv_outbound";
 pub(crate) const CA_FILE: &str = "AIV_OUTBOUND_CA_FILE";
 
@@ -35,6 +38,10 @@ pub fn install(
                 .filter_map(|grant| scope(grant))
                 .map(|name| format!("{PREFIX}{name}")),
         );
+        // Reading an outcome needs its shared type. The type grants nothing.
+        if policy.imports.iter().any(|dep| dep.starts_with(PREFIX)) {
+            policy.imports.insert(OUTCOME.into());
+        }
         for dep in &policy.imports {
             let Some(name) = dep.strip_prefix(PREFIX) else {
                 continue;
@@ -58,26 +65,21 @@ pub fn validate(
     destinations: &Destinations,
     mode: &Entry,
     encryption: Option<&Encryption>,
-    payment: Option<&Payment>,
+    queued: bool,
 ) -> Result<(), Diagnostic> {
-    if destinations.is_empty() && payment.is_none() {
+    if destinations.is_empty() {
         return Ok(());
     }
-    // Payment operations are the only exported effects beside a pure vote.
-    if *mode != Entry::Console && payment.is_none() {
+    if *mode != Entry::Console && !queued {
         return Err(Diagnostic::project(
             "N101",
-            "Outbound clients run only from a console entry or the operations in [payment]. Keep workers, transactions and protected replies pure.",
+            "Outbound calls run from a console entry or through [dispatch]. Keep workers, transactions and protected replies pure.",
         ));
     }
-    let webhook = payment.map(|p| ("payment.webhook_env".to_owned(), &p.webhook_env));
-    let secrets = destinations.iter().filter_map(|(name, d)| {
-        Some((
-            format!("outbound.{name}.secret_env"),
-            d.secret_env.as_ref()?,
-        ))
-    });
-    for (place, env) in secrets.chain(webhook) {
+    for (name, destination) in destinations {
+        let Some(env) = &destination.secret_env else {
+            continue;
+        };
         if !(1..=63).contains(&env.len())
             || !env.starts_with(|c: char| c.is_ascii_uppercase())
             || !env
@@ -92,7 +94,7 @@ pub fn validate(
             return Err(Diagnostic::project(
                 "N101",
                 format!(
-                    "Set {place} to a dedicated uppercase environment variable name outside AIV_ and ERL_. Never include a credential in aiv.toml."
+                    "outbound.{name} · Set secret_env to a dedicated uppercase environment variable name outside AIV_ and ERL_. Never include a credential in aiv.toml."
                 ),
             ));
         }
@@ -100,95 +102,186 @@ pub fn validate(
     Ok(())
 }
 
-fn kind(kind: Kind) -> &'static str {
+type Shapes = BTreeMap<String, Shape>;
+
+fn aiv_type(kind: &Kind) -> String {
     match kind {
-        Kind::String => "String",
-        Kind::Int => "Int",
-        Kind::Bool => "Bool",
+        Kind::String => "String".into(),
+        Kind::Int => "Int".into(),
+        Kind::Bool => "Bool".into(),
+        Kind::Named(name) => name.clone(),
+        Kind::List(inner) => format!("List({})", aiv_type(inner)),
+        Kind::Optional(inner) => format!("Result({}, Nil)", aiv_type(inner)),
     }
 }
 
-fn typed(fields: &[(String, Kind)]) -> String {
+fn typed(fields: &[Field]) -> String {
     fields
         .iter()
-        .map(|(name, k)| format!("{name}: {}", kind(*k)))
+        .map(|field| format!("{}: {}", field.name, aiv_type(&field.kind)))
         .collect::<Vec<_>>()
         .join(", ")
 }
 
-/// The typed contract that applications import.
-pub fn source(name: &str, destination: &Destination) -> String {
-    let mut out = String::from(
-        "pub type Failure { Denied Unreachable Tls Timeout TooLarge Invalid Status(Int) }\n",
-    );
+/// The typed contract that applications import. Only a queued call needs a
+/// request record, because the host then sends it for the program.
+pub fn source(name: &str, destination: &Destination, dispatch: Option<&Delivery>) -> String {
+    let shapes = destination.shapes().expect("validated types");
+    let mut out = String::from("import aiv/outbound.{type Outcome}\n");
+    for (name, shape) in &shapes {
+        let body = match shape {
+            Shape::Set(values) => values
+                .iter()
+                .map(|value| pascal(value))
+                .collect::<Vec<_>>()
+                .join(" "),
+            Shape::Record(fields) => format!("{name}({})", typed(fields)),
+        };
+        writeln!(out, "pub type {name} {{ {body} }}").unwrap();
+    }
+    let refusal = destination.error.as_deref().unwrap_or("Nil");
     for (call, spec) in &destination.calls {
-        let template = spec.template().expect("validated template");
-        let reply = reply_type(call);
+        let inputs = typed(&spec.template(&shapes).expect("validated template").inputs);
+        let queued = dispatch.is_some_and(|d| {
+            std::iter::once(&d.send)
+                .chain(&d.lookup)
+                .any(|e| e.call == format!("{name}.{call}"))
+        });
+        if queued {
+            let input = input_type(call);
+            writeln!(out, "pub type {input} {{ {input}({inputs}) }}").unwrap();
+        }
         writeln!(
             out,
-            "pub type {reply} {{ {reply}({}) }}\n@external(erlang, \"{HOST}\", \"{name}@{call}\")\npub fn {call}({}) -> Result({reply}, Failure)",
-            typed(&template.reply),
-            typed(&template.inputs),
+            "@external(erlang, \"{HOST}\", \"{name}@{call}\")\npub fn {call}({inputs}) -> Outcome({}, {refusal})",
+            spec.reply
         )
         .unwrap();
     }
     out
 }
 
+/// Erlang term for one declared type. References are acyclic and shallow.
+fn shape(kind: &Kind, shapes: &Shapes) -> String {
+    match kind {
+        Kind::String => "string".into(),
+        Kind::Int => "int".into(),
+        Kind::Bool => "bool".into(),
+        Kind::List(inner) => format!("{{list,{}}}", shape(inner, shapes)),
+        Kind::Optional(inner) => format!("{{optional,{}}}", shape(inner, shapes)),
+        Kind::Named(name) => match &shapes[name] {
+            Shape::Set(values) => format!(
+                "{{set,[{}]}}",
+                values
+                    .iter()
+                    .map(|v| format!("{{<<\"{v}\">>,'{}'}}", to_snake_case(&pascal(v))))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            ),
+            Shape::Record(fields) => format!(
+                "{{record,'{}',[{}]}}",
+                to_snake_case(name),
+                fields
+                    .iter()
+                    .map(|f| format!("{{{},{}}}", keys(f), shape(&f.kind, shapes)))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            ),
+        },
+    }
+}
+
+fn keys(field: &Field) -> String {
+    let keys: Vec<_> = field.path.iter().map(|k| format!("<<\"{k}\">>")).collect();
+    format!("[{}]", keys.join(","))
+}
+
+fn plan(destination: &Destination, spec: &Call) -> String {
+    let shapes = destination.shapes().expect("validated types");
+    let template = spec.template(&shapes).expect("validated template");
+    let list = |items: Vec<String>| items.join(",");
+    let path = template.path.iter().map(|piece| match piece {
+        Piece::Text(text) => format!("\"{text}\""),
+        Piece::Input(i) => (i + 1).to_string(),
+    });
+    let headers = template
+        .headers
+        .iter()
+        .map(|(header, i)| format!("{{\"{header}\",{}}}", i + 1));
+    let body = template.body.iter().map(|i| {
+        let field = &template.inputs[*i];
+        format!(
+            "{{{},{},{}}}",
+            keys(field),
+            shape(&field.kind, &shapes),
+            i + 1
+        )
+    });
+    let fixed = destination
+        .fixed
+        .iter()
+        .map(|(header, value)| format!("\"{header}: {value}\\r\\n\""));
+    let record = |name: &String| shape(&Kind::Named(name.clone()), &shapes);
+    format!(
+        "#{{host => \"{}\", port => {}, loopback => {}, secret => {}, timeout => {}, max => {}, method => \"{}\", path => [{}], fixed => [{}], headers => [{}], body => {{{},[{}]}}, keep => [{}], accept => {:?}, refuse => {:?}, reply => {}, error => {}}}",
+        destination.host,
+        destination.port,
+        destination.test_loopback,
+        destination
+            .secret_env
+            .as_ref()
+            .map_or("none".into(), |env| format!("\"{env}\"")),
+        destination.timeout_ms,
+        destination.max_bytes,
+        spec.method,
+        list(path.collect()),
+        list(fixed.collect()),
+        list(headers.collect()),
+        destination.body,
+        list(body.collect()),
+        list(
+            destination
+                .keep
+                .iter()
+                .map(|k| format!("<<\"{k}\">>"))
+                .collect()
+        ),
+        spec.accept,
+        spec.refuse,
+        record(&spec.reply),
+        destination.error.as_ref().map_or("none".into(), record),
+    )
+}
+
 /// The matching host module. Every embedded value passed manifest validation,
 /// which leaves no quote or backslash to escape.
 pub fn host(destinations: &Destinations) -> String {
-    let mut exports = Vec::new();
+    let mut exports = vec!["deliver/3".to_owned()];
     let mut functions = String::new();
+    let mut plans = String::new();
     for (name, destination) in destinations {
         for (call, spec) in &destination.calls {
-            let template = spec.template().expect("validated template");
-            let arguments = (1..=template.inputs.len())
+            let count = spec.inputs.len();
+            let arguments = (1..=count)
                 .map(|i| format!("A{i}"))
                 .collect::<Vec<_>>()
                 .join(",");
-            let list = |items: Vec<String>| items.join(",");
-            let path = template.path.iter().map(|piece| match piece {
-                Piece::Text(text) => format!("\"{text}\""),
-                Piece::Input(i) => (i + 1).to_string(),
-            });
-            let headers = template
-                .headers
-                .iter()
-                .map(|(header, i)| format!("{{\"{header}\",{}}}", i + 1));
-            let body = template
-                .body
-                .iter()
-                .map(|i| format!("{{<<\"{}\">>,{}}}", template.inputs[*i].0, i + 1));
-            let reply = template
-                .reply
-                .iter()
-                .map(|(field, k)| format!("{{<<\"{field}\">>,{}}}", kind(*k).to_lowercase()));
-            let secret = destination
-                .secret_env
-                .as_ref()
-                .map_or("none".into(), |env| format!("\"{env}\""));
-            exports.push(format!("'{name}@{call}'/{}", template.inputs.len()));
+            exports.push(format!("'{name}@{call}'/{count}"));
             writeln!(
                 functions,
-                "'{name}@{call}'({arguments}) -> out_call(#{{host => \"{}\", port => {}, loopback => {}, secret => {secret}, timeout => {}, max => {}, method => \"{}\", path => [{}], headers => [{}], body => [{}], reply => {{{},[{}]}}}}, [{arguments}]).",
-                destination.host,
-                destination.port,
-                destination.test_loopback,
-                destination.timeout_ms,
-                destination.max_bytes,
-                spec.method,
-                list(path.collect()),
-                list(headers.collect()),
-                list(body.collect()),
-                to_snake_case(&reply_type(call)),
-                list(reply.collect()),
+                "'{name}@{call}'({arguments}) -> out_call(plan(\"{name}.{call}\"), [{arguments}], fun() -> true end)."
+            )
+            .unwrap();
+            writeln!(
+                plans,
+                "plan(\"{name}.{call}\") -> {};",
+                plan(destination, spec)
             )
             .unwrap();
         }
     }
     format!(
-        "-module({HOST}).\n-export([{}]).\n{}\n{functions}",
+        "-module({HOST}).\n-export([{}]).\n{}\n%% The queue supplies Commit. No application value names a call.\ndeliver(Call, Args, Commit) -> out_call(plan(Call), Args, Commit).\n{functions}{plans}plan(_) -> error(undeclared).\n",
         exports.join(","),
         aiv_outbound::CLIENT
     )

@@ -60,6 +60,7 @@ impl Provider {
         command
             .env("ERL_CRASH_DUMP_SECONDS", "0")
             .env("PAYMENTS_TOKEN", SECRET)
+            .env("SHOP_TOKEN", SECRET)
             .env("AIV_OUTBOUND_CA_FILE", self.dir.path().join("roots.pem"))
             .output()
             .unwrap()
@@ -117,19 +118,16 @@ fn project(root: &Path, ports: &Value) {
     let mut source = String::new();
     for (name, host, port, timeout, loopback) in destinations {
         manifest.push_str(&format!(
-            "[outbound.{name}]\nhost = '{host}'\nport = {}\ntimeout_ms = {timeout}\nmax_bytes = 4096\nsecret_env = 'PAYMENTS_TOKEN'\ntest_loopback = {loopback}\n\
-             [outbound.{name}.calls.probe]\nmethod = 'GET'\npath = '/v1/{{case}}'\ninputs = ['case:String']\nreply = ['id:String', 'status:String', 'amount:Int']\n\
-             [outbound.{name}.calls.send]\nmethod = 'POST'\npath = '/v1/{{case}}'\nheaders = {{ idempotency-key = 'key' }}\ninputs = ['case:String', 'key:String', 'order:String', 'amount:Int']\nreply = ['id:String', 'amount:Int']\n",
+            "[outbound.{name}]\nhost = '{host}'\nport = {}\ntimeout_ms = {timeout}\nmax_bytes = 4096\nsecret_env = 'PAYMENTS_TOKEN'\ntest_loopback = {loopback}\nkeep = ['request-id', 'x-echo']\nerror = 'Problem'\n\
+             [outbound.{name}.types]\nStatus = ['paid']\nLine = ['n:Int']\nShort = ['id:String', 'amount:Int']\nProblem = ['code:String@error.code']\nCharge = ['id:String', 'status:Status', 'amount:Int', 'note:String?@extra.note', 'lines:List(Line)@extra.lines']\n\
+             [outbound.{name}.calls.probe]\nmethod = 'GET'\npath = '/v1/{{target}}'\ninputs = ['target:String']\nreply = 'Charge'\nrefuse = [402]\n\
+             [outbound.{name}.calls.send]\nmethod = 'POST'\npath = '/v1/{{target}}'\nheaders = {{ idempotency-key = 'key' }}\ninputs = ['target:String', 'key:String', 'order:String@meta.order', 'amount:Int']\nreply = 'Short'\n",
             ports[port]
         ));
         source.push_str(&format!(
             "{name} id!Http<{name}> = {name}.probe(id)\n{name}_write id key order amount!Http<{name}> = {name}.send(id,key,order,amount)\n"
         ));
     }
-    // `case` is a keyword. The template name must be an ordinary identifier.
-    let manifest = manifest
-        .replace("{case}", "{target}")
-        .replace("case:String", "target:String");
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("aiv.toml"), manifest).unwrap();
     fs::write(root.join("src/main.aivl"), "main = 0\n").unwrap();
@@ -171,8 +169,15 @@ fn every_refusal_and_failure_is_typed_and_no_request_is_repeated() {
         .unwrap();
     assert!(same.success());
 
-    let paid = json!({"ok":"probe_reply","fields":["ch_1","paid",1200]});
-    let sent = json!({"ok":"send_reply","fields":["ch_order-1",1200]});
+    // Every response carries a request identifier, whatever its outcome.
+    let traced = json!({"request-id":"req_1"});
+    let answer = |note: Value, lines: Value| json!({"answered":["ch_1","paid",1200,note,lines],"kept":traced});
+    let unknown = |cause: Value| json!({"unknown":cause,"kept":traced});
+    // Without a response there is nothing to keep.
+    let silent = |cause: &str| json!({"unknown":cause,"kept":{}});
+    let unsent = |reason: &str| json!({"unsent":reason});
+    let paid = answer(Value::Null, json!([]));
+    let sent = json!({"answered":["ch_1",1200],"kept":traced});
     let cases = [
         ("honest:ok", paid.clone()),
         ("honest:early", paid.clone()),
@@ -180,50 +185,65 @@ fn every_refusal_and_failure_is_typed_and_no_request_is_repeated() {
         ("honest:until_close", paid.clone()),
         // A value is one encoded segment, even with separators inside it.
         ("honest:spaced%20%2F%3Fkey", paid.clone()),
+        // An undeclared field and a header that reflect the credential vanish.
         ("honest:reflect_undeclared", paid),
-        ("honest:redirect", json!({"status":302})),
-        ("honest:declined", json!({"status":402})),
-        ("honest:missing", json!({"status":404})),
-        ("honest:broken", json!({"status":503})),
-        ("honest:truncated", json!("invalid")),
-        ("honest:large", json!("too_large")),
-        ("honest:large_chunked", json!("too_large")),
-        ("honest:large_close", json!("too_large")),
-        ("honest:both_lengths", json!("invalid")),
-        ("honest:two_lengths", json!("invalid")),
-        ("honest:many_headers", json!("invalid")),
-        ("honest:not_json", json!("invalid")),
-        ("honest:trailing", json!("invalid")),
-        ("honest:wrong_type", json!("invalid")),
-        ("honest:absent_field", json!("invalid")),
-        ("honest:repeated_field", json!("invalid")),
-        ("honest:reflect", json!("invalid")),
-        ("honest:reflect_escaped", json!("invalid")),
+        ("honest:nested", answer(json!("n"), json!([[1], [2]]))),
+        ("honest:null_note", answer(Value::Null, json!([]))),
+        // Only a declared status with the declared body is a refusal.
+        (
+            "honest:declined",
+            json!({"refused":402,"with":["card_declined"],"kept":traced}),
+        ),
+        ("honest:declined_page", unknown(json!("unexpected"))),
+        ("honest:created", unknown(json!(201))),
+        ("honest:redirect", unknown(json!(302))),
+        ("honest:missing", unknown(json!(404))),
+        ("honest:broken", unknown(json!(503))),
+        // A text outside its declared set, or an optional field of another type.
+        ("honest:other_status", unknown(json!("unexpected"))),
+        ("honest:wrong_note", unknown(json!("unexpected"))),
+        ("honest:truncated", unknown(json!("interrupted"))),
+        ("honest:large", unknown(json!("too_large"))),
+        ("honest:large_chunked", unknown(json!("too_large"))),
+        ("honest:large_close", unknown(json!("too_large"))),
+        ("honest:both_lengths", unknown(json!("unexpected"))),
+        ("honest:two_lengths", unknown(json!("unexpected"))),
+        ("honest:many_headers", silent("unexpected")),
+        ("honest:not_json", unknown(json!("unexpected"))),
+        ("honest:trailing", unknown(json!("unexpected"))),
+        ("honest:wrong_type", unknown(json!("unexpected"))),
+        ("honest:absent_field", unknown(json!("unexpected"))),
+        ("honest:repeated_field", unknown(json!("unexpected"))),
+        ("honest:reflect", unknown(json!("unexpected"))),
+        ("honest:reflect_escaped", unknown(json!("unexpected"))),
         // Inputs that would change the target or the framing.
-        ("honest:", json!("denied")),
-        ("honest:..", json!("denied")),
-        ("honest_write:charges:crlf:order-1:int 5", json!("denied")),
-        ("honest_write:charges:key-1:not_utf8:int 5", json!("denied")),
+        ("honest:", unsent("denied")),
+        ("honest:..", unsent("denied")),
+        ("honest_write:write_ok:crlf:order-1:int 5", unsent("denied")),
+        (
+            "honest_write:write_ok:key-1:not_utf8:int 5",
+            unsent("denied"),
+        ),
         // Every write below reaches the provider exactly once.
-        ("honest_write:charges:key-1:order-1:int 1200", sent),
-        ("honest_write:moved:key-2:o:int 1", json!({"status":307})),
-        ("honest_write:broken:key-3:o:int 1", json!({"status":503})),
-        ("honest_write:drop:key-4:o:int 1", json!("invalid")),
-        ("hasty_write:slow:key-5:o:int 1", json!("timeout")),
-        ("hasty_write:drip:key-6:o:int 1", json!("timeout")),
-        ("wrong_name:ok", json!("tls")),
-        ("expired:ok", json!("tls")),
-        ("untrusted:ok", json!("tls")),
-        ("plain:ok", json!("tls")),
+        ("honest_write:write_ok:key-1:order-1:int 1200", sent),
+        ("honest_write:moved:key-2:o:int 1", unknown(json!(307))),
+        ("honest_write:broken:key-3:o:int 1", unknown(json!(503))),
+        ("honest_write:drop:key-4:o:int 1", silent("interrupted")),
+        ("hasty_write:slow:key-5:o:int 1", silent("timeout")),
+        ("hasty_write:drip:key-6:o:int 1", silent("timeout")),
+        ("wrong_name:ok", unsent("tls")),
+        ("expired:ok", unsent("tls")),
+        ("untrusted:ok", unsent("tls")),
+        ("plain:ok", unsent("tls")),
         // No request was sent before the deadline.
-        ("silent:ok", json!("unreachable")),
-        ("unknown:ok", json!("unreachable")),
-        ("local:ok", json!("denied")),
-        ("loopback:ok", json!("denied")),
-        ("private:ok", json!("denied")),
-        ("metadata:ok", json!("denied")),
-        ("mixed:ok", json!("denied")),
-        ("public:ok", json!("denied")),
+        ("silent:ok", unsent("unreachable")),
+        ("unknown:ok", unsent("unreachable")),
+        ("local:ok", unsent("denied")),
+        ("loopback:ok", unsent("denied")),
+        ("private:ok", unsent("denied")),
+        ("metadata:ok", unsent("denied")),
+        ("mixed:ok", unsent("denied")),
+        ("public:ok", unsent("denied")),
     ];
     let observed = provider.host(
         Command::new("escript")
@@ -240,15 +260,15 @@ fn every_refusal_and_failure_is_typed_and_no_request_is_repeated() {
     }
 
     let seen = provider.report();
-    for target in ["charges", "moved", "broken", "drop", "slow", "drip"] {
+    for target in ["write_ok", "moved", "broken", "drop", "slow", "drip"] {
         assert_eq!(seen[format!("POST /v1/{target}")], 1, "{target}: {seen}");
     }
     assert_eq!(seen["GET /v1/redirected"], Value::Null);
     assert_eq!(seen["POST /v1/redirected"], Value::Null);
-    assert_eq!(seen["key /v1/charges"], "key-1");
+    assert_eq!(seen["key /v1/write_ok"], "key-1");
     assert_eq!(
-        seen["body /v1/charges"],
-        r#"{"order":"order-1","amount":1200}"#
+        seen["body /v1/write_ok"],
+        r#"{"amount":1200,"meta":{"order":"order-1"}}"#
     );
     // The host authenticated every request that arrived.
     assert_eq!(seen["authorized"], seen["honest requests"], "{seen}");
@@ -271,7 +291,7 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
     let temp = tempdir().unwrap();
     let example = Path::new("../../examples/outbound");
     fs::create_dir(temp.path().join("src")).unwrap();
-    for file in ["src/main.aivl", "src/gateway.aivl"] {
+    for file in ["src/main.aivl", "src/orders.aivl"] {
         fs::copy(example.join(file), temp.path().join(file)).unwrap();
     }
     let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
@@ -293,7 +313,7 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
         assert!(out.status.success(), "{out:?}");
         assert_eq!(
             String::from_utf8_lossy(&out.stdout),
-            "ch_order-1 paid, then ch_order-1 paid\n"
+            "order ord-key-1, then order ord-key-1\n"
         );
         assert!(out.stderr.is_empty(), "{out:?}");
         silent_about_the_credential(&out);
@@ -302,19 +322,19 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
     let untrusted = Command::new(KIT)
         .arg("run")
         .arg(temp.path())
-        .env("PAYMENTS_TOKEN", SECRET)
+        .env("SHOP_TOKEN", SECRET)
         .env_remove("AIV_OUTBOUND_CA_FILE")
         .output()
         .unwrap();
     assert_eq!(
         String::from_utf8_lossy(&untrusted.stdout),
-        "tls, then tls\n"
+        "not sent, then not sent\n"
     );
     silent_about_the_credential(&untrusted);
     let malformed = Command::new(KIT)
         .arg("run")
         .arg(temp.path())
-        .env("PAYMENTS_TOKEN", "synthetic credential\r\nX-Injected: 1")
+        .env("SHOP_TOKEN", "synthetic credential\r\nX-Injected: 1")
         .env(
             "AIV_OUTBOUND_CA_FILE",
             provider.dir.path().join("roots.pem"),
@@ -323,9 +343,9 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
         .unwrap();
     assert_eq!(
         String::from_utf8_lossy(&malformed.stdout),
-        "denied, then denied\n"
+        "not sent, then not sent\n"
     );
     let seen = provider.report();
-    assert_eq!(seen["POST /v1/charges"], 2, "{seen}");
-    assert_eq!(seen["GET /v1/charges/key-1"], 2, "{seen}");
+    assert_eq!(seen["POST /v1/orders"], 2, "{seen}");
+    assert_eq!(seen["GET /v1/orders/key-1"], 2, "{seen}");
 }

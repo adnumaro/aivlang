@@ -32,7 +32,7 @@ mod inputs;
 mod once;
 mod operation;
 mod outbound;
-mod payment;
+mod outcome;
 mod prepare;
 mod project;
 mod protocol;
@@ -205,9 +205,6 @@ enum Action {
     /// Recover pending deliveries from a typed encrypted history.
     #[cfg(feature = "server")]
     Dispatch(dispatch::Args),
-    /// Settle payments through an approved provider and the encrypted ledger.
-    #[cfg(feature = "server")]
-    Pay(payment::Args),
     /// Check or run a closed edition 4 console program from stdin.
     Single {
         #[arg(long)]
@@ -540,8 +537,6 @@ fn execute(
         Protocol { path, json } => return protocol::run(path, *json, sources),
         #[cfg(feature = "server")]
         Dispatch(opts) => &opts.db.path,
-        #[cfg(feature = "server")]
-        Pay(opts) => &opts.db.path,
         CheckGleam { path } | Generate { path, .. } => {
             let inputs = infra::inputs(path)?;
             let stock = !matches!(cmd, Generate { gleam: false, .. });
@@ -697,7 +692,6 @@ fn execute(
             | Audit { .. }
             | Migrate { .. }
             | Dispatch(_)
-            | Pay(_)
     ) && !bundle.files.is_empty()
     {
         return Err(Diagnostic::project(
@@ -708,8 +702,6 @@ fn execute(
     match cmd {
         #[cfg(feature = "server")]
         Dispatch(opts) => dispatch::run(&app, opts)?,
-        #[cfg(feature = "server")]
-        Pay(opts) => payment::run(&app, opts)?,
         #[cfg(feature = "server")]
         Placement { db, key } => db.placement(&app, key)?,
         #[cfg(feature = "server")]
@@ -805,9 +797,6 @@ fn execute(
                 json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects});
             external::report(&app, &mut info);
             outbound::report(&app.outbound, &mut info);
-            if let Some(payment) = &app.payment {
-                info["payment"] = json!(payment);
-            }
             if app.mode == project::Entry::Private {
                 info["privacy"] = json!({"principal":"authenticated","release":"owner","value":"Email","output":"Reply","effects":[]});
             }
@@ -867,13 +856,10 @@ fn execute(
             https,
             ..
         } => {
-            if app.mode != project::Entry::Transaction
-                || app.payment.is_some()
-                || !bundle.files.is_empty()
-            {
+            if app.mode != project::Entry::Transaction || !bundle.files.is_empty() {
                 return Err(Diagnostic::project(
                     "I004",
-                    "--postgres requires a transaction entry without separate HTTP plans. Use aivk pay for [payment].",
+                    "--postgres requires a transaction entry without separate HTTP plans.",
                 ));
             }
             if let Some(path) = https

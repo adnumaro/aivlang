@@ -16,7 +16,6 @@ pub const LEDGER: &str = include_str!("../ledger.hrl");
 pub const MAINTENANCE: &str = include_str!("../maintenance.hrl");
 pub const MOVE: &str = include_str!("../move.hrl");
 pub const OWNED: &str = include_str!("../owned.hrl");
-pub const PAYMENT: &str = include_str!("../payment.hrl");
 pub const POSTGRES: &str = include_str!("../postgres.hrl");
 pub const REBALANCE: &str = include_str!("../rebalance.hrl");
 pub const RECORDS: &str = include_str!("../records.hrl");
@@ -42,7 +41,6 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     ("maintenance.hrl", MAINTENANCE),
     ("move.hrl", MOVE),
     ("owned.hrl", OWNED),
-    ("payment.hrl", PAYMENT),
     ("postgres.hrl", POSTGRES),
     ("rebalance.hrl", REBALANCE),
     ("records.hrl", RECORDS),

@@ -3,31 +3,39 @@ entry = "main"
 
 [modules.main]
 exports = ["main"]
-imports = ["aiv/console", "gateway"]
-calls = ["gateway.charge", "gateway.lookup"]
+imports = ["aiv/console", "orders"]
+calls = ["orders.place", "orders.find"]
 grants = ["Print"]
 
-[modules.gateway]
-exports = ["charge", "lookup"]
-grants = ["Http<payments>"]
+[modules.orders]
+exports = ["place", "find"]
+grants = ["Http<shop>"]
 
-[outbound.payments]
+[outbound.shop]
 host = "localhost"
 port = 8443
 timeout_ms = 2000
 max_bytes = 4096
-secret_env = "PAYMENTS_TOKEN"
+secret_env = "SHOP_TOKEN"
 test_loopback = true
+keep = ["request-id"]
+error = "Problem"
 
-[outbound.payments.calls.charge]
+[outbound.shop.types]
+Status = ["accepted", "shipped"]
+Order = ["id:String", "status:Status", "units:Int"]
+Problem = ["code:String"]
+
+[outbound.shop.calls.place]
 method = "POST"
-path = "/v1/charges"
+path = "/v1/orders"
 headers = { idempotency-key = "key" }
-inputs = ["key:String", "order:String", "amount:Int", "currency:String"]
-reply = ["id:String", "status:String"]
+inputs = ["key:String", "sku:String", "units:Int"]
+reply = "Order"
+refuse = [409]
 
-[outbound.payments.calls.lookup]
+[outbound.shop.calls.find]
 method = "GET"
-path = "/v1/charges/{key}"
+path = "/v1/orders/{key}"
 inputs = ["key:String"]
-reply = ["id:String", "status:String", "amount:Int"]
+reply = "Order"

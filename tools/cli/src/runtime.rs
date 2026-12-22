@@ -66,6 +66,7 @@ pub fn uppercase(text: String) -> Result(String, Nil)
     (crate::protocol::MODULE, crate::protocol::LIBRARY),
     ("aiv/privacy", aiv_standard::PRIVACY),
     ("aiv/tx", TX),
+    (outbound::OUTCOME, aiv_outbound::OUTCOME),
     ("aiv/ui", include_str!("../../../packages/ui/src/ui.aivl")),
     ("aiv/json", JSON),
     (
@@ -321,8 +322,6 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             };
             let maintenance = if admin.is_empty() {
                 ""
-            } else if app.payment.is_some() {
-                "main([\"--payment\" | Args]) -> payment(Args);\n"
             } else if app.movable() {
                 "main([\"--rebalance\",Name]) -> rebalance(Name, move);\nmain([\"--ownership\",Name]) -> rebalance(Name, audit);\n"
             } else {
@@ -381,14 +380,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 .unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
-            // Only the payment host may write settlements. A raw ledger channel
-            // would let a client claim an outcome without the provider.
-            let ledger = if app.payment.is_some() {
-                ""
-            } else {
-                "main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n"
-            };
-            let modes = if app.gate.is_some() || app.payment.is_some() {
+            let modes = if app.gate.is_some() {
                 // A guarded program has neither a raw decision channel nor a file host.
                 let start = head.split_once("main(").expect("worker entry").0;
                 let record_grants = if records {
@@ -396,12 +388,9 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 } else {
                     ""
                 };
-                let grants = if app.payment.is_some() {
-                    ""
-                } else {
-                    "main([\"--grant-check\",Name]) -> gate_check(Name);\n"
-                };
-                format!("{start}{record_grants}{grants}")
+                format!(
+                    "{start}{record_grants}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
+                )
             } else {
                 format!(
                     "{head}main([\"--ledger\" | Args]) -> ledger(files, Args);\n\
@@ -409,7 +398,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 )
             };
             format!(
-                "{modes}{maintenance}{ledger}\
+                "{modes}{maintenance}main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
@@ -501,12 +490,6 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
 }
 
 pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<(), Diagnostic> {
-    if app.payment.is_some() {
-        return Err(Diagnostic::project(
-            "N201",
-            "A [payment] project runs with aivk pay submit, reconcile, events or status.",
-        ));
-    }
     let protected = app.mode == Entry::Private;
     let guarded = app.gate.is_some();
     if namespace.is_some() != (protected || guarded) || (provision && !protected) {

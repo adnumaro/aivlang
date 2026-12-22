@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Aiv contributors
 
-use super::{
-    Diagnostic, Schema,
-    outbound::{Destination, Payment},
-};
+use super::{Diagnostic, Schema, delivery::Delivery, outbound::Destination};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -187,7 +184,7 @@ pub struct Manifest {
     pub external: Option<External>,
     #[serde(default)]
     pub outbound: BTreeMap<String, Destination>,
-    pub payment: Option<Payment>,
+    pub dispatch: Option<Delivery>,
     pub access: Option<Access>,
     pub web: Option<Web>,
     pub encryption: Option<Encryption>,
@@ -227,7 +224,7 @@ struct Source {
     external: Option<External>,
     #[serde(default)]
     outbound: BTreeMap<String, Destination>,
-    payment: Option<Payment>,
+    dispatch: Option<Delivery>,
     access: Option<AccessSource>,
     web: Option<WebSource>,
     encryption: Option<Encryption>,
@@ -636,7 +633,7 @@ impl Source {
         Ok(Manifest {
             external: self.external,
             outbound: self.outbound,
-            payment: self.payment,
+            dispatch: self.dispatch,
             access: self.access.map(|a| a.expand(self.edition)).transpose()?,
             web,
             encryption: self.encryption,
@@ -676,7 +673,15 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             {
                 return Diagnostic::project(
                     "N101",
-                    "Declare host, timeout_ms and max_bytes in [outbound.name]. Optional port, secret_env and test_loopback. In [outbound.name.calls.name] declare method, path, inputs and reply. Optional headers. Never paste a credential.",
+                    "Declare host, timeout_ms and max_bytes in [outbound.name]. Optional port, secret_env, test_loopback, body, fixed, keep and error. Name records and closed sets in [outbound.name.types]. In [outbound.name.calls.name] declare method, path, inputs and reply. Optional headers, accept and refuse. Never paste a credential.",
+                );
+            }
+            if let Some(dispatch) = table.as_ref().and_then(|t| t.get("dispatch"))
+                && Delivery::deserialize(dispatch.clone()).is_err()
+            {
+                return Diagnostic::project(
+                    "N201",
+                    "Declare on, send and deadline_seconds in [dispatch]. Set send and the optional lookup to { call = 'destination.call', request = 'module.function', settle = 'module.function' }.",
                 );
             }
             if let Some(web) = table.as_ref().and_then(|t| t.get("web")) {

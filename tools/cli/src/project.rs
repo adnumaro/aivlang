@@ -34,7 +34,7 @@ pub struct Checked {
     pub web: Option<crate::web::Service>,
     pub storage: Option<crate::database::Storage>,
     pub outbound: crate::outbound::Destinations,
-    pub payment: Option<aiv_transition::Payment>,
+    pub dispatch: Option<aiv_transition::Delivery>,
     pub manifest_hash: String,
     pub modules: BTreeMap<String, TypedModule>,
     pub effects: Effects,
@@ -67,6 +67,7 @@ pub enum Profile<'a> {
         bool,
         Option<&'a aiv_transition::Web>,
         &'a crate::outbound::Destinations,
+        Option<&'a aiv_transition::Delivery>,
     ),
     Gleam(Effects),
 }
@@ -221,7 +222,7 @@ pub fn check_config(
     let Manifest {
         external,
         outbound,
-        payment,
+        dispatch,
         access,
         web,
         edition,
@@ -246,12 +247,8 @@ pub fn check_config(
             &app.outbound,
             &app.mode,
             encryption.as_ref(),
-            payment.as_ref(),
+            app.dispatch.is_some(),
         )?;
-        if let Some(payment) = payment {
-            crate::payment::check(app, &payment)?;
-            app.payment = Some(payment);
-        }
         let distributed = web.as_ref().is_some_and(|web| !web.shards.is_empty());
         app.storage = crate::database::storage(&app.mode, encryption, postgres, distributed)?;
         if let Some(web) = web {
@@ -270,6 +267,7 @@ pub fn check_config(
         guarded,
         web.as_ref(),
         &outbound,
+        dispatch.as_ref(),
     );
     if transitions.is_empty() {
         let mut app = check_modules(entry, modules, sources, profile)?;
@@ -328,16 +326,18 @@ pub fn check_modules(
     let mut inputs = crate::inputs::Contracts::new();
     let none = crate::outbound::Destinations::new();
     let mut destinations = &none;
+    let mut dispatch = None;
     let parse_application = match profile {
         Profile::Gleam(sidecar) => {
             contracts = sidecar;
             gleam::parse
         }
         Profile::Aiv(1, ..) => backend::parse,
-        Profile::Aiv(2..=4, contracts, _, config, approved) => {
+        Profile::Aiv(2..=4, contracts, _, config, approved, queued) => {
             inputs = contracts;
             web = config;
             destinations = approved;
+            dispatch = queued;
             backend::parse_aiv
         }
         Profile::Aiv(n, ..) => {
@@ -428,7 +428,7 @@ pub fn check_modules(
     }
     for client in &clients {
         let name = format!("{}{client}", crate::outbound::PREFIX);
-        let source = crate::outbound::source(client, &destinations[client]);
+        let source = crate::outbound::source(client, &destinations[client], dispatch);
         parsed.insert(name.clone(), backend::parse(&name, &source)?);
         sources.insert(name, source);
     }
@@ -517,6 +517,9 @@ pub fn check_modules(
     }
     let (effects, reachable) =
         effects::analyze(&modules, &policies, &contracts, &stores, canonical)?;
+    if !clients.is_empty() {
+        crate::outcome::check(&modules)?;
+    }
     let main = modules[&entry]
         .definitions
         .functions
@@ -590,7 +593,7 @@ pub fn check_modules(
         web: None,
         storage: None,
         outbound: destinations.clone(),
-        payment: None,
+        dispatch: dispatch.cloned(),
         manifest_hash: String::new(),
         modules,
         effects,
