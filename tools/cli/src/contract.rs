@@ -230,7 +230,7 @@ fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
             continue;
         };
         let decl = find(&record_name)
-            .filter(|decl| !decl.set)
+            .filter(|decl| !decl.set && decl.wraps.is_none())
             .ok_or_else(|| {
                 located(
                     at,
@@ -242,9 +242,24 @@ fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
             })?;
         inputs.push(&decl.name);
         request(decl, find, &d, method.choice().unwrap_or("")).map_err(in_shape)?;
+        let alike = confusable(decl);
+        if !alike.is_empty() {
+            let alike: Vec<_> = alike.into_iter().map(|p| (data.clone(), p)).collect();
+            return Err(report(&alike));
+        }
         template(decl, path).map_err(|(shape, p)| located(if shape { &data } else { at }, p))?;
         let spec = d.calls.get_mut(call).expect("lowered above");
-        spec.inputs = decl.rows();
+        spec.inputs = decl
+            .items
+            .iter()
+            .map(|item| item.row_as(under(&decls, &item.base)))
+            .collect();
+        spec.distinct = decl
+            .items
+            .iter()
+            .filter(|item| under(&decls, &item.base) != item.base)
+            .map(|item| (item.name.clone(), item.base.clone()))
+            .collect();
         spec.headers = decl
             .items
             .iter()
@@ -254,13 +269,27 @@ fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
             })
             .collect();
     }
-    let replies = |decl: &&Decl| !inputs.contains(&&decl.name);
+    for decl in decls.iter().filter(|decl| decl.wraps.is_some()) {
+        if !d
+            .calls
+            .values()
+            .any(|call| call.distinct.values().any(|own| *own == decl.name))
+        {
+            return Err(in_shape(problem(
+                "U004",
+                decl.line,
+                &decl.name,
+                "No input of a call has this type. A newtype keeps one input from being mistaken for another. A reply carries plain data.",
+            )));
+        }
+    }
+    let replies = |decl: &&Decl| decl.wraps.is_none() && !inputs.contains(&&decl.name);
     for decl in decls.iter().filter(replies) {
         for item in &decl.items {
             let why = if !matches!(item.place, Place::Body(_)) {
                 "header and path place an input of a call. No form names this record in inputs."
             } else if decl.set
-                || matches!(item.base.as_str(), "String" | "Int" | "Bool")
+                || shape::plain(&item.base)
                 || find(&item.base).as_ref().is_some_and(replies)
             {
                 continue;
@@ -366,8 +395,10 @@ fn sent(file: &str, decls: &[Decl], d: &Destination) -> Vec<Row> {
     for record in d.calls.keys().filter_map(|call| find(&input_type(call))) {
         for item in &record.items {
             let name = format!("{}.{}", record.name, item.name);
-            rows.push(row(name, item.travels(), item.line));
-            sets.extend(find(&item.base).map(|set| (&set.name, set)));
+            let plain = under(decls, &item.base);
+            rows.push(row(name, item.travels(plain), item.line));
+            let set = find(&item.base).filter(|decl| decl.set);
+            sets.extend(set.map(|set| (&set.name, set)));
         }
     }
     for (name, set) in sets {
@@ -433,10 +464,44 @@ fn call(name: &str, slots: &[form::Slot]) -> Res<Call> {
         path: path.word()?,
         headers: BTreeMap::new(),
         inputs: Vec::new(),
+        distinct: BTreeMap::new(),
         reply: reply.word()?,
         accept: accept.numbers()?,
         refuse: refuse.numbers()?,
     })
+}
+
+/// The plain type that travels for a newtype. Any other type is itself.
+fn under<'a>(decls: &'a [Decl], base: &'a str) -> &'a str {
+    decls
+        .iter()
+        .find(|decl| decl.name == base)
+        .and_then(|decl| decl.wraps.as_deref())
+        .unwrap_or(base)
+}
+
+/// Aiv passes inputs by position, so two of one plain type could change places
+/// and still compile. Two of one declared type are the author's statement that
+/// they hold the same kind of value.
+fn confusable(decl: &Decl) -> Vec<Problem> {
+    let plain = |base: &str| shape::plain(base);
+    let mut found = Vec::new();
+    for (i, item) in decl.items.iter().enumerate() {
+        let twin = decl.items[..i].iter().find(|other| other.base == item.base);
+        if let Some(twin) = twin.filter(|_| plain(&item.base)) {
+            let own = aiv_transition::pascal(&item.name);
+            found.push(problem(
+                "U008",
+                item.line,
+                &format!("{}.{}", decl.name, item.name),
+                format!(
+                    "{} is {} too. The program passes inputs by position, so a swap of the two would compile. Declare newtype {own} {1} and write {} {own} here.",
+                    twin.name, item.base, item.name
+                ),
+            ));
+        }
+    }
+    found
 }
 
 /// Each input has one place that its line states.
@@ -456,11 +521,16 @@ fn request<'a>(
     }
     for (i, item) in decl.items.iter().enumerate() {
         let before = &decl.items[..i];
-        let scalar = matches!(item.base.as_str(), "String" | "Int" | "Bool")
-            || find(&item.base).is_some_and(|decl| decl.set);
+        let own = find(&item.base);
+        let carried = own
+            .and_then(|decl| decl.wraps.as_deref())
+            .unwrap_or(&item.base);
+        let scalar = shape::plain(carried) || own.is_some_and(|decl| decl.set);
         let why = match &item.place {
-            _ if !item.single() || !scalar => "An input is a String, Int, Bool or a set.",
-            Place::Header(_) | Place::Path if item.base != "String" => {
+            _ if !item.single() || !scalar => {
+                "An input is a String, Int, Bool, a set or a newtype."
+            }
+            Place::Header(_) | Place::Path if carried != "String" => {
                 "A header and the path carry a String."
             }
             Place::Header(header)
@@ -531,11 +601,34 @@ fn template(decl: &Decl, path: &form::Slot) -> Result<(), (bool, Problem)> {
     Ok(())
 }
 
+/// A destination of aiv.toml that uses the key which only a shape lowers to.
+/// Edition 4 refused that key before contracts existed, and still does.
+fn named_inputs(manifest: &toml::Table) -> Option<String> {
+    let outbound = manifest.get("outbound")?.as_table()?;
+    let uses = |destination: &toml::Value| {
+        let calls = destination.get("calls").and_then(|calls| calls.as_table());
+        calls.is_some_and(|calls| calls.values().any(|c| c.get("distinct").is_some()))
+    };
+    outbound
+        .iter()
+        .find(|(_, destination)| uses(destination))
+        .map(|(name, _)| name.clone())
+}
+
 /// The manifest of a project: aiv.toml, then one table for each destination in
 /// contracts/. A project without contracts/ keeps its manifest byte for byte.
 pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
     let contracts = load(root)?;
     let declared = config.parse::<toml::Table>().ok();
+    if let Some(name) = declared.as_ref().and_then(named_inputs) {
+        return Err(Diagnostic::project(
+            "N101",
+            format!(
+                "outbound.{name} · {MANIFEST} declares no distinct input types. Declare them as newtype in {}.",
+                place(&name, SHAPE)
+            ),
+        ));
+    }
     let mut destinations = BTreeMap::new();
     for (name, parts) in &contracts {
         if declared
@@ -772,24 +865,41 @@ mod tests {
         found.message
     }
 
-    /// The same destination, so the same client, host plan and outcomes.
+    /// The same destination and host plan. Only the program sees the new types.
     #[test]
     fn contracts_lower_to_the_destination_of_the_manifest() {
         let manifest = aiv_transition::manifest(PAYMENTS).unwrap();
         let old = &manifest.outbound["gateway"];
         let new = lowered("", "", "").ok().expect("accepted");
+        let mut plain = new.clone();
+        for call in plain.calls.values_mut() {
+            assert!(!std::mem::take(&mut call.distinct).is_empty());
+        }
         assert_eq!(
             serde_json::to_value(old).unwrap(),
-            serde_json::to_value(&new).unwrap()
+            serde_json::to_value(&plain).unwrap()
         );
         assert_eq!(
             crate::outbound::source("gateway", old),
-            crate::outbound::source("gateway", &new)
+            crate::outbound::source("gateway", &plain)
         );
+        let source = crate::outbound::source("gateway", &new);
+        for line in [
+            "pub type Order { Order(String) }\n",
+            "pub type Ticket { Ticket(String) }\n",
+            "pub fn charge(key: Ticket, amount: Int, currency: String, order: Order, delivery: Ticket) -> Outcome(Charge, ApiError)\n",
+        ] {
+            assert!(source.contains(line), "{source}");
+        }
         let host = |d: &Destination| {
             crate::outbound::host(&BTreeMap::from([("gateway".to_owned(), d.clone())]))
         };
-        assert_eq!(host(old), host(&new));
+        let mut unwrapped = host(&new);
+        assert_ne!(unwrapped, host(old));
+        for (own, argument) in [("ticket", "A1"), ("order", "A4"), ("ticket", "A5")] {
+            unwrapped = unwrapped.replace(&format!("{{'{own}',{argument}}}"), argument);
+        }
+        assert_eq!(unwrapped, host(old));
     }
 
     #[test]
@@ -914,90 +1024,128 @@ mod tests {
         let file = "gateway.shape";
         for (from, to, line, field) in [
             // Values, settings, policy, defaults and code have no place here.
-            ("set Status", "host: localhost\nset Status", 1, "host"),
-            ("set Status", "form outbound\nset Status", 1, "form"),
-            ("set Status", "entity Status", 1, "entity"),
-            ("set Status", "// texts\nset Status", 1, "this line"),
-            ("  id String\n", "  id String PII\n", 6, "Charge.id"),
-            ("  id String\n", "  id String = \"x\"\n", 6, "Charge.id"),
-            ("  id String\n", "  id String(64)\n", 6, "Charge.id"),
-            ("  id String\n", "  id Float\n", 6, "Charge.id"),
-            ("  id String\n", "  id: String\n", 6, "Charge.id"),
-            ("  id String\n", "    id String\n", 6, "id"),
-            ("  id String\n", "  type String\n", 6, "Charge.type"),
+            ("set Status", "host: localhost\nset Status", 4, "host"),
+            ("set Status", "form outbound\nset Status", 4, "form"),
+            ("set Status", "entity Status", 4, "entity"),
+            ("set Status", "// texts\nset Status", 4, "this line"),
+            ("  id String\n", "  id String PII\n", 9, "Charge.id"),
+            ("  id String\n", "  id String = \"x\"\n", 9, "Charge.id"),
+            ("  id String\n", "  id String(64)\n", 9, "Charge.id"),
+            ("  id String\n", "  id Float\n", 9, "Charge.id"),
+            ("  id String\n", "  id: String\n", 9, "Charge.id"),
+            ("  id String\n", "    id String\n", 9, "id"),
+            ("  id String\n", "  type String\n", 9, "Charge.type"),
             (
                 "  succeeded\n",
                 "  Paid at \"succeeded\"\n",
-                2,
+                5,
                 "Status.this line",
             ),
-            ("  failed\n", "  succeeded\n", 3, "Status.succeeded"),
+            ("  failed\n", "  succeeded\n", 6, "Status.succeeded"),
             // References resolve and each declaration is one.
-            ("status Status", "status Missing", 7, "Charge.status"),
-            ("status Status", "status ChargeInput", 7, "Charge.status"),
-            ("record Page", "record Charge", 13, "Charge"),
-            ("charges List(Charge)", "charges List(Page)", 13, "Page"),
+            ("status Status", "status Missing", 10, "Charge.status"),
+            ("status Status", "status ChargeInput", 10, "Charge.status"),
+            ("record Page", "record Charge", 16, "Charge"),
+            ("charges List(Charge)", "charges List(Page)", 16, "Page"),
             // Only an input travels in a header or the path, and in one place.
-            ("  id String\n", "  id String path\n", 6, "Charge.id"),
+            ("  id String\n", "  id String path\n", 9, "Charge.id"),
             (
                 "header idempotency-key",
                 "header authorization",
-                21,
+                24,
                 "ChargeInput.key",
             ),
             (
                 "header idempotency-key",
                 "header gateway-version",
-                21,
+                24,
                 "ChargeInput.key",
             ),
             (
                 "at metadata.delivery",
                 "at metadata",
-                25,
+                28,
                 "ChargeInput.delivery",
             ),
             (
-                "  amount Int\n  currency String\n  order String at metadata.order\n  delivery",
+                "  amount Int\n  currency String\n  order Order at metadata.order\n  delivery",
                 "  amount Int header x-amount\n  delivery",
-                22,
+                25,
                 "ChargeInput.amount",
             ),
             (
-                "delivery String path",
+                "delivery Ticket path",
                 "delivery String",
-                28,
+                31,
                 "SearchInput.delivery",
             ),
             (
-                "delivery String path",
+                "delivery Ticket path",
                 "delivery Result(String, Nil) path",
-                28,
+                31,
                 "SearchInput.delivery",
             ),
             (
-                "delivery String path",
-                "delivery String path\n  page unread",
-                29,
+                "delivery Ticket path",
+                "delivery Ticket path\n  page unread",
+                32,
                 "SearchInput",
+            ),
+            // A newtype wraps plain data, stands alone and serves an input.
+            ("newtype Order String", "newtype Order Float", 2, "newtype"),
+            (
+                "newtype Order String\n",
+                "newtype Order String\n  text\n",
+                3,
+                "text",
+            ),
+            ("newtype Order String", "newtype Charge String", 8, "Charge"),
+            (
+                "newtype Order String\n",
+                "newtype Order String\nnewtype Spare String\n",
+                3,
+                "Spare",
+            ),
+            ("  id String\n", "  id Order\n", 9, "Charge.id"),
+            (
+                "order Order at",
+                "order List(Order) at",
+                27,
+                "ChargeInput.order",
+            ),
+            (
+                "newtype Ticket String",
+                "newtype Ticket Int",
+                24,
+                "ChargeInput.key",
             ),
             // An unread key says something that no field already says.
             (
                 "object, metadata.delivery unread",
                 "object, metadata unread",
-                11,
+                14,
                 "Charge",
             ),
             (
                 "object, metadata.delivery unread",
                 "object, object unread",
-                11,
+                14,
                 "Charge",
             ),
         ] {
             refused(file, from, to, "U004", line, field);
         }
-        refused(file, "  succeeded\n", "  ?\n", "U001", 2, "shape");
+        refused(file, "  succeeded\n", "  ?\n", "U001", 5, "shape");
+        // Two inputs of one plain type could change places unseen.
+        let why = refused(
+            file,
+            "order Order at",
+            "order String at",
+            "U008",
+            27,
+            "ChargeInput.order",
+        );
+        assert!(why.contains("Declare newtype Order String"), "{why}");
         // The shape marks an input path and the call's own path does not use it.
         let found = lowered(file, "header idempotency-key", "path")
             .err()

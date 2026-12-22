@@ -212,7 +212,8 @@ pub fn judge(
         let file = place(name, SHAPE);
         let mut issues: Vec<Problem> = Vec::new();
         let mut silent = Vec::new();
-        for decl in &decls {
+        // A newtype is the program's own and never travels.
+        for decl in decls.iter().filter(|decl| decl.wraps.is_none()) {
             if !seen.decls.contains(&decl.name) {
                 silent.push(decl.name.clone());
                 continue;

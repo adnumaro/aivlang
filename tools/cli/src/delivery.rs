@@ -195,14 +195,13 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
             Some(e) => {
                 let (destination, _, call) = target(app, &e.call).expect("checked call");
                 let shapes = destination.shapes().expect("validated types");
-                let template = destination.calls[&call]
-                    .template(&shapes)
-                    .expect("validated template");
+                let spec = &destination.calls[&call];
+                let template = spec.template(&shapes).expect("validated template");
                 let place = position(&template, &e.key).expect("checked key");
                 let kinds: Vec<_> = template
                     .inputs
                     .iter()
-                    .map(|field| outbound::shape(&field.kind, &shapes))
+                    .map(|field| outbound::taken(spec, field, &shapes))
                     .collect();
                 (
                     format!("{{\"{}\",{place}}}", e.call),

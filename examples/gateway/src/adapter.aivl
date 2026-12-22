@@ -1,4 +1,4 @@
-charge key p:domain.Payment = gateway.ChargeInput(key,p.amount,p.currency,p.order,key)
+charge key p:domain.Payment = gateway.ChargeInput(gateway.Ticket(key),p.amount,p.currency,gateway.Order(p.order),gateway.Ticket(key))
 
 charged p:domain.Payment result = case result
   outbound.Answered(charge, _) -> settle(p,charge)
@@ -6,7 +6,7 @@ charged p:domain.Payment result = case result
   outbound.Unsent(_) -> failed(p,"not_sent")
   outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)
 
-search key _p:domain.Payment = gateway.SearchInput(key)
+search key _p:domain.Payment = gateway.SearchInput(gateway.Ticket(key))
 
 found p:domain.Payment result = case result
   outbound.Answered(gateway.Page([charge]), _) -> settle(p,charge)

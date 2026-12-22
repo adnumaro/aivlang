@@ -175,15 +175,23 @@ fn filled_contracts_report_what_the_manifest_reported() {
     assert!(out.status.success(), "{out:?}");
     assert!(String::from_utf8_lossy(&out.stdout).contains("8 outbound samples"));
     assert!(!String::from_utf8_lossy(&out.stderr).contains("Unproven"));
-    // Edition 4 wrote the same destination in aiv.toml. Nothing else differs.
-    let old = kit(&["inspect", "--json"], Path::new("../../examples/payments"));
-    let new = kit(&["inspect", "--json"], dir.path());
-    assert!(old.status.success() && new.status.success(), "{new:?}");
+    // Edition 4 wrote the same destination in aiv.toml. Only the names that
+    // keep two inputs apart are new.
+    let inspect = |root: &Path| -> Value {
+        let out = kit(&["inspect", "--json"], root);
+        assert!(out.status.success(), "{out:?}");
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let old = inspect(Path::new("../../examples/payments"));
+    let mut report = inspect(dir.path());
+    let calls = &mut report["outbound"]["gateway"]["calls"];
+    let distinct = calls["charge"].as_object_mut().unwrap().remove("distinct");
     assert_eq!(
-        String::from_utf8_lossy(&old.stdout),
-        String::from_utf8_lossy(&new.stdout)
+        distinct.unwrap(),
+        json!({"key":"Ticket","order":"Order","delivery":"Ticket"})
     );
-    let report: Value = serde_json::from_slice(&new.stdout).unwrap();
+    calls["search"].as_object_mut().unwrap().remove("distinct");
+    assert_eq!(report, old);
     assert_eq!(
         report["outbound"]["gateway"]["calls"]["charge"]["method"],
         "POST"
@@ -222,7 +230,7 @@ fn each_change_to_a_form_names_its_field_and_line() {
     let declared = refused(CHARGE, "reply:", text, "U002", 9, "record");
     assert!(declared.contains("never a declaration"), "{declared}");
     let text = "host: localhost\nset Status";
-    let value = refused(SHAPE, "set Status", text, "U004", 1, "host");
+    let value = refused(SHAPE, "set Status", text, "U004", 4, "host");
     assert!(value.contains("holds data only"), "{value}");
     // A value outside what the field accepts, without repeating the value.
     let secret = "= synthetic credential";
@@ -242,16 +250,16 @@ fn a_shape_equals_what_the_samples_show() {
     };
     // Declared and never shown: a text, a field and an unread key.
     let failed = changed(SAMPLES, "\"status\":\"failed\"", "\"status\":\"succeeded\"");
-    let message = placed(failed.path(), "U005", SHAPE, 3, "Status.failed");
+    let message = placed(failed.path(), "U005", SHAPE, 6, "Status.failed");
     assert!(message.contains("arrives as Unknown"), "{message}");
     let field = "  amount Int\n  reason Result(String, Nil) at failure.code\n";
     let reason = changed(SHAPE, "  amount Int\n", field);
-    placed(reason.path(), "U005", SHAPE, 9, "Charge.reason");
+    placed(reason.path(), "U005", SHAPE, 12, "Charge.reason");
     let stale = changed(SHAPE, "object, metadata", "object, livemode, metadata");
-    placed(stale.path(), "U005", SHAPE, 11, "Charge.livemode");
+    placed(stale.path(), "U005", SHAPE, 14, "Charge.livemode");
     // Shown and never declared, also inside an item of a list.
     let silent = changed(SHAPE, "  object, metadata.delivery unread\n", "");
-    let message = placed(silent.path(), "U005", SHAPE, 5, "Charge");
+    let message = placed(silent.path(), "U005", SHAPE, 8, "Charge");
     assert!(
         message.contains("add this line under the record: metadata.delivery, object unread"),
         "{message}"
@@ -261,11 +269,11 @@ fn a_shape_equals_what_the_samples_show() {
         "{\"data\":[{\"id\":",
         "{\"data\":[{\"refunded\":true,\"id\":",
     );
-    let message = placed(item.path(), "U005", SHAPE, 5, "Charge");
+    let message = placed(item.path(), "U005", SHAPE, 8, "Charge");
     assert!(message.contains("search.one"), "{message}");
     // An input that no recorded request states.
     let unsent = changed(SAMPLES, "amount=1250&currency=eur", "currency=eur");
-    placed(unsent.path(), "U005", SHAPE, 22, "ChargeInput.amount");
+    placed(unsent.path(), "U005", SHAPE, 25, "ChargeInput.amount");
     // A reply that the product must not understand proves nothing about the shape.
     let unknown = changed(SAMPLES, "[charge.declined]", RISKY);
     assert!(kit(&["check"], unknown.path()).status.success());
@@ -366,10 +374,11 @@ fn a_change_of_authority_waits_for_a_new_seal() {
         (FORM, "\"2026-11-01\"", "\"2026-12-01\"", Some(11), "fixed"),
         (
             SHAPE,
-            "  currency String\n  order String at metadata.order\n  delivery",
-            "  order String at metadata.order\n  currency String\n  delivery",
-            Some(23),
-            "ChargeInput.order",
+            "  key Ticket header idempotency-key\n  amount Int\n  currency String\n  order Order at metadata.order\n  delivery Ticket at metadata.delivery\n",
+            // Both are tickets, so only the seal sees that they change places.
+            "  delivery Ticket at metadata.delivery\n  amount Int\n  currency String\n  order Order at metadata.order\n  key Ticket header idempotency-key\n",
+            Some(24),
+            "ChargeInput.delivery",
         ),
         (
             "aiv.toml",
@@ -420,7 +429,7 @@ fn a_change_of_authority_waits_for_a_new_seal() {
         root,
         SHAPE,
         "record SearchInput",
-        "record AgainInput\n  delivery String path\n\nrecord SearchInput",
+        "record AgainInput\n  delivery Ticket path\n\nrecord SearchInput",
     );
     let added = said(root, "U006");
     for name in ["again.method", "again.path", "AgainInput.delivery"] {
@@ -439,13 +448,105 @@ fn a_change_of_authority_waits_for_a_new_seal() {
     edit(
         root,
         SHAPE,
-        "record AgainInput\n  delivery String path\n\n",
+        "record AgainInput\n  delivery Ticket path\n\n",
         "",
     );
     let gone = said(root, "U006");
     assert!(
         gone.starts_with(&format!("{SEAL} · line ")) && gone.contains("again.path"),
         "{gone}"
+    );
+}
+
+/// The trial that a contract in aiv.toml lets through: every exchange of two
+/// different arguments of a payment.
+#[test]
+fn no_two_inputs_of_a_call_can_change_places() {
+    let build = |arguments: &[&str]| format!("gateway.ChargeInput({})", arguments.join(","));
+    let given = [
+        "gateway.Ticket(key)",
+        "p.amount",
+        "p.currency",
+        "gateway.Order(p.order)",
+        "gateway.Ticket(key)",
+    ];
+    let mut tried = 0;
+    for i in 0..given.len() {
+        for j in i + 1..given.len() {
+            if given[i] == given[j] {
+                continue;
+            }
+            let mut swapped = given;
+            swapped.swap(i, j);
+            let dir = project();
+            edit(
+                dir.path(),
+                "src/adapter.aivl",
+                &build(&given),
+                &build(&swapped),
+            );
+            issue(dir.path(), "T001");
+            tried += 1;
+        }
+    }
+    assert_eq!(tried, 9);
+    // A text without its type is refused too.
+    let dir = project();
+    edit(
+        dir.path(),
+        "src/adapter.aivl",
+        "gateway.Order(p.order)",
+        "p.order",
+    );
+    issue(dir.path(), "T001");
+
+    // The shape cannot leave two of them alike, and names each at once.
+    let dir = project();
+    edit(dir.path(), SHAPE, "key Ticket header", "key String header");
+    edit(dir.path(), SHAPE, "order Order at", "order String at");
+    let issue = issue(dir.path(), "U008");
+    assert_eq!(issue["issues"].as_array().unwrap().len(), 2, "{issue}");
+    assert_eq!(issue["details"]["field"], "ChargeInput.currency");
+}
+
+/// Edition 4 has no such key and gains none.
+#[test]
+fn the_manifest_declares_no_distinct_inputs() {
+    let dir = tempdir().unwrap();
+    let example = Path::new("../../examples/payments");
+    fs::create_dir(dir.path().join("src")).unwrap();
+    for file in ["src/adapter.aivl", "src/domain.aivl", "src/payment.aivl"] {
+        fs::copy(example.join(file), dir.path().join(file)).unwrap();
+    }
+    let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
+    let table = "\n[outbound.gateway.calls.charge.distinct]\norder = 'Order'\n";
+    fs::write(dir.path().join("aiv.toml"), manifest + table).unwrap();
+    assert!(said(dir.path(), "N101").contains("newtype"));
+}
+
+/// The dispatcher's own check of a request that a program built.
+#[cfg(unix)]
+#[test]
+fn the_queue_unwraps_only_the_declared_type() {
+    let dir = tempdir().unwrap();
+    let main = r#"#!/usr/bin/env escript
+%%! -noinput
+-mode(compile).
+-compile(nowarn_unused_function).
+main([]) ->
+    Kinds = [{own,ticket,string},int,string],
+    Read = fun(Input) -> try delivery_input(call_input,Kinds,Input) catch _:_ -> refused end end,
+    io:format("~0p", [[Read({call_input,First,1,<<"eur">>})
+        || First <- [{ticket,<<"t">>},{order,<<"t">>},<<"t">>,{ticket,1},{ticket,{ticket,<<"t">>}}]]]).
+"#;
+    let host = main.to_owned() + include_str!("../../../packages/server/apply.hrl");
+    let script = dir.path().join("host.escript");
+    fs::write(&script, host).unwrap();
+    let out = Command::new("escript").arg(script).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        r#"[{call_input,<<"t">>,1,<<"eur">>},refused,refused,refused,refused]"#
     );
 }
 
@@ -482,8 +583,8 @@ fn a_change_of_shape_needs_no_seal() {
     edit(
         root,
         SHAPE,
-        "  currency String\n  order String at metadata.order\n  delivery",
-        "  currency Status\n  order String at metadata.order\n  delivery",
+        "  currency String\n  order Order at metadata.order\n  delivery",
+        "  currency Status\n  order Order at metadata.order\n  delivery",
     );
     let out = kit(&["check"], root);
     assert!(!out.status.success(), "{out:?}");

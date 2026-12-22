@@ -688,7 +688,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Write a value that the text before = accepts. A reference names a record of the destination's shape file. Do not widen a destination, path or status to satisfy a call. An operator approves it."
         }
         "U004" => {
-            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, and key unread. Move any setting to a form."
+            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, newtype Name String for an input, and key unread. Move any setting to a form."
         }
         "U005" => {
             "A sample is what the provider sent, so keep it. Make the shape equal to the samples: read a sent key as a field or list it as key unread, and remove what no sample shows. Never invent a sample to keep a line."
@@ -698,6 +698,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "U007" => {
             "Restore the sealed recording as it was. New recordings need no approval, so add one beside it. Only an operator removes evidence, with aivk contract seal."
+        }
+        "U008" => {
+            "Aiv passes inputs by position. Give each named input its own type: newtype Order String in the shape, order Order in the record, module.Order(text) in the program. Share one newtype only between inputs that hold the same kind of value."
         }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."

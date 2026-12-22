@@ -50,6 +50,10 @@ pub struct Call {
     pub headers: BTreeMap<String, String>,
     #[serde(default)]
     pub inputs: Vec<String>,
+    /// Inputs that the program wraps in a type of their own, by type name. The
+    /// provider still receives the plain value.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub distinct: BTreeMap<String, String>,
     pub reply: String,
     #[serde(default = "ok")]
     pub accept: Vec<u16>,
@@ -263,6 +267,12 @@ impl Destination {
         let mut shapes = BTreeMap::new();
         // All constructors share the namespace of one generated module.
         let mut constructors: BTreeSet<_> = self.calls.keys().map(|c| input_type(c)).collect();
+        let distinct = self.calls.values().flat_map(|c| c.distinct.values());
+        for name in distinct.collect::<BTreeSet<_>>() {
+            if !type_name(name) || !constructors.insert(name.clone()) {
+                return Err(format!("types.{name}"));
+            }
+        }
         for (name, rows) in &self.types {
             let whole = || format!("types.{name}");
             let row = |i: usize| format!("types.{name}.{i}");
@@ -386,6 +396,12 @@ impl Call {
             && method
             && inputs.len() <= 32
             && inputs.iter().all(sendable)
+            && self.distinct.keys().all(|name| {
+                inputs.iter().any(|input| {
+                    input.name == *name
+                        && matches!(input.kind, Kind::String | Kind::Int | Kind::Bool)
+                })
+            })
             && matches!(shapes.get(&self.reply), Some(Shape::Record(_))))
         .then_some(Template {
             inputs,

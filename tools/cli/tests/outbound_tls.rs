@@ -127,7 +127,10 @@ refuse: 400..599, .. | none = none
     ),
     (
         ".shape",
-        r#"set Status
+        r#"newtype Key String
+newtype Order String
+
+set Status
   paid
 
 record Line
@@ -152,8 +155,8 @@ record ProbeInput
 
 record SendInput
   target String path
-  key String header idempotency-key
-  order String at meta.order
+  key Key header idempotency-key
+  order Order at meta.order
   amount Int
 "#,
     ),
@@ -206,8 +209,14 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
         fs::create_dir(root.join("contracts")).unwrap();
     }
     for (name, host, port, timeout, loopback) in destinations {
+        // The shape gives the two texts a type each. The provider sees no change.
+        let (key, order) = if contracts {
+            (format!("{name}.Key(key)"), format!("{name}.Order(order)"))
+        } else {
+            ("key".into(), "order".into())
+        };
         source.push_str(&format!(
-            "{name} id!Http<{name}> = {name}.probe(id)\n{name}_write id key order amount!Http<{name}> = {name}.send(id,key,order,amount)\n"
+            "{name} id!Http<{name}> = {name}.probe(id)\n{name}_write id key order amount!Http<{name}> = {name}.send(id,{key},{order},amount)\n"
         ));
         if contracts {
             for (file, text) in CONTRACTS {

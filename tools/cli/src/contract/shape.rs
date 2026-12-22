@@ -5,7 +5,7 @@ use super::{Res, label, problem, split};
 use crate::infra::identifier;
 
 /// The closed list of what a shape file may contain, as every refusal says it.
-const HOLDS: &str = "A shape file holds data only. Write set Name and under it one text of the provider on each line. Write record Name and under it one field on each line: name Type, then at body.place, header request-header or path when the value is not in the body under its own name. Type is String, Int, Bool, List(T), Result(T, Nil) or a name declared here. List the keys that the program does not read as key, key unread.";
+const HOLDS: &str = "A shape file holds data only. Write set Name and under it one text of the provider on each line. Write newtype Name String, or Int or Bool, for an input that must not be mistaken for another. Write record Name and under it one field on each line: name Type, then at body.place, header request-header or path when the value is not in the body under its own name. Type is String, Int, Bool, List(T), Result(T, Nil) or a name declared here. List the keys that the program does not read as key, key unread.";
 
 /// Where a value travels. Only an input of a call uses a header or the path.
 #[derive(Debug, PartialEq)]
@@ -29,27 +29,36 @@ pub struct Decl {
     pub line: usize,
     pub name: String,
     pub set: bool,
+    /// The plain type under a newtype. It has no lines of its own.
+    pub wraps: Option<String>,
     pub items: Vec<Item>,
     /// Keys that the provider sends and the program does not receive.
     pub unread: Vec<(usize, String)>,
 }
 
 impl Item {
-    pub fn row(&self) -> String {
-        match &self.place {
-            _ if self.kind.is_empty() => self.name.clone(),
-            Place::Body(Some(place)) => format!("{}:{}@{place}", self.name, self.kind),
-            _ => format!("{}:{}", self.name, self.kind),
+    fn row(&self) -> String {
+        match self.kind.as_str() {
+            "" => self.name.clone(),
+            kind => self.row_as(kind),
         }
     }
 
-    /// An input as the seal states it: its type and where it travels.
-    pub fn travels(&self) -> String {
+    /// The manifest's row with a plain type in place of a newtype.
+    pub fn row_as(&self, kind: &str) -> String {
         match &self.place {
-            Place::Body(None) => self.base.clone(),
-            Place::Body(Some(place)) => format!("{} at {place}", self.base),
-            Place::Header(header) => format!("{} header {header}", self.base),
-            Place::Path => format!("{} path", self.base),
+            Place::Body(Some(place)) => format!("{}:{kind}@{place}", self.name),
+            _ => format!("{}:{kind}", self.name),
+        }
+    }
+
+    /// An input as the seal states it: what leaves and where it travels.
+    pub fn travels(&self, kind: &str) -> String {
+        match &self.place {
+            Place::Body(None) => kind.into(),
+            Place::Body(Some(place)) => format!("{kind} at {place}"),
+            Place::Header(header) => format!("{kind} header {header}"),
+            Place::Path => format!("{kind} path"),
         }
     }
 
@@ -71,6 +80,10 @@ impl Decl {
     pub fn rows(&self) -> Vec<String> {
         self.items.iter().map(Item::row).collect()
     }
+}
+
+pub fn plain(name: &str) -> bool {
+    matches!(name, "String" | "Int" | "Bool")
 }
 
 /// `inner` holds `outer`, or is the same place.
@@ -148,9 +161,13 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
             return Err(refuse(label(text.trim())));
         }
         if raw == text {
-            let (set, name) = match text.split_once(' ') {
-                Some(("set", name)) if nominal(name) => (true, name),
-                Some(("record", name)) if nominal(name) => (false, name),
+            let words: Vec<_> = text.split(' ').collect();
+            let (set, name, wraps) = match words[..] {
+                ["set", name] if nominal(name) => (true, name, None),
+                ["record", name] if nominal(name) => (false, name, None),
+                ["newtype", name, under] if nominal(name) && plain(under) => {
+                    (false, name, Some(under.to_owned()))
+                }
                 _ => return Err(refuse(label(text))),
             };
             if decls.iter().any(|d| d.name == name) {
@@ -165,12 +182,16 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
                 line,
                 name: name.into(),
                 set,
+                wraps,
                 items: Vec::new(),
                 unread: Vec::new(),
             });
             continue;
         }
-        let decl = decls.last_mut().ok_or_else(|| refuse(label(text)))?;
+        let decl = decls
+            .last_mut()
+            .filter(|decl| decl.wraps.is_none())
+            .ok_or_else(|| refuse(label(text)))?;
         let refuse = || refuse(&format!("{}.{}", decl.name, label(text)));
         if decl.set {
             // The provider's own text. The program sees it in PascalCase.

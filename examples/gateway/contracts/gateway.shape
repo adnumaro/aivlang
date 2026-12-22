@@ -1,3 +1,6 @@
+newtype Ticket String
+newtype Order String
+
 set Status
   succeeded
   failed
@@ -18,11 +21,11 @@ record ApiError
   code Result(String, Nil) at error.code
 
 record ChargeInput
-  key String header idempotency-key
+  key Ticket header idempotency-key
   amount Int
   currency String
-  order String at metadata.order
-  delivery String at metadata.delivery
+  order Order at metadata.order
+  delivery Ticket at metadata.delivery
 
 record SearchInput
-  delivery String path
+  delivery Ticket path

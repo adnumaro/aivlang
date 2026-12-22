@@ -128,6 +128,28 @@ pub(crate) fn typed(fields: &[Field]) -> String {
         .join(", ")
 }
 
+/// The inputs as the program passes them. A distinct one has its own type.
+fn passed(spec: &Call, inputs: &[Field]) -> String {
+    let own = |field: &Field| spec.distinct.get(&field.name).cloned();
+    inputs
+        .iter()
+        .map(|field| {
+            let ty = own(field).unwrap_or_else(|| aiv_type(&field.kind));
+            format!("{}: {ty}", field.name)
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Erlang term for one input that the queue checks. It unwraps a distinct one.
+pub(crate) fn taken(spec: &Call, field: &Field, shapes: &Shapes) -> String {
+    let kind = shape(&field.kind, shapes);
+    match spec.distinct.get(&field.name) {
+        Some(own) => format!("{{own,'{}',{kind}}}", to_snake_case(own)),
+        None => kind,
+    }
+}
+
 /// The typed contract that applications import. A queued call takes its inputs
 /// as one record, because the host then sends them for the program.
 pub fn source(name: &str, destination: &Destination) -> String {
@@ -145,8 +167,22 @@ pub fn source(name: &str, destination: &Destination) -> String {
         writeln!(out, "pub type {name} {{ {body} }}").unwrap();
     }
     let refusal = destination.error.as_deref().unwrap_or("Nil");
+    let mut distinct = BTreeMap::new();
+    for spec in destination.calls.values() {
+        for field in spec.template(&shapes).expect("validated template").inputs {
+            if let Some(own) = spec.distinct.get(&field.name) {
+                distinct.insert(own, aiv_type(&field.kind));
+            }
+        }
+    }
+    for (own, plain) in distinct {
+        writeln!(out, "pub type {own} {{ {own}({plain}) }}").unwrap();
+    }
     for (call, spec) in &destination.calls {
-        let inputs = typed(&spec.template(&shapes).expect("validated template").inputs);
+        let inputs = passed(
+            spec,
+            &spec.template(&shapes).expect("validated template").inputs,
+        );
         let input = input_type(call);
         writeln!(out, "pub type {input} {{ {input}({inputs}) }}").unwrap();
         writeln!(
@@ -258,8 +294,22 @@ pub fn host(destinations: &Destinations) -> String {
     let mut functions = String::new();
     let mut plans = String::new();
     for (name, destination) in destinations {
+        let shapes = destination.shapes().expect("validated types");
         for (call, spec) in &destination.calls {
             let count = spec.inputs.len();
+            // The function head unwraps a distinct input. The client sees none.
+            let heads = spec
+                .template(&shapes)
+                .expect("validated template")
+                .inputs
+                .iter()
+                .zip(1..)
+                .map(|(field, i)| match spec.distinct.get(&field.name) {
+                    Some(own) => format!("{{'{}',A{i}}}", to_snake_case(own)),
+                    None => format!("A{i}"),
+                })
+                .collect::<Vec<_>>()
+                .join(",");
             let arguments = (1..=count)
                 .map(|i| format!("A{i}"))
                 .collect::<Vec<_>>()
@@ -267,7 +317,7 @@ pub fn host(destinations: &Destinations) -> String {
             exports.push(format!("'{name}@{call}'/{count}"));
             writeln!(
                 functions,
-                "'{name}@{call}'({arguments}) -> out_call(\"{name}.{call}\", [{arguments}], fun() -> true end)."
+                "'{name}@{call}'({heads}) -> out_call(\"{name}.{call}\", [{arguments}], fun() -> true end)."
             )
             .unwrap();
             writeln!(
