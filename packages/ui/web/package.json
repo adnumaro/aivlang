@@ -1,0 +1,11 @@
+{
+  "name": "aiv-ui-web",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "bootstrap": "5.3.8",
+    "esbuild": "0.28.2",
+    "tailwindcss": "4.3.5",
+    "three": "0.187.0"
+  }
+}

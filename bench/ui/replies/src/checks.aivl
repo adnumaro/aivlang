@@ -1,0 +1,79 @@
+main =
+  let a = client.start(1,7,"Alpha")
+  let first = client.request(a)
+  let b = client.visit(first,2,7,"Beta")
+  let second = client.request(b)
+  let back = client.visit(second,1,7,"Return")
+  let again = client.request(back)
+  let newest = client.request(again)
+  let current = client.move(newest,9)
+  !isolated(first) -> "scope-failed"
+  !switching(first,second,again) -> "visit-failed"
+  !ordered(again,current) -> "order-failed"
+  !settled(current,first,second,again) -> "late-failed"
+  !duplicate(current) -> "duplicate-failed"
+  !pending_edit(first) -> "pending-edit-failed"
+  _ -> reopen(first)
+
+reopen first:state.Model =
+  let owner = lifetime.mount(state.Owner(0,False))
+  let queued = lifetime.bind(owner,first)
+  let closed = lifetime.unmount(owner)
+  let fresh = client.start(1,7,"Reopened")
+  let pending = client.move(client.request(fresh),12)
+  let unsafe = client.receive(pending,queued.ticket,"Old")
+  let limit = state.Owner(2147483647,False)
+  lifetime.deliver(closed,queued,first,"Old") != first -> "closed-failed"
+  lifetime.mount(limit) != limit -> "generation-limit-failed"
+  queued.ticket != pending.ticket || unsafe != state.Model(state.Ticket(1,7,1,1),False,"Old",12) -> "collision-not-reproduced"
+  _ -> remounted(lifetime.mount(closed),queued,pending)
+
+remounted owner:state.Owner queued:state.Callback pending:state.Model =
+  let current = lifetime.bind(owner,pending)
+  let ignored = lifetime.deliver(owner,queued,pending,"Old")
+  let accepted = lifetime.deliver(owner,current,ignored,"New")
+  let expected = state.Model(state.Ticket(1,7,1,1),False,"New",12)
+  ignored != state.Model(state.Ticket(1,7,1,1),True,"Reopened",12) -> "remount-failed"
+  accepted != expected || lifetime.deliver(owner,queued,accepted,"Old") != expected -> "fresh-failed"
+  _ -> routing.check(client.request(client.start(1,7,"Alpha")))
+
+isolated first:state.Model =
+  let expected = state.Model(state.Ticket(1,7,1,1),True,"Alpha",7)
+  let other = state.Ticket(2,7,1,1)
+  let sibling = state.Ticket(1,8,1,1)
+  first == expected && client.receive(first,other,"Beta") == expected && client.receive(first,sibling,"Sibling") == expected
+
+switching first:state.Model second:state.Model again:state.Model =
+  let b = state.Model(state.Ticket(2,7,2,1),True,"Beta",7)
+  let a = state.Model(state.Ticket(1,7,3,1),True,"Return",7)
+  second == b && again == a && client.receive(second,first.ticket,"Alpha") == b && client.receive(again,second.ticket,"Beta") == a && client.receive(again,first.ticket,"Alpha") == a
+
+ordered again:state.Model current:state.Model =
+  let pending = state.Model(state.Ticket(1,7,3,2),True,"Return",9)
+  let accepted = state.Model(state.Ticket(1,7,3,2),False,"Latest",9)
+  let future = state.Ticket(1,7,3,3)
+  current == pending && client.receive(current,again.ticket,"Older") == pending && client.receive(current,future,"Future") == pending && client.receive(current,current.ticket,"Latest") == accepted
+
+settled current:state.Model first:state.Model second:state.Model again:state.Model =
+  let accepted = client.receive(current,current.ticket,"Latest")
+  let moved = client.move(accepted,11)
+  let same = state.Model(state.Ticket(1,7,3,2),False,"Latest",11)
+  moved == same && client.receive(moved,again.ticket,"Older") == same && client.receive(moved,second.ticket,"Beta") == same && client.receive(moved,first.ticket,"Alpha") == same && client.receive(moved,current.ticket,"Latest") == same
+
+duplicate current:state.Model =
+  let accepted = client.receive(current,current.ticket,"Latest")
+  let edited = client.edit(accepted,"Local",12)
+  let replay = client.receive(edited,current.ticket,"Latest")
+  let next = client.request(replay)
+  let final = client.receive(next,next.ticket,"Next")
+  let expected = state.Model(state.Ticket(1,7,3,3),False,"Next",12)
+  replay == state.Model(state.Ticket(1,7,3,2),False,"Local",12) && final == expected && client.receive(final,current.ticket,"Latest") == expected
+
+pending_edit first:state.Model =
+  let edited = client.edit(first,"Draft",12)
+  let late = client.receive(edited,first.ticket,"Old")
+  let next = client.request(late)
+  let accepted = client.receive(next,next.ticket,"New")
+  let draft = state.Model(state.Ticket(1,7,1,1),False,"Draft",12)
+  let fresh = state.Ticket(1,7,1,2)
+  edited == draft && late == draft && next == state.Model(fresh,True,"Draft",12) && accepted == state.Model(fresh,False,"New",12)

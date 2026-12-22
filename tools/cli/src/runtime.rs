@@ -49,6 +49,11 @@ pub(crate) fn service_command(inputs: &[&str]) -> std::process::Command {
 }
 
 pub const BUILTINS: &[(&str, &str)] = &[
+    #[cfg(feature = "native")]
+    (
+        "aiv/machine",
+        include_str!("../../../runtime/native/machine.gleam"),
+    ),
     (
         "aiv/external/decimal",
         r#"@external(erlang, "aiv_bridge", "decimal_add")
@@ -418,6 +423,12 @@ pub(crate) fn compile_with_admin(
     dir: &Path,
     admin: &str,
 ) -> Result<PathBuf, Diagnostic> {
+    if crate::project::declares_machine(&app.policies) {
+        return Err(Diagnostic::project(
+            "N001",
+            "Machine requires build --target aarch64-linux --freestanding.",
+        ));
+    }
     let entry = backend::beam_name(&app.entry);
     let wrapper = match app.mode {
         Entry::Worker => aiv_runtime::worker(&entry),

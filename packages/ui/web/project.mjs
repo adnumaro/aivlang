@@ -1,0 +1,62 @@
+// The generated Aiv model owns the layout. No selector is evaluated from a token.
+export const escape = text => String(text).replace(/[&"<>]/g, c => ({
+  '&':'&amp;', '"':'&quot;', '<':'&lt;', '>':'&gt;'
+})[c])
+export const rgb = n => n < 0 ? 'transparent' : '#' + n.toString(16).padStart(6,'0')
+const px = n => n + 'px'
+// Ownership is structural. A caption overlapping a control can still be
+// independent content. The layout emits a label for empty actions.
+function* ownership(ui, node, nested = false) {
+  if (node instanceof ui.Empty) return
+  const control = node instanceof ui.Action
+  yield nested
+  if (control || node instanceof ui.Box) {
+    let child = false
+    for (const part of node.children) {
+      if (!(part instanceof ui.Empty)) child = true
+      yield* ownership(ui,part,nested || control)
+    }
+    if (control && !child) yield true
+  }
+}
+
+export function project(design, ui, tree, items, {classes,commands,headings}) {
+  const rows = []
+  const owners = ownership(ui,tree)
+  for (const {kind,rect,rule} of items) {
+    const owner = owners.next()
+    if (owner.done) throw Error('Aiv UI projection has an unexpected layer')
+    const {x,y,w,h} = rect
+    const {token,fill,radius,align,size,weight,ink} = rule
+    const control = kind instanceof design.Control
+    // The first projected rectangle is the canvas. Keep the key across
+    // resizes, but never offer an action with no pixels on that canvas.
+    const canvas = rows[0]?.rect ?? rect
+    const enabled = control && w > 0 && h > 0 && x < canvas.w && y < canvas.h && x+w > 0 && y+h > 0
+    const caption = kind instanceof design.Caption
+    const tag = control ? 'button' : 'span'
+    const id = control ? JSON.stringify([kind.name,kind.key]) : String(rows.length)
+    const css = ['left:'+px(x),'top:'+px(y),'width:'+px(w),'height:'+px(h),
+      (control ? '--aiv-fill:' : 'background:')+rgb(fill),
+      (control ? '--aiv-radius:' : 'border-radius:')+px(Math.min(radius,Math.floor(w/2),Math.floor(h/2)))]
+    if (caption) css.push('color:'+rgb(ink),'font-size:'+px(size),'font-weight:'+weight,
+      'text-align:'+(align instanceof design.End ? 'right' : align instanceof design.Center ? 'center' : 'left'),
+      'padding-inline:'+px(rule.pad),'line-height:'+px(h))
+    const attrs = {'data-id':id,'data-token':token,style:css.join(';')}
+    if (Object.hasOwn(classes,token)) attrs.class = classes[token]
+    if (control) {
+      Object.assign(attrs, {type:'button','aria-label':kind.label})
+      if (!enabled) Object.assign(attrs,{disabled:'',inert:''})
+      if (!commands.includes(kind.name)) attrs['aria-pressed'] = String(kind.pressed)
+    } else if (!caption || owner.value) attrs['aria-hidden'] = 'true'
+    else if (Object.hasOwn(headings,token)) Object.assign(attrs,{role:'heading','aria-level':String(headings[token])})
+    rows.push({id,tag,attrs,text:caption ? kind.text : '',event:enabled ? kind : null,rule,rect})
+  }
+  if (!rows.length || !owners.next().done) throw Error('Aiv UI rejected the tree or styles, or the view is empty')
+  return rows
+}
+
+export function html(rows) {
+  return rows.map(({tag,attrs,text}) => '<' + tag + Object.entries(attrs)
+    .map(([k,v]) => ' '+k+'="'+escape(v)+'"').join('') + '>' + escape(text) + '</'+tag+'>').join('')
+}

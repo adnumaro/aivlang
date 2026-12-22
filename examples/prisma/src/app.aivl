@@ -1,0 +1,20 @@
+main = start(0)
+
+start theme_id:Int = domain.Model(theme_id == 1,1,1,9,1)
+
+receive m:domain.Model name:String key:Int value:String =
+  name == "theme" && key == 1 && value == "paper" -> domain.Model(..m,night: False)
+  name == "theme" && key == 2 && value == "space" -> domain.Model(..m,night: True)
+  name == "form" && key >= 1 && key <= 3 -> domain.Model(..m,form: key)
+  name == "palette" && key >= 1 && key <= 4 -> domain.Model(..m,palette: key)
+  name == "depth" && key >= 4 && key <= 12 -> domain.Model(..m,layers: key)
+  name == "mix" && key == 1 -> vary(m,m.edition%99+1)
+  _ -> m
+
+vary m:domain.Model next = domain.Model(m.night,m.form%3+1,(m.palette+next%3)%4+1,(m.layers+next)%9+4,next)
+
+view m:domain.Model width:Int = screen.view(m,width >= 900)
+
+styles m:domain.Model width:Int height:Int = theme.styles(m,width,height)
+
+draw m:domain.Model width:Int height:Int = layout.project(view(m,width),styles(m,width,height),width,height)

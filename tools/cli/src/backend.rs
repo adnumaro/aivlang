@@ -1,4 +1,4 @@
-//! Aiv core integration. Separate analysis from Erlang emission
+//! Aiv core integration. Separate analysis from code emission
 //! so Aiv can verify the typed tree before generating code.
 use crate::Diagnostic;
 use aiv_core::{
@@ -87,6 +87,7 @@ pub fn infer(
     order: &[String],
     mut parsed: BTreeMap<String, UntypedModule>,
     sources: &BTreeMap<String, String>,
+    target: Target,
 ) -> Result<BTreeMap<String, TypedModule>, Diagnostic> {
     // Types across modules must share the same ID space.
     let ids = UniqueIdGenerator::new();
@@ -110,7 +111,7 @@ pub fn infer(
             .get(name)
             .ok_or_else(|| Diagnostic::at("T002", name, 0, "Missing module source"))?;
         let analyzer = ModuleAnalyzerConstructor::<()> {
-            target: Target::Erlang,
+            target,
             ids: &ids,
             origin: Origin::Src,
             importable_modules: &imports,
@@ -213,7 +214,7 @@ mod tests {
             .iter()
             .map(|(name, code)| (name.clone(), parse(name, code).unwrap()))
             .collect();
-        let modules = infer(&names, parsed, &sources).unwrap();
+        let modules = infer(&names, parsed, &sources, Target::Erlang).unwrap();
         assert!(generate(&modules["domain/item"]).contains("-module(aivapp@@domain@item)."));
         assert!(generate(&modules["app"]).contains("-export([main/0])."));
         assert!(generate(&modules["app"]).contains("aivapp@@domain@item:item()"));
@@ -225,7 +226,7 @@ mod tests {
         let code = "// byte offset →\npub fn main() -> String { 27 }";
         let parsed = BTreeMap::from([(name.clone(), parse(&name, code).unwrap())]);
         let sources = BTreeMap::from([(name.clone(), code.to_string())]);
-        let err = infer(&[name], parsed, &sources).unwrap_err();
+        let err = infer(&[name], parsed, &sources, Target::Erlang).unwrap_err();
         assert_eq!(err.code, "T001");
         assert_eq!(err.offset as usize, code.find("27").unwrap());
         assert!(err.message.contains("String") && err.message.contains("Int"));

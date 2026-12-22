@@ -468,3 +468,17 @@ Read the [syntax and command reference](docs/research/reference.md), explore the
 ## Acknowledgments
 
 The compiler core started from Gleam. The [core notes](compiler/README.md) record the exact revision, the retained Apache 2.0 licence and what Aiv changed. Services run on Erlang/OTP and store their data in PostgreSQL.
+
+## Experiments
+
+These two targets are unreleased experiments.
+
+### Build a client
+
+[Aiv UI](packages/ui/INSTALL.md) is a standalone Edition 4 source package. Run `bash packages/ui/install.sh PROJECT` in a checkout to install the library offline. The console and server Kits can check the model on OTP.
+
+Run `just kit-for examples/savia /tmp/aiv-savia-kit javascript` to [prepare a browser client](docs/research/workspace.md#build-a-browser-client) in a fresh Kit directory. For local development, run `just javascript-kit` to build a separate Kit with the optional [JavaScript backend](backends/javascript/README.md). Compile a client with `bin/javascript/aivk build PROJECT --target javascript`. For the [Prisma browser demo](docs/research/ui.md#try-prisma), `just ui` builds this Kit and packages the pages with Node and npm.
+
+### Build for Linux ARM64
+
+The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. Use `just kit-for examples/arm64 /tmp/aiv-arm64-kit` for a fresh installation with notices, or `just native-kit` for a local compiler in `bin/native/`. Run `bin/native/aivk build examples/arm64 --target aarch64-linux --freestanding`. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.

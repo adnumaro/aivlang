@@ -19,10 +19,22 @@ kit_tree() {
 }
 kit_tree >"$work/server.tree"
 kit_tree --no-default-features >"$work/console.tree"
+kit_tree --no-default-features --features native >"$work/native.tree"
+kit_tree --no-default-features --features javascript >"$work/javascript.tree"
+grep -q '^aiv-javascript ' "$work/javascript.tree"
+if grep -q '^aiv-javascript ' "$work/console.tree" "$work/server.tree" "$work/native.tree"; then
+    echo 'Only the JavaScript Kit should link the JavaScript backend.' >&2
+    exit 1
+fi
 grep -q '^aivlang ' "$work/console.tree"
+grep -q '^aiv-native ' "$work/native.tree"
+if grep -q '^aiv-native ' "$work/console.tree" "$work/server.tree" "$work/javascript.tree"; then
+    echo 'Only the native Kit should link the AArch64 backend.' >&2
+    exit 1
+fi
 for package in postgres rustls ctrlc aws-lc-rs aiv-postgres aiv-server aiv-http; do
-    if grep -q "^$package " "$work/console.tree"; then
-        echo "Unexpected dependency in the console Kit: $package" >&2
+    if grep -q "^$package " "$work/console.tree" "$work/native.tree" "$work/javascript.tree"; then
+        echo "Unexpected dependency outside the server Kit: $package" >&2
         exit 1
     fi
     if ! grep -q "^$package " "$work/server.tree"; then
@@ -37,6 +49,7 @@ fresh="$work/selected kit"
 CARGO=false sh packaging/kit.sh examples/hello "$fresh" >"$work/installed"
 cmp "$root/bin/console/aivk" "$fresh/bin/aivk"
 test -f "$fresh/notices/core/LICENCE"
+test ! -e "$fresh/notices/native"
 test -z "$(find "$fresh/bin" ! -path "$fresh/bin" ! -path "$fresh/bin/aivk" -print)"
 if CARGO=false sh packaging/kit.sh examples/hello "$fresh" >/dev/null 2>&1; then
     echo 'An existing Kit was overwritten.' >&2
@@ -146,4 +159,4 @@ erl -noshell -eval '
     {ok, Worker} = file:read_file("console.worker"),
     [_, _] = [json:decode(Line) || Line <- binary:split(Worker, <<"\n">>, [global, trim])],
     halt().' -extra $services
-echo 'Both Kit profiles and all standalone service bundles passed.'
+echo 'All four dependency graphs passed. Both Kit profiles and all standalone service bundles passed.'

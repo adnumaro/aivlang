@@ -1,0 +1,75 @@
+number n =
+  n < 10 -> "0" <> decimal(n)
+  _ -> decimal(n)
+
+decimal n =
+  n >= 10 -> decimal(n/10) <> decimal(n%10)
+  n == 9 -> "9"
+  n == 8 -> "8"
+  n == 7 -> "7"
+  n == 6 -> "6"
+  n == 5 -> "5"
+  n == 4 -> "4"
+  n == 3 -> "3"
+  n == 2 -> "2"
+  n == 1 -> "1"
+  _ -> "0"
+
+palette id =
+  id == 1 -> domain.Palette("Bauhaus",compose.rgb(255,244,218),compose.rgb(252,74,38),compose.rgb(255,180,28),compose.rgb(247,126,168),compose.rgb(31,46,124))
+  id == 2 -> domain.Palette("Laguna",compose.rgb(225,243,235),compose.rgb(15,57,79),compose.rgb(3,148,142),compose.rgb(111,222,193),compose.rgb(231,233,90))
+  id == 3 -> domain.Palette("Duna",compose.rgb(251,227,201),compose.rgb(120,39,39),compose.rgb(214,87,53),compose.rgb(253,149,91),compose.rgb(249,194,133))
+  _ -> domain.Palette("Neón",compose.rgb(239,234,255),compose.rgb(46,27,84),compose.rgb(108,75,252),compose.rgb(189,156,255),compose.rgb(216,247,83))
+
+color p:domain.Palette i =
+  i%4 == 0 -> p.a
+  i%4 == 1 -> p.b
+  i%4 == 2 -> p.c
+  _ -> p.d
+
+art m:domain.Model =
+  let token = case m.night
+    True -> "sculpture"
+    False -> "art"
+  compose.group(token,discs(0,m.layers))
+
+discs i n =
+  i == n -> []
+  _ -> [compose.group("disc" <> number(i),[]), ..discs(i+1,n)]
+
+layers m:domain.Model w h tail =
+  let size = case w < h
+    True -> w
+    False -> h
+  let token = case m.night
+    True -> "sculpture"
+    False -> "art"
+  let base = compose.rule(token)
+  [design.Rule(..base,axis: design.Layer), ..stack(m,palette(m.palette),size,w,h,0,tail)]
+
+stack m:domain.Model p size w h i tail =
+  i == m.layers -> tail
+  _ -> [disc(m,p,size,w,h,i), ..stack(m,p,size,w,h,i+1,tail)]
+
+disc m:domain.Model p size w h i =
+  let t = i*100/(m.layers-1)
+  let d = diameter(m.form,size,t)
+  let x = (w-d)/2 + horizontal(m.form,size,t)
+  let y = (h-d)/2 + vertical(m.form,size,t)
+  let base = compose.rule("disc" <> number(i))
+  design.Rule(..base,width: d,height: d,dx: x,dy: y,radius: d/2,fill: color(p,i+m.edition-1))
+
+diameter form s t =
+  form == 2 -> s*(100-86*t/100)/100
+  form == 3 -> s*43/100
+  _ -> s*(67-32*t/100)/100
+
+horizontal form s t =
+  form == 2 -> 0
+  form == 3 -> s*(t-50)/180
+  _ -> s*(41*t-1500)/10000
+
+vertical form s t =
+  form == 2 -> s*t/1300
+  form == 3 -> s*(2000-(t-50)*(t-50)*17/10)/10000
+  _ -> s*(45*t-1500)/10000

@@ -182,7 +182,19 @@ name = "aiv-http"
 version = "0.3.0-dev.2"
 
 [[package]]
+name = "aiv-javascript"
+version = "0.3.0-dev.2"
+dependencies = [
+ "aiv-core",
+ "camino",
+]
+
+[[package]]
 name = "aiv-json"
+version = "0.3.0-dev.2"
+
+[[package]]
+name = "aiv-native"
 version = "0.3.0-dev.2"
 
 [[package]]
@@ -235,7 +247,9 @@ dependencies = [
  "aiv-core",
  "aiv-frontend",
  "aiv-http",
+ "aiv-javascript",
  "aiv-json",
+ "aiv-native",
  "aiv-outbound",
  "aiv-postgres",
  "aiv-runtime",

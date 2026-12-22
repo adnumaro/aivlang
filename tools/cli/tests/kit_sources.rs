@@ -23,29 +23,129 @@ fn identity_is_current_and_contains_no_checkout_path() {
     assert!(actual.bytes().all(|b| b.is_ascii_hexdigit()));
 }
 
+const COMMON: &[&str] = &[
+    "compiler/core/Cargo.toml",
+    "compiler/core/src/erlang.rs",
+    "compiler/frontend/src/lib.rs",
+    "tools/cli/src/advice/comparison.rs",
+    "tools/cli/src/runner.cpp",
+    "packages/json/aiv_json.erl",
+    "packages/core/protocol.gleam",
+    "packages/collections/src/lib.rs",
+    "runtime/beam/worker.erl",
+    "runtime/beam/package.escript",
+    "backends/beam/src/lib.rs",
+];
+
+const SERVER: &[&str] = &[
+    "packages/server/access.hrl",
+    "packages/http/web.hrl",
+    "packages/postgres/src/policy.rs",
+];
+
+const JAVASCRIPT: &[&str] = &[
+    "compiler/LICENCE",
+    "tools/cli/src/javascript.rs",
+    "backends/javascript/Cargo.toml",
+    "backends/javascript/src/lib.rs",
+];
+
+const NATIVE: &[&str] = &[
+    "backends/native/Cargo.toml",
+    "backends/native/src/encode.rs",
+    "runtime/native/machine.gleam",
+    "runtime/native/mem.aivl",
+    "runtime/native/pattern.aivl",
+    "tools/cli/src/arm64/emit.rs",
+];
+
+#[test]
+fn each_kit_tracks_only_its_enabled_packages() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for path in kit::FILES.iter().chain(COMMON) {
+        write(root, path, "baseline");
+    }
+    let digest = |(server, javascript, native)| {
+        kit::fingerprint_for(root, server, javascript, native, |_| {}).unwrap()
+    };
+    let console = digest((false, false, false));
+    let optional = SERVER.iter().chain(JAVASCRIPT).chain(NATIVE);
+    for path in optional.clone() {
+        write(root, path, "baseline");
+    }
+    assert_eq!(console, digest((false, false, false)));
+    let profiles = [
+        (false, false, false),
+        (false, false, true),
+        (false, true, false),
+        (false, true, true),
+        (true, false, false),
+        (true, false, true),
+        (true, true, false),
+        (true, true, true),
+    ];
+    let signatures = profiles.map(digest);
+    let current = (
+        cfg!(feature = "server"),
+        cfg!(feature = "javascript"),
+        cfg!(feature = "native"),
+    );
+    assert_eq!(fingerprint(root), digest(current));
+    assert_eq!(
+        signatures
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+        profiles.len()
+    );
+    for path in optional {
+        write(root, path, "changed");
+        for (profile, initial) in profiles.into_iter().zip(&signatures) {
+            let (server, javascript, native) = profile;
+            let enabled = if JAVASCRIPT.contains(path) {
+                javascript
+            } else if NATIVE.contains(path) {
+                native
+            } else {
+                server
+            };
+            assert_eq!(
+                initial != &digest(profile),
+                enabled,
+                "{path} server={server}, javascript={javascript}, native={native}"
+            );
+        }
+        write(root, path, "baseline");
+    }
+    for path in [
+        "packages/ui/src/ui.aivl",
+        "packages/ui/web/project.mjs",
+        "runtime/surface/pack.mjs",
+    ] {
+        write(root, path, "presentation");
+    }
+    assert_eq!(signatures, profiles.map(digest));
+}
+
 #[test]
 fn source_identity_tracks_inputs_but_ignores_cache_and_review_files() {
     let first = tempfile::tempdir().unwrap();
     let second = tempfile::tempdir().unwrap();
-    let files = [
-        "compiler/core/Cargo.toml",
-        "compiler/core/src/erlang.rs",
-        "tools/cli/src/advice/comparison.rs",
-        "packages/json/aiv_json.erl",
-        "runtime/beam/worker.erl",
-        "runtime/beam/package.escript",
-        "packages/server/access.hrl",
-        "packages/core/protocol.gleam",
-        "backends/beam/src/lib.rs",
-        "compiler/frontend/src/lib.rs",
-        "packages/http/web.hrl",
-        "packages/postgres/src/policy.rs",
-        "tools/cli/src/runner.cpp",
-    ];
-    for path in kit::FILES.iter().chain(&files) {
+    let mut files: Vec<_> = kit::FILES.iter().chain(COMMON).copied().collect();
+    if cfg!(feature = "server") {
+        files.extend_from_slice(SERVER);
+    }
+    if cfg!(feature = "javascript") {
+        files.extend_from_slice(JAVASCRIPT);
+    }
+    if cfg!(feature = "native") {
+        files.extend_from_slice(NATIVE);
+    }
+    for path in &files {
         write(first.path(), path, "baseline");
     }
-    for path in files.iter().chain(kit::FILES).rev() {
+    for path in files.iter().rev() {
         write(second.path(), path, "baseline");
     }
     let initial = fingerprint(first.path());
@@ -63,7 +163,7 @@ fn source_identity_tracks_inputs_but_ignores_cache_and_review_files() {
         write(first.path(), path, "excluded");
     }
     assert_eq!(initial, fingerprint(first.path()));
-    for path in kit::FILES.iter().chain(&files) {
+    for path in &files {
         write(first.path(), path, "changed");
         assert_ne!(initial, fingerprint(first.path()), "{path}");
         write(first.path(), path, "baseline");

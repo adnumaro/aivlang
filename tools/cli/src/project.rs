@@ -46,6 +46,12 @@ pub struct Checked {
     pub intent: BTreeMap<String, aiv_transition::Intent>,
 }
 
+pub(crate) fn declares_machine(policies: &BTreeMap<String, Policy>) -> bool {
+    policies
+        .values()
+        .any(|p| p.imports.contains("aiv/machine") || p.grants.contains("Machine"))
+}
+
 impl Checked {
     pub fn shards(&self) -> &[String] {
         self.web.as_ref().map_or(&[], |web| &web.shards)
@@ -148,10 +154,14 @@ pub fn load_sources(root: &Path, extension: &str) -> Result<BTreeMap<String, Str
     Ok(sources)
 }
 
-fn order(parsed: &BTreeMap<String, UntypedModule>) -> Result<Vec<String>, Diagnostic> {
+fn order(
+    parsed: &BTreeMap<String, UntypedModule>,
+    target: Target,
+) -> Result<Vec<String>, Diagnostic> {
     fn visit(
         name: &str,
         parsed: &BTreeMap<String, UntypedModule>,
+        target: Target,
         stack: &mut Vec<String>,
         seen: &mut BTreeSet<String>,
         out: &mut Vec<String>,
@@ -160,7 +170,7 @@ fn order(parsed: &BTreeMap<String, UntypedModule>) -> Result<Vec<String>, Diagno
             return Ok(());
         }
         stack.push(name.to_owned());
-        for (dep, span) in parsed[name].dependencies(Target::Erlang) {
+        for (dep, span) in parsed[name].dependencies(target) {
             let dep = dep.as_str();
             if let Some(start) = stack.iter().position(|m| m == dep) {
                 let cycle = stack[start..].join(" → ");
@@ -179,7 +189,7 @@ fn order(parsed: &BTreeMap<String, UntypedModule>) -> Result<Vec<String>, Diagno
                     format!("Module {dep} does not exist."),
                 ));
             }
-            visit(dep, parsed, stack, seen, out)?;
+            visit(dep, parsed, target, stack, seen, out)?;
         }
         stack.pop();
         seen.insert(name.to_owned());
@@ -189,7 +199,7 @@ fn order(parsed: &BTreeMap<String, UntypedModule>) -> Result<Vec<String>, Diagno
     let mut out = vec![];
     let mut seen = BTreeSet::new();
     for name in parsed.keys() {
-        visit(name, parsed, &mut vec![], &mut seen, &mut out)?;
+        visit(name, parsed, target, &mut vec![], &mut seen, &mut out)?;
     }
     Ok(out)
 }
@@ -220,6 +230,70 @@ pub fn check_config(
     config: &str,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
+    check_target(config, sources, Target::Erlang)
+}
+
+// Check the declared boundary before resolving any external dependency.
+fn validate_client(spec: &Manifest) -> Result<(), Diagnostic> {
+    if spec.edition != Some(4)
+        || spec.access.is_some()
+        || spec.web.is_some()
+        || spec.postgres.is_some()
+        || spec.encryption.is_some()
+        || spec.external.is_some()
+        || !spec.transitions.is_empty()
+    {
+        return Err(Diagnostic::project(
+            "J001",
+            "JavaScript requires a standalone edition 4 client. Keep services, transitions and external adapters in a separate project.",
+        ));
+    }
+    for (name, policy) in &spec.modules {
+        if !policy.grants.is_empty() || policy.imports.iter().any(|i| i.starts_with("aiv/")) {
+            return Err(Diagnostic::project(
+                "J001",
+                format!(
+                    "Client module {name} must use only pure project modules without grants or aiv/ imports."
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Planning and emission use the same checked boundary, even in a console Kit.
+pub(crate) fn check_client(
+    root: &Path,
+    sources: &mut BTreeMap<String, String>,
+) -> Result<Checked, Diagnostic> {
+    if !crate::infra::inputs(root)?.is_empty() {
+        return Err(Diagnostic::project(
+            "J001",
+            "Keep infrastructure plans out of the JavaScript client.",
+        ));
+    }
+    let app = check_target(&config(root)?, sources, Target::JavaScript)?;
+    if app.mode != Entry::Console
+        || !app.builtins.is_empty()
+        || app.effects.values().any(|row| !row.is_empty())
+    {
+        return Err(Diagnostic::project(
+            "J001",
+            "Export main() and keep every client function pure.",
+        ));
+    }
+    Ok(app)
+}
+
+fn check_target(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+    target: Target,
+) -> Result<Checked, Diagnostic> {
+    let spec = manifest(config)?;
+    if target.is_javascript() {
+        validate_client(&spec)?;
+    }
     let Manifest {
         external,
         outbound,
@@ -234,7 +308,7 @@ pub fn check_config(
         inputs,
         postgres,
         encryption,
-    } = manifest(config)?;
+    } = spec;
     let guarded = access.is_some();
     // Bind all modules (including helpers) before lowering equations. The
     // byte-exact manifest and sorted source map make a rule change a new
@@ -274,7 +348,7 @@ pub fn check_config(
         dispatch.as_ref(),
     );
     if transitions.is_empty() {
-        let mut app = check_modules(entry, modules, sources, profile)?;
+        let mut app = check_modules_inner(entry, modules, sources, profile, false, target)?;
         bind(&mut app, web)?;
         app.intent = intent;
         crate::describe::validate(&app)?;
@@ -303,9 +377,20 @@ fn source_of(module: &str) -> serde_json::Value {
 
 pub fn check_modules(
     entry: String,
+    policies: BTreeMap<String, Policy>,
+    sources: &mut BTreeMap<String, String>,
+    profile: Profile<'_>,
+) -> Result<Checked, Diagnostic> {
+    check_modules_inner(entry, policies, sources, profile, false, Target::Erlang)
+}
+
+pub(crate) fn check_modules_inner(
+    entry: String,
     mut policies: BTreeMap<String, Policy>,
     sources: &mut BTreeMap<String, String>,
     profile: Profile<'_>,
+    compiler_runtime: bool,
+    target: Target,
 ) -> Result<Checked, Diagnostic> {
     let mut contracts = Effects::new();
     let is_gleam = matches!(profile, Profile::Gleam(_));
@@ -319,11 +404,23 @@ pub fn check_modules(
         ));
     }
     let canonical = matches!(profile, Profile::Aiv(4, ..));
-    if !canonical
-        && policies
-            .values()
-            .any(|p| p.imports.iter().any(|i| i.starts_with("aiv/external/")))
-    {
+    let needs_machine = declares_machine(&policies);
+    if !cfg!(feature = "native") && needs_machine {
+        return Err(Diagnostic::project(
+            "N001",
+            "Machine requires a Kit built with the native feature.",
+        ));
+    }
+    let has_adapters = policies
+        .values()
+        .any(|p| p.imports.iter().any(|i| i.starts_with("aiv/external/")));
+    if needs_machine && has_adapters {
+        return Err(Diagnostic::project(
+            "N001",
+            "Machine programs cannot import BEAM adapters.",
+        ));
+    }
+    if !canonical && has_adapters {
         return Err(Diagnostic::project(
             "X105",
             "External adapters require Aiv edition 4.",
@@ -391,7 +488,7 @@ pub fn check_modules(
             contracts.extend(rows);
             parse_application(name, &lowered)?
         };
-        for (dep, span) in ast.dependencies(Target::Erlang) {
+        for (dep, span) in ast.dependencies(target) {
             if !policy.imports.contains(dep.as_str()) {
                 return Err(Diagnostic::at(
                     "A002",
@@ -423,8 +520,19 @@ pub fn check_modules(
     let uses_protocol = policies
         .values()
         .any(|p| p.imports.contains(crate::protocol::MODULE));
+    // The unexported primitive namespace is reserved for embedded Aiv source.
+    // Application code can only use the explicitly effect-checked module.
+    #[cfg(feature = "native")]
+    if compiler_runtime {
+        let name = "aiv/internal/machine";
+        let src = include_str!("../../../runtime/native/machine.gleam");
+        parsed.insert(name.into(), backend::parse(name, src)?);
+        sources.insert(name.into(), src.into());
+    }
+    let machine = compiler_runtime || policies.values().any(|p| p.imports.contains("aiv/machine"));
     for (name, src) in runtime::BUILTINS {
         if !(policies.values().any(|p| p.imports.contains(*name))
+            || machine && *name == "aiv/json"
             || uses_protocol && *name == "aiv/tx")
         {
             continue;
@@ -503,7 +611,7 @@ pub fn check_modules(
     if let Some(config) = web.filter(|w| !w.projections.is_empty()) {
         crate::web::project(&entry, &mut parsed, &config.projections)?;
     }
-    let order = order(&parsed)?;
+    let order = order(&parsed, target)?;
     let mixed = if canonical
         && !private
         && contracts
@@ -530,7 +638,7 @@ pub fn check_modules(
     };
     // The loader reserves aiv/ for the compiler, including generated stores.
     let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) =
-        backend::infer(&order, parsed, sources)
+        backend::infer(&order, parsed, sources, target)
             .map_err(explain_vote)?
             .into_iter()
             .partition(|(name, _)| name.starts_with("aiv/"));
@@ -610,6 +718,16 @@ pub fn check_modules(
             });
         }
     };
+    // Reject even unused declarations before prepare can select any service components.
+    if !compiler_runtime
+        && (!canonical || mode != Entry::Console || guarded || web.is_some())
+        && needs_machine
+    {
+        return Err(Diagnostic::project(
+            "N001",
+            "Machine imports and grants require a standalone Edition 4 console.",
+        ));
+    }
     if builtins.contains_key(crate::protocol::MODULE) {
         crate::protocol::verify(&entry, &modules, &effects)?;
     }

@@ -1,5 +1,7 @@
 mod access;
 mod advice;
+#[cfg(feature = "native")]
+mod arm64;
 mod assurance;
 mod backend;
 #[cfg(feature = "server")]
@@ -31,6 +33,8 @@ mod hex_policy;
 mod impact;
 mod infra;
 mod inputs;
+#[cfg(feature = "javascript")]
+mod javascript;
 mod once;
 mod operation;
 mod outbound;
@@ -76,7 +80,7 @@ fn server_required() -> Diagnostic {
 pub const EXT: &str = "aivl";
 const MANIFEST: &str = "aiv.toml";
 const KNOWN: &[&str] = &[
-    "Read", "Write", "Print", "Trace", "Clock", "Abort", "External",
+    "Read", "Write", "Print", "Trace", "Clock", "Abort", "External", "Machine",
 ];
 type Effects = BTreeMap<String, BTreeSet<String>>;
 
@@ -134,7 +138,10 @@ impl Diagnostic {
             let (row, pos) = position(source, self.offset as usize);
             line = Some(row);
             col = Some(pos);
-            excerpt = source.lines().nth(row - 1);
+            // The pattern and the subject can share the same source line.
+            if self.code != "N005" {
+                excerpt = source.lines().nth(row - 1);
+            }
         }
         let hint = teach::hint(&self.code, &self.message);
         if as_json {
@@ -179,6 +186,18 @@ struct Cli {
     #[command(subcommand)]
     cmd: Action,
 }
+
+#[cfg(any(feature = "native", feature = "javascript"))]
+#[derive(Clone, clap::ValueEnum)]
+enum BuildTarget {
+    #[cfg(feature = "native")]
+    #[value(name = "aarch64-linux")]
+    Aarch64Linux,
+    /// Emit the entire pure Edition 4 client. Keep service code separate.
+    #[cfg(feature = "javascript")]
+    Javascript,
+}
+
 #[derive(Subcommand)]
 enum Action {
     /// Review business decisions before writing code. Use --strict to fail on warnings.
@@ -396,11 +415,22 @@ enum Action {
         /// List requirements without downloading or installing components.
         #[arg(long)]
         plan: bool,
+        /// Request a JavaScript client explicitly. UI sources alone do not select a target.
+        #[arg(long, value_parser = ["javascript"])]
+        target: Option<String>,
     },
-    /// Generate an escript executable in build/.
+    /// Generate an executable in build/. The default output is an escript.
     Build {
         #[arg(default_value = ".")]
         path: PathBuf,
+        /// Select an optional output target.
+        #[cfg(any(feature = "native", feature = "javascript"))]
+        #[arg(long, value_enum)]
+        target: Option<BuildTarget>,
+        /// Use the native Aiv runtime without libc or OTP.
+        #[cfg(feature = "native")]
+        #[arg(long, requires = "target", required_if_eq("target", "aarch64-linux"))]
+        freestanding: bool,
     },
     /// Package a PostgreSQL service and its precompiled driver for OTP.
     Bundle {
@@ -708,13 +738,45 @@ fn execute(
         | Run { path, .. }
         | Serve { path, .. }
         | Prepare { path, .. }
-        | Build { path }
+        | Build { path, .. }
         | Bundle { path, .. }
         | Check { path, .. }
         | Inspect { path, .. }
         | Context { path, .. } => path,
     };
     *sources = project::load(root)?;
+    if let Prepare {
+        target: Some(_),
+        plan,
+        ..
+    } = cmd
+    {
+        project::check_client(root, sources)?;
+        return prepare::javascript(*plan);
+    }
+    #[cfg(feature = "javascript")]
+    if let Build {
+        target: Some(BuildTarget::Javascript),
+        ..
+    } = cmd
+    {
+        #[cfg(feature = "native")]
+        if matches!(
+            cmd,
+            Build {
+                freestanding: true,
+                ..
+            }
+        ) {
+            return Err(Diagnostic::project(
+                "J001",
+                "Omit --freestanding for JavaScript.",
+            ));
+        }
+        let dest = javascript::build(root, sources)?;
+        println!("Built JavaScript · {}", dest.display());
+        return Ok(());
+    }
     let app = project::check(root, sources)?;
     let bundle = infra::compile(&infra::inputs(root)?, &app)?;
     hex_policy::announce(&app.external);
@@ -878,6 +940,20 @@ fn execute(
                     }
                 }
             }
+        }
+        #[cfg(feature = "native")]
+        Build {
+            target: Some(BuildTarget::Aarch64Linux),
+            ..
+        } => {
+            if !bundle.files.is_empty() {
+                return Err(Diagnostic::project(
+                    "N001",
+                    "Native builds cannot include infrastructure plans.",
+                ));
+            }
+            let dest = arm64::build(root, &app)?;
+            println!("Built Linux ARM64 · {}", dest.display());
         }
         Build { .. } => {
             let dest = bundle.build(root, &app)?;

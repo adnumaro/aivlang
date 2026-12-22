@@ -11,6 +11,8 @@ From a trusted source checkout with the [build prerequisites](../../README.md#bu
 ```sh
 just kit-for examples/hello /tmp/aiv-hello-kit
 /tmp/aiv-hello-kit/bin/aivk run examples/hello
+just kit-for examples/arm64 /tmp/aiv-arm64-kit
+/tmp/aiv-arm64-kit/bin/aivk build examples/arm64 --target aarch64-linux --freestanding
 just kit-for examples/tasks /tmp/aiv-tasks-kit
 /tmp/aiv-tasks-kit/bin/aivk prepare examples/tasks --plan
 ```
@@ -20,9 +22,11 @@ just kit-for examples/tasks /tmp/aiv-tasks-kit
 | Checked program | Kit | Additional installation |
 |---|---|---|
 | [Hello](../../examples/hello/aiv.toml) or a [worker](../../examples/worker/aiv.toml) | Console | None |
+| [Standalone Machine program](../../examples/arm64/aiv.toml) | Native | None. The Kit includes the [Unicode notice](../../runtime/native/UNICODE-LICENSE.txt). |
 | [Infrastructure](../../examples/entities/aiv.toml) using the Rust database client | Server | None |
 | [Server-rendered UI](ssr.md) with an embedded PostgreSQL client | Server | None |
 | [Transaction service](../../examples/tasks/aiv.toml), [protected email](../../examples/privacy/aiv.toml) or [documents](documents.md) | Server | None |
+| Pure Edition 4 client with an explicit `javascript` target | JavaScript | None |
 | Typed references to external functions | As above | Only the referenced adapters, including references in helper bodies |
 
 `aivk prepare PROJECT --plan` reports `kit` and `required`. A console Kit can plan a service. Preparing it requires a server Kit and otherwise stops with X107 before installing anything. Strict advisory policy can still request Hex metadata during checking. Only explicit console adapter imports need extra [build tools](external.md#prepare-a-project) for a cold installation. Application code supplies no download URL or installer.
@@ -30,6 +34,29 @@ just kit-for examples/tasks /tmp/aiv-tasks-kit
 `just console-kit` builds `bin/console/aivk` without the server feature. `just kit` builds the service-capable `bin/aivk`. `just build` also installs `aivc`. The [Linux targets](linux.md#choose-an-image) separate these distributions. Building the compiler from source uses the workspace checkout, a shared lockfile and a Rust cache. Application developers with a matching binary and OTP need none of those inputs. The repository does not run a binary registry or an automatic installer for missing compiler profiles.
 
 For [online approval](issuer.md), the operator separately builds `bin/operator/aiv-issuer` with `just issuer` on Unix. Neither application Kit installs this credentialed operator process. [Follower delivery](followers.md) uses the server Kit and its [embedded PostgreSQL client](../../packages/postgres/README.md).
+For the [freestanding ARM64 experiment](arm64.md), the console Kit reports `N001` on a Machine declaration. `kit-for` then builds the native compiler without server dependencies and requires it to confirm a `native` plan before installation. Services with Machine declarations remain invalid. A portable program without Machine declarations selects the console Kit. Use `just native-kit` to cross-compile it with `bin/native/aivk`. Neither Kit selection nor preparation of the [inference example](../../examples/qwen/README.md) fetches a model.
+
+## Build a browser client
+
+The same pure program can run on OTP or become a browser client. Choose JavaScript explicitly. Preparing a client checks its Edition 4 manifest, imports, types and effects. Services, infrastructure plans, external adapters and grants are rejected before installation. Emission checks JavaScript integer precision when you build.
+
+```sh
+just console-kit
+bin/console/aivk prepare examples/savia --target javascript --plan
+just kit-for examples/savia /tmp/aiv-savia-kit javascript
+/tmp/aiv-savia-kit/bin/aivk build examples/savia --target javascript
+```
+
+The plan reports `"kit":"javascript"` and empty component lists. Without the target, Savia selects the console Kit. A Kit without the emitter can plan a JavaScript client but returns X107 if asked to prepare it. Run `just javascript-check` to [check both selections](../../tests/javascript-kit.sh) on one client with a minimal UI installation.
+
+For local development, build the [JavaScript Kit](../../backends/javascript/README.md) separately. It enables the `javascript` feature with default features disabled and leaves both OTP installations in place.
+
+```sh
+just javascript-kit
+bin/javascript/aivk build examples/savia --target javascript
+```
+
+Module generation needs no Node installation. The [Savia](savia.md#build-boundary) and [Prisma](ui.md#choose-the-dependencies) web recipes use Node and npm for packaging. Applications can [install the Aiv UI sources](../../packages/ui/INSTALL.md) independently of the build target.
 
 ## Develop a component
 
@@ -41,24 +68,39 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 | [compiler/core](../../compiler/core/Cargo.toml) | Parser, types, inference and compiler internals with [upstream attribution](../../compiler/README.md) |
 | [compiler/transition](../../compiler/transition/Cargo.toml) | Checked transition plans, shared diagnostics and standalone transition tooling |
 | [backends/beam](../../backends/beam/Cargo.toml) | Erlang generation support |
+| [backends/javascript](../../backends/javascript/Cargo.toml) | Optional Rust library for client module emission and prelude linking |
+| [backends/native](../../backends/native/Cargo.toml) | Optional ARM64 encoder, instruction layout and static ELF writer |
 | [runtime/beam](../../runtime/beam/Cargo.toml) | OTP invocation, workers and execution templates |
+| [runtime/native](../../runtime/native/mem.aivl) | Freestanding runtime written in Aiv and embedded by the native Kit |
 | [packages/core](../../packages/core/Cargo.toml), [collections](../../packages/collections/Cargo.toml) and [json](../../packages/json/Cargo.toml) | Built-in language modules and codecs |
 | [packages/ui](../../packages/ui/src/ui.aivl) | Built-in `aiv/ui` node types shared with the HTTPS presenter |
 | [packages/adapters](../../packages/adapters/Cargo.toml) | External signatures, pins, linking and installer |
 | [packages/http](../../packages/http/Cargo.toml) and [server](../../packages/server/Cargo.toml) | Optional listener, request, transaction and maintenance templates |
 | [packages/outbound](../../packages/outbound/Cargo.toml) | [Restricted HTTPS client](outbound.md) template |
 | [packages/postgres](../../packages/postgres/Cargo.toml) | Rust client, catalog checks, embedded OTP client and database exercises |
+| [packages/ui](../../packages/ui/INSTALL.md) | Standalone Edition 4 source library with optional browser and native adapters |
 | [tools/cli](../../tools/cli/Cargo.toml) | Project checks, effect analysis, planning, generation, commands and integration tests |
 
-The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected server feature. Refresh scoped approvals when changing profiles. Keep alternative backends and UI dependencies opt-in as they mature. The independent native target and client-side JavaScript experiments remain outside this release.
+The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected `server`, `native` and `javascript` features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server, native and JavaScript sources independently across eight feature combinations. Each change affects only Kits that enable the corresponding feature. The UI library and browser packers stay outside the compiler fingerprint. Refresh scoped approvals when changing profiles. The independent native target and browser experiments remain outside this release.
 
 ## Check the boundary
 
 ```sh
 cargo tree --locked -p aivlang --edges normal,build --no-default-features
+cargo tree --locked -p aivlang --edges normal,build --no-default-features --features native
 cargo tree --locked -p aivlang --edges normal,build
+cargo tree --locked -p aivlang --edges normal,build --no-default-features --features javascript
 just workspace-check
 just console-test
+just javascript-check
 ```
 
-The [cross-profile check](../../tests/workspace.sh) inspects both graphs, moves just the executables and examples to an empty directory, compares console and worker results and tests preparation with an empty tool path. It inspects the imports of relocated service bundles and checks startup with OTP. The console test suite uses a separate Cargo target directory to avoid replacing the executable under a concurrent server test. See [measurements and limitations](evidence.md#selecting-optional-components).
+The [cross-profile check](../../tests/workspace.sh) inspects the console, server, native and JavaScript dependency graphs, moves just the executables and examples to an empty directory, compares console and worker results and tests preparation with an empty tool path. It inspects the imports of relocated service bundles and checks startup with OTP. The console test suite uses a separate Cargo target directory to avoid replacing the executable under a concurrent server test. See [measurements and limitations](evidence.md#selecting-optional-components).
+
+`just javascript-check` [checks client selection](../../tests/javascript-kit.sh) with and without an explicit target. `just arm64-check` [selects the native Kit](../../tests/native-kit.sh), checks its notices and builds the example with an empty tool path. See [measurements and limitations](evidence.md#selecting-optional-components).
+
+In a local release test with both optional backends enabled, a concurrent `kit-for` build replaced `target/release/aivk` with the console binary during the test run. Seven ARM64 tests then reported an unknown `--target`. Repeating the same command without a concurrent build passed all 23 tests. Use separate Cargo target directories for concurrent profile checks or run them in sequence.
+
+```sh
+cargo test --release --locked --offline -p aivlang --no-default-features --features javascript,native --test javascript --test kit_sources --test prepare --test arm64
+```

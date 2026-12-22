@@ -1,0 +1,44 @@
+press step:Int =
+  step == 0 -> state.Press(0,"mode",30,"month")
+  step == 1 -> state.Press(1,"order",30,"reverse")
+  step == 2 -> state.Press(1,"mode",20,"week")
+  _ -> state.Press(2,"mode",20,"week")
+
+advance m:state.Model p:state.Press =
+  p == state.Press(m.revision,"order",30,"reverse") && !m.reversed -> state.Model(..m,revision: m.revision+1,reversed: True)
+  _ -> selector.receive(m,p)
+
+at step:Int =
+  step == 5 -> state.Model(3,20,True)
+  step <= 0 -> selector.start(False)
+  _ -> advance(at(step-1),press(step-1))
+
+view m:state.Model =
+  let value = case m.reversed
+    True -> "forward"
+    False -> "reverse"
+  let order = compose.button("order","Reverse order","order",30,value,m.reversed,[])
+  compose.group("root",[order,selector.view(m)])
+
+draw step:Int w:Int h:Int =
+  let m = at(step)
+  project(m,w,h)
+
+project m:state.Model w:Int h:Int = layout.project(view(m),rules(),w,h)
+
+rules =
+  let root = compose.rule("root")
+  let stack = compose.rule("vertical")
+  let row = compose.rule("horizontal")
+  let group = design.Rule(..stack,height: 235)
+  let bar = design.Rule(..row,axis: design.Across,height: 52,gap: 4)
+  let text = compose.rule("heading")
+  let hint = compose.rule("hint")
+  [design.Rule(..root,fill: 16054008,pad: 16),group,bar,design.Rule(..text,height: 34,size: 23,weight: 700),design.Rule(..hint,height: 28),compose.rule("details"), ..buttons()]
+
+buttons =
+  let normal = compose.rule("segment")
+  let order = compose.rule("order")
+  let label = compose.rule("segment.label")
+  let centered = design.Rule(..label,align: design.Center)
+  [design.Rule(..normal,fill: 14540253),design.Rule(..normal,token: "segment.selected",fill: 1983340),centered,design.Rule(..centered,token: "segment.selected.label",ink: 16777215),design.Rule(..order,height: 44,fill: 13884399,align: design.Center)]

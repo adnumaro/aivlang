@@ -7,6 +7,9 @@ COPY Cargo.toml Cargo.lock ./
 COPY tools/cli/ tools/cli/
 COPY compiler/ compiler/
 COPY backends/beam/ backends/beam/
+# Cargo resolves both optional manifests even when the backends are disabled.
+COPY backends/javascript/Cargo.toml backends/javascript/
+COPY backends/native/Cargo.toml backends/native/
 COPY packages/ packages/
 COPY runtime/beam/ runtime/beam/
 COPY examples/ examples/

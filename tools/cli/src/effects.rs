@@ -21,6 +21,12 @@ pub(crate) enum Primitive {
 }
 
 pub(crate) fn primitive(name: &str) -> Option<Primitive> {
+    if name.starts_with("aiv/machine.") {
+        return Some(Primitive::Effect("Machine".into()));
+    }
+    if name.starts_with("aiv/internal/machine.") {
+        return Some(Primitive::Pure);
+    }
     // This reserved, compiler-supplied module only constructs or inspects values.
     if name.starts_with("aiv/json.")
         || name.starts_with("aiv/protocol.")
@@ -649,7 +655,12 @@ mod tests {
         let name = "app".to_owned();
         let parsed = BTreeMap::from([(name.clone(), backend::parse(&name, source)?)]);
         let sources = BTreeMap::from([(name.clone(), source.to_owned())]);
-        let modules = backend::infer(std::slice::from_ref(&name), parsed, &sources)?;
+        let modules = backend::infer(
+            std::slice::from_ref(&name),
+            parsed,
+            &sources,
+            aiv_core::build::Target::Erlang,
+        )?;
         let policy = Policy {
             exports: Effects::from(["main".to_owned()]),
             grants: grants.iter().map(|s| s.to_string()).collect(),

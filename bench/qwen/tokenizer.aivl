@@ -1,0 +1,60 @@
+main!Machine,Print =
+  let fd = machine.sys(56,0-100,machine.ptr("/tokens")+8,0,0,0,0)
+  let raw = machine.sys(222,0,7031645,3,2,fd,0)
+  let ctx = bpe.init(raw,7031645)
+  let dst = machine.alloc(2048)
+  let ok = ctx > 0 && english(ctx,dst) && spanish(ctx,dst) && chat(ctx,dst) && bounded(ctx,dst) && unicode(ctx,dst) && normalized(ctx,dst) && damaged(raw)
+  ok -> ~p"qwen-bpe-ok"
+  _ -> ~p"qwen-bpe-failed"
+
+ids ctx dest input expected!Machine =
+  let n = bpe.encode(ctx,input,dest,256)
+  match(dest,n,expected) && bpe.encode(ctx,input,dest,n-1) == 0-1
+
+match ptr n expected!Machine = case expected
+  [] -> n == 0
+  [x, ..rest] -> n > 0 && machine.load(ptr) == x && match(ptr+8,n-1,rest)
+
+english ctx dst!Machine =
+  let a = ids(ctx,dst,"Hello world!",[9707,1879,0])
+  let b = ids(ctx,dst,"What is the capital of France?",[3838,374,279,6722,315,9625,30])
+  let c = ids(ctx,dst,"I'm Qwen, created by Alibaba Cloud. I'm a helpful assistant.",[40,2776,1207,16948,11,3465,553,54364,14817,13,358,2776,264,10950,17847,13])
+  a && b && c && ids(ctx,dst,"1234567890",[16,17,18,19,20,21,22,23,24,15])
+
+spanish ctx dst!Machine =
+  let a = ids(ctx,dst,"¿Cuál es la capital de Francia?",[30182,44819,19003,1531,1187,6722,409,9694,685,30])
+  let b = ids(ctx,dst,"Hola ¿cómo estás? ¡Buenos días! 👋",[68012,28286,66,71461,1788,7061,30,48813,33,10316,436,45080,0,61804,233])
+  a && b && ids(ctx,dst,"méxico",[128613,53693]) && ids(ctx,dst,"me\u{301}xico",[128613,53693])
+
+chat ctx dst!Machine =
+  let a = ids(ctx,dst,"system\n",[8948,198]) && ids(ctx,dst,"user\n",[872,198]) && ids(ctx,dst,"assistant\n",[77091,198])
+  let b = ids(ctx,dst,"<|im_start|>system\n<|im_end|>",[27,91,318,4906,91,29,8948,198,27,91,318,6213,91,29])
+  a && b && ids(ctx,dst," A \r\n \n\n B    e",[362,2529,4710,425,262,384])
+
+normalized ctx dst!Machine =
+  let a = ids(ctx,dst,"Thu\u{309} đô cu\u{309}a Viê\u{323}t Nam la\u{300} gi\u{300}?",[1001,42504,130287,59735,128324,29974,37915,128382,30])
+  let b = ids(ctx,dst,"Καλημε\u{301}ρα κο\u{301}σμε!",[144996,18945,33486,41424,43123,79431,38079,18945,71638,75195,43928,43123,30143,0])
+  let c = ids(ctx,dst,"안녕하세요 세계",[126246,144370,91145,133196])
+  a && b && c && ids(ctx,dst,"Vie\u{323}\u{302}t Nam va\u{300} Ha\u{300} No\u{323}\u{302}i.",[35544,124382,29974,47742,128521,128685,13])
+
+unicode ctx dst!Machine =
+  let left = bpe.piece(ctx,61804)
+  let right = bpe.piece(ctx,233)
+  let joined = left <> right
+  let partial = !bpe.complete(left) && !bpe.complete(right) && bpe.complete(joined) && joined == " 👋"
+  let invalid = bpe.encode(ctx,left,dst,256) == 0-1 && bpe.encode(ctx,right,dst,256) == 0-1
+  partial && invalid && ids(ctx,dst,"🇨🇳 中国，你好，世界！",[145793,145754,220,58695,3837,108386,3837,99489,6313])
+
+bounded ctx dst!Machine =
+  let _ = machine.store(dst+8,371)
+  let overflow = bpe.encode(ctx,"Hello world!",dst,1)
+  let limits = overflow == 0-1 && machine.load(dst+8) == 371 && bpe.encode(ctx,"",dst,0) == 0
+  let no_access = bpe.piece(ctx,0-1) == "" && bpe.piece(ctx,151643) == "" && bpe.encode(ctx,"word",0,1) == 0-1
+  limits && no_access && bpe.piece(ctx,151642) == "⽗"
+
+damaged p!Machine =
+  let mark = machine.mark()
+  let short = bpe.init(p,7031644) == 0
+  let _ = machine.put(p+7031614,0)
+  let invalid = bpe.init(p,7031645) == 0
+  short && invalid && mark == machine.mark()

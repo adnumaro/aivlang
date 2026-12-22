@@ -1,0 +1,113 @@
+styles m:domain.Model width:Int height:Int =
+  let t = theme(m.night,width >= 900)
+  let header = mast(t)
+  let control = panel(t,height,header)
+  let body = body_rule(t)
+  let page = compose.rule("page")
+  let shell = [design.Rule(..page,pad: t.margin,gap: 16,fill: t.paper),line(t),body, ..control]
+  frame(t,m,width-2*t.margin,height-2*t.margin-77,shell)
+
+theme night wide =
+  let margin = choose(wide,32,18)
+  let gap = choose(wide,56,18)
+  night -> domain.Theme(compose.rgb(22,21,32),compose.rgb(250,248,255),compose.rgb(47,45,63),compose.rgb(186,184,207),compose.rgb(198,248,93),compose.rgb(22,21,32),24,wide,margin,gap)
+  _ -> domain.Theme(compose.rgb(250,249,245),compose.rgb(33,31,29),compose.rgb(235,233,226),compose.rgb(99,95,89),compose.rgb(33,31,29),compose.rgb(255,255,255),7,wide,margin,gap)
+
+choose flag a b =
+  flag -> a
+  _ -> b
+
+body_rule t:domain.Theme = box("body",choose(t.wide,design.Across,design.Down),0,0,t.gutter,0,0,0-1)
+
+line t:domain.Theme = box("rule",design.Down,0,1,0,0,0,t.soft)
+
+box token axis w h gap pad r bg = design.Rule(token,axis,w,h,pad,gap,r,bg,0,14,design.Start,0,0,400)
+
+label token w h ink size align weight = design.Rule(token,design.Down,w,h,0,0,0,0-1,ink,size,align,0,0,weight)
+
+mast t:domain.Theme =
+  let bar = box("header",design.Across,0,44,choose(t.wide,14,4),0,0,0-1)
+  let mark = box("mark",design.Across,39,44,2,5,0,0-1)
+  let logo = [bar,mark,stripe("red",compose.rgb(252,74,38)),stripe("gold",compose.rgb(255,180,28)),stripe("blue",compose.rgb(91,91,251))]
+  let brand = label("brand",choose(t.wide,105,90),0,t.ink,choose(t.wide,29,25),design.Start,800)
+  let sub = label("subtitle",190,0,t.muted,15,design.Start,450)
+  let modes = box("modes",design.Across,choose(t.wide,212,182),44,2,4,t.radius+3,t.soft)
+  identity(logo,[brand,sub,compose.rule("space"),modes,mode(t,False),mode(t,True),label("mode.text",0,0,t.ink,14,design.Center,500),label("mode.on.text",0,0,t.contrast,14,design.Center,650)])
+
+identity first rest = case first
+  [] -> rest
+  [head, ..tail] -> [head, ..identity(tail,rest)]
+
+stripe name ink = box(name,design.Down,0,0,0,0,5,ink)
+
+mode t:domain.Theme active = box(choose(active,"mode.on","mode"),design.Down,0,0,0,0,t.radius,choose(active,t.accent,0-1))
+
+panel t:domain.Theme height tail =
+  let controls = box("controls",design.Down,choose(t.wide,380,0),choose(t.wide,0,402),choose(t.wide,(height-585)/4,13),0,0,0-1)
+  let heading = label("heading",0,choose(t.wide,60,37),t.ink,choose(t.wide,38,27),design.Start,700)
+  let hint = label("hint",0,25,t.muted,14,design.Start,400)
+  let field = label("label",0,25,t.ink,16,design.Start,650)
+  let value = label("value",0,25,t.muted,15,design.End,500)
+  let caption = box("caption",design.Across,0,25,0,0,0,0-1)
+  let intro = box("intro",design.Down,0,0,0,0,0,0-1)
+  [controls,heading,hint,field,value,caption,intro, ..options(t,tail)]
+
+options t:domain.Theme tail =
+  let section = box("section",design.Down,0,choose(t.wide,94,83),choose(t.wide,13,8),0,0,0-1)
+  let forms = box("forms",design.Across,0,0,3,4,t.radius+4,t.soft)
+  let button = box("segment",design.Down,0,0,0,0,t.radius,0-1)
+  let selected = design.Rule(..button,token: "segment.selected",fill: t.accent)
+  let text = label("segment.label",0,0,t.ink,15,design.Center,550)
+  let on = design.Rule(..text,token: "segment.selected.label",ink: t.contrast)
+  [section,forms,button,selected,text,on, ..samples(t,tail)]
+
+samples t:domain.Theme tail =
+  let swatches = box("swatches",design.Across,0,0,7,0,0,0-1)
+  let sample = box("sample",design.Down,0,0,0,3,7,0-1)
+  let selected = design.Rule(..sample,token: "sample.selected",fill: t.ink)
+  let strip = box("strip",design.Across,0,0,0,3,5,t.paper)
+  [swatches,sample,selected,strip, ..tones(1,levels(t,tail))]
+
+tones id tail =
+  let p = print.palette(id)
+  let name = "tone" <> print.number(id)
+  id > 4 -> tail
+  _ -> [chip(name,"a",p.a),chip(name,"b",p.b),chip(name,"c",p.c),chip(name,"d",p.d), ..tones(id+1,tail)]
+
+chip name suffix color = box(name <> suffix,design.Down,0,0,0,0,0,color)
+
+levels t:domain.Theme tail =
+  let depth = box("depth",design.Down,0,choose(t.wide,80,68),6,0,0,0-1)
+  let levels = box("levels",design.Across,0,0,0,0,0,0-1)
+  let step = box("step",design.Down,0,0,0,3,0,0-1)
+  let off = box("tick",design.Down,0,0,0,0,4,t.soft)
+  let on = design.Rule(..off,token: "tick.on",fill: t.accent)
+  let mix = box("mix",design.Down,0,choose(t.wide,58,50),0,0,t.radius,t.accent)
+  [depth,levels,step,off,on,mix,label("mix.text",0,0,t.contrast,17,design.Center,650), ..tail]
+
+frame t:domain.Theme m:domain.Model w h tail =
+  let width = choose(t.wide,w-t.gutter-380,w)
+  let height = choose(t.wide,h,h-t.gutter-402)
+  let room = choose(t.wide,36,16)
+  let ph = smaller(height-2*room,(width-2*room)*5/4)
+  let pw = ph*4/5
+  let paper = paper(t,m,width,height,pw,ph)
+  let mount = box("mount",design.Layer,0,0,0,0,t.radius,t.soft)
+  print.layers(m,pw-2*paper.pad,ph-2*paper.pad-footer(t),[paper,mount, ..imprint(t,tail)])
+
+paper t:domain.Theme m:domain.Model width height w h =
+  let p = print.palette(m.palette)
+  let base = box("paper",design.Down,w,h,0,choose(t.wide,24,14),choose(m.night,20,0),choose(m.night,compose.rgb(12,12,22),p.base))
+  design.Rule(..base,dx: (width-w)/2,dy: (height-h)/2)
+
+smaller a b =
+  a < b -> a
+  _ -> b
+
+footer t:domain.Theme = choose(t.wide,62,38)
+
+imprint t:domain.Theme tail =
+  let bar = box("imprint",design.Across,0,footer(t),0,0,0,0-1)
+  let title = label("title",0,0,t.ink,choose(t.wide,42,26),design.Start,800)
+  let serial = label("serial",0,0,t.ink,choose(t.wide,15,12),design.End,650)
+  [bar,title,serial, ..tail]

@@ -87,11 +87,36 @@ fn install(app: &Checked, bin: &Path, name: &str) -> Result<bool, Diagnostic> {
     Ok(true)
 }
 
+pub(crate) fn javascript(plan: bool) -> Result<(), Diagnostic> {
+    let report = if plan {
+        json!({"ok":true, "plan":true, "kit":"javascript", "required":[], "installed":[]})
+    } else if cfg!(feature = "javascript") {
+        json!({"ok":true, "plan":false, "required":[], "installed":[]})
+    } else {
+        return Err(invalid("Use a Kit built with the javascript feature."));
+    };
+    println!("{report}");
+    Ok(())
+}
+
 pub(crate) fn run(app: &Checked, infra: bool, plan: bool) -> Result<(), Diagnostic> {
     let required = external::required(app);
     let server = infra || app.storage.is_some() || app.web.is_some();
+    let native = crate::project::declares_machine(&app.policies);
+    if native && (server || !app.transitions.is_empty()) {
+        return Err(Diagnostic::project(
+            "N001",
+            "Machine programs require a standalone project without services or transitions.",
+        ));
+    }
     if plan {
-        let kit = if server { "server" } else { "console" };
+        let kit = if native {
+            "native"
+        } else if server {
+            "server"
+        } else {
+            "console"
+        };
         println!(
             "{}",
             json!({"ok":true, "plan":true, "kit":kit, "required":required, "installed":[]})

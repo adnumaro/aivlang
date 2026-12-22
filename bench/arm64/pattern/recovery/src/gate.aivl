@@ -1,0 +1,11 @@
+main request:json.Value =
+  let id = request@id(0)
+  let result = check(request@text)
+  #{id:id,status:result}
+
+check field:json.Value =
+  let s = json.text(field,"")
+  json.kind(field) != "string" -> "invalid"
+  text.bytes(s) > 4096 -> "too_long"
+  json.matches(s,"a$") -> "hit"
+  _ -> "miss"

@@ -118,6 +118,15 @@ fn storage_lessons_stay_separate_and_predict_the_document_owner() {
         include_str!("../../../examples/documents/src/project.aivl"),
     )
     .unwrap();
+    #[cfg(not(feature = "server"))]
+    {
+        let out = run(
+            root,
+            &["placement", "--postgres", "studio", "--key", "harbour"],
+        );
+        assert!(!out.status.success(), "{out:?}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("X107"));
+    }
     #[cfg(feature = "server")]
     for (key, node) in [("harbour", "east"), ("coast", "west")] {
         let out = success(root, &["placement", "--postgres", "studio", "--key", key]);

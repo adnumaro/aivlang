@@ -30,6 +30,7 @@ fn checked(source: &str) -> Result<TypedModule, Diagnostic> {
         &[MODULE.into()],
         BTreeMap::from([(MODULE.into(), parsed)]),
         &BTreeMap::from([(MODULE.into(), source.into())]),
+        aiv_core::build::Target::Erlang,
     )?;
     let (rows, _) = effects::analyze(
         &modules,

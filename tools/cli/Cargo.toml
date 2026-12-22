@@ -10,6 +10,8 @@ name = "aivk"
 path = "src/main.rs"
 
 [dependencies]
+aiv-javascript = { path = "../../backends/javascript", optional = true }
+aiv-native = { path = "../../backends/native", optional = true }
 aiv-frontend = { path = "../../compiler/frontend" }
 aiv-transition = { path = "../../compiler/transition" }
 sha2 = "0.11.3"
@@ -38,6 +40,8 @@ aiv-http = { path = "../../packages/http", optional = true }
 
 [features]
 default = ["server"]
+javascript = ["dep:aiv-javascript"]
+native = ["dep:aiv-native"]
 server = ["dep:aiv-postgres", "dep:aiv-server", "dep:aiv-http", "dep:postgres", "dep:ctrlc"]
 
 [build-dependencies]

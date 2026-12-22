@@ -39,7 +39,10 @@ const chapters = [
   ['Design', 'advice', 'Product decisions'],
   ['Build', 'setup', 'Get started', 'README.md'],
   ['Build', 'starter', 'Start a web application'],
+  ['Build', 'savia', 'One view for browser, pixels and terminal'],
+  ['Build', 'ui', 'Design a shared interface with Aiv UI'],
   ['Build', 'linux', 'Linux distribution'],
+  ['Build', 'arm64', 'Freestanding Linux ARM64'],
   ['Build', 'external', 'Gleam and Elixir packages'],
   ['Build', 'tour', 'Language tour'],
   ['Build', 'language', 'Language reference', docs + '/reference.md'],
@@ -147,6 +150,7 @@ const groups = [
 ];
 
 function permitted(path) {
+  if (path === 'runtime/surface/art.svg') return true;
   if (path === '.github/workflows/linux.yml' || path === 'packaging/kit.sh') return true;
   if (path === 'tools/web-standards/review.jq') return true;
   if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);

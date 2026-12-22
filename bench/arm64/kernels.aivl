@@ -1,0 +1,99 @@
+main!Machine,Print =
+  let w = machine.alloc(4864*896*2+8)
+  let x = machine.alloc(14*512*4)
+  let dst = machine.alloc(14*512*4)
+  let _ = inputs(x,14*512)
+  let _ = weights(w,4864*896)
+  let _ = time("projection-896",96,1,4864,w,x,dst)
+  let _ = time("projection-4864",96,2,896,w,x,dst)
+  attention(w,x,dst)
+
+inputs p n!Machine =
+  n == 0 -> 0
+  _ -> next_input(p,n)
+
+next_input p n!Machine =
+  let _ = machine.put_f32(p,machine.float(n%59-27) /. 13.0)
+  inputs(p+4,n-1)
+
+weights p n!Machine =
+  n == 0 -> 0
+  _ -> next_weight(p,n)
+
+next_weight p n!Machine =
+  let word = machine.to_bits(machine.float(n%37-18) /. 32.0)/65536
+  let _ = machine.store(p,word)
+  weights(p+2,n-1)
+
+attention w x dst!Machine,Print =
+  let _ = inputs(w,512*128)
+  let _ = time("scores-64",256,3,14*512,w,x,dst)
+  time("values-64",64,4,14*64,w,x,dst)
+
+clock!Machine =
+  let spec = machine.alloc(16)
+  machine.sys(113,1,spec,0,0,0,0) != 0 -> machine.sys(93,72,0,0,0,0,0)
+  _ -> machine.load(spec)*1000000000+machine.load(spec+8)
+
+time label:String reps:Int kind:Int lanes:Int w x dst!Machine,Print =
+  let _ = run(1,kind,w,x,dst)
+  let start = clock()
+  let _ = run(reps,kind,w,x,dst)
+  let elapsed = clock()-start
+  let _ = ~p(machine.dump(#{kernel:label,iterations:reps,ns:elapsed,bytes:lanes*4}))
+  capture(dst,lanes*4)
+
+capture p n!Machine =
+  n == 0 -> 0
+  _ -> wrote(p,n,machine.sys(64,2,p,n,0,0,0))
+
+wrote p n written!Machine =
+  written == 0-4 -> capture(p,n)
+  written <= 0 -> machine.sys(93,73,0,0,0,0,0)
+  _ -> capture(p+written,n-written)
+
+run reps kind w x dst!Machine =
+  reps == 0 -> 0
+  _ -> repeat(reps,kind,w,x,dst)
+
+repeat reps kind w x dst!Machine =
+  let _ = calculate(kind,w,x,dst)
+  run(reps-1,kind,w,x,dst)
+
+calculate kind w x dst!Machine =
+  kind == 1 -> project(dst,w,x,896,4864)
+  kind == 2 -> project(dst,w,x,4864,896)
+  kind == 3 -> scores(dst,w,x,0)
+  _ -> aggregate(dst,w,x,0)
+
+project dst w x width left!Machine =
+  left == 0 -> 0
+  _ -> project_row(dst,w,x,width,left)
+
+project_row dst w x width left!Machine =
+  let _ = machine.put_f32(dst,machine.dot_bf16(w,x,width))
+  project(dst+4,w+2*width,x,width,left-1)
+
+scores dst w x head!Machine =
+  head == 14 -> 0
+  _ -> score_head(dst,w,x,head)
+
+score_head dst w x head!Machine =
+  let _ = score_rows(dst,w+(head/7)*256,x,512)
+  scores(dst+512*4,w,x+256,head+1)
+
+score_rows dst key q count!Machine =
+  count == 0 -> 0
+  _ -> score(dst,key,q,count)
+
+score dst key q count!Machine =
+  let _ = machine.put_f32(dst,machine.dot_f32(q,key,64) *. 0.125)
+  score_rows(dst+4,key+512,q,count-1)
+
+aggregate dst w x head!Machine =
+  head == 14 -> 0
+  _ -> combine(dst,w,x,head)
+
+combine dst w x head!Machine =
+  let _ = values(dst,x,w+(head/7)*256,512,0.015625,64)
+  aggregate(dst+256,w,x+512*4,head+1)

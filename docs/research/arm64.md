@@ -1,0 +1,210 @@
+# Freestanding Linux ARM64
+
+This unreleased experiment adds an independent output path to `aivk build`. It compiles standalone Edition 4 programs to static little-endian Linux AArch64 ELF executables. The existing Kit commands still target OTP by default. The [independent transition compiler](native.md) is a separate tool for one integer transition.
+
+## Build a program
+
+Build the standalone Kit with stable Rust and the opt-in `native` feature. `just native-kit` installs `bin/native/aivk` separately from the console and server Kits. The compiler runs on the build host and supports cross-building from an Apple Silicon Mac. The resulting executable runs on Linux ARM64.
+
+```sh
+just native-kit
+bin/native/aivk build examples/arm64 --target aarch64-linux --freestanding
+file examples/arm64/build/main.elf
+```
+
+To install a project-specific Kit with the compiler and Unicode notices, run `just kit-for examples/arm64 /tmp/aiv-arm64-kit` with a fresh destination. Use `/tmp/aiv-arm64-kit/bin/aivk` with the same build flags. [Kit selection](workspace.md#select-a-kit) only chooses this backend for a checked standalone Machine project.
+
+The [example](../../examples/arm64/src/main.aivl) obtains its Linux process ID and prints a greeting. Its [manifest](../../examples/arm64/aiv.toml) grants the entry module access to the machine and console. A zero-argument `main` returns either an integer exit status or `Nil` for success.
+
+Run `bin/native/aivk prepare examples/arm64 --plan` to see `kit` set to `native`. The required component list is empty for both the standalone example and the [inference example](../../examples/qwen/README.md). Preparation does not fetch models or enable native execution. Programs declaring Machine cannot import BEAM adapters, even when unused. Services reject `aiv/machine` imports and `Machine` grants during project checking, even if the functions never call a primitive.
+
+## Compiler boundary
+
+The ordinary parser, type checker and [effect checker](../../tools/cli/src/effects.rs) validate the project. Analysis currently retains the core's Erlang target conventions. The [native emitter](../../tools/cli/src/arm64/emit.rs) consumes the resolved typed syntax tree directly. It emits AArch64 instructions into `build/NAME.s`. The [layout pass](../../backends/native/src/layout.rs) selects reachable functions and literal pools, resolves labels and calls the Kit’s [instruction encoder](../../backends/native/src/encode.rs). The [ELF writer](../../backends/native/src/elf.rs) creates separate segments for the header, code, literals and writable memory. No assembler or linker executable is invoked. The instruction vocabulary is private to the compiler. There is no Erlang source generation, BEAM bytecode, C or C++ translation step in this build. The output needs no dynamic loader or external libraries.
+
+The compiler emits `_start`, records the initial stack pointer, initializes the runtime, calls the project entry, then exits through the runtime. Its private calling convention passes up to 16 single-word arguments in x0 through x15. A return value occupies x0. Tail calls release their stack frame. The internal representation and calling convention are experimental and unsuitable for foreign library calls.
+
+## Aiv runtime
+
+- [Memory](../../runtime/native/mem.aivl) manages a 128 MiB arena per process. Allocation rounds up to eight bytes. Mark and reset allow a long-running loop to reclaim temporary data. Persist any surviving values outside a reclaimed region. Memory after reset can contain previous bytes. The runtime has no tracing collector.
+- [Values](../../runtime/native/compare.aivl) compare records and lists structurally. Strings carry a 64-bit byte count followed by UTF-8 bytes and a zero terminator. Integers and Booleans occupy one word. An empty list is zero. A cons cell holds a head and a tail pointer.
+- [JSON](../../runtime/native/codec.aivl) implements integer JSON values, validation, serialization, UTF-8 handling, Unicode escapes and field access. Malformed input, duplicate object keys and unsupported decimals produce a null result from `machine.parse`. A valid JSON null is indistinguishable from this failure. The parser bounds nesting at 64.
+- [Pattern matching](../../runtime/native/pattern.aivl) implements a bounded subset including alternatives, groups, ASCII ranges, character sets, anchors, word boundaries and common quantifiers. A leading `(?i)` enables [simple Unicode case folding](#regression-cases). See [pattern limits](#pattern-limits) for the shared pattern size policy and native resource diagnostics. Avoid using this subset to enforce security policy.
+
+## Machine access
+
+The [primitive signatures](../../runtime/native/machine.gleam) supply types only. Their implementation consists of compiler instructions or calls into the embedded Aiv modules. The caller needs an explicit `Machine` effect and its module needs a matching grant when using primitives directly. The effect propagates through the checked call graph. Importing the internal runtime namespace from application code is forbidden.
+
+`machine.sys(number,a,b,c,d,e,f)` invokes the Linux ARM64 system call with the given number and six register arguments. The raw return word includes negative kernel errors. Other operations expose the initial stack, memory arena, byte and word loads and stores, pointers, strings, copying and JSON conversion. The grant confers raw access to the process address space and every system call permitted to the process by Linux. It does not enforce memory safety, ownership, syscall filtering or privilege separation. Grant it only to trusted modules. Use ordinary typed values and limited grants elsewhere.
+
+## Native arithmetic
+
+A native Float occupies the low 32 bits of a word. Binary32 arithmetic uses the AArch64 floating-point instructions and IEEE comparisons. Float division by zero can produce infinities or NaN. This target can differ from OTP in precision, exceptional values and evaluation. Finite literals outside binary32 range are rejected. Numeric intrinsics expose square roots, integer conversions, bit reinterpretation and raw reads or writes. Dot products accumulate full 128-element NEON blocks in registers before handling the [remainder in Aiv](../../runtime/native/numeric.aivl). A literal 64-element FP32 dot product is inlined. BF16 is expanded into binary32 by shifting the high bytes into place. The instructions use standard AArch64 Advanced SIMD, with no BF16 extension requirement.
+
+`machine.weighted_sum64(dst,weights,rows,stride_bytes,count)` computes the sum of `count` weighted FP32 rows into 64 contiguous FP32 components at `dst` and returns that pointer. Each row starts `stride_bytes` after the previous row. Weights occupy contiguous FP32 words. Each column accumulates in order with separate multiply and add operations. The caller must supply valid storage. The [kernel benchmark](../../bench/arm64/README.md) checks the result bytes and measures these operations separately.
+
+## Opt-in boundary
+
+The [CLI adapter](../../tools/cli/src/arm64/mod.rs) checks and embeds the [Aiv runtime](../../runtime/native/mem.aivl). It passes a private instruction stream to the dependency-free [aiv-native crate](../../backends/native/src/lib.rs). Run `cargo test --locked -p aiv-native` to test instruction encoding, layout and ELF generation without the Kit or a model.
+
+The [CLI manifest](../../tools/cli/Cargo.toml) enables `server` by default. The console profile uses `--no-default-features`. Both read the backend manifest during workspace resolution but can compile without its Rust sources, the ARM64 emitter or the native runtime. Both reject Machine declarations and requests for a freestanding target. `cargo build --locked -p aivlang --bin aivk --no-default-features --features native` selects the backend without the server dependencies. The [Kit fingerprint](../../tools/cli/build.rs) records both feature choices and tracks native sources only with `native` enabled.
+
+Keep the target behind both explicit build flags. A compatible source-level view model can run on multiple targets without sharing raw memory layouts. [The portability check](../../bench/arm64/portable.sh) compares a typed update, Unicode labels and two error variants on OTP and ARM64. It also checks the intentional difference between arbitrary precision on OTP and a checked overflow exit on ARM64. Run `bash bench/arm64/portable.sh` after building the Kit with OTP available on the host.
+
+Treat the `Machine` grant as full process authority. A profile relying on constrained storage or network effects must exclude it from all reachable modules and keep untrusted code outside the native process. The effect checker rejects a missing grant, an undeclared effect through an intermediate function and direct imports of private runtime modules. These checks do not constrain a module that has already received raw access. The tokenizer, model format, weights, generation policy and display application are separate consumers of the target.
+
+## String parity
+
+Run `just arm64-strings` with OTP 29, stable Rust and Linux ARM64 or Docker with the pinned image already cached. The first run downloads two checksummed Unicode data files for the host tests. Set `AIV_OFFLINE=1` to require the local `target/ucd16` cache or supply `UCD_FOLD_CACHE`. Building the Kit alone requires neither download.
+
+For a quick check with an existing Kit, run [`bash bench/arm64/strings.sh`](../../bench/arm64/strings.sh). It saves outputs and diagnostics under the printed `target/string-parity.*` path. Only `Print` is granted to the [portable entry](../../bench/arm64/strings/main.aivl). The shared [cases](../../bench/arm64/strings/cases.aivl) have no grants. The two targets run identical source and must match the independent expected bytes as well as each other.
+
+On OTP 29.0.6 and Linux ARM64 all ten rows matched byte for byte. The check verifies exact key lookup, scalar and UTF-16 counts, split behavior and a pattern containing an embedded NUL. The comparison includes one newline per row.
+
+| String input | Ordinary UTF-8 on both targets | Explicit NFC |
+| --- | --- | --- |
+| Composed é | `c3 a9` | unchanged |
+| Decomposed e and U+0301 | `65 cc 81` | `c3 a9` |
+| Concatenation across e and U+0301 | `65 cc 81` | `c3 a9` |
+| 東京 | `e6 9d b1 e4 ba ac` | unchanged |
+| 😀 | `f0 9f 98 80` | unchanged |
+| Emoji with joiner across a concatenation | `f0 9f 91 a9 e2 80 8d f0 9f 92 bb` | unchanged |
+| Hangul jamo across a concatenation | `e1 84 80 e1 85 a1` | `ea b0 80` |
+| Seven ASCII digits, NUL, globe and four letters | 16 bytes, including `00` | unchanged |
+| U+FFFD | `ef bf bd` | unchanged |
+| U+10FFFF | `f4 8f bf bf` | unchanged |
+
+Both builds rejected surrogate escapes U+D800 and U+DFFF and the out-of-range U+110000 escape with `P001`. Overlong UTF-8, a truncated sequence, an encoded surrogate and an encoding above U+10FFFF failed source loading with `IO01`. These are shared front-end rejections. They say nothing about an arbitrary buffer supplied through raw memory.
+
+### UTF-8 byte length
+
+`text.bytes(s: String) -> Int` returns the exact byte count of the current UTF-8 representation. It counts embedded NULs and excludes the private string header and terminator. It does not normalize or copy the text. For composed é, decomposed e followed by U+0301 and the emoji 🌍 the results are 2, 3 and 4. `text.length` counts Unicode scalars and `json.utf16` counts UTF-16 code units.
+
+This branch adds one [pure operation](../../tools/cli/src/effects.rs) to `aiv/text`. The [OTP binding](../../tools/cli/src/runtime.rs) calls `erlang:byte_size/1`. The [ARM64 emitter](../../tools/cli/src/arm64/emit.rs) loads the first word of the checked String with `ldr x0,[x0]`. No machine grant, new syntax or JSON alias is involved. Run `bin/native/aivk discover gate.main bench/arm64/pattern/recovery --from String --to Int` to inspect the available measurements.
+
+The [differential check](../../bench/arm64/bytes/check.sh) compares 27 byte and scalar counts against independent expected values on both targets. ASCII, Latin, CJK, emoji and decomposed accents each cross 4,095, 4,096 and 4,097 bytes. Additional cases include an empty string, NUL, a combining mark across a concatenation boundary, a joiner and U+10FFFF.
+
+### Erlang string literals
+
+At `6ac2646`, `main!Print = ~p"\u{ffff}"` failed with `B002` on OTP 28.4.1 and 29.0.6. The failure preceded any call to `text.bytes`. The Erlang scanner rejected U+FFFE and U+FFFF in both raw and escaped strings. A worker could already read both from JSON.
+
+The [source emitter](../../backends/beam/src/lib.rs) writes `<<65534/utf8>>` and `<<65535/utf8>>` for the two scalars. Each yields three bytes, `ef bf be` and `ef bf bf` respectively. Surrounding text keeps its original encoding. A doubled backslash before `u{ffff}` still denotes literal text. Neither the grammar nor the JSON decoder changed.
+
+Run `cargo test --locked --offline --test worker erlang_literals_preserve` for the [worker regression](../../tools/cli/tests/worker.rs). It compares literals with JSON values, checks a prefix, a guard and concatenation, and distinguishes decomposed and composed accents. Run `bash bench/arm64/bytes/check.sh` after `just native-kit` for the separate byte and scalar counts on both targets.
+
+### Regression cases
+
+Replaying `b88734f` reproduced three differences. The portable check now fails on any of them.
+
+| Operation | Previous ARM64 result | Required result on both targets |
+| --- | --- | --- |
+| `json.trim` on space, U+0301, e, space | Removed both spaces | Keep the space carrying the mark and remove the final space |
+| `json.matches` on Ω with `(?i)^ω$` | Miss | Match |
+| [String prefix pattern](../../bench/arm64/strings/prefix.aivl) `"é" <> rest` | Build error `N003` | Bind the suffix of `é💻` to `💻` and reject the decomposed prefix |
+
+The [trim generator](../../bench/arm64/unicode/trim/generate.escript) derives the separators from OTP 29 and checks all Unicode scalar values next to a space using binary `string:trim`. With Unicode 17 it finds 2,619 scalars in 334 ranges that keep a leading space. The native scanner uses one scalar of lookahead and scans backward over trailing separators. The [trim suite](../../bench/arm64/unicode/trim/check.aivl) compares 3,217 scalars including adjacent gaps at three boundaries, plus 12 controls covering CRLF, joiners, spacing marks, interior bytes and runs of 65,536 spaces. This table is specific to trimming.
+
+The [fold generator](../../bench/arm64/unicode/fold/data.rs) packs the 1,484 common and simple mappings from [Unicode 16](https://www.unicode.org/Public/16.0.0/ucd/CaseFolding.txt) into 210 ranges. On this host OTP uses PCRE2 10.47. Its Unicode regex mode matched all those pairs in both directions and excluded all 28 additional simple pairs in [Unicode 17](https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt). The [same Aiv checks](../../bench/arm64/unicode/fold/check.aivl) cover positive and negative brackets, case-sensitive literals, final sigma, sharp S, Turkish I and ASCII word boundaries. Word boundaries use the original scalars. No multi-scalar expansion or locale tailoring occurs. Both data tables ship under the [Unicode license](../../runtime/native/UNICODE-LICENSE.txt).
+
+The 19 prefix cases include empty and discarded suffixes, multibyte strings, interior NULs, aliases, failed guards, alternatives, lists and tuples. At `6ac2646`, the guard in `"Ω" as first <> rest if first <> rest == text` failed on BEAM for `Ωx`. ARM64 matched. The [Erlang generator](../../compiler/core/src/erlang.rs) substitutes literal aliases inside guards and now uses `/utf8` for those segments. The [regression](../../tools/cli/tests/string_syntax.rs) exercises an alias on either side of concatenation.
+
+The guard and JSON regressions passed on macOS with OTP 28.4.1 and 29.0.6. A separate mixed input with a decomposed prefix ending in U+FFFF gave the same bytes on both versions, on Linux ARM64 with OTP 29.2 running the packaged script, and in the native ARM64 ELF.
+
+The [native comparison](../../runtime/native/compare.aivl) checks length before reading any prefix bytes. A match with a nonempty prefix and a bound nonempty suffix copies the suffix into the arena. A later guard failure leaves that allocation in place until reset. `just arm64-check` also exercises [unaligned storage and allocation sizes](../../tools/cli/tests/fixtures/arm64/prefix_bounds.aivl) and [arena exhaustion](../../tools/cli/tests/fixtures/arm64/prefix_exhaust.aivl), which exits with status 120 before output.
+
+### Explicit NFC control
+
+Run [`bash bench/arm64/strings-nfc.sh`](../../bench/arm64/strings-nfc.sh) separately. It calls OTP's Unicode normalizer on the ordinary output and the existing [native NFC lab](../../bench/arm64/strings/lab.aivl) on the same strings. All ten rows matched after normalization. Only the lab needs machine access. No public normalization operation is introduced. Composed and decomposed keys remain distinct. Preserve original bytes for receipts, authenticated inputs and vocabularies.
+
+## Pattern limits
+
+Run [`bash bench/arm64/pattern/check.sh`](../../bench/arm64/pattern/check.sh) after `just native-kit`, or run `just arm64-strings` for the full suite. Each [probe](../../bench/arm64/pattern/probe.aivl) runs as a separate process with only the `Print` grant. The test compares normal output with OTP and checks the native exit status and exact standard error separately. It saves the source and captures under `target/pattern-limit.*`.
+
+The input limit probes construct strings at run time. `json.matches` uses ASCII input. `text.matches` uses 2,047 copies of é plus one, two or three ASCII letters. Both inputs end in `a`. The two patterns are `a$` and `b$`. The table shows both answers in that order.
+
+| Input bytes | OTP 29.0.6 | ARM64 at `5ae6ec0` | ARM64 now |
+| --- | --- | --- | --- |
+| 4,095 | True / False | True / False | True / False |
+| 4,096 | True / False | True / False | True / False |
+| 4,097 | True / False | False / False | R118 for both |
+
+The [OTP implementation](../../packages/json/aiv_json.erl) returns `False` when the **pattern** exceeds 1,024 bytes. ARM64 preserves that check first, even if the input is also too long. Otherwise the native engine checks the **input** before allocating matcher state. When an evaluated call exceeds a native resource limit, the runtime writes a fixed line to standard error and terminates the process with status 118. It returns no Boolean and includes neither argument in the diagnostic.
+
+```text
+ARM64 R118 · matches() supports at most 4096 input bytes.
+```
+
+The same diagnostic code names the other native limits when reached. The tests exercise 32 and 33 nested groups, 128 and 129 counted repetitions on one atom, and 2,048 and 2,049 pattern states including the accepting state. They also check short-circuit evaluation, malformed patterns and the shared pattern size policy at 1,023, 1,024 and 1,025 bytes.
+
+`R118` is a terminal runtime error. A supervisor must check process status. Keep calls on unbounded input and unreviewed patterns out of long-lived critical processes such as PID 1.
+
+### Pattern escapes
+
+At `a623f25`, `json.matches("1","^\\d$")` returned `True` on OTP and `False` on ARM64. Both `json.matches` and `text.matches` now interpret the pattern escape `\d` as `[0-9]` on ARM64, including inside character classes. This matches the [OTP options](../../packages/json/aiv_json.erl) used by Aiv. Arabic-Indic ١ and fullwidth １ fall outside this set.
+
+| Aiv expression | Result on both targets |
+| --- | --- |
+| `json.matches("1","^\\d$")` | `True` |
+| `text.matches("d","^\\d$")` | `False` |
+| `json.matches("\\d","^\\\\d$")` | `True` for a literal backslash followed by d |
+
+The [ARM64 emitter](../../tools/cli/src/arm64/emit.rs) checks escapes and ranges in the decoded second argument when it is a direct string literal. For example, `"^\\w$"` produces `N005` at that argument without printing the source line. Run `bin/native/aivk teach --error N005` for repair guidance. The [runtime](../../runtime/native/pattern.aivl) reports `R118` if it reaches an unsupported escape or non-ASCII range in a computed pattern. It leaves standard output empty for that call and excludes both arguments from the error. The 1,024-byte pattern policy still takes precedence.
+
+The [probes](../../bench/arm64/pattern/check.sh) also caught a range parser error. The first implementation read the backslash as the upper bound in `[A-\n]` and matched `A`. The runtime now consumes a complete escaped character at either end of a range. A descending range or a range with `\d` as an endpoint returns `False`, as on OTP.
+
+A second probe, `json.matches("1","^[é-\\d]$")`, initially matched because the parser treated the dash after é as a literal. The parser now recognizes a range after any scalar and rejects that invalid endpoint. Valid ranges must use ASCII endpoints on ARM64. For example, `[é-ë]` triggers the unsupported range diagnostic. Use `[éêë]` for those three characters. Individual Unicode characters can share a class with ASCII ranges, as in `[éA-C]`.
+
+### Group prefixes
+
+On `371abc3`, `json.matches("ab","^a(?=b)")` and a computed `text.matches("ac","^a(?!b)")` both returned `True` on OTP and `False` on ARM64. The native parser treated the question mark as an invalid first term. Lookahead checks the following text without consuming it. Replacing it with an ordinary group can change the answer.
+
+ARM64 accepts ordinary groups, noncapturing groups `(?:...)` and one leading `(?i)` flag. Other `(?` and `(*` prefixes now produce `N005` at a direct pattern literal. If the runtime encounters one in a computed pattern, it exits with `R118` and a fixed diagnostic. Escaped opening parentheses and parentheses inside character classes remain literal. The [probes](../../bench/arm64/pattern/check.sh) cover both outcomes on OTP for positive and negative lookahead, plus supported groups, quoted text and resource limits.
+
+Use OTP for lookaround. Other unsupported regex constructs can still produce ordinary misses. A recoverable result for dynamic patterns remains open.
+
+### Recoverable input check
+
+An Edition 4 [JSON worker](../../bench/arm64/pattern/recovery/src/gate.aivl) checks `text.bytes(s) > 4096` on the decoded value before calling `json.matches`. The [manifest](../../bench/arm64/pattern/recovery/aiv.toml) has no grants. The rule ignores client length claims and tests the same immutable field it validated. It returns the request ID with `too_long` or `invalid` on rejection and `hit` or `miss` after evaluating a fixed, supported `a$` pattern. A different pattern needs its own review. Bounding the text alone cannot protect against pattern complexity.
+
+| Decoded text | UTF-8 bytes | Worker response |
+| --- | --- | --- |
+| 4,096 copies of a | 4,096 | `hit` |
+| 4,097 copies of a | 4,097 | `too_long` |
+| 2,048 copies of é | 4,096 | `miss` |
+| 2,047 copies of é followed by 中 | 4,097 | `too_long` |
+| Next request containing a | 1 | `hit` |
+
+The last two long strings have identical scalar and UTF-16 counts. Their UTF-8 lengths differ by one byte.
+
+- [Worker test](../../tools/cli/tests/arm64_recovery.rs) · `cargo test --locked --no-default-features --features native --test arm64_recovery` sends 21 requests to one OTP worker over a private pipe, reading each reply before sending the next. Cases include escaped JSON, false length claims, embedded NUL, all one- and two-byte scalars, and a wrong field type. The existing [worker frame limit](../../runtime/beam/worker.erl) still applies before this rule runs.
+- [Native replay](../../bench/arm64/pattern/recovery/check.sh) · `bash bench/arm64/pattern/recovery/check.sh` compares 39 ordered calls to the same rule on OTP and in one ARM64 ELF. Twenty consecutive oversize rejections are followed by a hit and a miss. The freestanding target only supports a console entry. The replay supplies decoded values in memory and grants `Print` only to its test harness.
+
+### Memory comparison
+
+Run [`bash bench/arm64/pattern/recovery/memory.sh`](../../bench/arm64/pattern/recovery/memory.sh) with the pinned Linux ARM64 image cached and commit `00098a3` available locally. It builds both gates using one Kit. The old gate computed bounds from scalar and UTF-16 counts and could scan the text 2,048 times with `json.split`. The current gate checks `text.bytes(s) > 4096` directly. The old lookup tables are only needed for the comparison and come from that commit.
+
+Each fresh process reuses the same 4,098-byte string (1,366 copies of 中) and checks every reply, then verifies a short hit and a miss. The [harness](../../bench/arm64/pattern/recovery/pressure.aivl) prints a marker and writes a fixed literal until the output pipe fills. The parent samples the guest process's `/proc/PID/smaps_rollup` before draining the pipe and checking clean exit. The table shows resident memory at that point across two runs, in KiB.
+
+| Rejections before the two valid requests | Previous RSS | Current RSS | Previous anonymous | Current anonymous |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 220 | 76 | 164 | 36 |
+| 20 | 2,668–2,684 | 92–96 | 2,612–2,628 | 52–56 |
+| 64 | 8,316–8,320 | 108–112 | 8,260–8,264 | 68–72 |
+
+At 64 rejections the anonymous footprint fell by 8 MiB in both runs. These are endpoint measurements of the guest process. They exclude the container supervisor and do not measure peak usage. The 128 MiB arena reservation remains unchanged. Building requests and replies still allocates memory. Critical processes need per-request reclamation even with the constant-time size check.
+
+An earlier pre-optimization run at `289cc61` exhausted the arena after 15 complete rejections. [Native split](../../runtime/native/codec.aivl) began reusing the original string for absent separators in `00098a3`, before the measurements above.
+
+## Local Qwen inference
+
+The [worked example](../../examples/qwen/README.md) implements a restricted Qwen2.5-0.5B-Instruct engine in Edition 4. It loads the pinned BF16 tensors through a read-only Linux mapping, reads the byte-pair vocabulary and merge ranks, and runs all 24 layers. It normalizes input to NFC, reserves 48 MiB for a 2,048-position key/value cache and returns incremental UTF-8 output on a pipe. Generation can select the maximum or sample with a seed, temperature, top-k and top-p. The compiler supplies machine operations and has no model-specific path.
+
+Run `just arm64-check` for arithmetic and model-independent layer tests. Run `just qwen-check` with Docker for the full check, including the tokenizer and checkpoint. The latter downloads about one gigabyte on the first run. Set `QWEN_CACHE` to an existing directory and `AIV_OFFLINE=1` for a cached run. The test needs the pinned ARM64 container image in the local Docker cache for offline use.
+
+Use [`just qwen-nfc-check`](../../bench/qwen/nfc/README.md) for the Unicode suites. [`just qwen-parity`](../../bench/qwen/parity/README.md) compares both the unmodified stream and a temporary instrumented build with a separate Candle CPU reference. It checks generated IDs and logits at equal prefixes. The special-marker case preserves two distinct policies for user input, with an additional literal control. Use `just qwen-bench SAVED_ELF` to time the original executable and a fresh build on identical prompts. Reference tools stay on the host.
+
+## Scope and verification
+
+The subset covers integer and Boolean expressions, strings, records, direct calls, cases, list patterns, selected guards and selected library operations. Only concrete representable types support structural equality. Decimal JSON, general floating-point library functions, callbacks, OTP services, transitions, external adapters and arbitrary library calls are outside the target. Native integers are signed 64-bit. Arithmetic overflow exits with status 123. A bad arena reset exits with 119, exhaustion with 120, console write failure with 121 and a failed pattern with 122. Deep non-tail recursion can exhaust the process stack.
+
+Run `just arm64-check` to check grants, rejected constructs, static ELF headers, reproducible compilation and execution. [Compiler tests](../../tools/cli/tests/arm64.rs) run without sockets. The [execution tests](../../bench/arm64/check.sh) use the local Linux ARM64 kernel or a read-only ARM64 container with networking disabled. The latter requires Docker and a pinned image. These tests cover the example, JSON and Unicode, overlapping memory copies, 200,000 recursive steps, patterns and signed overflow. They do not prove equivalence for all Aiv programs.

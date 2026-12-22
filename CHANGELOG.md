@@ -24,6 +24,18 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Add a [review record](docs/research/escapes.md) of 17 defects that passed their authors' tests, with [reproductions](bench/escapes/README.md). `sh bench/escapes/replay.sh` judges any Kit named in `AIVK` and exits 1 while a recorded case is open. Two are open: `T004` accepts a `Result` that is never handled, and `check-rule` accepts a new way to allow that needs two values at once when both arrive as data.
 
+- Install [Aiv UI](packages/ui/INSTALL.md) independently from `packages/ui`. The optional [JavaScript backend](backends/javascript/README.md) emits and links checked modules. Use `just javascript-kit` for development or `just kit-for PROJECT DESTINATION javascript` to select the client compiler explicitly.
+
+- Extract the [native assembler and ELF writer](backends/native/src/lib.rs) into the optional `aiv-native` crate. Move the Aiv runtime to `runtime/native`. `just native-kit` enables ARM64 cross-compilation separately from the console and server Kits. `kit-for` verifies a standalone Machine project with that profile and installs the compiler and Unicode notices.
+
+- Add an experimental [Linux ARM64 target](docs/research/arm64.md) for standalone Edition 4 programs. Service checks reject Machine imports and grants, including unused declarations. The inference example stays optional.
+
+- Match ASCII digits with `\d` on ARM64. [Unsupported escapes and non-ASCII ranges](docs/research/arm64.md#pattern-escapes) produce N005 in direct pattern literals and terminate the native process with R118 when encountered in dynamic patterns.
+
+- Diagnose [unsupported ARM64 group prefixes](docs/research/arm64.md#group-prefixes), including positive and negative lookahead, with N005 for literals and R118 for computed patterns.
+
+- Merge the unreleased ARM64, JavaScript and Aiv UI experiments into the development branch. Both targets stay behind their Cargo features. The [Kit source identity](tools/cli/build.rs) no longer lists the retired PostgreSQL driver files.
+
 ## 0.3.0-dev.2
 
 - Stream committed revisions and [shared cursors](docs/research/ssr.md#edit-together) over the existing Aiv HTTPS listener. The Kit compiles the browser decisions from [Aiv](packages/ui/src/live.aivl) and serves the browser adapter from the bundle. Keep basic SSR forms available with scripts disabled.
@@ -58,6 +70,13 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - [Group approved reads](docs/research/access.md#group-approved-reads-by-role) under `member`, `editor` and `owner` in edition 4. The Kit expands only listed fields. SQL plaintext needs separate approval. P427 rejects conflicting lists. Existing maps and collection writers still work. For services using `web.records`, changing the manifest requires [rule activation](docs/research/records.md#activate-a-new-rule). [Measure the change](docs/research/evidence.md#grouping-read-approvals) on four services.
 - [Generate nominal query records](docs/research/web.md#generate-the-query-record) from ordered member fields in the edition 4 service manifest. The starter and service lesson omit the duplicate declarations. [Tasks and shipments](docs/research/evidence.md#generating-query-records) retain the same API and grants and save 10 and 31–32 tokens respectively. H005 rejects conflicting names and invalid selections. Review a new policy before activating type or field changes.
+
+- Compile pure Edition 4 clients with `bin/javascript/aivk build PROJECT --target javascript`. Link imports to `aiv-runtime.mjs` and retain the upstream attribution. [Savia](docs/research/savia.md) packages minified web assets, reuses initial HTML and updates selected actions in place. The same view drives a terminal and a [native pixel surface](bench/savia/frame/README.md) on Linux ARM64.
+- Add [Aiv UI 0.1.0](docs/research/ui.md), an optional Edition 4 source library. The selector checks view revisions. Prisma shares art, styles and actions across generated HTML and an ARM64 pixel surface. Optional browser enhancements include Tailwind utilities, Bootstrap utilities and a Three.js scene.
+- Run `just ui-equivalence` to [replay selector edits](docs/research/ui.md#replay-a-moving-control). Compare incremental changes with a fresh projection, seed three defects in temporary copies and check browser focus and ARM64 pixels separately.
+- Run `just ui-replies` to [replay delayed and duplicate completions](docs/research/ui.md#replay-out-of-order-replies) against a synthetic editor. Check [reopening an editor](docs/research/ui.md#closing-and-reopening-the-editor), [concurrent owners](docs/research/ui.md#two-owners-with-identical-local-tickets) and late deliveries to a reused local route.
+- Keep [rounded buttons](docs/research/ui.md#check-activation) rectangular for input on both surfaces. Disable DOM controls with no area inside the canvas and give the narrow Prisma wordmark more room. Run `just ui-chromium` for actual clicks and keyboard input. Add a negative control for editing before a pending reply.
+- Check focus after resizing and clipping at every canvas edge in Chromium. Record the [limits of fully covered controls](docs/research/ui.md#fully-covered-controls) for keyboard and pointer input.
 
 ## 0.2.0-dev.34
 
