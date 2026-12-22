@@ -28,7 +28,7 @@ pub(crate) struct Args {
     /// Independent cases as JSON. Keep this file outside the author's write access.
     #[arg(long, value_name = "FILE")]
     cases: PathBuf,
-    /// Approved project. Required when the project declares read access.
+    /// A separate copy of the approved project. Required when the project declares read access.
     #[arg(long, value_name = "PROJECT")]
     against: Option<PathBuf>,
 }
@@ -55,11 +55,22 @@ struct Case {
     expect: Value,
 }
 
+impl Case {
+    fn by_author(&self) -> bool {
+        self.author.as_ref() == Some(&self.actor)
+    }
+}
+
+fn refused(outcome: &Value) -> bool {
+    matches!(outcome, Value::Null | Value::Bool(false))
+}
+
 struct Snapshot {
     app: project::Checked,
     manifest: String,
     sources: Sources,
     inputs: infra::Inputs,
+    settings: BTreeMap<String, Value>,
     base: String,
 }
 
@@ -67,23 +78,66 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
     let manifest = project::config(path)?;
     let sources = project::load(path)?;
     let inputs = infra::inputs(path)?;
+    let product = evidence::product(path)?;
+    let decision = evidence::decision(path)?;
     let base = compose::input_base(
         EXT,
         &manifest,
-        evidence::product(path)?.as_deref(),
-        evidence::decision(path)?.as_deref(),
+        product.as_deref(),
+        decision.as_deref(),
         &inputs,
         &sources,
     );
     let app = project::check_config(&manifest, &mut sources.clone())?;
     infra::compile(&inputs, &app)?;
+
+    let mut settings = BTreeMap::new();
+    let table = |text: &str| toml::from_str::<Value>(text).map_err(|e| invalid(e.to_string()));
+    flatten(&mut settings, String::new(), table(&manifest)?);
+    if product.is_some() {
+        let text = fs::read_to_string(path.join("product.toml"))?;
+        flatten(&mut settings, "product.toml".into(), table(&text)?);
+    }
+    if let Some(decision) = decision {
+        settings.insert("decision.json".into(), json!(decision));
+    }
+    for (name, contract) in &inputs {
+        let digest = runtime::shape_id(contract);
+        settings.insert(format!("infra/{name}"), json!(digest));
+    }
+    // A query reads the fields of its Aiv parameter, not of the manifest.
+    if let Some(web) = &app.web {
+        flatten(&mut settings, "query".into(), web.report["queries"].clone());
+    }
     Ok(Snapshot {
         app,
         manifest,
         sources,
         inputs,
+        settings,
         base,
     })
+}
+
+/// Every setting under its own name, so that a new kind of setting is compared
+/// without a change here.
+fn flatten(rows: &mut BTreeMap<String, Value>, name: String, value: Value) {
+    match value {
+        Value::Object(fields) if !fields.is_empty() => {
+            for (field, value) in fields {
+                let separator = if name.is_empty() { "" } else { "." };
+                flatten(rows, format!("{name}{separator}{field}"), value);
+            }
+        }
+        // The compiler reads these lists as sets.
+        Value::Array(mut items) if name.starts_with("modules.") => {
+            items.sort_by_key(ToString::to_string);
+            rows.insert(name, items.into());
+        }
+        value => {
+            rows.insert(name, value);
+        }
+    }
 }
 
 fn invalid(reason: impl Into<String>) -> Diagnostic {
@@ -114,13 +168,13 @@ fn read(path: &Path) -> Result<(Vec<Suite>, String), Diagnostic> {
     Ok((suites, runtime::shape_id(&text)))
 }
 
-fn compare_grants(old: &Snapshot, new: &Snapshot) -> Result<(), Diagnostic> {
-    if old.inputs != new.inputs {
-        return Err(Diagnostic::project(
-            "K005",
-            "The infra/ contracts differ from the approved project. Review that change separately.",
-        ));
-    }
+/// Compare everything that decides who may do what. A change passes only when
+/// it adds an operation that the cases must cover. Those additions are returned.
+fn authority(
+    old: &Snapshot,
+    new: &Snapshot,
+    covered: &BTreeSet<&str>,
+) -> Result<Vec<Value>, Diagnostic> {
     let (before, after) = (web::readers(&old.app), web::readers(&new.app));
     let mut witnesses = Vec::new();
     for field in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
@@ -137,35 +191,75 @@ fn compare_grants(old: &Snapshot, new: &Snapshot) -> Result<(), Diagnostic> {
         let sql = [before.contains(field), after.contains(field)];
         comparison::probe(&mut witnesses, "sql_plaintext", field, "sql", sql);
     }
-    let Some(first) = witnesses
-        .iter()
-        .find(|w| w["after"] == true)
-        .or(witnesses.first())
-    else {
-        return Ok(());
-    };
-    let change = if first["after"] == true {
-        "New disclosure outside the approved projection"
-    } else {
-        "Lost read grant"
-    };
-    let mut error = Diagnostic::project(
-        "K005",
-        format!(
-            "{change} · {} can{} read {}.",
-            first["input"].as_str().unwrap(),
-            if first["after"] == true {
-                " now"
+
+    let (mut added, mut changes) = (Vec::new(), Vec::new());
+    let names: BTreeSet<_> = old.settings.keys().chain(new.settings.keys()).collect();
+    for name in names {
+        let (before, after) = (old.settings.get(name), new.settings.get(name));
+        if before != after {
+            let change = json!({"setting":name,"before":before,"after":after});
+            if adds_operation(name, before, after, covered) {
+                added.push(change);
             } else {
-                " no longer"
-            },
-            first["field"].as_str().unwrap()
-        ),
-    );
+                changes.push(change);
+            }
+        }
+    }
+    let disclosure = witnesses.iter().find(|w| w["after"] == true);
+    let message = if let Some(first) = disclosure.or(witnesses.first()) {
+        let (change, can) = if first["after"] == true {
+            ("New disclosure outside the approved projection", "can now")
+        } else {
+            ("Lost read grant", "can no longer")
+        };
+        let text = |key: &str| first[key].as_str().unwrap();
+        format!("{change} · {} {can} read {}.", text("input"), text("field"))
+    } else if let Some(first) = changes.first() {
+        let shown = |key: &str| match &first[key] {
+            Value::Null => "unset".to_string(),
+            value => value.to_string(),
+        };
+        format!(
+            "Authority differs from the approved project · {} was {} and is now {}. Changed settings: {}.",
+            first["setting"].as_str().unwrap(),
+            shown("before"),
+            shown("after"),
+            changes.len()
+        )
+    } else {
+        return Ok(added);
+    };
+    let mut error = Diagnostic::project("K005", message);
     error.details = Some(Box::new(
-        json!({"baseline_base":old.base,"current_base":new.base,"witnesses":witnesses}),
+        json!({"baseline_base":old.base,"current_base":new.base,
+        "witnesses":witnesses,"changes":changes}),
     ));
     Err(error)
+}
+
+/// An added route to a covered operation, or only covered names in an export list.
+fn adds_operation(
+    setting: &str,
+    before: Option<&Value>,
+    after: Option<&Value>,
+    covered: &BTreeSet<&str>,
+) -> bool {
+    let Some(after) = after else { return false };
+    if setting.starts_with("web.records.") && setting.contains(".update.") {
+        return before.is_none() && after.as_str().is_some_and(|name| covered.contains(name));
+    }
+    let module = setting.strip_prefix("modules.");
+    let module = module.and_then(|name| name.strip_suffix(".exports"));
+    let (Some(module), Some(Value::Array(before)), Value::Array(after)) = (module, before, after)
+    else {
+        return false;
+    };
+    let added = |name: &&Value| !before.contains(name);
+    before.iter().all(|name| after.contains(name))
+        && after.iter().filter(added).all(|name| {
+            let name = name.as_str().unwrap_or_default();
+            covered.contains(format!("{module}.{name}").as_str())
+        })
 }
 
 /// What the Kit needs to place a case into the arguments of an operation.
@@ -263,6 +357,12 @@ fn record_operations(app: &project::Checked) -> impl Iterator<Item = (&str, &str
 }
 
 impl Rule {
+    fn receives(&self) -> Vec<&'static str> {
+        let places = [("actor", &self.actor), ("author", &self.author)];
+        let known = places.into_iter().filter(|(_, place)| place.is_some());
+        known.map(|(name, _)| name).collect()
+    }
+
     fn arguments(&self, case: &Case) -> Result<Vec<Value>, Diagnostic> {
         let wrong =
             |reason: &str| invalid(format!("{} · {} · {reason}", self.operation, case.name));
@@ -274,6 +374,12 @@ impl Rule {
         };
         let mut given = case.given.clone();
         for (place, value) in [(&self.actor, &case.actor), (&self.author, author)] {
+            // The walk follows one scalar, never a record that holds it.
+            if !(value.is_string() || value.is_i64()) {
+                return Err(wrong(
+                    "Give the actor and the author as a String or an Int.",
+                ));
+            }
             let Some(place) = place else { continue };
             let (last, parents) = place.split_last().unwrap();
             let mut at = &mut given;
@@ -295,6 +401,20 @@ impl Rule {
             .collect::<Option<Vec<_>>>()
             .filter(|_| given.is_empty())
             .ok_or_else(|| wrong(&format!("Give exactly {}.", self.parameters.join(", "))))
+    }
+
+    /// The same action by the author and by somebody else.
+    fn pair<'a>(&self, cases: &'a [Case], need: Need) -> Option<[&'a Case; 2]> {
+        let others = |own: &&'a Case| {
+            let own = *own;
+            cases.iter().find(move |other| {
+                !other.by_author()
+                    && (&own.author, &own.given) == (&other.author, &other.given)
+                    && (need != Need::Refusal || refused(&own.expect) != refused(&other.expect))
+            })
+        };
+        let mut own = cases.iter().filter(|case| case.by_author());
+        own.find_map(|own| Some([own, others(&own)?]))
     }
 
     // The same action under another actor. Only the actor changes, so a
@@ -326,6 +446,58 @@ impl Rule {
         }
         result
     }
+}
+
+/// What the cases of one operation must show beyond matching the rule.
+#[derive(Clone, Copy, PartialEq)]
+enum Need {
+    Cases,
+    /// The same action decided for the author and for another actor.
+    BothActors,
+    /// The same action allowed for one of them and refused for the other.
+    Refusal,
+}
+
+/// Record operations that cannot stay without cases, and why. An operation
+/// that lost an identity has nothing left to compare, so only cases can tell.
+fn needs(
+    new: &project::Checked,
+    old: Option<&project::Checked>,
+) -> Result<BTreeMap<String, (Need, &'static str)>, Diagnostic> {
+    let mut result = BTreeMap::new();
+    for (_, operation) in record_operations(new) {
+        let now = rule(new, operation, None, None)?;
+        let compares = !comparisons(new, &now)?.is_empty();
+        let known = |app: &&project::Checked| record_operations(app).any(|(_, o)| o == operation);
+        let before = old.filter(known);
+        let before = before.map(|app| rule(app, operation, None, None));
+        let before = before.transpose()?;
+        let lost = before.as_ref().is_some_and(|before| {
+            before.actor.is_some() && now.actor.is_none()
+                || before.author.is_some() && now.author.is_none()
+        });
+        let decided = if now.creates {
+            Need::Cases
+        } else {
+            Need::BothActors
+        };
+        let need = if !now.creates && now.actor.is_some() && now.author.is_some() {
+            (Need::Refusal, "receives the actor and the author")
+        } else if before.is_none() {
+            (decided, "is not in the approved project")
+        } else if lost {
+            (
+                decided,
+                "no longer receives an identity that the approved one received",
+            )
+        } else if compares {
+            (Need::Cases, "compares the acting identity")
+        } else {
+            continue;
+        };
+        result.insert(operation.to_string(), need);
+    }
+    Ok(result)
 }
 
 struct Variant {
@@ -375,7 +547,9 @@ fn comparisons(app: &project::Checked, rule: &Rule) -> Result<Vec<Comparison>, D
     let Some(actor) = &rule.actor else {
         return Ok(Vec::new());
     };
-    let walk = identity::walk(app, &rule.operation, &rule.parameters, actor);
+    // The host makes both equal on creation, so that comparison decides nothing.
+    let author = rule.author.as_deref().filter(|_| !rule.creates);
+    let walk = identity::walk(app, &rule.operation, &rule.parameters, actor, author);
     if let Some((module, offset)) = walk.lost {
         return Err(Diagnostic::at(
             "K003",
@@ -384,11 +558,11 @@ fn comparisons(app: &project::Checked, rule: &Rule) -> Result<Vec<Comparison>, D
             "The check cannot follow the acting identity here. Compare it directly with == or !=, through a let name or in a named function.",
         ));
     }
-    if walk.found.is_empty() && rule.author.is_some() && !rule.creates {
+    if author.is_some() && !walk.found.iter().any(|c| c.author) {
         return Err(Diagnostic::project(
             "K003",
             format!(
-                "{} receives the actor and the author and never compares the actor. Add the check or stop passing both.",
+                "{} receives the actor and the author and never compares one with the other. Compare them directly with == or !=.",
                 rule.operation
             ),
         ));
@@ -426,22 +600,40 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
     *sources = project::load(&args.path)?;
     let new = snapshot(&args.path)?;
     let (suites, digest) = read(&args.cases)?;
-    let old = args.against.as_deref().map(snapshot).transpose();
-    let old = old.map_err(|e| {
+    let unusable = |e: Diagnostic| {
         Diagnostic::project(
             "K005",
             format!("Cannot check the approved project · {}", e.message),
         )
-    })?;
-    match &old {
-        Some(old) => compare_grants(old, &new)?,
+    };
+    let old = match &args.against {
+        Some(path) => {
+            let same = path.canonicalize().map_err(|e| unusable(e.into()))?;
+            if same == args.path.canonicalize()? {
+                return Err(Diagnostic::project(
+                    "K005",
+                    "PROJECT and --against are the same directory, so nothing would be compared. Name a separate copy of the approved project.",
+                ));
+            }
+            Some(snapshot(path).map_err(unusable)?)
+        }
         None if new.app.gate.is_some() || !new.inputs.is_empty() => {
             return Err(Diagnostic::project(
                 "K005",
                 "This project declares read access or infrastructure. Name the approved project with --against.",
             ));
         }
-        None => {}
+        None => None,
+    };
+    let mut added = Vec::new();
+    if let Some(old) = &old {
+        let known: BTreeSet<_> = record_operations(&old.app).map(|(_, name)| name).collect();
+        let records = record_operations(&new.app).map(|(_, name)| name);
+        // A new operation without cases stops below with its own message.
+        let covered = records
+            .filter(|name| !known.contains(name))
+            .chain(suites.iter().map(|suite| suite.operation.as_str()));
+        added = authority(old, &new, &covered.collect())?;
     }
     // Generated transition offsets do not belong to the original file.
     if !new.app.transitions.is_empty() {
@@ -450,13 +642,10 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             "Projects with generated transitions are not supported. Move the rule to an ordinary module.",
         ));
     }
-    for (_, operation) in record_operations(&new.app) {
-        if !suites.iter().any(|s| s.operation == operation)
-            && !comparisons(&new.app, &rule(&new.app, operation, None, None)?)?.is_empty()
-        {
-            return Err(invalid(format!(
-                "{operation} compares the acting identity and has no cases."
-            )));
+    let needs = needs(&new.app, old.as_ref().map(|old| &old.app))?;
+    for (operation, (_, reason)) in &needs {
+        if !suites.iter().any(|suite| suite.operation == *operation) {
+            return Err(invalid(format!("{operation} {reason} and has no cases.")));
         }
     }
 
@@ -572,7 +761,19 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
         return fail(error, "mismatches", mismatches);
     }
 
+    let missing_case = |case: &Case, answer: &Value| {
+        json!({"like":case.name,"actor":case.actor,"author":case.author,
+            "given":case.given,"rule_returns":answer["value"]})
+    };
+    let advice = |case: &Value| {
+        format!(
+            "Add the action of \"{}\" under actor {} and decide its outcome from the request.",
+            case["like"].as_str().unwrap(),
+            case["actor"]
+        )
+    };
     let mut survivors = Vec::new();
+    let mut undecided = Vec::new();
     let mut reports = Vec::new();
     let mut first = None;
     for ((suite, rule, neighbors, targets), runs) in plans.iter().zip(&results) {
@@ -594,19 +795,10 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
                     caught[variant.name] = json!(suite.cases[i].name);
                     continue;
                 }
-                let missing = (count..answers.len()).find(differs).map(|i| {
-                    let case = &neighbors[i - count];
-                    json!({"like":case.name,"actor":case.actor,"author":case.author,
-                        "given":case.given,"rule_returns":runs[0][i]["value"]})
-                });
-                let advice = match &missing {
-                    Some(case) => format!(
-                        "Add the action of \"{}\" under actor {} and decide its outcome from the request.",
-                        case["like"].as_str().unwrap(),
-                        case["actor"]
-                    ),
-                    None => "No supplied case changes its answer under a different actor. Add a case where only this comparison decides, or delete the comparison if none exists.".into(),
-                };
+                let missing = (count..answers.len())
+                    .find(differs)
+                    .map(|i| missing_case(&neighbors[i - count], &runs[0][i]));
+                let advice = missing.as_ref().map(advice).unwrap_or_else(|| "No supplied case changes its answer under a different actor. Add a case where only this comparison decides, or delete the comparison if none exists.".into());
                 first.get_or_insert_with(|| {
                     Diagnostic::at(
                         "K007",
@@ -623,16 +815,93 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             }
             rows.push(json!({"file":file,"line":line,"comparison":target.text,"caught_by":caught}));
         }
-        reports.push(json!({"operation":rule.operation,"cases":count,"comparisons":rows}));
+        let mut report = json!({"operation":rule.operation,"receives":rule.receives(),
+            "cases":count,"comparisons":rows});
+        let need = needs.get(&rule.operation).map(|(need, _)| *need);
+        // Only a decision names its identities in the case file.
+        let need = need.or(suite.actor.as_ref().map(|_| Need::Refusal));
+        if let Some(need @ (Need::BothActors | Need::Refusal)) = need {
+            if let Some(pair) = rule.pair(&suite.cases, need) {
+                report["same_action"] = json!(pair.map(|case| &case.name));
+            } else {
+                let mut others = neighbors.iter().zip(&runs[0][count..]);
+                let missing = others.find(|(other, answer)| {
+                    let like = suite.cases.iter().find(|case| case.name == other.name);
+                    let like = like.expect("neighbor of a case");
+                    like.by_author() != other.by_author()
+                        && (need != Need::Refusal
+                            || refused(&like.expect) != refused(&answer["value"]))
+                });
+                let missing = missing.map(|(case, answer)| missing_case(case, answer));
+                let requires = if need == Need::Refusal {
+                    "allow an action for one actor and refuse the same action for another, one of them its author"
+                } else {
+                    "decide the same action for its author and for another actor"
+                };
+                undecided.push(
+                    json!({"operation":rule.operation,"requires":requires,"missing_case":missing}),
+                );
+            }
+        }
+        reports.push(report);
     }
     if let Some(error) = first {
         return fail(error, "surviving", survivors);
     }
+    if let Some(first) = undecided.first() {
+        let case = Some(&first["missing_case"]).filter(|case| !case.is_null());
+        let error = Diagnostic::project(
+            "K008",
+            format!(
+                "The cases of {} never {}. {}",
+                first["operation"].as_str().unwrap(),
+                first["requires"].as_str().unwrap(),
+                case.map(advice)
+                    .unwrap_or_else(|| "Add such an action from the request.".into())
+            ),
+        );
+        return fail(error, "undecided", undecided);
+    }
+
+    // Name what nobody checked. Only record operations have a fixed host contract.
+    for module in new.sources.keys() {
+        for fun in &new.app.modules[module].definitions.functions {
+            let Some((_, name)) = fun.name.as_ref().filter(|_| fun.publicity.is_public()) else {
+                continue;
+            };
+            let operation = format!("{module}.{name}");
+            if reports.iter().any(|row| row["operation"] == operation) {
+                continue;
+            }
+            let mut report = json!({"operation":operation,"cases":0});
+            if record_operations(&new.app).any(|(_, name)| name == operation) {
+                report["receives"] = json!(rule(&new.app, &operation, None, None)?.receives());
+            }
+            reports.push(report);
+        }
+    }
+    let status = match &old {
+        None => "not_compared",
+        Some(_) if added.is_empty() => "same_as_baseline",
+        Some(_) => "only_covered_operations_added",
+    };
+    let compared: &[&str] = match &old {
+        None => &[],
+        Some(_) => &[
+            "aiv.toml",
+            "product.toml",
+            "decision.json",
+            "infra",
+            "query_fields",
+            "stored_readers",
+            "sql_projection",
+        ],
+    };
     println!(
         "{}",
         json!({"ok":true,"scope":"supplied_cases","cases_sha256":digest,"current_base":new.base,
             "baseline_base":old.as_ref().map(|o| &o.base),
-            "grants":if old.is_some() {"same_as_baseline"} else {"none_declared"},
+            "authority":{"status":status,"compared":compared,"added":added},
             "operations":reports,"limit":LIMIT})
     );
     Ok(())

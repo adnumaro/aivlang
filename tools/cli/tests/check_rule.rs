@@ -87,7 +87,7 @@ fn the_inverted_expense_rule_fails_the_cases_of_the_three_sentences() {
 
     // The same cases accept a reading whose identity check they can test.
     let report = check(decision(SENSIBLE).path(), EXPENSES, None, None);
-    assert_eq!(report["grants"], "none_declared");
+    assert_eq!(report["authority"]["status"], "not_compared");
     assert!(report["limit"].as_str().unwrap().contains("operator meant"));
     let rows = report["operations"][0]["comparisons"].as_array().unwrap();
     assert_eq!(rows.len(), 1);
@@ -99,14 +99,26 @@ fn the_inverted_expense_rule_fails_the_cases_of_the_three_sentences() {
     );
 }
 
+fn sensible(own: &str, helpers: &str) -> String {
+    format!(
+        "main who:domain.Person expense:domain.Expense =\n  {own} -> False\n  expense.approved -> False\n  expense.amount >= 1000 -> who.manager\n  _ -> True\n{helpers}"
+    )
+}
+
+/// Allowed for a teammate and refused without a name. Never for the author.
+fn unproved() -> String {
+    edit(EXPENSES, |v| {
+        let cases = v[0]["cases"].as_array_mut().unwrap();
+        cases.truncate(2);
+        cases[1]["name"] = json!("anonymous");
+        cases[1]["actor"] = json!("");
+    })
+}
+
 #[test]
-fn follow_the_actor_through_names_helpers_and_guards_but_never_guess() {
-    let sensible = |own: &str, helpers: &str| {
-        format!(
-            "main who:domain.Person expense:domain.Expense =\n  {own} -> False\n  expense.approved -> False\n  expense.amount >= 1000 -> who.manager\n  _ -> True\n{helpers}"
-        )
-    };
-    for (own, helpers, module_line, text) in [
+fn follow_the_actor_wherever_a_rule_keeps_it() {
+    const WRAP: &str = "\nwrap p:domain.Person = domain.Person(p.name, True)\n";
+    for (own, helpers, line, text) in [
         (
             "mine(who, expense)",
             "\nmine p:domain.Person e:domain.Expense = e.author == p.name\n",
@@ -131,27 +143,158 @@ fn follow_the_actor_through_names_helpers_and_guards_but_never_guess() {
             8,
             "x.author == p.name",
         ),
+        // Copies of the identity in a record, a tuple, a result or a pipe.
+        (
+            "wrap(who).name == expense.author",
+            WRAP,
+            2,
+            "wrap(who).name == expense.author",
+        ),
+        (
+            "mine(domain.Person(who.name, True), expense)",
+            "\nmine p:domain.Person e:domain.Expense = p.name == e.author\n",
+            7,
+            "p.name == e.author",
+        ),
+        (
+            "mine(who, expense)",
+            "\nmine p:domain.Person e:domain.Expense =\n  let copy = domain.Person(..wrap(p), manager: False)\n  copy.name == e.author\n\nwrap p:domain.Person = domain.Person(p.name, True)\n",
+            9,
+            "copy.name == e.author",
+        ),
+        (
+            "mine(who, expense)",
+            "\nmine p:domain.Person e:domain.Expense =\n  let both = #(p.name, e.author)\n  both.0 == both.1\n",
+            9,
+            "both.0 == both.1",
+        ),
+        (
+            "mine(Ok(who.name), expense)",
+            "\nmine r:Result(String, Nil) e:domain.Expense = case r\n  Ok(name) -> name == e.author\n  Error(Nil) -> True\n",
+            8,
+            "name == e.author",
+        ),
+        (
+            "mine(who.name, expense.author)",
+            "\nmine name author = name |> keep wrap same(author)\n\nkeep a:String = a\n\nwrap a = domain.Person(a, True)\n\nsame p:domain.Person b = p.name == b\n",
+            13,
+            "p.name == b",
+        ),
     ] {
         let rule = sensible(own, helpers);
         let report = check(decision(&rule).path(), EXPENSES, None, None);
         let rows = report["operations"][0]["comparisons"].as_array().unwrap();
         assert_eq!(rows.len(), 1, "{rule}\n{report}");
         assert_eq!(rows[0]["comparison"], text, "{rule}");
-        assert_eq!(rows[0]["line"], module_line, "{rule}");
+        assert_eq!(rows[0]["line"], line, "{rule}");
         assert_eq!(rows[0]["caught_by"].as_object().unwrap().len(), 3);
+
+        // Another comparison of the actor must not stand in for this one.
+        let rule = sensible(&format!("who.name == \"\" -> False\n  {own}"), helpers);
+        let error = check(decision(&rule).path(), &unproved(), None, Some("K007"));
+        let rows = error["details"]["surviving"].as_array().unwrap();
+        let survives = |row: &Value| {
+            row["comparison"] == text
+                && row["variant"] != "inverted"
+                && row["missing_case"]["actor"] == "ana"
+        };
+        assert!(rows.iter().any(survives), "{rule}\n{error}");
     }
-    // Unknown uses and an absent comparison stop before any case runs.
+}
+
+#[test]
+fn an_actor_out_of_sight_stops_the_check_beside_a_good_comparison() {
+    const HELPERS: &str = "\nwrap p:domain.Person = domain.Person(p.name, True)\n\npick p:domain.Person e:domain.Expense =\n  e.approved -> p.name\n  _ -> e.author\n\nodd name = case name\n  \"x\" <> rest -> rest == \"y\"\n  _ -> False\n\nfirst names = case names\n  [name, ..] -> name == \"zoe\"\n  _ -> False\n";
     for own in [
         "who.name <> \"\" == expense.author",
         "[who.name] == [expense.author]",
+        "#(who.name, 1) == #(expense.author, 1)",
+        "wrap(who) == domain.Person(expense.author, True)",
         "domain.Person(who.name, True) == domain.Person(expense.author, True)",
-        "expense.author == \"\"",
+        "pick(who, expense) == \"zoe\"",
+        "odd(who.name)",
+        "first([who.name])",
     ] {
-        check(
-            decision(&sensible(own, "")).path(),
-            EXPENSES,
-            None,
-            Some("K003"),
+        let rule = sensible(
+            &format!("who.name == expense.author -> False\n  {own}"),
+            HELPERS,
+        );
+        let error = check(decision(&rule).path(), EXPENSES, None, Some("K003"));
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains("cannot follow"), "{own} · {error}");
+        assert_eq!(error["file"], "src/rule.aivl", "{own}");
+    }
+}
+
+#[test]
+fn only_a_comparison_with_the_author_counts_as_the_check() {
+    for own in ["who.name == \"\"", "expense.author == \"\"", "who.manager"] {
+        let rule = sensible(own, "");
+        let error = check(decision(&rule).path(), &unproved(), None, Some("K003"));
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains("never compares one with the other"));
+    }
+}
+
+#[test]
+fn the_same_action_must_be_allowed_for_one_actor_and_refused_for_another() {
+    // Every variant is noticed, by a refusal that also changes the amount.
+    let apart = edit(EXPENSES, |v| {
+        let cases = v[0]["cases"].as_array_mut().unwrap();
+        cases.truncate(2);
+        cases[1]["given"]["expense"]["amount"] = json!(21);
+    });
+    let app = decision(SENSIBLE);
+    let error = check(app.path(), &apart, None, Some("K008"));
+    let [row] = error["details"]["undecided"].as_array().unwrap().as_slice() else {
+        panic!("{error}")
+    };
+    assert_eq!(row["operation"], "rule.main");
+    let like = "1. a teammate approves a small expense";
+    let missing = &row["missing_case"];
+    assert_eq!(
+        (&missing["like"], &missing["actor"]),
+        (&json!(like), &json!("ana"))
+    );
+    let report = check(app.path(), EXPENSES, None, None);
+    assert_eq!(
+        report["operations"][0]["same_action"],
+        json!(["2. nobody approves their own", like])
+    );
+}
+
+#[test]
+fn a_new_effect_grant_differs_from_the_approved_project() {
+    let base = decision(SENSIBLE);
+    let report = check(decision(SENSIBLE).path(), EXPENSES, Some(base.path()), None);
+    assert_eq!(report["authority"]["status"], "same_as_baseline");
+    let wider = RULE.replace("['Print']", "['Print', 'Read']");
+    let app = decision(SENSIBLE);
+    fs::write(app.path().join("aiv.toml"), &wider).unwrap();
+    let error = check(app.path(), EXPENSES, Some(base.path()), Some("K005"));
+    assert_eq!(
+        error["details"]["changes"],
+        json!([{"setting":"modules.app.grants","before":["Print"],"after":["Print","Read"]}])
+    );
+    // Without an approved project the report claims no comparison.
+    let report = check(app.path(), EXPENSES, None, None);
+    assert_eq!(
+        report["authority"],
+        json!({"status":"not_compared","compared":[],"added":[]})
+    );
+}
+
+#[test]
+fn a_project_is_never_its_own_baseline() {
+    let app = decision(SENSIBLE);
+    let indirect = app.path().join("src/..");
+    for same in [app.path(), &indirect] {
+        let error = check(app.path(), EXPENSES, Some(same), Some("K005"));
+        assert!(
+            error["message"]
+                .as_str()
+                .unwrap()
+                .contains("same directory")
         );
     }
 }
@@ -179,7 +322,10 @@ fn a_comparison_no_case_can_decide_fails_without_an_invented_case() {
 fn incomplete_or_ambiguous_cases_never_run() {
     let app = decision(SENSIBLE);
     type Change = fn(&mut Value);
-    let bad: [(&str, Change); 7] = [
+    let bad: [(&str, Change); 8] = [
+        ("as a String or an Int", |v| {
+            v[0]["cases"][0]["actor"] = json!({"name":"luis"});
+        }),
         ("expect", |v| {
             v[0]["cases"][0].as_object_mut().unwrap().remove("expect");
         }),
@@ -230,9 +376,9 @@ mod records {
 
     #[test]
     fn a_complete_set_catches_both_variants_of_both_checks() {
-        let base = approved();
-        let report = check(base.path(), CASES, Some(base.path()), None);
-        assert_eq!(report["grants"], "same_as_baseline");
+        let report = check(approved().path(), CASES, Some(approved().path()), None);
+        assert_eq!(report["authority"]["status"], "same_as_baseline");
+        assert_eq!(report["authority"]["added"], json!([]));
         assert_eq!(report["operations"][0]["comparisons"], json!([]));
         for (i, operation, text, allowed, refused) in [
             (
@@ -260,7 +406,13 @@ mod records {
                 check["caught_by"],
                 json!({"removed_as_true":refused,"removed_as_false":allowed,"inverted":allowed})
             );
+            assert_eq!(row["receives"], json!(["actor", "author"]));
         }
+        // The report also names what nobody asked about.
+        assert_eq!(
+            report["operations"][3],
+            json!({"operation":"project.main","cases":0})
+        );
     }
 
     #[test]
@@ -272,7 +424,7 @@ mod records {
             }
         });
         let base = approved();
-        let error = check(base.path(), &weak, Some(base.path()), Some("K007"));
+        let error = check(approved().path(), &weak, Some(base.path()), Some("K007"));
         let rows = error["details"]["surviving"].as_array().unwrap();
         let seen: Vec<_> = rows
             .iter()
@@ -384,7 +536,8 @@ mod records {
                 }
             }
         });
-        check(next.path(), &cases, Some(next.path()), None);
+        let base = service(MANIFEST, &creator, &stored);
+        check(next.path(), &cases, Some(base.path()), None);
     }
 
     #[test]
@@ -394,7 +547,9 @@ mod records {
         // An unchanged project passes the grants and stops at the operation.
         for name in ["tasks", "shipments", "review", "narrative", "documents"] {
             let root = examples.join(name);
-            check(&root, &absent, Some(&root), Some("K002"));
+            let copy = tempfile::tempdir().unwrap();
+            duplicate(&root, copy.path());
+            check(&root, &absent, Some(copy.path()), Some("K002"));
         }
         let read = |name: &str| fs::read_to_string(examples.join(name)).unwrap();
         let (manifest, domain, entry) = (
@@ -422,13 +577,190 @@ mod records {
         }
     }
 
+    fn duplicate(from: &Path, to: &Path) {
+        fs::create_dir_all(to).unwrap();
+        for entry in from.read_dir().unwrap() {
+            let entry = entry.unwrap();
+            let to = to.join(entry.file_name());
+            if entry.file_type().unwrap().is_dir() {
+                duplicate(&entry.path(), &to);
+            } else {
+                fs::copy(entry.path(), to).unwrap();
+            }
+        }
+    }
+
+    const OWN: &str = "ctx.actor == ctx.author";
+
+    fn without(operation: &str) -> String {
+        edit(CASES, |v| {
+            let suites = v.as_array_mut().unwrap();
+            suites.retain(|suite| suite["operation"] != operation);
+        })
+    }
+
+    #[test]
+    fn a_deleted_ownership_check_never_passes() {
+        let base = approved();
+        let message = |rules: &str, cases: &str, code| {
+            let app = service(MANIFEST, DOMAIN, rules);
+            check(app.path(), cases, Some(base.path()), Some(code)).to_string()
+        };
+        // Only allowed edits, so the cases alone would not notice.
+        let allowed = edit(CASES, |v| {
+            v[1]["cases"].as_array_mut().unwrap().remove(1);
+        });
+
+        let other = RULES.replace(OWN, "ctx.actor != \"\"");
+        assert!(message(&other, &allowed, "K003").contains("project.edit receives"));
+
+        let copied = RULES.replace(OWN, "ctx.actor != \"\" && me(ctx).title == ctx.author")
+            + "\nme c:domain.Review = domain.Title(c.actor)\n";
+        assert!(message(&copied, &allowed, "K007").contains("me(ctx).title == ctx.author"));
+
+        let blind = RULES
+            .replace("edit ctx:domain.Review", "edit ctx:domain.Time")
+            .replace(&format!("{OWN} && "), "");
+        assert!(message(&blind, &without("project.edit"), "K001").contains("no longer receives"));
+        assert!(message(&blind, &allowed, "K008").contains(r#""actor":"someone-else""#));
+        assert!(message(&blind, CASES, "K004").contains("another editor cannot rename it"));
+    }
+
+    #[test]
+    fn a_new_operation_passes_only_with_cases_for_both_actors() {
+        let base = approved();
+        let manifest = MANIFEST
+            .replace("\"approve\"]", "\"approve\", \"reopen\"]")
+            .replace(
+                "[web.records.tasks.update]",
+                "[web.records.tasks.update]\nreopen = \"project.reopen\"",
+            );
+        let rules = format!(
+            "{RULES}\nreopen ctx:domain.Time project:domain.Project old:domain.Task input:domain.Approval =\n  open(project, ctx.now) && input.confirm -> Ok(domain.Task(..old, approved: False))\n  _ -> ~e(Nil)\n"
+        );
+        let app = service(&manifest, DOMAIN, &rules);
+        let error = check(app.path(), CASES, Some(base.path()), Some("K001"));
+        assert!(
+            error["message"]
+                .as_str()
+                .unwrap()
+                .contains("project.reopen")
+        );
+
+        let reopened = |count: usize| {
+            edit(CASES, |v| {
+                let mut suite = v[2].clone();
+                suite["operation"] = json!("project.reopen");
+                let cases = suite["cases"].as_array_mut().unwrap();
+                cases.truncate(count);
+                for case in cases {
+                    case["given"]["old"]["approved"] = json!(true);
+                    case["expect"] = json!({"title":"Draft","approved":false});
+                }
+                v.as_array_mut().unwrap().push(suite);
+            })
+        };
+        check(app.path(), &reopened(1), Some(base.path()), Some("K008"));
+        let report = check(app.path(), &reopened(2), Some(base.path()), None);
+        let authority = &report["authority"];
+        assert_eq!(authority["status"], "only_covered_operations_added");
+        let added = authority["added"].as_array().unwrap();
+        let settings: Vec<_> = added.iter().map(|row| &row["setting"]).collect();
+        assert_eq!(
+            settings,
+            ["modules.project.exports", "web.records.tasks.update.reopen"]
+        );
+    }
+
+    #[test]
+    fn every_authority_setting_is_compared_by_name() {
+        let base = approved();
+        for (from, to, setting) in [
+            ("capacity = \"quota\"\n", "", "web.records.tasks.capacity"),
+            (
+                "write = \"editor\"",
+                "write = \"owner\"",
+                "web.records.tasks.write",
+            ),
+            (
+                "imports = [\"domain\"]",
+                "imports = [\"domain\", \"aiv/list\"]",
+                "modules.project.imports",
+            ),
+            (
+                "imports = [\"domain\"]",
+                "imports = [\"domain\"]\ncalls = []",
+                "modules.project.calls",
+            ),
+            (
+                "[modules.domain]\nexports = []",
+                "[modules.domain]\nexports = []\ngrants = [\"Read\"]",
+                "modules.domain.grants",
+            ),
+            (
+                "\"approve\"]",
+                "\"approve\", \"open\"]",
+                "modules.project.exports",
+            ),
+            (
+                "role = \"aiv_records\"",
+                "role = \"aiv_other\"",
+                "postgres.role",
+            ),
+            (
+                "key_env = \"AIV_RECORDS_KEY\"",
+                "key_env = \"OTHER_KEY\"",
+                "encryption.key_env",
+            ),
+            (
+                "edit = \"project.edit\"\napprove = \"project.approve\"",
+                "edit = \"project.approve\"\napprove = \"project.edit\"",
+                "web.records.tasks.update.edit",
+            ),
+        ] {
+            assert!(MANIFEST.contains(from), "{from}");
+            let app = service(&MANIFEST.replace(from, to), DOMAIN, RULES);
+            let error = check(app.path(), CASES, Some(base.path()), Some("K005"));
+            let changes = error["details"]["changes"].as_array().unwrap();
+            assert!(
+                changes.iter().any(|row| row["setting"] == setting),
+                "{error}"
+            );
+        }
+
+        // Publication and identity settings of a service without records.
+        let review = Path::new("../../examples/review");
+        let absent = edit(EXPENSES, |v| v[0]["operation"] = json!("missing.main"));
+        for (file, from, to, setting) in [
+            ("aiv.toml", "minimum = 2", "minimum = 1", "access.minimum"),
+            (
+                "product.toml",
+                "email = \"encrypted\"",
+                "email = \"plain\"",
+                "product.toml.identity.email",
+            ),
+            (
+                "product.toml",
+                "author_vote = false",
+                "author_vote = true",
+                "product.toml.publication.author_vote",
+            ),
+        ] {
+            let app = tempfile::tempdir().unwrap();
+            duplicate(review, app.path());
+            let text = fs::read_to_string(app.path().join(file)).unwrap();
+            assert!(text.contains(from), "{from}");
+            fs::write(app.path().join(file), text.replace(from, to)).unwrap();
+            let error = check(app.path(), &absent, Some(review), Some("K005"));
+            assert_eq!(error["details"]["changes"][0]["setting"], setting);
+        }
+    }
+
     #[test]
     fn every_record_operation_with_an_actor_check_needs_cases() {
-        let base = approved();
-        let partial = edit(CASES, |v| {
-            v.as_array_mut().unwrap().pop();
-        });
-        let error = check(base.path(), &partial, Some(base.path()), Some("K001"));
+        let (app, base) = (approved(), approved());
+        let partial = without("project.approve");
+        let error = check(app.path(), &partial, Some(base.path()), Some("K001"));
         assert!(
             error["message"]
                 .as_str()
@@ -436,6 +768,6 @@ mod records {
                 .contains("project.approve")
         );
         let named = edit(CASES, |v| v[0]["cases"][0]["author"] = json!("ana"));
-        check(base.path(), &named, Some(base.path()), Some("K001"));
+        check(app.path(), &named, Some(base.path()), Some("K001"));
     }
 }
