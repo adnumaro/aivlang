@@ -447,6 +447,7 @@ ui-equivalence-dom: javascript-kit
 ui-chromium: ui
     npm ci --prefix bench/ui/activation --ignore-scripts --include=dev --no-audit --no-fund --prefer-offline
     bash bench/ui/activation/check.sh
+    bash bench/ui/activation/check.sh --fuzz
 
 # Native oracle and pixel comparison. Requires Linux ARM64 or local Docker.
 ui-equivalence-native: native-kit

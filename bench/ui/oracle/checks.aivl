@@ -83,7 +83,7 @@ owners base =
 
 area token x y w h color =
   let base = compose.rule(token)
-  design.Rule(..base,dx: x,dy: y,width: w,height: h,fill: color)
+  design.Rule(..base,dx: x,dy: y,width: w,height: h,fill: color,size: 6)
 
 scene base:design.Rule above rules x expected =
   let root = design.Rule(..base,axis: design.Layer,fill: 1)
@@ -117,8 +117,8 @@ empty base:design.Rule =
 ghosts base:design.Rule =
   let clear = ui.Box("clear",[])
   let empty = [[clear],[ui.Text("clear","")],[ui.Text("clear"," \t\n\u{a0}\u{200b}")],[clear,ui.Empty,ui.Box("clear",[clear])]]
-  let seen = [[],[ui.Empty],[ui.Text("clear"," x")],[clear,ui.Box("dot",[])],[ui.Box("clear",[ui.Text("clear","x")])]]
-  all_ghosts(base,empty,True) && all_ghosts(base,seen,False) && layout.valid(ghost("dot"," Go",[clear]),ghost_rules(base)) && rejected(ghost("dot"," ",[]),ghost_rules(base)) && cramped(base)
+  let seen = [[],[ui.Empty],[ui.Text("clear"," x")],[clear,ui.Box("dot",[])],[ui.Box("clear",[ui.Text("clear","x")])],[ui.Text("dot"," ")]]
+  all_ghosts(base,empty,True) && all_ghosts(base,seen,False) && layout.valid(ghost("dot"," Go",[clear]),ghost_rules(base)) && rejected(ghost("dot"," ",[]),ghost_rules(base)) && cramped(base) && hidden(base) && texts(base)
 
 all_ghosts base children expected = case children
   [] -> True
@@ -138,6 +138,34 @@ cramped base =
   let some = scene(base,action,[design.Rule(..tight,pad: 2),dot],2,0)
   let away = scene(base,action,[design.Rule(..tight,axis: design.Layer),area("dot",9,0,3,3,7)],2,48)
   none && some && away
+
+hidden base =
+  let button = ui.Action("top","Next","run",2,"",False,[ui.Text("word","Go")])
+  let clear = area("top",2,2,8,6,0-1)
+  let layer = design.Rule(..clear,axis: design.Layer)
+  let word = area("word",0,0,4,6,0-1)
+  let lid = [button,ui.Box("lid",[])]
+  let under = scene(base,lid,[layer,word,area("lid",2,2,4,6,7)],2,24)
+  let peeks = scene(base,lid,[layer,word,area("lid",2,2,3,6,7)],2,0)
+  let off = scene(base,[button],[design.Rule(..layer,dx: 0-4,width: 14),word],2,48)
+  under && peeks && off && twice(base,button,layer,word)
+
+twice base button layer word =
+  let next = ui.Action("cap","Last","run",3,"",False,[ui.Text("note","Go")])
+  let cap = design.Rule(..layer,token: "cap",width: 4)
+  let note = design.Rule(..word,token: "note")
+  scene(base,[button,next],[layer,word,cap,note],2,24) && scene(base,[button,next,ui.Box("lid",[])],[layer,word,cap,note,area("lid",2,2,4,6,7)],2,24)
+
+texts base =
+  let rule = design.Rule(..base,token: "word",size: 20)
+  let plain = said(rule,12,10) && !said(rule,11,10) && !said(rule,12,9)
+  let padded = design.Rule(..rule,pad: 3)
+  let small = design.Rule(..rule,size: 4)
+  plain && said(padded,18,16) && !said(padded,17,16) && !said(padded,18,15) && !said(small,90,90) && said(design.Rule(..rule,size: 5),90,90)
+
+said rule:design.Rule w h = case layout.project(ui.Text("word","Go"),[rule],w,h)
+  [item] -> item.kind == design.Caption("Go")
+  _ -> False
 
 rejected tree rules = !layout.valid(tree,rules) && layout.project(tree,rules,80,40) == []
 

@@ -35,7 +35,15 @@ partial current =
   let rim = [action("rim","Rim",18),compose.group("flap",[]), ..half]
   let clear = [action("clear","Clear",19),compose.group("glass",[]), ..rim]
   let hollow = compose.button("void","Void","pick",24,"Void",False,[compose.group("dot",[])])
-  [action("under","Under",21),action("bare","Bare",22),action("real","Real",23),hollow, ..clear]
+  [action("under","Under",21),action("bare","Bare",22),action("real","Real",23),hollow, ..unseen(clear)]
+
+unseen rest =
+  let shy = worded("shy","Shy",26)
+  let gone = worded("gone","Gone",28)
+  let text = [action("flat","Flat",29),action("tall","Tall",30),action("slim","Slim",31),action("wide","WWW",32), ..rest]
+  [action("low","Low",25),shy,compose.group("hood",[]),action("far","Far",27),gone, ..text]
+
+worded token label key = compose.button(token,label,"pick",key,label,False,[compose.text("word","Go")])
 
 asked current =
   let status = compose.text("status",current)
@@ -69,10 +77,19 @@ covers =
   let bare = box("bare",230,20,80,40)
   let hollow = box("void",230,275,80,40)
   let empty = [design.Rule(..hollow,fill: 0-1,pad: 20),box("dot",0,0,0,0),box("real",230,275,80,40)]
-  let ghost = [box("under",230,20,80,40),design.Rule(..bare,fill: 0-1),design.Rule(..glass,fill: 0-1), ..empty]
+  let ghost = [box("under",230,20,80,40),design.Rule(..bare,fill: 0-1),design.Rule(..glass,fill: 0-1), ..secret(empty)]
   let half = [box("half",320,90,80,40),box("lid",360,90,40,40),box("rim",372,10,80,40),box("flap",372,10,40,40)]
   let own = [box("clear",320,230,80,40),box("ask",120,270,80,40),box("veil",110,265,100,50), ..half]
   join(ghost,own)
+
+secret rest =
+  let shy = design.Rule(..box("shy",10,170,80,40),axis: design.Layer,fill: 0-1)
+  let gone = design.Rule(..shy,token: "gone",dx: 0-50,dy: 270,width: 150)
+  let word = design.Rule(..shy,token: "word",dx: 0,dy: 0,width: 30)
+  let tall = design.Rule(..shy,token: "tall",dx: 100,pad: 20)
+  let wide = design.Rule(..shy,token: "wide",dx: 190,width: 38,size: 64)
+  let below = [box("low",10,170,80,40),box("hood",10,170,30,40),box("far",20,270,80,40),box("flat",100,170,80,40),box("slim",190,170,80,40)]
+  join(below,[shy,gone,word,tall,wide, ..rest])
 
 join first rest = case first
   [] -> rest
@@ -99,10 +116,14 @@ overlaid step focus value =
   step == 9 -> focus == "Cover" && value == "Cover"
   step == 10 -> focus == "Bare" && value == "Bare"
   step == 11 -> focus == "Real" && value == "Real"
-  step == 12 -> focus == "Clear" && value == "Clear"
-  step == 13 -> focus == "Half" && value == "Half"
-  step == 14 -> focus == "" && value == "Ask"
-  step == 15 -> focus != "Covered" && focus != "Masked" && focus != "Rim" && focus != "Under" && focus != "Void" && value == "Flex"
+  step == 12 -> focus == "Low" && value == "Low"
+  step == 13 -> focus == "Far" && value == "Far"
+  step == 14 -> focus == "Flat" && value == "Flat"
+  step == 15 -> focus == "Slim" && value == "Slim"
+  step == 16 -> focus == "Clear" && value == "Clear"
+  step == 17 -> focus == "Half" && value == "Half"
+  step == 18 -> focus == "" && value == "Ask"
+  step == 19 -> focus == "Flex" && value == "Flex"
   _ -> False
 
 probes =
@@ -112,7 +133,8 @@ probes =
   let half = [#(340,110,"Half"),#(359,129,"Half"),#(360,110,"Flex"),#(399,90,"Flex"),#(319,110,"Flex")]
   let rim = [#(392,30,"Flex"),#(372,10,"Flex"),#(411,49,"Flex"),#(371,30,"Flex")]
   let clear = [#(360,250,"Clear"),#(320,230,"Clear"),#(399,269,"Clear"),#(400,250,"Flex")]
-  reset(stack,reset(mask,reset(half,reset(rim,reset(clear,twice)))))
+  let unseen = [#(50,190,"Low"),#(60,290,"Far"),#(140,190,"Flat"),#(200,190,"Slim")]
+  reset(stack,reset(mask,reset(half,reset(rim,reset(clear,reset(unseen,twice))))))
 
 reset probes tail = case probes
   [] -> tail

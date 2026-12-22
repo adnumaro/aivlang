@@ -1,0 +1,73 @@
+main = start(0)
+
+start initial:Int = domain.Model("",0)
+
+receive m:domain.Model name:String key:Int value:String = domain.Model("",m.step+1)
+
+view m:domain.Model width:Int = compose.group("page",cells(m.step*98,m.step*98+98))
+
+cells n last =
+  n == last -> [compose.button("next","Next","pick",1,"",False,[compose.group("bar",[])])]
+  _ -> [compose.text(name(n),word(n%6)), ..cells(n+1,last)]
+
+word n = case n
+  0 -> "i"
+  1 -> "x"
+  2 -> "WWW"
+  3 -> "Go"
+  4 -> "Tiny text"
+  _ -> "é"
+
+name n:Int = letters(n+1,"c")
+
+letters n:Int tail =
+  n == 0 -> tail
+  _ -> letters(n/4,letter(n%4) <> tail)
+
+letter n = case n
+  0 -> "a"
+  1 -> "b"
+  2 -> "d"
+  _ -> "e"
+
+draw m:domain.Model w:Int h:Int =
+  let page = design.Rule(..compose.rule("page"),axis: design.Layer,fill: 16777215)
+  let bar = design.Rule(..compose.rule("next"),dx: 0,dy: 860,width: 412,height: 50,fill: 14540253)
+  layout.project(view(m,w),[page,bar,compose.rule("bar"), ..rules(m.step*98,m.step*98+98)],w,h)
+
+rules n last =
+  n == last -> []
+  _ -> [cell(n,n%98), ..rules(n+1,last)]
+
+cell n at =
+  let base = compose.rule(name(n))
+  let k = n/6
+  design.Rule(..base,dx: at%7*58,dy: at/7*61,width: widths(k/7%5),height: heights(k/35%5),pad: k/175%3*4,size: sizes(k%7),align: aligned(k%3))
+
+aligned n = case n
+  0 -> design.Start
+  1 -> design.Center
+  _ -> design.End
+
+sizes n = case n
+  0 -> 5
+  1 -> 6
+  2 -> 8
+  3 -> 14
+  4 -> 20
+  5 -> 36
+  _ -> 64
+
+widths n = case n
+  0 -> 3
+  1 -> 8
+  2 -> 13
+  3 -> 25
+  _ -> 56
+
+heights n = case n
+  0 -> 3
+  1 -> 8
+  2 -> 14
+  3 -> 30
+  _ -> 60

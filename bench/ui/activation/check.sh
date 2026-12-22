@@ -1,6 +1,8 @@
 #!/bin/bash
 # Opt-in input replay. Keep the fixture out of the shipped pages.
 # The browser by default, Linux ARM64 or local Docker with --native.
+# --fuzz [TREES] [SEED] compares random views with an independent painter.
+# --text compares the ink of many texts on both surfaces. It needs both Kits.
 # --focus only observes the focus ring of a control that shows a sliver.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
@@ -21,7 +23,14 @@ stage() {
 pack() {
     local at=$dir/$1
     "${AIVK:-$PWD/bin/javascript/aivk}" build "$at" --target javascript >/dev/null &&
-        AIV_UI_AUDIT=1 node "$at/host/pack.mjs" "$at" "$here/profile.json" "$at/index.html" --bare >/dev/null
+        AIV_UI_AUDIT=1 node "$at/host/pack.mjs" "$at" "${2:-$here/profile.json}" "$at/index.html" --bare >/dev/null
+}
+
+# Another application in the same project, without the fixture's oracle.
+replace() {
+    cp "$here/$1/app.aivl" "$dir/$1/src/"
+    sed 's/, "keyboard", "probes"\]/]/' "$here/aiv.toml" > "$dir/$1/aiv.toml"
+    bash packages/ui/install.sh "$dir/$1" >/dev/null
 }
 
 browser() { pack "$1" && node "$here/observe.mjs" "$dir/$1" "${@:2}"; }
@@ -38,7 +47,7 @@ native() {
     printf '\n[modules.taps]\nimports = ["app", "aiv/console"]\nexports = ["main"]\ngrants = ["Print"]\n' >> "$at/list/aiv.toml"
     "$kit" run "$at/list" > "$at/taps" || return 1
     count=$(wc -l < "$at/taps" | tr -d ' ')
-    cut -d ' ' -f 1,2 "$at/taps" | bash bench/ui/frame/run.sh "$at/fixture.elf" > "$at/stream" || return 1
+    cut -d ' ' -f 1,2 "$at/taps" | bash bench/ui/frame/run.sh "$at/fixture.elf" > "$at/stream" || { echo "The program stopped with status $?"; return 1; }
     sed 's/.*/70 40/' "$at/taps" | bash bench/ui/frame/run.sh "$at/fixture.elf" 1 > "$at/reference" || return 1
     test "$(wc -c < "$at/stream")" -eq $((bytes*(count+1))) || return 1
     # Two values that look alike would hide a wrong press.
@@ -71,9 +80,12 @@ reject() {
 }
 
 rules=src/layout.aivl
-uncovered='s/pressed,seen(\[rect\],tail))/pressed,[rect])/'
-panels='/^covers /,/^$/s/  _ -> item.rule.fill >= 0/  _ -> False/'
-room='s/  _ -> design.Rect(rect.x,rect.y,0,0)/  _ -> rect/'
+# The canvas is four covers without a token. These two keep it.
+uncovered='s/case covers(item)/case item.rule.token == ""/'
+panels='/^covers /,/^$/s/  _ -> item.rule.fill >= 0/  _ -> item.rule.token == ""/'
+painted='s/^  draws(children,label,rule,rect,rules,open) ->/  draws(children,label,rule,rect,rules,[rect]) ->/'
+room='s/^  size < 5 || .* -> ""/  size < 5 -> ""/'
+nothing='s/^  draws(children,label,rule,rect,rules,open) ->/  rect.w >= 0 ->/'
 case "${1:-}" in
     "")
         stage original
@@ -84,9 +96,11 @@ case "${1:-}" in
         reject browser open-control "$rules" 's/  design.Control(_,_,_,_,_,_) -> True/  design.Control(_,_,_,_,_,_) -> False/' 'Keyboard step 10 focus=Under value=Under' & jobs+=($!)
         for job in "${jobs[@]}"; do wait "$job"; done
         jobs=()
-        reject browser solid-glass "$rules" '/^covers /,/^$/s/item.rule.fill >= 0/item.rule.fill >= 0-1/' 'Keyboard step 12 focus=Half value=Half' & jobs+=($!)
-        reject browser no-canvas "$rules" 's/keep(overlap(part,canvas),/keep(part,/' 'Outside enabled after resize' & jobs+=($!)
-        reject browser no-paint "$rules" "$room" 'Keyboard step 11 focus=Void value=Void' & jobs+=($!)
+        reject browser solid-glass "$rules" '/^covers /,/^$/s/item.rule.fill >= 0/item.rule.fill >= 0-1/' 'Keyboard step 14 focus=Slim value=Slim' & jobs+=($!)
+        reject browser no-canvas "$rules" 's/let far = 1000000000/let far = 0/' 'Outside enabled after resize' & jobs+=($!)
+        reject browser no-paint "$rules" "$nothing" 'Keyboard step 11 focus=Void value=Void' & jobs+=($!)
+        reject browser hidden-paint "$rules" "$painted" 'Keyboard step 12 focus=Shy value=Shy' & jobs+=($!)
+        reject browser no-room "$rules" "$room" 'Keyboard step 14 focus=Tall value=Tall' & jobs+=($!)
         reject browser tab-stop host/project.mjs 's/const enabled = open.length > 0/const enabled = control/' 'Keyboard step 1 focus=Flex' & jobs+=($!)
         reject browser whole-button host/project.mjs "s/if (parts) attrs/if (false) attrs/" 'Tap at 360,110' & jobs+=($!)
         for job in "${jobs[@]}"; do wait "$job"; done
@@ -97,16 +111,30 @@ case "${1:-}" in
         jobs=()
         reject native no-cover "$rules" "$uncovered" 'Tap at 270,250 did not draw Flex' & jobs+=($!)
         reject native open-panel "$rules" "$panels" 'Tap at 270,250 did not draw Flex' & jobs+=($!)
-        reject native no-paint "$rules" "$room" 'Tap at 270,295 did not draw Real' & jobs+=($!)
+        reject native no-paint "$rules" "$nothing" 'Tap at 270,295 did not draw Real' & jobs+=($!)
+        reject native hidden-paint "$rules" "$painted" 'Tap at 50,190 did not draw Low' & jobs+=($!)
+        reject native no-room "$rules" "$room" 'Tap at 140,190 did not draw Flat' & jobs+=($!)
         for job in "${jobs[@]}"; do wait "$job"; done
+        ;;
+    --fuzz)
+        stage fuzz
+        "${AIVK:-$PWD/bin/javascript/aivk}" build "$dir/fuzz" --target javascript >/dev/null
+        node "$here/fuzz.mjs" "$dir/fuzz" "${@:2}"
+        ;;
+    --text)
+        stage text
+        replace text
+        pages=33
+        AIVK=$PWD/bin/native/aivk bash bench/ui/frame/build.sh "$dir/text" "$dir/text.elf" 2>/dev/null
+        for ((i=1; i<pages; i++)); do echo '200 880'; done | bash bench/ui/frame/run.sh "$dir/text.elf" > "$dir/stream"
+        pack text "$here/text/profile.json"
+        node "$here/text/observe.mjs" "$dir/text" "$dir/stream" "$pages"
         ;;
     --focus)
         stage focus
-        cp "$here/focus/app.aivl" "$dir/focus/src/"
-        sed 's/, "keyboard", "probes"\]/]/' "$here/aiv.toml" > "$dir/focus/aiv.toml"
-        bash packages/ui/install.sh "$dir/focus" >/dev/null
+        replace focus
         pack focus
         node "$here/focus/observe.mjs" "$dir/focus/index.html"
         ;;
-    *) echo 'Usage: bash bench/ui/activation/check.sh [--native|--focus]' >&2; exit 2 ;;
+    *) echo 'Usage: bash bench/ui/activation/check.sh [--native|--fuzz [TREES] [SEED]|--text|--focus]' >&2; exit 2 ;;
 esac

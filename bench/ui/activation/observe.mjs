@@ -54,7 +54,7 @@ try {
 
   const fixture = url(dir+'/index.html')
   const hidden = ['Empty','Thin','Outside','West','North','South']
-  const covered = ['Covered','Masked','Rim','Under','Void']
+  const covered = ['Covered','Masked','Rim','Under','Void','Shy','Gone','Tall','WWW']
   await page.goto(fixture)
   const snapshot = () => page.evaluate(() => [
     document.activeElement.getAttribute('aria-label') || '',
@@ -119,22 +119,22 @@ try {
       return style.backgroundColor.startsWith('rgb(') && style.opacity === '1' && style.visibility === 'visible'
     }),token+' has no opaque cover')
   }
-  // Tab passes Covered, Masked, Rim, Under and Void. Ask covers itself and must drop focus.
+  // Tab passes every control in the list above. Ask covers itself and must drop focus.
   const keyed = []
-  for (const step of [9,10,11,12,13,14]) {
+  for (const step of [9,10,11,12,13,14,15,16,17,18]) {
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
     // Chromium drops the focus of a disabled button on the next frame. Do not
     // give a second Enter that time.
-    if (step === 14) await page.keyboard.press('Enter')
+    if (step === 18) await page.keyboard.press('Enter')
     await settle()
     await check(step)
     keyed.push((await snapshot())[1])
   }
   await page.keyboard.press('Enter')
-  await check(14)
+  await check(18)
   await activateFlex()
-  for (const label of covered) await refuses(label,'with nothing open',15)
+  for (const label of covered) await refuses(label,'with nothing open',19)
   // The native surface takes the same taps. A press must not move focus either.
   // An odd difference in height would center the canvas on half a pixel.
   await resize(412,914)
