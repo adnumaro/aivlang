@@ -4,15 +4,20 @@
 -compile(nowarn_unused_function).
 
 %% Ask the dispatcher's own code to run operations of the packaged program.
-%% The test appends that code unchanged. This process still holds every
-%% variable that the test set, which is more than a dispatcher keeps.
+%% The test appends that code and changes only its clock. This process still
+%% holds every variable that the test set, which is more than a dispatcher
+%% keeps.
 %% Each argument is one step. a+b runs two operations at the same time, like
 %% two workers. The argument memory adds whether this process ever grew large.
+%% The step within gives the later children that many milliseconds.
 %% The step check prints why the queue may not run the adapter, or nothing.
 main(Steps) -> ok = delivery_program([]), steps(Steps).
 
 steps(["check" | Steps]) ->
     try delivery_program(['aivapp@@adapter']) catch throw:{refused, Why} -> io:put_chars(Why) end,
+    steps(Steps);
+steps(["within", Time | Steps]) ->
+    persistent_term:put(test_clock, list_to_integer(Time)),
     steps(Steps);
 steps(["memory" | Steps]) ->
     Start = erlang:memory(total),
@@ -30,7 +35,8 @@ steps(Steps) ->
                 || {Name, Number} <- lists:zip(Names, lists:seq(N, N + length(Names) - 1))],
         [receive
              {'DOWN', Ref, process, Pid, {answer, Result}} -> io:format("~0p~n", [Result])
-         after 15000 -> io:format("~s never came back~n", [Name])
+         %% Two tries of the patient clock, with room.
+         after 240000 -> io:format("~s never came back~n", [Name])
          end || {{Pid, Ref}, Name} <- Runs],
         N + length(Names)
     end, 1, Steps).

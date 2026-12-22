@@ -584,17 +584,22 @@ fn prepared(dir: TempDir, planted: Option<&str>, gate: bool) -> (TempDir, std::p
     (dir, seen)
 }
 
-/// The dispatcher's own code for a child, beside the files that it reads.
+/// The time that the dispatcher gives a child. `hosted` fails if it changes.
+#[cfg(unix)]
+const CLOCK: &str = "erlang:monotonic_time(millisecond)+5000,";
+
+/// The dispatcher's own code for a child, beside the files that it reads. Its
+/// clock is the only change. A busy machine can take five seconds to start a
+/// child, and then the answer says nothing about the program. The step
+/// `within MS` sets a shorter time for a child that never answers. That one is
+/// lost on a fast machine and on a slow one.
 #[cfg(unix)]
 fn hosted(home: &Path) {
-    fs::write(
-        home.join("host.escript"),
-        concat!(
-            include_str!("delivery/child.escript"),
-            include_str!("../../../packages/server/apply.hrl")
-        ),
-    )
-    .unwrap();
+    let code = include_str!("../../../packages/server/apply.hrl");
+    assert_eq!(code.matches(CLOCK).count(), 1);
+    let patient = "erlang:monotonic_time(millisecond)+persistent_term:get(test_clock,90000),";
+    let host = include_str!("delivery/child.escript").to_owned() + &code.replace(CLOCK, patient);
+    fs::write(home.join("host.escript"), host).unwrap();
 }
 
 /// What `aivk dispatch` says. No database answers at the address in HELD.
@@ -775,10 +780,13 @@ fn a_faulty_module_is_refused_before_it_loads() {
     }
     // The dispatcher asks before it opens a connection.
     let plain = std::env::var("PATH").unwrap();
-    let stopped = dispatch(
-        dir.path(),
-        &format!("{}:{plain}", dir.path().join("planted").display()),
-    );
+    let path = format!("{}:{plain}", dir.path().join("planted").display());
+    // Here the product's clock runs. A machine that is too slow for it gives
+    // Q502, which is no verdict on the module.
+    let stopped = (0..20)
+        .map(|_| dispatch(dir.path(), &path))
+        .find(|said| !said.starts_with("Q502 "))
+        .expect("a verdict on the module");
     assert!(
         stopped.starts_with(
             "Q501 · Module adapter cannot run in the queue: adapter calls a function that it computes. "
@@ -1039,7 +1047,7 @@ fn an_answer_has_bounds_in_time_and_memory() {
     std::thread::scope(|scope| {
         for (steps, answer) in [
             (&["stops"][..], "lost\n"),
-            (&["holds"], "lost\n"),
+            (&["within", "5000", "holds"], "lost\n"),
             (&["memory", "floods"], "large\nsmall\n"),
             (&["memory", "bombs"], "failed\nsmall\n"),
             (&["larger", "long"], "failed\nfailed\n"),
@@ -1064,7 +1072,6 @@ fn a_child_that_fails_gives_no_answer() {
     std::thread::scope(|scope| {
         for (function, answer) in [
             ("dies", "lost\n"),
-            ("hangs", "lost\n"),
             ("spins", "failed\n"),
             ("wrong", "failed\n"),
             ("forged", "failed\n"),
@@ -1073,8 +1080,16 @@ fn a_child_that_fails_gives_no_answer() {
             scope.spawn(move || assert_eq!(applied(root, &[function]), answer, "{function}"));
         }
     });
-    // The process that suspended itself was stopped, not left behind.
-    let pid = fs::read_to_string(dir.path().join("prepared/pid")).unwrap();
+    // One that suspends itself is stopped and not left behind. On a slow machine
+    // the clock can end before it got that far. Then give it longer.
+    let written = dir.path().join("prepared/pid");
+    for time in ["5000", "10000", "20000", "40000"] {
+        assert_eq!(applied(dir.path(), &["within", time, "hangs"]), "lost\n");
+        if written.exists() {
+            break;
+        }
+    }
+    let pid = fs::read_to_string(written).unwrap();
     let alive = Command::new("kill").args(["-0", &pid]).output().unwrap();
     assert!(!alive.status.success(), "{pid} still runs");
 }

@@ -232,7 +232,7 @@ All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The
 
 - **P1 needed two fixes.** Counting blanks closes the reported form. 60 dashes in their place still moved the verdict to the next line. The Kit now also ends its lines itself at a terminal. Through a pipe it cannot know the width, and [the dashes still work there](outbound.md#keep-the-evidence).
 - **P2 has no conversion of its own any more.** After an error the argument parser reads the arguments again, converted like every other text, and that answer is the one shown.
-- **P3 stays open because about 200 messages are built as strings.** Each needs its fixed words and its quoted parts apart. Several branches touch the same lines, so the change waits until they are merged.
+- **P3 stays open because about 200 messages are built as strings.** Each needs its fixed words and its quoted parts apart. Several branches touch the same lines, so the change waits until they are merged. Two more places came with the queue: `outbound::refused` in `tools/cli/src/outbound.rs` returns a `String`, and Q501 in `dispatch.rs` and N105 in `runtime.rs` put it in their line. The names of modules and calls in it are escaped and not quoted.
 
 **The guard had not been attacked.** The test that forbids other prints missed `println![`, a renamed `stdout`, `/dev/stdout`, `Box::leak`, `show::exact`, `panic!` and three crates. Two conversions had no test: with either removed, all 17 tests passed. The reviewer found both by breaking the code on purpose. An author can do the same before claiming a guard: remove it, and see which test fails.
 
