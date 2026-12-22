@@ -1,0 +1,121 @@
+docs/research/reference.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 52,56-129
+bench/edition5/acceptance.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-31
+docs/research/roadmap.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 188-191
+tools/cli/src/web/ui/live.rs
+  s_cbe35fd0f38c46::t_3dc59833b27274 27-28
+tools/cli/src/equations/chain.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 47,75-78,81,85-90,111,116,119-123,159,176,179-184,189,211-212
+tools/cli/src/discover.rs
+  s_cbe35fd0f38c46::t_8db2e81e97d5d0 128,166,228,238,240,259
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 311-321
+tools/cli/src/single.rs
+  s_cbe35fd0f38c46::t_3dc59833b27274 27-29
+tools/cli/src/equations/names.rs
+  s_cbe35fd0f38c46::t_8db2e81e97d5d0 246-247,260-261
+  s_cbe35fd0f38c46::t_5b6e5f270a1033 140
+tools/cli/src/context.rs
+  s_cbe35fd0f38c46::t_8db2e81e97d5d0 163
+compiler/core/src/analyse.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 170-181,201,227-231,260
+compiler/core/src/type_/error.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 350-354,1431
+compiler/frontend/src/string_syntax.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 4-5,25,33-173,179,200-212,223-227,231,235,239,249,251,255-257
+bench/edition5/candidate-observations.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-100
+bench/edition5/templates-observations.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-71
+tools/cli/src/equations/printpipe.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-364
+tools/cli/src/operation.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 145-146,148,150-158
+tools/cli/src/project.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 31-32,417-421,444,501,672,763
+  s_cbe35fd0f38c46::t_3dc59833b27274 34-35,480-482,484,502,507,638,665,677
+tools/cli/src/starter.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 86,89,106-129
+compiler/core/src/type_/environment.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 52,151
+CHANGELOG.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 45-49
+bench/edition5/access.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-146
+tools/cli/src/effects.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 51-53
+compiler/core/src/type_/expression.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 506-529,1201-1249,1390-1396,1400-1404,1408-1424,1544-1556,1561,1604-1608,1616-1620
+tools/cli/src/main.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 247-250,358,364,367,567-569
+tools/cli/src/teach.rs
+  s_cbe35fd0f38c46::t_8db2e81e97d5d0 494-495,613,665,667
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 16-22,24,37-39,56-58,64-68,75,82-138,446-447,458-460,511,536-540,609-611,618-620,699,855,1130,1182,1191,1194,1200
+tools/cli/src/backend.rs
+  s_cbe35fd0f38c46::t_3dc59833b27274 86,126-131
+bench/edition5/templates-acceptance.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-43
+docs/research/status.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 120
+tools/cli/tests/edition5_printpipe.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-453
+tools/cli/tests/edition5_templates_acceptance.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-342
+bench/edition5/printpipe.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-110
+docs/research/current.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 15-18
+compiler/core/src/error.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 4103-4119
+tools/cli/src/discover/typed.rs
+  s_cbe35fd0f38c46::t_8db2e81e97d5d0 109-110
+tools/cli/tests/edition5_acceptance.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-412
+tools/cli/src/equations.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 6,113-118,125-134,273,283-294,463,466,515,519-526,626,666-668,716
+  s_cbe35fd0f38c46::t_3dc59833b27274 610,616-617,619,621,658-659,702
+compiler/core/src/ast.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 45-49
+tools/cli/tests/grouping.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 113,130,132,135
+compiler/frontend/src/lib.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 12-13
+tools/cli/src/starter/edition5/page.aivl
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-11
+tools/cli/src/starter/edition5/task.aivl
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-13
+tools/cli/src/equations/canonical.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1,88,149-153,171,188,213,325,330,353,420-425,428-437,439-442,488,492,510-511
+  s_cbe35fd0f38c46::t_3dc59833b27274 324,380,387,461,470
+tools/cli/src/starter/edition5/project.aivl
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-15
+tools/cli/tests/kit_sources.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 146
+tools/cli/src/starter/edition5/screen.aivl
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-15
+tools/cli/tests/single.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 60-93
+tools/cli/tests/decision.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 409-414,423,433,452-455,457
+bench/edition5/observations.md
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-16
+tools/cli/tests/edition5_kit.rs
+  s_cbe35fd0f38c46::t_a9d99625d6bb62 1-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "48849acaa3c128133823fd93978dbd2dac8aee62",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
