@@ -4,7 +4,7 @@ balanced order:domain.Order = share(order.units) +. share(order.cents) == 0.3
 
 over order:domain.Order = limit(order.units) >. 16777216.0
 
-coded order:domain.Order = json.matches(order.code, "^[[:digit:]]+$")
+coded order:domain.Order = json.matches(order.code, shape(2))
 
 spelled order:domain.Order = json.matches(order.code, shape(order.units))
 
@@ -25,6 +25,7 @@ limit tier:Int = case tier
 
 shape kind:Int = case kind
   1 -> "^\\w+$"
+  2 -> "^[[:digit:]]+$"
   _ -> "^[a-z]+$"
 
 parts count:Int = case count

@@ -803,7 +803,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Inspect the failing input. Native execution rejects overflowing intermediates. Use BEAM for unrestricted integers."
         }
         "N005" => {
-            "Check the pattern in json.matches or text.matches. ARM64 accepts ASCII ranges, ordinary groups, (?:...) and a leading (?i). Use OTP for lookaround and other unsupported pattern syntax."
+            r"ARM64 accepts the forms listed under Supported patterns in docs/research/arm64.md and refuses every other one. Write [[:digit:]] as [0-9], \w as [A-Za-z0-9_], a{2,} as aaa*, a{,2} as a{0,2} and (ab){2} as (ab)(ab). Escape a literal ], { or }. Drop a lazy ? after a quantifier, which cannot change a Bool. Use OTP for lookaround, possessive quantifiers and backreferences."
         }
         "N006" => {
             "Read details.differences. Each row names a case and what each target did with it. A case that stops on both targets is listed too, because no answer was compared. Keep the rule on OTP, or change it until both agree: bound integers to signed 64 bits, avoid Float comparisons near binary32 precision and use pattern syntax that ARM64 implements."

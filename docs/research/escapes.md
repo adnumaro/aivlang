@@ -283,6 +283,22 @@ The same review read two promises that nothing kept. A container went on after t
 
 **N12 was found by writing a test that was missing.** The review removed three lines of the check one at a time and no test failed. The test for one of them failed with the line in place. A failed write on OTP has `io:put_chars` on top of its stack, and the line expected the function of the runtime there. The comment above it said what the code did not do. A line that can be removed without a failing test is a claim, like a declared limit without a run.
 
+## Patterns that missed
+
+`json.matches` on ARM64 has its own matcher. The three cases here are older than [the comparison](#comparing-two-targets) that showed them.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| N13 | `^a+?b$` on `aab` is `true` on OTP and was `false` on ARM64. So was every other form that the matcher does not read, as a literal or computed | Unlisted event | Fixed after `7b4d1867` |
+| N14 | `^[:digit:]$` on `d` is `false` on OTP, which rejects a class name outside a class. ARM64 read a set of characters and answered `true` | Wrong model | Fixed after `7b4d1867` |
+| N15 | `^(ab)+$` on 499 copies of `ab` is `false` on OTP and `true` on ARM64. OTP gives up at a limit and says that the text does not fit | Unlisted event | Open |
+
+**N13 is a declared limit once more.** The chapter said that unsupported syntax can return an ordinary miss, and a review of the native branch had refused it for that. Three rounds each added a diagnostic for the forms that somebody had named: escapes, then ranges, then group prefixes. The parser kept one word, zero, for "malformed" and for "I do not know this", and the caller read zero as "does not match". So the default was an answer. Now the parser has no way to give one. The [list of forms](arm64.md#supported-patterns) says what it reads, and everything else stops.
+
+**N14 was found by a sweep and by no reader.** The brief, the reviews and the chapter all spoke of misses. This one is a false hit, the worse of the two in a rule that allows. A program wrote every pattern of up to three tokens and asked both targets. It took 24 seconds. The sweep is part of `just targets-check` now, because a list of forms can only be tested with the forms that somebody listed.
+
+**N15 lies on OTP.** The [matcher options](../../packages/json/aiv_json.erl) limit the depth and the steps of a match, and `re:run/3` reports a limit as `nomatch` unless it is asked to say which. The limits are as old as `491ef02`, so services have them too. A rule that asks for a pattern refuses a valid text of 1,000 bytes, and a rule that forbids one lets it through. The fix is one option and a stop with a reason. It changes what a running service does, so it is a decision of its own.
+
 ## Where the defects lived
 
 All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.

@@ -1,0 +1,60 @@
+main!Machine,Print =
+  let buf = machine.alloc(100000000)
+  let stop = buf+fill(buf,0)
+  let out = machine.alloc(4096)
+  let status = machine.alloc(16)
+  let texts = buf+8
+  each(skip(texts,machine.load(buf)),stop,texts,machine.load(buf),out,status)
+
+fill buf n!Machine =
+  let got = machine.sys(63,0,buf+n,65536,0,0,0)
+  got <= 0 -> n
+  _ -> fill(buf,n+got)
+
+after p!Machine = p+8+(machine.load(p)+8)/8*8
+
+skip p n!Machine =
+  n == 0 -> p
+  _ -> skip(after(p),n-1)
+
+each p stop texts n out status!Machine,Print =
+  p >= stop -> 0
+  _ -> next(p,stop,texts,n,out,status,machine.sys(220,17,0,0,0,0,0))
+
+next p stop texts n out status pid!Machine,Print =
+  pid == 0 -> child(p,texts,n,out,0)
+  _ -> waited(p,stop,texts,n,out,status,pid)
+
+waited p stop texts n out status pid!Machine,Print =
+  let _ = machine.store(status,0)
+  let _ = machine.sys(260,pid,status,0,0,0,0)
+  let code = machine.load(status)
+  let _ = verdict(code,status)
+  each(after(p),stop,texts,n,out,status)
+
+verdict code at!Machine,Print =
+  code == 0 -> 0
+  code == 30208 -> say(at,82)
+  _ -> say(at,88)
+
+say at c!Machine =
+  let _ = machine.put(at+8,c)
+  let _ = machine.put(at+9,10)
+  machine.sys(64,1,at+8,2,0,0,0)
+
+child p text n out i!Machine,Print =
+  i == n -> finish(out,n)
+  _ -> judge(p,text,n,out,i,text.matches(machine.str(text),machine.str(p)))
+
+judge p t n out i hit!Machine,Print =
+  let _ = machine.put(out+i,mark(hit))
+  child(p,after(t),n,out,i+1)
+
+mark hit =
+  hit -> 49
+  _ -> 48
+
+finish out n!Machine =
+  let _ = machine.put(out+n,10)
+  let _ = machine.sys(64,1,out,n+1,0,0,0)
+  machine.sys(94,0,0,0,0,0,0)

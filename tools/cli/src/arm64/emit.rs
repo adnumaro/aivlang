@@ -89,70 +89,151 @@ fn decode_string(source: &str) -> Result<String> {
     Ok(decoded)
 }
 
-// Mirror escapes, group prefixes and range endpoints after Aiv string decoding.
-// Malformed ranges still return false. Only valid non-ASCII ranges need a diagnostic.
-fn pattern_issue(pattern: &str) -> Option<&'static str> {
+const PATTERN_FORM: &str =
+    "Unsupported ARM64 pattern form in matches(). Use a supported pattern or build for OTP.";
+const PATTERN_ESCAPE: &str = "Unsupported ARM64 pattern escape in matches(). Use an explicit character class or build for OTP.";
+
+// Accept the forms of docs/research/arm64.md#supported-patterns and no other,
+// after Aiv string decoding. runtime/native/pattern.aivl reads the same list, so
+// a literal is refused here exactly when a computed pattern would stop there.
+fn check_pattern(pattern: &str) -> std::result::Result<(), &'static str> {
     if pattern.len() > 1024 {
-        return None; // Both targets reject oversized patterns before parsing.
+        return Ok(()); // Both targets answer False before parsing.
     }
-    let mut in_class = false;
-    let mut first = None;
-    let mut chars = pattern
-        .strip_prefix("(?i)")
-        .unwrap_or(pattern)
-        .chars()
-        .peekable();
-    while let Some(c) = chars.next() {
-        let scalar = match c {
-            '(' if !in_class => match chars.next_if(|c| matches!(*c, '?' | '*')) {
-                None => continue,
-                Some('?') if chars.next_if_eq(&':').is_some() => continue,
-                _ => {
-                    return Some(
+    let mut rest = pattern.strip_prefix("(?i)").unwrap_or(pattern).chars();
+    let (mut depth, mut states) = (0, 1);
+    while let Some(c) = rest.next() {
+        // A group already counted its own state at the opening parenthesis.
+        let single = match c {
+            '(' => {
+                let text = rest.as_str();
+                if text.starts_with("?:") {
+                    rest = text[2..].chars();
+                } else if text.starts_with(['?', '*']) {
+                    return Err(
                         "Unsupported ARM64 group prefix in matches(). Use OTP for lookaround or other group extensions.",
                     );
                 }
-            },
-            '[' if !in_class => {
-                in_class = true;
-                chars.next_if_eq(&'^');
+                depth += 1;
+                if depth > 32 {
+                    return Err("ARM64 matches() supports at most 32 nested groups.");
+                }
+                states += 1;
                 continue;
             }
-            ']' => {
-                in_class = false;
-                first = None;
+            '|' | '^' | '$' => {
+                states += 1;
                 continue;
             }
-            '\\' => match chars.next()? {
-                'd' => {
-                    first = None; // A digit class cannot be a range endpoint.
-                    continue;
-                }
-                'b' | 'z' if !in_class => continue,
-                'n' => '\n',
-                'r' => '\r',
-                't' => '\t',
-                ' ' => ' ',
-                c if c.is_ascii_punctuation() && c != '_' => c,
-                _ => {
-                    return Some(
-                        "Unsupported ARM64 pattern escape in matches(). Use an explicit character class or build for OTP.",
-                    );
-                }
-            },
-            _ => c,
+            ')' if depth > 0 => {
+                depth -= 1;
+                false
+            }
+            ')' | '?' | '*' | '+' | '{' | '}' | ']' => return Err(PATTERN_FORM),
+            '[' => {
+                check_class(&mut rest)?;
+                true
+            }
+            '\\' if rest.as_str().starts_with(['A', 'b', 'z']) => {
+                rest.next();
+                states += 1;
+                continue;
+            }
+            '\\' if rest.as_str().starts_with('d') => rest.next().is_some(),
+            '\\' => escaped(&mut rest).map(|_| true)?,
+            _ => true,
         };
-        if let Some(start) = first.take() {
-            if !scalar.is_ascii() && scalar >= start {
-                return Some(
+        let text = rest.as_str();
+        states += if single && text.starts_with('{') {
+            let (bounds, after) = text[1..].split_once('}').ok_or(PATTERN_FORM)?;
+            let (low, high) = bounds.split_once(',').unwrap_or((bounds, bounds));
+            let count = |digits: &str| {
+                (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+                    .then(|| digits.parse().unwrap_or(usize::MAX))
+                    .ok_or(PATTERN_FORM)
+            };
+            let (low, high) = (count(low)?, count(high)?);
+            if high < low {
+                return Err(PATTERN_FORM);
+            }
+            if high > 128 {
+                return Err("ARM64 matches() supports at most 128 repetitions.");
+            }
+            rest = after.chars();
+            low + 2 * (high - low)
+        } else if text.starts_with(['?', '*', '+']) {
+            rest.next();
+            1 + usize::from(single)
+        } else {
+            usize::from(single)
+        };
+    }
+    if depth > 0 {
+        return Err(PATTERN_FORM);
+    }
+    if states > 2048 {
+        return Err("ARM64 matches() supports at most 2048 pattern states.");
+    }
+    Ok(())
+}
+
+fn check_class(rest: &mut std::str::Chars) -> std::result::Result<(), &'static str> {
+    let text = rest.as_str();
+    let mut empty = true;
+    if text.starts_with('^') {
+        rest.next();
+    }
+    loop {
+        let first = match rest.next().ok_or(PATTERN_FORM)? {
+            ']' => {
+                // [:x:], [.x.] and [=x=] are errors in PCRE, not sets of characters.
+                let body = &text[..text.len() - rest.as_str().len() - 1];
+                let named = [':', '.', '=']
+                    .iter()
+                    .any(|c| body.len() > 1 && body.starts_with(*c) && body.ends_with(*c));
+                return if empty || named {
+                    Err(PATTERN_FORM)
+                } else {
+                    Ok(())
+                };
+            }
+            '[' => return Err(PATTERN_FORM),
+            '\\' if rest.as_str().starts_with('d') => {
+                rest.next();
+                None // A digit class cannot be a range endpoint.
+            }
+            '\\' => Some(escaped(rest)?),
+            c => Some(c),
+        };
+        empty = false;
+        let text = rest.as_str();
+        if text.len() > 1 && text.starts_with('-') && !text.starts_with("-]") {
+            rest.next();
+            let last = match rest.next().ok_or(PATTERN_FORM)? {
+                '[' => return Err(PATTERN_FORM),
+                '\\' => escaped(rest)?,
+                c => c,
+            };
+            if first.is_none_or(|first| last < first) {
+                return Err(PATTERN_FORM);
+            }
+            if !last.is_ascii() {
+                return Err(
                     "ARM64 matches() supports only ASCII ranges. List the characters explicitly or build for OTP.",
                 );
             }
-        } else if in_class && chars.next_if_eq(&'-').is_some() {
-            first = Some(scalar);
         }
     }
-    None
+}
+
+fn escaped(rest: &mut std::str::Chars) -> std::result::Result<char, &'static str> {
+    match rest.next().ok_or(PATTERN_ESCAPE)? {
+        'n' => Ok('\n'),
+        'r' => Ok('\r'),
+        't' => Ok('\t'),
+        c if c == ' ' || c.is_ascii_punctuation() && c != '_' => Ok(c),
+        _ => Err(PATTERN_ESCAPE),
+    }
 }
 
 const BOOT: &str = r#"
@@ -653,7 +734,7 @@ impl Code<'_> {
                     if let E::String {
                         value, location, ..
                     } = args[1]
-                        && let Some(message) = pattern_issue(&decode_string(value)?)
+                        && let Err(message) = check_pattern(&decode_string(value)?)
                     {
                         return Err(Diagnostic::at("N005", self.module, location.start, message));
                     }

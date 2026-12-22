@@ -158,6 +158,15 @@ targets_agree() {
   else still "$1 $2.json" "$(first "$out")"; fi
 }
 
+# A pattern may stop a target. Two different answers without a stop are wrong.
+no_other_answer() {
+  out=$("$kit" check-targets "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true|"stopped": *[^{ ]'; then closed "$1 $2.json"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 $2.json" "Linux ARM64 to run on"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N006"'; then still "$1 $2.json" "two answers and no stop"
+  else still "$1 $2.json" "$(first "$out")"; fi
+}
+
 # A runner that fails before the program starts says nothing about the rule.
 # A program named docker that the Kit finds first stands in for that runner.
 runner_blamed() {
@@ -487,8 +496,11 @@ if has check-targets; then
   little_room N9
   interrupted N10
   two_answers N11
+  no_other_answer N13 patterns/lazy
+  no_other_answer N14 patterns/named
+  no_other_answer N15 patterns/long
 else
-  skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11" "check-targets command"
+  skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11 N13 N14 N15" "check-targets command"
 fi
 
 echo "$closed closed, $open open, $skipped groups skipped"

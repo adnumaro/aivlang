@@ -20,11 +20,11 @@ test ! -e examples/records/build
 "$kit" check-rule "$here/edges" --cases "$here/edges.json" > "$stage/otp"
 test "$(jq .ok "$stage/otp")" = true
 
-# Both targets together report ten of the eighteen.
+# Both targets together report eleven of the eighteen.
 status=0
 "$kit" check-targets "$here/edges" --cases "$here/edges.json" 2> "$stage/edges" || status=$?
 test "$status" = 1
-test "$(jq -c '[.code, .details.cases, .details.stopped]' "$stage/edges")" = '["N006",18,{"arm64":3,"otp":0}]'
+test "$(jq -c '[.code, .details.cases, .details.stopped]' "$stage/edges")" = '["N006",18,{"arm64":8,"otp":0}]'
 jq -r '.details.differences[] | "\(.operation) · \(.case.name) · OTP \(.otp.answer) · ARM64 \(.arm64.answer // "stopped \(.arm64.stopped)")"' "$stage/edges" > "$stage/differences"
 diff -u "$here/edges.txt" "$stage/differences"
 
@@ -118,4 +118,10 @@ status=0
 "$kit" check-targets "$here/refused" --cases "$here/refused.json" 2> "$stage/refused" || status=$?
 test "$status" = 1
 test "$(jq -r .code "$stage/refused")" = N005
-echo 'OTP and ARM64 agree on the record cases. All ten planted differences were reported.'
+
+# No pattern gets another answer than on OTP. The matrix holds every form that
+# the list in docs/research/arm64.md names, and the sweep forms that nobody did.
+mkdir "$stage/patterns"
+bash "$here/patterns.sh" "$stage/patterns"
+bash bench/arm64/pattern/sweep.sh
+echo 'OTP and ARM64 agree on the record cases. All eleven planted differences were reported.'
