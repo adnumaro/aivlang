@@ -298,6 +298,20 @@ pub type Node { Text(String, String) }";
         project::check_config(config, &mut sources)
     }
 
+    /// Compile the generated host and evaluate a probe with every function exported.
+    #[cfg(feature = "server")]
+    fn run_host(app: &Checked, probe: &str) {
+        let dir = tempfile::tempdir().unwrap();
+        runtime::compile(app, dir.path()).unwrap();
+        let probe = format!(
+            "{{ok,aiv_entry,Bin}} = compile:file(\"aiv_entry.erl\", [binary,export_all]),
+             {{module,aiv_entry}} = code:load_binary(aiv_entry, \"aiv_entry.erl\", Bin),
+             {probe} halt()."
+        );
+        let args = ["-noshell".into(), "-eval".into(), probe.into()];
+        runtime::tool(app, "erl", dir.path(), &args).unwrap();
+    }
+
     fn reject(config: &str, types: &str, screen: &str, expected: &str) {
         let error = compile(config, types, screen, HELPER)
             .err()
@@ -588,30 +602,79 @@ pub type Node { Text(String, String) }";
 
     #[cfg(feature = "server")]
     #[test]
+    fn slow_rows_show_their_keys_without_hiding_the_rest_of_the_page() {
+        let root = std::path::Path::new("../../examples/catalog");
+        let mut sources = project::load(root).unwrap();
+        let screen = sources.get_mut("screen").unwrap();
+        *screen = screen.replace("row entry:", "plain entry:")
+            + r#"
+spin n:Int = case n < 0
+  True -> ui.Empty
+  False -> spin(n + 1)
+
+grow items:List(Int) = case items
+  [] -> ui.Empty
+  _ -> grow([1, ..items])
+
+row entry:domain.Summary = case entry.title
+  "slow" -> spin(0)
+  "large" -> grow([1])
+  _ -> plain(entry)
+"#;
+        let app = project::check(root, &mut sources).unwrap();
+        run_host(
+            &app,
+            r#"
+            Good = fun(I) -> <<"Good ", (integer_to_binary(I))/binary, ".">> end,
+            Key = fun(I) -> <<"k", (integer_to_binary(I))/binary>> end,
+            Shown = fun(Html, Text) -> binary:match(Html, <<">", Text/binary, "<">>) =/= nomatch end,
+            %% Title every row not listed in Bad, then require exactly those titles.
+            Check = fun(Title, Bad) ->
+                Rows = [{Key(I), #{<<"stage">> => <<"draft">>, <<"title">> =>
+                            case lists:member(I, Bad) of true -> Title; false -> Good(I) end}}
+                        || I <- lists:seq(1, 20)],
+                {Us, Html} = timer:tc(fun() ->
+                    iolist_to_binary(aiv_entry:ssr_list_page(<<>>, Rows, Key(20), <<"<footer></footer>">>))
+                end),
+                %% One second of work for the page, with room for a busy machine.
+                true = Us < 3000000,
+                20 = length(binary:matches(Html, <<"<li><a class=\"panel\" href=">>)),
+                [begin
+                    Slow = lists:member(I, Bad),
+                    {I, Slow} = {I, Shown(Html, Key(I))},
+                    {I, Slow} = {I, not Shown(Html, Good(I))}
+                 end || I <- lists:seq(1, 20)],
+                {_,_} = binary:match(Html, <<"<a rel=\"next\" href=\"/entries?after=k20\">">>)
+            end,
+            Check(<<"slow">>, []),
+            Check(<<"slow">>, [1]),
+            Check(<<"large">>, [10]),
+            %% Slow rows use only their own share, so the last row still renders.
+            Check(<<"slow">>, lists:seq(1, 19)),
+            Check(<<"slow">>, lists:seq(1, 20)),
+            "#,
+        );
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
     fn generated_list_routes_and_pages_need_no_listener_or_script() {
         let load = |root: &str| {
             let root = std::path::Path::new(root);
             project::check(root, &mut project::load(root).unwrap()).unwrap()
         };
-        let run = |app: &Checked, probe: &str| {
-            let dir = tempfile::tempdir().unwrap();
-            runtime::compile(app, dir.path()).unwrap();
-            let probe = format!(
-                "{{ok,aiv_entry,Bin}} = compile:file(\"aiv_entry.erl\", [binary,export_all]),
-                 {{module,aiv_entry}} = code:load_binary(aiv_entry, \"aiv_entry.erl\", Bin),
-                 {probe} halt()."
-            );
-            let args = ["-noshell".into(), "-eval".into(), probe.into()];
-            runtime::tool(app, "erl", dir.path(), &args).unwrap();
-        };
-        run(
+        run_host(
             &load("../../examples/catalog"),
             r#"
             Route = fun aiv_entry:ssr_route/1,
             {list, <<>>} = Route(<<"/entries">>),
             {list, <<"a.1">>} = Route(<<"/entries?after=a.1">>),
-            {login, list} = Route(<<"/entries/ui/login">>),
-            {logout, list} = Route(<<"/entries/ui/logout">>),
+            {login, {list, <<>>}} = Route(<<"/entries/ui/login">>),
+            {login, {list, <<"a.1">>}} = Route(<<"/entries/ui/login?after=a.1">>),
+            {logout, {list, <<>>}} = Route(<<"/entries/ui/logout">>),
+            <<"/entries">> = aiv_entry:ssr_home({list, <<>>}),
+            <<"/entries?after=a.1">> = aiv_entry:ssr_home({list, <<"a.1">>}),
+            [{'EXIT', _} = (catch aiv_entry:ssr_path({list, K})) || K <- [<<"..">>, <<"a\r\nb">>, <<"a%0D">>]],
             {page, <<"ui">>} = Route(<<"/entries/ui/ui">>),
             css = Route(<<"/entries/ui/style.css">>),
             [api = Route(P) || P <- [<<"/entries/a">>, <<"/entries?limit=5">>, <<"/entries?after=">>,
@@ -632,6 +695,7 @@ pub type Node { Text(String, String) }";
             {_,_} = binary:match(Html, <<"<p class=\"hint\">c</p>">>),
             {_,_} = binary:match(Html, <<"<a rel=\"next\" href=\"/entries?after=c\">">>),
             [_] = binary:matches(Html, <<"<h1">>),
+            {_,_} = binary:match(Html, <<"<title>Records</title>">>),
             nomatch = binary:match(Html, [<<"<script">>, <<"rel=\"first\"">>, <<"yyy">>]),
             Last = Page(<<"c">>, [Row(<<"d">>, <<"D">>)], null),
             {_,_} = binary:match(Last, <<"<a rel=\"first\" href=\"/entries\">">>),
@@ -644,11 +708,12 @@ pub type Node { Text(String, String) }";
             "#,
         );
         // A single-record service has none of these routes, links or styles.
-        run(
+        run_host(
             &load("../../examples/editor"),
             r#"
             [api = aiv_entry:ssr_route(P) || P <- [<<"/pages">>, <<"/pages?after=a">>,
-                                                   <<"/pages/ui/login">>, <<"/pages/ui/logout">>]],
+                                                   <<"/pages/ui/login">>, <<"/pages/ui/login?after=a">>,
+                                                   <<"/pages/ui/logout">>]],
             [] = aiv_entry:ssr_back(),
             nomatch = binary:match(aiv_entry:ssr_css(), <<".rows">>),
             "#,

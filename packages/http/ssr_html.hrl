@@ -13,8 +13,11 @@ ssr_html(Node, Inputs, Multiline, Values, Writable) ->
 %% contain a disclosure group. A page of full rows fits the response limit.
 ssr_item(Node) ->
     try
-        {Body, {_, _, Left}} = ssr_ui_node(Node, 16, {#{row => true}, 64, 4096}),
-        true = Left < 4096,
+        {Body, _} = ssr_ui_node(Node, 16, {#{row => true}, 64, 4096}),
+        %% The text is the link's only name. Escaping leaves < and > to the
+        %% markup, so removing the tags leaves exactly what a reader sees.
+        Text = re:replace(Body, <<"<[^>]*>">>, <<>>, [global, {return, binary}]),
+        match = re:run(Text, <<"[\\p{L}\\p{N}\\p{P}\\p{S}]">>, [unicode, {capture, none}]),
         Body
     catch _:_ -> error(bad_ssr_node) end.
 

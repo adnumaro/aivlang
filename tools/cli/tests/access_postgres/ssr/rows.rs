@@ -115,14 +115,21 @@ impl Browser<'_> {
     }
 
     fn enter(&self, bearer: &str) -> String {
-        let page = self.send("GET", LIST, "", "");
+        self.enter_at("", bearer)
+    }
+
+    /// Sign in from the page of the list selected by `query` and return to it.
+    fn enter_at(&self, query: &str, bearer: &str) -> String {
+        let back = format!("{LIST}{query}");
+        let target = format!("{ENTER}{query}");
+        let page = self.send("GET", &back, "", "");
         page.page_headers(false);
         page.anonymous();
         let entry = form(&page.body, 1);
-        assert!(entry.contains(&format!("action=\"{ENTER}\"")));
+        assert!(entry.contains(&format!("action=\"{target}\"")));
         let body = format!("token={bearer}&csrf={}", csrf(entry));
-        let reply = self.post(ENTER, page.cookie(LOGIN), &body);
-        assert!(reply.headers("Location").eq([LIST]));
+        let reply = self.post(&target, page.cookie(LOGIN), &body);
+        assert!(reply.headers("Location").eq([back.as_str()]));
         reply.cookie(SESSION).to_owned()
     }
 
@@ -194,8 +201,11 @@ fn sizes(pages: &[Listing]) -> Vec<usize> {
 #[test]
 #[ignore = "requires disposable PostgreSQL and TLS"]
 fn twenty_one_records_fill_pages_of_twenty_and_one_during_an_insert() {
-    // Both extra keys are granted but have no stored revision yet.
-    let catalog = Catalog::new(&[("entry-10a", "alice"), ("entry-205", "alice")]);
+    // The extra keys are granted but have no stored revision yet.
+    let later: Vec<_> = (22..=38).map(|i| format!("entry-{i}")).collect();
+    let mut extra = vec![("entry-10a", "alice"), ("entry-205", "alice")];
+    extra.extend(later.iter().map(|key| (key.as_str(), "alice")));
+    let catalog = Catalog::new(&extra);
     let host = catalog.start();
     let browser = catalog.browser(&host);
     let session = &browser.enter(&catalog.f.owner);
@@ -232,6 +242,54 @@ fn twenty_one_records_fill_pages_of_twenty_and_one_during_an_insert() {
     all.extend(["entry-10a".to_owned(), "entry-205".to_owned()]);
     all.sort();
     assert_eq!(keys(&again), all);
+
+    // Two full pages end without a link to an empty third one.
+    for key in &later {
+        browser.save(&catalog.f.owner, key, 0, &format!("Title of {key}"));
+    }
+    all.extend(later.iter().cloned());
+    assert_eq!(all.len(), 40);
+    let full = browser.walk(session);
+    assert_eq!(sizes(&full), [20, 20]);
+    assert_eq!(keys(&full), all);
+
+    // Withdraw the record behind the cursor and one on the next page while
+    // the reader still holds the first page. Its link keeps working.
+    let (cursor, lost) = (&all[19].clone(), &all[25].clone());
+    assert_eq!(full[0].next, Some(format!("{LIST}?after={cursor}")));
+    catalog.grant(1, &extra, |directory| {
+        for key in [cursor, lost] {
+            directory["records"][key]["owner"] = json!("bob");
+        }
+    });
+    let rest = browser.list(full[0].next.as_deref().unwrap(), session);
+    let mut expected = all[20..].to_vec();
+    expected.retain(|key| key != lost);
+    assert_eq!(rest.keys, expected);
+    assert!(rest.next.is_none() && !rest.body.contains(lost.as_str()));
+    all.retain(|key| key != cursor && key != lost);
+    assert_eq!(keys(&browser.walk(session)), all);
+    catalog.grant(2, &extra, |_| {});
+
+    // Sign in at a later page and stay there. The cursor is still checked.
+    let query = format!("?after={cursor}");
+    let direct = browser.enter_at(&query, &catalog.f.owner);
+    assert_eq!(
+        browser.list(&format!("{LIST}{query}"), &direct).keys,
+        full[1].keys
+    );
+    let form_page = browser.send("GET", LIST, "", "");
+    let body = format!(
+        "token={}&csrf={}",
+        catalog.f.owner,
+        csrf(form(&form_page.body, 1))
+    );
+    for bad in ["..", "a%0D%0ASet-Cookie:x"] {
+        let target = format!("{ENTER}?after={bad}");
+        let reply = browser.submit(&target, form_page.cookie(LOGIN), &body);
+        assert_eq!(reply.status, 400, "{bad}");
+        assert!(reply.headers("Set-Cookie").next().is_none());
+    }
 
     // The page size and the grammar of the cursor belong to the host.
     for (path, status) in [
@@ -414,7 +472,12 @@ fn edits_need_live_authority_and_a_bound_token_and_reopen_after_restart() {
         directory["records"]["entry-03"]["owner"] = json!("bob");
     });
     assert_eq!(browser.submit(path, session, &late).status, 403);
-    assert_eq!(browser.get(path, session).status, 403);
+    let lost = browser.get(path, session);
+    assert_eq!(lost.status, 403);
+    assert!(
+        lost.body
+            .contains("<nav><a href=\"/entries\">All records</a></nav>")
+    );
     let pages = browser.walk(session);
     assert_eq!(sizes(&pages), [20]);
     assert!(!keys(&pages).contains(&"entry-03".to_owned()));

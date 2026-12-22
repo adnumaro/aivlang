@@ -97,7 +97,7 @@ The application owns the content of one row. `row` is an exported pure function 
 
 | Decision | Host rule |
 |---|---|
-| Route | `GET /entries` for the list and `GET /entries?after=KEY` for later pages. Sign-in and sign-out forms post to `/entries/ui/login` and `/entries/ui/logout`. |
+| Route | `GET /entries` for the list and `GET /entries?after=KEY` for later pages. Sign-in and sign-out forms post to `/entries/ui/login` and `/entries/ui/logout`. Signing in returns to the same page of the list. |
 | Membership | Owners, editors and members of a record in the active directory. The check runs on every request, before any record is queried. |
 | Order | Ascending ASCII byte order of the record key. Edits never move a record. |
 | Page size | 20 records. The host reads one more key to decide whether **Next page** appears. The URL cannot change the size. |
@@ -107,7 +107,9 @@ Pages use plain links and forms. The list sends no script, even when `shared` is
 
 Paging moves forward from the last key shown. A record inserted between two requests cannot push another record out of a page or repeat it. An insert after the cursor appears on a later page. An insert at or before it appears when the list is opened again. There is no snapshot across requests.
 
-A row admits text, meters, boxes and empty nodes. A heading becomes a second-level heading. Controls, disclosure groups and actions have no place inside a link. Each row has 64 nodes and 4,096 bytes of text. If a row breaks these rules, fails or shows no text, the host shows the record's key in its place and keeps the rest of the page. Bound the fields you show in the vote. All rows of a page share one second of rendering time. A slower page returns 503.
+A row admits text, meters, boxes and empty nodes. A heading becomes a second-level heading. Controls, disclosure groups and actions have no place inside a link. Each row has 64 nodes and 4,096 bytes of text. If a row breaks these rules, fails, runs too long or has no visible text, the host shows the record's key in its place and keeps the rest of the page. Bound the fields you show in the vote.
+
+Rendering a page takes at most about one second. Rows run one after another in separate processes, each with its own memory limit. Each row may use an equal part of the time left, at least 50 ms on a full page. A slow row therefore cannot take time from the rows after it, and a page where every row is slow still lists 20 keys and its links. A busy machine can also delay an ordinary row past its share. Reload the page to see it.
 
 ### What a hidden record can reveal
 
@@ -120,6 +122,8 @@ Response time is outside this check. The directory scan grows with the size of t
 - `row` requires the same guarded single-resource service as `[web.ui]`. Keep `collection`, `owned` and the other record profiles out of that service. The [JSON key listing](collection.md) stays closed.
 - Declaring `row` changes the access policy. Review it with `aivk inspect PROJECT --json`, where `web.ui.rows` lists the route, fields, order and page size. Then activate a matching directory. Services without `row` keep their policy, pages and stylesheet.
 - The names `login` and `logout` are unavailable for POST queries in the same service.
+- A link followed from another website gets a 400 reply in browsers that send [Fetch Metadata](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Site), signed in or not. This applies to every page of the service. Open the address directly or from a bookmark.
+- Opening a record after losing its grant shows a link back to the list and a sign-out form. The sign-in and refusal pages keep the editor's title.
 - The browser can list and edit existing records. Creating one still needs a granted key and the JSON API. Filters, other orders, a previous-page link and a custom page title are not available.
 
 Run `just rows-check` to repeat the live checks on a disposable PostgreSQL 19 primary. To see a list in a browser, create a project with `bin/aivk new ../notebook --ui`, add and export `row`, run `just editor ../notebook` and remove `/demo/ui` from the printed URL.

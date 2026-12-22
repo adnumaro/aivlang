@@ -18,8 +18,10 @@ ssr_route(Path) ->
     case Path of
         Base when Rows -> {list, <<>>};
         <<Base:N/binary, "?after=", Key/binary>> when Rows, Key =/= <<>> -> {list, Key};
-        <<Base:N/binary, "/ui/login">> when Rows -> {login, list};
-        <<Base:N/binary, "/ui/logout">> when Rows -> {logout, list};
+        <<Base:N/binary, "/ui/login">> when Rows -> {login, {list, <<>>}};
+        <<Base:N/binary, "/ui/login?after=", Key/binary>> when Rows, Key =/= <<>> ->
+            {login, {list, Key}};
+        <<Base:N/binary, "/ui/logout">> when Rows -> {logout, {list, <<>>}};
         <<Base:N/binary, "/ui/style.css">> -> css;
         <<Base:N/binary, "/ui/live.mjs">> -> browser;
         <<Base:N/binary, "/", Tail/binary>> ->
@@ -67,20 +69,19 @@ ssr_get(css, _, _, _) -> {200, {ui, css, [], ssr_css()}};
 ssr_get({page, Key}, Owner, Host, Headers) ->
     Path = ssr_path(Key),
     case ssr_session(Headers) of
-        missing -> ssr_login(Host, Path);
+        missing -> ssr_login(Host, Key);
         {_, Digest, Secret} ->
             SignOut = ssr_logout_form(Host, Path, Secret),
             try ssr_read(Owner, Digest, Key) of
                 {Version, Stored, Writable} ->
                     ssr_editor(Host, Path, Secret, Version, Stored, SignOut, Writable, [])
-            catch throw:{ui, 403} -> ssr_closed(SignOut)
+            catch throw:{ui, 403} -> ssr_closed([ssr_back(), SignOut])
             end
     end;
-ssr_get({list, After}, Owner, Host, Headers) ->
-    true = After =:= <<>> orelse web_key(After) =:= match,
-    Path = ssr_path(list),
+ssr_get({list, After} = List, Owner, Host, Headers) ->
+    Path = ssr_path(List),
     case ssr_session(Headers) of
-        missing -> ssr_login(Host, Path);
+        missing -> ssr_login(Host, List);
         {_, Digest, Secret} ->
             SignOut = ssr_logout_form(Host, Path, Secret),
             try ssr_list(Owner, Digest, After) of
@@ -91,8 +92,8 @@ ssr_get({list, After}, Owner, Host, Headers) ->
 ssr_get(_, _, _, _) -> ssr_error(405).
 
 %% A revoked user still needs to end the local session.
-ssr_closed(SignOut) ->
-    {403, {ui, html, [], ssr_document([<<"<h1>Page unavailable</h1>">>, SignOut])}}.
+ssr_closed(Links) ->
+    {403, {ui, html, [], ssr_document([<<"<h1>Page unavailable</h1>">>, Links])}}.
 
 %% Select the page and read its rows under one directory and transaction.
 %% The directory is filtered before any query, so a hidden record cannot
@@ -120,9 +121,7 @@ ssr_list_page(After, Rows, Next, SignOut) ->
     List = case Rows of
         [] -> <<"<p class=\"hint\">No records.</p>">>;
         _ ->
-            Items = ssr_worker(fun() ->
-                iolist_to_binary([ssr_list_item(Key, Value) || {Key, Value} <- Rows])
-            end),
+            Items = ssr_list_items(Rows, erlang:monotonic_time(millisecond) + 1000),
             [<<"<ul class=\"rows\" role=\"list\">">>, Items, <<"</ul>">>]
     end,
     First = case After of
@@ -137,14 +136,20 @@ ssr_list_page(After, Rows, Next, SignOut) ->
         {[], []} -> [];
         _ -> [<<"<nav aria-label=\"Pages\">">>, First, More, <<"</nav>">>]
     end,
-    ssr_document([<<"<header><h1>Records</h1></header>">>, List, Nav, SignOut]).
+    ssr_document(<<"Records">>, [<<"<header><h1>Records</h1></header>">>, List, Nav, SignOut],
+                 [], false).
 
-%% One row that cannot be rendered must not hide the rest of the page.
-%% Fall back to its key, which the link already discloses.
-ssr_list_item(Key, Value) ->
-    Body = try ssr_item(ssr_row(Value))
-        catch _:_ -> [<<"<p class=\"hint\">">>, Key, <<"</p>">>] end,
-    [<<"<li><a class=\"panel\" href=\"">>, ssr_path(Key), <<"\">">>, Body, <<"</a></li>">>].
+%% One row that cannot be rendered must not hide the rest of the page. Fall
+%% back to its key, which the link already discloses. A worker per row also
+%% contains the time and heap limits. Each row may use an equal part of the
+%% time left, so slow rows cannot spend the share of the rows after them.
+ssr_list_items([], _) -> [];
+ssr_list_items([{Key, Value} | Rest] = Rows, Until) ->
+    Left = max(0, Until - erlang:monotonic_time(millisecond)),
+    Body = try ssr_worker(fun() -> iolist_to_binary(ssr_item(ssr_row(Value))) end, Left div length(Rows))
+        catch throw:{ui, 503} -> [<<"<p class=\"hint\">">>, Key, <<"</p>">>] end,
+    [[<<"<li><a class=\"panel\" href=\"">>, ssr_path(Key), <<"\">">>, Body, <<"</a></li>">>]
+     | ssr_list_items(Rest, Until)].
 
 ssr_back() ->
     case ssr_rows() of
@@ -184,7 +189,12 @@ ssr_controls(Host, Path, Secret, Version, Stored, Writable) ->
      ssr_hidden(<<"csrf">>, ssr_mac(Secret, Host, Path, V)),
      ssr_hidden(<<"version">>, V), Controls, <<"</form>">>].
 
-ssr_login(Host, Path) ->
+ssr_login(Host, Key) ->
+    Path = ssr_path(Key),
+    Query = case Key of
+        {list, After} when After =/= <<>> -> [<<"?after=">>, After];
+        _ -> []
+    end,
     %% Pre-login POSTs must also come from a page issued by this listener.
     %% No server-side session slot is allocated to an anonymous request.
     Stamp = erlang:monotonic_time(second),
@@ -192,7 +202,7 @@ ssr_login(Host, Path) ->
     Token = ssr_mac(persistent_term:get(aiv_login_key), Host, Path, Ticket),
     ssr_page(ssr_cookie(?SSR_LOGIN, Ticket, 300), [
         <<"<header>Aiv <span>Private workspace</span></header>">>,
-        <<"<form class=\"login\" method=\"post\" action=\"">>, Path, <<"/login\">">>,
+        <<"<form class=\"login\" method=\"post\" action=\"">>, Path, <<"/login">>, Query, <<"\">">>,
         ssr_hidden(<<"csrf">>, Token),
         <<"<h1>Sign in</h1><p>Use your access token to open this page.</p>"
           "<label>Access token<input type=\"password\" name=\"token\" required "
@@ -213,7 +223,7 @@ ssr_post({login, Key}, Owner, Host, Headers, Socket, Deadline) ->
     match = hex(Token),
     Digest = binary:encode_hex(crypto:hash(sha256, Token), lowercase),
     _ = case Key of
-        list -> ssr_list(Owner, Digest, <<>>);
+        {list, _} -> ssr_list(Owner, Digest, <<>>);
         _ -> ssr_read(Owner, Digest, Key)
     end,
     case ssr_sessions_new(Digest) of
@@ -374,7 +384,9 @@ ssr_attempt(Owner, Digest, Action, Mode) ->
             {Code, Result}
     end.
 
-ssr_worker(Fun) ->
+ssr_worker(Fun) -> ssr_worker(Fun, 1000).
+
+ssr_worker(Fun, Limit) ->
     %% No socket, credential, session or transaction is passed into Aiv.
     {Pid, Ref} = spawn_opt(fun() ->
         process_flag(sensitive, true),
@@ -384,7 +396,7 @@ ssr_worker(Fun) ->
     receive
         {'DOWN', Ref, process, Pid, {ui, {ok, Value}}} -> Value;
         {'DOWN', Ref, process, Pid, _} -> throw({ui, 503})
-    after 1000 ->
+    after Limit ->
         exit(Pid, kill),
         demonitor(Ref, [flush]),
         throw({ui, 503})
@@ -406,10 +418,13 @@ ssr_form(Headers, Socket, Deadline, Names) ->
     end.
 
 %% Forms on the list post below the ui segment. The page itself is the base.
-ssr_home(list) -> web_base();
+ssr_home({list, <<>>}) -> web_base();
+ssr_home({list, After}) -> <<(web_base())/binary, "?after=", After/binary>>;
 ssr_home(Key) -> ssr_path(Key).
 
-ssr_path(list) -> <<(web_base())/binary, "/ui">>;
+ssr_path({list, After}) ->
+    true = After =:= <<>> orelse web_key(After) =:= match,
+    <<(web_base())/binary, "/ui">>;
 ssr_path(Key) ->
     match = web_key(Key),
     <<(web_base())/binary,"/",Key/binary,"/ui">>.
@@ -462,11 +477,13 @@ ssr_page(Cookies, Content) ->
 
 ssr_document(Content) -> ssr_document(Content, [], false).
 
-ssr_document(Content, Script, Wide) ->
+ssr_document(Content, Script, Wide) -> ssr_document(<<"Aiv editor">>, Content, Script, Wide).
+
+ssr_document(Title, Content, Script, Wide) ->
     Main = case Wide of true -> <<"<main class=\"workspace\">">>; false -> <<"<main>">> end,
     [<<"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-       "<title>Aiv editor</title><link rel=\"stylesheet\" href=\"">>,
+       "<title>">>, Title, <<"</title><link rel=\"stylesheet\" href=\"">>,
      web_base(), <<"/ui/style.css\">">>, Script, <<"</head><body>">>, Main,
      Content, <<"</main></body></html>">>].
 
