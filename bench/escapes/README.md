@@ -20,7 +20,9 @@ AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3 need the native Kit and a cached Linux ARM64 image. The server Kit skips them and prints `26 closed, 4 open, 1 groups skipped`. `AIVK=bin/native/aivk` judges them. That Kit has no server commands, so K5 to K7 also print as open there with `X107`: `18 closed, 15 open` on `3c9445d` and `22 closed, 11 open` after the fix. O4 is among the four that closed, because `3c9445d` predates its fix.
+N1 to N3 need the native Kit and a cached Linux ARM64 image. The server Kit skips them. On `c6eecb1` it prints `26 closed, 4 open, 1 groups skipped`. `AIVK=bin/native/aivk` judges them. That Kit has no server commands, so K5 to K7 also print as open there with `X107`: `18 closed, 15 open` on `3c9445d` and `22 closed, 11 open` on `c6eecb1`. O4 is among the four that closed, because `3c9445d` predates its fix.
+
+The sample cases and the target cases met on `c1b566a`. There the server Kit prints `38 closed, 4 open, 1 groups skipped` and the native Kit prints `34 closed, 11 open, 0 groups skipped`.
 
 ## Cases
 
