@@ -387,28 +387,29 @@ impl Call {
     }
 }
 
-pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(), Diagnostic> {
-    for (name, d) in destinations {
-        if !service_name(name) {
-            return Err(Diagnostic::project(
-                "N101",
-                "Name each [outbound.name] with one lowercase identifier.",
-            ));
-        }
-        let invalid =
-            |message: &str| Diagnostic::project("N101", format!("outbound.{name} · {message}"));
+impl Destination {
+    /// The first rule that this destination breaks: the key at fault and the
+    /// advice of the manifest. A contract file maps the key to its own line.
+    pub fn fault(&self) -> Option<(String, String)> {
+        let d = self;
+        let at = |key: &str, message: &str| Some((key.to_owned(), message.to_owned()));
         if !dns_name(&d.host) {
-            return Err(invalid(
+            return at(
+                "host",
                 "Set host to one lowercase DNS name. Omit the scheme, port, path, credentials, wildcards and numeric addresses.",
-            ));
+            );
         }
-        if d.port == 0
-            || !(1..=60_000).contains(&d.timeout_ms)
-            || !(1..=1_048_576).contains(&d.max_bytes)
-        {
-            return Err(invalid(
-                "Set timeout_ms from 1 to 60000 and max_bytes from 1 to 1048576. Omit port for 443.",
-            ));
+        for (key, valid) in [
+            ("port", d.port != 0),
+            ("timeout_ms", (1..=60_000).contains(&d.timeout_ms)),
+            ("max_bytes", (1..=1_048_576).contains(&d.max_bytes)),
+        ] {
+            if !valid {
+                return at(
+                    key,
+                    "Set timeout_ms from 1 to 60000 and max_bytes from 1 to 1048576. Omit port for 443.",
+                );
+            }
         }
         let text = |value: &str| {
             (1..=256).contains(&value.len())
@@ -418,15 +419,25 @@ pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(
                     .all(|b| (b' '..=b'~').contains(&b) && b != b'"' && b != b'\\')
         };
         let kept: BTreeSet<_> = d.keep.iter().collect();
-        if !matches!(d.body.as_str(), "json" | "form")
-            || !d.fixed.iter().all(|(k, v)| request_header(k) && text(v))
-            || kept.len() != d.keep.len()
-            || kept.len() > 8
-            || !d.keep.iter().all(|k| header_name(k) && k != "set-cookie")
-        {
-            return Err(invalid(
-                "Use body = \"json\" or \"form\". In fixed and keep use lowercase header names. The host owns framing, cookies and authorization.",
-            ));
+        for (key, valid) in [
+            ("body", matches!(d.body.as_str(), "json" | "form")),
+            (
+                "fixed",
+                d.fixed.iter().all(|(k, v)| request_header(k) && text(v)),
+            ),
+            (
+                "keep",
+                kept.len() == d.keep.len()
+                    && kept.len() <= 8
+                    && d.keep.iter().all(|k| header_name(k) && k != "set-cookie"),
+            ),
+        ] {
+            if !valid {
+                return at(
+                    key,
+                    "Use body = \"json\" or \"form\". In fixed and keep use lowercase header names. The host owns framing, cookies and authorization.",
+                );
+            }
         }
         let mut names = BTreeSet::new();
         if !(1..=32).contains(&d.calls.len())
@@ -435,22 +446,25 @@ pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(
                 .keys()
                 .all(|call| service_name(call) && names.insert(input_type(call)))
         {
-            return Err(invalid(
+            return at(
+                "calls",
                 "Declare 1 to 32 calls with distinct lowercase names in [outbound.name.calls.name].",
-            ));
+            );
         }
-        let shapes = d.shapes().ok_or_else(|| {
-            invalid(
+        let Some(shapes) = d.shapes() else {
+            return at(
+                "types",
                 "Invalid [outbound.name.types]. Declare a record as Charge = ['id:String', 'code:String?@error.code'] or a closed set as Status = ['paid', 'failed']. Use String, Int, Bool, List(T) and other declared types. Keep constructors distinct and references acyclic.",
-            )
-        })?;
+            );
+        };
         if d.error
             .as_ref()
             .is_some_and(|e| !matches!(shapes.get(e), Some(Shape::Record(_))))
         {
-            return Err(invalid(
+            return at(
+                "error",
                 "Set error to a record declared in [outbound.name.types].",
-            ));
+            );
         }
         for (call, spec) in &d.calls {
             if spec.template(&shapes).is_none()
@@ -459,15 +473,39 @@ pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(
                     .keys()
                     .any(|header| d.fixed.contains_key(header))
             {
-                return Err(invalid(&format!(
-                    "Invalid template for {call}. Use GET, POST, PUT, PATCH or DELETE and an absolute path. Declare inputs as ['name:String'] with String, Int, Bool or a closed set, and reply as a declared record. Place each input once, as a String in {{name}} or a header, or in the body of a POST, PUT or PATCH."
-                )));
+                return at(
+                    &format!("calls.{call}"),
+                    &format!(
+                        "Invalid template for {call}. Use GET, POST, PUT, PATCH or DELETE and an absolute path. Declare inputs as ['name:String'] with String, Int, Bool or a closed set, and reply as a declared record. Place each input once, as a String in {{name}} or a header, or in the body of a POST, PUT or PATCH."
+                    ),
+                );
             }
             if !spec.statuses() || !spec.refuse.is_empty() && d.error.is_none() {
-                return Err(invalid(&format!(
-                    "Invalid statuses for {call}. List accept from 200 to 299 (default 200) and refuse from 400 to 599, each once. Declare error for the body of a refusal."
-                )));
+                return at(
+                    &format!("calls.{call}.accept"),
+                    &format!(
+                        "Invalid statuses for {call}. List accept from 200 to 299 (default 200) and refuse from 400 to 599, each once. Declare error for the body of a refusal."
+                    ),
+                );
             }
+        }
+        None
+    }
+}
+
+pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(), Diagnostic> {
+    for (name, d) in destinations {
+        if !service_name(name) {
+            return Err(Diagnostic::project(
+                "N101",
+                "Name each [outbound.name] with one lowercase identifier.",
+            ));
+        }
+        if let Some((_, message)) = d.fault() {
+            return Err(Diagnostic::project(
+                "N101",
+                format!("outbound.{name} · {message}"),
+            ));
         }
     }
     Ok(())

@@ -1,0 +1,30 @@
+contract outbound
+
+host: lowercase.dns.name = localhost
+port: 1..65535 = 8443
+timeout_ms: 1..60000 = 3000
+max_bytes: 1..1048576 = 16384
+secret_env: TOKEN_ENV_NAME | none = GATEWAY_KEY
+test_loopback: true | false = true
+body: json | form = form
+fixed: request-header "text", .. | none = gateway-version "2026-11-01"
+keep: response-header, .. | none = request-id
+error: RefusalType | none = ApiError
+types: type Name { Name(field: Type at body.path, ..) } | type Name { Value at "text" .. }
+  type Status { Succeeded Failed }
+  type Charge { Charge(id: String, status: Status, amount: Int, currency: String, order: String at metadata.order) }
+  type Page { Page(charges: List(Charge) at data) }
+  type ApiError { ApiError(kind: String at error.type, code: Result(String, Nil) at error.code) }
+calls: name(input: Type at body.path, ..) -> ReplyType
+  charge(key: String, amount: Int, currency: String, order: String at metadata.order, delivery: String at metadata.delivery) -> Charge
+    method: GET | POST | PUT | PATCH | DELETE = POST
+    path: /segment/{input}?name={input} = /v1/charges
+    headers: request-header input, .. | none = idempotency-key key
+    accept: 200..299, .. = 200
+    refuse: 400..599, .. | none = 400, 402
+  search(delivery: String) -> Page
+    method: GET | POST | PUT | PATCH | DELETE = GET
+    path: /segment/{input}?name={input} = /v1/charges?delivery={delivery}
+    headers: request-header input, .. | none = none
+    accept: 200..299, .. = 200
+    refuse: 400..599, .. | none = none

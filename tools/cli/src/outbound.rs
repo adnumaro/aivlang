@@ -80,15 +80,7 @@ pub fn validate(
         let Some(env) = &destination.secret_env else {
             continue;
         };
-        if !(1..=63).contains(&env.len())
-            || !env.starts_with(|c: char| c.is_ascii_uppercase())
-            || !env
-                .bytes()
-                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
-            // Never send a database URL, storage key or toolchain setting away.
-            || env.starts_with("AIV_")
-            || env.starts_with("ERL_")
-            || aivlang::BEAM_ENV.contains(&env.as_str())
+        if !secret_name(env)
             || matches!(encryption, Some(Encryption::Sealed(seal)) if seal.key_env == *env)
         {
             return Err(Diagnostic::project(
@@ -100,6 +92,19 @@ pub fn validate(
         }
     }
     Ok(())
+}
+
+/// A dedicated variable. Never send a database URL, storage key or toolchain
+/// setting away.
+pub(crate) fn secret_name(env: &str) -> bool {
+    (1..=63).contains(&env.len())
+        && env.starts_with(|c: char| c.is_ascii_uppercase())
+        && env
+            .bytes()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
+        && !env.starts_with("AIV_")
+        && !env.starts_with("ERL_")
+        && !aivlang::BEAM_ENV.contains(&env)
 }
 
 type Shapes = BTreeMap<String, Shape>;

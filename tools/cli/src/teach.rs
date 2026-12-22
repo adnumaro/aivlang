@@ -675,6 +675,18 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "N201" => {
             "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure and omit [access] and [web]."
         }
+        "U000" => {
+            "The contracts folder holds only regular NAME.contract files. Create one with aivk contract outbound NAME PROJECT --call CALL. Declare each destination once, in its contract or in aiv.toml."
+        }
+        "U001" => {
+            "Replace ? on the named line with a value that the text before = accepts. Only an operator approves a destination, credential name or call. Ask for a value you do not know. Never guess one."
+        }
+        "U002" => {
+            "The Kit owns the names, their order and the text before =. Restore the named line as the message shows and change only values. An optional field stays, with the value none."
+        }
+        "U003" => {
+            "Write a value that the text before = accepts. Declare each named type under types. Do not widen a destination, path or status to satisfy a call. An operator approves it."
+        }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."
         }

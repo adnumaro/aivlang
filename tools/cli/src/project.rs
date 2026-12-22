@@ -216,8 +216,10 @@ pub fn config(root: &Path) -> Result<String, Diagnostic> {
             "Expected a regular aiv.toml file.",
         ));
     }
-    fs::read_to_string(&file)
-        .map_err(|e| Diagnostic::project("A000", format!("{} · {e}", file.display())))
+    let config = fs::read_to_string(&file)
+        .map_err(|e| Diagnostic::project("A000", format!("{} · {e}", file.display())))?;
+    // Every command reads the manifest here, so each sees the same contracts.
+    crate::contract::compose(root, config)
 }
 
 /// A transition has a complete contract even before its first implementation.

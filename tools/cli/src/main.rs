@@ -10,6 +10,7 @@ mod case_layout;
 mod check_rule;
 mod compose;
 mod context;
+mod contract;
 mod database;
 #[cfg(feature = "server")]
 use aiv_postgres::policy as db_policy;
@@ -362,6 +363,18 @@ enum Action {
         ui: bool,
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
         edition: u8,
+    },
+    /// Write contracts/NAME.contract from the definition of its kind. Every field appears and ? marks a required value.
+    Contract {
+        /// The kind of contract. This Kit defines outbound.
+        kind: String,
+        /// The destination, one lowercase identifier.
+        name: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Add the form of one call. Repeat for each call.
+        #[arg(long = "call", value_name = "NAME")]
+        calls: Vec<String>,
     },
     /// Run a local web project on a fresh disposable PostgreSQL database.
     #[cfg(feature = "server")]
@@ -727,6 +740,12 @@ fn execute(
                 create(path, *edition)
             };
         }
+        Contract {
+            kind,
+            name,
+            path,
+            calls,
+        } => return contract::create(path, kind, name, calls),
         #[cfg(feature = "server")]
         Dev { path } => return dev::run(path, sources),
         #[cfg(feature = "server")]
@@ -861,6 +880,7 @@ fn execute(
         | Protocol { .. }
         | Single { .. }
         | New { .. }
+        | Contract { .. }
         | Teach { .. }
         | Suggest { .. }
         | Repair { .. }
