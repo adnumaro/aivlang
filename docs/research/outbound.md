@@ -1,6 +1,6 @@
 # Outbound calls and unknown outcomes
 
-**Unreleased.** An external service can time out, answer with an unexpected body or fail with a status that nobody foresaw. The request may still have worked. Aiv gives that situation a type. Every outbound call returns one of four outcomes, and the compiler rejects a program that lets `Unknown` disappear into a wildcard, a comparison or an unused value.
+**Unreleased.** An external service can time out, answer with an unexpected body or fail with a status that nobody foresaw. The request may still have worked. Aiv gives that situation a type. Every outbound call returns one of four outcomes, and the compiler accepts it only where `Unknown` stays visible.
 
 This work covers two items of the [parallel service research](roadmap.md#parallel-service-research). Every trial uses synthetic data and a local provider. No real provider was contacted.
 
@@ -85,15 +85,22 @@ T005 · This row also matches outbound.Unknown. Add the row outbound.Unknown(_, 
 before it and decide what an unanswered request means.
 ```
 
-The compiler follows the outcome by its type. It rejects each of these with T005 or T004.
+An outcome has three uses. The compiler rejects every other one with T005.
 
-- A wildcard or a name that matches an outcome, also inside `Result`, a list or a tuple.
-- A wildcard after `outbound.Unknown(outbound.Timeout, _)`, because the other causes remain.
-- `==` and `!=` on outcomes.
-- A generic function that accepts any value, or a declared type that stores an outcome.
-- An unused binding, an ignored parameter or a discarded call.
+1. A `case` matches it and has a row for `Unknown`.
+2. A call passes it to a parameter that is declared as `outbound.Outcome(reply, refusal)`.
+3. A function returns it.
 
-A wildcard after a complete `outbound.Unknown(_, _)` row is valid. It covers the remaining outcomes only.
+A `let` can give it a name first. The name must then reach one of the three uses **on every path**. This function is rejected, because the first row answers without looking.
+
+```aivl
+rush key units!Http<shop> =
+  let r = shop.place(key,"s",units)
+  units > 5 -> "failed"
+  _ -> describe(r)
+```
+
+The rule needs no list of forbidden tricks. A guard such as `_ if r == ...`, a comparison, a tuple whose other field is read later, a list, a `Result`, a declared type that stores the outcome, a generic helper, an ignored parameter and a discarded call are all outside the three uses. A wildcard is valid only after a complete `outbound.Unknown(_, _)` row without a guard. It then covers the remaining outcomes.
 
 **Limit of the guarantee.** The compiler makes the author decide. It cannot judge the decision. This row compiles and is wrong.
 
@@ -123,8 +130,8 @@ A console program can lose an `Unknown` when it stops. Connect the call to the [
 ```toml
 [dispatch]
 on = "stage=Pending"
-send = { call = "gateway.charge", request = "adapter.charge", settle = "adapter.charged" }
-lookup = { call = "gateway.search", request = "adapter.search", settle = "adapter.found" }
+send = { call = "gateway.charge", key = "key", request = "adapter.charge", settle = "adapter.charged" }
+lookup = { call = "gateway.search", key = "delivery", request = "adapter.search", settle = "adapter.found" }
 deadline_seconds = 86400
 ```
 
@@ -136,7 +143,7 @@ aivk dispatch examples/payments --postgres pay --install aiv_sender
 aivk dispatch examples/payments --postgres pay
 ```
 
-The dispatcher already gives each commit a ticket, a keyed digest of the exact committed request. It stays the same after a restart and after a storage key rotation. The host passes it to `request` as the idempotency key. A request that omits it is not sent.
+The dispatcher already gives each commit a ticket, a keyed digest of the exact committed request. It stays the same after a restart and after a storage key rotation. The manifest names the input that carries it with `key`. The host writes the ticket there after `request` returns, so the program cannot send another value or leave it out. `request` also receives the ticket and can place it elsewhere, such as in metadata for a later search.
 
 | Queue state | Reached when | What happens next |
 |---|---|---|
@@ -144,10 +151,20 @@ The dispatcher already gives each commit a ticket, a keyed digest of the exact c
 | `sending` | The peer is verified and bytes may leave from now on | Wait for the lease. A crash here ends in `unknown`. |
 | `sent`, `refused` | The conclusion is in the ledger | Final |
 | `unknown` | The outcome was `Unknown` or the sender died | Look it up. Never send it again. |
-| `escalated` | The deadline passed, or the entry refused the conclusion | A person decides |
-| `dead` | Three attempts ended before sending | The program receives `Unsent` |
+| `escalated` | The deadline passed, or the conclusion was refused | A person decides |
+| `cancelled` | A newer revision replaced the commit, or the commit is older than the queue | Never sent |
+| `dead` | Three attempts ended before sending | The program receives `Unsent`, in the next pass if the last dispatcher died |
 
 The durable `sending` mark is the important step. The host writes it after it verified the peer and before the first byte. Without it a crash could not be told apart from a delivery that never started.
+
+**One commit is one request.** The host protects that in four places.
+
+- A conclusion that keeps the selected tag is refused and escalated, even if the entry would accept it. Its new revision would get a new ticket, and the provider would take it for a new request.
+- Only the current revision of a record is sent. The host checks this again just before the first byte. The program settles the current record, so an answer to an older revision would apply to a decision that no longer holds. A notification that must go out even after the record moved on does not fit this mechanism.
+- A new queue ignores the commits that exist when it is installed. They receive new tickets, and nobody can tell whether an earlier queue sent them. The report counts them as `skipped`. Add `--include-history` to `--install` only when no earlier queue sent anything. A changed selector, call, dispatch key or record type also needs a new queue.
+- `request` and `settle` run with a limit of one second and a bounded heap. An operation that never returns counts as no conclusion, and the delivery is escalated.
+
+A client can still ask for a second request. If the entry lets it commit the selected tag again, that commit has its own ticket, also while an earlier delivery is `unknown`. Make the entry refuse that transition, as the example does.
 
 A lookup must use GET. It settles a delivery only when its own outcome is `Answered` or `Refused` and the program concludes something new. `evidence --inbox` fails with Q503 while a delivery is escalated. Each pass lists up to 32 records for review with their key, ticket and state.
 
@@ -164,11 +181,11 @@ A lookup must use GET. It settles a delivery only when its own outcome is `Answe
 These are the [questions for admitting a feature](principles.md#questions-for-admitting-a-feature), answered for the `Unknown` outcome.
 
 1. **Which problem does it prevent?** A request that worked is recorded as failed and sent again. The customer pays twice. The first version of this branch accepted `Error(_) -> failed(p)` and `aivk check` printed OK.
-2. **What exactly does it prevent, and what remains?** It prevents an outcome from losing its `Unknown` row by a wildcard, a comparison, a container or an unused value. An explicit wrong row remains possible.
+2. **What exactly does it prevent, and what remains?** Within the application's modules, an outcome can only be matched with a row for `Unknown`, passed to a parameter declared for it or returned, on every path. An independent review found three programs that passed an earlier version of this rule: a comparison in a guard, a tuple field and a branch that ignored the value. They are tests now. The rule does not judge the row. An explicit wrong row compiles, and so does a function that never returns.
 3. **How will the AI know what to fix?** T005 points at the row, names the missing one and keeps every permission unchanged. `aivk teach --error T005` explains the consequence.
 4. **What is derived and what does product engineering decide?** The host derives the outcome from the declaration and from what left the machine. The operator declares the expected answers, the lookup and the deadline. The author decides what an unknown result means for the product.
 5. **Would a library or the Kit suffice?** No for the row check. A library type is what the first version had, and a wildcard absorbed it. The check needs types and control flow. The formats and the queue binding stay in a package and the Kit.
-6. **What does it cost?** The row in the adapter takes 16 tokens, against 8 for the wildcard that hid the case (`o200k_base`). The rule is one [pass of 167 lines](../../tools/cli/src/outcome.rs). No trial with a fresh author has measured repairs or total cost.
+6. **What does it cost?** The row in the adapter takes 16 tokens, against 8 for the wildcard that hid the case (`o200k_base`). The rule is one [pass of 338 lines](../../tools/cli/src/outcome.rs). No trial with a fresh author has measured repairs or total cost.
 7. **Who verifies the outcome when something fails?** The compiler checks the rows. The host owns the outcome. The queue keeps it as an independent signal, and a program that concluded something else ends in `escalated`. Missing evidence stays `unknown`.
 8. **How will it evolve or be retired?** A new cause extends `Cause` without breaking a complete row. A fifth outcome would break every adapter on purpose. Revisit the rule if authors satisfy it by copying the failure row.
 
@@ -186,13 +203,13 @@ just outbound-check
 just delivery-check
 ```
 
-- **[Row rules and approval](../../tools/cli/tests/outbound.rs).** Offline. Eleven ways to lose an unknown outcome, denials at check time, the address ranges with their neighbors, path and header injection, and the absence of the credential from ten Kit commands.
+- **[Row rules and approval](../../tools/cli/tests/outbound.rs).** Offline. 20 programs that would lose an unknown outcome, five that use one correctly, denials at check time, the address ranges with their neighbors, path and header injection, and the absence of the credential from ten Kit commands.
 - **[Declarations](../../compiler/transition/src/outbound.rs).** Offline unit tests reject more than 50 malformed variants of one manifest.
 - **[Local TLS provider](../../tools/cli/tests/outbound_tls.rs).** `just outbound-check` opens loopback sockets and starts an [Erlang provider](../../tools/cli/tests/outbound_tls/double.escript) with disposable certificates. It checks 52 calls against their exact outcome. Each write arrives once, and no refused destination receives a connection.
 - **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects.
-- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Its seven scenarios cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider and a deliberately wrong program. The provider records one attempt and at most one charge per payment.
+- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Its eleven scenarios cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue and a dispatcher that dies on its last attempt. The provider records one attempt and at most one charge per payment.
 
-Three failures are worth keeping. The first test observer registered two names for one address in separate calls. The second call replaced the first name, and some concurrent calls ended before connecting. The provider's connection count made them visible. Later the queue's lease parameter reached PostgreSQL as a floating-point value that the embedded client does not encode. Every dispatch stopped with Q502 before sending anything. Finally the full suite rejected four new counters in the report of an ordinary inbox, which existing callers compare exactly. Only a queue for an external call prints them now.
+Four failures are worth keeping. The first test observer registered two names for one address in separate calls. The second call replaced the first name, and some concurrent calls ended before connecting. The provider's connection count made them visible. Later the queue's lease parameter reached PostgreSQL as a floating-point value that the embedded client does not encode. Every dispatch stopped with Q502 before sending anything. Finally the full suite rejected four new counters in the report of an ordinary inbox, which existing callers compare exactly. Only a queue for an external call prints them now. The fourth was a program that kept the selected tag after a lost reply. Without a lookup the second pass sent it again under a new key, and the provider recorded two charges for one payment.
 
 ## Limits
 
@@ -200,7 +217,7 @@ Three failures are worth keeping. The first test observer registered two names f
 - Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction without `[access]` or `[web]`, and one destination per namespace.
 - An operator starts each pass. There is no schedule and nobody is notified of an escalation. No command closes an escalated delivery.
 - A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider.
-- The dispatcher now links pure application code when it delivers to a call. That code shares a process with the credentials, and only the language keeps it from reading them. Installation, inspection and cancellation still run without it.
+- The dispatcher now links pure application code when it delivers to a call. That code shares a process with the credentials. The separation is the compiler's purity check. A fault in the compiler or the code generator would expose them. Installation, inspection and cancellation still run without it.
 - Each pass authenticates the whole history, like every dispatch.
 
 **Left open.** Declared retries per call, signed inbound events, OpenAPI import, paging, OAuth and telemetry. Each provider signs events in its own way, so they need a general mechanism of their own. The outcome type and the declaration leave room for all of them.
