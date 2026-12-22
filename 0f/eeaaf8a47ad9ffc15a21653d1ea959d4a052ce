@@ -1,0 +1,50 @@
+tools/cli/tests/edition5_refusals.rs
+  s_cbe35fd0f38c46::t_c00545baf00968 597-600,632-635
+tools/cli/src/teach.rs
+  s_cbe35fd0f38c46::t_2e463fe3bf5641 976,1270
+tools/cli/src/equations/reserved.rs
+  s_cbe35fd0f38c46::t_c00545baf00968 63,65-83
+tools/cli/src/equations/names/tests/finished.rs
+  s_cbe35fd0f38c46::t_c8c38c124e63b4 110-111,113,117,137-139,145,151
+tools/cli/src/equations.rs
+  s_cbe35fd0f38c46::t_c00545baf00968 619,781-782,797-798
+tools/cli/src/operation.rs
+  s_cbe35fd0f38c46::t_fdc88e427bd079 377
+  s_cbe35fd0f38c46::t_2e463fe3bf5641 338-370,372-376,378-380,421-428
+  s_cbe35fd0f38c46::t_e506d901c63a12 12,371
+docs/research/status.md
+  s_cbe35fd0f38c46::t_f0eaeb056bb2b5 120
+docs/research/reference.md
+  s_cbe35fd0f38c46::t_f0eaeb056bb2b5 64,84,88
+tools/cli/tests/edition5_meaning.rs
+  s_cbe35fd0f38c46::t_fdc88e427bd079 152
+  s_cbe35fd0f38c46::t_e506d901c63a12 143-151,153-210
+tools/cli/src/equations/patterns.rs
+  s_cbe35fd0f38c46::t_c3ca547559754b 3-10,14-17,185-186,188-230,234-235,241-243,256-258,266-268,273-274,277,285-292,303-305,307,317,340-355,357,360,419-427,433-445,449-455,457,465-469
+  s_cbe35fd0f38c46::t_fa8cc2e9c0cb4c 1-2,13
+  s_cbe35fd0f38c46::t_91abc7fd5415e4 180-184,187,231-232,236,240,244-255,259-260,262-263,269-272,275,279,281,293,295,300,308,312-316,318-320,323,327,367-368,377,382,428-431,447
+  s_cbe35fd0f38c46::t_5d5136cd8a0460 294
+tools/cli/src/equations/words.rs
+  s_cbe35fd0f38c46::t_c00545baf00968 402
+CHANGELOG.md
+  s_cbe35fd0f38c46::t_f0eaeb056bb2b5 51
+tools/cli/tests/edition5_writers.rs
+  s_cbe35fd0f38c46::t_fdc88e427bd079 130
+  s_cbe35fd0f38c46::t_e506d901c63a12 117-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0feeaaf8a47ad9ffc15a21653d1ea959d4a052ce",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
