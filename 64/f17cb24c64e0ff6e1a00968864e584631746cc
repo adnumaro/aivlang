@@ -1,0 +1,29 @@
+docs/research/tour/adapter-evidence.json
+  s_cbe35fd0f38c46::t_4280c4c97194ce 3
+docs/research/tour/evidence.json
+  s_cbe35fd0f38c46::t_52d350048b6989 4
+docs/research/tour/native-evidence.json
+  s_cbe35fd0f38c46::t_4280c4c97194ce 3
+bench/escapes/README.md
+  s_cbe35fd0f38c46::t_52d350048b6989 25
+docs/research/Aiv-tour.sha256
+  s_cbe35fd0f38c46::t_44ef4ea9d90dbb 1
+docs/research/Aiv.sha256
+  s_cbe35fd0f38c46::t_206719fc2abe3d 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "64f17cb24c64e0ff6e1a00968864e584631746cc",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
