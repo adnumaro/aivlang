@@ -145,8 +145,31 @@ fn stages(text: &str) -> (std::string::String, Vec<std::string::String>) {
         return (text.into(), vec![]);
     };
     let (inputs, mut found) = match call(args[0]) {
-        Some((_, inner, end)) if end == args[0].len() && !inner.is_empty() => stages(args[0]),
-        _ => return (args.join(","), vec![name.into()]),
+        // Only a literal or a variable can follow a later stage.
+        Some((_, inner, end))
+            if end == args[0].len()
+                && !inner.is_empty()
+                && args[1..]
+                    .iter()
+                    .all(|arg| scan("extra", arg).unwrap().len() == 1) =>
+        {
+            stages(args[0])
+        }
+        // A pipe takes an input with an operator in parentheses.
+        _ => {
+            let grouped = args.iter().map(|arg| {
+                let tokens = scan("input", arg).unwrap();
+                let operator = |t: &Token| t.guard_precedence().is_some();
+                match crate::equations::positions("input", &tokens, operator)
+                    .unwrap()
+                    .is_empty()
+                {
+                    true => (*arg).to_owned(),
+                    false => format!("({arg})"),
+                }
+            });
+            return (grouped.collect::<Vec<_>>().join(","), vec![name.into()]);
+        }
     };
     let rest = args[1..].join(",");
     found.push(if rest.is_empty() {
