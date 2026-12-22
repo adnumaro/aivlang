@@ -1,0 +1,53 @@
+tools/cli/src/delivery.rs
+  s_d7e74acac0c60d::t_a5448c461401cb 132-133,135,172-175,261-268,284-293,317-330,333,340-341,346-358,368-372,374-375,402,407-415,432-433,435
+packages/server/delivery.hrl
+  s_d7e74acac0c60d::t_a5448c461401cb 102,109,128,145-146,158,164,167,178-179,183,185,251-261
+runtime/beam/dispatch.escript
+  s_d7e74acac0c60d::t_a5448c461401cb 27,35-42,50,61,166-170
+tools/cli/tests/delivery_postgres/served.rs
+  s_d7e74acac0c60d::t_84eb5d13835100 600-647
+tools/cli/tests/delivery.rs
+  s_d7e74acac0c60d::t_84eb5d13835100 392-425
+tools/cli/tests/outbound_tls/double.escript
+  s_d7e74acac0c60d::t_9089b7adc15de1 107-108
+tools/cli/src/access.rs
+  s_d7e74acac0c60d::t_a5448c461401cb 116-120
+tools/cli/tests/delivery_postgres.rs
+  s_d7e74acac0c60d::t_9089b7adc15de1 23-24
+packages/server/access.hrl
+  s_d7e74acac0c60d::t_a5448c461401cb 359,361-366
+tools/cli/tests/delivery_postgres/routes.rs
+  s_d7e74acac0c60d::t_9089b7adc15de1 1-20,22-116,175
+  s_d7e74acac0c60d::t_7e173bb0889dc9 21,117-174
+tools/cli/src/dispatch.rs
+  s_d7e74acac0c60d::t_a5448c461401cb 187-191
+compiler/transition/src/delivery.rs
+  s_d7e74acac0c60d::t_a5448c461401cb 7,22-25,30-56
+  s_d7e74acac0c60d::t_224ec26a35f37e 57
+CHANGELOG.md
+  s_d7e74acac0c60d::t_d6e8c2072634d4 23-24
+docs/research/outbound.md
+  s_d7e74acac0c60d::t_ad70af03e42d7e 324-347,543,550
+docs/research/roadmap.md
+  s_d7e74acac0c60d::t_c3e3703891994b 172
+docs/research/status.md
+  s_d7e74acac0c60d::t_07e0bfc587de59 19
+tools/cli/src/teach.rs
+  s_d7e74acac0c60d::t_998dee05e5eb8d 185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "efcf8476b2129fe9d71939735694821028a1dc63",
+  "prompts": {},
+  "sessions": {
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
