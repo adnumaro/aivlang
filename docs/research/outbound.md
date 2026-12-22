@@ -1,6 +1,6 @@
 # Outbound calls and unknown outcomes
 
-**Unreleased.** An external service can time out, answer with an unexpected body or fail with a status that nobody foresaw. The request may still have worked. Aiv gives that situation a type. Every outbound call returns one of four outcomes, and the compiler accepts it only where `Unknown` stays visible.
+**0.3.0-dev.3 · Edition 4.** An external service can time out, answer with an unexpected body or fail with a status that nobody foresaw. The request may still have worked. Aiv gives that situation a type. Every outbound call returns one of four outcomes, and the compiler accepts it only where `Unknown` stays visible.
 
 This work covers two items of the [parallel service research](roadmap.md#parallel-service-research). Every trial uses synthetic data and a local provider. No real provider was contacted.
 
@@ -512,6 +512,7 @@ Four failures are worth keeping. The first test observer registered two names fo
 
 ## Limits
 
+- The check for a reply that repeats the credential covers text fields only. A credential made only of digits reaches the program when a provider repeats it in a field declared as `Int`. Use a credential that is not a number.
 - The client supports IPv4, HTTP/1.1, JSON replies and bearer tokens. It has no proxy, client certificate, revocation check, connection reuse or rate limit. Inputs cannot be lists or optional.
 - Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction without `[access]` or `[web]`, and one destination per namespace.
 - An operator starts each pass. There is no schedule and nobody is notified of an escalation. No command closes an escalated delivery.

@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.3
 
 - Add a [language tour](docs/research/tour.md) and [syntax inventory](docs/research/tour.md#inventory) to the offline guide. Replay edition 4 programs, inferred types, service routes, PostgreSQL plan excerpts, UI contracts and rejected alternatives with `just tour-check`. Run `just tour-native-check` for the separate edition 2 integer transition.
 
@@ -28,7 +28,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Give [one verdict for every command](docs/research/outbound.md#one-verdict-for-every-command). `aivk repair`, `suggest`, `evidence`, `inspect`, `deploy` and every other command that reads a project now refuse a tree that `aivk check` refuses, for its types, its `infra/` plans or its recorded replies. `audit`, `grants --disable` and the modes of `dispatch` that send nothing go on, so an operator can still look at and stop a deployment.
 - Text from a file, an argument, a provider or another program can no longer move the cursor or reorder a line in what the Kit prints. Unknown characters are escaped and long gaps are counted. At a terminal the Kit breaks its own lines, so such text cannot begin one either. A refusal never holds a recorded value of an outbound sample. The type of the outputs guards the listing of recorded replies, and a [search over the sources](docs/research/outbound.md#keep-the-evidence) looks for other ways out. About 200 other diagnostics still repeat a text from `aiv.toml` or a source file without quotes, so [it can read like words of the Kit](docs/research/escapes.md#three-more-in-what-the-kit-prints). `aivk run`, `single` and `serve` pass the output of the program through unchanged.
 
-- Add a [review record](docs/research/escapes.md) of 17 defects that passed their authors' tests, with [reproductions](bench/escapes/README.md). `sh bench/escapes/replay.sh` judges any Kit named in `AIVK` and exits 1 while a recorded case is open. Two of them are open: `T004` accepts a `Result` that is never handled, and `check-rule` accepts a new way to allow that needs two values at once when both arrive as data.
+- Add a [review record](docs/research/escapes.md) of 49 defects that passed their authors' tests, with [reproductions](bench/escapes/README.md). `sh bench/escapes/replay.sh` judges any Kit named in `AIVK` and exits 1 while a recorded case is open. Three of them are open: `T004` accepts a `Result` that is never handled, a refusal can repeat a text of `aiv.toml` without quotes, and `check-rule` accepts a new way to allow that needs two values at once when both arrive as data.
 
 - Install [Aiv UI](packages/ui/INSTALL.md) independently from `packages/ui`. The optional [JavaScript backend](backends/javascript/README.md) emits and links checked modules. Use `just javascript-kit` for development or `just kit-for PROJECT DESTINATION javascript` to select the client compiler explicitly.
 
@@ -42,7 +42,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Add `aivk check-targets PROJECT --cases FILE` to the native Kit. It [runs the cases of a pure rule on OTP and on Linux ARM64](docs/research/arm64.md#compare-a-rule-on-both-targets) and exits 1 with `N006` and each case where they do not both print the same answer. Texts and answers carry their byte length, so two different values never print alike. The first version lacked that and [accepted targets that disagreed](docs/research/escapes.md#comparing-two-targets). Every case has a process and a row of its own, so none can hide a difference in another. A target that gives one case two answers is reported as well. The programs of a check run for at most 610 seconds and end with the Kit, also after `SIGKILL`. A container that Docker created and never started is removed by the same run or the next one, and the chapter lists [what can remain until then](docs/research/arm64.md#compare-a-rule-on-both-targets). A case that the check itself cannot finish is `unfinished` and gives `N008` instead of a stop of the rule. No project is refused for the names of its modules. Of 22 rule projects, 5 compile for ARM64 as written and 19 of 21 under the check, which agree on 97 cases. Ten planted differences are reported, seven of them silent on ARM64. Float inputs and a failed `machine.parse` are not covered. Run `just targets-check` with OTP and the cached ARM64 image.
 
-- Merge the unreleased ARM64, JavaScript and Aiv UI experiments into the development branch. Both targets stay behind their Cargo features. The [Kit source identity](tools/cli/build.rs) no longer lists the retired PostgreSQL driver files.
+- Merge the ARM64, JavaScript and Aiv UI experiments into the development branch. Both targets stay behind their Cargo features. The [Kit source identity](tools/cli/build.rs) no longer lists the retired PostgreSQL driver files.
+
+- Known limit of outbound calls. The check for a reply that repeats the credential covers text fields only. A credential made only of digits reaches the program when a provider repeats it in a field declared as `Int`. See the [limits](docs/research/outbound.md#limits).
 
 ## 0.3.0-dev.2
 
