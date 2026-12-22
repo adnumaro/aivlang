@@ -41,7 +41,7 @@ row() {
     elif out=$("$kit" check-targets "$project" --cases "$cases" 2>&1); then
         checked="agree on $(printf '%s' "$out" | grep -o '"cases":[0-9]*' | cut -d: -f2) cases"
     else
-        checked="$(printf '%s' "$out" | code) · $(printf '%s' "$out" | grep -o '"message":"[^"]*' | cut -c12- | cut -c1-110)"
+        checked="$(printf '%s' "$out" | code) · $(printf '%s' "$out" | grep -o '"message":"[^"]*' | tail -1 | cut -c12- | cut -c1-110)"
     fi
     printf '%s | %s | %s\n' "$name" "$written" "$checked"
 }

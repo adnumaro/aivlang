@@ -68,11 +68,13 @@ mod native {
         );
     }
 
-    /// A program named docker that exits 1 and never runs the entry. Linux
-    /// ARM64 runs the entry itself and asks no runner.
+    const ORDERS: &str = "../../bench/escapes/orders";
+
+    /// Generate and build every case with a program named docker that exits 1
+    /// and never runs one. N007 then means that nothing before it failed. Linux
+    /// ARM64 runs the programs itself and asks no runner.
     #[cfg(all(unix, not(all(target_os = "linux", target_arch = "aarch64"))))]
-    #[test]
-    fn a_runner_that_never_starts_the_program_is_not_the_rule_stopping() {
+    fn without_a_runner(project: &Path, cases: &Path) -> Value {
         let dir = tempfile::tempdir().unwrap();
         let fails = ["/usr/bin/false", "/bin/false"];
         let fails = fails.iter().find(|p| Path::new(p).exists()).unwrap();
@@ -84,30 +86,150 @@ mod native {
         );
         let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
             .arg("check-targets")
-            .arg("../../bench/escapes/targets")
-            .args(["--cases", "../../bench/escapes/targets/plain.json"])
+            .arg(project)
+            .arg("--cases")
+            .arg(cases)
             .env("PATH", path)
             .output()
             .unwrap();
-        let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+        serde_json::from_slice(&out.stderr).unwrap()
+    }
+
+    #[cfg(all(unix, not(all(target_os = "linux", target_arch = "aarch64"))))]
+    #[test]
+    fn a_runner_that_never_starts_the_program_is_not_the_rule_stopping() {
+        let project = Path::new("../../bench/escapes/targets");
+        let error = without_a_runner(project, &project.join("plain.json"));
         assert_eq!(error["code"], "N007", "{error}");
+    }
+
+    /// Guards the names that the check gives its own modules. The third one
+    /// fails on c6eecb1, which had a fixed name. The last one fails when the
+    /// check no longer looks for a free prefix. This test passes on c8bda64,
+    /// where two names of the project clashed with each other. For that see
+    /// modules_and_types_may_share_a_last_name.
+    #[cfg(all(unix, not(all(target_os = "linux", target_arch = "aarch64"))))]
+    #[test]
+    fn a_project_module_may_have_any_name() {
+        let root = Path::new("../../bench/escapes/targets");
+        let read = |file: &str| std::fs::read_to_string(root.join(file)).unwrap();
+        for name in [
+            "text",
+            "console",
+            "lib/aiv_targets_writer",
+            "lib/aiv_writer0",
+            "aiv0_w0_0",
+        ] {
+            let last = name.rsplit('/').next().unwrap();
+            let project = tempfile::tempdir().unwrap();
+            let write = |file: &str, text: String| {
+                let path = project.path().join(file);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, text).unwrap();
+            };
+            let config = read("aiv.toml");
+            let config = config.replace("[modules.domain]", &format!("[modules.{name:?}]"));
+            write(
+                "aiv.toml",
+                config.replace("\"domain\"", &format!("{name:?}")),
+            );
+            write(&format!("src/{name}.aivl"), read("src/domain.aivl"));
+            let rule = read("src/project.aivl").replace("domain.", &format!("{last}."));
+            write("src/project.aivl", rule);
+            let error = without_a_runner(project.path(), &root.join("plain.json"));
+            assert_eq!(error["code"], "N007", "{name} · {error}");
+        }
+    }
+
+    /// The rule and its types share a last name. In the second project so do
+    /// two types, and one holds the other.
+    #[cfg(all(unix, not(all(target_os = "linux", target_arch = "aarch64"))))]
+    #[test]
+    fn modules_and_types_may_share_a_last_name() {
+        let shop = Path::new("../../bench/escapes/shop");
+        let error = without_a_runner(shop, &shop.join("one.json"));
+        assert_eq!(error["code"], "N007", "{error}");
+
+        let twins = tempfile::tempdir().unwrap();
+        let write = |file: &str, text: &str| {
+            let path = twins.path().join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        let config = std::fs::read_to_string(shop.join("aiv.toml")).unwrap();
+        let config = config.replace(
+            "[modules.\"lib/project\"]\nexports = []\n",
+            "[modules.\"lib/project\"]\nexports = []\nimports = [\"base/project\"]\n[modules.\"base/project\"]\nexports = []\n",
+        );
+        write("aiv.toml", &config);
+        write("src/app.aivl", "main!Print = ~p\"never started\"\n");
+        write(
+            "src/base/project.aivl",
+            "pub type Order { Order(units: Int) }\n",
+        );
+        write(
+            "src/lib/project.aivl",
+            "import base/project\n\npub type Order { Order(buyer: String, parts: List(project.Order)) }\n",
+        );
+        write(
+            "src/shop/project.aivl",
+            "fits order:project.Order = order.buyer != \"\"\n",
+        );
+        write(
+            "cases.json",
+            r#"[{"operation":"shop/project.fits","actor":"order.buyer","cases":[{"name":"both","actor":"ana","given":{"order":{"parts":[{"units":1}]}},"expect":true}]}]"#,
+        );
+        let error = without_a_runner(twins.path(), &twins.path().join("cases.json"));
+        assert_eq!(error["code"], "N007", "{error}");
+    }
+
+    /// The rule takes a list of any length, so the check must too.
+    #[cfg(all(unix, not(all(target_os = "linux", target_arch = "aarch64"))))]
+    #[test]
+    fn a_long_input_is_no_limit_of_the_check() {
+        let error = without_a_runner(Path::new(ORDERS), &Path::new(ORDERS).join("many.json"));
+        assert_eq!(error["code"], "N007", "{error}");
+    }
+
+    fn orders(units: &[&str]) -> tempfile::NamedTempFile {
+        let cases = units.iter().enumerate().map(|(i, units)| {
+            format!(
+                r#"{{"name":"case {i}","actor":"ana","given":{{"order":{{"units":{units}}}}},"expect":true}}"#
+            )
+        });
+        let cases = cases.collect::<Vec<_>>().join(",");
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let text =
+            format!(r#"[{{"operation":"rule.fits","actor":"order.buyer","cases":[{cases}]}}]"#);
+        std::fs::write(file.path(), text).unwrap();
+        file
+    }
+
+    /// One case has a value of the wrong type and one a number that ARM64 has
+    /// no room for. The others are still generated, built and sent to a runner.
+    #[cfg(all(unix, not(all(target_os = "linux", target_arch = "aarch64"))))]
+    #[test]
+    fn a_case_that_cannot_be_built_takes_no_other_with_it() {
+        let cases = orders(&["[1]", "[\"x\"]", "[18446744073709551615]", "[2]"]);
+        let error = without_a_runner(Path::new(ORDERS), cases.path());
+        assert_eq!(error["code"], "N008", "{error}");
+        assert_eq!(error["details"]["results"].as_array().unwrap().len(), 4);
+        let rows = error["details"]["unfinished"].as_array().unwrap();
+        let codes: Vec<_> = rows.iter().map(|row| &row["error"]["code"]).collect();
+        assert_eq!(codes, ["N007", "K001", "N003", "N007"], "{error}");
     }
 
     #[test]
     fn a_case_value_of_the_wrong_type_never_reaches_a_compiler() {
-        let cases = tempfile::NamedTempFile::new().unwrap();
-        let text = include_str!("../../../bench/arm64/targets/edges.json");
-        let wrong = text.replacen("\"units\": 2,", "\"units\": \"two\",", 1);
-        assert_ne!(text, wrong);
-        std::fs::write(cases.path(), wrong).unwrap();
+        let cases = orders(&["[\"x\"]"]);
         let error = refused(
-            "bench/arm64/targets/edges",
+            "bench/escapes/orders",
             cases.path().to_str().unwrap(),
             "K001",
         );
         assert_eq!(
             error["message"],
-            "rule.affordable · a small order · order does not match its Aiv type."
+            "rule.fits · case 0 · order does not match its Aiv type."
         );
     }
 }

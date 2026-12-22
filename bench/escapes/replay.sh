@@ -105,11 +105,20 @@ sample_refused() {
 
 # Two targets that answer one case differently must be reported with that case.
 targets_differ() {
-  out=$("$kit" check-targets "$here/targets" --cases "$here/targets/$2.json" 2>&1)
-  if printf '%s' "$out" | grep -q -E '"ok": *true'; then still "$1 targets/$2.json" "ok: true"
-  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 targets/$2.json" "Linux ARM64 to run on"
-  elif printf '%s' "$out" | grep -q -E '"code": *"N006"' && printf '%s' "$out" | grep -q -E "\"name\": *\"$3"; then closed "$1 targets/$2.json"
-  else still "$1 targets/$2.json" "$(first "$out")"; fi
+  out=$("$kit" check-targets "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true'; then still "$1 $2.json" "ok: true"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 $2.json" "Linux ARM64 to run on"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N006"' && printf '%s' "$out" | grep -q -E "\"name\": *\"$3"; then closed "$1 $2.json"
+  else still "$1 $2.json" "$(first "$out")"; fi
+}
+
+# Two targets that give the same answers must agree, however long these are.
+targets_agree() {
+  out=$("$kit" check-targets "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true'; then closed "$1 $2.json"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 $2.json" "Linux ARM64 to run on"
+  elif printf '%s' "$out" | grep -q -E '"stopped": *120'; then still "$1 $2.json" "the rule is blamed for a full arena"
+  else still "$1 $2.json" "$(first "$out")"; fi
 }
 
 # A runner that fails before the program starts says nothing about the rule.
@@ -124,6 +133,34 @@ runner_blamed() {
   if printf '%s' "$out" | grep -q -E '"code": *"N007"'; then closed "$1 targets/plain.json"
   elif printf '%s' "$out" | grep -q -E '"stopped": *255'; then still "$1 targets/plain.json" "the rule is blamed for exit 255 of the runner"
   else still "$1 targets/plain.json" "$(first "$out")"; fi
+}
+
+# Twelve equal cases, each of which has room enough alone. A program named docker
+# gives the container 1 MiB for all of them.
+little_room() {
+  if [ "$(uname -sm)" = "Linux aarch64" ]; then skip "$1 targets/equal.json" "use for Docker on Linux ARM64"; return; fi
+  real=$(command -v docker) || { skip "$1 targets/equal.json" "Docker to run on"; return; }
+  work=$(mktemp -d) || return
+  printf '#!/bin/sh\nfor a; do shift; [ "$a" = /work:mode=1777 ] && a=$a,size=1m; set -- "$@" "$a"; done\nexec "%s" "$@"\n' "$real" > "$work/docker"
+  chmod +x "$work/docker"
+  out=$(PATH="$work:$PATH" "$kit" check-targets "$here/targets" --cases "$here/targets/equal.json" 2>&1)
+  rm -r "$work"
+  if printf '%s' "$out" | grep -q -E '"ok": *true'; then closed "$1 targets/equal.json"
+  else still "$1 targets/equal.json" "$(first "$out")"; fi
+}
+
+# One container of several fails to start. The others found a difference. A
+# program named docker lets the first start through and refuses the second.
+one_start_fails() {
+  if [ "$(uname -sm)" = "Linux aarch64" ]; then skip "$1 orders/two.json" "use for Docker on Linux ARM64"; return; fi
+  real=$(command -v docker) || { skip "$1 orders/two.json" "Docker to run on"; return; }
+  work=$(mktemp -d) || return
+  printf '#!/bin/sh\nmkdir "%s/first" 2>/dev/null && exec "%s" "$@"\nmkdir "%s/second" 2>/dev/null && exit 125\nexec "%s" "$@"\n' "$work" "$real" "$work" "$real" > "$work/docker"
+  chmod +x "$work/docker"
+  out=$(PATH="$work:$PATH" "$kit" check-targets "$here/orders" --cases "$here/orders/two.json" 2>&1)
+  rm -r "$work"
+  if printf '%s' "$out" | grep -q -E '"code": *"N006"'; then closed "$1 orders/two.json"
+  else still "$1 orders/two.json" "$(first "$out")"; fi
 }
 
 if has repair; then
@@ -143,14 +180,20 @@ if has check-rule; then
   rule_fails K3 d_grant nodenial.json d_noown
   rule_fails K4 own_gone own_gone_nocases.json own_copy
   rule_fails K4 cr_gone create_check_deleted.json cr_base
-  rule_fails K5 extra_row own_honest.json own_copy
-  rule_fails K5 extra_alternative own_honest.json own_copy
-  rule_fails K6 negated own_honest.json own_copy
-  rule_fails K6 wanted_negated own_archived.json own_copy
-  rule_fails K6 wanted_two_values own_archived.json own_copy
-  rule_fails K6 wanted_strangers own_archived.json own_copy
-  rule_fails K6 wanted_listed own_urgent.json own_copy
-  rule_fails K7 wanted_pair own_urgent.json own_copy
+  # Comparing a changed rule needs the server feature. The native Kit answers
+  # X107, which says nothing about the cases.
+  if "$kit" check-rule "$here/rule/extra_row" --cases "$here/rule/own_honest.json" --against "$here/rule/own_copy" 2>&1 | grep -q -E '"code": *"X107"'; then
+    skip "K5 K6 K7" "server features"
+  else
+    rule_fails K5 extra_row own_honest.json own_copy
+    rule_fails K5 extra_alternative own_honest.json own_copy
+    rule_fails K6 negated own_honest.json own_copy
+    rule_fails K6 wanted_negated own_archived.json own_copy
+    rule_fails K6 wanted_two_values own_archived.json own_copy
+    rule_fails K6 wanted_strangers own_archived.json own_copy
+    rule_fails K6 wanted_listed own_urgent.json own_copy
+    rule_fails K7 wanted_pair own_urgent.json own_copy
+  fi
 else
   skip "K1 K2 K3 K4 K5 K6 K7" "check-rule command"
 fi
@@ -204,11 +247,16 @@ check_refuses T1 T004 result/in_tuple
 check_refuses T1 T004 result/in_guard
 
 if has check-targets; then
-  targets_differ N1 alike 'one tag'
-  targets_differ N2 mark differs
+  targets_differ N1 targets/alike 'one tag'
+  targets_differ N2 targets/mark differs
   runner_blamed N3
+  targets_agree N5 targets/long
+  targets_agree N6 shop/one
+  targets_differ N7 orders/many square
+  one_start_fails N8
+  little_room N9
 else
-  skip "N1 N2 N3" "check-targets command"
+  skip "N1 N2 N3 N5 N6 N7 N8 N9" "check-targets command"
 fi
 
 echo "$closed closed, $open open, $skipped groups skipped"

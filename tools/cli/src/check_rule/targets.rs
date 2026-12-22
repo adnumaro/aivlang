@@ -1,17 +1,26 @@
 //! Run the cases of a pure rule on OTP and on freestanding Linux ARM64 and
 //! report every case that the two targets answer differently. The Kit writes
-//! one standalone program that holds the cases as Aiv literals and prints each
-//! answer. The same source is compiled for both targets. Nothing here widens
-//! what the native emitter accepts. Its refusal is the report.
+//! one standalone program for each case. It holds the case as Aiv literals and
+//! prints the answer. The same source is compiled for both targets. Nothing
+//! here widens what the native emitter accepts. Its refusal is the report.
 //!
-//! Two different values of one type never print alike. A String is its UTF-8
-//! byte count, a colon and its bytes, so its content is never read as
-//! structure. Everything else uses fixed words and delimiters that the type
-//! decides. Each answer is framed like a String, so no answer can be taken
-//! for the boundary between two cases.
-use super::{Case, Rule, Suite, incomplete, invalid, read, rule};
+//! A verdict depends on its own case only. Each case is generated, checked and
+//! run by itself, and whatever happens to it is written in its own row. One
+//! container and one Erlang VM serve all cases, with a process for each.
+//!
+//! The program marks the moment when the rule has answered. Whatever ends it
+//! later is a fault of this check and is never charged to the rule.
+//!
+//! A generated module imports at most one module of the project, and every name
+//! it adds starts with a prefix that no project module has. So the check never
+//! puts two names of the project into a scope where the project did not.
+//!
+//! Two different values of one type never print alike. A String is written with
+//! its UTF-8 byte count, so its content is never read as structure. Everything
+//! else uses fixed words and delimiters that the type decides.
+use super::{Case, Rule, Suite, invalid, read, rule};
 use crate::{
-    Diagnostic, arm64, operation::InterfaceType as Ty, operation::Sources, project, runtime, web,
+    Diagnostic, arm64, backend, operation::InterfaceType as Ty, operation::Sources, project, web,
 };
 use aiv_core::type_::PRELUDE_MODULE_NAME;
 use serde_json::{Value, json};
@@ -21,27 +30,38 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
     thread,
     time::{Duration, Instant},
 };
 
 /// The pinned image of bench/arm64/check.sh. It is never pulled here.
 const IMAGE: &str = "rust@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819";
-const ENTRY: &str = "aiv_targets";
-/// The module that writes the answers. The entry imports neither aiv/text nor
-/// aiv/console, so the project may have its own module named text or console.
-const WRITER: &str = "aiv_targets_writer";
-/// The program prints its name before any case. Output that starts otherwise
-/// comes from a runner that never started it.
+/// The program prints this before it calls the rule. Output that starts
+/// otherwise comes from a runner that never started the program.
 const START: &[u8] = b"aiv_targets\n";
-/// A frame is the byte count of a text, a colon and the text. Negative
-/// numbers keep their sign in every step, so the smallest 64-bit Int never has
-/// to become positive.
-const WRITERS: &str = r#"start!Print = ~p"aiv_targets"
+/// The program prints this once the rule has returned its answer.
+const ANSWERED: &[u8] = b"answered\n";
+/// Writes an answer piece by piece. A line that starts with a dot is structure.
+/// Any other line is the byte count of the text that follows it. Texts cost no
+/// memory. A number is built digit by digit, 16 to 32 bytes for each, and an
+/// ARM64 program frees nothing. So 900,000 numbers of seven digits fit in its
+/// arena and 300,000 of nineteen do not. That ends as an unfinished case. Negative numbers keep their sign in
+/// every step, so the smallest 64-bit Int never has to become positive.
+const WRITER: &str = r#"line s:String!Print = ~p(s)
 
-say s:String!Print = ~p(frame(s))
+bool v:Bool!Print =
+  v -> line(".true")
+  _ -> line(".false")
 
-frame s:String = number(text.bytes(s)) <> ":" <> s
+int v:Int!Print = line("." <> number(v))
+
+string s:String!Print =
+  let _ = line(number(text.bytes(s)))
+  line(s)
 
 number v:Int =
   v < 0 -> "-" <> digits(0 - v / 10, digit(0 - v % 10))
@@ -64,7 +84,38 @@ digit n:Int = case n
   _ -> "9"
 
 "#;
-const LIMIT: Duration = Duration::from_secs(120);
+/// Start the wanted programs of a directory, four at once, each in a process of
+/// its own. One that uses its 60 seconds of CPU gets status 152, which nothing
+/// outside it can cause. The shell only starts them and records how each one
+/// ended. A status file appears last, so a missing one means that the runner
+/// ended first. Standard input is the Kit's hold on all of it. When it closes,
+/// because the Kit let go or died, the whole process group is killed.
+const INSIDE: &str = r#"export cases="$1" out="$2" work="$3"; shift 3
+exec 3<&0
+{ cat <&3 > /dev/null; kill -KILL 0; } &
+: > "$out/started"
+{ printf '%s\n' "$@" | xargs -P 4 -I @ sh -c '
+exec 3<&-
+ulimit -S -t 60 && ulimit -H -t 65
+"$cases/@" > "$work/@" 2> "$out/@.err"
+status=$?
+cp "$work/@" "$out/@.out" && echo "$status" > "$out/@.part" && mv "$out/@.part" "$out/@.status"
+rm -f "$work/@"'; } < /dev/null &
+wait $!
+"#;
+const OBSERVER: &str = include_str!("targets.escript");
+/// Programs that are built at once. The two runners above also take four.
+const WORKERS: usize = 4;
+/// The bound of a whole run, building included. Each target has one half, so
+/// cases that never end on the first leave time for the others on the second.
+/// Each program has its own bound of CPU time or work, which the load of the
+/// machine does not change.
+const BOUND: Duration = Duration::from_secs(600);
+/// How long a runner may take to end after the Kit lets go of it.
+const GRACE: Duration = Duration::from_secs(10);
+/// Items of one list that one generated function holds. The ARM64 frame ends
+/// near 500 and a case may have more.
+const ITEMS: usize = 64;
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -90,35 +141,153 @@ fn unprintable(ty: &Ty) -> Diagnostic {
     )
 }
 
-/// The generated module. Helpers are named by the type they print.
+/// Every generated module of one case.
 struct Harness<'a> {
     app: &'a project::Checked,
-    helpers: BTreeMap<String, String>,
-    code: String,
-    imports: BTreeSet<String>,
-    cases: usize,
+    /// Starts every name that the check adds.
+    prefix: String,
+    /// The modules that write an answer. They are the same for every case of an
+    /// operation, so their names and text are too.
+    writes: String,
+    /// The modules of this case alone. One VM loads the modules of all cases.
+    builds: String,
+    /// The generated module for one purpose and one project module.
+    homes: BTreeMap<(String, Option<String>), String>,
+    modules: BTreeMap<String, Module>,
+    /// The function that writes a type, by the full name of the type.
+    writers: BTreeMap<String, (String, String)>,
+    functions: usize,
 }
 
-impl Harness<'_> {
+#[derive(Default)]
+struct Module {
+    /// The one project module that it may name.
+    project: Option<String>,
+    uses: BTreeSet<String>,
+    exports: BTreeSet<String>,
+    code: String,
+}
+
+/// Values of a type are written and built beside the module that declares it.
+/// None for a type of the prelude alone.
+fn declared(ty: &Ty) -> Result<Option<&String>> {
+    match ty {
+        Ty::Named(_, module, _, args) if module == PRELUDE_MODULE_NAME => match args.first() {
+            Some(item) => declared(item),
+            None => Ok(None),
+        },
+        Ty::Named(_, module, ..) => Ok(Some(module)),
+        _ => Err(unprintable(ty)),
+    }
+}
+
+/// The type as Aiv spells it. With `full` each module keeps its whole path.
+fn spelled(ty: &Ty, full: bool) -> Result<String> {
+    let Ty::Named(_, module, name, args) = ty else {
+        return Err(unprintable(ty));
+    };
+    if module != PRELUDE_MODULE_NAME {
+        let module = if full { module } else { alias(module) };
+        return Ok(format!("{module}.{name}"));
+    }
+    if args.is_empty() {
+        return Ok(name.clone());
+    }
+    let args: Result<Vec<_>> = args.iter().map(|arg| spelled(arg, full)).collect();
+    Ok(format!("{name}({})", args?.join(", ")))
+}
+
+impl<'a> Harness<'a> {
+    fn new(app: &'a project::Checked, operation: usize, case: usize) -> Self {
+        let taken = |prefix: &String| {
+            let mut names = app.policies.keys();
+            names.any(|module| alias(module).starts_with(prefix.as_str()))
+        };
+        let mut prefixes = (0..).map(|n| format!("aiv{n}_"));
+        Self {
+            app,
+            prefix: prefixes.find(|prefix| !taken(prefix)).unwrap(),
+            writes: format!("w{operation}"),
+            builds: format!("c{case}"),
+            homes: BTreeMap::new(),
+            modules: BTreeMap::new(),
+            writers: BTreeMap::new(),
+            functions: 0,
+        }
+    }
+
+    /// The generated module for this purpose that may name `project`.
+    fn home(&mut self, purpose: &str, project: Option<&String>) -> String {
+        let key = (purpose.to_string(), project.cloned());
+        if let Some(name) = self.homes.get(&key) {
+            return name.clone();
+        }
+        let mut name = format!("{}{purpose}_{}", self.prefix, self.homes.len());
+        if purpose == self.builds {
+            // The native layout sorts functions by the length of their module
+            // name, as text, and 100 comes first. Arithmetic must stay within
+            // 1 MiB of the end. The code that builds a large input is longer
+            // than that and does none.
+            name = format!("{name:_<100}");
+        }
+        let module = Module {
+            project: project.cloned(),
+            ..Module::default()
+        };
+        self.homes.insert(key, name.clone());
+        self.modules.insert(name.clone(), module);
+        name
+    }
+
+    /// The module that every other one writes with.
+    fn writer(&mut self) -> String {
+        let name = self.home(&self.writes.clone(), None);
+        let module = self.modules.get_mut(&name).unwrap();
+        if module.code.is_empty() {
+            module.code = format!("{WRITER}\n");
+            module.uses = ["aiv/console".into(), "aiv/text".into()].into();
+            module.exports = ["line", "bool", "int", "string"].map(String::from).into();
+        }
+        name
+    }
+
+    /// Add a function to a module. `rest` starts after its name.
+    fn define(&mut self, home: &str, name: &str, rest: &str) {
+        let module = self.modules.get_mut(home).unwrap();
+        writeln!(module.code, "{name}{rest}\n").unwrap();
+        module.exports.insert(name.to_string());
+    }
+
+    fn function(&mut self) -> String {
+        self.functions += 1;
+        format!("{}f{}", self.prefix, self.functions)
+    }
+
+    /// A call from one generated module to a function of another or its own.
+    fn call(&mut self, from: &str, to: &str, function: &str, given: &str) -> String {
+        if from == to {
+            return format!("{function}({given})");
+        }
+        let module = self.modules.get_mut(from).unwrap();
+        module.uses.insert(to.to_string());
+        format!("{to}.{function}({given})")
+    }
+
     fn custom(&self, module: &str, name: &str) -> Option<&aiv_core::ast::TypedCustomType> {
         let types = &self.app.modules.get(module)?.definitions.custom_types;
         types.iter().find(|t| t.name == name)
     }
 
-    /// The type as the generated module spells it.
-    fn spelled(&mut self, ty: &Ty) -> Result<String> {
-        let Ty::Named(_, module, name, args) = ty else {
+    fn tags(&self, ty: &Ty) -> Result<Vec<String>> {
+        let Ty::Named(_, module, name, _) = ty else {
             return Err(unprintable(ty));
         };
-        if module != PRELUDE_MODULE_NAME {
-            self.imports.insert(module.clone());
-            return Ok(format!("{}.{name}", alias(module)));
-        }
-        if args.is_empty() {
-            return Ok(name.clone());
-        }
-        let args: Result<Vec<_>> = args.iter().map(|arg| self.spelled(arg)).collect();
-        Ok(format!("{name}({})", args?.join(", ")))
+        let def = self.custom(module, name).ok_or_else(|| unprintable(ty))?;
+        Ok(def
+            .constructors
+            .iter()
+            .map(|c| c.name.to_string())
+            .collect())
     }
 
     /// One labelled record, or None for a fieldless enum.
@@ -145,108 +314,167 @@ impl Harness<'_> {
         Ok(Some((constructor.name.to_string(), fields)))
     }
 
-    /// An Aiv expression that turns `value` of this type into text.
-    fn show(&mut self, ty: &Ty, value: &str) -> Result<String> {
-        let spelled = self.spelled(ty)?;
-        match spelled.as_str() {
-            "String" => return Ok(format!("{WRITER}.frame({value})")),
-            "Int" => return Ok(format!("{WRITER}.number({value})")),
+    /// A call, for the module `from`, that writes `value` of this type.
+    fn write(&mut self, ty: &Ty, value: &str, from: &str) -> Result<String> {
+        let base = self.writer();
+        let key = spelled(ty, true)?;
+        match key.as_str() {
+            "String" => return Ok(self.call(from, &base, "string", value)),
+            "Int" => return Ok(self.call(from, &base, "int", value)),
+            "Bool" => return Ok(self.call(from, &base, "bool", value)),
             _ => {}
         }
-        // The helper of a list closes it and calls itself for the rest.
-        let open = if spelled.starts_with("List(") {
-            "\"[\" <> "
-        } else {
-            ""
-        };
-        if let Some(helper) = self.helpers.get(&spelled) {
-            return Ok(format!("{open}{helper}({value})"));
+        if let Some((home, function)) = self.writers.get(&key).cloned() {
+            return Ok(self.call(from, &home, &function, value));
         }
+        let home = self.home(&self.writes.clone(), declared(ty)?);
+        let function = self.function();
         // Registered before its body, so a recursive record ends here.
-        let helper = format!("show{}", self.helpers.len());
-        self.helpers.insert(spelled.clone(), helper.clone());
-        let body = self.body(ty, &helper)?;
-        write!(self.code, "{helper} v:{spelled} ={body}\n\n").unwrap();
-        Ok(format!("{open}{helper}({value})"))
+        self.writers.insert(key, (home.clone(), function.clone()));
+        self.written(ty, &home, &function)?;
+        Ok(self.call(from, &home, &function, value))
     }
 
-    fn body(&mut self, ty: &Ty, helper: &str) -> Result<String> {
+    fn line(&mut self, from: &str, structure: &str) -> String {
+        let base = self.writer();
+        self.call(from, &base, "line", &format!("\".{structure}\""))
+    }
+
+    /// A function that takes these steps in order. Edition 4 allows eight
+    /// leading bindings, so a long one goes on in the next function.
+    fn steps(&mut self, home: &str, name: &str, parameters: &str, given: &str, steps: &[String]) {
+        // One step alone belongs on the line of its equals sign.
+        if let [only] = steps {
+            self.define(home, name, &format!(" {parameters}!Print = {only}"));
+            return;
+        }
+        let (now, later) = steps.split_at(steps.len().min(7));
+        let mut now: Vec<String> = now.iter().map(|step| format!("let _ = {step}")).collect();
+        let next = self.function();
+        if later.is_empty() {
+            let last = now.pop().unwrap();
+            now.push(last.trim_start_matches("let _ = ").to_string());
+        } else {
+            now.push(format!("{next}({given})"));
+        }
+        let body = now.join("\n  ");
+        self.define(home, name, &format!(" {parameters}!Print =\n  {body}"));
+        if !later.is_empty() {
+            self.steps(home, &next, parameters, given, later);
+        }
+    }
+
+    fn written(&mut self, ty: &Ty, home: &str, function: &str) -> Result<()> {
         let Ty::Named(_, module, name, args) = ty else {
             return Err(unprintable(ty));
         };
+        let (v, x, rest) = (
+            format!("{}v", self.prefix),
+            format!("{}x", self.prefix),
+            format!("{}rest", self.prefix),
+        );
+        let type_name = spelled(ty, false)?;
+        let whole = format!("{v}:{type_name}");
         if module != PRELUDE_MODULE_NAME {
             let Some((_, fields)) = self.fields(ty)? else {
-                let def = self.custom(module, name).ok_or_else(|| unprintable(ty))?;
                 let module = alias(module);
-                let rows = def.constructors.iter().map(|c| {
-                    let name = &c.name;
-                    format!("\n  {module}.{name} -> \"{name}\"")
-                });
-                return Ok(format!(" case v{}", rows.collect::<String>()));
+                let mut rows = format!(" {whole}!Print = case {v}");
+                for tag in self.tags(ty)? {
+                    let line = self.line(home, &tag);
+                    write!(rows, "\n  {module}.{tag} -> {line}").unwrap();
+                }
+                self.define(home, function, &rows);
+                return Ok(());
             };
-            let mut parts = Vec::new();
-            for (label, field) in fields {
-                let shown = self.show(&field, &format!("v.{label}"))?;
-                parts.push(format!("\"{label}:\" <> {shown}"));
+            let mut steps = Vec::new();
+            for (i, (label, field)) in fields.iter().enumerate() {
+                let open = if i == 0 { "{" } else { "," };
+                steps.push(self.line(home, &format!("{open}{label}:")));
+                steps.push(self.write(field, &format!("{v}.{label}"), home)?);
             }
-            return Ok(format!(
-                " \"{{\" <> {} <> \"}}\"",
-                parts.join(" <> \",\" <> ")
-            ));
+            steps.push(self.line(home, "}"));
+            self.steps(home, function, &whole, &v, &steps);
+            return Ok(());
         }
-        Ok(match (name.as_str(), args.as_slice()) {
-            ("Bool", []) => "\n  v -> \"true\"\n  _ -> \"false\"".into(),
-            ("Result", [item, _]) => {
-                let shown = self.show(item, "x")?;
-                format!(" case v\n  Ok(x) -> \"Ok(\" <> {shown} <> \")\"\n  Error(_) -> \"Error\"")
+        let (each, item) = (
+            self.function(),
+            args.first().ok_or_else(|| unprintable(ty))?,
+        );
+        let one = format!("{x}:{}", spelled(item, false)?);
+        match name.as_str() {
+            "Result" => {
+                let steps = [
+                    self.line(home, "Ok("),
+                    self.write(item, &x, home)?,
+                    self.line(home, ")"),
+                ];
+                self.steps(home, &each, &one, &x, &steps);
+                let error = self.line(home, "Error");
+                let rows = format!(
+                    " {whole}!Print = case {v}\n  Ok({x}) -> {each}({x})\n  Error(_) -> {error}"
+                );
+                self.define(home, function, &rows);
             }
-            ("List", [item]) => {
-                let shown = self.show(item, "x")?;
-                format!(
-                    " case v\n  [] -> \"]\"\n  [x, ..rest] -> {shown} <> \",\" <> {helper}(rest)"
-                )
+            // The rest is a tail call, so a long list needs no stack.
+            "List" => {
+                let all = self.function();
+                let steps = [
+                    self.write(item, &x, home)?,
+                    self.line(home, ","),
+                    format!("{all}({rest})"),
+                ];
+                let parameters = format!("{one} {rest}:{type_name}");
+                self.steps(home, &each, &parameters, &format!("{x}, {rest}"), &steps);
+                let close = self.line(home, "]");
+                let rows = format!(
+                    " {whole}!Print = case {v}\n  [] -> {close}\n  [{x}, ..{rest}] -> {each}({x}, {rest})"
+                );
+                self.define(home, &all, &rows);
+                let steps = [self.line(home, "["), format!("{all}({v})")];
+                self.steps(home, function, &whole, &v, &steps);
             }
             _ => return Err(unprintable(ty)),
-        })
+        }
+        Ok(())
     }
 
-    /// The case value as Aiv source. None when it does not fit the type.
-    fn literal(&mut self, ty: &Ty, value: &Value) -> Result<Option<String>> {
+    /// The case value as an Aiv expression for the module `from`. None when it
+    /// does not fit the type. Each record and each part of a list is built by a
+    /// function of its own, so an input has no size that the check adds.
+    fn literal(&mut self, ty: &Ty, value: &Value, from: &str) -> Result<Option<String>> {
         let Ty::Named(_, module, name, args) = ty else {
             return Err(unprintable(ty));
         };
         if module != PRELUDE_MODULE_NAME {
-            self.imports.insert(module.clone());
-            let Some((constructor, fields)) = self.fields(ty)? else {
-                let def = self.custom(module, name).ok_or_else(|| unprintable(ty))?;
-                let known = |tag: &&str| def.constructors.iter().any(|c| c.name == **tag);
-                let module = alias(module);
-                return Ok(value
-                    .as_str()
-                    .filter(known)
-                    .map(|tag| format!("{module}.{tag}")));
-            };
-            let module = alias(module);
-            let Some(given) = value
-                .as_object()
-                .filter(|given| given.len() == fields.len())
-            else {
-                return Ok(None);
-            };
-            let mut parts = Vec::new();
-            for (label, field) in &fields {
-                let Some(part) = given.get(label) else {
+            let home = self.home(&self.builds.clone(), Some(module));
+            let body = if let Some((constructor, fields)) = self.fields(ty)? {
+                let Some(given) = value
+                    .as_object()
+                    .filter(|given| given.len() == fields.len())
+                else {
                     return Ok(None);
                 };
-                let Some(part) = self.literal(field, part)? else {
-                    return Ok(None);
-                };
-                parts.push(part);
-            }
-            return Ok(Some(format!(
-                "{module}.{constructor}({})",
-                parts.join(", ")
-            )));
+                let mut parts = Vec::new();
+                for (label, field) in &fields {
+                    let Some(part) = given.get(label) else {
+                        return Ok(None);
+                    };
+                    let Some(part) = self.literal(field, part, &home)? else {
+                        return Ok(None);
+                    };
+                    parts.push(part);
+                }
+                format!("{constructor}({})", parts.join(", "))
+            } else {
+                let tags = self.tags(ty)?;
+                match tags.into_iter().find(|tag| value.as_str() == Some(tag)) {
+                    Some(tag) => tag,
+                    None => return Ok(None),
+                }
+            };
+            let function = self.function();
+            self.define(&home, &function, &format!(" = {}.{body}", alias(module)));
+            return Ok(Some(self.call(from, &home, &function, "")));
         }
         Ok(match (name.as_str(), args.as_slice(), value) {
             ("Bool", [], Value::Bool(b)) => Some(if *b { "True" } else { "False" }.into()),
@@ -254,60 +482,39 @@ impl Harness<'_> {
             ("Int", [], Value::Number(n)) if n.is_i64() || n.is_u64() => Some(n.to_string()),
             ("String", [], Value::String(s)) => Some(quoted(s)),
             ("Result", [_, _], Value::Null) => Some("Error(Nil)".into()),
-            ("Result", [item, _], _) => self.literal(item, value)?.map(|v| format!("Ok({v})")),
+            ("Result", [item, _], _) => {
+                let item = self.literal(item, value, from)?;
+                item.map(|item| format!("Ok({item})"))
+            }
+            ("List", [_], Value::Array(items)) if items.is_empty() => Some("[]".into()),
             ("List", [item], Value::Array(items)) => {
-                let mut parts = Vec::new();
-                for item_value in items {
-                    let Some(part) = self.literal(item, item_value)? else {
-                        return Ok(None);
+                let home = self.home(&self.builds.clone(), declared(item)?);
+                let rest = format!("{}rest", self.prefix);
+                let mut before: Option<String> = None;
+                for part in items.chunks(ITEMS) {
+                    let mut parts = Vec::new();
+                    for value in part {
+                        let Some(value) = self.literal(item, value, &home)? else {
+                            return Ok(None);
+                        };
+                        parts.push(value);
+                    }
+                    // The part before takes this one as its rest in a tail call.
+                    let list = format!("[{}, ..{rest}]", parts.join(", "));
+                    let body = match &before {
+                        Some(before) => format!("{before}({list})"),
+                        None => list,
                     };
-                    parts.push(part);
+                    let function = self.function();
+                    let head = format!(" {rest}:{} = {body}", spelled(ty, false)?);
+                    self.define(&home, &function, &head);
+                    before = Some(function);
                 }
-                Some(format!("[{}]", parts.join(", ")))
+                Some(self.call(from, &home, &before.unwrap(), "[]"))
             }
             ("Bool" | "Int" | "String" | "List", _, _) => None,
             _ => return Err(unprintable(ty)),
         })
-    }
-
-    /// One function for each case. It prints its answer in a frame, then
-    /// runs the next case. Edition 4 allows eight leading bindings, so the
-    /// cases chain and never share one body.
-    fn case(&mut self, rule: &Rule, case: &Case, last: bool) -> Result<()> {
-        let (module, name) = rule.operation.split_once('.').unwrap();
-        let fun = web::exported(self.app, module, name).unwrap();
-        self.imports.insert(module.to_string());
-        let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
-        let mut arguments = Vec::new();
-        for (i, value) in rule.arguments(case)?.iter().enumerate() {
-            let literal = self.literal(&ty(&fun.arguments[i].type_), value)?;
-            arguments.push(literal.ok_or_else(|| {
-                invalid(format!(
-                    "{} · {} · {} does not match its Aiv type.",
-                    rule.operation, case.name, rule.parameters[i]
-                ))
-            })?);
-        }
-        let shown = self.show(&ty(&fun.return_type), "answer")?;
-        let (i, module, arguments) = (self.cases, alias(module), arguments.join(", "));
-        let rest = match last {
-            true => format!("{WRITER}.say(shown)"),
-            false => format!("let _ = {WRITER}.say(shown)\n  c{}()", i + 1),
-        };
-        let body = format!(
-            "c{i}!Print =\n  let answer = {module}.{name}({arguments})\n  let shown = {shown}\n  {rest}\n\n"
-        );
-        self.code.push_str(&body);
-        self.cases += 1;
-        Ok(())
-    }
-
-    /// The program that starts at one case and runs every later one.
-    fn program(&self, first: usize) -> String {
-        format!(
-            "main!Print =\n  let _ = {WRITER}.start()\n  c{first}()\n\n{}",
-            self.code
-        )
     }
 }
 
@@ -331,44 +538,86 @@ fn quoted(text: &str) -> String {
     out + "\""
 }
 
-/// The rule's modules and what they import, under a new console entry.
-fn manifest(
+/// One case as a project of its own.
+struct Program {
+    manifest: String,
+    entry: String,
+    modules: Sources,
+}
+
+/// The modules that call the rule with one case and write its answer, beside
+/// the rule's own modules and what they import.
+fn program(
     app: &project::Checked,
-    original: &str,
-    imports: &BTreeSet<String>,
+    table: &Value,
     sources: &Sources,
-) -> Result<(String, Sources)> {
-    for name in [ENTRY, WRITER] {
-        if app.policies.contains_key(name) {
-            return Err(invalid(format!(
-                "Rename the module {name}. check-targets generates one."
-            )));
-        }
+    (at, suite): (usize, &Suite),
+    (i, case): (usize, &Case),
+) -> Result<Program> {
+    let rule: Rule = rule(
+        app,
+        &suite.operation,
+        suite.actor.as_deref(),
+        suite.author.as_deref(),
+    )?;
+    let (module, name) = rule.operation.split_once('.').unwrap();
+    let fun = web::exported(app, module, name).unwrap();
+    let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
+    let mut harness = Harness::new(app, at, i);
+    let writer = harness.writer();
+    let entry = harness.home(&harness.builds.clone(), Some(&module.to_string()));
+    let answer = format!("{}answer", harness.prefix);
+    // The writers come first, so nothing about the case is in their names.
+    let written = harness.write(&ty(&fun.return_type), &answer, &entry)?;
+    let mut arguments = Vec::new();
+    for (n, value) in rule.arguments(case)?.iter().enumerate() {
+        let literal = harness.literal(&ty(&fun.arguments[n].type_), value, &entry)?;
+        arguments.push(literal.ok_or_else(|| {
+            invalid(format!(
+                "{} · {} · {} does not match its Aiv type.",
+                rule.operation, case.name, rule.parameters[n]
+            ))
+        })?);
     }
-    let table: Value = toml::from_str(original).map_err(|e| invalid(e.to_string()))?;
-    let mut needed: Vec<&String> = imports.iter().collect();
-    let mut kept = BTreeSet::new();
-    while let Some(name) = needed.pop() {
-        if let Some(policy) = app.policies.get(name)
-            && kept.insert(name)
-        {
-            needed.extend(&policy.imports);
-        }
-    }
-    let list = |names: &BTreeSet<String>| format!("{:?}", names.iter().collect::<Vec<_>>());
-    let mut uses = imports.clone();
-    uses.insert(WRITER.into());
-    let mut text = format!(
-        "edition = {}\nentry = \"{ENTRY}\"\n[modules.{ENTRY}]\nexports = [\"main\"]\nimports = {}\ngrants = [\"Print\"]\n[modules.{WRITER}]\nexports = [\"start\", \"say\", \"frame\", \"number\"]\nimports = [\"aiv/console\", \"aiv/text\"]\ngrants = [\"Print\"]\n",
-        table["edition"],
-        list(&uses)
+    let [start, answered, end] = ["aiv_targets", "answered", "end"]
+        .map(|text| harness.call(&entry, &writer, "line", &format!("\"{text}\"")));
+    let body = format!(
+        "!Print =\n  let _ = {start}\n  let {answer} = {}.{name}({})\n  let _ = {answered}\n  let _ = {written}\n  {end}",
+        alias(module),
+        arguments.join(", ")
     );
-    let mut modules = Sources::from([(WRITER.into(), WRITERS.into())]);
-    for name in kept {
-        modules.insert(name.clone(), sources[name].clone());
-        let policy = &app.policies[name];
+    harness.define(&entry, "main", &body);
+
+    let list = |names: &BTreeSet<String>| format!("{:?}", names.iter().collect::<Vec<_>>());
+    let mut manifest = format!("edition = {}\nentry = {entry:?}\n", table["edition"]);
+    let mut needed: Vec<String> = Vec::new();
+    let mut modules = Sources::new();
+    for (name, module) in harness.modules {
+        let mut uses = module.uses;
+        uses.extend(module.project.clone());
+        needed.extend(module.project);
+        let prints = module.code.contains("!Print");
         write!(
-            text,
+            manifest,
+            "[modules.{name:?}]\nexports = {}\nimports = {}\ngrants = {}\n",
+            list(&module.exports),
+            list(&uses),
+            if prints { "[\"Print\"]" } else { "[]" }
+        )
+        .unwrap();
+        modules.insert(name, module.code);
+    }
+    while let Some(name) = needed.pop() {
+        let Some(policy) = app.policies.get(&name) else {
+            continue;
+        };
+        if modules.contains_key(&name) {
+            continue;
+        }
+        needed.extend(policy.imports.iter().cloned());
+        modules.insert(name.clone(), sources[&name].clone());
+        write!(
+            manifest,
             "[modules.{name:?}]\nexports = {}\nimports = {}\ngrants = {}\n",
             list(&policy.exports),
             list(&policy.imports),
@@ -376,10 +625,14 @@ fn manifest(
         )
         .unwrap();
         if let Some(calls) = &policy.calls {
-            writeln!(text, "calls = {}", list(calls)).unwrap();
+            writeln!(manifest, "calls = {}", list(calls)).unwrap();
         }
     }
-    Ok((text, modules))
+    Ok(Program {
+        manifest,
+        entry,
+        modules,
+    })
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -388,12 +641,16 @@ enum Target {
     Arm64,
 }
 
-/// What one target did with one case. An answer is the bytes it printed.
+/// What one target did with one case.
 #[derive(Debug, PartialEq)]
 enum Outcome {
+    /// The bytes it printed.
     Answer(Vec<u8>),
-    /// The process ended on this case. The status is absent after the time limit.
-    Stopped(Option<i32>, String),
+    /// The rule ended the program before it answered. An exit status on ARM64
+    /// and the reason of the exception on OTP.
+    Stopped(Value, String),
+    /// Something else ended it. This says nothing about the rule.
+    Unfinished(String),
 }
 
 impl Outcome {
@@ -407,331 +664,722 @@ impl Outcome {
                 }
             },
             Self::Stopped(status, said) => json!({"stopped":status,"stderr":said}),
+            Self::Unfinished(reason) => json!({"unfinished":reason}),
         }
     }
 }
 
-/// The whole answers of one run, the exit status and the first line of
-/// standard error.
-type Ran = (Vec<Vec<u8>>, Option<i32>, String);
-
-/// The frames that fill the output. None when anything else is in it.
-fn frames(mut out: &[u8]) -> Option<Vec<Vec<u8>>> {
-    let mut found = Vec::new();
-    while !out.is_empty() {
-        let colon = out.iter().position(|byte| *byte == b':')?;
-        let digits = &out[..colon];
-        if !digits.iter().all(u8::is_ascii_digit) {
+/// The answer that fills this output. None when it is cut short or when
+/// anything else is in it.
+fn answer(mut out: &[u8]) -> Option<Vec<u8>> {
+    let mut answer = Vec::new();
+    loop {
+        let end = out.iter().position(|byte| *byte == b'\n')?;
+        let (line, rest) = (&out[..end], &out[end + 1..]);
+        if line == b"end" {
+            return rest.is_empty().then_some(answer);
+        }
+        if let Some(structure) = line.strip_prefix(b".") {
+            answer.extend(structure);
+            out = rest;
+            continue;
+        }
+        if !line.iter().all(u8::is_ascii_digit) {
             return None;
         }
-        let size: usize = std::str::from_utf8(digits).ok()?.parse().ok()?;
-        let rest = &out[colon + 1..];
-        // The newline that the console adds ends the frame.
+        let size: usize = std::str::from_utf8(line).ok()?.parse().ok()?;
+        // The newline that the console adds ends the text.
         if rest.get(size) != Some(&b'\n') {
             return None;
         }
-        found.push(rest[..size].to_vec());
+        answer.extend(line);
+        answer.push(b':');
+        answer.extend(&rest[..size]);
         out = &rest[size + 1..];
     }
-    Some(found)
 }
 
-/// Standard output as bytes, the exit status and the first line of standard error.
-fn execute(mut command: Command, dir: &Path) -> Result<(Vec<u8>, Option<i32>, String)> {
-    let (out, err) = (dir.join("stdout"), dir.join("stderr"));
+/// How a program ended.
+enum End {
+    Clean,
+    /// In a way that only the program itself can cause.
+    Own(Value),
+    /// At a limit that counts the program alone.
+    Limit(String),
+    /// By anything else, perhaps by what another case used up.
+    Outside(String),
+}
+
+/// Read the status file of a runner. None when it holds no whole status.
+fn ended(target: Target, status: &str) -> Option<End> {
+    let status = status.trim_end();
+    if status.is_empty() {
+        return None;
+    }
+    if status == "0" {
+        return Some(End::Clean);
+    }
+    if target == Target::Otp {
+        return Some(match status.strip_prefix("error ") {
+            Some(reason) => End::Own(json!(reason)),
+            None if status.starts_with("limit ") => End::Limit(status.to_string()),
+            None => End::Outside(status.to_string()),
+        });
+    }
+    Some(match status.parse::<i32>().ok()? {
+        // A halt or a fault of the ARM64 code. Halt 121 is a failed write, and
+        // the programs write to one area.
+        own @ (118..=120 | 122 | 123 | 132 | 133 | 135 | 136 | 139) => End::Own(json!(own)),
+        152 => End::Limit("limit of 60 seconds of CPU".into()),
+        other => End::Outside(format!("exit {other}")),
+    })
+}
+
+/// What a run says about the rule. None when the program never started.
+fn outcome(out: &[u8], end: End, said: &str) -> Option<Outcome> {
+    let out = out.strip_prefix(START)?;
+    let how = match &end {
+        End::Clean => "a clean exit".to_string(),
+        End::Own(status) => format!("a stop with {status}"),
+        End::Limit(reason) | End::Outside(reason) => reason.clone(),
+    };
+    let unfinished = |what: &str| {
+        let reason = format!("{how} {what} {said}");
+        Outcome::Unfinished(reason.trim().to_string())
+    };
+    let Some(out) = out.strip_prefix(ANSWERED) else {
+        return Some(match end {
+            End::Own(status) => Outcome::Stopped(status, said.to_string()),
+            _ => unfinished("before the rule answered."),
+        });
+    };
+    Some(match (answer(out), end) {
+        (Some(answer), End::Clean) => Outcome::Answer(answer),
+        (Some(_), _) => unfinished("after the whole answer. Only a clean exit is missing."),
+        (None, _) => unfinished("while the answer was printed. Its end is missing."),
+    })
+}
+
+/// Run a command until the deadline. Its exit status, without one after that,
+/// and the first line of its standard error. The Kit holds the standard input
+/// open while it waits. Every runner ends itself when that closes, so it ends
+/// with the Kit too, even if a signal kills it.
+fn execute(mut command: Command, dir: &Path, deadline: Instant) -> Result<(Option<i32>, String)> {
+    let err = dir.join("stderr");
     let mut child = command
-        .stdin(Stdio::null())
-        .stdout(fs::File::create(&out)?)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
         .stderr(fs::File::create(&err)?)
         .spawn()
         .map_err(|e| Diagnostic::project("B001", format!("Could not start {command:?} · {e}")))?;
-    let start = Instant::now();
+    let mut hold = child.stdin.take();
     let status = loop {
-        match child.try_wait()? {
-            Some(status) => break exit(status),
-            None if start.elapsed() < LIMIT => thread::sleep(Duration::from_millis(10)),
-            None => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
+        if let Some(status) = child.try_wait()? {
+            break status.code().filter(|_| hold.is_some());
         }
+        if Instant::now() >= deadline {
+            hold = None;
+        }
+        if Instant::now() >= deadline + GRACE {
+            let _ = child.kill();
+            let _ = child.wait();
+            break None;
+        }
+        thread::sleep(Duration::from_millis(10));
     };
-    let said = String::from_utf8_lossy(&fs::read(&err)?).into_owned();
-    let said = said
-        .lines()
+    Ok((status, first_line(&err)))
+}
+
+fn first_line(path: &Path) -> String {
+    let said = fs::read(path).unwrap_or_default();
+    let said = String::from_utf8_lossy(&said);
+    said.lines()
         .next()
         .unwrap_or("")
         .chars()
         .take(200)
-        .collect();
-    Ok((fs::read(&out)?, status, said))
+        .collect()
 }
 
-/// A signal counts as 128 plus its number, as the container reports it.
-fn exit(status: std::process::ExitStatus) -> Option<i32> {
-    #[cfg(unix)]
-    let signal = std::os::unix::process::ExitStatusExt::signal(&status);
-    #[cfg(not(unix))]
-    let signal = None::<i32>;
-    status.code().or(signal.map(|signal| 128 + signal))
-}
+/// What the check knows about one case on one target, or why its program could
+/// not be built or started.
+type Judged = Result<Outcome>;
 
-/// Build the program for one target in a fresh directory and run it once.
-fn once(target: Target, manifest: &str, modules: &Sources, program: String) -> Result<Ran> {
-    let temp = tempfile::tempdir()?;
-    let dir = temp.path();
-    let mut sources = modules.clone();
-    sources.insert(ENTRY.into(), program);
-    let app = project::check_config(manifest, &mut sources)?;
-    let command = if target == Target::Otp {
-        let program = runtime::compile(&app, dir)?;
-        let mut command = aivlang::beam_command("escript", &[]);
-        command.env_remove("ERL_LIBS").arg(program);
-        command
-    } else {
-        runner(&arm64::build(dir, &app)?)
+/// Start one runner for these programs and read what each one left behind. An
+/// error means that nothing started. A case without a status is left out. So is
+/// one that ended for a reason outside itself while others ran beside it.
+fn batch(
+    target: Target,
+    stage: &Path,
+    deadline: Instant,
+    wanted: &[usize],
+) -> Result<BTreeMap<usize, Judged>> {
+    let temp = tempfile::tempdir_in(stage)?;
+    let (out, work) = (temp.path().join("out"), temp.path().join("work"));
+    fs::create_dir(&out)?;
+    fs::create_dir(&work)?;
+    let mut command = match target {
+        Target::Otp => {
+            let mut command = aivlang::beam_command("escript", &[]);
+            command.env_remove("ERL_LIBS").current_dir(&out);
+            let modules = stage.join("modules");
+            command.arg(modules.join("targets.escript")).arg(modules);
+            command
+        }
+        Target::Arm64 => runner(&stage.join("cases"), &out, &work)?,
     };
-    let (out, status, said) = execute(command, dir)?;
-    let name = match target {
-        Target::Otp => "OTP",
-        Target::Arm64 => "Linux ARM64",
-    };
-    // Without the first line the program never ran. No status of the runner
-    // is an answer of the rule.
-    let Some(out) = out.strip_prefix(START) else {
-        let status = status.map_or("no exit".into(), |status| format!("exit {status}"));
+    command.args(wanted.iter().map(usize::to_string));
+    let (status, said) = execute(command, temp.path(), deadline)?;
+    if !out.join("started").exists() {
+        let status = status.map_or(
+            "still not started at the bound of the check".into(),
+            |status| format!("exit {status}"),
+        );
         return Err(match target {
             Target::Otp => Diagnostic::project(
                 "B001",
-                format!("OTP did not start the program · {status} · {said}"),
+                format!("No program ran. OTP did not start them · {status} · {said}"),
             ),
             Target::Arm64 => Diagnostic::project(
                 "N007",
                 format!(
-                    "No Linux ARM64 to run the program on · {status} · {said} · Start Docker with {IMAGE} already cached, or run on Linux ARM64."
+                    "No program ran. There is no Linux ARM64 to run them on · {status} · {said} · Start Docker with {IMAGE} already cached, or run on Linux ARM64."
                 ),
             ),
         });
-    };
-    let found = frames(out).ok_or_else(|| {
-        Diagnostic::project(
-            "K006",
-            format!("{name} printed something that is no whole answer. Nothing was compared."),
-        )
-    })?;
-    Ok((found, status, said))
+    }
+    let mut found = BTreeMap::new();
+    for i in wanted {
+        let file = |kind: &str| out.join(format!("{i}.{kind}"));
+        let status = fs::read_to_string(file("status")).unwrap_or_default();
+        let Some(end) = ended(target, &status) else {
+            continue;
+        };
+        let own = matches!(end, End::Own(_) | End::Limit(_));
+        let (printed, said) = (
+            fs::read(file("out")).unwrap_or_default(),
+            first_line(&file("err")),
+        );
+        let judged = outcome(&printed, end, &said).ok_or_else(|| {
+            let code = if target == Target::Otp {
+                "B001"
+            } else {
+                "N007"
+            };
+            let status = status.trim_end();
+            Diagnostic::project(
+                code,
+                format!("The program of this case did not start · {status} · {said}"),
+            )
+        });
+        if own || wanted.len() == 1 || matches!(judged, Ok(Outcome::Answer(_))) {
+            found.insert(*i, judged);
+        }
+    }
+    Ok(found)
 }
 
-/// The entry itself on Linux ARM64. Elsewhere Docker with the flags of
-/// bench/arm64/portable.sh. The CPU limit also ends a rule that never does.
-fn runner(elf: &Path) -> Command {
+/// Run all cases together. Each one that was left out runs again alone, so no
+/// case gets its row from what another did or used up. A start that failed says
+/// nothing about any case, so it gets a second try. Nothing starts after the
+/// deadline.
+fn settle(
+    wanted: &[usize],
+    deadline: Instant,
+    mut batch: impl FnMut(&[usize]) -> Result<BTreeMap<usize, Judged>>,
+) -> BTreeMap<usize, Judged> {
+    let copy = |d: &Diagnostic| Diagnostic::project(&d.code, d.message.clone());
+    let late = || Instant::now() >= deadline;
+    let mut start = |wanted: &[usize]| match batch(wanted) {
+        Err(_) if !late() => batch(wanted),
+        done => done,
+    };
+    if wanted.is_empty() {
+        return BTreeMap::new();
+    }
+    let mut found = match start(wanted) {
+        Ok(found) => found,
+        Err(d) => return wanted.iter().map(|i| (*i, Err(copy(&d)))).collect(),
+    };
+    for i in wanted {
+        if found.contains_key(i) {
+            continue;
+        }
+        let alone = match late() {
+            true => Ok(BTreeMap::new()),
+            false => start(&[*i]),
+        };
+        let judged = alone.and_then(|mut one| {
+            one.remove(i).unwrap_or_else(|| {
+                Ok(Outcome::Unfinished(match late() {
+                    true => format!(
+                        "The check reached the {} seconds that it has for this target before this case ended.",
+                        BOUND.as_secs() / 2
+                    ),
+                    false => "The runner ended before this case did, although it ran alone.".into(),
+                }))
+            })
+        });
+        found.insert(*i, judged);
+    }
+    found
+}
+
+/// The programs run directly on Linux ARM64. Elsewhere one container runs them,
+/// with the flags of bench/arm64/portable.sh. It writes to memory first, since
+/// a shared directory is slow for many short lines.
+fn runner(cases: &Path, out: &Path, work: &Path) -> Result<Command> {
     if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
-        return Command::new(elf);
+        let mut command = Command::new("sh");
+        command.args(["-c", INSIDE, "sh"]).args([cases, out, work]);
+        // It kills its own group, which must not be the group of the Kit.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        return Ok(command);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(out, fs::Permissions::from_mode(0o777))?;
     }
     let mut command = Command::new("docker");
-    command.args(["run", "--rm", "--pull=never", "--platform", "linux/arm64"]);
-    command.args([
-        "--network",
-        "none",
-        "--read-only",
-        "--cpus=1",
-        "--user",
-        "10002:10002",
-    ]);
+    command.args(["run", "--rm", "-i", "--pull=never"]);
+    command.args(["--platform", "linux/arm64"]);
+    command.args(["--network", "none", "--read-only", "--user", "10002:10002"]);
     command.args(["--cap-drop", "ALL", "--security-opt", "no-new-privileges"]);
-    command.args(["--ulimit", "cpu=60:60", "--mount"]);
+    command.args(["--tmpfs", "/work:mode=1777", "--mount"]);
     command.arg(format!(
-        "type=bind,src={},dst=/entry,readonly",
-        elf.display()
+        "type=bind,src={},dst=/cases,readonly",
+        cases.display()
     ));
-    command.args(["--entrypoint", "/entry", IMAGE]);
-    command
+    command.args([
+        "--mount",
+        &format!("type=bind,src={},dst=/out", out.display()),
+    ]);
+    command.args(["--entrypoint", "/bin/sh", IMAGE, "-c", INSIDE, "sh"]);
+    command.args(["/cases", "/out", "/work"]);
+    Ok(command)
 }
 
-/// Every answer of one target. A process that stops has reached one case.
-/// That case gets the stop and the next program starts after it.
-fn collect(cases: usize, mut run: impl FnMut(usize) -> Result<Ran>) -> Result<Vec<Outcome>> {
-    let mut seen = Vec::new();
-    while seen.len() < cases {
-        let (answers, status, said) = run(seen.len())?;
-        if seen.len() + answers.len() > cases {
-            return Err(incomplete());
+/// The modules of one case as Erlang loads them.
+struct Built {
+    modules: Vec<(String, String)>,
+    entry: String,
+}
+
+/// Check one case as a project of its own and build it for both targets.
+fn build(program: &Program, stage: &Path, i: usize) -> Result<Built> {
+    let app = project::check_config(&program.manifest, &mut program.modules.clone())?;
+    let temp = tempfile::tempdir_in(stage)?;
+    fs::rename(
+        arm64::build(temp.path(), &app)?,
+        stage.join("cases").join(i.to_string()),
+    )?;
+    let modules = app.modules.values().chain(app.builtins.values());
+    let mut modules: Vec<_> = modules
+        .map(|module| (backend::beam_name(&module.name), backend::generate(module)))
+        .collect();
+    modules.push(("aiv_rt".into(), aiv_runtime::RUNTIME.into()));
+    modules.push(("aiv_json".into(), aiv_json::BEAM.into()));
+    Ok(Built {
+        modules,
+        entry: backend::beam_name(&program.entry),
+    })
+}
+
+/// Do every job, a few at once, and keep their order.
+fn each<T: Sync, R: Send>(jobs: &[T], run: impl Fn(usize, &T) -> R + Sync) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let done = Mutex::new(BTreeMap::new());
+    thread::scope(|scope| {
+        for _ in 0..WORKERS {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(job) = jobs.get(i) else { break };
+                    let result = run(i, job);
+                    done.lock().unwrap().insert(i, result);
+                }
+            });
         }
-        seen.extend(answers.into_iter().map(Outcome::Answer));
-        if seen.len() < cases {
-            if status == Some(0) {
-                return Err(incomplete());
-            }
-            seen.push(Outcome::Stopped(status, said));
+    });
+    done.into_inner().unwrap().into_values().collect()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Verdict {
+    Agree,
+    Differ,
+    Unfinished,
+}
+
+/// Targets agree when both gave the same answer. A stop is no answer, so two
+/// stops differ. A case that the check could not finish has no verdict.
+fn verdict(judged: &Result<(Outcome, Outcome)>) -> Verdict {
+    match judged {
+        Err(_) | Ok((Outcome::Unfinished(_), _) | (_, Outcome::Unfinished(_))) => {
+            Verdict::Unfinished
+        }
+        Ok((Outcome::Answer(a), Outcome::Answer(b))) if a == b => Verdict::Agree,
+        Ok(_) => Verdict::Differ,
+    }
+}
+
+/// Both targets for every program. ARM64 goes first, so a case that it refuses
+/// costs no run on OTP.
+fn judge(programs: Vec<Result<Program>>) -> Result<Vec<Result<(Outcome, Outcome)>>> {
+    let start = Instant::now();
+    let temp = tempfile::tempdir()?;
+    let stage = temp.path();
+    let modules = stage.join("modules");
+    fs::create_dir(stage.join("cases"))?;
+    fs::create_dir(&modules)?;
+    let built = each(&programs, |i, program| match program {
+        Ok(program) => build(program, stage, i).map(Some),
+        Err(_) => Ok(None),
+    });
+    let mut cases = String::new();
+    for (i, built) in built.iter().enumerate() {
+        let Ok(Some(built)) = built else { continue };
+        let names: Vec<_> = built
+            .modules
+            .iter()
+            .map(|(n, _)| format!("'{n}'"))
+            .collect();
+        let (entry, names) = (&built.entry, names.join(","));
+        writeln!(cases, "{{{i},'{entry}',[{names}]}}.").unwrap();
+        for (name, source) in &built.modules {
+            fs::write(modules.join(format!("{name}.erl")), source)?;
         }
     }
-    Ok(seen)
-}
-
-/// The cases without one answer that both targets gave. A stop is no answer,
-/// so a case that stops on both targets is listed too.
-fn differing(otp: &[Outcome], arm64: &[Outcome]) -> Vec<usize> {
-    let same = |pair: &(&Outcome, &Outcome)| matches!(pair, (Outcome::Answer(a), Outcome::Answer(b)) if a == b);
-    let pairs = otp.iter().zip(arm64).enumerate();
-    pairs
-        .filter(|(_, pair)| !same(pair))
-        .map(|(i, _)| i)
-        .collect()
+    fs::write(modules.join("cases"), cases)?;
+    fs::write(modules.join("targets.escript"), OBSERVER)?;
+    let ready: Vec<usize> = (0..built.len())
+        .filter(|i| matches!(built[*i], Ok(Some(_))))
+        .collect();
+    let deadline = start + BOUND / 2;
+    let mut arm64 = settle(&ready, deadline, |wanted| {
+        batch(Target::Arm64, stage, deadline, wanted)
+    });
+    let ran: Vec<usize> = ready.into_iter().filter(|i| arm64[i].is_ok()).collect();
+    let deadline = start + BOUND;
+    let mut otp = settle(&ran, deadline, |wanted| {
+        batch(Target::Otp, stage, deadline, wanted)
+    });
+    let rows = programs.into_iter().zip(built).enumerate();
+    Ok(rows
+        .map(|(i, (program, built))| {
+            program?;
+            built?;
+            let arm64 = arm64.remove(&i).unwrap()?;
+            Ok((otp.remove(&i).unwrap()?, arm64))
+        })
+        .collect())
 }
 
 pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
     *sources = project::load(&args.path)?;
     let original = project::config(&args.path)?;
     let app = project::check_config(&original, &mut sources.clone())?;
+    let table: Value = toml::from_str(&original).map_err(|e| invalid(e.to_string()))?;
     let (suites, digest) = read(&args.cases)?;
-    let mut harness = Harness {
-        app: &app,
-        helpers: BTreeMap::new(),
-        code: String::new(),
-        imports: BTreeSet::new(),
-        cases: 0,
-    };
-    let total: usize = suites.iter().map(|suite| suite.cases.len()).sum();
     let mut names: Vec<(&Suite, &Case)> = Vec::new();
-    for suite in &suites {
-        let rule = rule(
-            &app,
-            &suite.operation,
-            suite.actor.as_deref(),
-            suite.author.as_deref(),
-        )?;
+    let mut programs = Vec::new();
+    for (at, suite) in suites.iter().enumerate() {
         for case in &suite.cases {
+            let place = (at, suite);
+            programs.push(program(&app, &table, sources, place, (names.len(), case)));
             names.push((suite, case));
-            harness.case(&rule, case, names.len() == total)?;
         }
     }
-    let (manifest, modules) = manifest(&app, &original, &harness.imports, sources)?;
-    let answers = |target| {
-        collect(harness.cases, |first| {
-            once(target, &manifest, &modules, harness.program(first))
-        })
-    };
-    // A construct that the native emitter refuses ends the check before anything runs.
-    let arm64 = answers(Target::Arm64)?;
-    let otp = answers(Target::Otp)?;
-    let differences: Vec<Value> = differing(&otp, &arm64)
-        .into_iter()
-        .map(|i| {
-            let (suite, case) = names[i];
-            json!({"operation":suite.operation,"case":case,"otp":otp[i].report(),"arm64":arm64[i].report()})
+    let mut judged = judge(programs)?;
+    let results: Vec<Value> = names
+        .iter()
+        .zip(&judged)
+        .map(|((suite, case), judged)| {
+            let verdict = match verdict(judged) {
+                Verdict::Agree => "agree",
+                Verdict::Differ => "differ",
+                Verdict::Unfinished => "unfinished",
+            };
+            json!({"operation":suite.operation,"case":case.name,"verdict":verdict})
         })
         .collect();
-    let stopped = |answers: &[Outcome]| {
-        let stops = answers.iter().filter(|a| matches!(a, Outcome::Stopped(..)));
-        stops.count()
+    let rows = |wanted: Verdict| -> Vec<Value> {
+        let rows = names.iter().zip(&judged);
+        rows.filter(|(_, judged)| verdict(judged) == wanted)
+            .map(|((suite, case), judged)| match judged {
+                Ok((otp, arm64)) => {
+                    json!({"operation":suite.operation,"case":case,"otp":otp.report(),"arm64":arm64.report()})
+                }
+                Err(d) => {
+                    json!({"operation":suite.operation,"case":case,"error":{"code":d.code,"message":d.message}})
+                }
+            })
+            .collect()
     };
-    let report = json!({"ok":differences.is_empty(),"targets":["otp","aarch64-linux"],
-        "cases":harness.cases,"cases_sha256":digest,
-        "stopped":{"otp":stopped(&otp),"arm64":stopped(&arm64)},
-        "differences":differences,
+    let (differences, unfinished) = (rows(Verdict::Differ), rows(Verdict::Unfinished));
+    let stopped = |pick: fn(&(Outcome, Outcome)) -> &Outcome| {
+        let ran = judged.iter().flatten().map(pick);
+        ran.filter(|outcome| matches!(outcome, Outcome::Stopped(..)))
+            .count()
+    };
+    let report = json!({"ok":differences.is_empty() && unfinished.is_empty(),
+        "targets":["otp","aarch64-linux"],
+        "cases":names.len(),"cases_sha256":digest,
+        "stopped":{"otp":stopped(|pair| &pair.0),"arm64":stopped(|pair| &pair.1)},
+        "results":results,"differences":differences,"unfinished":unfinished,
         "limit":"Agreement covers these cases only."});
-    if let Some(first) = report["differences"].get(0) {
-        let mut error = Diagnostic::project(
+    let count = names.len();
+    let (code, said, found) = if let Some(first) = differences.first() {
+        let others = match unfinished.len() {
+            0 => String::new(),
+            n => format!(" {n} more have no verdict."),
+        };
+        (
             "N006",
             format!(
-                "OTP and Linux ARM64 do not give the same answer on {} of {} cases. First · {} · {} · OTP {}, ARM64 {}.",
-                report["differences"].as_array().unwrap().len(),
-                harness.cases,
-                first["operation"].as_str().unwrap(),
-                first["case"]["name"].as_str().unwrap(),
-                first["otp"],
-                first["arm64"]
+                "OTP and Linux ARM64 do not give the same answer on {} of {count} cases.{others}",
+                differences.len()
             ),
-        );
-        error.details = Some(Box::new(report));
-        return Err(error);
-    }
-    println!("{report}");
-    Ok(())
+            first,
+        )
+    } else if let Some(first) = unfinished.first() {
+        // When every case fails alike, the first diagnostic keeps its code and
+        // the place that it points at. The rows still name each case.
+        let same = |other: &Result<(Outcome, Outcome)>| matches!((&judged[0], other), (Err(a), Err(b)) if a.code == b.code);
+        if judged.iter().all(same) {
+            let mut error = judged.swap_remove(0).unwrap_err();
+            error.details = Some(Box::new(report));
+            return Err(error);
+        }
+        (
+            "N008",
+            format!(
+                "The check itself did not finish {} of {count} cases.",
+                unfinished.len()
+            ),
+            first,
+        )
+    } else {
+        println!("{report}");
+        return Ok(());
+    };
+    let mut place = found.clone();
+    let case = place["case"]["name"].take();
+    let what = match place.get("error") {
+        Some(error) => format!("{} {}", error["code"], error["message"]),
+        None => format!("OTP {}, ARM64 {}", place["otp"], place["arm64"]),
+    };
+    let mut error = Diagnostic::project(
+        code,
+        format!(
+            "{said} First · {} · {} · {what}.",
+            place["operation"].as_str().unwrap(),
+            case.as_str().unwrap(),
+        ),
+    );
+    error.details = Some(Box::new(report));
+    Err(error)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn answer(text: &str) -> Outcome {
-        Outcome::Answer(text.into())
+    fn ran(target: Target, out: &str, status: &str) -> Outcome {
+        outcome(out.as_bytes(), ended(target, status).unwrap(), "").unwrap()
     }
 
-    fn ran(answers: &[&str], status: i32, said: &str) -> Ran {
-        let answers = answers.iter().map(|a| a.as_bytes().to_vec()).collect();
-        (answers, Some(status), said.into())
+    fn text(answer: &str) -> Outcome {
+        Outcome::Answer(answer.into())
     }
 
     #[test]
-    fn a_stop_takes_one_case_and_the_rest_still_run() {
-        let mut starts = Vec::new();
-        let outcomes = collect(4, |first| {
-            starts.push(first);
-            Ok(match first {
-                0 => ran(&["a"], 123, "overflow"),
-                2 => ran(&["c", "d"], 0, ""),
-                _ => unreachable!(),
-            })
-        });
-        let stop = Outcome::Stopped(Some(123), "overflow".into());
+    fn only_the_rule_is_charged_with_a_stop() {
+        let stopped = |status| Outcome::Stopped(status, String::new());
+        let before = "aiv_targets\n";
+        for status in [118, 119, 120, 122, 123, 139] {
+            let found = ran(Target::Arm64, before, &status.to_string());
+            assert_eq!(found, stopped(json!(status)));
+        }
+        let found = ran(Target::Otp, before, "error badarith");
+        assert_eq!(found, stopped(json!("badarith")));
+        // A kill, a limit, a runner's own status, or an end without an answer.
+        for status in ["152", "137", "125", "255", "121", "0"] {
+            let found = ran(Target::Arm64, before, status);
+            assert!(matches!(found, Outcome::Unfinished(_)), "{found:?}");
+        }
+        for status in ["limit of 512 MiB of memory", "0"] {
+            let found = ran(Target::Otp, before, status);
+            assert!(matches!(found, Outcome::Unfinished(_)), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn an_unfinished_case_says_what_is_missing() {
+        let said = |out: &str, status| match ran(Target::Arm64, out, status) {
+            Outcome::Unfinished(reason) => reason,
+            other => panic!("{other:?}"),
+        };
+        let answered = |rest: &str| format!("aiv_targets\nanswered\n{rest}");
         assert_eq!(
-            outcomes.unwrap(),
-            [answer("a"), stop, answer("c"), answer("d")]
+            said(&answered(".[\n5\nhel"), "120"),
+            "a stop with 120 while the answer was printed. Its end is missing."
         );
-        assert_eq!(starts, [0, 2]);
+        assert_eq!(
+            said(&answered(".[\n.]\nend\n"), "255"),
+            "exit 255 after the whole answer. Only a clean exit is missing."
+        );
+        assert_eq!(
+            said("aiv_targets\n", "255"),
+            "exit 255 before the rule answered."
+        );
     }
 
     #[test]
-    fn a_clean_exit_without_every_answer_is_incomplete() {
-        let short = collect(2, |_| Ok(ran(&["a"], 0, "")));
-        assert_eq!(short.unwrap_err().code, "K006");
-        let long = collect(1, |_| Ok(ran(&["a", "b"], 0, "")));
-        assert_eq!(long.unwrap_err().code, "K006");
+    fn a_program_that_never_started_has_no_outcome() {
+        for (out, status) in [("", "255"), ("", "0"), ("aiv_tar", "137")] {
+            let end = ended(Target::Arm64, status).unwrap();
+            assert_eq!(outcome(out.as_bytes(), end, ""), None);
+        }
+        assert!(ended(Target::Arm64, "").is_none());
+        assert!(ended(Target::Otp, "").is_none());
     }
 
     #[test]
     fn only_the_same_answer_on_both_targets_agrees() {
-        let stop = |status| Outcome::Stopped(Some(status), String::new());
-        let otp = [answer("true"), answer("true"), stop(127), answer("x")];
-        let arm64 = [answer("true"), stop(123), stop(122), answer("y")];
-        assert_eq!(differing(&otp, &arm64), [1, 2, 3]);
+        let stop = || Outcome::Stopped(json!(123), String::new());
+        let cut = || Outcome::Unfinished(String::new());
+        let of = |otp, arm64| verdict(&Ok((otp, arm64)));
+        assert_eq!(of(text("x"), text("x")), Verdict::Agree);
+        assert_eq!(of(text("x"), text("y")), Verdict::Differ);
+        assert_eq!(of(text("x"), stop()), Verdict::Differ);
+        assert_eq!(of(stop(), stop()), Verdict::Differ);
+        assert_eq!(of(text("x"), cut()), Verdict::Unfinished);
+        assert_eq!(of(cut(), stop()), Verdict::Unfinished);
+        assert_eq!(of(cut(), cut()), Verdict::Unfinished);
+        assert_eq!(verdict(&Err(invalid("x"))), Verdict::Unfinished);
+    }
+
+    fn soon() -> Instant {
+        Instant::now() + Duration::from_secs(60)
     }
 
     #[test]
-    fn an_answer_is_never_taken_for_a_boundary() {
-        // The first answer holds a whole frame, the first line and the old mark.
-        let first = "1:a\naiv_targets\n\u{1e}\n";
-        let out = format!("{}:{first}\n1:b\n", first.len());
-        let found = frames(out.as_bytes()).unwrap();
-        assert_eq!(found, [first.as_bytes().to_vec(), b"b".to_vec()]);
-        assert_eq!(frames(b"0:\n").unwrap(), [Vec::<u8>::new()]);
-        assert_eq!(frames(b"").unwrap(), Vec::<Vec<u8>>::new());
+    fn a_runner_that_ends_early_loses_no_other_case() {
+        // Case 2 ends every runner that it is in. Only 0 had finished by then.
+        let mut runs = Vec::new();
+        let found = settle(&[0, 1, 2, 3], soon(), |wanted| {
+            runs.push(wanted.to_vec());
+            let done = |i: &&usize| wanted.len() == 1 && **i != 2 || **i == 0;
+            let done = wanted.iter().filter(done);
+            Ok(done.map(|i| (*i, Ok(text(&i.to_string())))).collect())
+        });
+        assert_eq!(runs, [vec![0, 1, 2, 3], vec![1], vec![2], vec![3]]);
+        for i in [0, 1, 3] {
+            assert_eq!(*found[&i].as_ref().unwrap(), text(&i.to_string()));
+        }
+        assert!(matches!(found[&2], Ok(Outcome::Unfinished(_))));
     }
 
     #[test]
-    fn output_that_is_not_whole_frames_is_refused() {
+    fn a_failed_start_gets_a_second_try_and_no_third() {
+        let none = || Err(Diagnostic::project("N007", "none"));
+        for (fails, answers) in [(1, true), (2, false)] {
+            let mut starts = 0;
+            let found = settle(&[0, 1], soon(), |wanted| {
+                starts += 1;
+                if starts <= fails {
+                    return none();
+                }
+                Ok(wanted.iter().map(|i| (*i, Ok(text("x")))).collect())
+            });
+            assert_eq!(starts, 2);
+            assert!(found.values().all(|judged| judged.is_ok() == answers));
+        }
+    }
+
+    #[test]
+    fn nothing_starts_after_the_bound() {
+        let mut starts = 0;
+        let found = settle(&[0, 1, 2], Instant::now(), |_| {
+            starts += 1;
+            Ok([(0, Ok(text("x")))].into())
+        });
+        assert_eq!(starts, 1);
+        assert_eq!(*found[&0].as_ref().unwrap(), text("x"));
+        for i in [1, 2] {
+            assert!(
+                matches!(&found[&i], Ok(Outcome::Unfinished(why)) if why.contains("300 seconds"))
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_runner_ends_when_the_kit_lets_go() {
+        // It waits for its standard input to close, as every runner does.
+        let dir = tempfile::tempdir().unwrap();
+        let mut command = Command::new("sh");
+        command.args(["-c", "cat > /dev/null; echo released >&2"]);
+        let start = Instant::now();
+        let deadline = start + Duration::from_millis(200);
+        let ended = execute(command, dir.path(), deadline).unwrap();
+        assert_eq!(ended, (None, "released".to_string()));
+        assert!(start.elapsed() < GRACE);
+    }
+
+    #[test]
+    fn a_text_is_never_taken_for_structure() {
+        // The text holds every line that the program can print.
+        let inside = "aiv_targets\nanswered\n.]\n1\na\nend";
+        let out = format!(".[\n{}\n{inside}\n.,\n.]\nend\n", inside.len());
+        let found = answer(out.as_bytes()).unwrap();
+        assert_eq!(found, format!("[{}:{inside},]", inside.len()).as_bytes());
+        assert_eq!(answer(b"0\n\nend\n").unwrap(), b"0:");
+    }
+
+    #[test]
+    fn output_that_is_not_one_whole_answer_is_refused() {
         for out in [
-            "1:ab\n", "2:a\n", "1:a", "x:a\n", "a\n", "1:a\n\n", "-1:a\n", "+1:a\n", ":\n",
+            "",
+            ".x",
+            ".x\n",
+            "1\nab\nend\n",
+            "2\na\nend\n",
+            "1\na",
+            "x\na\nend\n",
+            "-1\na\nend\n",
+            "\n\nend\n",
+            ".x\nend\n.y\nend\n",
+            "end",
         ] {
-            assert_eq!(frames(out.as_bytes()), None, "{out:?}");
+            assert_eq!(answer(out.as_bytes()), None, "{out:?}");
         }
     }
 
     #[test]
     fn two_different_invalid_bytes_are_two_answers() {
-        let dir = tempfile::tempdir().unwrap();
-        let printed = |octal: &str| {
-            let mut command = Command::new("printf");
-            command.arg(format!("1:\\{octal}\\n"));
-            let (out, status, said) = execute(command, dir.path()).unwrap();
-            collect(1, |_| Ok((frames(&out).unwrap(), status, said.clone()))).unwrap()
+        let printed = |byte: u8| {
+            let out = [&b"aiv_targets\nanswered\n1\n"[..], &[byte], b"\nend\n"].concat();
+            outcome(&out, End::Clean, "").unwrap()
         };
-        let (high, low) = (printed("377"), printed("376"));
-        assert_eq!(differing(&high, &low), [0]);
-        assert_eq!(differing(&high, &high), Vec::<usize>::new());
-        assert_eq!(high[0].report(), json!({"answer_hex":"ff"}));
+        assert_eq!(printed(0xff).report(), json!({"answer_hex":"313aff"}));
+        assert_eq!(
+            verdict(&Ok((printed(0xff), printed(0xfe)))),
+            Verdict::Differ
+        );
+        assert_eq!(verdict(&Ok((printed(0xff), printed(0xff)))), Verdict::Agree);
+    }
+
+    #[test]
+    fn jobs_keep_their_order() {
+        let jobs: Vec<usize> = (0..50).collect();
+        assert_eq!(
+            each(&jobs, |i, job| i + job),
+            (0..50).map(|i| 2 * i).collect::<Vec<_>>()
+        );
     }
 
     #[test]

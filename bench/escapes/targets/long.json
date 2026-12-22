@@ -1,0 +1,6 @@
+[{"operation": "project.create", "cases": [
+  {"name": "first", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 4000}}, "expect": null},
+  {"name": "second", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 4000}}, "expect": null},
+  {"name": "third", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 4000}}, "expect": null},
+  {"name": "long", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "t", "effort": 6000}}, "expect": null}
+]}]

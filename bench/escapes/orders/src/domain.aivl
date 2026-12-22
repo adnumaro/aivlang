@@ -1,0 +1,1 @@
+pub type Order { Order(buyer: String, units: List(Int)) }
