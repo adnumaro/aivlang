@@ -6,7 +6,7 @@ Research preview. AI agents write and review this code, and it changes every day
 
 Aiv is an experimental, statically typed programming language for the Erlang VM (BEAM). It is for software that an AI agent writes from product requirements. Its compiler checks which modules can talk to each other and what each function can do, even through a chain of calls.
 
-**Aiv 0.3.0-dev.2** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
+**Aiv 0.3.0-dev.3** derives a transaction service from a typed Aiv function. The Kit discovers authorized calls from the types in scope. Transaction histories require authenticated encryption. The Kit generates PostgreSQL policies, audits the live installation and migrates an existing history when you change keys or algorithms. The optional access contract checks live editing rights and limits the fields each person can read. See the [guide](docs/research/current.md) and [changelog](CHANGELOG.md).
 
 This branch is for development. [Download the stable 0.2.0 release](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) for its verified book and observation.
 
@@ -471,7 +471,7 @@ The compiler core started from Gleam. The [core notes](compiler/README.md) recor
 
 ## Experiments
 
-These two targets are unreleased experiments.
+These two targets are experiments.
 
 ### Build a client
 
@@ -481,4 +481,4 @@ Run `just kit-for examples/savia /tmp/aiv-savia-kit javascript` to [prepare a br
 
 ### Build for Linux ARM64
 
-The unreleased [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. Use `just kit-for examples/arm64 /tmp/aiv-arm64-kit` for a fresh installation with notices, or `just native-kit` for a local compiler in `bin/native/`. Run `bin/native/aivk build examples/arm64 --target aarch64-linux --freestanding`. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.
+The experimental [freestanding target](docs/research/arm64.md) emits a static ARM64 executable for a subset of Edition 4. Use `just kit-for examples/arm64 /tmp/aiv-arm64-kit` for a fresh installation with notices, or `just native-kit` for a local compiler in `bin/native/`. Run `bin/native/aivk build examples/arm64 --target aarch64-linux --freestanding`. [Run Qwen2.5 in Aiv](examples/qwen/README.md) to try the BF16 and FP32 instructions. Reserve the raw `Machine` grant for trusted system code.

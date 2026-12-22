@@ -1,0 +1,12 @@
+edition = 4
+entry = "main"
+
+[modules.main]
+exports = ["main"]
+imports = ["aiv/console", "orders"]
+calls = ["orders.find"]
+grants = ["Print"]
+
+[modules.orders]
+exports = ["find"]
+grants = ["Http<shop>"]

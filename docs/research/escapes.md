@@ -16,7 +16,8 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Branches merged after round three | 5 of 5 |
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
-| Found later, in the comparison with recorded replies | 3, all fixed |
+| Found later, in the comparison with recorded replies | 13, all fixed |
+| Found after that, in what the Kit prints | 3, and P3 is open |
 
 ## What happened
 
@@ -143,19 +144,31 @@ Three things follow.
 
 After the fix the script prints `25 closed, 4 open`: T1 three times and K7.
 
-## Three more, in the comparison with recorded replies
+## Thirteen more, in the comparison with recorded replies
 
-`aivk check` learned to [compare an outbound declaration with recorded replies](outbound.md#compare-the-declaration-with-recorded-replies) on another branch the same day. It merged from `fa408c2` with a passing offline suite. One reviewer then read it and ran it as an author would. The tables and counts above cover the first 17 escapes and do not include these.
+`aivk check` learned to [compare an outbound declaration with recorded replies](outbound.md#compare-the-declaration-with-recorded-replies) on another branch the same day. It merged from `fa408c2` with a passing offline suite. One reviewer then read it and ran it as an author would, and found S1 to S3. A second reviewer attacked the fix. It ran 69 raw replies over TLS and through the check without a difference, and found S4 and S5. A third attacked the approval that the fix for S2 had added, and found S6 to S10. A fourth went back to the refusals and found S11 to S13. The tables and counts above cover the first 17 escapes and do not include these.
 
 | Id | Command | What was accepted | Pattern | State |
 |---|---|---|---|---|
 | S1 | `aivk check` | A sample that states 2,000,000 bytes, 80 header lines or two framings passed as `Answered`. The same reply was `Unknown` over TLS | Yes without looking | Fixed |
 | S2 | `aivk check` | An empty file, samples commented out, a table without a sample and a file in the place of `samples/` printed the plain `OK` line | Yes without looking | Fixed |
 | S3 | `aivk check` | A documented request matched another request: `item.sku` for `sku` inside `item`, no body for a body, `null` for an absent key | Another shape | Fixed |
+| S4 | `aivk repair`, `suggest`, `evidence`, `inspect` and 28 more command lines | A tree that `aivk check` refuses with N104. `repair` printed `"diagnostics":[],"ok":true` and `evidence` recorded `pass` | Yes without looking | Fixed |
+| S5 | `aivk check` | `code:String?@error.kode` passed beside a sample that holds `error.code` | Yes without looking | Fixed |
+| S6 | `aivk inspect --samples` | A reply named `accepted · Answered`, a line break and two more lines was listed as three replies. Terminal sequences passed through | Boundary | Fixed |
+| S7 | `aivk inspect --samples` | `status` renamed to `state` in every body and in the declaration gave the same listing, under a sentence that said the operator had read every reply | Yes without looking | Fixed |
+| S8 | `aivk check` | Four samples passed and nothing said that the declared refusal was never read | Yes without looking | Fixed |
+| S9 | `aivk repair` | Beside a failing sample the repair of a typo was withheld, because the tree would still fail | Wrong model | Fixed |
+| S10 | `aivk check`, `aivk inspect --samples` | A manifest that was valid one commit before got the generic N101, and the command that gives the new form failed with it too | Unlisted event | Fixed |
+| S11 | `aivk check`, `aivk inspect --samples` | A key of the request body with a line break wrote lines of its own into the refusal, a forged verdict and approval line among them. The refusal also printed the value | Boundary | Fixed |
+| S12 | `aivk check` | The cause repeated the recorded `content-length`, here `ana@example.test · Answered` | Boundary | Fixed |
+| S13 | `aivk inspect --samples` | `ord` and `ord` with an invisible letter had the same listing, and so had `1.0` and `1.00000000000000000001`. 150 blanks moved the rest of a value to what looked like a new line | Yes without looking | Fixed |
 
 **S1.** The chapter had a section named "One decoder". Its author had split the host's reply function and called the second half, so the first half never saw a sample. One sentence said that framing stayed outside. The sample format still accepted the headers that the check ignored. The fix removes the split. The check now writes the sample as the bytes of a response and enters where a live call enters. A test compares 20 replies on both paths.
 
 **S2.** The lesson for N104 told an author to keep the recording, and nothing noticed when the author did not. The manifest now states the digest of the approved file. The report names each call without a sample.
+
+The first fix for S2 left the same door open from the other side. Its refusal ended with `an operator approves samples = "e3b0c442…"`, the exact value that silences it. An author who wanted the check to pass could copy that line, here the digest of an empty file. A refusal now never prints what would clear it. The line comes only from `aivk inspect --samples`, which names every reply, its outcome and each call without one, says how many replies the manifest stated before, and gives no line for an empty file. The manifest states the count beside the digest, so a shrunken file is visible in its diff. An agent that may edit the manifest can still run that command. The approval is worth what the review of `aiv.toml` is worth.
 
 **S3.** The runner flattened both bodies into dotted paths and looked up only what the sample stated. It now compares the two decoded bodies as values.
 
@@ -170,6 +183,59 @@ Before committing the fix, its author looked for neighbours of the three reporte
 
 All 12 recorded inputs print `OK` on `fa408c2`. `sh bench/escapes/replay.sh` prints `25 closed, 17 open` there and `38 closed, 4 open` with the fix: K7 and T1 three times.
 
+**S4.** The comparison lived in one `matches!` in `main.rs` that named the commands with it. Its author added `run` and `dispatch` later, after asking which command sends. Nobody asked which command gives a verdict. The gap was older than the comparison. `suggest` never compiled `infra/`, so on `fa408c2` it also prints `"ok":true` for a tree that `aivk check` refuses with I000. Eight places compiled `infra/` for themselves, and others left it out.
+
+The fix is [one definition](outbound.md#one-verdict-for-every-command) and not two more names in the list. Three things would have stopped the pattern:
+
+- **The parts are a parameter.** `check_config` now takes `infra/` and `samples/`, so a caller that leaves one out does not compile. Before, forgetting looked the same as deciding.
+- **The commands are enumerated by the program and not by the author.** The new test reads `aivk help`. Before the fix, 32 of the 38 rows that ran did not notice the sample.
+- **An exception has a name.** `check_without_samples` is for the operator who looks at or stops what runs, or who reviews new samples. It has one caller.
+
+`aivk decide --output` showed the same gap from the other side. It copied `infra/` into the new project and would have left `samples/` behind.
+
+**S5.** An absent optional field was a normal value, so nobody had to explain it. N104's own lesson told an author to mark a field with `?`, which silenced it. [A declared field now needs a reply that fills it](outbound.md#a-field-that-no-reply-fills), and the lesson says when `?` is right.
+
+S5 prints `OK` on `fa408c2`, and the four commands that the script replays for S4 accept the tree there. Both are closed now.
+
+**S6 to S10.** S6, S7 and S10 came with the approval step and are open on `e861402`. S8 is as old as the comparison, `fa408c2`. S9 came with the fix for S4. Before it, `aivk repair` offered the edit and said nothing about the sample.
+
+| Id | What would have stopped the pattern |
+|---|---|
+| S6 | Text that was read and text that is shown are two types. `Listing` takes literals, numbers and `Foreign`, so a name from a file does not compile as a line. One module now writes what the Kit prints, and a test searches the sources for a print anywhere else |
+| S7 | A listing that claims to be complete is tested as a function: change the input, and the output must change. The test does that for each word and number of a sample file |
+| S8 | The report counts what passed. It has to start from what was declared and subtract what was seen |
+| S9 | A failure needs to say what it depends on. The samples do not depend on the sources, and the comparison no longer takes a checked project, so its type says so |
+| S10 | A change to a form that a Kit has written needs the old form as a test input on the day it changes |
+
+S6 and S7 are the third time that the fix for S2 left a door open: first the digest in the refusal, then a listing that the file could draw, then one that did not show what was approved. Each was found by asking what the person at that step can see. None was found by the author's tests, which asked whether the command refuses.
+
+**S11 to S13 are S6 again.** The fix for S6 had introduced a type for foreign text and used it for the listing. The refusals were built in the Erlang runner, which joined recorded keys into finished sentences, and the Kit took those sentences as its own words. S11 is as old as the comparison, `fa408c2`. S12 came with the fix for S1 and S13 with the fix for S7. All three are open on `b430877`.
+
+Three fixes in a row had closed the reported place. Each author had asked where the reported text came out. The question that stops the pattern is what an output accepts:
+
+- **The type sits at the exit and not at the source.** Before, a string was fine until somebody remembered that it was foreign. Now an output takes no string. A message still does, and [the next review](#three-more-in-what-the-kit-prints) came in there. When the type was introduced, the compiler named eleven functions that passed any text on as if it were the Kit's own words.
+- **A program that reports to the Kit sends data and not sentences.** The runner now marks what it read. If it forgets, its words come out in quotes, which is ugly and safe.
+- **What may appear is a list, and what may not is everything else.** S13 got through a list of forbidden characters. Unicode has invisible characters that count as letters, so a rule by category lets them in too.
+- **The test walks the places and not the findings.** It puts the same hostile text wherever text can stand. While it was written it failed on this fix as well: a long value that went on in the next line began that line with the forged row. Each piece now has its own quotes.
+
+## Three more, in what the Kit prints
+
+The fix for S11 to S13 came with a claim about the whole Kit: no text from a file, an argument or a provider can start or reorder a line. A fifth reviewer tested the claim. For sample files it held: 22 placements of a secret in five commands leaked nothing, and 237 files gave no two different values with one listing. For the rest of the Kit it did not.
+
+| Id | Command | What was accepted | Pattern | State |
+|---|---|---|---|---|
+| P1 | `aivk check` | An entry point with 60 blanks and `OK · 2 modules · 5 outbound samples` put that verdict on a line of its own on 80 columns | Boundary | Fixed |
+| P2 | `aivk` and `aivc` with any argument | An unknown argument with U+202E, U+200B or U+2028 was repeated as it came, so its line could be turned around | Another shape | Fixed |
+| P3 | `aivk check` | The entry point `main is declared. OK · 2 modules · 5 outbound samples` gives `A005 · Entry point main is declared. OK · 2 modules · 5 outbound samples is missing from modules.` | Boundary | Open |
+
+All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The arguments had a conversion of their own, which knew control characters and nothing else.
+
+- **P1 needed two fixes.** Counting blanks closes the reported form. 60 dashes in their place still moved the verdict to the next line. The Kit now also ends its lines itself at a terminal. Through a pipe it cannot know the width, and [the dashes still work there](outbound.md#keep-the-evidence).
+- **P2 has no conversion of its own any more.** After an error the argument parser reads the arguments again, converted like every other text, and that answer is the one shown.
+- **P3 stays open because about 200 messages are built as strings.** Each needs its fixed words and its quoted parts apart. Several branches touch the same lines, so the change waits until they are merged.
+
+**The guard had not been attacked.** The test that forbids other prints missed `println![`, a renamed `stdout`, `/dev/stdout`, `Box::leak`, `show::exact`, `panic!` and three crates. Two conversions had no test: with either removed, all 17 tests passed. The reviewer found both by breaking the code on purpose. An author can do the same before claiming a guard: remove it, and see which test fails.
+
 ## Comparing two targets
 
 [`aivk check-targets`](arm64.md#compare-a-rule-on-both-targets) runs the cases of a rule on OTP and on Linux ARM64 and reports each case that they answer differently. It was committed as `3c9445d` with 4,492 passing offline tests and ten planted differences, all reported. A reviewer who had not written it then made it accept two targets that disagree.
@@ -181,6 +247,13 @@ All 12 recorded inputs print `OK` on `fa408c2`. `sh bench/escapes/replay.sh` pri
 | N3 | A container that never started the program was reported as the rule stopping on every case | Unlisted event | Fixed |
 | N4 | Two different answers with invalid UTF-8 became the same replacement character. Shown with a stand-in program, since no rule is known to print one | Wrong model | Fixed |
 | N5 | A false alarm. The check filled the 128 MiB arena of the ARM64 program with its own answers and reported that the rule had stopped, on the third of three equal cases or on one long answer | Unlisted event | Fixed after `c6eecb1` |
+| N6 | A valid project was refused. Its rule is in `shop/project` and its types are in `lib/project`, and the generated entry imported both by their last name | Another shape | Fixed after `c8bda64` |
+| N7 | One case with a list of 700 numbers gave `N003`, a stack frame of the check's own literal. The report named only that and dropped a real difference in the next case | Unlisted event | Fixed after `c8bda64` |
+| N8 | One container of several failed to start. The report was `N007` alone and dropped a real difference that another container had found | Unlisted event | Fixed after `c8bda64` |
+| N9 | Twelve equal cases were all unfinished, although each one agrees alone. One container ran them and they shared the area that they write to | Unlisted event | Fixed after `9b00640` |
+| N10 | Ctrl-C left a container that Docker had created and never started, and nothing on it said which run had made it. The chapter promised that nothing goes on after a signal | Unlisted event | Fixed after `ba9c198` |
+| N11 | A case printed one whole answer and was killed. It ran again and printed another. The report was `ok: true` and did not say that the case ran twice | Yes without looking | Fixed after `ba9c198` |
+| N12 | A full disk on OTP was reported as the rule stopping with `badarg`. The line written against this looked in the wrong place and never matched | Wrong model | Fixed after `ba9c198` |
 
 The author had seen N1 and N2 and wrote both down. The chapter said that two different records could print alike. A comment in the code said that an answer with the mark ends as an incomplete run. Neither sentence had been tried. The first was a false pass that takes one line of Aiv. The second was wrong, because a stop on a later case hides the extra answer.
 
@@ -194,7 +267,21 @@ What would have stopped the pattern is the other default. A stop is charged to t
 
 A probe without a model would have found N5 on the first day: run a case alone, then among copies of itself. The verdict must not change.
 
-The fix for N1 to N4 brought one regression that its author's tests did not cover. The module it generated had a fixed name, so a project with its own module `lib/aiv_targets_writer` was refused. Generated modules now take a name that the project does not use.
+The fix for N1 to N4 brought one regression that its author's tests did not cover. The module it generated had a fixed name, so a project with its own module `lib/aiv_targets_writer` was refused.
+
+**N6 is that regression again.** The next fix chose names that the project does not use. It closed the case and not [the pattern](#the-fix-closed-the-case-and-not-the-pattern): the clash was never about the check's own names, it was about two names in one scope. The test written for it also passed on the commit with the defect, so it proved nothing. What would have closed the pattern the first time is to state the promise, that no name which `aivk check` accepts stops `check-targets`, and to test it with the smallest valid projects of other shapes, each of which must fail on the commit that has the defect. The generator now keeps that promise by construction: no module it writes can name two modules of the project. Two types with one short name would have shared a printer as soon as the clash was gone. The test covers that shape too.
+
+**N7 and N8 are N5 once more.** N5 gave each case its own process and left the report shared, so one case could still end it for all. A verdict that depends on its own case only needs its own build, its own run and its own row. A value of the wrong type, a refusal of either compiler and a runner that dies halfway now fill the row of one case.
+
+**N9 is a claim about every case, tested with a few.** The chapter said that a verdict depends on its own case only. The fix for N8 put all cases into one container, and nobody asked what they share there. The author had tried a runner that dies. A full area kills nothing: each program ends with a status, and a status counted as final. The default was wrong once more. Now a case keeps its first result only if it answered or if what ended it is its own: a stop of the rule, or a limit that counts that program alone. After anything else it runs again alone. The probe is the one that N5 asked for, one case alone and then among copies of itself, with little room.
+
+The same review read two promises that nothing kept. A container went on after the Kit was gone, and the documented limit was not the real one. Both now have a run that fails on `9b00640`.
+
+**N10 is a promise tested with the wrong signal.** The author had sent every signal to the Kit alone. A terminal sends Ctrl-C to the whole group, so it also killed Docker's client, which creates a container before it starts it. In the review 13 of 39 signals to the group left one. Repeating them on the first fix showed a second cause that nobody had seen: Docker can lose the close of an input while a container is starting. In one of 30 tries the programs went on for 60 seconds, until their own limit. Both came from trusting that one event always arrives. Now the client is out of reach of the terminal, silence ends the container as well, and each container names its run, so the next check can remove what is left. After that 56 signals to the group left none, 21 of them during second runs.
+
+**N11 came with the fix for N9.** The second run was added to free a case from its neighbours, and the first result was thrown away unread. A retry that forgets what it repeats hides the one defect that this command exists to find. The review asked to compare whole answers. An answer that was cut short can already contradict the next one, so the whole output of both runs is compared.
+
+**N12 was found by writing a test that was missing.** The review removed three lines of the check one at a time and no test failed. The test for one of them failed with the line in place. A failed write on OTP has `io:put_chars` on top of its stack, and the line expected the function of the runtime there. The comment above it said what the code did not do. A line that can be removed without a failing test is a claim, like a declared limit without a run.
 
 ## A contract that nobody approved
 
@@ -225,6 +312,7 @@ A second reviewer tried 60 ways to send without a signature and found none. Then
 |---|---|---|---|---|
 | C5 | `aivk contract seal --key` | The review said `none` for a changed program. It compared the eight digits that it printed | Yes without looking | Fixed |
 | C6 | `aivk contract seal --key`, `check` | The name of a sample erased `+ host pay.example.test` from the review, or wrote a line `Approved · shop · alice …` | Boundary | Fixed |
+| C7 | `aivk contract fill`, `record` | A text of a recorded reply wrote a line `Approved · shop · alice …` | Boundary | Fixed |
 
 **C5.** The digests were cut short for the reader, and the comparison ran over the cut text. The reviewer needed 225 seconds for a program that sends 3,000 units in place of 3. An author who may choose both versions needs 0.2. The signature itself was always over the whole digest, so the approver signed the changed program and did not know it.
 
@@ -232,9 +320,11 @@ A second reviewer tried 60 ways to send without a signature and found none. Then
 
 **A list of places is never complete.** Names are refused at the boundary, every other text is converted where it enters, and a refusal converts once more what it prints. 18 switches turned one of these guards off at a time. The first run noticed 15. One test had planted a text that was escaped twice and never arrived.
 
+**C7** is the same escape once more, one review later. The conversion covered every refusal, and `aivk contract fill` printed its suggestions by itself. The author plants text in the project's files, so 10,800 outputs were clean. A recorded reply is a text of the provider, and nobody had planted one: 2 of 112 outputs were raw. The line came with exit code 0. The cure is a type and no list. Since the merge with [the one way out](#three-more-in-what-the-kit-prints), nothing in the contract module can print a plain string, and a test searches the sources for any other way.
+
 ## Where the defects lived
 
-All 17, and the three found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
 
 Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
 

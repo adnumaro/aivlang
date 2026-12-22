@@ -7,12 +7,13 @@
 use super::{
     Basis, FORM, SHAPE, UNSEEN,
     evidence::{self, Survey, misfits},
-    named, place, report,
+    named, place, report, say, say_lines,
     shape::Decl,
-    show,
+    short,
 };
 use crate::Diagnostic;
 use aiv_core::{parse::lexer::string_to_keyword, strings::to_snake_case};
+use aiv_transition::show::Name;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -33,7 +34,7 @@ fn writable(text: &str) -> bool {
 /// Whether a line of a shape can name a key. A text that cannot would write
 /// lines of its own.
 fn holds(key: &str) -> bool {
-    show::plain(key) && !key.contains([' ', ','])
+    Name(key).plain() && !key.contains([' ', ','])
 }
 
 /// `a, b unread`, in as many lines as it takes.
@@ -104,8 +105,8 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         if asked {
             return Err(report(&wrong));
         }
-        println!("Nothing filled, because the shape does not fit this recording.");
-        println!("{}", report(&wrong).message);
+        say("Nothing filled, because the shape does not fit this recording.");
+        say_lines(&report(&wrong).message);
         return Ok(());
     }
     let seen = Survey::of(d, decls, &basis.samples, false);
@@ -255,12 +256,14 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         n => format!("{n} recordings"),
     };
     if changed.is_empty() {
-        println!("Unchanged · the contracts of {name} agree with {from}.");
+        say(format!(
+            "Unchanged · the contracts of {name} agree with {from}."
+        ));
     } else {
-        println!("Filled {} from {from}.", changed.join(", "));
+        say(format!("Filled {} from {from}.", changed.join(", ")));
     }
     for lost in evidence::lost(lowered, &basis.samples) {
-        println!("Lost · {lost}");
+        say(format!("Lost · {lost}"));
     }
     // What a new reader of the files would find.
     if let Some(parts) = super::load(root)?.remove(name)
@@ -268,23 +271,25 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         && !now.claims.is_empty()
     {
         let claims: Vec<_> = now.claims.iter().map(|row| row.text()).collect();
-        println!(
+        say(format!(
             "Claimed, because no recording shows it: {}",
             claims.join(", ")
-        );
+        ));
     }
     for (choice, text) in strange {
-        println!(
-            "A recording has a text that no line can hold, in {choice}: {}. Name a constructor for any other text, as choice {choice} by place or Other.",
-            show::short(text)
-        );
+        say(format!(
+            "A recording has a text that no line can hold, in {0}: {1}. Name a constructor for any other text, as choice {0} by place or Other.",
+            Name(choice),
+            short(text)
+        ));
     }
     let odd = seen.extra.keys().filter(|(_, key)| !holds(key));
     for (decl, key) in odd.take(8) {
-        println!(
-            "A recording has a key that no line can hold, in {decl}: {}.",
-            show::short(key)
-        );
+        say(format!(
+            "A recording has a key that no line can hold, in {}: {}.",
+            Name(decl),
+            short(key)
+        ));
     }
     let own = declared(root);
     let none = Decl::default();
@@ -292,8 +297,8 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         let types = seen.types(name);
         let decl = decls.iter().find(|decl| decl.name == *name);
         if name == UNSEEN {
-            println!(
-                "A reply has no name yet. Write one in the form of its call, as reply: Charge, and run this again."
+            say(
+                "A reply has no name yet. Write one in the form of its call, as reply: Charge, and run this again.",
             );
             continue;
         }
@@ -312,34 +317,38 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         if types.is_empty() {
             continue;
         }
+        // An alternative has a text of the provider in its name.
+        let title = Name(name);
         // A line for an alternative stands one step further in.
         let (what, step) = match name.contains('.') {
             true => ("alternative", "  "),
             false => ("record", ""),
         };
         if open {
-            println!(
-                "{what} {name} · Replace ? with the lines that the program needs, then aivk contract fill."
-            );
+            say(format!(
+                "{what} {title} · Replace ? with the lines that the program needs, then aivk contract fill."
+            ));
         } else {
-            println!("{what} {name} · new and not read:");
+            say(format!("{what} {title} · new and not read:"));
         }
         for line in choices(&types, decl, &own) {
-            println!("{step}{line}");
+            say(format!("{step}{line}"));
         }
         for path in seen.keyed(name).into_iter().filter(|path| holds(path)) {
-            println!(
-                "The keys of {path} look like data. If they are, start the record of that List with a line for them, as id String key."
-            );
+            say(format!(
+                "The keys of {} look like data. If they are, start the record of that List with a line for them, as id String key.",
+                Name(path)
+            ));
         }
         let chooser = seen
             .choosers
             .get(name)
             .filter(|by| open && step.is_empty() && holds(by));
         if let Some(by) = chooser {
-            println!(
-                "{by} seems to say which form {name} has. If it does, write choice {name} by {by} in place of record {name}, without lines, then aivk contract fill."
-            );
+            let by = Name(by);
+            say(format!(
+                "{by} seems to say which form {title} has. If it does, write choice {title} by {by} in place of record {title}, without lines, then aivk contract fill."
+            ));
         }
     }
     Ok(())

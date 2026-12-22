@@ -4,6 +4,10 @@
 //! from the project. The Kit sees a name and a key. It does not matter whether
 //! a person or another agent holds it, as long as the author cannot reach it.
 use crate::{Diagnostic, MANIFEST, infra::identifier};
+use aiv_transition::{
+    show::{self, Message, Name},
+    shown,
+};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -16,7 +20,7 @@ use std::{
 pub const FILE: &str = "AIV_TRUST_FILE";
 const SIGNER: &str = include_str!("../../../../runtime/beam/sign.escript");
 
-pub fn wrong(why: impl Into<String>) -> Diagnostic {
+pub fn wrong(why: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("U011", why)
 }
 
@@ -284,10 +288,17 @@ pub fn generate(name: &str, file: &Path) -> Result<(), Diagnostic> {
         .open(file)
         .and_then(|mut out| writeln!(out, "aiv-key {name} {private}"))
         .map_err(|e| Diagnostic::project("IO02", format!("Could not create the key file · {e}")))?;
-    println!(
-        "Created {} · Only its holder may read it.\nPublic half, for the trust file of an operator: {name} {public}",
-        super::show::name(&file.to_string_lossy())
-    );
+    show::whole(shown![
+        "Created ",
+        Name(&file.to_string_lossy()),
+        " · Only its holder may read it."
+    ]);
+    show::whole(shown![
+        "Public half, for the trust file of an operator: ",
+        Name(name),
+        " ",
+        Name(public)
+    ]);
     Ok(())
 }
 

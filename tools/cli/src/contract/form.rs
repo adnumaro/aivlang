@@ -4,6 +4,7 @@
 //! a reference to a shape. A form never declares a name.
 use super::{Problem, Res, label, problem, split};
 use crate::runtime::shape_id;
+use aiv_transition::show::Message;
 use aiv_transition::{dns_name, header_name, path_fault, request_header};
 use std::collections::BTreeMap;
 
@@ -328,7 +329,7 @@ impl<'a> Slot<'a> {
         self.value == "?"
     }
 
-    pub fn wrong(&self, why: impl Into<String>) -> Problem {
+    pub fn wrong(&self, why: impl Into<Message>) -> Problem {
         problem("U003", self.line, self.field.name, why)
     }
 

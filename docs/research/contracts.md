@@ -43,7 +43,7 @@ choice Datum by type
 The program reads `parts.DatumQuantity(amount)`, `parts.DatumString(text)` and `parts.DatumUnknown`.
 
 - **Object keys that are data.** `"parts": {"-1": {…}, "44469": {…}}` is a `List(Part)`. The line with `key` reads the key. `value` reads the whole value beside it, if that is no object. JSON gives entries no order, so the host sorts them by key. It reads `[]` as an object without entries, because some providers write that.
-- **A form that a text chooses.** `choice Datum by type` becomes a type with one constructor for each text. A `case` that leaves one out does not compile. A text without a line makes the whole reply `Unknown`. `by type or Other` gives the program `DatumOther(text)` instead.
+- **A form that a text chooses.** `choice Datum by type` becomes a type with one constructor for each text. A `case` that leaves one out does not compile, unless it has a row `_`. That row also hides a form that the contract gets later. A text without a line makes the whole reply `Unknown`. `by type or Other` gives the program `DatumOther(text)` instead.
 
 **A text of the provider never takes a name of the project.** Its constructor starts with the name of the type that the author gave, also in a `set`: `failed` in `set Status` is `StatusFailed`. The provider can send `unknown`, `ok` or `string`, and a new recording can bring a text that some module already uses as a name. The author can rename a record or a field, and nobody can rename a text. In `aiv.toml` a text keeps the plain name. A name that the author chose can still be one that the project declares. The Kit suggests no such name for a field.
 
@@ -73,7 +73,7 @@ Lost · parts · Part.facts · 1 of 3 recorded items arrive as Error(Nil). In fi
 
 - **It is no way to pass with a wrong line.** If no recorded item fits, U005 refuses the line, and `fill` does too.
 - **An approver sees it.** The seal lists each such list by value, and each choice with an `or Other`.
-- **A reflected credential is no lost item.** It still refuses the whole reply.
+- **A reflected credential is no lost item.** It refuses the whole reply, if the host reaches it. In an item whose earlier field does not fit, the host stops there: the item arrives as `Error(Nil)`, and the program does not see the credential.
 - A lost entry loses its key, so the program cannot say which one it was.
 
 The Kit judges a line of a shape in Rust, and the host decodes a reply in Erlang. A test changes every value of one reply in turn, 432 replies in all, and requires both to refuse the same ones and to lose the same number of items. Its first run found a reply that was `null` as a whole, which the shape had passed over.
@@ -120,7 +120,7 @@ recorder rita PUBLIC
 approvals 1
 ```
 
-`aivk contract seal shop PROJECT --key FILE` signs nothing. It prints what the key would approve: all of it the first time, and later every entry that differs from what the same key signed last. Repeat it with the `--expect` value that it prints to sign that text and no other. `aivk teach --approval` is the lesson. `aivk check` then prints a line that starts with `Approved`, with the approver, the start of the public key and the trust file in force. No other line of the Kit starts with that word at the margin, and no text of a project can write one there. A refusal about a source or `aiv.toml` can hold a line of that file. It stands two spaces in.
+`aivk contract seal shop PROJECT --key FILE` signs nothing. It prints what the key would approve: all of it the first time, and later every entry that differs from what the same key signed last. Repeat it with the `--expect` value that it prints to sign that text and no other. `aivk teach --approval` is the lesson. `aivk check` then prints a line that starts with `Approved`, with the approver, the start of the public key and the trust file in force. No other line of the Kit starts with that word at the margin, and no text of a project or of a recorded reply can write one there. A refusal can show a line of a source, behind two spaces and a `|`. What `aivk run` prints is the output of the program, and a program can print any line.
 
 The review is what an approver decides on, so two rules hold for it.
 

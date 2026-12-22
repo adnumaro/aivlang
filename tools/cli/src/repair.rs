@@ -4,8 +4,9 @@
 //! A repair spells a name or groups an expression in one source file. The manifest
 //! belongs to the operator, so a missing approval is named and never written.
 //! Comparisons, connectives, negations and literals stay with the author.
+use aiv_transition::show;
 use crate::{
-    Diagnostic, MANIFEST, compose, infra,
+    Diagnostic, MANIFEST, compose, samples,
     operation::Sources,
     project, runtime,
     suggestions::{self, Edit},
@@ -266,25 +267,27 @@ fn apart(name: &str, option: &str) -> usize {
 struct Project {
     config: String,
     sources: Sources,
-    inputs: infra::Inputs,
+    beside: project::Beside,
     base: String,
 }
 
 impl Project {
     fn load(root: &Path) -> Result<Self, Diagnostic> {
-        let (config, sources, inputs, base) = compose::read(root, false)?;
+        let (config, sources, beside, base) = compose::read(root, false)?;
         Ok(Self {
             config,
             sources,
-            inputs,
+            beside,
             base,
         })
     }
 
     /// Every failure `aivk check` can see. It stops at the first failing module.
+    /// No edit of a source changes what the recorded replies show, so that
+    /// refusal is listed beside any other and not held against a repair.
     fn failures(&self) -> Vec<Diagnostic> {
-        let checked = project::check_config(&self.config, &mut self.sources.clone())
-            .and_then(|app| infra::compile(&self.inputs, &app));
+        let checked =
+            project::check_config(&self.config, &mut self.sources.clone(), &self.beside);
         let Err(mut first) = checked else {
             return Vec::new();
         };
@@ -293,6 +296,12 @@ impl Project {
             .as_mut()
             .map_or_else(Vec::new, |cause| std::mem::take(&mut cause.others));
         rest.insert(0, first);
+        if !rest.iter().any(|d| d.code == "N104")
+            && let Some(declared) = project::destinations(&self.config)
+            && let Err(refusal) = samples::check(&self.beside.samples, &declared)
+        {
+            rest.push(refusal);
+        }
         rest
     }
 
@@ -642,6 +651,12 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
                 paths => approval(project, before, paths),
             }
         }
+        None if d.code == "N104" => (
+            rule(d),
+            Action::Decide(
+                "No edit of a source changes this. Correct the declaration, or ask the operator who recorded the reply.".into(),
+            ),
+        ),
         None => (rule(d), decide()),
     }
 }
@@ -992,7 +1007,7 @@ pub fn run(root: &Path, selected: Option<(&str, &str)>) -> Result<bool, Diagnost
     if let Some((_, id)) = selected {
         report["applied"] = json!(id);
     }
-    println!("{report}");
+    show::json(&report);
     Ok(ok)
 }
 

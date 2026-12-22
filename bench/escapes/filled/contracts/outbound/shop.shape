@@ -1,0 +1,18 @@
+record Found
+  parts List(Part)
+  datum Datum
+
+record Part
+  id String key
+  label String
+  state Result(State, Nil) claimed
+
+set State claimed
+  open
+
+choice Datum by type
+  string claimed
+    text String at value
+
+record FindInput
+  key String path

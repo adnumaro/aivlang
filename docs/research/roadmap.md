@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.2 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.3 · Edition 4.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -116,7 +116,7 @@ Use one application for these trials. Freeze the manifest, projections, trusted 
 3. **Render a collection on the server in Aiv.** With JavaScript disabled, page through 21 authorized records in groups of 20 and 1. Check for omissions, duplicates and hidden records. Enforce authorization on the server for reads and edits. Reject forged writes with missing or invalid CSRF tokens. Verify a saved edit in PostgreSQL after restart.
 4. **Reconnect two writers.** Verify live updates without reloading. Edit text offline while the other writer replaces a picture online. Require both changes to survive reconnection in both browsers. Then edit the same field on both sides and require explicit conflict resolution. Repeat with optional local CSS and verify the same behavior without it.
 
-**State on 22 December 2026.** Steps 1 to 3 are built and merged, unreleased. Each was checked by replay and by reviewers in separate sessions. None was tried with a fresh author, so the cost per accepted delivery is not measured. Step 1 is `aivk repair`. Step 2 is `aivk check-rule`. It still needs a trial where one author writes the rule and another writes the cases. Against an approved project every difference now needs a case. A project without one still gets variants for the actor comparison only. Step 3 is `[web.ui] row`. Step 4 is not started. Outbound calls and `aivk reading` merged with them. The [review record](escapes.md) keeps the 17 defects found on the way and proposes what could prevent each pattern.
+**State on 22 December 2026.** Steps 1 to 3 are built and released in 0.3.0-dev.3. Each was checked by replay and by reviewers in separate sessions. None was tried with a fresh author, so the cost per accepted delivery is not measured. Step 1 is `aivk repair`. Step 2 is `aivk check-rule`. It still needs a trial where one author writes the rule and another writes the cases. Against an approved project every difference now needs a case. A project without one still gets variants for the actor comparison only. Step 3 is `[web.ui] row`. Step 4 is not started. Outbound calls and `aivk reading` merged with them. The [review record](escapes.md) keeps the 49 cases found on the way and proposes what could prevent each pattern.
 
 **Later.** Share control definitions with a native client only after the same inputs produce equivalent actions, validation and accessible labels on both targets.
 
@@ -148,7 +148,7 @@ Compare an optional [PostgreSQL extension](https://www.postgresql.org/docs/curre
 
 #### Protect confidential fields and audit access
 
-The unreleased [entity projection](storage.md#entity-projections) records `PII` and omits the value from SQL. The separate [protected email profile](storage.md#owner-only-email-replies) returns the address to its verified owner over a private pipe. Elsewhere, code can copy an [actor reference](records.md#actor-and-time) into a visible string.
+The [entity projection](storage.md#entity-projections) records `PII` and omits the value from SQL. The separate [protected email profile](storage.md#owner-only-email-replies) returns the address to its verified owner over a private pipe. Elsewhere, code can copy an [actor reference](records.md#actor-and-time) into a visible string.
 
 Test a service that requires encryption, verified consent and a durable access record for each protected operation. Deny use, search and disclosure by default. Bind each authorization to the authenticated principal, operation, purpose, record and destination. An agent may propose the contract. Only an independent operator may activate it. Reject changes that weaken the classification without review, even when the SQL stays identical.
 
@@ -177,7 +177,7 @@ Persist the payment intent and bind a stable idempotency key to its exact payloa
 
 Test typed clients separately from the [inbound HTTP server](web.md) and [local dispatch](dispatch.md). Deny outbound traffic by default. Allow only [approved destinations](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html), methods and request templates. Check resolved addresses, validate TLS certificates and hostnames, and refuse redirects. Inject secrets in the host outside model inputs and outputs. Bound time and response size. Use a local test double to verify typed errors and prevent [blind retries of writes](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2).
 
-`aivk check` now compares the declaration with [recorded provider replies](outbound.md#compare-the-declaration-with-recorded-replies) before anything is deployed. A run and a delivering dispatch pass refuse a tree whose samples fail. The manifest states the digest of each sample file, and the report names the calls without a sample. Still open: require a sample for every declared call and status, and try N104 with a fresh author.
+`aivk check` now compares the declaration with [recorded provider replies](outbound.md#compare-the-declaration-with-recorded-replies) before anything is deployed. [Every command that reads the project](outbound.md#one-verdict-for-every-command) refuses a tree whose samples fail, and a declared field needs a sample that fills it. The manifest states each approved sample file, and the report names the calls without a sample. Still open: require a sample for every declared call and status, and try N104 with a fresh author.
 
 [Contracts](contracts.md) test a stricter form of the same item. The Kit records the replies, and a signature from outside the repository covers the declaration and the program. Exit test: a fresh author reaches a first accepted destination in at most two checks, an approver finds a planted change from the review alone, and no tree without an approval sends. Next: remember the newest approval in the queue's database and let a contract state a bound on an `Int` input. Replies whose keys are data or whose form a field chooses [have a notation now](contracts.md#what-a-plain-record-cannot-say). A list [says how far a mismatch reaches](contracts.md#how-far-a-mismatch-reaches). Next there: request bodies by shape, optional inputs, and waiting and repeating as a policy of the contract.
 
@@ -185,7 +185,7 @@ Test typed clients separately from the [inbound HTTP server](web.md) and [local 
 
 ### Existing evidence and open experiments
 
-**Unreleased SSR layout.** Compare the [two compatibility targets](ssr.md#adapt-a-form-to-its-container) on the same single-record form. Require a usable edit at narrow widths with scripts and container queries disabled. Record browser versions and repeat the [upgrade checks](ssr.md#review-each-kit-upgrade) when the Kit changes its layout rules. Collection paging and picture updates remain separate exit tests.
+**SSR layout.** Compare the [two compatibility targets](ssr.md#adapt-a-form-to-its-container) on the same single-record form. Require a usable edit at narrow widths with scripts and container queries disabled. Record browser versions and repeat the [upgrade checks](ssr.md#review-each-kit-upgrade) when the Kit changes its layout rules. Collection paging and picture updates remain separate exit tests.
 
 The [HTTPS editor](ssr.md#edit-together) reconciles separate fields on save. Two writers can compare the original, local and stored values before resolving an overlap. The [live test](../../tools/cli/tests/access_postgres/ssr.rs) checks revocation and verifies the committed record after restart. The [0.3.0-dev.2 browser trial](../../bench/live/README.md) adds live updates, cursor positions, opt-in autosave, a disconnected writer, draft recovery and two-browser convergence after review. Use the same acceptance path for a separate implementation and collect independent author costs before comparing languages.
 

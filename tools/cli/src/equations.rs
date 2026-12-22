@@ -2,6 +2,7 @@
 //! Inserted punctuation occupies zero bytes, except the opening brace at '='.
 pub(crate) mod canonical;
 mod chain;
+use aiv_transition::show::{Message};
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
 use aiv_core::{
     ast::{Definition, Publicity, Statement, UntypedModule},
@@ -14,7 +15,7 @@ use aiv_core::{
 use aiv_frontend::{Lowered, boolean, declarations, lower_expressions};
 use std::collections::{BTreeMap, BTreeSet};
 
-fn error(module: &str, at: u32, message: impl Into<String>) -> Diagnostic {
+fn error(module: &str, at: u32, message: impl Into<Message>) -> Diagnostic {
     Diagnostic::at("P003", module, at, message)
 }
 

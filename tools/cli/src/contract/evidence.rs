@@ -7,11 +7,10 @@
 //! Only the Kit makes a recording. A sample that somebody wrote is a claim
 //! itself: `samples` still decodes it, and here it proves nothing.
 use super::{
-    FORM, Lowered, Problem, Row, SHAPE, UNSAID, place, problem, report, shape::Decl, show,
-    show::short as shown,
+    FORM, Lowered, Problem, Row, SHAPE, UNSAID, place, problem, report, shape::Decl, short,
 };
 use crate::{Diagnostic, infra::identifier, runtime::shape_id};
-use aiv_transition::{Destination, Field, Kind, Shape};
+use aiv_transition::{Destination, Field, Kind, Shape, show::Name};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -91,7 +90,7 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
                     "N104",
                     format!(
                         "{file} · {} · Name a sample with two lowercase identifiers, as [charge.paid].",
-                        shown(odd)
+                        short(odd)
                     ),
                 ));
             }
@@ -108,7 +107,7 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
                     if seen == mark(at, time, &call, &value)
                         && matches!(by.len(), 0 | 2)
                         && by.first().is_none_or(|by| identifier(by))
-                        && [at, time].into_iter().all(show::plain) =>
+                        && [at, time].into_iter().all(|text| Name(text).plain()) =>
                 {
                     given = seen.into();
                     signed = by
@@ -144,29 +143,29 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
 }
 
 /// A declaration and one name in it: a field, a text or an unread key.
-type Name = (String, String);
+type Spot = (String, String);
 
 struct Seen<'a> {
     shapes: &'a BTreeMap<String, Shape>,
     unread: BTreeMap<&'a str, Vec<&'a str>>,
     decls: BTreeSet<String>,
-    names: BTreeSet<Name>,
+    names: BTreeSet<Spot>,
     /// A key that nothing reads, and the first recording that has it.
-    extra: BTreeMap<Name, String>,
+    extra: BTreeMap<Spot, String>,
     /// How often each record arrived, and what its unread places held.
     totals: BTreeMap<String, usize>,
-    leaves: BTreeMap<Name, Leaf>,
+    leaves: BTreeMap<Spot, Leaf>,
     /// The texts of a choice that no line lists, and the first recording.
-    unlisted: BTreeMap<Name, String>,
+    unlisted: BTreeMap<Spot, String>,
     /// Every object of a record, to look for a text that says its form.
     objects: BTreeMap<String, Vec<&'a Value>>,
     /// A line that does not fit what a recording has there: the recording, and
     /// what it has.
-    misfits: BTreeMap<Name, (String, String)>,
+    misfits: BTreeMap<Spot, (String, String)>,
     /// The line that `value` is reading for.
-    owner: Name,
+    owner: Spot,
     /// The items of each list whose items can be lost alone.
-    items: BTreeMap<Name, Items>,
+    items: BTreeMap<Spot, Items>,
 }
 
 /// How many items of a list arrived, and what was wrong with the first that
@@ -245,7 +244,7 @@ impl<'a> Seen<'a> {
             unlisted: BTreeMap::new(),
             objects: BTreeMap::new(),
             misfits: BTreeMap::new(),
-            owner: Name::default(),
+            owner: Spot::default(),
             items: BTreeMap::new(),
         }
     }
@@ -262,7 +261,7 @@ impl<'a> Seen<'a> {
             _ => false,
         };
         let text = self.unlisted.keys().find(|(choice, _)| listed(choice));
-        misfit.or(text.map(|(choice, text)| format!("{choice} has no line for {}", shown(text))))
+        misfit.or(text.map(|(choice, text)| format!("{choice} has no line for {}", short(text))))
     }
 
     /// Take over what one item showed.
@@ -292,7 +291,7 @@ impl<'a> Seen<'a> {
         }
     }
 
-    fn count(&mut self, name: Name, more: Items) {
+    fn count(&mut self, name: Spot, more: Items) {
         let own = self.items.entry(name).or_default();
         if own.lost == 0 {
             (own.at, own.why) = (more.at, more.why);
@@ -433,7 +432,7 @@ impl<'a> Seen<'a> {
             Kind::Named(name) => match shape(name) {
                 Shape::Set(texts) => match value.as_str() {
                     Some(text) if !texts.iter().any(|t| t.text == text) => {
-                        return Some(format!("{}, which set {name} does not list", shown(text)));
+                        return Some(format!("{}, which set {name} does not list", short(text)));
                     }
                     text => text.is_some(),
                 },
@@ -562,17 +561,17 @@ impl<'a> Seen<'a> {
 /// Everything that the recordings of a destination show.
 pub struct Survey {
     pub decls: BTreeSet<String>,
-    pub names: BTreeSet<Name>,
-    pub extra: BTreeMap<Name, String>,
+    pub names: BTreeSet<Spot>,
+    pub extra: BTreeMap<Spot, String>,
     headers: BTreeSet<String>,
     statuses: BTreeSet<(String, String)>,
     totals: BTreeMap<String, usize>,
-    leaves: BTreeMap<Name, Leaf>,
-    pub unlisted: BTreeMap<Name, String>,
+    leaves: BTreeMap<Spot, Leaf>,
+    pub unlisted: BTreeMap<Spot, String>,
     /// The place of the text that seems to choose the form of a record.
     pub choosers: BTreeMap<String, String>,
-    misfits: BTreeMap<Name, (String, String)>,
-    items: BTreeMap<Name, Items>,
+    misfits: BTreeMap<Spot, (String, String)>,
+    items: BTreeMap<Spot, Items>,
 }
 
 /// A text that says which form an object has: objects with the same text have
@@ -737,7 +736,7 @@ pub fn lost(lowered: &Lowered, samples: &[Sample]) -> Vec<String> {
 pub fn misfits(name: &str, lowered: &Lowered, samples: &[Sample]) -> Vec<(String, Problem)> {
     let seen = Survey::of(&lowered.destination, &lowered.decls, samples, true);
     let file = place(name, SHAPE);
-    let line = |(decl, field): &Name| {
+    let line = |(decl, field): &Spot| {
         let decl = lowered.decls.iter().find(|d| d.name == *decl);
         let item = decl.and_then(|d| d.items.iter().find(|item| item.name == *field));
         // Without a field it is the whole reply.
@@ -745,7 +744,7 @@ pub fn misfits(name: &str, lowered: &Lowered, samples: &[Sample]) -> Vec<(String
             .or(decl.map(|d| d.line))
             .unwrap_or(0)
     };
-    let issue = |at: &Name, why: String| {
+    let issue = |at: &Spot, why: String| {
         let field = format!("{}.{}", at.0, at.1);
         let field = field.trim_end_matches('.');
         (file.clone(), problem("U005", line(at), field, why))
@@ -883,7 +882,7 @@ pub fn judge(
             let list: Vec<_> = keys
                 .iter()
                 .take(8)
-                .map(|(key, _)| show::name(key))
+                .map(|(key, _)| Name(key).to_string())
                 .collect();
             let why = format!(
                 "{at} has keys that nothing mentions: {}. Run aivk contract fill {name}.",
@@ -896,7 +895,7 @@ pub fn judge(
         let line = decls.iter().find(|decl| decl.name == *choice);
         let why = format!(
             "{at} has a text that no line lists: {}. Run aivk contract fill {name}, or name a constructor for any other text, as or Other.",
-            shown(text)
+            short(text)
         );
         let line = line.map_or(0, |decl| decl.line);
         issues.push((file.clone(), problem("U005", line, choice, why)));
@@ -922,7 +921,7 @@ mod tests {
         {"name":"note","state":"new","datum":{"type":"string","value":"zinc"}},
         {"name":"origin","datum":{"type":"unknown"}}]}},"names":{"en":"Bolt","de":"Bolzen"}}"#;
 
-    const SHAPE: &str = "record Found\n  batch String\n  parts List(Part)\n  names List(Name)\n\nrecord Part\n  id String key\n  label Result(String, Nil)\n  size Result(Int, Nil)\n  facts Result(List(Fact), Nil)\n\nrecord Name\n  language String key\n  text String value\n\nset State\n  new\n  used\n\nrecord Fact\n  name String\n  state Result(State, Nil)\n  datum Datum\n\nchoice Datum by type\n  quantity\n    amount Int at value.amount\n  string\n    text String at value\n  unknown\n";
+    const SHAPE: &str = "record Found\n  batch String\n  parts List(Part)\n  names List(Spot)\n\nrecord Part\n  id String key\n  label Result(String, Nil)\n  size Result(Int, Nil)\n  facts Result(List(Fact), Nil)\n\nrecord Spot\n  language String key\n  text String value\n\nset State\n  new\n  used\n\nrecord Fact\n  name String\n  state Result(State, Nil)\n  datum Datum\n\nchoice Datum by type\n  quantity\n    amount Int at value.amount\n  string\n    text String at value\n  unknown\n";
 
     /// Every reply with one value replaced, or one key gone.
     fn changed(value: &Value, out: &mut Vec<Value>, put: &dyn Fn(Option<Value>) -> Value) {
@@ -984,7 +983,7 @@ mod tests {
         let alone = SHAPE
             .replace("List(Part)", "List(Result(Part, Nil))")
             .replace("List(Fact)", "List(Result(Fact, Nil))")
-            .replace("List(Name)", "List(Result(Name, Nil))");
+            .replace("List(Spot)", "List(Result(Spot, Nil))");
         let other = SHAPE.replace("by type", "by type or Other");
         for shape in [SHAPE.to_owned(), alone, other] {
             let form = "host: localhost\nport: 1\ntimeout_ms: 1\nmax_bytes: 1\nsecret_env: none\ntest_loopback: true\nbody: json\nfixed: none\nkeep: none\nerror: none\n";

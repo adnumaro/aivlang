@@ -275,10 +275,8 @@ fn filled_contracts_report_what_the_manifest_reported() {
     // Each project has its own samples.
     for report in [&mut old, &mut report] {
         let gateway = report["outbound"]["gateway"].as_object_mut().unwrap();
-        assert_eq!(
-            gateway.remove("samples").unwrap().as_str().unwrap().len(),
-            64
-        );
+        let samples = gateway.remove("samples").unwrap();
+        assert_eq!(samples["sha256"].as_str().unwrap().len(), 64);
     }
     let calls = &mut report["outbound"]["gateway"]["calls"];
     let distinct = calls["charge"].as_object_mut().unwrap().remove("distinct");
@@ -738,7 +736,7 @@ fn a_reply_that_does_not_fit_names_the_line() {
     for (body, why) in [
         (
             colour.as_str(),
-            r#""parts[1].facts[2].datum.type" chooses one of quantity, string, unknown and the sample has "col\u001Bour"."#,
+            r#""parts[1].facts[2].datum.type" chooses one of "quantity", "string", "unknown" and the sample has "col\u001bour"."#,
         ),
         (
             &PARTS.replace("12", "true"),
@@ -1304,6 +1302,39 @@ fn the_manifest_declares_no_distinct_inputs() {
     let table = "\n[outbound.gateway.calls.charge.distinct]\norder = 'Order'\n";
     fs::write(dir.path().join("aiv.toml"), manifest + table).unwrap();
     assert!(said(dir.path(), "N101").contains("newtype"));
+}
+
+/// A recorded reply is a text of the provider, and `fill` suggests lines from
+/// it. Here the reply chooses a form with a line of the Kit's own words.
+#[test]
+fn no_recorded_reply_writes_the_words_of_the_kit() {
+    let dir = tempdir().unwrap();
+    let reply = Path::new("../../bench/escapes/filled");
+    for file in [
+        "aiv.toml",
+        "contracts/outbound/shop.form",
+        "contracts/outbound/shop.shape",
+        "contracts/outbound/call/shop.find.form",
+        "samples/shop.toml",
+        "src/main.aivl",
+        "src/orders.aivl",
+    ] {
+        let to = dir.path().join(file);
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::copy(reply.join(file), to).unwrap();
+    }
+    let out = kit(&["contract", "fill", "shop"], dir.path());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        out.status.success() && text.contains("Approved \\u00b7 shop"),
+        "{text}"
+    );
+    assert!(
+        !text
+            .lines()
+            .any(|line| line.trim_start().starts_with("Approved")),
+        "{text}"
+    );
 }
 
 /// The dispatcher's own check of a request that a program built.

@@ -3,9 +3,10 @@
 //! the only place that writes a recorded origin.
 use super::{
     Basis, DOUBLE, Key, May, Role, SEAL, Trust, approved, doubt, evidence, fill, named, place,
-    report, trust,
+    report, say, trust,
 };
 use crate::{Diagnostic, infra::identifier, outbound};
+use aiv_transition::show::{Message, Name};
 use aiv_transition::{Kind, Shape};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -39,7 +40,7 @@ fn table(value: &Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
-fn wrong(why: impl Into<String>) -> Diagnostic {
+fn wrong(why: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("U010", why)
 }
 
@@ -242,24 +243,24 @@ pub fn record(
     fs::create_dir_all(root.join("samples"))?;
     fs::write(root.join(&file), text)?;
 
-    println!(
+    say(format!(
         "Recorded {file} · {title} · status {status} · {} bytes · expect {}",
         entry.body.len(),
         entry.expect
-    );
+    ));
     let names = result["names"].as_array().into_iter().flatten();
     let others: Vec<_> = names
         .filter_map(Value::as_str)
         .filter(|name| !d.keep.iter().any(|kept| kept == name))
-        .map(super::show::name)
+        .map(|name| Name(name).to_string())
         .collect();
     if !others.is_empty() {
-        println!(
+        say(format!(
             "Headers that the contract does not keep: {}",
             others.join(", ")
-        );
+        ));
     }
-    println!("The reply is stored as it came. Do not commit personal data.");
+    say("The reply is stored as it came. Do not commit personal data.");
     // What a recording shows, the Kit writes. Nobody edits a marker.
     fill::fill(root, name, false)
 }

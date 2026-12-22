@@ -7,7 +7,7 @@ use crate::{Diagnostic, declarations};
 use aiv_core::parse::{Token, lexer::Spanned};
 use std::collections::BTreeSet;
 
-fn error(module: &str, at: u32, message: &str) -> Diagnostic {
+fn error(module: &str, at: u32, message: impl Into<aiv_transition::show::Message>) -> Diagnostic {
     crate::diagnostic("P005", module, at, message)
 }
 
@@ -60,7 +60,7 @@ pub(crate) fn lower(
             return Err(error(
                 module,
                 at,
-                &format!("Replace ~{name} with ~{short}. Keep the argument unchanged."),
+                format!("Replace ~{name} with ~{short}. Keep the argument unchanged."),
             ));
         }
         let Some(arg) = iter.next() else {

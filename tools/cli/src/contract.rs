@@ -11,11 +11,14 @@ mod form;
 mod record;
 mod seal;
 mod shape;
-pub mod show;
 mod trust;
 
 use crate::{Diagnostic, MANIFEST, infra::identifier};
-use aiv_transition::{Call, Case, Choice, Destination, input_type, request_header};
+use aiv_transition::{
+    Approval, Call, Case, Choice, Destination, Samples, input_type, request_header,
+    show::{self, Foreign, Message, Name, Shown},
+    shown,
+};
 use evidence::Stated;
 use seal::{Row, Seal};
 use serde_json::json;
@@ -48,17 +51,20 @@ struct Problem {
     code: &'static str,
     /// Zero when the problem has no line of its own.
     line: usize,
-    field: String,
-    why: String,
+    field: Shown,
+    why: Message,
 }
 
 type Res<T> = Result<T, Problem>;
 
-fn problem(code: &'static str, line: usize, field: &str, why: impl Into<String>) -> Problem {
+fn problem(code: &'static str, line: usize, field: &str, why: impl Into<Message>) -> Problem {
     Problem {
         code,
         line,
-        field: show::name(field),
+        field: match field {
+            "" => Shown::default(),
+            field => Name(field).into(),
+        },
         why: why.into(),
     }
 }
@@ -76,53 +82,56 @@ fn repair(code: &str) -> &'static str {
 /// author pays for each word, so a file, a sentence and a repair appear once.
 fn report(problems: &[(String, Problem)]) -> Diagnostic {
     const LINES: usize = 12;
-    // Every text of a file was converted where it came in. This holds also for
-    // one that somebody forgets: a problem is one line.
-    let problems: Vec<_> = problems.iter().map(|(at, p)| (show::line(at), p)).collect();
-    let reasons: Vec<_> = problems
-        .iter()
-        .map(|(_, p)| show::line(p.why.trim()))
-        .collect();
     let (mut file, mut why) = ("", "");
-    let mut text = String::new();
-    for ((at, p), reason) in problems.iter().zip(&reasons).take(LINES) {
-        if !text.is_empty() {
-            text.push('\n');
-        }
-        text += if at == file { "  " } else { at };
-        let line = match p.line {
-            0 => String::new(),
-            line => format!("line {line}"),
-        };
-        let same = reason == why;
-        let parts = [line.as_str(), &p.field, if same { "" } else { reason }];
-        for (i, part) in parts
-            .into_iter()
-            .filter(|part| !part.is_empty())
-            .enumerate()
-        {
-            text += if at == file && i == 0 { "" } else { " · " };
-            text += part;
-        }
-        (file, why) = (at, reason);
+    let mut lines = Vec::new();
+    for (at, p) in problems.iter().take(LINES) {
+        let same = at == file;
+        let place = (!same).then(|| Name(at).into());
+        let line = (p.line > 0).then(|| shown!["line ", p.line]);
+        let field = (!p.field.is_empty()).then(|| p.field.clone());
+        let reason = (why != &*p.why).then(|| Shown::from(&p.why));
+        let parts = [place, line, field, reason].into_iter().flatten();
+        let indent = if same { "  " } else { "" };
+        lines.push(shown![indent, Shown::list(parts, " · ")]);
+        (file, why) = (at, &p.why);
     }
     if problems.len() > LINES {
-        text += &format!("\nand {} more", problems.len() - LINES);
+        lines.push(shown!["and ", problems.len() - LINES, " more"]);
     }
     let (file, first) = &problems[0];
-    let repair = repair(first.code);
-    if !repair.is_empty() {
-        text += if problems.len() > 1 { "\n" } else { " " };
-        text += repair;
+    match (repair(first.code), problems.len()) {
+        ("", _) => {}
+        (repair, 1) => {
+            let line = lines.pop().unwrap_or_default();
+            lines.push(shown![line, " ", repair]);
+        }
+        (repair, _) => lines.push(repair.into()),
     }
-    let mut found = Diagnostic::project(first.code, text);
+    let mut found = Diagnostic::project(first.code, Message::lines(&lines));
     let line = Some(first.line).filter(|line| *line > 0);
-    let mut details = serde_json::json!({"file":file,"line":line,"field":first.field});
+    let field = first.field.as_str();
+    let mut details = serde_json::json!({"file":file,"line":line,"field":field});
     if problems.len() > 1 {
         details["count"] = problems.len().into();
     }
     found.details = Some(Box::new(details));
     found
+}
+
+/// One line of the Kit about a contract. What it holds of a file or a reply was
+/// quoted where it came in.
+fn say(line: impl Into<Message>) {
+    show::say((&line.into()).into());
+}
+
+/// The same for each line of a longer text.
+fn say_lines(text: &str) {
+    text.lines().for_each(|line| say(line.to_owned()));
+}
+
+/// The start of a longer text that the Kit did not write.
+fn short(text: &str) -> String {
+    Foreign(&text.chars().take(64).collect::<String>()).to_string()
 }
 
 fn located(file: &str, problem: Problem) -> Diagnostic {
@@ -164,7 +173,7 @@ fn split(text: &str, separator: char) -> Option<Vec<&str>> {
 
 /// The files of one destination: its form, its shape, its seal, one form a
 /// call, and the samples that judge them.
-#[derive(Default)]
+#[derive(Clone, Default, PartialEq)]
 struct Parts {
     outbound: Option<String>,
     shape: Option<String>,
@@ -202,11 +211,10 @@ fn scan(root: &Path, kind: &str) -> Result<Vec<(String, String)>, Diagnostic> {
             continue;
         }
         if !ty.is_file() || kind.is_empty() {
-            return Err(misplaced(&format!("{folder}/{}", show::name(&file))));
+            return Err(misplaced(&format!("{folder}/{}", Name(&file))));
         }
-        let text = fs::read_to_string(entry.path()).map_err(|e| {
-            Diagnostic::project("U000", format!("{folder}/{} · {e}", show::name(&file)))
-        })?;
+        let text = fs::read_to_string(entry.path())
+            .map_err(|e| Diagnostic::project("U000", format!("{folder}/{} · {e}", Name(&file))))?;
         found.push((file, text));
     }
     Ok(found)
@@ -227,10 +235,7 @@ fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
     for (file, text) in scan(root, OUTBOUND)? {
         let known = |(name, _): &(&str, &str)| identifier(name);
         let Some((name, extension)) = file.split_once('.').filter(known) else {
-            return Err(misplaced(&format!(
-                "{DIR}/{OUTBOUND}/{}",
-                show::name(&file)
-            )));
+            return Err(misplaced(&format!("{DIR}/{OUTBOUND}/{}", Name(&file))));
         };
         let parts = contracts.entry(name.into()).or_default();
         *match extension {
@@ -238,20 +243,17 @@ fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
             SHAPE => &mut parts.shape,
             SEAL => &mut parts.seal,
             _ => {
-                return Err(misplaced(&format!(
-                    "{DIR}/{OUTBOUND}/{}",
-                    show::name(&file)
-                )));
+                return Err(misplaced(&format!("{DIR}/{OUTBOUND}/{}", Name(&file))));
             }
         } = Some(text);
     }
     for (file, text) in scan(root, CALL)? {
         let words: Vec<_> = file.split('.').collect();
         let [name, call, FORM] = words[..] else {
-            return Err(misplaced(&format!("{DIR}/{CALL}/{}", show::name(&file))));
+            return Err(misplaced(&format!("{DIR}/{CALL}/{}", Name(&file))));
         };
         if !identifier(name) || !identifier(call) {
-            return Err(misplaced(&format!("{DIR}/{CALL}/{}", show::name(&file))));
+            return Err(misplaced(&format!("{DIR}/{CALL}/{}", Name(&file))));
         }
         let parts = contracts.entry(name.into()).or_default();
         parts.calls.insert(call.into(), text);
@@ -966,19 +968,29 @@ fn chosen(manifest: &toml::Table) -> Option<String> {
 fn using(manifest: &toml::Table, uses: impl Fn(&toml::Value) -> bool) -> Option<String> {
     let outbound = manifest.get("outbound")?.as_table()?;
     let found = outbound.iter().find(|(_, destination)| uses(destination));
-    found.map(|(name, _)| show::name(name))
+    found.map(|(name, _)| Name(name).to_string())
 }
 
 /// aiv.toml and contracts/ of a project, read once. The program is built from
 /// these bytes and judged by them, so no file can change in between.
+#[derive(Clone)]
 pub struct Contracts {
+    root: PathBuf,
     manifest: String,
     parts: BTreeMap<String, Parts>,
+}
+
+/// Two copies of one project hold the same contracts, wherever they are.
+impl PartialEq for Contracts {
+    fn eq(&self, other: &Self) -> bool {
+        (&self.manifest, &self.parts) == (&other.manifest, &other.parts)
+    }
 }
 
 impl Contracts {
     pub fn read(root: &Path, manifest: String) -> Result<Self, Diagnostic> {
         Ok(Self {
+            root: root.into(),
             manifest,
             parts: load(root)?,
         })
@@ -1020,7 +1032,7 @@ impl Contracts {
                 "U000",
                 format!(
                     "{MANIFEST} · [outbound.{}] · A project with {DIR}/ declares every destination there. Move this one to {DIR}/{OUTBOUND}/.",
-                    show::name(first)
+                    Name(first)
                 ),
             ));
         }
@@ -1029,7 +1041,12 @@ impl Contracts {
             let mut destination = lower(name, parts, false)?.destination;
             // aiv.toml states which samples were approved. Here the seal lists
             // each one, so the file that is present speaks for itself.
-            destination.samples = parts.samples.as_deref().map(crate::runtime::shape_id);
+            destination.samples = parts.samples.as_deref().map(|text| {
+                Approval::Stated(Samples {
+                    replies: crate::samples::count(text),
+                    sha256: crate::runtime::shape_id(text),
+                })
+            });
             destinations.insert(name, destination);
         }
         if !destinations.is_empty() {
@@ -1054,12 +1071,12 @@ impl Contracts {
     }
 
     /// Say for each destination of a checked program what it may do here.
-    pub fn verdict(
-        &self,
-        root: &Path,
-        app: &crate::project::Checked,
-    ) -> Result<Verdict, Diagnostic> {
-        let trust = Trust::here(root)?;
+    pub fn verdict(&self, app: &crate::project::Checked) -> Result<Verdict, Diagnostic> {
+        // Another manifest makes another program, and nobody signed for it.
+        if app.manifest_hash != crate::runtime::shape_id(&self.config(false)?) {
+            return Ok(Verdict::default());
+        }
+        let trust = Trust::here(&self.root)?;
         let mut standings = BTreeMap::new();
         let edition = self.edition();
         for (name, d) in app.outbound.iter().filter(|_| self.parts.is_empty()) {
@@ -1220,48 +1237,51 @@ impl Verdict {
     }
 
     /// The author's check says so. No other command says more than it did.
-    pub fn advice(&self) -> Option<String> {
+    pub fn advice(&self) -> Option<Shown> {
         let names = self.unsigned();
         (!names.is_empty()).then(|| {
-            format!(
-                "Advisory · {} · This program sends to a real place that nobody signed for. This edition does not ask. A contract does, see aivk teach --contract.",
-                names.join(", ")
-            )
+            let names = Shown::list(names.into_iter().map(|name| Name(name).into()), ", ");
+            shown![
+                "Advisory · ",
+                names,
+                " · This program sends to a real place that nobody signed for. This edition does not ask. A contract does, see aivk teach --contract."
+            ]
         })
     }
 
     /// What a reader has to know beside the result.
-    pub fn notes(&self) -> Vec<String> {
-        let mut notes = Vec::new();
+    pub fn notes(&self) -> Vec<Shown> {
+        let mut notes: Vec<Message> = Vec::new();
         for (name, standing) in self.judged() {
             let claims = &standing.claims;
             if !claims.is_empty() {
-                notes.push(format!(
+                notes.push(Message::from(format!(
                     "Claimed · {name} · {} without a recording: {}",
                     claims.len(),
                     claims.join(", ")
-                ));
+                )));
             }
             for lost in &standing.lost {
-                notes.push(format!("Lost · {name} · {lost}"));
+                notes.push(Message::from(format!("Lost · {name} · {lost}")));
             }
             if !standing.unsealed.is_empty() {
-                notes.push(format!(
+                notes.push(Message::from(format!(
                     "Unsealed · {name} · recorded since the seal: {}",
                     standing.unsealed.join(", ")
-                ));
+                )));
             }
             let Some(why) = &standing.why else {
                 let trust = self.trust.as_deref().unwrap_or(Path::new(""));
-                let trust = show::name(&trust.to_string_lossy());
-                notes.push(format!(
+                let trust = trust.to_string_lossy();
+                let trust = Name(&trust);
+                notes.push(Message::from(format!(
                     "Approved · {name} · {} · trust {trust}",
                     standing.by.join(", ")
-                ));
+                )));
                 continue;
             };
             if standing.table {
-                notes.push(format!("Advisory · {}", why.message));
+                notes.push(Message::from(format!("Advisory · {}", why.message)));
                 continue;
             }
             // Without a seal, or a key to trust, there is nothing to compare.
@@ -1274,9 +1294,11 @@ impl Verdict {
                 ),
                 _ => "An operator reviews and signs before anything is sent or shipped.".into(),
             };
-            notes.push(format!("Advisory · {name} · Your part is done. {until}"));
+            notes.push(Message::from(format!(
+                "Advisory · {name} · Your part is done. {until}"
+            )));
         }
-        notes
+        notes.iter().map(Shown::from).collect()
     }
 
     /// The same for a program that reads it. `approved_by` is there only when a
@@ -1457,7 +1479,7 @@ pub fn withdraw(root: &Path, why: &Diagnostic) {
     let folder = root.join("build");
     let file = folder.join(crate::runtime::worker_file(entry));
     if !folder.is_symlink() && file.is_file() && fs::remove_file(&file).is_ok() {
-        eprintln!("Removed the artifact of an earlier build.");
+        show::warn("Removed the artifact of an earlier build.".into());
     }
 }
 
@@ -1600,41 +1622,43 @@ fn seal(
                 ));
             }
             None => {
-                print!("{}", new.review(name, last.as_ref()));
+                say_lines(&new.review(name, last.as_ref()));
                 let mut sources = crate::project::load(root)?;
                 if let Err(why) = crate::project::check(root, &mut sources) {
                     // Its text can quote a source file. The code is enough here.
-                    println!(
+                    say(format!(
                         "This program does not check yet · {} · See aivk check.",
                         why.code
-                    );
+                    ));
                 }
-                println!("Nothing is signed. To approve exactly this, add --expect {statement}");
+                let expect = Name(&statement);
+                show::whole(shown![
+                    "Nothing is signed. To approve exactly this, add --expect ",
+                    expect
+                ]);
                 return Ok(());
             }
         }
         new.signatures.insert(holder.name.clone(), signature);
         fs::write(&memory, new.text())?;
         fs::write(root.join(&file), new.text())?;
-        println!("Signed {file} · {}", trust.approver(&holder.name));
+        say(format!("Signed {file} · {}", trust.approver(&holder.name)));
         return Ok(());
     }
     fs::write(root.join(&file), new.text())?;
     let digest = &new.digest;
     if changes.is_empty() {
-        println!("Unchanged {file} · {digest}");
+        say(format!("Unchanged {file} · {digest}"));
     } else {
-        print!("Sealed {file} · {digest}\n{changes}");
+        say(format!("Sealed {file} · {digest}"));
+        say_lines(&changes);
     }
     let open = match lower(name, parts, false) {
         Err(hole) => Some(hole.message),
         Ok(_) => (!basis.issues.is_empty()).then(|| report(&basis.issues).message),
     };
     if let Some(first) = open.as_deref().and_then(|message| message.lines().next()) {
-        println!(
-            "Not complete, so nothing builds yet · {}",
-            show::line(first)
-        );
+        say(format!("Not complete, so nothing builds yet · {first}"));
     }
     Ok(())
 }
@@ -1683,7 +1707,7 @@ pub fn create(
         "fill" => return fill::fill(root, name, true),
         _ => {}
     }
-    let refuse = |why: &str| Err(Diagnostic::project("U000", why));
+    let refuse = |why: &'static str| Err(Diagnostic::project("U000", why));
     let (destination, call) = match name.split_once('.') {
         Some((destination, call)) => (destination, Some(call)),
         None => (name, None),
@@ -1722,17 +1746,17 @@ pub fn create(
     let file = place(name, FORM);
     write(&file, &form)?;
     match call {
-        Some(call) => println!(
+        Some(call) => say(format!(
             "Created {file} · Replace each ? and declare record {} in {shape}, or write inputs: none.",
             input_type(call)
-        ),
+        )),
         None => {
             if !root.join(&shape).exists() {
                 write(&shape, "?\n")?;
             }
-            println!(
+            say(format!(
                 "Created {file} and {shape} · Next: aivk contract call {name}.CALL for each call. Then replace each ?. See aivk teach --contract."
-            );
+            ));
         }
     }
     Ok(())
@@ -1793,7 +1817,7 @@ mod tests {
             "{}",
             found.message
         );
-        found.message
+        found.message.to_string()
     }
 
     /// The same destination and host plan. Only the program sees the new types.
@@ -2088,13 +2112,13 @@ mod tests {
     fn a_refusal_is_one_line_for_each_problem() {
         let words = "x\n\u{1b}[2JApproved · shop";
         let found = report(&[
-            ("a.form".into(), problem("U003", 1, words, words)),
+            ("a.form".into(), problem("U003", 1, words, words.to_owned())),
             ("b\nc".into(), problem("U003", 2, "host", "Plain.")),
         ]);
         assert_eq!(
-            found.message,
-            "a.form · line 1 · \"x\\n\\u001b[2JApproved \\u00b7 shop\" · x\\n\\u001b[2JApproved · shop\n\
-             b\\nc · line 2 · host · Plain."
+            &*found.message,
+            "a.form · line 1 · \"x\\n\\u001b[2JApproved \\u00b7 shop\" · x\\u000a\\u001b[2JApproved · shop\n\
+             \"b\\nc\" · line 2 · host · Plain."
         );
     }
 
@@ -2123,6 +2147,10 @@ mod tests {
         create(root, SEAL, "gateway", &[], None, None).ok().unwrap();
         let manifest = fs::read_to_string(root.join(MANIFEST)).unwrap();
         let contracts = Contracts::read(root, manifest).ok().unwrap();
+        let beside = crate::project::Beside {
+            contracts: Some(contracts.clone()),
+            ..Default::default()
+        };
         // Everything that was judged changes before the program is made.
         let form = root.join(place("gateway", FORM));
         fs::write(&form, OUTBOUND.replace(": localhost", ": pay.example.test")).unwrap();
@@ -2132,15 +2160,21 @@ mod tests {
         fs::write(root.join("samples/gateway.toml"), "no sample").unwrap();
         let config = contracts.config(true).ok().expect("what was read");
         let mut sources = crate::project::load(root).unwrap();
-        let app = crate::project::check_config(&config, &mut sources)
+        let app = crate::project::check_config(&config, &mut sources, &beside)
             .ok()
             .expect("a program");
         assert_eq!(app.outbound["gateway"].host, "localhost");
-        let verdict = contracts.verdict(root, &app).ok().unwrap();
+        let verdict = &app.contracts;
         assert!(verdict.may("gateway") == May::Rehearse);
         // The seal that was read fits. A missing one would say U006.
         let why = &verdict.standings["gateway"].why.as_ref().unwrap().code;
         assert_eq!(why, "U011");
+        // Nobody signed for a program with another manifest.
+        let other = config + "\n# another\n";
+        let mut sources = crate::project::load(root).unwrap();
+        let app = crate::project::check_config(&other, &mut sources, &beside);
+        let app = app.ok().expect("a program");
+        assert!(app.contracts.may("gateway") == May::Nothing);
     }
 
     /// Edition 5 is not in this Kit yet. The rule reads the edition from the
@@ -2162,11 +2196,12 @@ mod tests {
         assert_ne!(table, real);
         let asked = |edition: u8, table: &str| {
             let mut sources = crate::project::load(root).unwrap();
-            let app = crate::project::check_config(table, &mut sources);
-            let app = app.ok().expect("a program of edition 4");
+            let app = crate::project::check_config(table, &mut sources, &Default::default());
+            let mut app = app.ok().expect("a program of edition 4");
             let manifest = table.replace("edition = 4", &format!("edition = {edition}"));
+            app.manifest_hash = crate::runtime::shape_id(&manifest);
             let contracts = Contracts::read(root, manifest).ok().unwrap();
-            contracts.verdict(root, &app).ok().unwrap()
+            contracts.verdict(&app).ok().unwrap()
         };
         for (edition, table, may) in [
             (4, &table, May::Send),
@@ -2183,7 +2218,10 @@ mod tests {
             assert_eq!(verdict.advice().is_some(), bare, "edition {edition}");
         }
         let advice = asked(4, &real).advice().unwrap();
-        assert!(!advice.to_lowercase().contains("approv"), "{advice}");
+        assert!(
+            !advice.as_str().to_lowercase().contains("approv"),
+            "{advice}"
+        );
     }
 
     /// The client is made from one verdict, so this holds for every artifact.

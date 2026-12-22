@@ -8,6 +8,8 @@ mod reads;
 mod refresh;
 mod storage;
 
+use aiv_transition::show::{Message, Name};
+use aiv_transition::shown;
 use crate::{
     Diagnostic,
     project::{Checked, Entry},
@@ -125,7 +127,7 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
         ));
     }
     let fail = |code: &str, file: &str, error: String| {
-        Diagnostic::project(code, format!("infra/{file}.toml · {error}"))
+        Diagnostic::project(code, Message::framed(shown!["infra/", Name(file), ".toml · "], &error))
     };
     let mut storage = if let Some(text) = inputs.get("entities.aivl") {
         // The entity contract is a complete visibility declaration, covered by
@@ -141,7 +143,9 @@ pub fn compile(inputs: &Inputs, app: &Checked) -> Result<Bundle, Diagnostic> {
             ));
         }
         let (model, report) = entities::compile(text)
-            .map_err(|why| Diagnostic::project("I007", format!("infra/entities.aivl · {why}")))?;
+            .map_err(|why| {
+                Diagnostic::project("I007", Message::framed("infra/entities.aivl · ".into(), &why))
+            })?;
         bundle.files.insert(
             "entities.json".into(),
             format!("{}\n", serde_json::to_string_pretty(&report).unwrap()),

@@ -1,5 +1,6 @@
 //! Compile a typed ledger selector into a supervised local inbox consumer.
 //! The dispatcher is packaged separately from every application executable.
+use aiv_transition::show;
 use crate::{Diagnostic, database, delivery::selector, outbound, project::Checked};
 mod followers;
 
@@ -49,7 +50,7 @@ impl Args {
 
 pub(crate) fn run(app: &Checked, opts: &Args) -> Result<(), Diagnostic> {
     let report = execute(app, opts)?;
-    println!("{report}");
+    show::json(&report);
     Ok(())
 }
 
@@ -177,9 +178,6 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     )?;
     let mut inputs = vec![seal.key_env.as_str(), "AIV_DISPATCH_KEY"];
     if let Some(delivery) = external {
-        // Only this pass sends. Refuse it while a recorded reply disagrees with
-        // the declaration. Installation, status, staging and cancellation go on.
-        crate::samples::check(&opts.db.path, app)?;
         app.contracts.release()?;
         let secrets = outbound::credentials(app);
         outbound::present(&secrets)?;

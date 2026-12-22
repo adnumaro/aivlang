@@ -1,0 +1,10 @@
+host: localhost
+port: 51634
+timeout_ms: 20000
+max_bytes: 60000
+secret_env: SHOP_TOKEN
+test_loopback: true
+body: json
+fixed: none
+keep: none
+error: none

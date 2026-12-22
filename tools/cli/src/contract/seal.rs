@@ -7,8 +7,9 @@
 //! The digest covers the whole record and has no key. Alone it stops a change
 //! that nobody sealed and not a person or agent who may write both the contract
 //! and the seal. The signatures under it close that where `trust` checks them.
-use super::{Problem, evidence::Sample, problem, show};
+use super::{Problem, evidence::Sample, problem, short};
 use crate::{Diagnostic, MANIFEST, runtime::shape_id};
+use aiv_transition::show::Name;
 use std::{collections::BTreeMap, fmt::Write};
 
 /// One value or claim that rests on an approval, and where the project states it.
@@ -52,8 +53,9 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
         file: MANIFEST.into(),
         line: 0,
     };
-    let text =
-        |value: Option<&toml::Value>| show::name(value.and_then(|v| v.as_str()).unwrap_or("-"));
+    let text = |value: Option<&toml::Value>| {
+        Name(value.and_then(|v| v.as_str()).unwrap_or("-")).to_string()
+    };
     let mut rows = Vec::new();
     let grant = format!("Http<{destination}>");
     let modules = manifest.get("modules").and_then(|m| m.as_table());
@@ -61,7 +63,7 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
         if !aiv_transition::valid_name(module) {
             return Err(Diagnostic::project(
                 "A004",
-                format!("{MANIFEST} · Invalid module name · {}", show::short(module)),
+                format!("{MANIFEST} · Invalid module name · {}", short(module)),
             ));
         }
         let grants = policy.get("grants").and_then(|g| g.as_array());
@@ -96,7 +98,7 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
         let on = text(dispatch.and_then(|d| d.get("on")));
         rows.push(row("dispatch.on".into(), on));
         if let Some(seconds) = dispatch.and_then(|d| d.get("deadline_seconds")) {
-            let seconds = show::name(seconds.to_string().trim());
+            let seconds = Name(seconds.to_string().trim()).to_string();
             rows.push(row("dispatch.deadline_seconds".into(), seconds));
         }
     }

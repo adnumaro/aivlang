@@ -231,7 +231,7 @@ choice Datum by type
   string
     text String at value
   unknown
-Use Datum like a record. The program matches shop.DatumQuantity(amount), shop.DatumString(text) and shop.DatumUnknown, and a case without one of them does not compile.
+Use Datum like a record. The program matches shop.DatumQuantity(amount), shop.DatumString(text) and shop.DatumUnknown, and a case without one of them does not compile. Write no row _: it hides a form that comes later.
 Write the first line alone and aivk contract fill adds each text that it recorded. It marks a text claimed if no recording shows it.
 A text without a line makes the whole reply Unknown. With choice Datum by type or Other the program gets shop.DatumOther(text).
 One item that does not fit refuses the whole reply. With facts List(Result(Fact, Nil)) it arrives alone as Error(Nil), and aivk check counts what the recordings lose. A lost entry loses its key too."#,
@@ -247,7 +247,7 @@ approvals 1
 3. Approve the draft before anybody knows the reply. Then aivk contract record shop.place.paid PROJECT --key /secure/rita --input key=k1 --input sku=a sends one real request with the credential in the environment. Never repeat a request that left without asking the provider.
 4. The author chooses what to read. Review and sign again.
 Where a trust file is set, nothing is sent and no program is made without the approval. A changed file needs a new one. A new recording does not."#,
-    outbound => "In aiv.toml. A new project can use contracts/ instead, see --contract.\n[outbound.shop] # edition 4, nobody signs it\nhost='shop.example.com'\ntimeout_ms=3000\nmax_bytes=16384\nsecret_env='SHOP_TOKEN'\nbody='form' # default json\nfixed={api-version='2026-11-01'}\nkeep=['request-id']\nerror='Problem'\n[outbound.shop.types]\nStatus=['paid','failed']\nOrder=['id:String','status:Status','note:String?@meta.note','lines:List(Line)']\nLine=['units:Int']\nProblem=['code:String@error.code']\n[outbound.shop.calls.place]\nmethod='POST'\npath='/v1/orders'\nheaders={idempotency-key='key'}\ninputs=['key:String','sku:String@meta.sku']\nreply='Order'\nrefuse=[402]\nGrant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns outbound.Outcome(shop.Order,shop.Problem):\n  outbound.Answered(order, kept)\n  outbound.Refused(status, problem, kept)\n  outbound.Unsent(_) nothing left the host\n  outbound.Unknown(_, _) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nRecord replies in samples/shop.toml:\n[place.paid]\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\nState the file's SHA-256 as samples='...' in [outbound.shop]. aivk check prints it, reads each reply with the host's client and reports the first place that disagrees (N104).",
+    outbound => "In aiv.toml. A new project can use contracts/ instead, see --contract.\n[outbound.shop] # edition 4, nobody signs it\nhost='shop.example.com'\ntimeout_ms=3000\nmax_bytes=16384\nsecret_env='SHOP_TOKEN'\nbody='form' # default json\nfixed={api-version='2026-11-01'}\nkeep=['request-id']\nerror='Problem'\n[outbound.shop.types]\nStatus=['paid','failed']\nOrder=['id:String','status:Status','note:String?@meta.note','lines:List(Line)']\nLine=['units:Int']\nProblem=['code:String@error.code']\n[outbound.shop.calls.place]\nmethod='POST'\npath='/v1/orders'\nheaders={idempotency-key='key'}\ninputs=['key:String','sku:String@meta.sku']\nreply='Order'\nrefuse=[402]\nGrant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns outbound.Outcome(shop.Order,shop.Problem):\n  outbound.Answered(order, kept)\n  outbound.Refused(status, problem, kept)\n  outbound.Unsent(_) nothing left the host\n  outbound.Unknown(_, _) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nRecord replies in samples/shop.toml:\n[place.paid]\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\naivk check reads each reply with the host's client and reports the first place that disagrees (N104). An operator reviews them with aivk inspect --samples and states them in [outbound.shop].",
     queue => "[dispatch] # with outbound, encryption, postgres\non='stage=Pending'\nsend={call='shop.place',key='key',request='order.place',settle='order.placed'}\nlookup={call='shop.search',key='delivery',request='order.search',settle='order.found'} # optional, GET\ndeadline_seconds=86400\nrequest: (String,T)->shop.PlaceInput. settle: (T,outbound.Outcome(shop.Order,shop.Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. settle must leave the selected tag. Only the current revision is sent.\nWarning: a new selector, call, dispatch key or record type needs a new queue. It skips older commits, because an earlier queue may have sent them. --include-history sends them again.",
     web => "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nEdition 4. Pure (generated member view,request)->reply or Result(reply,reason). Public records. Keep [access].\naivk inspect --web",
     service => r#"aiv.toml (+ --encryption)
@@ -533,7 +533,8 @@ pub fn card(
     let (app, config) = if is_gleam {
         *sources = project::load_sources(root, gleam::EXT)?;
         let config = gleam::config(root)?;
-        (gleam::check_config(&config, &mut sources.clone())?, config)
+        let beside = operation::beside(root, true)?;
+        (operation::check(&config, true, sources, &beside)?, config)
     } else {
         let config = project::config(root)?;
         if let Some(schema) = project::contract(&config, op)?.1 {
@@ -541,7 +542,7 @@ pub fn card(
         }
         *sources = project::load(root)?;
         (
-            project::check_config(&config, &mut sources.clone())?,
+            operation::check(&config, false, sources, &project::Beside::read(root)?)?,
             config,
         )
     };
@@ -708,6 +709,8 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
         "P401" => Some("See aivk teach --error P401. Keep unapproved fields private."),
         "P404" => Some("Inspect the reported drift before serving. See aivk teach --audit."),
         "D004" => Some("Use a closed record. See aivk teach --error D004."),
+        // These name their own next step, which is not in the declaration.
+        "N104" if message.contains("aivk inspect --samples") => None,
         "N104" => Some(
             "A sample is a recording. Correct the declaration and keep the sample. See aivk teach --error N104.",
         ),
@@ -736,7 +739,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "See aivk teach --outbound. Only an operator approves a destination, template or grant. Do not add one to satisfy a call. Supply the named credential in the host environment."
         }
         "N104" => {
-            "A sample is what the provider sent. Never edit or remove it. Make [outbound.name.types] match: move a field with name:Type@path, extend the closed set or mark the field with ?. For a request, correct the input's place, path or header. An operator approves expect and samples, the file's SHA-256."
+            "Never edit or remove a sample. Make [outbound.name.types] match: move a field with name:Type@path or extend the closed set. Use ? only if another sample has the field. For a request, correct the input's place, path or header. An operator approves the file with aivk inspect --samples."
         }
         "N201" => {
             "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure and omit [access] and [web]."
@@ -911,7 +914,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Start Docker with the pinned Linux ARM64 image already in its cache, or run check-targets on a Linux ARM64 host. The Kit never pulls the image."
         }
         "N008" => {
-            "Read details.unfinished. The check or its runner ended these cases, so they have no verdict and nothing is known about the rule. Run them again. A rule that never ends also stops here, at the time limit."
+            "Read details.unfinished. These cases have no verdict, and their rows say why. An error row names a case that could not be built or started. An unfinished row was ended by a limit, by the runner or while it printed its answer. None of them says that the rule is wrong."
         }
         "I000" => {
             "Use regular, supported files under infra/. Check names and generated output paths."

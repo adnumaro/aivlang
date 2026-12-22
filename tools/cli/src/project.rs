@@ -25,11 +25,33 @@ pub enum Entry {
     Private,
 }
 
+/// What a project holds beside aiv.toml and src/. A verdict covers all of it.
+#[derive(Clone, Default, PartialEq)]
+pub struct Beside {
+    pub infra: crate::infra::Inputs,
+    pub samples: crate::samples::Inputs,
+    /// aiv.toml and contracts/, which say what the program may send. Without
+    /// them it may send nothing.
+    pub contracts: Option<crate::contract::Contracts>,
+}
+
+impl Beside {
+    pub fn read(root: &Path) -> Result<Self, Diagnostic> {
+        Ok(Self {
+            infra: crate::infra::inputs(root)?,
+            samples: crate::samples::inputs(root)?,
+            contracts: Some(read(root)?),
+        })
+    }
+}
+
 pub struct Checked {
     /// The compiled infra/ plans.
     pub bundle: crate::infra::Bundle,
     /// What the program may send, and on whose word.
     pub contracts: crate::contract::Verdict,
+    /// What the recorded provider replies showed.
+    pub replies: crate::samples::Replies,
     pub external: Vec<serde_json::Value>,
     pub canonical: bool,
     pub entry: String,
@@ -211,33 +233,25 @@ fn order(
 }
 
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Checked, Diagnostic> {
-    let contracts = read(root)?;
-    let mut app = whole(root, &contracts.config(true)?, sources)?;
-    app.contracts = contracts.verdict(root, &app)?;
-    Ok(app)
+    let beside = Beside::read(root)?;
+    let config = beside.contracts.as_ref().expect("a project").config(true)?;
+    check_config(&config, sources, &beside)
 }
 
-/// For an operator who looks at or stops what is already deployed. A reply that
-/// contradicts a contract must not take that away. The program may send nothing.
+/// For an operator who looks at or stops what is already deployed, or reviews
+/// new samples. A failing sample, or a reply that contradicts a contract, must
+/// not take that away. The program may send nothing. Never call the project
+/// fine after this.
 pub fn check_without_samples(
     root: &Path,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
-    whole(root, &read(root)?.config(false)?, sources)
-}
-
-/// The program with its plans, and a digest of each file as it was read.
-fn whole(
-    root: &Path,
-    config: &str,
-    sources: &mut BTreeMap<String, String>,
-) -> Result<Checked, Diagnostic> {
-    let mut files = files(sources);
-    let mut app = check_config(config, sources)?;
-    let inputs = crate::infra::inputs(root)?;
-    files.extend(crate::infra::files(&inputs));
+    let files = files(sources);
+    let mut app = check_target(&read(root)?.config(false)?, sources, Target::Erlang)?;
+    let infra = crate::infra::inputs(root)?;
     app.files = files;
-    app.bundle = crate::infra::compile(&inputs, &app)?;
+    app.files.extend(crate::infra::files(&infra));
+    app.bundle = crate::infra::compile(&infra, &app)?;
     Ok(app)
 }
 
@@ -272,11 +286,33 @@ pub fn contract(config: &str, operation: &str) -> Result<(u8, Option<Schema>), D
     Ok((m.edition.unwrap_or(1), m.transitions.remove(operation)))
 }
 
+/// The declared destinations of a manifest that parses, whatever src/ holds.
+pub(crate) fn destinations(config: &str) -> Option<crate::outbound::Destinations> {
+    Some(manifest(config).ok()?.outbound)
+}
+
+/// The one definition of a checked project. A new check goes in `whole`, and
+/// then every command has it. `beside` is a parameter so that no caller can
+/// leave a part out unnoticed.
 pub fn check_config(
     config: &str,
     sources: &mut BTreeMap<String, String>,
+    beside: &Beside,
 ) -> Result<Checked, Diagnostic> {
-    check_target(config, sources, Target::Erlang)
+    let files = files(sources);
+    let mut app = check_target(config, sources, Target::Erlang)?;
+    app.files = files;
+    whole(app, beside)
+}
+
+pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagnostic> {
+    app.files.extend(crate::infra::files(&beside.infra));
+    app.bundle = crate::infra::compile(&beside.infra, &app)?;
+    app.replies = crate::samples::check(&beside.samples, &app.outbound)?;
+    if let Some(contracts) = &beside.contracts {
+        app.contracts = contracts.verdict(&app)?;
+    }
+    Ok(app)
 }
 
 // Check the declared boundary before resolving any external dependency.
@@ -312,13 +348,15 @@ pub(crate) fn check_client(
     root: &Path,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
-    if !crate::infra::inputs(root)?.is_empty() {
+    let beside = Beside::read(root)?;
+    if !beside.infra.is_empty() {
         return Err(Diagnostic::project(
             "J001",
             "Keep infrastructure plans out of the JavaScript client.",
         ));
     }
     let app = check_target(&config(root)?, sources, Target::JavaScript)?;
+    let app = whole(app, &beside)?;
     if app.mode != Entry::Console
         || !app.builtins.is_empty()
         || app.effects.values().any(|row| !row.is_empty())
@@ -676,8 +714,8 @@ pub(crate) fn check_modules_inner(
                 error.module = entry.clone();
                 error.offset = span.start;
             }
-            error.message.push_str(
-                "\nTo derive the key and previous value types, annotate only the second parameter of main.",
+            error.message = std::mem::take(&mut error.message).and(
+                "To derive the key and previous value types, annotate only the second parameter of main.",
             );
         }
         error
@@ -778,6 +816,8 @@ pub(crate) fn check_modules_inner(
         crate::protocol::verify(&entry, &modules, &effects)?;
     }
     Ok(Checked {
+        bundle: Default::default(),
+        replies: Default::default(),
         external: Vec::new(),
         canonical,
         entry,
@@ -788,7 +828,6 @@ pub(crate) fn check_modules_inner(
         storage: None,
         outbound: destinations.clone(),
         dispatch: dispatch.cloned(),
-        bundle: Default::default(),
         contracts: Default::default(),
         manifest_hash: String::new(),
         files: BTreeMap::new(),
