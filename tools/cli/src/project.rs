@@ -3,7 +3,7 @@ use crate::{
     Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, gleam, once, resources, runtime,
     syntax,
 };
-use crate::{repair::Evidence, suggestions::Edit};
+use crate::{holes::Hole, repair::Evidence, suggestions::Edit};
 use aiv_core::{
     ast::{TypedModule, UntypedModule},
     build::Target,
@@ -32,6 +32,8 @@ pub struct Checked {
     /// Application edition. Zero denotes the checked Gleam profile.
     pub edition: u8,
     pub canonical: bool,
+    /// Where an Edition 5 equation still lacks an expression.
+    pub holes: Vec<Hole>,
     /// Edition 5 writes these names without their module. Empty before it.
     pub bare: Bare,
     pub entry: String,
@@ -242,6 +244,15 @@ pub fn check_config(
     config: &str,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
+    check_open(config, sources)?.finished(sources)
+}
+
+/// A project that can still have holes. Only a command that helps to fill them may use
+/// it. Nothing else can build, run or deliver an unfinished program.
+pub fn check_open(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+) -> Result<Checked, Diagnostic> {
     check_target(config, sources, Target::Erlang)
 }
 
@@ -284,7 +295,7 @@ pub(crate) fn check_client(
             "Keep infrastructure plans out of the JavaScript client.",
         ));
     }
-    let app = check_target(&config(root)?, sources, Target::JavaScript)?;
+    let app = check_target(&config(root)?, sources, Target::JavaScript)?.finished(sources)?;
     if app.mode != Entry::Console
         || !app.builtins.is_empty()
         || app.effects.values().any(|row| !row.is_empty())
@@ -370,7 +381,8 @@ fn settle(
     }
     let row = crate::position(source, at).0;
     // A row with another fault that no rewrite settles. Do not suggest it.
-    let faulty = last.filter(|error| error.code == "P003").and_then(|error| {
+    let spelling = |error: &Diagnostic| error.code.starts_with("P0");
+    let faulty = last.filter(spelling).and_then(|error| {
         let source = after.get(&error.module)?;
         let row = crate::position(source, error.offset as usize).0;
         Some((error.module, row))
@@ -395,8 +407,9 @@ fn settle(
         _ => row,
     };
     let line = source.lines().nth(row - 1).unwrap_or_default().trim();
-    first.message = format!("{} Write {line}", first.message);
     let mut others = String::new();
+    let mut place = String::new();
+    let mut block = String::new();
     let own = std::iter::once((&module, before));
     for (path, old) in own.chain(written.iter().filter(|(path, _)| **path != module)) {
         // How far a row of the finished file is from its old place.
@@ -404,34 +417,40 @@ fn settle(
         for (rows, text) in changes(old, &after[path]) {
             let start = (rows.start as isize + moved) as usize + 1;
             moved += text.len() as isize - rows.len() as isize;
-            let own = *path == module && (start..start + text.len()).contains(&row);
-            let faulty = faulty
-                .as_ref()
-                .is_some_and(|(p, n)| p == path && (start..start + text.len()).contains(n));
-            if faulty {
+            let holds = |n: usize| (start..start + text.len()).contains(&n);
+            if faulty.as_ref().is_some_and(|(p, n)| p == path && holds(*n)) {
                 continue;
             }
-            // The first line of the message already holds this row.
-            if own && text.len() == 1 {
-                if rows.len() > 1 {
-                    let span = format!("{}-{}", rows.start + 1, rows.end);
-                    first.message += &format!(" instead of rows {span}");
-                }
-                continue;
-            }
-            others += "\n  ";
-            if *path != module {
-                others += &format!("src/{path}.{EXT} ");
-            }
-            others += &match rows.len() {
+            let span = match rows.len() {
                 0 => format!("after {}", rows.start),
                 1 => format!("{}", rows.start + 1),
                 _ => format!("{}-{}", rows.start + 1, rows.end),
             };
-            others += &format!(": {}", if text.is_empty() { "(remove)" } else { "" });
-            others += &text.join("\n    ");
+            // The first line of the message holds this row. Print several as they stand.
+            if *path == module && holds(row) {
+                if text.len() > 1 {
+                    block = format!("\n{}\n", text.join("\n"));
+                    place = format!("instead of {span}");
+                } else if rows.len() > 1 {
+                    place = format!(" instead of rows {span}");
+                }
+                continue;
+            }
+            let file = match *path == module {
+                true => String::new(),
+                false => format!("src/{path}.{EXT} "),
+            };
+            others += &match text.as_slice() {
+                [] => format!("\n  {file}{span}: (remove)"),
+                [only] => format!("\n  {file}{span}: {only}"),
+                several => format!("\n  {file}{span}:\n{}", several.join("\n")),
+            };
         }
     }
+    first.message += &match block.is_empty() {
+        true => format!(" Write {line}{place}"),
+        false => format!(" Write{block}{place}"),
+    };
     if !others.is_empty() {
         first.message += &format!("\nAlso replace{others}");
     }
@@ -619,11 +638,39 @@ pub fn check_modules(
 
 pub(crate) fn check_modules_inner(
     entry: String,
+    policies: BTreeMap<String, Policy>,
+    sources: &mut BTreeMap<String, String>,
+    profile: Profile<'_>,
+    compiler_runtime: bool,
+    target: Target,
+) -> Result<Checked, Diagnostic> {
+    let mut holes = Vec::new();
+    match infer_modules(
+        entry,
+        policies,
+        sources,
+        profile,
+        compiler_runtime,
+        target,
+        &mut holes,
+    ) {
+        // The role of a program depends on types that a hole leaves open.
+        Err(error) if !holes.is_empty() && mechanical(&error).is_none() => {
+            Err(crate::holes::report(&holes, sources))
+        }
+        Ok(app) => Ok(Checked { holes, ..app }),
+        error => error,
+    }
+}
+
+fn infer_modules(
+    entry: String,
     mut policies: BTreeMap<String, Policy>,
     sources: &mut BTreeMap<String, String>,
     profile: Profile<'_>,
     compiler_runtime: bool,
     target: Target,
+    holes: &mut Vec<Hole>,
 ) -> Result<Checked, Diagnostic> {
     let mut contracts = Effects::new();
     let is_gleam = matches!(profile, Profile::Gleam(_));
@@ -717,11 +764,16 @@ pub(crate) fn check_modules_inner(
             )
             .unapproved(&["modules", name])
         })?;
+        let read = |source: &str| {
+            crate::equations::parse(name, source, policy, inputs.get(name), edition, &names)
+        };
         let ast = if is_gleam {
             parse_application(name, src)?
         } else if equations
-            && let Some((ast, rows)) =
-                crate::equations::parse(name, src, policy, inputs.get(name), edition, &names)?
+            && let Some((ast, rows)) = read(src).map_err(|error| match edition {
+                5 => crate::equations::laid_out(error, src, |next| read(next).err()),
+                _ => error,
+            })?
         {
             contracts.extend(rows);
             ast
@@ -937,6 +989,7 @@ pub(crate) fn check_modules_inner(
         effects::analyze(&modules, &policies, &contracts, &stores, canonical)?;
     if edition == 5 {
         effects::edition5(&modules, sources, &effects)?;
+        *holes = crate::holes::find(&modules);
     }
     if !clients.is_empty() {
         crate::outcome::check(&modules)?;
@@ -1023,6 +1076,7 @@ pub(crate) fn check_modules_inner(
         return Err(needless);
     }
     Ok(Checked {
+        holes: vec![],
         external: Vec::new(),
         edition,
         canonical,

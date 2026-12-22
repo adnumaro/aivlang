@@ -3,7 +3,10 @@
 use crate::{Diagnostic, gleam, project};
 use aiv_core::{
     ast::{ArgNames, Statement, TypeAst, TypedFunction},
-    parse::{Token, lexer::make_equation_tokenizer},
+    parse::{
+        Token,
+        lexer::{make_equation_tokenizer, make_open_equation_tokenizer},
+    },
     type_::{Type, TypeVar, printer::Printer},
 };
 use serde_json::json;
@@ -189,11 +192,8 @@ fn require_body(body: &str) -> Result<(), Diagnostic> {
     Ok(())
 }
 
-fn equation_body<'a>(
-    text: &'a str,
-    prefix: &str,
-    canonical: bool,
-) -> Result<Cow<'a, str>, Diagnostic> {
+fn equation_body<'a>(text: &'a str, prefix: &str, edition: u8) -> Result<Cow<'a, str>, Diagnostic> {
+    let canonical = edition >= 4;
     // Accept one newline from a pipe. Check before trimming so a blank
     // first or last line cannot silently become part of a valid submission.
     let text = text
@@ -218,7 +218,11 @@ fn equation_body<'a>(
     // Distinguish comments from '//' inside a string. An unmatched closing
     // brace must never reach the generated function wrapper.
     let mut depth = 0usize;
-    let tokens = make_equation_tokenizer(text)
+    let lexer = match edition {
+        5 => make_open_equation_tokenizer(text),
+        _ => make_equation_tokenizer(text),
+    };
+    let tokens = lexer
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| invalid())?;
     let tokens = crate::case_layout::lower("<body>", text, tokens).map_err(|_| invalid())?;
@@ -426,11 +430,20 @@ pub(crate) fn check(
     is_gleam: bool,
     sources: &Sources,
 ) -> Result<project::Checked, Diagnostic> {
+    open(config, is_gleam, sources)?.finished(sources)
+}
+
+/// A project whose other equations can still have holes.
+pub(crate) fn open(
+    config: &str,
+    is_gleam: bool,
+    sources: &Sources,
+) -> Result<project::Checked, Diagnostic> {
     // The checker installs generated and trusted modules in its working copy.
     let check = if is_gleam {
         gleam::check_config
     } else {
-        project::check_config
+        project::check_open
     };
     check(config, &mut sources.clone())
 }
@@ -459,7 +472,7 @@ fn headed(
     expected: &mut [Spliced],
 ) -> Result<project::Checked, Diagnostic> {
     loop {
-        let error = match check(config, is_gleam, sources) {
+        let error = match open(config, is_gleam, sources) {
             Ok(revised) => return Ok(revised),
             Err(error) => error,
         };
@@ -533,7 +546,7 @@ pub(crate) fn apply(
             next.push_str(&source[cursor..edit.body.start]);
             let mut start = next.len();
             if edit.equation.is_some() {
-                let body = equation_body(text, &next, original.canonical)?;
+                let body = equation_body(text, &next, original.edition)?;
                 if original.canonical {
                     next.truncate(next.trim_end().len());
                     start = next.len() + body.len() - body.trim_start().len();
@@ -614,11 +627,11 @@ pub fn run(
         let body = read_body()?;
         require_body(&body)?;
         sources.insert(module.to_owned(), body);
-        check(&config, is_gleam, sources)?;
+        open(&config, is_gleam, sources)?;
         deliver(export, operation, &sources[module]);
         return Ok(());
     }
-    let original = check(&config, is_gleam, sources)?;
+    let original = open(&config, is_gleam, sources)?;
     let selection = select(&original, sources, operation)?;
     let Some(export) = emit else {
         let policy = &original.policies[module];

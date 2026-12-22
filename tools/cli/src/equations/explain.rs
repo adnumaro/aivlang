@@ -208,6 +208,36 @@ pub(crate) fn explain(
     if error.message.starts_with("Unknown type for record access") {
         return owner(&error.module, source, &tokens, at, index, policy).unwrap_or(error);
     }
+    if error.message.starts_with("Private type used in public interface") {
+        let name = |t: &Spanned| match &t.1 {
+            Token::Name { name } => Some(name.to_string()),
+            _ => None,
+        };
+        let equation = tokens.iter().find(|t| t.0 as usize == at).and_then(name);
+        let ty = error.message.lines().find_map(|line| line.strip_prefix("    "));
+        if let (Some(equation), Some(ty)) = (equation, ty) {
+            error.message = format!(
+                "{equation} is exported and uses {ty}, which is private beside equations. Declare {ty} in a module that holds only types, or take {equation} out of exports."
+            );
+        }
+        return error;
+    }
+    if error.message.starts_with("Constant todo found") {
+        error.message =
+            "A guard cannot have a hole. Leave the guard out and put the hole in the result."
+                .into();
+        return error;
+    }
+    if let Some(name) = crate::repair::unknown_value(&error)
+        && super::arity(&error.module, source, name).is_some()
+        && error.message.starts_with("Unknown variable")
+    {
+        let module = &error.module;
+        error.message = format!(
+            "{name} does not exist. If it is a missing equation, aivk skeleton {module}.{name} writes it."
+        );
+        return error;
+    }
     let evidence = error
         .cause
         .as_ref()
@@ -215,6 +245,12 @@ pub(crate) fn explain(
     let Some(Evidence::Contract(contract)) = evidence else {
         return error;
     };
+    if let Some(missing) = contract.get("missing").and_then(|rows| rows.as_array()) {
+        let rows = missing.iter().filter_map(|row| row.as_str());
+        let rows: Text = rows.map(|row| format!("\n  {row} -> ?")).collect();
+        error.message = format!("This case lacks rows. Add{rows}");
+        return error;
+    }
     let ty = |key: &str| {
         contract
             .get(key)

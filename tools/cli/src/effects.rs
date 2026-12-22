@@ -286,6 +286,8 @@ impl<'ast> Visit<'ast> for Body {
             }
             TypedExpr::Echo { .. } => self.direct.push(("Print".into(), "echo".into(), at)),
             TypedExpr::Panic { .. } => self.direct.push(("Abort".into(), "panic".into(), at)),
+            // A hole does nothing yet. No program with one is built.
+            TypedExpr::Todo { location, .. } if location.end - location.start == 1 => {}
             TypedExpr::Todo { .. } => self.direct.push(("Abort".into(), "todo".into(), at)),
             TypedExpr::PositionalAccess { record, .. } => self.visit_typed_expr(record),
             TypedExpr::Invalid { .. } => {

@@ -326,3 +326,184 @@ fn the_kit_says_how_an_int_becomes_text() {
         "{text}"
     );
 }
+
+/// Write the rows that the refusal prints, and nothing else.
+#[track_caller]
+fn rewritten(main: &str) -> String {
+    let dir = project(
+        "imports = [\"aiv/console\"]\ngrants = [\"Print\"]\n",
+        &[("main", main)],
+    );
+    let read = |args: &[&str]| -> Value {
+        serde_json::from_slice(&kit(dir.path(), args, "").stdout).unwrap()
+    };
+    for _ in 0..3 {
+        let report = read(&["repair"]);
+        if report["ok"] == true {
+            return fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
+        }
+        let action = &report["diagnostics"][0]["actions"][0];
+        assert_eq!(action["action"], "repair", "{main}\n{report}");
+        let (base, id) = (report["base"].as_str(), action["id"].as_str());
+        read(&["repair", "--base", base.unwrap(), "--apply", id.unwrap()]);
+    }
+    panic!("more than one round\n{main}");
+}
+
+/// Layouts of other languages and of earlier editions. The Kit prints the rows.
+#[test]
+fn a_body_in_another_layout_prints_its_rows() {
+    let loud = "loud s = s <> \"!\"\n";
+    for (body, rows) in [
+        (
+            "main!Print =\n  \"a\"\n  |> loud\n  |> print\n",
+            "main!Print = \"a\" |> loud print\n",
+        ),
+        (
+            "main!Print =\n  let s =\n    \"a\"\n    |> loud\n    |> loud\n  print(s)\n",
+            "main!Print =\n  let s = \"a\" |> loud loud\n  print(s)\n",
+        ),
+        (
+            "main!Print = \"a\" |> loud() |> print()\n",
+            "main!Print = \"a\" |> loud print\n",
+        ),
+        (
+            "main!Print = print(\n  loud(\n    \"a\",\n  ),\n)\n",
+            "main!Print = \"a\" |> loud print\n",
+        ),
+    ] {
+        assert_eq!(rewritten(&format!("{body}{loud}")), format!("{rows}{loud}"));
+    }
+    let rows = "f x =\n  x > 1 -> \"a\"\n  x < 0 -> \"b\"\n  _ -> \"c\"\n";
+    for body in [
+        "f x =\n  if x > 1 then \"a\"\n  else if x < 0 then \"b\"\n  else \"c\"\n",
+        "f x = if x > 1 { \"a\" } else if x < 0 { \"b\" } else { \"c\" }\n",
+        "f x =\n  if x > 1 {\n    \"a\"\n  } else {\n    if x < 0 {\n      \"b\"\n    } else {\n      \"c\"\n    }\n  }\n",
+        "f x =\n  x > 1 -> \"a\" x < 0 -> \"b\" _ -> \"c\"\n",
+        "f x =\n  x > 1 ->\n    \"a\"\n  x < 0 ->\n    \"b\"\n  _ ->\n    \"c\"\n",
+        "f x =\n  x > 1 -> \"a\"\n  x < 0 -> \"b\"\n  \"c\"\n",
+        "f x = x > 1 -> \"a\"\n  x < 0 -> \"b\"\n  _ -> \"c\"\n",
+        "f x = {\n  x > 1 -> \"a\"\n  x < 0 -> \"b\"\n  _ -> \"c\"\n}\n",
+    ] {
+        assert_eq!(
+            rewritten(&format!("main = f(1)\n{body}")),
+            format!("main = f(1)\n{rows}")
+        );
+    }
+    let words = "main = f(1)\nf x =\n  x > 1 or x < 0 -> \"a\"\n  not (x == 1) and x == 0 -> \"b\"\n  _ -> \"c\"\n";
+    let signs = "main = f(1)\nf x =\n  x > 1 || x < 0 -> \"a\"\n  !(x == 1) && x == 0 -> \"b\"\n  _ -> \"c\"\n";
+    assert_eq!(rewritten(words), signs);
+    let split = "main = f(1)\nf x =\n  x > 1 ||\n    x < 0 ->\n    \"a\"\n  _ -> \"c\"\n";
+    assert_eq!(
+        rewritten(split),
+        "main = f(1)\nf x =\n  x > 1 || x < 0 -> \"a\"\n  _ -> \"c\"\n"
+    );
+    let chained = "main = f(1)\nf x =\n  x > 1 -> x < 9 -> \"a\"\n  _ -> \"c\"\n";
+    assert_eq!(
+        rewritten(chained),
+        "main = f(1)\nf x =\n  x > 1 && x < 9 -> \"a\"\n  _ -> \"c\"\n"
+    );
+}
+
+#[test]
+fn a_case_in_another_layout_prints_its_rows() {
+    let rows = "main = sum([1])\nsum xs = case xs\n  [] -> 0\n  [x, ..rest] -> x + sum(rest)\n";
+    for body in [
+        "sum xs = case xs {\n  [] -> 0\n  [x, ..rest] -> x + sum(rest)\n}\n",
+        "sum xs = case xs { [] -> 0 [x, ..rest] -> x + sum(rest) }\n",
+        "sum xs = case xs { [] -> 0, [x, ..rest] -> x + sum(rest) }\n",
+        "sum xs =\n  [] -> 0\n  [x, ..rest] -> x + sum(rest)\n",
+        "sum xs =\n  match xs with\n  | [] -> 0\n  | [x, ..rest] -> x + sum(rest)\n",
+        "sum xs = {\n  case xs {\n    [] -> {\n      0\n    }\n    [x, ..rest] -> {\n      x + sum(rest)\n    }\n  }\n}\n",
+    ] {
+        assert_eq!(
+            rewritten(&format!("main = sum([1])\n{body}")),
+            rows,
+            "{body}"
+        );
+    }
+    // Conditions below a pattern become a case of their own.
+    let nested = "main = f(Ok(1))\nf r = case r\n  Ok(n) ->\n    n > 1 -> \"a\"\n    _ -> \"c\"\n  Error(_) -> \"d\"\n";
+    let asked = "main = 1 |> Ok f\nf r = case r\n  Ok(n) -> case n > 1\n    True -> \"a\"\n    False -> \"c\"\n  Error(_) -> \"d\"\n";
+    assert_eq!(rewritten(nested), asked);
+    // A case can stand in any row of a decision.
+    accepted(
+        "main = f(1,Ok(2))\nf a r =\n  a > 1 -> case r\n    Ok(n) -> n\n    Error(_) -> a\n  a < 0 -> 1\n  _ -> case r\n    Ok(n) -> n\n    Error(_) -> 0",
+    );
+    // The author decides what the other cases mean.
+    let d = refused("main = f(1)\nf x =\n  x > 1 -> \"a\"");
+    assert!(
+        d["message"].as_str().unwrap().ends_with("Write _ -> ?"),
+        "{d}"
+    );
+}
+
+/// The Kit prints nothing when the rows could mean something else.
+#[test]
+fn a_body_with_two_readings_is_not_rewritten() {
+    for main in [
+        // Two parameters: which one do the patterns match?
+        "main = f([1],[2])\nf xs ys =\n  [] -> 0\n  [x, ..rest] -> x",
+        // A binding below a condition.
+        "main = f(1)\nf x =\n  x > 1 -> \"a\"\n  let y = x + 1\n  y > 3 -> \"b\"\n  _ -> \"c\"",
+        "main = f([1])\nf xs = case xs\n  [] -> 0\n  [x, ..rest] ->\n    let y = x + 1\n    y * 2",
+        "main = f(1)\nf x = (x + 1",
+        "main = f(1)\nf x = x ++ 1",
+        // Position tells what the 1 means, and the row without underscores would not.
+        "main = f(Late(days: 1, fee: 1))\nLate(days Int, fee Int)\nf l = case l\n  Late(_, 1) -> 0\n  _ -> 1",
+    ] {
+        let d = refused(main);
+        assert!(
+            !d["message"].as_str().unwrap().contains(" Write "),
+            "{main}\n{d}"
+        );
+    }
+}
+
+#[test]
+fn skipped_fields_and_empty_fallbacks_print_the_short_form() {
+    let doc = "main = f(Doc(owner: \"a\", edition: 1, title: \"t\"))\nDoc(owner String, edition Int, title String)\nf d = case d\n";
+    for (row, line) in [
+        (
+            "Doc(owner, _, title) -> owner <> title",
+            "Doc(owner, title, ..) -> owner <> title",
+        ),
+        ("Doc(owner, _, _) -> owner", "Doc(owner, ..) -> owner"),
+        (
+            "Doc(owner: o, edition: _, title: _) -> o",
+            "Doc(owner: o, ..) -> o",
+        ),
+    ] {
+        one_round("P009", &format!("{doc}  {row}"), line);
+    }
+    let json = "imports = [\"aiv/json\"]\n";
+    for (read, written) in [
+        ("r@last(null)", "r@last"),
+        ("r@moves([])", "json.items(r@moves)"),
+    ] {
+        let dir = project(
+            json,
+            &[("main", &format!("main r =\n  let v = {read}\n  v\n"))],
+        );
+        let text = message(&dir, "P004");
+        assert!(
+            text.ends_with(&format!(" Write let v = {written}")),
+            "{text}"
+        );
+    }
+}
+
+/// `x |> f(y)` reads as f(x,y) in the languages that have a pipe.
+#[test]
+fn arguments_of_the_first_stage_move_before_the_pipe() {
+    let join = "join a b = a <> b\nmain!Print = ";
+    let dir = |row: &str| format!("{join}{row}\n");
+    assert_eq!(
+        rewritten(&dir("\"a\" |> join(\"b\") print")),
+        dir("\"a\",\"b\" |> join print")
+    );
+    assert_eq!(
+        rewritten(&dir("\"a\" |> join(\"b\") |> print")),
+        dir("\"a\",\"b\" |> join print")
+    );
+}

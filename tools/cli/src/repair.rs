@@ -236,6 +236,14 @@ pub fn evidence(
     })
 }
 
+/// The value that a program uses and nothing declares.
+pub fn unknown_value(d: &Diagnostic) -> Option<&str> {
+    match known(d)? {
+        Evidence::Unknown(unknown) if unknown.kind == Kind::Value => Some(&unknown.name),
+        _ => None,
+    }
+}
+
 fn known(d: &Diagnostic) -> Option<&Evidence> {
     d.cause.as_ref()?.evidence.as_ref()
 }

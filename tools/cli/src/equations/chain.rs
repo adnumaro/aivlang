@@ -212,6 +212,30 @@ pub(super) fn expand(
             _ => return Err(error(module, rest[0].0, stage_help)),
         };
         if let Some((at, LeftParen, _)) = rest.get(n) {
+            // x |> f(y) reads as f(x,y), and that is what the author means.
+            if edition5
+                && stages.is_empty()
+                && let Some(args) = super::names::arguments(rest, n)
+                && let (Some(first), Some(last)) = (args.first(), args.last())
+                && body[split].0 < body[split].2
+            {
+                let close = rest[last.end].2 as usize;
+                let text = &source[rest[first.start].0 as usize..rest[last.end - 1].2 as usize];
+                let input = inputs.last().expect("an input").2 as usize;
+                let changes = vec![
+                    (input..input, format!(",{text}")),
+                    (*at as usize..close, "".into()),
+                ];
+                let why = "The first stage takes all its inputs before the pipe.";
+                return Err(respelled(
+                    "P007",
+                    module,
+                    source,
+                    *at as usize,
+                    why,
+                    changes,
+                ));
+            }
             if stages.is_empty() {
                 return Err(error(
                     module,

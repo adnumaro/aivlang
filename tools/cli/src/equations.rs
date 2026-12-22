@@ -7,6 +7,7 @@ pub(crate) mod explain;
 pub(crate) mod names;
 mod pipes;
 mod reserved;
+mod rows;
 mod types;
 pub(crate) mod words;
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
@@ -14,7 +15,10 @@ use aiv_core::{
     ast::{Definition, Publicity, Statement, UntypedModule},
     parse::{
         Token,
-        lexer::{Spanned, make_equation_tokenizer, string_to_keyword},
+        lexer::{
+            Lexer, Spanned, make_equation_tokenizer, make_open_equation_tokenizer,
+            string_to_keyword,
+        },
         parse_aiv_tokens,
     },
 };
@@ -115,11 +119,7 @@ struct Equation<'a> {
 
 // Find the next parameter without interpreting the type itself. Commas
 // belong only to nested type arguments. The core validates the annotation.
-fn parameter_end(
-    module: &str,
-    header: &[Spanned],
-    start: usize,
-) -> Result<usize, Diagnostic> {
+fn parameter_end(module: &str, header: &[Spanned], start: usize) -> Result<usize, Diagnostic> {
     use Token::*;
     let mut i = start + 1;
     if !matches!(header.get(i), Some((_, Colon, _))) {
@@ -306,8 +306,17 @@ fn expression(
         out.extend_from_slice(body);
         return Ok(());
     }
+    let mut depth = 0usize;
     let mut rows = body
-        .split(|t| t.1 == NewLine)
+        .split(|t| {
+            match t.1 {
+                LeftParen | LeftBrace | LeftSquare | LtLt => depth += 1,
+                RightParen | RightBrace | RightSquare | GtGt => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            // The rows of a case stay inside the result that holds them.
+            t.1 == NewLine && (depth == 0 || edition < 5)
+        })
         .filter(|line| !line.is_empty())
         .peekable();
     let mut guards: Vec<&[Spanned]> = Vec::new();
@@ -556,8 +565,13 @@ fn lower<'a>(
     })
 }
 
+/// The tokens of Edition 5, which has holes.
 fn scan(module: &str, source: &str) -> Result<Vec<Spanned>, Diagnostic> {
-    make_equation_tokenizer(source)
+    read(module, make_open_equation_tokenizer(source))
+}
+
+fn read(module: &str, lexer: Lexer<'_>) -> Result<Vec<Spanned>, Diagnostic> {
+    lexer
         .map(|token| {
             token.map_err(|e| {
                 Diagnostic::at(
@@ -569,6 +583,61 @@ fn scan(module: &str, source: &str) -> Result<Vec<Spanned>, Diagnostic> {
             })
         })
         .collect()
+}
+
+/// Replace the body of one equation with a hole and return its header, up to `=`.
+pub(crate) fn open_body(
+    module: &str,
+    source: &mut std::string::String,
+    name: &str,
+) -> Result<Option<std::string::String>, Diagnostic> {
+    let mut tokens = scan(module, source)?;
+    reserved::free(source, &mut tokens);
+    let lines = declarations(source, &tokens);
+    let own = |line: &&[Spanned]| matches!(&line[0].1, Token::Name { name: own } if own == name);
+    let Some(line) = lines.into_iter().find(own) else {
+        return Ok(None);
+    };
+    let Some(equal) = line.iter().find(|t| t.1 == Token::Equal) else {
+        return Ok(None);
+    };
+    let (start, body, end) = (line[0].0, equal.2 as usize, line[line.len() - 1].2 as usize);
+    let header = source[start as usize..body].to_owned();
+    source.replace_range(body..end, " ?");
+    Ok(Some(header))
+}
+
+/// How many arguments the first use of a missing equation gives it.
+pub(crate) fn arity(module: &str, source: &str, name: &str) -> Option<usize> {
+    use Token::*;
+    let mut tokens = scan(module, source).ok()?;
+    reserved::free(source, &mut tokens);
+    for line in declarations(source, &tokens) {
+        for row in line.split(|t| t.1 == NewLine) {
+            let uses = |t: &Spanned| matches!(&t.1, Name { name: own } if own == name);
+            let Some(at) = row.iter().position(uses) else {
+                continue;
+            };
+            let written = names::arguments(row, at + 1).map_or(0, |args| args.len());
+            let start = row[..at]
+                .iter()
+                .rposition(|t| matches!(t.1, Equal | RArrow));
+            let expression = &row[start.map_or(0, |i| i + 1)..];
+            let at = at - (row.len() - expression.len());
+            let stage = positions(module, expression, |t| *t == Pipe).ok()?;
+            return Some(match stage.first() {
+                Some(pipe) if *pipe + 1 == at => {
+                    positions(module, &expression[..*pipe], |t| *t == Comma)
+                        .ok()?
+                        .len()
+                        + 1
+                }
+                Some(pipe) if *pipe < at => written + 1,
+                _ => written,
+            });
+        }
+    }
+    None
 }
 
 /// The imports that the uses in one module selected.
@@ -588,6 +657,50 @@ fn import(out: &mut Vec<Spanned>, path: &str, (start, end): (u32, u32), alias: O
     }
 }
 
+/// Give a refused layout its finished rows, if they parse.
+pub(crate) fn laid_out(
+    error: Diagnostic,
+    source: &str,
+    parses: impl Fn(&str) -> Option<Diagnostic>,
+) -> Diagnostic {
+    if error.code == "P004"
+        && let Some(change) = rows::fallback(source, error.offset as usize)
+    {
+        let why = "A field without a fallback gives its value, or null if it is absent.";
+        return words::respelled(
+            "P004",
+            &error.module,
+            source,
+            change.0.start,
+            why,
+            vec![change],
+        );
+    }
+    if crate::project::mechanical(&error).is_some()
+        || !matches!(error.code.as_str(), "P003" | "P006" | "P007")
+    {
+        return error;
+    }
+    let at = error.offset as usize;
+    let Some((range, text)) = rows::rewrite(source, at) else {
+        return error;
+    };
+    let (start, end) = (range.start, range.start + text.len());
+    let mut next = source.to_owned();
+    next.replace_range(range.clone(), &text);
+    // A rule that rewrites itself can follow. Another fault in the same rows cannot.
+    let fails = parses(&next).is_some_and(|next| {
+        let inside = (start..=end).contains(&(next.offset as usize));
+        let settled = crate::project::mechanical(&next).is_some();
+        inside && !settled && matches!(next.code.as_str(), "P001" | "P003" | "P006" | "P007")
+    });
+    if fails {
+        return error;
+    }
+    let (code, why) = (error.code.clone(), error.message.clone());
+    words::respelled(&code, &error.module, source, at, &why, vec![(range, text)])
+}
+
 /// `names` holds the public names that Edition 5 writes without a module.
 pub fn parse(
     module: &str,
@@ -598,7 +711,10 @@ pub fn parse(
     names: &names::Index,
 ) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
     let canonical = edition >= 4;
-    let mut tokens = scan(module, source)?;
+    let mut tokens = match edition {
+        5 => scan(module, source)?,
+        _ => read(module, make_equation_tokenizer(source))?,
+    };
     let mut data = ordinary(&tokens);
     let mut typed = Vec::new();
     if edition == 5 {

@@ -52,7 +52,7 @@ fn snapshot(
     let (config, loaded, inputs, base) = read(root, is_gleam)?;
     *sources = loaded;
     if !inputs.is_empty() {
-        let app = operation::check(&config, is_gleam, sources)?;
+        let app = operation::open(&config, is_gleam, sources)?;
         crate::infra::compile(&inputs, &app)?;
     }
     Ok((config, base))
@@ -108,7 +108,7 @@ pub fn ticket(
     sources: &mut Sources,
 ) -> Result<(), Diagnostic> {
     let (config, base) = snapshot(root, is_gleam, sources)?;
-    let original = operation::check(&config, is_gleam, sources)?;
+    let original = operation::open(&config, is_gleam, sources)?;
     let card = teach::checked_card(&original, operation, &config, is_gleam, false, sources)?;
     println!(
         "{}",
@@ -169,7 +169,7 @@ pub fn compose(
             "The project or compiler changed. Issue fresh tickets and review the bodies against the new base.",
         ));
     }
-    let original = operation::check(&config, is_gleam, sources)?;
+    let original = operation::open(&config, is_gleam, sources)?;
     let mut edits = authorized
         .into_iter()
         .map(|(op, (_, body))| Ok((operation::select(&original, sources, op)?, body)))

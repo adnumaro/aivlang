@@ -689,10 +689,29 @@ pub(super) fn lower(
             Some(path) => index.0[path].get(name.as_str()),
             None => own.get(name.as_str()),
         };
-        if places[i] == Place::Value
-            && let Some(fields) = fields.filter(|fields| fields.len() > 1)
-        {
-            by_name(tokens, i, name, fields, &mut before, &mut issues);
+        match fields.map(Vec::as_slice) {
+            Some([(field, _)]) if places[i] == Place::Value => {
+                let args = arguments(tokens, i + 1).unwrap_or_default();
+                let Some([(start, Name { name: label }, _), (_, Token::Colon, _), (value, ..), ..]) =
+                    args.first().map(|arg| &tokens[arg.clone()])
+                else {
+                    continue;
+                };
+                if label == field {
+                    issues.push(Issue {
+                        code: "P009",
+                        at: *start,
+                        message: format!("The only field of {name} needs no name."),
+                        edit: Some((*start as usize..*value as usize, String::new())),
+                        owners: vec![],
+                    });
+                }
+            }
+            Some([_, _, ..]) if places[i] == Place::Value => {
+                let fields = fields.expect("two fields");
+                by_name(tokens, i, name, fields, &mut before, &mut issues);
+            }
+            _ => {}
         }
     }
     issues.sort_by_key(|issue| issue.at);
@@ -741,9 +760,52 @@ fn by_name(
         }
         return;
     };
+    // An underscore says that a field does not matter. So does `..`, once for all.
+    let skipped = |range: &Range<usize>| {
+        matches!(
+            &tokens[range.clone()],
+            [(_, DiscardName { .. }, _)]
+                | [
+                    (_, Name { .. }, _),
+                    (_, Colon, _),
+                    (_, DiscardName { .. }, _)
+                ]
+        )
+    };
+    let open = args.iter().any(|arg| tokens[arg.start].1 == DotDot);
+    // Without the underscores nobody could tell which field a bare value meant.
+    let placed = args.iter().any(|arg| match &tokens[arg.clone()] {
+        [(_, Name { name }, _)] => !known(name),
+        [(_, Name { .. } | DiscardName { .. }, _), (_, Colon, _), ..] => false,
+        [(_, DotDot | DiscardName { .. }, _), ..] => false,
+        _ => true,
+    });
+    let skips = !placed && args.iter().any(skipped);
+    let start = |arg: &Range<usize>| tokens[arg.start].0 as usize;
+    for (k, arg) in args
+        .iter()
+        .enumerate()
+        .filter(|(_, arg)| skips && skipped(arg))
+    {
+        let end = tokens[arg.end - 1].2 as usize;
+        let change = match args.get(k + 1) {
+            Some(next) => (start(arg)..start(next), String::new()),
+            None => (start(arg)..end, "..".to_owned()),
+        };
+        refuse(
+            start(arg) as u32,
+            "End a pattern with .. to skip fields.".into(),
+            Some(change),
+        );
+    }
+    if let Some(last) = args.last().filter(|last| skips && !open && !skipped(last)) {
+        let end = tokens[last.end - 1].2 as usize;
+        let why = "End a pattern with .. to skip fields.";
+        refuse(end as u32, why.into(), Some((end..end, ", ..".into())));
+    }
     let mut seen = BTreeSet::new();
-    let mut rest = false;
-    for range in args {
+    let mut rest = skips;
+    for range in args.into_iter().filter(|arg| !skipped(arg)) {
         let arg = &tokens[range.clone()];
         let Some(&(at, ..)) = arg.first() else {
             continue;
@@ -770,20 +832,12 @@ fn by_name(
                             Some((at as usize..end as usize, field.to_string())),
                         );
                     }
-                    [(_, DiscardName { .. }, _)] => {
-                        refuse(at, "End a pattern with .. to skip fields.".into(), None);
-                        return;
-                    }
                     _ => {}
                 }
                 field
             }
             [(_, Name { name: field }, _), (_, Colon, _), ..] => {
                 refuse(at, format!("It has no field {field}."), None);
-                return;
-            }
-            [(_, DiscardName { .. }, _)] => {
-                refuse(at, "End a pattern with .. to skip fields.".into(), None);
                 return;
             }
             _ => {

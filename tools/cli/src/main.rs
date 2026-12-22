@@ -30,6 +30,7 @@ mod evidence;
 mod external;
 mod gleam;
 mod hex_policy;
+mod holes;
 mod impact;
 mod infra;
 mod inputs;
@@ -50,6 +51,7 @@ mod resources;
 mod runtime;
 mod samples;
 mod single;
+mod skeleton;
 mod starter;
 mod suggestions;
 mod syntax;
@@ -338,6 +340,17 @@ enum Action {
         allow: Vec<String>,
         #[arg(long)]
         gleam: bool,
+    },
+    /// Write the header of an equation, one row per alternative and a hole for each decision.
+    /// Name a module for all its missing equations. Never write files.
+    Skeleton {
+        /// MODULE.FUNCTION, or MODULE for every equation that it calls and lacks.
+        operation: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// List the alternatives of this parameter.
+        #[arg(long)]
+        case: Option<String>,
     },
     /// Print checked JSON edits for single-line arithmetic and Boolean grouping errors. Never write files.
     Suggest {
@@ -714,6 +727,11 @@ fn execute(
             };
             return operation::run(path, operation, sources, mode, *gleam);
         }
+        Skeleton {
+            operation,
+            path,
+            case,
+        } => return skeleton::run(path, operation, case.as_deref(), sources),
         Suggest { path } => {
             *sources = project::load(path)?;
             return suggestions::show(path, sources);
@@ -802,7 +820,13 @@ fn execute(
         println!("Built JavaScript · {}", dest.display());
         return Ok(());
     }
-    let app = project::check(root, sources)?;
+    let app = match cmd {
+        // An author asks these while a hole is still open.
+        Discover { .. } | Describe { .. } | Context { .. } => {
+            project::check_open(&project::config(root)?, sources)?
+        }
+        _ => project::check(root, sources)?,
+    };
     let bundle = infra::compile(&infra::inputs(root)?, &app)?;
     hex_policy::announce(&app.external);
     let n = app.policies.len();
@@ -883,6 +907,7 @@ fn execute(
         | New { .. }
         | Teach { .. }
         | Suggest { .. }
+        | Skeleton { .. }
         | Repair { .. }
         | Ticket { .. }
         | Reading(_)

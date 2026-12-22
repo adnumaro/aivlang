@@ -586,7 +586,7 @@ pub fn card(
         }
         *sources = project::load(root)?;
         (
-            project::check_config(&config, &mut sources.clone())?,
+            project::check_open(&config, &mut sources.clone())?,
             config,
         )
     };
@@ -1255,6 +1255,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P008" => {
             "Edition 5 writes a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. aivk repair rewrites every use in a module at once. Functions always keep their module."
+        }
+        "P011" => {
+            "A ? stands for an expression that is still missing. It checks as the type that its place needs. A program with one never builds, runs or ships. aivk skeleton MODULE.FUNCTION writes the header, one row per alternative and a hole in each."
         }
         "P010" => {
             "Edition 5 writes the type of a parameter only where its equation needs it. Reading a field does, as in across p Point = p.x. Arithmetic does not, as in twice n = n * 2. A new body can change that. fill and compose adjust the header by themselves."

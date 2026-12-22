@@ -53,6 +53,12 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
             let Some(name) = keyword(source, token) else {
                 continue;
             };
+            // Gleam writes todo where Edition 5 writes a hole.
+            if token.1 == Todo && i > equal && !matches!(line[i - 1].1, Let | Dot) {
+                first.get_or_insert_with(|| (token.0, "A missing expression is a hole.".into()));
+                changes.push((token.0 as usize..token.2 as usize, "?".into()));
+                continue;
+            }
             let before = i.checked_sub(1).map(|i| &line[i].1);
             let after = line.get(i + 1).map(|t| &t.1);
             let named = matches!(before, Some(Let | Dot))

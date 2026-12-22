@@ -77,7 +77,13 @@ pub(crate) fn redundant(
         .filter_map(|fun| {
             let places = fun.arguments.iter().enumerate();
             let places = places.filter(|(_, arg)| written(arg)).map(|(i, _)| i);
-            Some((fun, fun.name.as_ref()?.1.as_str(), places.collect()))
+            let name = fun.name.as_ref()?.1.as_str();
+            // A hole says nothing about the parameters yet.
+            let places = match find(checked, name).is_some_and(crate::holes::open) {
+                true => vec![],
+                false => places.collect(),
+            };
+            Some((fun, name, places))
         })
         .collect();
     let rounds = annotated.iter().map(|(.., places)| places.len()).max();

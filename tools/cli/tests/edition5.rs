@@ -346,10 +346,9 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "main!Print = far\nfar!Print = act()\nact!Print = print(\"a\")",
     ),
     // One field stays positional.
-    ("P007", "only field", "main = Named(label: \"a\")"),
-    (
-        "P007",
-        "only field",
+    ("P009", "needs no name", "main = Named(label: \"a\")"),
+    ("P009",
+        "needs no name",
         "main = f(Named(\"a\"))\nf s = case s\n  Named(label: a) -> a\n  _ -> \"\"",
     ),
     // Declarations.
@@ -881,7 +880,7 @@ fn cards_discovery_and_messages_use_the_project_spelling() {
     assert!(ask(&["teach", "main.main", "--reference"]).contains("Name constructor fields"));
 
     let missing = project(5, "main = show(Empty)\nshow s = case s\n  Empty -> 1\n");
-    let d = refused(&missing, "T001", "Circle(center, radius)\n    Named(label)");
+    let d = refused(&missing, "T001", "Circle(center, radius) -> ?\n  Named(label) -> ?");
     assert!(!d["message"].as_str().unwrap().contains("domain."), "{d}");
     // The printed patterns are complete source.
     let filled = "main = show(Empty)\nshow s = case s\n  Empty -> 1\n  Circle(center, radius) -> center.x + radius\n  Named(label) -> 2\n";
