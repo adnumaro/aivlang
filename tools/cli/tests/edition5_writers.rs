@@ -114,8 +114,20 @@ fn a_refused_body_reports_its_own_fault() {
     for (operation, body, code, says) in [
         ("main.size", "s.missing", "T001", "Unknown record field"),
         ("main.sum", "a.b", "T001", "Unknown record field"),
-        // No header can write the type of a result.
-        ("main.next", "Ok(n + 1)", "C008", "main.next"),
+        // No header can write the type of a result, so the message says what can.
+        (
+            "main.next",
+            "Ok(n + 1)",
+            "C008",
+            "gives Result(Int, String), and this body gives Result(Int, a).",
+        ),
+        (
+            "main.next",
+            "Ok(n + 1)",
+            "C008",
+            "Keep a row for the part that is missing.",
+        ),
+        ("main.sum", "a == b", "C008", "Every row has to give Int."),
         ("main.sum", "a\nother = 1", "C004", ""),
     ] {
         let error = written(operation, body).expect_err(body);

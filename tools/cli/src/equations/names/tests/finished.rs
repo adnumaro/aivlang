@@ -107,14 +107,14 @@ fn follow(
     config: &str,
     beside: &project::Beside,
     mut sources: Sources,
-) -> (Sources, Option<Diagnostic>) {
-    for _ in 0..24 {
+) -> (Sources, Option<Diagnostic>, usize) {
+    for round in 0..24 {
         let Err(error) = project::check_config(config, &mut sources.clone(), beside) else {
-            return (sources, None);
+            return (sources, None, round);
         };
         let before = sources.clone();
         if !obey(&mut sources, &error) {
-            return (sources, Some(error));
+            return (sources, Some(error), round);
         }
         assert_ne!(before, sources, "{}", error.message);
     }
@@ -134,19 +134,21 @@ pub(super) fn obeyed(
         let open = open.into_iter().any(|word| word.len() == 1);
         (old.is_none() && !open).then(|| format!(" {ty}"))
     });
-    let (after, left) = follow(config, beside, added);
+    let (after, left, rounds) = follow(config, beside, added);
+    // One refusal lists every needless annotation of the project.
+    assert!(rounds <= 1, "{rounds} rounds");
     assert!(left.is_none(), "{left:?}\n{after:#?}");
     assert_eq!(after, *sources);
     totals[0] += n;
     // The same types in the spelling of another language.
     let (colons, n) = spoiled(sources, app, |old, _| Some(format!(": {}", old?)));
-    let (after, left) = follow(config, beside, colons);
+    let (after, left, _) = follow(config, beside, colons);
     assert!(left.is_none(), "{left:?}\n{after:#?}");
     assert_eq!(after, *sources);
     totals[1] += n;
     // Without any type, the Kit prints each header that only one type fits.
     let (bare, n) = spoiled(sources, app, |old, _| old.map(|_| Text::new()));
-    let (after, left) = follow(config, beside, bare);
+    let (after, left, _) = follow(config, beside, bare);
     match left {
         None => assert_eq!(after, *sources),
         // Several types fit, so the author chooses. No printed line was wrong.

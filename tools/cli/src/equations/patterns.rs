@@ -1,12 +1,20 @@
-//! A name in a pattern is new. It never compares with a value of the module, so a
-//! pattern that repeats such a name is refused and a guard can name the value.
-use super::{Diagnostic, Spanned, Token, declarations, scan};
-use aiv_core::ast::{
-    BoundVariableName, TypedClause, TypedModule,
-    visit::{self, Visit},
+//! A name in a pattern is new. It never compares with a value that has this name, so a
+//! pattern that repeats a name in scope is refused. A guard can name the value.
+use super::{Diagnostic, Spanned, Token, declarations, scan, words::respelled};
+use aiv_core::{
+    ast::{
+        BoundVariableName, TypedArg, TypedAssignment, TypedClause, TypedFunction, TypedModule,
+        TypedStatement,
+        visit::{self, Visit},
+    },
+    type_::{Type, collapse_links},
 };
 use aiv_transition::show::Message;
-use std::collections::{BTreeMap, BTreeSet};
+use src_span::SrcSpan;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 type Text = std::string::String;
 
@@ -169,47 +177,154 @@ pub(super) fn guards(
     })
 }
 
-struct Bound<'a> {
-    values: &'a BTreeSet<&'a str>,
-    found: Vec<(u32, Text, bool)>,
+/// A name that a pattern repeats, with every local name that is in scope there.
+struct Repeated {
+    at: u32,
+    name: Text,
+    short: bool,
+    /// No value has both types, so its author cannot mean a comparison.
+    apart: bool,
+    scope: Vec<Text>,
 }
 
-impl<'ast> Visit<'ast> for Bound<'_> {
-    fn visit_typed_clause(&mut self, clause: &'ast TypedClause) {
-        for bound in clause.pattern.iter().flat_map(|p| p.bound_variables()) {
-            let name = bound.name().to_string();
-            if self.values.contains(name.as_str()) {
-                let short = matches!(bound.name, BoundVariableName::ShorthandLabel { .. });
-                self.found.push((bound.location.start, name, short));
-            }
+/// Whether no value has both types.
+fn apart(one: &Arc<Type>, other: &Arc<Type>) -> bool {
+    let (one, other) = (collapse_links(one.clone()), collapse_links(other.clone()));
+    match (&*one, &*other) {
+        (
+            Type::Named {
+                module,
+                name,
+                arguments,
+                ..
+            },
+            Type::Named {
+                module: from,
+                name: also,
+                arguments: others,
+                ..
+            },
+        ) => {
+            let mut pairs = arguments.iter().zip(others);
+            (module, name) != (from, also) || pairs.any(|(one, other)| apart(one, other))
         }
-        visit::visit_typed_clause(self, clause);
+        // `Ok(r)` holds a part of `r`, and nothing is a part of itself.
+        (Type::Var { .. }, _) => one != other && holds(&other, &one),
+        (_, Type::Var { .. }) => holds(&one, &other),
+        (Type::Tuple { elements }, Type::Tuple { elements: others }) => {
+            let mut pairs = elements.iter().zip(others);
+            elements.len() != others.len() || pairs.any(|(one, other)| apart(one, other))
+        }
+        (Type::Fn { .. }, Type::Fn { .. }) => false,
+        _ => true,
     }
 }
 
-/// Refuse a pattern that repeats the name of a value. Only the author knows whether it
+fn holds(whole: &Arc<Type>, part: &Arc<Type>) -> bool {
+    let whole = collapse_links(whole.clone());
+    let inside = match &*whole {
+        Type::Named { arguments, .. } => arguments,
+        Type::Tuple { elements } => elements,
+        _ => return whole == *part,
+    };
+    inside.iter().any(|inner| holds(inner, part))
+}
+
+struct Bound<'a> {
+    values: &'a BTreeMap<Text, Arc<Type>>,
+    scope: Vec<(Text, Arc<Type>)>,
+    found: Vec<Repeated>,
+}
+
+impl<'ast> Visit<'ast> for Bound<'_> {
+    fn visit_typed_function(&mut self, fun: &'ast TypedFunction) {
+        let named =
+            |arg: &TypedArg| Some((arg.get_variable_name()?.to_string(), arg.type_.clone()));
+        self.scope = fun.arguments.iter().filter_map(named).collect();
+        visit::visit_typed_function(self, fun);
+    }
+
+    fn visit_typed_expr_block(&mut self, at: &'ast SrcSpan, statements: &'ast [TypedStatement]) {
+        let outer = self.scope.len();
+        visit::visit_typed_expr_block(self, at, statements);
+        self.scope.truncate(outer);
+    }
+
+    fn visit_typed_assignment(&mut self, assignment: &'ast TypedAssignment) {
+        // The value cannot name what it is about to bind.
+        self.visit_typed_expr(&assignment.value);
+        let bound = assignment.pattern.bound_variables().into_iter();
+        let names = bound.map(|bound| (bound.name().to_string(), bound.type_));
+        self.scope.extend(names);
+    }
+
+    fn visit_typed_clause(&mut self, clause: &'ast TypedClause) {
+        let outer = self.scope.len();
+        let mut names = Vec::new();
+        for bound in clause.pattern.iter().flat_map(|p| p.bound_variables()) {
+            let name = bound.name().to_string();
+            let own = self.scope.iter().rev().find(|(own, _)| *own == name);
+            let known = own.map(|(_, ty)| ty).or_else(|| self.values.get(&name));
+            if let Some(ty) = known {
+                self.found.push(Repeated {
+                    at: bound.location.start,
+                    name: name.clone(),
+                    short: matches!(bound.name, BoundVariableName::ShorthandLabel { .. }),
+                    apart: apart(ty, &bound.type_),
+                    scope: self.scope.iter().map(|(name, _)| name.clone()).collect(),
+                });
+            }
+            names.push((name, bound.type_));
+        }
+        self.scope.extend(names);
+        visit::visit_typed_clause(self, clause);
+        self.scope.truncate(outer);
+    }
+}
+
+/// The two programs that a repeated name can mean.
+struct Readings {
+    compare: Text,
+    bind: Text,
+    row: std::ops::Range<usize>,
+    /// The new name, and each place below the row that means it.
+    fresh: Text,
+    below: Vec<std::ops::Range<usize>>,
+}
+
+/// Refuse a pattern that repeats a name in scope. Only the author knows whether it
 /// should compare or bind, so show both rows.
 pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(), Diagnostic> {
     use Token::*;
     let functions = &ast.definitions.functions;
-    let name =
-        |fun: &'_ aiv_core::ast::TypedFunction| fun.name.as_ref().map(|(_, n)| n.to_string());
+    let name = |fun: &'_ TypedFunction| fun.name.as_ref().map(|(_, n)| n.to_string());
     let declared: BTreeSet<Text> = functions.iter().filter_map(name).collect();
     let values = functions.iter().filter(|fun| fun.arguments.is_empty());
-    let values: Vec<Text> = values.filter_map(name).collect();
+    let values: BTreeMap<_, _> = values
+        .filter_map(|fun| Some((name(fun)?, fun.return_type.clone())))
+        .collect();
     let mut bound = Bound {
-        values: &values.iter().map(Text::as_str).collect(),
+        values: &values,
+        scope: vec![],
         found: vec![],
     };
     bound.visit_typed_module(ast);
-    bound.found.sort();
-    let Some((at, value, _)) = bound.found.first() else {
+    bound.found.sort_by_key(|repeated| repeated.at);
+    let Some(Repeated {
+        at,
+        name: value,
+        scope,
+        apart,
+        ..
+    }) = bound.found.first()
+    else {
         return Ok(());
     };
+    let local = scope.contains(value);
     let tokens = scan(module, source)?;
     let lines = declarations(source, &tokens);
     // An equation with effects gives another value at each call.
-    let pure = self::values(&lines).contains(value.as_str());
+    let pure = local || self::values(&lines).contains(value.as_str());
     let place = |at: u32| {
         let same = |t: &Spanned| t.0 <= at && at < t.2 && matches!(t.1, Name { .. });
         tokens.iter().position(same)
@@ -222,18 +337,35 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
         let end = tokens[i..].iter().position(|t| t.1 == NewLine);
         start..end.map_or(tokens.len(), |end| i + end)
     };
-    let rows = |i: usize| -> Option<(Text, Text)> {
+    // The rows below this one that belong to its result.
+    let column = |i: usize| {
+        let at = tokens[i].0 as usize;
+        at - source[..at].rfind('\n').map_or(0, |at| at + 1)
+    };
+    let below = |row: &std::ops::Range<usize>| {
+        let mut end = row.end;
+        while end + 1 < tokens.len()
+            && (tokens[end + 1].1 == NewLine || column(end + 1) > column(row.start))
+        {
+            let next = tokens[end + 1..].iter().position(|t| t.1 == NewLine);
+            end = next.map_or(tokens.len(), |next| end + 1 + next);
+        }
+        row.end..end
+    };
+    let rows = |i: usize| -> Option<Readings> {
         let row = row(i);
+        let below = below(&row);
         let arrow = row.clone().find(|i| tokens[*i].1 == RArrow)?;
         let guard = (row.start..arrow).find(|i| tokens[*i].1 == If);
-        let taken: BTreeSet<&str> = tokens[row.clone()]
+        let taken: BTreeSet<&str> = tokens[row.start..below.end]
             .iter()
             .filter_map(|t| match &t.1 {
                 Name { name } => Some(name.as_str()),
                 _ => None,
             })
             .collect();
-        let free = |name: &str| !declared.contains(name) && !taken.contains(name);
+        let named = |name: &str| declared.contains(name) || scope.iter().any(|own| own == name);
+        let free = |name: &str| !named(name) && !taken.contains(name);
         // `id: admin` compares the field, so its own name serves.
         let label = match i.checked_sub(2).map(|start| &tokens[start..i]) {
             Some([(_, Name { name: label }, _), (_, Colon, _)]) => Some((label.as_str(), i - 2)),
@@ -242,12 +374,12 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
         let short = bound
             .found
             .iter()
-            .any(|(at, _, short)| *short && *at == tokens[i].0);
+            .any(|repeated| repeated.short && repeated.at == tokens[i].0);
         let fresh = ["value", "found", "other"]
             .into_iter()
             .find(|name| free(name))?;
         let (from, written, fresh) = match label {
-            Some((label, start)) if !declared.contains(label) => (start, label.to_owned(), label),
+            Some((label, start)) if !named(label) => (start, label.to_owned(), label),
             Some((label, start)) => (start, format!("{label}: {fresh}"), fresh),
             None if short => (i, format!("{value}: {fresh}"), fresh),
             None => (i, fresh.to_owned(), fresh),
@@ -284,19 +416,45 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
             out + &source[cursor..tokens[range.end - 1].2 as usize]
         };
         let kept = guard.map_or(Text::new(), |guard| format!(" {}", renamed(guard..arrow)));
-        Some((
-            format!("{pattern} if {compared} {}", text(result.clone())),
-            format!("{pattern}{kept} {}", renamed(result)),
-        ))
+        let uses = tokens[below].iter();
+        let uses = uses.filter(|t| matches!(&t.1, Name { name } if name == value));
+        Some(Readings {
+            compare: format!("{pattern} if {compared} {}", text(result.clone())),
+            bind: format!("{pattern}{kept} {}", renamed(result)),
+            row: tokens[row.start].0 as usize..tokens[row.end - 1].2 as usize,
+            fresh: fresh.to_owned(),
+            below: uses.map(|t| t.0 as usize..t.2 as usize).collect(),
+        })
     };
+    let owner = match local {
+        true => "already has a value here".to_owned(),
+        false => format!("is a value of {module}"),
+    };
+    let readings = place(*at).and_then(rows);
+    if *apart {
+        let why = format!("{value} {owner}. Choose another name for the new one.");
+        let Some(rows) = readings else {
+            return Err(Diagnostic::at("P012", module, *at, why));
+        };
+        let below = rows.below.into_iter().map(|at| (at, rows.fresh.clone()));
+        let changes = std::iter::once((rows.row, rows.bind))
+            .chain(below)
+            .collect();
+        let at = *at as usize;
+        return Err(respelled("P012", module, source, at, why, changes));
+    }
     let why = format!(
-        "{value} is a value of {module}. A pattern does not compare with it: here {value} is a new name that takes anything."
+        "{value} {owner}. A pattern does not compare with it: here {value} is a new name that takes anything."
     );
-    let shown = place(*at)
-        .and_then(rows)
-        .and_then(|(compare, bind)| Some((Message::row(&compare)?, Message::row(&bind)?)));
+    let shown = readings.and_then(|rows| {
+        Some((
+            Message::row(&rows.compare)?,
+            Message::row(&rows.bind)?,
+            rows,
+        ))
+    });
     let message: Message = match shown {
-        Some((compare, bind)) => {
+        Some((compare, bind, rows)) => {
             let compare = match pure {
                 true => Message::from("  To compare, write ").more(compare),
                 false => format!(
@@ -304,7 +462,11 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
                 )
                 .into(),
             };
-            let bind = Message::from("  To take anything, write ").more(bind);
+            let mut bind = Message::from("  To take anything, write ").more(bind);
+            if !rows.below.is_empty() {
+                let fresh = &rows.fresh;
+                bind = bind.and(format!("  and {fresh} for {value} in the rows below it."));
+            }
             Message::from(why).and(compare).and(bind)
         }
         None => {

@@ -60,7 +60,27 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
             .enumerate()
             .position(|(i, t)| t.1 == Equal || t.1 == LeftBrace && i > 0 && line[i - 1].1 != Bang);
         let equal = body.unwrap_or(line.len());
+        let (_, bound, _) = super::words::bindings(line);
         for (i, token) in line.iter().enumerate() {
+            // Python writes {name} in a template and JavaScript ${name}.
+            let (at, end) = (token.0 as usize, token.2 as usize);
+            let template = matches!(token.1, String { .. })
+                && i > 0
+                && matches!(&line[i - 1], (_, Name { name }, stop) if name == "f" && *stop == token.0);
+            for (open, _) in source[at..end].match_indices('{').filter(|_| template) {
+                let open = at + open;
+                let Some(close) = source[open..end].find('}').map(|close| open + close) else {
+                    continue;
+                };
+                let name = &source[open + 1..close];
+                if bound.contains(name.split('.').next().unwrap_or(name)) {
+                    let dollar = usize::from(source[..open].ends_with('$'));
+                    first.get_or_insert_with(|| {
+                        (token.0, format!("A template names a value as ${name}."))
+                    });
+                    changes.push((open - dollar..close + 1, format!("${name}")));
+                }
+            }
             let arrow = |i: usize| {
                 let pair = line.get(i..i + 2);
                 matches!(pair, Some([(_, Equal, end), (at, Greater, _)]) if end == at)

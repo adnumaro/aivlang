@@ -595,6 +595,10 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
             "main = f(1)\nf n =\n  n > 2 -> \"big\"\n  _ -> \"small\"\n",
         ),
         (
+            "main!Print = \"a\" |> hi print\nhi s = f\"id {s} or ${s}\"\n",
+            "main!Print = \"a\" |> hi print\nhi s = f\"id $s or $s\"\n",
+        ),
+        (
             "main!Print = println(\"a\")\n",
             "main!Print = print(\"a\")\n",
         ),
@@ -625,6 +629,10 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
             "ends too soon",
         ),
         ("main = \"a", "no closing quote"),
+        (
+            "main = f(fn(x) { x + 1 })\nf g = g(1)",
+            "A function is no value.",
+        ),
         ("main = f(1)\nf x = if x > 1", "There is no if."),
         (
             "main = f(1)\nf x =\n  if x > 1\n    \"a\"\n  \"b\"",

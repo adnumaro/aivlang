@@ -973,7 +973,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Restore reachable effects, including delegated writes. Test the actual outcome. A matching effect set alone cannot prove execution."
         }
         "C008" => {
-            "Keep all public types fixed. A new recursive call can narrow an inferred type in an untouched function."
+            "Keep all public types fixed. A new recursive call can narrow an inferred type in an untouched function. No header states the type of a result, so a body that gives Ok(n) alone leaves the type of its Error open. Keep a row that gives it, or edit the module itself."
         }
         "F001" => {
             "The source, contract or Kit changed after the preview. Run aivk repair PROJECT again and choose from the new base. Nothing was written."
@@ -1267,7 +1267,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Edition 5 writes a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. A module cannot declare a name that a module in its imports declares. aivk repair rewrites every use in a module at once. Functions always keep their module."
         }
         "P012" => {
-            "A name in a pattern is new and takes any value. To compare with a value of the module, name it in a guard, as in User(id, ..) if id == admin -> result. To bind, choose a name that no value of the module has."
+            "A name in a pattern is new and takes any value. To compare with a value, name it in a guard, as in User(id, ..) if id == admin -> result. To bind, choose a name that no parameter, let, outer pattern or value of the module has."
         }
         "C010" => {
             "aivk skeleton MODULE.FUNCTION needs an Edition 5 project and something that determines the equation: its header, its inputs in aiv.toml or a call to it. Name another parameter with --case. aivk skeleton MODULE drafts every equation that the module calls and lacks."

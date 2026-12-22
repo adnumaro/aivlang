@@ -140,6 +140,74 @@ fn every_way_to_bind_in_a_pattern_is_covered() {
     }
 }
 
+/// A parameter, a binding or an outer pattern has a value already, like a value of the
+/// module.
+#[test]
+fn a_local_name_in_a_pattern_is_refused_like_a_value() {
+    let main = |head: &str, row: &str| {
+        format!("main!Print = \"a\",\"b\" |> f print\n{head}\n{row}\n    _ -> \"no\"\n")
+    };
+    for (head, row, compare, bind) in [
+        (
+            "f root s =\n  let t = s\n  case t",
+            "    root -> root",
+            "value if value == root -> root",
+            "value -> value",
+        ),
+        (
+            "f p s =\n  let root = p <> \"x\"\n  case s",
+            "    root -> root",
+            "value if value == root -> root",
+            "value -> value",
+        ),
+        (
+            "f id s =\n  let u = User(id: s, by: s)\n  case u",
+            "    User(id, ..) -> id",
+            "User(id: value, ..) if value == id -> id",
+            "User(id: value, ..) -> value",
+        ),
+    ] {
+        let (code, _, message) = refused(USER, &main(head, row));
+        assert_eq!(code, "P012", "{message}");
+        assert!(message.contains("already has a value here"), "{message}");
+        assert_eq!(readings(&message), (compare, bind), "{head}");
+        for row in [compare, bind] {
+            let source = main(head, &format!("    {row}"));
+            let out = kit(
+                project(&[("domain", USER), ("main", &source)]).path(),
+                &["run"],
+            );
+            assert!(out.status.success(), "{row}\n{out:?}");
+        }
+    }
+    // Nested rows go on with the new name.
+    let nested = "main!Print = \"a\",\"b\" |> f print\nf root s = case s\n  root -> case s <> \"x\"\n    \"bx\" -> root\n    _ -> \"\"\n";
+    let (_, _, message) = refused(USER, nested);
+    assert!(
+        message.ends_with("and value for root in the rows below it."),
+        "{message}"
+    );
+}
+
+/// A Result is no part of itself, so this can only take another name.
+#[test]
+fn a_name_of_another_type_prints_the_one_row_that_checks() {
+    let source = "main!Print = \"a\" |> Ok f print\nf r = case r\n  Ok(r) -> case r\n    \"x\" -> r <> \"y\"\n    _ -> r\n  Error(Nil) -> \"\"\n";
+    let dir = project(&[("domain", USER), ("main", source)]);
+    let out = kit(dir.path(), &["repair"]);
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let id = report["diagnostics"][0]["actions"][0]["id"]
+        .as_str()
+        .expect("a repair");
+    let base = report["base"].as_str().unwrap();
+    kit(dir.path(), &["repair", "--base", base, "--apply", id]);
+    let fixed = fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
+    let rows = "  Ok(value) -> case value\n    \"x\" -> value <> \"y\"\n    _ -> value\n";
+    assert!(fixed.contains(rows), "{fixed}");
+    let out = kit(dir.path(), &["run"]);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "a\n", "{out:?}");
+}
+
 #[test]
 fn a_guard_compares_with_values_and_never_with_effects() {
     let f = |rows: &str, rest: &str| {

@@ -61,7 +61,7 @@ The following changes require the experimental Kit from this checkout. Try a tem
 printf '%s\n' 'main!Print = print(ready)' 'ready = "All aboard"' | bin/aivk single --edition 5
 ```
 
-A declaration without parameters and without effects is a value. Its bare name is the only spelling, also for `port.ready`. A declaration with effects acts at each use, so it keeps `()`, as in `publish.run()`. Parameters and local bindings shadow declarations. A pattern cannot repeat the name of a value, see [below](#comparing-in-a-pattern). Constructors such as `Free` retain their value semantics. A function with parameters still takes arguments in parentheses or through a pipe. Named callbacks retain the existing checks on signature and effects.
+A declaration without parameters and without effects is a value. Its bare name is the only spelling, also for `port.ready`. A declaration with effects acts at each use, so it keeps `()`, as in `publish.run()`. Parameters and local bindings shadow declarations. A pattern cannot repeat a name that has a value, see [below](#comparing-in-a-pattern). Constructors such as `Free` retain their value semantics. A function with parameters still takes arguments in parentheses or through a pipe. Named callbacks retain the existing checks on signature and effects.
 
 ##### Types
 
@@ -81,11 +81,11 @@ Name every field if a value has two or more. A type stands on one row or more. T
 
 A name has one declaration in scope. If two imports declare it, write the module at each use. If this module declares a name that one of its imports declares, P008 refuses the declaration, because nothing could qualify it.
 
-Write the type of a parameter only where its equation needs it. Reading a field does, as in `label` above. The checker removes one annotation at a time and compares the inferred signature. If nothing changes and the project still passes every rule without it, P010 refuses the annotation and prints the shorter line. A service keeps the record that names the view of a query, even if the equation does without. In a scoped edit the author writes the body and the Kit keeps the header right, in both directions. If the new body says less about a parameter, the Kit writes its type. If `[inputs]` supplies the type, write just the name in the equation.
+Write the type of a parameter only where its equation needs it. Reading a field does, as in `label` above. The checker removes one annotation at a time and compares the inferred signature. If nothing changes and the project still passes every rule without it, P010 refuses the annotation and prints the shorter line. A service keeps the record that names the view of a query, even if the equation does without. In a scoped edit the author writes the body and the Kit keeps the header right, in both directions. If the new body says less about a parameter, the Kit writes its type. No header states the type of a result, so C008 refuses a body that leaves a part of it open and says which row to keep. If `[inputs]` supplies the type, write just the name in the equation.
 
 ##### Comparing in a pattern
 
-A name in a pattern is new and takes any value. It never compares. So P012 refuses a pattern that repeats the name of a value of the module, and prints the row that compares and the row that binds. Compare in a guard. It can name a value of this module or of an import.
+A name in a pattern is new and takes any value. It never compares. So P012 refuses a pattern that repeats a name in scope: a value of the module, a parameter, a `let` or a name of an outer pattern. It prints the row that compares and the row that binds. If the two types can never be equal, as in `Ok(r) -> r` for a parameter `r`, it prints only the row that binds. Compare in a guard. It can name a value of this module or of an import.
 
 ```aiv
 User(id String, by String)

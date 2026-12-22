@@ -1,6 +1,5 @@
 //! Only the trusted client selects a project and fully typed public operations.
 //! Proposed bodies never select a path, policy or signature.
-use aiv_transition::show;
 use crate::{Diagnostic, gleam, project};
 use aiv_core::{
     ast::{ArgNames, Statement, TypeAst, TypedFunction},
@@ -10,6 +9,7 @@ use aiv_core::{
     },
     type_::{Type, TypeVar, printer::Printer},
 };
+use aiv_transition::show::{self, Message};
 use serde_json::json;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -335,6 +335,49 @@ impl InterfaceType {
     }
 }
 
+/// What an edit does to the type of an equation, and what its author can do. Edition 5
+/// has no place for the type of a result, so only the body can state it.
+fn changed_type(
+    before: &aiv_core::ast::TypedModule,
+    after: &aiv_core::ast::TypedModule,
+    name: &str,
+    edited: impl Fn(&str) -> bool,
+) -> Option<Message> {
+    let types = |module: &aiv_core::ast::TypedModule| {
+        let mut functions = module.definitions.functions.iter();
+        let fun = functions.find(|fun| fun.name.as_ref().is_some_and(|(_, own)| own == name))?;
+        let mut printer = Printer::new(&before.names);
+        let arguments = fun.arguments.iter().map(|arg| &arg.type_);
+        let types = arguments.map(|ty| printer.print_type(ty).to_string());
+        let arguments: Vec<_> = types.collect();
+        Some((arguments, printer.print_type(&fun.return_type).to_string()))
+    };
+    let (old, new) = types(before).zip(types(after))?;
+    let module = &before.name;
+    if !edited(name) {
+        return Some(
+            Message::from(format!(
+                "The new body changes the type of {module}.{name}, which uses it."
+            ))
+            .and("Use each value as the type that it had before."),
+        );
+    }
+    let (given, wanted) = (new.1, old.1);
+    if given == wanted {
+        return None;
+    }
+    // A type variable stands for what this body leaves open.
+    let word = |c: char| !c.is_alphanumeric() && c != '_' && c != '.';
+    let open = |ty: &str| ty.split(word).any(|part| part.len() == 1);
+    let first = format!("{module}.{name} gives {wanted}, and this body gives {given}.");
+    Some(match open(&given) && !open(&wanted) {
+        true => Message::from(first)
+            .and("No header can state the type of a result, so the body has to give all of it.")
+            .and("Keep a row for the part that is missing. To give less on purpose, edit the module itself."),
+        false => Message::from(first).and(format!("Every row has to give {wanted}.")),
+    })
+}
+
 fn preserve_signatures(
     before: &project::Checked,
     after: &project::Checked,
@@ -375,6 +418,14 @@ fn preserve_signatures(
                     .map(|value| InterfaceType::of(&value.type_, &mut BTreeMap::new()))
             };
             if signature(ast) != signature(&after.modules[module]) {
+                if before.edition == 5
+                    && let Some(message) = changed_type(ast, &after.modules[module], name, |name| {
+                        let mut edits = edits.iter().map(|(edit, _)| edit);
+                        edits.any(|edit| edit.module == module && edit.name == name)
+                    })
+                {
+                    return Err(Diagnostic::project("C008", message));
+                }
                 if !exports.contains(name) {
                     return Err(Diagnostic::project(
                         "C008",

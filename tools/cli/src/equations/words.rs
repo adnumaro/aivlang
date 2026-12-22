@@ -399,7 +399,7 @@ fn written_slot(
 }
 
 /// The name of an equation, every name it binds and where its body starts.
-fn bindings(line: &[Spanned]) -> (&str, BTreeSet<&str>, u32) {
+pub(super) fn bindings(line: &[Spanned]) -> (&str, BTreeSet<&str>, u32) {
     use Token::*;
     let Name { name: function } = &line[0].1 else {
         return ("", BTreeSet::new(), u32::MAX);

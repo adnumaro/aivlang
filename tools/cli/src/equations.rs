@@ -616,10 +616,7 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
         }
         Some('+') if rest.starts_with("++") => ("<> joins two Strings.", Some((2, "<>".into()))),
         Some('+') if source[..at].ends_with('+') => ("<> joins two Strings.", None),
-        Some('\\') => (
-            "A function is no value. Give it a name as an equation of its own.",
-            None,
-        ),
+        Some('\\') => (NO_LAMBDA, None),
         Some(sign) => {
             error.message = format!("{sign} means nothing in an equation.").into();
             return error;
@@ -781,6 +778,8 @@ pub(crate) fn laid_out(
     words::respelled(&code, &error.module, source, at, why, vec![(range, text)])
 }
 
+const NO_LAMBDA: &str = "A function is no value. Give it a name as an equation of its own.";
+
 const PATHS: &str = "There is no ::. A module takes a point, as in store.find(x). A constructor stands alone, as in Paid.";
 
 /// The parser of the core lists the signs that it could read next. They belong to the
@@ -795,6 +794,8 @@ fn said(mut error: Diagnostic, source: &str) -> Diagnostic {
     let ternary = source[at..].starts_with(':') && row.contains(" ? ");
     if error.message.contains("if expressions") || source[at..].starts_with("if ") || ternary {
         error.message = "There is no if. Write one row for each condition, as in x > 1 -> \"a\", and end with _ -> for the rest.".into();
+    } else if source[at..].starts_with('{') && row.contains("fn(") {
+        error.message = NO_LAMBDA.into();
     } else if let Some(rest) = error.message.strip_prefix("Syntax error\n") {
         error.message = match written.filter(|text| !text.contains('\n')) {
             // The core explains it, in part for the language that it comes from.
