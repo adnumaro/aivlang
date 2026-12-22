@@ -1,0 +1,45 @@
+tools/cli/src/teach.rs
+  s_9fe5af6fc45430::t_220867502a93e0 231
+tools/cli/tests/contracts.rs
+  s_9fe5af6fc45430::t_de525436cde5ab 1515-1520
+  s_9fe5af6fc45430::t_220867502a93e0 1521-1574
+tools/cli/src/main.rs
+  s_9fe5af6fc45430::t_220867502a93e0 847-849
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_27d73c536453ec 37,40-41,111
+tools/cli/src/contract/record.rs
+  s_9fe5af6fc45430::t_de525436cde5ab 79
+tools/cli/src/contract.rs
+  s_9fe5af6fc45430::t_de525436cde5ab 974,1004,1064-1065,1156-1159
+  s_9fe5af6fc45430::t_220867502a93e0 37-41,951-956,965-969,973,975,979,995,1005,1036-1037,1042,1046,1066-1067,1111-1128,1191-1193,1989-2031,2065-2066,2068-2069
+  s_9fe5af6fc45430::t_ebc8c25775a8e8 1129
+CHANGELOG.md
+  s_9fe5af6fc45430::t_27d73c536453ec 45
+bench/escapes/README.md
+  s_9fe5af6fc45430::t_27d73c536453ec 62,69
+bench/escapes/replay.sh
+  s_9fe5af6fc45430::t_27d73c536453ec 148-149,159,251
+docs/research/escapes.md
+  s_9fe5af6fc45430::t_27d73c536453ec 206,212
+  s_9fe5af6fc45430::t_173c2d25325ce9 213
+docs/research/status.md
+  s_9fe5af6fc45430::t_27d73c536453ec 23
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_48693f6214631a 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1c599bb8e9b997165b460e64d89400957608e685",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
