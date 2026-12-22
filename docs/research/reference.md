@@ -150,6 +150,16 @@ A refusal prints the finished line if only one is possible, with every rule appl
 
 A finished line promises the meaning of its author. Where two readings fit, the message prints both and chooses none, as for `Round Paid`, which can be a value inside `Round` or two alternatives. If a header states the type of its result and the finished rows give another, the refusal says so. A test spoils every annotation of the starters and examples, writes only the printed rows and expects each source back.
 
+##### What to expect
+
+- Spellings can still change before this edition becomes the default. A published version never changes what an existing `edition = 4` project means.
+- A project of edition 4 does not switch by itself. Set `edition = 5` and run `aivk repair` until it stops. It converted 5 of the 13 examples alone. The others stop at values with two or more fields, because their fields need names.
+- A mistake with one certain repair comes in one refusal with every other of its kind. Type mistakes and most syntax mistakes come one at a time.
+- A row holds one expression, so a `let` stands above the rows or in another equation. There is no function value and no form for a list, only recursion.
+- C008 stops a scoped edit whose body leaves a part of the result type open.
+- `aivk decide` with a policy file, `aivk derive` and `bench/readings` generate edition 4. `[transitions]` needs edition 2.
+- The other chapters of this book and most examples show edition 4. `aivk teach` and every message follow the edition of the project.
+
 `echo`, `test`, `else` and five other words that mean nothing in an equation are ordinary names. A word that stays reserved is named in the refusal, with a name that works. There is no limit on bindings or conditions. A row of a decision can hold a `case`.
 
 ##### Names and fields

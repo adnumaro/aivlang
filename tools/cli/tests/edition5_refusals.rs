@@ -665,6 +665,10 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
         ),
         ("main = \"a", "no closing quote"),
         (
+            "main = f(1)\nf n = case n\n  1 ->\n    let y = n + 1\n    y * 2\n  _ -> 0",
+            "A row has one expression.",
+        ),
+        (
             "main = f(fn(x) { x + 1 })\nf g = g(1)",
             "A function is no value.",
         ),
