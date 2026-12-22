@@ -41,6 +41,10 @@ bench/escapes/README.md
   s_1917232f90adf5::t_ebbf616c213bb7 23-24,51-54,65
 docs/research/arm64.md
   s_1917232f90adf5::t_ebbf616c213bb7 200,208,210-212,253,261-264
+docs/research/Aiv.sha256
+  s_1917232f90adf5::t_3083768e433749 1
+docs/research/status.md
+  s_1917232f90adf5::t_3083768e433749 29
 ---
 {
   "schema_version": "authorship/3.0.0",
