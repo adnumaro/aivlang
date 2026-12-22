@@ -314,7 +314,7 @@ pub(crate) fn respell_patterns(error: &mut Error, bare: &BTreeMap<String, String
 }
 
 /// Argument ranges of the call that opens at `open`, or nothing if it never closes.
-fn arguments(tokens: &[Spanned], open: usize) -> Option<Vec<Range<usize>>> {
+pub(super) fn arguments(tokens: &[Spanned], open: usize) -> Option<Vec<Range<usize>>> {
     use Token::*;
     if !matches!(tokens.get(open), Some((_, LeftParen, _))) {
         return None;
@@ -513,7 +513,7 @@ pub(super) fn lower(
                     code: "P008",
                     at: start,
                     message: format!(
-                        "Write {name} without its module. {path} is the only authorised module that declares it."
+                        "{path} is the only authorised module that declares {name}, so {name} needs no module."
                     ),
                     edit: Some((start as usize..*at as usize, String::new())),
                     owners: vec![],
@@ -651,7 +651,7 @@ fn by_name(
                         refuse(
                             at,
                             format!(
-                                "Write {field} once. A variable with the field's name needs no label."
+                                "A variable with the name of its field needs no label. Write {field} once."
                             ),
                             Some((at as usize..end as usize, field.to_string())),
                         );

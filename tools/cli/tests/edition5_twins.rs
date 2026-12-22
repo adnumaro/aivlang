@@ -141,7 +141,7 @@ fn a_bundle_starts_alike() {
 fn a_single_program_has_an_equal_twin() {
     let dir = tempdir().unwrap();
     let four = "Shape = Dot | Line(Int)\nmain!Print = ~p(name(Line(size())))\nsize = 2\nname s = case s\n  Dot -> \"dot\"\n  Line(n) if n > 1 -> \"long\"\n  _ -> \"short\"\n";
-    let five = four.replace("~p(name(Line(size())))", "size |> Line name ~p");
+    let five = four.replace("~p(name(Line(size())))", "size |> Line name print");
     for (edition, source) in [("4", four), ("5", &five)] {
         let args = ["single", "--edition", edition];
         assert_eq!(kit(dir.path(), &args, source), "long\n");

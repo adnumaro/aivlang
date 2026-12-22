@@ -59,9 +59,14 @@ greeting name = f"Hello, $name!""#
 #[test]
 fn edition_five_requires_a_flag_and_keeps_the_console_ceiling() {
     let dir = tempdir().unwrap();
-    let source = b"main!Print = ~p ready\nready = \"All aboard\"\n";
-    reject(&dir, source, "P005");
+    let source = b"main!Print = print(ready)\nready = \"All aboard\"\n";
+    reject(&dir, source, "T001");
     let flags = ["--edition", "5", "--check", "--json"];
+    // The old spelling prints its finished line here too.
+    let old = single(&dir, &flags, b"main!Print = ~p(ready())\nready = \"a\"\n");
+    let d: Value = serde_json::from_slice(&old.stderr).unwrap();
+    let line = "Edition 5 has no sigils. Write main!Print = print(ready)";
+    assert_eq!((&d["code"], &d["message"]), (&json!("P005"), &json!(line)));
     let checked = single(&dir, &flags, source);
     assert!(checked.status.success(), "{checked:?}");
     let info: Value = serde_json::from_slice(&checked.stdout).unwrap();
@@ -76,7 +81,7 @@ fn edition_five_requires_a_flag_and_keeps_the_console_ceiling() {
     for (source, code) in [
         ("main = clock.now", "T001"),
         ("main!Clock = clock.now", "E301"),
-        ("main = ready\nready!Print = ~p\"no\"", "E201"),
+        ("main = ready()\nready!Print = print(\"no\")", "E201"),
         ("main = ready()\nready = 7", "P007"),
         ("main = True\nf x: :String = x", "P007"),
         ("main = True\nf x:: = x", "P003"),

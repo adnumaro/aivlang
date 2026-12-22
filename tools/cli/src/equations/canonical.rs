@@ -142,15 +142,12 @@ pub(crate) fn surface(
                 "Use a bare identifier for this object key."
             }
             Name { name }
-                if name == "console"
+                if !edition5
+                    && name == "console"
                     && !matches!(prev, Some(Dot | At))
                     && matches!(rest, [(_,Dot,_),(_,Name{name:member},_),(_,LeftParen,_),..] if member=="println") =>
             {
-                if edition5 {
-                    "Print with ~p\"text\" or ~p value."
-                } else {
-                    "Print with ~p\"text\" or ~p(expression)."
-                }
+                "Print with ~p\"text\" or ~p(expression)."
             }
             LeftBrace if prev != Some(&Hash) => {
                 "Use indented case arms or leading let bindings. Braces in equations are for #{...} only."
@@ -168,7 +165,9 @@ pub(crate) fn surface(
             {
                 "Omit f on a plain string."
             }
-            Tilde => match sigil_argument(rest, edition5) {
+            // Edition 5 refuses each one with the line that replaces it.
+            Tilde if edition5 => continue,
+            Tilde => match sigil_argument(rest) {
                 Some(message) => message,
                 None => continue,
             },
@@ -185,7 +184,7 @@ fn field(key: &str) -> bool {
 
 // A parenthesized literal and a sigil literal are interchangeable only
 // when interpolation and error-code validation preserve their meaning.
-fn sigil_argument(tokens: &[&Spanned], edition5: bool) -> Option<&'static str> {
+fn sigil_argument(tokens: &[&Spanned]) -> Option<&'static str> {
     use Token::*;
     let [(_, Name { name }, _), (_, LeftParen, _), rest @ ..] = tokens else {
         return None;
@@ -210,7 +209,7 @@ fn sigil_argument(tokens: &[&Spanned], edition5: bool) -> Option<&'static str> {
         return None;
     }
     match name.as_str() {
-        "p" if !edition5 && (formatted || !value.contains('$')) => {
+        "p" if formatted || !value.contains('$') => {
             Some("Use ~p\"text\" for a literal or ~p\"$name\" for interpolation.")
         }
         "e" if aiv_transition::valid_name(value) && !value.contains('/') => {
@@ -411,7 +410,8 @@ impl<'ast> Visit<'ast> for Forms<'_> {
                 name,
                 constructor,
                 ..
-            } if name == "Error"
+            } if !self.edition5
+                && name == "Error"
                 && constructor.variant.is_record()
                 && self.source.as_bytes().get(location.start as usize) != Some(&b'~') =>
             {
@@ -421,10 +421,6 @@ impl<'ast> Visit<'ast> for Forms<'_> {
                 let at = fun.location();
                 if at.start != at.end {
                     match crate::effects::function_name(fun).as_deref() {
-                        Some("aiv/console.println") if self.edition5 => {
-                            self.issue
-                                .get_or_insert((at.start, "Use ~p\"text\" or ~p value."));
-                        }
                         Some("aiv/console.println") => {
                             self.issue
                                 .get_or_insert((at.start, "Use ~p\"text\" or ~p(expression)."));
@@ -483,6 +479,7 @@ pub(crate) fn typed(
             return Err(error(module, at, message));
         }
         if let [Statement::Expression(expr)] = fun.body.as_slice()
+            && !edition5
             && is_linear(source, expr)
         {
             return Err(error(
@@ -493,7 +490,7 @@ pub(crate) fn typed(
         }
     }
     if edition5 {
-        super::printpipe::check_typed(module, source, ast)?;
+        super::pipes::check_typed(module, source, ast)?;
     }
     Ok(())
 }

@@ -108,35 +108,37 @@ fn diagnostic(out: Output, code: &str) -> Value {
 fn the_same_programs_are_checked_under_both_editions() {
     for (now, before, expected, code, line) in [
         (
-            "main!Print = ~p ready\nready = \"All aboard\"".to_string(),
+            "main!Print = print(ready)\nready = \"All aboard\"".to_string(),
             "main!Print = ~p(ready())\nready = \"All aboard\"".to_string(),
             "All aboard",
-            "P005",
+            "T001",
             1,
         ),
         (
-            "main!Print =\n  let s = \"Aiv\"\n  ~p s".to_string(),
+            "main!Print =\n  let s = \"Aiv\"\n  print(s)".to_string(),
             "main!Print =\n  let s = \"Aiv\"\n  ~p(s)".to_string(),
             "Aiv",
-            "P005",
+            "T001",
             3,
         ),
         (
-            r#"main!Print = ~p"Hello, " <> "Aiv!""#.to_string(),
+            r#"main!Print = print("Hello, " <> "Aiv!")"#.to_string(),
             r#"main!Print = ~p("Hello, " <> "Aiv!")"#.to_string(),
             "Hello, Aiv!",
             "T001",
             1,
         ),
         (
-            format!("main!Print = \"Lima\",\"B2\" |> board ~p\n{BOARD}"),
+            format!("main!Print = \"Lima\",\"B2\" |> board print\n{BOARD}"),
             format!("main!Print = ~p(board(\"Lima\",\"B2\"))\n{BOARD}"),
             "Lima at B2",
-            "P007",
+            "T001",
             1,
         ),
         (
-            format!("Seat = Free | Held(String)\nmain!Print = \"Ada\" |> Held owner ~p\n{OWNER}"),
+            format!(
+                "Seat = Free | Held(String)\nmain!Print = \"Ada\" |> Held owner print\n{OWNER}"
+            ),
             format!("Seat = Free | Held(String)\nmain!Print = ~p(owner(Held(\"Ada\")))\n{OWNER}"),
             "Ada",
             "P007",
@@ -146,39 +148,28 @@ fn the_same_programs_are_checked_under_both_editions() {
         App::new(4, &before, CONSOLE).run(expected);
         App::new(4, &now, CONSOLE).reject(code, line);
         console(&now).run(expected);
-        console(&before).reject("P007", line);
+        console(&before).reject("P005", line);
     }
 }
 
 #[test]
 fn interpolation_is_distinct_from_grouping_and_plain_literal_data() {
-    console(r#"main!Print = ~p"Aiv""#).run("Aiv");
-    console(r#"main!Print = ~p"Ticket $$5""#).run("Ticket $5");
-    console("main!Print =\n  let s = \"Aiv\"\n  ~p\"$s\" <> \"!\"").run("Aiv!");
-    console("main!Print = ~p\"ready() |> Held ~p ::String\"\nready = \"changed\"")
+    console(r#"main!Print = print("Aiv")"#).run("Aiv");
+    console(r#"main!Print = print(f"Ticket $$5")"#).run("Ticket $5");
+    console("main!Print =\n  let s = \"Aiv\"\n  print(f\"$s\" <> \"!\")").run("Aiv!");
+    console("main!Print = print(\"ready() |> Held ~p ::String\")\nready = \"changed\"")
         .run("ready() |> Held ~p ::String");
-    console(r#"main!Print = ~p("Ticket $5")"#).reject("P007", 1);
-    console(r#"main!Print = ~p"Ticket $5""#).reject("P004", 1);
-    let issue = console("main!Print =\n  let s = \"Aiv\"\n  ~p\"$s\"").reject("P007", 3);
-    assert!(
-        issue["message"].as_str().unwrap().contains("~p s"),
-        "{issue}"
-    );
-    assert!(
-        !issue["hint"]
-            .as_str()
-            .unwrap_or("")
-            .to_lowercase()
-            .contains("keep edition 4"),
-        "{issue}"
-    );
+    // Only f"..." interpolates. A plain String keeps its dollar.
+    console(r#"main!Print = print("Ticket $5")"#).run("Ticket $5");
+    console(r#"main!Print = print(f"Ticket $5")"#).reject("P004", 1);
+    console("main!Print =\n  let s = \"Aiv\"\n  print(f\"$s\")").run("Aiv");
 }
 
 #[test]
-fn a_named_binding_prints_the_string_and_a_terminal_print_returns_nil() {
-    let direct = "main!Print =\n  let s = \"Aiv\" |> ~p";
+fn a_named_binding_prints_the_string_and_a_terminal_print_returns_it() {
+    let direct = "main!Print =\n  let s = \"Aiv\" |> print";
     console(direct).run("Aiv");
-    console("main!Print =\n  let s = \"Aiv\"\n  ~p s").run("Aiv");
+    console("main!Print =\n  let s = \"Aiv\"\n  print(s)").run("Aiv");
     App::new(4, direct, CONSOLE).reject("P007", 2);
     App::new(4, "main!Print =\n  let s = \"Aiv\"\n  ~p(s)", CONSOLE).run("Aiv");
     for edition in [4, 5] {
@@ -186,9 +177,10 @@ fn a_named_binding_prints_the_string_and_a_terminal_print_returns_nil() {
     }
     console(
         r#"main!Print = case emit()
-  Nil -> ~p"finished"
+  "Aiv" -> print("finished")
+  _ -> print("lost")
 emit!Print =
-  let s = "Aiv" |> ~p"#,
+  let s = "Aiv" |> print"#,
     )
     .run("Aiv\nfinished");
 }
@@ -196,15 +188,15 @@ emit!Print =
 #[test]
 fn direct_print_binds_once_after_evaluating_the_outer_name() {
     for binding in [
-        "let s = s() <> \"iv\" |> ~p",
-        "let s = s() <> \"iv\"\n  let _ = ~p s",
+        "let s = s() <> \"iv\" |> print",
+        "let s = s() <> \"iv\"\n  let _ = print(s)",
     ] {
         let source = format!(
             r#"main!Print =
   {binding}
-  ~p s <> "!"
+  print(s <> "!")
 s!Print =
-  let _ = ~p"once"
+  let _ = print("once")
   "A""#
         );
         console(&source).run("once\nAiv\nAiv!");
@@ -212,17 +204,17 @@ s!Print =
     console(
         r#"main!Print =
   let s = "A"
-  let s = s <> "iv" |> ~p
-  let t = s <> "!" |> ~p
-  ~p t <> "?""#,
+  let s = s <> "iv" |> print
+  let t = s <> "!" |> print
+  print(t <> "?")"#,
     )
     .run("Aiv\nAiv!\nAiv!?");
-    console("main!Print =\n  let s = s |> ~p").reject("T001", 2);
+    console("main!Print =\n  let s = s |> print").reject("T001", 2);
 }
 
 #[test]
-fn a_binding_print_preserves_type_and_authority_checks_at_the_sigil() {
-    let source = "main!Print =\n  let s = \"Aiv\" |> ~p";
+fn a_binding_print_preserves_type_and_authority_checks_at_the_word() {
+    let source = "main!Print =\n  let s = \"Aiv\" |> print";
     for (app, code) in [
         (console(&source.replace("!Print", "")), "E201"),
         (App::new(5, source, &CONSOLE.replace("'Print'", "")), "E301"),
@@ -234,40 +226,41 @@ fn a_binding_print_preserves_type_and_authority_checks_at_the_sigil() {
         let issue = app.reject(code, 2);
         assert_eq!(issue["column"], 20, "{issue}");
     }
-    console("main!Print =\n  let s = 1 |> ~p").reject("T001", 2);
-    console("main!Print =\n  let _ = \"Aiv\" |> ~p").reject("P007", 2);
-    console("main!Print = \"Aiv\" |> ~p").reject("P007", 1);
+    console("main!Print =\n  let s = 1 |> print").reject("T001", 2);
+    console("main!Print =\n  let _ = \"Aiv\" |> print").reject("P007", 2);
+    console("main!Print = \"Aiv\" |> print").reject("P007", 1);
 }
 
 #[test]
 fn a_named_transformation_still_binds_the_result_of_the_whole_chain() {
     let chain = r#"main!Print =
-  let s = "Aiv" |> decorate ~p
+  let s = "Aiv" |> decorate print
   next(s)
 decorate x = x <> "!"
 next value!Print = case value
-  Nil -> ~p"finished""#;
+  "Aiv!" -> print("finished")
+  _ -> print("lost")"#;
     console(chain).run("Aiv!\nfinished");
-    console(&chain.replace("next(s)", "~p s")).reject("T001", 3);
+    console(&chain.replace("next(s)", "print(s)")).run("Aiv!\nAiv!");
 }
 
 #[test]
 fn only_resolved_nullaries_in_value_position_are_called() {
     for source in [
-        "main!Print =\n  let ready = \"local\"\n  ~p ready",
-        "main!Print = show(\"local\")\nshow ready!Print = ~p ready",
-        "Seat = Held(String) | Free\nmain!Print = \"local\" |> Held show\nshow seat!Print = case seat\n  Held(ready) -> ~p ready\n  Free -> ~p\"free\"",
+        "main!Print =\n  let ready = \"local\"\n  print(ready)",
+        "main!Print = show(\"local\")\nshow ready!Print = print(ready)",
+        "Seat = Held(String) | Free\nmain!Print = \"local\" |> Held show\nshow seat!Print = case seat\n  Held(ready) -> print(ready)\n  Free -> print(\"free\")",
     ] {
         console(&format!("{source}\nready = \"global\"")).run("local");
     }
-    console("main!Print = ~p ready() <> \"!\"\nready!Print =\n  let _ = ~p\"first\"\n  \"second\"")
+    console("main!Print = print(ready() <> \"!\")\nready!Print =\n  let _ = print(\"first\")\n  \"second\"")
         .run("first\nsecond!");
-    console("main!Print = ~p ready\nready value = value").reject("T001", 1);
-    console("main!Print = \"input\" |> ready ~p\nready = \"value\"").reject("T001", 1);
+    console("main!Print = print(ready)\nready value = value").reject("T001", 1);
+    console("main!Print = \"input\" |> ready print\nready = \"value\"").reject("T001", 1);
     console("main = ready\nready name = name").reject("E203", 1);
     console("main = ready()\nready = True").reject("P007", 1);
     // Every use of a declaration with effects acts again, so it keeps ().
-    let act = "act!Print = ~p\"act\"";
+    let act = "act!Print = print(\"act\")";
     console(&format!("main!Print =\n  let _ = act()\n  act()\n{act}")).run("act\nact");
     console(&format!("main!Print = act\n{act}")).reject("P007", 1);
     console(&format!("main!Print =\n  let _ = act\n  act()\n{act}")).reject("P007", 2);
@@ -276,15 +269,21 @@ fn only_resolved_nullaries_in_value_position_are_called() {
 #[test]
 fn each_source_runs_once_in_order_before_the_pipe() {
     let order = r#"from!Print =
-  let _ = ~p"one"
+  let _ = print("one")
   "Lima"
 to!Print =
-  let _ = ~p"two"
+  let _ = print("two")
   "A""#;
     for (edition, call) in [
         (4, "~p(board(from(),to()))"),
-        (5, "from(),to() |> board ~p"),
+        (5, "from(),to() |> board print"),
     ] {
+        let order = match edition {
+            4 => order
+                .replace("print(\"one\")", "~p\"one\"")
+                .replace("print(\"two\")", "~p\"two\""),
+            _ => order.to_owned(),
+        };
         let src = format!("main!Print = {call}\n{order}\n{BOARD}");
         App::new(edition, &src, CONSOLE).run("one\ntwo\nLima at A");
     }
@@ -293,14 +292,14 @@ to!Print =
 #[test]
 fn a_field_projection_keeps_the_private_producer_in_the_emitted_module() {
     let policy = "exports=['main']\nimports=['aiv/console','domain']\ngrants=['Print']\n[modules.domain]\nexports=[]";
-    for (edition, call) in [(4, "~p(ready().name)"), (5, "~p ready.name")] {
+    for (edition, call) in [(4, "~p(ready().name)"), (5, "print(ready.name)")] {
         let seat = if edition == 5 { "Seat" } else { "domain.Seat" };
         let src = format!("main!Print = {call}\nready = {seat}(\"local\")");
         App::new(edition, &src, policy)
             .module("domain", DOMAIN)
             .run("local");
     }
-    let src = "main = ready().name\nready!Print =\n  let _ = ~p\"effect\"\n  Seat(\"local\")";
+    let src = "main = ready().name\nready!Print =\n  let _ = print(\"effect\")\n  Seat(\"local\")";
     App::new(5, src, policy)
         .module("domain", DOMAIN)
         .reject("E201", 1);
@@ -309,16 +308,20 @@ fn a_field_projection_keeps_the_private_producer_in_the_emitted_module() {
 #[test]
 fn module_resolution_must_precede_implicit_invocation() {
     let calls = "exports=['main']\nimports=['aiv/console','port']\ngrants=['Print']\n[modules.port]\nexports=['ready']";
-    App::new(5, "main!Print = ~p port.ready\nready = \"local\"", calls)
-        .module("port", "ready = \"remote\"")
-        .run("remote");
+    App::new(
+        5,
+        "main!Print = print(port.ready)\nready = \"local\"",
+        calls,
+    )
+    .module("port", "ready = \"remote\"")
+    .run("remote");
     let ambiguous = calls
         .replace(",'port'", ",'west/port','east/port'")
         .replace(
             "[modules.port]",
             "[modules.\"west/port\"]\nexports=['ready']\n[modules.\"east/port\"]",
         );
-    App::new(5, "main!Print = ~p port.ready", &ambiguous)
+    App::new(5, "main!Print = print(port.ready)", &ambiguous)
         .module("west/port", "ready = \"west\"")
         .module("east/port", "ready = \"east\"")
         .reject("P003", 1);
@@ -329,7 +332,7 @@ fn annotations_resolve_records_without_weakening_nominal_types() {
     let policy = "exports=['main','label']\nimports=['aiv/console','domain']\ngrants=['Print']\n[modules.domain]\nexports=[]";
     let program = |ty: &str| {
         format!(
-            "main!Print =\n  let seat = Seat(\"A\")\n  seat |> label ~p\nlabel seat{ty} = seat.name\nname = \"other\""
+            "main!Print =\n  let seat = Seat(\"A\")\n  seat |> label print\nlabel seat{ty} = seat.name\nname = \"other\""
         )
     };
     let app =
@@ -343,7 +346,7 @@ fn annotations_resolve_records_without_weakening_nominal_types() {
     app("::Seat", &inputs).reject("P007", 4);
     let explicit = BOARD.replace("town gate", "town::String gate::String");
     console(&format!(
-        "main!Print = \"Lima\",\"B2\" |> board ~p\n{explicit}"
+        "main!Print = \"Lima\",\"B2\" |> board print\n{explicit}"
     ))
     .run("Lima at B2");
 }
@@ -363,6 +366,9 @@ fn callbacks_cannot_import_authority_from_the_caller() {
                 "Codes(success: 0, conflict: 11, stale: 12)",
             )
             .replace("flow.Change", "Change")
+            .replace("~p\"expected\"", "print(\"expected\")")
+            .replace("~p\"unexpected\"", "print(\"unexpected\")")
+            .replace("~p\"side effect\"", "print(\"side effect\")")
     };
     let (flow, five) = (named(FLOW), named(&impure));
     for (edition, source, impure) in [(4, FLOW, &impure), (5, &flow, &five)] {
@@ -378,14 +384,14 @@ fn callbacks_cannot_import_authority_from_the_caller() {
     }
     let proxy = flow.replace(
         "key _x = \"a\"",
-        "key _x!Print = ready()\nready!Print =\n  let _ = ~p\"effect\"\n  \"a\"",
+        "key _x!Print = ready()\nready!Print =\n  let _ = print(\"effect\")\n  \"a\"",
     );
     App::new(5, &proxy, &policy).reject("E207", 2);
     App::new(5, &proxy.replace("key _x!Print", "key _x"), &policy).reject("E201", 4);
     let missing = CONSOLE.replace("grants=['Print']", "grants=[]");
-    App::new(5, "main!Print = ~p ready\nready = \"ok\"", &missing).reject("E301", 1);
-    console("main = ~p ready\nready = \"ok\"").reject("E201", 1);
-    console("main = ready()\nready!Print = ~p\"side effect\"").reject("E201", 1);
+    App::new(5, "main!Print = print(ready)\nready = \"ok\"", &missing).reject("E301", 1);
+    console("main = print(ready)\nready = \"ok\"").reject("E201", 1);
+    console("main = ready()\nready!Print = print(\"side effect\")").reject("E201", 1);
 }
 
 #[test]
@@ -394,7 +400,7 @@ fn a_bad_stage_fails_at_the_original_source_without_output() {
         "Seat = Free | Held(String)\nmain = owner(Held(\"Ada\"))\n{OWNER}"
     ))
     .reject("P007", 2);
-    let source = format!("main!Print = \"λ\",2 |> board ~p\n{BOARD}");
+    let source = format!("main!Print = \"λ\",2 |> board print\n{BOARD}");
     let app = console(&source);
     let issue = app.reject("T001", 1);
     assert_eq!(issue["column"], 18, "{issue}");
@@ -402,9 +408,9 @@ fn a_bad_stage_fails_at_the_original_source_without_output() {
     assert!(!out.status.success());
     assert!(!app.0.path().join("build/main.escript").exists());
     for src in [
-        format!("main!Print = \"Lima\",\"B2\" |> board |> ~p\n{BOARD}"),
-        format!("main!Print = \"Lima\",\"B2\" |> board() ~p\n{BOARD}"),
-        format!("main!Print = ~p board(\"Lima\",\"B2\")\n{BOARD}"),
+        format!("main!Print = \"Lima\",\"B2\" |> board |> print\n{BOARD}"),
+        format!("main!Print = \"Lima\",\"B2\" |> board() print\n{BOARD}"),
+        format!("main!Print = print(board(\"Lima\",\"B2\"))\n{BOARD}"),
     ] {
         console(&src).reject("P007", 1);
     }
@@ -412,21 +418,24 @@ fn a_bad_stage_fails_at_the_original_source_without_output() {
 
 #[test]
 fn checked_replacements_keep_the_project_edition_and_authority() {
-    let source = "main!Print = ~p\"before\"\nready = \"fresh\"";
+    let source = "main!Print = print(\"before\")\nready = \"fresh\"";
     let app = console(source);
-    let output = app.command(&["fill", "main.main", "--emit"], "~p ready");
+    let output = app.command(&["fill", "main.main", "--emit"], "print(ready)");
     assert!(output.status.success(), "{output:?}");
-    assert_eq!(output.stdout, b"main!Print = ~p ready\nready = \"fresh\"\n");
+    assert_eq!(
+        output.stdout,
+        b"main!Print = print(ready)\nready = \"fresh\"\n"
+    );
     let ticket = app.command(&["ticket", "main.main"], "");
     assert!(ticket.status.success(), "{ticket:?}");
     let card: Value = serde_json::from_slice(&ticket.stdout).unwrap();
     let batch = json!([{"operation":"main.main","base":card["base"],"body":"~p(ready())"}]);
     diagnostic(
         app.command(&["compose", "--allow", "main.main"], &batch.to_string()),
-        "P007",
+        "P005",
     );
     let old = App::new(4, source, CONSOLE);
-    diagnostic(old.command(&["fill", "main.main"], "~p ready"), "P005");
+    diagnostic(old.command(&["fill", "main.main"], "print(ready)"), "T001");
     assert!(!app.0.path().join("build").exists());
     assert!(!old.0.path().join("build").exists());
 }

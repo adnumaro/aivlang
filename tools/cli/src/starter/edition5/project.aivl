@@ -4,12 +4,12 @@ open project::Project now = !project.archived && now < project.closes_at
 
 create ctx::Time project::Project input::Title =
   open(project, ctx.now) && input.title != "" -> Ok(Task(title: input.title, approved: False))
-  _ -> ~e(Nil)
+  _ -> Error(Nil)
 
 edit ctx::Review project::Project old::Task input::Title =
   open(project, ctx.now) && ctx.actor == ctx.author && !old.approved && input.title != "" -> Ok(Task(..old, title: input.title))
-  _ -> ~e(Nil)
+  _ -> Error(Nil)
 
 approve ctx::Review project::Project old::Task input::Approval =
   open(project, ctx.now) && ctx.actor != ctx.author && !old.approved && input.confirm -> Ok(Task(..old, approved: True))
-  _ -> ~e(Nil)
+  _ -> Error(Nil)

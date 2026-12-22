@@ -54,15 +54,15 @@ fn nested_cases_decisions_and_bindings_preserve_expression_boundaries() {
         r#"Seat = Free | Held(String)
 main!Print =
   let ticket = "Ada" |> Held owner
-  let _ = ticket |> decorate ~p
+  let _ = ticket |> decorate print
   ticket == "Ada" -> ticket |> Held display
-  _ -> ~p"wrong"
+  _ -> print("wrong")
 decorate s = "[" <> s <> "]"
 display seat!Print = case seat
-  Free -> ~p"free"
+  Free -> print("free")
   Held(name) -> case name
-    "Ada" -> name |> decorate ~p
-    _ -> ~p name <> "!"
+    "Ada" -> name |> decorate print
+    _ -> print(name <> "!")
 owner seat = case seat
   Free -> "free"
   Held(name) -> name"#,
@@ -73,7 +73,7 @@ owner seat = case seat
 #[test]
 fn an_imported_constructor_is_a_stage_without_its_module() {
     let dir = project(
-        r#"main!Print = "Ada" |> Held owner ~p
+        r#"main!Print = "Ada" |> Held owner print
 owner seat = case seat
   Free -> "available"
   Held(name) -> name"#,
@@ -92,97 +92,70 @@ owner seat = case seat
 #[test]
 fn each_input_and_stage_runs_once_from_left_to_right() {
     run(
-        r#"main!Print = left(),right() |> board add("!") ~p
+        r#"main!Print = left(),right() |> board add("!") print
 left!Print =
-  let _ = ~p"first"
+  let _ = print("first")
   "Lima"
 right!Print =
-  let _ = ~p"second"
+  let _ = print("second")
   "B2"
 board town gate!Print =
-  let _ = ~p"third"
+  let _ = print("third")
   town <> " at " <> gate
 add s suffix!Print =
-  let _ = ~p"fourth"
+  let _ = print("fourth")
   s <> suffix"#,
         "first\nsecond\nthird\nfourth\nLima at B2!\n",
     );
 }
 
 #[test]
-fn the_sigil_interpolates_only_the_attached_literal() {
+fn only_a_formatted_literal_interpolates() {
     run(
         r#"main!Print =
   let s = "Aiv"
-  let _ = ~p"Hello $s, $$5" <> " + $3"
-  ~p s <> "!" <> s"#,
+  let _ = print(f"Hello $s, $$5" <> " + $3")
+  print(s <> "!" <> s)"#,
         "Hello Aiv, $5 + $3\nAiv!Aiv\n",
     );
     let d = reject(
-        "main!Print =\r\n  let s = \"Aiv\"\r\n  ~p\"é $5\" <> s\r\n",
+        "main!Print =\r\n  let s = \"Aiv\"\r\n  print(f\"é $5\" <> s)\r\n",
         PRINT,
         "P004",
     );
     assert_eq!(d["line"], 3, "{d}");
-    assert_eq!(d["column"], 8, "{d}");
-}
-
-#[test]
-fn a_single_string_interpolation_has_a_direct_print_spelling() {
-    let before = "main!Print =\n  let s = \"Aiv\"\n  ~p\"$s\"";
-    let old = project_at(4, before, PRINT);
-    let out = kit(&old).arg("run").output().unwrap();
-    assert!(out.status.success(), "{out:?}");
-    assert_eq!(out.stdout, b"Aiv\n");
-    run(&before.replace("~p\"$s\"", "~p s"), "Aiv\n");
-    let d = reject(before, PRINT, "P007");
-    assert_eq!(d["line"], 3, "{d}");
-    assert_eq!(d["column"], 3, "{d}");
-    assert!(d["message"].as_str().unwrap().contains("~p s"), "{d}");
-    reject("main!Print = ~p\"$missing\"", PRINT, "T001");
-    reject(&before.replace("\"Aiv\"", "1"), PRINT, "T001");
-    run(
-        r#"main!Print =
-  let s = "Aiv"
-  let _ = ~p"Hello $s"
-  let _ = ~p"$$s"
-  let _ = ~p"\u{24}s"
-  ~p"$s" <> "!""#,
-        "Hello Aiv\n$s\n$s\nAiv!\n",
-    );
+    assert_eq!(d["column"], 13, "{d}");
 }
 
 #[test]
 fn print_requires_the_same_authority_at_either_end_of_the_row() {
     for src in [
-        "main!Print = ~p ready\nready = \"ok\"",
-        "main!Print = \"ok\" |> keep ~p\nkeep s = s",
+        "main!Print = print(ready)\nready = \"ok\"",
+        "main!Print = \"ok\" |> keep print\nkeep s = s",
     ] {
         reject(src, "grants=['Print']", "A002");
         reject(src, "imports=['aiv/console']", "E301");
         let undeclared = src.replace("!Print", "");
         let d = reject(&undeclared, PRINT, "E201");
-        assert_eq!(d["column"], undeclared.find("~p").unwrap() + 1, "{d}");
+        assert_eq!(d["column"], undeclared.find("print").unwrap() + 1, "{d}");
     }
 }
 
 #[test]
 fn reject_ambiguous_or_redundant_forms_with_a_repair() {
+    // One stage, a missing space, a second pipe, a missing print value and parentheses
+    // that supply inputs twice.
     for body in [
-        "~p",
-        "~p \"ok\"",
-        "~p f\"$s!\"",
-        "~p(s)",
-        "~p s,s",
-        "~p ~p s",
-        "s |> ~p",
-        "~p s |> keep keep",
-        "s |> keep ~p keep",
-        "s |> keep~p",
-        "s |> keep |> ~p",
+        "s |> print",
         "s |> keep",
-        "s |> keep() ~p",
-        "~p keep(s)",
+        "s |> keepprint |> print",
+        "s |> keep |> print",
+        "print(s) |> keep keep",
+        "s |> keep() print",
+        "print s,s",
+        "print f\"$s!\"",
+        "print print(s)",
+        "print(keep(s))",
     ] {
         reject(
             &format!("main!Print =\n  let s = \"ok\"\n  {body}\nkeep x = x"),
@@ -193,10 +166,10 @@ fn reject_ambiguous_or_redundant_forms_with_a_repair() {
 }
 
 #[test]
-fn bind_then_print_returns_nil_and_evaluates_the_producer_once() {
-    let short = "main!Print =\n  let s = \"Aiv\" |> ~p";
+fn bind_then_print_returns_the_text_and_evaluates_the_producer_once() {
+    let short = "main!Print =\n  let s = \"Aiv\" |> print";
     run(short, "Aiv\n");
-    run("main!Print =\n  let s = \"Aiv\"\n  ~p s", "Aiv\n");
+    run("main!Print =\n  let s = \"Aiv\"\n  print(s)", "Aiv\n");
     let old = project_at(4, short, PRINT);
     let out = kit(&old).args(["check", "--json"]).output().unwrap();
     assert!(!out.status.success());
@@ -206,11 +179,12 @@ fn bind_then_print_returns_nil_and_evaluates_the_producer_once() {
     );
     run(
         r#"main!Print = case announce()
-  Nil -> ~p"done"
+  "Aiv" -> print("done")
+  _ -> print("lost")
 announce!Print =
-  let s = make("Aiv") |> ~p
+  let s = "Aiv" |> make print
 make value!Print =
-  let _ = ~p"producing"
+  let _ = print("producing")
   value"#,
         "producing\nAiv\ndone\n",
     );
@@ -219,12 +193,12 @@ make value!Print =
 #[test]
 fn the_printed_name_keeps_its_string_in_later_bindings_and_branches() {
     let program = r#"main!Print =
-  let s = produce() <> "iv" |> ~p
-  let board = f"[$s]" |> ~p
-  s == "Aiv" -> ~p board <> "!"
-  _ -> ~p"wrong"
+  let s = produce() <> "iv" |> print
+  let board = f"[$s]" |> print
+  s == "Aiv" -> print(board <> "!")
+  _ -> print("wrong")
 produce!Print =
-  let _ = ~p"first"
+  let _ = print("first")
   "A"
 s = "shadowed""#;
     run(
@@ -232,15 +206,16 @@ s = "shadowed""#;
         "first\nAiv\n[Aiv]\n[Aiv]!\n",
     );
     run(
-        "main!Print =\n  let s = \"λ $name |> ~p\" |> ~p\n  ~p s",
-        "λ $name |> ~p\nλ $name |> ~p\n",
+        "main!Print =\n  let s = \"λ $name |> print\" |> print\n  print(s)",
+        "λ $name |> print\nλ $name |> print\n",
     );
     // A chain with a named stage still binds its complete result.
     run(
         r#"main!Print =
-  let saved = "Aiv" |> greet ~p
+  let saved = "Aiv" |> greet print
   case saved
-    Nil -> ~p"normal"
+    "Aiv!" -> print("normal")
+    _ -> print("lost")
 greet s = s <> "!""#,
         "Aiv!\nnormal\n",
     );
@@ -248,7 +223,7 @@ greet s = s <> "!""#,
 
 #[test]
 fn bind_then_print_checks_each_source_binding_type_and_effect() {
-    let source = "main!Print =\n  let s = \"λ\" |> ~p";
+    let source = "main!Print =\n  let s = \"λ\" |> print";
     let denied = reject(source, "grants=['Print']", "A002");
     let undeclared = reject(&source.replace("!Print", ""), PRINT, "E201");
     for d in [denied, undeclared] {
@@ -256,27 +231,27 @@ fn bind_then_print_checks_each_source_binding_type_and_effect() {
         assert_eq!(d["column"], 18, "{d}");
     }
     reject(source, "imports=['aiv/console']", "E301");
-    reject("main!Print =\n  let s = 1 |> ~p", PRINT, "T001");
+    reject("main!Print =\n  let s = 1 |> print", PRINT, "T001");
     reject(
-        "main!Print =\n  let s = \"λ\" |> ~p\n  let _ = Ok(1)\n  s",
+        "main!Print =\n  let s = \"λ\" |> print\n  let _ = Ok(1)\n  s",
         PRINT,
         "T004",
     );
     reject("main!Print =\n  let s = \"λ\"", PRINT, "P003");
-    for body in [
-        "let _ = \"x\" |> ~p",
-        "let x = |> ~p",
-        "let x = \"a\",\"b\" |> ~p",
-        "let x = \"a\" |> ~ p",
-    ] {
+    reject(
+        "main!Print =\n  let s = \"a\",\"b\" |> print",
+        PRINT,
+        "T001",
+    );
+    for body in ["let _ = \"x\" |> print", "let x = |> print"] {
         reject(&format!("main!Print =\n  {body}"), PRINT, "P007");
     }
     let mut many = String::from("main!Print =");
     for i in 0..8 {
-        many.push_str(&format!("\n  let s{i} = \"{i}\" |> ~p"));
+        many.push_str(&format!("\n  let s{i} = \"{i}\" |> print"));
     }
     run(&many, "0\n1\n2\n3\n4\n5\n6\n7\n");
-    many.push_str("\n  let s8 = \"8\" |> ~p");
+    many.push_str("\n  let s8 = \"8\" |> print\n  s8");
     reject(&many, PRINT, "P003");
 }
 
@@ -300,9 +275,9 @@ fn linear_calls_are_canonical_only_where_a_pipe_preserves_evaluation() {
     run(
         r#"main!Print =
   let pair = join(mark("A"),mark("B"))
-  ~p pair <> mark("!")
+  print(pair <> mark("!"))
 mark s!Print =
-  let _ = ~p s
+  let _ = print(s)
   s
 join a b = a <> b"#,
         "A\nB\n!\nAB!\n",
@@ -310,65 +285,22 @@ join a b = a <> b"#,
 }
 
 #[test]
-fn count_full_sources_with_a_final_lf() {
-    let enc = tiktoken_rs::o200k_base_singleton();
-    let count = |src: &str, expected| {
-        let n = enc.encode_ordinary(src).len();
-        println!("{n} {src:?}");
-        assert_eq!(n, expected, "{src}");
-    };
-    for (body, n) in [
-        ("~p(ready())\n\nready = \"All aboard\"", 15),
-        ("~p ready\n\nready = \"All aboard\"", 14),
-        ("~p(\"Hello, \" <> \"Aiv!\")", 15),
-        ("~p\"Hello, \" <> \"Aiv!\"", 15),
-        ("~p\"Aiv\"", 9),
-        ("\"Aiv\" |> ~p", 12),
-    ] {
-        count(&format!("main!Print = {body}\n"), n);
-    }
-    for (tail, n) in [
-        ("\n  ~p(s)", 17),
-        ("\n  ~p\"$s\"", 18),
-        ("\n  ~p s", 17),
-        (" |> ~p", 16),
-    ] {
-        count(&format!("main!Print =\n  let s = \"Aiv\"{tail}\n"), n);
-    }
-    for (body, n) in [
-        ("~p(board(\"Lima\",\"B2\"))", 26),
-        ("\"Lima\",\"B2\" |> board ~p", 28),
-    ] {
-        count(
-            &format!("main!Print = {body}\n\nboard town gate = town <> \" at \" <> gate\n"),
-            n,
-        );
-    }
-    for body in ["~p(owner(Held(\"Ada\")))", "\"Ada\" |> Held owner ~p"] {
-        count(
-            &format!(
-                "Seat = Free | Held(String)\n\nmain!Print = {body}\n\nowner seat = case seat\n  Free -> \"available\"\n  Held(name) -> name\n"
-            ),
-            39,
-        );
-    }
-}
-
-#[test]
 fn template_syntax_is_local_and_checked_before_execution() {
+    // A template is one stage, and any stage can follow it.
+    run("main!Print = \"text\" |> f\"$0\" print", "text\n");
+    run("main!Print = 5 |> f\"$0:d\" print print", "5\n5\n");
+    run(
+        "main!Print =\n  let n = 5,6 |> f\"$0:d/$1:d\" print\n  print(n)",
+        "5/6\n5/6\n",
+    );
     for source in [
-        r#"main!Print = "text" |> ~p"$0""#,
-        r#"main!Print =
-  let text = "text" |> ~p"$0""#,
-        r#"main!Print = 5 |> f"$0:d" ~p"#,
-        r#"main!Print = 5 |> f"$0:d" |> ~p"#,
-        r#"main!Print = 5 |> ~p "$0:d""#,
-        r#"main!Print = 5 |> ~p"$0:d" <> "!""#,
-        r#"main!Print = 5 |> ~p"$0:d" ~p"#,
-        r#"main!Print = 5,6 |> ~p"$0:d""#,
-        r#"main!Print = 5, |> ~p"$0:d""#,
-        r#"main!Print =
-  let n = 5,6 |> ~p"$0:d/$1:d""#,
+        r#"main!Print = 5 |> f"$0:d" |> print"#,
+        r#"main!Print = 5 |> f "$0:d""#,
+        r#"main!Print = 5 |> f"$0:d" print <> "!""#,
+        r#"main!Print = 5 |> f"$0:d" <> "!""#,
+        r#"main!Print = 5 |> keep f"$0:d""#,
+        r#"main!Print = 5,6 |> f"$0:d" print"#,
+        r#"main!Print = 5, |> f"$0:d" print"#,
     ] {
         reject(source, PRINT, "P007");
     }
@@ -376,33 +308,33 @@ fn template_syntax_is_local_and_checked_before_execution() {
         "$0:dmore", "$0.foo", "$0..1", "$0.01", "$0:q", "$0_1", "$0abc", "$-1", "$0.-1",
     ] {
         let d = reject(
-            &format!("main!Print = 5 |> ~p\"é {body}\"\r\n"),
+            &format!("main!Print = 5 |> f\"é {body}\" print\r\n"),
             PRINT,
             "P004",
         );
-        assert_eq!(d["column"], 24, "{d}");
+        assert_eq!(d["column"], 23, "{d}");
     }
-    for body in ["8 |> ~p\"$0\"", "\"text\" |> ~p\"$0:d\""] {
+    for body in ["8 |> f\"$0\" print", "\"text\" |> f\"$0:d\" print"] {
         let d = reject(&format!("main!Print = {body}"), PRINT, "T001");
         assert!(d["message"].as_str().unwrap().contains(":d"), "{d}");
     }
-    reject(r#"main!Print = ~p"$0:d""#, PRINT, "P004");
-    reject(r#"main!Print = ~p"x" <> 8"#, PRINT, "T001");
+    reject(r#"main!Print = print(f"$0:d")"#, PRINT, "P004");
+    reject(r#"main!Print = print("x" <> 8)"#, PRINT, "T001");
 }
 
 #[test]
 fn typed_templates_work_in_branches_and_infer_direct_inputs() {
     run(
         r#"main!Print =
-  let n = 11 % 4 |> ~p"number $0:d"
-  n == 3 -> n + 4 |> ~p"sum $0:d"
-  _ -> ~p"bad""#,
+  let shown = 11 % 4 |> f"number $0:d" print
+  shown == "number 3" -> 3 + 4 |> f"sum $0:d" print
+  _ -> print("bad")"#,
         "number 3\nsum 7\n",
     );
     run(
         r#"main!Print = case compose("value",2 + 3)
-  "value:5" -> "é" <> "è" |> ~p"ok $0."
-  _ -> ~p"bad"
+  "value:5" -> "é" <> "è" |> f"ok $0." print
+  _ -> print("bad")
 compose a n = a,n |> f"$0:$1:d""#,
         "ok éè.\n",
     );
@@ -410,44 +342,13 @@ compose a n = a,n |> f"$0:$1:d""#,
         r#"main!Print =
   let aiv_input_0 = "local"
   let value = "text", 123456789012345678901234567890 |> f"$aiv_input_0 $1:d $0"
-  ~p value"#,
+  print(value)"#,
         "local 123456789012345678901234567890 text\n",
     );
     run(
         r#"main!Print =
-  let tuple = #("first", -8) |> ~p"$0.1:d"
-  ~p tuple.0"#,
-        "-8\nfirst\n",
+  let shown = #("first", -8) |> f"$0.1:d $0.0" print
+  print(shown)"#,
+        "-8 first\n-8 first\n",
     );
-}
-
-#[test]
-fn template_tokens_with_final_lf() {
-    let enc = tiktoken_rs::o200k_base_singleton();
-    let mut measurements = Vec::new();
-    let mut measure = |source: String| {
-        let count = enc.encode_ordinary(&source).len();
-        println!("{count} {source:?}");
-        measurements.push(count);
-    };
-    for suffix in [
-        r#" |> ~p(other <> " forma de " <> %)"#,
-        "\n  ~p\"$other forma de $expresion\"",
-        r#" |> ~p"$other forma de $0""#,
-    ] {
-        measure(format!(
-            "main!Print =\n  let other = \"otra\"\n  let expresion = \"expresión\"{suffix}\n"
-        ));
-    }
-    for suffix in [
-        r#"~p("Reordenando posiciones:  posición 1 dentro de la tupla " <> %2..1 <> "  | variable 3: " <> %3 <> " | variable 1: " <> %)"#,
-        r#"~p"Reordenando posiciones:  posición 1 dentro de la tupla $1.1:d  | variable 3: $2:d | variable 1: $0""#,
-        r#"~p"Reordenando posiciones:  posición 1 dentro de la tupla $1.1  | variable 3: $2 | variable 1: $0""#,
-        r#"f"Reordenando posiciones:  posición 1 dentro de la tupla $1.1:d  | variable 3: $2:d | variable 1: $0" ~p"#,
-    ] {
-        measure(format!(
-            "main!Print = \"text\", #(\"tupla\", 8), 3 |> {suffix}\n"
-        ));
-    }
-    assert_eq!(measurements, [32, 32, 30, 64, 57, 55, 59]);
 }

@@ -1,6 +1,7 @@
 //! First-order effect checking on Gleam's typed syntax tree.
 //! Grants authorize local use of primitives. A function's effects
 //! also include the effects of the operations it calls.
+use crate::equations::words::{Change, respelled};
 use crate::{Diagnostic, Policy, once, outbound, resources};
 use aiv_core::{
     ast::{
@@ -57,11 +58,11 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         }
         "aiv/dict.new" | "aiv/dict.get" | "aiv/dict.insert" | "aiv/dict.delete"
         | "aiv/dict.size" => return Some(Primitive::Pure),
-        "aiv/console.println" => Some("Print"),
+        "aiv/console.println" | "aiv/console.print" => Some("Print"),
         "aiv/external/decimal.add"
         | "aiv/external/gleam_string.reverse"
         | "aiv/external/gleam_string.uppercase" => Some("External"),
-        "aiv/observe.tap" => Some("Trace"),
+        "aiv/observe.tap" | "aiv/observe.trace" => Some("Trace"),
         "aiv/clock.now" => Some("Clock"),
         "aiv/store.get" => Some("Read"),
         "aiv/store.put" => Some("Write"),
@@ -191,6 +192,15 @@ impl<'ast> Visit<'ast> for Body {
                             );
                         }
                     }
+                    // Only the compiler knows the place of a trace.
+                    if name == "aiv/observe.trace"
+                        && !matches!(
+                            arguments.last().map(|arg| &arg.value),
+                            Some(TypedExpr::String { location, .. }) if location.is_empty()
+                        )
+                    {
+                        self.reject(at, "Use trace(value) with one value.");
+                    }
                     if name == "aiv/json.value"
                         && let Some(arg) = arguments.first()
                     {
@@ -267,7 +277,10 @@ impl<'ast> Visit<'ast> for Body {
                 if let Some(name) = function_name(expr) {
                     self.reject(
                         at,
-                        format!("Cannot pass {name} as a value. Call the operation directly."),
+                        format!(
+                            "Cannot pass {} as a value. Call the operation directly.",
+                            public_name(&name, false)
+                        ),
                     );
                 }
             }
@@ -338,6 +351,8 @@ pub(crate) fn public_name(key: &str, canonical: bool) -> &str {
     match (canonical, key) {
         (true, "aiv/console.println") => "~p",
         (true, "aiv/observe.tap") => "~t",
+        (_, "aiv/console.print") => "print",
+        (_, "aiv/observe.trace") => "trace",
         _ => key,
     }
 }
@@ -654,6 +669,8 @@ fn infer(
 struct Uses<'a> {
     effects: &'a Summary,
     issue: Option<(&'static str, u32, String)>,
+    /// Parentheses to drop or to add. Each one repairs itself.
+    calls: Vec<(u32, &'static str, Change)>,
 }
 
 fn acts(effects: &Summary, name: &str) -> bool {
@@ -698,20 +715,17 @@ impl<'ast> Visit<'ast> for Uses<'_> {
                 } else if given.is_empty()
                     && let Some(name) = function_name(fun)
                 {
-                    let word = name.rsplit(['.', '/']).next().unwrap_or(&name);
+                    let (end, whole) = (fun.location().end as usize, expr.location());
                     match (open_parenthesis, acts(self.effects, &name)) {
                         (Some(open), false) => {
-                            let why = format!(
-                                "Write {word} without (). It has no effects, so it is a value."
-                            );
-                            self.issue.get_or_insert(("P007", *open, why));
+                            let why = "A declaration without effects is a value.";
+                            let cut = (end..whole.end as usize, String::new());
+                            self.calls.push((*open, why, cut));
                         }
                         (None, true) => {
-                            let why = format!(
-                                "Write {word}(). It has effects, and each use runs them again."
-                            );
-                            self.issue
-                                .get_or_insert(("P007", fun.location().start, why));
+                            let why = "Each use of a declaration with effects runs them again.";
+                            let add = (end..end, "()".to_owned());
+                            self.calls.push((fun.location().start, why, add));
                         }
                         _ => {}
                     }
@@ -750,14 +764,30 @@ impl<'ast> Visit<'ast> for Uses<'_> {
 
 pub fn edition5(
     modules: &BTreeMap<String, TypedModule>,
+    sources: &BTreeMap<String, String>,
     effects: &Summary,
 ) -> Result<(), Diagnostic> {
     for (module, ast) in modules {
         let mut uses = Uses {
             effects,
             issue: None,
+            calls: Vec::new(),
         };
         uses.visit_typed_module(ast);
+        uses.calls.sort_by_key(|(at, ..)| *at);
+        if let Some((at, why, _)) = uses.calls.first() {
+            let changes = uses.calls.iter().map(|(_, _, change)| change.clone());
+            let changes = changes.collect();
+            let source = &sources[module];
+            return Err(respelled(
+                "P007",
+                module,
+                source,
+                *at as usize,
+                why,
+                changes,
+            ));
+        }
         if let Some((code, at, why)) = uses.issue {
             return Err(Diagnostic::at(code, module, at, why));
         }

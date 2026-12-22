@@ -51,7 +51,7 @@ pub(crate) fn calls(fun: &TypedFunction) -> BTreeSet<String> {
 /// of the full call graph used by describe and intent validation.
 pub(crate) fn written_calls(fun: &TypedFunction) -> BTreeMap<String, String> {
     let mut names = BTreeMap::new();
-    let mut remember = |key, callee: &TypedExpr| {
+    let mut remember = |key: String, callee: &TypedExpr| {
         if callee.location().is_empty() {
             return;
         }
@@ -61,7 +61,11 @@ pub(crate) fn written_calls(fun: &TypedFunction) -> BTreeMap<String, String> {
                 module_alias,
                 label,
                 ..
-            } => format!("{module_alias}.{label}"),
+            } => match crate::effects::public_name(&key, false) {
+                // The words print and trace need no module.
+                word if !word.contains('.') => word.to_owned(),
+                _ => format!("{module_alias}.{label}"),
+            },
             _ => return,
         };
         names.entry(key).or_insert(spelling);
@@ -135,7 +139,14 @@ pub fn validate(app: &Checked) -> Result<(), Diagnostic> {
         if let Some(required) = &intent.via
             && !source_calls(app, fun).contains(required)
         {
-            return Err(error(format!("Expected a direct call to {required:?}.")));
+            let word = match required.as_str() {
+                "~p" if app.edition >= 5 => " Edition 5 has no sigils. Write via = \"print\".",
+                "~t" if app.edition >= 5 => " Edition 5 has no sigils. Write via = \"trace\".",
+                _ => "",
+            };
+            return Err(error(format!(
+                "Expected a direct call to {required:?}.{word}"
+            )));
         }
     }
     Ok(())

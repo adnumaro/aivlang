@@ -44,9 +44,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Opt in to the [edition 5 candidate](docs/research/reference.md#edition-5-candidate) with `edition = 5` or the Kit's `new --edition 5` and `single --edition 5`. New projects still default to edition 4.
 - In edition 5, write a type or constructor without its module when one authorised module declares it, and build and match two or more fields by name. P008 and P009 name the repair.
-- In edition 5, use a declaration without parameters and effects by name. With effects it keeps `()`. Use `~p value` to print a value and `name::Type` to annotate an equation parameter. Allow constructors and a final print to count as stages in a whole chain. Preserve project editions in checked edits and generated decision changes.
-- Write `let s = "Aiv" |> ~p` to bind a String once and print it immediately. Later expressions can still use `s`. A final print returns `Nil`.
-- In edition 5, build a String with `name,count |> f"$0 ($1:d)"` or print it with `name,count |> ~p"$0 ($1:d)"`. Number inputs and tuple elements from zero. Each input runs once in order. Only `:d` formats Int.
+- In edition 5, use a declaration without parameters and effects by name. With effects it keeps `()`. Use `name::Type` to annotate an equation parameter. Allow constructors to count as stages in a whole chain. Preserve project editions in checked edits and generated decision changes.
+- Edition 5 has no sigils. Write `print(text)`, `trace(value)` and `Error(reason)`. `print` and `trace` give their argument back, also as a stage in any position. Write `let s = "Aiv" |> print` to bind a String once and print it.
+- In edition 5, a refused spelling prints the finished line with every rule applied, and `aivk repair` rewrites the whole module in one step.
+- In edition 5, build a String with `name,count |> f"$0 ($1:d)"` and let other stages follow, as in `name,count |> f"$0 ($1:d)" print`. Number inputs and tuple elements from zero. Each input runs once in order. Only `:d` formats Int.
 
 ## 0.3.0-dev.2
 

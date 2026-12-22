@@ -3,6 +3,7 @@ use crate::{
     Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, gleam, once, resources, runtime,
     syntax,
 };
+use crate::{repair::Evidence, suggestions::Edit};
 use aiv_core::{
     ast::{TypedModule, UntypedModule},
     build::Target,
@@ -301,6 +302,88 @@ fn check_target(
     sources: &mut BTreeMap<String, String>,
     target: Target,
 ) -> Result<Checked, Diagnostic> {
+    let written = (edition(config) == Some(5)).then(|| sources.clone());
+    check_once(config, sources, target).map_err(|error| match written {
+        Some(written) => settle(config, written, target, error),
+        None => error,
+    })
+}
+
+/// The one rewrite of a refusal that leaves nothing to decide.
+fn mechanical(error: &Diagnostic) -> Option<&[Edit]> {
+    match error.cause.as_ref()?.evidence.as_ref()? {
+        Evidence::Edits { options, .. } if options.len() == 1 => Some(&options[0].1),
+        _ => None,
+    }
+}
+
+/// Several rules can apply to one line. Apply every rewrite that needs no decision,
+/// so that one refusal shows the finished line and one repair writes them all.
+fn settle(
+    config: &str,
+    written: BTreeMap<String, String>,
+    target: Target,
+    mut first: Diagnostic,
+) -> Diagnostic {
+    let module = first.module.clone();
+    let Some(before) = written.get(&module) else {
+        return first;
+    };
+    let mut after = before.clone();
+    let mut edits = mechanical(&first).map(<[Edit]>::to_vec);
+    let (row, _) = crate::position(before, first.offset as usize);
+    // shortcut: 16 checks. A module that needs more gets the rest in the next refusal.
+    for _ in 0..16 {
+        let Some(rewrites) = edits.take() else { break };
+        rewrites.iter().for_each(|edit| edit.apply(&mut after));
+        let mut next = written.clone();
+        next.insert(module.clone(), after.clone());
+        if let Err(error) = check_once(config, &mut next, target)
+            && error.module == module
+        {
+            // The line has another fault that no rewrite settles. Do not suggest it.
+            if error.code == "P003" && crate::position(&after, error.offset as usize).0 == row {
+                first.cause = None;
+                return first;
+            }
+            edits = mechanical(&error).map(<[Edit]>::to_vec);
+        }
+    }
+    if &after == before || after.lines().count() != before.lines().count() {
+        return first;
+    }
+    let line = after.lines().nth(row - 1).unwrap_or_default().trim();
+    first.message = format!("{} Write {line}", first.message);
+    let mut start = 0;
+    let mut lines = Vec::new();
+    for (old, new) in before
+        .split_inclusive('\n')
+        .zip(after.split_inclusive('\n'))
+    {
+        if old != new {
+            let module = module.clone();
+            let (from, to) = (old.into(), new.into());
+            lines.push(Edit {
+                module,
+                start,
+                from,
+                to,
+            });
+        }
+        start += old.len();
+    }
+    lines.reverse();
+    first.because(Evidence::Edits {
+        contract: json!({"line":line}),
+        options: vec![(String::new(), lines)],
+    })
+}
+
+fn check_once(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+    target: Target,
+) -> Result<Checked, Diagnostic> {
     let spec = manifest(config)?;
     if target.is_javascript() {
         validate_client(&spec)?;
@@ -560,6 +643,11 @@ pub(crate) fn check_modules_inner(
         {
             continue;
         }
+        let words = runtime::WORDS.iter().find(|(word, _)| word == name);
+        let src = match words {
+            Some((_, words)) if edition == 5 => words,
+            _ => src,
+        };
         sources.insert(name.to_string(), src.to_string());
         parsed.insert(name.to_string(), backend::parse(name, src)?);
     }
@@ -680,7 +768,7 @@ pub(crate) fn check_modules_inner(
     let (effects, reachable) =
         effects::analyze(&modules, &policies, &contracts, &stores, canonical)?;
     if edition == 5 {
-        effects::edition5(&modules, &effects)?;
+        effects::edition5(&modules, sources, &effects)?;
     }
     if !clients.is_empty() {
         crate::outcome::check(&modules)?;

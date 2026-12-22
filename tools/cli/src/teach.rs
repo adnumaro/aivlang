@@ -13,15 +13,10 @@ use std::fmt::Write;
 use std::path::Path;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-fn print_sigil(edition: u8) -> &'static str {
-    if edition == 5 {
-        "~p value (String)->Nil\nlet s = value |> ~p binds the String, then prints it.\nname,n |> ~p\"$0 $1:d\" prints String and Int inputs.\n"
-    } else {
-        "~p(String)->Nil\n"
-    }
-}
+const PRINT_SIGIL: &str = "~p(String)->Nil\n";
 const TRACE_SIGIL: &str = "~t(a)->a\n";
-const TEMPLATE: &str = "name,n |> f\"$0 $1:d\" builds a String. Inputs and tuple indices start at zero. Use :d only and always for Int.\n";
+const TRACE: &str = "trace(a)->a\n";
+const TEMPLATE: &str = "name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.\n";
 
 pub const BOOTSTRAP: &str = "Keep the edition, policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test behavior.\n";
 
@@ -80,7 +75,7 @@ macro_rules! topics {
     };
 }
 
-const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Name two or more fields, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for a direct call and x,y |> first second ~p for a chain. Print with ~p value or ~p\"text\". In let s = \"Aiv\" |> ~p, s keeps the String. Printing returns Nil. Write name::Type only on equation parameters. Keep [inputs] and record fields unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Use name,n |> ~p\"$0 ($1:d)\" to print it. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. A named print binding keeps its input. Use $name for String and $$ for a dollar.\n";
+const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Name two or more fields, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). Write name::Type only on equation parameters. Keep [inputs] and record fields unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Use $name for String and $$ for a dollar.\n";
 
 // Only compiler-owned, static lesson lines reach this formatter.
 fn edition5_lesson(sample: &str) -> String {
@@ -88,7 +83,7 @@ fn edition5_lesson(sample: &str) -> String {
     let card = &mut lesson;
     for line in sample.lines() {
         if line == "twice x =" {
-            card.push_str("main!Print =\n  let s = \"Aiv\" |> ~p\n");
+            card.push_str("main!Print =\n  let s = \"Aiv\" |> print\n  print(s)\n");
         }
         let line = match line {
             "edition=4" => "edition=5",
@@ -106,17 +101,16 @@ fn edition5_lesson(sample: &str) -> String {
             "add view:domain.View body:domain.View =" => {
                 "add view::domain.View body::domain.View ="
             }
-            "  _ -> Ok(domain.View(view.n + body.n))" => {
-                "  _ -> (view.n + body.n) |> domain.View Ok"
-            }
             "Last expression sets return type. Ending in ~p(s) returns Nil." => {
-                "Last expression sets return type. Both ~p s and let s = value |> ~p finish with Nil. The binding holds the String."
+                "Last expression sets return type. print(s) returns s, also at the end of a chain."
             }
             "Whole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p." => {
-                "Whole result. One |> for 2+ stages, including a final ~p. A lone print after a named binding is special. In let s = value |> ~p the value is bound once, then printed."
+                "Whole result. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. print and constructors with one field are stages too."
             }
             "identity x:String = x" => "identity x::String = x",
-            "log s!Print = ~p(s)" => "log s!Print = ~p s",
+            r#"show name!Print = ~p"Hello $name!""# => {
+                "show name!Print = print(f\"Hello $name!\")\ncount n!Print = n |> f\"$0:d items\" print"
+            }
             "result n:Int s:String = #{ok:True,count:n,label:s}" => {
                 "result n::Int s::String = #{ok:True,count:n,label:s}"
             }
@@ -511,10 +505,13 @@ fn scoped(
         // omits them. Show only direct uses, never a helper's permissions.
         let calls = crate::describe::calls(fun);
         if calls.contains("aiv/console.println") {
-            text.push_str(print_sigil(app.edition));
+            text.push_str(PRINT_SIGIL);
         }
         if calls.contains("aiv/observe.tap") {
             text.push_str(TRACE_SIGIL);
+        }
+        if calls.contains("aiv/observe.trace") {
+            text.push_str(TRACE);
         }
     }
     for (key, spelling) in crate::describe::written_calls(fun) {
@@ -610,7 +607,7 @@ pub(crate) fn checked_card(
     let row = &app.effects[op];
     let mut text = format!("# {language} · Kit {VERSION} · {op}\n");
     if app.edition == 5 {
-        text.push_str("Use a declaration without parameters by name. With effects write (). Write f(x) for one call or x |> Constructor f ~p for a whole chain.\n");
+        text.push_str("Use a declaration without parameters by name. With effects write (). Write f(x) for one call or x,y |> f g print for two or more.\n");
     }
     let equation = matches!(&signature, operation::Signature::Equation(_));
     let fields = if app.edition == 5 {
@@ -664,7 +661,9 @@ pub(crate) fn checked_card(
             continue;
         }
         match import.module.as_str() {
-            "aiv/observe" if app.canonical && row.contains("Trace") => text.push_str(TRACE_SIGIL),
+            "aiv/observe" if app.canonical && row.contains("Trace") => {
+                text.push_str(if app.edition == 5 { TRACE } else { TRACE_SIGIL });
+            }
             "aiv/tx" if app.edition == 5 => {
                 let [commit, reject] = ["Commit", "Reject"]
                     .map(|name| names::written(&app.bare, module, "aiv/tx", name));
@@ -699,7 +698,11 @@ pub(crate) fn checked_card(
             && info.effects.is_subset(row)
         {
             if app.canonical && symbol == "aiv/console.println" {
-                text.push_str(print_sigil(app.edition));
+                text.push_str(PRINT_SIGIL);
+                continue;
+            }
+            if symbol == "aiv/console.print" {
+                text.push_str("print(String)->String\n");
                 continue;
             }
             if dep == "aiv/json" {
@@ -748,7 +751,17 @@ const BY_NAME: &[(&str, &str)] = &[
         "positional constructors, True/False",
         "constructor fields by name, declarations without parameters by name unless they have effects, True/False",
     ),
-    ("variables with ~p(s)", "variables with ~p s"),
+    (
+        r#"Print literals with ~p"Hello $name!" and variables with ~p(s). Trace with ~t(value). Use ~e"missing" for a code and ~e(Missing) for a typed payload."#,
+        r#"Edition 5 has no sigils. Print with print("Hello"), print(f"Hello $name!") or a last stage, as in n |> f"$0:d" print. Trace with trace(value). Fail with Error("missing") for a code or Error(Missing) for a typed payload."#,
+    ),
+    (", True/False and ~p, ~t, ~e", ", True/False"),
+    (r#"~e"missing""#, r#"Error("missing")"#),
+    (r#"~p"ok""#, r#"print("ok")"#),
+    ("sum label ~p", "sum label print"),
+    ("~p(", "print("),
+    ("~t(", "trace("),
+    ("~e(", "Error("),
     ("as in n:Int", "as in n::Int"),
     (
         "or $$ for a dollar.",

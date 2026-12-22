@@ -244,8 +244,7 @@ enum Action {
     Dispatch(dispatch::Args),
     /// Check or run a closed console program from stdin.
     Single {
-        /// Opt into the candidate syntax with --edition 5. Use let s = value |> ~p to bind then print.
-        /// Pipe to f"$0 $1:d" for a String or ~p"$0 $1:d" to print String and Int inputs.
+        /// Select the edition of the program. aivk teach --edition5 prints the rules of 5.
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(4..=5))]
         edition: u8,
         #[arg(long)]
@@ -565,7 +564,7 @@ fn create(path: &Path, edition: u8) -> Result<(), Diagnostic> {
     fs::write(
         path.join("src/main.aivl"),
         if edition == 5 {
-            "main!Print = \"Aiv\" |> greeting ~p\ngreeting name = f\"Hello, $name!\"\n"
+            "main!Print = \"Aiv\" |> greeting print\ngreeting name = f\"Hello, $name!\"\n"
         } else if edition >= 3 {
             include_str!("../../../examples/equations/src/main.aivl")
         } else {

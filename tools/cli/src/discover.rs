@@ -214,7 +214,7 @@ pub(crate) fn show(
         };
         constructor = member.starts_with(|c: char| c.is_ascii_uppercase())
             && member.bytes().all(|b| b.is_ascii_alphanumeric());
-        let sigil = app.canonical && name == "~p";
+        let sigil = app.canonical && app.edition < 5 && name == "~p";
         if !constructor && !sigil && !plain(member) {
             return Err(invalid("Expected a callable name or qualifier.name."));
         }
@@ -295,6 +295,15 @@ pub(crate) fn show(
         if app.canonical && key == "aiv/console.println" {
             spelling = "~p".into();
         }
+        // print and trace need no module unless this caller hides the word.
+        let word = crate::effects::public_name(&key, false);
+        let own = format!("{caller}.{word}");
+        if !word.contains('.')
+            && !scope.params.contains_key(word)
+            && !app.effects.contains_key(&own)
+        {
+            spelling = word.into();
+        }
         if let Some(name) = &query.name
             && name != &spelling
             && spelling.rsplit('.').next() != Some(name.as_str())
@@ -309,16 +318,12 @@ pub(crate) fn show(
             }
             let signature = Printer::new(&app.modules[caller].names).print_type(ty);
             let sig = signature.strip_prefix("fn").unwrap_or(&signature);
-            let mut text = if app.edition == 5 && spelling == "~p" {
-                "~p String->Nil".to_string()
+            let sig = if app.edition == 5 && info.effects.is_empty() {
+                sig.strip_prefix("()").unwrap_or(sig)
             } else {
-                let sig = if app.edition == 5 && info.effects.is_empty() {
-                    sig.strip_prefix("()").unwrap_or(sig)
-                } else {
-                    sig
-                };
-                format!("{spelling}{sig}").replace(' ', "")
+                sig
             };
+            let mut text = format!("{spelling}{sig}").replace(' ', "");
             if !info.effects.is_empty() {
                 text.push('!');
                 text.push_str(&info.effects.iter().cloned().collect::<Vec<_>>().join(","));

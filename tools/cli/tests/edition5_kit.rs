@@ -62,9 +62,9 @@ fn lessons_and_discovery_use_the_checked_edition() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     assert!(kit(root, &["teach", "--edition5"]).contains("name::Type"));
-    assert!(kit(root, &["single", "--help"]).contains("let s = value |> ~p"));
-    assert!(kit(root, &["teach", "--edition5", "--bind"]).contains("let s = \"Aiv\" |> ~p"));
-    assert!(kit(root, &["teach", "--edition5", "--pipe"]).contains("let s = value |> ~p"));
+    assert!(kit(root, &["single", "--help"]).contains("teach --edition5"));
+    assert!(kit(root, &["teach", "--edition5", "--bind"]).contains("let s = \"Aiv\" |> print"));
+    assert!(kit(root, &["teach", "--edition5", "--pipe"]).contains("sum label print"));
     let lessons = kit(
         root,
         &[
@@ -81,7 +81,7 @@ fn lessons_and_discovery_use_the_checked_edition() {
     );
     for expected in [
         "x::String",
-        "~p s",
+        "print(s)",
         "privacy.deny refuses",
         "edition=5",
         "--web --edition 5",
@@ -102,24 +102,27 @@ fn lessons_and_discovery_use_the_checked_edition() {
     let app = root.join("app");
     fs::write(
         app.join("src/main.aivl"),
-        "main!Print = ~p ready\nready = greet(\"Ana\")\ngreet name::String = name\n",
+        "main!Print = print(ready)\nready = greet(\"Ana\")\ngreet name::String = name\n",
     )
     .unwrap();
     let card = kit(&app, &["teach", "main.main"]);
     assert!(
-        card.contains("~p value") && card.contains("ready->String"),
+        card.contains("print(String)->String") && card.contains("ready->String"),
         "{card}"
     );
-    assert!(!card.contains("ready()") && !card.contains("~p("), "{card}");
-    assert!(card.contains("~p\"$0 $1:d\""), "{card}");
+    assert!(!card.contains("ready()") && !card.contains('~'), "{card}");
+    assert!(card.contains("f\"$0 $1:d\""), "{card}");
     let full = kit(&app, &["teach", "main.main", "--reference"]);
     assert!(
-        full.contains("Aiv edition 5") && full.contains("~p value"),
+        full.contains("Aiv edition 5") && full.contains("print(String)->String"),
         "{full}"
     );
     let functions = kit(&app, &["discover", "main.main", "--all"]);
     assert!(functions.contains("ready->String"), "{functions}");
-    assert!(functions.contains("~p String->Nil"), "{functions}");
+    assert!(
+        functions.contains("print(String)->String!Print"),
+        "{functions}"
+    );
     let config = app.join("aiv.toml");
     let manifest = fs::read_to_string(&config)
         .unwrap()

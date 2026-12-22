@@ -58,13 +58,13 @@ The [paired checks](../../tools/cli/tests/canonical.rs) compare with edition 3. 
 The following changes require the experimental Kit from this checkout. Try a temporary program, or start a separate project with `bin/aivk new demo --edition 5`. The latter also accepts `--web`, `--records` or `--ui`. A project selects the grammar for all its application modules with the top-level setting `edition = 5`. Run `bin/aivk teach --edition5 --parameter --effect` for a short lesson.
 
 ```sh
-printf '%s\n' 'main!Print = ~p ready' 'ready = "All aboard"' | bin/aivk single --edition 5
+printf '%s\n' 'main!Print = print(ready)' 'ready = "All aboard"' | bin/aivk single --edition 5
 ```
 
 A declaration without parameters and without effects is a value. Its bare name is the only spelling, also for `port.ready`. A declaration with effects acts at each use, so it keeps `()`, as in `publish.run()`. Parameters, pattern variables and local bindings shadow declarations. Constructors such as `Free` retain their value semantics. A function with parameters still takes arguments in parentheses or through a pipe. Named callbacks retain the existing checks on signature and effects.
 
 ```aiv
-main!Print = "Lima","B2" |> board ~p
+main!Print = "Lima","B2" |> board print
 board town::String gate::String = town <> " at " <> gate
 ```
 
@@ -72,28 +72,34 @@ The example shows the annotation syntax. Both types can be inferred here, so pre
 
 ```aiv
 Seat = Free | Held(String)
-main!Print = "Ada" |> Held owner ~p
+main!Print = "Ada" |> Held owner print
 owner seat = case seat
   Free -> "available"
   Held(name) -> name
 ```
 
-A whole result, including a branch or the right side of a binding, can form a chain. A constructor and a final print each count as one stage. Use at least two stages. Preserve direct calls within arithmetic and for independent computed arguments. A single print takes the rest of the expression on its line. For example, `~p"Hello, " <> "Aiv!"` concatenates first. The attached string interpolates names. Escape a dollar with `$$`. Print a single variable with `~p s`.
+A whole result, including a branch or the right side of a binding, can form a chain. Constructors, `print` and `trace` count as stages. Use at least two stages, of which one is a function. One stage is an ordinary call and constructors alone nest, as in `Error(Missing("id"))`. Operators can come before the pipe, as in `n + 1 |> twice label`. Preserve direct calls within arithmetic and for independent computed arguments.
+
+Edition 5 has no sigils. `print(text)` prints a String. With `AIV_TRACE=1`, `trace(value)` records its place and whether the value was `Ok` or `Error`, never the value itself. Both give their argument back, so each means the same alone, in the middle of a chain and at its end.
+
+```aiv
+main!Print = "Aiv" |> loud print loud print
+loud s = s <> "!"
+```
+
+This prints `Aiv!` and then `Aiv!!`. Build a failure with `Error("missing")` for a code or `Error(Missing)` for a typed payload. Only `f"..."` interpolates names, as in `print(f"Hello, $name!")`. Escape its dollars with `$$`. An ordinary String keeps them.
+
+`print` and `trace` are not reserved. A local name or a function of the module hides them, and `console.print(text)` then reaches the first one. Both need their approved import, a grant and a declared effect, as before. They cannot be passed as values.
 
 ```aiv
 main!Print =
-  let s = "Aiv" |> ~p
+  let s = "A" <> "iv" |> print
+  print(s <> "!")
 ```
 
-For a named binding followed directly by `|> ~p`, the Kit evaluates the producer once, binds its String to `s`, then prints `s`. This has the same behavior as `let s = "Aiv"` followed by `~p s` on a separate line. A final print returns `Nil`. If another row follows, it can read the original String. For a literal alone, write `~p"Aiv"`.
+A named binding can end in `|> print` with no other stage. It binds the String and prints it, so this shows `Aiv` and then `Aiv!`. As the last row of an equation the String is also the result. A simple `let` needs a following result.
 
-```aiv
-main!Print =
-  let s = "A" <> "iv" |> ~p
-  ~p s <> "!"
-```
-
-This prints `Aiv` and then `Aiv!`. The full expression before the marker supplies the value. Ordinary strings retain literal dollars, and `f"..."` still interpolates. A simple `let` needs a following result. A chain with a named stage such as `let result = s |> decorate ~p` still binds the result of the entire chain. In that case `result` is `Nil`.
+A refused spelling prints the finished line, with every rule applied to it. `aivk repair` rewrites the rest of the module in the same step.
 
 ##### Names and fields
 
@@ -103,24 +109,22 @@ Build and match a value with two or more fields by field name, in any order, as 
 
 ### Pipe templates
 
-A template occupies the entire right side of one pipe. Use `f"..."` to build a String and `~p"..."` to print directly. The latter requires the approved console import, a Print grant and a declared Print effect. It returns `Nil`.
+A template is the first stage of a pipe. `f"..."` builds a String and any stage can follow it, separated by a space.
 
 ```aiv
 main!Print =
   let other = "otra"
-  let expresion = "expresión" |> ~p"$other forma de $0"
-  ~p expresion
+  let line = "expresión" |> f"$other forma de $0" print
+  print(line <> ".")
 ```
 
-The two lines are `otra forma de expresión` and `expresión`. A named print binding takes one input. It preserves the input and its type, including an Int or tuple, for later rows. A pure template binding stores the resulting String.
+The two lines are `otra forma de expresión` and `otra forma de expresión.`. The binding holds the text that the chain returns. Name the input first when a later row needs it too.
 
 ```aiv
-main!Print =
-  let line = "text", #("tupla", 8), 3 |> f"$1.1:d | $2:d | $0"
-  ~p line
+main!Print = "text",#("tupla",8),3 |> f"$1.1:d | $2:d | $0" print
 ```
 
-This prints `8 | 3 | text`. For an immediate print, write `main!Print = "text", #("tupla", 8), 3 |> ~p"$1.1:d | $2:d | $0"`. Every input runs once in source order. The template must reference each input and can repeat or reorder references. An input may itself require effects. In particular, building a String never hides producer effects.
+This prints `8 | 3 | text`. Every input runs once in source order. The template must reference each input and can repeat or reorder references. An input may itself require effects. In particular, building a String never hides producer effects.
 
 | Spelling | Meaning |
 |---|---|
@@ -130,7 +134,7 @@ This prints `8 | 3 | text`. For an immediate print, write `main!Print = "text", 
 
 Use unsigned decimal indices from zero, without padding. A position supports up to 16 tuple projections. The checker rejects an invalid index or unknown format with P004, an unused input with P007 and a wrong type or tuple projection with T001. Only a colon before an ASCII letter immediately after a position starts a format. `$0: text`, `$0:3` and `$0.` preserve the punctuation. Write `\u{3a}` for a literal colon before a letter or `\u{2e}` for a literal period before a digit. Text supplied as input is never parsed as source. Ordinary interpolation, `<>` and the integer remainder operator `%` keep their previous meanings.
 
-**Migration** · Keep an edition 4 baseline. Change the manifest in a copy, then update only equation parameter types, calls and prints. Check literal dollars before converting parenthesized print arguments. An immediate `~p(s)` after a binding can become the suffix `|> ~p` on that binding. Preserve the order of any intervening effects. Recheck all modules and run the same behavior tests under both editions. The [paired controls](../../tools/cli/tests/edition5_acceptance.rs) and [token counts](../../bench/edition5/printpipe.md) cover small programs. They do not measure total authoring cost.
+**Migration** · Keep an edition 4 baseline. Change the manifest in a copy, then update only equation parameter types, calls and prints. Replace the sigils with `print`, `trace` and `Error`. `~p"$name"` interpolates and becomes `print(f"$name")`, while `~p("$5")` keeps its dollar and becomes `print("$5")`. A `case` that matches the `Nil` of a print now receives the text. Write `via = "print"` in an intent. An immediate `print(s)` after a binding can become the suffix `|> print` on that binding. Preserve the order of any intervening effects. Recheck all modules and run the same behavior tests under both editions. The [paired controls](../../tools/cli/tests/edition5_acceptance.rs) cover small programs. The [token counts](../../bench/edition5/printpipe.md) belong to an earlier candidate that still had sigils. Neither measures total authoring cost.
 
 Keep existing named placeholders unchanged. Numbered positions are optional and only available in pipe templates. When replacing explicit integer rendering, add `:d` to each integer position. Check both the output and producer order. The [offline template suite](../../tools/cli/tests/edition5_templates_acceptance.rs) exercises these checks with a local worker.
 

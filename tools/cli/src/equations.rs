@@ -3,7 +3,8 @@
 pub(crate) mod canonical;
 mod chain;
 pub(crate) mod names;
-mod printpipe;
+mod pipes;
+pub(crate) mod words;
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
 use aiv_core::{
     ast::{Definition, Publicity, Statement, UntypedModule},
@@ -270,7 +271,7 @@ fn equation_body(
             return Err(error(module, rest[0].0, "Use at most 8 leading bindings."));
         }
         let split = binding_end(rest);
-        let (line, mut after) = rest.split_at(split);
+        let (line, after) = rest.split_at(split);
         if !binding_line(line, canonical) || !arrows(module, &line[3..])?.is_empty() {
             return Err(error(
                 module,
@@ -280,18 +281,6 @@ fn equation_body(
         }
         out.extend_from_slice(&line[..3]);
         grouped(out, &line[3..]);
-        // A lone print after a named binding is the final result unless more
-        // rows follow. In that case sequence it inside this block, without
-        // charging another binding or opening the grammar to extra statements.
-        if let [(at, NewLine, stop), generated @ ..] = after
-            && at == stop
-            && let Some(boundary) = generated.iter().position(|t| t.1 == NewLine)
-            && boundary > 0
-        {
-            out.push(after[0].clone());
-            grouped(out, &generated[..boundary]);
-            after = &generated[boundary..];
-        }
         let Some(next) = after.iter().position(|t| t.1 != NewLine) else {
             return Err(error(
                 module,
@@ -655,16 +644,20 @@ pub fn parse(
         ));
     }
     let mut aliases = BTreeMap::new();
+    let mut sites = words::Sites::new();
     let tokens = if edition == 5 {
         let lowered = names::lower(module, source, &tokens, names, policy, false)?;
         aliases = lowered.aliases;
-        lowered.tokens
+        words::annotations(module, source, &tokens)?;
+        let (tokens, found) = words::lower(module, source, lowered.tokens, policy)?;
+        sites = found;
+        tokens
     } else {
         tokens
     };
     let tokens = crate::case_layout::lower(module, source, tokens)?;
     let tokens = if edition == 5 {
-        printpipe::lower(module, source, tokens)?
+        words::place(pipes::lower(module, source, tokens)?, &sites)
     } else if canonical {
         chain::lower(module, source, tokens)?
     } else {

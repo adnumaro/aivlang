@@ -21,28 +21,6 @@ fn convert(module: &str, source: &str, index: &Index, policy: &Policy, fields: b
         false => variants(module, source, &lines).unwrap(),
     };
     let mut edits: Vec<(usize, usize, std::string::String)> = Vec::new();
-    for (i, window) in tokens.windows(3).enumerate() {
-        match window {
-            // A header writes name::Type.
-            [
-                (_, Name { .. } | DiscardName { .. }, _),
-                (at, Colon, end),
-                _,
-            ] if !types_only && places[i] == Place::Type => {
-                edits.push((*at as usize, *end as usize, "::".into()));
-            }
-            // A print takes the rest of its row.
-            [(_, Tilde, _), (_, Name { name }, _), (open, LeftParen, _)] if name == "p" => {
-                let args = arguments(&tokens, i + 2).expect("a print");
-                let close = &tokens[args[0].end];
-                let text = matches!(tokens[i + 3].1, String { .. });
-                let space = if text { "" } else { " " };
-                edits.push((*open as usize, *open as usize + 1, space.into()));
-                edits.push((close.0 as usize, close.2 as usize, "".into()));
-            }
-            _ => {}
-        }
-    }
     for (i, (at, token, _)) in tokens.iter().enumerate() {
         let UpName { name } = token else { continue };
         if places[i] == Place::Effect {
@@ -115,96 +93,19 @@ fn convert(module: &str, source: &str, index: &Index, policy: &Policy, fields: b
     text
 }
 
-/// Name and arguments of a call that starts the text, and where it ends.
-fn call(text: &str) -> Option<(&str, Vec<&str>, usize)> {
-    let tokens = scan("call", text).ok()?;
-    let open = tokens.iter().position(|t| t.1 == Token::LeftParen)?;
-    let name = &text[..tokens[open].0 as usize];
-    if !name
-        .chars()
-        .all(|c| c.is_alphanumeric() || "_.".contains(c))
-        || name.is_empty()
-    {
-        return None;
-    }
-    let args = arguments(&tokens, open)?;
-    let close = args.last().map_or(open + 1, |arg| arg.end);
-    let slice =
-        |arg: &Range<usize>| &text[tokens[arg.start].0 as usize..tokens[arg.end - 1].2 as usize];
-    Some((
-        name,
-        args.iter().map(slice).collect(),
-        tokens[close].2 as usize,
-    ))
-}
-
-/// `f(g(x),2)` as `x |> g f(2)`.
-fn stages(text: &str) -> (std::string::String, Vec<std::string::String>) {
-    let whole = call(text).filter(|(_, args, end)| *end == text.len() && !args.is_empty());
-    let Some((name, args, _)) = whole else {
-        return (text.into(), vec![]);
-    };
-    let (inputs, mut found) = match call(args[0]) {
-        // Only a literal or a variable can follow a later stage.
-        Some((_, inner, end))
-            if end == args[0].len()
-                && !inner.is_empty()
-                && args[1..]
-                    .iter()
-                    .all(|arg| scan("extra", arg).unwrap().len() == 1) =>
-        {
-            stages(args[0])
-        }
-        // A pipe takes an input with an operator in parentheses.
-        _ => {
-            let grouped = args.iter().map(|arg| {
-                let tokens = scan("input", arg).unwrap();
-                let operator = |t: &Token| t.guard_precedence().is_some();
-                match crate::equations::positions("input", &tokens, operator)
-                    .unwrap()
-                    .is_empty()
-                {
-                    true => (*arg).to_owned(),
-                    false => format!("({arg})"),
-                }
-            });
-            return (grouped.collect::<Vec<_>>().join(","), vec![name.into()]);
-        }
-    };
-    let rest = args[1..].join(",");
-    found.push(if rest.is_empty() {
-        name.into()
-    } else {
-        format!("{name}({rest})")
-    });
-    (inputs, found)
-}
-
-/// Apply what a refusal of the merged grammar asks for.
+/// Apply the repair that a refusal of the merged grammar carries.
 fn repair(source: &mut std::string::String, error: &Diagnostic) -> bool {
-    let at = error.offset as usize;
-    let row = source[at..].find('\n').map_or(source.len(), |n| at + n);
-    if error.message.contains("without ()") {
-        source.replace_range(at..at + 2, "");
-    } else if error.message.contains("directly with ~p") {
-        let name = source[at + 4..row].trim_end_matches('"').to_owned();
-        source.replace_range(at..row, &format!("~p {name}"));
-    } else if error.message.contains("|>") {
-        let printed = source[at..row].starts_with("~p ") || source[..at].ends_with("~p ");
-        let start = if source[..at].ends_with("~p ") {
-            at - 3
-        } else {
-            at
-        };
-        let from = if printed { start + 3 } else { start };
-        let end = from + call(&source[from..row]).expect("a call").2;
-        let (inputs, found) = stages(&source[from..end]);
-        let print = if printed { " ~p" } else { "" };
-        let chain = format!("{inputs} |> {}{print}", found.join(" "));
-        source.replace_range(start..end, &chain);
-    } else {
+    let evidence = error
+        .cause
+        .as_ref()
+        .and_then(|cause| cause.evidence.as_ref());
+    let Some(Evidence::Edits { options, .. }) = evidence else {
         return false;
-    }
+    };
+    let [(_, edits)] = options.as_slice() else {
+        return false;
+    };
+    edits.iter().for_each(|edit| edit.apply(source));
     true
 }
 
@@ -286,7 +187,9 @@ fn every_edition_4_example_compiles_to_the_same_program() {
                 continue;
             }
         };
-        let config = config.replacen("edition = 4", "edition = 5", 1);
+        let config = config
+            .replacen("edition = 4", "edition = 5", 1)
+            .replace("via = \"~p\"", "via = \"print\"");
         let manifest = aiv_transition::manifest(&config).unwrap();
         let destinations = manifest.outbound;
         let mut index = Index::build(&sources, &before.policies, &destinations).unwrap();
@@ -315,7 +218,18 @@ fn every_edition_4_example_compiles_to_the_same_program() {
                 }
             }
         };
-        let (old, new) = (beam(&before), beam(&app));
+        // Edition 5 prints with a function that also returns the text. The call is the
+        // one difference that this comparison allows.
+        let words = |code: std::string::String| {
+            code.replace(
+                "{extfunc,aiv_rt,println,1}",
+                "{extfunc,aiv@console,print,1}",
+            )
+        };
+        let mut old = beam(&before);
+        old.values_mut()
+            .for_each(|code| *code = words(std::mem::take(code)));
+        let new = beam(&app);
         assert!(old.keys().eq(new.keys()), "{root:?}");
         for (function, code) in &old {
             assert_eq!(code, &new[function], "{root:?} {function}");

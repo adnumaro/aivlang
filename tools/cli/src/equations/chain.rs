@@ -1,6 +1,9 @@
 //! One physical pipe introduces an entire equation chain. Zero-width pipes
 //! are compiler output only. Ordinary call, effect and grant checks still run.
-use super::{Diagnostic, Spanned, Token, canonical::error, declarations, positions};
+use super::{
+    Diagnostic, Spanned, Token, canonical::error, declarations, grouped, positions,
+    words::respelled,
+};
 
 const FORM: &str = "Use one complete, single-line equation: result x y = x,y |> first second.";
 const STAGES: &str =
@@ -44,7 +47,7 @@ pub(super) fn lower(
         // Layout tokens can share offsets. Work with the actual declaration slice.
         let start = rest.iter().position(|t| std::ptr::eq(t, &body[0])).unwrap();
         out.extend_from_slice(&rest[..start]);
-        expand(module, body, pipe - equal - 1, &mut out, false)?;
+        expand(module, source, body, pipe - equal - 1, &mut out, None)?;
         rest = &rest[start + body.len()..];
     }
     out.extend_from_slice(rest);
@@ -110,16 +113,19 @@ pub(super) fn hidden_stage(input: &[Spanned], edition5: bool) -> Option<u32> {
     None
 }
 
+/// `single` selects Edition 5 and tells whether one stage is enough.
 pub(super) fn expand(
     module: &str,
+    source: &str,
     body: &[Spanned],
     split: usize,
     out: &mut Vec<Spanned>,
-    edition5: bool,
+    single: Option<bool>,
 ) -> Result<(), Diagnostic> {
     use Token::*;
+    let edition5 = single.is_some();
     let stage_help = if edition5 {
-        "Supply at least two stages including any final ~p. Use a call for a single stage."
+        "Separate the stages after |> with spaces, as in x |> first second(2) print."
     } else {
         STAGES
     };
@@ -140,6 +146,8 @@ pub(super) fn expand(
                 start = i + 1;
             }
             Minus if i == start => (),
+            // In Edition 5 everything before the pipe is its input.
+            _ if edition5 && body[i].1.guard_precedence().is_some() => (),
             _ => {
                 return Err(error(
                     module,
@@ -160,6 +168,17 @@ pub(super) fn expand(
     if (!multiple || simple_arguments(&inputs[first_end + 1..], true))
         && let Some(at) = hidden_stage(&inputs[..first_end], edition5)
     {
+        if edition5 && !multiple {
+            let from = body[0].0 as usize;
+            let to = body.last().expect("a stage").2 as usize;
+            let input = &source[from..inputs.last().expect("an input").2 as usize];
+            let stages = &source[body[split + 1].0 as usize..to];
+            if let Some(chain) = super::pipes::moved(input) {
+                let changes = vec![(from..to, format!("{chain} {stages}"))];
+                let why = "The first call is a stage too.";
+                return Err(respelled("P007", module, source, at as usize, why, changes));
+            }
+        }
         return Err(error(
             module,
             at,
@@ -184,7 +203,9 @@ pub(super) fn expand(
                 3
             }
             [(_, name, _), ..] if stage_name(name, edition5) => 1,
-            [(_, Tilde, after), (at, Name { name }, _)] if at == after && name == "p" => {
+            [(_, Tilde, after), (at, Name { name }, _)]
+                if !edition5 && at == after && name == "p" =>
+            {
                 print = Some(rest);
                 break;
             }
@@ -210,8 +231,55 @@ pub(super) fn expand(
         stages.push(&rest[..n]);
         rest = &rest[n..];
     }
-    if stages.len() + usize::from(edition5 && print.is_some()) < 2 {
-        return Err(error(module, marker, stage_help));
+    if edition5 && stages.is_empty() {
+        return Err(error(
+            module,
+            marker,
+            "Name the stages after |>, as in x |> first second.",
+        ));
+    }
+    if stages.len() < 2 && single != Some(true) {
+        if !edition5 {
+            return Err(error(module, marker, stage_help));
+        }
+        let from = body[0].0 as usize;
+        let to = body.last().expect("a stage").2 as usize;
+        let inputs = &source[from..inputs.last().expect("an input").2 as usize];
+        let word = &source[body[split + 1].0 as usize..to];
+        let changes = vec![(from..to, format!("{word}({inputs})"))];
+        let why = "One stage is an ordinary call.";
+        return Err(respelled(
+            "P007",
+            module,
+            source,
+            marker as usize,
+            why,
+            changes,
+        ));
+    }
+    // Data is built by nesting. A chain holds at least one step.
+    if edition5
+        && stages
+            .iter()
+            .all(|s| matches!(s[s.len() - 1].1, UpName { .. }))
+    {
+        let from = body[0].0 as usize;
+        let to = body.last().expect("a stage").2 as usize;
+        let mut value = source[from..inputs.last().expect("an input").2 as usize].to_owned();
+        for stage in &stages {
+            let name = &source[stage[0].0 as usize..stage[stage.len() - 1].2 as usize];
+            value = format!("{name}({value})");
+        }
+        let changes = vec![(from..to, value)];
+        let why = "Constructors nest.";
+        return Err(respelled(
+            "P007",
+            module,
+            source,
+            marker as usize,
+            why,
+            changes,
+        ));
     }
 
     // a,b |> f g(2) ~p becomes ~p(f(a,b) |> g(2)). The core inserts the
@@ -229,6 +297,8 @@ pub(super) fn expand(
         out.push((end, LeftParen, end));
         out.extend_from_slice(inputs);
         out.push((end, RightParen, end));
+    } else if edition5 {
+        grouped(out, inputs);
     } else {
         out.extend_from_slice(inputs);
     }

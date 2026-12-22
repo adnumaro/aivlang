@@ -130,9 +130,9 @@ fn new_projects_select_equations_and_legacy_templates_remain_explicit() {
             matches!(selected, "3" | "4" | "5")
         );
         if matches!(selected, "4" | "5") {
-            assert!(body.contains("~p"));
             assert!(!body.contains("console.println"));
-            assert_eq!(body.contains("|> greeting ~p"), selected == "5");
+            assert_eq!(body.contains("~p"), selected == "4");
+            assert_eq!(body.contains("|> greeting print"), selected == "5");
         }
         assert!(
             Command::new(env!("CARGO_BIN_EXE_aivk"))

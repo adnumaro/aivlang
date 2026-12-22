@@ -68,7 +68,8 @@ fn refused(dir: &TempDir, code: &str, says: &str) -> Value {
     let source = fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
     assert!(!out.status.success(), "accepted\n{source}");
     let d: Value = serde_json::from_slice(&out.stderr).unwrap();
-    assert_eq!(d["code"], code, "{source}\n{d}");
+    let found = d["code"].as_str().unwrap();
+    assert!(found.starts_with(code), "{source}\n{d}");
     assert!(
         d["message"].as_str().unwrap().contains(says),
         "{source}\n{d}"
@@ -92,7 +93,7 @@ State = Idle | Busy(Point)
 main!Print =
   let y = 2
   let domain = Point(y, x: 1)
-  ~p shape(Circle(radius: 3, center: domain)) <> fail(~e(domain.Error(reason: "b", field: "a"))) <> wide(Range(high: 9, low: 2))
+  print(shape(Circle(radius: 3, center: domain)) <> fail(Error(domain.Error(reason: "b", field: "a"))) <> wide(Range(high: 9, low: 2)))
 shape s = case s
   Empty -> "empty"
   Circle(center: Point(x, ..), radius) if radius > x -> "big "
@@ -118,7 +119,7 @@ state s = case s
 fn a_swap_of_two_values_changes_nothing_or_does_not_compile() {
     let program = |value: &str| {
         format!(
-            "main!Print = 1,2 |> make show ~p\nmake x y = {value}\nshow p::Point = case p\n  Point(x: 1, y: 2) -> \"kept\"\n  _ -> \"swapped\"\n"
+            "main!Print = 1,2 |> make show print\nmake x y = {value}\nshow p::Point = case p\n  Point(x: 1, y: 2) -> \"kept\"\n  _ -> \"swapped\"\n"
         )
     };
     for value in [
@@ -146,43 +147,55 @@ fn a_swap_of_two_values_changes_nothing_or_does_not_compile() {
 /// Everything I could think of that says the same as the accepted form.
 const REFUSED: &[(&str, &str, &str)] = &[
     // Qualified where the bare name is enough, as a value, pattern, type or parameter.
-    ("P008", "Write Point", "main = domain.Point(x: 1, y: 2)"),
-    ("P008", "Write Point", "main = domain . Point(x: 1, y: 2)"),
-    ("P008", "Write Empty", "main = domain.Empty"),
     (
         "P008",
-        "Write Point",
+        "Point needs no module",
+        "main = domain.Point(x: 1, y: 2)",
+    ),
+    (
+        "P008",
+        "Point needs no module",
+        "main = domain . Point(x: 1, y: 2)",
+    ),
+    ("P008", "Empty needs no module", "main = domain.Empty"),
+    (
+        "P008",
+        "Point needs no module",
         "main = f(Point(x: 1, y: 2))\nf p::domain.Point = p.x",
     ),
     (
         "P008",
-        "Write Point",
+        "Point needs no module",
         "main = f([Point(x: 1, y: 2)])\nf p::List(domain.Point) = p",
     ),
     (
         "P008",
-        "Write Point",
+        "Point needs no module",
         "State = On(domain.Point)\nmain = On(Point(x: 1, y: 2))",
     ),
     (
         "P008",
-        "Write Empty",
+        "Empty needs no module",
         "main = f(Empty)\nf s = case s\n  domain.Empty -> 1\n  _ -> 2",
     ),
     (
         "P008",
-        "Write Empty",
+        "Empty needs no module",
         "main = f(Empty)\nf s =\n  s == domain.Empty -> 1\n  _ -> 2",
     ),
     (
         "P008",
-        "Write Point",
+        "Point needs no module",
         "main = f(Point(x: 1, y: 2))\nf p = domain.Point(..p, x: 3)",
     ),
-    ("P008", "Write Named", "main = ~e(domain.Named(\"a\"))"),
     (
         "P008",
-        "Write Point",
+        "Named needs no module",
+        "main = Error(domain.Named(\"a\"))",
+    ),
+    (
+        "P008",
+        "Point needs no module",
         "main = [#(1,domain.Point(x: 1, y: 2))]",
     ),
     // Positions.
@@ -212,7 +225,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
     (
         "P009",
         "field: value",
-        "main = ~e(domain.Error(\"a\",\"b\"))",
+        "main = Error(domain.Error(\"a\",\"b\"))",
     ),
     (
         "P009",
@@ -287,53 +300,49 @@ const REFUSED: &[(&str, &str, &str)] = &[
     ("P009", "not a value", "main = f(Point)\nf make = make(1,2)"),
     ("P009", "not a value", "main = 1,2 |> Point f\nf p = p.x"),
     // A declaration without parameters is a value unless it acts.
-    ("P007", "Write word without ()", "main = word()\nword = 1"),
-    ("P007", "Write word without ()", "main = word ()\nword = 1"),
+    ("P007", "is a value", "main = word()\nword = 1"),
+    ("P007", "is a value", "main = word ()\nword = 1"),
+    ("P007", "is a value", "main = [word(),2]\nword = 1"),
     (
         "P007",
-        "Write word without ()",
-        "main = [word(),2]\nword = 1",
-    ),
-    (
-        "P007",
-        "Write word without ()",
+        "is a value",
         "main = Point(x: word(), y: 2)\nword = 1",
     ),
     (
         "P007",
-        "Write word without ()",
+        "is a value",
         "main =\n  word() > 0 -> 1\n  _ -> 2\nword = 1",
     ),
     (
         "P007",
-        "Write word without ()",
+        "is a value",
         "main = word() |> f g\nf x = x\ng x = x\nword = 1",
     ),
     (
         "P007",
-        "Write act()",
-        "main!Print = act\nact!Print = ~p\"a\"",
+        "runs them again",
+        "main!Print = act\nact!Print = print(\"a\")",
     ),
     (
         "P007",
-        "Write act()",
-        "main!Print =\n  let _ = act\n  act()\nact!Print = ~p\"a\"",
+        "runs them again",
+        "main!Print =\n  let _ = act\n  act()\nact!Print = print(\"a\")",
     ),
     (
         "P007",
-        "Write act()",
-        "main!Print = [act]\nact!Print = ~p\"a\"",
+        "runs them again",
+        "main!Print = [act]\nact!Print = print(\"a\")",
     ),
     (
         "P007",
-        "Write act()",
-        "main!Print = act |> f g\nf x = x\ng x = x\nact!Print = ~p\"a\"",
+        "runs them again",
+        "main!Print = act |> f g\nf x = x\ng x = x\nact!Print = print(\"a\")",
     ),
     // The effect can be further away than the header that is called.
     (
         "P007",
-        "Write far()",
-        "main!Print = far\nfar!Print = act()\nact!Print = ~p\"a\"",
+        "runs them again",
+        "main!Print = far\nfar!Print = act()\nact!Print = print(\"a\")",
     ),
     // One field stays positional.
     ("P007", "only field", "main = Named(label: \"a\")"),
@@ -360,6 +369,151 @@ fn every_other_spelling_is_refused_and_names_its_repair() {
     }
 }
 
+/// Whatever an author carries over from Edition 4, or guesses, the refusal prints a
+/// line that works when it is pasted back.
+#[test]
+fn a_refused_print_trace_or_failure_prints_the_line_that_replaces_it() {
+    let rows = [
+        (r#"~p"Hello""#, r#"print("Hello")"#),
+        (r#"~p("Hello $s")"#, r#"print("Hello $s")"#),
+        (r#"~p"Hello $s""#, r#"print(f"Hello $s")"#),
+        (r#"~p"Hello, " <> s"#, r#"print("Hello, " <> s)"#),
+        (r#"~p s <> "!""#, r#"print(s <> "!")"#),
+        (r#"~p(add(s,"x"))"#, r#"s,"x" |> add print"#),
+        (r#"~p(loud(loud(s)))"#, r#"s |> loud loud print"#),
+        (r#"s |> loud ~p"#, r#"s |> loud print"#),
+        (r#"s,3 |> ~p"$0 $1:d""#, r#"s,3 |> f"$0 $1:d" print"#),
+        (r#"~p(~t(s))"#, r#"s |> trace print"#),
+        (r#"~t(s)"#, r#"trace(s)"#),
+        // print is called like every function.
+        (r#"print s"#, r#"print(s)"#),
+        (r#"print "Hello""#, r#"print("Hello")"#),
+        (r#"print f"Hello $s""#, r#"print(f"Hello $s")"#),
+        (r#"print (s)"#, r#"print(s)"#),
+        (r#"print (s <> "!")"#, r#"print(s <> "!")"#),
+        (r#"print (s) <> "!""#, r#"print((s) <> "!")"#),
+        (r#"print "a" <> s"#, r#"print("a" <> s)"#),
+        (r#"print loud(s)"#, r#"s |> loud print"#),
+        (r#"trace s"#, r#"trace(s)"#),
+        (r#"print(loud(s))"#, r#"s |> loud print"#),
+        (r#"console.println(s)"#, r#"print(s)"#),
+        (r#"console.print(s)"#, r#"print(s)"#),
+        (r#"observe.trace(s)"#, r#"trace(s)"#),
+        (r#"s |> print"#, r#"print(s)"#),
+        (r#"loud(s) |> loud print"#, r#"s |> loud loud print"#),
+        // fails takes the failure that Error builds, so both are stages.
+        (r#"fails(~e"missing")"#, r#""missing" |> Error fails"#),
+        (r#"fails(~e(domain.Empty))"#, r#"Empty |> Error fails"#),
+        (r#"~e("a b") == ~e"c""#, r#"Error("a b") == Error("c")"#),
+    ];
+    let policy = POLICY
+        .replace("'aiv/console',", "'aiv/console', 'aiv/observe',")
+        .replace("['Print']", "['Print', 'Trace']");
+    let program = |row: &str| {
+        format!(
+            "main!Print,Trace =\n  let s = \"s\"\n  {row}\nloud s = s <> \"!\"\nadd a b = a <> b\nfails r = case r\n  Ok(n) -> n + 1\n  Error(_) -> 0\n"
+        )
+    };
+    for (row, line) in rows {
+        let dir = files(5, &policy, &[("domain", DOMAIN), ("main", &program(row))]);
+        let d = refused(&dir, "P00", "");
+        let message = d["message"].as_str().unwrap();
+        assert!(message.ends_with(&format!(" Write {line}")), "{row}\n{d}");
+        let path = dir.path().join("src/main.aivl");
+        fs::write(path, program(line)).unwrap();
+        success(kit(dir.path(), &["check"], ""));
+    }
+}
+
+/// No line is better than one that fails when it is pasted back.
+#[test]
+fn a_line_with_another_fault_is_not_suggested() {
+    for (row, code) in [
+        (r#"print "a" print "b""#, "P007"),
+        (r#""a" |>"#, "P007"),
+        (r#"let s = "a" |>"#, "P007"),
+        (r#"~p "a" "b""#, "P005"),
+    ] {
+        let dir = project(5, &format!("main!Print =\n  let _ = 1\n  {row}\n"));
+        let d = refused(&dir, code, "");
+        assert!(!d["message"].as_str().unwrap().contains("Write "), "{d}");
+        let report = kit(dir.path(), &["repair"], "").stdout;
+        let report: Value = serde_json::from_slice(&report).unwrap();
+        let action = &report["diagnostics"][0]["actions"][0]["action"];
+        assert_eq!(action, "decide", "{report}");
+    }
+}
+
+/// print and trace give back what they show, so position never changes their meaning.
+#[test]
+fn print_and_trace_return_their_value_everywhere() {
+    let policy = POLICY
+        .replace("'aiv/console',", "'aiv/console', 'aiv/observe',")
+        .replace("['Print']", "['Print', 'Trace']");
+    let source = r#"main!Print,Trace =
+  let a = "A" |> print
+  let b = print("B")
+  let c = "C" |> loud print
+  let d = 3 |> f"$0:d" print
+  let n = 20 |> twice trace
+  let m = trace(n) + 2
+  let e = ends(m) <> last()
+  a <> b <> c <> d |> loud print loud print
+ends n!Print = n |> f"$0:d" print
+last!Print =
+  let s = "end" |> loud print
+twice n = n * 2
+loud s = s <> "!"
+"#;
+    let dir = files(5, &policy, &[("domain", DOMAIN), ("main", source)]);
+    prints(&dir, "A\nB\nC!\n3\n42\nend!\nABC!3!\nABC!3!!\n");
+    // The words are no keywords. A local name or a function of the module hides them.
+    let local = "main!Print = \"x\" |> show print\nshow print = print <> \"s\"\n";
+    prints(&project(5, local), "xs\n");
+    let own = "main!Print =\n  let s = print(\"x\")\n  console.print(s)\nprint s = s <> \"s\"\n";
+    prints(&project(5, own), "xs\n");
+    // A repair never sends the text to the function that hides the word.
+    for (old, new, shown) in [
+        ("~p\"x\"", "console.print(\"x\")", "x\n"),
+        ("console.println(\"x\")", "console.print(\"x\")", "x\n"),
+        ("~p(print(s))", "s |> print console.print", "xss\n"),
+    ] {
+        let d = refused(
+            &project(5, &own.replace("console.print(s)", old)),
+            "P00",
+            "",
+        );
+        let message = d["message"].as_str().unwrap();
+        assert!(message.ends_with(&format!(" Write {new}")), "{d}");
+        prints(&project(5, &own.replace("console.print(s)", new)), shown);
+    }
+    refused(
+        &project(5, "main = f(print)\nf g = 1"),
+        "E203",
+        "Cannot pass print as a value",
+    );
+    refused(&project(5, "main = print(\"a\")"), "E201", "Print");
+}
+
+#[test]
+fn one_repair_covers_every_old_habit_of_a_module() {
+    let old = "main!Print =\n  let p = ready()\n  ~p(show(name(domain.Circle(center: p, radius: 1))))\nready = domain.Point(x: 1, y: 2)\nname s:domain.Shape = case s\n  domain.Circle(center: domain.Point(x: x, ..), ..) -> size(x)\n  _ -> \"none\"\nsize n:Int = n |> f\"$0:d\"\nshow s = s <> \"!\"\n";
+    let dir = project(5, old);
+    let d = refused(&dir, "P008", "needs no module");
+    let line = "Write Circle(center: p, radius: 1) |> name show print";
+    assert!(d["message"].as_str().unwrap().ends_with(line), "{d}");
+    let read = |args: &[&str]| -> Value {
+        serde_json::from_slice(&kit(dir.path(), args, "").stdout).unwrap()
+    };
+    let report = read(&["repair"]);
+    let id = report["diagnostics"][0]["actions"][0]["id"]
+        .as_str()
+        .unwrap();
+    let base = report["base"].as_str().unwrap();
+    assert_eq!(read(&["repair", "--base", base, "--apply", id])["ok"], true);
+    prints(&dir, "1!\n");
+}
+
 #[test]
 fn edition_4_keeps_its_own_spelling() {
     for source in [
@@ -383,7 +537,7 @@ fn edition_4_keeps_its_own_spelling() {
 /// A command that decides on its own what is checked accepts what `check` refuses.
 #[test]
 fn every_command_refuses_the_same_program() {
-    let good = "main!Print = Point(x: 1, y: 2) |> show ~p\nshow p::Point = \"ok\"\n";
+    let good = "main!Print = Point(x: 1, y: 2) |> show print\nshow p::Point = \"ok\"\n";
     let commands: &[&[&str]] = &[
         &["check", "--json"],
         &["build"],
@@ -406,7 +560,7 @@ fn every_command_refuses_the_same_program() {
     for args in commands {
         // Refusals of these two come from their own preconditions.
         if !matches!(args[0], "witness" | "protocol") {
-            let body = "Point(y: 2, x: 1) |> show ~p";
+            let body = "Point(y: 2, x: 1) |> show print";
             success(kit(accepted.path(), args, body));
         }
     }
@@ -417,13 +571,13 @@ fn every_command_refuses_the_same_program() {
         ("P007", "= \"ok\"", "= word()\nword = \"ok\""),
         (
             "P007",
-            "|> show ~p",
-            "|> show ~p\nact!Print = more\nmore!Print = ~p\"a\"",
+            "|> show print",
+            "|> show print\nact!Print = more\nmore!Print = print(\"a\")",
         ),
     ] {
         let dir = project(5, &good.replace(from, to));
         for args in commands {
-            let out = kit(dir.path(), args, "~p\"ok\"");
+            let out = kit(dir.path(), args, "print(\"ok\")");
             let said = String::from_utf8_lossy(&out.stderr);
             assert!(
                 !out.status.success() && said.contains(code),
@@ -437,8 +591,8 @@ fn every_command_refuses_the_same_program() {
     }
     // The body that an author sends goes through the same rules.
     for (code, body) in [
-        ("P008", "domain.Point(x: 1, y: 2) |> show ~p"),
-        ("P009", "Point(1, 2) |> show ~p"),
+        ("P008", "domain.Point(x: 1, y: 2) |> show print"),
+        ("P009", "Point(1, 2) |> show print"),
     ] {
         let out = kit(accepted.path(), &["fill", "main.main"], body);
         assert!(
@@ -459,7 +613,7 @@ fn every_command_refuses_the_same_program() {
 
 #[test]
 fn single_input_and_new_projects_select_the_edition() {
-    let source = "R = A | Range(low: Int, high: Int)\nmain!Print = Range(high: 3, low: 1) |> f ~p\nf r = case r\n  Range(low, high) if low < high -> \"ok\"\n  _ -> \"no\"\n";
+    let source = "R = A | Range(low: Int, high: Int)\nmain!Print = Range(high: 3, low: 1) |> f print\nf r = case r\n  Range(low, high) if low < high -> \"ok\"\n  _ -> \"no\"\n";
     let dir = tempdir().unwrap();
     let root = dir.path();
     assert_eq!(
@@ -492,7 +646,7 @@ fn arguments_with_effects_run_as_written() {
         project(
             5,
             &format!(
-                "Pair = Pair(a: Int, b: Int)\nmain!Print = show(Pair(a: 1, b: 2))\nshow p::Pair!Print = done({value})\ndone p::Pair!Print = ~p\"done\"\nsay s n!Print =\n  let _ = ~p s\n  n\ntwice n = n * 2\n"
+                "Pair = Pair(a: Int, b: Int)\nmain!Print = show(Pair(a: 1, b: 2))\nshow p::Pair!Print = done({value})\ndone p::Pair!Print = print(\"done\")\nsay s n!Print =\n  let _ = print(s)\n  n\ntwice n = n * 2\n"
             ),
         )
     };
@@ -563,7 +717,7 @@ fn a_second_declaration_is_one_repair() {
 
     // Without the second declaration the modules are redundant again.
     fs::write(root.join("src/legacy.aivl"), one).unwrap();
-    refused(&dir, "P008", "Write Point without its module");
+    refused(&dir, "P008", "Point needs no module");
     let next = apply(&repair(&["repair"]));
     assert_eq!(next["ok"], true, "{next}");
     assert_eq!(
@@ -610,7 +764,7 @@ imports = ['orders/types']
 ";
     let orders = "pub type Order { Order(id: String, units: Int) }\n";
     let billing = "pub type Invoice { Invoice(order: Order, total: Int) }\n";
-    let main = "main!Print = Invoice(total: 3, order: Order(units: 2, id: \"a\")) |> show ~p\nshow i::Invoice = name(i.order)\nname o::Order = o.id\n";
+    let main = "main!Print = Invoice(total: 3, order: Order(units: 2, id: \"a\")) |> show print\nshow i::Invoice = name(i.order)\nname o::Order = o.id\n";
     let sources = [
         ("billing/types", billing),
         ("orders/types", orders),
@@ -669,7 +823,7 @@ member = ['n', 'step']
     success(check(&item("View")));
     let out = check(&item("domain.View"));
     assert!(
-        String::from_utf8_lossy(&out.stderr).contains("Write View without its module"),
+        String::from_utf8_lossy(&out.stderr).contains("View needs no module"),
         "{out:?}"
     );
     let out =
@@ -682,7 +836,7 @@ member = ['n', 'step']
 
 #[test]
 fn cards_discovery_and_messages_use_the_project_spelling() {
-    let source = "main!Print = Empty |> show ~p\nshow s::Shape = case s\n  Empty -> \"\"\n  _ -> \"other\"\n";
+    let source = "main!Print = Empty |> show print\nshow s::Shape = case s\n  Empty -> \"\"\n  _ -> \"other\"\n";
     let dir = project(5, source);
     let root = dir.path();
     let ask = |args: &[&str]| success(kit(root, args, ""));
@@ -766,7 +920,7 @@ fn lessons_follow_the_edition_of_the_project() {
             );
         }
         assert!(
-            !new.contains("dition 4") && !new.contains("edition=4"),
+            !new.contains('~') && !new.contains("dition 4") && !new.contains("edition=4"),
             "{topic}\n{new}"
         );
     }

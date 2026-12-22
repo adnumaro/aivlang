@@ -105,6 +105,13 @@ pub(crate) fn lower(
                 "Expected a variant constructor.",
             ));
         };
+        if named && matches!(name.as_str(), "Ok" | "Error") {
+            return Err(error(
+                module,
+                *at,
+                "A private Ok or Error would hide the outcome of a Result. Choose another name.",
+            ));
+        }
         if error_sigil && name == "Error" {
             return Err(error(
                 module,
