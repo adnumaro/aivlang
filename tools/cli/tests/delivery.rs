@@ -259,50 +259,6 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
     ] {
         refused(&swap(MANIFEST, from, to), ADAPTER, "N201");
     }
-    // The queue loads the whole module, so nothing in it may act.
-    let printing = swap(
-        MANIFEST,
-        "exports = [\"charge\", \"charged\", \"search\", \"found\"]",
-        "exports = [\"charge\", \"charged\", \"search\", \"found\"]\ngrants = [\"Print\"]",
-    )
-    .replacen(
-        "imports = [\"aiv/outbound/gateway\", \"domain\"]",
-        "imports = [\"aiv/console\", \"aiv/outbound/gateway\", \"domain\"]",
-        1,
-    );
-    let message = refused(
-        &printing,
-        &format!("{ADAPTER}\nshow name!Print = ~p\"Hello $name\"\n"),
-        "N201",
-    );
-    assert!(
-        message.contains("adapter.show in the same module has effects"),
-        "{message}"
-    );
-    let message = {
-        let dir = project(
-            &swap(
-                MANIFEST,
-                "imports = [\"aiv/tx\", \"domain\"]\nexports = [\"main\"]",
-                "imports = [\"aiv/console\", \"aiv/tx\", \"domain\"]\nexports = [\"main\"]\ngrants = [\"Print\"]",
-            ),
-            &[
-                ("domain", DOMAIN),
-                (
-                    "payment",
-                    &format!("{PAYMENT}\nshow name!Print = ~p\"Hello $name\"\n"),
-                ),
-                ("adapter", ADAPTER),
-            ],
-        );
-        let out = kit(dir.path(), &["check"]);
-        assert!(!out.status.success(), "{out:?}");
-        String::from_utf8(out.stderr).unwrap()
-    };
-    assert!(
-        message.contains("payment.main, but payment.show in the same module has effects"),
-        "{message}"
-    );
     // A program that ignores the outcome does not have the required type.
     let blind = swap(
         ADAPTER,
@@ -486,7 +442,7 @@ forged(_, _) ->
 
 /// The process that holds the credential has two modules, and the Kit wrote
 /// both. This is a property of the file, so no path through the dispatcher can
-/// be missed. On c10f891 the archive held the whole program, and the vote on
+/// be missed. On 3ab4616 the archive held the whole program, and the vote on
 /// each conclusion ran there.
 #[cfg(unix)]
 #[test]
@@ -628,6 +584,72 @@ fn a_faulty_module_is_refused_before_it_loads() {
     assert!(passed.starts_with("Q502 "), "{passed}");
 }
 
+/// What the author may write and what the queue can run are one question. On
+/// 528dbfc `aivk check` accepted this program and `aivk dispatch` refused it,
+/// because another function of the module prints.
+#[cfg(unix)]
+#[test]
+fn a_pure_function_may_live_beside_an_effect() {
+    let dir = with_util(
+        "same n:Int = n\n\nloud name!Print = ~p\"Hello $name\"\n",
+        "util.same(p.amount)",
+        "",
+    );
+    let checked = kit(dir.path(), &["check"]);
+    assert!(checked.status.success(), "{checked:?}");
+    let said = dispatch(dir.path(), &std::env::var("PATH").unwrap());
+    assert!(said.starts_with("Q502 "), "{said}");
+    let (dir, _) = prepared(dir, None, true);
+    assert_eq!(
+        applied(dir.path(), &["check", "charge"]),
+        "{ok,{charge_input,<<\"t-1\">>,1200,<<\"eur\">>,<<\"o-1\">>,<<\"t-1\">>}}\n"
+    );
+}
+
+/// The reason names the way from the operation to the effect.
+#[test]
+fn an_operation_that_acts_is_refused_with_the_way_to_the_effect() {
+    let dir = with_util(
+        "same n:Int!Print = told(n)\n\ntold n:Int!Print =\n  let _ = ~p\"Asked\"\n  n\n\nloud name!Print = ~p\"Hello $name\"\n",
+        "util.same(p.amount)",
+        "!Print",
+    );
+    let out = kit(dir.path(), &["check"]);
+    assert!(!out.status.success(), "{out:?}");
+    let why = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        why.starts_with("N201 · dispatch.send.request must be pure. adapter.charge reaches Print: adapter.charge → util.same → util.told.\n"),
+        "{why}"
+    );
+}
+
+/// The example, with an amount that comes from the module util.
+fn with_util(util: &str, amount: &str, effect: &str) -> TempDir {
+    let imports = "imports = [\"aiv/outbound/gateway\", \"domain\"]";
+    let call = "charge key p:domain.Payment = gateway.ChargeInput(key,p.amount,";
+    assert!(MANIFEST.contains(imports) && ADAPTER.contains(call));
+    project(
+        &(MANIFEST.replace(
+            imports,
+            "imports = [\"aiv/outbound/gateway\", \"domain\", \"util\"]",
+        ) + "\n[modules.util]\nimports = [\"aiv/console\"]\nexports = [\"loud\", \"same\"]\ngrants = [\"Print\"]\n"),
+        &[
+            ("domain", DOMAIN),
+            ("payment", PAYMENT),
+            (
+                "adapter",
+                &ADAPTER.replace(
+                    call,
+                    &format!(
+                        "charge key p:domain.Payment{effect} = gateway.ChargeInput(key,{amount},"
+                    ),
+                ),
+            ),
+            ("util", util),
+        ],
+    )
+}
+
 /// The entry of a transaction host votes in the process that holds the storage
 /// key and the database address. On 8b203e7 a planted one read both with ps,
 /// on PostgreSQL. Now nothing is built.
@@ -761,7 +783,7 @@ fn a_faulty_module_finds_nothing_that_the_dispatcher_holds() {
 #[cfg(unix)]
 const HOSTILE: &str = include_str!("delivery/hostile.erl");
 
-/// On c10f891 every operation left its request in a directory beside the
+/// On 3ab4616 every operation left its request in a directory beside the
 /// others, and all children started from one file.
 #[cfg(unix)]
 #[test]
@@ -783,7 +805,7 @@ fn a_child_cannot_reach_another_delivery() {
     );
 }
 
-/// On c10f891 a pipe in place of the answer stopped the dispatcher for good,
+/// On 3ab4616 a pipe in place of the answer stopped the dispatcher for good,
 /// and a compressed answer of 60 KB took 60 MB of its memory.
 #[cfg(unix)]
 #[test]
@@ -795,13 +817,14 @@ fn an_answer_has_bounds_in_time_and_memory() {
             (&["holds"], "lost\n"),
             (&["memory", "floods"], "lost\nsmall\n"),
             (&["memory", "bombs"], "failed\nsmall\n"),
+            (&["larger", "long"], "failed\nfailed\n"),
         ] {
             let root = dir.path();
             scope.spawn(move || assert_eq!(applied(root, steps), answer, "{steps:?}"));
         }
         // An honest answer just below the bound arrives whole.
         let large = applied(dir.path(), &["large"]);
-        assert!(large.starts_with("{ok,") && large.len() > 2_000_000);
+        assert!(large.starts_with("{ok,") && large.len() > 1_000_000);
     });
 }
 

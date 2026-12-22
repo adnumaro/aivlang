@@ -2,9 +2,11 @@
 //! the request from a committed record and reads the outcome that the host saw.
 //! The dispatcher runs both operations in a separate process without credentials.
 use crate::{Diagnostic, operation::InterfaceType as Ty, outbound, project::Checked};
+#[cfg(feature = "server")]
+use aiv_core::ast::TypedModule;
 use aiv_core::type_::PRELUDE_MODULE_NAME;
 use aiv_transition::{Delivery, Destination, Exchange, Kind, Template, input_type};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn invalid(message: impl Into<String>) -> Diagnostic {
     Diagnostic::project("N201", message)
@@ -82,6 +84,81 @@ fn position(template: &Template, key: &str) -> Option<usize> {
         .map(|i| i + 1)
 }
 
+/// Everything that the queue runs for one operation: the function and each
+/// application function that it reaches. `aivk check` and the program that the
+/// dispatcher sends to its child both come from this walk, so they cannot
+/// disagree. An operation that reaches an effect has no such set. The error
+/// names the way to it.
+fn reach(app: &Checked, operation: &str) -> Result<BTreeSet<String>, String> {
+    let used = |key: &str| -> Vec<String> {
+        let (module, name) = key.rsplit_once('.').expect("qualified function");
+        app.modules
+            .get(module)
+            .and_then(|m| {
+                m.definitions
+                    .functions
+                    .iter()
+                    .find(|f| f.name.as_ref().is_some_and(|(_, n)| n == name))
+            })
+            .map(|f| crate::describe::uses(f).into_iter().collect())
+            .unwrap_or_default()
+    };
+    if let Some(effect) = app.effects[operation].first() {
+        let mut way = vec![operation.to_owned()];
+        while let Some(next) = used(&way[way.len() - 1]).into_iter().find(|key| {
+            !way.contains(key) && app.effects.get(key).is_some_and(|row| row.contains(effect))
+        }) {
+            way.push(next);
+        }
+        return Err(format!(
+            "{operation} reaches {effect}: {}.",
+            way.join(" → ")
+        ));
+    }
+    let mut seen = BTreeSet::new();
+    let mut work = vec![operation.to_owned()];
+    while let Some(key) = work.pop() {
+        // A name outside the application is the Kit's. The packager links those.
+        if app.effects.contains_key(&key) && seen.insert(key.clone()) {
+            work.extend(used(&key));
+        }
+    }
+    Ok(seen)
+}
+
+/// The operations that a pass runs outside the dispatcher.
+#[cfg(feature = "server")]
+fn operations(app: &Checked, delivery: &Delivery) -> Vec<String> {
+    [Some(&delivery.send), delivery.lookup.as_ref()]
+        .into_iter()
+        .flatten()
+        .flat_map(|exchange| [exchange.request.clone(), exchange.settle.clone()])
+        .chain([format!("{}.main", app.entry)])
+        .collect()
+}
+
+/// The program for the child: the reachable functions and nothing beside them.
+/// It does not matter to an author which module a pure function lives in.
+#[cfg(feature = "server")]
+pub(crate) fn program(app: &Checked, delivery: &Delivery) -> BTreeMap<String, TypedModule> {
+    let kept: BTreeSet<_> = operations(app, delivery)
+        .iter()
+        .flat_map(|key| reach(app, key).expect("checked operation"))
+        .collect();
+    app.modules
+        .iter()
+        .filter_map(|(name, module)| {
+            let mut module = module.clone();
+            module.definitions.functions.retain(|f| {
+                f.name
+                    .as_ref()
+                    .is_some_and(|(_, n)| kept.contains(&format!("{name}.{n}")))
+            });
+            (!module.definitions.functions.is_empty()).then(|| (name.clone(), module))
+        })
+        .collect()
+}
+
 /// The two operations of an exchange have exactly one valid type each.
 fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Result<(), Diagnostic> {
     let (destination, module, call) = target(app, &exchange.call).ok_or_else(|| {
@@ -115,9 +192,7 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
             .iter()
             .map(|a| Ty::of(&a.type_, &mut vars))
             .collect();
-        app.effects[key]
-            .is_empty()
-            .then(|| (args, Ty::of(&fun.return_type, &mut vars)))
+        Some((args, Ty::of(&fun.return_type, &mut vars)))
     };
     let input = input_type(&call);
     let request = types(&exchange.request).is_some_and(|(args, result)| {
@@ -148,17 +223,9 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
             app.entry
         )));
     }
-    // The queue loads a whole module and refuses one that can act.
-    let entry = format!("{}.main", app.entry);
-    for key in [&exchange.request, &exchange.settle, &entry] {
-        let (module, _) = key.rsplit_once('.').expect("checked operation");
-        if let Some((beside, _)) = app.effects.iter().find(|(name, effects)| {
-            !effects.is_empty() && name.rsplit_once('.').is_some_and(|(m, _)| m == module)
-        }) {
-            return Err(invalid(format!(
-                "[dispatch] runs {key}, but {beside} in the same module has effects. Move one of them to another module."
-            )));
-        }
+    for (part, key) in [("request", &exchange.request), ("settle", &exchange.settle)] {
+        reach(app, key)
+            .map_err(|way| invalid(format!("dispatch.{role}.{part} must be pure. {way}")))?;
     }
     Ok(())
 }
@@ -239,13 +306,10 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
     // of children in a transaction of at most 25, see delivery_transaction.
     let lease = destination.timeout_ms.div_ceil(1000) + 30;
     let entry = crate::backend::beam_name(&app.entry);
-    let modules: std::collections::BTreeSet<_> = [Some(&delivery.send), delivery.lookup.as_ref()]
-        .into_iter()
-        .flatten()
-        .flat_map(|exchange| [&exchange.request, &exchange.settle])
-        .map(|key| crate::backend::beam_name(key.split_once('.').expect("checked operation").0))
-        .chain([entry.clone()])
-        .map(|module| format!("'{module}'"))
+    let modules: BTreeSet<_> = operations(app, delivery)
+        .iter()
+        .map(|key| key.rsplit_once('.').expect("checked operation").0)
+        .map(|module| format!("'{}'", crate::backend::beam_name(module)))
         .collect();
     let modules = modules.into_iter().collect::<Vec<_>>().join(",");
     let dispatcher = include_str!("../../../runtime/beam/dispatch.escript");

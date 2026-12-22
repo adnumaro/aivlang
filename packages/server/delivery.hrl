@@ -46,8 +46,10 @@ delivery(State,Pool,S,Workers,Limit,Open) ->
     end,Unknown),
     Report#{review=>delivery_review(State,Pool,S,Sources)}.
 
-%% A conclusion that no process computed leaves the delivery for the next pass.
-delivery_kept(Fun) -> try Fun() catch exit:lost -> kept end.
+%% Whatever goes wrong with one delivery stays with it. It keeps its state for
+%% the next pass, and the deadline ends it. A broken connection fails the next
+%% statement of the pass itself.
+delivery_kept(Fun) -> try Fun() catch _:_ -> kept end.
 
 %% Runs beside the temporary selection. Only this pass can find the frames.
 delivery_open(Queue,S) ->
@@ -215,22 +217,19 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome) ->
                 {Version,Value} = row(Key,Ledger),
                 Shape = aiv_schema(),
                 Record = decode_record(Shape,Value),
+                Command = #{<<"id">> => Id,<<"key">> => Key,<<"version">> => Version},
                 case delivery_apply(delivery_settle(Role),[Record,Outcome],
-                                    fun(Result) -> web_encode(Shape,Result) end) of
-                    {ok,Value} -> unchanged;
-                    %% A new revision with the selected tag is a new request with
-                    %% a new key. Only a client may ask for that.
-                    {ok,#{?AIV_FIELD := ?AIV_TAG}} -> rejected;
-                    {ok,Next} ->
-                        Command = #{<<"id">> => Id,<<"key">> => Key,<<"version">> => Version,<<"value">> => Next},
+                                    fun(Result) -> delivery_next(Shape,Value,Command,Result) end) of
+                    {ok,{#{<<"value">> := Next} = Whole,Bytes}} ->
                         case delivery_apply(delivery_entry(),[Key,decode_record(Shape,Next),{ok,Record}],
                                             fun delivery_verdict/1) of
                             {ok,commit} ->
-                                _ = persist(iolist_to_binary(json:encode(Command)),Command,Ledger),
+                                _ = persist(Bytes,Whole,Ledger),
                                 committed;
                             lost -> exit(lost);
                             _ -> rejected
                         end;
+                    {ok,Same} -> Same;
                     failed -> rejected;
                     %% Nobody computed a conclusion. Stop like a sender that
                     %% died. The delivery keeps its state and is never sent again.
@@ -239,6 +238,22 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome) ->
             _ -> duplicate
         end
     end).
+
+%% A conclusion is useful only if the ledger can keep it. Encode the command
+%% here, where a failure belongs to this delivery alone. A frame takes 40 bytes
+%% of its limit for itself, see seal_pack.
+delivery_next(Shape,Value,Command,Result) ->
+    case web_encode(Shape,Result) of
+        Value -> unchanged;
+        %% A new revision with the selected tag is a new request with a new key.
+        %% Only a client may ask for that.
+        #{?AIV_FIELD := ?AIV_TAG} -> rejected;
+        Next ->
+            Whole = Command#{<<"value">> => Next},
+            Bytes = iolist_to_binary(json:encode(Whole)),
+            true = byte_size(Bytes) =< ?MAX_FRAME - 40,
+            {Whole,Bytes}
+    end.
 
 delivery_concluded(State,Ticket,Kind,Key) ->
     delivery_transaction(State,fun(Ledger) -> prior(delivery_id(Ticket,Kind),Key,Ledger) =/= none end).

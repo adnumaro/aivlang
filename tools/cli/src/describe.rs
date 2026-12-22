@@ -46,6 +46,17 @@ pub(crate) fn calls(fun: &TypedFunction) -> BTreeSet<String> {
     keys
 }
 
+/// The functions that a body calls or passes on by name.
+pub(crate) fn uses(fun: &TypedFunction) -> BTreeSet<String> {
+    let mut keys = BTreeSet::new();
+    Calls(|key, _, args: &[TypedCallArg]| {
+        keys.insert(key);
+        keys.extend(args.iter().filter_map(|arg| function_name(&arg.value)));
+    })
+    .visit_typed_function(fun);
+    keys
+}
+
 /// Keep one actual spelling per resolved function for operation cards.
 /// The zero-width callees generated for field reads and objects remain part
 /// of the full call graph used by describe and intent validation.

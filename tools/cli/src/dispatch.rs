@@ -258,7 +258,7 @@ fn refusal(found: &str) -> Diagnostic {
     Diagnostic::project(
         "Q501",
         format!(
-            "{} The entry, the operations of [dispatch] and every function beside them may only compute. Move them to a module without effects. If its source has none, the compiler is at fault.",
+            "{} Its source passed every check, so the compiler is at fault. Report it with the source of that module. Nothing was claimed or sent.",
             outbound::refused(found, "cannot run in the queue")
         ),
     )

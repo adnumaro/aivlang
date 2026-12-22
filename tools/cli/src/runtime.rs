@@ -450,8 +450,17 @@ pub(crate) fn compile_with_admin(
     // Every application module is a root. External harnesses may call its
     // public operations even when main does not. The packager links builtins
     // separately, using the imports left after Erlang code generation.
+    // A dispatcher's child gets only what its operations reach.
+    #[cfg(feature = "server")]
+    let sliced = app
+        .dispatch
+        .as_ref()
+        .filter(|_| !admin.is_empty())
+        .map(|delivery| crate::delivery::program(app, delivery));
+    #[cfg(not(feature = "server"))]
+    let sliced = None;
     let mut files = vec!["+deterministic".into(), "aiv_entry.erl".into()];
-    for (name, module) in &app.modules {
+    for (name, module) in sliced.as_ref().unwrap_or(&app.modules) {
         let file = format!("{}.erl", backend::beam_name(&module.name));
         if let Some(web) = &app.web
             && web.records.is_some()

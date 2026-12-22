@@ -33,7 +33,18 @@ delivery_ask(Question,Check,Tries) ->
     end.
 
 %% A compressed term says how much memory it wants. No honest child sends one.
-delivery_term(<<131,Tag,_/binary>> = Bytes) when Tag =/= 80 -> binary_to_term(Bytes,[safe]).
+delivery_term(<<131,Tag,_/binary>> = Bytes) when Tag =/= 80 ->
+    Term = binary_to_term(Bytes,[safe]),
+    true = delivery_short(Term),
+    Term.
+
+%% The time to write a number in decimal grows with the square of its length,
+%% and nothing can interrupt it. Bound each number here, before the client or
+%% the ledger has to write it. 8192 bits are 2466 digits.
+delivery_short(N) when is_integer(N) -> N bsr 8192 =:= 0 orelse N bsr 8192 =:= -1;
+delivery_short([Head|Tail]) -> delivery_short(Head) andalso delivery_short(Tail);
+delivery_short(Term) when is_tuple(Term) -> delivery_short(tuple_to_list(Term));
+delivery_short(_) -> true.
 
 delivery_child(Question) ->
     Port = open_port({spawn_executable,os:find_executable("erl")},[
@@ -79,8 +90,8 @@ delivery_env() ->
     [{Name,false} || {Name,_} <- os:env(), not lists:member(Name,Keep)]
         ++ [{"ERL_FLAGS","+S 1:1 +A 1"},{"ERL_CRASH_DUMP_SECONDS","0"}].
 
-%% Decoding and validation read bytes that the child chose. Their number and
-%% this heap bound the work, so it always ends. A clock could only blame the
+%% Decoding and validation read bytes that the child chose. Their number, the
+%% length of each integer and this heap bound the work, so it always ends. A clock could only blame the
 %% program for a busy machine.
 delivery_checked(Fun) ->
     %% A value that fails the check is an answer. It must not print an error report.
@@ -96,6 +107,8 @@ delivery_checked(Fun) ->
 delivery_input(Tag,Kinds,Input) when element(1,Input) =:= Tag, tuple_size(Input) =:= length(Kinds)+1 ->
     [_|Values] = tuple_to_list(Input),
     true = lists:all(fun({Kind,Value}) -> delivery_kind(Kind,Value) end,lists:zip(Kinds,Values)),
+    %% The client accepts a body of 1 MiB. Encoding never makes text shorter.
+    true = lists:sum([byte_size(Value) || Value <- Values, is_binary(Value)]) =< 1048576,
     Input.
 
 delivery_kind(string,Value) -> is_binary(Value) andalso unicode:characters_to_binary(Value) =:= Value;

@@ -1,13 +1,16 @@
 %% A test puts the module line above this text and replaces ROOT.
 -export([charge/2, charged/2, search/2, found/2]).
--export([slow/2, large/2, reads/2, poisons/2, stops/2, holds/2, floods/2, bombs/2]).
+-export([slow/2, large/2, larger/2, long/2, reads/2, poisons/2, stops/2, holds/2, floods/2, bombs/2]).
 charge(K, P) -> {charge_input, K, element(4, P), element(5, P), element(3, P), K}.
 charged(P, _) -> P.
 search(K, _) -> {search_input, K}.
 found(P, _) -> P.
 %% A machine that gives this process no time looks the same from outside.
 slow(K, P) -> timer:sleep(1500), charge(K, P).
-large(K, _) -> {charge_input, K, 1, <<"eur">>, binary:copy(<<"x">>, 2000000), K}.
+large(K, _) -> {charge_input, K, 1, <<"eur">>, binary:copy(<<"x">>, 1000000), K}.
+%% More than a call can carry, and a number that takes long to write.
+larger(K, _) -> {charge_input, K, 1, <<"eur">>, binary:copy(<<"x">>, 1048576), K}.
+long(K, _) -> {charge_input, K, -(1 bsl 8193), <<"eur">>, <<>>, K}.
 %% Look through the dispatcher's files for the ticket of the next delivery.
 reads(K, _) ->
     <<"t-", N/binary>> = K,

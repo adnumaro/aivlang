@@ -115,7 +115,7 @@ impl TypedModule {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TypedDefinitions {
     pub imports: Vec<TypedImport>,
     pub constants: Vec<TypedModuleConstant>,

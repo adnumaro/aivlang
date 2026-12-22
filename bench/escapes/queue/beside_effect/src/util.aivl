@@ -1,0 +1,3 @@
+same n:Int = n
+
+loud name!Print = ~p"Hello $name"

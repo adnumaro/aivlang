@@ -189,7 +189,7 @@ The fix changes what agreement means. Both targets must print the same bytes, in
 
 ## The credential isolation
 
-The work that moves the application code of a delivery away from the provider's credential was reviewed the same way after it had merged. Its author ran 4,495 offline tests and 13 live ones, applied the three probes to the fix and wrote that the dispatcher never loads the program. An independent reviewer found five defects in it. The sixth surfaced as a test of the author's that failed on a busy machine. The [chapter](outbound.md#what-a-review-found-in-the-first-version) has the details.
+The work that moves the application code of a delivery away from the provider's credential was reviewed the same way after it had merged. Its author ran 4,495 offline tests and 13 live ones, applied the three probes to the fix and wrote that the dispatcher never loads the program. An independent reviewer found five defects in it. The sixth surfaced as a test of the author's that failed on a busy machine. The [chapter](outbound.md#what-a-review-found-in-the-first-version) has the details of both reviews.
 
 | Id | What was accepted | Pattern | State |
 |---|---|---|---|
@@ -204,7 +204,18 @@ The work that moves the application code of a delivery away from the provider's 
 
 **A list of what is there beats a guard on what should not be.** The fix takes the program out of the dispatcher's archive, and a test compares the archive with the two names it may hold. A third module fails the test without anybody having thought of it. This is [a verdict that says what it examined](#a-verdict-says-what-it-examined), applied to a build product. The same question fits every host in the Kit: list what the process contains beside each secret it holds. For the console program and the transaction host the honest answer was the whole program. Both are now [checked before they are built](outbound.md#keep-the-program-away-from-the-credentials).
 
-**The probes missed it too.** "Take the guard away" removed each guard that existed. It cannot find the one that is missing. For a claim about isolation, first write down everything that shares the process.
+**The second review.** Another reviewer confirmed the six fixes on `528dbfc` and found two more defects.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| O11 | `aivk check` passed a program that `aivk dispatch` refused | Two answers to one question | Fixed |
+| O12 | A conclusion too large for the ledger ended every later pass, for every delivery | Unlisted event | Fixed |
+
+O11 came with the fix of O5. The check of the source looked at one module and the check of the compiled program followed the imports. Each was right about its own question, and nobody had asked whether it was the same one. A test that compares two answers finds one disagreement. It is better to have one answer and build the second thing from it. The functions that `check` visited are now the program that the child gets.
+
+O12 is a limit that was checked where a value is stored and not where it arrives, inside a loop that treated one bad item as the end of all of them. Two rules follow for every host in the Kit. Measure a value on arrival, against the smallest limit that it will meet. And give each loop over independent items a test with one item that fails and one that must still finish. The dispatcher has that test now. The other hosts have not been read for this.
+
+**The probes missed the first one too.** "Take the guard away" removed each guard that existed. It cannot find the one that is missing. For a claim about isolation, first write down everything that shares the process.
 
 ## Where the defects lived
 

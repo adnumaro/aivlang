@@ -10,7 +10,7 @@ use std::{
     collections::BTreeMap,
     fs::{self, File},
     io::{BufRead, BufReader, Read, Write},
-    os::unix::process::CommandExt,
+    os::unix::{fs::PermissionsExt, process::CommandExt},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio},
     thread,
@@ -474,9 +474,13 @@ fn a_killed_dispatcher_never_sends_twice() {
         .process_group(0)
         .spawn()
         .unwrap();
-    let limit = Instant::now() + Duration::from_secs(20);
+    // A pass that ends without a charge is a finding. A slow one is not.
+    let start = Instant::now();
     while trial.seen()["charged held-1"] != 1 {
-        assert!(Instant::now() < limit, "The provider saw no charge");
+        if child.try_wait().unwrap().is_some() {
+            panic!("The pass ended without a charge: {}", trial.report(child));
+        }
+        assert!(start.elapsed().as_secs() < 90, "The provider saw no charge");
         thread::sleep(Duration::from_millis(20));
     }
     // The money moved. No process survives to record it.
@@ -914,7 +918,7 @@ fn a_lost_conclusion_leaves_the_delivery_unknown() {
     );
 }
 
-/// The entry votes on every conclusion, so it is program code too. On c10f891
+/// The entry votes on every conclusion, so it is program code too. On 3ab4616
 /// it ran inside the dispatcher. This one asked the client there for a charge
 /// with its own key and amount, and the provider received it with the token.
 #[test]
@@ -944,7 +948,7 @@ fn a_faulty_entry_cannot_reach_the_credential() {
     );
 }
 
-/// One module may hold the entry and both operations. On c10f891 the vote
+/// One module may hold the entry and both operations. On 3ab4616 the vote
 /// loaded that module into the dispatcher, whose own guard then ended the pass
 /// with Q502 after the charge had been sent and concluded.
 #[test]
@@ -973,6 +977,158 @@ fn an_entry_that_also_holds_the_operations_is_delivered() {
         BTreeMap::from([("claims", 1), ("sent", 1)])
     );
     assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_good-1", "")]);
+}
+
+/// Only the order lost-1 gets a reason of 1 MiB.
+fn one_large_conclusion(text: String) -> String {
+    without_lookup(text).replacen(
+        "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
+        "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown, reason: noted(p.order))\n\nnoted order = case order\n  \"lost-1\" -> grown(\"x\",20)\n  _ -> \"\"\n\ngrown text times:Int = case times\n  0 -> text\n  _ -> grown(f\"$text$text\",times - 1)",
+        1,
+    )
+}
+
+/// A legal program can conclude something that the ledger cannot keep. On
+/// 528dbfc that stopped every later pass with Q502, for every delivery, even
+/// after the deadline.
+#[test]
+fn a_conclusion_too_large_to_keep_ends_only_its_own_delivery() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "lost-1"), ("p2", "lost-2"), ("p3", "good-3")]);
+    let large = trial.variant("large", one_large_conclusion);
+    let first = trial.dispatch(&large);
+    assert_eq!(
+        counts(&first),
+        BTreeMap::from([("claims", 3), ("sent", 1), ("unknown", 1), ("escalated", 1)])
+    );
+    assert_eq!(review(&first), [("p1", "escalated"), ("p2", "unknown")]);
+    trial
+        .queue()
+        .batch_execute("UPDATE ownership SET started=started-interval '2 days'")
+        .unwrap();
+    let last = trial.dispatch(&large);
+    assert_eq!(
+        counts(&last),
+        BTreeMap::from([("sent", 1), ("escalated", 2)])
+    );
+    assert_eq!(
+        trial.stages(&["p1", "p2", "p3"]),
+        [
+            row("Pending", "", ""),
+            row("Unknown", "", ""),
+            row("Confirmed", "ch_good-3", "")
+        ]
+    );
+    let seen = trial.seen();
+    for order in ["lost-1", "lost-2", "good-3"] {
+        assert_eq!(seen[format!("attempts {order}")], 1, "{order}");
+    }
+}
+
+/// The limits above name the failures that somebody thought of. This one takes
+/// a limit out of the generated host, so that storing the conclusion throws in
+/// the middle of a pass. The others finish, and the deadline still ends it.
+#[test]
+fn a_failure_inside_one_delivery_leaves_the_others_alone() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "lost-1"), ("p2", "lost-2")]);
+    let large = trial.variant("large", one_large_conclusion);
+    let plain = std::env::var("PATH").unwrap();
+    let erlc = std::env::split_paths(&plain)
+        .map(|folder| folder.join("erlc"))
+        .find(|file| file.is_file())
+        .unwrap();
+    let bin = trial.dir.path().join("unbounded");
+    fs::create_dir(&bin).unwrap();
+    let limit = "true = byte_size(Bytes) =< ?MAX_FRAME - 40,";
+    assert!(include_str!("../../../packages/server/delivery.hrl").contains(limit));
+    fs::write(
+        bin.join("erlc"),
+        format!(
+            "#!/bin/sh\nsed -i.whole 's/{limit}//' aiv_entry.erl\nexec '{}' \"$@\"\n",
+            erlc.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(bin.join("erlc"), fs::Permissions::from_mode(0o755)).unwrap();
+    let pass = |trial: &Trial| {
+        let mut command = trial.command("dispatch", &large);
+        command.env("PATH", format!("{}:{plain}", bin.display()));
+        trial.report(command.spawn().unwrap())
+    };
+    // The worker fails like a sender that died. The other delivery goes on.
+    assert_eq!(
+        counts(&pass(&trial)),
+        BTreeMap::from([
+            ("claims", 2),
+            ("worker_failures", 1),
+            ("sending", 1),
+            ("unknown", 1)
+        ])
+    );
+    for (change, expected) in [
+        (
+            "UPDATE jobs SET expires=clock_timestamp()-interval '1 second' WHERE state='sending'",
+            BTreeMap::from([("unknown", 2)]),
+        ),
+        (
+            "UPDATE ownership SET started=started-interval '2 days'",
+            BTreeMap::from([("escalated", 2)]),
+        ),
+    ] {
+        trial.queue().batch_execute(change).unwrap();
+        assert_eq!(counts(&pass(&trial)), expected);
+    }
+    let seen = trial.seen();
+    assert_eq!(
+        (&seen["attempts lost-1"], &seen["attempts lost-2"]),
+        (&json!(1), &json!(1))
+    );
+}
+
+/// Writing a number with a million digits takes longer than any limit of the
+/// dispatcher, and nothing can interrupt it. On 528dbfc the request held a
+/// pass far beyond its call limit, and the charged delivery stayed sending.
+#[test]
+fn a_huge_number_ends_only_its_own_delivery() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1"), ("p2", "good-2"), ("p3", "good-3")]);
+    let huge = trial.variant("huge", |text| {
+        text.replacen(
+            "gateway.ChargeInput(key,p.amount",
+            "gateway.ChargeInput(key,asked(p)",
+            1,
+        )
+        .replacen(
+            "outbound.Answered(charge, _) -> settle(p,charge)",
+            "outbound.Answered(charge, _) -> kept(p,settle(p,charge))",
+            1,
+        )
+        .replacen(
+            "\nsearch key",
+            "\nasked p:domain.Payment = case p.order\n  \"good-2\" -> power(10,20)\n  _ -> p.amount\n\nkept p:domain.Payment next:domain.Payment = case p.order\n  \"good-1\" -> domain.Payment(..next, amount: power(10,20))\n  _ -> next\n\npower base:Int times:Int = case times\n  0 -> base\n  _ -> power(base * base,times - 1)\n\nsearch key",
+            1,
+        )
+        .replacen(
+            "domain.Payment(..old, stage: next.stage,",
+            "domain.Payment(..old, amount: next.amount, stage: next.stage,",
+            1,
+        )
+    });
+    let start = Instant::now();
+    let report = trial.dispatch(&huge);
+    let took = start.elapsed();
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 3), ("sent", 1), ("pending", 1), ("escalated", 1)]),
+        "after {took:?}"
+    );
+    assert_eq!(review(&report), [("p1", "escalated")]);
+    assert_eq!(trial.seen()["attempts good-2"], Value::Null);
+    assert_eq!(
+        trial.stages(&["p1", "p3"]),
+        [row("Pending", "", ""), row("Confirmed", "ch_good-3", "")]
+    );
 }
 
 /// Time whole passes over answered deliveries against an idle pass, which

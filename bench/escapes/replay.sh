@@ -148,6 +148,21 @@ holder_is_host() {
   rm -r "$work"
 }
 
+# What check accepts, dispatch must run. Without a database the furthest that
+# it can come is Q502.
+queue_agrees() {
+  hex=$(printf '5d%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32)
+  # The host refuses two equal keys before it looks at the program.
+  other=$(echo "$hex" | tr 5 6)
+  said=$("$kit" check "$here/queue/$2" 2>&1)
+  out=$(GATEWAY_KEY=synthetic AIV_PAYMENTS_KEY=$hex AIV_DISPATCH_KEY=$other \
+    "$kit" dispatch "$here/queue/$2" --postgres pay 2>&1)
+  case "$said $out" in
+    OK*Q502*) closed "$1 queue/$2" ;;
+    *) still "$1 queue/$2" "$(first "$out")" ;;
+  esac
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -199,8 +214,9 @@ if "$kit" check "$here/outcome/base" >/dev/null 2>&1; then
   check_refuses O2 T005 outcome/one_path
   credential_hidden O4
   holder_is_host O5
+  queue_agrees O11 beside_effect
 else
-  skip "O2 O4 O5" "outbound calls"
+  skip "O2 O4 O5 O11" "outbound calls"
 fi
 
 # The unchanged sample must pass and be counted, or this Kit compares none.
