@@ -161,7 +161,7 @@ The [first command](../../tools/cli/src/repair.rs) never writes. It prints the p
 | `name` | One unknown name | Exactly one known name type-checks there, and the unknown one is one slip away from it. |
 | `grouping` | `(a + b)` to `{a + b}` | The same edits as `aivk suggest`, limited to one module. |
 
-A repair writes one file under `src/` and never `aiv.toml`. Otherwise, a call could obtain its own approval. A missing import, export, call, grant or module gets `decide` with the entry an operator would have to approve, such as `{"manifest":"modules.rules.exports","value":"secret"}`. The Kit tries that entry in memory and reports the next failure if one entry is not enough.
+A repair writes one file under `src/` and never `aiv.toml`. Otherwise, a call could obtain its own approval. A missing import, export, call, grant or module gets `decide` with the entry an operator would have to approve, such as `{"manifest":"modules.rules.exports","value":"secret"}`. The Kit tries that entry in memory and reports the next failure if one entry is not enough. A list in `value` holds alternatives, when several modules share the qualifier.
 
 A slip changes one word of the name. One letter is missing or extra inside the word, or two neighbours are swapped. `aproved`, `Tsk` and `titel` qualify. A replaced letter, a different first letter, a letter added or dropped at the end, a digit or a word under three letters does not. These are the usual differences between two real names, such as `min_votes` and `max_votes`, `valid` and `invalid`, `user` and `users` or `step_1` and `step_2`. The action is then `decide` with the candidate in `expected`.
 
