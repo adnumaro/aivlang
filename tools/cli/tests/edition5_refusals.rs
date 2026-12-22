@@ -465,9 +465,6 @@ fn a_body_with_two_readings_is_not_rewritten() {
     for main in [
         // Two parameters: which one do the patterns match?
         "main = f([1],[2])\nf xs ys =\n  [] -> 0\n  [x, ..rest] -> x",
-        // A binding below a condition.
-        "main = f(1)\nf x =\n  x > 1 -> \"a\"\n  let y = x + 1\n  y > 3 -> \"b\"\n  _ -> \"c\"",
-        "main = f([1])\nf xs = case xs\n  [] -> 0\n  [x, ..rest] ->\n    let y = x + 1\n    y * 2",
         "main = f(1)\nf x = (x + 1",
         // Where do the stages end and the second condition start?
         "main = f(\"a\")\nf s = s == \"x\" -> s |> loud loud s == \"y\" -> \"b\" _ -> s",
@@ -692,6 +689,15 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
             "main!Print = \"a\" |> hi print\nhi s = f\"id $s or $s\"\n",
         ),
         (
+            "main = f(1)\nf n = match n {\n  1 => {\n    let y = n + 1;\n    y * 2\n  },\n  _ => 0,\n}\n",
+            "main = f(1)\nf n = case n\n  1 ->\n    let y = n + 1\n    y * 2\n  _ -> 0\n",
+        ),
+        // The binding serves the rows below it only.
+        (
+            "main = f(1)\nf n =\n  n > 9 -> 0\n  let y = n + 1\n  y > 3 -> 1\n  y > 2 -> 2\n  _ -> 3\n",
+            "main = f(1)\nf n =\n  n > 9 -> 0\n  _ ->\n    let y = n + 1\n    case y > 3\n      True -> 1\n      False -> case y > 2\n        True -> 2\n        False -> 3\n",
+        ),
+        (
             "main!Print = println(\"a\")\n",
             "main!Print = print(\"a\")\n",
         ),
@@ -723,8 +729,20 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
         ),
         ("main = \"a", "no closing quote"),
         (
-            "main = f(1)\nf n = case n\n  1 ->\n    let y = n + 1\n    y * 2\n  _ -> 0",
-            "A row has one expression.",
+            "main = f(1)\nf n = case n\n  1 ->\n  let y = n + 1\n  y * 2\n  _ -> 0",
+            "Indent the bindings of a row by two spaces.",
+        ),
+        (
+            "main = f(1)\nf n = case n\n  1 ->\n    let y = n + 1\n  _ -> 0",
+            "needs one more row with the value",
+        ),
+        (
+            "main = f(1)\nf n =\n  n > 1 ->\n    let y = n + 1\n    y > 2 -> 1\n    _ -> 2\n  _ -> 0",
+            "Choose with case",
+        ),
+        (
+            "main = f(1)\nf n =\n  n > 1 ->\n    let y = n + 1\n    y\n    y + 1\n  _ -> 0",
+            "so nothing follows it",
         ),
         (
             "main = f(fn(x) { x + 1 })\nf g = g(1)",

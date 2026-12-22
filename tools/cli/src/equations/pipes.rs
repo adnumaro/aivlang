@@ -42,7 +42,7 @@ pub(super) fn lower(
             .iter()
             .rposition(|t| matches!(t.1, Equal | RArrow))
             .map_or(0, |i| i + 1);
-        if matches!(line.get(start), Some((at, LeftParen, end)) if at == end) {
+        while matches!(line.get(start), Some((at, LeftParen | LeftBrace, end)) if at == end) {
             start += 1;
         }
         // The compiler names the module of a print with zero-width tokens.

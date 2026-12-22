@@ -206,6 +206,15 @@ fn faithful(module: &str, source: &str, read: &mut [usize; 3]) {
     }
 }
 
+/// No example has a binding below an arrow yet.
+#[test]
+fn the_reader_gives_bindings_below_an_arrow_back() {
+    let mut read = [0; 3];
+    let source = "f n = case n\n  5 ->\n    let y = case n\n      5 -> 1\n      _ -> 2\n    case y\n      1 ->\n        let z = y + 6\n        z * 10\n      _ -> 3\n  _ -> 0\ng n =\n  n > 9 -> 1\n  n > 3 ->\n    let y = n + 1\n    let z = y * 2\n    y + z\n  _ -> 0\n";
+    faithful("main", source, &mut read);
+    assert_eq!(read[0], 2, "{read:?}");
+}
+
 #[test]
 fn every_edition_4_example_compiles_to_the_same_program() {
     let count = |sources: &Sources| -> usize {

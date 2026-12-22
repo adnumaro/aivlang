@@ -101,7 +101,9 @@ pub(super) fn guards(
             _ => {}
         }
         let starts = i == 0 || matches!(body[i - 1].1, NewLine | LeftBrace);
-        pattern |= starts && depth > 0;
+        // A row without an arrow is a binding or a value.
+        let row = || body[i..].iter().take_while(|t| t.1 != NewLine);
+        pattern |= starts && depth > 0 && *token != Let && row().any(|t| t.1 == RArrow);
         if let Name { name } = token
             && (pattern || i > 0 && body[i - 1].1 == Let)
         {

@@ -571,7 +571,20 @@ impl<'a> Reader<'a> {
 
     fn rows(&self, range: Range<usize>) -> Option<Body> {
         use Token::*;
-        let items = self.items(range)?;
+        let whole = range.clone();
+        let mut items = self.items(range)?;
+        // A binding between two conditions serves the rows below it only.
+        let binding = |i: usize| {
+            let (head, row) = &items[i];
+            head.is_none() && self.tokens[self.trim(row.clone()).start].1 == Let
+        };
+        let binding = (1..items.len()).find(|i| binding(*i));
+        let below = binding.map(|i| items[i].1.start);
+        items.truncate(binding.unwrap_or(items.len()));
+        let below = match below {
+            Some(start) => Some(self.body(start..whole.end)?),
+            None => None,
+        };
         let last = items.len().checked_sub(1)?;
         // `[] -> …` and `Ok(x) -> …` are patterns. They lack their case.
         let pattern = |range: &Range<usize>| match &self.tokens[self.trim(range.clone())] {
@@ -606,7 +619,7 @@ impl<'a> Reader<'a> {
                 }
                 None => true,
             };
-            if fallback && i != last {
+            if fallback && (i != last || below.is_some()) {
                 return None;
             }
             let mut condition = match head.filter(|_| !fallback) {
@@ -628,7 +641,9 @@ impl<'a> Reader<'a> {
             }
             rows.push((condition, body));
         }
-        if rows
+        if let Some(below) = below {
+            rows.push((None, below));
+        } else if rows
             .last()
             .is_some_and(|(condition, _)| condition.is_some())
         {
@@ -656,7 +671,24 @@ fn result(body: Body, indent: usize) -> Option<Text> {
         Body::Expression(text) => Some(format!(" {text}")),
         Body::Case(subject, arms) => Some(format!(" case {subject}{}", arms_at(arms, indent + 2)?)),
         Body::Conditions(rows) => result(nested(rows), indent),
-        Body::Bindings(..) => None,
+        // Each binding below the arrow, and the value in the last row.
+        Body::Bindings(bindings, last) => {
+            let inside = indent + 2;
+            let mut out = Text::new();
+            for (name, value) in bindings {
+                if matches!(value, Body::Bindings(..)) {
+                    return None;
+                }
+                out += &format!(
+                    "\n{}let {name} ={}",
+                    " ".repeat(inside),
+                    result(value, inside)?
+                );
+            }
+            let last = result(*last, inside)?;
+            (!last.starts_with('\n'))
+                .then(|| out + &format!("\n{}{}", " ".repeat(inside), last.trim_start()))
+        }
     }
 }
 

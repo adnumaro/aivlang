@@ -1,6 +1,7 @@
 //! Equation headers. The ordinary parser still owns every expression.
 //! Inserted punctuation occupies zero bytes, except the opening brace at '='.
 pub(crate) mod annotations;
+mod blocks;
 pub(crate) mod canonical;
 mod chain;
 pub(crate) mod explain;
@@ -934,8 +935,6 @@ fn said(mut error: Diagnostic, source: &str) -> Diagnostic {
     let ternary = source[at..].starts_with(':') && row.contains(" ? ");
     if error.message.contains("if expressions") || source[at..].starts_with("if ") || ternary {
         error.message = "There is no if. Write one row for each condition, as in x > 1 -> \"a\", and end with _ -> for the rest.".into();
-    } else if source[at..].starts_with("let ") && source[..at].trim_end().ends_with("->") {
-        error.message = "A row has one expression. Bind the value above the rows, or give this row an equation of its own, as in 1 -> step(n).".into();
     } else if source[at..].starts_with('{') && row.contains("fn(") {
         error.message = NO_LAMBDA.into();
     } else if let Some(rest) = error.message.strip_prefix("Syntax error\n") {
@@ -1024,6 +1023,10 @@ pub fn parse(
         tokens
     } else {
         tokens
+    };
+    let tokens = match edition {
+        5 => blocks::lower(source, tokens),
+        _ => tokens,
     };
     let tokens = crate::case_layout::lower(module, source, tokens)?;
     let tokens = if edition == 5 {

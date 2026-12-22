@@ -19,11 +19,22 @@ pub(super) fn error(module: &str, at: u32, message: &'static str) -> Diagnostic 
     Diagnostic::at("P007", module, at, message)
 }
 
-fn layout(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
+const UNFINISHED: &str = "Below its bindings a row needs one more row with the value.";
+
+fn layout(
+    module: &str,
+    source: &str,
+    tokens: &[Spanned],
+    edition5: bool,
+) -> Result<(), Diagnostic> {
     let mut limit = 0;
     let mut after_case = false;
     let mut after_equal = false;
+    let mut after_arrow = false;
+    let mut arrow_at = 0;
     let mut body_complete = false;
+    // The column of each open block below an arrow, and whether its value has come.
+    let mut blocks: Vec<(usize, bool)> = Vec::new();
     for line in tokens.split(|t| t.1 == Token::NewLine) {
         let Some((at, _, _)) = line.first() else {
             continue;
@@ -34,6 +45,15 @@ fn layout(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnost
             .unwrap_or("")
             .trim_start_matches('\u{feff}');
         let width = prefix.len();
+        let binding = line[0].1 == Token::Let;
+        if after_arrow && !(binding && width == limit) {
+            let (at, message) = match binding {
+                true => (*at, "Indent the bindings of a row by two spaces."),
+                false if width < limit => (arrow_at, "This row ends too soon."),
+                false => (*at, "Write the result after its arrow, on the same row."),
+            };
+            return Err(error(module, at, message));
+        }
         if width > limit
             || !width.is_multiple_of(2)
             || !prefix.bytes().all(|b| b == b' ')
@@ -46,7 +66,33 @@ fn layout(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnost
             ));
         }
         let arrows = line.iter().any(|t| t.1 == Token::RArrow);
-        let binding = line[0].1 == Token::Let;
+        if after_arrow {
+            blocks.push((width, false));
+        }
+        while let Some((_, done)) = blocks.pop_if(|(inside, _)| width < *inside) {
+            if !done {
+                return Err(error(module, *at, UNFINISHED));
+            }
+        }
+        let block = blocks.last_mut().filter(|(inside, _)| width == *inside);
+        let inside = block.is_some();
+        if let Some((_, done)) = block {
+            if *done {
+                return Err(error(
+                    module,
+                    *at,
+                    "The first row without let is the value, so nothing follows it.",
+                ));
+            }
+            if arrows && !binding {
+                return Err(error(
+                    module,
+                    *at,
+                    "The bindings of a row end with one value. Choose with case, as in case y > 3.",
+                ));
+            }
+            *done = !binding;
+        }
         if after_equal && width > 0 && !binding && !arrows {
             return Err(error(
                 module,
@@ -74,8 +120,25 @@ fn layout(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnost
         }
         after_equal = width == 0 && line.last().unwrap().1 == Token::Equal;
         after_case = line.iter().any(|t| t.1 == Token::Case);
-        body_complete = !after_equal && !after_case && !arrows && !binding;
-        limit = width + if after_case || after_equal { 2 } else { 0 };
+        after_arrow = edition5 && line.len() > 1 && line[line.len() - 1].1 == Token::RArrow;
+        arrow_at = line[line.len() - 1].0;
+        body_complete = !after_equal && !after_case && !arrows && !binding && !inside;
+        limit = width
+            + if after_case || after_equal || after_arrow {
+                2
+            } else {
+                0
+            };
+    }
+    if after_arrow {
+        return Err(error(module, arrow_at, "This row ends too soon."));
+    }
+    if let Some((_, false)) = blocks.last() {
+        let at = tokens
+            .iter()
+            .rfind(|t| t.1 == Token::Let)
+            .map_or(0, |t| t.0);
+        return Err(error(module, at, UNFINISHED));
     }
     Ok(())
 }
@@ -131,7 +194,7 @@ pub(crate) fn surface(
     let equations = edition5.then(|| super::types::split(source, tokens).1);
     let tokens = equations.as_deref().unwrap_or(tokens);
     let code: Vec<_> = tokens.iter().filter(|t| t.1 != NewLine).collect();
-    layout(module, source, tokens)?;
+    layout(module, source, tokens, edition5)?;
     for (i, &(at, ref token, _)) in code.iter().copied().enumerate() {
         let prev = i.checked_sub(1).map(|p| &code[p].1);
         let rest = &code[i + 1..];

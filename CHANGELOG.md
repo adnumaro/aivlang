@@ -13,6 +13,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - In edition 5, P010 leaves an annotation that any rule of the project needs, such as the record of a query view. `fill` and `compose` write a type that a new body no longer gives. `check-targets` writes its programs in the edition of the project.
 - In edition 5, `print` and `trace` mean the same in every module and no name can hide them. A plain String that holds `$name` for a name in scope shows the row for its value and the row for its characters.
 - In edition 5, any `f"..."` writes an Int with `$name:d`, as in `print(f"total $n:d")`. The first lesson, `discover` and the refusals show this form. `$0:d` also works on the freestanding ARM64 target.
+- In edition 5, a row can end with its arrow and hold `let` rows below it, with the value in the last one. The refusal of a `let` between two conditions prints this form.
 - In edition 5, one round of `check` names every equation at fault, with every finished row. A type declaration that does not parse still ends the round.
 - In edition 5, write `?` for a missing expression. `aivk check` reports its type and scope, and nothing with a hole builds or runs. `aivk skeleton` drafts an equation from its contract or its calls.
 - One refusal in edition 5 prints every finished row of the project. It covers `if`, braces, `or`, pipes on several rows, a field that lacks its type and an Int inside a string. The first lesson is a program of nine lines, shorter than in edition 4.

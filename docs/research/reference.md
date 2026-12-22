@@ -144,6 +144,20 @@ label o Order = case o.stage
 
 `aivk skeleton MODULE.FUNCTION` writes an equation up to its decisions. The parameters come from its header, from `[inputs]` or from the first call. The rows come from the alternatives of a type, a list or a Bool. Choose the parameter with `--case NAME`. `aivk skeleton MODULE` drafts every equation that the module calls and lacks. It prints source and never writes a file.
 
+##### Bindings below an arrow
+
+A row can bind names before its value. End it with its arrow, give each `let` a row of its own, two spaces deeper, and put the value in the last one. The value can be a `case`. The names end with the row.
+
+```aiv
+main!Print = [3, 4] |> sum show print
+show n = f"$n:d"
+sum xs = case xs
+  [] -> 0
+  [x, ..rest] ->
+    let below = sum(rest)
+    x + below
+```
+
 ##### Refusals
 
 One round of `check` names every equation at fault. The Kit puts a hole in place of each one and goes on, so the others are judged as they stand. Equal faults share a line, as in `Then P003 at 5, 12: ...`. A refusal prints the finished line if only one is possible, with every rule applied to it. The other rows to replace follow, in every module of the project. `aivk repair` writes the same rows, one module at a time. This covers the forms of Edition 4, common forms of other languages such as `if`, `fn f(x: Int) -> Int { … }`, `let y: Int`, `Order { id: "a" }`, `Stage::Paid`, `println`, `or`, a `match` with `=>` and commas, and pipes on several rows, a field that lacks its type, and an Int or a field inside a string. The Kit parses the rows before it prints them.
@@ -155,7 +169,7 @@ A finished line promises the meaning of its author. Where two readings fit, the 
 - Spellings can still change before this edition becomes the default. A published version never changes what an existing `edition = 4` project means.
 - A project of edition 4 does not switch by itself. Set `edition = 5` and run `aivk repair` until it stops. It converted 5 of the 13 examples alone. The others stop at values with two or more fields, because their fields need names.
 - One refusal names every equation at fault, each with its row. An equation with two faults shows the first one. A type declaration that does not parse ends the round, because everything can depend on it.
-- A row holds one expression, so a `let` stands above the rows or in another equation. There is no function value and no form for a list, only recursion.
+- There is no function value and no form for a list, only recursion.
 - C008 stops a scoped edit whose body leaves a part of the result type open.
 - `aivk decide` with a policy file, `aivk derive` and `bench/readings` generate edition 4. `[transitions]` needs edition 2.
 - The other chapters of this book and most examples show edition 4. `aivk teach` and every message follow the edition of the project.

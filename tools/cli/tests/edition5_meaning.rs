@@ -330,6 +330,60 @@ fn a_finished_row_keeps_what_the_author_wrote() {
     assert!(!message.contains("Write "), "{message}");
 }
 
+/// Each binding below an arrow has a row, and the last row is the value.
+#[test]
+fn a_row_can_bind_before_its_value() {
+    let show = "show n = f\"$n:d\"\n";
+    for (body, printed) in [
+        // An arm of a case and a row of a decision.
+        (
+            "f n = case n\n  5 ->\n    let y = n + 1\n    y * 2\n  _ -> 0\n",
+            "12\n",
+        ),
+        (
+            "f n =\n  n > 9 -> 1\n  n > 3 ->\n    let y = n + 1\n    let z = y * 2\n    y + z\n  _ -> 0\n",
+            "18\n",
+        ),
+        // A value that starts with a sign does not go on with the binding.
+        (
+            "f n =\n  n > 3 ->\n    let y = n + 1\n    -y\n  _ -> 0\n",
+            "-6\n",
+        ),
+        // The value and a binding can choose, at any depth.
+        (
+            "f n = case n\n  5 ->\n    let y = case n\n      5 -> 1\n      _ -> 2\n    case y\n      1 ->\n        let z = y + 6\n        z * 10\n      _ -> 3\n  _ -> 0\n",
+            "70\n",
+        ),
+        // A chain, a value of the module in a guard, a call to itself.
+        (
+            "limit = 3\ntwice n = n * 2\nf n =\n  n > 1 ->\n    let y = n |> twice twice\n    case y\n      z if z > limit -> y |> twice twice\n      _ -> 1\n  _ -> 0\n",
+            "80\n",
+        ),
+        (
+            "f n =\n  n > 1 ->\n    let rest = f(n - 1)\n    rest + n\n  _ -> 1\n",
+            "15\n",
+        ),
+    ] {
+        runs(
+            &format!("main!Print = 5 |> f show print\n{show}{body}"),
+            printed,
+        );
+    }
+    let effects = "main!Print = f(5)\nf n!Print =\n  n > 1 ->\n    let _ = print(\"one\")\n    let t = \"two\" |> print\n    print(t <> \"!\")\n  _ -> print(\"three\")\n";
+    runs(effects, "one\ntwo\ntwo!\n");
+    // The binding ends with its row, and a pattern below it cannot repeat it.
+    let (code, ..) = refused(
+        USER,
+        "main = f(5)\nf n =\n  n > 1 ->\n    let y = n + 1\n    y\n  _ -> y\n",
+    );
+    assert_eq!(code, "T001");
+    let (code, ..) = refused(
+        USER,
+        "main = f(5)\nf n =\n  n > 1 ->\n    let y = n + 1\n    case n\n      y -> 1\n  _ -> 0\n",
+    );
+    assert_eq!(code, "P012");
+}
+
 /// The two rows that a String with the name of a value offers.
 #[test]
 fn a_string_that_looks_like_a_template_shows_both_programs() {
