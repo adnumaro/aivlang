@@ -283,15 +283,33 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
     };
     let in_form = |p| located(&file, p);
     let in_shape = |p| located(&data, p);
-    let slots = form::read(outbound, form::OUTBOUND, draft).map_err(in_form)?;
-    let (mut d, error) = destination(&slots).map_err(in_form)?;
+    // A check costs the author a round, so one says everything that is wrong
+    // with any file of the destination.
+    let mut wrong: Vec<(String, Problem)> = Vec::new();
+    let slots = form::read(outbound, form::OUTBOUND, draft).unwrap_or_else(|found| {
+        wrong.extend(found.into_iter().map(|p| (file.clone(), p)));
+        Vec::new()
+    });
+    let mut read = None;
+    if !slots.is_empty() {
+        read = Some(destination(&slots).map_err(in_form)?);
+    }
+    let mut calls = BTreeMap::new();
     let mut forms = BTreeMap::new();
     for (call, text) in &parts.calls {
         let at = place(&format!("{name}.{call}"), FORM);
-        let slots = form::read(text, form::CALL, draft).map_err(|p| located(&at, p))?;
-        let spec = self::call(call, &slots).map_err(|p| located(&at, p))?;
-        d.calls.insert(call.clone(), spec);
-        forms.insert(call.clone(), (at, slots));
+        let found = match form::read(text, form::CALL, draft) {
+            Ok(slots) => match self::call(call, &slots) {
+                Ok(spec) => {
+                    calls.insert(call.clone(), spec);
+                    forms.insert(call.clone(), (at, slots));
+                    continue;
+                }
+                Err(p) => vec![p],
+            },
+            Err(found) => found,
+        };
+        wrong.extend(found.into_iter().map(|p| (at.clone(), p)));
     }
     let Some(text) = &parts.shape else {
         return Err(absent(
@@ -299,11 +317,42 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
             "It declares the records that the provider sends and takes.",
         ));
     };
-    let decls = shape::parse(text, draft).map_err(in_shape)?;
+    let (decls, found) = shape::parse(text, draft);
+    let whole = found.is_empty();
+    wrong.extend(found.into_iter().map(|p| (data.clone(), p)));
     let find = |name: &str| decls.iter().find(|decl| decl.name == name);
+    // A line that nobody could read makes no other line wrong.
+    let clear = |decl: &Decl| {
+        let known = |item: &shape::Item| shape::plain(&item.base) || find(&item.base).is_some();
+        !decl.broken && (whole || decl.items.iter().all(known))
+    };
+    // What depends on the other field is wrong where it is missing.
+    if let Some((d, error)) = &read
+        && d.error.is_none()
+        && !error.hole()
+        && let Some((call, _)) = calls.iter().find(|(_, call)| !call.refuse.is_empty())
+    {
+        let why = format!(
+            "{name}.{call} lists refuse, so name the record that a refusal carries, as error: Problem."
+        );
+        wrong.push((file.clone(), error.wrong(why)));
+    }
+    let fixed = read
+        .as_ref()
+        .map(|(d, _)| d.fixed.clone())
+        .unwrap_or_default();
 
     // A record that a call takes becomes its inputs. The rest are the types.
     let mut inputs = Vec::new();
+    for call in parts.calls.keys().filter(|call| !forms.contains_key(*call)) {
+        // The form of this call is wrong. Its inputs may be too.
+        let named = find(&input_type(call)).filter(|decl| clear(decl) && !decl.set);
+        if let Some(decl) = named {
+            let found = request(decl, find, &fixed, "").into_iter();
+            let found = found.chain(confusable(decl));
+            wrong.extend(found.map(|p| (data.clone(), p)));
+        }
+    }
     for (call, (at, slots)) in &forms {
         let [method, path, record, ..] = &slots[..] else {
             unreachable!("aligned with the definition")
@@ -311,26 +360,30 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
         let Some(record_name) = record.optional().map_err(|p| located(at, p))? else {
             continue;
         };
-        let decl = find(&record_name)
-            .filter(|decl| !decl.set && decl.wraps.is_none())
-            .ok_or_else(|| {
-                located(
-                    at,
-                    record.wrong(format!(
-                        "{} is not declared. Declare it in {data} as record {0} with one field for each value that the call sends.",
-                        input_type(call)
-                    )),
-                )
-            })?;
-        inputs.push(&decl.name);
-        request(decl, find, &d, method.choice().unwrap_or("")).map_err(in_shape)?;
-        let alike = confusable(decl);
-        if !alike.is_empty() {
-            let alike: Vec<_> = alike.into_iter().map(|p| (data.clone(), p)).collect();
-            return Err(report(&alike));
+        let Some(decl) = find(&record_name).filter(|decl| !decl.set && decl.wraps.is_none()) else {
+            let why = format!(
+                "{} is not declared. Declare it in {data} as record {0} with one field for each value that the call sends.",
+                input_type(call)
+            );
+            if whole {
+                wrong.push((at.clone(), record.wrong(why)));
+            }
+            continue;
+        };
+        if !clear(decl) {
+            continue;
         }
-        template(decl, path).map_err(|(shape, p)| located(if shape { &data } else { at }, p))?;
-        let spec = d.calls.get_mut(call).expect("lowered above");
+        inputs.push(&decl.name);
+        // The path says best what is wrong with an input that belongs in it.
+        let placed = template(decl, path);
+        let told = |line: usize| placed.iter().any(|(shape, p)| *shape && p.line == line);
+        let found = request(decl, find, &fixed, method.choice().unwrap_or(""));
+        let found = found.into_iter().filter(|p| !told(p.line));
+        let found: Vec<_> = found.chain(confusable(decl)).collect();
+        wrong.extend(found.into_iter().map(|p| (data.clone(), p)));
+        let placed = placed.into_iter();
+        wrong.extend(placed.map(|(shape, p)| (if shape { &data } else { at }.clone(), p)));
+        let spec = calls.get_mut(call).expect("lowered above");
         spec.inputs = decl
             .items
             .iter()
@@ -351,6 +404,14 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
             })
             .collect();
     }
+    if !wrong.is_empty() {
+        // The outbound form, its calls and the shape, each from the top.
+        let rank = |at: &String| (*at != file, *at == data, at.clone());
+        wrong.sort_by_key(|(at, p)| (rank(at), p.line));
+        return Err(report(&wrong));
+    }
+    let (mut d, error) = read.expect("read without a problem");
+    d.calls = calls;
     for decl in decls.iter().filter(|decl| decl.wraps.is_some()) {
         if !d
             .calls
@@ -480,13 +541,13 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
         ["calls", call] => located(&forms[call].0, forms[call].1[1].refuse()),
         ["calls", call, _] => located(
             &forms[call].0,
-            forms[call].1[5].wrong(
-                "The statuses are not accepted. List each once across accept and refuse. A call that lists refuse needs error in the outbound form.",
-            ),
+            forms[call].1[5].wrong("List each status once across accept and refuse."),
         ),
         ["types", decl, ..] => {
             let decl = find(decl).expect("declared above");
-            let item = keys.get(2).and_then(|row| decl.items.get(row.parse::<usize>().ok()?));
+            let item = keys
+                .get(2)
+                .and_then(|row| decl.items.get(row.parse::<usize>().ok()?));
             let field = item.map_or(decl.name.clone(), |i| format!("{}.{}", decl.name, i.name));
             in_shape(problem(
                 "U004",
@@ -613,7 +674,7 @@ fn destination<'a, 's>(slots: &'s [form::Slot<'a>]) -> Res<(Destination, &'s for
         fixed: fixed.texts()?,
         keep: keep.stated()?.into_iter().map(|(h, _)| h.into()).collect(),
         samples: None,
-        error: error.optional()?,
+        error: error.optional()?.filter(|_| !error.hole()),
         types: BTreeMap::new(),
         calls: BTreeMap::new(),
     };
@@ -649,7 +710,11 @@ fn call(name: &str, slots: &[form::Slot]) -> Res<Call> {
         } else {
             accept.numbers()?
         },
-        refuse: refuse.numbers()?,
+        refuse: if refuse.hole() {
+            Vec::new()
+        } else {
+            refuse.numbers()?
+        },
     })
 }
 
@@ -690,11 +755,12 @@ fn confusable(decl: &Decl) -> Vec<Problem> {
 fn request<'a>(
     decl: &Decl,
     find: impl Fn(&str) -> Option<&'a Decl>,
-    d: &Destination,
+    fixed: &BTreeMap<String, String>,
     method: &str,
-) -> Res<()> {
+) -> Vec<Problem> {
+    let mut found = Vec::new();
     if let Some((line, _)) = decl.unread.first() {
-        return Err(problem(
+        found.push(problem(
             "U004",
             *line,
             &decl.name,
@@ -717,7 +783,7 @@ fn request<'a>(
             }
             Place::Header(header)
                 if !request_header(header)
-                    || d.fixed.contains_key(header)
+                    || fixed.contains_key(header)
                     || before.iter().any(|other| other.place == item.place) =>
             {
                 "Use a lowercase header name that is not in fixed and that no other input uses. The host owns framing, cookies and authorization."
@@ -736,21 +802,22 @@ fn request<'a>(
             }
             _ => continue,
         };
-        return Err(problem(
+        found.push(problem(
             "U004",
             item.line,
             &format!("{}.{}", decl.name, item.name),
             why,
         ));
     }
-    Ok(())
+    found
 }
 
 /// The path names exactly the inputs that the shape marks path. True when the
 /// shape is at fault.
-fn template(decl: &Decl, path: &form::Slot) -> Result<(), (bool, Problem)> {
-    let text = path.word().map_err(|p| (false, p))?;
-    let names: Vec<_> = text
+fn template(decl: &Decl, path: &form::Slot) -> Vec<(bool, Problem)> {
+    let mut found = Vec::new();
+    let names: Vec<_> = path
+        .value
         .split('{')
         .skip(1)
         .filter_map(|rest| rest.split_once('}'))
@@ -760,7 +827,7 @@ fn template(decl: &Decl, path: &form::Slot) -> Result<(), (bool, Problem)> {
         let field = format!("{}.{}", decl.name, item.name);
         let named = names.contains(&item.name.as_str());
         if named && item.place != Place::Path {
-            return Err((
+            found.push((
                 true,
                 problem(
                     "U004",
@@ -771,7 +838,7 @@ fn template(decl: &Decl, path: &form::Slot) -> Result<(), (bool, Problem)> {
             ));
         }
         if !named && item.place == Place::Path {
-            return Err((
+            found.push((
                 false,
                 path.wrong(format!(
                     "{field} is marked path and is not in this value. Write {{{}}} as a whole segment or query value.",
@@ -780,7 +847,17 @@ fn template(decl: &Decl, path: &form::Slot) -> Result<(), (bool, Problem)> {
             ));
         }
     }
-    Ok(())
+    // A name in the path that the record does not have.
+    for name in names {
+        if !decl.items.iter().any(|item| item.name == name) {
+            let why = format!(
+                "{{{name}}} is no input of this call. Correct it, or declare {name} in {} with path.",
+                decl.name
+            );
+            found.push((false, path.wrong(why)));
+        }
+    }
+    found
 }
 
 /// A destination of aiv.toml that uses the key which only a shape lowers to.
@@ -1047,13 +1124,13 @@ impl Verdict {
             if standing.sealed && (self.trust.is_some() || why.code != "U011") {
                 notes.push(why.message.clone());
             }
-            let test = match standing.may {
-                May::Rehearse => format!(" Until then a test double gets the credential {DOUBLE}."),
-                _ => String::new(),
+            let until = match standing.may {
+                May::Rehearse => format!(
+                    "Until an operator reviews and signs, it reaches only a test double, with the credential {DOUBLE}."
+                ),
+                _ => "An operator reviews and signs before anything is sent or shipped.".into(),
             };
-            notes.push(format!(
-                "Advisory · {name} · Your part is done. An operator reviews and signs before anything is sent or shipped.{test}"
-            ));
+            notes.push(format!("Advisory · {name} · Your part is done. {until}"));
         }
         notes
     }
@@ -1530,8 +1607,11 @@ mod tests {
         let found = lowered(file, from, to).err().expect("a refusal");
         let (name, extension) = file.rsplit_once('.').unwrap();
         assert_eq!(found.code, code, "{}", found.message);
+        // One wrong line can be wrong for two inputs. The first is named here.
+        let mut details = (**found.details.as_ref().expect("a place")).clone();
+        details.as_object_mut().expect("an object").remove("count");
         assert_eq!(
-            **found.details.as_ref().expect("a place"),
+            details,
             serde_json::json!({"file":place(name, extension),"line":line,"field":field}),
             "{}",
             found.message

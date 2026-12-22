@@ -67,6 +67,7 @@ const chapters = [
   ['Run', 'bundle', 'Deploy a single executable'],
   ['Run', 'transport', 'HTTPS and PostgreSQL TLS'],
   ['Run', 'outbound', 'Outbound calls and unknown outcomes'],
+  ['Run', 'contracts', 'Contracts that somebody else approves'],
   ['Run', 'storage', 'Storage and audit'],
   ['Run', 'dispatch', 'Delivery and recovery'],
   ['Run', 'followers', 'Follower inboxes'],

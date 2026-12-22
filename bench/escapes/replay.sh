@@ -135,6 +135,30 @@ runner_blamed() {
   else still "$1 targets/plain.json" "$(first "$out")"; fi
 }
 
+# One project whose contract names a real place, after an edit and with a seal
+# that nobody signed. The rest of the line is the command to judge.
+contracted() {
+  id=$1 must=$2 edit=$3 file=$4
+  shift 4
+  work=$(mktemp -d) || return
+  cp -R "$here/approval/." "$work"
+  if [ "$file" = table ]; then
+    rm -r "$work/contracts"
+    { echo; cat "$here/approval/table.toml"; } >> "$work/aiv.toml"
+  else
+    if [ -n "$edit" ]; then sed "$edit" "$here/approval/contracts/$file" > "$work/contracts/$file"; fi
+    "$kit" contract seal shop "$work" >/dev/null 2>&1
+  fi
+  # The environment of an author: no key is trusted and no credential is set.
+  out=$(unset AIV_TRUST_FILE SHOP_TOKEN; cd "$work" && "$kit" "$@" 2>&1)
+  passed=$?
+  rm -r "$work"
+  case "$out" in
+    *"$must"*) closed "$id approval, aivk $*" ;;
+    *) if [ "$passed" -eq 0 ]; then still "$id approval, aivk $*" "it goes through"; else still "$id approval, aivk $*" "$(first "$out")"; fi ;;
+  esac
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -217,6 +241,16 @@ esac
 check_refuses T1 T004 result/one_path
 check_refuses T1 T004 result/in_tuple
 check_refuses T1 T004 result/in_guard
+
+if has contract; then
+  form=outbound/shop.form
+  contracted C1 U011 "" $form build
+  contracted C2 U011 "" table build
+  contracted C3 "not sent" 's/pay.example.test/localhost/; s/test_loopback: false/test_loopback: true/; s/SHOP_TOKEN/CLOUD_ADMIN_KEY/' $form run
+  contracted C4 U005 's/ claimed//' outbound/shop.shape evidence
+else
+  skip "C1 C2 C3 C4" "contract command"
+fi
 
 if has check-targets; then
   targets_differ N1 alike 'one tag'

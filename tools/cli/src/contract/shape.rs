@@ -1,7 +1,7 @@
 //! A shape is the provider's data: names that only the provider knows. It holds
 //! declarations and no value, grant or setting. No definition can judge it. The
 //! recorded samples do, in `evidence`.
-use super::{Res, label, problem, split};
+use super::{Problem, Res, label, problem, split};
 use crate::infra::identifier;
 
 /// The closed list of what a shape file may contain, as every refusal says it.
@@ -45,6 +45,8 @@ pub struct Decl {
     pub unread: Vec<(usize, String)>,
     /// Its last line, where the Kit adds one.
     pub end: usize,
+    /// One of its lines is wrong, so nobody can judge the whole.
+    pub broken: bool,
 }
 
 impl Item {
@@ -161,114 +163,24 @@ fn item(line: usize, text: &str, claimed: bool) -> Option<Item> {
 }
 
 /// In a draft a hole says that nobody has chosen yet what to read.
-pub fn parse(source: &str, draft: bool) -> Res<Vec<Decl>> {
+/// What could be read, and everything that is wrong.
+pub fn parse(source: &str, draft: bool) -> (Vec<Decl>, Vec<Problem>) {
     let mut decls: Vec<Decl> = Vec::new();
-    for (i, raw) in source.lines().enumerate() {
-        let line = i + 1;
-        if raw.is_empty() {
+    let mut wrong = Vec::new();
+    // The lines under a declaration that nobody could read belong to it.
+    let mut lost = false;
+    for (raw, line) in source.lines().zip(1..).filter(|(raw, _)| !raw.is_empty()) {
+        let head = !raw.starts_with("  ");
+        if !head && lost {
             continue;
         }
-        let text = raw.strip_prefix("  ").unwrap_or(raw);
-        let refuse =
-            |field: &str| problem("U004", line, field, format!("Not accepted here. {HOLDS}"));
-        if text == "?" && draft {
-            if let Some(decl) = decls.last_mut().filter(|_| raw != text) {
-                decl.end = line;
-            }
-            continue;
+        let read = declare(&mut decls, line, raw, draft);
+        if head {
+            lost = read.is_err();
+        } else if let (true, Some(decl)) = (read.is_err(), decls.last_mut()) {
+            decl.broken = true;
         }
-        if text == "?" {
-            let (field, why) = match decls.last().filter(|_| raw != text) {
-                Some(decl) => (
-                    decl.name.as_str(),
-                    "Replace ? with one line for each key that the program reads. aivk contract fill prints them.".into(),
-                ),
-                None => (
-                    "shape",
-                    format!("Replace ? with what the calls send. {HOLDS}"),
-                ),
-            };
-            return Err(problem("U001", line, field, why));
-        }
-        if text.trim() != text || !text.bytes().all(|b| b.is_ascii_graphic() || b == b' ') {
-            return Err(refuse(label(text.trim())));
-        }
-        if raw == text {
-            let mut words: Vec<_> = text.split(' ').collect();
-            let claimed = words.len() == 3 && words[2] == "claimed" && words[0] != "newtype";
-            words.truncate(if claimed { 2 } else { words.len() });
-            let (set, name, wraps) = match words[..] {
-                ["set", name] if nominal(name) => (true, name, None),
-                ["record", name] if nominal(name) => (false, name, None),
-                ["newtype", name, under] if nominal(name) && plain(under) => {
-                    (false, name, Some(under.to_owned()))
-                }
-                _ => return Err(refuse(label(text))),
-            };
-            if decls.iter().any(|d| d.name == name) {
-                return Err(problem(
-                    "U004",
-                    line,
-                    name,
-                    format!("{name} is declared twice. Keep one declaration."),
-                ));
-            }
-            decls.push(Decl {
-                line,
-                name: name.into(),
-                set,
-                wraps,
-                claimed,
-                items: Vec::new(),
-                unread: Vec::new(),
-                end: line,
-            });
-            continue;
-        }
-        let decl = decls
-            .last_mut()
-            .filter(|decl| decl.wraps.is_none())
-            .ok_or_else(|| refuse(label(text)))?;
-        decl.end = line;
-        let refuse = || refuse(&format!("{}.{}", decl.name, label(text)));
-        let (text, claimed) = match text.strip_suffix(" claimed") {
-            Some(text) => (text, true),
-            None => (text, false),
-        };
-        if claimed && !draft && (decl.claimed || text.ends_with(" unread")) {
-            return Err(problem(
-                "U004",
-                line,
-                &format!("{}.{}", decl.name, label(text)),
-                "The whole set or record is a claim already, or this is an unread key, which only a recording shows. aivk contract fill writes the markers.",
-            ));
-        }
-        if decl.set {
-            // The provider's own text. The program sees it in PascalCase.
-            if text.contains([' ', ':', '@']) {
-                return Err(refuse());
-            }
-            decl.items.push(Item {
-                line,
-                name: text.into(),
-                claimed,
-                kind: String::new(),
-                base: String::new(),
-                place: Place::Body(None),
-            });
-        } else if let Some(keys) = text.strip_suffix(" unread") {
-            // shortcut: a key with a space, comma or non-ASCII letter cannot be
-            // written. Quote it when a provider needs one.
-            for key in keys.split(", ") {
-                if key.is_empty() || key.contains([' ', ',', '"']) {
-                    return Err(refuse());
-                }
-                decl.unread.push((line, key.into()));
-            }
-        } else {
-            decl.items
-                .push(item(line, text, claimed).ok_or_else(refuse)?);
-        }
+        wrong.extend(read.err());
     }
     // `fill` writes these lines anew, so a draft may disagree with its fields.
     for decl in decls.iter().filter(|_| !draft) {
@@ -276,14 +188,128 @@ pub fn parse(source: &str, draft: bool) -> Res<Vec<Decl>> {
             let meets = |other: &str| covers(key, other) || covers(other, key);
             let read = decl.items.iter().any(|f| meets(f.key()));
             if read || decl.unread[..i].iter().any(|(_, other)| meets(other)) {
-                return Err(problem(
+                wrong.push(problem(
                     "U004",
                     *line,
                     &decl.name,
                     "A key on this line is already covered by a field or by another unread key. An unread key covers everything under it. aivk contract fill writes these lines.",
                 ));
+                break;
             }
         }
     }
-    Ok(decls)
+    (decls, wrong)
+}
+
+/// One line: a declaration, or a line of the last one.
+fn declare(decls: &mut Vec<Decl>, line: usize, raw: &str, draft: bool) -> Res<()> {
+    let text = raw.strip_prefix("  ").unwrap_or(raw);
+    let refuse = |field: &str| problem("U004", line, field, format!("Not accepted here. {HOLDS}"));
+    if text == "?" && draft {
+        if let Some(decl) = decls.last_mut().filter(|_| raw != text) {
+            decl.end = line;
+        }
+        return Ok(());
+    }
+    if text == "?" {
+        let (field, why) = match decls.last().filter(|_| raw != text) {
+            Some(decl) => (
+                decl.name.as_str(),
+                "Replace ? with one line for each key that the program reads. aivk contract fill prints them.".into(),
+            ),
+            None => (
+                "shape",
+                format!("Replace ? with what the calls send. {HOLDS}"),
+            ),
+        };
+        return Err(problem("U001", line, field, why));
+    }
+    if text.trim() != text || !text.bytes().all(|b| b.is_ascii_graphic() || b == b' ') {
+        return Err(refuse(label(text.trim())));
+    }
+    if raw == text {
+        let mut words: Vec<_> = text.split(' ').collect();
+        let claimed = words.len() == 3 && words[2] == "claimed" && words[0] != "newtype";
+        words.truncate(if claimed { 2 } else { words.len() });
+        let (set, name, wraps) = match words[..] {
+            ["set", name] if nominal(name) => (true, name, None),
+            ["record", name] if nominal(name) => (false, name, None),
+            ["newtype", name, under] if nominal(name) && plain(under) => {
+                (false, name, Some(under.to_owned()))
+            }
+            _ => return Err(refuse(label(text))),
+        };
+        if decls.iter().any(|d| d.name == name) {
+            return Err(problem(
+                "U004",
+                line,
+                name,
+                format!("{name} is declared twice. Keep one declaration."),
+            ));
+        }
+        decls.push(Decl {
+            line,
+            name: name.into(),
+            set,
+            wraps,
+            claimed,
+            items: Vec::new(),
+            unread: Vec::new(),
+            end: line,
+            broken: false,
+        });
+        return Ok(());
+    }
+    let decl = decls
+        .last_mut()
+        .filter(|decl| decl.wraps.is_none())
+        .ok_or_else(|| refuse(label(text)))?;
+    decl.end = line;
+    let refuse = || refuse(&format!("{}.{}", decl.name, label(text)));
+    let (text, claimed) = match text.strip_suffix(" claimed") {
+        Some(text) => (text, true),
+        None => (text, false),
+    };
+    if claimed && !draft && (decl.claimed || text.ends_with(" unread")) {
+        return Err(problem(
+            "U004",
+            line,
+            &format!("{}.{}", decl.name, label(text)),
+            "The whole set or record is a claim already, or this is an unread key, which only a recording shows. aivk contract fill writes the markers.",
+        ));
+    }
+    if decl.set {
+        // The provider's own text. The program sees it in PascalCase.
+        if text.contains([' ', ':', '@']) {
+            return Err(refuse());
+        }
+        decl.items.push(Item {
+            line,
+            name: text.into(),
+            claimed,
+            kind: String::new(),
+            base: String::new(),
+            place: Place::Body(None),
+        });
+    } else if let Some(keys) = text.strip_suffix(" unread") {
+        // shortcut: a key with a space, comma or non-ASCII letter cannot be
+        // written. Quote it when a provider needs one.
+        for key in keys.split(", ") {
+            if key.is_empty() || key.contains([' ', ',', '"']) {
+                return Err(refuse());
+            }
+            decl.unread.push((line, key.into()));
+        }
+    } else {
+        let places = text.split(' ').skip(2);
+        let places = places.filter(|word| matches!(*word, "at" | "header" | "path"));
+        if places.count() > 1 {
+            let field = format!("{}.{}", decl.name, label(text));
+            let why = "An input travels to one place. For the other, declare a second input of the same newtype.";
+            return Err(problem("U004", line, &field, why));
+        }
+        decl.items
+            .push(item(line, text, claimed).ok_or_else(refuse)?);
+    }
+    Ok(())
 }

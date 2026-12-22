@@ -210,7 +210,7 @@ pub fn input_type(call: &str) -> String {
     pascal(call) + "Input"
 }
 
-fn dns_name(host: &str) -> bool {
+pub fn dns_name(host: &str) -> bool {
     host.len() <= 253
         && host.split('.').all(|label| {
             (1..=63).contains(&label.len())
@@ -227,11 +227,56 @@ fn dns_name(host: &str) -> bool {
             .is_some_and(|last| last.starts_with(|c: char| c.is_ascii_lowercase()))
 }
 
-fn header_name(name: &str) -> bool {
+pub fn header_name(name: &str) -> bool {
     (1..=64).contains(&name.len())
         && name
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// Where a path template breaks its rule, by character from one, and the rest of
+/// that sentence.
+pub fn path_fault(path: &str) -> Option<(usize, String)> {
+    let at = |byte: usize| path[..byte].chars().count() + 1;
+    if !path.starts_with('/') || path.starts_with("//") {
+        return Some((1, ". Start with one /. The host has its own field.".into()));
+    }
+    if path.len() > 512 {
+        return Some((513, ". A path has at most 512 characters.".into()));
+    }
+    let (mut start, mut rest) = (0, path);
+    loop {
+        let (text, input) = match rest.split_once('{') {
+            Some((text, input)) => (text, Some(input)),
+            None => (rest, None),
+        };
+        let odd = |c: char| !c.is_ascii_alphanumeric() && !"/-._~?&=".contains(c);
+        if let Some((i, c)) = text.char_indices().find(|(_, c)| odd(*c)) {
+            let why = format!(
+                " is {c:?}. A path holds letters, digits and / - . _ ~, and its query ? & = too."
+            );
+            return Some((at(start + i), why));
+        }
+        let Some(input) = input else { break };
+        let open = start + text.len();
+        // A value fills a whole segment or query value. It is percent-encoded.
+        let whole = input.split_once('}').filter(|(_, after)| {
+            text.ends_with(['/', '=']) && (after.is_empty() || after.starts_with(['/', '?', '&']))
+        });
+        let Some((name, after)) = whole else {
+            let why = ". An input fills a whole segment or query value, as /{id} or ?page={page}.";
+            return Some((at(open), why.into()));
+        };
+        (start, rest) = (open + name.len() + 2, after);
+    }
+    let mut start = 0;
+    for segment in path.split(['/', '?']) {
+        if matches!(segment, "." | "..") {
+            return Some((at(start), ". A segment is not . or ..".into()));
+        }
+        start += segment.len() + 1;
+    }
+    None
 }
 
 /// The host owns framing, identity and authentication.
@@ -323,31 +368,15 @@ impl Destination {
 
 impl Call {
     fn pieces(&self, find: impl Fn(&str) -> Option<usize>) -> Option<Vec<Piece>> {
-        let plain = |text: &str| {
-            text.bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"/-._~?&=".contains(&b))
-        };
+        if path_fault(&self.path).is_some() {
+            return None;
+        }
         let mut pieces = Vec::new();
         let mut rest = self.path.as_str();
         while let Some((text, tail)) = rest.split_once('{') {
             let (name, after) = tail.split_once('}')?;
-            // A value fills a whole segment or query value. It is percent-encoded.
-            if !plain(text)
-                || !text.ends_with(['/', '='])
-                || !(after.is_empty() || after.starts_with(['/', '?', '&']))
-            {
-                return None;
-            }
             pieces.extend([Piece::Text(text.into()), Piece::Input(find(name)?)]);
             rest = after;
-        }
-        if !self.path.starts_with('/')
-            || self.path.starts_with("//")
-            || self.path.len() > 512
-            || !plain(rest)
-            || self.path.split(['/', '?']).any(|s| s == "." || s == "..")
-        {
-            return None;
         }
         pieces.push(Piece::Text(rest.into()));
         Some(pieces)

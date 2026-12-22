@@ -196,6 +196,25 @@ A probe without a model would have found N5 on the first day: run a case alone, 
 
 The fix for N1 to N4 brought one regression that its author's tests did not cover. The module it generated had a fixed name, so a project with its own module `lib/aiv_targets_writer` was refused. Generated modules now take a name that the project does not use.
 
+## A contract that nobody approved
+
+[Contract files](contracts.md) let an approver outside the project sign what a program may send. The branch arrived with 23 passing contract tests and a live delivery on PostgreSQL. A reviewer who had not written it then tried to send without an approval. Every forged signature, changed host and foreign key was refused. These went through:
+
+| Id | Command | What was accepted | Pattern | State |
+|---|---|---|---|---|
+| C1 | `aivk build` | A console program for a real place without a signature. `run` refused the same project, and the built file sent | Boundary | Fixed |
+| C2 | `aivk run`, `build`, `bundle` | The same place declared in `aiv.toml`, where nobody can approve it and no command asks | Another shape | Open |
+| C3 | `aivk run` | An unapproved contract named any variable of the environment, and the host sent its value to a loopback listener | Unlisted event | Fixed |
+| C4 | `deploy --dry-run`, `evidence`, `repair`, `ticket`, `discover` | A contract that its recordings contradict, which `check` refused | Another shape | Fixed |
+
+**C1.** The rule was a list of commands: `check` and `build` advise, `run` asks for a real place, `bundle` always asks. The list described what each command is for and not what its output can do. `bundle`, which asked, ships no sender for a console program. The permission is now part of the checked program, and the client is generated from it. A command that forgets to ask produces a program without an address.
+
+**C4** is the third time that commands disagreed about what a checked project is. The author fixed `check`, `build`, `bundle`, `run` and `dispatch` one by one, and the reviewer tried the sixth. The judgment moved to the function through which every command reads the manifest.
+
+The author had written C1 down as intended behavior: "nothing in the author's own work waits for an approval". The sentence was right about the author and wrong about the artifact.
+
+The reviewer also disabled 20 checks one at a time. No test noticed the guard against a file that changes between the judgment and the build, nor the one against a symbolic link to a key. The first guard is gone, because nothing is read twice now. After the fix 30 switches were built into one Kit and thrown one at a time. Three of them passed unnoticed again, two behind a test that had been written for them the same day: it set `ERL_FLAGS` to something that took effect only after the signature was checked. The test now puts a module that always answers yes in the place of OTP's own. All 30 are noticed.
+
 ## Where the defects lived
 
 All 17, and the three found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.

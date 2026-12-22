@@ -956,6 +956,34 @@ fn the_kit_records_a_provider_that_nobody_described() {
     assert_eq!(seen["attempts good-4"], 1);
     assert_eq!(seen["authorized"], rehearsed);
     operator.approve(root, "gateway");
+    // They serve no other contract, also for the same place and call.
+    for (file, twin) in [
+        ("gateway.form", "twin.form"),
+        ("gateway.shape", "twin.shape"),
+        ("gateway.charge.form", "twin.charge.form"),
+        ("gateway.search.form", "twin.search.form"),
+    ] {
+        fs::copy(place(file), place(twin)).unwrap();
+    }
+    let twin = root.join("samples/twin.toml");
+    fs::copy(root.join("samples/gateway.toml"), &twin).unwrap();
+    let said = trusted(
+        &provider,
+        &["contract", "seal", "twin", "--key", &file("alice")],
+    );
+    assert!(
+        said.contains("signed this recording for this contract"),
+        "{said}"
+    );
+    fs::remove_file(twin).unwrap();
+    for file in [
+        "twin.form",
+        "twin.shape",
+        "twin.charge.form",
+        "twin.search.form",
+    ] {
+        fs::remove_file(place(file)).unwrap();
+    }
     // The same recordings serve no other project of the same recorder.
     let other = Operator {
         dir: tempdir().unwrap(),

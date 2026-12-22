@@ -58,9 +58,15 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | N3 | `targets/plain.json` with a program named `docker` that exits 255 | `aivk check-targets` | `3c9445d` | N006 with the rule stopped on every case | N007 |
 | N4 | none, see below | `aivk check-targets` | `3c9445d` | Two different invalid UTF-8 answers compare equal | A difference |
 | N5 | `targets/long.json` | `aivk check-targets` | `3c9445d`, still open on `c6eecb1` | N006 with the rule stopped on ARM64 for the third of three equal cases and for one long answer | `ok: true` |
+| C1 | `approval`, sealed and not signed | `aivk build` | `cc2d327` | `Built`, and the file sends | U011 |
+| C2 | `approval` with `table.toml` in `aiv.toml` in place of `contracts/` | `aivk build` | `cc2d327`, still open | `Built`, and the file sends | U011 |
+| C3 | `approval` for a loopback double, with another name in `secret_env` | `aivk run` | `cc2d327` | N103, which asks for that variable to send it | `not sent`, without asking |
+| C4 | `approval` without the word `claimed` in its shape | `aivk evidence` | `cc2d327` | An evidence record | U005 |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
+
+The C cases use one project whose contract names a place that does not exist, and no trusted key. On the Kit of `cc2d327` all four are open. With the fix C2 is open.
 
 Cases K1 to K7 use the base and approved projects under `rule/`. The case files hold data only. K6 and K7 carry a wanted change with its own case, except `rule/negated`, so the input isolates the part that no case decides.
 

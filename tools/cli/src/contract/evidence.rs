@@ -355,6 +355,18 @@ pub fn judge(
     let file = place(name, SHAPE);
     let mut issues: Vec<(String, Problem)> = Vec::new();
     let mut claims = Vec::new();
+    // A changed host or port leaves every recording behind. Say that first.
+    let elsewhere = samples
+        .iter()
+        .find(|sample| sample.recorded)
+        .filter(|_| !samples.iter().any(|sample| sample.proves))
+        .and_then(|sample| sample.entry.origin.as_deref()?.split(' ').nth(1));
+    let unseen = match elsewhere {
+        Some(at) => format!(
+            "The recordings are of {at}, and the contract names another host or port. Record that one, or run aivk contract fill {name}."
+        ),
+        None => format!("No recording shows this. Run aivk contract fill {name}."),
+    };
     // One rule for every statement: shown or claimed, and never both.
     let mut state = |row: Row, shown: bool, claimed: bool| match (shown, claimed) {
         (true, false) => {}
@@ -369,7 +381,7 @@ pub fn judge(
             let why = if both {
                 format!("A recording shows this now. Run aivk contract fill {name}.")
             } else {
-                format!("No recording shows this. Run aivk contract fill {name}.")
+                unseen.clone()
             };
             issues.push((row.file.clone(), problem("U005", row.line, &field, why)));
         }
@@ -410,7 +422,10 @@ pub fn judge(
     for decl in decls {
         for (line, key) in &decl.unread {
             if !seen.names.contains(&(decl.name.clone(), key.clone())) {
-                let why = format!("No recording has this key. Run aivk contract fill {name}.");
+                let why = match elsewhere {
+                    Some(_) => unseen.clone(),
+                    None => format!("No recording has this key. Run aivk contract fill {name}."),
+                };
                 let field = format!("{}.{key}", decl.name);
                 issues.push((file.clone(), problem("U005", *line, &field, why)));
             }

@@ -1,0 +1,7 @@
+find key!Http<shop> = key |> shop.find describe
+
+describe result = case result
+  outbound.Answered(shop.Order(id), _) -> f"order $id"
+  outbound.Refused(_, _, _) -> "refused"
+  outbound.Unsent(_) -> "not sent"
+  outbound.Unknown(_, _) -> "unknown"

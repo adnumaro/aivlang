@@ -4,6 +4,7 @@
 //! a reference to a shape. A form never declares a name.
 use super::{Problem, Res, label, problem, split};
 use crate::runtime::shape_id;
+use aiv_transition::{dns_name, header_name, path_fault, request_header};
 use std::collections::BTreeMap;
 
 /// One field of a definition. A hole shows `accepts`, so a new file says what to
@@ -15,6 +16,15 @@ pub struct Field {
     rule: &'static str,
     /// It grants authority, so its value rests on an approval.
     pub sealed: bool,
+    /// What else has to be filled with it. A hole shows this too.
+    needs: &'static str,
+}
+
+impl Field {
+    const fn with(mut self, needs: &'static str) -> Self {
+        self.needs = needs;
+        self
+    }
 }
 
 /// A field that grants or withholds authority. It always starts as a hole:
@@ -26,6 +36,7 @@ const fn sealed(name: &'static str, accepts: &'static str, rule: &'static str) -
         start: "?",
         rule,
         sealed: true,
+        needs: "",
     }
 }
 
@@ -42,6 +53,7 @@ const fn open(
         start,
         rule,
         sealed: false,
+        needs: "",
     }
 }
 
@@ -95,9 +107,10 @@ pub const OUTBOUND: &[Field] = &[
     open(
         "error",
         "Record | none",
-        "none",
+        "?",
         "Name a record of the destination's shape file. A call that lists refuse needs it.",
-    ),
+    )
+    .with(" (a Record if any call lists refuse)"),
 ];
 
 pub const CALL: &[Field] = &[
@@ -128,9 +141,10 @@ pub const CALL: &[Field] = &[
     open(
         "refuse",
         "400..599 [claimed], .. | none",
-        "none",
+        "?",
         "List each status that means nothing happened, once. A refusal carries the record that the outbound form names in error.",
-    ),
+    )
+    .with(" (needs error in the outbound form)"),
 ];
 
 /// A short digest of a definition. The seal lists it, so a changed definition
@@ -176,7 +190,7 @@ fn rows(source: &str) -> Res<Vec<Row<'_>>> {
 /// The line that the Kit writes for a field that nobody has filled.
 fn written(field: &Field) -> String {
     let seal = if field.sealed { " (sealed)" } else { "" };
-    format!("{}: ? {}{seal}", field.name, field.accepts)
+    format!("{}: ? {}{seal}{}", field.name, field.accepts, field.needs)
 }
 
 /// Require exactly the fields of the definition, in its order.
@@ -246,15 +260,29 @@ pub struct Slot<'a> {
     pub value: &'a str,
 }
 
-/// The values of a form, one for each field of its definition. In a draft what
-/// comes back may still be unknown, and its fields may be holes.
-pub fn read<'a>(source: &'a str, fields: &'static [Field], draft: bool) -> Res<Vec<Slot<'a>>> {
-    let rows = rows(source)?;
-    align(&rows, fields, source.lines().count() + 1)?;
-    rows.iter()
-        .zip(fields)
-        .map(|(row, field)| Slot::new(row, field, draft && !field.sealed))
-        .collect()
+/// The values of a form, one for each field of its definition, or everything
+/// that is wrong with them. In a draft what comes back may still be unknown, and
+/// its fields may be holes.
+pub fn read<'a>(
+    source: &'a str,
+    fields: &'static [Field],
+    draft: bool,
+) -> Result<Vec<Slot<'a>>, Vec<Problem>> {
+    let rows = rows(source).map_err(|p| vec![p])?;
+    align(&rows, fields, source.lines().count() + 1).map_err(|p| vec![p])?;
+    let (mut slots, mut wrong) = (Vec::new(), Vec::new());
+    for (row, field) in rows.iter().zip(fields) {
+        let slot = Slot::new(row, field, draft && !field.sealed);
+        match slot.and_then(|slot| slot.check().map(|()| slot)) {
+            Ok(slot) => slots.push(slot),
+            Err(why) => wrong.push(why),
+        }
+    }
+    if wrong.is_empty() {
+        Ok(slots)
+    } else {
+        Err(wrong)
+    }
 }
 
 impl<'a> Slot<'a> {
@@ -302,6 +330,75 @@ impl<'a> Slot<'a> {
 
     pub fn wrong(&self, why: impl Into<String>) -> Problem {
         problem("U003", self.line, self.field.name, why)
+    }
+
+    /// One value by the rule of its field. A refusal points at the item and the
+    /// character. It shows one character at most, and none of a credential.
+    fn check(&self) -> Res<()> {
+        let odd =
+            |text: &str, good: fn(char) -> bool| text.chars().zip(1..).find(|(c, _)| !good(*c));
+        let name = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+        let rule = self.field.rule;
+        if self.hole() {
+            return Ok(());
+        }
+        match self.field.name {
+            "host" => {
+                if let Some((c, at)) = odd(self.value, |c| {
+                    c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '.')
+                }) {
+                    return Err(self.wrong(format!("Character {at} is {c:?}. {rule}")));
+                }
+                dns_name(self.value)
+                    .then_some(())
+                    .ok_or_else(|| self.refuse())
+            }
+            "secret_env" if self.value != "none" => {
+                if let Some((_, at)) = odd(self.value, |c| {
+                    c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'
+                }) {
+                    return Err(self.wrong(format!(
+                        "Character {at} is no uppercase letter, digit or _. {rule}"
+                    )));
+                }
+                crate::outbound::secret_name(self.value)
+                    .then_some(())
+                    .ok_or_else(|| self.refuse())
+            }
+            "path" => match path_fault(self.value) {
+                Some((at, why)) => Err(self.wrong(format!("Character {at}{why}"))),
+                None => Ok(()),
+            },
+            "port" | "timeout_ms" | "max_bytes" => self.number::<u32>().map(|_| ()),
+            "accept" | "refuse" => self.numbers::<u16>().map(|_| ()),
+            "method" | "test_loopback" | "body" => self.choice().map(|_| ()),
+            "fixed" | "keep" => {
+                let fixed = self.field.name == "fixed";
+                let items = self.items()?;
+                for (item, n) in items.iter().zip(1..) {
+                    let header = item.split(' ').next().unwrap_or("");
+                    if let Some((c, at)) = odd(header, name) {
+                        return Err(
+                            self.wrong(format!("Item {n}, character {at} is {c:?}. {rule}"))
+                        );
+                    }
+                    let owned = if fixed {
+                        !request_header(header)
+                    } else {
+                        header == "set-cookie"
+                    };
+                    if !header_name(header) || owned {
+                        return Err(self.wrong(format!("Item {n}. {rule}")));
+                    }
+                }
+                if fixed {
+                    self.texts().map(|_| ())
+                } else {
+                    self.stated().map(|_| ())
+                }
+            }
+            _ => self.optional().map(|_| ()),
+        }
     }
 
     /// Never repeat the value: a pasted credential must not reach a log.
@@ -362,15 +459,21 @@ impl<'a> Slot<'a> {
         let range = self.field.accepts.split([',', ' ']).next().unwrap_or("");
         let (low, high) = range.split_once("..").expect("a printed range");
         let (low, high): (u32, u32) = (low.parse().unwrap(), high.parse().unwrap());
-        self.stated()?
+        let items = self.stated()?;
+        let many = items.len() > 1;
+        items
             .into_iter()
-            .map(|(item, _)| {
+            .zip(1..)
+            .map(|((item, _), n)| {
                 let digits = !item.starts_with('0') && item.bytes().all(|b| b.is_ascii_digit());
                 item.parse()
                     .ok()
                     .filter(|n| digits && (low..=high).contains(n))
                     .and_then(|n| T::try_from(n).ok())
-                    .ok_or_else(|| self.refuse())
+                    .ok_or_else(|| match many {
+                        true => self.wrong(format!("Item {n} is no whole number in {range}.")),
+                        false => self.refuse(),
+                    })
             })
             .collect()
     }

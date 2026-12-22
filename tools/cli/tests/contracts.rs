@@ -177,10 +177,13 @@ fn the_kit_writes_forms_that_do_not_build_until_they_are_filled() {
     // Whatever grants or withholds authority is a hole, and only a hole says
     // what it takes.
     let count = |file: &str, text: &str| read(file).lines().filter(|l| l.contains(text)).count();
-    assert_eq!((count(FORM, ": ? "), count(FORM, " (sealed)")), (8, 8));
-    assert_eq!((count(CHARGE, ": ? "), count(CHARGE, " (sealed)")), (4, 2));
+    assert_eq!((count(FORM, ": ? "), count(FORM, " (sealed)")), (9, 8));
+    assert_eq!((count(CHARGE, ": ? "), count(CHARGE, " (sealed)")), (5, 2));
     assert!(read(FORM).contains("\nsecret_env: ? TOKEN_ENV_NAME | none (sealed)\n"));
-    assert!(read(FORM).ends_with("\nkeep: none\nerror: none\n"));
+    assert!(read(FORM).contains("\nkeep: none\n"));
+    // What depends on another field says so before anybody fills it.
+    assert!(read(FORM).ends_with("error: ? Record | none (a Record if any call lists refuse)\n"));
+    assert!(read(CHARGE).ends_with(" | none (needs error in the outbound form)\n"));
     // The application already names the inputs of a call. The Kit fills that in.
     assert!(read(CHARGE).contains("\ninputs: ChargeInput\n"));
     // The provider's data has no definition, so the Kit leaves it open.
@@ -328,6 +331,101 @@ fn each_change_to_a_form_names_its_field_and_line() {
     let secret = ": synthetic credential";
     let value = refused(FORM, ": GATEWAY_KEY", secret, "U003", 5, "secret_env");
     assert!(!value.contains("synthetic"), "{value}");
+}
+
+/// A check costs an author a round. One says everything that is wrong with a
+/// destination, and points at the item and the character. These are mistakes of
+/// a pilot author, who needed five checks for them in aiv.toml.
+#[test]
+fn one_check_points_at_every_mistake() {
+    let dir = project();
+    let root = dir.path();
+    edit(root, FORM, ": localhost", ": https://localhost");
+    edit(root, FORM, ": GATEWAY_KEY", ": gateway-key");
+    edit(root, FORM, "gateway-version ", "Gateway-Version ");
+    edit(root, CHARGE, "/v1/charges", "/v1/charges:pay");
+    edit(root, CHARGE, "402 claimed", "4xx claimed");
+    edit(
+        root,
+        SEARCH,
+        "?delivery={delivery}",
+        "%3Fdelivery={delivery}",
+    );
+    edit(root, SHAPE, "order Order at", "order String at");
+    edit(root, SHAPE, "  id String\n", "  id string\n");
+    let issue = issue(root, "U003");
+    assert_eq!(
+        places(&issue),
+        [
+            format!("{FORM} · line 1 · host"),
+            format!("{FORM} · line 5 · secret_env"),
+            format!("{FORM} · line 8 · fixed"),
+            format!("{CHARGE} · line 2 · path"),
+            format!("{CHARGE} · line 6 · refuse"),
+            format!("{SEARCH} · line 2 · path"),
+            format!("{SHAPE} · line 9 · Charge.id"),
+            format!("{SHAPE} · line 26 · ChargeInput.order"),
+        ]
+    );
+    let text = issue["message"].as_str().unwrap();
+    for part in [
+        "host · Character 6 is ':'. Write the name alone",
+        "secret_env · Character 1 is no uppercase letter",
+        "fixed · Item 1, character 1 is 'G'. ",
+        "path · Character 12 is ':'. A path holds letters",
+        "refuse · Item 2 is no whole number in 400..599.",
+        "path · Character 12 is '%'. ",
+    ] {
+        assert!(text.contains(part), "{part} · {text}");
+    }
+    assert!(!text.contains("gateway-key"), "{text}");
+    // What one form needs from the other is named where it is missing.
+    let missing = refused(FORM, "error: ApiError", "error: none", "U003", 10, "error");
+    assert!(
+        missing.contains("gateway.charge lists refuse, so name the record"),
+        "{missing}"
+    );
+    let unknown = "GET\npath: /v1/charges/{id}?delivery={delivery}";
+    let from = "GET\npath: /v1/charges?delivery={delivery}";
+    let dir = project();
+    edit(dir.path(), SEARCH, from, unknown);
+    let undeclared = said(dir.path(), "U003");
+    assert!(
+        undeclared.contains("path · {id} is no input of this call."),
+        "{undeclared}"
+    );
+}
+
+/// What a fresh author met and could not explain on 22 December 2026.
+#[test]
+fn a_refusal_says_what_a_fresh_author_asked() {
+    // One value in two places of a request.
+    let from = "  key Ticket header idempotency-key\n";
+    let to = "  key Ticket header idempotency-key at metadata.delivery\n";
+    let twice = refused(SHAPE, from, to, "U004", 23, "ChargeInput.key");
+    assert!(
+        twice.contains("declare a second input of the same newtype"),
+        "{twice}"
+    );
+    // Another port, and the recordings stay behind.
+    let dir = project();
+    let root = dir.path();
+    record(root, "charge.succeeded", "localhost:8443");
+    fill(root);
+    edit(root, FORM, "port: 8443", "port: 8444");
+    let moved = said(root, "U005");
+    assert!(
+        moved.contains("The recordings are of localhost:8443, and the contract names another"),
+        "{moved}"
+    );
+    // A double is reached before anybody signs, and the advice does not deny it.
+    let dir = project();
+    let out = kit(&["check"], dir.path());
+    let said = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        said.contains("it reaches only a test double, with the credential aiv-test-credential."),
+        "{said}"
+    );
 }
 
 /// Turn a written sample into what the Kit writes for a live exchange. The mark
@@ -1314,16 +1412,6 @@ fn a_private_key_stays_with_its_holder() {
         environment(&app, &["check"], beside.to_str()),
         "inside the project or its repository",
     );
-    // Nor does the environment of the Erlang runtime decide what a signature is.
-    let mut command = Command::new(KIT);
-    command
-        .args(sign)
-        .current_dir(root)
-        .env("AIV_TRUST_FILE", &trust)
-        .env("ERL_FLAGS", "-s erlang halt")
-        .env("ERL_LIBS", root);
-    let out = command.output().unwrap();
-    assert!(out.status.success(), "{out:?}");
     operator.sign(root, "alice");
     assert!(
         !fs::read_to_string(root.join(SEAL)).unwrap().contains(
@@ -1335,6 +1423,52 @@ fn a_private_key_stays_with_its_holder() {
                 .unwrap()
         )
     );
+}
+
+/// A module that answers yes in the place of OTP's own. The environment of the
+/// runtime must not bring it into the signer.
+#[cfg(feature = "server")]
+#[test]
+fn the_environment_of_erlang_decides_no_signature() {
+    let operator = Operator::new();
+    let dir = project();
+    let root = dir.path();
+    operator.sign(root, "alice");
+    // The signature is of another key than the one that counts now.
+    operator.trust(&format!(
+        "project payments\napprover alice {}\n",
+        operator.public[1]
+    ));
+    let fake = tempdir().unwrap();
+    let beams = fake.path().join("crypto-99/ebin");
+    fs::create_dir_all(&beams).unwrap();
+    let source = fake.path().join("crypto.erl");
+    let code = "-module(crypto).\n-export([verify/5]).\nverify(_, _, _, _, _) -> true.\n";
+    fs::write(&source, code).unwrap();
+    let made = Command::new("erlc")
+        .arg("-o")
+        .arg(&beams)
+        .arg(&source)
+        .status();
+    assert!(made.unwrap().success());
+    let flags = format!("-pa {}", beams.display());
+    for (name, value) in [
+        ("ERL_FLAGS", flags.as_str()),
+        ("ERL_LIBS", fake.path().to_str().unwrap()),
+    ] {
+        let out = Command::new(KIT)
+            .arg("check")
+            .current_dir(root)
+            .env("AIV_TRUST_FILE", operator.file("trust"))
+            .env(name, value)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            said.contains("0 of 1 approvals") && !said.contains("Approved"),
+            "{name} {said}"
+        );
+    }
 }
 
 /// The mark of a recording has no key, so an author can compute one. It passes
