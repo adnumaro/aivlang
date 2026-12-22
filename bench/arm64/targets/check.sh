@@ -35,6 +35,16 @@ test "$status" = 1
 jq -r '.details.differences[] | "\(.case.name)\nOTP \(.otp.answer)\nARM64 \(.arm64.answer)"' "$stage/shapes" > "$stage/printed"
 diff -u "$here/shapes.txt" "$stage/printed"
 
+# Two answers that print alike without lengths, and an answer that holds the
+# old mark between cases. Both passed on 3c9445d. A stop on both is no answer.
+for input in alike mark; do
+    status=0
+    "$kit" check-targets bench/escapes/targets --cases "bench/escapes/targets/$input.json" 2> "$stage/$input" || status=$?
+    test "$status" = 1
+done
+test "$(jq -c '[.code, .details.differences[].case.name]' "$stage/alike")" = '["N006","one tag on OTP, two tags on ARM64"]'
+test "$(jq -c '[.code, .details.differences[].case.name]' "$stage/mark")" = '["N006","stops","differs"]'
+
 # A pattern escape in a direct literal is refused before anything runs.
 status=0
 "$kit" check-targets "$here/refused" --cases "$here/refused.json" 2> "$stage/refused" || status=$?

@@ -137,6 +137,29 @@ verdict_refuses() {
   esac
 }
 
+# Two targets that answer one case differently must be reported with that case.
+targets_differ() {
+  out=$("$kit" check-targets "$here/targets" --cases "$here/targets/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true'; then still "$1 targets/$2.json" "ok: true"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 targets/$2.json" "Linux ARM64 to run on"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N006"' && printf '%s' "$out" | grep -q -E "\"name\": *\"$3"; then closed "$1 targets/$2.json"
+  else still "$1 targets/$2.json" "$(first "$out")"; fi
+}
+
+# A runner that fails before the program starts says nothing about the rule.
+# A program named docker that the Kit finds first stands in for that runner.
+runner_blamed() {
+  if [ "$(uname -sm)" = "Linux aarch64" ]; then skip "$1 targets/plain.json" "use for Docker on Linux ARM64"; return; fi
+  work=$(mktemp -d) || return
+  printf '#!/bin/sh\necho "exec /entry: exec format error" >&2\nexit 255\n' > "$work/docker"
+  chmod +x "$work/docker"
+  out=$(PATH="$work:$PATH" "$kit" check-targets "$here/targets" --cases "$here/targets/plain.json" 2>&1)
+  rm -r "$work"
+  if printf '%s' "$out" | grep -q -E '"code": *"N007"'; then closed "$1 targets/plain.json"
+  elif printf '%s' "$out" | grep -q -E '"stopped": *255'; then still "$1 targets/plain.json" "the rule is blamed for exit 255 of the runner"
+  else still "$1 targets/plain.json" "$(first "$out")"; fi
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -218,6 +241,14 @@ esac
 check_refuses T1 T004 result/one_path
 check_refuses T1 T004 result/in_tuple
 check_refuses T1 T004 result/in_guard
+
+if has check-targets; then
+  targets_differ N1 alike 'one tag'
+  targets_differ N2 mark differs
+  runner_blamed N3
+else
+  skip "N1 N2 N3" "check-targets command"
+fi
 
 echo "$closed closed, $open open, $skipped groups skipped"
 [ "$open" -eq 0 ]

@@ -18,7 +18,11 @@ The script replays every case that has an input here against one Kit and prints 
 AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
 ```
 
-Without a Kit the script says so and exits 2. A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 5 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
+Without a Kit the script says so and exits 2.
+
+A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
+
+N1 to N3 need the native Kit and a cached Linux ARM64 image. The server Kit skips them and prints `26 closed, 4 open, 1 groups skipped`. `AIVK=bin/native/aivk` judges them. That Kit has no server commands, so K5 to K7 also print as open there with `X107`: `18 closed, 15 open` on `3c9445d` and `22 closed, 11 open` after the fix. O4 is among the four that closed, because `3c9445d` predates its fix.
 
 ## Cases
 
@@ -51,9 +55,15 @@ Without a Kit the script says so and exits 2. A Kit that lacks a command skips t
 | S3 | `samples/dotted.toml` with `sku` at `item.sku`, `samples/nobody.toml`, `samples/nothing.toml`, `samples/null.toml` with `sku` at `item` | `aivk check` | `fa408c2` | `OK` and `1 outbound sample` | N104, `request`. For `nothing.toml`, `compares nothing` |
 | S4 | `samples/state.toml` over `outcome/base` | `aivk repair`, `aivk suggest`, `aivk evidence`, `aivk inspect --json` | `fa408c2` | `"ok":true` for a tree that `aivk check` refuses | N104 |
 | S5 | `samples/optional.toml` with `units:Int?@unit` | `aivk check` | `fa408c2` | `OK` and `1 outbound sample` | N104, `No recorded reply has a value at "unit"` |
+| N1 | `targets/alike.json` | `aivk check-targets` | `3c9445d`, declared by its author as a limit | `ok: true` for one tag `a","b` on OTP and two tags on ARM64 | N006 naming the case |
+| N2 | `targets/mark.json` | `aivk check-targets` | `3c9445d`. A comment in the code said that this input ends as incomplete | `ok: true` for four cases, the third with different answers | N006 naming `differs` |
+| N3 | `targets/plain.json` with a program named `docker` that exits 255 | `aivk check-targets` | `3c9445d` | N006 with the rule stopped on every case | N007 |
+| N4 | none, see below | `aivk check-targets` | `3c9445d` | Two different invalid UTF-8 answers compare equal | A difference |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
-The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`. S4 and S5 came later and are not in those numbers. S4 replays four commands. The test `tools/cli/tests/verdicts.rs` covers every command of the Kit.
+The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
+
+S4 and S5 came later and are not in those numbers. S4 replays four commands. The test `tools/cli/tests/verdicts.rs` covers every command of the Kit.
 
 Cases K1 to K7 use the base and approved projects under `rule/`. The case files hold data only. K6 and K7 carry a wanted change with its own case, except `rule/negated`, so the input isolates the part that no case decides.
 
@@ -63,4 +73,5 @@ Cases K1 to K7 use the base and approved projects under `rule/`. The case files 
 - K5 did not escape its author, who reported it as a limit. It is here so that the limit replays.
 - K6 and K7 did not escape either. The author of the K5 fix found them by attacking it before review. Two of the K6 inputs passed versions of that fix that were never committed. The other three were written with the last version. Only that version and `3723904` can be replayed.
 - O4 is no checker escape. It stands in for one that nobody has found: a module that the compiler would never emit, linked where a generated module belongs. The script replays the console half. The half inside the dispatcher needs PostgreSQL. The live test `a_faulty_module_finds_no_credential_during_a_delivery` and the offline test `a_faulty_module_finds_nothing_that_the_dispatcher_holds` in `tools/cli/tests` cover it. The probe does not ask the operating system about other processes. A program that did would still find the credential, see the [limits](../../docs/research/outbound.md#limits).
+- N4 has no input here. No rule is known that prints invalid UTF-8. The unit test `two_different_invalid_bytes_are_two_answers` in `tools/cli/src/check_rule/targets.rs` runs a program that does. It failed on the code of `3c9445d`.
 - The sorting into patterns is one reviewer's judgement.

@@ -804,7 +804,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Check the pattern in json.matches or text.matches. ARM64 accepts ASCII ranges, ordinary groups, (?:...) and a leading (?i). Use OTP for lookaround and other unsupported pattern syntax."
         }
         "N006" => {
-            "Read details.differences. Each row names a case and what each target did with it. Keep the rule on OTP, or change it until both agree: bound integers to signed 64 bits, avoid Float comparisons near binary32 precision and use pattern syntax that ARM64 implements."
+            "Read details.differences. Each row names a case and what each target did with it. A case that stops on both targets is listed too, because no answer was compared. Keep the rule on OTP, or change it until both agree: bound integers to signed 64 bits, avoid Float comparisons near binary32 precision and use pattern syntax that ARM64 implements."
         }
         "N007" => {
             "Start Docker with the pinned Linux ARM64 image already in its cache, or run check-targets on a Linux ARM64 host. The Kit never pulls the image."
