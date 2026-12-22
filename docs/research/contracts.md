@@ -52,7 +52,31 @@ U005 · contracts/outbound/parts.shape · line 5 · Found.parts · find.two has 
 If its keys are data, start record Part with a line for them, as id String key.
 ```
 
-A mismatch refuses the whole reply. A shape cannot yet let one item of a list fail alone. A form that is chosen by the presence of a key, without a text that says so, has no notation. A chain of types may be six long. A [live test](../../tools/cli/tests/delivery_postgres.rs) sends both forms through the queue, where the program reads them in a process without the credential.
+### How far a mismatch reaches
+
+A mismatch refuses the whole reply. The type of a list can say otherwise:
+
+| Line | One item does not fit |
+|---|---|
+| `facts List(Fact)` | The reply is `Unknown` |
+| `facts List(Result(Fact, Nil))` | The program receives `Error(Nil)` for that item, and the others as they are |
+
+It is the type that Aiv already has for a value that may be missing, so the program needs a row for it. Nothing is dropped without a word: `aivk check` prints how many recorded items are lost and why the first one is.
+
+```text
+Lost · parts · Part.facts · 1 of 3 recorded items arrive as Error(Nil). In find.two, Datum has no line for "colour".
+```
+
+- **It is no way to pass with a wrong line.** If no recorded item fits, U005 refuses the line, and `fill` does too.
+- **An approver sees it.** The seal lists each such list by value, and each choice with an `or Other`.
+- **A reflected credential is no lost item.** It still refuses the whole reply.
+- A lost entry loses its key, so the program cannot say which one it was.
+
+The Kit judges a line of a shape in Rust, and the host decodes a reply in Erlang. A test changes every value of one reply in turn, 432 replies in all, and requires both to refuse the same ones and to lose the same number of items. Its first run found a reply that was `null` as a whole, which the shape had passed over.
+
+### What still has no notation
+
+A form that is chosen by the presence of a key, without a text that says so, has no notation. A chain of types may be six long. A [live test](../../tools/cli/tests/delivery_postgres.rs) sends both forms through the queue, where the program reads them in a process without the credential.
 
 ## What each statement rests on
 
@@ -123,7 +147,7 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 | Text | Tokens |
 |---|---|
 | Lesson for an author, `teach --contract` | 563 |
-| Lesson for data keys and choices, `teach --shape` | 215 |
+| Lesson for data keys, choices and lost items, `teach --shape` | 262 |
 | Lesson for an operator, `teach --approval` | 261 |
 | A single wrong value, U001 to U004 | 42 to 55 |
 | A line that a recording contradicts, U005 | 30 to 51 |

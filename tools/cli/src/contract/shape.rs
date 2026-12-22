@@ -80,10 +80,9 @@ impl Item {
 
     /// What this line states about the provider's data, for a seal.
     pub fn states(&self) -> String {
-        match self.kind.strip_suffix('?') {
-            _ if self.kind.is_empty() => String::new(),
-            Some(kind) => self.travels(&format!("Result({kind}, Nil)")),
-            None => self.travels(&self.kind),
+        match self.kind.is_empty() {
+            true => String::new(),
+            false => self.travels(&spelled(&self.kind)),
         }
     }
 
@@ -110,6 +109,11 @@ impl Item {
             Place::Body(Some(place)) => place,
             _ => &self.name,
         }
+    }
+
+    /// An item of this list can be lost alone.
+    pub fn lenient(&self) -> bool {
+        self.kind.contains('~')
     }
 
     pub fn travels_out(&self) -> bool {
@@ -149,22 +153,37 @@ pub fn covers(outer: &str, inner: &str) -> bool {
 }
 
 /// The manifest's text for an Aiv type and the innermost name it refers to.
-/// Aiv writes an optional value as Result(T, Nil). The manifest writes T?.
+/// Aiv writes a value that may be missing as Result(T, Nil). The manifest
+/// writes T? for a field, and T~ for an item of a list.
 fn kind(text: &str) -> Option<(String, String)> {
-    let optional = text
-        .strip_prefix("Result(")
-        .and_then(|t| t.strip_suffix(", Nil)"));
-    let inner = optional.unwrap_or(text);
-    let mut base = inner;
-    while let Some(item) = base.strip_prefix("List(").and_then(|t| t.strip_suffix(')')) {
-        base = item;
+    match missing(text) {
+        Some(inner) => complete(inner).map(|(kind, base)| (format!("{kind}?"), base)),
+        None => complete(text),
     }
-    nominal(base).then(|| {
-        (
-            format!("{inner}{}", optional.map_or("", |_| "?")),
-            base.to_owned(),
-        )
-    })
+}
+
+fn missing(text: &str) -> Option<&str> {
+    text.strip_prefix("Result(")?.strip_suffix(", Nil)")
+}
+
+fn complete(text: &str) -> Option<(String, String)> {
+    if let Some(item) = text.strip_prefix("List(").and_then(|t| t.strip_suffix(')')) {
+        let (kind, base) = complete(missing(item).unwrap_or(item))?;
+        let mark = missing(item).map_or("", |_| "~");
+        return Some((format!("List({kind}{mark})"), base));
+    }
+    nominal(text).then(|| (text.to_owned(), text.to_owned()))
+}
+
+/// The same type as Aiv writes it.
+fn spelled(kind: &str) -> String {
+    if let Some(inner) = kind.strip_suffix(['?', '~']) {
+        return format!("Result({}, Nil)", spelled(inner));
+    }
+    match kind.strip_prefix("List(").and_then(|t| t.strip_suffix(')')) {
+        Some(item) => format!("List({})", spelled(item)),
+        None => kind.to_owned(),
+    }
 }
 
 fn nominal(name: &str) -> bool {

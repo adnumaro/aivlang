@@ -233,7 +233,8 @@ choice Datum by type
   unknown
 Use Datum like a record. The program matches shop.Quantity(amount), shop.String(text) and shop.Unknown, and a case without one of them does not compile.
 Write the first line alone and aivk contract fill adds each text that it recorded. It marks a text claimed if no recording shows it.
-A text without a line makes the whole reply Unknown. With choice Datum by type or Other the program gets shop.Other(text). Rename a record that has the name of a text."#,
+A text without a line makes the whole reply Unknown. With choice Datum by type or Other the program gets shop.Other(text). Rename a record that has the name of a text.
+One item that does not fit refuses the whole reply. With facts List(Result(Fact, Nil)) it arrives alone as Error(Nil), and aivk check counts what the recordings lose. A lost entry loses its key too."#,
     approval => r#"For an operator, person or agent, where the author can neither write nor read keys.
 aivk contract key alice --key /secure/alice # prints the public half. Also a recorder, as rita
 /secure/trust, with export AIV_TRUST_FILE=/secure/trust:

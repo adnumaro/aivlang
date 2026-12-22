@@ -1184,4 +1184,44 @@ datum value:parts.Datum = case value
         );
         assert!(!String::from_utf8_lossy(&out.stderr).contains("leak"));
     }
+    // Now an item that does not fit is lost alone. A credential is no such item
+    // and still refuses the whole reply.
+    let shape = root.join("contracts/outbound/parts.shape");
+    let mut text = fs::read_to_string(&shape).unwrap();
+    for ty in ["Part", "Fact"] {
+        text = text.replace(&format!("List({ty})"), &format!("List(Result({ty}, Nil))"));
+    }
+    fs::write(&shape, text).unwrap();
+    for (id, printed) in [
+        ("44469", "-1:none 44469:g,zinc,?, .\n"),
+        ("7", "7:lost, .\n"),
+        ("odd", "lost 8:lost,oil, .\n"),
+        ("leak", "unknown\n"),
+    ] {
+        program(id);
+        let main = root.join("src/main.aivl");
+        let mut code = fs::read_to_string(&main).unwrap();
+        for (from, to) in [
+            ("List(parts.Part)", "List(Result(parts.Part, Nil))"),
+            ("List(parts.Fact)", "List(Result(parts.Fact, Nil))"),
+            (
+                "  [part, ..rest]",
+                "  [Error(_), ..rest] -> \"lost \" <> listed(rest)\n  [Ok(part), ..rest]",
+            ),
+            (
+                "  [fact, ..rest]",
+                "  [Error(_), ..rest] -> \"lost,\" <> each(rest)\n  [Ok(fact), ..rest]",
+            ),
+        ] {
+            assert!(code.contains(from), "{from}");
+            code = code.replace(from, to);
+        }
+        fs::write(&main, code).unwrap();
+        let out = kit(&["run"]);
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            printed,
+            "{id} {out:?}"
+        );
+    }
 }

@@ -214,11 +214,20 @@ pub(crate) fn shape(kind: &Kind, shapes: &Shapes) -> String {
         Kind::String => "string".into(),
         Kind::Int => "int".into(),
         Kind::Bool => "bool".into(),
-        // The keys of this object are data, and the host makes a list of it.
-        Kind::List(inner) if entry(inner, shapes) => {
-            format!("{{entries,{}}}", shape(inner, shapes))
+        Kind::List(_) => {
+            let (item, alone) = kind.item().expect("a list");
+            // The keys of such an object are data, and the host makes a list of it.
+            let tag = if entry(item, shapes) {
+                "entries"
+            } else {
+                "list"
+            };
+            let item = shape(item, shapes);
+            match alone {
+                true => format!("{{{tag},{{item,{item}}}}}"),
+                false => format!("{{{tag},{item}}}"),
+            }
         }
-        Kind::List(inner) => format!("{{list,{}}}", shape(inner, shapes)),
         Kind::Optional(inner) => format!("{{optional,{}}}", shape(inner, shapes)),
         Kind::Named(name) => match &shapes[name] {
             Shape::Set(values) => format!(

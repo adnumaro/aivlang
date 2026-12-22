@@ -324,14 +324,19 @@ out_json(Body) ->
 %% wrong type or a missing field makes the whole response unexpected.
 out_field(int, Value, _) when is_integer(Value) -> Value;
 out_field(bool, Value, _) when is_boolean(Value) -> Value;
-out_field(string, Value, Secret) when is_binary(Value) -> true = out_free(Value, Secret), Value;
+%% A reflected credential refuses the whole reply, so it is no error of an item.
+out_field(string, Value, Secret) when is_binary(Value) -> out_free(Value, Secret) orelse throw(unexpected), Value;
+%% The contract says that an item which does not fit is lost alone. The program
+%% receives an error in its place.
+out_field({item, Type}, Value, Secret) ->
+    try {ok, out_field(Type, Value, Secret)} catch error:_ -> {error, nil} end;
 out_field({set, Pairs}, Value, _) when is_binary(Value) -> {_, Tag} = lists:keyfind(Value, 1, Pairs), Tag;
 out_field({list, Type}, Values, Secret) when is_list(Values) -> [out_field(Type, V, Secret) || V <- Values];
 %% An object whose keys are data. JSON gives its entries no order, so the host
 %% sorts them by key. Some providers write [] for an object without entries.
 out_field({entries, _}, [], _) -> [];
-out_field({entries, {record, Tag, Fields}}, Object, Secret) when is_map(Object) ->
-    [out_record(Tag, Fields, Key, Value, Secret) || {Key, Value} <- lists:sort(maps:to_list(Object))];
+out_field({entries, Type}, Object, Secret) when is_map(Object) ->
+    [out_entry(Type, Entry, Secret) || Entry <- lists:sort(maps:to_list(Object))];
 %% One text of the object says which fields it has. The program receives a text
 %% that nobody listed only where the contract names a constructor for it.
 out_field({choice, By, Cases, Other}, Object, Secret) when is_map(Object) ->
@@ -344,6 +349,13 @@ out_field({choice, By, Cases, Other}, Object, Secret) when is_map(Object) ->
     end;
 out_field({record, Tag, Fields}, Object, Secret) when is_map(Object) ->
     out_record(Tag, Fields, none, Object, Secret).
+
+out_entry({item, Type}, Entry, Secret) ->
+    try {ok, out_entry(Type, Entry, Secret)} catch error:_ -> {error, nil} end;
+out_entry({record, Tag, Fields}, {Key, Value}, Secret) ->
+    %% Without this an entry that is null would be a record of absent fields.
+    true = is_map(Value) orelse lists:keymember([], 1, Fields),
+    out_record(Tag, Fields, Key, Value, Secret).
 
 out_record(Tag, Fields, Name, Object, Secret) ->
     list_to_tuple([Tag | [case {out_place(Keys, Name, Object), Type} of

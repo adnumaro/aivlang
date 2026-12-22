@@ -6,7 +6,7 @@
 //!
 //! Only the Kit makes a recording. A sample that somebody wrote is a claim
 //! itself: `samples` still decodes it, and here it proves nothing.
-use super::{FORM, Lowered, Problem, Row, SHAPE, place, problem, report, shape::Decl};
+use super::{FORM, Lowered, Problem, Row, SHAPE, UNSAID, place, problem, report, shape::Decl};
 use crate::{Diagnostic, runtime::shape_id};
 use aiv_transition::{Destination, Field, Kind, Shape};
 use serde::Deserialize;
@@ -144,8 +144,23 @@ struct Seen<'a> {
     unlisted: BTreeMap<Name, String>,
     /// Every object of a record, to look for a text that says its form.
     objects: BTreeMap<String, Vec<&'a Value>>,
-    /// A line that does not fit what a recording has there, and why.
-    misfits: BTreeMap<Name, String>,
+    /// A line that does not fit what a recording has there: the recording, and
+    /// what it has.
+    misfits: BTreeMap<Name, (String, String)>,
+    /// The line that `value` is reading for.
+    owner: Name,
+    /// The items of each list whose items can be lost alone.
+    items: BTreeMap<Name, Items>,
+}
+
+/// How many items of a list arrived, and what was wrong with the first that
+/// did not fit.
+#[derive(Clone, Default)]
+struct Items {
+    all: usize,
+    lost: usize,
+    at: String,
+    why: String,
 }
 
 /// What the recordings hold at one place of a record.
@@ -202,6 +217,91 @@ fn kind(value: &Value) -> Option<String> {
 }
 
 impl<'a> Seen<'a> {
+    fn new(shapes: &'a BTreeMap<String, Shape>, unread: BTreeMap<&'a str, Vec<&'a str>>) -> Self {
+        Self {
+            shapes,
+            unread,
+            decls: BTreeSet::new(),
+            names: BTreeSet::new(),
+            extra: BTreeMap::new(),
+            totals: BTreeMap::new(),
+            leaves: BTreeMap::new(),
+            unlisted: BTreeMap::new(),
+            objects: BTreeMap::new(),
+            misfits: BTreeMap::new(),
+            owner: Name::default(),
+            items: BTreeMap::new(),
+        }
+    }
+
+    /// Why the host refuses what was read here.
+    fn refused(&self) -> Option<String> {
+        let misfit = self.misfits.iter().next();
+        let misfit = misfit.map(|((decl, field), (_, why))| format!("{decl}.{field} has {why}"));
+        // A choice without a line yet waits for its texts and refuses none.
+        let listed = |choice: &str| match &self.shapes[choice] {
+            Shape::Choice { cases, .. } => cases.iter().any(|(text, _)| !text.starts_with(UNSAID)),
+            _ => false,
+        };
+        let text = self.unlisted.keys().find(|(choice, _)| listed(choice));
+        misfit.or(text.map(|(choice, text)| format!("{choice} has no line for {}", shown(text))))
+    }
+
+    /// Take over what one item showed.
+    fn join(&mut self, one: Self) {
+        self.decls.extend(one.decls);
+        self.names.extend(one.names);
+        for (name, at) in one.extra {
+            self.extra.entry(name).or_insert(at);
+        }
+        for (name, count) in one.totals {
+            *self.totals.entry(name).or_default() += count;
+        }
+        for (name, leaf) in one.leaves {
+            let own = self.leaves.entry(name).or_default();
+            own.kinds.extend(leaf.kinds);
+            own.count += leaf.count;
+            own.keyed |= leaf.keyed;
+        }
+        for (name, objects) in one.objects {
+            self.objects.entry(name).or_default().extend(objects);
+        }
+        for (name, at) in one.unlisted {
+            self.unlisted.entry(name).or_insert(at);
+        }
+        for (name, items) in one.items {
+            self.count(name, items);
+        }
+    }
+
+    fn count(&mut self, name: Name, more: Items) {
+        let own = self.items.entry(name).or_default();
+        if own.lost == 0 {
+            (own.at, own.why) = (more.at, more.why);
+        }
+        own.all += more.all;
+        own.lost += more.lost;
+    }
+
+    /// One item of a list. An entry can hold any value, and reads it whole.
+    fn item(&mut self, kind: &Kind, value: &'a Value, at: &str) {
+        match kind {
+            Kind::Named(name) => match &self.shapes[name] {
+                Shape::Record(fields) if self.shapes[name].is_entry() => {
+                    let whole = fields.iter().any(|field| field.path.is_empty());
+                    if whole || value.is_object() {
+                        return self.record(name, fields, &[], value, at);
+                    }
+                    let why = format!("an entry that is no object, and record {name} reads one");
+                    let owner = self.owner.clone();
+                    self.misfits.entry(owner).or_insert((at.into(), why));
+                }
+                _ => self.value(kind, value, at),
+            },
+            _ => self.value(kind, value, at),
+        }
+    }
+
     fn show(&mut self, decl: &str, name: &str) {
         self.decls.insert(decl.into());
         self.names.insert((decl.into(), name.into()));
@@ -210,17 +310,42 @@ impl<'a> Seen<'a> {
     fn value(&mut self, kind: &Kind, value: &'a Value, at: &str) {
         match kind {
             Kind::Optional(inner) => self.value(inner, value, at),
-            Kind::List(inner) => {
-                for item in value.as_array().into_iter().flatten() {
-                    self.value(inner, item, at);
-                }
-                if let Kind::Named(name) = &**inner
-                    && let Shape::Record(fields) = &self.shapes[name]
-                    && self.shapes[name].is_entry()
-                {
-                    for item in value.as_object().into_iter().flat_map(|o| o.values()) {
-                        self.record(name, fields, &[], item, at);
+            Kind::List(_) => {
+                let (kind, alone) = kind.item().expect("a list");
+                let entry = matches!(kind, Kind::Named(name) if self.shapes[name].is_entry());
+                let list = value.as_array().into_iter().flatten();
+                let object = value.as_object().filter(|_| entry);
+                let items: Vec<_> = list
+                    .chain(object.into_iter().flat_map(|o| o.values()))
+                    .collect();
+                let owner = self.owner.clone();
+                for item in items {
+                    if !alone {
+                        self.owner = owner.clone();
+                        self.item(kind, item, at);
+                        continue;
                     }
+                    // Only an item that the host accepts shows anything.
+                    let mut one = Seen::new(self.shapes, self.unread.clone());
+                    one.owner = owner.clone();
+                    let whole = if entry { None } else { one.misfit(kind, item) };
+                    one.item(kind, item, at);
+                    let why = whole.map(|why| format!("an item is {why}"));
+                    let why = why.or_else(|| one.refused());
+                    let lost = usize::from(why.is_some());
+                    if lost == 0 {
+                        self.join(one);
+                    }
+                    let (at, why) = (at.to_owned(), why.unwrap_or_default());
+                    self.count(
+                        owner.clone(),
+                        Items {
+                            all: 1,
+                            lost,
+                            at,
+                            why,
+                        },
+                    );
                 }
             }
             Kind::Named(name) => match &self.shapes[name] {
@@ -270,13 +395,15 @@ impl<'a> Seen<'a> {
             Kind::Int => {
                 value.is_i64() || value.is_u64() || value.as_f64().is_some_and(|n| n.abs() > 9e18)
             }
-            Kind::List(inner) => {
-                let entry = matches!(&**inner, Kind::Named(name) if shape(name).is_entry());
+            Kind::List(_) => {
+                let (item, alone) = kind.item().expect("a list");
+                let entry = matches!(item, Kind::Named(name) if shape(name).is_entry());
                 match value {
                     Value::Array(items) if entry => items.is_empty(),
-                    Value::Array(items) => return items.iter().find_map(|v| self.misfit(inner, v)),
+                    Value::Array(_) if alone => true,
+                    Value::Array(items) => return items.iter().find_map(|v| self.misfit(item, v)),
                     Value::Object(_) if !entry => {
-                        let name = kind_name(inner);
+                        let name = kind_name(item);
                         return Some(format!(
                             "an object and no list. If its keys are data, start record {name} with a line for them, as id String key"
                         ));
@@ -345,14 +472,14 @@ impl<'a> Seen<'a> {
                     Some("no value. If it can be absent, write its type as Result(T, Nil)".into())
                 }
             };
+            let own = (name.to_owned(), field.name.clone());
             if let Some(why) = misfit {
-                let why = format!("{at} has {why}.");
-                self.misfits
-                    .entry((name.into(), field.name.clone()))
-                    .or_insert(why);
+                let misfit = (at.to_owned(), why);
+                self.misfits.entry(own.clone()).or_insert(misfit);
             }
             if let Some(found) = found {
                 self.show(name, &field.name);
+                self.owner = own;
                 self.value(&field.kind, found, at);
             }
         }
@@ -426,7 +553,8 @@ pub struct Survey {
     pub unlisted: BTreeMap<Name, String>,
     /// The place of the text that seems to choose the form of a record.
     pub choosers: BTreeMap<String, String>,
-    misfits: BTreeMap<Name, String>,
+    misfits: BTreeMap<Name, (String, String)>,
+    items: BTreeMap<Name, Items>,
 }
 
 /// A text that says which form an object has: objects with the same text have
@@ -480,21 +608,13 @@ impl Survey {
             keys.map(|(_, key)| key.clone()).collect()
         };
         let unread: Vec<_> = decls.iter().map(|decl| (&decl.name, keys(decl))).collect();
-        let mut seen = Seen {
-            shapes: &shapes,
-            unread: unread
+        let mut seen = Seen::new(
+            &shapes,
+            unread
                 .iter()
                 .map(|(name, keys)| (name.as_str(), keys.iter().map(String::as_str).collect()))
                 .collect(),
-            decls: BTreeSet::new(),
-            names: BTreeSet::new(),
-            extra: BTreeMap::new(),
-            totals: BTreeMap::new(),
-            leaves: BTreeMap::new(),
-            unlisted: BTreeMap::new(),
-            objects: BTreeMap::new(),
-            misfits: BTreeMap::new(),
-        };
+        );
         let bodies: Vec<_> = samples
             .iter()
             .map(|sample| serde_json::from_str::<Value>(&sample.entry.body))
@@ -514,7 +634,13 @@ impl Survey {
                 _ => None,
             };
             if let (Some(reply), Ok(body)) = (reply, body) {
-                seen.value(&Kind::Named(reply.clone()), body, &sample.name);
+                let kind = Kind::Named(reply.clone());
+                if let Some(why) = seen.misfit(&kind, body) {
+                    let whole = (reply.clone(), String::new());
+                    let misfit = (sample.name.clone(), why);
+                    seen.misfits.entry(whole).or_insert(misfit);
+                }
+                seen.value(&kind, body, &sample.name);
                 statuses.insert((sample.call.clone(), sample.entry.status.to_string()));
             }
         }
@@ -526,6 +652,7 @@ impl Survey {
             leaves: seen.leaves,
             unlisted: seen.unlisted,
             misfits: seen.misfits,
+            items: seen.items,
             choosers: seen
                 .objects
                 .into_iter()
@@ -573,6 +700,20 @@ impl Survey {
     }
 }
 
+/// The recorded items that the program will not see, for each list that lets
+/// one be lost alone. Nothing is dropped without a word.
+pub fn lost(lowered: &Lowered, samples: &[Sample]) -> Vec<String> {
+    let seen = Survey::of(&lowered.destination, &lowered.decls, samples, true);
+    let some = seen.items.iter().filter(|(_, items)| items.lost > 0);
+    some.map(|((decl, field), items)| {
+        let Items { all, lost, at, why } = items;
+        format!(
+            "{decl}.{field} · {lost} of {all} recorded items arrive as Error(Nil). In {at}, {why}."
+        )
+    })
+    .collect()
+}
+
 /// A text of a reply, for a reader. It never reaches a terminal as it came.
 pub fn shown(text: &str) -> String {
     let short: String = text.chars().take(64).collect();
@@ -587,16 +728,28 @@ pub fn misfits(name: &str, lowered: &Lowered, samples: &[Sample]) -> Vec<(String
     let line = |(decl, field): &Name| {
         let decl = lowered.decls.iter().find(|d| d.name == *decl);
         let item = decl.and_then(|d| d.items.iter().find(|item| item.name == *field));
-        item.map_or(0, |item| item.line)
+        // Without a field it is the whole reply.
+        item.map(|item| item.line).or(decl.map(|d| d.line)).unwrap_or(0)
     };
-    let mut found: Vec<_> = seen
-        .misfits
+    let issue = |at: &Name, why: String| {
+        let field = format!("{}.{}", at.0, at.1);
+        let field = field.trim_end_matches('.');
+        (file.clone(), problem("U005", line(at), field, why))
+    };
+    let misfits = seen.misfits.iter();
+    let misfits = misfits.map(|(line, (at, why))| issue(line, format!("{at} has {why}.")));
+    // A list whose items may be lost still has to be the right list. If nothing
+    // that arrived fits, the line is wrong and not the items.
+    let empty = seen
+        .items
         .iter()
-        .map(|(at, why)| {
-            let field = format!("{}.{}", at.0, at.1);
-            (file.clone(), problem("U005", line(at), &field, why))
-        })
-        .collect();
+        .filter(|(_, items)| items.lost == items.all);
+    let empty = empty.map(|(line, items)| {
+        let Items { all, at, why, .. } = items;
+        let why = format!("{at} has {all} of these and none fits. In the first, {why}.");
+        issue(line, why)
+    });
+    let mut found: Vec<_> = misfits.chain(empty).collect();
     found.sort_by_key(|(_, issue)| issue.line);
     found
 }
@@ -738,4 +891,173 @@ pub fn judge(
     }
     issues.sort_by_key(|(file, issue)| (file.ends_with(FORM), file.clone(), issue.line));
     (claims, issues)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract::{May, Parts, lower};
+    use std::fs;
+
+    const REPLY: &str = r#"{"batch":"b","parts":{"-1":{"label":"Nut"},"9":{"label":"Bolt","size":4,"facts":[
+        {"name":"mass","datum":{"type":"quantity","value":{"amount":12,"unit":"g"}}},
+        {"name":"note","state":"new","datum":{"type":"string","value":"zinc"}},
+        {"name":"origin","datum":{"type":"unknown"}}]}},"names":{"en":"Bolt","de":"Bolzen"}}"#;
+
+    const SHAPE: &str = "record Found\n  batch String\n  parts List(Part)\n  names List(Name)\n\nrecord Part\n  id String key\n  label Result(String, Nil)\n  size Result(Int, Nil)\n  facts Result(List(Fact), Nil)\n\nrecord Name\n  language String key\n  text String value\n\nset State\n  new\n  used\n\nrecord Fact\n  name String\n  state Result(State, Nil)\n  datum Datum\n\nchoice Datum by type\n  quantity\n    amount Int at value.amount\n  string\n    text String at value\n  unknown\n";
+
+    /// Every reply with one value replaced, or one key gone.
+    fn changed(value: &Value, out: &mut Vec<Value>, put: &dyn Fn(Option<Value>) -> Value) {
+        for other in [
+            "null",
+            "true",
+            "7",
+            "1.5",
+            "\"x\"",
+            "\"unknown\"",
+            "\"colour\"",
+            "[]",
+            "[null]",
+            "[7]",
+            "{}",
+            "{\"a\":1}",
+            "{\"type\":\"string\"}",
+            "{\"type\":7}",
+        ] {
+            out.push(put(Some(serde_json::from_str(other).unwrap())));
+        }
+        match value {
+            Value::Object(fields) => {
+                for (key, inner) in fields {
+                    changed(inner, out, &|new| {
+                        let mut fields = fields.clone();
+                        match new {
+                            Some(new) => fields.insert(key.clone(), new),
+                            None => fields.remove(key),
+                        };
+                        put(Some(Value::Object(fields)))
+                    });
+                    let mut fields = fields.clone();
+                    fields.remove(key);
+                    out.push(put(Some(Value::Object(fields))));
+                }
+            }
+            Value::Array(items) => {
+                for i in 0..items.len() {
+                    changed(&items[i], out, &|new| {
+                        let mut items = items.clone();
+                        items[i] = new.expect("a value");
+                        put(Some(Value::Array(items)))
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The shape is judged by its lines here and by the host's decoder where a
+    /// reply arrives. Both must refuse the same replies and lose the same items.
+    #[test]
+    fn a_line_and_the_host_refuse_the_same_replies() {
+        let reply: Value = serde_json::from_str(REPLY).unwrap();
+        let mut replies = vec![reply.clone()];
+        changed(&reply, &mut replies, &|new| new.expect("a value"));
+        assert!(replies.len() > 400, "{}", replies.len());
+        let alone = SHAPE
+            .replace("List(Part)", "List(Result(Part, Nil))")
+            .replace("List(Fact)", "List(Result(Fact, Nil))")
+            .replace("List(Name)", "List(Result(Name, Nil))");
+        let other = SHAPE.replace("by type", "by type or Other");
+        for shape in [SHAPE.to_owned(), alone, other] {
+            let form = "host: localhost\nport: 1\ntimeout_ms: 1\nmax_bytes: 1\nsecret_env: none\ntest_loopback: true\nbody: json\nfixed: none\nkeep: none\nerror: none\n";
+            let call =
+                "method: GET\npath: /\ninputs: none\nreply: Found\naccept: 200\nrefuse: none\n";
+            let parts = Parts {
+                outbound: Some(form.into()),
+                shape: Some(shape.clone()),
+                calls: BTreeMap::from([("find".to_owned(), call.to_owned())]),
+                ..Parts::default()
+            };
+            let lowered = lower("parts", &parts, false)
+                .map_err(|e| e.message)
+                .unwrap();
+            let d = &lowered.destination;
+            let dir = tempfile::tempdir().unwrap();
+            let host =
+                crate::outbound::host(&BTreeMap::from([("parts".to_owned(), d.clone())]), &|_| {
+                    May::Send
+                });
+            fs::write(dir.path().join("aiv_outbound.erl"), host).unwrap();
+            fs::write(
+                dir.path().join("replies.json"),
+                serde_json::to_vec(&replies).unwrap(),
+            )
+            .unwrap();
+            fs::write(dir.path().join("judge.escript"), JUDGE).unwrap();
+            let out = std::process::Command::new("escript")
+                .arg("judge.escript")
+                .current_dir(dir.path())
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+            let host: Vec<i64> = serde_json::from_slice(&out.stdout).unwrap();
+            assert_eq!(host.len(), replies.len());
+            assert!(host.iter().any(|n| *n < 0) && host.iter().any(|n| *n >= 0));
+            for (reply, host) in replies.iter().zip(host) {
+                let body = reply.to_string();
+                let sample = Sample {
+                    name: "find.one".into(),
+                    recorded: true,
+                    unsaid: false,
+                    digest: String::new(),
+                    mark: String::new(),
+                    signed: None,
+                    proves: true,
+                    call: "find".into(),
+                    entry: Entry {
+                        expect: "Answered".into(),
+                        status: 200,
+                        headers: BTreeMap::new(),
+                        body: body.clone(),
+                        origin: None,
+                    },
+                };
+                let seen = Survey::of(d, &lowered.decls, &[sample], true);
+                let lost: usize = seen.items.values().map(|items| items.lost).sum();
+                let refused = !seen.misfits.is_empty() || !seen.unlisted.is_empty();
+                let line = if refused { -1 } else { lost as i64 };
+                assert_eq!(line, host, "{body}\n{shape}\n{:?}", seen.misfits);
+            }
+        }
+    }
+
+    /// -1 for a refused reply, or how many items the program receives as lost.
+    const JUDGE: &str = r#"#!/usr/bin/env escript
+%%! -noinput
+main([]) ->
+    {ok, M, Beam} = compile:file("aiv_outbound.erl", [binary, export_all]),
+    {module, M} = code:load_binary(M, "", Beam),
+    #{reply := Type} = M:plan("parts.find"),
+    {ok, File} = file:read_file("replies.json"),
+    io:put_chars(json:encode([judge(M, Type, Reply) || Reply <- json:decode(File)])).
+
+judge(M, Type, Reply) ->
+    try M:out_field(Type, Reply, none) of Value -> lost(Type, Value) catch _:_ -> -1 end.
+
+lost({optional, Type}, {ok, Value}) -> lost(Type, Value);
+lost({optional, _}, _) -> 0;
+lost({_, {item, _}}, []) -> 0;
+lost({Tag, {item, Type}}, [Item | Rest]) ->
+    lost({Tag, {item, Type}}, Rest) + case Item of {error, nil} -> 1; {ok, Value} -> lost(Type, Value) end;
+lost({list, Type}, Values) -> lists:sum([lost(Type, Value) || Value <- Values]);
+lost({entries, Type}, Values) -> lists:sum([lost(Type, Value) || Value <- Values]);
+lost({record, _, Fields}, Record) ->
+    lists:sum([lost(Type, Value) || {{_, Type}, Value} <- lists:zip(Fields, tl(tuple_to_list(Record)))]);
+lost({choice, By, Cases, Other}, Value) when is_tuple(Value) ->
+    case lists:keyfind(element(1, Value), 2, Cases) of
+        {_, Tag, Fields} -> lost({record, Tag, Fields}, Value);
+        false when By =/= [], Other =/= none -> 0
+    end;
+lost(_, _) -> 0.
+"#;
 }

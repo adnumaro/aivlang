@@ -184,9 +184,14 @@ impl Kind {
 
     fn required(text: &str) -> Option<Self> {
         if let Some(inner) = text.strip_prefix("List(") {
-            return Some(Self::List(Box::new(Self::required(
-                inner.strip_suffix(')')?,
-            )?)));
+            // `List(T~)` comes from a contract file. An item that does not fit is
+            // lost alone, and the program receives an error in its place.
+            let inner = inner.strip_suffix(')')?;
+            let item = match inner.strip_suffix('~') {
+                Some(item) => Self::Optional(Box::new(Self::required(item)?)),
+                None => Self::required(inner)?,
+            };
+            return Some(Self::List(Box::new(item)));
         }
         Some(match text {
             "String" => Self::String,
@@ -197,10 +202,24 @@ impl Kind {
         })
     }
 
+    /// What a list holds, and whether an item that does not fit is lost alone.
+    pub fn item(&self) -> Option<(&Self, bool)> {
+        match self {
+            Self::List(inner) => Some(match &**inner {
+                Self::Optional(item) => (item, true),
+                item => (item, false),
+            }),
+            _ => None,
+        }
+    }
+
     /// A name that stands directly in a list, where an entry belongs.
     fn listed(&self) -> bool {
         match self {
-            Self::List(inner) => matches!(**inner, Self::Named(_)) || inner.listed(),
+            Self::List(_) => {
+                let (item, _) = self.item().expect("a list");
+                matches!(item, Self::Named(_)) || item.listed()
+            }
             Self::Optional(inner) => inner.listed(),
             _ => false,
         }

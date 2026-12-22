@@ -776,6 +776,147 @@ fn a_reply_that_does_not_fit_names_the_line() {
     }
 }
 
+/// The shape says how far a mismatch reaches: the whole reply, or one item.
+#[test]
+fn a_shape_says_how_far_a_mismatch_reaches() {
+    // The third fact has a form that nobody described.
+    let mixed = PARTS.replace("\"unknown\"", "\"colour\"");
+    let known = |dir: &TempDir| {
+        edit(dir.path(), SHAPE, "  unknown\n", "");
+        edit(
+            dir.path(),
+            "src/main.aivl",
+            "  gateway.Unknown -> \"?\"\n",
+            "",
+        );
+    };
+    let alone = |dir: &TempDir| {
+        let line = "facts Result(List(Fact), Nil)";
+        edit(
+            dir.path(),
+            SHAPE,
+            line,
+            "facts Result(List(Result(Fact, Nil)), Nil)",
+        );
+        for (from, to) in [
+            (
+                "Result(List(gateway.Fact), Nil)",
+                "Result(List(Result(gateway.Fact, Nil)), Nil)",
+            ),
+            (
+                "each all:List(gateway.Fact)",
+                "each all:List(Result(gateway.Fact, Nil))",
+            ),
+            (
+                "  [fact, ..rest] ->",
+                "  [Error(_), ..rest] -> \"lost,\" <> each(rest)\n  [Ok(fact), ..rest] ->",
+            ),
+        ] {
+            edit(dir.path(), "src/main.aivl", from, to);
+        }
+    };
+    // Without a word about it, one item refuses the reply.
+    let dir = catalogue(&mixed, true);
+    known(&dir);
+    placed(dir.path(), "U005", SHAPE, 18, "Datum");
+
+    // The program receives an error in its place, and the check counts it.
+    alone(&dir);
+    let root = dir.path();
+    let (ok, said) = environment(root, &["check"], None);
+    let lost = "Part.facts · 1 of 3 recorded items arrive as Error(Nil). In find.two, Datum has no line for \"colour\".";
+    assert!(
+        ok && said.contains(&format!("\nLost · gateway · {lost}")),
+        "{said}"
+    );
+    assert!(!said.contains("Claimed"), "{said}");
+    let (_, said) = environment(root, &["check", "--json"], None);
+    let report: Value = serde_json::from_str(&said).unwrap();
+    assert_eq!(report["contracts"]["gateway"]["lost"], json!([lost]));
+    // An approver reads it, as every value that nobody described.
+    assert!(seal(root).contains("  + Part.facts Result(List(Result(Fact, Nil)), Nil)\n"));
+    edit(root, SHAPE, "Datum by type", "Datum by type or Other");
+    edit(
+        root,
+        "src/main.aivl",
+        "  gateway.String(text) -> text\n",
+        "  gateway.String(text) -> text\n  gateway.Other(kind) -> kind\n",
+    );
+    assert!(seal(root).contains("  + Datum by type or Other\n"));
+    // The compiler asks what happens to a lost item.
+    edit(
+        root,
+        "src/main.aivl",
+        "  [Error(_), ..rest] -> \"lost,\" <> each(rest)\n",
+        "",
+    );
+    assert!(self::said(root, "T001").contains("[Error(_), ..]"));
+
+    // It is no way to pass with a wrong shape: something has to fit.
+    let dir = catalogue(&mixed, true);
+    known(&dir);
+    alone(&dir);
+    edit(dir.path(), SHAPE, "  name String\n", "  name Int\n");
+    let wrong = placed(dir.path(), "U005", SHAPE, 11, "Part.facts");
+    assert!(wrong.contains("find.two has 3 of these and none fits. In the first, Fact.name has a String, and this line reads Int."), "{wrong}");
+    assert!(
+        !kit(&["contract", "fill", "gateway"], dir.path())
+            .status
+            .success()
+    );
+
+    // The Kit still fills a choice that has no line yet.
+    let dir = catalogue(&mixed, true);
+    known(&dir);
+    alone(&dir);
+    let (head, _) = CATALOGUE.split_once("  quantity\n").unwrap();
+    let head = head.replace("List(Fact)", "List(Result(Fact, Nil))");
+    fs::write(dir.path().join(SHAPE), &head).unwrap();
+    let said = fill(dir.path());
+    let shape = fs::read_to_string(dir.path().join(SHAPE)).unwrap();
+    assert!(shape.contains("\n  colour\n"), "{shape}");
+    assert!(!said.contains("Lost"), "{said}");
+
+    // An entry can be lost too, and an item that is null.
+    for gone in ["null", "\"gone\""] {
+        let odd = PARTS.replace("{\"missing\":true}", gone);
+        let dir = catalogue(&odd, true);
+        edit(dir.path(), SHAPE, "  missing unread\n", "");
+        let whole = placed(dir.path(), "U005", SHAPE, 5, "Found.parts");
+        assert!(
+            whole.contains("find.two has an entry that is no object, and record Part reads one."),
+            "{whole}"
+        );
+        edit(
+            dir.path(),
+            SHAPE,
+            "parts List(Part)",
+            "parts List(Result(Part, Nil))",
+        );
+        for (from, to) in [
+            (
+                "listed all:List(gateway.Part)",
+                "listed all:List(Result(gateway.Part, Nil))",
+            ),
+            (
+                "  [part, ..rest] ->",
+                "  [Error(_), ..rest] -> listed(rest)\n  [Ok(part), ..rest] ->",
+            ),
+        ] {
+            edit(dir.path(), "src/main.aivl", from, to);
+        }
+        let (ok, said) = environment(dir.path(), &["check"], None);
+        assert!(
+            ok && said.contains("Found.parts · 1 of 2 recorded items"),
+            "{said}"
+        );
+        // The host's own client agrees about a reply that somebody wrote.
+        let dir = catalogue(&odd, false);
+        claim(dir.path());
+        assert!(self::said(dir.path(), "N104").contains("the host decodes Unknown(Unexpected)"));
+    }
+}
+
 /// Mark what a written reply cannot show.
 fn claim(root: &Path) {
     let text = fs::read_to_string(root.join(SHAPE)).unwrap();
@@ -815,10 +956,16 @@ fn entries_and_choices_have_one_spelling() {
         edit(dir.path(), SHAPE, from, to);
         placed(dir.path(), "U004", SHAPE, line, field);
     }
+    // Nothing is missing twice.
+    let dir = catalogue(PARTS, true);
+    let twice = "Result(Result(List(Fact), Nil), Nil)";
+    edit(dir.path(), SHAPE, "Result(List(Fact), Nil)", twice);
+    placed(dir.path(), "U004", SHAPE, 11, "Part.facts");
     // aiv.toml gains neither.
     let table = "\n[outbound.gateway.types]\nPart = ['id:String@{key}']\n";
     let choice = "\n[outbound.gateway.choices.Datum]\nby = 'type'\ncases = []\n";
-    for more in [table, choice] {
+    let item = "\n[outbound.gateway.types]\nPart = ['ids:List(String~)']\n";
+    for more in [table, choice, item] {
         let dir = project();
         fs::remove_dir_all(dir.path().join("contracts")).unwrap();
         fs::write(dir.path().join("aiv.toml"), format!("{}{more}", FILES[0].1)).unwrap();

@@ -6,7 +6,7 @@
 //! seal does not list it until an operator decides.
 use super::{
     Basis, FORM, SHAPE, UNSEEN,
-    evidence::{Survey, misfits, shown},
+    evidence::{self, Survey, misfits, shown},
     named, place, report,
     shape::Decl,
 };
@@ -237,6 +237,9 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         println!("Unchanged · the contracts of {name} agree with {from}.");
     } else {
         println!("Filled {} from {from}.", changed.join(", "));
+    }
+    for lost in evidence::lost(lowered, &basis.samples) {
+        println!("Lost · {lost}");
     }
     // What a new reader of the files would find.
     if let Some(parts) = super::load(root)?.remove(name)

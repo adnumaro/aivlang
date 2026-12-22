@@ -278,6 +278,7 @@ source(_) -> #{}.
 
 parts(<<"none">>) -> "[]";
 parts(<<"7">>) -> ["{\"7\":", part("Dye", [fact("shade", "colour", "\"red\"")]), "}"];
+parts(<<"odd">>) -> ["{\"5\":\"gone\",\"8\":", part("Oil", [fact("shade", "string", "5"), fact("use", "string", "\"oil\"")]), "}"];
 parts(<<"absent">>) -> "{\"-1\":{\"missing\":true}}";
 parts(_) ->
     ["{\"-1\":{\"missing\":true},\"44469\":",

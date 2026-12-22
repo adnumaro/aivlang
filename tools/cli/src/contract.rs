@@ -269,6 +269,9 @@ struct Lowered {
 /// Stands for a reply that nobody has seen yet, so that a draft can send.
 const UNSEEN: &str = "Unrecorded";
 
+/// Stands for the texts of a choice that nobody has listed yet.
+const UNSAID: &str = "unrecorded-";
+
 /// Lower the files of one destination. A draft is approved and recorded before
 /// anybody knows the reply: every sealed value is there, and what comes back
 /// may still have holes. No command builds or runs a draft.
@@ -477,7 +480,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
         // keeps the choice, so that the recordings can fill it.
         for (name, choice) in &mut d.choices {
             if choice.cases.is_empty() {
-                let text = format!("unrecorded-{name}");
+                let text = format!("{UNSAID}{name}");
                 choice.cases.push(Case {
                     text,
                     rows: Vec::new(),
@@ -682,6 +685,17 @@ fn sent(file: &str, decls: &[Decl], d: &Destination) -> Vec<Row> {
     }
     for (name, set) in sets {
         rows.push(row(name.clone(), set.rows().join(" "), set.line));
+    }
+    // What the program goes on with although nobody described it.
+    for decl in decls {
+        let open = decl.by.as_ref().is_some_and(|(_, other)| other.is_some());
+        if open {
+            rows.push(row(decl.name.clone(), decl.chooses(), decl.line));
+        }
+        for item in decl.items.iter().filter(|item| item.lenient()) {
+            let name = format!("{}.{}", decl.name, item.name);
+            rows.push(row(name, item.states(), item.line));
+        }
     }
     rows
 }
@@ -926,7 +940,10 @@ fn chosen(manifest: &toml::Table) -> Option<String> {
         let rows = types.into_iter().flat_map(|types| types.values());
         let mut rows = rows.filter_map(|rows| rows.as_array()).flatten();
         destination.get("choices").is_some()
-            || rows.any(|row| row.as_str().is_some_and(|row| row.contains("@{")))
+            || rows.any(|row| {
+                row.as_str()
+                    .is_some_and(|row| row.contains("@{") || row.contains('~'))
+            })
     })
 }
 
@@ -972,7 +989,7 @@ impl Contracts {
             return Err(Diagnostic::project(
                 "N101",
                 format!(
-                    "outbound.{name} · {MANIFEST} declares no choice and no object whose keys are data. {} does.",
+                    "outbound.{name} · {MANIFEST} declares no choice, no object whose keys are data and no item that can be lost alone. {} does.",
                     place(&name, SHAPE)
                 ),
             ));
@@ -1041,6 +1058,7 @@ impl Contracts {
                     real: !d.test_loopback,
                     claims: Vec::new(),
                     unsealed: Vec::new(),
+                    lost: Vec::new(),
                     by: Vec::new(),
                     why: nobody.err(),
                     sealed: false,
@@ -1071,6 +1089,7 @@ impl Contracts {
                     real: !basis.lowered.destination.test_loopback,
                     claims: basis.claims.iter().map(Row::text).collect(),
                     unsealed,
+                    lost: basis.lost,
                     by,
                     why,
                     sealed: parts.seal.is_some(),
@@ -1135,6 +1154,8 @@ struct Standing {
     claims: Vec<String>,
     /// Recordings that are newer than the seal.
     unsealed: Vec<String>,
+    /// Recorded items that the program will not see.
+    lost: Vec<String>,
     /// The trusted approvers whose signatures hold, each with its key.
     by: Vec<String>,
     /// Why no approval holds.
@@ -1205,6 +1226,9 @@ impl Verdict {
                     claims.join(", ")
                 ));
             }
+            for lost in &standing.lost {
+                notes.push(format!("Lost · {name} · {lost}"));
+            }
             if !standing.unsealed.is_empty() {
                 notes.push(format!(
                     "Unsealed · {name} · recorded since the seal: {}",
@@ -1242,7 +1266,7 @@ impl Verdict {
     /// trusted signature holds.
     pub fn report(&self, info: &mut serde_json::Value) {
         let one = |(name, s): (&String, &Standing)| {
-            let mut one = json!({"may": s.may.word(), "claims": s.claims, "unsealed": s.unsealed});
+            let mut one = json!({"may": s.may.word(), "claims": s.claims, "unsealed": s.unsealed, "lost": s.lost});
             match &s.why {
                 Some(why) => one["why"] = json!({"code": why.code, "message": why.message}),
                 None => one["approved_by"] = json!(s.by),
@@ -1417,6 +1441,8 @@ struct Basis {
     claims: Vec<Row>,
     /// Statements about the provider with no basis, or with two.
     issues: Vec<(String, Problem)>,
+    /// Recorded items that the program will not see.
+    lost: Vec<String>,
     samples: Vec<evidence::Sample>,
 }
 
@@ -1431,6 +1457,7 @@ impl Basis {
         let mut lowered = lower(name, parts, draft)?;
         let samples = evidence::samples(name, parts.samples.as_deref(), &lowered.destination)?;
         let (claims, issues) = evidence::judge(name, &lowered, &samples);
+        let lost = evidence::lost(&lowered, &samples);
         let manifest: toml::Table = manifest
             .parse()
             .map_err(|_| Diagnostic::project("A001", format!("{MANIFEST} · Invalid TOML.")))?;
@@ -1457,6 +1484,7 @@ impl Basis {
             authority,
             claims,
             issues,
+            lost,
             samples,
         })
     }
