@@ -17,6 +17,12 @@ path = "/v1/charges"
 headers = { idempotency-key = "d-17", gateway-version = "2026-11-01" }
 body = "amount=1250&currency=eur&metadata[order]=order-17&metadata[delivery]=d-17"
 
+# The charge exists and did not go through. That is an answer, not a refusal.
+[charge.failed]
+expect = "Answered"
+status = 200
+body = '{"id":"ch_3f3","status":"failed","amount":1250,"currency":"eur","metadata":{"order":"order-17"}}'
+
 [charge.declined]
 expect = "Refused"
 status = 402

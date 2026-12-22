@@ -1,0 +1,28 @@
+set Status
+  succeeded
+  failed
+
+record Charge
+  id String
+  status Status
+  amount Int
+  currency String
+  order String at metadata.order
+  object, metadata.delivery unread
+
+record Page
+  charges List(Charge) at data
+
+record ApiError
+  kind String at error.type
+  code Result(String, Nil) at error.code
+
+record ChargeInput
+  key String header idempotency-key
+  amount Int
+  currency String
+  order String at metadata.order
+  delivery String at metadata.delivery
+
+record SearchInput
+  delivery String path

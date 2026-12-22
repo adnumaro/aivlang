@@ -364,17 +364,14 @@ enum Action {
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
         edition: u8,
     },
-    /// Write contracts/NAME.contract from the definition of its kind. Every field appears and ? marks a required value.
+    /// Write a form in contracts/ from the definition of its kind. Every field appears and ? marks a required value.
     Contract {
-        /// The kind of contract. This Kit defines outbound.
+        /// The kind of form: outbound or call.
         kind: String,
-        /// The destination, one lowercase identifier.
+        /// A destination, as gateway, or one of its calls, as gateway.charge.
         name: String,
         #[arg(default_value = ".")]
         path: PathBuf,
-        /// Add the form of one call. Repeat for each call.
-        #[arg(long = "call", value_name = "NAME")]
-        calls: Vec<String>,
     },
     /// Run a local web project on a fresh disposable PostgreSQL database.
     #[cfg(feature = "server")]
@@ -740,12 +737,7 @@ fn execute(
                 create(path, *edition)
             };
         }
-        Contract {
-            kind,
-            name,
-            path,
-            calls,
-        } => return contract::create(path, kind, name, calls),
+        Contract { kind, name, path } => return contract::create(path, kind, name),
         #[cfg(feature = "server")]
         Dev { path } => return dev::run(path, sources),
         #[cfg(feature = "server")]
@@ -812,6 +804,20 @@ fn execute(
     } else {
         0
     };
+    // The same recordings judge a provider's shape.
+    let unproven = if matches!(cmd, Check { .. } | Build { .. } | Bundle { .. }) {
+        contract::judge(root)?
+    } else {
+        Vec::new()
+    };
+    if !matches!(cmd, Check { json: true, .. }) {
+        for (file, names) in &unproven {
+            eprintln!(
+                "Unproven · {file} · {} · No recorded sample shows this data.",
+                names.join(", ")
+            );
+        }
+    }
     #[cfg(feature = "server")]
     if matches!(
         cmd,
@@ -906,6 +912,9 @@ fn execute(
             external::report(&app, &mut info);
             if recorded > 0 {
                 info["samples"] = json!(recorded);
+            }
+            if !unproven.is_empty() {
+                info["unproven"] = json!(BTreeMap::from_iter(unproven));
             }
             println!("{info}")
         }

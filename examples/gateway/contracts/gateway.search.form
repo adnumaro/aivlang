@@ -1,0 +1,8 @@
+form call
+
+method: GET | POST | PUT | PATCH | DELETE = GET
+path: /segment/{input}?name={input} = /v1/charges?delivery={delivery}
+inputs: Record | none = SearchInput
+reply: Record = Page
+accept: 200..299, .. = 200
+refuse: 400..599, .. | none = none

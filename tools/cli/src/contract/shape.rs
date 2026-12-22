@@ -1,0 +1,205 @@
+//! A shape is the provider's data: names that only the provider knows. It holds
+//! declarations and no value, grant or setting. No definition can judge it. The
+//! recorded samples do, in `evidence`.
+use super::{Res, label, problem, split};
+use crate::infra::identifier;
+
+/// The closed list of what a shape file may contain, as every refusal says it.
+const HOLDS: &str = "A shape file holds data only. Write set Name and under it one text of the provider on each line. Write record Name and under it one field on each line: name Type, then at body.place, header request-header or path when the value is not in the body under its own name. Type is String, Int, Bool, List(T), Result(T, Nil) or a name declared here. List the keys that the program does not read as key, key unread.";
+
+/// Where a value travels. Only an input of a call uses a header or the path.
+#[derive(Debug, PartialEq)]
+pub enum Place {
+    Body(Option<String>),
+    Header(String),
+    Path,
+}
+
+/// A field of a record, or one text of a closed set.
+pub struct Item {
+    pub line: usize,
+    pub name: String,
+    /// The type as the manifest writes it, and the innermost name in it.
+    kind: String,
+    pub base: String,
+    pub place: Place,
+}
+
+pub struct Decl {
+    pub line: usize,
+    pub name: String,
+    pub set: bool,
+    pub items: Vec<Item>,
+    /// Keys that the provider sends and the program does not receive.
+    pub unread: Vec<(usize, String)>,
+}
+
+impl Item {
+    pub fn row(&self) -> String {
+        match &self.place {
+            _ if self.kind.is_empty() => self.name.clone(),
+            Place::Body(Some(place)) => format!("{}:{}@{place}", self.name, self.kind),
+            _ => format!("{}:{}", self.name, self.kind),
+        }
+    }
+
+    /// Neither a list nor optional.
+    pub fn single(&self) -> bool {
+        self.kind == self.base
+    }
+
+    /// The place in the body, as the provider spells it.
+    pub fn key(&self) -> &str {
+        match &self.place {
+            Place::Body(Some(place)) => place,
+            _ => &self.name,
+        }
+    }
+}
+
+impl Decl {
+    pub fn rows(&self) -> Vec<String> {
+        self.items.iter().map(Item::row).collect()
+    }
+}
+
+/// `inner` holds `outer`, or is the same place.
+pub fn covers(outer: &str, inner: &str) -> bool {
+    inner
+        .strip_prefix(outer)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
+/// The manifest's text for an Aiv type and the innermost name it refers to.
+/// Aiv writes an optional value as Result(T, Nil). The manifest writes T?.
+fn kind(text: &str) -> Option<(String, String)> {
+    let optional = text
+        .strip_prefix("Result(")
+        .and_then(|t| t.strip_suffix(", Nil)"));
+    let inner = optional.unwrap_or(text);
+    let mut base = inner;
+    while let Some(item) = base.strip_prefix("List(").and_then(|t| t.strip_suffix(')')) {
+        base = item;
+    }
+    nominal(base).then(|| {
+        (
+            format!("{inner}{}", optional.map_or("", |_| "?")),
+            base.to_owned(),
+        )
+    })
+}
+
+fn nominal(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_uppercase())
+        && name.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// `name Type`, `name Type at a.b`, `name Type header h` or `name Type path`.
+fn item(line: usize, text: &str) -> Option<Item> {
+    let words = split(text, ' ')?;
+    let (name, ty, place) = match words[..] {
+        [name, ty] => (name, ty, Place::Body(None)),
+        [name, ty, "at", place] if !place.contains([':', '@', '"']) => {
+            (name, ty, Place::Body(Some(place.into())))
+        }
+        [name, ty, "header", header] => (name, ty, Place::Header(header.into())),
+        [name, ty, "path"] => (name, ty, Place::Path),
+        _ => return None,
+    };
+    let (kind, base) = kind(ty)?;
+    identifier(name).then(|| Item {
+        line,
+        name: name.into(),
+        kind,
+        base,
+        place,
+    })
+}
+
+pub fn parse(source: &str) -> Res<Vec<Decl>> {
+    let mut decls: Vec<Decl> = Vec::new();
+    for (i, raw) in source.lines().enumerate() {
+        let line = i + 1;
+        if raw.is_empty() {
+            continue;
+        }
+        let text = raw.strip_prefix("  ").unwrap_or(raw);
+        let refuse =
+            |field: &str| problem("U004", line, field, format!("Not accepted here. {HOLDS}"));
+        if text == "?" {
+            return Err(problem(
+                "U001",
+                line,
+                "shape",
+                format!("The provider's data is still a hole. Replace ? with it. {HOLDS}"),
+            ));
+        }
+        if text.trim() != text || !text.bytes().all(|b| b.is_ascii_graphic() || b == b' ') {
+            return Err(refuse(label(text.trim())));
+        }
+        if raw == text {
+            let (set, name) = match text.split_once(' ') {
+                Some(("set", name)) if nominal(name) => (true, name),
+                Some(("record", name)) if nominal(name) => (false, name),
+                _ => return Err(refuse(label(text))),
+            };
+            if decls.iter().any(|d| d.name == name) {
+                return Err(problem(
+                    "U004",
+                    line,
+                    name,
+                    format!("{name} is declared twice. Keep one declaration."),
+                ));
+            }
+            decls.push(Decl {
+                line,
+                name: name.into(),
+                set,
+                items: Vec::new(),
+                unread: Vec::new(),
+            });
+            continue;
+        }
+        let decl = decls.last_mut().ok_or_else(|| refuse(label(text)))?;
+        let refuse = || refuse(&format!("{}.{}", decl.name, label(text)));
+        if decl.set {
+            // The provider's own text. The program sees it in PascalCase.
+            if text.contains([' ', ':', '@']) {
+                return Err(refuse());
+            }
+            decl.items.push(Item {
+                line,
+                name: text.into(),
+                kind: String::new(),
+                base: String::new(),
+                place: Place::Body(None),
+            });
+        } else if let Some(keys) = text.strip_suffix(" unread") {
+            // shortcut: a key with a space, comma or non-ASCII letter cannot be
+            // written. Quote it when a provider needs one.
+            for key in keys.split(", ") {
+                if key.is_empty() || key.contains([' ', ',', '"']) {
+                    return Err(refuse());
+                }
+                decl.unread.push((line, key.into()));
+            }
+        } else {
+            decl.items.push(item(line, text).ok_or_else(refuse)?);
+        }
+    }
+    for decl in &decls {
+        for (i, (line, key)) in decl.unread.iter().enumerate() {
+            let meets = |other: &str| covers(key, other) || covers(other, key);
+            let read = decl.items.iter().any(|f| meets(f.key()));
+            if read || decl.unread[..i].iter().any(|(_, other)| meets(other)) {
+                return Err(problem(
+                    "U004",
+                    *line,
+                    &decl.name,
+                    "A key on this line is already covered by a field or by another unread key. An unread key covers everything under it. Name each place once.",
+                ));
+            }
+        }
+    }
+    Ok(decls)
+}

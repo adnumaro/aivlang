@@ -158,26 +158,31 @@ fn type_name(name: &str) -> bool {
         )
 }
 
-fn fields(rows: &[String]) -> Option<Vec<Field>> {
+/// The rows of a record, or the index of the first that is not accepted.
+fn fields(rows: &[String]) -> Result<Vec<Field>, usize> {
     let mut seen = BTreeSet::new();
     rows.iter()
-        .map(|row| {
-            let (name, rest) = row.split_once(':')?;
-            let (kind, path) = rest.split_once('@').unwrap_or((rest, name));
-            let path: Vec<_> = path.split('.').map(str::to_owned).collect();
-            let place = path.len() <= 8
-                && path.iter().all(|key| {
-                    (1..=64).contains(&key.len())
-                        && key
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-                });
-            (place && service_name(name) && seen.insert(name)).then_some(())?;
-            Some(Field {
-                name: name.into(),
-                kind: Kind::parse(kind)?,
-                path,
-            })
+        .enumerate()
+        .map(|(i, row)| {
+            let mut field = || {
+                let (name, rest) = row.split_once(':')?;
+                let (kind, path) = rest.split_once('@').unwrap_or((rest, name));
+                let path: Vec<_> = path.split('.').map(str::to_owned).collect();
+                let place = path.len() <= 8
+                    && path.iter().all(|key| {
+                        (1..=64).contains(&key.len())
+                            && key
+                                .bytes()
+                                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                    });
+                (place && service_name(name) && seen.insert(name)).then_some(())?;
+                Some(Field {
+                    name: name.into(),
+                    kind: Kind::parse(kind)?,
+                    path,
+                })
+            };
+            field().ok_or(i)
         })
         .collect()
 }
@@ -223,7 +228,7 @@ fn header_name(name: &str) -> bool {
 }
 
 /// The host owns framing, identity and authentication.
-fn request_header(name: &str) -> bool {
+pub fn request_header(name: &str) -> bool {
     header_name(name)
         && !name.starts_with("proxy-")
         && !matches!(
@@ -249,24 +254,36 @@ fn request_header(name: &str) -> bool {
 impl Destination {
     /// Named types with resolved references. None for any invalid declaration.
     pub fn shapes(&self) -> Option<BTreeMap<String, Shape>> {
+        self.shaped().ok()
+    }
+
+    /// The same, or the key of the first declaration that is not accepted:
+    /// `types.Charge`, or `types.Charge.2` for its third row.
+    fn shaped(&self) -> Result<BTreeMap<String, Shape>, String> {
         let mut shapes = BTreeMap::new();
         // All constructors share the namespace of one generated module.
         let mut constructors: BTreeSet<_> = self.calls.keys().map(|c| input_type(c)).collect();
         for (name, rows) in &self.types {
+            let whole = || format!("types.{name}");
+            let row = |i: usize| format!("types.{name}.{i}");
             if !type_name(name) || !(1..=64).contains(&rows.len()) {
-                return None;
+                return Err(whole());
             }
             let shape = if rows.iter().any(|row| row.contains(':')) {
-                constructors.insert(name.clone()).then_some(())?;
-                Shape::Record(fields(rows)?)
+                if !constructors.insert(name.clone()) {
+                    return Err(whole());
+                }
+                Shape::Record(fields(rows).map_err(row)?)
             } else {
-                for value in rows {
+                for (i, value) in rows.iter().enumerate() {
                     let valid = value.len() <= 64
                         && value.starts_with(|c: char| c.is_ascii_alphabetic())
                         && value
                             .bytes()
                             .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b));
-                    (valid && constructors.insert(pascal(value))).then_some(())?;
+                    if !valid || !constructors.insert(pascal(value)) {
+                        return Err(row(i));
+                    }
                 }
                 Shape::Set(rows.clone())
             };
@@ -285,9 +302,9 @@ impl Destination {
             Some(())
         }
         for name in shapes.keys() {
-            depth(name, &shapes, 6)?;
+            depth(name, &shapes, 6).ok_or_else(|| format!("types.{name}"))?;
         }
-        Some(shapes)
+        Ok(shapes)
     }
 }
 
@@ -324,7 +341,7 @@ impl Call {
     }
 
     pub fn template(&self, shapes: &BTreeMap<String, Shape>) -> Option<Template> {
-        let inputs = fields(&self.inputs)?;
+        let inputs = fields(&self.inputs).ok()?;
         let sendable = |field: &Field| match &field.kind {
             Kind::String | Kind::Int | Kind::Bool => true,
             Kind::Named(name) => matches!(shapes.get(name), Some(Shape::Set(_))),
@@ -451,11 +468,14 @@ impl Destination {
                 "Declare 1 to 32 calls with distinct lowercase names in [outbound.name.calls.name].",
             );
         }
-        let Some(shapes) = d.shapes() else {
-            return at(
-                "types",
-                "Invalid [outbound.name.types]. Declare a record as Charge = ['id:String', 'code:String?@error.code'] or a closed set as Status = ['paid', 'failed']. Use String, Int, Bool, List(T) and other declared types. Keep constructors distinct and references acyclic.",
-            );
+        let shapes = match d.shaped() {
+            Ok(shapes) => shapes,
+            Err(key) => {
+                return at(
+                    &key,
+                    "Invalid [outbound.name.types]. Declare a record as Charge = ['id:String', 'code:String?@error.code'] or a closed set as Status = ['paid', 'failed']. Use String, Int, Bool, List(T) and other declared types. Keep constructors distinct and references acyclic.",
+                );
+            }
         };
         if d.error
             .as_ref()

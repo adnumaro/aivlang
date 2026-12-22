@@ -1,0 +1,12 @@
+form outbound
+
+host: lowercase.dns.name = localhost
+port: 1..65535 = 8443
+timeout_ms: 1..60000 = 3000
+max_bytes: 1..1048576 = 16384
+secret_env: TOKEN_ENV_NAME | none = GATEWAY_KEY
+test_loopback: true | false = true
+body: json | form = form
+fixed: request-header "text", .. | none = gateway-version "2026-11-01"
+keep: response-header, .. | none = request-id
+error: Record | none = ApiError

@@ -676,16 +676,22 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure and omit [access] and [web]."
         }
         "U000" => {
-            "The contracts folder holds only regular NAME.contract files. Create one with aivk contract outbound NAME PROJECT --call CALL. Declare each destination once, in its contract or in aiv.toml."
+            "contracts/ holds DESTINATION.form, DESTINATION.CALL.form and DESTINATION.shape, and nothing else. Create a form with aivk contract outbound NAME or aivk contract call NAME.CALL. Declare each destination once, there or in aiv.toml."
         }
         "U001" => {
-            "Replace ? on the named line with a value that the text before = accepts. Only an operator approves a destination, credential name or call. Ask for a value you do not know. Never guess one."
+            "Replace ? on the named line. A form takes a value that the text before = accepts. A shape takes the provider's records and sets. Only an operator approves a destination, credential name or call. Ask for a value you do not know. Never guess one."
         }
         "U002" => {
-            "The Kit owns the names, their order and the text before =. Restore the named line as the message shows and change only values. An optional field stays, with the value none."
+            "The Kit owns the names, their order and the text before =. Restore the named line as the message shows and change only values. An optional field stays, with the value none. A form never declares a type."
         }
         "U003" => {
-            "Write a value that the text before = accepts. Declare each named type under types. Do not widen a destination, path or status to satisfy a call. An operator approves it."
+            "Write a value that the text before = accepts. A reference names a record of the destination's shape file. Do not widen a destination, path or status to satisfy a call. An operator approves it."
+        }
+        "U004" => {
+            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, and key unread. Move any setting to a form."
+        }
+        "U005" => {
+            "A sample is what the provider sent, so keep it. Make the shape equal to the samples: read a sent key as a field or list it as key unread, and remove what no sample shows. Never invent a sample to keep a line."
         }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."

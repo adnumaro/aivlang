@@ -74,8 +74,11 @@ impl Drop for Provider {
     }
 }
 
-/// The same destination as the table below, as a filled contract file.
-const CONTRACT: &str = r#"contract outbound
+/// The same destination as the table below, as filled contract files.
+const CONTRACTS: [(&str, &str); 4] = [
+    (
+        ".form",
+        r#"form outbound
 
 host: lowercase.dns.name = $host
 port: 1..65535 = $port
@@ -86,30 +89,69 @@ test_loopback: true | false = $loopback
 body: json | form = json
 fixed: request-header "text", .. | none = none
 keep: response-header, .. | none = request-id, x-echo
-error: RefusalType | none = Problem
-types: type Name { Name(field: Type at body.path, ..) } | type Name { Value at "text" .. }
-  type Status { Paid }
-  type Line { Line(n: Int) }
-  type Short { Short(id: String, amount: Int) }
-  type Problem { Problem(code: String at error.code) }
-  type Charge { Charge(id: String, status: Status, amount: Int, note: Result(String, Nil) at extra.note, lines: List(Line) at extra.lines) }
-calls: name(input: Type at body.path, ..) -> ReplyType
-  probe(target: String) -> Charge
-    method: GET | POST | PUT | PATCH | DELETE = GET
-    path: /segment/{input}?name={input} = /v1/{target}
-    headers: request-header input, .. | none = none
-    accept: 200..299, .. = 200
-    refuse: 400..599, .. | none = 402
-  send(target: String, key: String, order: String at meta.order, amount: Int) -> Short
-    method: GET | POST | PUT | PATCH | DELETE = POST
-    path: /segment/{input}?name={input} = /v1/{target}
-    headers: request-header input, .. | none = idempotency-key key
-    accept: 200..299, .. = 200
-    refuse: 400..599, .. | none = none
-"#;
+error: Record | none = Problem
+"#,
+    ),
+    (
+        ".probe.form",
+        r#"form call
+
+method: GET | POST | PUT | PATCH | DELETE = GET
+path: /segment/{input}?name={input} = /v1/{target}
+inputs: Record | none = ProbeInput
+reply: Record = Charge
+accept: 200..299, .. = 200
+refuse: 400..599, .. | none = 402
+"#,
+    ),
+    (
+        ".send.form",
+        r#"form call
+
+method: GET | POST | PUT | PATCH | DELETE = POST
+path: /segment/{input}?name={input} = /v1/{target}
+inputs: Record | none = SendInput
+reply: Record = Short
+accept: 200..299, .. = 200
+refuse: 400..599, .. | none = none
+"#,
+    ),
+    (
+        ".shape",
+        r#"set Status
+  paid
+
+record Line
+  n Int
+
+record Short
+  id String
+  amount Int
+
+record Problem
+  code String at error.code
+
+record Charge
+  id String
+  status Status
+  amount Int
+  note Result(String, Nil) at extra.note
+  lines List(Line) at extra.lines
+
+record ProbeInput
+  target String path
+
+record SendInput
+  target String path
+  key String header idempotency-key
+  order String at meta.order
+  amount Int
+"#,
+    ),
+];
 
 /// One destination per transport condition. All share the reply projection.
-/// Edition 4 declares them in aiv.toml. A contract file declares the same.
+/// Edition 4 declares them in aiv.toml. Contract files declare the same.
 fn project(root: &Path, ports: &Value, contracts: bool) {
     let destinations = [
         ("honest", "localhost", "honest", 10_000, true),
@@ -159,12 +201,14 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
             "{name} id!Http<{name}> = {name}.probe(id)\n{name}_write id key order amount!Http<{name}> = {name}.send(id,key,order,amount)\n"
         ));
         if contracts {
-            let filled = CONTRACT
-                .replace("$host", host)
-                .replace("$port", &ports[port].to_string())
-                .replace("$timeout", &timeout.to_string())
-                .replace("$loopback", &loopback.to_string());
-            fs::write(root.join(format!("contracts/{name}.contract")), filled).unwrap();
+            for (file, text) in CONTRACTS {
+                let filled = text
+                    .replace("$host", host)
+                    .replace("$port", &ports[port].to_string())
+                    .replace("$timeout", &timeout.to_string())
+                    .replace("$loopback", &loopback.to_string());
+                fs::write(root.join(format!("contracts/{name}{file}")), filled).unwrap();
+            }
             continue;
         }
         manifest.push_str(&format!(
@@ -203,9 +247,9 @@ fn every_refusal_and_failure_is_typed_and_no_request_is_repeated() {
     exact(false);
 }
 
-/// The same outcomes when each destination is a contract file.
+/// The same outcomes when each destination is a set of contract files.
 #[test]
-fn a_contract_file_gives_the_same_outcomes() {
+fn contract_files_give_the_same_outcomes() {
     exact(true);
 }
 

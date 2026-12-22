@@ -1,131 +1,20 @@
-//! Contract files. Each kind of contract has a definition that the Kit owns:
-//! its fields, their order and what each accepts. A file in contracts/ is
-//! content for one definition, so only values change. A file lowers to the
-//! manifest table of its kind, which keeps one checker and one host plan.
+//! Contract files, in contracts/. The extension says which grammar and which
+//! judge apply. A .form holds values for a definition that the Kit owns. A
+//! .shape declares data that only the provider can name, and the recorded
+//! samples judge it. Neither accepts what the other holds. Together they lower
+//! to the manifest's outbound table, which keeps one checker and one host plan.
+mod evidence;
+mod form;
+mod shape;
+
 use crate::{Diagnostic, MANIFEST, infra::identifier};
-use aiv_core::strings::to_snake_case;
-use aiv_transition::{Call, Destination, pascal};
+use aiv_transition::{Call, Destination, input_type, request_header};
+use shape::{Decl, Place};
 use std::{collections::BTreeMap, fs, io::Write, path::Path};
 
-pub const DIR: &str = "contracts";
-pub const EXT: &str = "contract";
-const HEADER: &str = "contract outbound";
-const UNNAMED: &str = "this line";
-
-/// One field of a definition. `accepts` is printed in every file and compared
-/// verbatim, so the file itself says what to write. `start` is what the Kit
-/// writes: a hole when a value is required, else the default or `none`.
-/// A field without `start` is a section, and its entries follow indented.
-struct Field {
-    name: &'static str,
-    accepts: &'static str,
-    start: &'static str,
-    rule: &'static str,
-}
-
-const fn field(
-    name: &'static str,
-    accepts: &'static str,
-    start: &'static str,
-    rule: &'static str,
-) -> Field {
-    Field {
-        name,
-        accepts,
-        start,
-        rule,
-    }
-}
-
-const DESTINATION: &[Field] = &[
-    field(
-        "host",
-        "lowercase.dns.name",
-        "?",
-        "Write the name alone, without a scheme, port, path, credential, wildcard or numeric address.",
-    ),
-    field("port", "1..65535", "443", ""),
-    field(
-        "timeout_ms",
-        "1..60000",
-        "?",
-        "It is the whole budget for resolution, handshake, request and reply.",
-    ),
-    field(
-        "max_bytes",
-        "1..1048576",
-        "?",
-        "It is the largest reply that the host reads.",
-    ),
-    field(
-        "secret_env",
-        "TOKEN_ENV_NAME | none",
-        "none",
-        "Name the environment variable that holds a bearer credential, in uppercase and outside AIV_ and ERL_. Never write the credential.",
-    ),
-    field(
-        "test_loopback",
-        "true | false",
-        "false",
-        "true reaches a local test double, and only a loopback address.",
-    ),
-    field("body", "json | form", "json", ""),
-    field(
-        "fixed",
-        "request-header \"text\", .. | none",
-        "none",
-        "Use lowercase header names. The host owns framing, cookies and authorization.",
-    ),
-    field(
-        "keep",
-        "response-header, .. | none",
-        "none",
-        "Name up to 8 lowercase headers, each once. set-cookie is never kept.",
-    ),
-    field(
-        "error",
-        "RefusalType | none",
-        "none",
-        "Name a record declared under types. A call that lists refuse needs it.",
-    ),
-    field(
-        "types",
-        "type Name { Name(field: Type at body.path, ..) } | type Name { Value at \"text\" .. }",
-        "",
-        "A field takes String, Int, Bool, List(T), Result(T, Nil) or a type declared here. Write at only where the provider's place or text differs from the name. Keep constructors distinct and references acyclic.",
-    ),
-    field(
-        "calls",
-        "name(input: Type at body.path, ..) -> ReplyType",
-        "",
-        "Declare 1 to 32 calls with distinct lowercase names.",
-    ),
-];
-
-const CALL: &[Field] = &[
-    field("method", "GET | POST | PUT | PATCH | DELETE", "?", ""),
-    field(
-        "path",
-        "/segment/{input}?name={input}",
-        "?",
-        "Write an absolute path. {input} fills a whole segment or query value with a String input.",
-    ),
-    field(
-        "headers",
-        "request-header input, .. | none",
-        "none",
-        "Name a String input for each header. The host owns framing, cookies and authorization.",
-    ),
-    field("accept", "200..299, ..", "200", "List each status once."),
-    field(
-        "refuse",
-        "400..599, .. | none",
-        "none",
-        "List each status once. A refusal carries the record named by error.",
-    ),
-];
-
-const REQUEST: &str = "The request is not accepted. An input takes String, Int, Bool or a closed set, and the reply is a record declared under types. Place each input once: a String in {input} of the path or in headers, the rest in the body of a POST, PUT or PATCH. A header is either fixed or an input.";
+const DIR: &str = "contracts";
+const FORM: &str = "form";
+const SHAPE: &str = "shape";
 
 struct Problem {
     code: &'static str,
@@ -145,128 +34,32 @@ fn problem(code: &'static str, line: usize, field: &str, why: impl Into<String>)
     }
 }
 
-/// One line and the lines indented under it.
-struct Row<'a> {
-    line: usize,
-    text: &'a str,
-    rows: Vec<Row<'a>>,
+/// Say where: in the text for a reader, and as data for the first problem.
+fn located(file: &str, problems: Vec<Problem>) -> Diagnostic {
+    let issues: Vec<_> = problems
+        .iter()
+        .map(|p| format!("{file} · line {} · {} · {}", p.line, p.field, p.why.trim()))
+        .collect();
+    let first = &problems[0];
+    let mut found = Diagnostic::project(first.code, issues.join("\n"));
+    found.details = Some(Box::new(
+        serde_json::json!({"file":file,"line":first.line,"field":first.field}),
+    ));
+    if issues.len() > 1 {
+        found.issues = Some(issues.into());
+    }
+    found
+}
+
+fn place(name: &str, extension: &str) -> String {
+    format!("{DIR}/{name}.{extension}")
 }
 
 /// The first word of a line when it can be a name. Anything else may be a
 /// pasted value, which a diagnostic never repeats.
 fn label(text: &str) -> &str {
-    let word = text.split([':', ' ', '=', '(']).next().unwrap_or("");
-    if identifier(word) { word } else { UNNAMED }
-}
-
-impl Row<'_> {
-    fn name(&self) -> &str {
-        label(self.text)
-    }
-
-    fn last(&self) -> usize {
-        self.rows.last().map_or(self.line, Row::last)
-    }
-}
-
-/// Nest the lines after the header by two spaces a level. No comment exists:
-/// every line is either the definition's or a value.
-fn rows(source: &str) -> Res<Vec<Row<'_>>> {
-    let mut top: Vec<Row> = Vec::new();
-    for (i, raw) in source.lines().enumerate().skip(1) {
-        let text = raw.trim_start_matches(' ');
-        if text.is_empty() {
-            continue;
-        }
-        let bad = |why: &str| problem("U002", i + 1, label(text), why);
-        let indent = raw.len() - text.len();
-        if !raw.bytes().all(|b| b.is_ascii_graphic() || b == b' ') || raw.ends_with(' ') {
-            return Err(bad("Use printable ASCII and no trailing space."));
-        }
-        if indent % 2 != 0 || indent > 4 {
-            return Err(bad(
-                "Indent an entry by two spaces and the fields of a call by four.",
-            ));
-        }
-        let mut level = &mut top;
-        for _ in 0..indent / 2 {
-            level = &mut level
-                .last_mut()
-                .ok_or_else(|| bad("This line is indented under nothing."))?
-                .rows;
-        }
-        level.push(Row {
-            line: i + 1,
-            text,
-            rows: Vec::new(),
-        });
-    }
-    Ok(top)
-}
-
-fn written(field: &Field) -> String {
-    if field.start.is_empty() {
-        format!("{}: {}", field.name, field.accepts)
-    } else {
-        format!("{}: {} = VALUE", field.name, field.accepts)
-    }
-}
-
-/// Require exactly the fields of the definition, in its order.
-fn align(rows: &[Row], fields: &[Field], owner: &str, end: usize) -> Res<()> {
-    let names: Vec<_> = rows.iter().map(Row::name).collect();
-    let list = fields.iter().map(|f| f.name).collect::<Vec<_>>().join(", ");
-    let mut next = 0;
-    for (row, name) in rows.iter().zip(&names) {
-        let expected = fields.get(next);
-        if expected.is_some_and(|f| f.name == *name) {
-            next += 1;
-            continue;
-        }
-        let known = fields.iter().position(|f| f.name == *name);
-        let why = match (known, expected) {
-            (Some(at), _) if at < next => {
-                format!("{name} appears twice. Keep one line for each field.")
-            }
-            (Some(_), Some(e)) if names.contains(&e.name) => format!(
-                "{name} is out of order. {} belongs on this line. The fields keep the order of the definition: {list}.",
-                e.name
-            ),
-            (Some(_), Some(e)) => {
-                return Err(problem(
-                    "U002",
-                    row.line,
-                    e.name,
-                    format!(
-                        "{} is missing before {name}. Every field of the definition appears, also when it is empty. Insert this line: {}",
-                        e.name,
-                        written(e)
-                    ),
-                ));
-            }
-            (None, Some(e)) if !names.contains(&e.name) => format!(
-                "{name} is not a field of {owner}. The field on this line is {}. Names belong to the definition. Only the value changes.",
-                e.name
-            ),
-            _ => format!(
-                "{name} is not a field of {owner}. Remove this line. The fields are {list}."
-            ),
-        };
-        return Err(problem("U002", row.line, name, why));
-    }
-    match fields.get(next) {
-        Some(e) => Err(problem(
-            "U002",
-            end,
-            e.name,
-            format!(
-                "{} is missing. Every field of the definition appears, also when it is empty. Add this line: {}",
-                e.name,
-                written(e)
-            ),
-        )),
-        None => Ok(()),
-    }
+    let word = text.split([':', ' ', '=', '(', ',']).next().unwrap_or("");
+    if identifier(word) { word } else { "this line" }
 }
 
 /// Split at separators outside quotes and parentheses. None when unbalanced
@@ -286,285 +79,227 @@ fn split(text: &str, separator: char) -> Option<Vec<&str>> {
         }
     }
     pieces.push(text[start..].trim());
-    if text.trim().is_empty() {
-        pieces.clear();
-    }
     (!quoted && depth == 0 && pieces.iter().all(|p| !p.is_empty())).then_some(pieces)
 }
 
-/// A checked line of a definition and the value that the author gave it.
-struct Slot<'a, 'r> {
-    row: &'r Row<'a>,
-    field: &'static Field,
-    value: &'a str,
+/// The files of one destination: its form, its shape and one form a call.
+#[derive(Default)]
+struct Parts {
+    outbound: Option<String>,
+    shape: Option<String>,
+    calls: BTreeMap<String, String>,
 }
 
-impl<'a, 'r> Slot<'a, 'r> {
-    fn new(row: &'r Row<'a>, field: &'static Field) -> Res<Self> {
-        let name = field.name;
-        let altered = || {
-            problem(
-                "U002",
-                row.line,
-                name,
-                format!(
-                    "The text before the value belongs to the definition. Write this line as: {}",
-                    written(field)
-                ),
-            )
-        };
-        let rest = row
-            .text
-            .strip_prefix(name)
-            .and_then(|t| t.strip_prefix(": "))
-            .and_then(|t| t.strip_prefix(field.accepts))
-            .ok_or_else(altered)?;
-        let slot = |value| Self { row, field, value };
-        if field.start.is_empty() {
-            return rest.is_empty().then(|| slot("")).ok_or_else(altered);
+fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
+    let dir = root.join(DIR);
+    let mut contracts = BTreeMap::<String, Parts>::new();
+    if dir.is_symlink() || (dir.exists() && !dir.is_dir()) {
+        return Err(Diagnostic::project(
+            "U000",
+            "Expected a regular contracts/ directory.",
+        ));
+    }
+    if !dir.try_exists()? {
+        return Ok(contracts);
+    }
+    let mut files: Vec<_> = fs::read_dir(dir)?.collect::<Result<_, _>>()?;
+    files.sort_by_key(|entry| entry.file_name());
+    for entry in files {
+        let file = entry.file_name().to_string_lossy().to_string();
+        let regular = entry.file_type()?.is_file();
+        if file == ".DS_Store" && regular {
+            continue;
         }
-        if let Some(extra) = row.rows.first() {
-            return Err(problem(
-                "U002",
-                extra.line,
-                extra.name(),
-                format!("{name} takes one value on its own line. Remove this line."),
+        let at = format!("{DIR}/{file}");
+        let mut words = file.split('.');
+        let parts = [words.next(), words.next(), words.next(), words.next()];
+        let (name, call, extension) = match parts {
+            [Some(name), Some(extension), None, _] => (name, None, extension),
+            [Some(name), Some(call), Some(extension), None] => (name, Some(call), extension),
+            _ => ("", None, ""),
+        };
+        let known = extension == FORM || extension == SHAPE && call.is_none();
+        if !regular || !known || !identifier(name) || !call.is_none_or(identifier) {
+            return Err(Diagnostic::project(
+                "U000",
+                format!(
+                    "{at} · {DIR}/ holds regular files named DESTINATION.{FORM}, DESTINATION.CALL.{FORM} and DESTINATION.{SHAPE}. Nothing else."
+                ),
             ));
         }
-        let value = rest.strip_prefix(" = ").ok_or_else(altered)?;
-        match value {
-            "?" => Err(problem(
-                "U001",
-                row.line,
-                name,
+        let text = fs::read_to_string(entry.path())
+            .map_err(|e| Diagnostic::project("U000", format!("{at} · {e}")))?;
+        let parts = contracts.entry(name.into()).or_default();
+        if extension == SHAPE {
+            parts.shape = Some(text);
+            continue;
+        }
+        let kind = if call.is_some() { "call" } else { "outbound" };
+        if text.lines().next() != Some(&format!("form {kind}")) {
+            return Err(Diagnostic::project(
+                "U000",
                 format!(
-                    "{name} is still a hole. Replace ? with {}. {}",
-                    field.accepts, field.rule
+                    "{at} · line 1 · Start this file with its kind: form {kind}. The Kit writes it: aivk contract {kind} NAME."
                 ),
-            )),
-            "none" if field.start != "none" => Err(slot(value).refuse()),
-            _ => Ok(slot(value)),
+            ));
         }
-    }
-
-    /// Never repeat the value: a pasted credential must not reach a log.
-    fn refuse(&self) -> Problem {
-        let Field {
-            name,
-            accepts,
-            rule,
-            ..
-        } = self.field;
-        problem(
-            "U003",
-            self.row.line,
-            name,
-            format!("This value is not accepted. {name} takes {accepts}. {rule}"),
-        )
-    }
-
-    fn empty(&self) -> bool {
-        self.value == "none"
-    }
-
-    fn word(&self) -> Res<String> {
-        (!self.value.is_empty() && !self.value.contains([' ', '"']))
-            .then(|| self.value.to_owned())
-            .ok_or_else(|| self.refuse())
-    }
-
-    fn optional(&self) -> Res<Option<String>> {
-        (!self.empty()).then(|| self.word()).transpose()
-    }
-
-    /// One of the literal alternatives that the definition prints.
-    fn choice(&self) -> Res<&'a str> {
-        self.field
-            .accepts
-            .split(" | ")
-            .any(|option| option == self.value)
-            .then_some(self.value)
-            .ok_or_else(|| self.refuse())
-    }
-
-    fn items(&self) -> Res<Vec<&'a str>> {
-        if self.empty() {
-            return Ok(Vec::new());
-        }
-        split(self.value, ',')
-            .filter(|items| !items.is_empty())
-            .ok_or_else(|| self.refuse())
-    }
-
-    /// Whole numbers inside the range that the definition prints.
-    fn numbers<T: TryFrom<u32>>(&self) -> Res<Vec<T>> {
-        let range = self.field.accepts.split([',', ' ']).next().unwrap_or("");
-        let (low, high) = range.split_once("..").expect("a printed range");
-        let (low, high): (u32, u32) = (low.parse().unwrap(), high.parse().unwrap());
-        self.items()?
-            .into_iter()
-            .map(|item| {
-                let digits = !item.starts_with('0') && item.bytes().all(|b| b.is_ascii_digit());
-                item.parse()
-                    .ok()
-                    .filter(|n| digits && (low..=high).contains(n))
-                    .and_then(|n| T::try_from(n).ok())
-                    .ok_or_else(|| self.refuse())
-            })
-            .collect()
-    }
-
-    fn number<T: TryFrom<u32>>(&self) -> Res<T> {
-        let mut found = self.numbers()?;
-        match found.pop() {
-            Some(n) if found.is_empty() => Ok(n),
-            _ => Err(self.refuse()),
-        }
-    }
-
-    /// `name word` or `name "text"` pairs.
-    fn pairs(&self, quoted: bool) -> Res<BTreeMap<String, String>> {
-        let mut pairs = BTreeMap::new();
-        for item in self.items()? {
-            let pair = item.split_once(' ').and_then(|(name, value)| {
-                let value = if quoted {
-                    value.strip_prefix('"')?.strip_suffix('"')?
-                } else {
-                    value
-                };
-                (!value.contains('"') && (quoted || !value.contains(' '))).then_some((name, value))
-            });
-            let (name, value) = pair.ok_or_else(|| self.refuse())?;
-            if pairs.insert(name.to_owned(), value.to_owned()).is_some() {
-                return Err(self.refuse());
+        match call {
+            Some(call) => {
+                parts.calls.insert(call.into(), text);
             }
+            None => parts.outbound = Some(text),
         }
-        Ok(pairs)
     }
+    Ok(contracts)
 }
 
-/// The manifest's text for an Aiv type and the innermost name it refers to.
-/// Aiv writes an optional value as Result(T, Nil). The manifest writes T?.
-fn kind(text: &str) -> Option<(String, &str)> {
-    let optional = text
-        .strip_prefix("Result(")
-        .and_then(|t| t.strip_suffix(", Nil)"));
-    let inner = optional.unwrap_or(text);
-    let mut base = inner;
-    while let Some(item) = base.strip_prefix("List(").and_then(|t| t.strip_suffix(')')) {
-        base = item;
-    }
-    (base.starts_with(|c: char| c.is_ascii_uppercase())
-        && base.bytes().all(|b| b.is_ascii_alphanumeric()))
-    .then(|| (format!("{inner}{}", optional.map_or("", |_| "?")), base))
-}
-
-/// `name: Type` or `name: Type at outer.inner`, as the manifest's row.
-fn member(text: &str) -> Option<(String, &str)> {
-    let (name, rest) = text.split_once(": ")?;
-    let (written, place) = match rest.split_once(" at ") {
-        Some((written, place)) => (written, Some(place)),
-        None => (rest, None),
+/// Lower the files of one destination to what an outbound table declares.
+fn lower(name: &str, parts: &Parts) -> Result<(Destination, Vec<Decl>), Diagnostic> {
+    let file = place(name, FORM);
+    let data = place(name, SHAPE);
+    let absent = |file: &str, why: &str| {
+        Diagnostic::project("U000", format!("{file} · This file is missing. {why}"))
     };
-    let (kind, base) = kind(written)?;
-    let valid = |word: &str| !word.is_empty() && !word.contains([' ', '"', '@', ':']);
-    (valid(name) && place.is_none_or(valid)).then(|| {
-        (
-            match place {
-                Some(place) => format!("{name}:{kind}@{place}"),
-                None => format!("{name}:{kind}"),
-            },
-            base,
-        )
+    let Some(outbound) = &parts.outbound else {
+        return Err(absent(
+            &file,
+            &format!(
+                "Other files refer to this destination. Create it with aivk contract outbound {name}."
+            ),
+        ));
+    };
+    let in_form = |p| located(&file, vec![p]);
+    let in_shape = |p| located(&data, vec![p]);
+    let slots = form::read(outbound, "outbound", form::OUTBOUND).map_err(in_form)?;
+    let (mut d, error) = destination(&slots).map_err(in_form)?;
+    let mut forms = BTreeMap::new();
+    for (call, text) in &parts.calls {
+        let at = place(&format!("{name}.{call}"), FORM);
+        let slots = form::read(text, "call", form::CALL).map_err(|p| located(&at, vec![p]))?;
+        let spec = self::call(call, &slots).map_err(|p| located(&at, vec![p]))?;
+        d.calls.insert(call.clone(), spec);
+        forms.insert(call.clone(), (at, slots));
+    }
+    let Some(text) = &parts.shape else {
+        return Err(absent(
+            &data,
+            "It declares the records that the provider sends and takes.",
+        ));
+    };
+    let decls = shape::parse(text).map_err(in_shape)?;
+    let find = |name: &str| decls.iter().find(|decl| decl.name == name);
+
+    // A record that a call takes becomes its inputs. The rest are the types.
+    let mut inputs = Vec::new();
+    for (call, (at, slots)) in &forms {
+        let [method, path, record, ..] = &slots[..] else {
+            unreachable!("aligned with the definition")
+        };
+        let Some(record_name) = record.optional().map_err(|p| located(at, vec![p]))? else {
+            continue;
+        };
+        let decl = find(&record_name)
+            .filter(|decl| !decl.set)
+            .ok_or_else(|| {
+                located(
+                    at,
+                    vec![record.wrong(format!(
+                        "{} is not declared. Declare it in {data} as record {0} with one field for each value that the call sends.",
+                        input_type(call)
+                    ))],
+                )
+            })?;
+        inputs.push(&decl.name);
+        request(decl, find, &d, method.choice().unwrap_or("")).map_err(in_shape)?;
+        template(decl, path)
+            .map_err(|(shape, p)| located(if shape { &data } else { at }, vec![p]))?;
+        let spec = d.calls.get_mut(call).expect("lowered above");
+        spec.inputs = decl.rows();
+        spec.headers = decl
+            .items
+            .iter()
+            .filter_map(|item| match &item.place {
+                Place::Header(header) => Some((header.clone(), item.name.clone())),
+                _ => None,
+            })
+            .collect();
+    }
+    let replies = |decl: &&Decl| !inputs.contains(&&decl.name);
+    for decl in decls.iter().filter(replies) {
+        for item in &decl.items {
+            let why = if !matches!(item.place, Place::Body(_)) {
+                "header and path place an input of a call. No form names this record in inputs."
+            } else if decl.set
+                || matches!(item.base.as_str(), "String" | "Int" | "Bool")
+                || find(&item.base).as_ref().is_some_and(replies)
+            {
+                continue;
+            } else {
+                "The type of this field is not declared in this file as data that the provider sends. Declare it with record or set."
+            };
+            return Err(in_shape(problem(
+                "U004",
+                item.line,
+                &format!("{}.{}", decl.name, item.name),
+                why,
+            )));
+        }
+        d.types.insert(decl.name.clone(), decl.rows());
+    }
+    let record = |name: &str| find(name).as_ref().is_some_and(replies) && !find(name).unwrap().set;
+    let undeclared = format!(
+        "This record is not declared. Declare in {data} what the provider sends, and name that record here."
+    );
+    if d.error.as_deref().is_some_and(|name| !record(name)) {
+        return Err(in_form(error.wrong(undeclared)));
+    }
+    for (call, (at, slots)) in &forms {
+        if !record(&d.calls[call].reply) {
+            return Err(located(at, vec![slots[3].wrong(undeclared)]));
+        }
+    }
+
+    // The manifest's advice is written for TOML. Say it in the contract's terms.
+    let Some((key, _)) = d.fault() else {
+        return Ok((d, decls));
+    };
+    let keys: Vec<_> = key.split('.').collect();
+    Err(match keys[..] {
+        ["calls"] => Diagnostic::project(
+            "U000",
+            format!(
+                "{file} · A destination has 1 to 32 calls with distinct names. Create each with aivk contract call {name}.CALL."
+            ),
+        ),
+        ["calls", call] => located(&forms[call].0, vec![forms[call].1[1].refuse()]),
+        ["calls", call, _] => located(
+            &forms[call].0,
+            vec![forms[call].1[5].wrong(
+                "The statuses are not accepted. List each once across accept and refuse. A call that lists refuse needs error in the outbound form.",
+            )],
+        ),
+        ["types", decl, ..] => {
+            let decl = find(decl).expect("declared above");
+            let item = keys.get(2).and_then(|row| decl.items.get(row.parse::<usize>().ok()?));
+            let field = item.map_or(decl.name.clone(), |i| format!("{}.{}", decl.name, i.name));
+            in_shape(problem(
+                "U004",
+                item.map_or(decl.line, |item| item.line),
+                &field,
+                "Not accepted here. A record or set has 1 to 64 lines. Names are distinct and are no reserved word, texts stay distinct in PascalCase, and records do not contain themselves or nest more than six deep.",
+            ))
+        }
+        _ => in_form(
+            slots
+                .iter()
+                .find(|slot| slot.field.name == key)
+                .expect("a key of the definition")
+                .refuse(),
+        ),
     })
 }
 
-/// A record or a closed set, with the type names that a record refers to.
-fn declared<'a>(row: &Row<'a>, types: &Field) -> Res<(&'a str, Vec<String>, Vec<&'a str>)> {
-    if row.text == "?" {
-        return Err(problem(
-            "U001",
-            row.line,
-            types.name,
-            format!(
-                "types still has a hole. Replace ? with the records and closed sets of the provider, one a line: {}. {}",
-                types.accepts, types.rule
-            ),
-        ));
-    }
-    let bad = |name: &str| {
-        problem(
-            "U003",
-            row.line,
-            name,
-            format!(
-                "This type is not accepted. Write {}. A record has one constructor, named as its type. {}",
-                types.accepts, types.rule
-            ),
-        )
-    };
-    let (name, body) = row
-        .text
-        .strip_prefix("type ")
-        .and_then(|t| t.split_once(" { "))
-        .and_then(|(name, body)| Some((name, body.strip_suffix(" }")?)))
-        .ok_or_else(|| bad(types.name))?;
-    if let Some(fields) = body
-        .strip_prefix(name)
-        .and_then(|b| b.strip_prefix('('))
-        .and_then(|b| b.strip_suffix(')'))
-    {
-        let fields = split(fields, ',').ok_or_else(|| bad(name))?;
-        let fields: Vec<_> = fields
-            .into_iter()
-            .map(|field| member(field).ok_or_else(|| bad(name)))
-            .collect::<Res<_>>()?;
-        let (rows, bases) = fields.into_iter().unzip();
-        return Ok((name, rows, bases));
-    }
-    if body.contains(['(', ':']) {
-        return Err(bad(name));
-    }
-    let mut values = Vec::new();
-    let mut words = body.split(' ').peekable();
-    while let Some(constructor) = words.next() {
-        let text = if words.next_if_eq(&"at").is_some() {
-            words
-                .next()
-                .and_then(|text| text.strip_prefix('"')?.strip_suffix('"'))
-                .ok_or_else(|| bad(name))?
-                .to_owned()
-        } else {
-            to_snake_case(constructor).to_string()
-        };
-        // shortcut: the host still derives a constructor from the provider's
-        // text. Lift this when the plan carries both names.
-        if pascal(&text) != constructor {
-            return Err(problem(
-                "U003",
-                row.line,
-                name,
-                format!(
-                    "{constructor} does not follow from its text. The host names a value after the provider's text in PascalCase, here {}. Write that constructor, or correct the text after at.",
-                    pascal(&text)
-                ),
-            ));
-        }
-        values.push(text);
-    }
-    Ok((name, values, Vec::new()))
-}
-
-/// Lower one outbound contract to the destination that the manifest declares.
-fn outbound(source: &str) -> Res<Destination> {
-    let top = rows(source)?;
-    let end = source.lines().count() + 1;
-    align(&top, DESTINATION, "an outbound contract", end)?;
-    let slots = top
-        .iter()
-        .zip(DESTINATION)
-        .map(|(row, field)| Slot::new(row, field))
-        .collect::<Res<Vec<_>>>()?;
+fn destination<'a, 's>(slots: &'s [form::Slot<'a>]) -> Res<(Destination, &'s form::Slot<'a>)> {
     let [
         host,
         port,
@@ -576,202 +311,156 @@ fn outbound(source: &str) -> Res<Destination> {
         fixed,
         keep,
         error,
-        types,
-        calls,
-    ] = &slots[..]
+    ] = slots
     else {
         unreachable!("aligned with the definition")
     };
-    let mut d = Destination {
+    let env = secret.optional()?;
+    if env
+        .as_ref()
+        .is_some_and(|env| !crate::outbound::secret_name(env))
+    {
+        return Err(secret.refuse());
+    }
+    let destination = Destination {
         host: host.word()?,
         port: port.number()?,
         timeout_ms: timeout.number()?,
         max_bytes: max.number()?,
-        secret_env: secret
-            .optional()?
-            .map(|env| {
-                crate::outbound::secret_name(&env)
-                    .then_some(env)
-                    .ok_or_else(|| secret.refuse())
-            })
-            .transpose()?,
+        secret_env: env,
         test_loopback: loopback.choice()? == "true",
         body: body.choice()?.into(),
-        fixed: fixed.pairs(true)?,
+        fixed: fixed.texts()?,
         keep: keep.items()?.into_iter().map(Into::into).collect(),
         error: error.optional()?,
         types: BTreeMap::new(),
         calls: BTreeMap::new(),
     };
-    let mut references = Vec::new();
-    for row in &types.row.rows {
-        let (name, rows, bases) = declared(row, types.field)?;
-        if d.types.insert(name.into(), rows).is_some() {
-            return Err(problem(
-                "U003",
-                row.line,
-                name,
-                format!("{name} is declared twice. Keep one declaration."),
-            ));
-        }
-        references.extend(bases.into_iter().map(|base| (row.line, name, base)));
-    }
-    for (line, name, base) in references {
-        if !matches!(base, "String" | "Int" | "Bool") && !d.types.contains_key(base) {
-            return Err(problem(
-                "U003",
-                line,
-                name,
-                format!(
-                    "{name} refers to {base}, which this contract does not declare. {}",
-                    types.field.rule
-                ),
-            ));
-        }
-    }
-    // Where the manifest's checker finds a fault, by its key.
-    let mut places = BTreeMap::new();
-    for row in &calls.row.rows {
-        let name = row.name();
-        if row.text.contains('?') {
-            return Err(problem(
-                "U001",
-                row.line,
-                if name == UNNAMED {
-                    calls.field.name
-                } else {
-                    name
-                },
-                format!(
-                    "This call still has a hole. Replace each ? and write the call as {}.",
-                    calls.field.accepts
-                ),
-            ));
-        }
-        let bad = || {
-            problem(
-                "U003",
-                row.line,
-                name,
-                format!("This call is not accepted. Write {}.", calls.field.accepts),
-            )
-        };
-        let (head, reply) = row.text.rsplit_once(") -> ").ok_or_else(bad)?;
-        let inputs = head
-            .strip_prefix(name)
-            .and_then(|t| t.strip_prefix('('))
-            .and_then(|inputs| split(inputs, ','))
-            .ok_or_else(bad)?;
-        let inputs = inputs
-            .into_iter()
-            .map(|input| member(input).map(|(row, _)| row).ok_or_else(bad))
-            .collect::<Res<_>>()?;
-        align(&row.rows, CALL, "a call", row.last() + 1)?;
-        let slots = row
-            .rows
-            .iter()
-            .zip(CALL)
-            .map(|(row, field)| Slot::new(row, field))
-            .collect::<Res<Vec<_>>>()?;
-        let [method, path, headers, accept, refuse] = &slots[..] else {
-            unreachable!("aligned with the definition")
-        };
-        let call = Call {
-            method: method.choice()?.into(),
-            path: path.word()?,
-            headers: headers.pairs(false)?,
-            inputs,
-            reply: reply.into(),
-            accept: accept.numbers()?,
-            refuse: refuse.numbers()?,
-        };
-        if d.calls.insert(name.into(), call).is_some() {
-            return Err(problem(
-                "U003",
-                row.line,
-                name,
-                format!("{name} is declared twice. Keep one call of each name."),
-            ));
-        }
-        places.insert(
-            format!("calls.{name}"),
-            (row.line, name, REQUEST.to_owned()),
-        );
-        places.insert(
-            format!("calls.{name}.accept"),
-            (
-                accept.row.line,
-                name,
-                format!(
-                    "The statuses are not accepted. accept takes {} and refuse takes {}, each status once. A call that lists refuse needs error.",
-                    accept.field.accepts, refuse.field.accepts
-                ),
-            ),
-        );
-    }
-    // The manifest's advice is written for TOML. Say it in the contract's terms.
-    match d.fault() {
-        None => Ok(d),
-        Some((key, _)) => Err(match places.get(&key) {
-            Some((line, name, why)) => problem("U003", *line, name, why.clone()),
-            None => slots
-                .iter()
-                .find(|slot| slot.field.name == key)
-                .expect("a key of the definition")
-                .refuse(),
-        }),
-    }
+    Ok((destination, error))
 }
 
-/// The manifest of a project: aiv.toml, then one table for each contract file.
-/// A project without contracts/ keeps its manifest byte for byte.
-pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
-    let dir = root.join(DIR);
-    if dir.is_symlink() || (dir.exists() && !dir.is_dir()) {
-        return Err(Diagnostic::project(
-            "U000",
-            "Expected a regular contracts/ directory.",
+/// The call without its inputs, which come from the shape.
+fn call(name: &str, slots: &[form::Slot]) -> Res<Call> {
+    let [method, path, inputs, reply, accept, refuse] = slots else {
+        unreachable!("aligned with the definition")
+    };
+    // The application already builds this record by name.
+    let record = input_type(name);
+    if inputs.optional()?.is_some_and(|given| given != record) {
+        return Err(inputs.wrong(format!(
+            "The application builds the inputs of this call as {record}. Write {record}, or none for a call without inputs."
+        )));
+    }
+    Ok(Call {
+        method: method.choice()?.into(),
+        path: path.word()?,
+        headers: BTreeMap::new(),
+        inputs: Vec::new(),
+        reply: reply.word()?,
+        accept: accept.numbers()?,
+        refuse: refuse.numbers()?,
+    })
+}
+
+/// Each input has one place that its line states.
+fn request<'a>(
+    decl: &Decl,
+    find: impl Fn(&str) -> Option<&'a Decl>,
+    d: &Destination,
+    method: &str,
+) -> Res<()> {
+    if let Some((line, _)) = decl.unread.first() {
+        return Err(problem(
+            "U004",
+            *line,
+            &decl.name,
+            "unread is about what the provider sends. The program sends every input.",
         ));
     }
-    if !dir.try_exists()? {
-        return Ok(config);
+    for (i, item) in decl.items.iter().enumerate() {
+        let before = &decl.items[..i];
+        let scalar = matches!(item.base.as_str(), "String" | "Int" | "Bool")
+            || find(&item.base).is_some_and(|decl| decl.set);
+        let why = match &item.place {
+            _ if !item.single() || !scalar => "An input is a String, Int, Bool or a set.",
+            Place::Header(_) | Place::Path if item.base != "String" => {
+                "A header and the path carry a String."
+            }
+            Place::Header(header)
+                if !request_header(header)
+                    || d.fixed.contains_key(header)
+                    || before.iter().any(|other| other.place == item.place) =>
+            {
+                "Use a lowercase header name that is not in fixed and that no other input uses. The host owns framing, cookies and authorization."
+            }
+            Place::Body(_) if matches!(method, "GET" | "DELETE") => {
+                "This call sends no body. Place the input with path or header."
+            }
+            Place::Body(_)
+                if before.iter().any(|other| {
+                    matches!(other.place, Place::Body(_))
+                        && (shape::covers(other.key(), item.key())
+                            || shape::covers(item.key(), other.key()))
+                }) =>
+            {
+                "Another input already fills this place in the body."
+            }
+            _ => continue,
+        };
+        return Err(problem(
+            "U004",
+            item.line,
+            &format!("{}.{}", decl.name, item.name),
+            why,
+        ));
     }
-    let mut files = BTreeMap::new();
-    for child in fs::read_dir(dir)? {
-        let entry = child?;
-        let file = entry.file_name().to_string_lossy().to_string();
-        let regular = entry.file_type()?.is_file();
-        if file == ".DS_Store" && regular {
-            continue;
-        }
-        let name = file
-            .strip_suffix(EXT)
-            .and_then(|name| name.strip_suffix('.'))
-            .filter(|name| regular && identifier(name))
-            .ok_or_else(|| {
-                Diagnostic::project(
-                    "U000",
-                    format!(
-                        "Only regular files named with one lowercase identifier and .{EXT} are allowed in {DIR}/ · {DIR}/{file}"
-                    ),
-                )
-            })?;
-        let text = fs::read_to_string(entry.path())
-            .map_err(|e| Diagnostic::project("U000", format!("{DIR}/{file} · {e}")))?;
-        files.insert(name.to_owned(), text);
-    }
-    let declared = config.parse::<toml::Table>().ok();
-    let mut destinations = BTreeMap::new();
-    for (name, text) in &files {
-        let place = format!("{DIR}/{name}.{EXT}");
-        if text.lines().next() != Some(HEADER) {
-            return Err(Diagnostic::project(
-                "U000",
-                format!(
-                    "{place} · line 1 · Start the file with its kind: {HEADER}. This Kit defines one kind of contract. Create a file with aivk contract outbound NAME."
+    Ok(())
+}
+
+/// The path names exactly the inputs that the shape marks path. True when the
+/// shape is at fault.
+fn template(decl: &Decl, path: &form::Slot) -> Result<(), (bool, Problem)> {
+    let text = path.word().map_err(|p| (false, p))?;
+    let names: Vec<_> = text
+        .split('{')
+        .skip(1)
+        .filter_map(|rest| rest.split_once('}'))
+        .map(|(name, _)| name)
+        .collect();
+    for item in &decl.items {
+        let field = format!("{}.{}", decl.name, item.name);
+        let named = names.contains(&item.name.as_str());
+        if named && item.place != Place::Path {
+            return Err((
+                true,
+                problem(
+                    "U004",
+                    item.line,
+                    &field,
+                    "The path of the call uses this input. Mark the line with path, so that it says where the value goes.",
                 ),
             ));
         }
+        if !named && item.place == Place::Path {
+            return Err((
+                false,
+                path.wrong(format!(
+                    "{field} is marked path and is not in this value. Write {{{}}} as a whole segment or query value.",
+                    item.name
+                )),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The manifest of a project: aiv.toml, then one table for each destination in
+/// contracts/. A project without contracts/ keeps its manifest byte for byte.
+pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
+    let contracts = load(root)?;
+    let declared = config.parse::<toml::Table>().ok();
+    let mut destinations = BTreeMap::new();
+    for (name, parts) in &contracts {
         if declared
             .as_ref()
             .and_then(|table| table.get("outbound")?.get(name))
@@ -779,20 +468,13 @@ pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
         {
             return Err(Diagnostic::project(
                 "U000",
-                format!("{place} · {MANIFEST} also declares [outbound.{name}]. Keep one of them."),
+                format!(
+                    "{} · {MANIFEST} also declares [outbound.{name}]. Keep one of them.",
+                    place(name, FORM)
+                ),
             ));
         }
-        let destination = outbound(text).map_err(|p| {
-            let mut found = Diagnostic::project(
-                p.code,
-                format!("{place} · line {} · {} · {}", p.line, p.field, p.why.trim()),
-            );
-            found.details = Some(Box::new(
-                serde_json::json!({"file":place,"line":p.line,"field":p.field}),
-            ));
-            found
-        })?;
-        destinations.insert(name, destination);
+        destinations.insert(name, lower(name, parts)?.0);
     }
     if !destinations.is_empty() {
         let tables = toml::to_string(&BTreeMap::from([("outbound", destinations)]))
@@ -803,48 +485,30 @@ pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
     Ok(config)
 }
 
-fn blank(calls: &[String]) -> String {
-    let line = |out: &mut String, indent: &str, field: &Field| {
-        let value = if field.start.is_empty() {
-            String::new()
-        } else {
-            format!(" = {}", field.start)
-        };
-        *out += &format!("{indent}{}: {}{value}\n", field.name, field.accepts);
-    };
-    let mut out = format!("{HEADER}\n\n");
-    for field in DESTINATION {
-        line(&mut out, "", field);
-        match field.name {
-            "types" => out += "  ?\n",
-            "calls" => {
-                let unnamed = ["?".to_owned()];
-                for call in if calls.is_empty() { &unnamed } else { calls } {
-                    out += &format!("  {call}(?) -> ?\n");
-                    for field in CALL {
-                        line(&mut out, "    ", field);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    out
+/// Judge every shape by the recorded samples. The result lists, by file, the
+/// declarations that no sample reaches: claims that nobody has checked.
+pub fn judge(root: &Path) -> Result<Vec<(String, Vec<String>)>, Diagnostic> {
+    evidence::judge(root, &load(root)?)
 }
 
-/// Write the form of a new contract. Every field of the definition appears.
-pub fn create(root: &Path, kind: &str, name: &str, calls: &[String]) -> Result<(), Diagnostic> {
-    if kind != "outbound" {
-        return Err(Diagnostic::project(
-            "U000",
-            "Unknown kind of contract. This Kit defines outbound.",
-        ));
-    }
-    if !identifier(name) || !calls.iter().all(|call| identifier(call)) {
-        return Err(Diagnostic::project(
-            "U000",
-            "Name the destination and each call with one lowercase identifier.",
-        ));
+/// Write a new form. Every field of the definition appears. The Kit cannot
+/// know a shape, so a new destination gets an empty one to declare.
+pub fn create(root: &Path, kind: &str, name: &str) -> Result<(), Diagnostic> {
+    let refuse = |why: &str| Err(Diagnostic::project("U000", why));
+    let (destination, call) = match name.split_once('.') {
+        Some((destination, call)) => (destination, Some(call)),
+        None => (name, None),
+    };
+    let Some(form) = form::blank(kind, call.map(input_type).as_deref()) else {
+        return refuse("Unknown kind of form. This Kit defines outbound and call.");
+    };
+    if !identifier(destination)
+        || !call.is_none_or(identifier)
+        || (kind == "call") != call.is_some()
+    {
+        return refuse(
+            "Name a destination with one lowercase identifier, as gateway, and a call with its destination, as gateway.charge.",
+        );
     }
     // Another contract of the project may still have holes.
     if !root.join(MANIFEST).is_file() {
@@ -853,13 +517,32 @@ pub fn create(root: &Path, kind: &str, name: &str, calls: &[String]) -> Result<(
             "Expected a regular aiv.toml file.",
         ));
     }
-    let dir = root.join(DIR);
-    fs::create_dir_all(&dir)?;
-    let place = format!("{DIR}/{name}.{EXT}");
-    fs::File::create_new(root.join(&place))
-        .and_then(|mut file| file.write_all(blank(calls).as_bytes()))
-        .map_err(|e| Diagnostic::project("IO02", format!("Could not create {place} · {e}")))?;
-    println!("Created {place} · Replace each ? and run aivk check.");
+    let shape = place(destination, SHAPE);
+    if call.is_some() && !root.join(place(destination, FORM)).is_file() {
+        return refuse("Create the destination first, with aivk contract outbound NAME.");
+    }
+    fs::create_dir_all(root.join(DIR))?;
+    let write = |file: &str, text: &str| {
+        fs::File::create_new(root.join(file))
+            .and_then(|mut out| out.write_all(text.as_bytes()))
+            .map_err(|e| Diagnostic::project("IO02", format!("Could not create {file} · {e}")))
+    };
+    let file = place(name, FORM);
+    write(&file, &form)?;
+    match call {
+        Some(call) => println!(
+            "Created {file} · Replace each ? and declare record {} in {shape}.",
+            input_type(call)
+        ),
+        None => {
+            if !root.join(&shape).exists() {
+                write(&shape, "?\n")?;
+            }
+            println!(
+                "Created {file} and {shape} · Add each call with aivk contract call {name}.CALL, replace each ? and run aivk check."
+            );
+        }
+    }
     Ok(())
 }
 
@@ -868,33 +551,59 @@ mod tests {
     use super::*;
 
     const PAYMENTS: &str = include_str!("../../../examples/payments/aiv.toml");
-    const GATEWAY: &str = include_str!("../../../examples/gateway/contracts/gateway.contract");
+    const OUTBOUND: &str = include_str!("../../../examples/gateway/contracts/gateway.form");
+    const CHARGE: &str = include_str!("../../../examples/gateway/contracts/gateway.charge.form");
+    const SEARCH: &str = include_str!("../../../examples/gateway/contracts/gateway.search.form");
+    const DATA: &str = include_str!("../../../examples/gateway/contracts/gateway.shape");
+    const FILES: [(&str, &str); 4] = [
+        ("gateway.form", OUTBOUND),
+        ("gateway.charge.form", CHARGE),
+        ("gateway.search.form", SEARCH),
+        ("gateway.shape", DATA),
+    ];
 
+    /// The example with one change, in whichever of its files has the text.
     #[track_caller]
-    fn refused(source: &str, code: &str, line: usize, field: &str) -> String {
-        let found = outbound(source).err().expect("a refusal");
-        assert_eq!(
-            (found.code, found.line, found.field.as_str()),
-            (code, line, field),
-            "{}",
-            found.why
-        );
-        found.why
+    fn lowered(file: &str, from: &str, to: &str) -> Result<Destination, Diagnostic> {
+        let text = |name: &str| {
+            let (_, text) = FILES.iter().find(|(n, _)| *n == name).unwrap();
+            if name != file {
+                return (*text).to_owned();
+            }
+            let changed = text.replacen(from, to, 1);
+            assert_ne!(changed, *text, "{from}");
+            changed
+        };
+        let parts = Parts {
+            outbound: Some(text("gateway.form")),
+            shape: Some(text("gateway.shape")),
+            calls: BTreeMap::from([
+                ("charge".into(), text("gateway.charge.form")),
+                ("search".into(), text("gateway.search.form")),
+            ]),
+        };
+        lower("gateway", &parts).map(|(d, _)| d)
     }
 
     #[track_caller]
-    fn swap(from: &str, to: &str) -> String {
-        let changed = GATEWAY.replacen(from, to, 1);
-        assert_ne!(changed, GATEWAY, "{from}");
-        changed
+    fn refused(file: &str, from: &str, to: &str, code: &str, line: usize, field: &str) -> String {
+        let found = lowered(file, from, to).err().expect("a refusal");
+        assert_eq!(found.code, code, "{}", found.message);
+        assert_eq!(
+            **found.details.as_ref().expect("a place"),
+            serde_json::json!({"file":format!("{DIR}/{file}"),"line":line,"field":field}),
+            "{}",
+            found.message
+        );
+        found.message
     }
 
     /// The same destination, so the same client, host plan and outcomes.
     #[test]
-    fn a_contract_lowers_to_the_destination_of_the_manifest() {
+    fn contracts_lower_to_the_destination_of_the_manifest() {
         let manifest = aiv_transition::manifest(PAYMENTS).unwrap();
         let old = &manifest.outbound["gateway"];
-        let new = outbound(GATEWAY).ok().expect("accepted");
+        let new = lowered("", "", "").ok().expect("accepted");
         assert_eq!(
             serde_json::to_value(old).unwrap(),
             serde_json::to_value(&new).unwrap()
@@ -910,126 +619,216 @@ mod tests {
     }
 
     #[test]
-    fn a_new_contract_is_a_form_with_a_hole_for_each_required_value() {
-        let form = blank(&["charge".into()]);
-        assert_eq!(form.lines().filter(|l| l.ends_with('?')).count(), 7);
-        let why = refused(&form, "U001", 3, "host");
-        assert!(why.contains("lowercase.dns.name"), "{why}");
-        // Each hole is refused in turn, down to the shape that only the author knows.
-        let form = form.replacen("?", "pay.example.test", 1);
-        refused(&form, "U001", 5, "timeout_ms");
-        let form = form
-            .replacen("= ?", "= 1000", 1)
-            .replacen("= ?", "= 4096", 1);
-        refused(&form, "U001", 14, "types");
-        let form = form.replacen("  ?", "  type Charge { Charge(id: String) }", 1);
-        refused(&form, "U001", 16, "charge");
-        let form = form.replacen("charge(?) -> ?", "charge(id: String) -> Charge", 1);
-        refused(&form, "U001", 17, "method");
-        let form = form.replacen("= ?", "= GET", 1);
-        refused(&form, "U001", 18, "path");
-        let form = form.replacen("= ?", "= /v1/charges/{id}", 1);
-        assert!(!form.contains("= ?") && outbound(&form).is_ok());
-        refused(&blank(&[]), "U001", 3, "host");
-    }
-
-    #[test]
-    fn the_names_and_order_belong_to_the_definition() {
-        let why = refused(&swap("host:", "hostname:"), "U002", 3, "hostname");
+    fn a_form_takes_only_the_fields_of_its_definition() {
+        let form = "gateway.form";
+        let call = "gateway.charge.form";
+        let why = refused(form, "host:", "hostname:", "U002", 3, "hostname");
         assert!(why.contains("The field on this line is host"), "{why}");
-        let extra = swap("port:", "retries: 0..5 = 3\nport:");
-        let why = refused(&extra, "U002", 4, "retries");
+        let why = refused(
+            form,
+            "port:",
+            "retries: 0..5 = 3\nport:",
+            "U002",
+            4,
+            "retries",
+        );
         assert!(why.contains("Remove this line"), "{why}");
-        let missing = swap("max_bytes: 1..1048576 = 16384\n", "");
-        let why = refused(&missing, "U002", 6, "max_bytes");
+        let line = "max_bytes: 1..1048576 = 16384\n";
+        let why = refused(form, line, "", "U002", 6, "max_bytes");
         assert!(
             why.contains("Insert this line: max_bytes: 1..1048576 = VALUE"),
             "{why}"
         );
-        let last = GATEWAY.rsplit_once("    refuse").unwrap().0;
-        refused(last, "U002", 30, "refuse");
-        let moved = swap(
-            "port: 1..65535 = 8443\ntimeout_ms: 1..60000 = 3000\n",
-            "timeout_ms: 1..60000 = 3000\nport: 1..65535 = 8443\n",
-        );
-        refused(&moved, "U002", 4, "timeout_ms");
         refused(
-            &swap("body:", "port: 1..65535 = 1\nbody:"),
+            form,
+            "error: Record | none = ApiError\n",
+            "",
+            "U002",
+            12,
+            "error",
+        );
+        let port = "port: 1..65535 = 8443\n";
+        let timeout = "timeout_ms: 1..60000 = 3000\n";
+        let (order, moved) = (format!("{port}{timeout}"), format!("{timeout}{port}"));
+        refused(form, &order, &moved, "U002", 4, "timeout_ms");
+        refused(
+            form,
+            "body:",
+            "port: 1..65535 = 1\nbody:",
             "U002",
             9,
             "port",
         );
         // What a field accepts is the definition's text too.
-        let why = refused(&swap("1..60000", "1..90000"), "U002", 5, "timeout_ms");
-        assert!(why.contains("timeout_ms: 1..60000 = VALUE"), "{why}");
-        // The fields of a call follow the same rule.
-        refused(&swap("    method:", "    verb:"), "U002", 20, "verb");
+        refused(form, "1..60000", "1..90000", "U002", 5, "timeout_ms");
+        refused(form, "= 3000", "= ?", "U001", 5, "timeout_ms");
+        // A call is a form under the same rule.
+        refused(call, "method:", "verb:", "U002", 3, "verb");
         refused(
-            &swap("    accept: 200..299, .. = 200\n", ""),
+            call,
+            "accept: 200..299, .. = 200\n",
+            "",
             "U002",
-            23,
+            7,
             "accept",
         );
+        refused(
+            call,
+            "reply: Record = Charge",
+            "reply: Record = ?",
+            "U001",
+            6,
+            "reply",
+        );
+        // A form declares nothing, neither data nor a place for it.
+        for declaration in [
+            "record Charge\n",
+            "set Status\n",
+            "type Charge { Charge }\n",
+        ] {
+            let word = declaration.split(' ').next().unwrap();
+            let text = format!("{declaration}reply:");
+            let why = refused(call, "reply:", &text, "U002", 6, word);
+            assert!(why.contains("never a declaration"), "{why}");
+        }
+        refused(call, "reply:", "  reply:", "U002", 6, "reply");
     }
 
     #[test]
     fn a_refused_value_names_its_field_and_line_and_never_the_value() {
-        for (from, to, line, field) in [
-            ("= localhost", "= https://pay.example.test", 3, "host"),
-            ("= 8443", "= 0", 4, "port"),
-            ("= 3000", "= 60001", 5, "timeout_ms"),
-            ("= 3000", "= none", 5, "timeout_ms"),
-            ("= 16384", "= 16 384", 6, "max_bytes"),
-            ("= GATEWAY_KEY", "= synthetic credential", 7, "secret_env"),
-            ("= GATEWAY_KEY", "= AIV_DATABASE_URL", 7, "secret_env"),
-            ("= GATEWAY_KEY", "= PATH", 7, "secret_env"),
-            ("= true", "= yes", 8, "test_loopback"),
-            ("= form", "= multipart", 9, "body"),
-            ("\"2026-11-01\"", "2026-11-01", 10, "fixed"),
-            ("gateway-version \"", "authorization \"", 10, "fixed"),
-            ("= request-id", "= set-cookie", 11, "keep"),
-            ("= ApiError", "= Status", 12, "error"),
-            ("status: Status", "status: Missing", 15, "Charge"),
+        let (form, charge, search) = ("gateway.form", "gateway.charge.form", "gateway.search.form");
+        for (file, from, to, line, field) in [
+            (form, "= localhost", "= https://pay.example.test", 3, "host"),
+            (form, "= 8443", "= 0", 4, "port"),
+            (form, "= 3000", "= 60001", 5, "timeout_ms"),
+            (form, "= 3000", "= none", 5, "timeout_ms"),
+            (form, "= 16384", "= 16 384", 6, "max_bytes"),
             (
-                "amount: Int, currency",
-                "amount: Float, currency",
-                15,
-                "Charge",
+                form,
+                "= GATEWAY_KEY",
+                "= synthetic credential",
+                7,
+                "secret_env",
             ),
-            (
-                "Charge(id: String, status",
-                "Payment(id: String, status",
-                15,
-                "Charge",
-            ),
-            (
-                "Succeeded Failed",
-                "Paid at \"succeeded\" Failed",
-                14,
-                "Status",
-            ),
-            ("{ Page(", "{ Status(", 16, "Page"),
-            ("-> Charge", "-> Status", 19, "charge"),
-            ("= POST", "= CONNECT", 20, "method"),
-            ("= /v1/charges\n", "= v1/charges\n", 19, "charge"),
-            (
-                "idempotency-key key",
-                "idempotency-key amount",
-                19,
-                "charge",
-            ),
-            ("= 400, 402", "= 400, 400", 23, "charge"),
-            ("= 400, 402", "= 302", 24, "refuse"),
-            (
-                "search(delivery: String)",
-                "search(delivery: List(String))",
-                25,
-                "search",
-            ),
+            (form, "= GATEWAY_KEY", "= AIV_DATABASE_URL", 7, "secret_env"),
+            (form, "= GATEWAY_KEY", "= PATH", 7, "secret_env"),
+            (form, "= true", "= yes", 8, "test_loopback"),
+            (form, "= form", "= multipart", 9, "body"),
+            (form, "\"2026-11-01\"", "2026-11-01", 10, "fixed"),
+            (form, "= gateway-version", "= authorization", 10, "fixed"),
+            (form, "= request-id", "= set-cookie", 11, "keep"),
+            // A reference names a declared record, and an input is not a reply.
+            (form, "= ApiError", "= Status", 12, "error"),
+            (form, "= ApiError", "= SyntheticKey", 12, "error"),
+            (charge, "= Charge\n", "= ChargeInput\n", 6, "reply"),
+            (charge, "= ChargeInput", "= SearchInput", 5, "inputs"),
+            (charge, "= POST", "= CONNECT", 3, "method"),
+            (charge, "= /v1/charges", "= v1/charges", 4, "path"),
+            (charge, "= 400, 402", "= 400, 400", 8, "refuse"),
+            (charge, "= 400, 402", "= 302", 8, "refuse"),
+            (search, "={delivery}", "=all", 4, "path"),
+            (search, "={delivery}", "={delivery}&page={page}", 4, "path"),
         ] {
-            let why = refused(&swap(from, to), "U003", line, field);
-            let pasted = ["synthetic", "https", "AIV_DATABASE_URL"];
+            let why = refused(file, from, to, "U003", line, field);
+            let pasted = ["synthetic", "https", "AIV_DATABASE_URL", "SyntheticKey"];
             assert!(!pasted.iter().any(|value| why.contains(value)), "{why}");
         }
+    }
+
+    #[test]
+    fn a_shape_holds_data_and_nothing_else() {
+        let file = "gateway.shape";
+        for (from, to, line, field) in [
+            // Values, settings, policy, defaults and code have no place here.
+            ("set Status", "host: localhost\nset Status", 1, "host"),
+            ("set Status", "form outbound\nset Status", 1, "form"),
+            ("set Status", "entity Status", 1, "entity"),
+            ("set Status", "// texts\nset Status", 1, "this line"),
+            ("  id String\n", "  id String PII\n", 6, "Charge.id"),
+            ("  id String\n", "  id String = \"x\"\n", 6, "Charge.id"),
+            ("  id String\n", "  id String(64)\n", 6, "Charge.id"),
+            ("  id String\n", "  id Float\n", 6, "Charge.id"),
+            ("  id String\n", "  id: String\n", 6, "Charge.id"),
+            ("  id String\n", "    id String\n", 6, "id"),
+            ("  id String\n", "  type String\n", 6, "Charge.type"),
+            (
+                "  succeeded\n",
+                "  Paid at \"succeeded\"\n",
+                2,
+                "Status.this line",
+            ),
+            ("  failed\n", "  succeeded\n", 3, "Status.succeeded"),
+            // References resolve and each declaration is one.
+            ("status Status", "status Missing", 7, "Charge.status"),
+            ("status Status", "status ChargeInput", 7, "Charge.status"),
+            ("record Page", "record Charge", 13, "Charge"),
+            ("charges List(Charge)", "charges List(Page)", 13, "Page"),
+            // Only an input travels in a header or the path, and in one place.
+            ("  id String\n", "  id String path\n", 6, "Charge.id"),
+            (
+                "header idempotency-key",
+                "header authorization",
+                21,
+                "ChargeInput.key",
+            ),
+            (
+                "header idempotency-key",
+                "header gateway-version",
+                21,
+                "ChargeInput.key",
+            ),
+            (
+                "at metadata.delivery",
+                "at metadata",
+                25,
+                "ChargeInput.delivery",
+            ),
+            (
+                "  amount Int\n  currency String\n  order String at metadata.order\n  delivery",
+                "  amount Int header x-amount\n  delivery",
+                22,
+                "ChargeInput.amount",
+            ),
+            (
+                "delivery String path",
+                "delivery String",
+                28,
+                "SearchInput.delivery",
+            ),
+            (
+                "delivery String path",
+                "delivery Result(String, Nil) path",
+                28,
+                "SearchInput.delivery",
+            ),
+            (
+                "delivery String path",
+                "delivery String path\n  page unread",
+                29,
+                "SearchInput",
+            ),
+            // An unread key says something that no field already says.
+            (
+                "object, metadata.delivery unread",
+                "object, metadata unread",
+                11,
+                "Charge",
+            ),
+            (
+                "object, metadata.delivery unread",
+                "object, object unread",
+                11,
+                "Charge",
+            ),
+        ] {
+            refused(file, from, to, "U004", line, field);
+        }
+        refused(file, "  succeeded\n", "  ?\n", "U001", 2, "shape");
+        // The shape marks an input path and the call's own path does not use it.
+        let found = lowered(file, "header idempotency-key", "path")
+            .err()
+            .unwrap();
+        let start = "contracts/gateway.charge.form · line 4 · path · ChargeInput.key";
+        assert!(found.message.starts_with(start), "{}", found.message);
     }
 }

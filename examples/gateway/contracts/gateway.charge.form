@@ -1,0 +1,8 @@
+form call
+
+method: GET | POST | PUT | PATCH | DELETE = POST
+path: /segment/{input}?name={input} = /v1/charges
+inputs: Record | none = ChargeInput
+reply: Record = Charge
+accept: 200..299, .. = 200
+refuse: 400..599, .. | none = 400, 402
