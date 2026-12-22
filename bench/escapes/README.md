@@ -20,16 +20,17 @@ AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3 and N5 to N9 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `38 closed, 4 open, 1 groups skipped` and the native Kit `39 closed, 3 open, 1 groups skipped`. Older native Kits leave these open:
+N1 to N3 and N5 to N11 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `38 closed, 4 open, 1 groups skipped` and the native Kit `41 closed, 3 open, 1 groups skipped`. Older native Kits leave these open:
 
-| Kit | Open among N1 to N9 |
+| Kit | Open among N1 to N11 |
 |---|---|
-| `3c9445d` | N1, N2, N3, N5, N6, N7, N9 |
-| `c6eecb1` | N5, N6, N7, N9 |
-| `c8bda64` | N6, N7, N8 |
-| `9b00640` | N9 |
+| `3c9445d` | N1, N2, N3, N5, N6, N7, N9, N10 |
+| `c6eecb1` | N5, N6, N7, N9, N10 |
+| `c8bda64` | N6, N7, N8, N10 |
+| `9b00640` | N9, N10, N11 |
+| `ba9c198` | N10, N11 |
 
-N8 is closed on the first two, because they started a second container only after a stop. N9 is open there for the reason of N5, a full arena. It is closed on `c8bda64`, which started a container for each case.
+N8 is closed on the first two, because they started a second container only after a stop. N9 is open there for the reason of N5, a full arena. It is closed on `c8bda64`, which started a container for each case. N11 is skipped on the first three for that reason. `9b00640` ran every case once and answers it with N008. That is no false agreement, but no finding either.
 
 Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It printed them as open, although that Kit had answered `X107` and judged nothing.
 
@@ -71,6 +72,9 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | N7 | `orders/many.json` | `aivk check-targets` | `3c9445d`, still open on `c8bda64` | N003, a stack frame too large, and nothing about the second case | N006 naming the second case, with a verdict for the first |
 | N8 | `orders/two.json` with a program named `docker` that refuses its second start | `aivk check-targets` | `c8bda64` | N007 and nothing about the difference | N006 naming the difference |
 | N9 | `targets/equal.json` with a program named `docker` that gives the container 1 MiB to write to | `aivk check-targets` | `9b00640` | N008 with twelve equal cases unfinished. Each one agrees alone | `ok: true` |
+| N10 | `targets/plain.json` with a program named `docker` that sends Ctrl-C to the group of the Kit between creating the container and starting it | `aivk check-targets` | `ba9c198` | A container that never starts and stays | No container |
+| N11 | `targets/twice.json` with a program named `docker` that lets the first run of a case print the answer of another case and end with 137 | `aivk check-targets` | `ba9c198` | `ok: true` and nothing about a second run | N006 with both answers in `two_runs` |
+| N12 | none, see below | `aivk check-targets` | `ba9c198` | A write to a full disk on OTP is a stop of the rule with `badarg` | Unfinished, `failed write` |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
@@ -84,4 +88,6 @@ Cases K1 to K7 use the base and approved projects under `rule/`. The case files 
 - K6 and K7 did not escape either. The author of the K5 fix found them by attacking it before review. Two of the K6 inputs passed versions of that fix that were never committed. The other three were written with the last version. Only that version and `3723904` can be replayed.
 - O4 is no checker escape. It stands in for one that nobody has found: a module that the compiler would never emit, linked where a generated module belongs. The script replays the console half. The half inside the dispatcher needs PostgreSQL. The live test `a_faulty_module_finds_no_credential_during_a_delivery` and the offline test `a_faulty_module_finds_nothing_that_the_dispatcher_holds` in `tools/cli/tests` cover it. The probe does not ask the operating system about other processes. A program that did would still find the credential, see the [limits](../../docs/research/outbound.md#limits).
 - N4 has no input here. No rule is known that prints invalid UTF-8. The unit test `two_different_invalid_bytes_are_two_answers` in `tools/cli/src/check_rule/targets.rs` holds such an output. An earlier form of it failed on the code of `3c9445d`.
+- N12 has no input here. It needs a full disk. The unit test `a_failed_write_on_otp_is_not_a_stop_of_the_rule` in the same file closes the output of a case instead. It fails on the code of `ba9c198`. A disk image of 2 MB gave the same stack.
+- The replay of N10 shows the first of its two causes. The second one, a container whose input falls silent, is a step of `bench/arm64/targets/check.sh`.
 - The sorting into patterns is one reviewer's judgement.

@@ -185,6 +185,9 @@ All 12 recorded inputs print `OK` on `fa408c2`. `sh bench/escapes/replay.sh` pri
 | N7 | One case with a list of 700 numbers gave `N003`, a stack frame of the check's own literal. The report named only that and dropped a real difference in the next case | Unlisted event | Fixed after `c8bda64` |
 | N8 | One container of several failed to start. The report was `N007` alone and dropped a real difference that another container had found | Unlisted event | Fixed after `c8bda64` |
 | N9 | Twelve equal cases were all unfinished, although each one agrees alone. One container ran them and they shared the area that they write to | Unlisted event | Fixed after `9b00640` |
+| N10 | Ctrl-C left a container that Docker had created and never started, and nothing on it said which run had made it. The chapter promised that nothing goes on after a signal | Unlisted event | Fixed after `ba9c198` |
+| N11 | A case printed one whole answer and was killed. It ran again and printed another. The report was `ok: true` and did not say that the case ran twice | Yes without looking | Fixed after `ba9c198` |
+| N12 | A full disk on OTP was reported as the rule stopping with `badarg`. The line written against this looked in the wrong place and never matched | Wrong model | Fixed after `ba9c198` |
 
 The author had seen N1 and N2 and wrote both down. The chapter said that two different records could print alike. A comment in the code said that an answer with the mark ends as an incomplete run. Neither sentence had been tried. The first was a false pass that takes one line of Aiv. The second was wrong, because a stop on a later case hides the extra answer.
 
@@ -207,6 +210,12 @@ The fix for N1 to N4 brought one regression that its author's tests did not cove
 **N9 is a claim about every case, tested with a few.** The chapter said that a verdict depends on its own case only. The fix for N8 put all cases into one container, and nobody asked what they share there. The author had tried a runner that dies. A full area kills nothing: each program ends with a status, and a status counted as final. The default was wrong once more. Now a case keeps its first result only if it answered or if what ended it is its own: a stop of the rule, or a limit that counts that program alone. After anything else it runs again alone. The probe is the one that N5 asked for, one case alone and then among copies of itself, with little room.
 
 The same review read two promises that nothing kept. A container went on after the Kit was gone, and the documented limit was not the real one. Both now have a run that fails on `9b00640`.
+
+**N10 is a promise tested with the wrong signal.** The author had sent every signal to the Kit alone. A terminal sends Ctrl-C to the whole group, so it also killed Docker's client, which creates a container before it starts it. In the review 13 of 39 signals to the group left one. Repeating them on the first fix showed a second cause that nobody had seen: Docker can lose the close of an input while a container is starting. In one of 30 tries the programs went on for 60 seconds, until their own limit. Both came from trusting that one event always arrives. Now the client is out of reach of the terminal, silence ends the container as well, and each container names its run, so the next check can remove what is left. After that 56 signals to the group left none, 21 of them during second runs.
+
+**N11 came with the fix for N9.** The second run was added to free a case from its neighbours, and the first result was thrown away unread. A retry that forgets what it repeats hides the one defect that this command exists to find. The review asked to compare whole answers. An answer that was cut short can already contradict the next one, so the whole output of both runs is compared.
+
+**N12 was found by writing a test that was missing.** The review removed three lines of the check one at a time and no test failed. The test for one of them failed with the line in place. A failed write on OTP has `io:put_chars` on top of its stack, and the line expected the function of the runtime there. The comment above it said what the code did not do. A line that can be removed without a failing test is a claim, like a declared limit without a run.
 
 ## Where the defects lived
 
