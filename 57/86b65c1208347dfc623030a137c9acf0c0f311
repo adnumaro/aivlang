@@ -1,0 +1,39 @@
+docs/research/ideas.md
+  s_cbe35fd0f38c46::t_d08e0a519d35ce 15,134-156
+  s_cbe35fd0f38c46::t_f9330a7601c1e0 157
+docs/research/reference.md
+  s_cbe35fd0f38c46::t_d08e0a519d35ce 161-174,186
+tools/cli/src/equations/endless.rs
+  s_cbe35fd0f38c46::t_cd28cf9e7927b9 1-7,10-12,14-31,33-54,61-62,64-73,75,82-104,111-150,152-154,161-173,175-180,182-184,186-297,309,312-319,325-395
+  s_cbe35fd0f38c46::t_e274db560c81a1 8-9,55-60,63,105-110,151,155-160,174,181,185,298-308,310-311,320-324
+  s_cbe35fd0f38c46::t_1fab2628000ced 32,74,76-81
+  s_cbe35fd0f38c46::t_848f8a3f29dc9f 13
+CHANGELOG.md
+  s_cbe35fd0f38c46::t_d08e0a519d35ce 17,24
+tools/cli/src/equations/canonical.rs
+  s_cbe35fd0f38c46::t_cd28cf9e7927b9 551
+tools/cli/src/project.rs
+  s_cbe35fd0f38c46::t_cd28cf9e7927b9 514
+tools/cli/src/equations.rs
+  s_cbe35fd0f38c46::t_cd28cf9e7927b9 7
+tools/cli/src/teach.rs
+  s_cbe35fd0f38c46::t_848f8a3f29dc9f 912-914
+tools/cli/tests/edition5_meaning.rs
+  s_cbe35fd0f38c46::t_87c55a755a2a10 333-386
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5786b65c1208347dfc623030a137c9acf0c0f311",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
