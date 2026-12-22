@@ -93,10 +93,11 @@ render node:ui.Node = case node
   ui.Text(_,s) -> s
   ui.Icon(_) -> ""
   ui.Action(_,label,name,id,value,on,children) -> control(label,name,id,value,on,join(children))
-  ui.Field(_,_,label,value,_) -> label <> " " <> value
+  ui.Field(_,_,label,value,_) | ui.Area(_,_,label,value,_) -> label <> " " <> value
   ui.Select(_,name,label,value,options) -> choices(name,label,value,options)
   ui.Date(_,day,"") -> date(day)
   ui.Date(_,_,label) -> label
+  ui.Details(label,children) -> together(label,join(children))
   ui.Meter(done,total) -> bar(done,total,0)
   ui.Picture(_) -> ""
   ui.Empty -> ""
@@ -154,7 +155,7 @@ token name id value =
   _ -> ""
 
 command node:ui.Node key = case node
-  ui.Box(_,children) -> find(children,key)
+  ui.Box(_,children) | ui.Details(_,children) -> find(children,key)
   ui.Action(_,_,name,id,value,on,_) -> choose(key,name,id,value,on)
   ui.Select(_,"order",_,value,options) -> pick(value,options,key)
   _ -> Missing
