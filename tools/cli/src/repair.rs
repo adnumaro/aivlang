@@ -25,12 +25,16 @@ use std::{
     fs,
     io::Write,
     path::Path,
+    thread,
+    time::Duration,
 };
 use toml::de::{DeTable, DeValue};
 
 // shortcut: names are tried one by one. Batch them if a check stops taking milliseconds.
 const MAX_OPTIONS: usize = 128;
 const MAX_NAMES: usize = 8;
+const LOCK_SECONDS: u64 = 5;
+const STAGED: &str = "aivk-repair.tmp";
 
 /// `aivk check` reports one message. Keep the evidence behind it and its other type errors.
 #[derive(Debug)]
@@ -63,6 +67,8 @@ pub struct Unknown {
 enum Kind {
     Value,
     Type,
+    /// A record field or an argument label. No module can provide it.
+    Field,
     /// The name qualifies another one, as in `name.field`.
     Qualifier,
 }
@@ -154,17 +160,8 @@ pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
             location,
             name,
             variables,
-            possible_modules,
             ..
-        } => {
-            let mut options = list(variables);
-            options.extend(
-                possible_modules
-                    .iter()
-                    .map(|path| format!("{}.{name}", last(path))),
-            );
-            unknown(name, location, Kind::Value, options)
-        }
+        } => unknown(name, location, Kind::Value, list(variables)),
         Error::UnknownModule { location, name, .. } => {
             unknown(name, location, Kind::Qualifier, Vec::new())
         }
@@ -197,7 +194,7 @@ pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
             label,
             fields,
             ..
-        } => unknown(label, location, Kind::Value, list(fields)),
+        } => unknown(label, location, Kind::Field, list(fields)),
         Error::UnknownLabels {
             unknown: labels,
             valid,
@@ -208,7 +205,7 @@ pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
                 .filter(|label| !supplied.contains(label))
                 .cloned()
                 .collect();
-            unknown(&labels[0].0, &labels[0].1, Kind::Value, list(&free))
+            unknown(&labels[0].0, &labels[0].1, Kind::Field, list(&free))
         }
         _ => return None,
     })
@@ -374,6 +371,34 @@ impl Project {
             .collect()
     }
 
+    /// A place that already uses this word, outside the failures that do not know it.
+    fn used(&self, name: &str, before: &[Diagnostic]) -> Option<String> {
+        let modules = self.modules();
+        let listed = modules.iter().find_map(|(module, policy)| {
+            if word(last(module)) == word(name) {
+                return Some(format!("modules.{module}"));
+            }
+            let exported = policy.exports.iter().any(|e| word(e) == word(name));
+            exported.then(|| format!("modules.{module}.exports"))
+        });
+        if let Some(entry) = listed {
+            return Some(format!("{entry} in {MANIFEST}"));
+        }
+        self.sources.iter().find_map(|(module, source)| {
+            let unknown = |at: u32| {
+                before.iter().any(|d| {
+                    let spans =
+                        |u: &Unknown| u.name == name && (u.span.start..u.span.end).contains(&at);
+                    d.module == *module
+                        && matches!(known(d), Some(Evidence::Unknown(u)) if spans(u))
+                })
+            };
+            let at = mentions(source, name).find(|at| !unknown(*at))?;
+            let (line, column) = crate::position(source, at as usize);
+            Some(format!("src/{module}.{}:{line}:{column}", crate::EXT))
+        })
+    }
+
     /// Lowercase names in one module, enough to cover every local binding, and its imports.
     fn names(&self, module: &str) -> BTreeSet<String> {
         let tokens = self.sources.get(module).into_iter().flat_map(|source| {
@@ -388,6 +413,23 @@ impl Project {
             .chain(imports.map(|path| last(path).to_owned()))
             .collect()
     }
+}
+
+/// `IsSent` and `is_sent` are one word.
+fn word(name: &str) -> String {
+    name.replace('_', "").to_lowercase()
+}
+
+/// Offsets of a word in code, in any case. Text and comments do not count.
+fn mentions<'a>(source: &'a str, name: &'a str) -> impl Iterator<Item = u32> + 'a {
+    make_equation_tokenizer(source).filter_map(move |token| match token {
+        Ok((at, Token::Name { name: found } | Token::UpName { name: found }, _))
+            if word(&found) == word(name) =>
+        {
+            Some(at)
+        }
+        _ => None,
+    })
 }
 
 /// Offset of the deepest part of a manifest path that exists.
@@ -616,7 +658,98 @@ fn decide() -> Action {
     )
 }
 
+/// A trial that leaves no type error in the edited module.
+fn fits(trial: &Trial, module: &str) -> bool {
+    let wrong = |e: &Diagnostic| e.code == "T001" && e.module == module;
+    !trial.exposed.iter().any(wrong)
+}
+
+/// Modules that provide exactly this name, and the approvals each one still needs.
+fn homes(
+    project: &Project,
+    before: &[Diagnostic],
+    own: usize,
+    name: &str,
+    start: usize,
+) -> Option<(Value, Action)> {
+    let d = &before[own];
+    let source = &project.sources[&d.module];
+    // `name` or `module.name`. Another module replaces the qualifier too.
+    let from = source[..start].strip_suffix('.').map_or(start, |head| {
+        head.trim_end_matches(|c: char| c.is_alphanumeric() || c == '_')
+            .len()
+    });
+    let modules = project.modules();
+    let imports = &modules.get(&d.module)?.imports;
+    let kit = runtime::BUILTINS.iter().copied();
+    let kit = kit.chain([("aiv/dict", project::DICT), ("aiv/flow", project::FLOW)]);
+    let kit = kit.filter(|(_, source)| source.contains(&format!("fn {name}(")));
+    let own_modules = project
+        .sources
+        .iter()
+        .filter(|(module, source)| **module != d.module && mentions(source, name).next().is_some());
+    let paths: BTreeSet<&str> = imports
+        .iter()
+        .map(String::as_str)
+        .chain(kit.map(|(path, _)| path))
+        .chain(own_modules.map(|(module, _)| module.as_str()))
+        .collect();
+    let mut found = Vec::new();
+    for path in paths {
+        let mut needs = Vec::new();
+        if !imports.contains(path) {
+            needs.push(owned(&["modules", &d.module, "imports", path]));
+        }
+        // Exports list functions. A public type needs no entry.
+        let function = name.starts_with(|c: char| c.is_lowercase());
+        if function && modules.get(path).is_some_and(|p| !p.exports.contains(name)) {
+            needs.push(owned(&["modules", path, "exports", name]));
+        }
+        let open = needs
+            .iter()
+            .try_fold(project.clone(), |next, need| next.approving(need));
+        let to = format!("{}.{name}", last(path));
+        let edit = Edit {
+            module: d.module.clone(),
+            start: from,
+            from: source[from..start + name.len()].into(),
+            to: to.clone(),
+        };
+        let trial = open.and_then(|open| attempt(&open, before, own, vec![edit]));
+        let whole = |trial: &Trial| trial.exposed.iter().all(|e| !e.module.is_empty());
+        if trial.is_some_and(|trial| fits(&trial, &d.module) && whole(&trial)) {
+            found.push((needs, to));
+        }
+    }
+    found.sort_by_key(|(needs, _)| needs.len());
+    let (first, _) = found.first()?;
+    let names: Vec<_> = found.iter().map(|(_, to)| to.as_str()).collect();
+    let mut reason = format!(
+        "{name} exists as {}. Write the qualified name, or define {name} here if you mean another one.",
+        names.join(" and ")
+    );
+    for (needs, to) in found.iter().filter(|(needs, _)| !needs.is_empty()) {
+        let needs: Vec<_> = needs.iter().map(|path| addition(path)).collect();
+        reason += &format!(
+            " For {to}, ask the operator to add {}.",
+            needs.join(" and ")
+        );
+    }
+    let mut contract = json!({"names":names});
+    if let Some((value, list)) = first.first().and_then(|path| path.split_last()) {
+        contract["manifest"] = json!(list.join("."));
+        contract["value"] = json!(value);
+    }
+    Some((contract, Action::Decide(reason)))
+}
+
+fn addition(path: &[String]) -> String {
+    let (value, list) = path.split_last().expect("manifest entry");
+    format!("\"{value}\" to {}", list.join("."))
+}
+
 /// Replace an unknown name only when the types leave one choice and it is one slip away.
+/// A name that exists somewhere else is not a slip.
 fn spell(
     project: &Project,
     before: &[Diagnostic],
@@ -625,18 +758,12 @@ fn spell(
 ) -> (Value, Action) {
     let d = &before[own];
     let (name, span) = (unknown.name.as_str(), unknown.span);
-    let mut options: BTreeSet<_> = unknown.options.iter().cloned().collect();
     if unknown.kind == Kind::Qualifier {
-        options.extend(project.names(&d.module));
+        let missing = project.imports(&d.module, |path| last(path) == name);
+        if !missing.is_empty() {
+            return approval(project, before, &missing);
+        }
     }
-    // A lowercase name in a pattern would bind instead of matching a constructor.
-    let upper = |text: &str| text.starts_with(|c: char| c.is_uppercase());
-    let member = |option: &str| option.rsplit('.').next().unwrap_or(option).to_owned();
-    options.retain(|option| option != name && upper(&member(option)) == upper(name));
-    let mut options: Vec<_> = options.into_iter().collect();
-    options.sort_by_key(|option| apart(name, &member(option)));
-    let scope = options.len();
-    options.truncate(MAX_OPTIONS);
     // The span can also cover an access dot or the value of a labelled argument.
     let start = project
         .sources
@@ -650,6 +777,22 @@ fn spell(
     let Some(start) = start else {
         return (rule(d), decide());
     };
+    if matches!(unknown.kind, Kind::Value | Kind::Type)
+        && let Some(found) = homes(project, before, own, name, start)
+    {
+        return found;
+    }
+    let mut options: BTreeSet<_> = unknown.options.iter().cloned().collect();
+    if unknown.kind == Kind::Qualifier {
+        options.extend(project.names(&d.module));
+    }
+    // A lowercase name in a pattern would bind instead of matching a constructor.
+    let upper = |text: &str| text.starts_with(|c: char| c.is_uppercase());
+    options.retain(|option| option != name && upper(option) == upper(name));
+    let mut options: Vec<_> = options.into_iter().collect();
+    options.sort_by_key(|option| apart(name, option));
+    let scope = options.len();
+    options.truncate(MAX_OPTIONS);
     let mut typed: Vec<_> = options
         .into_iter()
         .filter_map(|option| {
@@ -660,32 +803,31 @@ fn spell(
                 to: option.clone(),
             };
             let trial = attempt(project, before, own, vec![edit])?;
-            let fits = trial
-                .exposed
-                .iter()
-                .all(|e| e.code != "T001" || e.module != d.module);
-            fits.then_some((option, trial))
+            fits(&trial, &d.module).then_some((option, trial))
         })
         .collect();
     // A dependent module can settle what this module leaves open.
     if typed.len() > 1 && typed.iter().filter(|(_, trial)| trial.typed).count() == 1 {
         typed.retain(|(_, trial)| trial.typed);
     }
-    if typed.is_empty() && unknown.kind == Kind::Qualifier {
-        let missing = project.imports(&d.module, |path| last(path) == name);
-        if !missing.is_empty() {
-            return approval(project, before, &missing);
-        }
-    }
-    let close = |option: &str| member(option) == name || slip(name, &member(option));
-    typed.sort_by_key(|(option, _)| !close(option));
+    typed.sort_by_key(|(option, _)| !slip(name, option));
     let names: Vec<_> = typed.iter().take(MAX_NAMES).map(|(name, _)| name).collect();
     // An annotation states a type, so nothing rejects a wrong one. Only the spelling can choose.
     let types = unknown.kind == Kind::Type;
-    let contract = json!({if types { "known_types" } else { "names" }:names});
+    let mut contract = json!({if types { "known_types" } else { "names" }:names});
     if types {
-        typed.retain(|(option, _)| close(option));
+        typed.retain(|(option, _)| slip(name, option));
     }
+    if let Some(place) = project.used(name, before) {
+        return (
+            contract,
+            Action::Decide(format!(
+                "{name} is already used at {place}, so it is not a misspelling. Bring that one into scope, or check its qualifier and arguments, before defining another."
+            )),
+        );
+    }
+    // Two failures in one module can loosen each other's types.
+    let provisional = before.len() > 1 && !types && !typed.is_empty();
     let count = typed.len();
     let action = match typed.into_iter().next() {
         None if types => Action::Decide(format!(
@@ -700,7 +842,7 @@ fn spell(
         Some((option, _)) if matches!(option.as_str(), "True" | "False") => {
             Action::Decide("A Boolean literal is a product decision.".into())
         }
-        Some((option, _)) if !close(&option) => Action::Decide(format!(
+        Some((option, _)) if !slip(name, &option) => Action::Decide(format!(
             "Only {option} fits here, but {name} can be a different name. Define {name} or confirm the intent."
         )),
         Some((option, _)) if scope > MAX_OPTIONS && !types => Action::Decide(format!(
@@ -714,7 +856,16 @@ fn spell(
             },
         },
     };
-    (contract, action)
+    match action {
+        Action::Decide(reason) if provisional => {
+            contract["provisional"] = json!(true);
+            let reason = format!(
+                "{reason} Another failure in this module can hide the type needed here, so these names are provisional. Repair that one first and preview again."
+            );
+            (contract, Action::Decide(reason))
+        }
+        action => (contract, action),
+    }
 }
 
 type Repairs = BTreeMap<String, Vec<Edit>>;
@@ -757,11 +908,27 @@ fn stale() -> Diagnostic {
     )
 }
 
+/// Repairs of one project take turns. The lock leaves no file and ends with this handle.
+fn lock(root: &Path) -> Result<fs::File, Diagnostic> {
+    let directory = fs::File::open(root)?;
+    for _ in 0..LOCK_SECONDS * 10 {
+        match directory.try_lock() {
+            Ok(()) => return Ok(directory),
+            Err(fs::TryLockError::WouldBlock) => thread::sleep(Duration::from_millis(100)),
+            Err(fs::TryLockError::Error(e)) => return Err(e.into()),
+        }
+    }
+    Err(Diagnostic::project(
+        "F003",
+        format!(
+            "Another process has held the lock on the project directory for {LOCK_SECONDS} seconds, usually another repair. Nothing was written. Wait for it to end and preview again."
+        ),
+    ))
+}
+
 /// Write one repair. `staged` runs between the complete new file and the last drift check.
 fn apply(root: &Path, base: &str, id: &str, staged: impl FnOnce()) -> Result<(), Diagnostic> {
-    // Repairs of one project take turns. The lock leaves no file and ends with this function.
-    let lock = fs::File::open(root)?;
-    lock.lock()?;
+    let _lock = lock(root)?;
     let project = Project::load(root)?;
     if base != project.base {
         return Err(stale());
@@ -774,8 +941,25 @@ fn apply(root: &Path, base: &str, id: &str, staged: impl FnOnce()) -> Result<(),
     })?;
     let path = root.join(edits[0].file());
     let next = project.edited(&edits);
-    // Outside `src`, so an interrupted write never leaves a stray module.
-    let mut file = tempfile::NamedTempFile::new_in(root)?;
+    // Every Kit project ignores `build`. An interrupted repair leaves this one file there,
+    // and the lock makes it safe to remove.
+    let build = root.join("build");
+    if build.is_symlink() {
+        return Err(Diagnostic::project(
+            "B003",
+            "build/ cannot be a symbolic link.",
+        ));
+    }
+    fs::create_dir_all(&build)?;
+    if let Err(e) = fs::remove_file(build.join(STAGED))
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        return Err(e.into());
+    }
+    let mut file = tempfile::Builder::new()
+        .prefix(STAGED)
+        .rand_bytes(0)
+        .tempfile_in(&build)?;
     file.write_all(next.sources[&edits[0].module].as_bytes())?;
     file.as_file()
         .set_permissions(fs::metadata(&path)?.permissions())?;
@@ -851,6 +1035,7 @@ mod tests {
         ] {
             assert!(!slip(name, option), "{name} {option}");
         }
+        assert_eq!(word("IsSent"), word("is_sent"));
         // The known limit. Both are words, and no spelling rule can tell them apart.
         assert!(slip("untied", "united"));
     }
@@ -888,7 +1073,7 @@ mod tests {
             assert_eq!(error.unwrap_err().code, "F001");
             assert_eq!(fs::read_to_string(path).unwrap(), edited);
             // The complete new file was discarded too.
-            assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+            assert_eq!(fs::read_dir(dir.path().join("build")).unwrap().count(), 0);
         }
     }
 
@@ -898,16 +1083,16 @@ mod tests {
         let source = dir.path().join("src/main.aivl");
         let before = fs::read_to_string(&source).unwrap();
         let after = before.replace("dobule", "double");
+        // A killed repair left its file behind. The next one takes its place.
+        fs::create_dir(dir.path().join("build")).unwrap();
+        fs::write(dir.path().join("build").join(STAGED), "partial").unwrap();
         apply(dir.path(), &base, &id, || {
             assert_eq!(fs::read_to_string(&source).unwrap(), before);
-            let ready = fs::read_dir(dir.path())
-                .unwrap()
-                .map(|entry| entry.unwrap().path())
-                .filter(|path| path.is_file())
-                .any(|path| fs::read_to_string(path).unwrap() == after);
-            assert!(ready);
+            let ready = fs::read_to_string(dir.path().join("build").join(STAGED)).unwrap();
+            assert_eq!(ready, after);
         })
         .unwrap();
         assert_eq!(fs::read_to_string(source).unwrap(), after);
+        assert_eq!(fs::read_dir(dir.path().join("build")).unwrap().count(), 0);
     }
 }

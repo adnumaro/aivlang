@@ -107,7 +107,7 @@ fn each_diagnostic_has_a_short_project_independent_repair() {
         // Check essential actions where an unqualified retry could violate a contract.
         let safeguard = match code.as_str() {
             "C006" => Some("fresh ticket"),
-            "F001" => Some("nothing was written"),
+            "F001" | "F003" => Some("nothing was written"),
             "L004" => Some("cancel"),
             "P404" => Some("stop serving"),
             "Q502" => Some("delivery key"),

@@ -155,6 +155,7 @@ fn repaired(root: &Path, class: &str) -> Value {
     assert_eq!(after["ok"], true, "{after}");
     assert_eq!(after["applied"], id);
     assert_eq!(fs::read(root.join("aiv.toml")).unwrap(), manifest);
+    assert_eq!(fs::read_dir(root.join("build")).unwrap().count(), 0);
     assert_ne!(after["base"], base);
     success(&run(root, &["check", "--json"]));
     found
@@ -595,6 +596,166 @@ fn a_different_existing_name_is_listed_and_never_offered() {
     assert_eq!(found["expected"], json!({"names":["maximum"]}));
 }
 
+/// Break the call to `rules.quorum` and add one more module that main can or cannot import.
+fn elsewhere(call: &str, main: &str, rules: &str, extra: &str) -> tempfile::TempDir {
+    let dir = project();
+    let root = dir.path();
+    let policy = POLICY.replace(
+        "exports = [\"quorum\"]",
+        "exports = [\"quorum\", \"contract\"]",
+    );
+    write(root, "aiv.toml", &format!("{policy}{extra}"));
+    write(root, "src/rules.aivl", &format!("{RULES}{rules}"));
+    write(root, "src/main.aivl", &format!("{MAIN}{main}"));
+    if !extra.is_empty() {
+        write(root, "src/casual.aivl", "contract a:Int b:Int = a >= b\n");
+    }
+    replace(root, "src/main.aivl", "rules.quorum(", call);
+    dir
+}
+
+#[test]
+fn a_name_that_exists_elsewhere_is_never_replaced_by_a_neighbour() {
+    let contract = "contract a:Int b:Int = a >= b\n";
+    let contact = "contact a:Int b:Int = a != b\n";
+    let casual = "[modules.casual]\nexports = [\"contract\"]\n";
+
+    // The qualifier is a module that main does not import. Its neighbour is imported.
+    let dir = elsewhere("casual.contract(", "", contract, casual);
+    let root = dir.path();
+    write(
+        root,
+        "src/causal.aivl",
+        contact.replace("contact", "contract").as_str(),
+    );
+    let manifest = fs::read_to_string(root.join("aiv.toml")).unwrap();
+    let manifest = manifest.replace("\"rules\", ", "\"rules\", \"causal\", ");
+    let causal = "[modules.causal]\nexports = [\"contract\"]\n";
+    write(root, "aiv.toml", &format!("{manifest}{causal}"));
+    let found = decides(root, "T001");
+    assert_eq!(
+        found["expected"],
+        json!({"manifest":"modules.main.imports", "value":"casual"})
+    );
+
+    // The qualifier is missing, and a local neighbour inverts the comparison.
+    let dir = elsewhere("contract(", contact, contract, "");
+    let found = decides(dir.path(), "T001");
+    assert_eq!(found["expected"], json!({"names":["rules.contract"]}));
+
+    // The qualifier is wrong, and that module has a neighbour.
+    let dir = elsewhere("rules.contract(", "", contact, casual);
+    let root = dir.path();
+    replace(
+        root,
+        "aiv.toml",
+        "\"quorum\", \"contract\"",
+        "\"quorum\", \"contact\"",
+    );
+    let found = decides(root, "T001");
+    assert_eq!(
+        found["expected"],
+        json!({"names":["casual.contract"], "manifest":"modules.main.imports", "value":"casual"})
+    );
+    let reason = found["actions"][0]["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("add \"casual\" to modules.main.imports."),
+        "{reason}"
+    );
+    replace(root, "aiv.toml", "\"rules\", ", "\"rules\", \"casual\", ");
+    let found = decides(root, "T001");
+    assert_eq!(found["expected"], json!({"names":["casual.contract"]}));
+
+    // Somewhere else the name is only a parameter, a field or, in another case, a type.
+    for (main, domain) in [
+        ("other trial = trial + 1\n", ""),
+        ("", "pub type Task { Task(trial: Int) }\n"),
+        ("", "pub type Trial { Of(Int) }\n"),
+        ("", ""),
+    ] {
+        let main_module = format!("{main}trail = 2\n");
+        let dir = elsewhere("rules.quorum(trial() + ", &main_module, contract, "");
+        write(dir.path(), "src/domain.aivl", &format!("{DOMAIN}{domain}"));
+        if main.is_empty() && domain.is_empty() {
+            // Nothing else uses the name, so the same neighbour is a repair.
+            repaired(dir.path(), "name");
+            continue;
+        }
+        let found = decides(dir.path(), "T001");
+        assert_eq!(found["expected"], json!({"names":["trail"]}));
+        let reason = found["actions"][0]["reason"].as_str().unwrap();
+        assert!(reason.contains("trial is already used at src/"), "{reason}");
+    }
+}
+
+#[test]
+fn a_missing_qualifier_names_the_qualified_candidate() {
+    let found = decides(
+        broken("src/main.aivl", "rules.quorum(", "quorum(").path(),
+        "T001",
+    );
+    assert_eq!(found["expected"], json!({"names":["rules.quorum"]}));
+    let dir = broken("src/main.aivl", "domain.Policy(2", "Policy(2");
+    let found = decides(dir.path(), "T001");
+    assert_eq!(found["expected"], json!({"names":["domain.Policy"]}));
+    // The type hides the field access behind it.
+    let dir = broken("src/main.aivl", "policy:domain.Policy", "policy:Policy");
+    let report = preview(dir.path());
+    let found = &report["diagnostics"][0];
+    assert_eq!(found["expected"], json!({"names":["domain.Policy"]}));
+    // A function of the Kit has a home too.
+    let dir = broken(
+        "src/main.aivl",
+        "allowed(3, policy)",
+        "length(policy.label) > 2",
+    );
+    let found = decides(dir.path(), "T001");
+    assert_eq!(
+        found["expected"],
+        json!({"names":["text.length"], "manifest":"modules.main.imports", "value":"aiv/text"})
+    );
+    // A private function needs its own entry as well.
+    let dir = broken("src/main.aivl", "rules.quorum(count, ", "double(");
+    let found = decides(dir.path(), "T001");
+    assert_eq!(found["expected"]["names"], json!([]));
+    let dir = broken("src/main.aivl", "allowed(3, policy)", "double(3) > 2");
+    let found = decides(dir.path(), "T001");
+    assert_eq!(
+        found["expected"],
+        json!({"names":["rules.double"], "manifest":"modules.rules.exports", "value":"double"})
+    );
+    // With a second mistake nothing type-checks. The advice is still not to define it again.
+    let dir = broken(
+        "src/main.aivl",
+        "rules.quorum(count, policy.minimum)",
+        "quorum(count)",
+    );
+    let reason = decides(dir.path(), "T001")["actions"][0]["reason"].to_string();
+    assert!(
+        reason.contains("already used at modules.rules.exports"),
+        "{reason}"
+    );
+}
+
+#[test]
+fn names_are_provisional_while_another_failure_hides_the_type() {
+    let dir = broken("src/main.aivl", "allowed(3, policy)", "alowed(3, polciy)");
+    let root = dir.path();
+    let first = preview(root);
+    let found = first["diagnostics"].as_array().unwrap();
+    assert!(found[0]["expected"].get("provisional").is_none());
+    assert_eq!(found[1]["expected"]["provisional"], true);
+    let reason = found[1]["actions"][0]["reason"].as_str().unwrap();
+    assert!(reason.contains("provisional"), "{reason}");
+    let id = found[0]["actions"][0]["id"].as_str().unwrap();
+    let next = report(&apply(root, &first["base"], id));
+    assert_eq!(
+        next["diagnostics"][0]["expected"],
+        json!({"names":["policy"]})
+    );
+    assert_eq!(next["diagnostics"][0]["actions"][0]["action"], "repair");
+}
+
 #[test]
 fn a_slip_is_repaired_when_the_name_is_known() {
     for (from, to) in [
@@ -739,6 +900,35 @@ fn a_repair_waits_for_the_project_lock_and_checks_again() {
     lock.unlock().unwrap();
     rejected(&waiting.wait_with_output().unwrap(), "F001");
     assert_eq!(files(root), changed);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_refused_write_says_what_it_waited_for() {
+    let dir = broken("src/main.aivl", "(allowed(3", "(alowed(3");
+    let root = dir.path();
+    let (base, found) = only(root);
+    let id = found["actions"][0]["id"].as_str().unwrap();
+    let before = files(root);
+    let lock = fs::File::open(root).unwrap();
+    lock.lock().unwrap();
+    let error = rejected(&apply(root, &base, id), "F003");
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("lock on the project directory")
+    );
+    // A preview needs no lock.
+    assert_eq!(preview(root)["base"], base);
+    lock.unlock().unwrap();
+
+    // Like every other output, the new file never leaves the project through a link.
+    let other = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(other.path(), root.join("build")).unwrap();
+    rejected(&apply(root, &base, id), "B003");
+    assert_eq!(files(root), before);
+    assert_eq!(fs::read_dir(other.path()).unwrap().count(), 0);
 }
 
 #[test]

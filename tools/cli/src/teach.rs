@@ -717,6 +717,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "F002" => {
             "Use an id printed by aivk repair PROJECT with the same base. Each id applies once. On decide, edit the sources yourself."
         }
+        "F003" => {
+            "Another process holds the project directory, usually another aivk repair. Nothing was written. Wait for it to end, then preview again."
+        }
         "C006" => {
             "Review product and project drift. Get fresh tickets before reapplying a body to a new base."
         }
