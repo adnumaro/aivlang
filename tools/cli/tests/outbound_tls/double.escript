@@ -160,6 +160,10 @@ provide([<<"/v1/charges">>, Query], _, _, _, S, _) ->
     count(<<"lookups">>),
     Found = [Charge || {_, Charge} <- ets:lookup(charges, Key)],
     json(S, encode(#{object => list, data => Found, has_more => false}));
+%% A lookup that does not find a charge says nothing about the charge.
+provide([<<"/v1/charges/hidden">> | _], _, _, _, S, _) ->
+    count(<<"lookups">>),
+    problem(S, "404 Not Found", <<"invalid_request_error">>, <<"resource_missing">>);
 %% A list in pages of two titles. The source names how it behaves: long-3 has
 %% three pages, endless always has another one, and lost-3 loses the first
 %% reply for its second page. The titles of wide-3 have 8 KB each and those of

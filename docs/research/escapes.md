@@ -331,6 +331,14 @@ The count was right about the chain that its author had in mind and silent about
 
 **The third review, O17.** The reply that repeats the credential also lacked a required field. It was `Unknown` for that reason, and the test never reached the filter. A test of a refusal has to change one thing only.
 
+**The fourth review, O18.** The fix of O16 asked whether a decision still holds, and only for an answer that asks for another call. Every other answer was still settled on whatever the record had become. The question was right, and the author asked it in the one place where the last defect had been. The answer now closes its own ticket only, and the review names the money.
+
+*What Aiv could have refused.* `settle` has the type `(T, Outcome) -> T`. Nothing in it says that the record and the outcome belong together, so the host could pass a record of another decision and every check agreed. The author of `examples/checkout` had felt the gap and compares the order, the amount and the currency by hand. That comparison turned the wrong record into `Unknown` instead of `Confirmed`, and hid the defect. A type for a decision that is still held, which only the host can make from the revision that asked, would leave no way to write the call. The program could then drop the comparison.
+
+**The fourth review, O19.** `--include-history` was written for a ledger without a queue. When the installation learned to replace a queue, it listed what must stop it: `sending`, `unknown` and `escalated`. `cancelled` was not in the list, so it fell through to "may be sent". Nobody had decided that.
+
+*What Aiv could have refused.* The state of a delivery is a closed set of nine words, and the installer is written in Erlang, where a list of three says nothing about the other six. In Aiv the same question is a `case` over the type, and one without a row for `Cancelled` does not compile. A wildcard would still have hidden it, which is the [first proposal](#a-wildcard-may-only-refuse) again: the row that nobody wrote may only refuse.
+
 **Found on the way, U1.** While a page got its first queue, its author called the form's button `send`. The host accepts one name, `save`. `aivk check` printed `OK` and each load of the page answered 503 without a reason. It is O11 in another place: the check of the source and the host that renders the page each decide what a valid page is. It is open. The page is a value that the program computes, so `check` would have to render it once with sample data, or the type of the action would have to allow nothing else.
 
 ## Where the defects lived

@@ -23,6 +23,8 @@ delivery_start() ->
 delivery(State,Selection,Pool,S,Workers,Limit,Open) ->
     %% Fail the pass before it claims work for a service that may not commit.
     ok = delivery_transaction(State,fun(_) -> ok end),
+    {_,_,Dispatch} = Selection,
+    persistent_term:put(delivery_answers,crypto:mac(hmac,sha256,Dispatch,<<"aiv/answer/1">>)),
     Sources = maps:from_list([{Ticket,{Source,Revision,binary_to_term(Steps)}}
                               || [Ticket,Source,Revision,Steps] <- Open]),
     delivery_rounds(State,Selection,Pool,S,Workers,Limit,Sources,#{},
@@ -168,15 +170,16 @@ delivery_one(State,Pool,S,Source,Ticket,Owner) ->
             end;
         _ ->
             Kind = element(1,Outcome),
-            {Final,Next} = case delivery_told(State,Ticket,Kind,Key,{Route,send},Outcome,delivery_allows(Kind,Source)) of
-                {committed,After} -> {delivery_state(Kind),After};
-                {duplicate,Known} -> {delivery_state(Known),none};
-                unchanged when Kind =:= unknown -> {<<"unknown">>,none};
+            {Final,Next,Answer} = case delivery_told(State,Ticket,Kind,Key,{Route,send},Outcome,Source) of
+                {committed,After} -> {delivery_state(Kind),After,#{}};
+                {duplicate,Known} -> {delivery_state(Known),none,#{}};
+                {late,Made} -> {delivery_late(Kind),none,Made};
+                unchanged when Kind =:= unknown -> {<<"unknown">>,none,#{}};
                 %% The provider answered, and the program did nothing with it or
                 %% something that cannot be kept. This is not finished.
-                _ -> {<<"escalated">>,none}
+                _ -> {<<"escalated">>,none,#{}}
             end,
-            delivery_finish(Pool,S,Ticket,Owner,Final),
+            delivery_finish(Pool,S,Ticket,Owner,Final,Answer),
             Next
     end.
 
@@ -192,7 +195,7 @@ delivery_unsent(State,Ticket,Source,Outcome) ->
     case delivery_current(State,Source) of
         true ->
             {Key,#{?AIV_FIELD := Route}} = delivery_load(State,Source),
-            delivery_conclude(State,Ticket,unsent,Key,{Route,send},Outcome,none);
+            delivery_conclude(State,Ticket,unsent,Key,{Route,send},Outcome,Source);
         false -> superseded
     end.
 
@@ -203,18 +206,26 @@ delivery_state(refused) -> <<"refused">>;
 delivery_state(unknown) -> <<"unknown">>;
 delivery_state(_) -> <<"escalated">>.
 
+%% What an answer means that came for a decision which nobody holds any more. A
+%% refused call did nothing, so its ticket is closed. Anything else may have
+%% moved money, and a person has to look.
+delivery_late(unknown) -> <<"unknown">>;
+delivery_late(refused) -> <<"refused">>;
+delivery_late(_) -> <<"escalated">>.
+
 %% An unknown delivery is never sent again. First look for a conclusion that
 %% was committed just before a crash. Then ask the provider, if the operator
 %% declared how. A person takes over after the deadline.
 delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) ->
     {Key,#{?AIV_FIELD := Route}} = delivery_load(State,Source),
     Finish = fun(Final) -> delivery_finish(Pool,S,Ticket,Owner,Final), none end,
-    case delivery_conclude(State,Ticket,unknown,Key,{Route,send},{unknown,interrupted,[]},none) of
+    case delivery_conclude(State,Ticket,unknown,Key,{Route,send},{unknown,interrupted,[]},Source) of
         {duplicate,Known} when Known =/= unknown -> Finish(delivery_state(Known));
         Noted when Noted =:= rejected; Noted =:= full -> Finish(<<"escalated">>);
         _ ->
-            case delivery_lookup(State,Ticket,Key,{Route,lookup},delivery_allows(lookup,Source)) of
+            case delivery_lookup(State,Ticket,Key,{Route,lookup},Source) of
                 {settled,Kind,Next} -> Finish(delivery_state(Kind)), Next;
+                {late,Answer} -> delivery_finish(Pool,S,Ticket,Owner,delivery_late(lookup),Answer), none;
                 rejected -> Finish(<<"escalated">>);
                 open when Late -> Finish(<<"escalated">>);
                 open -> none
@@ -223,15 +234,19 @@ delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) ->
 
 %% A lookup settles a delivery only with a declared response from which the
 %% program concludes something new. Its own Unknown proves nothing.
-delivery_lookup(State,Ticket,Key,Role,Steps) ->
+delivery_lookup(State,Ticket,Key,Role,Source) ->
     case delivery_target(Role) of
         none -> open;
         _ ->
-            {_,Current} = delivery_transaction(State,fun(Ledger) -> row(Key,Ledger) end),
-            case delivery_call(Role,Ticket,Current,fun() -> true end) of
+            {_,_,Asked} = delivery_transaction(State,fun(Ledger) ->
+                {_,Note} = delivery_concluded(Ticket,Key,Ledger),
+                delivery_decision(Source,Note,Key,Ledger)
+            end),
+            case delivery_call(Role,Ticket,Asked,fun() -> true end) of
                 Outcome when element(1,Outcome) =:= answered; element(1,Outcome) =:= refused ->
-                    case delivery_told(State,Ticket,lookup,Key,Role,Outcome,Steps) of
+                    case delivery_told(State,Ticket,lookup,Key,Role,Outcome,Source) of
                         {committed,Next} -> {settled,lookup,Next};
+                        {late,Answer} -> {late,Answer};
                         {duplicate,Known} -> {settled,Known,none};
                         unchanged -> open;
                         _ -> rejected
@@ -261,11 +276,11 @@ delivery_call(Role,Ticket,Value,Mark) ->
 %% The provider answered, and the ledger has no room for what the program made
 %% of it. Ask the program once more, about the record as it was, so that it can
 %% say so and keep what it has. A person still has to look.
-delivery_told(State,Ticket,Kind,Key,Role,Outcome,Steps) ->
-    case delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Steps) of
+delivery_told(State,Ticket,Kind,Key,Role,Outcome,Source) ->
+    case delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Source) of
         full ->
             Kept = element(tuple_size(Outcome),Outcome),
-            _ = delivery_conclude(State,Ticket,full,Key,Role,{unknown,record_full,Kept},none),
+            _ = delivery_conclude(State,Ticket,full,Key,Role,{unknown,record_full,Kept},Source),
             full;
         Result -> Result
     end.
@@ -274,42 +289,92 @@ delivery_told(State,Ticket,Kind,Key,Role,Outcome,Steps) ->
 %% wrong stage for it, and the queue still records what really happened.
 %% A ticket has one conclusion. A sender that wakes after its lease finds the
 %% one that somebody else reached, and adds nothing.
-delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Allowed) ->
+delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Source) ->
     Id = delivery_id(Ticket,Kind),
     delivery_transaction(State,fun(Ledger) ->
         case delivery_concluded(Ticket,Key,Ledger) of
+            %% The note is written once. A program may add to the record each
+            %% time that it is told, and the lookup would never be asked.
             {none,Note} when Kind =/= unknown; Note =:= none ->
-                {Version,Value} = row(Key,Ledger),
-                Steps = delivery_follows(Allowed,Version,Note),
-                Shape = aiv_schema(),
-                Record = decode_record(Shape,Value),
-                Command = delivery_signed(#{<<"id">> => Id,<<"key">> => Key,<<"version">> => Version},Ledger),
-                case delivery_settled(Shape,Value,Command,Role,Record,Outcome,Steps) of
-                    {ok,{Asks,#{<<"value">> := Next} = Whole,Bytes}} ->
-                        {Entry,Arguments} = delivery_vote(Key,decode_record(Shape,Next),Record),
-                        case delivery_apply(Entry,Arguments,fun delivery_verdict/1) of
-                            {ok,commit} ->
-                                _ = persist(Bytes,Whole,Ledger),
-                                {postgres,_,{_,Seal}} = Ledger,
-                                [_,Source,Revision] = seal_metadata(Seal,Whole),
-                                {committed,case Asks of
-                                    true -> {Source,Revision,Steps};
-                                    false -> none
-                                end};
-                            lost -> exit(lost);
-                            _ -> rejected
-                        end;
-                    {ok,Same} -> Same;
-                    large -> full;
-                    failed -> rejected;
-                    %% Nobody computed a conclusion. Stop like a sender that
-                    %% died. The delivery keeps its state and is never sent again.
-                    lost -> exit(lost)
+                case delivery_decision(Source,Note,Key,Ledger) of
+                    {held,Version,Value} ->
+                        delivery_commit(Id,Key,Version,Value,Role,Outcome,
+                                        delivery_follows(delivery_allows(Kind,Source),Version,Note),Ledger);
+                    {over,_,Value} -> delivery_made(Kind,Role,Value,Outcome)
                 end;
             {none,_} -> {duplicate,unknown};
             {Known,_} -> {duplicate,Known}
         end
     end).
+
+%% Let the program settle the record that its decision still holds. The entry
+%% votes on the result, and the ledger keeps it under the id of the conclusion.
+delivery_commit(Id,Key,Version,Value,Role,Outcome,Steps,Ledger) ->
+    Shape = aiv_schema(),
+    Record = decode_record(Shape,Value),
+    Command = delivery_signed(#{<<"id">> => Id,<<"key">> => Key,<<"version">> => Version},Ledger),
+    case delivery_settled(Shape,Value,Command,Role,Record,Outcome,Steps) of
+        {ok,{Asks,#{<<"value">> := Next} = Whole,Bytes}} ->
+            {Entry,Arguments} = delivery_vote(Key,decode_record(Shape,Next),Record),
+            case delivery_apply(Entry,Arguments,fun delivery_verdict/1) of
+                {ok,commit} ->
+                    _ = persist(Bytes,Whole,Ledger),
+                    {postgres,_,{_,Seal}} = Ledger,
+                    [_,Source,Revision] = seal_metadata(Seal,Whole),
+                    {committed,case Asks of
+                        true -> {Source,Revision,Steps};
+                        false -> none
+                    end};
+                lost -> exit(lost);
+                _ -> rejected
+            end;
+        {ok,Same} -> Same;
+        large -> full;
+        failed -> rejected;
+        %% Nobody computed a conclusion. Stop like a sender that
+        %% died. The delivery keeps its state and is never sent again.
+        lost -> exit(lost)
+    end.
+
+%% An answer belongs to the decision that asked for it. That decision holds
+%% while the record is as its request left it. After the queue's note that the
+%% outcome is unknown, people may still edit the record as long as they leave
+%% the tag alone. Once it is over, return the last value that it had.
+delivery_decision({Source,Revision,_},Note,Key,Ledger) ->
+    {Version,Value} = row(Key,Ledger),
+    At = fun(Number) -> {_,Old} = delivery_at(Source,Number,Ledger), Old end,
+    case Note of
+        _ when Version =:= Revision -> {held,Version,Value};
+        _ when Note =:= Revision+1 ->
+            #{?AIV_FIELD := Tag} = Noted = At(Note),
+            case lists:all(fun(Number) -> maps:get(?AIV_FIELD,At(Number)) =:= Tag end,lists:seq(Note+1,Version)) of
+                true -> {held,Version,Value};
+                false -> {over,Version,Noted}
+            end;
+        _ -> {over,Version,At(Revision)}
+    end.
+
+%% An answer for a decision that is over changes nothing in the ledger. It
+%% would close a newer decision that the provider never saw. Let the program
+%% read it about its own decision, and return the fields that it would have
+%% written. Among them is the reference that a person needs. A value of more
+%% than 256 bytes stays out. A lookup counts only if the program concludes
+%% something from it. That a provider does not find the charge proves nothing.
+delivery_made(Kind,Role,Value,Outcome) when Kind =:= answered; Kind =:= lookup ->
+    Shape = aiv_schema(),
+    Changed = fun(Name,New) -> maps:get(Name,Value) =/= New andalso iolist_size(json:encode(New)) =< 256 end,
+    case delivery_apply(delivery_settle(Role),[decode_record(Shape,Value),Outcome],
+                        fun(Result) ->
+                            case web_encode(Shape,Result) of
+                                Value -> unchanged;
+                                Next -> {late,maps:filter(Changed,Next)}
+                            end
+                        end) of
+        {ok,Made} -> Made;
+        lost -> exit(lost);
+        _ -> {late,#{}}
+    end;
+delivery_made(_,_,_,_) -> {late,#{}}.
 
 %% The conclusion of a ticket, and the revision of the note that its outcome is
 %% unknown. Everybody asks in this order. The first question takes the lock of
@@ -431,12 +496,13 @@ delivery_transaction({postgres,Pool,Storage},Fun) ->
     Result.
 
 delivery_load(State,{Source,Revision,_}) ->
-    delivery_transaction(State,fun({postgres,Conn,{Schema,Seal}}) ->
-        #{<<"key">> := Key,<<"value">> := Value} = pg_load(Conn,Seal,<<"aiv_delivery">>, <<
-            "SELECT " ?AIV_COLUMNS " FROM ",Schema/binary,".ledger WHERE entity_key=$1 AND revision=$2"
-        >>,[Source,Revision]),
-        {Key,Value}
-    end).
+    delivery_transaction(State,fun(Ledger) -> delivery_at(Source,Revision,Ledger) end).
+
+delivery_at(Source,Revision,{postgres,Conn,{Schema,Seal}}) ->
+    #{<<"key">> := Key,<<"value">> := Value} = pg_load(Conn,Seal,<<"aiv_delivery">>, <<
+        "SELECT " ?AIV_COLUMNS " FROM ",Schema/binary,".ledger WHERE entity_key=$1 AND revision=$2"
+    >>,[Source,Revision]),
+    {Key,Value}.
 
 delivery_current({postgres,_,{_,Seal}} = State,{Source,Revision,_}) ->
     delivery_transaction(State,fun({postgres,Conn,{Schema,_}}) ->
@@ -446,25 +512,44 @@ delivery_current({postgres,_,{_,Seal}} = State,{Source,Revision,_}) ->
 
 %% A slow sender can finish after another process called its delivery unknown.
 %% The recorded owner still holds the only answer.
-delivery_finish(Pool,S,Ticket,Owner,<<"sent">>) ->
+delivery_finish(Pool,S,Ticket,Owner,Final) -> delivery_finish(Pool,S,Ticket,Owner,Final,#{}).
+
+delivery_finish(Pool,S,Ticket,Owner,<<"sent">>,_) ->
     pg_query(Pool, <<
         "WITH completed AS (UPDATE ",S/binary,".jobs SET state='sent',expires=NULL "
         "WHERE ticket=$1 AND owner=$2 AND state IN ('sending','unknown') RETURNING ticket,owner) "
         "INSERT INTO ",S/binary,".inbox(ticket,owner) SELECT * FROM completed"
     >>,[Ticket,Owner]);
-delivery_finish(Pool,S,Ticket,Owner,Final) ->
+delivery_finish(Pool,S,Ticket,Owner,Final,Answer) ->
     pg_query(Pool, <<
-        "UPDATE ",S/binary,".jobs SET state=$3,expires=NULL "
+        "UPDATE ",S/binary,".jobs SET state=$3,expires=NULL,answer=$4 "
         "WHERE ticket=$1 AND owner=$2 AND state IN ('sending','unknown')"
-    >>,[Ticket,Owner,Final]).
+    >>,[Ticket,Owner,Final,delivery_seal(Ticket,Answer)]).
 
-%% Name the records that a person may have to look at. No field value leaves.
+%% The queue's tables hold no value in plain text. The key comes from the
+%% dispatch key, so a new storage key does not make an answer unreadable.
+delivery_seal(_,Answer) when map_size(Answer) =:= 0 -> nil;
+delivery_seal(Ticket,Answer) ->
+    Nonce = crypto:strong_rand_bytes(12),
+    {Text,Tag} = crypto:crypto_one_time_aead(aes_256_gcm,persistent_term:get(delivery_answers),Nonce,
+                                             iolist_to_binary(json:encode(Answer)),Ticket,true),
+    <<Nonce/binary,Tag/binary,Text/binary>>.
+
+delivery_answer(Ticket,<<Nonce:12/binary,Tag:16/binary,Text/binary>>) ->
+    case crypto:crypto_one_time_aead(aes_256_gcm,persistent_term:get(delivery_answers),Nonce,Text,Ticket,Tag,false) of
+        error -> #{};
+        Plain -> #{answer=>json:decode(Plain)}
+    end;
+delivery_answer(_,nil) -> #{}.
+
+%% Name the records that a person may have to look at. The only values that
+%% leave are those of an answer that the ledger does not have.
 delivery_review(State,Pool,S,Sources) ->
     #{rows := Rows} = pg_query(Pool, <<
-        "SELECT ticket,state FROM ",S/binary,".jobs "
+        "SELECT ticket,state,answer FROM ",S/binary,".jobs "
         "WHERE state IN ('unknown','escalated','dead') AND ticket=ANY($1) ORDER BY ticket LIMIT 32"
     >>,[maps:keys(Sources)]),
     [begin
         {Key,_} = delivery_load(State,maps:get(Ticket,Sources)),
-        #{key=>Key,state=>Name,ticket=>binary:encode_hex(Ticket,lowercase)}
-    end || [Ticket,Name] <- Rows].
+        maps:merge(delivery_answer(Ticket,Answer),#{key=>Key,state=>Name,ticket=>binary:encode_hex(Ticket,lowercase)})
+    end || [Ticket,Name,Answer] <- Rows].

@@ -33,12 +33,15 @@ dispatch_main([Space, Selector, Destination | Args]) ->
         {Selection,Proof} = selection(Ns,Key,Names),
         true = os:unsetenv(Env),
         true = os:unsetenv("AIV_DISPATCH_KEY"),
+        Former = [Old || Hex <- [os:getenv("AIV_DISPATCH_PREVIOUS_KEY")], Hex =/= false,
+                         <<Old:32/binary>> <- [binary:decode_hex(list_to_binary(Hex))]],
+        true = os:unsetenv("AIV_DISPATCH_PREVIOUS_KEY"),
         ok = delivery_start(),
         Report = case Args of
             ["install", Role, History] ->
                 Admin = pg_connect("AIV_ADMIN_DATABASE_URL"),
                 true = os:unsetenv("AIV_ADMIN_DATABASE_URL"),
-                install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof,History,Names,Selection);
+                install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof,History,Names,Selection,[Key|Former]);
             _ ->
                 Source = pg_options("AIV_DATABASE_URL"),
                 Sink = pg_options("AIV_DISPATCH_DATABASE_URL"),
@@ -119,7 +122,7 @@ lock(Queue,S) ->
         _ -> timer:sleep(200), lock(Queue,S)
     end.
 
-install(Admin,Ns,Seal,S,Service,Sender,Proof,History,[Selector,Calls],Selection) ->
+install(Admin,Ns,Seal,S,Service,Sender,Proof,History,[Selector,Calls],Selection,Keys) ->
     walk(Admin, fun(Conn) ->
         Ledger = pg_schema(Ns),
         pg_query(Conn,<<"LOCK TABLE ",Ledger/binary,".contract IN ACCESS SHARE MODE">>,[]),
@@ -134,7 +137,7 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,History,[Selector,Calls],Selection)
         %% takes the place of the one that is there, once nothing in it is open.
         Past = case Calls of
             <<"inbox">> -> [];
-            _ -> replace(Conn,Ns,Ledger,Seal,S,{Sender,Proof},History,Selection)
+            _ -> replace(Conn,Ns,Ledger,Seal,S,{Sender,Proof},History,Selection,Keys)
         end,
         lists:foreach(fun(SQL) -> pg_query(Conn,SQL,[]) end, [
             <<"CREATE SCHEMA ",S/binary>>,
@@ -147,7 +150,7 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,History,[Selector,Calls],Selection)
               "state text NOT NULL DEFAULT 'pending' CHECK(state IN "
               "('pending','active','sending','sent','refused','unknown','escalated','cancelled','dead')),"
               "attempt smallint NOT NULL DEFAULT 0 CHECK(attempt BETWEEN 0 AND 3),"
-              "owner bytea, expires timestamptz,"
+              "owner bytea, expires timestamptz, answer bytea CHECK(octet_length(answer)<=65536),"
               "CHECK((state IN ('active','sending'))=(expires IS NOT NULL)),"
               "CHECK(owner IS NULL OR octet_length(owner)=16))">>,
             <<"CREATE INDEX ON ",S/binary,".jobs(state,ticket) WHERE state IN ('pending','active')">>,
@@ -161,51 +164,56 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,History,[Selector,Calls],Selection)
             <<"REVOKE ALL ON ALL TABLES IN SCHEMA ",S/binary," FROM PUBLIC">>,
             <<"GRANT USAGE ON SCHEMA ",S/binary," TO ",Role/binary>>,
             <<"GRANT SELECT ON ALL TABLES IN SCHEMA ",S/binary," TO ",Role/binary>>,
-            <<"GRANT INSERT(ticket), UPDATE(state,attempt,owner,expires) ON ",S/binary,".jobs TO ",Role/binary>>,
+            <<"GRANT INSERT(ticket), UPDATE(state,attempt,owner,expires,answer) ON ",S/binary,".jobs TO ",Role/binary>>,
             <<"GRANT INSERT(ticket,attempt,owner) ON ",S/binary,".ownership TO ",Role/binary>>,
             <<"GRANT INSERT(ticket,owner) ON ",S/binary,".inbox TO ",Role/binary>>
         ]),
         pg_query(Conn,<<"INSERT INTO ",S/binary,".binding VALUES(true,$1,$2,$3,$4)">>,[Sender,Proof,Selector,Calls]),
         pg_audit(Conn,Ns),
-        case History of
-            "all" -> #{installed=>true};
-            "new" ->
-                [pg_query(Conn,<<"INSERT INTO ",S/binary,".jobs(ticket,state) "
-                                 "SELECT t,'cancelled' FROM unnest($1::bytea[]) t">>,[Part]) || Part <- parts(Past)],
-                #{installed=>true,skipped=>length(Past)}
-        end
+        _ = [pg_query(Conn,<<"INSERT INTO ",S/binary,".jobs(ticket,state) "
+                             "SELECT t,'cancelled' FROM unnest($1::bytea[]) t">>,[Part]) || Part <- parts(Past)],
+        case Calls of <<"inbox">> -> #{installed=>true}; _ -> #{installed=>true,skipped=>length(Past)} end
     end).
 
 %% A new queue gives old commits new tickets, and a provider would take them
-%% for new requests. Return those tickets, and the installation closes them. A
-%% transaction that commits later is not in this snapshot and stays eligible.
+%% for new requests. Return the tickets that begin closed. Without a flag that
+%% is every commit up to now. A transaction that commits later is not in this
+%% snapshot and stays eligible. With --include-history it is every commit that
+%% the former queue sent or that an operator closed there. Closed stays closed.
 %% A delivery without an end would be forgotten. Refuse to replace it, or to
 %% begin without it, and name it.
-replace(Conn,Ns,Ledger,Seal,S,Binding,History,Selection) ->
-    {Former,Jobs} = former(Conn,Ns,S,Binding,Selection),
-    {Last,Begun,Past} = survey(Conn,Ledger,Seal,[Selection|Former],Jobs),
+replace(Conn,Ns,Ledger,Seal,S,Binding,History,Selection,Keys) ->
+    {Known,Former,Jobs} = former(Conn,Ns,S,Binding,Keys),
+    {Last,Begun,Past,Links} = survey(Conn,Ledger,Seal,Selection,Former,Jobs),
     Named = maps:from_list(Begun),
-    Known = [begin
+    Doubt = [begin
         Base = #{state=>State,ticket=>binary:encode_hex(Ticket,lowercase)},
         case Named of #{Ticket := Key} -> Base#{key=>Key}; _ -> Base end
     end || {Ticket,State} <- maps:to_list(Jobs)],
-    %% An operator closed the cancelled ones. With --include-history the operator
-    %% also answers for what no queue remembers: the new queue sends what waits.
-    %% It has no call for a removed tag.
-    Closed = case Former of
-        [] -> #{};
-        _ -> maps:from_keys([Ticket || Part <- parts([T || {_,Asked,_} <- Last, T <- Asked]),
-                 #{rows := Rows} <- [pg_query(Conn,<<"SELECT ticket FROM ",S/binary,".jobs "
-                     "WHERE state='cancelled' AND ticket=ANY($1)">>,[Part])], [Ticket] <- Rows],closed)
-    end,
-    Open = Known ++ [#{key=>Key,state=>State} || {Key,Asked,State} <- Last,
-                     History =:= "new" orelse State =:= removed,
+    Closed = maps:from_keys(case Known of
+        linked -> [Ticket || Part <- parts(lists:append([Asked || {_,Asked,_} <- Last])),
+                   #{rows := Rows} <- [pg_query(Conn,<<"SELECT ticket FROM ",S/binary,".jobs "
+                       "WHERE state='cancelled' AND ticket=ANY($1)">>,[Part])], [Ticket] <- Rows];
+        _ -> []
+    end,closed),
+    %% With --include-history the operator answers for what no queue remembers,
+    %% and the new queue sends what waits. It has no call for a removed tag. A
+    %% queue under a key that nobody gave remembers, and cannot be asked.
+    Open = Doubt ++ [#{key=>Key,state=>State} || {Key,Asked,State} <- Last,
+                     History =:= "new" orelse State =:= removed orelse Known =:= foreign,
                      not lists:any(fun(T) -> is_map_key(T,Jobs) orelse is_map_key(T,Closed) end,Asked)],
-    case Open of
-        [] when Former =:= [] -> Past;
-        [] -> pg_query(Conn,<<"DROP SCHEMA ",S/binary," CASCADE">>,[]), Past;
-        _ -> throw({refused,#{open=>length(Open),deliveries=>lists:sublist(Open,32)}})
-    end.
+    Open =:= [] orelse throw({refused,#{open=>length(Open),foreign=>Known =:= foreign,
+                                        deliveries=>lists:sublist(Open,32)}}),
+    Begin = case {History,Known} of
+        {"new",_} -> Past;
+        {"all",linked} -> [Ticket || Part <- parts(Links),
+            #{rows := Rows} <- [pg_query(Conn,<<"SELECT l.new FROM unnest($1::bytea[],$2::bytea[]) l(old,new) "
+                "JOIN ",S/binary,".jobs j ON j.ticket=l.old WHERE j.state NOT IN ('pending','active','dead')">>,
+                [[Old || {Old,_} <- Part],[New || {_,New} <- Part]])], [Ticket] <- Rows];
+        {"all",_} -> []
+    end,
+    Known =:= none orelse pg_query(Conn,<<"DROP SCHEMA ",S/binary," CASCADE">>,[]),
+    Begin.
 
 %% One statement takes a bounded number of values.
 parts([]) -> [];
@@ -216,9 +224,11 @@ parts(List) ->
 %% The queue that is there, under a lock that no sender can pass. It can only
 %% mark a request before the lock, and then the mark is here to read. In these
 %% states bytes may have left the host, and nobody has closed the delivery.
-former(Conn,Ns,S,Binding,{_,_,Key}) ->
+%% Its tickets can be computed again only with its own key and record type. The
+%% proof says which of the given keys that is.
+former(Conn,Ns,S,Binding,Keys) ->
     case pg_query(Conn,<<"SELECT to_regclass($1::text) IS NULL">>,[<<S/binary,".jobs">>]) of
-        #{rows := [[true]]} -> {[],#{}};
+        #{rows := [[true]]} -> {none,[],#{}};
         _ ->
             pg_query(Conn,<<"LOCK TABLE ",S/binary,".jobs IN ACCESS EXCLUSIVE MODE">>,[]),
             #{rows := [[Sender,Proof,Selector,Calls]]} = pg_query(Conn,
@@ -227,28 +237,30 @@ former(Conn,Ns,S,Binding,{_,_,Key}) ->
             true = {Sender,Proof} =/= Binding andalso Calls =/= <<"inbox">>,
             #{rows := Rows} = pg_query(Conn,
                 <<"SELECT ticket,state FROM ",S/binary,".jobs WHERE state IN ('sending','unknown','escalated')">>,[]),
-            {Selection,_} = selection(Ns,Key,[Selector,Calls]),
-            {[Selection],maps:from_list([{Ticket,State} || [Ticket,State] <- Rows])}
+            Found = [Selection || Key <- Keys, {Selection,Same} <- [selection(Ns,Key,[Selector,Calls])], Same =:= Proof],
+            {case Found of [] -> foreign; _ -> linked end,lists:sublist(Found,1),
+             maps:from_list([{Ticket,State} || [Ticket,State] <- Rows])}
     end.
 
 %% Read every record to its last revision and return those that are not
 %% settled, with the tickets of the last request. A record that still asks for
 %% a call waits. If the revision is the queue's own note that nobody knows the
 %% outcome, it is unknown. The ledger says so even after somebody dropped the
-%% queue. Also name the record of each open job, and list the tickets that the
-%% new queue gives to the past.
-survey(Conn,Ledger,Seal,[New|_] = Selections,Jobs) ->
+%% queue. Also name the record of each open job, list the tickets that the new
+%% queue gives to the past, and pair them with those of the former queue.
+survey(Conn,Ledger,Seal,Selection,Former,Jobs) ->
     Keep = fun({_,_,State} = Last,Open) when State =/= settled -> [Last|Open]; (_,Open) -> Open end,
-    put(aiv_survey,{none,[],[],[]}),
+    put(aiv_survey,{none,[],[],[],[]}),
     pg_cursor(Conn,Ledger),
     _ = pg_walk(Conn,Seal,fun(_,#{<<"id">> := Id,<<"key">> := Key} = Command,Bytes) ->
-        {Last,Open,Begun,Past} = get(aiv_survey),
+        {Last,Open,Begun,Past,Links} = get(aiv_survey),
         {Before,Rest} = case Last of
             {Key,Asked,_} -> {Asked,Open};
             _ -> {[],Keep(Last,Open)}
         end,
-        Mine = [Ticket || {ok,Ticket} <- [selected(New,Command,Bytes)]],
-        Asks = lists:usort([Ticket || Each <- Selections, {ok,Ticket} <- [selected(Each,Command,Bytes)]]),
+        [Mine,Theirs] = [[Ticket || Each <- Queue, {ok,Ticket} <- [selected(Each,Command,Bytes)]]
+                         || Queue <- [[Selection],Former]],
+        Asks = lists:usort(Mine ++ Theirs),
         Now = case {Asks,Mine} of
             {[],_} ->
                 Lost = lists:member(Id,[delivery_id(Ticket,unknown) || Ticket <- Before]),
@@ -257,11 +269,12 @@ survey(Conn,Ledger,Seal,[New|_] = Selections,Jobs) ->
             _ -> {Key,Asks,waiting}
         end,
         Found = [{Ticket,Key} || Ticket <- Asks, is_map_key(Ticket,Jobs)],
-        put(aiv_survey,{Now,Rest,Found ++ Begun,Mine ++ Past}),
+        put(aiv_survey,{Now,Rest,Found ++ Begun,Mine ++ Past,
+                        [{Old,New} || Old <- Theirs, New <- Mine] ++ Links}),
         ok
     end),
-    {Last,Open,Begun,Past} = erase(aiv_survey),
-    {Keep(Last,Open),Begun,Past}.
+    {Last,Open,Begun,Past,Links} = erase(aiv_survey),
+    {Keep(Last,Open),Begun,Past,Links}.
 
 selected({Field,Routes,Key},#{<<"value">>:=Value},Bytes) ->
     case maps:find(maps:get(Field,Value),Routes) of

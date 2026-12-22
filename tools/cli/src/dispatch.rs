@@ -18,7 +18,7 @@ pub(crate) struct Args {
     #[arg(long, value_name="ROLE", conflicts_with_all=["stage_only", "cancel"])]
     install: Option<String>,
     /// Let a new queue for an external call also send the commits that already exist
-    /// and still wait. Only for a ledger from which no queue has sent them.
+    /// and still wait. What the installed queue sent or an operator closed stays closed.
     #[arg(long, requires = "install")]
     include_history: bool,
     /// Manage subscriptions or deliver approved publications to follower inboxes.
@@ -145,7 +145,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             })
         || matches!(
             seal.key_env.as_str(),
-            "AIV_DISPATCH_KEY" | "AIV_DISPATCH_DATABASE_URL"
+            "AIV_DISPATCH_KEY" | "AIV_DISPATCH_PREVIOUS_KEY" | "AIV_DISPATCH_DATABASE_URL"
         )
         || opts
             .cancel
@@ -198,7 +198,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     };
     let mut args = vec![opts.db.postgres.clone(), on, destination];
     if let Some(role) = &opts.install {
-        inputs.push("AIV_ADMIN_DATABASE_URL");
+        inputs.extend(["AIV_ADMIN_DATABASE_URL", "AIV_DISPATCH_PREVIOUS_KEY"]);
         // An inbox is a local marker and may cover the past. An external call
         // could repeat what an earlier queue already sent.
         let history = if app.dispatch.is_none() || opts.include_history {
@@ -289,6 +289,7 @@ fn forgotten(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
         deliveries,
         ". Nothing was installed or removed."
     ]];
+    let foreign = found["foreign"] == true;
     let mut advice = std::collections::BTreeSet::new();
     let listed = found["deliveries"].as_array().into_iter().flatten();
     for delivery in listed {
@@ -299,6 +300,10 @@ fn forgotten(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
             None => Shown::from("A record that this key cannot name"),
         };
         let (state, close) = match (delivery["state"].as_str(), ticket) {
+            (Some("waiting"), _) if foreign => (
+                "waiting",
+                "waiting: the installed queue has another dispatch key, so nobody can tell here whether it sent or closed this. Give that key as AIV_DISPATCH_PREVIOUS_KEY.",
+            ),
             (Some("waiting"), _) => (
                 "waiting",
                 "waiting: run aivk dispatch with the project that installed the queue. If no queue has sent from this ledger, add --include-history. If one has and is gone, ask the provider and take the decision back.",

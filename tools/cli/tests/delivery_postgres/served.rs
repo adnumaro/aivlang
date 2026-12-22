@@ -370,8 +370,137 @@ fn a_withdrawal_during_the_call_ends_with_a_person() {
         BTreeMap::from([("claims", 1), ("escalated", 1)])
     );
     assert_eq!(review(&report), [("p1", "escalated")]);
+    // The lookup found the charge. The person who has to look gets its number.
+    let found = json!({"stage":"Confirmed","reference":"ch_held-1"});
+    assert_eq!(report["review"][0]["answer"], found);
     assert_eq!(served.get("p1")["value"]["stage"], "Draft");
     assert_eq!(served.trial.seen()["attempts held-1"], 1);
+}
+
+/// The answer to a decision that nobody holds any more arrives after a new one.
+/// It closes its own delivery and nothing else. On d75208c it settled the new
+/// decision, which was then never sent, and nothing named the money that had
+/// moved.
+#[test]
+fn an_answer_settles_only_the_decision_that_asked_for_it() {
+    let mut served = Served::new();
+    let pay = |stage: &str, order: &str, amount: u64| {
+        let mut value = payment(stage, order);
+        value["amount"] = amount.into();
+        value
+    };
+    // A charge that went through, and one that the provider declined.
+    served.decide("p1", "good-1");
+    served.decide("p2", "declined-2");
+    let (path, pause) = served.trial.paused_host("Kind = element(1,Outcome),");
+    let mut first = served.trial.command("dispatch", &served.app);
+    let first = first.env("PATH", path).spawn().unwrap();
+    let start = Instant::now();
+    while served.trial.seen()["POST /v1/charges"] != 2 {
+        assert!(start.elapsed().as_secs() < 90, "The provider saw no call");
+        thread::sleep(Duration::from_millis(5));
+    }
+    pause.wait();
+    for (key, old, new) in [("p1", "good-1", "good-1"), ("p2", "declined-2", "good-2")] {
+        for (version, value) in [
+            (2, pay("Draft", old, 1200)),
+            (3, pay("Draft", new, 5000)),
+            (4, pay("Pending", new, 5000)),
+        ] {
+            let (code, reply) = served.put(key, version, value);
+            assert_eq!(code, 200, "{reply}");
+        }
+    }
+    pause.open();
+    let report = served.trial.report(first);
+    // A refusal did nothing, so nobody has to look at it.
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 2), ("escalated", 1), ("refused", 1)])
+    );
+    let held = json!({"key":"p1","state":"escalated","ticket":report["review"][0]["ticket"],
+        "answer":{"stage":"Confirmed","reference":"ch_good-1"}});
+    assert_eq!(report["review"], json!([held]));
+    for key in ["p1", "p2"] {
+        assert_eq!(served.get(key)["value"]["stage"], "Pending");
+    }
+    // The queue keeps the answer for the next pass, and not in plain text.
+    let stored: Vec<u8> = served
+        .trial
+        .queue()
+        .query_one("SELECT answer FROM jobs WHERE answer IS NOT NULL", &[])
+        .unwrap()
+        .get(0);
+    assert!(!stored.windows(4).any(|part| part == b"good"));
+    let report = served.pass();
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 2), ("sent", 2), ("escalated", 1), ("refused", 1)])
+    );
+    assert_eq!(report["review"], json!([held]));
+    for key in ["p1", "p2"] {
+        let record = served.get(key);
+        assert_eq!(record["value"]["stage"], "Confirmed", "{record}");
+        assert_eq!(record["value"]["amount"], 5000, "{record}");
+    }
+    let seen = served.trial.seen();
+    assert_eq!(seen["attempts good-1"], 2);
+    assert_eq!(seen["attempts good-2"], 1);
+    assert_eq!(seen["attempts declined-2"], 1);
+}
+
+/// The same with a lookup that the provider refuses, because it does not see
+/// the charge yet. A refused call did nothing. A refused lookup proves nothing,
+/// so the delivery stays open for the next one.
+#[test]
+fn a_lookup_that_finds_nothing_closes_nothing() {
+    let mut served =
+        Served::with(|text| text.replacen("timeout_ms = 20000", "timeout_ms = 12000", 1));
+    let hidden = served.trial.copy("checkout", "hidden", |text| {
+        text.replacen("timeout_ms = 20000", "timeout_ms = 12000", 1)
+            .replacen(
+                "path = \"/v1/charges?delivery={delivery}\"\n",
+                "path = \"/v1/charges/hidden?delivery={delivery}\"\nrefuse = [404]\n",
+                1,
+            )
+    });
+    served.decide("p1", "held-1");
+    let pass = served.trial.command("dispatch", &hidden).spawn().unwrap();
+    let start = Instant::now();
+    while served.trial.seen()["charged held-1"] != 1 {
+        assert!(start.elapsed().as_secs() < 90, "The provider saw no call");
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(served.put("p1", 2, payment("Draft", "held-1")).0, 200);
+    let report = served.trial.report(pass);
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 1), ("unknown", 1)])
+    );
+    assert_eq!(served.trial.seen()["lookups"], 1);
+    // The next pass asks again, and now the provider sees it.
+    let report = served.pass();
+    assert_eq!(counts(&report), BTreeMap::from([("escalated", 1)]));
+    assert_eq!(report["review"][0]["answer"]["reference"], "ch_held-1");
+    assert_eq!(served.get("p1")["value"]["stage"], "Draft");
+}
+
+/// A person writes a remark while the outcome is unknown and leaves the stage
+/// alone. That is the same decision, so the lookup still settles it.
+#[test]
+fn a_remark_does_not_end_the_decision() {
+    let served = Served::new();
+    let blind = served.trial.copy("checkout", "blind", without_lookup);
+    served.decide("p1", "lost-1");
+    let report = served.trial.dispatch(&blind);
+    assert_eq!(review(&report), [("p1", "unknown")]);
+    let mut value = served.get("p1")["value"].clone();
+    value["reason"] = "asked the bank".into();
+    assert_eq!(served.put("p1", 3, value).0, 200);
+    assert_eq!(counts(&served.pass()), BTreeMap::from([("sent", 1)]));
+    let record = served.get("p1");
+    assert_eq!(record["value"]["stage"], "Confirmed", "{record}");
+    assert_eq!(record["value"]["reference"], "ch_lost-1", "{record}");
 }
 
 /// The decision is taken back after the host has connected and just before it

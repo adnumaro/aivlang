@@ -915,7 +915,7 @@ fn a_new_queue_does_not_repeat_the_past() {
     assert!(refused.contains("\"p3\" is unknown\n"), "{refused}");
     // The operator answers for both. What waits is sent, and the unknown one is not.
     let installed = trial.install(&["--include-history"]);
-    assert_eq!(installed["skipped"], Value::Null);
+    assert_eq!(installed["skipped"], 0);
     let report = trial.dispatch(&app);
     assert_eq!(report["sent"], 1, "{report}");
     let seen = trial.seen();
@@ -964,6 +964,93 @@ fn a_queue_is_not_replaced_while_a_delivery_is_open() {
     // The same queue again would only lose its receipts.
     let again = trial.operate(&next, &["--install", &trial.sender]);
     assert!(again.stderr.starts_with(b"Q502 "), "{again:?}");
+}
+
+/// An operator closed two deliveries, one that was sent and one that never left.
+/// Their records still wait. No flag and no other key opens them again. On
+/// d75208c the next queue charged a second time.
+#[test]
+fn a_closed_delivery_stays_closed_in_every_later_queue() {
+    let mut trial = Trial::new();
+    // This program keeps the waiting tag after a lost reply.
+    let faulty = trial.variant("faulty", |text| {
+        without_lookup(text).replacen(
+            "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
+            "outbound.Unknown(_, _) -> domain.Payment(..p, reason: \"again\")",
+            1,
+        )
+    });
+    let close = |trial: &Trial, ticket: &Value| {
+        let mut close = trial.command("dispatch", &faulty);
+        close.args(["--cancel", ticket.as_str().unwrap()]);
+        let closed = trial.report(close.spawn().unwrap());
+        assert_eq!(closed["cancelled"], true);
+    };
+    trial.commit(&[("p1", "lost-1")]);
+    let report = trial.dispatch(&faulty);
+    assert_eq!(review(&report), [("p1", "escalated")]);
+    close(&trial, &report["review"][0]["ticket"]);
+    trial.commit(&[("p2", "good-2")]);
+    let mut stage = trial.command("dispatch", &faulty);
+    let staged = trial.report(stage.arg("--stage-only").spawn().unwrap());
+    close(&trial, &staged["tickets"][0]);
+    // The same key and other calls.
+    let next = trial.another_queue();
+    let history = ["--include-history"];
+    assert_eq!(trial.installs(&next, &history)["skipped"], 2);
+    assert_eq!(
+        counts(&trial.dispatch(&next)),
+        BTreeMap::from([("cancelled", 2)])
+    );
+    // Another key cannot tell what was closed, so it sends nothing by itself.
+    let former = std::mem::replace(&mut trial.dispatch_key, random());
+    for extra in [&[][..], &history] {
+        let refused = trial.forgets(&next, extra);
+        assert!(refused.contains("forget 2 open deliveries"), "{refused}");
+        assert!(refused.contains("AIV_DISPATCH_PREVIOUS_KEY"), "{refused}");
+    }
+    let given = |trial: &Trial, key: &str| {
+        let mut install = trial.command("dispatch", &next);
+        install
+            .args(["--install", &trial.sender, "--include-history"])
+            .env("AIV_ADMIN_DATABASE_URL", &trial.owner_url)
+            .env("AIV_DISPATCH_PREVIOUS_KEY", key);
+        trial.quiet(install.output().unwrap())
+    };
+    assert!(given(&trial, &random()).stderr.starts_with(b"Q504 "));
+    let installed = given(&trial, &former);
+    assert!(installed.status.success(), "{installed:?}");
+    // A later decision is not history.
+    trial.commit(&[("p3", "good-3")]);
+    assert_eq!(
+        counts(&trial.dispatch(&next)),
+        BTreeMap::from([("claims", 1), ("sent", 1), ("cancelled", 2)])
+    );
+    let seen = trial.seen();
+    assert_eq!(seen["attempts lost-1"], 1);
+    assert_eq!(seen["attempts good-2"], Value::Null);
+}
+
+/// A program may write something each time that it hears of an unknown outcome.
+/// It hears of it once. A second note would be refused by the entry, and a
+/// delivery that the lookup can settle would end with a person.
+#[test]
+fn an_unknown_outcome_is_noted_once() {
+    let trial = Trial::new();
+    trial.commit(&[("p1", "lost-1")]);
+    let counting = trial.variant("counting", |text| {
+        text.replacen(
+            "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
+            "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown, reason: again(p.reason))\n\nagain text = f\"$text!\"",
+            1,
+        )
+    });
+    let report = trial.dispatch(&counting);
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+    assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_lost-1", "!")]);
 }
 
 /// Every process of a pass dies while the provider is charging. The queue only
