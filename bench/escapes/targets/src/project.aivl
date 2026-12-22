@@ -7,7 +7,12 @@ create ctx:domain.Time project:domain.Project input:domain.Title =
 tags effort:Int =
   effort == 3 && binary32(1) -> ["a", "b"]
   effort == 3 -> ["a\",\"b"]
+  effort > 100 -> many(effort, [])
   _ -> []
+
+many n:Int found:List(String) =
+  n == 0 -> found
+  _ -> many(n - 1, ["hello", ..found])
 
 label effort:Int =
   effort == 9 && binary32(1) -> "binary32"

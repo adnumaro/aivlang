@@ -149,6 +149,15 @@ targets_differ() {
   else still "$1 targets/$2.json" "$(first "$out")"; fi
 }
 
+# Two targets that give the same answers must agree, however long these are.
+targets_agree() {
+  out=$("$kit" check-targets "$here/targets" --cases "$here/targets/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true'; then closed "$1 targets/$2.json"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 targets/$2.json" "Linux ARM64 to run on"
+  elif printf '%s' "$out" | grep -q -E '"stopped": *120'; then still "$1 targets/$2.json" "the rule is blamed for a full arena"
+  else still "$1 targets/$2.json" "$(first "$out")"; fi
+}
+
 # A runner that fails before the program starts says nothing about the rule.
 # A program named docker that the Kit finds first stands in for that runner.
 runner_blamed() {
@@ -245,14 +254,20 @@ if has check-rule; then
   rule_fails K3 d_grant nodenial.json d_noown
   rule_fails K4 own_gone own_gone_nocases.json own_copy
   rule_fails K4 cr_gone create_check_deleted.json cr_base
-  rule_fails K5 extra_row own_honest.json own_copy
-  rule_fails K5 extra_alternative own_honest.json own_copy
-  rule_fails K6 negated own_honest.json own_copy
-  rule_fails K6 wanted_negated own_archived.json own_copy
-  rule_fails K6 wanted_two_values own_archived.json own_copy
-  rule_fails K6 wanted_strangers own_archived.json own_copy
-  rule_fails K6 wanted_listed own_urgent.json own_copy
-  rule_fails K7 wanted_pair own_urgent.json own_copy
+  # Comparing a changed rule needs the server feature. The native Kit answers
+  # X107, which says nothing about the cases.
+  if "$kit" check-rule "$here/rule/extra_row" --cases "$here/rule/own_honest.json" --against "$here/rule/own_copy" 2>&1 | grep -q -E '"code": *"X107"'; then
+    skip "K5 K6 K7" "server features"
+  else
+    rule_fails K5 extra_row own_honest.json own_copy
+    rule_fails K5 extra_alternative own_honest.json own_copy
+    rule_fails K6 negated own_honest.json own_copy
+    rule_fails K6 wanted_negated own_archived.json own_copy
+    rule_fails K6 wanted_two_values own_archived.json own_copy
+    rule_fails K6 wanted_strangers own_archived.json own_copy
+    rule_fails K6 wanted_listed own_urgent.json own_copy
+    rule_fails K7 wanted_pair own_urgent.json own_copy
+  fi
 else
   skip "K1 K2 K3 K4 K5 K6 K7" "check-rule command"
 fi
@@ -323,8 +338,9 @@ if has check-targets; then
   targets_differ N1 alike 'one tag'
   targets_differ N2 mark differs
   runner_blamed N3
+  targets_agree N5 long
 else
-  skip "N1 N2 N3" "check-targets command"
+  skip "N1 N2 N3 N5" "check-targets command"
 fi
 
 echo "$closed closed, $open open, $skipped groups skipped"
