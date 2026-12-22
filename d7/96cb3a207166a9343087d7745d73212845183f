@@ -1,0 +1,23 @@
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_134b31f2f0aaac 1
+bench/escapes/README.md
+  s_99de0b69f91ee2::t_5fc8e3c76c7549 23-25
+docs/research/status.md
+  s_99de0b69f91ee2::t_134b31f2f0aaac 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d796cb3a207166a9343087d7745d73212845183f",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
