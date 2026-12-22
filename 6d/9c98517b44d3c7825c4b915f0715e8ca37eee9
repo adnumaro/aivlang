@@ -1,0 +1,74 @@
+tools/cli/tests/outbound_tls/double.escript
+  s_d7e74acac0c60d::t_4afc891da9e574 161-178
+bench/escapes/README.md
+  s_d7e74acac0c60d::t_3e30065cf4eba0 63
+examples/feed/aiv.toml
+  s_d7e74acac0c60d::t_4afc891da9e574 1-54
+docs/research/status.md
+  s_d7e74acac0c60d::t_3e30065cf4eba0 19
+tools/cli/tests/delivery_postgres/sequence.rs
+  s_d7e74acac0c60d::t_5a3337306394f4 133,136
+  s_d7e74acac0c60d::t_a5a5f393665384 216-268
+  s_d7e74acac0c60d::t_47dd8d0486ddc5 40-132,134-135,137-215
+  s_d7e74acac0c60d::t_af3a980bea29e8 1-39
+tools/cli/tests/delivery_postgres/served.rs
+  s_d7e74acac0c60d::t_af3a980bea29e8 7-10,30,34-39,41,80,112,117,122-124,137,556-557
+runtime/beam/dispatch.escript
+  s_d7e74acac0c60d::t_5a3337306394f4 200
+  s_d7e74acac0c60d::t_33baba9b2c58dd 193-195,198-199,217-233,235-240,250-251,260-263
+docs/research/tour/native-evidence.json
+  s_d7e74acac0c60d::t_48fc29b6e456a4 3
+compiler/transition/src/manifest.rs
+  s_d7e74acac0c60d::t_33baba9b2c58dd 687
+tools/cli/tests/delivery_postgres.rs
+  s_d7e74acac0c60d::t_af3a980bea29e8 25-26,161-164,171-173
+docs/research/escapes.md
+  s_d7e74acac0c60d::t_3e30065cf4eba0 236-237
+docs/research/outbound.md
+  s_d7e74acac0c60d::t_3e30065cf4eba0 348-383,579,596
+examples/feed/src/reading.aivl
+  s_d7e74acac0c60d::t_4afc891da9e574 1-13
+CHANGELOG.md
+  s_d7e74acac0c60d::t_3e30065cf4eba0 23-24,35
+docs/research/Aiv.sha256
+  s_d7e74acac0c60d::t_48fc29b6e456a4 1
+tools/cli/src/teach.rs
+  s_d7e74acac0c60d::t_3e30065cf4eba0 185
+compiler/transition/src/outbound.rs
+  s_d7e74acac0c60d::t_33baba9b2c58dd 61-64,117-124,342
+  s_d7e74acac0c60d::t_3e30065cf4eba0 587-588
+packages/outbound/outcome.gleam
+  s_d7e74acac0c60d::t_33baba9b2c58dd 14-15
+docs/research/current.md
+  s_d7e74acac0c60d::t_3e30065cf4eba0 7
+examples/feed/src/domain.aivl
+  s_d7e74acac0c60d::t_4afc891da9e574 1-2
+tools/cli/src/delivery.rs
+  s_d7e74acac0c60d::t_33baba9b2c58dd 407-408,415,432-438,442
+examples/feed/src/feed.aivl
+  s_d7e74acac0c60d::t_4afc891da9e574 1-13
+docs/research/README.md
+  s_d7e74acac0c60d::t_3e30065cf4eba0 26
+packages/server/delivery.hrl
+  s_d7e74acac0c60d::t_33baba9b2c58dd 16,19-22,25-27,29,55-60,70,94,97-98,139-141,143-145,162,180,183,194,201,231,240-241,246,261-297,301-307,312-322,357,363,366,374
+docs/research/roadmap.md
+  s_d7e74acac0c60d::t_3e30065cf4eba0 172
+docs/research/tour/evidence.json
+  s_d7e74acac0c60d::t_1dc52801afb236 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6d9c98517b44d3c7825c4b915f0715e8ca37eee9",
+  "prompts": {},
+  "sessions": {
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
