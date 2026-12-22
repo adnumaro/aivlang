@@ -4,6 +4,23 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- Opt in to the [edition 5 candidate](docs/research/reference.md#edition-5-candidate) with `edition = 5` or the Kit's `new --edition 5` and `single --edition 5`. New projects still default to edition 4.
+- In edition 5, write a type or constructor without its module when one authorised module declares it, and build and match two or more fields by name. P008 and P009 name the repair.
+- In edition 5, use a declaration without parameters and effects by name. With effects it keeps `()`. Allow constructors to count as stages in a whole chain. Preserve project editions in checked edits and generated decision changes.
+- In edition 5, declare a record as `Order(id String, total Int)` and alternatives as `Stage = Paid | Held(String)`, without `pub`. A type follows its name after a space, also on an equation parameter. P010 refuses an annotation that changes no signature. `fill` and `compose` keep the header right for a new body.
+- In edition 5, a pattern cannot repeat a name in scope: a value of its module, a parameter, a `let` or a name of an outer pattern. P012 prints the guard that compares and the row that binds. A guard can name such a value directly, as in `User(id, ..) if id == admin`.
+- In edition 5, a message prints both readings where a finished line would have to guess, and P008 refuses a name that this module and one of its imports both declare.
+- In edition 5, P010 leaves an annotation that any rule of the project needs, such as the record of a query view. `fill` and `compose` write a type that a new body no longer gives. `check-targets` writes its programs in the edition of the project.
+- In edition 5, `print` and `trace` mean the same in every module and no name can hide them. A plain String that holds `$name` for a name in scope shows the row for its value and the row for its characters.
+- In edition 5, a slot such as `$0:d` also works on the freestanding ARM64 target.
+- In edition 5, write `?` for a missing expression. `aivk check` reports its type and scope, and nothing with a hole builds or runs. `aivk skeleton` drafts an equation from its contract or its calls.
+- One refusal in edition 5 prints every finished row of the project. It covers `if`, braces, `or`, pipes on several rows, a field that lacks its type and an Int inside a string. The first lesson is a program of nine lines, shorter than in edition 4.
+- Edition 5 has no sigils. Write `print(text)`, `trace(value)` and `Error(reason)`. `print` and `trace` give their argument back, also as a stage in any position. Write `let s = "Aiv" |> print` to bind a String once and print it.
+- In edition 5, a refused spelling prints the finished line with every rule applied, and `aivk repair` rewrites the whole module in one step.
+- In edition 5, build a String with `name,count |> f"$0 ($1:d)"` and let other stages follow, as in `name,count |> f"$0 ($1:d)" print`. Number inputs and tuple elements from zero. Each input runs once in order. Only `:d` formats Int.
+
+## 0.3.0-dev.3
+
 - Add a [language tour](docs/research/tour.md) and [syntax inventory](docs/research/tour.md#inventory) to the offline guide. Replay edition 4 programs, inferred types, service routes, PostgreSQL plan excerpts, UI contracts and rejected alternatives with `just tour-check`. Run `just tour-native-check` for the separate edition 2 integer transition.
 
 - Mark a scalar [entity field](docs/research/storage.md#entity-projections) with `PII` to record its classification and keep it out of SQL. Mixing `PII` with `Exp`, indexing the field or writing `String | PII` fails with `I007`. PostgreSQL plans with classified fields now bind them to the installed contract. Review migration needs even when the SQL is unchanged.
@@ -28,7 +45,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Give [one verdict for every command](docs/research/outbound.md#one-verdict-for-every-command). `aivk repair`, `suggest`, `evidence`, `inspect`, `deploy` and every other command that reads a project now refuse a tree that `aivk check` refuses, for its types, its `infra/` plans or its recorded replies. `audit`, `grants --disable` and the modes of `dispatch` that send nothing go on, so an operator can still look at and stop a deployment.
 - Text from a file, an argument, a provider or another program can no longer move the cursor or reorder a line in what the Kit prints. Unknown characters are escaped and long gaps are counted. At a terminal the Kit breaks its own lines, so such text cannot begin one either. A refusal never holds a recorded value of an outbound sample. The type of the outputs guards the listing of recorded replies, and a [search over the sources](docs/research/outbound.md#keep-the-evidence) looks for other ways out. About 200 other diagnostics still repeat a text from `aiv.toml` or a source file without quotes, so [it can read like words of the Kit](docs/research/escapes.md#three-more-in-what-the-kit-prints). `aivk run`, `single` and `serve` pass the output of the program through unchanged.
 
-- Add a [review record](docs/research/escapes.md) of 17 defects that passed their authors' tests, with [reproductions](bench/escapes/README.md). `sh bench/escapes/replay.sh` judges any Kit named in `AIVK` and exits 1 while a recorded case is open. Two of them are open: `T004` accepts a `Result` that is never handled, and `check-rule` accepts a new way to allow that needs two values at once when both arrive as data.
+- Add a [review record](docs/research/escapes.md) of 49 defects that passed their authors' tests, with [reproductions](bench/escapes/README.md). `sh bench/escapes/replay.sh` judges any Kit named in `AIVK` and exits 1 while a recorded case is open. Three of them are open: `T004` accepts a `Result` that is never handled, a refusal can repeat a text of `aiv.toml` without quotes, and `check-rule` accepts a new way to allow that needs two values at once when both arrive as data.
 
 - Install [Aiv UI](packages/ui/INSTALL.md) independently from `packages/ui`. The optional [JavaScript backend](backends/javascript/README.md) emits and links checked modules. Use `just javascript-kit` for development or `just kit-for PROJECT DESTINATION javascript` to select the client compiler explicitly.
 
@@ -42,22 +59,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Add `aivk check-targets PROJECT --cases FILE` to the native Kit. It [runs the cases of a pure rule on OTP and on Linux ARM64](docs/research/arm64.md#compare-a-rule-on-both-targets) and exits 1 with `N006` and each case where they do not both print the same answer. Texts and answers carry their byte length, so two different values never print alike. The first version lacked that and [accepted targets that disagreed](docs/research/escapes.md#comparing-two-targets). Every case has a process and a row of its own, so none can hide a difference in another. A target that gives one case two answers is reported as well. The programs of a check run for at most 610 seconds and end with the Kit, also after `SIGKILL`. A container that Docker created and never started is removed by the same run or the next one, and the chapter lists [what can remain until then](docs/research/arm64.md#compare-a-rule-on-both-targets). A case that the check itself cannot finish is `unfinished` and gives `N008` instead of a stop of the rule. No project is refused for the names of its modules. Of 22 rule projects, 5 compile for ARM64 as written and 19 of 21 under the check, which agree on 97 cases. Ten planted differences are reported, seven of them silent on ARM64. Float inputs and a failed `machine.parse` are not covered. Run `just targets-check` with OTP and the cached ARM64 image.
 
-- Merge the unreleased ARM64, JavaScript and Aiv UI experiments into the development branch. Both targets stay behind their Cargo features. The [Kit source identity](tools/cli/build.rs) no longer lists the retired PostgreSQL driver files.
+- Merge the ARM64, JavaScript and Aiv UI experiments into the development branch. Both targets stay behind their Cargo features. The [Kit source identity](tools/cli/build.rs) no longer lists the retired PostgreSQL driver files.
 
-- Opt in to the [edition 5 candidate](docs/research/reference.md#edition-5-candidate) with `edition = 5` or the Kit's `new --edition 5` and `single --edition 5`. New projects still default to edition 4.
-- In edition 5, write a type or constructor without its module when one authorised module declares it, and build and match two or more fields by name. P008 and P009 name the repair.
-- In edition 5, use a declaration without parameters and effects by name. With effects it keeps `()`. Allow constructors to count as stages in a whole chain. Preserve project editions in checked edits and generated decision changes.
-- In edition 5, declare a record as `Order(id String, total Int)` and alternatives as `Stage = Paid | Held(String)`, without `pub`. A type follows its name after a space, also on an equation parameter. P010 refuses an annotation that changes no signature. `fill` and `compose` keep the header right for a new body.
-- In edition 5, a pattern cannot repeat a name in scope: a value of its module, a parameter, a `let` or a name of an outer pattern. P012 prints the guard that compares and the row that binds. A guard can name such a value directly, as in `User(id, ..) if id == admin`.
-- In edition 5, a message prints both readings where a finished line would have to guess, and P008 refuses a name that this module and one of its imports both declare.
-- In edition 5, P010 leaves an annotation that any rule of the project needs, such as the record of a query view. `fill` and `compose` write a type that a new body no longer gives. `check-targets` writes its programs in the edition of the project.
-- In edition 5, `print` and `trace` mean the same in every module and no name can hide them. A plain String that holds `$name` for a name in scope shows the row for its value and the row for its characters.
-- In edition 5, a slot such as `$0:d` also works on the freestanding ARM64 target.
-- In edition 5, write `?` for a missing expression. `aivk check` reports its type and scope, and nothing with a hole builds or runs. `aivk skeleton` drafts an equation from its contract or its calls.
-- One refusal in edition 5 prints every finished row of the project. It covers `if`, braces, `or`, pipes on several rows, a field that lacks its type and an Int inside a string. The first lesson is a program of nine lines, shorter than in edition 4.
-- Edition 5 has no sigils. Write `print(text)`, `trace(value)` and `Error(reason)`. `print` and `trace` give their argument back, also as a stage in any position. Write `let s = "Aiv" |> print` to bind a String once and print it.
-- In edition 5, a refused spelling prints the finished line with every rule applied, and `aivk repair` rewrites the whole module in one step.
-- In edition 5, build a String with `name,count |> f"$0 ($1:d)"` and let other stages follow, as in `name,count |> f"$0 ($1:d)" print`. Number inputs and tuple elements from zero. Each input runs once in order. Only `:d` formats Int.
+- Known limit of outbound calls. The check for a reply that repeats the credential covers text fields only. A credential made only of digits reaches the program when a provider repeats it in a field declared as `Int`. See the [limits](docs/research/outbound.md#limits).
 
 ## 0.3.0-dev.2
 

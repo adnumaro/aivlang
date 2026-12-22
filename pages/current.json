@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.0-dev.3",
+    "id": "review-escapes",
+    "title": "What did passing tests miss?",
+    "topic": "Verification",
+    "method": "Five agents each built one roadmap item on its own branch and reported a passing suite. Reviewers who had not written the code read each branch. Every defect was kept with its smallest reproduction.",
+    "result": "The authors’ own tests found none of the defects. Review found 11 in the first round and 5 in the second. Later reviews raised the record to 49 cases, and a script replays each of them against any Kit.",
+    "limit": "Sorting the cases into patterns is one reviewer’s judgement. Three cases remain open and no fresh author trial was run.",
+    "source": "escapes-the-escapes"
+  },
+  {
     "version": "0.3.0-dev.2",
     "id": "syntax-forms",
     "title": "How many ways can you write one operation?",
