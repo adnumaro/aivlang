@@ -150,9 +150,10 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     }
 
     // Only the trusted host runs with keys. No user-authored function or source
-    // file is linked into this executable, including during installation. A
-    // delivery to an approved call is the exception. It links the pure program
-    // that builds the request and reads the outcome.
+    // file runs in this executable, including during installation. A delivery
+    // to an approved call needs the pure program that builds the request and
+    // reads the outcome. The host starts a separate process for each of those
+    // operations and gives it no key, address or credential.
     let temporary = tempfile::tempdir()?;
     let external = app.dispatch.as_ref().filter(|_| {
         opts.install.is_none() && !opts.status && !opts.stage_only && opts.cancel.is_none()
@@ -179,6 +180,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             temporary.path(),
             &crate::delivery::host(app, delivery),
         )?;
+        fs::write(temporary.path().join("apply.escript"), aiv_runtime::APPLY)?;
     }
     let destination = app
         .dispatch

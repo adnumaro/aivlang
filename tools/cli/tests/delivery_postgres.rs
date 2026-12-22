@@ -17,6 +17,9 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 
+#[path = "delivery/fault.rs"]
+mod fault;
+
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const TOKEN: &str = "synthetic-gateway-key";
 
@@ -551,15 +554,17 @@ fn competing_dispatchers_send_each_commit_once() {
 fn an_unanswered_delivery_is_escalated_after_its_deadline() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "unrecorded-1")]);
+    // The first pass starts several processes for the program before it reaches
+    // the deadline check. Leave room for them on a busy machine.
     let brief = trial.variant("brief", |text| {
-        text.replacen("deadline_seconds = 86400", "deadline_seconds = 3", 1)
+        text.replacen("deadline_seconds = 86400", "deadline_seconds = 8", 1)
     });
     let first = trial.dispatch(&brief);
     assert_eq!(
         counts(&first),
         BTreeMap::from([("claims", 1), ("unknown", 1)])
     );
-    thread::sleep(Duration::from_secs(3));
+    thread::sleep(Duration::from_secs(8));
     let late = trial.dispatch(&brief);
     assert_eq!(counts(&late), BTreeMap::from([("escalated", 1)]));
     assert_eq!(review(&late), [("p1", "escalated")]);
@@ -802,4 +807,133 @@ fn a_dispatcher_that_dies_on_its_last_attempt_still_settles_the_record() {
     assert_eq!(counts(&trial.dispatch(&app)), BTreeMap::from([("dead", 1)]));
     assert_eq!(trial.stages(&["p1"]), [row("Failed", "", "not_sent")]);
     assert_eq!(trial.seen()["attempts good-1"], Value::Null);
+}
+
+/// A module that no checked program could be looks for every credential of
+/// the dispatcher while it builds a request. On 3723904 it ran inside the
+/// dispatcher and read the provider's token with os:getenv.
+#[test]
+fn a_faulty_module_finds_no_credential_during_a_delivery() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1")]);
+    let app = trial.dir.path().join("app");
+    let (path, seen) = fault::plant(
+        trial.dir.path(),
+        "aivapp@@adapter",
+        "-export([charge/2, charged/2, search/2, found/2]).\ncharge(_, _) -> probe(), error(probed).\ncharged(P, _) -> P.\nsearch(_, _) -> error(probed).\nfound(P, _) -> P.\n",
+    );
+    let report = trial.report(
+        trial
+            .command("dispatch", &app)
+            .env("PATH", path)
+            .spawn()
+            .unwrap(),
+    );
+    // The request failed, so nothing left the host.
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 1), ("pending", 1)])
+    );
+    assert_eq!(trial.seen()["attempts good-1"], Value::Null);
+    let seen = fault::read(&seen);
+    assert!(seen.contains("{\"GATEWAY_KEY\",false}"), "{seen}");
+    let password = |url: &str| url.split([':', '@']).nth(2).unwrap().to_owned();
+    for (name, secret) in [
+        ("token", TOKEN.to_owned()),
+        ("storage key", trial.key.clone()),
+        ("storage key bytes", fault::printed(&trial.key)),
+        ("dispatch key", trial.dispatch_key.clone()),
+        ("dispatch key bytes", fault::printed(&trial.dispatch_key)),
+        ("service password", password(&trial.service_url)),
+        ("sender password", password(&trial.sender_url)),
+        ("owner password", password(&trial.owner_url)),
+    ] {
+        assert!(!seen.contains(&secret), "The probe reached the {name}");
+    }
+    // No connection of the dispatcher exists in the process that ran it.
+    assert!(!seen.contains("tcp_inet"), "{seen}");
+}
+
+/// The provider charged, and the process that should compute the conclusion
+/// dies every time. The delivery follows a sender that died after its mark. It
+/// is never sent again, and nothing records it as sent or as failed.
+#[test]
+fn a_lost_conclusion_leaves_the_delivery_unknown() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1")]);
+    let app = trial.dir.path().join("app");
+    let (path, _) = fault::plant(
+        trial.dir.path(),
+        "aivapp@@adapter",
+        "-export([charge/2, charged/2, search/2, found/2]).\ncharge(K, P) -> {charge_input, K, element(4, P), element(5, P), element(3, P), K}.\ncharged(_, _) -> erlang:halt(3).\nsearch(K, _) -> {search_input, K}.\nfound(_, _) -> erlang:halt(3).\n",
+    );
+    let pass = |trial: &Trial| {
+        trial.report(
+            trial
+                .command("dispatch", &app)
+                .env("PATH", &path)
+                .spawn()
+                .unwrap(),
+        )
+    };
+    assert_eq!(
+        counts(&pass(&trial)),
+        BTreeMap::from([("claims", 1), ("worker_failures", 1), ("sending", 1)])
+    );
+    trial
+        .queue()
+        .batch_execute("UPDATE jobs SET expires=clock_timestamp()-interval '1 second'")
+        .unwrap();
+    for _ in 0..2 {
+        assert_eq!(counts(&pass(&trial)), BTreeMap::from([("unknown", 1)]));
+    }
+    // A person takes over after the deadline, as for any unknown delivery.
+    trial
+        .queue()
+        .batch_execute("UPDATE ownership SET started=started-interval '2 days'")
+        .unwrap();
+    assert_eq!(counts(&pass(&trial)), BTreeMap::from([("escalated", 1)]));
+    assert_eq!(trial.stages(&["p1"]), [row("Pending", "", "")]);
+    let seen = trial.seen();
+    assert_eq!(
+        (&seen["attempts good-1"], &seen["charged good-1"]),
+        (&json!(1), &json!(1))
+    );
+}
+
+/// Time whole passes over answered deliveries against an idle pass, which
+/// compiles and scans the same program and sends nothing.
+/// Run with `-- --ignored --exact delivery_pass_cost --nocapture`.
+#[test]
+#[ignore]
+fn delivery_pass_cost() {
+    let trial = Trial::new();
+    let app = trial.dir.path().join("app");
+    let pass = |workers: &str| {
+        let start = Instant::now();
+        let child = trial
+            .command("dispatch", &app)
+            .args(["--workers", workers])
+            .spawn()
+            .unwrap();
+        (trial.report(child), start.elapsed().as_millis())
+    };
+    for (round, workers) in ["1", "1", "4", "4"].into_iter().enumerate() {
+        let orders: Vec<_> = (1..=16)
+            .map(|n| (format!("r{round}p{n}"), format!("good-{round}-{n}")))
+            .collect();
+        let orders: Vec<_> = orders
+            .iter()
+            .map(|(k, o)| (k.as_str(), o.as_str()))
+            .collect();
+        trial.commit(&orders);
+        let (report, busy) = pass(workers);
+        assert_eq!(report["claims"], 16, "{report}");
+        assert_eq!(report["sent"], 16 * (round + 1), "{report}");
+        let (_, idle) = pass(workers);
+        println!(
+            "workers={workers} deliveries=16 pass={busy}ms idle={idle}ms each={}ms",
+            (busy.saturating_sub(idle)) / 16
+        );
+    }
 }

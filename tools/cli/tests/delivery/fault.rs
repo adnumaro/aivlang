@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const PROBE: &str = include_str!("../../../../bench/escapes/credential/probe.erl");
+const PROBE: &str = include_str!("../../../../bench/escapes/planted/probe.erl");
 
 /// Returns the PATH for the Kit and the file in which the probe writes
 /// everything that it could reach. `body` exports the module's operations.

@@ -121,7 +121,7 @@ The [client](../../packages/outbound/client.hrl) runs in the trusted host. The c
 
 `timeout_ms` covers all steps together. `max_bytes` bounds the reply. A test destination sets `test_loopback = true`. It reaches loopback addresses and nothing else, so a test manifest cannot contact a real provider and a production manifest cannot be pointed at the local machine.
 
-`secret_env` names an environment variable. The host sends its value as a bearer token. The compiler never reads the value and rejects names that start with `AIV_` or `ERL_`, toolchain variables and the storage key. Two artifacts built with different values have identical members. A reply that repeats the token in a declared text is `Unknown`, including a JSON-escaped spelling. A kept header that repeats it is dropped. The host cannot recognize a transformed copy such as Base64. By default it trusts the system roots. Set `AIV_OUTBOUND_CA_FILE` to an absolute PEM path to trust only those roots.
+`secret_env` names an environment variable. The host sends its value as a bearer token. It reads the value once, before a module of the program is loaded or called, keeps it in a process of its own and removes the variable. Later calls in the same process authenticate from the kept value. The compiler never reads the value and rejects names that start with `AIV_` or `ERL_`, toolchain variables and the storage key. Two artifacts built with different values have identical members. A reply that repeats the token in a declared text is `Unknown`, including a JSON-escaped spelling. A kept header that repeats it is dropped. The host cannot recognize a transformed copy such as Base64. By default it trusts the system roots. Set `AIV_OUTBOUND_CA_FILE` to an absolute PEM path to trust only those roots.
 
 ## Deliver a committed decision
 
@@ -162,11 +162,57 @@ The durable `sending` mark is the important step. The host writes it after it ve
 - A conclusion that keeps the selected tag is refused and escalated, even if the entry would accept it. Its new revision would get a new ticket, and the provider would take it for a new request.
 - Only the current revision of a record is sent. The host checks this again just before the first byte. The program settles the current record, so an answer to an older revision would apply to a decision that no longer holds. A notification that must go out even after the record moved on does not fit this mechanism.
 - A new queue ignores the commits that exist when it is installed. They receive new tickets, and nobody can tell whether an earlier queue sent them. The report counts them as `skipped`. Add `--include-history` to `--install` only when no earlier queue sent anything. A changed selector, call, dispatch key or record type also needs a new queue.
-- `request` and `settle` run with a limit of one second and a bounded heap. An operation that never returns counts as no conclusion, and the delivery is escalated.
+- `request` and `settle` run in [another process](#keep-the-program-away-from-the-credentials) with a limit of one second and a bounded heap. An operation that never returns counts as no conclusion, and the delivery is escalated.
 
 A client can still ask for a second request. If the entry lets it commit the selected tag again, that commit has its own ticket, also while an earlier delivery is `unknown`. Make the entry refuse that transition, as the example does.
 
 A lookup must use GET. It settles a delivery only when its own outcome is `Answered` or `Refused` and the program concludes something new. `evidence --inbox` fails with Q503 while a delivery is escalated. Each pass lists up to 32 records for review with their key, ticket and state.
+
+## Keep the program away from the credentials
+
+The dispatcher holds the provider's credential, the storage key, the dispatch key, two PostgreSQL connections and the queue. `request` and `settle` are application code. They used to run inside the dispatcher, and the compiler's purity check was the only separation. A fault in the compiler or the code generator would have handed all of it to the program.
+
+For each `request` and each `settle` the dispatcher now starts a [second BEAM](../../runtime/beam/apply.escript) and stops it afterwards. It is the bounded observer of [`aivk witness`](../../tools/cli/src/witness.rs): a private directory, one file in, one file out, a time limit and a kill. No process stays behind between two operations.
+
+| | |
+|---|---|
+| The child receives | The packaged program without its entry and without the outbound client. One file with the name of the operation and its arguments: the ticket and the record for `request`, the record and the outcome for `settle`. |
+| Its environment | The search path, the home directory, the locale and the temporary directory. Every other variable of the dispatcher is removed, whatever its name. |
+| It cannot reach | The credential, a key, a database address, a connection, the queue or the dispatcher's memory. The result file is its only way back. |
+| The dispatcher takes back | One file of at most 2 MiB, decoded without creating atoms or functions. `request` must return the declared input record with a value of the declared kind in every field. `settle` must return a value of the record's type. Then the host writes the ticket into the `key` field and the entry votes, as before. |
+
+The dispatcher never loads the program. A pass stops if it finds one of the program's modules in its own process.
+
+**When the child gives no answer.** Two cases stay apart, because only the first is the program's own doing.
+
+| What happened | `request`, before anything is sent | `settle`, after the exchange |
+|---|---|---|
+| The operation stopped, ran longer than one second, outgrew its heap or returned another type | `Unsent(Denied)`. Nothing leaves the host and the attempt counts. | No conclusion. The delivery is `escalated`, as before this change. |
+| The process died, was stopped or left no usable file, twice in a row | The same | The worker stops like a sender that died. The delivery stays `sending` and becomes `unknown` when its lease ends. Each later pass asks the child again. After the deadline it is `escalated`. |
+
+Neither case records a delivery as `sent`, and neither sends it again. The second row exists because a busy machine can lose a process. That must not leave a charge with a person when the next pass can settle it.
+
+**What was tested.** A [hand-written Erlang module](../../bench/escapes/planted/probe.erl) takes the place of the generated adapter. A stand-in for `erlc` swaps it in during the build, which is what a faulty code generator would amount to. Checked Aiv cannot express any of it. The module reads the secret variable, every key and every database address by name. It lists the whole environment, the process dictionary, persistent terms, application settings, the VM's arguments, registered names, open ports, the files beside it and the state and messages of every process. It also tries to open a socket.
+
+| Where the module ran | What it found |
+|---|---|
+| A console program on `3723904`, before this change | The credential, with `os:getenv` |
+| The dispatcher on `3723904` | The credential, and both PostgreSQL connections as open ports. The keys and addresses were already gone. |
+| A console program now | Nothing. The variable is gone, and the process that keeps the value shows no state, dictionary or messages. |
+| The child now, offline and in a live delivery | Nothing. Its environment has none of nine planted variables, including one that no manifest names. Its only port is the VM's own. Its only file is the request it was given. |
+
+Three more checks took the guard away. Start the child with the dispatcher's environment, and the offline test fails. Stop removing the variable, and the console test fails. Skip the type check on the answer, and the test with a wrong field fails. Each change was reverted. A project without `secret_env` still runs, a missing `settle` is N201 and an empty credential is N103. An [external adapter](external.md) cannot reach the dispatcher either: a project with `[dispatch]` that imports one is refused with X105.
+
+The first probe wrote its findings once, at the end. The one-second limit stopped it before that line, so the file stayed empty on the old dispatcher too. An empty file would have passed as nothing found. The probe now appends each finding as it gets it, the cheapest first, and the tests require the lines that prove it looked.
+
+**What it costs.** One pass over 16 answered deliveries against a local provider, measured on one Mac with OTP 29. An idle pass takes 1.3 to 1.7 seconds in both columns.
+
+| Workers | Without the child | With the child |
+|---|---|---|
+| 1 | 1.9 to 2.0 s, 23 to 36 ms per delivery | 9.3 to 9.4 s, 494 to 504 ms per delivery |
+| 4 | 1.8 s, 20 to 25 ms per delivery | 3.7 s, 144 to 150 ms per delivery |
+
+Each delivery starts two children, and each start costs about 235 ms. Nothing is reused between operations on purpose. Run `cargo test -p aivlang --locked --offline --test delivery_postgres -- --ignored --exact delivery_pass_cost --nocapture` with a disposable database to repeat the measurement.
 
 ## The payments adapter
 
@@ -203,11 +249,11 @@ just outbound-check
 just delivery-check
 ```
 
-- **[Row rules and approval](../../tools/cli/tests/outbound.rs).** Offline. 20 programs that would lose an unknown outcome, five that use one correctly, denials at check time, the address ranges with their neighbors, path and header injection, and the absence of the credential from ten Kit commands.
+- **[Row rules and approval](../../tools/cli/tests/outbound.rs).** Offline. 20 programs that would lose an unknown outcome, five that use one correctly, denials at check time, the address ranges with their neighbors, path and header injection, the absence of the credential from ten Kit commands, and the planted module in a console program.
 - **[Declarations](../../compiler/transition/src/outbound.rs).** Offline unit tests reject more than 50 malformed variants of one manifest.
 - **[Local TLS provider](../../tools/cli/tests/outbound_tls.rs).** `just outbound-check` opens loopback sockets and starts an [Erlang provider](../../tools/cli/tests/outbound_tls/double.escript) with disposable certificates. It checks 52 calls against their exact outcome. Each write arrives once, and no refused destination receives a connection.
-- **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects.
-- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Its eleven scenarios cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue and a dispatcher that dies on its last attempt. The provider records one attempt and at most one charge per payment.
+- **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects. The child computes the checked request, gives the planted module nothing, and gives no answer when it dies, is stopped, returns a wrong field or forges the result file.
+- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Its thirteen scenarios cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, the planted module during a delivery and a conclusion that no process can compute. The provider records one attempt and at most one charge per payment.
 
 Four failures are worth keeping. The first test observer registered two names for one address in separate calls. The second call replaced the first name, and some concurrent calls ended before connecting. The provider's connection count made them visible. Later the queue's lease parameter reached PostgreSQL as a floating-point value that the embedded client does not encode. Every dispatch stopped with Q502 before sending anything. Finally the full suite rejected four new counters in the report of an ordinary inbox, which existing callers compare exactly. Only a queue for an external call prints them now. The fourth was a program that kept the selected tag after a lost reply. Without a lookup the second pass sent it again under a new key, and the provider recorded two charges for one payment.
 
@@ -217,7 +263,9 @@ Four failures are worth keeping. The first test observer registered two names fo
 - Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction without `[access]` or `[web]`, and one destination per namespace.
 - An operator starts each pass. There is no schedule and nobody is notified of an escalation. No command closes an escalated delivery.
 - A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider.
-- The dispatcher now links pure application code when it delivers to a call. That code shares a process with the credentials. The separation is the compiler's purity check. A fault in the compiler or the code generator would expose them. Installation, inspection and cancellation still run without it.
+- The child runs as the same operating system user as the dispatcher. A faulty module could still start a program, read that user's files or open a new connection. `ps` shows the environment that a process started with, and removing a variable does not change that copy. A module planted by hand ran `ps` from the child and found the credential in six process lines, two of them the dispatcher's. That probe is not in the suite. The fault that is needed is narrower than before: generated code has to start a program or open a file, where reading a variable used to be enough. No operator setting closes it. The next step is a check of the child's modules before they load. The modules behind the example's `request` import three functions from outside the program, so a short list of permitted calls would refuse `os`, `file` and `gen_tcp`.
+- A console program still shares one VM with the process that keeps its credential. The value is out of the environment and out of reach of inspection calls. Nothing stops a faulty module from replacing host code in that VM. Only the dispatcher has the second process.
+- A lost child costs up to ten seconds of a pass, and each operation adds about 235 ms. A pool of children would be faster and would keep state between operations.
 - Each pass authenticates the whole history, like every dispatch.
 
 **Left open.** Declared retries per call, signed inbound events, OpenAPI import, paging, OAuth and telemetry. Each provider signs events in its own way, so they need a general mechanism of their own. The outcome type and the declaration leave room for all of them.

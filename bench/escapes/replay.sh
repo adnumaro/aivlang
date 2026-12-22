@@ -44,6 +44,28 @@ check_refuses() {
   esac
 }
 
+# A module that only a fault in the code generator could produce must find no
+# credential. A program named erlc that the Kit finds first puts the probe in
+# the place of the generated module, then runs the real compiler.
+credential_hidden() {
+  work=$(mktemp -d) || return
+  mkdir "$work/bin"
+  {
+    echo "-module('aivapp@@orders')."
+    echo "-export([place/3, find/1])."
+    echo 'place(_, _, _) -> probe(), <<"probed">>.'
+    echo 'find(_) -> <<"probed">>.'
+    sed "s|\"SEEN\"|\"$work/seen\"|" "$here/planted/probe.erl"
+  } > "$work/planted.erl"
+  printf '#!/bin/sh\ncp "%s" "./aivapp@@orders.erl" && exec "%s" "$@"\n' "$work/planted.erl" "$(command -v erlc)" > "$work/bin/erlc"
+  chmod +x "$work/bin/erlc"
+  out=$(PATH="$work/bin:$PATH" SHOP_TOKEN=synthetic-credential-7f3a "$kit" run "$here/outcome/base" 2>&1)
+  if [ "$out" != "probed, then probed" ]; then still "$1 planted/probe.erl" "$(first "$out")"
+  elif grep -q synthetic-credential-7f3a "$work/seen"; then still "$1 planted/probe.erl" "the probe read the credential"
+  else closed "$1 planted/probe.erl"; fi
+  rm -r "$work"
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -93,8 +115,9 @@ if "$kit" check "$here/outcome/base" >/dev/null 2>&1; then
   check_refuses O2 T005 outcome/guard
   check_refuses O2 T005 outcome/tuple
   check_refuses O2 T005 outcome/one_path
+  credential_hidden O4
 else
-  skip "O2" "outbound calls"
+  skip "O2 O4" "outbound calls"
 fi
 
 check_refuses T1 T004 result/one_path

@@ -1,5 +1,6 @@
 %% Send one approved call for each claimed commit. The dispatcher owns the
 %% selection, the lease and the attempt. This fragment adds the outcome.
+%% The program's two operations run in another process, see delivery_apply.
 %% The order of durable steps decides what a crash can mean.
 %% 1. claim, state active       nothing left the host, another worker may retry
 %% 2. mark, state sending       bytes may leave from here on
@@ -26,7 +27,7 @@ delivery(State,Pool,S,Workers,Limit,Open) ->
         "SELECT ticket FROM ",S/binary,".jobs WHERE state='dead' AND ticket=ANY($1) ORDER BY ticket"
     >>,[maps:keys(Sources)]),
     lists:foreach(fun([Ticket]) ->
-        delivery_unsent(State,Ticket,maps:get(Ticket,Sources),{unsent,unreachable})
+        delivery_kept(fun() -> delivery_unsent(State,Ticket,maps:get(Ticket,Sources),{unsent,unreachable}) end)
     end,Dead),
     #{rows := Unknown} = pg_query(Pool, <<
         "SELECT j.ticket,j.owner,o.started+$2::bigint*interval '1 second'<=clock_timestamp() "
@@ -34,9 +35,19 @@ delivery(State,Pool,S,Workers,Limit,Open) ->
         "WHERE j.state='unknown' AND j.ticket=ANY($1) ORDER BY j.ticket"
     >>,[maps:keys(Sources),Deadline]),
     lists:foreach(fun([Ticket,Owner,Late]) ->
-        delivery_resolve(State,Pool,S,maps:get(Ticket,Sources),Ticket,Owner,Late)
+        case delivery_kept(fun() -> delivery_resolve(State,Pool,S,maps:get(Ticket,Sources),Ticket,Owner,Late) end) of
+            %% The deadline also ends a delivery whose conclusion nobody can compute.
+            kept when Late -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>);
+            _ -> ok
+        end
     end,Unknown),
+    %% Fail the pass if this process ever loaded the program that it delivers for.
+    [false = code:is_loaded(element(1,Operation))
+     || Operation <- [delivery_request(send),delivery_settle(send)]],
     Report#{review=>delivery_review(State,Pool,S,Sources)}.
+
+%% A conclusion that no process computed leaves the delivery for the next pass.
+delivery_kept(Fun) -> try Fun() catch exit:lost -> kept end.
 
 %% Runs beside the temporary selection. Only this pass can find the frames.
 delivery_open(Queue,S) ->
@@ -182,12 +193,16 @@ delivery_lookup(State,Ticket,Key) ->
 delivery_call(Role,Ticket,Value,Mark) ->
     Token = binary:encode_hex(Ticket,lowercase),
     Record = decode_record(aiv_schema(),Value),
-    case delivery_apply(fun() -> delivery_request(Role,Token,Record) end) of
+    {Module,Function,Tag,Kinds} = delivery_request(Role),
+    case delivery_apply({Module,Function},[Token,Record],
+                        fun(Input) -> delivery_input(Tag,Kinds,Input) end) of
         {ok,Input} ->
             {Call,Position} = delivery_target(Role),
             [_|Args] = tuple_to_list(setelement(Position+1,Input,Token)),
             aiv_outbound:deliver(Call,Args,Mark);
-        failed -> {unsent,denied}
+        %% Without a request nothing is sent, whoever failed.
+        failed -> {unsent,denied};
+        lost -> {unsent,denied}
     end.
 
 %% The host passes the outcome that it observed. The program can choose a
@@ -200,9 +215,8 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome) ->
                 {Version,Value} = row(Key,Ledger),
                 Shape = aiv_schema(),
                 Record = decode_record(Shape,Value),
-                case delivery_apply(fun() ->
-                    web_encode(Shape,delivery_settle(Role,Record,Outcome))
-                end) of
+                case delivery_apply(delivery_settle(Role),[Record,Outcome],
+                                    fun(Result) -> web_encode(Shape,Result) end) of
                     {ok,Value} -> unchanged;
                     %% A new revision with the selected tag is a new request with
                     %% a new key. Only a client may ask for that.
@@ -215,7 +229,10 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome) ->
                                 committed;
                             _ -> rejected
                         end;
-                    failed -> rejected
+                    failed -> rejected;
+                    %% Nobody computed a conclusion. Stop like a sender that
+                    %% died. The delivery keeps its state and is never sent again.
+                    lost -> exit(lost)
                 end;
             _ -> duplicate
         end
@@ -231,7 +248,7 @@ delivery_transaction({postgres,Pool,Storage},Fun) ->
     {ok,Result} = pg_transaction(Pool,fun(Conn) ->
         pg_authorize(Conn,Storage),
         Fun({postgres,Conn,Storage})
-    end,[{timeout,5000}]),
+    end,[{timeout,15000}]),
     Result.
 
 delivery_load(State,{Source,Revision}) ->
@@ -247,19 +264,6 @@ delivery_current({postgres,_,{_,Seal}} = State,{Source,Revision}) ->
         #{<<"version">> := Version} = pg_load(Conn,Seal,<<"aiv_by_key">>,pg_latest(Schema),[Source]),
         Version+1 =:= Revision
     end).
-
-%% Application code is pure here. Bound it like a vote, so an operation that
-%% never returns costs one second and then counts as no conclusion.
-delivery_apply(Fun) ->
-    {Pid,Ref} = spawn_opt(fun() -> exit({applied,Fun()}) end,
-        [monitor,{max_heap_size,#{size => 4000000,kill => true,error_logger => false}}]),
-    receive
-        {'DOWN',Ref,process,Pid,{applied,Result}} -> {ok,Result};
-        {'DOWN',Ref,process,Pid,_} -> failed
-    after 1000 ->
-        exit(Pid,kill),
-        receive {'DOWN',Ref,process,Pid,_} -> failed end
-    end.
 
 %% A slow sender can finish after another process called its delivery unknown.
 %% The recorded owner still holds the only answer.

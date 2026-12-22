@@ -155,7 +155,7 @@ pub fn source(name: &str, destination: &Destination) -> String {
 }
 
 /// Erlang term for one declared type. References are acyclic and shallow.
-fn shape(kind: &Kind, shapes: &Shapes) -> String {
+pub(crate) fn shape(kind: &Kind, shapes: &Shapes) -> String {
     match kind {
         Kind::String => "string".into(),
         Kind::Int => "int".into(),

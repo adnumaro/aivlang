@@ -18,7 +18,7 @@ The script replays every case that has an input here against one Kit and prints 
 AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
 ```
 
-A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 11 open, 0 groups skipped`: K5, the six later inputs K6 and K7, and T1. With the Changes step of `check-rule` it prints `25 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
+A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
 ## Cases
 
@@ -45,6 +45,7 @@ A Kit that lacks a command skips that group. On `fb584f8` every group but the la
 | O1 | none, see `examples/payments` at that commit | `aivk check` | `c79b88f` | `Error(_) -> failed(p)` compiles; the Kit has an `aivk pay` command | A type the wildcard cannot absorb, and no payment code in the Kit |
 | O2 | `outcome/guard`, `outcome/tuple`, `outcome/one_path` | `aivk check` | `7933179` | `OK` | T005 |
 | O3 | none, read from the code | `aivk dispatch` | `7933179` | A conclusion that still matches `on` is selected and sent again under a new ticket | The host refuses that conclusion |
+| O4 | `planted/probe.erl` in place of a module of `outcome/base` | `aivk run`, `aivk dispatch` | `3723904`, declared by its author as a limit | The probe read the provider's credential with `os:getenv`. Inside the dispatcher it also saw both PostgreSQL connections | The probe finds no credential, key, address or connection |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
 Cases K1 to K7 use the base and approved projects under `rule/`. The case files hold data only. K6 and K7 carry a wanted change with its own case, except `rule/negated`, so the input isolates the part that no case decides.
@@ -54,4 +55,5 @@ Cases K1 to K7 use the base and approved projects under `rule/`. The case files 
 - R3, L1 and O3 have no input here. R3 and L1 depend on timing. O3 needs PostgreSQL and a local provider. The live test `a_conclusion_cannot_ask_for_a_second_send` in `tools/cli/tests/delivery_postgres.rs` covers it and counts the attempts that the provider saw.
 - K5 did not escape its author, who reported it as a limit. It is here so that the limit replays.
 - K6 and K7 did not escape either. The author of the K5 fix found them by attacking it before review. Two of the K6 inputs passed versions of that fix that were never committed. The other three were written with the last version. Only that version and `3723904` can be replayed.
+- O4 is no checker escape. It stands in for one that nobody has found: a module that the compiler would never emit, linked where a generated module belongs. The script replays the console half. The half inside the dispatcher needs PostgreSQL. The live test `a_faulty_module_finds_no_credential_during_a_delivery` and the offline test `a_faulty_module_finds_nothing_that_the_dispatcher_holds` in `tools/cli/tests` cover it. The probe does not ask the operating system about other processes. A program that did would still find the credential, see the [limits](../../docs/research/outbound.md#limits).
 - The sorting into patterns is one reviewer's judgement.

@@ -278,27 +278,33 @@ fn kit_output_never_contains_the_credential() {
 #[cfg(unix)]
 #[test]
 fn a_faulty_module_finds_no_credential_in_a_console_program() {
-    let dir = project(MANIFEST, ORDERS, MAIN);
-    let (path, seen) = fault::plant(
-        dir.path(),
-        "aivapp@@orders",
-        "-export([place/3, find/1]).\nplace(_, _, _) -> probe(), <<\"probed\">>.\nfind(_) -> <<\"probed\">>.\n",
-    );
-    let out = Command::new(KIT)
-        .arg("run")
-        .arg(dir.path())
-        .env("SHOP_TOKEN", SECRET)
-        .env("PATH", path)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "{out:?}");
-    assert_eq!(
-        String::from_utf8_lossy(&out.stdout),
-        "probed, then probed\n"
-    );
-    let seen = fault::read(&seen);
-    assert!(seen.contains("{\"SHOP_TOKEN\",false}"), "{seen}");
-    assert!(!seen.contains(SECRET), "{seen}");
+    // A destination without a credential starts the same host with nothing to take.
+    let open = swap(MANIFEST, "secret_env = \"SHOP_TOKEN\"\n", "");
+    for manifest in [MANIFEST, &open] {
+        let dir = project(manifest, ORDERS, MAIN);
+        let (path, seen) = fault::plant(
+            dir.path(),
+            "aivapp@@orders",
+            "-export([place/3, find/1]).\nplace(_, _, _) -> probe(), <<\"probed\">>.\nfind(_) -> <<\"probed\">>.\n",
+        );
+        let out = Command::new(KIT)
+            .arg("run")
+            .arg(dir.path())
+            .env("SHOP_TOKEN", SECRET)
+            .env("PATH", path)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            "probed, then probed\n"
+        );
+        let seen = fault::read(&seen);
+        assert!(seen.contains("{\"SHOP_TOKEN\",false}"), "{seen}");
+        assert!(!seen.contains(SECRET), "{seen}");
+        // The vault is there, and it does not answer.
+        assert!(seen.contains("{states,[{aiv_outbound,{'EXIT',"), "{seen}");
+    }
     assert_eq!(fault::printed("0a10ff"), "10,16,255");
 }
 
