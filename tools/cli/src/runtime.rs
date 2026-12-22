@@ -475,7 +475,27 @@ pub(crate) fn compile_with_admin(
     }
     fs::write(dir.join("package.escript"), aiv_runtime::PACKAGE)?;
     crate::external::link(app, dir)?;
-    tool(app, "escript", dir, &["package.escript".into()])?;
+    let mut args = vec!["package.escript".into()];
+    // Two kinds of program hold a provider's credential while they run.
+    if !app.outbound.is_empty() {
+        fs::write(dir.join("aiv_apply.erl"), aiv_runtime::APPLY)?;
+        if app.mode == Entry::Console {
+            args.push("console".into());
+        } else if !admin.is_empty() {
+            args.push("dispatch".into());
+        }
+    }
+    let packaged = tool(app, "escript", dir, &args);
+    if let Ok(found) = fs::read_to_string(dir.join("refused")) {
+        return Err(Diagnostic::project(
+            "N105",
+            format!(
+                "{} It would run beside the credential of [outbound]. Its source passed every check, so the compiler is at fault. Report it with the source of that module. Nothing was built.",
+                outbound::refused(&found, "cannot join the program")
+            ),
+        ));
+    }
+    packaged?;
     Ok(dir.join("program.escript"))
 }
 

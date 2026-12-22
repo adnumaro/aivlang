@@ -2,7 +2,8 @@
 %%! -noinput
 -mode(compile).
 
-main([]) ->
+%% The argument names a program that holds a provider's credential.
+main(Holder) ->
     %% Exclude the staging directory while resolving OTP module names.
     code:del_path("."),
     Roots = filelib:wildcard("*.beam"),
@@ -17,25 +18,36 @@ main([]) ->
     end, Files),
     ok = escript:create("program.escript",
         [shebang, {comment, "generated"}, {emu_args, "-escript main aiv_entry"},
-         {archive, held(Files) ++ lists:sort(filelib:wildcard("AIV-LICENSE-*")), []}]).
+         {archive, held(Holder, Files) ++ lists:sort(filelib:wildcard("AIV-LICENSE-*")), []}]).
 
-%% A dispatcher holds a credential, so its archive has the two host modules and
-%% nothing else. The runner and the program become data that it passes on to
-%% another process, already framed for that process's pipe.
-held(Files) ->
-    case filelib:is_file("aiv_apply.erl") of
-        false -> Files;
-        true ->
-            {Host, Program} = lists:partition(fun(File) ->
-                lists:member(File, ["aiv_entry.beam", "aiv_outbound.beam"])
-            end, Files),
-            {ok, _, Runner} = compile:file("aiv_apply.erl", [binary, deterministic, report_errors]),
-            Beams = [{list_to_atom(filename:rootname(File)), element(2, {ok, _} = file:read_file(File))}
-                     || File <- Program],
-            ok = file:write_file("child.bin",
-                [[<<(byte_size(Part)):32>>, Part] || Part <- [Runner, term_to_binary(Beams)]]),
-            Host
+held([], Files) -> Files;
+%% A dispatcher's archive has the two host modules and nothing else. The runner
+%% and the program become data that it passes on to another process, already
+%% framed for that process's pipe.
+held(["dispatch"], Files) ->
+    {Host, Program} = lists:partition(fun(File) ->
+        lists:member(File, ["aiv_entry.beam", "aiv_outbound.beam"])
+    end, Files),
+    ok = file:write_file("child.bin",
+        [[<<(byte_size(Part)):32>>, Part] || Part <- [checker(), term_to_binary(beams(Program))]]),
+    Host;
+%% A console program shares a process with the client. Package it only if no
+%% module that the compiler generated can reach past what the Kit provides.
+held(["console"], Files) ->
+    {module, aiv_apply} = code:load_binary(aiv_apply, "aiv_apply.erl", checker()),
+    Generated = [File || File <- Files,
+        lists:prefix("aivapp@@", File) orelse lists:prefix("aiv@", File) orelse File =:= "aiv_json.beam"],
+    case aiv_apply:console(maps:from_list(beams(Generated))) of
+        <<>> -> Files;
+        Why -> ok = file:write_file("refused", Why), halt(1)
     end.
+
+checker() ->
+    {ok, _, Beam} = compile:file("aiv_apply.erl", [binary, deterministic, report_errors]),
+    Beam.
+
+beams(Files) ->
+    [{list_to_atom(filename:rootname(File)), element(2, {ok, _} = file:read_file(File))} || File <- Files].
 
 %% External calls can bypass a generated wrapper. Follow the actual BEAM
 %% imports so both direct and wrapped calls pull in the right dependencies.

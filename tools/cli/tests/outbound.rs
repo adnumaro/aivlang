@@ -279,20 +279,87 @@ fn kit_output_never_contains_the_credential() {
     assert!(String::from_utf8_lossy(&out.stderr).starts_with("N103"));
 }
 
+/// A console program shares a process with the client that holds the
+/// credential. On 7c80696 this module joined it, read the credential with ps
+/// and called the client with arguments of its own. Now nothing is built.
+#[cfg(unix)]
+#[test]
+fn a_faulty_module_never_joins_a_console_program() {
+    let dir = project(MANIFEST, ORDERS, MAIN);
+    let (path, seen) = fault::plant(dir.path(), "aivapp@@orders", PROBING);
+    for action in ["run", "build"] {
+        let out = Command::new(KIT)
+            .arg(action)
+            .arg(dir.path())
+            .env("SHOP_TOKEN", SECRET)
+            .env("PATH", &path)
+            .output()
+            .unwrap();
+        assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+        let why = String::from_utf8(out.stderr).unwrap();
+        assert!(
+            why.starts_with("N105 · Module orders cannot join the program: orders calls "),
+            "{why}"
+        );
+        assert!(!seen.exists(), "The probe ran");
+        assert!(!dir.path().join("build/main.escript").exists());
+    }
+}
+
+/// One function at a time, against the check itself.
+#[test]
+fn a_console_module_reaches_only_what_the_kit_provides() {
+    let dir = tempdir().unwrap();
+    for (name, text) in [
+        (
+            "aiv_apply.erl",
+            include_str!("../../../runtime/beam/apply.erl"),
+        ),
+        ("console.escript", include_str!("outbound/console.escript")),
+    ] {
+        fs::write(dir.path().join(name), text).unwrap();
+    }
+    let out = Command::new("escript")
+        .arg("console.escript")
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "18 refused, 7 accepted\n"
+    );
+}
+
+#[cfg(unix)]
+const PROBING: &str = "-export([place/3, find/1]).\nplace(_, _, _) -> probe(), <<\"probed\">>.\nfind(_) -> <<\"probed\">>.\n";
+
 /// The host takes the credential out of the environment before the program
-/// starts. On 3723904 this probe read SHOP_TOKEN with os:getenv.
+/// starts. On 3723904 this probe read SHOP_TOKEN with os:getenv. The check of
+/// the modules is taken away here, to see what the client still holds back.
 #[cfg(unix)]
 #[test]
 fn a_faulty_module_finds_no_credential_in_a_console_program() {
+    use std::os::unix::fs::PermissionsExt;
     // A destination without a credential starts the same host with nothing to take.
     let open = swap(MANIFEST, "secret_env = \"SHOP_TOKEN\"\n", "");
     for manifest in [MANIFEST, &open] {
         let dir = project(manifest, ORDERS, MAIN);
-        let (path, seen) = fault::plant(
-            dir.path(),
-            "aivapp@@orders",
-            "-export([place/3, find/1]).\nplace(_, _, _) -> probe(), <<\"probed\">>.\nfind(_) -> <<\"probed\">>.\n",
-        );
+        let (path, seen) = fault::plant(dir.path(), "aivapp@@orders", PROBING);
+        let escript = std::env::split_paths(&path)
+            .map(|folder| folder.join("escript"))
+            .find(|file| file.is_file())
+            .unwrap();
+        let shim = dir.path().join("planted/escript");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nif [ \"$*\" = 'package.escript console' ]; then set -- package.escript; fi\nexec '{}' \"$@\"\n",
+                escript.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
         let out = Command::new(KIT)
             .arg("run")
             .arg(dir.path())

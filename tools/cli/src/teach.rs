@@ -672,6 +672,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "N104" => {
             "A sample is what the provider sent. Never edit or remove it. Make [outbound.name.types] match: move a field with name:Type@path, extend the closed set or mark the field with ?. For a request, correct the input's place, path or header. An operator approves expect and samples, the file's SHA-256."
         }
+        "N105" => {
+            "A compiled module calls something that no checked source can express. Do not change the source to avoid it. Report the module to the maintainer of the Kit. Rebuild the Kit if it was changed locally."
+        }
         "N201" => {
             "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure and omit [access] and [web]."
         }

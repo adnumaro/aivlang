@@ -178,8 +178,6 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
         outbound::present(&secrets)?;
         inputs.extend(secrets);
         inputs.push(outbound::CA_FILE);
-        // Its presence makes the packager keep the program out of the host.
-        fs::write(temporary.path().join("aiv_apply.erl"), aiv_runtime::APPLY)?;
         file = runtime::compile_with_admin(
             app,
             temporary.path(),
@@ -255,23 +253,13 @@ fn private_directory() -> std::io::Result<tempfile::TempDir> {
     tempfile::tempdir()
 }
 
-/// The queue will not run a module. Each line names the module of an
-/// operation, the module where the reason lies and the reason.
+/// The queue will not run a module.
 fn refusal(found: &str) -> Diagnostic {
-    let name = |module: &str| module.trim_start_matches("aivapp@@").replace('@', "/");
-    let line = found.lines().next().unwrap_or_default();
-    let reason = match line.splitn(3, ' ').collect::<Vec<_>>()[..] {
-        [root, module, why] => format!(
-            "Module {} cannot run in the queue: {} {why}.",
-            name(root),
-            name(module)
-        ),
-        _ => "The compiled program could not be read.".into(),
-    };
     Diagnostic::project(
         "Q501",
         format!(
-            "{reason} The entry, the operations of [dispatch] and every function beside them may only compute. Move them to a module without effects. If its source has none, the compiler is at fault."
+            "{} The entry, the operations of [dispatch] and every function beside them may only compute. Move them to a module without effects. If its source has none, the compiler is at fault.",
+            outbound::refused(found, "cannot run in the queue")
         ),
     )
 }

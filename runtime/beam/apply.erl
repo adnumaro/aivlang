@@ -1,5 +1,5 @@
 -module(aiv_apply).
--export([main/1]).
+-export([main/1, console/1]).
 
 %% Answer one question of the dispatcher about the program, in a process that
 %% starts without a credential, a database address or a key. This module, the
@@ -14,13 +14,12 @@ main(Port) ->
 
 %% Each module on the way from a root that the queue may not run, and why.
 answer({check, Roots}, Beams) ->
-    iolist_to_binary([io_lib:format("~s ~s ~s~n", [Root, Module, Why])
-        || Root <- Roots,
-           {Module, Why} <- lists:usort(try element(2, reach([Root], Beams, #{}, []))
-                                        catch _:_ -> [{Root, "cannot be read"}] end)]);
+    lines([{Root, Found} || Root <- Roots,
+        Found <- try element(2, reach([Root], Beams, fun permitted/1, #{}, []))
+                 catch _:_ -> [{Root, "cannot be read"}] end]);
 answer({Module, Function, Arguments}, Beams) ->
     %% A refused module is the program's own failure, like an operation that stops.
-    case try reach([Module], Beams, #{}, []) catch _:_ -> refused end of
+    case try reach([Module], Beams, fun permitted/1, #{}, []) catch _:_ -> refused end of
         {Loads, []} ->
             [{module, Name} = code:load_binary(Name, atom_to_list(Name) ++ ".beam", Bytes)
              || {Name, Bytes} <- maps:to_list(Loads)];
@@ -32,6 +31,18 @@ answer({Module, Function, Arguments}, Beams) ->
         Parent ! {self(), apply(Module, Function, Arguments)}
     end, [monitor, {max_heap_size, Heap}]),
     finish(Pid, Ref).
+
+%% A console program with outbound calls runs in the process that holds its
+%% credential. The packager passes every module that the compiler generated and
+%% packages none of them if this finds a reason. Such a program may act, but
+%% only through what the Kit provides.
+console(Beams) ->
+    {_, Refused} = reach(maps:keys(Beams), Beams, fun(Call) -> permitted(Call) orelse provided(Call) end, #{}, []),
+    lines([{Module, Found} || {Module, _} = Found <- Refused]).
+
+lines(Refused) ->
+    iolist_to_binary([io_lib:format("~s ~s ~s~n", [Root, Module, Why])
+        || {Root, {Module, Why}} <- lists:usort(Refused)]).
 
 %% An operation that stops or never returns is the program's own answer. Count
 %% the work that it did, not the time that passed. A busy machine can give it
@@ -50,30 +61,30 @@ finish(Pid, Ref) ->
 
 %% The compiler's purity check reads the source. This reads what it produced.
 %% Follow the imports from the operation's module through the program. Every
-%% module on the way may call the permitted functions and the other modules of
+%% module on the way may call the allowed functions and the other modules of
 %% the program, and nothing else. A call whose target is computed, a message, a
 %% reference to a function outside the module and code that runs while loading
 %% have no entry in the import table, so the instructions are read as well.
-reach([], _, Loads, Refused) -> {Loads, Refused};
-reach([Module | Rest], Beams, Loads, Refused) when is_map_key(Module, Loads) ->
-    reach(Rest, Beams, Loads, Refused);
-reach([Module | Rest], Beams, Loads, Refused) when not is_map_key(Module, Beams) ->
-    reach(Rest, Beams, Loads, [{Module, "is not a module of the program"} | Refused]);
-reach([Module | Rest], Beams, Loads, Refused) ->
+reach([], _, _, Loads, Refused) -> {Loads, Refused};
+reach([Module | Rest], Beams, Allowed, Loads, Refused) when is_map_key(Module, Loads) ->
+    reach(Rest, Beams, Allowed, Loads, Refused);
+reach([Module | Rest], Beams, Allowed, Loads, Refused) when not is_map_key(Module, Beams) ->
+    reach(Rest, Beams, Allowed, Loads, [{Module, "is not a module of the program"} | Refused]);
+reach([Module | Rest], Beams, Allowed, Loads, Refused) ->
     Bytes = maps:get(Module, Beams),
     {ok, {Module, [{imports, Imports}]}} = beam_lib:chunks(Bytes, [imports]),
     {beam_file, Module, _, _, _, Functions} = beam_disasm:file(Bytes),
     Code = [Instruction || {function, _, _, _, Instructions} <- Functions, Instruction <- Instructions],
     Used = Imports ++ values(Code),
     Calls = [io_lib:format("calls ~s:~s/~b", [M, F, A])
-             || {M, F, A} = Call <- Used, not is_map_key(M, Beams), not permitted(Call)],
+             || {M, F, A} = Call <- Used, not is_map_key(M, Beams), not Allowed(Call)],
     Hidden = [Why || Instruction <- Code, {Tag, Why} <- [
                   {apply, "calls a function that it computes"},
                   {apply_last, "calls a function that it computes"},
                   {send, "sends a message"},
                   {on_load, "runs code while it loads"}],
               Instruction =:= Tag orelse is_tuple(Instruction) andalso element(1, Instruction) =:= Tag],
-    reach([M || {M, _, _} <- Used, is_map_key(M, Beams)] ++ Rest, Beams, Loads#{Module => Bytes},
+    reach([M || {M, _, _} <- Used, is_map_key(M, Beams)] ++ Rest, Beams, Allowed, Loads#{Module => Bytes},
           [{Module, lists:flatten(Why)} || Why <- Calls ++ Hidden] ++ Refused).
 
 %% A literal `fun M:F/A` has no entry in the import table. It counts as a call.
@@ -106,3 +117,11 @@ permitted({erlang, Name, Arity}) ->
         {error,1},{error,2},{throw,1},{raise,3},{get_module_info,1},{get_module_info,2}]);
 permitted({Module, _, _}) ->
     lists:member(Module, [lists, maps, binary, string, unicode, math, re]).
+
+%% How a console program acts: the Kit's runtime, its bridge to pinned packages
+%% and the approved calls. Only their names contain @. The other functions of
+%% the client belong to the host.
+provided({aiv_rt, Name, _}) -> not lists:member(Name, [observe_once, init, handle_call, handle_cast]);
+provided({aiv_bridge, _, _}) -> true;
+provided({aiv_outbound, Name, _}) -> lists:member($@, atom_to_list(Name));
+provided(_) -> false.

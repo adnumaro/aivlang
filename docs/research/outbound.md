@@ -343,10 +343,10 @@ For each of the three operations the dispatcher starts a [second BEAM](../../run
 | `aivk dispatch` during a pass | Provider credential, both keys, both connections | None |
 | A child of that pass | None | The modules that its operation reaches, after the check below |
 | `aivk dispatch` with `--install`, `--status`, `--stage-only` or `--cancel` | Keys and connections, no provider credential | None |
-| A console program with outbound calls | Provider credential | All of it, in the same VM |
+| A console program with outbound calls | Provider credential | All of it, in the same VM, after the check below |
 | The transaction host, `--postgres` | Storage key and service connection, no provider credential | The entry, in the same VM |
 
-The last two rows are open, see the [limits](#limits).
+The last row is open, see the [limits](#limits).
 
 **What the child agrees to load.** The child runs as the same operating system user as the dispatcher. A separate process alone does not stop a faulty module from starting `ps` and reading the credential there. So the child reads the compiled modules before it loads any of them. It starts at the module of the operation and follows every call and every function value through the program.
 
@@ -357,6 +357,14 @@ The last two rows are open, see the [limits](#limits).
 The dispatcher asks a child for the same check once, before it opens a connection. `aivk dispatch` then stops with Q501 and names the module and the call. Each later child repeats the check on what it loads.
 
 The check judges whole modules, because that is what the VM loads. A pure operation beside a function that prints is refused. `aivk check` reports that case earlier, with N201 and the name of the function. The same holds for the entry. Move one of them to another module.
+
+**A console program is checked before it exists.** It has no second process, so its modules run beside the client that holds the credential. The packager reads every module that the compiler generated, with the same check. A console program may act, so its list is longer by what the Kit provides:
+
+- the runtime functions behind `Print`, `Clock`, `Trace` and the stores,
+- the bridge to the [pinned Hex packages](external.md),
+- the approved calls, each under its own name. The client's other functions belong to the host.
+
+If a module calls anything else, `aivk build` and `aivk run` stop with N105 and nothing is built. No checked source can cause it. The error means that the compiler is at fault, so changing the source is the wrong answer.
 
 **When the child gives no answer.** Two cases stay apart, because only the first is the program's own doing.
 
@@ -373,7 +381,8 @@ Neither case records a delivery as `sent`, and neither sends it again. The secon
 |---|---|
 | A console program on `3723904`, before this change | The credential, with `os:getenv` |
 | The dispatcher on `3723904` | The credential, and both PostgreSQL connections as open ports. The keys and addresses were already gone. |
-| A console program now | Nothing. The variable is gone, and the process that keeps the value shows no state, dictionary or messages. |
+| A console program without its check | Nothing with this probe. The variable is gone, and the process that keeps the value shows no state, dictionary or messages. A second module, written for the purpose, did find it: `ps` printed the credential, and the client's own entrance accepted a call with any arguments. |
+| A console program now | It never ran. `aivk run` stopped with N105 and built nothing. |
 | The child without its check, in a live delivery on `3ab4616` and offline today | Nothing. Its environment has none of nine planted variables, including one that no manifest names. It has one connection, the pipe on which it answers. It could still open a socket. |
 | The child now | It never ran. The dispatcher stopped with Q501 before it claimed the delivery. The checked program then delivered the same record with one attempt. |
 
@@ -409,6 +418,8 @@ The three probes from the [review record](escapes.md#three-probes-that-need-no-m
 **It must not refuse correct programs either.** The check ran over the 429 application modules of 301 built examples and lessons. It accepted 207. Each of the other 222 reaches an effect: it prints, keeps state, reads the environment or makes an outbound call. None of them is an operation of a queue.
 
 That count missed a defect. The first version refused every reference to a function of another module. `flow.run` takes its steps in that form, and no program in the collection uses it across modules. A checked queue operation written for this purpose was refused, and the message blamed the compiler. The check now follows the reference like a call. That program is a test.
+
+**The check of a console program had its own trial.** 18 functions that leave the module were refused, one at a time: the client's entrances by name, as a value and by message, its process and its code, the entry, the environment, files, programs, and the parts of the runtime and the packages that a program has no business with. Seven that the Kit provides passed. The 301 built examples and lessons, 497 generated modules, were all accepted. So was a checked program that uses an approved call, tracing and both Hex packages together. Three changes took the guard away: do not ask, allow every function of the client, skip function values. Each fails a test. Building the example took 1.1 seconds with and without the check, and 15 alternating builds showed no difference on a busy machine.
 
 **What it costs.** One pass over 16 answered deliveries against a local provider, measured on one Mac with OTP 29. An idle pass takes 1.3 to 1.7 seconds in every column.
 
@@ -470,8 +481,10 @@ Four failures are worth keeping. The first test observer registered two names fo
 - An operator starts each pass. There is no schedule and nobody is notified of an escalation. No command closes an escalated delivery.
 - A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider.
 - The list of permitted calls is written by hand, and the check trusts OTP to read a compiled module the way the VM loads it. If a call that acts ever entered the list, the module would run as the same operating system user as the dispatcher, and `ps` shows the environment that a process started with. That now takes two faults at once: one in the compiler or code generator and one in this list. Keep the list short. A separate user or container for the child would add setup for every operator, and it is not worth it before the list has failed once.
-- A console program shares one VM with the process that keeps its credential. The value is out of the environment and out of reach of inspection calls. A faulty module can still call the client with any argument, or replace host code in that VM. Use a queue where that matters. The Kit could apply the same check of the modules before a console program starts, and that is the next step here.
-- The transaction host runs the entry's vote in the VM that holds the storage key and the service connection. It has no provider credential. This is older than outbound calls and applies to every transaction service.
+- A console program shares one VM with the process that keeps its credential. The check above is the only wall there. A faulty module can still make an approved call with wrong arguments, and a hole in the list would expose the credential. A queue has a second wall, because the process that runs the program never receives the value. Use one where a wrong call costs money.
+- The pinned Hex packages and the Kit's runtime run beside that credential without the check. The compiler does not generate them. The packages are fixed by their checksum.
+- The check covers what the Kit builds. Somebody who can edit the finished file can put anything into it.
+- The transaction host runs the entry's vote in the VM that holds the storage key and the service connection. It has no provider credential. This is older than outbound calls and applies to every transaction service. The check of a console program would fit there too, and that is the next step here.
 - The dispatcher trusts the code that the Kit generates for it from the manifest and the types. A fault in those two modules is a fault beside the credential.
 - A child that gives no answer costs up to ten seconds, and a conclusion asks two of them inside one database transaction. The record stays locked for that time. A pool of children would be faster and would keep state between operations.
 - Each pass authenticates the whole history, like every dispatch.
