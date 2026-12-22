@@ -1,0 +1,41 @@
+tools/cli/tests/delivery/fault.rs
+  s_d7e74acac0c60d::t_7b4a652d130a8a 1-39,45-51
+  s_d7e74acac0c60d::t_4ac804dbda9a27 40-44
+  s_d7e74acac0c60d::t_5de8c480364342 52-55
+bench/escapes/credential/probe.erl
+  s_d7e74acac0c60d::t_c4f9657a3d7675 1-4,8-12
+  s_d7e74acac0c60d::t_3cac08d05b17ed 5-7,13-30
+tools/cli/tests/outbound_tls/observe.escript
+  s_d7e74acac0c60d::t_ede2a1c7357b8f 16-17
+runtime/beam/dispatch.escript
+  s_d7e74acac0c60d::t_ede2a1c7357b8f 18-19,41
+packages/outbound/client.hrl
+  s_d7e74acac0c60d::t_ede2a1c7357b8f 4-49,53,56-71,96-98,104-105,110,118,161-162,164-170
+tools/cli/tests/outbound.rs
+  s_d7e74acac0c60d::t_4ac804dbda9a27 299
+  s_d7e74acac0c60d::t_7b4a652d130a8a 10-13,276-298,300-302
+  s_d7e74acac0c60d::t_37df8756601181 312
+  s_d7e74acac0c60d::t_3de00168cb12ce 303-304
+tools/cli/src/runtime.rs
+  s_d7e74acac0c60d::t_ede2a1c7357b8f 426-432
+packages/server/delivery.hrl
+  s_d7e74acac0c60d::t_ede2a1c7357b8f 10-13
+tools/cli/src/outbound.rs
+  s_d7e74acac0c60d::t_ede2a1c7357b8f 252,265,276-279,281,283-284
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c451735cfbca6f4d5c25d0012c4ebeccebaeb37e",
+  "prompts": {},
+  "sessions": {
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
