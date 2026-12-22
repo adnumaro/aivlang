@@ -1,0 +1,40 @@
+tools/cli/tests/fixtures/edition5/adapter.aivl
+  s_cbe35fd0f38c46::t_9217ee8fa2b51f 1-30
+tools/cli/tests/edition5.rs
+  s_cbe35fd0f38c46::t_b17d1a914d3323 737-738,743
+  s_cbe35fd0f38c46::t_13274fb7a3a0ac 739-742
+tools/cli/tests/fixtures/edition5/payment.aivl
+  s_cbe35fd0f38c46::t_9217ee8fa2b51f 1-15
+tools/cli/src/teach.rs
+  s_cbe35fd0f38c46::t_b17d1a914d3323 74-78
+  s_cbe35fd0f38c46::t_13444088ea5512 70-72
+tools/cli/tests/edition5_twins.rs
+  s_cbe35fd0f38c46::t_13274fb7a3a0ac 92-96,144,150-153
+  s_cbe35fd0f38c46::t_9217ee8fa2b51f 1-91,97-143,145-149,154-155
+docs/research/outbound.md
+  s_cbe35fd0f38c46::t_13444088ea5512 417
+packages/ui/install.sh
+  s_cbe35fd0f38c46::t_13444088ea5512 2-3,76-79,92
+docs/research/Aiv.sha256
+  s_cbe35fd0f38c46::t_981b99e9b017d3 1
+tools/cli/src/main.rs
+  s_cbe35fd0f38c46::t_13444088ea5512 683
+tools/cli/src/delivery.rs
+  s_cbe35fd0f38c46::t_13444088ea5512 157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9bab614dab9f50595593960faffbb62f5c83c2ab",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
