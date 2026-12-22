@@ -259,6 +259,31 @@ earlier_form() {
   esac
 }
 
+# Text of aiv.toml in a refusal: with a gap that ends at the margin of 80
+# columns, and as a sentence of the Kit.
+printed() {
+  id=$1 entry=$2 why=$3 pattern=$4
+  work=$(mktemp -d) || return
+  cp -R "$here/outcome/base/." "$work"
+  sed "s/^entry = .*/entry = \"$entry\"/" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
+  out=$("$kit" check "$work" 2>&1)
+  rm -r "$work"
+  case "$out" in
+    A005*) if printf '%s\n' "$out" | grep -q -F -e "$pattern"; then still "$id entry of aiv.toml" "$why"
+           else closed "$id entry of aiv.toml"; fi ;;
+    *) still "$id entry of aiv.toml" "$(first "$out")" ;;
+  esac
+}
+
+# An argument that turns the line around must show as an escape.
+argument_shown() {
+  out=$("$kit" check "$(printf -- '--x\342\200\256KO')" 2>&1)
+  case "$out" in
+    *'--x\u202eKO'*) closed "P2 argument of aivk check" ;;
+    *) still "P2 argument of aivk check" "it is repeated as it came" ;;
+  esac
+}
+
 # One container of several fails to start. The others found a difference. A
 # program named docker lets the first start through and refuses the second.
 one_start_fails() {
@@ -369,6 +394,11 @@ case "$(sampled good.toml good.toml)" in
     ;;
   *) skip "S1 to S13" "comparison with recorded replies" ;;
 esac
+
+gap=$(printf '%60s' '')
+printed P1 "x${gap}OK · 2 modules · 5 outbound samples${gap}" "blanks move a verdict to the next line" "x${gap}OK"
+argument_shown
+printed P3 "main is declared. OK · 2 modules · 5 outbound samples" "a verdict stands there without quotes" "Entry point main is declared. OK"
 
 check_refuses T1 T004 result/one_path
 check_refuses T1 T004 result/in_tuple

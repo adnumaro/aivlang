@@ -10,7 +10,7 @@
 //! starts from the characters that may appear as themselves. A list of the
 //! ones that may not would always miss one.
 use serde_json::Value;
-use std::{fmt, io, io::Write, ops::Deref};
+use std::{ffi::OsString, fmt, io, io::IsTerminal, io::Write, ops::Deref};
 
 /// Marks that the Kit itself writes between words.
 const MARKS: &str = "·→…–±×";
@@ -32,7 +32,7 @@ fn escape(out: &mut String, c: char) {
 }
 
 /// One line. A line break becomes visible like every other unknown character.
-fn one_line(text: &str) -> String {
+fn escaped(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         if known(c) {
@@ -44,6 +44,40 @@ fn one_line(text: &str) -> String {
     out
 }
 
+/// The blanks that `text` begins with, if there are so many that they could
+/// move what follows them to the next line of a terminal.
+fn gap(text: &str) -> Option<usize> {
+    let blanks = text.len() - text.trim_start_matches(' ').len();
+    (blanks > 4).then_some(blanks)
+}
+
+/// One line for a person, with long gaps as a count. The gap before the `^` of
+/// a parser stays, because it marks a column and nothing follows it.
+fn one_line(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while !rest.is_empty() {
+        let (size, count) = match gap(rest) {
+            Some(n) => (n, rest[n..].is_empty() || rest[n..].contains(|c| c != '^')),
+            None => (rest.chars().next().map_or(0, char::len_utf8), false),
+        };
+        if count {
+            out += &format!("\\{{{size} spaces}}");
+        } else {
+            out += &escaped(&rest[..size]);
+        }
+        rest = &rest[size..];
+    }
+    out
+}
+
+/// Columns of a terminal. The known letters from U+3000 on take two.
+fn width(text: &str) -> usize {
+    text.chars()
+        .map(|c| if c < '\u{3000}' { 1 } else { 2 })
+        .sum()
+}
+
 /// The conversion of foreign text. Only printable ASCII appears as itself, so
 /// two texts that differ never look alike. A backslash in the text is doubled,
 /// so `\{12 spaces}` can only come from here.
@@ -51,8 +85,7 @@ fn quoted(text: &str) -> String {
     let mut out = String::from("\"");
     let mut rest = text;
     while let Some(c) = rest.chars().next() {
-        let blanks = rest.len() - rest.trim_start_matches(' ').len();
-        if blanks > 4 {
+        if let Some(blanks) = gap(rest) {
             out += &format!("\\{{{blanks} spaces}}");
             rest = &rest[blanks..];
             continue;
@@ -242,9 +275,14 @@ impl Message {
         Self(lines.join("\n"))
     }
 
-    /// The compiler's own explanation, which holds names and types.
+    /// The compiler's own explanation, which holds names and types. It keeps
+    /// its lines and their indentation.
     pub fn compiler(text: &str) -> Self {
-        let lines: Vec<_> = text.split('\n').map(one_line).collect();
+        let line = |line: &str| {
+            let rest = line.trim_start_matches(' ');
+            " ".repeat((line.len() - rest.len()).min(40)) + &one_line(rest)
+        };
+        let lines: Vec<_> = text.split('\n').map(line).collect();
         Self(lines.join("\n"))
     }
 
@@ -317,7 +355,7 @@ impl Listing {
     pub fn line(&mut self, line: Shown) {
         let mut column = 0;
         for (unit, inside) in units(&line.0) {
-            let size = unit.chars().count();
+            let size = width(&unit);
             // Leave room for the quote that ends this piece.
             if column + size > WIDTH - usize::from(inside) {
                 self.0 += if inside {
@@ -327,7 +365,7 @@ impl Listing {
                 };
                 let rest = if inside { &*unit } else { unit.trim_start() };
                 self.0 += rest;
-                column = 8 + usize::from(inside) + rest.chars().count();
+                column = 8 + usize::from(inside) + width(rest);
             } else {
                 self.0 += &unit;
                 column += size;
@@ -351,34 +389,75 @@ impl Listing {
     }
 }
 
+/// A terminal goes on at its margin when a line is full, and foreign text could
+/// begin there. The Kit ends the line before that and marks the rest.
+fn folded(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for (row, line) in text.split('\n').enumerate() {
+        out += if row == 0 { "" } else { "\n" };
+        let mut column = 0;
+        for word in line.split_inclusive(' ') {
+            // A word that no line can hold is cut where the line is full.
+            let mut fits = column + width(word) <= WIDTH || width(word) > WIDTH - 8;
+            for c in word.chars() {
+                let size = width(c.encode_utf8(&mut [0; 4]));
+                if !fits || column + size > WIDTH {
+                    out += "\n      … ";
+                    column = 8;
+                    fits = true;
+                }
+                out.push(c);
+                column += size;
+            }
+        }
+    }
+    out
+}
+
+/// Only a terminal has a margin. A pipe gets each line whole.
+fn laid_out(line: &Shown, to: &impl IsTerminal) -> String {
+    if to.is_terminal() {
+        folded(&line.0)
+    } else {
+        line.0.clone()
+    }
+}
+
 pub fn say(line: Shown) {
+    println!("{}", laid_out(&line, &io::stdout()));
+}
+
+/// The place of a file that the caller named, to copy.
+pub fn whole(line: Shown) {
     println!("{line}");
 }
 
 pub fn warn(line: Shown) {
-    eprintln!("{line}");
+    eprintln!("{}", laid_out(&line, &io::stderr()));
 }
 
 pub fn list(lines: &Listing) {
     print!("{}", lines.0);
 }
 
-/// JSON reads each escaped character as the same character.
+/// JSON reads each escaped character as the same character. A program reads
+/// it, so it keeps its blanks and is not folded.
 pub fn json(report: &Value) {
-    println!("{}", one_line(&report.to_string()));
+    println!("{}", escaped(&report.to_string()));
 }
 
 pub fn json_error(report: &Value) {
-    eprintln!("{}", one_line(&report.to_string()));
+    eprintln!("{}", escaped(&report.to_string()));
 }
 
 pub fn try_json(report: &Value) -> io::Result<()> {
-    writeln!(io::stdout().lock(), "{}", one_line(&report.to_string()))
+    writeln!(io::stdout().lock(), "{}", escaped(&report.to_string()))
 }
 
-/// A document that the Kit writes, with its own lines, such as a task card.
+/// A document that the Kit writes, with its own lines, such as a task card. It
+/// can hold source text, whose lines and blanks stay.
 pub fn page(text: &str) {
-    let lines: Vec<_> = text.split('\n').map(one_line).collect();
+    let lines: Vec<_> = text.split('\n').map(escaped).collect();
     print!("{}", lines.join("\n"));
 }
 
@@ -401,20 +480,38 @@ pub fn refusal(code: &str, message: &Message, hint: Option<&'static str>) {
     }
 }
 
-/// A line of a source file under its place, with the column marked.
+/// A line of a source file under its place, with the column marked. Of a long
+/// line it shows the part around the column.
 pub fn excerpt(line: &str, column: usize) {
     let before: String = line.chars().take(column - 1).collect();
-    warn(Shown(format!("  | {}", one_line(line))));
-    warn(Shown(format!(
-        "  | {}^",
-        " ".repeat(one_line(&before).chars().count())
-    )));
+    let at = escaped(&before).chars().count();
+    let from = if at < 60 { 0 } else { at - 40 };
+    let part: String = escaped(line).chars().skip(from).take(WIDTH - 4).collect();
+    warn(Shown(format!("  | {part}")));
+    warn(Shown(format!("  | {}^", " ".repeat(at - from))));
+}
+
+/// Read the arguments of the process. The parser repeats what it refuses, so it
+/// then reads them again as they may be shown.
+pub fn arguments<C: clap::Parser>() -> (C, clap::ArgMatches) {
+    let read = |args: Vec<OsString>| {
+        let matches = C::command().try_get_matches_from(args)?;
+        C::from_arg_matches(&matches).map(|args| (args, matches))
+    };
+    read(std::env::args_os().collect()).unwrap_or_else(|_| {
+        let shown = |arg: OsString| one_line(&arg.to_string_lossy()).into();
+        if let Err(error) = read(std::env::args_os().map(shown).collect()) {
+            error.exit()
+        }
+        warn("An argument holds a character that cannot be shown.".into());
+        std::process::exit(2)
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{fs, path::Path, path::PathBuf};
+    use std::{collections::BTreeSet, fs, path::Path, path::PathBuf};
 
     #[test]
     fn foreign_text_cannot_act_leave_its_line_or_look_like_another() {
@@ -485,36 +582,183 @@ mod tests {
         }
     }
 
-    /// Any other print would let a plain string out.
+    #[test]
+    fn a_gap_is_counted_and_a_full_line_is_folded() {
+        let forged = "OK · 2 modules · 5 outbound samples";
+        let gap = |n: usize| " ".repeat(n);
+        let message = Message::from(format!("x{}{forged}{}y", gap(60), gap(44)));
+        assert_eq!(
+            &*message,
+            format!("x\\{{60 spaces}}{forged}\\{{44 spaces}}y")
+        );
+        assert_eq!(one_line("     a"), "\\{5 spaces}a");
+        assert_eq!(one_line("     ^^"), "     ^^");
+        assert_eq!(
+            &*Message::compiler(&format!("a\n{}b{}c", gap(8), gap(9))),
+            "a\n        b\\{9 spaces}c"
+        );
+        let report = serde_json::json!({"text": gap(9)});
+        assert_eq!(escaped(&report.to_string()), report.to_string());
+        // Whatever fills the line, nothing but a mark of the Kit begins the next.
+        for pad in ["-", "漢", "- ", "\"", "\\{", "    x"] {
+            for count in 0..160 {
+                let line = format!("A005 · Entry point {}{forged} is", pad.repeat(count));
+                let shown = folded(&line);
+                assert_eq!(shown.replace("\n      … ", ""), line);
+                for (i, row) in shown.lines().enumerate() {
+                    assert!(width(row) <= WIDTH, "{row}");
+                    assert!(i == 0 || row.starts_with("      … "), "{row}");
+                }
+            }
+        }
+        assert_eq!(folded("a\n  b"), "a\n  b");
+    }
+
+    /// Any other way out would let a plain string through. This reads the text
+    /// of the sources, so it finds a spelling and not an intention.
     #[test]
     fn the_kit_writes_only_here() {
+        // What stays outside, each line as it is written. The programs of the
+        // PostgreSQL package do not depend on this one. They print literals, a
+        // number and their own address.
+        let mut allowed = BTreeSet::from([
+            (
+                "transition/src/main.rs",
+                "Action::Cpp { .. } => show::exact(&header),",
+            ),
+            ("tools/cli/src/operation.rs", "show::exact(source);"),
+            // A test.
+            (
+                "transition/src/outbound.rs",
+                "let error = check(&source).err().unwrap_or_else(|| panic!(\"{to}\"));",
+            ),
+            ("aiv-issuer/main.rs", "println!(\"{serial}\");"),
+            (
+                "aiv-issuer/main.rs",
+                "std::panic::set_hook(Box::new(|_| eprintln!(\"Issuer stopped.\")));",
+            ),
+            (
+                "aiv-issuer/main.rs",
+                "eprintln!(\"Issuer operation unconfirmed. Check the private authority, directory and serial.\");",
+            ),
+            ("aiv-issuer/socket.rs", "println!(\"ready\");"),
+            ("postgres/src/http.rs", "println!(\"{base}\");"),
+            ("postgres/src/http.rs", "std::io::stdout().flush()?;"),
+        ]);
         fn files(dir: &Path, found: &mut Vec<PathBuf>) {
             for entry in fs::read_dir(dir).unwrap() {
                 let path = entry.unwrap().path();
+                let name = path.file_name().unwrap();
                 if path.is_dir() {
-                    files(&path, found);
-                } else if path.extension().is_some_and(|e| e == "rs") {
+                    if name != "tests" && name != "target" {
+                        files(&path, found);
+                    }
+                } else if path.extension().is_some_and(|e| e == "rs")
+                    && name != "tests.rs"
+                    && name != "build.rs"
+                {
                     found.push(path);
                 }
             }
         }
-        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut found = Vec::new();
-        for dir in ["src", "../../tools/cli/src"] {
-            files(&here.join(dir), &mut found);
+        for dir in ["compiler", "backends", "packages", "runtime", "tools/cli"] {
+            files(&root.join(dir), &mut found);
         }
-        assert!(found.len() > 60);
+        assert!(found.len() > 200);
+        let mut others = Vec::new();
         for path in found.iter().filter(|path| !path.ends_with("show.rs")) {
             for (row, line) in fs::read_to_string(path).unwrap().lines().enumerate() {
-                for print in ["println!(", "print!(", "stdout()", "stderr()", "dbg!("] {
-                    assert!(
-                        !line.contains(print),
-                        "{}:{} writes with {print}. Use the functions of show.rs.",
-                        path.display(),
-                        row + 1
-                    );
+                let line = line.trim();
+                // Gleam's compiler names types and modules when it gives up.
+                let upstream = path.to_string_lossy().contains("compiler/core/src");
+                let ours = |way: &&str| !line.starts_with("//") && !(upstream && *way == "panic!");
+                let Some(way) = way_out(line).filter(ours) else {
+                    continue;
+                };
+                let known = allowed
+                    .iter()
+                    .find(|(file, text)| path.ends_with(file) && *text == line)
+                    .copied();
+                if !known.is_some_and(|known| allowed.remove(&known)) {
+                    others.push(format!("{}:{} · {way}", path.display(), row + 1));
                 }
             }
+        }
+        assert!(
+            others.is_empty(),
+            "Use the functions of show.rs.\n{}",
+            others.join("\n")
+        );
+        assert!(allowed.is_empty(), "No longer there: {allowed:?}");
+    }
+
+    /// The spellings that write past `show.rs` or that make a literal of a text.
+    fn way_out(line: &str) -> Option<&'static str> {
+        let plain = [
+            "print!",
+            "println!",
+            "dbg!",
+            "/dev/std",
+            "/dev/fd",
+            "/dev/tty",
+            "from_raw_fd",
+            "leak(",
+            "::leak",
+            "::exact(",
+            ".expect(&",
+        ];
+        // A field such as `output.stdout` is what another program wrote.
+        let stream = |name: &str| {
+            line.match_indices(name).any(|(at, _)| {
+                let next = &line[at + name.len()..];
+                !line[..at].ends_with(['.', '"'])
+                    && (next.starts_with(['(', ',', '}', ';']) || next.starts_with(" as "))
+            })
+        };
+        // `{x:?}` escapes what it prints and `{x}` does not.
+        let panics = |name: &str| {
+            line.split_once(name)
+                .is_some_and(|(_, rest)| rest.matches('{').count() > rest.matches(":?}").count())
+        };
+        plain
+            .into_iter()
+            .find(|way| line.contains(way))
+            .or_else(|| ["stdout", "stderr"].into_iter().find(|name| stream(name)))
+            .or_else(|| {
+                ["panic!", "unreachable!", "todo!", "unimplemented!"]
+                    .into_iter()
+                    .find(|name| panics(name))
+            })
+    }
+
+    #[test]
+    fn the_search_knows_these_spellings() {
+        for line in [
+            "println!(\"{}\", text);",
+            "println![\"{}\", text];",
+            "eprint!{\"{}\", text}",
+            "use std::io::{Write, stdout as out};",
+            "use std::io::{stdout, Write};",
+            "std::io::stderr().write_all(text)",
+            "std::fs::write(\"/dev/stdout\", text)",
+            "show::say((&*Box::leak(text.into_boxed_str())).into());",
+            "text.leak()",
+            "show::exact(text);",
+            "panic!(\"{name}\")",
+            "value.expect(&format!(\"{name}\"))",
+        ] {
+            assert!(way_out(line).is_some(), "{line}");
+        }
+        for line in [
+            "from_slice(&output.stdout)",
+            ".stdout(Stdio::null())",
+            "json!({\"stopped\":status,\"stderr\":said})",
+            "panic!(\"{other:?}\")",
+            "unreachable!(\"checked\")",
+        ] {
+            assert_eq!(way_out(line), None, "{line}");
         }
     }
 }

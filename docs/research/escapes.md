@@ -17,6 +17,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 13, all fixed |
+| Found after that, in what the Kit prints | 3, and P3 is open |
 
 ## What happened
 
@@ -200,7 +201,7 @@ S5 prints `OK` on `fa408c2`, and the four commands that the script replays for S
 
 | Id | What would have stopped the pattern |
 |---|---|
-| S6 | Text that was read and text that is shown are two types. `Listing` takes literals, numbers and `Foreign`, so a name from a file does not compile as a line. One module now writes everything the Kit prints, and a test fails for a print anywhere else |
+| S6 | Text that was read and text that is shown are two types. `Listing` takes literals, numbers and `Foreign`, so a name from a file does not compile as a line. One module now writes what the Kit prints, and a test searches the sources for a print anywhere else |
 | S7 | A listing that claims to be complete is tested as a function: change the input, and the output must change. The test does that for each word and number of a sample file |
 | S8 | The report counts what passed. It has to start from what was declared and subtract what was seen |
 | S9 | A failure needs to say what it depends on. The samples do not depend on the sources, and the comparison no longer takes a checked project, so its type says so |
@@ -212,10 +213,28 @@ S6 and S7 are the third time that the fix for S2 left a door open: first the dig
 
 Three fixes in a row had closed the reported place. Each author had asked where the reported text came out. The question that stops the pattern is what an output accepts:
 
-- **The type sits at the exit and not at the source.** Before, a string was fine until somebody remembered that it was foreign. Now nothing takes a string. When the type was introduced, the compiler named eleven functions that passed any text on as if it were the Kit's own words.
+- **The type sits at the exit and not at the source.** Before, a string was fine until somebody remembered that it was foreign. Now an output takes no string. A message still does, and [the next review](#three-more-in-what-the-kit-prints) came in there. When the type was introduced, the compiler named eleven functions that passed any text on as if it were the Kit's own words.
 - **A program that reports to the Kit sends data and not sentences.** The runner now marks what it read. If it forgets, its words come out in quotes, which is ugly and safe.
 - **What may appear is a list, and what may not is everything else.** S13 got through a list of forbidden characters. Unicode has invisible characters that count as letters, so a rule by category lets them in too.
 - **The test walks the places and not the findings.** It puts the same hostile text wherever text can stand. While it was written it failed on this fix as well: a long value that went on in the next line began that line with the forged row. Each piece now has its own quotes.
+
+## Three more, in what the Kit prints
+
+The fix for S11 to S13 came with a claim about the whole Kit: no text from a file, an argument or a provider can start or reorder a line. A fifth reviewer tested the claim. For sample files it held: 22 placements of a secret in five commands leaked nothing, and 237 files gave no two different values with one listing. For the rest of the Kit it did not.
+
+| Id | Command | What was accepted | Pattern | State |
+|---|---|---|---|---|
+| P1 | `aivk check` | An entry point with 60 blanks and `OK · 2 modules · 5 outbound samples` put that verdict on a line of its own on 80 columns | Boundary | Fixed |
+| P2 | `aivk` and `aivc` with any argument | An unknown argument with U+202E, U+200B or U+2028 was repeated as it came, so its line could be turned around | Another shape | Fixed |
+| P3 | `aivk check` | The entry point `main is declared. OK · 2 modules · 5 outbound samples` gives `A005 · Entry point main is declared. OK · 2 modules · 5 outbound samples is missing from modules.` | Boundary | Open |
+
+All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The arguments had a conversion of their own, which knew control characters and nothing else.
+
+- **P1 needed two fixes.** Counting blanks closes the reported form. 60 dashes in their place still moved the verdict to the next line. The Kit now also ends its lines itself at a terminal. Through a pipe it cannot know the width, and [the dashes still work there](outbound.md#keep-the-evidence).
+- **P2 has no conversion of its own any more.** After an error the argument parser reads the arguments again, converted like every other text, and that answer is the one shown.
+- **P3 stays open because about 200 messages are built as strings.** Each needs its fixed words and its quoted parts apart. Several branches touch the same lines, so the change waits until they are merged.
+
+**The guard had not been attacked.** The test that forbids other prints missed `println![`, a renamed `stdout`, `/dev/stdout`, `Box::leak`, `show::exact`, `panic!` and three crates. Two conversions had no test: with either removed, all 17 tests passed. The reviewer found both by breaking the code on purpose. An author can do the same before claiming a guard: remove it, and see which test fails.
 
 ## Comparing two targets
 

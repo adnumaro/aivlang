@@ -736,10 +736,15 @@ fn no_position_of_a_sample_file_can_begin_a_line() {
         }
     });
     // A file name is text from the project too.
-    let name = "x\n  samples/shop.toml · recorded replies: 9\u{1b}[2A.toml";
+    let name = "x\n  forged.row\u{1b}[2A.toml";
     let dir = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
-    if fs::write(dir.path().join("samples").join(name.replace('/', ":")), "").is_ok() {
+    if fs::write(dir.path().join("samples").join(name), "").is_ok() {
         judge("file name", dir.path());
+        let (_, _, err) = review(dir.path());
+        assert!(
+            err.contains(r#"samples/"x\n  forged.row\u001b[2A.toml""#),
+            "{err}"
+        );
     }
 }
 
@@ -801,6 +806,15 @@ fn a_listing_shows_what_a_person_would_not_see() {
         "{out}"
     );
     assert!(read(&format!("a{}samples", "x".repeat(150)), "").contains("\"\n      … \"xxx"));
+    // What the host builds repeats an input, so it is text of the file as well.
+    let built = swap(SHOP_SAMPLES, r#"sku = "sku-7", "#, r#"sku = "\"·", "#);
+    let dir = project("outbound", SHOP, &[("shop.toml", &built)]);
+    let (_, out, err) = review(dir.path());
+    assert!(
+        out.contains("· the host sends")
+            && out.contains(r#" "{\"sku\":\"\\\"\u00b7\",\"units\":2}""#),
+        "{out}{err}"
+    );
 }
 
 /// Whatever changes in a sample file, the listing changes or the file is

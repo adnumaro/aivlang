@@ -431,11 +431,15 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
     }
     let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
     let port = format!("port = {}", provider.ports["honest"]);
-    fs::write(
-        temp.path().join("aiv.toml"),
-        manifest.replacen("port = 8443", &port, 1),
-    )
-    .unwrap();
+    // The two seconds of the example include the handshake, which takes longer
+    // on a loaded machine. This test is not about the deadline.
+    let manifest = manifest.replacen("port = 8443", &port, 1).replacen(
+        "timeout_ms = 2000",
+        "timeout_ms = 20000",
+        1,
+    );
+    assert!(manifest.contains(&port) && manifest.contains("timeout_ms = 20000"));
+    fs::write(temp.path().join("aiv.toml"), manifest).unwrap();
     let run = |trace: &str| {
         provider.host(
             Command::new(KIT)

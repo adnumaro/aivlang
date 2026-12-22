@@ -152,7 +152,7 @@ fn execute(cmd: Action) -> Result<(), Diagnostic> {
 }
 
 fn main() -> ExitCode {
-    if let Err(d) = execute(Cli::parse().cmd) {
+    if let Err(d) = execute(show::arguments::<Cli>().0.cmd) {
         show::json_error(
             &serde_json::json!({"ok":false,"code":d.code,"message":d.message,"module":d.module,"byte":d.offset}),
         );

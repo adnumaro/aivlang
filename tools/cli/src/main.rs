@@ -62,7 +62,7 @@ mod web;
 mod witness;
 pub use aiv_transition::Policy;
 
-use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::{Parser, Subcommand};
 
 use serde_json::json;
 use std::{
@@ -576,7 +576,7 @@ fn create(path: &Path, edition: u8) -> Result<(), Diagnostic> {
     for file in ["CLAUDE.md", "GEMINI.md"] {
         fs::write(path.join(file), "@AGENTS.md\n")?;
     }
-    show::say(shown!["Created project in ", at(path)]);
+    show::whole(shown!["Created project in ", at(path)]);
     Ok(())
 }
 fn execute(
@@ -780,7 +780,7 @@ fn execute(
             ));
         }
         let dest = javascript::build(root, sources)?;
-        show::say(shown!["Built JavaScript · ", at(&dest)]);
+        show::whole(shown!["Built JavaScript · ", at(&dest)]);
         return Ok(());
     }
     // The only commands that go on without an approved comparison.
@@ -987,16 +987,16 @@ let row = row.iter().map(|effect| Name(effect).into());
                 ));
             }
             let dest = arm64::build(root, &app)?;
-            show::say(shown!["Built Linux ARM64 · ", at(&dest)]);
+            show::whole(shown!["Built Linux ARM64 · ", at(&dest)]);
         }
         Build { .. } => {
             let dest = bundle.build(root, &app)?;
-            show::say(shown!["Built · ", at(&dest)]);
+            show::whole(shown!["Built · ", at(&dest)]);
         }
         #[cfg(feature = "server")]
         Bundle { out, .. } => {
             let dest = bundle::build(&app, bundle, out)?;
-            show::say(shown!["Bundled · ", at(&dest)]);
+            show::whole(shown!["Bundled · ", at(&dest)]);
         }
         Run { postgres, .. } => runtime::run(&app, postgres.as_deref(), false)?,
         #[cfg(feature = "server")]
@@ -1030,19 +1030,8 @@ let row = row.iter().map(|effect| Name(effect).into());
     }
     Ok(())
 }
-/// The argument parser repeats what it does not know, as it was written.
-fn argument(error: clap::Error) -> ! {
-    let hostile = |arg: std::ffi::OsString| arg.to_string_lossy().chars().any(char::is_control);
-    if std::env::args_os().any(hostile) {
-        show::warn("An argument holds a line break or another control character.".into());
-        std::process::exit(2);
-    }
-    error.exit()
-}
-
 fn main() -> ExitCode {
-    let parsed = Cli::command().try_get_matches().unwrap_or_else(|e| argument(e));
-    let args = Cli::from_arg_matches(&parsed).unwrap_or_else(|e| argument(e));
+    let (args, parsed) = show::arguments::<Cli>();
     if let Action::Evidence(options) = &args.cmd {
         return assurance::run(options);
     }
