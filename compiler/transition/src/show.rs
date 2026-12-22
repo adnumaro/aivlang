@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+
 //! What leaves the Kit for a person, a terminal or a pipe.
 //!
 //! Text that came from a file, an argument, a provider or another program and
