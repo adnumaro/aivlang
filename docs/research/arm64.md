@@ -205,11 +205,23 @@ bin/native/aivk check-targets examples/records --cases tools/cli/tests/fixtures/
 just targets examples/records tools/cli/tests/fixtures/rule_records.json
 ```
 
-The [command](../../tools/cli/src/check_rule/targets.rs) copies the modules that the operation's module imports and writes two modules beside them, a console entry and a writer. Each case becomes a function that calls the operation with the case values as Aiv literals and prints the answer. Both targets compile that same source. The project stays untouched and its `[web]`, `[postgres]` and `[access]` settings are left out. Off Linux ARM64 the ELF runs in the pinned image of [check.sh](../../bench/arm64/check.sh) with `--pull=never`, no network, a read-only filesystem and 60 seconds of CPU. A process that stops takes one case. The Kit records the stop and starts the next program after that case.
+The [command](../../tools/cli/src/check_rule/targets.rs) copies the modules that the operation's module imports and writes two modules beside them, a console entry and a writer. Their names are chosen so that no module of the project has them. Each case becomes a program of its own that calls the operation with the case values as Aiv literals and prints the answer. Both targets compile that same source. The project stays untouched and its `[web]`, `[postgres]` and `[access]` settings are left out. Off Linux ARM64 the ELF runs in the pinned image of [check.sh](../../bench/arm64/check.sh) with `--pull=never`, no network, a read-only filesystem and 60 seconds of CPU. No two cases share a process, so a verdict depends on its own case only. Four cases run at once.
 
-Agreement means that both targets printed the same bytes for a case. Two different values of one type never print alike. A String is written as its UTF-8 byte count, a colon and its bytes, so `["a", "b"]` prints `[1:a,1:b,]` and the single text `a","b` prints `[5:a","b,]`. Each whole answer is framed the same way, so nothing inside an answer can be taken for the end of a case. The program prints one fixed line before any case. Without that line it never started, and the runner is reported instead of the rule.
+Agreement means that both targets printed the same bytes for a case. Two different values of one type never print alike. A String is written as its UTF-8 byte count, a colon and its bytes, so `["a", "b"]` prints `[1:a,1:b,]` and the single text `a","b` prints `[5:a","b,]`. The answer is written piece by piece and never built as one text, so a long answer does not fill the memory of the ARM64 program. One case with 150,000 texts agrees.
 
-Agreement prints a JSON report with `ok`, `cases` and `stopped`. A difference exits 1 with `N006` and lists each case in `details.differences` with what each target did. A case that stops on both targets is listed too, because there is no answer to compare. A construct that the native emitter refuses ends the check with its own diagnostic before anything runs. `N007` means that no Linux ARM64 ran the program, whatever status the runner gave. `B001` says the same of OTP. `K006` means that a target printed something other than whole answers. The emitter and the native subset are unchanged.
+The program prints one fixed line when it starts and another when the rule has answered. They separate the rule from what runs it:
+
+| What ended the program | Reported as |
+| --- | --- |
+| Nothing before its whole answer | An answer |
+| An Erlang exception, or a halt or fault of the ARM64 code, before the rule answered | A stop of the rule on that target |
+| Anything else before the rule answered, such as a kill or the time limit | Unfinished, without a verdict |
+| Anything at all after the rule answered | Unfinished, without a verdict |
+| The program never started | `N007` for ARM64, `B001` for OTP. The whole check ends |
+
+**A rule that is meant to stop on both targets always fails this check.** A stop is no answer, so there is nothing to compare. Leave such a case out of the file and test the stop on each target by itself.
+
+Agreement prints a JSON report with `ok`, `cases` and `stopped`. A difference exits 1 with `N006` and lists each case in `details.differences` with what each target did. Cases that the check could not finish are listed in `details.unfinished`. When there is no difference beside them the code is `N008`. A construct that the native emitter refuses ends the check with its own diagnostic. The emitter and the native subset are unchanged.
 
 ### Projects the backend accepts
 
@@ -246,7 +258,7 @@ The [edge rule](../../bench/arm64/targets/edges/src/rule.aivl) and its [18 cases
 | `share(1) /. parts(0) >. 1.0` | divisor 0.0 | `false` | `true` |
 | `depth(units) > 5` | 400,000 nested calls | `true` | stopped, status 139 |
 
-The other eight cases agree, including the three that run after a stop. A [direct literal](../../bench/arm64/targets/refused/src/rule.aivl) `"^\\w+$"` is refused with `N005` at its line, while `check-rule` accepts the same rule on OTP.
+The other eight cases agree. A [direct literal](../../bench/arm64/targets/refused/src/rule.aivl) `"^\\w+$"` is refused with `N005` at its line, while `check-rule` accepts the same rule on OTP.
 
 A [record rule](../../bench/arm64/targets/shapes/src/project.aivl) returns every shape the check can print: both 64-bit limits, lists, an enum, a nested record and text with quotes and a line break. One Float constant makes its answers differ, so the replay compares [both printed texts](../../bench/arm64/targets/shapes.txt) in full.
 
@@ -258,12 +270,14 @@ Seven of the ten are silent on ARM64. The process exits 0 and prints the other a
 - **No Float in a case or an answer.** The case format has no Float, so `check-rule` and `check-targets` both refuse it with `D004`. The Float rows above use constants inside the rule.
 - **A failed `machine.parse`.** It needs the `Machine` grant and `check-rule` accepts pure operations only. A rule that tries is refused with `E301`. This difference was not tried.
 - **The record host.** The rule runs under a generated console entry on both targets. Decoding, actor binding and time stay with OTP and are not compared.
-- **Why a program stopped.** A runner that fails after the first line, such as a container killed for memory, is recorded as a stop of the case it had reached. The case is reported as a difference and never as agreement.
+- **A rule that never ends.** The container stops after 60 seconds of CPU and OTP after 120 seconds. The case is unfinished on both, the same as a rule that is only slow.
+- **The arena of the target.** A freestanding program has 128 MiB and never frees. A rule that needs more stops on ARM64 with status 120 and is reported as a difference, because the same rule stops in any freestanding program.
+- **A fault that looks like the program's own.** A runner can die before the rule has answered and leave a status that the ARM64 runtime also uses. That is taken for a stop of the rule. It is reported as a difference and never as agreement.
 - **A fault shared by both targets.** Both answers are written by the same Aiv source. An error in the rule that both targets repeat agrees. `check-rule` compares with the expected answer and this command does not.
 
-The first version, `3c9445d`, printed text without its length and separated cases with a mark. It accepted two targets that disagreed in two ways and blamed the rule for a container that never started. A reviewer found this, not its author. The inputs are kept as [N1 to N4](escapes.md#comparing-two-targets). The count above was run again after the fix and every row is the same.
+The first version, `3c9445d`, printed text without its length and separated cases with a mark. It accepted two targets that disagreed in two ways and blamed the rule for a container that never started. A reviewer found this, not its author. The second, `c6eecb1`, still ran every case in one process and built each answer in memory. It blamed the rule when its own writer filled the arena: with 80 cases that each return 1,001 short texts it reported two stops, and one case with 5,778 texts was enough for one. The inputs are kept as [N1 to N5](escapes.md#comparing-two-targets). The count above was run again after each fix and every row is the same.
 
-The first harness called every case from one body. Edition 4 refused it with `P003` at nine bindings, so each case now calls the next. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
+The first harness called every case from one body. Edition 4 refused it with `P003` at nine bindings, so each case called the next until each became its own program. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
 
 ## Local Qwen inference
 
