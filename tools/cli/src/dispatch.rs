@@ -49,7 +49,7 @@ impl Args {
 
 pub(crate) fn run(app: &Checked, opts: &Args) -> Result<(), Diagnostic> {
     let report = execute(app, opts)?;
-    println!("{report}");
+    say!("{report}");
     Ok(())
 }
 

@@ -23,7 +23,7 @@ pub(crate) fn check(
 pub(crate) fn announce(rows: &[Value]) {
     for row in rows {
         for line in messages(row) {
-            eprintln!("{line}");
+            warn!("{line}");
         }
     }
 }
@@ -402,7 +402,7 @@ mod tests {
         ] {
             let report = check(name, version, checksum, "warn").unwrap();
             announce(std::slice::from_ref(&report));
-            eprintln!("{report}");
+            warn!("{report}");
             assert!(matches!(
                 report["status"].as_str(),
                 Some("flagged" | "clear")

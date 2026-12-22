@@ -367,6 +367,6 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
         report["compiled"] = json!(true);
         report["unverified"] = json!(["product_approval", "callers", "deployed_behavior"]);
     }
-    println!("{report}");
+    say!("{report}");
     Ok(())
 }

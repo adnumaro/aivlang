@@ -34,13 +34,22 @@ pub struct Destination {
     pub keep: Vec<String>,
     /// The recorded replies in samples/NAME.toml that an operator approved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub samples: Option<Samples>,
+    pub samples: Option<Approval>,
     /// The record that a declared refusal carries.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub types: BTreeMap<String, Vec<String>>,
     pub calls: BTreeMap<String, Call>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum Approval {
+    Stated(Samples),
+    /// Only the digest, as an earlier Kit wrote it. It approves nothing and
+    /// is read so that the refusal can say what changed.
+    Earlier(String),
 }
 
 /// The count shows a shrunken file to whoever reads a change to the manifest.

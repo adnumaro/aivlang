@@ -248,6 +248,108 @@ fn no_command_accepts_a_tree_that_check_refuses() {
     assert!(stopped.is_empty(), "{}", stopped.join("\n"));
 }
 
+/// These commands can go on with a tree that fails, for some of their options.
+/// A new option of one of them is a new way round the comparison until
+/// somebody has decided about it, here and in `main.rs`.
+#[test]
+fn an_option_that_could_go_round_the_comparison_is_known() {
+    for (command, known) in [
+        ("audit", "active deep help json postgres"),
+        ("grants", "disable expect help postgres"),
+        ("inspect", "crypto help json samples web"),
+        (
+            "dispatch",
+            "cancel followers help include-history install limit on postgres receiver stage-only status workers",
+        ),
+    ] {
+        let out = Command::new(KIT)
+            .args([command, "--help"])
+            .output()
+            .unwrap();
+        let text = String::from_utf8(out.stdout).unwrap();
+        let options: BTreeSet<_> = text
+            .lines()
+            .filter_map(|line| {
+                let line = line.trim_start();
+                line.starts_with('-').then(|| line.split("--").nth(1))?
+            })
+            .map(|name| name.split([' ', '=', ',']).next().unwrap())
+            .collect();
+        let known: BTreeSet<_> = known.split(' ').collect();
+        assert_eq!(options, known, "aivk {command}");
+    }
+}
+
+/// The JavaScript client has its own path to a checked project.
+#[test]
+fn a_client_is_compared_too() {
+    let dir = tempdir().unwrap();
+    for name in ["src", "samples"] {
+        fs::create_dir(dir.path().join(name)).unwrap();
+    }
+    fs::write(
+        dir.path().join("aiv.toml"),
+        "edition = 4\nentry = \"main\"\n[modules.main]\nexports = [\"main\"]\n",
+    )
+    .unwrap();
+    fs::write(dir.path().join("src/main.aivl"), "main = 0\n").unwrap();
+    let mut rows = vec!["prepare PROJECT --target javascript --plan"];
+    let help = Command::new(KIT)
+        .args(["build", "--help"])
+        .output()
+        .unwrap();
+    if String::from_utf8_lossy(&help.stdout).contains("--target") {
+        rows.push("build PROJECT --target javascript");
+    }
+    for row in rows {
+        let (ok, _, err) = output(row, dir.path(), dir.path());
+        assert!(ok, "{row} · {err}");
+        let stray = dir.path().join("samples/none.toml");
+        fs::write(&stray, "").unwrap();
+        let (ok, out, err) = output(row, dir.path(), dir.path());
+        assert!(!ok && (out + &err).contains("N104"), "{row}");
+        fs::remove_file(stray).unwrap();
+    }
+}
+
+/// One verdict does not mean no help. A repair is judged by the error that it
+/// removes, and the refusal that remains is reported beside it.
+#[test]
+fn a_repair_is_offered_beside_a_failing_sample() {
+    for field in ["state", "status"] {
+        let dir = tree(field);
+        let source = dir.path().join("src/adapter.aivl");
+        let text = fs::read_to_string(&source).unwrap();
+        let typo = text.replacen("failed(p", "faild(p", 1);
+        assert_ne!(typo, text);
+        fs::write(&source, typo).unwrap();
+        let (ok, report, _) = output("repair PROJECT", dir.path(), dir.path());
+        assert!(!ok);
+        let report: Value = serde_json::from_str(&report).unwrap();
+        let found = &report["diagnostics"][0]["actions"][0];
+        assert_eq!(found["action"], "repair", "{report}");
+        assert_eq!(found["edits"][0]["to"], "failed", "{report}");
+        let remaining = found["remaining"].as_array().unwrap();
+        let codes = report["diagnostics"].as_array().unwrap();
+        if field == "state" {
+            assert_eq!(remaining, &[Value::from("N104")], "{report}");
+            assert_eq!(codes.last().unwrap()["code"], "N104", "{report}");
+            assert_eq!(codes.last().unwrap()["actions"][0]["action"], "decide");
+        } else {
+            assert!(remaining.is_empty(), "{report}");
+        }
+        // Applying it writes the edit and still refuses the tree.
+        let row = format!(
+            "repair PROJECT --base {} --apply {}",
+            report["base"].as_str().unwrap(),
+            found["id"].as_str().unwrap()
+        );
+        let (ok, after, _) = output(&row, dir.path(), dir.path());
+        assert_eq!(ok, field == "status", "{after}");
+        assert_eq!(fs::read_to_string(&source).unwrap(), text);
+    }
+}
+
 #[test]
 fn a_failing_sample_does_not_lock_an_operator_out() {
     let (failing, passing) = (tree("state"), tree("status"));

@@ -199,7 +199,7 @@ rp_pin() -> <<"{old_pin}{new_pin}">>.
                 _ => failed(),
             });
         }
-        println!("{result}");
+        say!("{result}");
         Ok(())
     }
 }

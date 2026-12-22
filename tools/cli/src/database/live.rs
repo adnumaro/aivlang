@@ -47,7 +47,7 @@ pub(crate) fn probe_cipher(app: &Checked) -> Result<()> {
     {
         return Err(fail());
     }
-    println!(
+    say!(
         "{}",
         json!({"ok":true,"scope":"local_storage_codec","cipher":seal.cipher,
         "providers":result["providers"],"otp":result["otp"],"round_trip":true,"rejected":result["rejected"],
@@ -427,9 +427,9 @@ impl Target {
             if result.status.success() {
                 let report: Value = serde_json::from_slice(&result.stdout)
                     .map_err(|_| invalid("No confirmed placement report. Rerun rebalance."))?;
-                println!("{report}");
+                say!("{report}");
             } else if interval.is_some() {
-                eprintln!("Rebalance incomplete. Retrying after the watch interval.");
+                warn!("Rebalance incomplete. Retrying after the watch interval.");
             } else {
                 return Err(invalid(
                     "Rebalance incomplete. Check all primaries, active grants and history. Rerun to resume.",
@@ -466,7 +466,7 @@ impl Target {
         if app.movable() {
             result["scope"] = json!("initial");
         }
-        println!("{result}");
+        say!("{result}");
         Ok(())
     }
 
@@ -572,10 +572,10 @@ impl Target {
             ));
         }
         if dry {
-            print!(
+            crate::show::out(format_args!(
                 "{}",
                 db_policy::sql(&self.plan(app, "", "")?).map_err(invalid)?
-            );
+            ));
             return Ok(());
         }
         self.execute(app, |_, plan| {
@@ -586,7 +586,7 @@ impl Target {
                 db_policy::deploy_with_issuer(&mut db, plan, issuer)
             }
             .map_err(|e| Diagnostic::project("P407", e))?;
-            println!(
+            say!(
                 "{}",
                 node_report(
                     app,
@@ -620,7 +620,7 @@ impl Target {
                 if serde_json::from_slice::<Value>(&summary).ok().as_ref() != Some(&expected) {
                     return Err(unconfirmed_directory());
                 }
-                println!("{expected}");
+                say!("{expected}");
                 return Ok(());
             }
             let (digest, issuer) = if disable {
@@ -642,7 +642,7 @@ impl Target {
                     "Grant change unconfirmed. Audit the binding and epoch before retrying.",
                 )
             })?;
-            println!(
+            say!(
                 "{}",
                 node_report(
                     app,
@@ -787,11 +787,11 @@ impl Target {
                 report["ok"] = json!(true);
                 report["storage"] = storage_report(app).expect("checked storage");
                 report["issues"] = json!([]);
-                println!("{report}");
+                say!("{report}");
             } else {
                 for id in app.shards() {
                     let node = &report["primaries"][id];
-                    println!(
+                    say!(
                         "OK · {id} · grant epoch {} · enabled {} · verified frames {}",
                         node["grants"]["epoch"],
                         node["grants"]["enabled"],
@@ -801,10 +801,10 @@ impl Target {
                     );
                 }
                 if active {
-                    println!("All primary grants matched the active directory.");
+                    say!("All primary grants matched the active directory.");
                 }
                 if let Some(owners) = report.get("ownership") {
-                    println!("Project ownership · {owners}");
+                    say!("Project ownership · {owners}");
                 }
             }
             return Ok(());
@@ -831,12 +831,12 @@ impl Target {
             if active {
                 report["active_directory_match"] = json!(true);
             }
-            println!("{}", node_report(app, report)?);
+            say!("{}", node_report(app, report)?);
         } else {
             if let Some(primary) = selected_primary(app)? {
-                println!("PostgreSQL primary · {primary}");
+                say!("PostgreSQL primary · {primary}");
             }
-            println!(
+            say!(
                 "OK · {} · {} · {} · {} · catalog, RLS, grants and key binding",
                 self.postgres, role, seal.cipher, seal.key_id
             );
@@ -846,21 +846,21 @@ impl Target {
             } else {
                 fields.join(", ")
             };
-            println!("SQL plaintext fields (contract) · {names}");
-            println!("Visible ledger metadata · {}", LEDGER_METADATA.join(", "));
+            say!("SQL plaintext fields (contract) · {names}");
+            say!("Visible ledger metadata · {}", LEDGER_METADATA.join(", "));
             if let Some((epoch, enabled)) = grants {
-                println!("Identity grants · epoch {epoch} · enabled {enabled}");
+                say!("Identity grants · epoch {epoch} · enabled {enabled}");
             }
             if split_fenced {
-                println!("Repartition fence · grant changes blocked");
+                say!("Repartition fence · grant changes blocked");
             }
             if active {
-                println!("Private identity file matches active grants.");
+                say!("Private identity file matches active grants.");
             }
             if let Some(n) = history_rows {
-                println!("Verified {n} authenticated frames and revision continuity.");
+                say!("Verified {n} authenticated frames and revision continuity.");
             } else {
-                println!("History contents unchecked. Use --deep to verify stored frames.");
+                say!("History contents unchecked. Use --deep to verify stored frames.");
             }
         }
         Ok(())
@@ -915,7 +915,7 @@ impl Target {
             if !issues.is_empty() {
                 return Err(Diagnostic::project("P406","Commit confirmed. Catalog drift detected. Run audit before serving."));
             }
-            println!("{}", node_report(app, json!({
+            say!("{}", node_report(app, json!({
                 "ok": true, "namespace": plan.namespace, "cipher": plan.cipher,
                 "key_id": plan.key_id, "rows": rows,
             }))?);

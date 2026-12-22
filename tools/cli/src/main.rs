@@ -1,3 +1,5 @@
+#[macro_use]
+mod show;
 mod access;
 mod advice;
 #[cfg(feature = "native")]
@@ -156,16 +158,18 @@ impl Diagnostic {
             if let Some(text) = hint {
                 value["hint"] = json!(text);
             }
-            eprintln!("{value}");
+            warn!("{value}");
         } else {
-            eprintln!("{} · {}", self.code, self.message);
+            // Only the Kit starts a line at the margin. A line inside a message
+            // may come from the project.
+            warn!("{} · {}", self.code, self.message.replace('\n', "\n  "));
             if let Some(text) = hint {
-                eprintln!("  {text}");
+                warn!("  {text}");
             }
             if let (Some(path), Some(row), Some(pos)) = (file, line, col) {
-                eprintln!("  {path}:{row}:{pos}");
+                warn!("  {path}:{row}:{pos}");
                 if let Some(text) = excerpt {
-                    eprintln!("  {text}\n  {}^", " ".repeat(pos - 1));
+                    warn!("  {text}\n  {}^", " ".repeat(pos - 1));
                 }
             }
         }
@@ -573,7 +577,7 @@ fn create(path: &Path, edition: u8) -> Result<(), Diagnostic> {
     for file in ["CLAUDE.md", "GEMINI.md"] {
         fs::write(path.join(file), "@AGENTS.md\n")?;
     }
-    println!("Created project in {}", path.display());
+    say!("Created project in {}", path.display());
     Ok(())
 }
 fn execute(
@@ -623,7 +627,7 @@ fn execute(
                 }
                 bundle.publish(path)?;
             }
-            println!(
+            say!(
                 "{}",
                 json!({"ok":true,"entry":app.entry,"modules":app.modules.len(),
                 "effects":app.effects,"infrastructure":bundle.report()})
@@ -674,12 +678,12 @@ fn execute(
                 teach::intro()
             };
             if *json {
-                println!(
+                say!(
                     "{}",
                     json!({"ok":true,"version":env!("CARGO_PKG_VERSION"),"operation":operation,"markdown":card})
                 );
             } else {
-                print!("{card}");
+                show::out(format_args!("{card}"));
             }
             return Ok(());
         }
@@ -783,7 +787,7 @@ fn execute(
             ));
         }
         let dest = javascript::build(root, sources)?;
-        println!("Built JavaScript · {}", dest.display());
+        say!("Built JavaScript · {}", dest.display());
         return Ok(());
     }
     // The only commands that go on without an approved comparison.
@@ -895,7 +899,7 @@ fn execute(
             let mut info = json!({"ok":true,"entry":app.entry,"modules":n});
             external::report(&app, &mut info);
             app.replies.report(&app, &mut info);
-            println!("{info}")
+            say!("{info}")
         }
         Check { .. } => {
             let modules = if n == 1 { "module" } else { "modules" };
@@ -906,11 +910,11 @@ fn execute(
                 1 => " · 1 outbound sample".into(),
                 n => format!(" · {n} outbound samples"),
             };
-            if !app.replies.bare.is_empty() {
-                let bare: Vec<_> = app.replies.bare.iter().cloned().collect();
-                samples += &format!(" · no recorded reply for {}", bare.join(", "));
+            if !app.replies.silent.is_empty() {
+                let silent: Vec<_> = app.replies.silent.iter().cloned().collect();
+                samples += &format!(" · no recorded reply for {}", silent.join(", "));
             }
-            println!(
+            say!(
                 "OK · {n} {modules} · {count} {functions} · types, architecture, and effects{samples}"
             );
         }
@@ -928,8 +932,8 @@ fn execute(
         Prepare { plan, .. } => prepare::run(&app, !bundle.files.is_empty(), *plan)?,
         #[cfg(feature = "server")]
         Inspect { crypto: true, .. } => database::probe_cipher(&app)?,
-        Inspect { samples: true, .. } => print!("{}", samples::review(root, &app)?),
-        Inspect { web: true, .. } => println!("{}", web::document(&app)?),
+        Inspect { samples: true, .. } => show::out(format_args!("{}", samples::review(root, &app)?)),
+        Inspect { web: true, .. } => say!("{}", web::document(&app)?),
         Inspect { json: true, .. } => {
             let mut info =
                 json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects});
@@ -956,11 +960,11 @@ fn execute(
             if !bundle.files.is_empty() {
                 info["infrastructure"] = bundle.report();
             }
-            println!("{info}");
+            say!("{info}");
         }
         Inspect { .. } => {
             for (name, policy) in &app.policies {
-                println!("{name} · direct grants {:?}", policy.grants);
+                say!("{name} · direct grants {:?}", policy.grants);
                 for (symbol, row) in &app.effects {
                     if let Some((module, f)) = symbol.split_once('.')
                         && module == name
@@ -970,7 +974,7 @@ fn execute(
                         } else {
                             "   "
                         };
-                        println!(
+                        say!(
                             "  {vis} {f} ! {{{}}}",
                             row.iter().cloned().collect::<Vec<_>>().join(", ")
                         );
@@ -990,16 +994,16 @@ fn execute(
                 ));
             }
             let dest = arm64::build(root, &app)?;
-            println!("Built Linux ARM64 · {}", dest.display());
+            say!("Built Linux ARM64 · {}", dest.display());
         }
         Build { .. } => {
             let dest = bundle.build(root, &app)?;
-            println!("Built · {}", dest.display());
+            say!("Built · {}", dest.display());
         }
         #[cfg(feature = "server")]
         Bundle { out, .. } => {
             let dest = bundle::build(&app, bundle, out)?;
-            println!("Bundled · {}", dest.display());
+            say!("Bundled · {}", dest.display());
         }
         Run { postgres, .. } => runtime::run(&app, postgres.as_deref(), false)?,
         #[cfg(feature = "server")]

@@ -654,7 +654,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
         error.details = Some(Box::new(report));
         return Err(error);
     }
-    println!("{report}");
+    say!("{report}");
     Ok(())
 }
 

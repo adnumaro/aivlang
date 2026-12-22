@@ -232,30 +232,30 @@ pub fn show(
         if include_types {
             report["types"] = serde_json::json!(types);
         }
-        println!("{report}");
+        say!("{report}");
     } else {
-        println!("{module} · direct grants {:?}", policy.grants);
+        say!("{module} · direct grants {:?}", policy.grants);
         for (title, functions) in [
             ("Local functions", local),
             ("Available operations", available),
         ] {
-            println!("{title}");
+            say!("{title}");
             for (name, info) in functions {
                 let row = info.effects.into_iter().collect::<Vec<_>>().join(", ");
-                println!("  {name}  {} ! {{{row}}}", info.signature);
+                say!("  {name}  {} ! {{{row}}}", info.signature);
             }
         }
         if include_types {
-            println!("Public types");
+            say!("Public types");
             for (mut name, info) in types {
                 if !info.parameters.is_empty() {
                     name.push_str(&format!("({})", info.parameters.join(", ")));
                 }
                 match info.definition {
-                    Definition::Opaque(_) => println!("  opaque {name}"),
-                    Definition::Alias(target) => println!("  {name} = {target}"),
+                    Definition::Opaque(_) => say!("  opaque {name}"),
+                    Definition::Alias(target) => say!("  {name} = {target}"),
                     Definition::Constructors(variants) => {
-                        println!("  {name} {{ {} }}", variants.join(" "));
+                        say!("  {name} {{ {} }}", variants.join(" "));
                     }
                 }
             }

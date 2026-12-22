@@ -97,7 +97,7 @@ pub fn ticket(
     *sources = loaded;
     let original = operation::check(&config, is_gleam, sources, &beside)?;
     let card = teach::checked_card(&original, operation, &config, is_gleam, false, sources)?;
-    println!(
+    say!(
         "{}",
         json!({"operation":operation,"base":base,"version":VERSION,"markdown":card})
     );
@@ -185,6 +185,6 @@ pub fn compose(
         .iter()
         .map(|(e, _)| (e.module, &sources[e.module]))
         .collect();
-    println!("{}", json!({"ok":true,"base":base,"modules":modules}));
+    say!("{}", json!({"ok":true,"base":base,"modules":modules}));
     Ok(())
 }

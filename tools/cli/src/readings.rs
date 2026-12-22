@@ -1662,14 +1662,14 @@ fn compare(replies: &[Reply], situations: &Situations<'_>, outcomes: &[Outcome])
 pub fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> {
     match &args.step {
         Step::Ticket { request, contrast } => {
-            print!("{}", Request::load(request, sources)?.ticket(*contrast));
+            crate::show::out(format_args!("{}", Request::load(request, sources)?.ticket(*contrast)));
         }
         Step::Check { request, reply } => {
             let request = Request::load(request, sources)?;
             let reply = Reply::check(&request, reply, sources)?;
             let (_, outcomes) = observe(&request, std::slice::from_ref(&reply))?;
             let decides = reply.reach(&request, outcomes.iter().map(|o| &o[0]))?;
-            println!("{}", reply.report(&decides));
+            say!("{}", reply.report(&decides));
         }
         Step::Compare { request, replies } => {
             let request = Request::load(request, sources)?;
@@ -1693,7 +1693,7 @@ pub fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> {
                 let own = outcomes.iter().map(|o| &o[r]);
                 reply.reach(&request, own).map_err(|e| blame(path, e))?;
             }
-            println!("{}", compare(&checked, &situations, &outcomes));
+            say!("{}", compare(&checked, &situations, &outcomes));
         }
     }
     Ok(())

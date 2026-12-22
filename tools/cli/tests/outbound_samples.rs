@@ -196,8 +196,8 @@ fn a_project_without_samples_reports_none() {
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(report["samples"], 0, "{report}");
     assert_eq!(
-        report["calls_without_samples"],
-        json!(["shop.find", "shop.place"])
+        report["answers_without_samples"],
+        json!(["shop.find 200", "shop.place 200", "shop.place 409"])
     );
     let out = Command::new(KIT)
         .arg("check")
@@ -206,7 +206,7 @@ fn a_project_without_samples_reports_none() {
         .unwrap();
     assert!(
         String::from_utf8_lossy(&out.stdout)
-            .ends_with(" · no recorded reply for shop.find, shop.place\n"),
+            .ends_with(" · no recorded reply for shop.find 200, shop.place 200, shop.place 409\n"),
         "{out:?}"
     );
 }
@@ -286,26 +286,74 @@ fn a_sample_cannot_disappear_or_change_without_an_approval() {
     // A call that lost its last sample is named even after an approval.
     let report = passes("outbound", SHOP, fewer);
     assert_eq!(report["samples"], 4);
-    assert_eq!(report["calls_without_samples"], json!(["shop.find"]));
+    assert_eq!(report["answers_without_samples"], json!(["shop.find 200"]));
+    // So is a declared refusal that no reply shows. Its type was never read.
+    let answered = SHOP_SAMPLES.replace(
+        "[place.duplicate]\nexpect = \"Refused\"\nstatus = 409\nbody = '{\"code\":\"duplicate\"}'\n",
+        "",
+    );
+    assert_ne!(answered, SHOP_SAMPLES);
+    let report = passes("outbound", SHOP, &answered);
+    assert_eq!(report["samples"], 4);
+    assert_eq!(report["answers_without_samples"], json!(["shop.place 409"]));
 }
 
-/// Only this command prints the approval, after every reply it covers.
+fn review(dir: &Path) -> (bool, String, String) {
+    let out = Command::new(KIT)
+        .args(["inspect", "--samples"])
+        .arg(dir)
+        .output()
+        .unwrap();
+    let text = |bytes| String::from_utf8(bytes).unwrap();
+    (out.status.success(), text(out.stdout), text(out.stderr))
+}
+
+/// Only this command prints the approval, after every value it covers.
 #[test]
 fn an_approval_names_every_reply_that_it_covers() {
-    let review = |dir: &Path| {
-        let out = Command::new(KIT)
-            .args(["inspect", "--samples"])
-            .arg(dir)
-            .output()
-            .unwrap();
-        let text = |bytes| String::from_utf8(bytes).unwrap();
-        (out.status.success(), text(out.stdout), text(out.stderr))
-    };
     let dir = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
-    let listed = "samples/shop.toml · recorded replies: 5\n  find.shipped · Answered\n  place.accepted · Answered\n  place.backordered · Unknown(Unexpected)\n  place.duplicate · Refused\n  place.unavailable · Unknown(Status(503))\n";
     let (ok, out, _) = review(dir.path());
     assert!(ok);
-    assert_eq!(out, format!("{listed}aiv.toml states this file.\n"));
+    assert_eq!(
+        out,
+        r#"samples/shop.toml · recorded replies: 5
+  find.shipped · Answered
+    HTTP 200
+    id = "ord-1001"
+    status = "shipped"
+    units = 2
+    request input key = "k-1001"
+    request method = "GET"
+    request path = "/v1/orders/k-1001"
+  place.accepted · Answered
+    HTTP 200
+    header request-id = "req-1001"
+    id = "ord-1001"
+    status = "accepted"
+    units = 2
+    warehouse = "north" · not read
+    request input key = "k-1001"
+    request input sku = "sku-7"
+    request input units = 2
+    request header content-type = "application/json"
+    request header idempotency-key = "k-1001"
+    request method = "POST"
+    request path = "/v1/orders"
+    request body = "{\"sku\":\"sku-7\",\"units\":2}"
+  place.backordered · Unknown(Unexpected) · "status" is declared one of accepted, shipped and the sample has "backordered".
+    HTTP 200
+    id = "ord-1002"
+    status = "backordered"
+    units = 2
+  place.duplicate · Refused
+    HTTP 409
+    code = "duplicate"
+  place.unavailable · Unknown(Status(503)) · Status 503 is in neither accept nor refuse.
+    HTTP 503
+    text body = "upstream unavailable"
+aiv.toml states this file.
+"#
+    );
 
     // A shrunken file shows what is left, what is missing and what was stated.
     let fewer = SHOP_SAMPLES.split("[find.shipped]").next().unwrap();
@@ -316,10 +364,10 @@ fn an_approval_names_every_reply_that_it_covers() {
         out.starts_with("samples/shop.toml · recorded replies: 4\n"),
         "{out}"
     );
-    assert!(out.contains("\n  shop.find · no recorded reply\n"), "{out}");
+    assert!(out.contains("\n  find 200 · no recorded reply\n"), "{out}");
     assert!(
         out.ends_with(&format!(
-            "aiv.toml states another file, recorded replies: 5. An operator who has read every reply above states this file in [outbound.shop]:\n{}\n",
+            "aiv.toml states another file, recorded replies: 5\nAn operator who has read every value above states this file in [outbound.shop]:\n{}\n",
             stated(fewer)
         )),
         "{out}"
@@ -343,6 +391,194 @@ fn an_approval_names_every_reply_that_it_covers() {
         );
         assert!(!err.contains(&digest(text)), "{err}");
     }
+}
+
+/// The file under approval cannot draw the listing that approves it, and no
+/// refusal repeats a name or a key that could act on a terminal.
+#[test]
+fn recorded_text_cannot_draw_a_line_of_the_report() {
+    let order = r#"{"id":"a","status":"accepted","units":2}"#;
+    let named = |name: &str| {
+        format!("[place.{name}]\nexpect = \"Answered\"\nstatus = 200\nbody = '{order}'\n")
+    };
+    for name in [
+        r#""accepted · Answered\n  place.duplicate · Refused\n  place.shipped""#,
+        r#""\u001b[2A\u001b[K""#,
+        r#""\u202eabc""#,
+        r#""two words""#,
+        r#""""#,
+    ] {
+        let dir = project("outbound", SHOP, &[("shop.toml", &named(name))]);
+        for args in [&["inspect", "--samples"][..], &["check"]] {
+            let out = Command::new(KIT)
+                .args(args)
+                .arg(dir.path())
+                .output()
+                .unwrap();
+            let err = String::from_utf8(out.stderr).unwrap();
+            assert!(!out.status.success() && out.stdout.is_empty());
+            assert!(
+                err.starts_with("N104 · samples/shop.toml · Name each call and each sample"),
+                "{err}"
+            );
+            assert!(
+                !err.contains(['\u{1b}', '\u{202e}']) && !err.contains("duplicate"),
+                "{err}"
+            );
+        }
+    }
+    // A key or a text of a reply can be an address or a sequence for a terminal.
+    let keys = one(
+        "find",
+        "Answered",
+        200,
+        r#"{"id":"a","state":"x","ana@example.test":1,"\u001b[31mred":2,"units":2}"#,
+    );
+    let message = refused("outbound", SHOP, &keys);
+    assert!(
+        message.ends_with("does not read: \"state\", 2 that a declaration cannot name."),
+        "{message}"
+    );
+    let text = one(
+        "find",
+        "Answered",
+        200,
+        r#"{"id":"a","status":"ana@example.test","units":2}"#,
+    );
+    let message = refused("outbound", SHOP, &text);
+    assert!(
+        message.ends_with("the sample has a text that a closed set cannot hold."),
+        "{message}"
+    );
+    // The operator does see each value, quoted, on its own line.
+    let hostile = one(
+        "place",
+        "Answered",
+        200,
+        r#"{"id":"a\"\n  place.other · Refused\u001b[2A\u009b\u202e","status":"accepted","units":2,"a.b":1,"a":{"b":2}}"#,
+    );
+    let dir = project("outbound", SHOP, &[("shop.toml", &hostile)]);
+    let (ok, out, err) = review(dir.path());
+    assert!(ok, "{err}");
+    assert_eq!(
+        out.lines().filter(|line| line.contains("Refused")).count(),
+        1,
+        "{out}"
+    );
+    assert!(
+        out.contains(r#"    id = "a\"\n  place.other · Refused\u001B[2A\u009b\u202e""#),
+        "{out}"
+    );
+    assert!(
+        out.contains("    \"a.b\" = 1 · not read\n    a.b = 2 · not read\n")
+            || out.contains("    a.b = 2 · not read\n    \"a.b\" = 1 · not read\n"),
+        "{out}"
+    );
+}
+
+/// Whatever changes in a sample file, the listing changes or the file is
+/// refused. A person cannot read a digest, so it does not count.
+#[test]
+fn two_different_files_never_give_the_same_listing() {
+    let read = |samples: &str| {
+        let dir = project("outbound", SHOP, &[("shop.toml", samples)]);
+        let (ok, out, _) = review(dir.path());
+        ok.then(|| {
+            out.lines()
+                .filter(|line| !line.starts_with("samples = "))
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+    };
+    let original = read(SHOP_SAMPLES).unwrap();
+    // Change each word and each number that is not in a comment, one at a time.
+    let mut changed = Vec::new();
+    let mut start = 0;
+    for line in SHOP_SAMPLES.split_inclusive('\n') {
+        if !line.starts_with('#') {
+            let mut word = None;
+            for (at, c) in line.char_indices() {
+                match (c.is_ascii_alphanumeric(), word) {
+                    (true, None) => word = Some(at),
+                    (false, Some(from)) => {
+                        let last = start + at - 1;
+                        let other = if SHOP_SAMPLES.as_bytes()[last] == b'7' {
+                            "8"
+                        } else {
+                            "7"
+                        };
+                        let mut text = SHOP_SAMPLES.to_owned();
+                        text.replace_range(last..=last, other);
+                        changed.push((line[from..at].to_owned(), text));
+                        word = None;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        start += line.len();
+    }
+    assert!(changed.len() > 90, "{}", changed.len());
+    std::thread::scope(|scope| {
+        for part in changed.chunks(changed.len().div_ceil(6)) {
+            let (read, original) = (&read, &original);
+            scope.spawn(move || {
+                for (word, text) in part {
+                    assert_ne!(read(text).as_ref(), Some(original), "{word}");
+                }
+            });
+        }
+    });
+    // The pair of the review: another key in every body and in the declaration.
+    let dir = project(
+        "outbound",
+        &swap(SHOP, "\"status:Status\"", "\"state:Status\""),
+        &[(
+            "shop.toml",
+            &SHOP_SAMPLES.replace("\"status\"", "\"state\""),
+        )],
+    );
+    let (ok, out, _) = review(dir.path());
+    assert!(ok && out.contains("    state = \"shipped\"\n"), "{out}");
+}
+
+/// A manifest of an earlier Kit gets a refusal that says what changed, and the
+/// operator can still reach the step that gives the new line.
+#[test]
+fn an_earlier_form_of_the_approval_is_explained() {
+    let dir = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
+    let path = dir.path().join("aiv.toml");
+    let manifest = fs::read_to_string(&path).unwrap();
+    let digest = digest(SHOP_SAMPLES);
+    fs::write(
+        &path,
+        swap(
+            &manifest,
+            &stated(SHOP_SAMPLES),
+            &format!("samples = \"{digest}\""),
+        ),
+    )
+    .unwrap();
+    let out = Command::new(KIT)
+        .arg("check")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(!out.status.success());
+    assert_eq!(
+        err,
+        "N104 · samples/shop.toml · [outbound.shop] states this file in the form of an earlier Kit, which held only a digest. The form now also holds the number of replies. An operator reviews the file and gets the new line with aivk inspect --samples.\n"
+    );
+    let (ok, out, _) = review(dir.path());
+    assert!(ok);
+    assert!(
+        out.ends_with(&format!(
+            "aiv.toml states this file in the form of an earlier Kit.\nAn operator who has read every value above states this file in [outbound.shop]:\n{}\n",
+            stated(SHOP_SAMPLES)
+        )),
+        "{out}"
+    );
 }
 
 /// The host reads the framing and the headers of a sample as it reads those
@@ -826,6 +1062,19 @@ fn a_malformed_sample_is_refused_without_quoting_it() {
         assert!(message.contains(fragment), "{fragment}\n{message}");
         assert!(!message.contains(credential), "{message}");
     }
+    // A directory holds nothing that could be compared.
+    let dir = project("outbound", SHOP, &[("shop.toml", &accepted)]);
+    fs::create_dir(dir.path().join("samples/old")).unwrap();
+    let out = Command::new(KIT)
+        .arg("check")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        err.starts_with("N104 · samples/old · Name each file"),
+        "{err}"
+    );
     // A file that no declared destination owns would never be compared.
     for name in ["store.toml", "shop.json", "shop.toml.bak"] {
         let message = refused_files("outbound", SHOP, &[(name, &accepted)]);

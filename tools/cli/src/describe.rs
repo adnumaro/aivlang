@@ -162,7 +162,7 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
             line.push('!');
             line.push_str(&list(effects));
         }
-        println!("{line}");
+        say!("{line}");
         return Ok(());
     }
     let direct = source_calls(app, fun);
@@ -178,7 +178,7 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
     }
     let declared = app.intent.get(key);
     if machine {
-        println!(
+        say!(
             "{}",
             json!({
                 "ok":true, "operation":key, "declared":declared,
@@ -192,20 +192,20 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
         } else {
             "private"
         };
-        println!("{visibility} {key}({}) -> {result}", params.join(","));
+        say!("{visibility} {key}({}) -> {result}", params.join(","));
         if effects.is_empty() {
-            println!("Pure");
+            say!("Pure");
         } else {
-            println!("May use {}", list(effects));
+            say!("May use {}", list(effects));
         }
         if !direct.is_empty() {
-            println!("Calls {}", list(&direct));
+            say!("Calls {}", list(&direct));
         }
         if !callers.is_empty() {
-            println!("Called by {}", list(&callers));
+            say!("Called by {}", list(&callers));
         }
         if let Some(intent) = declared {
-            println!("Declared {}", json!(intent));
+            say!("Declared {}", json!(intent));
         }
     }
     Ok(())

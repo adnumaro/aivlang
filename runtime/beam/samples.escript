@@ -60,8 +60,70 @@ sample(M, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := Headers
         {refused, _, _, _} -> records(M, maps:get(error, Plan), M:out_json(Body));
         _ -> []
     end,
-    {#{outcome => Outcome, why => iolist_to_binary(Why), request => request(M, Plan, Request)},
+    Fields = case Result of
+        {answered, _, _} -> shown(M, maps:get(reply, Plan), Body);
+        {refused, _, _, _} -> shown(M, maps:get(error, Plan), Body);
+        _ -> shown(M, none, Body)
+    end,
+    {#{outcome => Outcome, why => iolist_to_binary(Why), request => request(M, Plan, Request),
+       fields => Fields},
      [{{To, Tag}, Record} || {Tag, Record} <- Shown]}.
+
+%% Every value of the body with its place, for the person who approves it.
+%% The labels with a space cannot be a key, because such a key is quoted.
+shown(M, Type, Body) ->
+    try M:out_json(Body) of
+        Json ->
+            Read = maps:from_list(reads(M, Type, Json, [])),
+            Leaves = leaves(Json, []),
+            Seen = maps:from_list(Leaves),
+            [value(Path, json:encode(Value),
+                   case Read of
+                       #{Path := absent} -> absent;
+                       #{Path := read} -> read;
+                       _ when Type =:= none -> read;
+                       _ -> unread
+                   end) || {Path, Value} <- Leaves]
+            ++ [value(Path, "none", absent)
+                || Path := absent <- maps:iterator(Read, ordered), not is_map_key(Path, Seen)]
+    catch _:_ -> [#{path => <<"text body">>, value => iolist_to_binary(json:encode(Body)), mark => read}]
+    end.
+
+value(Path, Value, Mark) ->
+    #{path => iolist_to_binary(place(Path)), value => iolist_to_binary(Value), mark => Mark}.
+
+place([]) -> "JSON body";
+place([Key | Path]) ->
+    [part(Key) | [case Step of _ when is_integer(Step) -> part(Step); _ -> [".", part(Step)] end || Step <- Path]].
+
+part(I) when is_integer(I) -> ["[", integer_to_binary(I), "]"];
+part(Key) -> case word(Key) of true -> Key; false -> json:encode(Key) end.
+
+leaves(Object, Path) when is_map(Object), map_size(Object) > 0 ->
+    lists:append([leaves(Value, Path ++ [Key]) || Key := Value <- maps:iterator(Object, ordered)]);
+leaves([_ | _] = Values, Path) ->
+    lists:append([leaves(Value, Path ++ [I - 1]) || {I, Value} <- lists:enumerate(Values)]);
+leaves(Value, Path) -> [{Path, Value}].
+
+%% The places that the declaration reads, found with the decoder's out_at.
+reads(M, {record, _, Fields}, Object, Path) ->
+    lists:append([case M:out_at(Keys, Object) of
+                      none -> [{Path ++ Keys, absent}];
+                      {ok, Value} -> reads(M, Type, Value, Path ++ Keys)
+                  end || {Keys, Type} <- Fields]);
+reads(M, {optional, Type}, Value, Path) -> reads(M, Type, Value, Path);
+reads(M, {list, Type}, [_ | _] = Values, Path) ->
+    lists:append([reads(M, Type, Value, Path ++ [I - 1]) || {I, Value} <- lists:enumerate(Values)]);
+reads(_, _, _, Path) -> [{Path, read}].
+
+%% A key that a declaration can name. A recorded key can also be an address or
+%% a line of a terminal, and naming that one in a refusal helps nobody.
+word(Key) -> re:run(Key, <<"\\A[A-Za-z0-9_-]{1,64}\\z">>, [{capture, none}]) =:= match.
+
+named(Keys) ->
+    {Words, Others} = lists:partition(fun word/1, Keys),
+    lists:join(", ", [quote(Key) || Key <- lists:sublist(Words, 8)]
+               ++ [[integer_to_binary(length(Others)), " that a declaration cannot name"] || Others =/= []]).
 
 %% Every declared record that the host read from an accepted reply, with the
 %% object it came from. out_at finds each value, as it does for the host.
@@ -88,7 +150,7 @@ claim(_, _, Keys, _, [], Objects, Fields) ->
     Unread = lists:usort(lists:append([unread(Keys, Object, [K || {K, _} <- Fields]) || Object <- Objects])),
     [["No recorded reply has a value at ", name(Keys), ".",
       [[" Keys there that the declaration does not read: ",
-        lists:join(", ", [quote(Key) || Key <- lists:sublist(Unread, 8)]), "."] || Unread =/= []],
+        named(Unread), "."] || Unread =/= []],
       " Correct the path, record a reply that has it or remove the field."]];
 claim(Groups, To, Keys, Type, Values, _, _) ->
     Item = item(Type),
@@ -169,7 +231,10 @@ inside(M, {list, Type}, Values, Path) when is_list(Values) ->
            || {I, Value} <- lists:enumerate(Values)]);
 inside(_, {set, Pairs}, Value, Path) when is_binary(Value) ->
     [name(Path), " is declared one of ", lists:join(", ", [Wire || {Wire, _} <- Pairs]),
-     " and the sample has ", quote(string:slice(Value, 0, 64)), "."];
+     " and the sample has ", case re:run(Value, <<"\\A[A-Za-z][A-Za-z0-9_.-]{0,63}\\z">>, [{capture, none}]) of
+                                 match -> quote(Value);
+                                 nomatch -> "a text that a closed set cannot hold"
+                             end, "."];
 inside(_, Type, Value, Path) ->
     [name(Path), " is declared ", declared(Type), " and the sample has ", found(Value), "."].
 
@@ -188,10 +253,10 @@ absent([Key | Rest], Object, Path, Keys, Read) when is_map(Object) ->
         #{Key := Next} when Rest =/= [], Next =/= null ->
             absent(Rest, Next, Path ++ [Key], Rest, []);
         _ ->
-            Others = lists:sublist(lists:sort(maps:keys(Object)) -- [Key | Read], 8),
+            Others = lists:sort(maps:keys(Object)) -- [Key | Read],
             Label = case Read of [] -> " Other keys there: "; _ -> " Keys that the declaration does not read: " end,
             ["The declaration reads ", name(Path ++ Keys), " and the sample has no value there.",
-             [[Label, lists:join(", ", [quote(K) || K <- Others]), "."] || Others =/= []]]
+             [[Label, named(Others), "."] || Others =/= []]]
     end;
 absent(_, Value, Path, Keys, _) ->
     ["The declaration reads ", name(Path ++ Keys), " and ", name(Path), " holds ", found(Value), "."].

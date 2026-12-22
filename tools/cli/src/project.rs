@@ -258,6 +258,11 @@ pub fn contract(config: &str, operation: &str) -> Result<(u8, Option<Schema>), D
     Ok((m.edition.unwrap_or(1), m.transitions.remove(operation)))
 }
 
+/// The declared destinations of a manifest that parses, whatever src/ holds.
+pub(crate) fn destinations(config: &str) -> Option<crate::outbound::Destinations> {
+    Some(manifest(config).ok()?.outbound)
+}
+
 /// The one definition of a checked project. A new check goes in `whole`, and
 /// then every command has it. `beside` is a parameter so that no caller can
 /// leave a part out unnoticed.
@@ -271,7 +276,7 @@ pub fn check_config(
 
 pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagnostic> {
     app.bundle = crate::infra::compile(&beside.infra, &app)?;
-    app.replies = crate::samples::check(&beside.samples, &app)?;
+    app.replies = crate::samples::check(&beside.samples, &app.outbound)?;
     Ok(app)
 }
 

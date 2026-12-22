@@ -385,9 +385,9 @@ fn read_body() -> Result<String, Diagnostic> {
 
 fn deliver(export: bool, operation: &str, source: &str) {
     if export {
-        print!("{source}");
+        crate::show::exact(source);
     } else {
-        println!("{}", json!({"ok":true,"operation":operation}));
+        say!("{}", json!({"ok":true,"operation":operation}));
     }
 }
 
@@ -559,7 +559,7 @@ pub fn run(
         if let Some(schema) = original.transitions.get(operation) {
             view["transition"] = json!(schema);
         }
-        println!("{view}");
+        say!("{view}");
         return Ok(());
     };
 

@@ -1786,7 +1786,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             "source_text",
         ],
     };
-    println!(
+    say!(
         "{}",
         json!({"ok":true,"scope":"supplied_cases","cases_sha256":digest,"current_base":new.base,
             "baseline_base":old.as_ref().map(|o| &o.base),

@@ -168,7 +168,7 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
             Ok(address) => {
                 info["disposable"] = json!(true);
                 info["url"] = json!(format!("{address}{route}"));
-                writeln!(std::io::stdout().lock(), "{info}")?;
+                writeln!(std::io::stdout().lock(), "{}", crate::show::visible(&info.to_string()))?;
                 listening = true;
             }
             Err(mpsc::RecvTimeoutError::Timeout) if started.elapsed() < Duration::from_secs(30) => {

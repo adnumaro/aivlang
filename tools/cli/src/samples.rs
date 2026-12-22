@@ -3,9 +3,15 @@
 //! the outcome that the product expects for each. The verdict comes from the
 //! generated host module, the same source that the Kit packages. This file
 //! reads the samples and reports. It never decodes a reply itself.
-use crate::{Diagnostic, outbound, project::Checked, runtime};
+use crate::{
+    Diagnostic,
+    outbound::{self, Destinations},
+    project::Checked,
+    runtime,
+    show::{Foreign, Listing},
+};
 use aiv_core::strings::to_snake_case;
-use aiv_transition::{Kind, Samples, Shape};
+use aiv_transition::{Approval, Kind, Shape};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -85,14 +91,33 @@ pub fn inputs(root: &Path) -> Result<Inputs, Diagnostic> {
             "Keep recorded replies in a directory, as samples/name.toml.",
         ));
     }
-    for entry in fs::read_dir(&dir)? {
-        let entry = entry?;
+    let mut entries: Vec<_> = fs::read_dir(&dir)?.collect::<Result<_, _>>()?;
+    entries.sort_by_key(|entry| entry.file_name());
+    for entry in entries {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name != ".DS_Store" {
-            files.insert(name, fs::read_to_string(entry.path())?);
+        if name == ".DS_Store" {
+            continue;
         }
+        let at = format!("{DIR}/{}", Foreign(&name));
+        if entry.path().is_dir() {
+            return Err(invalid(&at, NAMED));
+        }
+        let text = fs::read_to_string(entry.path())
+            .map_err(|_| invalid(&at, "The Kit cannot read this file as UTF-8 text."))?;
+        files.insert(name, text);
     }
     Ok(files)
+}
+
+const NAMED: &str =
+    "Name each file after a destination declared in [outbound.name], as samples/name.toml.";
+
+/// A name that needs no quotes in TOML. Nothing else is printed as a name.
+fn bare(name: &str) -> bool {
+    (1..=64).contains(&name.len())
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
 }
 
 fn invalid(at: &str, message: &str) -> Diagnostic {
@@ -104,90 +129,185 @@ fn invalid(at: &str, message: &str) -> Diagnostic {
 pub struct Replies {
     /// The outcome of each sample, which is the expected one, with its cause.
     pub landed: BTreeMap<String, String>,
-    /// Declared calls without a sample.
-    pub bare: BTreeSet<String>,
+    /// Each declared answer, as a call and a status, that no sample exercised.
+    /// Nothing has shown that its type is true.
+    pub silent: BTreeSet<String>,
+    /// What an operator reads before approving, by destination.
+    shown: BTreeMap<String, Listing>,
 }
 
 impl Replies {
+    fn of(&self, destination: &str) -> impl Iterator<Item = &String> {
+        let file = format!("{DIR}/{destination}.toml · ");
+        self.landed.keys().filter(move |at| at.starts_with(&file))
+    }
+
     pub fn report(&self, app: &Checked, info: &mut Value) {
         if !app.outbound.is_empty() {
             // An expected Unknown passes for any cause, so say which one it was.
             let unknown = self.landed.iter().filter(|(_, o)| o.starts_with("Unknown"));
             info["samples"] = json!(self.landed.len());
-            info["calls_without_samples"] = json!(self.bare);
+            info["answers_without_samples"] = json!(self.silent);
             info["unknown_samples"] = json!(unknown.collect::<BTreeMap<_, _>>());
         }
     }
 }
 
-/// What an operator approves, one line per reply, and only then the line for
-/// the manifest. This is the only place that prints it. A refusal that did
-/// would hand the author the way past itself.
-pub fn review(root: &Path, app: &Checked) -> Result<String, Diagnostic> {
+/// What an operator approves: every value of every reply, and only then the
+/// line for the manifest. This is the only place that prints it. A refusal
+/// that did would hand the author the way past itself.
+pub fn review(root: &Path, app: &Checked) -> Result<Listing, Diagnostic> {
     let files = inputs(root)?;
-    let replies = compare(&files, app, false)?;
-    let mut text = String::new();
+    let replies = compare(&files, &app.outbound, false)?;
+    let mut list = Listing::default();
     for (name, destination) in &app.outbound {
-        let file = format!("{DIR}/{name}.toml");
         let Some(content) = files.get(&format!("{name}.toml")) else {
             continue;
         };
-        let of_file = format!("{file} · ");
-        let shown: Vec<_> = replies
-            .landed
+        let count = replies.of(name).count();
+        let name = Foreign(name);
+        list.line([
+            "samples/".into(),
+            name.into(),
+            ".toml · recorded replies: ".into(),
+            count.into(),
+        ]);
+        list.append(&replies.shown[name.0]);
+        let silent = replies
+            .silent
             .iter()
-            .filter_map(|(at, outcome)| Some((at.strip_prefix(&of_file)?, outcome)))
-            .collect();
-        text += &format!("{file} · recorded replies: {}\n", shown.len());
-        for (sample, outcome) in &shown {
-            text += &format!("  {sample} · {outcome}\n");
+            .filter_map(|answer| answer.strip_prefix(name.0));
+        for answer in silent.filter_map(|answer| answer.strip_prefix('.')) {
+            list.line([
+                "  ".into(),
+                Foreign(answer).into(),
+                " · no recorded reply".into(),
+            ]);
         }
-        let calls = destination
-            .calls
-            .keys()
-            .map(|call| format!("{name}.{call}"));
-        for call in calls.filter(|call| replies.bare.contains(call)) {
-            text += &format!("  {call} · no recorded reply\n");
+        let digest = runtime::shape_id(content);
+        match &destination.samples {
+            Some(Approval::Stated(old)) if old.replies == count && old.sha256 == digest => {
+                list.line(["aiv.toml states this file.".into()]);
+                continue;
+            }
+            Some(Approval::Stated(old)) => {
+                let old = old.replies.into();
+                list.line([
+                    "aiv.toml states another file, recorded replies: ".into(),
+                    old,
+                ]);
+            }
+            Some(Approval::Earlier(old)) if *old == digest => {
+                list.line(["aiv.toml states this file in the form of an earlier Kit.".into()]);
+            }
+            Some(Approval::Earlier(_)) => {
+                list.line(["aiv.toml states another file in the form of an earlier Kit.".into()]);
+            }
+            None => list.line(["aiv.toml states no replies.".into()]),
         }
-        let read = Samples {
-            replies: shown.len(),
-            sha256: runtime::shape_id(content),
-        };
-        text += &match &destination.samples {
-            Some(stated) if *stated == read => "aiv.toml states this file.\n".into(),
-            stated => format!(
-                "aiv.toml states {}. An operator who has read every reply above states this file in [outbound.{name}]:\nsamples = {{ replies = {}, sha256 = \"{}\" }}\n",
-                stated.as_ref().map_or("no replies".into(), |old| {
-                    format!("another file, recorded replies: {}", old.replies)
-                }),
-                read.replies,
-                read.sha256
-            ),
-        };
+        list.line([
+            "An operator who has read every value above states this file in [outbound.".into(),
+            name.into(),
+            "]:".into(),
+        ]);
+        list.line([
+            "samples = { replies = ".into(),
+            count.into(),
+            ", sha256 = \"".into(),
+            Foreign(&digest).into(),
+            "\" }".into(),
+        ]);
     }
-    if text.is_empty() {
+    if list.is_empty() {
         return Err(invalid(
             DIR,
             "Record at least one reply in samples/name.toml.",
         ));
     }
-    Ok(text)
+    Ok(list)
+}
+
+/// Every part of one sample that can change a verdict. Two samples that differ
+/// in one of them never give the same lines. Values are JSON, so a quote or a
+/// line break inside one cannot look like the end of it.
+fn show(list: &mut Listing, name: &str, found: &Sample, headers: &Value, result: &Value) {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let (outcome, why) = (text(&result["outcome"]), text(&result["why"]));
+    let (name, outcome) = (Foreign(name).into(), Foreign(&outcome).into());
+    if found.expect == "Unknown" {
+        // The cause belongs to what is approved.
+        list.line([
+            "  ".into(),
+            name,
+            " · ".into(),
+            outcome,
+            " · ".into(),
+            Foreign(&why).into(),
+        ]);
+    } else {
+        list.line(["  ".into(), name, " · ".into(), outcome]);
+    }
+    list.line(["    HTTP ".into(), usize::from(found.status).into()]);
+    let mut value = |label: &'static str, name: &str, value: &str, mark: &'static str| {
+        list.line([
+            label.into(),
+            Foreign(name).into(),
+            " = ".into(),
+            Foreign(value).into(),
+            mark.into(),
+        ]);
+    };
+    for (name, line) in headers.as_object().into_iter().flatten() {
+        value("    header ", name, &line.to_string(), "");
+    }
+    for field in result["fields"].as_array().into_iter().flatten() {
+        let mark = match field["mark"].as_str() {
+            Some("unread") => " · not read",
+            Some("absent") => " · read as absent",
+            _ => "",
+        };
+        value("    ", &text(&field["path"]), &text(&field["value"]), mark);
+    }
+    let Some(request) = &found.request else {
+        return;
+    };
+    for (name, input) in &request.inputs {
+        value("    request input ", name, &input.to_string(), "");
+    }
+    for (name, line) in &request.headers {
+        value("    request header ", name, &json!(line).to_string(), "");
+    }
+    for (name, part) in [
+        ("method", &request.method),
+        ("path", &request.path),
+        ("body", &request.body),
+    ] {
+        if let Some(part) = part {
+            value("    request ", name, &json!(part).to_string(), "");
+        }
+    }
 }
 
 /// Compare every sample with the declaration. The manifest states each sample
 /// file, so a sample cannot be edited or removed without a change that the
 /// operator approves. Without samples no BEAM is started.
-pub fn check(files: &Inputs, app: &Checked) -> Result<Replies, Diagnostic> {
-    compare(files, app, true)
+///
+/// It takes no checked project, because it says nothing about the sources and
+/// they say nothing about it.
+pub fn check(files: &Inputs, declared: &Destinations) -> Result<Replies, Diagnostic> {
+    compare(files, declared, true)
 }
 
-fn compare(files: &Inputs, app: &Checked, approved: bool) -> Result<Replies, Diagnostic> {
-    let mut bare: BTreeSet<_> = app
-        .outbound
+fn compare(files: &Inputs, declared: &Destinations, approved: bool) -> Result<Replies, Diagnostic> {
+    let mut silent: BTreeSet<_> = declared
         .iter()
-        .flat_map(|(name, to)| to.calls.keys().map(move |call| format!("{name}.{call}")))
+        .flat_map(|(name, to)| to.calls.iter().map(move |(call, spec)| (name, call, spec)))
+        .flat_map(|(name, call, spec)| {
+            let statuses = spec.accept.iter().chain(&spec.refuse);
+            statuses.map(move |status| format!("{name}.{call} {status}"))
+        })
         .collect();
-    for (name, destination) in &app.outbound {
+    for (name, destination) in declared {
         if destination.samples.is_some() && !files.contains_key(&format!("{name}.toml")) {
             return Err(invalid(
                 &format!("{DIR}/{name}.toml"),
@@ -200,14 +320,11 @@ fn compare(files: &Inputs, app: &Checked, approved: bool) -> Result<Replies, Dia
     let mut expected = Vec::new();
     let mut requests = Vec::new();
     for (name, text) in files {
-        let file = format!("{DIR}/{name}");
+        let file = format!("{DIR}/{}", Foreign(name));
         let name = name.strip_suffix(".toml");
         // An unmatched file would never be compared. Refuse it instead.
-        let Some((name, destination)) = name.and_then(|n| Some((n, app.outbound.get(n)?))) else {
-            return Err(invalid(
-                &file,
-                "Name each file after a destination declared in [outbound.name], as samples/name.toml.",
-            ));
+        let Some((name, destination)) = name.and_then(|n| Some((n, declared.get(n)?))) else {
+            return Err(invalid(&file, NAMED));
         };
         let unstated = || {
             invalid(
@@ -217,7 +334,18 @@ fn compare(files: &Inputs, app: &Checked, approved: bool) -> Result<Replies, Dia
                 ),
             )
         };
-        let stated = destination.samples.as_ref();
+        let stated = match &destination.samples {
+            Some(Approval::Stated(stated)) => Some(stated),
+            Some(Approval::Earlier(_)) if approved => {
+                return Err(invalid(
+                    &file,
+                    &format!(
+                        "[outbound.{name}] states this file in the form of an earlier Kit, which held only a digest. The form now also holds the number of replies. An operator reviews the file and gets the new line with aivk inspect --samples."
+                    ),
+                ));
+            }
+            _ => None,
+        };
         if approved && stated.is_none_or(|stated| stated.sha256 != runtime::shape_id(text)) {
             return Err(unstated());
         }
@@ -242,6 +370,16 @@ fn compare(files: &Inputs, app: &Checked, approved: bool) -> Result<Replies, Dia
             return Err(unstated());
         }
         let shapes = destination.shapes().expect("validated types");
+        // A name draws the lines that approve it. Refuse one that could draw more.
+        if !calls
+            .iter()
+            .all(|(call, samples)| bare(call) && samples.keys().all(|name| bare(name)))
+        {
+            return Err(invalid(
+                &file,
+                "Name each call and each sample with up to 64 letters, digits, _ or -.",
+            ));
+        }
         for (call, samples) in calls {
             let at = format!("{file} · {call}");
             let Some(spec) = destination.calls.get(&call) else {
@@ -256,7 +394,6 @@ fn compare(files: &Inputs, app: &Checked, approved: bool) -> Result<Replies, Dia
                     "Record at least one reply or remove the table.",
                 ));
             }
-            bare.remove(&format!("{name}.{call}"));
             for (sample, found) in samples {
                 let at = format!("{file} · {call}.{sample}");
                 if !matches!(found.expect.as_str(), "Answered" | "Refused" | "Unknown")
@@ -279,6 +416,7 @@ fn compare(files: &Inputs, app: &Checked, approved: bool) -> Result<Replies, Dia
                         "The host reads no compressed reply. Record what the provider sends without Accept-Encoding.",
                     ));
                 }
+                let reply = json!(reply);
                 let mut request = Value::Null;
                 if let Some(stated) = &found.request {
                     if stated.method.is_none()
@@ -325,30 +463,43 @@ fn compare(files: &Inputs, app: &Checked, approved: bool) -> Result<Replies, Dia
                 }
                 requests.push(
                     json!({"call": format!("{name}.{call}"), "status": found.status,
-                    "headers": reply, "body": found.body,
+                    "headers": &reply, "body": &found.body,
                     "request": request}),
                 );
-                expected.push((at, found.expect));
+                expected.push((at, name, format!("{call}.{sample}"), found, reply));
             }
         }
     }
     if requests.is_empty() {
         return Ok(Replies {
-            bare,
+            silent,
             ..Default::default()
         });
     }
-    let observed = observe(app, &json!(requests))?;
+    let observed = observe(declared, &json!(requests))?;
     let results = observed["samples"]
         .as_array()
         .filter(|results| results.len() == expected.len())
         .ok_or_else(|| Diagnostic::project("B002", "samples.escript left no complete result."))?;
     let mut issues = Vec::new();
     let mut landed = BTreeMap::new();
-    for ((at, expect), result) in expected.iter().zip(results) {
+    let mut shown = BTreeMap::<String, Listing>::new();
+    for ((at, name, sample, found, reply), result) in expected.iter().zip(results) {
+        let expect = &found.expect;
         let outcome = result["outcome"].as_str().unwrap_or_default();
+        if outcome == "Answered" || outcome == "Refused" {
+            let call = sample.split('.').next().unwrap_or_default();
+            silent.remove(&format!("{name}.{call} {}", found.status));
+        }
+        show(
+            shown.entry(name.to_string()).or_default(),
+            sample,
+            found,
+            reply,
+            result,
+        );
         // The cause in brackets belongs to the report. Only the outcome is expected.
-        if outcome.split('(').next() != Some(expect) {
+        if outcome.split('(').next() != Some(expect.as_str()) {
             issues.push(format!(
                 "{at} · expected {expect}, the host decodes {outcome}. {}",
                 result["why"].as_str().unwrap_or_default()
@@ -364,8 +515,8 @@ fn compare(files: &Inputs, app: &Checked, approved: bool) -> Result<Replies, Dia
     for claim in observed["unseen"].as_array().into_iter().flatten() {
         let text = |name: &str| claim[name].as_str().unwrap_or_default();
         let (destination, tag) = (text("destination"), text("type"));
-        let declared = app.outbound[destination].types.keys();
-        let name = declared.into_iter().find(|name| to_snake_case(name) == tag);
+        let mut types = declared[destination].types.keys();
+        let name = types.find(|name| to_snake_case(name) == tag);
         issues.push(format!(
             "{DIR}/{destination}.toml · {} · {}",
             name.map_or(tag, |name| name),
@@ -373,7 +524,11 @@ fn compare(files: &Inputs, app: &Checked, approved: bool) -> Result<Replies, Dia
         ));
     }
     if issues.is_empty() {
-        return Ok(Replies { landed, bare });
+        return Ok(Replies {
+            landed,
+            silent,
+            shown,
+        });
     }
     let mut diagnostic = Diagnostic::project("N104", issues.join("\n"));
     diagnostic.issues = Some(issues.into());
@@ -383,10 +538,10 @@ fn compare(files: &Inputs, app: &Checked, approved: bool) -> Result<Replies, Dia
 /// Run the samples through the generated host module. A command can check
 /// many candidates of one project, and none of them changes the samples or the
 /// declaration, so the last answer is kept.
-fn observe(app: &Checked, requests: &Value) -> Result<Value, Diagnostic> {
+fn observe(declared: &Destinations, requests: &Value) -> Result<Value, Diagnostic> {
     static LAST: Mutex<Option<(String, String, Value)>> = Mutex::new(None);
     let mut last = LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let (host, requests) = (outbound::host(&app.outbound), requests.to_string());
+    let (host, requests) = (outbound::host(declared), requests.to_string());
     if let Some((module, asked, answer)) = &*last
         && (module, asked) == (&host, &requests)
     {
@@ -401,7 +556,7 @@ fn observe(app: &Checked, requests: &Value) -> Result<Value, Diagnostic> {
     ] {
         fs::write(temp.path().join(name), text)?;
     }
-    runtime::tool(app, "escript", temp.path(), &["samples.escript".into()])?;
+    runtime::beam("escript", true, temp.path(), &["samples.escript".into()])?;
     let answer: Value = serde_json::from_slice(&fs::read(temp.path().join("results.json"))?)
         .map_err(|_| Diagnostic::project("B002", "samples.escript left no complete result."))?;
     *last = Some((host, requests, answer.clone()));

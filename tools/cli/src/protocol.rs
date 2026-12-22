@@ -97,13 +97,13 @@ pub(crate) fn run(
         ));
     }
     if json {
-        println!(
+        say!(
             "{}",
             serde_json::json!({"ok":true,"entry":app.entry,"steps":steps})
         );
     } else {
         for step in steps {
-            println!("{}@{} {}", step.operation, step.offset, step.action);
+            say!("{}@{} {}", step.operation, step.offset, step.action);
         }
     }
     Ok(())

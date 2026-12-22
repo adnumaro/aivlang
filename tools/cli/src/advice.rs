@@ -335,27 +335,27 @@ pub(crate) fn run(args: &Args) -> Result<(), Diagnostic> {
             result["document_delta"] = diff.document;
             result["removed_sections"] = json!(diff.removed);
         }
-        println!("{result}");
+        say!("{result}");
     } else {
         for r in &rules {
-            println!(
+            say!(
                 "{} {} · {}\n  {}\n  Witness · {}\n  Action · {}",
                 r.code, r.level, r.path, r.risk, r.witness, r.action
             )
         }
         if rules.is_empty() {
-            println!("No findings in the declared decisions. Implementation unverified.")
+            say!("No findings in the declared decisions. Implementation unverified.")
         }
         if let Some((_, diff)) = comparison {
-            println!("Approval comparison · {}", diff.approval);
+            say!("Approval comparison · {}", diff.approval);
             if !diff.email.is_null() {
-                println!("Email comparison · {}", diff.email);
+                say!("Email comparison · {}", diff.email);
             }
             if !diff.document.is_null() {
-                println!("Document comparison · {}", diff.document);
+                say!("Document comparison · {}", diff.document);
             }
             if !diff.removed.is_empty() {
-                println!("Removed sections · {}", diff.removed.join(", "));
+                say!("Removed sections · {}", diff.removed.join(", "));
             }
         }
     }

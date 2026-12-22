@@ -52,7 +52,7 @@ pub fn parse(name: &str, src: &str) -> Result<UntypedModule, Diagnostic> {
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<(), Diagnostic> {
     *sources = project::load_sources(root, EXT)?;
     let app = check_config(&config(root)?, sources)?;
-    println!(
+    say!(
         "{}",
         json!({
             "ok": true, "entry": app.entry, "modules": app.modules.len(), "effects": app.effects,

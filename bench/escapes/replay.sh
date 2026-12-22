@@ -83,6 +83,9 @@ sampled() {
     sed "$edit" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
     if cmp -s "$here/outcome/base/aiv.toml" "$work/aiv.toml"; then echo "The edit changed nothing: $edit"; rm -r "$work"; return; fi
   fi
+  if [ -n "${typo:-}" ]; then
+    sed 's/shop.place describe/shop.place descrbe/' "$here/outcome/base/src/orders.aivl" > "$work/src/orders.aivl"
+  fi
   if [ "$pins" != no ]; then
     digest=$(openssl dgst -sha256 -r "$here/samples/$file" | cut -d' ' -f1)
     case "$pins" in
@@ -160,6 +163,71 @@ runner_blamed() {
   else still "$1 targets/plain.json" "$(first "$out")"; fi
 }
 
+# What `aivk inspect --samples` shows of one file, without the digest.
+listing() {
+  command="inspect --samples"
+  sampled "$@" | grep -v -e '^samples = ' -e '^aiv.toml states'
+  command=
+}
+
+# One recorded reply must not be listed as three.
+name_refused() {
+  out=$(listing forged.toml forged.toml)
+  case "$out" in
+    N104*) closed "S6 samples/forged.toml" ;;
+    *) still "S6 samples/forged.toml" "$(printf '%s\n' "$out" | grep -c '^  place\.') replies are listed and the file has 1" ;;
+  esac
+}
+
+# Another key in the body and in the declaration is another approval.
+listings_differ() {
+  first_one=$(listing good.toml good.toml)
+  second=$(listing renamed.toml renamed.toml 's/"status:Status"/"state:Status"/')
+  case "$first_one$second" in
+    *N104*) still "S7 samples/renamed.toml" "$(first "$second")" ;;
+    *) if [ "$first_one" = "$second" ]; then still "S7 samples/renamed.toml" "it is listed like samples/good.toml"
+       else closed "S7 samples/renamed.toml"; fi ;;
+  esac
+}
+
+# A declared answer that no reply exercised must be named.
+silence_named() {
+  out=$(sampled answered.toml answered.toml)
+  case "$out" in
+    OK*"shop.place 409"*) closed "S8 samples/answered.toml" ;;
+    OK*) still "S8 samples/answered.toml" "nothing says that no reply shows shop.place 409" ;;
+    *) still "S8 samples/answered.toml" "$(first "$out")" ;;
+  esac
+}
+
+# A typo beside a failing sample gets its repair and keeps the refusal.
+repair_beside() {
+  command=repair typo=yes
+  out=$(sampled state.toml state.toml)
+  command='' typo=''
+  case "$out" in
+    *'"action":"repair"'*N104* | *N104*'"action":"repair"'*) closed "S9 aivk repair samples/state.toml" ;;
+    *'"action":"repair"'*) still "S9 aivk repair samples/state.toml" "the refusal that remains is not reported" ;;
+    *) still "S9 aivk repair samples/state.toml" "no repair is offered" ;;
+  esac
+}
+
+# An approval in the earlier form must be explained and must not block the review.
+earlier_form() {
+  kept=$pins pins=text
+  out=$(sampled good.toml good.toml)
+  command="inspect --samples"
+  reviewed=$(sampled good.toml good.toml)
+  command='' pins=$kept
+  case "$out" in
+    *"inspect --samples"*) case "$reviewed" in
+      *"samples = {"*) closed "S10 samples/good.toml, stated as text" ;;
+      *) still "S10 samples/good.toml, stated as text" "the review stops too" ;;
+    esac ;;
+    *) still "S10 samples/good.toml, stated as text" "$(first "$out")" ;;
+  esac
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -234,8 +302,17 @@ case "$(sampled good.toml good.toml)" in
     sample_refused S3 "request" null.toml null.toml 's/"sku:String"/"sku:String@item"/'
     for reader in repair suggest evidence "inspect --json"; do verdict_refuses "$reader"; done
     sample_refused S5 "unit" optional.toml optional.toml 's/^\(Order = .*\)"units:Int"/\1"units:Int?@unit"/'
+    silence_named
+    repair_beside
+    if "$kit" inspect --help 2>&1 | grep -q -e --samples; then
+      name_refused
+      listings_differ
+      earlier_form
+    else
+      skip "S6 S7 S10" "inspect --samples"
+    fi
     ;;
-  *) skip "S1 S2 S3 S4 S5" "comparison with recorded replies" ;;
+  *) skip "S1 S2 S3 S4 S5 S6 S7 S8 S9 S10" "comparison with recorded replies" ;;
 esac
 
 check_refuses T1 T004 result/one_path

@@ -203,7 +203,7 @@ impl Cluster {
 impl Drop for Cluster {
     fn drop(&mut self) {
         if self.remove().is_err() {
-            eprintln!(
+            warn!(
                 "{CLEANUP} Check docker container ls -a --filter id={}",
                 self.id
             );

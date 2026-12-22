@@ -249,7 +249,7 @@ pub fn run(path: &Path, baseline: &Path, json: bool) -> Result<(), Diagnostic> {
         review.roots.len() + review.callers.len()
     };
     if json {
-        println!(
+        say!(
             "{}",
             json!({
                 "ok":true, "scope":scope, "reason":reason, "selected":selected, "total":total,
@@ -257,12 +257,12 @@ pub fn run(path: &Path, baseline: &Path, json: bool) -> Result<(), Diagnostic> {
             })
         );
     } else {
-        println!("{scope} {selected}/{total} {reason} · verify all");
+        say!("{scope} {selected}/{total} {reason} · verify all");
         for root in review.roots {
-            println!("* {root}");
+            say!("* {root}");
         }
         for caller in review.callers {
-            println!("+ {caller}");
+            say!("+ {caller}");
         }
     }
     Ok(())

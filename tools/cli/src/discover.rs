@@ -294,15 +294,15 @@ pub(crate) fn show(
             .iter()
             .map(|(signature, key)| serde_json::json!({"operation":crate::effects::public_name(key,app.canonical),"signature":signature}))
             .collect();
-        println!(
+        say!(
             "{}",
             serde_json::json!({"ok":true,"operation":operation,"functions":functions})
         );
     } else if matches.is_empty() {
-        println!("none");
+        say!("none");
     } else {
         for signature in matches.keys() {
-            println!("{signature}");
+            say!("{signature}");
         }
     }
     Ok(())

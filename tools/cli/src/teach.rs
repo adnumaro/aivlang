@@ -643,6 +643,8 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
         "P401" => Some("See aivk teach --error P401. Keep unapproved fields private."),
         "P404" => Some("Inspect the reported drift before serving. See aivk teach --audit."),
         "D004" => Some("Use a closed record. See aivk teach --error D004."),
+        // These name their own next step, which is not in the declaration.
+        "N104" if message.contains("aivk inspect --samples") => None,
         "N104" => Some(
             "A sample is a recording. Correct the declaration and keep the sample. See aivk teach --error N104.",
         ),

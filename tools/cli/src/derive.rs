@@ -237,7 +237,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
     } else {
         Some(json!({"independent_current":old.min(new),"before":old<new,"after":new<old}))
     };
-    println!(
+    say!(
         "{}",
         json!({
             "ok":true,"phase":phase,"profile":"document-v1","source":id,"revision":revision,

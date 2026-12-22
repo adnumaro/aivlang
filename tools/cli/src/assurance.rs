@@ -433,7 +433,8 @@ fn output(args: &Args) -> Value {
 
 pub(crate) fn run(args: &Args) -> ExitCode {
     let result = output(args);
-    if writeln!(io::stdout().lock(), "{result}").is_ok() && result["ok"] == true {
+    let shown = crate::show::visible(&result.to_string());
+    if writeln!(io::stdout().lock(), "{shown}").is_ok() && result["ok"] == true { // show::visible
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

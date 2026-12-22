@@ -104,7 +104,7 @@ pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diag
         ),
     };
     install(path, files)?;
-    println!("{message}");
+    say!("{message}");
     Ok(())
 }
 

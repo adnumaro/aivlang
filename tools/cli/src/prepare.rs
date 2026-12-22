@@ -95,7 +95,7 @@ pub(crate) fn javascript(plan: bool) -> Result<(), Diagnostic> {
     } else {
         return Err(invalid("Use a Kit built with the javascript feature."));
     };
-    println!("{report}");
+    say!("{report}");
     Ok(())
 }
 
@@ -117,7 +117,7 @@ pub(crate) fn run(app: &Checked, infra: bool, plan: bool) -> Result<(), Diagnost
         } else {
             "console"
         };
-        println!(
+        say!(
             "{}",
             json!({"ok":true, "plan":true, "kit":kit, "required":required, "installed":[]})
         );
@@ -141,7 +141,7 @@ pub(crate) fn run(app: &Checked, infra: bool, plan: bool) -> Result<(), Diagnost
             }
         }
     }
-    println!(
+    say!(
         "{}",
         json!({"ok":true, "plan":plan, "required":required, "installed":installed})
     );

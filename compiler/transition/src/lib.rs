@@ -19,7 +19,7 @@ pub use manifest::{
     Web, manifest, valid_name,
 };
 pub use outbound::{
-    Call, Destination, Field, Kind, Piece, Samples, Shape, Template, input_type, pascal,
+    Approval, Call, Destination, Field, Kind, Piece, Samples, Shape, Template, input_type, pascal,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};

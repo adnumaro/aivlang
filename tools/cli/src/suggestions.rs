@@ -102,7 +102,7 @@ pub fn show(root: &Path, sources: &BTreeMap<String, String>) -> Result<(), Diagn
         // Checking adds compiler modules to the map. Only carry application edits forward.
         let error = match project::check(root, &mut candidate.clone()) {
             Ok(_) => {
-                println!(
+                say!(
                     "{}",
                     json!({"ok":true, "offsets":"utf8_bytes", "edits":edits})
                 );

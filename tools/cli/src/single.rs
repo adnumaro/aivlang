@@ -78,13 +78,13 @@ pub fn run(
     let app = project::check_config(CONFIG, sources, &Default::default())?;
     if check {
         if json {
-            println!(
+            say!(
                 "{}",
                 json!({"ok":true,"profile":"single","edition":4,"entry":app.entry,
                                  "modules":app.modules.len(),"effects":app.effects})
             );
         } else {
-            println!("OK · single · edition 4 · main · Print ceiling");
+            say!("OK · single · edition 4 · main · Print ceiling");
         }
         return Ok(());
     }
