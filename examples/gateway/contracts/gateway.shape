@@ -1,23 +1,26 @@
 newtype Ticket String
 newtype Order String
 
-set Status claimed
+set Status
   succeeded
-  failed
+  failed claimed
 
-record Charge claimed
+record Charge
   id String
   status Status
   amount Int
   currency String
   order String at metadata.order
+  livemode, metadata.delivery, object unread
 
-record Page claimed
+record Page
   charges List(Charge) at data
+  has_more, object unread
 
-record ApiError claimed
+record ApiError
   kind String at error.type
   code Result(String, Nil) at error.code
+  error.message unread
 
 record ChargeInput
   key Ticket header idempotency-key

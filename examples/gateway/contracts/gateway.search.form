@@ -4,5 +4,5 @@ method: GET
 path: /v1/charges?delivery={delivery}
 inputs: SearchInput
 reply: Page
-accept: 200 claimed
+accept: 200
 refuse: none

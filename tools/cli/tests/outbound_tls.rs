@@ -595,3 +595,228 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
     assert_eq!(seen["POST /v1/orders"], 2, "{seen}");
     assert_eq!(seen["GET /v1/orders/key-1"], 2, "{seen}");
 }
+
+/// Describe a provider from what it sends. Nobody writes a reply by hand here:
+/// an operator approves the place and the inputs, the Kit records, and the
+/// author only chooses what the program reads.
+#[test]
+fn the_kit_records_a_provider_that_nobody_described() {
+    let mut provider = Provider::start();
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let example = Path::new("../../examples/gateway");
+    fs::create_dir(root.join("src")).unwrap();
+    for file in [
+        "aiv.toml",
+        "src/adapter.aivl",
+        "src/domain.aivl",
+        "src/payment.aivl",
+    ] {
+        fs::copy(example.join(file), root.join(file)).unwrap();
+    }
+    let aivk = |provider: &Provider, args: &[&str]| {
+        let mut command = Command::new(KIT);
+        command
+            .args(args)
+            .current_dir(root)
+            .env("GATEWAY_KEY", SECRET);
+        let out = provider.host(&mut command);
+        silent_about_the_credential(&out);
+        let text = [out.stdout, out.stderr].concat();
+        (out.status.success(), String::from_utf8(text).unwrap())
+    };
+    let done = |provider: &Provider, args: &[&str]| {
+        let (ok, text) = aivk(provider, args);
+        assert!(ok, "{args:?} {text}");
+        text
+    };
+    let refused = |provider: &Provider, args: &[&str], why: &str| {
+        let (ok, text) = aivk(provider, args);
+        assert!(!ok && text.contains(why), "{args:?} {text}");
+    };
+    let edit = |file: &str, from: &str, to: &str| {
+        let path = root.join("contracts").join(file);
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains(from), "{from} · {text}");
+        fs::write(path, text.replacen(from, to, 1)).unwrap();
+    };
+    let samples = || fs::read_to_string(root.join("samples/gateway.toml")).unwrap();
+    let shape = || fs::read_to_string(root.join("contracts/gateway.shape")).unwrap();
+
+    let port = provider.ports["honest"].to_string();
+    let form = format!(
+        "form outbound\n\nhost: localhost\nport: {port}\ntimeout_ms: 20000\nmax_bytes: 16384\nsecret_env: GATEWAY_KEY\ntest_loopback: true\nbody: form\nfixed: gateway-version \"2026-11-01\"\nkeep: request-id\nerror: ApiError\n"
+    );
+    fs::create_dir(root.join("contracts")).unwrap();
+    for (file, text) in [
+        ("gateway.form", form.as_str()),
+        (
+            "gateway.charge.form",
+            "form call\n\nmethod: POST\npath: /v1/charges\ninputs: ChargeInput\nreply: Charge\naccept: ? 200..299 [claimed], ..\nrefuse: none\n",
+        ),
+        (
+            "gateway.search.form",
+            "form call\n\nmethod: GET\npath: /v1/charges?delivery={delivery}\ninputs: SearchInput\nreply: Page\naccept: 200\nrefuse: none\n",
+        ),
+        (
+            "gateway.shape",
+            "newtype Ticket String\nnewtype Order String\n\nrecord ChargeInput\n  key Ticket header idempotency-key\n  amount Int\n  currency String\n  order Order at metadata.order\n  delivery Ticket at metadata.delivery\n\nrecord SearchInput\n  delivery Ticket path\n",
+        ),
+    ] {
+        fs::write(root.join("contracts").join(file), text).unwrap();
+    }
+    let charge = |sample: &str, order: &str, key: &str| -> Vec<String> {
+        let mut args = vec![
+            "contract".into(),
+            "record".into(),
+            format!("gateway.charge.{sample}"),
+        ];
+        for (name, value) in [
+            ("key", key),
+            ("amount", "1250"),
+            ("currency", "eur"),
+            ("order", order),
+            ("delivery", key),
+        ] {
+            args.extend(["--input".into(), format!("{name}={value}")]);
+        }
+        args
+    };
+    let paid = charge("paid", "good-1", "t-1");
+    let paid: Vec<&str> = paid.iter().map(String::as_str).collect();
+
+    // Without an approval, or without every input, nothing reaches the network.
+    refused(&provider, &paid, "U006");
+    let sealed = done(&provider, &["contract", "seal", "gateway"]);
+    assert!(
+        sealed.contains("Not complete, so nothing builds yet"),
+        "{sealed}"
+    );
+    refused(&provider, &paid[..5], "Nothing was sent");
+    refused(
+        &provider,
+        &[&paid[..], &["--input", "amount=2"]].concat(),
+        "Nothing was sent",
+    );
+    assert_eq!(provider.report()["honest connections"], Value::Null);
+
+    let said = done(&provider, &paid);
+    assert!(
+        said.contains("charge.paid · status 200") && said.contains("expect Answered"),
+        "{said}"
+    );
+    assert!(samples().contains(&format!("origin = \"recorded localhost:{port} ")));
+    let said = done(&provider, &["contract", "fill", "gateway"]);
+    assert!(
+        said.contains("\n  order String at metadata.order\n")
+            && said.contains("Replace ? under record Charge"),
+        "{said}"
+    );
+    let block =
+        "\nrecord Charge\n  ?\n  amount, currency, id, livemode, metadata, object, status unread\n";
+    assert!(shape().ends_with(block), "{}", shape());
+
+    // The author chooses. The Kit keeps the rest of the list.
+    edit(
+        "gateway.shape",
+        "record Charge\n  ?\n",
+        "set Status\n  succeeded\n  failed claimed\n\nrecord Charge\n  id String\n  status Status\n  amount Int\n  currency String\n  order String at metadata.order\n",
+    );
+    edit(
+        "gateway.charge.form",
+        "accept: ? 200..299 [claimed], ..\nrefuse: none",
+        "accept: 200\nrefuse: 402",
+    );
+    let declined = charge("declined", "declined-2", "t-2");
+    let declined: Vec<&str> = declined.iter().map(String::as_str).collect();
+    assert!(done(&provider, &declined).contains("status 402"));
+    done(
+        &provider,
+        &[
+            "contract",
+            "record",
+            "gateway.search.one",
+            "--input",
+            "delivery=t-1",
+        ],
+    );
+    done(&provider, &["contract", "fill", "gateway"]);
+    edit(
+        "gateway.shape",
+        "record ApiError\n  ?\n",
+        "record ApiError\n  kind String at error.type\n  code Result(String, Nil) at error.code\n",
+    );
+    edit(
+        "gateway.shape",
+        "record Page\n  ?\n",
+        "record Page\n  charges List(Charge) at data\n",
+    );
+    done(&provider, &["contract", "fill", "gateway"]);
+    for line in [
+        "\n  livemode, metadata.delivery, object unread\n",
+        "\n  error.message unread\n",
+        "\n  has_more, object unread\n",
+    ] {
+        assert!(shape().contains(line), "{}", shape());
+    }
+    // One thing is left that this provider never sent. An operator approves it.
+    refused(&provider, &["check"], "Status.failed");
+    done(&provider, &["contract", "seal", "gateway"]);
+    let said = done(&provider, &["check"]);
+    assert!(
+        said.contains("3 outbound samples") && said.contains("1 statement about the provider"),
+        "{said}"
+    );
+
+    // A request leaves once, whatever comes back.
+    let before = samples();
+    refused(
+        &provider,
+        &paid,
+        "already has charge.paid. Nothing was sent.",
+    );
+    let lost = charge("lost", "lost-3", "t-3");
+    let lost: Vec<&str> = lost.iter().map(String::as_str).collect();
+    refused(&provider, &lost, "The provider may have acted on it.");
+    let seen = provider.report();
+    for order in ["good-1", "declined-2", "lost-3"] {
+        assert_eq!(seen[format!("attempts {order}")], 1, "{seen}");
+    }
+    assert_eq!(seen["authorized"], seen["honest requests"]);
+
+    // Another place needs an approval, and then a certificate.
+    let expired = provider.ports["expired"].to_string();
+    edit(
+        "gateway.form",
+        &format!("port: {port}"),
+        &format!("port: {expired}"),
+    );
+    refused(&provider, &lost, "U006");
+    done(&provider, &["contract", "seal", "gateway"]);
+    refused(&provider, &lost, "Nothing was sent · tls");
+    // A reply that carries the credential never reaches the tree.
+    edit(
+        "gateway.form",
+        &format!("port: {expired}"),
+        &format!("port: {port}"),
+    );
+    edit(
+        "gateway.search.form",
+        "/v1/charges?delivery={delivery}",
+        "/v1/{delivery}",
+    );
+    done(&provider, &["contract", "seal", "gateway"]);
+    for echo in ["reflect", "reflect_undeclared", "reflect_escaped"] {
+        let input = format!("delivery={echo}");
+        let args = [
+            "contract",
+            "record",
+            "gateway.search.echo",
+            "--input",
+            &input,
+        ];
+        refused(&provider, &args, "contains the credential");
+    }
+    assert_eq!(samples(), before);
+    assert!(!before.contains(SECRET));
+}

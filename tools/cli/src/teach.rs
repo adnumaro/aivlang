@@ -691,7 +691,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, newtype Name String for an input, key unread, and claimed. Move any setting to a form."
         }
         "U005" => {
-            "A recording shows a statement about the provider, or it says claimed and the seal lists it. Never both. Add or remove claimed as the message says. Read a key that the provider sends, or list it as key unread."
+            "A recording shows a statement about the provider, or it says claimed and the seal lists it. Never both. Run aivk contract fill NAME: it lists the keys that nothing reads and narrows proven claims. Add claimed yourself, only where the program relies on something that nobody recorded."
         }
         "U006" => {
             "The seal records what an operator approved: where the program connects and what it sends, and each claim about the provider that no recording shows. Restore each named value or drop the claim. If you need the change, stop and ask. Only an operator runs aivk contract seal."
@@ -704,6 +704,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "U009" => {
             "Write origin = \"written\" on a reply that you or a document supplied. It proves nothing and the seal lists it as a claim. Only the Kit writes a recorded origin. Never copy or compute one."
+        }
+        "U010" => {
+            "aivk contract record sends one real request, so an operator decides when. If the message says that the request left, the provider may have acted. Look there before you send it again. Never write the reply by hand as recorded."
         }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."

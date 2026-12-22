@@ -364,14 +364,17 @@ enum Action {
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
         edition: u8,
     },
-    /// Write a form in contracts/ from the definition of its kind, or seal the authority of a filled destination.
+    /// Write a form in contracts/, approve a destination, record one live exchange, or fill a shape from the recordings.
     Contract {
-        /// The kind of form, outbound or call, or seal for an operator who approves a destination.
+        /// outbound and call write a form. seal approves a destination, for an operator. record sends one request. fill lists what the recordings show.
         kind: String,
-        /// A destination, as gateway, or one of its calls, as gateway.charge.
+        /// A destination, as gateway, one of its calls, as gateway.charge, or a new sample, as gateway.charge.paid.
         name: String,
         #[arg(default_value = ".")]
         path: PathBuf,
+        /// One input of the call to record. Repeat it for each input.
+        #[arg(long = "input", value_name = "NAME=VALUE")]
+        inputs: Vec<String>,
     },
     /// Run a local web project on a fresh disposable PostgreSQL database.
     #[cfg(feature = "server")]
@@ -737,7 +740,12 @@ fn execute(
                 create(path, *edition)
             };
         }
-        Contract { kind, name, path } => return contract::create(path, kind, name),
+        Contract {
+            kind,
+            name,
+            path,
+            inputs,
+        } => return contract::create(path, kind, name, inputs),
         #[cfg(feature = "server")]
         Dev { path } => return dev::run(path, sources),
         #[cfg(feature = "server")]
@@ -817,8 +825,11 @@ fn execute(
     if !matches!(cmd, Check { json: true, .. }) {
         for (name, claims) in &verdict.claims {
             eprintln!(
-                "Claimed · {name} · {} statements about the provider rest on an approval. No recording shows them. See contracts/{name}.seal.",
-                claims.len()
+                "Claimed · {name} · {} about the provider that no recording shows. An approval covers each. See contracts/{name}.seal.",
+                match claims.len() {
+                    1 => "1 statement".into(),
+                    n => format!("{n} statements"),
+                }
             );
         }
         for (name, samples) in &verdict.unsealed {

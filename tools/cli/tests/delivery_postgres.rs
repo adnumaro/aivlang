@@ -935,13 +935,21 @@ fn contract_files_deliver_what_their_seal_approves() {
     let mut trial = Trial::new();
     let root = trial.dir.path().join("contracts");
     let example = Path::new("../../examples/gateway");
-    for folder in ["src", "samples", "contracts"] {
-        fs::create_dir_all(root.join(folder)).unwrap();
-        for entry in fs::read_dir(example.join(folder)).unwrap() {
+    // A recording proves what one place does, and this port is another place.
+    // The fixture claims what the example has recorded.
+    for (from, to) in [
+        (example.join("src"), root.join("src")),
+        ("tests/contracts".into(), root.join("contracts")),
+    ] {
+        fs::create_dir_all(&to).unwrap();
+        for entry in fs::read_dir(from).unwrap() {
             let entry = entry.unwrap();
-            fs::copy(entry.path(), root.join(folder).join(entry.file_name())).unwrap();
+            fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
         }
     }
+    fs::create_dir(root.join("samples")).unwrap();
+    let samples = root.join("samples/gateway.toml");
+    fs::rename(root.join("contracts/gateway.toml"), samples).unwrap();
     let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
     let role = format!("{:?}", trial.service);
     let manifest = manifest.replacen("\"aiv_payments\"", &role, 1);

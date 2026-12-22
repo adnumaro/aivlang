@@ -1,0 +1,53 @@
+approved 74b41d8a89a520ee79d0cc327dc12ef81e8a3f089208f6aafbbc5cce39ceddf9
+
+authority
+  definition.outbound 3f427c2c
+  definition.call b030b292
+  host localhost
+  port 8443
+  timeout_ms 3000
+  max_bytes 16384
+  secret_env GATEWAY_KEY
+  test_loopback true
+  body form
+  fixed gateway-version "2026-11-01"
+  charge.method POST
+  charge.path /v1/charges
+  search.method GET
+  search.path /v1/charges?delivery={delivery}
+  ChargeInput.key Ticket(String) header idempotency-key
+  ChargeInput.amount Int
+  ChargeInput.currency String
+  ChargeInput.order Order(String) at metadata.order
+  ChargeInput.delivery Ticket(String) at metadata.delivery
+  SearchInput.delivery Ticket(String) path
+  dispatch.on stage=Pending
+  dispatch.send gateway.charge key key request adapter.charge
+  dispatch.lookup gateway.search key delivery request adapter.search
+
+claims
+  Status.succeeded
+  Status.failed
+  Charge.id String
+  Charge.status Status
+  Charge.amount Int
+  Charge.currency String
+  Charge.order String at metadata.order
+  Page.charges List(Charge) at data
+  ApiError.kind String at error.type
+  ApiError.code Result(String, Nil) at error.code
+  keep request-id
+  charge.accept 200
+  charge.refuse 400
+  charge.refuse 402
+  search.accept 200
+
+samples
+  charge.declined written fabf602e12855366cdf90d3376265ec52b1a91a96b28314817df57f4138b5b11
+  charge.failed written 1b954f1b1ec243d22b0008ea4b2e68a7c1f02f864989ba82cfa6430bb76e9f4e
+  charge.invalid written 158fc3d63f8c039122f1b793b88257b938768f1fbca6fca22fc8aa5e1e7c566e
+  charge.processing written 2f1aa5534532c0ca8da628f930ede974084cd041542cacca622f9d34cec9e58e
+  charge.proxy written ed34c0af4f465bea2b1cccab52ca7f59e19da9776f3ec201d5febeb53404cd14
+  charge.succeeded written d2aafe3c62d6ea185899e30eea1921880a46e070e6625bc2400f16e1315b4e75
+  search.none written 5b1a09358388ae13bc7b5e69da8b31ae338702d5b73eae65bce012656a930a77
+  search.one written 8b7451a6ad6cf81baf24fd3658c16f5ae5c07aaf475c08cf6106769908c156e7

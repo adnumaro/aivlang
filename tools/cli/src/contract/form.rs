@@ -245,18 +245,24 @@ pub struct Slot<'a> {
     pub value: &'a str,
 }
 
-/// The values of a form, one for each field of its definition.
-pub fn read<'a>(source: &'a str, kind: &str, fields: &'static [Field]) -> Res<Vec<Slot<'a>>> {
+/// The values of a form, one for each field of its definition. In a draft what
+/// comes back may still be unknown, and its fields may be holes.
+pub fn read<'a>(
+    source: &'a str,
+    kind: &str,
+    fields: &'static [Field],
+    draft: bool,
+) -> Res<Vec<Slot<'a>>> {
     let rows = rows(source)?;
     align(&rows, fields, kind, source.lines().count() + 1)?;
     rows.iter()
         .zip(fields)
-        .map(|(row, field)| Slot::new(row, field))
+        .map(|(row, field)| Slot::new(row, field, draft && !field.sealed))
         .collect()
 }
 
 impl<'a> Slot<'a> {
-    fn new(row: &Row<'a>, field: &'static Field) -> Res<Self> {
+    fn new(row: &Row<'a>, field: &'static Field, unknown: bool) -> Res<Self> {
         let Field {
             name,
             accepts,
@@ -271,7 +277,8 @@ impl<'a> Slot<'a> {
                 let why = format!("Write this line as {name}: VALUE. {name} takes {accepts}.");
                 problem("U002", row.line, name, why)
             })?;
-        if value.split(' ').next() == Some("?") {
+        let hole = value.split(' ').next() == Some("?");
+        if hole && !unknown {
             return Err(problem(
                 "U001",
                 row.line,
@@ -284,12 +291,17 @@ impl<'a> Slot<'a> {
         let slot = Self {
             line: row.line,
             field,
-            value,
+            value: if hole { "?" } else { value },
         };
         if value == "none" && !accepts.ends_with(" | none") {
             return Err(slot.refuse());
         }
         Ok(slot)
+    }
+
+    /// Only in a draft.
+    pub fn hole(&self) -> bool {
+        self.value == "?"
     }
 
     pub fn wrong(&self, why: impl Into<String>) -> Problem {

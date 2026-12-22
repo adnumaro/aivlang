@@ -1,0 +1,215 @@
+//! Make the evidence that a contract rests on: one live exchange with the
+//! provider, through the host's own client, written down as it came. This is
+//! the only place that writes a recorded origin.
+use super::{Basis, SEAL, approved, evidence, named, place, report};
+use crate::{Diagnostic, infra::identifier, outbound};
+use aiv_transition::{Kind, Shape};
+use serde::Serialize;
+use serde_json::{Map, Value, json};
+use std::{collections::BTreeMap, fs, path::Path};
+
+const RUNNER: &str = include_str!("../../../../runtime/beam/record.escript");
+
+/// A sample in the order that a reader wants. `samples` reads the same keys.
+#[derive(Serialize)]
+struct Entry {
+    origin: String,
+    expect: &'static str,
+    status: u64,
+    body: String,
+    #[serde(skip_serializing_if = "Map::is_empty")]
+    headers: Map<String, Value>,
+    request: Request,
+}
+
+#[derive(Serialize)]
+struct Request {
+    method: Value,
+    path: Value,
+    body: Value,
+    inputs: BTreeMap<String, Value>,
+    #[serde(skip_serializing_if = "Map::is_empty")]
+    headers: Map<String, Value>,
+}
+
+fn table(value: &Value) -> Map<String, Value> {
+    value.as_object().cloned().unwrap_or_default()
+}
+
+fn wrong(why: impl Into<String>) -> Diagnostic {
+    Diagnostic::project("U010", why)
+}
+
+pub fn record(root: &Path, target: &str, given: &[String]) -> Result<(), Diagnostic> {
+    let words: Vec<_> = target.split('.').collect();
+    let [name, call, sample] = words[..] else {
+        return Err(wrong(
+            "Name the destination, the call and the new sample, as aivk contract record gateway.charge.paid.",
+        ));
+    };
+    if !words.iter().all(|word| identifier(word)) {
+        return Err(wrong("Use lowercase identifiers in the name of a sample."));
+    }
+    let parts = named(root, name)?;
+    let basis = Basis::of(root, name, &parts, true)?;
+    // This sends. What leaves and where needs an approval, as for a program.
+    let differences =
+        approved(name, &parts)?.differences(&place(name, SEAL), &basis.authority, &[], ("", &[]));
+    if !differences.is_empty() {
+        return Err(report(&differences));
+    }
+    let d = &basis.lowered.destination;
+    let Some(spec) = d.calls.get(call) else {
+        return Err(wrong(format!("{name} has no call of that name.")));
+    };
+    let title = format!("{call}.{sample}");
+    if basis.samples.iter().any(|sample| sample.name == title) {
+        return Err(wrong(format!(
+            "samples/{name}.toml already has {title}. Nothing was sent. Choose another name."
+        )));
+    }
+
+    let shapes = d.shapes().expect("validated types");
+    let inputs = spec.template(&shapes).expect("validated template").inputs;
+    let mut values = BTreeMap::new();
+    for item in given {
+        let known = item.split_once('=').and_then(|(input, text)| {
+            let field = inputs.iter().find(|field| field.name == input)?;
+            let value = match &field.kind {
+                Kind::String => json!(text),
+                Kind::Int => json!(text.parse::<i64>().ok()?),
+                Kind::Bool => json!(text.parse::<bool>().ok()?),
+                Kind::Named(set) => match &shapes[set] {
+                    Shape::Set(texts) if texts.iter().any(|t| t == text) => json!(text),
+                    _ => return None,
+                },
+                _ => return None,
+            };
+            Some((field.name.clone(), value))
+        });
+        let fresh = known.is_some_and(|(input, value)| values.insert(input, value).is_none());
+        if !fresh {
+            break;
+        }
+    }
+    if values.len() != inputs.len() || given.len() != inputs.len() {
+        return Err(wrong(format!(
+            "Nothing was sent. Give each input once, as --input name=value: {}.",
+            outbound::typed(&inputs)
+        )));
+    }
+    let secrets: Vec<_> = d.secret_env.iter().map(String::as_str).collect();
+    outbound::present(&secrets)?;
+
+    let temp = tempfile::tempdir()?;
+    let write = |file: &str, bytes: &[u8]| fs::write(temp.path().join(file), bytes);
+    let host = outbound::host(&BTreeMap::from([(name.to_owned(), d.clone())]));
+    write(&format!("{}.erl", outbound::HOST), host.as_bytes())?;
+    write("record.escript", RUNNER.as_bytes())?;
+    let ordered: Vec<_> = inputs.iter().map(|field| &values[&field.name]).collect();
+    let request = json!({"call": format!("{name}.{call}"), "inputs": ordered});
+    write("request.json", request.to_string().as_bytes())?;
+    let mut allowed = secrets.clone();
+    allowed.push(outbound::CA_FILE);
+    // Only this process holds the credential. It loads no application module.
+    let out = aivlang::beam_command("escript", &allowed)
+        .env_remove("ERL_LIBS")
+        .env_remove("ERL_FLAGS")
+        .arg("record.escript")
+        .current_dir(temp.path())
+        .output()
+        .map_err(|e| Diagnostic::project("B001", format!("Could not run escript. {e}")))?;
+    let result: Value = fs::read(temp.path().join("results.json"))
+        .ok()
+        .filter(|_| out.status.success())
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .ok_or_else(|| {
+            wrong("The recorder stopped, and the request may have left. Ask the provider before you repeat it.")
+        })?;
+    if let Some(cause) = result["unsent"].as_str() {
+        return Err(wrong(format!(
+            "Nothing was sent · {cause}. Nothing was recorded."
+        )));
+    }
+    if let Some(cause) = result["unknown"].as_str() {
+        return Err(wrong(format!(
+            "The request left and no whole reply came back · {cause}. The provider may have acted on it. Ask the provider before you repeat it. Nothing was recorded."
+        )));
+    }
+    if result["reflected"] == true || result["binary"] == true {
+        let why = if result["reflected"] == true {
+            "contains the credential"
+        } else {
+            "is not text"
+        };
+        return Err(wrong(format!(
+            "The request left, and the reply {why}. Nothing was recorded."
+        )));
+    }
+
+    let status = result["status"].as_u64().unwrap_or(0);
+    let has = |list: &[u16]| list.iter().any(|s| u64::from(*s) == status);
+    let mut entry = Entry {
+        origin: String::new(),
+        expect: match (has(&spec.accept), has(&spec.refuse)) {
+            (true, _) => "Answered",
+            (_, true) => "Refused",
+            // The safe reading of a status that nobody has explained.
+            _ => "Unknown",
+        },
+        status,
+        body: result["body"].as_str().unwrap_or("").into(),
+        headers: table(&result["headers"]),
+        request: Request {
+            method: result["request"]["method"].clone(),
+            path: result["request"]["path"].clone(),
+            body: result["request"]["body"].clone(),
+            inputs: values,
+            headers: table(&result["request"]["headers"]),
+        },
+    };
+    let written = |entry: &Entry| {
+        toml::to_string_pretty(&BTreeMap::from([(call, BTreeMap::from([(sample, entry)]))]))
+            .map_err(|e| wrong(format!("Could not write the recording · {e}")))
+    };
+    // The mark covers the sample as a reader of the file finds it.
+    let read: Value =
+        toml::from_str(&written(&entry)?).map_err(|_| wrong("Unreadable recording."))?;
+    let at = evidence::here(d);
+    let time = result["at"].as_str().unwrap_or("");
+    let mark = evidence::mark(&at, time, call, &read[call][sample]);
+    entry.origin = format!("recorded {at} {time} {mark}");
+    let file = format!("samples/{name}.toml");
+    let mut text = match fs::read_to_string(root.join(&file)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e.into()),
+    };
+    if !text.is_empty() {
+        text.push_str(if text.ends_with('\n') { "\n" } else { "\n\n" });
+    }
+    text += &written(&entry)?;
+    fs::create_dir_all(root.join("samples"))?;
+    fs::write(root.join(&file), text)?;
+
+    println!(
+        "Recorded {file} · {title} · status {status} · {} bytes · expect {}",
+        entry.body.len(),
+        entry.expect
+    );
+    let names = result["names"].as_array().into_iter().flatten();
+    let others: Vec<_> = names
+        .filter_map(Value::as_str)
+        .filter(|name| !d.keep.iter().any(|kept| kept == name))
+        .collect();
+    if !others.is_empty() {
+        println!(
+            "Headers that the contract does not keep: {}",
+            others.join(", ")
+        );
+    }
+    println!(
+        "The reply is stored as it came. Do not commit personal data. Next: aivk contract fill {name}"
+    );
+    Ok(())
+}

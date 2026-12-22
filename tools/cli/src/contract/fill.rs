@@ -1,0 +1,194 @@
+//! Bring the contracts of a destination in line with its recordings. The Kit
+//! writes what a recording shows and never what it means: every key that the
+//! program does not read goes to an `unread` line, a record that nobody has
+//! declared starts with a hole, and a claim that a recording proves loses its
+//! marker. What to read stays the author's choice.
+use super::{Basis, FORM, SHAPE, UNSEEN, evidence::Survey, named, place, shape::Decl};
+use crate::Diagnostic;
+use aiv_core::{parse::lexer::string_to_keyword, strings::to_snake_case};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
+
+const WIDTH: usize = 96;
+
+/// `a, b unread`, in as many lines as it takes.
+fn unread(keys: &[&str]) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for key in keys {
+        if !line.is_empty() && line.len() + key.len() > WIDTH {
+            lines.push(format!("  {line} unread"));
+            line.clear();
+        }
+        if !line.is_empty() {
+            line += ", ";
+        }
+        line += key;
+    }
+    lines.push(format!("  {line} unread"));
+    lines
+}
+
+/// Lines that read a place, ready for a record. The names are suggestions.
+fn choices(types: &[(String, String)], taken: &Decl) -> Vec<String> {
+    let mut used: BTreeSet<_> = taken.items.iter().map(|item| item.name.clone()).collect();
+    let line = |(path, kind): &(String, String)| {
+        let parts: Vec<_> = path.split('.').collect();
+        let valid = |name: &str| {
+            aiv_transition::valid_name(name) && string_to_keyword(name).is_none() && name.len() < 64
+        };
+        let last = to_snake_case(parts[parts.len() - 1]).to_string();
+        let whole = to_snake_case(&parts.join("_")).to_string();
+        let name = [last, whole.clone(), format!("{whole}_value")]
+            .into_iter()
+            .find(|name| valid(name) && used.insert(name.clone()))
+            .unwrap_or_else(|| "NAME".into());
+        if name == *path {
+            format!("  {name} {kind}")
+        } else {
+            format!("  {name} {kind} at {path}")
+        }
+    };
+    types.iter().map(line).collect()
+}
+
+pub fn fill(root: &Path, name: &str) -> Result<(), Diagnostic> {
+    let parts = named(root, name)?;
+    let basis = Basis::of(root, name, &parts, true)?;
+    let count = basis.samples.iter().filter(|sample| sample.proves).count();
+    if count == 0 {
+        return Err(Diagnostic::project(
+            "U010",
+            format!(
+                "samples/{name}.toml has no recording from the place that {} names. A reply that somebody wrote fills nothing. Make one with aivk contract record {name}.CALL.SAMPLE.",
+                place(name, FORM)
+            ),
+        ));
+    }
+    let lowered = &basis.lowered;
+    let (d, decls) = (&lowered.destination, &lowered.decls);
+    let seen = Survey::of(d, decls, &basis.samples, false);
+    let source = parts.shape.as_deref().unwrap_or("");
+    let mut lines: Vec<Vec<String>> = source.lines().map(|line| vec![line.into()]).collect();
+    let left = |decl: &str| -> Vec<&str> {
+        let keys = seen.extra.keys().filter(|(d, _)| d == decl);
+        keys.map(|(_, key)| key.as_str()).collect()
+    };
+    let bare = |line: &String| line.strip_suffix(" claimed").unwrap_or(line).to_owned();
+
+    for decl in decls {
+        if !lowered.judged.contains(&decl.name) || !seen.decls.contains(&decl.name) {
+            continue;
+        }
+        // A claim about the whole narrows to the lines that nothing shows.
+        let header = &mut lines[decl.line - 1][0];
+        *header = bare(header);
+        for item in &decl.items {
+            let line = &mut lines[item.line - 1][0];
+            let shown = seen.names.contains(&(decl.name.clone(), item.name.clone()));
+            if shown {
+                *line = bare(line);
+            } else if decl.claimed {
+                line.push_str(" claimed");
+            }
+        }
+        let old: BTreeSet<_> = decl.unread.iter().map(|(line, _)| *line).collect();
+        for line in &old {
+            lines[line - 1].clear();
+        }
+        let keys = left(&decl.name);
+        if !keys.is_empty() {
+            let at = old.first().unwrap_or(&decl.end);
+            lines[at - 1].extend(unread(&keys));
+        }
+    }
+    // Records that a form names and nobody has declared.
+    let known = |name: &str| decls.iter().any(|decl| decl.name == name);
+    let new: Vec<_> = seen.decls.iter().filter(|name| !known(name)).collect();
+    let mut shape: Vec<String> = lines.into_iter().flatten().collect();
+    if !new.is_empty() {
+        shape.retain(|line| line != "?");
+    }
+    for name in new.iter().filter(|name| **name != UNSEEN) {
+        if !shape.is_empty() {
+            shape.push(String::new());
+        }
+        shape.extend([format!("record {name}"), "  ?".into()]);
+        let keys = left(name);
+        if !keys.is_empty() {
+            shape.extend(unread(&keys));
+        }
+    }
+
+    // A status or a header that a recording shows is no claim any more.
+    let mut files = BTreeMap::from([(place(name, SHAPE), shape)]);
+    let forms = [(place(name, FORM), parts.outbound.as_ref())];
+    let calls = parts.calls.iter();
+    let calls = calls.map(|(call, text)| (place(&format!("{name}.{call}"), FORM), Some(text)));
+    for (file, text) in forms.into_iter().chain(calls) {
+        let text = text.map_or("", String::as_str);
+        files.insert(file, text.lines().map(str::to_owned).collect());
+    }
+    for stated in lowered.stated.iter().filter(|s| s.claimed && seen.shows(s)) {
+        let lines = files
+            .get_mut(&stated.row.file)
+            .expect("a form that was read");
+        let line = &mut lines[stated.row.line - 1];
+        let (field, items) = line.split_once(": ").expect("a filled line");
+        let claim = format!("{} claimed", stated.row.value);
+        let items: Vec<_> = items
+            .split(", ")
+            .map(|item| {
+                if item == claim {
+                    &stated.row.value
+                } else {
+                    item
+                }
+            })
+            .collect();
+        *line = format!("{field}: {}", items.join(", "));
+    }
+    let mut changed = Vec::new();
+    for (file, lines) in &files {
+        let text = lines.join("\n") + "\n";
+        if fs::read_to_string(root.join(file)).ok().as_ref() != Some(&text) {
+            fs::write(root.join(file), text)?;
+            changed.push(file.as_str());
+        }
+    }
+
+    let plural = if count == 1 {
+        "recording"
+    } else {
+        "recordings"
+    };
+    if changed.is_empty() {
+        println!("Unchanged · the contracts of {name} agree with {count} {plural}.");
+    } else {
+        println!("Filled {} from {count} {plural}.", changed.join(", "));
+    }
+    let none = Decl::default();
+    for name in &seen.decls {
+        let types = seen.types(name);
+        let decl = decls.iter().find(|decl| decl.name == *name);
+        if name == UNSEEN {
+            println!(
+                "A reply has no name yet. Write one in the form of its call, as reply: Charge, and run this again."
+            );
+        } else if !types.is_empty() {
+            println!("record {name} does not read:");
+            for line in choices(&types, decl.unwrap_or(&none)) {
+                println!("{line}");
+            }
+            if decl.is_none_or(|decl| decl.items.is_empty()) {
+                println!(
+                    "Replace ? under record {name} with the lines that the program needs, and run this again."
+                );
+            }
+        }
+    }
+    Ok(())
+}

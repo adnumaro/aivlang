@@ -21,22 +21,23 @@ const SHAPE: &str = "contracts/gateway.shape";
 const SEAL: &str = "contracts/gateway.seal";
 const SAMPLES: &str = "samples/gateway.toml";
 
-macro_rules! example {
-    ($($file:literal),*) => {
-        [$(($file, include_str!(concat!("../../../examples/gateway/", $file)))),*]
+macro_rules! files {
+    ($($file:literal from $source:literal),*) => {
+        [$(($file, include_str!($source))),*]
     };
 }
-const FILES: [(&str, &str); 10] = example![
-    "aiv.toml",
-    "src/payment.aivl",
-    "src/domain.aivl",
-    "src/adapter.aivl",
-    "samples/gateway.toml",
-    "contracts/gateway.form",
-    "contracts/gateway.charge.form",
-    "contracts/gateway.search.form",
-    "contracts/gateway.shape",
-    "contracts/gateway.seal"
+/// The gateway example before anybody recorded its provider.
+const FILES: [(&str, &str); 10] = files![
+    "aiv.toml" from "../../../examples/gateway/aiv.toml",
+    "src/payment.aivl" from "../../../examples/gateway/src/payment.aivl",
+    "src/domain.aivl" from "../../../examples/gateway/src/domain.aivl",
+    "src/adapter.aivl" from "../../../examples/gateway/src/adapter.aivl",
+    "samples/gateway.toml" from "contracts/gateway.toml",
+    "contracts/gateway.form" from "contracts/gateway.form",
+    "contracts/gateway.charge.form" from "contracts/gateway.charge.form",
+    "contracts/gateway.search.form" from "contracts/gateway.search.form",
+    "contracts/gateway.shape" from "contracts/gateway.shape",
+    "contracts/gateway.seal" from "contracts/gateway.seal"
 ];
 
 fn project() -> TempDir {
@@ -79,6 +80,13 @@ fn said(root: &Path, code: &str) -> String {
 #[track_caller]
 fn seal(root: &Path) -> String {
     let out = kit(&["contract", "seal", "gateway"], root);
+    assert!(out.status.success(), "{out:?}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[track_caller]
+fn fill(root: &Path) -> String {
+    let out = kit(&["contract", "fill", "gateway"], root);
     assert!(out.status.success(), "{out:?}");
     String::from_utf8(out.stdout).unwrap()
 }
@@ -165,6 +173,45 @@ fn the_kit_writes_forms_that_do_not_build_until_they_are_filled() {
     }
     // A second destination gets its form while the first still has holes.
     assert!(create("outbound", "refunds").status.success());
+
+    // An operator can approve a draft, because the first recording needs an
+    // approved place and comes before anybody knows the reply. Nothing builds.
+    for file in [FORM, CHARGE, SEARCH] {
+        let (_, filled) = FILES.iter().find(|(name, _)| *name == file).unwrap();
+        fs::write(root.join(file), filled).unwrap();
+    }
+    edit(
+        &root,
+        CHARGE,
+        "accept: 200 claimed",
+        "accept: ? 200..299 [claimed], ..",
+    );
+    edit(&root, CHARGE, "reply: Charge", "reply: ? Record");
+    let (_, shape) = FILES.iter().find(|(name, _)| *name == SHAPE).unwrap();
+    let (newtypes, rest) = shape.split_once("set Status").unwrap();
+    let (_, inputs) = rest.split_once("record ChargeInput").unwrap();
+    let draft = format!("{newtypes}record ChargeInput{inputs}");
+    fs::write(root.join(SHAPE), &draft).unwrap();
+    let sealed = seal(&root);
+    let open = format!("Not complete, so nothing builds yet · {CHARGE} · line 6 · reply");
+    assert!(sealed.contains(&open), "{sealed}");
+    placed(&root, "U001", CHARGE, 6, "reply");
+    // A hole where the author chooses what to read, and nothing to fill it from.
+    fs::write(root.join(SHAPE), format!("{draft}\nrecord Charge\n  ?\n")).unwrap();
+    edit(&root, CHARGE, "reply: ? Record", "reply: Charge");
+    edit(
+        &root,
+        CHARGE,
+        "accept: ? 200..299 [claimed], ..",
+        "accept: 200 claimed",
+    );
+    placed(&root, "U001", SHAPE, 15, "Charge");
+    let out = kit(&["contract", "fill", "gateway"], &root);
+    assert!(
+        String::from_utf8_lossy(&out.stderr).starts_with("U010"),
+        "{out:?}"
+    );
+    fs::write(root.join(SHAPE), "?\n").unwrap();
 
     // Filled forms still wait for the provider's data.
     for file in [FORM, CHARGE, SEARCH] {
@@ -258,7 +305,10 @@ fn record(root: &Path, sample: &str, at: &str) {
     let (call, name) = sample.split_once('.').unwrap();
     let samples: toml::Table = text.parse().unwrap();
     let mut entry = serde_json::to_value(&samples[call][name]).unwrap();
-    entry.as_object_mut().unwrap().remove("origin");
+    // What the product expects is not what the provider sent.
+    for key in ["origin", "expect"] {
+        entry.as_object_mut().unwrap().remove(key);
+    }
     let time = "2026-12-22T12:00:00Z";
     let covered = format!("aiv/recording/v1\n{at}\n{time}\n{call}\n{entry}");
     let mark: String = Sha256::digest(covered.as_bytes())
@@ -330,18 +380,29 @@ fn a_recording_proves_what_it_shows_and_nothing_more() {
     let text = found["message"].as_str().unwrap();
     assert!(
         text.contains("so it is no claim. Remove claimed.")
-            && text.contains("add this line under the record: metadata.delivery, object unread"),
+            && text.contains("Run aivk contract fill gateway")
+            && text.contains("metadata.delivery, object."),
         "{text}"
     );
-    edit(root, SHAPE, "set Status claimed", "set Status");
-    edit(root, SHAPE, "record Charge claimed", "record Charge");
-    let unread = "metadata.order\n  object, metadata.delivery unread\n\nrecord Page";
-    edit(root, SHAPE, "metadata.order\n\nrecord Page", unread);
-    edit(root, CHARGE, "accept: 200 claimed", "accept: 200");
-    edit(root, FORM, "request-id claimed", "request-id");
-    // No recorded charge has failed.
-    placed(root, "U005", SHAPE, 6, "Status.failed");
-    edit(root, SHAPE, "  failed\n", "  failed claimed\n");
+    // The Kit writes what the recording shows, and narrows each claim to what
+    // is left of it.
+    let filled = fill(root);
+    assert!(
+        filled.contains("  delivery String at metadata.delivery\n  object String\n"),
+        "{filled}"
+    );
+    let read = |file: &str| fs::read_to_string(root.join(file)).unwrap();
+    let shape = read(SHAPE);
+    for part in [
+        "\nset Status\n  succeeded\n  failed claimed\n\nrecord Charge\n  id String\n",
+        "\n  order String at metadata.order\n  metadata.delivery, object unread\n\nrecord Page claimed\n",
+    ] {
+        assert!(shape.contains(part), "{shape}");
+    }
+    assert!(read(CHARGE).ends_with("\naccept: 200\nrefuse: 400 claimed, 402 claimed\n"));
+    assert!(read(FORM).contains("\nkeep: request-id\n"));
+    assert!(fill(root).starts_with("Unchanged"));
+    assert_eq!(read(SHAPE), shape);
 
     let out = kit(&["check", "--json"], root);
     assert!(out.status.success(), "{out:?}");
@@ -359,19 +420,11 @@ fn a_recording_proves_what_it_shows_and_nothing_more() {
         ])
     );
     // A stale unread key and a line that the recording proves.
-    edit(
-        root,
-        SHAPE,
-        "object, metadata",
-        "object, livemode, metadata",
-    );
+    let keys = "metadata.delivery, object unread";
+    let stale = "livemode, metadata.delivery, object unread";
+    edit(root, SHAPE, keys, stale);
     placed(root, "U005", SHAPE, 14, "Charge.livemode");
-    edit(
-        root,
-        SHAPE,
-        "object, livemode, metadata",
-        "object, metadata",
-    );
+    edit(root, SHAPE, stale, keys);
     edit(root, SHAPE, "  amount Int\n", "  amount Int claimed\n");
     placed(root, "U005", SHAPE, 11, "Charge.amount");
 }
@@ -773,4 +826,32 @@ fn a_destination_has_one_declaration_and_the_folder_holds_only_contracts() {
     let dir = project();
     fs::remove_dir_all(dir.path().join("contracts")).unwrap();
     issue(dir.path(), "N102");
+}
+
+/// The example itself. Its recordings come from the synthetic provider of the
+/// tests, through `aivk contract record`.
+#[test]
+fn the_example_rests_on_its_recordings() {
+    let dir = tempdir().unwrap();
+    let example = Path::new("../../examples/gateway");
+    for folder in ["", "src", "samples", "contracts"] {
+        fs::create_dir_all(dir.path().join(folder)).unwrap();
+        for entry in fs::read_dir(example.join(folder)).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_type().unwrap().is_file() {
+                let to = dir.path().join(folder).join(entry.file_name());
+                fs::copy(entry.path(), to).unwrap();
+            }
+        }
+    }
+    let out = kit(&["check", "--json"], dir.path());
+    assert!(out.status.success(), "{out:?}");
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        report["claims"]["gateway"],
+        json!(["Status.failed", "charge.refuse 400"])
+    );
+    assert_eq!(report["unsealed"], json!({}));
+    assert!(fill(dir.path()).starts_with("Unchanged"));
+    assert!(seal(dir.path()).starts_with("Unchanged"));
 }

@@ -26,6 +26,7 @@ pub struct Item {
     pub place: Place,
 }
 
+#[derive(Default)]
 pub struct Decl {
     pub line: usize,
     pub name: String,
@@ -37,6 +38,8 @@ pub struct Decl {
     pub items: Vec<Item>,
     /// Keys that the provider sends and the program does not receive.
     pub unread: Vec<(usize, String)>,
+    /// Its last line, where the Kit adds one.
+    pub end: usize,
 }
 
 impl Item {
@@ -152,7 +155,8 @@ fn item(line: usize, text: &str, claimed: bool) -> Option<Item> {
     })
 }
 
-pub fn parse(source: &str) -> Res<Vec<Decl>> {
+/// In a draft a hole says that nobody has chosen yet what to read.
+pub fn parse(source: &str, draft: bool) -> Res<Vec<Decl>> {
     let mut decls: Vec<Decl> = Vec::new();
     for (i, raw) in source.lines().enumerate() {
         let line = i + 1;
@@ -162,13 +166,24 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
         let text = raw.strip_prefix("  ").unwrap_or(raw);
         let refuse =
             |field: &str| problem("U004", line, field, format!("Not accepted here. {HOLDS}"));
+        if text == "?" && draft {
+            if let Some(decl) = decls.last_mut().filter(|_| raw != text) {
+                decl.end = line;
+            }
+            continue;
+        }
         if text == "?" {
-            return Err(problem(
-                "U001",
-                line,
-                "shape",
-                format!("The provider's data is still a hole. Replace ? with it. {HOLDS}"),
-            ));
+            let (field, why) = match decls.last().filter(|_| raw != text) {
+                Some(decl) => (
+                    decl.name.as_str(),
+                    "Nobody has chosen what the program reads here. Replace ? with one line for each key that it reads, as name Type. aivk contract fill prints them.".into(),
+                ),
+                None => (
+                    "shape",
+                    format!("The provider's data is still a hole. Replace ? with it. {HOLDS}"),
+                ),
+            };
+            return Err(problem("U001", line, field, why));
         }
         if text.trim() != text || !text.bytes().all(|b| b.is_ascii_graphic() || b == b' ') {
             return Err(refuse(label(text.trim())));
@@ -201,6 +216,7 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
                 claimed,
                 items: Vec::new(),
                 unread: Vec::new(),
+                end: line,
             });
             continue;
         }
@@ -208,6 +224,7 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
             .last_mut()
             .filter(|decl| decl.wraps.is_none())
             .ok_or_else(|| refuse(label(text)))?;
+        decl.end = line;
         let refuse = || refuse(&format!("{}.{}", decl.name, label(text)));
         let (text, claimed) = match text.strip_suffix(" claimed") {
             Some(text) => (text, true),
@@ -248,7 +265,8 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
                 .push(item(line, text, claimed).ok_or_else(refuse)?);
         }
     }
-    for decl in &decls {
+    // `fill` writes these lines anew, so a draft may disagree with its fields.
+    for decl in decls.iter().filter(|_| !draft) {
         for (i, (line, key)) in decl.unread.iter().enumerate() {
             let meets = |other: &str| covers(key, other) || covers(other, key);
             let read = decl.items.iter().any(|f| meets(f.key()));
@@ -257,7 +275,7 @@ pub fn parse(source: &str) -> Res<Vec<Decl>> {
                     "U004",
                     *line,
                     &decl.name,
-                    "A key on this line is already covered by a field or by another unread key. An unread key covers everything under it. Name each place once.",
+                    "A key on this line is already covered by a field or by another unread key. An unread key covers everything under it. aivk contract fill writes these lines.",
                 ));
             }
         }

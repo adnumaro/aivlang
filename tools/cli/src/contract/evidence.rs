@@ -6,7 +6,7 @@
 //!
 //! Only the Kit makes a recording. A sample that somebody wrote is a claim
 //! itself: `samples` still decodes it, and here it proves nothing.
-use super::{FORM, Lowered, Problem, Row, SHAPE, place, problem, report};
+use super::{FORM, Lowered, Problem, Row, SHAPE, place, problem, report, shape::Decl};
 use crate::{Diagnostic, runtime::shape_id};
 use aiv_transition::{Destination, Kind, Shape};
 use serde::Deserialize;
@@ -37,7 +37,7 @@ pub struct Sample {
     /// Comments and spacing in the file do not count.
     pub digest: String,
     /// The Kit recorded it at the place that the contract names.
-    proves: bool,
+    pub proves: bool,
     call: String,
     entry: Entry,
 }
@@ -50,9 +50,20 @@ pub struct Stated {
 }
 
 /// The mark of a recording: a digest over where, when and what. It has no key,
-/// so it tells an edited recording and not a forger who computes it.
-fn mark(at: &str, time: &str, call: &str, sample: &Value) -> String {
-    shape_id(&format!("aiv/recording/v1\n{at}\n{time}\n{call}\n{sample}"))
+/// so it tells an edited recording and not a forger who computes it. What the
+/// product expects is not what the provider sent, so the mark leaves it out.
+pub fn mark(at: &str, time: &str, call: &str, sample: &Value) -> String {
+    let mut seen = sample.clone();
+    if let Some(fields) = seen.as_object_mut() {
+        fields.remove("origin");
+        fields.remove("expect");
+    }
+    shape_id(&format!("aiv/recording/v1\n{at}\n{time}\n{call}\n{seen}"))
+}
+
+/// The place of a recording, as its origin names it.
+pub fn here(d: &Destination) -> String {
+    format!("{}:{}", d.host, d.port)
 }
 
 pub fn samples(root: &Path, name: &str, d: &Destination) -> Result<Vec<Sample>, Diagnostic> {
@@ -65,18 +76,15 @@ pub fn samples(root: &Path, name: &str, d: &Destination) -> Result<Vec<Sample>, 
     let invalid = || Diagnostic::project("N104", format!("{file} · Invalid sample."));
     let calls: BTreeMap<String, BTreeMap<String, Value>> =
         toml::from_str(&text).map_err(|_| invalid())?;
-    let here = format!("{}:{}", d.host, d.port);
+    let here = here(d);
     let mut found = Vec::new();
     let mut issues = Vec::new();
     for (call, samples) in calls {
-        for (sample, mut value) in samples {
+        for (sample, value) in samples {
             let name = format!("{call}.{sample}");
             let digest = shape_id(&value.to_string());
             let entry: Entry = serde_json::from_value(value.clone()).map_err(|_| invalid())?;
             let origin = entry.origin.clone().unwrap_or_default();
-            if let Some(fields) = value.as_object_mut() {
-                fields.remove("origin");
-            }
             let words: Vec<_> = origin.split(' ').collect();
             let (recorded, proves) = match words[..] {
                 ["written"] => (false, false),
@@ -120,6 +128,42 @@ struct Seen<'a> {
     names: BTreeSet<Name>,
     /// A key that nothing reads, and the first recording that has it.
     extra: BTreeMap<Name, String>,
+    /// How often each record arrived, and what its unread places held.
+    totals: BTreeMap<String, usize>,
+    leaves: BTreeMap<Name, Leaf>,
+}
+
+/// What the recordings hold at one place of a record.
+#[derive(Default)]
+pub struct Leaf {
+    kinds: BTreeSet<String>,
+    count: usize,
+}
+
+/// An Aiv type for a recorded value, or a word for one that has none.
+fn kind(value: &Value) -> Option<String> {
+    Some(match value {
+        Value::Null => return None,
+        Value::String(_) => "String".into(),
+        Value::Bool(_) => "Bool".into(),
+        Value::Number(n) if n.is_i64() => "Int".into(),
+        Value::Number(_) => "a number with a fraction".into(),
+        Value::Object(_) => "an empty object".into(),
+        Value::Array(items) => {
+            let kinds: BTreeSet<_> = items
+                .iter()
+                .map(|item| match item {
+                    Value::Object(_) => Some("Record".into()),
+                    item => kind(item),
+                })
+                .collect();
+            match kinds.into_iter().collect::<Vec<_>>()[..] {
+                [Some(ref one)] => format!("List({one})"),
+                [] => "an empty list".into(),
+                _ => "a mixed list".into(),
+            }
+        }
+    })
 }
 
 impl Seen<'_> {
@@ -144,6 +188,7 @@ impl Seen<'_> {
                 }
                 Shape::Record(fields) if value.is_object() => {
                     self.decls.insert(name.clone());
+                    *self.totals.entry(name.clone()).or_default() += 1;
                     for field in fields {
                         let found = field.path.iter().try_fold(value, |v, key| v.get(key));
                         if let Some(found) = found.filter(|v| !v.is_null()) {
@@ -164,7 +209,8 @@ impl Seen<'_> {
         for (key, value) in object.as_object().into_iter().flatten() {
             let path = format!("{under}{key}");
             let inside = format!("{path}.");
-            let unread = &self.unread[decl];
+            let none = Vec::new();
+            let unread = self.unread.get(decl).unwrap_or(&none);
             if unread.contains(&path.as_str()) {
                 self.show(decl, &path);
             } else if read.contains(&path) {
@@ -173,54 +219,130 @@ impl Seen<'_> {
             {
                 self.keys(decl, read, value, &inside, at);
             } else {
+                self.leaf(decl, &path, value);
                 self.extra
                     .entry((decl.into(), path))
                     .or_insert_with(|| at.into());
             }
         }
     }
+
+    fn leaf(&mut self, decl: &str, path: &str, value: &Value) {
+        if let Some(fields) = value.as_object().filter(|fields| !fields.is_empty()) {
+            for (key, value) in fields {
+                self.leaf(decl, &format!("{path}.{key}"), value);
+            }
+            return;
+        }
+        let leaf = self.leaves.entry((decl.into(), path.into())).or_default();
+        if let Some(kind) = kind(value) {
+            leaf.kinds.insert(kind);
+            leaf.count += 1;
+        }
+    }
 }
 
-/// The claims of a destination. A statement without a basis is a refusal, and
-/// so is one with two.
-pub fn judge(name: &str, lowered: &Lowered, samples: &[Sample]) -> Result<Vec<Row>, Diagnostic> {
+/// Everything that the recordings of a destination show.
+pub struct Survey {
+    pub decls: BTreeSet<String>,
+    pub names: BTreeSet<Name>,
+    pub extra: BTreeMap<Name, String>,
+    headers: BTreeSet<String>,
+    statuses: BTreeSet<(String, String)>,
+    totals: BTreeMap<String, usize>,
+    leaves: BTreeMap<Name, Leaf>,
+}
+
+impl Survey {
+    /// `listed` honours the unread keys of the shape. Without it they count as
+    /// keys that nothing mentions.
+    pub fn of(d: &Destination, decls: &[Decl], samples: &[Sample], listed: bool) -> Self {
+        let shapes = d.shapes().expect("validated types");
+        let keys = |decl: &'_ Decl| -> Vec<String> {
+            let keys = decl.unread.iter().filter(|_| listed);
+            keys.map(|(_, key)| key.clone()).collect()
+        };
+        let unread: Vec<_> = decls.iter().map(|decl| (&decl.name, keys(decl))).collect();
+        let mut seen = Seen {
+            shapes: &shapes,
+            unread: unread
+                .iter()
+                .map(|(name, keys)| (name.as_str(), keys.iter().map(String::as_str).collect()))
+                .collect(),
+            decls: BTreeSet::new(),
+            names: BTreeSet::new(),
+            extra: BTreeMap::new(),
+            totals: BTreeMap::new(),
+            leaves: BTreeMap::new(),
+        };
+        let mut headers = BTreeSet::new();
+        let mut statuses = BTreeSet::new();
+        for sample in samples.iter().filter(|sample| sample.proves) {
+            headers.extend(sample.entry.headers.keys().map(|h| h.to_ascii_lowercase()));
+            // Unknown is what the product must not understand. It proves nothing.
+            let reply = match sample.entry.expect.as_str() {
+                "Answered" => d.calls.get(&sample.call).map(|call| &call.reply),
+                "Refused" => d.error.as_ref(),
+                _ => None,
+            };
+            if let (Some(reply), Ok(body)) = (reply, serde_json::from_str(&sample.entry.body)) {
+                seen.value(&Kind::Named(reply.clone()), &body, &sample.name);
+                statuses.insert((sample.call.clone(), sample.entry.status.to_string()));
+            }
+        }
+        Self {
+            decls: seen.decls,
+            names: seen.names,
+            extra: seen.extra,
+            totals: seen.totals,
+            leaves: seen.leaves,
+            headers,
+            statuses,
+        }
+    }
+
+    /// A status whose body the host decodes, or a header that arrived.
+    pub fn shows(&self, stated: &Stated) -> bool {
+        let value = &stated.row.value;
+        match &stated.call {
+            Some(call) => self.statuses.contains(&(call.clone(), value.clone())),
+            None => self.headers.contains(value),
+        }
+    }
+
+    /// The unread places of a record, each with the type that would read it.
+    pub fn types(&self, decl: &str) -> Vec<(String, String)> {
+        let total = self.totals.get(decl).copied().unwrap_or(0);
+        let leaves = self.leaves.iter().filter(|((d, _), _)| d == decl);
+        leaves
+            .map(|((_, path), leaf)| {
+                let kinds: Vec<_> = leaf.kinds.iter().cloned().collect();
+                let kind = match &kinds[..] {
+                    [] => "always null".into(),
+                    [kind] if leaf.count == total => kind.clone(),
+                    [kind] => format!("Result({kind}, Nil)"),
+                    _ => format!("either {}", kinds.join(" or ")),
+                };
+                (path.clone(), kind)
+            })
+            .collect()
+    }
+}
+
+/// The claims of a destination, and each statement that has no basis or two.
+pub fn judge(
+    name: &str,
+    lowered: &Lowered,
+    samples: &[Sample],
+) -> (Vec<Row>, Vec<(String, Problem)>) {
     let Lowered {
-        destination: d,
+        destination,
         decls,
         judged,
         stated,
         ..
     } = lowered;
-    let shapes = d.shapes().expect("validated types");
-    let mut seen = Seen {
-        shapes: &shapes,
-        unread: decls
-            .iter()
-            .map(|d| {
-                let keys = d.unread.iter().map(|(_, key)| key.as_str());
-                (d.name.as_str(), keys.collect())
-            })
-            .collect(),
-        decls: BTreeSet::new(),
-        names: BTreeSet::new(),
-        extra: BTreeMap::new(),
-    };
-    let mut headers = BTreeSet::new();
-    let mut statuses = BTreeSet::new();
-    for sample in samples.iter().filter(|sample| sample.proves) {
-        headers.extend(sample.entry.headers.keys().map(|h| h.to_ascii_lowercase()));
-        // Unknown is what the product must not understand. It proves nothing.
-        let reply = match sample.entry.expect.as_str() {
-            "Answered" => d.calls.get(&sample.call).map(|call| &call.reply),
-            "Refused" => d.error.as_ref(),
-            _ => None,
-        };
-        if let (Some(reply), Ok(body)) = (reply, serde_json::from_str(&sample.entry.body)) {
-            seen.value(&Kind::Named(reply.clone()), &body, &sample.name);
-            statuses.insert((sample.call.clone(), sample.entry.status.to_string()));
-        }
-    }
-
+    let seen = Survey::of(destination, decls, samples, true);
     let file = place(name, SHAPE);
     let mut issues: Vec<(String, Problem)> = Vec::new();
     let mut claims = Vec::new();
@@ -270,12 +392,8 @@ pub fn judge(name: &str, lowered: &Lowered, samples: &[Sample]) -> Result<Vec<Ro
             );
         }
     }
-    for Stated { row, claimed, call } in stated {
-        let shown = match call {
-            Some(call) => statuses.contains(&(call.clone(), row.value.clone())),
-            None => headers.contains(&row.value),
-        };
-        state(row.clone(), shown, *claimed);
+    for stated in stated {
+        state(stated.row.clone(), seen.shows(stated), stated.claimed);
     }
     for decl in decls {
         for (line, key) in &decl.unread {
@@ -290,16 +408,12 @@ pub fn judge(name: &str, lowered: &Lowered, samples: &[Sample]) -> Result<Vec<Ro
         if let Some((_, at)) = keys.first() {
             let list: Vec<_> = keys.iter().take(8).map(|(key, _)| *key).collect();
             let why = format!(
-                "The provider sends keys here that the shape does not mention, first in {at}. Read each as a field, or add this line under the record: {} unread",
+                "The provider sends keys here that the shape does not mention, first in {at}. Run aivk contract fill {name} to list them, or read one as a field: {}.",
                 list.join(", ")
             );
             issues.push((file.clone(), problem("U005", decl.line, &decl.name, why)));
         }
     }
     issues.sort_by_key(|(file, issue)| (file.ends_with(FORM), file.clone(), issue.line));
-    if issues.is_empty() {
-        Ok(claims)
-    } else {
-        Err(report(&issues))
-    }
+    (claims, issues)
 }

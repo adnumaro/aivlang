@@ -6,7 +6,9 @@
 //! is the Kit's record of what an operator approved: all authority, and each
 //! claim about the provider that no recording shows.
 mod evidence;
+mod fill;
 mod form;
+mod record;
 mod seal;
 mod shape;
 
@@ -195,8 +197,13 @@ struct Lowered {
     stated: Vec<Stated>,
 }
 
-/// Lower the files of one destination.
-fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
+/// Stands for a reply that nobody has seen yet, so that a draft can send.
+const UNSEEN: &str = "Unrecorded";
+
+/// Lower the files of one destination. A draft is approved and recorded before
+/// anybody knows the reply: every sealed value is there, and what comes back
+/// may still have holes. No command builds or runs a draft.
+fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> {
     let file = place(name, FORM);
     let data = place(name, SHAPE);
     let absent = |file: &str, why: &str| {
@@ -212,12 +219,12 @@ fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
     };
     let in_form = |p| located(&file, p);
     let in_shape = |p| located(&data, p);
-    let slots = form::read(outbound, "outbound", form::OUTBOUND).map_err(in_form)?;
+    let slots = form::read(outbound, "outbound", form::OUTBOUND, draft).map_err(in_form)?;
     let (mut d, error) = destination(&slots).map_err(in_form)?;
     let mut forms = BTreeMap::new();
     for (call, text) in &parts.calls {
         let at = place(&format!("{name}.{call}"), FORM);
-        let slots = form::read(text, "call", form::CALL).map_err(|p| located(&at, p))?;
+        let slots = form::read(text, "call", form::CALL, draft).map_err(|p| located(&at, p))?;
         let spec = self::call(call, &slots).map_err(|p| located(&at, p))?;
         d.calls.insert(call.clone(), spec);
         forms.insert(call.clone(), (at, slots));
@@ -228,7 +235,7 @@ fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
             "It declares the records that the provider sends and takes.",
         ));
     };
-    let decls = shape::parse(text).map_err(in_shape)?;
+    let decls = shape::parse(text, draft).map_err(in_shape)?;
     let find = |name: &str| decls.iter().find(|decl| decl.name == name);
 
     // A record that a call takes becomes its inputs. The rest are the types.
@@ -304,6 +311,9 @@ fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
                 || find(&item.base).as_ref().is_some_and(replies)
             {
                 continue;
+            } else if draft && find(&item.base).is_none() {
+                d.types.insert(item.base.clone(), unseen());
+                continue;
             } else {
                 "The type of this field is not declared in this file as data that the provider sends. Declare it with record or set."
             };
@@ -314,9 +324,23 @@ fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
                 why,
             )));
         }
-        d.types.insert(decl.name.clone(), decl.rows());
+        let rows = decl.rows();
+        let empty = draft && rows.is_empty();
+        d.types
+            .insert(decl.name.clone(), if empty { unseen() } else { rows });
     }
-    let record = |name: &str| find(name).as_ref().is_some_and(replies) && !find(name).unwrap().set;
+    if draft {
+        let named = d.calls.values().map(|call| call.reply.clone());
+        for name in named.chain(d.error.clone()).collect::<Vec<_>>() {
+            if find(&name).is_none() {
+                d.types.entry(name).or_insert_with(unseen);
+            }
+        }
+    }
+    let record = |name: &str| match find(name) {
+        Some(decl) => replies(&decl) && !decl.set,
+        None => draft,
+    };
     let undeclared = format!(
         "This record is not declared. Declare in {data} what the provider sends, and name that record here."
     );
@@ -417,13 +441,18 @@ fn lower(name: &str, parts: &Parts) -> Result<Lowered, Diagnostic> {
     })
 }
 
+/// A record that decodes anything. A draft never decodes a reply.
+fn unseen() -> Vec<String> {
+    vec!["unrecorded:String?".into()]
+}
+
 /// What a form states about the provider: the headers that it sends, and what
 /// a status means.
 fn statements(call: Option<&String>, file: &str, slots: &[form::Slot]) -> Res<Vec<Stated>> {
     let mut found = Vec::new();
     for slot in slots
         .iter()
-        .filter(|s| s.field.accepts.contains("[claimed]"))
+        .filter(|s| s.field.accepts.contains("[claimed]") && !s.hole())
     {
         for (text, claimed) in slot.stated()? {
             let owner = call.map_or(String::new(), |call| format!("{call}."));
@@ -545,8 +574,17 @@ fn call(name: &str, slots: &[form::Slot]) -> Res<Call> {
         headers: BTreeMap::new(),
         inputs: Vec::new(),
         distinct: BTreeMap::new(),
-        reply: reply.word()?,
-        accept: accept.numbers()?,
+        // In a draft nobody has named the reply, and any success is one.
+        reply: if reply.hole() {
+            UNSEEN.into()
+        } else {
+            reply.word()?
+        },
+        accept: if accept.hole() {
+            (200..=299).collect()
+        } else {
+            accept.numbers()?
+        },
         refuse: refuse.numbers()?,
     })
 }
@@ -724,7 +762,7 @@ pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
     }
     let mut destinations = BTreeMap::new();
     for (name, parts) in &contracts {
-        let mut destination = lower(name, parts)?.destination;
+        let mut destination = lower(name, parts, false)?.destination;
         // aiv.toml states which samples were approved. Here the seal lists each
         // one, so the file that is present speaks for itself.
         destination.samples = match fs::read_to_string(root.join(format!("samples/{name}.toml"))) {
@@ -760,22 +798,12 @@ pub struct Verdict {
 pub fn judge(root: &Path) -> Result<Verdict, Diagnostic> {
     let mut verdict = Verdict::default();
     for (name, parts) in &load(root)? {
-        let basis = Basis::of(root, name, parts)?;
+        let basis = Basis::of(root, name, parts, false)?;
+        if !basis.issues.is_empty() {
+            return Err(report(&basis.issues));
+        }
         let file = place(name, SEAL);
-        let Some(text) = &parts.seal else {
-            return Err(Diagnostic::project(
-                "U006",
-                format!(
-                    "{file} · This file is missing, so nobody has approved what {name} may do and claims. An operator reads the contracts and runs aivk contract seal {name}."
-                ),
-            ));
-        };
-        let seal = Seal::read(name, text).ok_or_else(|| {
-            Diagnostic::project(
-                "U006",
-                format!("{file} · Only the Kit writes this file, and it was edited. Restore it, or an operator runs aivk contract seal {name} again."),
-            )
-        })?;
+        let seal = approved(name, parts)?;
         let recorded = format!("samples/{name}.toml");
         let differences = seal.differences(
             &file,
@@ -807,18 +835,50 @@ pub fn judge(root: &Path) -> Result<Verdict, Diagnostic> {
     Ok(verdict)
 }
 
+/// The seal of a destination, or why there is none.
+fn approved(name: &str, parts: &Parts) -> Result<Seal, Diagnostic> {
+    let file = place(name, SEAL);
+    let Some(text) = &parts.seal else {
+        return Err(Diagnostic::project(
+            "U006",
+            format!(
+                "{file} · This file is missing, so nobody has approved what {name} may do and claims. An operator reads the contracts and runs aivk contract seal {name}."
+            ),
+        ));
+    };
+    Seal::read(name, text).ok_or_else(|| {
+        Diagnostic::project(
+            "U006",
+            format!("{file} · Only the Kit writes this file, and it was edited. Restore it, or an operator runs aivk contract seal {name} again."),
+        )
+    })
+}
+
+/// The files of one destination that a command names.
+fn named(root: &Path, name: &str) -> Result<Parts, Diagnostic> {
+    load(root)?.remove(name).ok_or_else(|| {
+        Diagnostic::project(
+            "U000",
+            "No contract of that name. Name a destination of contracts/, as gateway.",
+        )
+    })
+}
+
 /// What a destination needs an approval for, and its samples.
 struct Basis {
+    lowered: Lowered,
     authority: Vec<Row>,
     claims: Vec<Row>,
+    /// Statements about the provider with no basis, or with two.
+    issues: Vec<(String, Problem)>,
     samples: Vec<evidence::Sample>,
 }
 
 impl Basis {
-    fn of(root: &Path, name: &str, parts: &Parts) -> Result<Self, Diagnostic> {
-        let mut lowered = lower(name, parts)?;
+    fn of(root: &Path, name: &str, parts: &Parts, draft: bool) -> Result<Self, Diagnostic> {
+        let mut lowered = lower(name, parts, draft)?;
         let samples = evidence::samples(root, name, &lowered.destination)?;
-        let claims = evidence::judge(name, &lowered, &samples)?;
+        let (claims, issues) = evidence::judge(name, &lowered, &samples);
         let manifest: toml::Table = fs::read_to_string(root.join(MANIFEST))?
             .parse()
             .map_err(|_| Diagnostic::project("A001", format!("{MANIFEST} · Invalid TOML.")))?;
@@ -835,24 +895,21 @@ impl Basis {
         authority.append(&mut lowered.authority);
         authority.extend(seal::users(name, &manifest));
         Ok(Self {
+            lowered,
             authority,
             claims,
+            issues,
             samples,
         })
     }
 }
 
 /// Write down what the contracts of a destination need an approval for, and
-/// show what that changes.
+/// show what that changes. A draft can be sealed: a first recording needs an
+/// approved destination and comes before anybody knows the reply.
 fn seal(root: &Path, name: &str) -> Result<(), Diagnostic> {
-    let contracts = load(root)?;
-    let Some(parts) = contracts.get(name) else {
-        return Err(Diagnostic::project(
-            "U000",
-            "No contract of that name. Name one destination, as aivk contract seal gateway.",
-        ));
-    };
-    let basis = Basis::of(root, name, parts)?;
+    let parts = &named(root, name)?;
+    let basis = Basis::of(root, name, parts, true)?;
     let new = Seal::new(name, &basis.authority, &basis.claims, &basis.samples);
     let old = parts.seal.as_ref().and_then(|text| Seal::read(name, text));
     let file = place(name, SEAL);
@@ -864,15 +921,31 @@ fn seal(root: &Path, name: &str) -> Result<(), Diagnostic> {
     } else {
         print!("Sealed {file} · approved {digest}\n{changes}");
     }
+    let open = match lower(name, parts, false) {
+        Err(hole) => Some(hole.message),
+        Ok(_) => (!basis.issues.is_empty()).then(|| report(&basis.issues).message),
+    };
+    if let Some(first) = open.as_deref().and_then(|message| message.lines().next()) {
+        println!("Not complete, so nothing builds yet · {first}");
+    }
     Ok(())
 }
 
 /// Write a file that belongs to the Kit: a new form, or the seal of a filled
 /// destination. Every field of the definition appears in a form. The Kit cannot
 /// know a shape, so a new destination gets an empty one to declare.
-pub fn create(root: &Path, kind: &str, name: &str) -> Result<(), Diagnostic> {
-    if kind == SEAL {
-        return seal(root, name);
+pub fn create(root: &Path, kind: &str, name: &str, inputs: &[String]) -> Result<(), Diagnostic> {
+    if kind != "record" && !inputs.is_empty() {
+        return Err(Diagnostic::project(
+            "U000",
+            "Only aivk contract record takes --input.",
+        ));
+    }
+    match kind {
+        SEAL => return seal(root, name),
+        "record" => return record::record(root, name, inputs),
+        "fill" => return fill::fill(root, name),
+        _ => {}
     }
     let refuse = |why: &str| Err(Diagnostic::project("U000", why));
     let (destination, call) = match name.split_once('.') {
@@ -880,7 +953,9 @@ pub fn create(root: &Path, kind: &str, name: &str) -> Result<(), Diagnostic> {
         None => (name, None),
     };
     let Some(form) = form::blank(kind, call.map(input_type).as_deref()) else {
-        return refuse("Unknown kind of form. This Kit defines outbound and call.");
+        return refuse(
+            "Write aivk contract outbound NAME, call NAME.CALL, seal NAME, record NAME.CALL.SAMPLE or fill NAME.",
+        );
     };
     if !identifier(destination)
         || !call.is_none_or(identifier)
@@ -931,10 +1006,10 @@ mod tests {
     use super::*;
 
     const PAYMENTS: &str = include_str!("../../../examples/payments/aiv.toml");
-    const OUTBOUND: &str = include_str!("../../../examples/gateway/contracts/gateway.form");
-    const CHARGE: &str = include_str!("../../../examples/gateway/contracts/gateway.charge.form");
-    const SEARCH: &str = include_str!("../../../examples/gateway/contracts/gateway.search.form");
-    const DATA: &str = include_str!("../../../examples/gateway/contracts/gateway.shape");
+    const OUTBOUND: &str = include_str!("../tests/contracts/gateway.form");
+    const CHARGE: &str = include_str!("../tests/contracts/gateway.charge.form");
+    const SEARCH: &str = include_str!("../tests/contracts/gateway.search.form");
+    const DATA: &str = include_str!("../tests/contracts/gateway.shape");
     const FILES: [(&str, &str); 4] = [
         ("gateway.form", OUTBOUND),
         ("gateway.charge.form", CHARGE),
@@ -963,7 +1038,7 @@ mod tests {
                 ("search".into(), text("gateway.search.form")),
             ]),
         };
-        lower("gateway", &parts).map(|lowered| lowered.destination)
+        lower("gateway", &parts, false).map(|lowered| lowered.destination)
     }
 
     #[track_caller]
@@ -1245,7 +1320,8 @@ mod tests {
         ] {
             refused(file, from, to, "U004", line, field);
         }
-        refused(file, "  succeeded\n", "  ?\n", "U001", 5, "shape");
+        refused(file, "  succeeded\n", "  ?\n", "U001", 5, "Status");
+        refused(file, "newtype Ticket String", "?", "U001", 1, "shape");
         // Two inputs of one plain type could change places unseen.
         let to = "order String at metadata.order\n  delivery";
         let from = "order Order at metadata.order\n  delivery";

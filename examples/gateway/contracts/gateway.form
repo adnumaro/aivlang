@@ -8,5 +8,5 @@ secret_env: GATEWAY_KEY
 test_loopback: true
 body: form
 fixed: gateway-version "2026-11-01"
-keep: request-id claimed
+keep: request-id
 error: ApiError
