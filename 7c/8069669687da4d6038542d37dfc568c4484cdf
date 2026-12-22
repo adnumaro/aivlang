@@ -9,6 +9,7 @@ packages/server/apply.hrl
   s_d7e74acac0c60d::t_561cbb74ca6555 82-84
 docs/research/status.md
   s_d7e74acac0c60d::t_12d950b32eafa6 19
+  s_d7e74acac0c60d::t_38925cb7e4195d 29
 bench/escapes/replay.sh
   s_d7e74acac0c60d::t_12d950b32eafa6 129-149,200,202
 runtime/beam/dispatch.escript
@@ -26,6 +27,7 @@ runtime/beam/apply.erl
   s_d7e74acac0c60d::t_c4e05013ee88e4 1-14,16,21-38,40-45,47-108
 bench/escapes/README.md
   s_d7e74acac0c60d::t_12d950b32eafa6 58-63,77
+  s_d7e74acac0c60d::t_7151a533b2b7de 21
 tools/cli/tests/delivery/contents.escript
   s_d7e74acac0c60d::t_fdfb970f0bb6e1 1-15
 docs/research/current.md
@@ -53,10 +55,12 @@ runtime/beam/package.escript
   s_d7e74acac0c60d::t_c4e05013ee88e4 20-38
 CHANGELOG.md
   s_d7e74acac0c60d::t_12d950b32eafa6 23
+  s_d7e74acac0c60d::t_7151a533b2b7de 29
 docs/research/roadmap.md
   s_d7e74acac0c60d::t_12d950b32eafa6 172
 docs/research/escapes.md
   s_d7e74acac0c60d::t_cfb46e11abb829 190-191,193-208
+  s_d7e74acac0c60d::t_38925cb7e4195d 3,192,211
 tools/cli/src/dispatch.rs
   s_d7e74acac0c60d::t_a09bcfe544b4ed 251
   s_d7e74acac0c60d::t_be65ce50e08b06 153-157,181-182,233-236,244-250,252-277
