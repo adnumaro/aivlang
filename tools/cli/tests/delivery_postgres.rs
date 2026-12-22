@@ -967,13 +967,6 @@ fn contract_files_deliver_what_their_seal_approves() {
     fs::write(&form, &text).unwrap();
     trial.commit(&[("p1", "good-1"), ("p2", "lost-2"), ("p3", "declined-3")]);
 
-    // The port differs from the sealed one, so nothing leaves.
-    let refused = trial.quiet(trial.command("dispatch", &root).output().unwrap());
-    let said = String::from_utf8_lossy(&refused.stderr).to_string();
-    assert!(!refused.status.success() && said.contains("U006"), "{said}");
-    assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
-
-    // The author can seal the change. For the queue that is no approval.
     let operator = tempdir().unwrap();
     let key = operator.path().join("alice");
     let trust = operator.path().join("trust");
@@ -997,12 +990,18 @@ fn contract_files_deliver_what_their_seal_approves() {
         format!("project payments\napprover alice {public}\n"),
     )
     .unwrap();
-    done(contract(&["seal", "gateway"]).arg(&root));
     let dispatch = |trial: &Trial| {
         let mut command = trial.command("dispatch", &root);
         command.env("AIV_TRUST_FILE", &trust);
         command
     };
+    // The port differs from the sealed one, so nothing leaves.
+    let refused = trial.quiet(dispatch(&trial).output().unwrap());
+    let said = String::from_utf8_lossy(&refused.stderr).to_string();
+    assert!(!refused.status.success() && said.contains("U006"), "{said}");
+    assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
+    // The author can seal the change. For the queue that is no approval.
+    done(contract(&["seal", "gateway"]).arg(&root));
     let refused = trial.quiet(dispatch(&trial).output().unwrap());
     let said = String::from_utf8_lossy(&refused.stderr).to_string();
     assert!(!refused.status.success() && said.contains("U011"), "{said}");

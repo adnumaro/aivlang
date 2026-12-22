@@ -22,6 +22,8 @@ pub fn wrong(why: impl Into<String>) -> Diagnostic {
 
 /// What the environment trusts: one project, and who may approve and record.
 pub struct Trust {
+    /// Where it was read, for a reader who asks whose word counts here.
+    pub file: PathBuf,
     project: String,
     approvers: BTreeMap<String, String>,
     recorders: BTreeMap<String, String>,
@@ -43,8 +45,17 @@ fn hex(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// A regular file that the project cannot contain. `forbidden` are the mode
-/// bits that would let somebody else read or change it.
+/// The folder that an author of a project can write: its repository, or the
+/// project itself when it lies in none.
+fn reach(root: &Path) -> Result<PathBuf, Diagnostic> {
+    let root = root.canonicalize()?;
+    let repository = root.ancestors().find(|dir| dir.join(".git").exists());
+    Ok(repository.unwrap_or(&root).into())
+}
+
+/// A regular file under one name, outside the repository of the project.
+/// `forbidden` are the mode bits that would let somebody else read or change
+/// it. Nothing here can tell who runs as the same account.
 fn outside(root: &Path, file: &Path, forbidden: u32) -> Result<PathBuf, Diagnostic> {
     let refuse = |why: &str| wrong(format!("The key material is not usable · {why}"));
     let meta = file
@@ -55,15 +66,19 @@ fn outside(root: &Path, file: &Path, forbidden: u32) -> Result<PathBuf, Diagnost
     }
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
         if meta.permissions().mode() & forbidden != 0 {
             return Err(refuse("Other accounts can reach the file."));
         }
+        // The other name may lie in the project.
+        if meta.nlink() > 1 {
+            return Err(refuse("The file has a second name, a hard link."));
+        }
     }
     let file = file.canonicalize()?;
-    if file.starts_with(root.canonicalize()?) {
+    if file.starts_with(reach(root)?) {
         return Err(refuse(
-            "It lies inside the project, where an author can write.",
+            "It lies inside the project or its repository, where an author can write.",
         ));
     }
     Ok(file)
@@ -79,12 +94,14 @@ impl Trust {
         if !path.is_absolute() {
             return Err(wrong(format!("{FILE} needs an absolute path.")));
         }
-        let text = fs::read_to_string(outside(root, &path, 0o022)?)?;
-        Self::parse(&text).map(Some)
+        let file = outside(root, &path, 0o022)?;
+        let text = fs::read_to_string(&file)?;
+        Self::parse(file, &text).map(Some)
     }
 
-    fn parse(text: &str) -> Result<Self, Diagnostic> {
+    fn parse(file: PathBuf, text: &str) -> Result<Self, Diagnostic> {
         let mut trust = Self {
+            file,
             project: String::new(),
             approvers: BTreeMap::new(),
             recorders: BTreeMap::new(),
@@ -132,6 +149,23 @@ impl Trust {
             Role::Approver => &self.approvers,
             Role::Recorder => &self.recorders,
         }
+    }
+
+    /// A listed approver as a reader can tell it apart: the name, which any
+    /// trust file can give to any key, and the start of the public key.
+    pub fn approver(&self, name: &str) -> String {
+        let key = self.approvers.get(name).map_or("", String::as_str);
+        format!("{name} {}", &key[..key.len().min(16)])
+    }
+
+    /// The text that a recorder signs. The mark covers the call, the place, the
+    /// time and the reply. The names keep it from serving another project or
+    /// another contract.
+    pub fn recording(&self, destination: &str, mark: &str) -> String {
+        format!(
+            "aiv/recording-signature/v2 {} {destination} {mark}",
+            self.project
+        )
     }
 
     /// The text that an approver signs. The seal's digest covers the name of
@@ -197,11 +231,6 @@ impl Trust {
     }
 }
 
-/// The text that a recorder signs.
-pub fn recording(mark: &str) -> String {
-    format!("aiv/recording-signature/v1 {mark}")
-}
-
 impl Key {
     pub fn read(root: &Path, file: &Path) -> Result<Self, Diagnostic> {
         let text = fs::read_to_string(outside(root, file, 0o077)?)?;
@@ -228,9 +257,12 @@ pub fn generate(name: &str, file: &Path) -> Result<(), Diagnostic> {
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."))
         .canonicalize()?;
-    if folder.ancestors().any(|dir| dir.join(MANIFEST).exists()) {
+    if folder
+        .ancestors()
+        .any(|dir| dir.join(MANIFEST).exists() || dir.join(".git").exists())
+    {
         return Err(wrong(
-            "Keep the private key outside every project. Nothing was written.",
+            "Keep the private key outside every project and repository. Nothing was written.",
         ));
     }
     let pair = run(json!({"task":"generate"}))?;

@@ -11,11 +11,7 @@ use crate::{Diagnostic, runtime::shape_id};
 use aiv_transition::{Destination, Kind, Shape};
 use serde::Deserialize;
 use serde_json::Value;
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::Path,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// One entry of samples/DESTINATION.toml. `samples` refuses any other key.
 #[derive(Deserialize)]
@@ -72,16 +68,15 @@ pub fn here(d: &Destination) -> String {
     format!("{}:{}", d.host, d.port)
 }
 
-pub fn samples(root: &Path, name: &str, d: &Destination) -> Result<Vec<Sample>, Diagnostic> {
+/// The samples of a destination, from the text of their file.
+pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sample>, Diagnostic> {
     let file = format!("samples/{name}.toml");
-    let text = match fs::read_to_string(root.join(&file)) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(e.into()),
+    let Some(text) = text else {
+        return Ok(Vec::new());
     };
     let invalid = || Diagnostic::project("N104", format!("{file} · Invalid sample."));
     let calls: BTreeMap<String, BTreeMap<String, Value>> =
-        toml::from_str(&text).map_err(|_| invalid())?;
+        toml::from_str(text).map_err(|_| invalid())?;
     let here = here(d);
     let mut found = Vec::new();
     let mut issues = Vec::new();

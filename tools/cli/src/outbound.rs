@@ -1,7 +1,11 @@
 //! Generate one typed client per approved destination. The manifest is the only
 //! source of a host, method, template or credential name. A module still needs
 //! the Http grant, so declaring a destination does not give anyone access.
-use crate::{Diagnostic, Policy, project::Entry};
+use crate::{
+    Diagnostic, Policy,
+    contract::{DOUBLE, May},
+    project::Entry,
+};
 use aiv_core::strings::to_snake_case;
 use aiv_transition::{
     Call, Destination, Encryption, Field, Kind, Piece, Shape, input_type, pascal,
@@ -288,8 +292,10 @@ fn plan(destination: &Destination, spec: &Call) -> String {
 }
 
 /// The matching host module. Every embedded value passed manifest validation,
-/// which leaves no quote or backslash to escape.
-pub fn host(destinations: &Destinations) -> String {
+/// which leaves no quote or backslash to escape. A call of a destination that
+/// may send nothing gets no plan: the module holds no address and no name of a
+/// credential for it, and the client answers Unsent.
+pub fn host(destinations: &Destinations, may: &dyn Fn(&str) -> May) -> String {
     let mut exports = vec!["start/0".to_owned(), "deliver/3".to_owned()];
     let mut functions = String::new();
     let mut plans = String::new();
@@ -320,32 +326,43 @@ pub fn host(destinations: &Destinations) -> String {
                 "'{name}@{call}'({heads}) -> out_call(\"{name}.{call}\", [{arguments}], fun() -> true end)."
             )
             .unwrap();
-            writeln!(
-                plans,
-                "plan(\"{name}.{call}\") -> {};",
-                plan(destination, spec)
-            )
-            .unwrap();
+            if may(name) != May::Nothing {
+                let plan = plan(destination, spec);
+                writeln!(plans, "plan(\"{name}.{call}\") -> {plan};").unwrap();
+            }
         }
     }
-    let secrets: Vec<_> = secrets(destinations)
+    let named = |what: May| -> Vec<_> {
+        let names = secrets(destinations, |name| may(name) == what);
+        names.iter().map(|env| format!("\"{env}\"")).collect()
+    };
+    // A test double never sees what the environment holds under that name.
+    let doubles = named(May::Rehearse);
+    let secrets = [named(May::Send), doubles.clone()].concat();
+    let doubles: String = doubles
         .iter()
-        .map(|env| format!("\"{env}\""))
+        .map(|env| format!("os:putenv({env}, \"{DOUBLE}\"), "))
         .collect();
     format!(
-        "-module({HOST}).\n-export([{}]).\n{}\n%% The host calls this before it loads or calls any application module.\nstart() -> out_start([{}], fun plan/1).\n%% The queue supplies Commit. No application value names a call.\ndeliver(Call, Args, Commit) -> out_call(Call, Args, Commit).\n{functions}{plans}plan(_) -> error(undeclared).\n",
+        "-module({HOST}).\n-export([{}]).\n{}\n%% The host calls this before it loads or calls any application module.\nstart() -> {doubles}out_start([{}], fun plan/1).\n%% The queue supplies Commit. No application value names a call.\ndeliver(Call, Args, Commit) -> out_call(Call, Args, Commit).\n{functions}{plans}plan(_) -> error(undeclared).\n",
         exports.join(","),
         aiv_outbound::CLIENT,
         secrets.join(",")
     )
 }
 
-/// Names of the credentials that the approved program needs at run time.
-pub fn secrets(destinations: &Destinations) -> BTreeSet<&str> {
+fn secrets(destinations: &Destinations, of: impl Fn(&str) -> bool) -> BTreeSet<&str> {
     destinations
-        .values()
-        .filter_map(|d| d.secret_env.as_deref())
+        .iter()
+        .filter(|(name, _)| of(name))
+        .filter_map(|(_, d)| d.secret_env.as_deref())
         .collect()
+}
+
+/// Names of the credentials that a program reads from its environment.
+pub fn credentials(app: &crate::project::Checked) -> Vec<&str> {
+    let send = |name: &str| app.contracts.may(name) == May::Send;
+    secrets(&app.outbound, send).into_iter().collect()
 }
 
 /// Stop before starting the host when an approved credential is missing.

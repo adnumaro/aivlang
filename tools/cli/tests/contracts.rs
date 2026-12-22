@@ -63,12 +63,17 @@ fn kit(args: &[&str], root: &Path) -> Output {
     Command::new(KIT).args(args).arg(root).output().unwrap()
 }
 
-/// What a command that sends says about an approval. The author's own check only
-/// advises, so U006 and U007 are refusals of the queue.
+/// What a command that sends says where keys are trusted. The author's own
+/// check only advises, so U006 and U007 are refusals of the queue.
 #[track_caller]
 fn withheld(root: &Path, code: &str) -> Value {
     let (ok, checked) = environment(root, &["check"], None);
-    let (sent, said) = environment(root, &SEND, None);
+    // Nobody holds this key. A seal that differs is refused before signatures.
+    let dir = tempdir().unwrap();
+    let trust = dir.path().join("trust");
+    let key = "0".repeat(64);
+    fs::write(&trust, format!("project payments\napprover alice {key}\n")).unwrap();
+    let (sent, said) = environment(root, &SEND, trust.to_str());
     let message = said.strip_prefix(&format!("{code} · "));
     let message = message.unwrap_or_else(|| panic!("expected {code}: {said}"));
     assert!(
@@ -450,7 +455,7 @@ fn a_recording_proves_what_it_shows_and_nothing_more() {
     assert!(out.status.success(), "{out:?}");
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(
-        report["claims"]["gateway"],
+        report["contracts"]["gateway"]["claims"],
         json!([
             "Status.failed",
             "Page.charges List(Charge) at data",
@@ -533,7 +538,7 @@ fn a_new_claim_waits_for_an_approval() {
     let said = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{said}");
     assert!(
-        said.contains("Unsealed · gateway · recorded since the approval: charge.review"),
+        said.contains("Unsealed · gateway · recorded since the seal: charge.review"),
         "{said}"
     );
     assert!(
@@ -670,6 +675,21 @@ fn a_change_of_authority_waits_for_an_approval() {
             None,
             "dispatch.on",
         ),
+        (
+            "aiv.toml",
+            "deadline_seconds = 86400",
+            "deadline_seconds = 60",
+            None,
+            "dispatch.deadline_seconds",
+        ),
+        // One more module that may call the provider.
+        (
+            "aiv.toml",
+            "[modules.domain]\n",
+            "[modules.domain]\ngrants = [\"Http<gateway>\"]\nimports = [\"aiv/outbound/gateway\"]\n",
+            None,
+            "modules.domain.grants",
+        ),
     ] {
         let dir = project();
         edit(dir.path(), file, from, to);
@@ -684,9 +704,9 @@ fn a_change_of_authority_waits_for_an_approval() {
             "{issue}"
         );
         // The author goes on, and reads what is different.
-        let build = kit(&["build"], dir.path());
-        let said = String::from_utf8_lossy(&build.stderr);
-        assert!(build.status.success() && said.contains(field), "{said}");
+        let check = kit(&["check"], dir.path());
+        let said = String::from_utf8_lossy(&check.stderr);
+        assert!(check.status.success() && said.contains(field), "{said}");
         seal(dir.path());
         let sealed = kit(&["check"], dir.path());
         let said = String::from_utf8_lossy(&sealed.stderr);
@@ -734,7 +754,7 @@ fn a_change_of_authority_waits_for_an_approval() {
     let added = said(root, "U006");
     for name in ["again.method", "again.path", "AgainInput.delivery"] {
         assert!(
-            added.contains(&format!("· {name} · Not approved: ")),
+            added.contains(&format!("· {name} · Not in the seal: ")),
             "{added}"
         );
     }
@@ -768,7 +788,7 @@ fn only_the_kit_writes_a_seal() {
     assert!(said(root, "U006").contains("Only the Kit writes this file"));
     let changes = seal(root);
     assert!(
-        changes.contains("approved ") && changes.contains("+ host pay.example.test"),
+        changes.starts_with("Sealed ") && changes.contains("+ host pay.example.test"),
         "{changes}"
     );
 
@@ -842,6 +862,21 @@ impl Operator {
         fs::write(self.file("trust"), text).unwrap();
     }
 
+    /// The trust file as the Kit names it.
+    fn trusted(&self) -> String {
+        let file = fs::canonicalize(self.file("trust")).unwrap();
+        file.to_str().unwrap().into()
+    }
+
+    /// A name says nothing alone. The key and the file in force go with it.
+    fn approved(&self, name: &str, key: usize) -> String {
+        let key = &self.public[key][..16];
+        format!(
+            "Approved · gateway · {name} {key} · trust {}\n",
+            self.trusted()
+        )
+    }
+
     fn run(&self, root: &Path, args: &[&str]) -> (bool, String) {
         environment(root, args, Some(&self.file("trust")))
     }
@@ -880,7 +915,7 @@ fn environment(root: &Path, args: &[&str], trust: Option<&str>) -> (bool, String
 
 /// The queue refuses before it reads a credential or reaches a database. Without
 /// one, N103 says that every judge was satisfied.
-#[cfg(feature = "server")]
+#[cfg_attr(not(feature = "server"), allow(dead_code))]
 const SEND: [&str; 4] = ["dispatch", ".", "--postgres", "payments"];
 
 #[cfg(feature = "server")]
@@ -900,8 +935,15 @@ fn only_a_signature_from_outside_the_project_counts() {
     assert!(ok && said.contains("Advisory · gateway"), "{said}");
     let (_, said) = environment(root, &["check", "--json"], None);
     let report: Value = serde_json::from_str(&said).unwrap();
-    assert_eq!(report["advisory"], json!({"gateway": null}));
-    held(environment(root, &SEND, None), "trusts no key");
+    // Nothing in the report says that anybody approved this.
+    let gateway = &report["contracts"]["gateway"];
+    assert_eq!(gateway["may"], "rehearse");
+    assert_eq!(gateway["why"]["code"], "U011");
+    assert_eq!(report["trust"], Value::Null);
+    assert!(!said.contains("approved"), "{said}");
+    // The author can try the queue against a double. It asks for no credential
+    // and only the database is missing.
+    held(environment(root, &SEND, None), "Q502");
     held(operator.run(root, &SEND), "0 of 1 approvals");
     let out = operator.dir.path().join("out");
     let bundle = ["bundle", ".", "--out", out.to_str().unwrap()];
@@ -922,18 +964,29 @@ fn only_a_signature_from_outside_the_project_counts() {
     held(operator.run(root, &SEND), "N103");
     let (ok, said) = operator.run(root, &["check"]);
     assert!(
-        ok && said.contains("Signed · gateway · alice") && !said.contains("Advisory"),
+        ok && said.contains(&operator.approved("alice", 0)) && !said.contains("Advisory"),
         "{said}"
     );
+    let (_, said) = operator.run(root, &["check", "--json"]);
+    let report: Value = serde_json::from_str(&said).unwrap();
+    let gateway = &report["contracts"]["gateway"];
+    assert_eq!(gateway["may"], "send");
+    let by = format!("alice {}", &operator.public[0][..16]);
+    assert_eq!(gateway["approved_by"], json!([by]));
+    assert_eq!(report["trust"], operator.trusted());
     // An environment without keys learns nothing from a signature.
-    held(environment(root, &SEND, None), "trusts no key");
+    let (_, said) = environment(root, &["check", "--json"], None);
+    assert!(
+        said.contains("\"may\":\"rehearse\"") && !said.contains("approved"),
+        "{said}"
+    );
 
     // The author changes the place, and seals it. The approval is gone.
     let approved = fs::read_to_string(root.join(SEAL)).unwrap();
     edit(root, FORM, ": localhost", ": pay.example.test");
     held(
         operator.run(root, &SEND),
-        "Approved as localhost, now pay.example.test.",
+        "Sealed as localhost, now pay.example.test.",
     );
     seal(root);
     assert!(
@@ -1056,6 +1109,13 @@ fn an_approval_covers_the_program_that_runs() {
         first.contains("your first approval, so all of it"),
         "{first}"
     );
+    // The approver reads what the signature is about, and what it is not.
+    assert!(
+        first.contains(
+            "\nIt covers these contracts and samples, aiv.toml, src/ and infra/. It does not cover "
+        ),
+        "{first}"
+    );
     held(operator.run(root, &SEND), "N103");
     for (file, from, to, named, how) in [
         (
@@ -1074,8 +1134,8 @@ fn an_approval_covers_the_program_that_runs() {
         ),
         (
             "aiv.toml",
-            "deadline_seconds = 86400",
-            "deadline_seconds = 8",
+            "role = \"aiv_payments\"",
+            "role = \"aiv_other\"",
             "aiv.toml",
             "changed",
         ),
@@ -1187,7 +1247,10 @@ fn a_private_key_stays_with_its_holder() {
     held(environment(root, &again, None), "IO02");
     for inside in ["alice", "src/alice"] {
         let args = ["contract", "key", "alice", "--key", inside];
-        held(environment(root, &args, None), "outside every project");
+        held(
+            environment(root, &args, None),
+            "outside every project and repository",
+        );
         assert!(!root.join(inside).exists());
     }
     held(
@@ -1211,6 +1274,56 @@ fn a_private_key_stays_with_its_holder() {
         "Other accounts can reach the file",
     );
     mode(&operator.file("trust"), 0o644);
+    // Another name for a file, which may lie where an author writes.
+    let trust = operator.file("trust");
+    let key = |file: &str| {
+        let sign = ["contract", "seal", "gateway", "--key", file];
+        environment(root, &sign, Some(&trust))
+    };
+    let own = root.join("own");
+    for (file, inside) in [(&file, "own"), (&trust, "own")] {
+        let link = operator.file("link");
+        std::os::unix::fs::symlink(file, &link).unwrap();
+        let expected = "Expected a regular file";
+        if file == &trust {
+            held(environment(root, &["check"], Some(&link)), expected);
+        } else {
+            held(key(&link), expected);
+        }
+        fs::remove_file(&link).unwrap();
+        fs::copy(file, root.join(inside)).unwrap();
+        mode(own.to_str().unwrap(), 0o600);
+        fs::hard_link(&own, &link).unwrap();
+        let expected = "a second name, a hard link";
+        if file == &trust {
+            held(environment(root, &["check"], Some(&link)), expected);
+        } else {
+            held(key(&link), expected);
+        }
+        fs::remove_file(&link).unwrap();
+        fs::remove_file(&own).unwrap();
+    }
+    // A folder beside the project, in the repository that both lie in.
+    let repository = tempdir().unwrap();
+    fs::create_dir(repository.path().join(".git")).unwrap();
+    let app = repository.path().join("app");
+    assert!(environment(root, &["new", app.to_str().unwrap()], None).0);
+    let beside = repository.path().join("trust");
+    fs::copy(&trust, &beside).unwrap();
+    held(
+        environment(&app, &["check"], beside.to_str()),
+        "inside the project or its repository",
+    );
+    // Nor does the environment of the Erlang runtime decide what a signature is.
+    let mut command = Command::new(KIT);
+    command
+        .args(sign)
+        .current_dir(root)
+        .env("AIV_TRUST_FILE", &trust)
+        .env("ERL_FLAGS", "-s erlang halt")
+        .env("ERL_LIBS", root);
+    let out = command.output().unwrap();
+    assert!(out.status.success(), "{out:?}");
     operator.sign(root, "alice");
     assert!(
         !fs::read_to_string(root.join(SEAL)).unwrap().contains(
@@ -1236,7 +1349,7 @@ fn a_forged_recording_proves_nothing_to_an_operator() {
     fill(root);
     let (ok, said) = environment(root, &["check"], None);
     assert!(ok && said.contains("Advisory"), "{said}");
-    let why = "charge.succeeded · No trusted recorder signed this recording.";
+    let why = "charge.succeeded · No trusted recorder signed this recording for this contract.";
     let sign = [
         "contract",
         "seal",
@@ -1265,8 +1378,103 @@ fn the_manifest_is_no_way_around_a_key() {
     let operator = Operator::new();
     let example = Path::new("../../examples/payments");
     held(environment(example, &SEND, None), "N103");
-    held(operator.run(example, &SEND), "nobody can approve");
+    held(operator.run(example, &SEND), "Nobody can approve");
     assert!(operator.run(example, &["check"]).0);
+}
+
+/// Whatever makes or starts a program that could reach a real place asks for
+/// the approval, and an artifact without one holds no address.
+#[cfg(feature = "server")]
+#[test]
+fn nothing_that_can_send_is_made_without_an_approval() {
+    let operator = Operator::new();
+    let dir = project();
+    let root = dir.path();
+    let secret = |root: &Path, args: &[&str], trust: Option<&str>| {
+        let mut command = Command::new(KIT);
+        command
+            .args(args)
+            .current_dir(root)
+            .env("GATEWAY_KEY", "synthetic-credential-7f3a");
+        match trust {
+            Some(trust) => command.env("AIV_TRUST_FILE", trust),
+            None => command.env_remove("AIV_TRUST_FILE"),
+        };
+        let out = command.output().unwrap();
+        let text = [out.stdout, out.stderr].concat();
+        (out.status.success(), String::from_utf8(text).unwrap())
+    };
+    let trust = operator.file("trust");
+    let out = operator.dir.path().join("out");
+    let commands = [
+        &["build"][..],
+        &["bundle", ".", "--out", out.to_str().unwrap()],
+        &["run"],
+        &SEND,
+    ];
+    // Where keys are trusted, a double is no exception.
+    for args in commands {
+        held(secret(root, args, Some(&trust)), "U011");
+    }
+    edit(root, FORM, ": localhost", ": pay.example.test");
+    edit(root, FORM, "test_loopback: true", "test_loopback: false");
+    seal(root);
+    for args in commands {
+        held(secret(root, args, None), "trusts no key");
+        held(secret(root, args, Some(&trust)), "0 of 1 approvals");
+        assert!(!root.join("build").exists() && !out.exists(), "{args:?}");
+    }
+    operator.sign(root, "alice");
+    assert!(secret(root, &["build"], Some(&trust)).0);
+    held(secret(root, &["build"], None), "trusts no key");
+    // A real place is recorded under an approval and with a recorder's key.
+    // Both are missing here before any name is looked up.
+    let record = [
+        "contract",
+        "record",
+        "gateway.search.one",
+        "--input",
+        "delivery=t-1",
+    ];
+    held(secret(root, &record, None), "trusts no key");
+    held(
+        secret(root, &record, Some(&trust)),
+        "a trusted recorder records, with --key",
+    );
+    let file = operator.file("alice");
+    let alice = [&record[..], &["--key", &file]].concat();
+    held(secret(root, &alice, Some(&trust)), "does not list this key");
+}
+
+/// Every command that reads a project calls it fine or not by one rule.
+#[test]
+fn no_command_calls_a_contradicted_contract_fine() {
+    let dir = project();
+    let root = dir.path();
+    edit(root, SHAPE, "set Status claimed", "set Status");
+    let out = tempdir().unwrap();
+    let out = out.path().join("out");
+    let mut commands = vec![
+        vec!["check"],
+        vec!["build"],
+        vec!["run"],
+        vec!["inspect", "--json"],
+        vec!["evidence"],
+        vec!["repair"],
+        vec!["ticket", "adapter.charge"],
+        vec!["discover", "adapter.charge"],
+        vec!["describe", "adapter.charge"],
+        vec!["context", "adapter"],
+    ];
+    if cfg!(feature = "server") {
+        commands.push(vec!["bundle", ".", "--out", out.to_str().unwrap()]);
+        commands.push(vec!["deploy", ".", "--postgres", "payments", "--dry-run"]);
+        commands.push(SEND.to_vec());
+    }
+    for args in commands {
+        let (ok, said) = environment(root, &args, None);
+        assert!(!ok && said.contains("U005"), "{args:?} {said}");
+    }
 }
 
 /// An operator can still look while a change waits.
@@ -1275,6 +1483,12 @@ fn the_manifest_is_no_way_around_a_key() {
 fn looking_at_the_queue_needs_no_approval() {
     let dir = project();
     edit(dir.path(), FORM, ": localhost", ": pay.example.test");
+    edit(
+        dir.path(),
+        FORM,
+        "test_loopback: true",
+        "test_loopback: false",
+    );
     held(environment(dir.path(), &SEND, None), "U006");
     let status = [&SEND[..], &["--status"]].concat();
     let (ok, said) = environment(dir.path(), &status, None);
@@ -1371,10 +1585,10 @@ fn the_example_rests_on_its_recordings() {
     assert!(out.status.success(), "{out:?}");
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(
-        report["claims"]["gateway"],
+        report["contracts"]["gateway"]["claims"],
         json!(["Status.failed", "charge.refuse 400"])
     );
-    assert_eq!(report["unsealed"], json!({}));
+    assert_eq!(report["contracts"]["gateway"]["unsealed"], json!([]));
     assert!(fill(dir.path()).starts_with("Unchanged"));
     assert!(seal(dir.path()).starts_with("Unchanged"));
 }

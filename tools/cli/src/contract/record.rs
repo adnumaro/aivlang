@@ -2,7 +2,8 @@
 //! provider, through the host's own client, written down as it came. This is
 //! the only place that writes a recorded origin.
 use super::{
-    Basis, Key, Role, SEAL, Trust, approved, doubt, evidence, fill, named, place, report, trust,
+    Basis, DOUBLE, Key, May, Role, SEAL, Trust, approved, doubt, evidence, fill, named, place,
+    report, trust,
 };
 use crate::{Diagnostic, infra::identifier, outbound};
 use aiv_transition::{Kind, Shape};
@@ -61,15 +62,23 @@ pub fn record(
     let basis = Basis::draft(root, name, &parts)?;
     let d = &basis.lowered.destination;
     let trust = Trust::here(root)?;
-    // This sends. What leaves and where needs a trusted approval of the
-    // contracts, as for a program. A loopback double is a test and needs none.
-    if !d.test_loopback {
-        let seal = approved(name, &parts)?;
-        let differences = seal.differences(&place(name, SEAL), &basis.authority, &[], ("", &[]));
-        if !differences.is_empty() {
-            return Err(report(&differences));
+    // This sends, so the rule for a program holds for it. An approval of the
+    // contracts is enough. The code that will use them does not run here.
+    let approval = match approved(name, &parts) {
+        Ok(seal) => {
+            let differences =
+                seal.differences(&place(name, SEAL), &basis.authority, &[], ("", &[]));
+            if differences.is_empty() {
+                doubt(trust.as_ref(), name, &seal, &basis.samples, None)?
+            } else {
+                Err(report(&differences))
+            }
         }
-        doubt(trust.as_ref(), name, &seal, &basis.samples, None)??;
+        Err(why) => Err(why),
+    };
+    let may = May::of(&approval, trust.as_ref(), d);
+    if may == May::Nothing {
+        approval?;
     }
     // Find a key that does not count before anything is sent.
     let signer = match (key, &trust) {
@@ -78,10 +87,15 @@ pub fn record(
             trust.sign(Role::Recorder, &key, "aiv/probe/v1")?;
             Some((trust, key))
         }
-        (None, _) if d.test_loopback => None,
-        _ => {
+        (None, None) => None,
+        (Some(_), None) => {
             return Err(trust::wrong(
-                "Nothing was sent. A recorder that this environment trusts records a real place, with --key.",
+                "Nothing was sent. This environment trusts no key.",
+            ));
+        }
+        (None, Some(_)) => {
+            return Err(trust::wrong(
+                "Nothing was sent. Where keys are trusted, a trusted recorder records, with --key.",
             ));
         }
     };
@@ -125,11 +139,13 @@ pub fn record(
         )));
     }
     let secrets: Vec<_> = d.secret_env.iter().map(String::as_str).collect();
-    outbound::present(&secrets)?;
+    if may == May::Send {
+        outbound::present(&secrets)?;
+    }
 
     let temp = tempfile::tempdir()?;
     let write = |file: &str, bytes: &[u8]| fs::write(temp.path().join(file), bytes);
-    let host = outbound::host(&BTreeMap::from([(name.to_owned(), d.clone())]));
+    let host = outbound::host(&BTreeMap::from([(name.to_owned(), d.clone())]), &|_| may);
     write(&format!("{}.erl", outbound::HOST), host.as_bytes())?;
     write("record.escript", RUNNER.as_bytes())?;
     let ordered: Vec<_> = inputs.iter().map(|field| &values[&field.name]).collect();
@@ -138,7 +154,11 @@ pub fn record(
     let mut allowed = secrets.clone();
     allowed.push(outbound::CA_FILE);
     // Only this process holds the credential. It loads no application module.
-    let out = aivlang::beam_command("escript", &allowed)
+    let mut command = aivlang::beam_command("escript", &allowed);
+    if may == May::Rehearse {
+        command.envs(secrets.iter().map(|name| (name, DOUBLE)));
+    }
+    let out = command
         .env_remove("ERL_LIBS")
         .env_remove("ERL_FLAGS")
         .arg("record.escript")
@@ -206,7 +226,7 @@ pub fn record(
     let mark = evidence::mark(&at, time, call, &read[call][sample]);
     entry.origin = format!("recorded {at} {time} {mark}");
     if let Some((trust, key)) = &signer {
-        let signature = trust.sign(Role::Recorder, key, &trust::recording(&mark))?;
+        let signature = trust.sign(Role::Recorder, key, &trust.recording(name, &mark))?;
         entry.origin += &format!(" {} {signature}", key.name);
     }
     let file = format!("samples/{name}.toml");

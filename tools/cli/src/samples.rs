@@ -3,7 +3,7 @@
 //! the outcome that the product expects for each. The verdict comes from the
 //! generated host module, the same source that the Kit packages. This file
 //! reads the samples and reports. It never decodes a reply itself.
-use crate::{Diagnostic, outbound, project::Checked, runtime};
+use crate::{Diagnostic, contract::May, outbound, project::Checked, runtime};
 use aiv_transition::{Kind, Shape};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -245,7 +245,7 @@ pub fn check(root: &Path, app: &Checked) -> Result<(usize, BTreeSet<String>), Di
     let write = |name: &str, bytes: &[u8]| fs::write(temp.path().join(name), bytes);
     write(
         &format!("{}.erl", outbound::HOST),
-        outbound::host(&app.outbound).as_bytes(),
+        outbound::host(&app.outbound, &|_| May::Send).as_bytes(),
     )?;
     write("samples.escript", RUNNER.as_bytes())?;
     write("ssl.erl", SOCKET.as_bytes())?;

@@ -12,6 +12,8 @@ use tempfile::{TempDir, tempdir};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const SECRET: &str = "synthetic-credential-7f3a";
+/// What the Kit makes up for a contract that nobody approved.
+const DOUBLE: &str = "aiv-test-credential";
 
 struct Provider {
     child: Child,
@@ -23,11 +25,15 @@ struct Provider {
 
 impl Provider {
     fn start() -> Self {
+        Self::expecting(SECRET)
+    }
+
+    fn expecting(credential: &str) -> Self {
         let dir = tempdir().unwrap();
         let mut child = Command::new("escript")
             .arg("tests/outbound_tls/double.escript")
             .arg(dir.path().join("roots.pem"))
-            .arg(SECRET)
+            .arg(credential)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -240,8 +246,67 @@ fn project(root: &Path, ports: &Value, contracts: bool) {
     fs::write(root.join("src/gateway.aivl"), source).unwrap();
 }
 
-fn build(root: &Path, credential: &str) {
-    let out = Command::new(KIT)
+/// Keys that the project cannot reach, and the trust file that lists them.
+struct Operator {
+    dir: TempDir,
+}
+
+impl Operator {
+    fn new(project: &str) -> Self {
+        let operator = Self {
+            dir: tempdir().unwrap(),
+        };
+        let mut trust = format!("project {project}\n");
+        for (role, name) in [("approver", "alice"), ("recorder", "rita")] {
+            let out = Command::new(KIT)
+                .args(["contract", "key", name, "--key", &operator.file(name)])
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+            let said = String::from_utf8(out.stdout).unwrap();
+            let public = said.trim_end().rsplit(' ').next().unwrap();
+            trust += &format!("{role} {name} {public}\n");
+        }
+        fs::write(operator.file("trust"), trust).unwrap();
+        operator
+    }
+
+    fn file(&self, name: &str) -> String {
+        self.dir.path().join(name).to_str().unwrap().into()
+    }
+
+    /// Read what the key would sign, and sign that.
+    fn approve(&self, root: &Path, name: &str) -> String {
+        let seal = |more: &[&str]| {
+            let out = Command::new(KIT)
+                .args(["contract", "seal", name])
+                .arg(root)
+                .args(["--key", &self.file("alice")])
+                .args(more)
+                .env("AIV_TRUST_FILE", self.file("trust"))
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+            String::from_utf8(out.stdout).unwrap()
+        };
+        let review = seal(&[]);
+        assert!(review.contains("Nothing is signed."), "{review}");
+        let expect = review.split("--expect ").last().unwrap().trim();
+        let said = seal(&["--expect", expect]);
+        assert!(
+            said.starts_with("Signed ") && said.contains(" · alice"),
+            "{said}"
+        );
+        review
+    }
+}
+
+fn build(root: &Path, credential: &str, trust: Option<&Operator>) {
+    let mut command = Command::new(KIT);
+    if let Some(operator) = trust {
+        command.env("AIV_TRUST_FILE", operator.file("trust"));
+    }
+    let out = command
         .arg("build")
         .arg(root)
         .env("PAYMENTS_TOKEN", credential)
@@ -326,6 +391,11 @@ fn recorded_like_live(root: &Path, live: &Value) {
     ];
     let mut samples = String::new();
     let mut landed = Vec::new();
+    // A contract says of each reply that nobody recorded it.
+    let origin = match root.join("contracts").exists() {
+        true => "origin = \"written\"\n",
+        false => "",
+    };
     for (name, (status, headers, body)) in &replies {
         let result = &live[format!("honest:{name}")];
         let outcome = match &result["unknown"] {
@@ -346,7 +416,7 @@ fn recorded_like_live(root: &Path, live: &Value) {
             "Answered"
         };
         samples += &format!(
-            "[probe.{name}]\nexpect = \"{expect}\"\nstatus = {status}\nheaders = {{ {headers} }}\nbody = {}\n",
+            "[probe.{name}]\n{origin}expect = \"{expect}\"\nstatus = {status}\nheaders = {{ {headers} }}\nbody = {}\n",
             json!(body)
         );
         landed.push(format!(
@@ -399,19 +469,45 @@ fn exact(contracts: bool) {
     // The artifact names the variable and is independent of its value.
     let artifact = temp.path().join("build/main.escript");
     let other = temp.path().join("other.escript");
-    build(temp.path(), "another-synthetic-credential");
+    let operator = contracts.then(|| {
+        // Some of these destinations are real places. Without an approval there
+        // is no program that could reach them.
+        for command in ["run", "build"] {
+            let out = Command::new(KIT)
+                .arg(command)
+                .arg(temp.path())
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&out.stderr).to_string();
+            assert!(!out.status.success() && said.contains("U011"), "{said}");
+        }
+        assert!(!artifact.exists());
+        let operator = Operator::new("outcomes");
+        let (approver, root) = (&operator, temp.path());
+        let folder = fs::read_dir(root.join("contracts/outbound")).unwrap();
+        let names = folder.filter_map(|entry| {
+            let file = entry.unwrap().file_name().into_string().unwrap();
+            file.strip_suffix(".form").map(str::to_owned)
+        });
+        let names: Vec<_> = names.collect();
+        assert_eq!(names.len(), 14);
+        // Each approval is of its own contract and of the same program.
+        for some in names.chunks(3) {
+            std::thread::scope(|scope| {
+                for name in some {
+                    scope.spawn(move || approver.approve(root, name));
+                }
+            });
+        }
+        operator
+    });
+    build(
+        temp.path(),
+        "another-synthetic-credential",
+        operator.as_ref(),
+    );
     fs::rename(&artifact, &other).unwrap();
-    build(temp.path(), SECRET);
-    if contracts {
-        // Some of these destinations are real places, so a run needs approvals.
-        let run = Command::new(KIT)
-            .arg("run")
-            .arg(temp.path())
-            .output()
-            .unwrap();
-        let said = String::from_utf8_lossy(&run.stderr).to_string();
-        assert!(!run.status.success() && said.contains("U011"), "{said}");
-    }
+    build(temp.path(), SECRET, operator.as_ref());
     let same = Command::new("escript")
         .args(["tests/outbound_tls/observe.escript", "--same"])
         .args([&artifact, &other])
@@ -551,7 +647,13 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
     let port = format!("port = {}", provider.ports["honest"]);
     fs::write(
         temp.path().join("aiv.toml"),
-        manifest.replacen("port = 8443", &port, 1),
+        // The deadline is not what this test is about, and a busy machine
+        // needs more than the example gives.
+        manifest.replacen("port = 8443", &port, 1).replacen(
+            "timeout_ms = 2000",
+            "timeout_ms = 20000",
+            1,
+        ),
     )
     .unwrap();
     let run = |trace: &str| {
@@ -608,7 +710,9 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
 /// author only chooses what the program reads.
 #[test]
 fn the_kit_records_a_provider_that_nobody_described() {
-    let mut provider = Provider::start();
+    // The environment holds SECRET all the time. This double knows the
+    // credential that the Kit makes up, and counts who sends it.
+    let mut provider = Provider::expecting(DOUBLE);
     let dir = tempdir().unwrap();
     let root = dir.path();
     let example = Path::new("../../examples/gateway");
@@ -696,7 +800,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
     let paid = charge("paid", "good-1", "t-1");
     let paid: Vec<&str> = paid.iter().map(String::as_str).collect();
 
-    // A loopback double is a test and needs no approval. Without every input
+    // Where no key is trusted, a double needs no approval. Without every input
     // nothing reaches the network.
     refused(&provider, &paid[..5], "Nothing was sent");
     refused(
@@ -789,23 +893,14 @@ fn the_kit_records_a_provider_that_nobody_described() {
     for order in ["good-1", "declined-2", "lost-3"] {
         assert_eq!(seen[format!("attempts {order}")], 1, "{seen}");
     }
+    // The variable that the contract names was never sent to the double.
     assert_eq!(seen["authorized"], seen["honest requests"]);
+    let rehearsed = seen["authorized"].clone();
 
     // A recorder signs with a key that the project cannot reach, and only a
     // signed recording counts for an approver.
-    let operator = tempdir().unwrap();
-    let mut trust = String::from("project payments\n");
-    for (role, name) in [("approver", "alice"), ("recorder", "rita")] {
-        let file = operator.path().join(name);
-        let said = done(
-            &provider,
-            &["contract", "key", name, "--key", file.to_str().unwrap()],
-        );
-        let public = said.trim_end().rsplit(' ').next().unwrap().to_owned();
-        trust += &format!("{role} {name} {public}\n");
-    }
-    let file = |name: &str| operator.path().join(name).to_str().unwrap().to_owned();
-    fs::write(file("trust"), trust).unwrap();
+    let operator = Operator::new("payments");
+    let file = |name: &str| operator.file(name);
     let trusted = |provider: &Provider, args: &[&str]| {
         let mut command = Command::new(KIT);
         command
@@ -820,14 +915,25 @@ fn the_kit_records_a_provider_that_nobody_described() {
     let unsigned = samples();
     let sign = ["contract", "seal", "gateway", "--key", &file("alice")];
     assert!(trusted(&provider, &sign).contains("No trusted recorder signed this recording"));
+    fs::remove_file(root.join("samples/gateway.toml")).unwrap();
     let rita = file("rita");
     let wrong = file("alice");
     let again = charge("again", "good-4", "t-4");
     let again: Vec<&str> = again.iter().map(String::as_str).collect();
+    let by_rita = [&again[..], &["--key", &rita]].concat();
+    // Where keys are trusted, a double is approved like any other place, before
+    // anybody has recorded it.
+    let said = trusted(&provider, &by_rita);
+    assert!(said.contains("U006"), "{said}");
+    operator.approve(root, "gateway");
     let said = trusted(&provider, &[&again[..], &["--key", &wrong]].concat());
     assert!(said.contains("does not list this key"), "{said}");
+    let said = trusted(&provider, &again);
+    assert!(
+        said.contains("a trusted recorder records, with --key"),
+        "{said}"
+    );
     assert_eq!(provider.report()["attempts good-4"], Value::Null);
-    fs::remove_file(root.join("samples/gateway.toml")).unwrap();
     let one = [
         "contract",
         "record",
@@ -837,37 +943,50 @@ fn the_kit_records_a_provider_that_nobody_described() {
     ];
     let no = charge("no", "declined-5", "t-5");
     let no: Vec<&str> = no.iter().map(String::as_str).collect();
-    let record = |args: &[&str]| {
-        let said = trusted(&provider, &[args, &["--key", &rita]].concat());
+    let record = |provider: &Provider, args: &[&str]| {
+        let said = trusted(provider, &[args, &["--key", &rita]].concat());
         assert!(said.contains("Recorded samples/gateway.toml"), "{said}");
         said
     };
-    record(&again);
-    let said = record(&one);
+    record(&provider, &again);
+    let said = record(&provider, &one);
     assert!(said.contains("charge.refuse 402"), "{said}");
-    let approve = |provider: &Provider| {
-        let review = trusted(provider, &sign);
-        assert!(review.contains("Nothing is signed."), "{review}");
-        let expect = review.split("--expect ").last().unwrap().trim();
-        let said = trusted(provider, &[&sign[..], &["--expect", expect]].concat());
-        assert!(
-            said.contains("Signed ") && said.contains(" · alice"),
-            "{said}"
-        );
+    // An approved contract sends what the environment holds.
+    let seen = provider.report();
+    assert_eq!(seen["attempts good-4"], 1);
+    assert_eq!(seen["authorized"], rehearsed);
+    operator.approve(root, "gateway");
+    // The same recordings serve no other project of the same recorder.
+    let other = Operator {
+        dir: tempdir().unwrap(),
     };
-    approve(&provider);
+    let text = fs::read_to_string(file("trust")).unwrap();
+    let text = text.replacen("project payments", "project refunds", 1);
+    fs::write(other.file("trust"), text).unwrap();
+    let out = Command::new(KIT)
+        .args(sign)
+        .current_dir(root)
+        .env("AIV_TRUST_FILE", other.file("trust"))
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(!out.status.success(), "{said}");
+    assert!(
+        said.contains("signed this recording for this contract"),
+        "{said}"
+    );
     // One more recording proves two claims. The approval still stands: what the
     // program does is the same, and evidence needs nobody.
-    let said = record(&no);
+    let said = record(&provider, &no);
     assert!(!said.contains("charge.refuse 402"), "{said}");
     assert_eq!(samples().matches(" rita ").count(), 3);
     let said = trusted(&provider, &["check"]);
     assert!(
-        said.contains("Signed · gateway · alice") && !said.contains("Advisory"),
+        said.contains("Approved · gateway · alice ") && !said.contains("Advisory"),
         "{said}"
     );
     assert!(
-        said.contains("Unsealed · gateway · recorded since the approval: charge.no"),
+        said.contains("Unsealed · gateway · recorded since the seal: charge.no"),
         "{said}"
     );
     // A real place takes a trusted approval and a recorder's key, before any

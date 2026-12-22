@@ -17,12 +17,13 @@ use crate::{Diagnostic, MANIFEST, infra::identifier};
 use aiv_transition::{Call, Destination, input_type, request_header};
 use evidence::Stated;
 use seal::{Row, Seal};
+use serde_json::json;
 use shape::{Decl, Place};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     io::Write,
-    path::Path,
+    path::{Path, PathBuf},
 };
 use trust::{Key, Role, Trust};
 
@@ -32,6 +33,10 @@ const CALL: &str = "outbound/call";
 const FORM: &str = "form";
 const SHAPE: &str = "shape";
 const SEAL: &str = "seal";
+
+/// What the host sends to a test double before anybody approved the contract.
+/// A contract that nobody approved never reads a variable of the environment.
+pub const DOUBLE: &str = "aiv-test-credential";
 
 struct Problem {
     code: &'static str,
@@ -148,14 +153,15 @@ fn split(text: &str, separator: char) -> Option<Vec<&str>> {
     (!quoted && depth == 0 && pieces.iter().all(|p| !p.is_empty())).then_some(pieces)
 }
 
-/// The files of one destination: its form, its shape, its seal and one form a
-/// call.
+/// The files of one destination: its form, its shape, its seal, one form a
+/// call, and the samples that judge them.
 #[derive(Default)]
 struct Parts {
     outbound: Option<String>,
     shape: Option<String>,
     seal: Option<String>,
     calls: BTreeMap<String, String>,
+    samples: Option<String>,
 }
 
 /// The regular files of one kind. Its folder says what they are, so nothing
@@ -231,6 +237,13 @@ fn load(root: &Path) -> Result<BTreeMap<String, Parts>, Diagnostic> {
         }
         let parts = contracts.entry(name.into()).or_default();
         parts.calls.insert(call.into(), text);
+    }
+    for (name, parts) in &mut contracts {
+        parts.samples = match fs::read_to_string(root.join(format!("samples/{name}.toml"))) {
+            Ok(text) => Some(text),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e.into()),
+        };
     }
     Ok(contracts)
 }
@@ -784,190 +797,284 @@ fn named_inputs(manifest: &toml::Table) -> Option<String> {
         .map(|(name, _)| name.clone())
 }
 
-/// The manifest of a project: aiv.toml, then one table for each destination in
-/// contracts/. A project without contracts/ keeps its manifest byte for byte.
-pub fn compose(root: &Path, config: String) -> Result<String, Diagnostic> {
-    join(root, config, &load(root)?)
+/// aiv.toml and contracts/ of a project, read once. The program is built from
+/// these bytes and judged by them, so no file can change in between.
+pub struct Contracts {
+    manifest: String,
+    parts: BTreeMap<String, Parts>,
 }
 
-fn join(
-    root: &Path,
-    mut config: String,
-    contracts: &BTreeMap<String, Parts>,
-) -> Result<String, Diagnostic> {
-    let declared = config.parse::<toml::Table>().ok();
-    if let Some(name) = declared.as_ref().and_then(named_inputs) {
-        return Err(Diagnostic::project(
-            "N101",
-            format!(
-                "outbound.{name} · {MANIFEST} declares no distinct input types. Declare them as newtype in {}.",
-                place(&name, SHAPE)
-            ),
-        ));
+impl Contracts {
+    pub fn read(root: &Path, manifest: String) -> Result<Self, Diagnostic> {
+        Ok(Self {
+            manifest,
+            parts: load(root)?,
+        })
     }
-    // Two spellings of one thing would need two sets of rules.
-    let tables = declared
-        .as_ref()
-        .and_then(|table| table.get("outbound")?.as_table());
-    if let (Some(first), false) = (tables.and_then(|t| t.keys().next()), contracts.is_empty()) {
-        return Err(Diagnostic::project(
-            "U000",
-            format!(
-                "{MANIFEST} · [outbound.{first}] · A project with {DIR}/ declares every destination there. Move this one to {}.",
-                place(first, FORM)
-            ),
-        ));
+
+    /// The manifest of the project: aiv.toml, then one table for each
+    /// destination in contracts/. Without contracts/ it is aiv.toml byte for
+    /// byte. `judged` refuses a statement about the provider without a basis.
+    /// Every command reads its manifest here, so none can call such a project
+    /// fine.
+    pub fn config(&self, judged: bool) -> Result<String, Diagnostic> {
+        let mut config = self.manifest.clone();
+        let declared = config.parse::<toml::Table>().ok();
+        if let Some(name) = declared.as_ref().and_then(named_inputs) {
+            return Err(Diagnostic::project(
+                "N101",
+                format!(
+                    "outbound.{name} · {MANIFEST} declares no distinct input types. Declare them as newtype in {}.",
+                    place(&name, SHAPE)
+                ),
+            ));
+        }
+        // Two spellings of one thing would need two sets of rules.
+        let tables = declared
+            .as_ref()
+            .and_then(|table| table.get("outbound")?.as_table());
+        if let (Some(first), false) = (tables.and_then(|t| t.keys().next()), self.parts.is_empty())
+        {
+            return Err(Diagnostic::project(
+                "U000",
+                format!(
+                    "{MANIFEST} · [outbound.{first}] · A project with {DIR}/ declares every destination there. Move this one to {}.",
+                    place(first, FORM)
+                ),
+            ));
+        }
+        let mut destinations = BTreeMap::new();
+        for (name, parts) in &self.parts {
+            let mut destination = lower(name, parts, false)?.destination;
+            // aiv.toml states which samples were approved. Here the seal lists
+            // each one, so the file that is present speaks for itself.
+            destination.samples = parts.samples.as_deref().map(crate::runtime::shape_id);
+            destinations.insert(name, destination);
+        }
+        if !destinations.is_empty() {
+            let tables = toml::to_string(&BTreeMap::from([("outbound", destinations)]))
+                .map_err(|e| Diagnostic::project("U000", format!("{DIR}/ · {e}")))?;
+            config.push('\n');
+            config.push_str(&tables);
+        }
+        for (name, parts) in self.parts.iter().filter(|_| judged) {
+            let basis = Basis::of(&self.manifest, name, parts, false)?;
+            if !basis.issues.is_empty() {
+                return Err(report(&basis.issues));
+            }
+        }
+        Ok(config)
     }
-    let mut destinations = BTreeMap::new();
-    for (name, parts) in contracts {
-        let mut destination = lower(name, parts, false)?.destination;
-        // aiv.toml states which samples were approved. Here the seal lists each
-        // one, so the file that is present speaks for itself.
-        destination.samples = match fs::read_to_string(root.join(format!("samples/{name}.toml"))) {
-            Ok(text) => Some(crate::runtime::shape_id(&text)),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-            Err(e) => return Err(e.into()),
-        };
-        destinations.insert(name, destination);
+
+    /// Say for each destination of a checked program what it may do here.
+    pub fn verdict(
+        &self,
+        root: &Path,
+        app: &crate::project::Checked,
+    ) -> Result<Verdict, Diagnostic> {
+        let trust = Trust::here(root)?;
+        let mut standings = BTreeMap::new();
+        for name in app.outbound.keys().filter(|_| self.parts.is_empty()) {
+            // aiv.toml has no place for an approval. An environment that trusts
+            // keys does not act without one.
+            let why = trust.as_ref().map(|_| {
+                trust::wrong(format!(
+                    "{MANIFEST} · outbound.{name} · Nobody can approve a destination that is declared here. Declare it in {DIR}/."
+                ))
+            });
+            let may = if why.is_some() {
+                May::Nothing
+            } else {
+                May::Send
+            };
+            standings.insert(
+                name.clone(),
+                Standing {
+                    may,
+                    claims: Vec::new(),
+                    unsealed: Vec::new(),
+                    by: Vec::new(),
+                    why,
+                    sealed: false,
+                },
+            );
+        }
+        let program = program(&self.manifest, &app.files, &app.outbound);
+        for (name, parts) in &self.parts {
+            let basis = Basis::of(&self.manifest, name, parts, false)?;
+            let mut unsealed = Vec::new();
+            let approval = match standing(name, parts, &basis) {
+                Ok(seal) => {
+                    unsealed = seal.evidence(&basis.samples).1;
+                    doubt(trust.as_ref(), name, &seal, &basis.samples, Some(&program))?
+                }
+                Err(why) => Err(why),
+            };
+            let may = May::of(&approval, trust.as_ref(), &basis.lowered.destination);
+            let (by, why) = match approval {
+                Ok(by) => (by, None),
+                Err(why) => (Vec::new(), Some(why)),
+            };
+            standings.insert(
+                name.clone(),
+                Standing {
+                    may,
+                    claims: basis.claims.iter().map(Row::text).collect(),
+                    unsealed,
+                    by,
+                    why,
+                    sealed: parts.seal.is_some(),
+                },
+            );
+        }
+        Ok(Verdict {
+            standings,
+            trust: trust.map(|trust| trust.file),
+        })
     }
-    if !destinations.is_empty() {
-        let tables = toml::to_string(&BTreeMap::from([("outbound", destinations)]))
-            .map_err(|e| Diagnostic::project("U000", format!("{DIR}/ · {e}")))?;
-        config.push('\n');
-        config.push_str(&tables);
-    }
-    Ok(config)
 }
 
-/// What a command needs from an approval.
+/// What a destination may do in a program. The host's client is generated from
+/// this and from nothing else, so it holds for every command and artifact.
 #[derive(Clone, Copy, PartialEq)]
-pub enum Need {
-    /// The author's own check. It never approves anything.
-    Advice,
-    /// The program runs here. A loopback test double needs no signature.
-    RealPlace,
-    /// The result leaves the author's hands, or a queue sends for real.
-    Always,
+pub enum May {
+    /// Reach its place, with its credential from the environment.
+    Send,
+    /// Reach a test double on this machine, with a credential that the Kit
+    /// makes up. The program holds no other.
+    Rehearse,
+    /// The program holds no address, and each call is Unsent.
+    Nothing,
 }
 
-/// What the judges found, when they refuse nothing. All by destination.
+impl May {
+    /// The one definition of what may send. Where keys are trusted, only an
+    /// approval counts. Elsewhere nothing real is reached.
+    fn of(
+        approval: &Result<Vec<String>, Diagnostic>,
+        trust: Option<&Trust>,
+        d: &Destination,
+    ) -> Self {
+        match approval {
+            Ok(_) => Self::Send,
+            Err(_) if trust.is_none() && d.test_loopback => Self::Rehearse,
+            Err(_) => Self::Nothing,
+        }
+    }
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::Send => "send",
+            Self::Rehearse => "rehearse",
+            Self::Nothing => "nothing",
+        }
+    }
+}
+
+/// One destination of a checked program, and on whose word it stands.
+struct Standing {
+    may: May,
+    /// Statements about the provider that no recording shows.
+    claims: Vec<String>,
+    /// Recordings that are newer than the seal.
+    unsealed: Vec<String>,
+    /// The trusted approvers whose signatures hold, each with its key.
+    by: Vec<String>,
+    /// Why no approval holds.
+    why: Option<Diagnostic>,
+    sealed: bool,
+}
+
+/// What a checked program may do. By default nothing: a program that was not
+/// checked as a project, such as a test harness of the Kit, reaches nobody.
 #[derive(Default)]
 pub struct Verdict {
-    /// Statements about the provider that rest on approval alone.
-    pub claims: BTreeMap<String, Vec<String>>,
-    /// Recordings that are newer than the seal.
-    pub unsealed: BTreeMap<String, Vec<String>>,
-    /// The digest of the seal.
-    pub approved: BTreeMap<String, String>,
-    /// Who approved it, as far as this environment trusts them.
-    pub signed: BTreeMap<String, Vec<String>>,
-    /// Destinations without an approval that this environment trusts, and what
-    /// differs from the last one if there is any.
-    pub advisory: BTreeMap<String, Option<String>>,
+    standings: BTreeMap<String, Standing>,
+    /// The trust file in force.
+    trust: Option<PathBuf>,
 }
 
 impl Verdict {
+    pub fn may(&self, name: &str) -> May {
+        self.standings
+            .get(name)
+            .map_or(May::Nothing, |standing| standing.may)
+    }
+
+    /// For a command that starts a program or hands it over. Its client could
+    /// send nothing, so say why before it does.
+    pub fn release(&self) -> Result<(), Diagnostic> {
+        let mut closed = self.standings.values().filter(|s| s.may == May::Nothing);
+        match closed.find_map(|s| s.why.as_ref()) {
+            Some(why) => Err(Diagnostic::project(&why.code, why.message.clone())),
+            None => Ok(()),
+        }
+    }
+
+    /// Only destinations of contracts/ have more to say than aiv.toml does.
+    fn judged(&self) -> impl Iterator<Item = (&String, &Standing)> {
+        let told = |s: &Standing| s.may != May::Send || !s.by.is_empty();
+        self.standings.iter().filter(move |(_, s)| told(s))
+    }
+
     /// What a reader has to know beside the result.
     pub fn notes(&self) -> Vec<String> {
         let mut notes = Vec::new();
-        for (name, claims) in &self.claims {
+        for (name, standing) in self.judged() {
+            let claims = &standing.claims;
+            if !claims.is_empty() {
+                notes.push(format!(
+                    "Claimed · {name} · {} without a recording: {}",
+                    claims.len(),
+                    claims.join(", ")
+                ));
+            }
+            if !standing.unsealed.is_empty() {
+                notes.push(format!(
+                    "Unsealed · {name} · recorded since the seal: {}",
+                    standing.unsealed.join(", ")
+                ));
+            }
+            let Some(why) = &standing.why else {
+                let trust = self.trust.as_deref().unwrap_or(Path::new("")).display();
+                notes.push(format!(
+                    "Approved · {name} · {} · trust {trust}",
+                    standing.by.join(", ")
+                ));
+                continue;
+            };
+            // Without a seal, or a key to trust, there is nothing to compare.
+            if standing.sealed && (self.trust.is_some() || why.code != "U011") {
+                notes.push(why.message.clone());
+            }
+            let test = match standing.may {
+                May::Rehearse => format!(" Until then a test double gets the credential {DOUBLE}."),
+                _ => String::new(),
+            };
             notes.push(format!(
-                "Claimed · {name} · {} without a recording: {}",
-                claims.len(),
-                claims.join(", ")
-            ));
-        }
-        for (name, samples) in &self.unsealed {
-            notes.push(format!(
-                "Unsealed · {name} · recorded since the approval: {}",
-                samples.join(", ")
-            ));
-        }
-        for (name, by) in &self.signed {
-            notes.push(format!("Signed · {name} · {}", by.join(", ")));
-        }
-        for (name, why) in &self.advisory {
-            notes.extend(why.clone());
-            notes.push(format!(
-                "Advisory · {name} · Your part is done. An operator reviews and signs before anything is sent or shipped."
+                "Advisory · {name} · Your part is done. An operator reviews and signs before anything is sent or shipped.{test}"
             ));
         }
         notes
     }
-}
 
-/// Judge what the contracts say about the provider by the recordings, and then
-/// the rest by the seal. `app` is the program as it was checked. A command that
-/// acts on the verdict also needs signatures from keys that the project cannot
-/// reach, over the very text that the program was built from.
-pub fn judge(
-    root: &Path,
-    app: &crate::project::Checked,
-    need: Need,
-) -> Result<Verdict, Diagnostic> {
-    let mut verdict = Verdict::default();
-    let contracts = load(root)?;
-    let trust = Trust::here(root)?;
-    let binds = |d: &Destination| match need {
-        Need::Advice => false,
-        Need::RealPlace => !d.test_loopback,
-        Need::Always => true,
-    };
-    if contracts.is_empty() {
-        // An environment that trusts keys accepts no destination without a seal.
-        if trust.is_some() && app.outbound.values().any(binds) {
-            return Err(trust::wrong(format!(
-                "{MANIFEST} declares a destination that nobody can approve. This environment acts only on contracts with a seal."
-            )));
-        }
-        return Ok(verdict);
-    }
-    let manifest = fs::read_to_string(root.join(MANIFEST))?;
-    // One reading of the project for the program and for its judge.
-    if crate::runtime::shape_id(&join(root, manifest.clone(), &contracts)?) != app.manifest_hash {
-        return Err(trust::wrong(
-            "The project changed while it was being checked. Nothing was done.",
-        ));
-    }
-    let program = program(&manifest, &app.files, &app.outbound);
-    for (name, parts) in &contracts {
-        let basis = Basis::of(root, &manifest, name, parts, false)?;
-        if !basis.issues.is_empty() {
-            return Err(report(&basis.issues));
-        }
-        // Nothing in an author's own work waits for an approval. What sends or
-        // ships does, and says the same thing as a refusal.
-        let standing = match standing(name, parts, &basis) {
-            Ok(seal) => {
-                let (_, new) = seal.evidence(&basis.samples);
-                if !new.is_empty() {
-                    verdict.unsealed.insert(name.clone(), new);
-                }
-                let by = doubt(trust.as_ref(), name, &seal, &basis.samples, Some(&program))?;
-                verdict.approved.insert(name.clone(), seal.digest);
-                by
+    /// The same for a program that reads it. `approved_by` is there only when a
+    /// trusted signature holds.
+    pub fn report(&self, info: &mut serde_json::Value) {
+        let one = |(name, s): (&String, &Standing)| {
+            let mut one = json!({"may": s.may.word(), "claims": s.claims, "unsealed": s.unsealed});
+            match &s.why {
+                Some(why) => one["why"] = json!({"code": why.code, "message": why.message}),
+                None => one["approved_by"] = json!(s.by),
             }
-            Err(why) => Err(why),
+            (name.clone(), one)
         };
-        match standing {
-            Ok(by) => {
-                verdict.signed.insert(name.clone(), by);
-            }
-            Err(why) if binds(&basis.lowered.destination) => return Err(why),
-            Err(why) => {
-                // Without a seal, or a key to trust, there is nothing to compare.
-                let known = parts.seal.is_some() && (trust.is_some() || why.code != "U011");
-                verdict
-                    .advisory
-                    .insert(name.clone(), known.then_some(why.message));
-            }
-        }
-        if !basis.claims.is_empty() {
-            let claims = basis.claims.iter().map(Row::text).collect();
-            verdict.claims.insert(name.clone(), claims);
+        let all: serde_json::Map<_, _> = self.judged().map(one).collect();
+        if !all.is_empty() {
+            info["contracts"] = all.into();
+            info["trust"] = json!(self.trust);
         }
     }
-    Ok(verdict)
 }
 
 /// The seal, when it says what the contracts say now.
@@ -987,7 +1094,7 @@ fn standing(name: &str, parts: &Parts, basis: &Basis) -> Result<Seal, Diagnostic
     if lost.is_empty() {
         return Ok(seal);
     }
-    let why = "This sample was approved. It is gone or changed. Restore it.";
+    let why = "The seal lists this sample, and it is gone or changed. Restore it.";
     let lost: Vec<_> = lost
         .iter()
         .map(|sample| (recorded.clone(), problem("U007", 0, sample, why)))
@@ -1031,9 +1138,9 @@ fn doubt(
             "{file} · This environment trusts no key. An operator reviews and signs where one is trusted."
         ))));
     };
-    if let Some(unsigned) = unsigned(trust, samples)? {
+    if let Some(unsigned) = unsigned(trust, name, samples)? {
         return Ok(Err(trust::wrong(format!(
-            "samples/{name}.toml · {unsigned} · No trusted recorder signed this recording. An operator records it."
+            "samples/{name}.toml · {unsigned} · No trusted recorder signed this recording for this contract. An operator records it."
         ))));
     }
     let by = signers(trust, seal)?;
@@ -1057,7 +1164,8 @@ fn doubt(
     Ok(Ok(by))
 }
 
-/// The trusted approvers whose signatures fit a seal and the program in it.
+/// The trusted approvers whose signatures fit a seal and the program in it,
+/// each with its key.
 fn signers(trust: &Trust, seal: &Seal) -> Result<Vec<String>, Diagnostic> {
     let message = trust.approval(&seal.digest, &seal.program_digest());
     let signed: Vec<_> = seal
@@ -1067,17 +1175,21 @@ fn signers(trust: &Trust, seal: &Seal) -> Result<Vec<String>, Diagnostic> {
         .collect();
     let good = trust.verify(Role::Approver, &signed)?;
     let good = signed.into_iter().zip(good).filter(|(_, good)| *good);
-    Ok(good.map(|((by, ..), _)| by).collect())
+    Ok(good.map(|((by, ..), _)| trust.approver(&by)).collect())
 }
 
-/// The first recording without the signature of a trusted recorder.
-fn unsigned(trust: &Trust, samples: &[evidence::Sample]) -> Result<Option<String>, Diagnostic> {
+/// The first recording that no trusted recorder signed for this contract.
+fn unsigned(
+    trust: &Trust,
+    name: &str,
+    samples: &[evidence::Sample],
+) -> Result<Option<String>, Diagnostic> {
     let recorded: Vec<_> = samples.iter().filter(|sample| sample.recorded).collect();
     let signed: Vec<_> = recorded
         .iter()
         .map(|sample| {
             let (by, signature) = sample.signed.clone().unwrap_or_default();
-            (by, trust::recording(&sample.mark), signature)
+            (by, trust.recording(name, &sample.mark), signature)
         })
         .collect();
     let good = trust.verify(Role::Recorder, &signed)?;
@@ -1129,18 +1241,12 @@ impl Basis {
     /// The state of a contract that may still have holes.
     fn draft(root: &Path, name: &str, parts: &Parts) -> Result<Self, Diagnostic> {
         let manifest = fs::read_to_string(root.join(MANIFEST))?;
-        Self::of(root, &manifest, name, parts, true)
+        Self::of(&manifest, name, parts, true)
     }
 
-    fn of(
-        root: &Path,
-        manifest: &str,
-        name: &str,
-        parts: &Parts,
-        draft: bool,
-    ) -> Result<Self, Diagnostic> {
+    fn of(manifest: &str, name: &str, parts: &Parts, draft: bool) -> Result<Self, Diagnostic> {
         let mut lowered = lower(name, parts, draft)?;
-        let samples = evidence::samples(root, name, &lowered.destination)?;
+        let samples = evidence::samples(name, parts.samples.as_deref(), &lowered.destination)?;
         let (claims, issues) = evidence::judge(name, &lowered, &samples);
         let manifest: toml::Table = manifest
             .parse()
@@ -1219,9 +1325,9 @@ fn seal(
     if let Some(key) = key {
         let trust = Trust::here(root)?
             .ok_or_else(|| trust::wrong("This environment trusts no key. Nothing was signed."))?;
-        if let Some(sample) = unsigned(&trust, &basis.samples)? {
+        if let Some(sample) = unsigned(&trust, name, &basis.samples)? {
             return Err(trust::wrong(format!(
-                "samples/{name}.toml · {sample} · No trusted recorder signed this recording. Nothing was signed."
+                "samples/{name}.toml · {sample} · No trusted recorder signed this recording for this contract. Nothing was signed."
             )));
         }
         let now = current(root)?;
@@ -1265,9 +1371,9 @@ fn seal(
     fs::write(root.join(&file), new.text())?;
     let digest = &new.digest;
     if changes.is_empty() {
-        println!("Unchanged {file} · approved {digest}");
+        println!("Unchanged {file} · {digest}");
     } else {
-        print!("Sealed {file} · approved {digest}\n{changes}");
+        print!("Sealed {file} · {digest}\n{changes}");
     }
     let open = match lower(name, parts, false) {
         Err(hole) => Some(hole.message),
@@ -1410,6 +1516,7 @@ mod tests {
             outbound: Some(text("gateway.form")),
             shape: Some(text("gateway.shape")),
             seal: None,
+            samples: None,
             calls: BTreeMap::from([
                 ("charge".into(), text("gateway.charge.form")),
                 ("search".into(), text("gateway.search.form")),
@@ -1462,7 +1569,10 @@ mod tests {
             assert!(source.contains(line), "{source}");
         }
         let host = |d: &Destination| {
-            crate::outbound::host(&BTreeMap::from([("gateway".to_owned(), d.clone())]))
+            crate::outbound::host(
+                &BTreeMap::from([("gateway".to_owned(), d.clone())]),
+                &|_| May::Send,
+            )
         };
         let mut unwrapped = host(&new);
         assert_ne!(unwrapped, host(old));
@@ -1711,10 +1821,10 @@ mod tests {
         assert!(found.message.starts_with(start), "{}", found.message);
     }
 
-    /// The judge reads the contracts again. Files that change in between must
-    /// not give one program the approval of another.
+    /// The program is built from the bytes that were judged, whatever lies in
+    /// the project a moment later. Nothing is read twice.
     #[test]
-    fn the_verdict_is_about_the_program_that_was_checked() {
+    fn a_file_that_changes_after_it_was_read_changes_nothing() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         for folder in ["src", "contracts/outbound/call"] {
@@ -1733,31 +1843,65 @@ mod tests {
             let (name, extension) = file.rsplit_once('.').unwrap();
             fs::write(root.join(place(name, extension)), text).unwrap();
         }
-        let check = || {
-            let mut sources = crate::project::load(root).unwrap();
-            crate::project::check(root, &mut sources)
-                .ok()
-                .expect("a program")
-        };
-        let app = check();
-        let verdict = |app: &crate::project::Checked| {
-            let verdict = judge(root, app, Need::Always);
-            verdict.err().expect("a refusal without a seal").message
-        };
-        assert!(verdict(&app).contains("Nobody has approved"));
+        create(root, SEAL, "gateway", &[], None, None).ok().unwrap();
+        let manifest = fs::read_to_string(root.join(MANIFEST)).unwrap();
+        let contracts = Contracts::read(root, manifest).ok().unwrap();
+        // Everything that was judged changes before the program is made.
         let form = root.join(place("gateway", FORM));
-        let other = OUTBOUND.replace(": localhost", ": pay.example.test");
-        fs::write(&form, &other).unwrap();
-        assert!(verdict(&app).contains("changed while it was being checked"));
-        assert!(verdict(&check()).contains("Nobody has approved"));
-        // The code counts as it was read for the program, whatever lies there now.
-        let program = |app: &crate::project::Checked| program("", &app.files, &app.outbound);
-        fs::write(&form, OUTBOUND).unwrap();
-        fs::write(root.join("src/domain.aivl"), "\n").unwrap();
-        assert_eq!(program(&app).len(), 5);
-        assert_eq!(program(&app)["src/domain.aivl"], {
-            let read = fs::read_to_string(example.join("src/domain.aivl")).unwrap();
-            crate::runtime::shape_id(&read)
-        });
+        fs::write(&form, OUTBOUND.replace(": localhost", ": pay.example.test")).unwrap();
+        fs::remove_file(root.join(place("gateway", SEAL))).unwrap();
+        fs::write(root.join(MANIFEST), "edition = 4").unwrap();
+        fs::create_dir_all(root.join("samples")).unwrap();
+        fs::write(root.join("samples/gateway.toml"), "no sample").unwrap();
+        let config = contracts.config(true).ok().expect("what was read");
+        let mut sources = crate::project::load(root).unwrap();
+        let app = crate::project::check_config(&config, &mut sources)
+            .ok()
+            .expect("a program");
+        assert_eq!(app.outbound["gateway"].host, "localhost");
+        let verdict = contracts.verdict(root, &app).ok().unwrap();
+        assert!(verdict.may("gateway") == May::Rehearse);
+        // The seal that was read fits. A missing one would say U006.
+        let why = &verdict.standings["gateway"].why.as_ref().unwrap().code;
+        assert_eq!(why, "U011");
+    }
+
+    /// The client is made from one verdict, so this holds for every artifact.
+    #[test]
+    fn a_client_holds_nothing_of_a_place_that_nobody_approved() {
+        let real = |d: &mut Destination| {
+            d.host = "pay.example.test".into();
+            d.test_loopback = false;
+        };
+        let mut d = lowered("gateway.form", "port: 8443", "port: 8444")
+            .ok()
+            .unwrap();
+        let client = |d: &Destination, may: May| {
+            crate::outbound::host(
+                &BTreeMap::from([("gateway".to_owned(), d.clone())]),
+                &|_| may,
+            )
+        };
+        let secret = d.secret_env.clone().unwrap();
+        let double = client(&d, May::Rehearse);
+        assert!(double.contains(&format!(
+            "os:putenv(\"{secret}\", \"{DOUBLE}\"), out_start("
+        )));
+        real(&mut d);
+        let sends = client(&d, May::Send);
+        assert!(sends.contains("pay.example.test") && !sends.contains(DOUBLE));
+        let closed = client(&d, May::Nothing);
+        for word in ["pay.example.test", &secret, "/v1/", DOUBLE] {
+            assert!(!closed.contains(word), "{word}");
+        }
+        assert!(closed.contains("'gateway@charge'/"));
+        // A program that no project check judged, as in a test harness.
+        assert!(Verdict::default().may("gateway") == May::Nothing);
+        // The whole rule: trusted keys leave no place for a double.
+        let nobody = || Err(trust::wrong("no approval"));
+        assert!(May::of(&nobody(), None, &d) == May::Nothing);
+        d.test_loopback = true;
+        assert!(May::of(&nobody(), None, &d) == May::Rehearse);
+        assert!(May::of(&Ok(vec![]), None, &d) == May::Send);
     }
 }

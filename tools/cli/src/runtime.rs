@@ -468,7 +468,10 @@ pub(crate) fn compile_with_admin(
     fs::write(dir.join("aiv_json.erl"), aiv_json::BEAM)?;
     if !app.outbound.is_empty() {
         let file = format!("{}.erl", outbound::HOST);
-        fs::write(dir.join(file), outbound::host(&app.outbound))?;
+        fs::write(
+            dir.join(file),
+            outbound::host(&app.outbound, &|name| app.contracts.may(name)),
+        )?;
     }
     fs::write(dir.join("package.escript"), aiv_runtime::PACKAGE)?;
     crate::external::link(app, dir)?;
@@ -533,7 +536,7 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
         let mut vars = vec!["AIV_TRACE"];
         // A transaction only votes here. Its calls run through the dispatcher.
         if app.mode == Entry::Console && !app.outbound.is_empty() {
-            let secrets: Vec<_> = outbound::secrets(&app.outbound).into_iter().collect();
+            let secrets = outbound::credentials(app);
             outbound::present(&secrets)?;
             vars.extend(secrets);
             vars.push(outbound::CA_FILE);

@@ -812,33 +812,39 @@ fn execute(
         println!("Built JavaScript · {}", dest.display());
         return Ok(());
     }
-    let mut app = project::check(root, sources)?;
-    let inputs = infra::inputs(root)?;
-    app.files.extend(infra::files(&inputs));
-    let bundle = infra::compile(&inputs, &app)?;
+    // The only commands that go on when a recording contradicts a contract.
+    let looks = match cmd {
+        Audit { .. } | Grants { disable: true, .. } => true,
+        #[cfg(feature = "server")]
+        Dispatch(opts) => !opts.delivers(),
+        _ => false,
+    };
+    let app = if looks {
+        project::check_without_samples(root, sources)?
+    } else {
+        project::check(root, sources)?
+    };
+    let bundle = &app.bundle;
     hex_policy::announce(&app.external);
     let n = app.policies.len();
     // Recorded replies are compared wherever the program is checked, packaged
     // or started. A delivering dispatch pass compares them itself.
-    let (recorded, bare) = if matches!(cmd, Check { .. } | Build { .. } | Bundle { .. } | Run { .. }) {
+    let (recorded, bare) = if matches!(
+        cmd,
+        Check { .. } | Build { .. } | Bundle { .. } | Run { .. }
+    ) {
         samples::check(root, &app)?
     } else {
         Default::default()
     };
-    // Recordings judge what a contract says about a provider. A seal has the
-    // rest, and only a signature makes it count where the program is let go.
-    let need = match cmd {
-        Check { .. } | Build { .. } => Some(contract::Need::Advice),
-        Run { .. } => Some(contract::Need::RealPlace),
-        Bundle { .. } => Some(contract::Need::Always),
-        _ => None,
-    };
-    let verdict = match need {
-        Some(need) => contract::judge(root, &app, need)?,
-        None => Default::default(),
-    };
-    if !matches!(cmd, Check { json: true, .. }) {
-        for note in verdict.notes() {
+    if matches!(cmd, Build { .. } | Bundle { .. } | Run { .. }) {
+        app.contracts.release()?;
+    }
+    if matches!(
+        cmd,
+        Check { json: false, .. } | Build { .. } | Bundle { .. } | Run { .. }
+    ) {
+        for note in app.contracts.notes() {
             eprintln!("{note}");
         }
     }
@@ -938,13 +944,7 @@ fn execute(
                 info["samples"] = json!(recorded);
                 info["calls_without_samples"] = json!(bare);
             }
-            if !verdict.approved.is_empty() {
-                info["approved"] = json!(verdict.approved);
-                info["claims"] = json!(verdict.claims);
-                info["unsealed"] = json!(verdict.unsealed);
-                info["signed"] = json!(verdict.signed);
-                info["advisory"] = json!(verdict.advisory);
-            }
+            app.contracts.report(&mut info);
             println!("{info}")
         }
         Check { .. } => {
@@ -1047,7 +1047,7 @@ fn execute(
         }
         #[cfg(feature = "server")]
         Bundle { out, .. } => {
-            let dest = bundle::build(&app, &bundle, out)?;
+            let dest = bundle::build(&app, bundle, out)?;
             println!("Bundled · {}", dest.display());
         }
         Run { postgres, .. } => runtime::run(&app, postgres.as_deref(), false)?,
@@ -1109,34 +1109,34 @@ fn main() -> ExitCode {
             &sources,
             targets
                 || matches!(
-                args.cmd,
-                Action::Impact { json: true, .. }
-                    | Action::Witness { .. }
-                    | Action::CheckRule(_)
-                    | Action::Derive(_)
-                    | Action::Decide(_)
-                    | Action::Advise(advice::Args { json: true, .. })
-                    | Action::Protocol { json: true, .. }
-                    | Action::Audit { json: true, .. }
-                    | Action::Single { json: true, .. }
-                    | Action::Describe { json: true, .. }
-                    | Action::Discover { json: true, .. }
-                    | Action::Suggest { .. }
-                    | Action::Repair { .. }
-                    | Action::Generate { .. }
-                    | Action::Ticket { .. }
-                    | Action::Reading(_)
-                    | Action::Compose { .. }
-                    | Action::Teach { json: true, .. }
-                    | Action::CheckGleam { .. }
-                    | Action::Fill { .. }
-                    | Action::Focus { .. }
-                    | Action::Check { json: true, .. }
-                    | Action::Prepare { .. }
-                    | Action::Inspect { json: true, .. }
-                    | Action::Inspect { crypto: true, .. }
-                    | Action::Context { json: true, .. }
-            ),
+                    args.cmd,
+                    Action::Impact { json: true, .. }
+                        | Action::Witness { .. }
+                        | Action::CheckRule(_)
+                        | Action::Derive(_)
+                        | Action::Decide(_)
+                        | Action::Advise(advice::Args { json: true, .. })
+                        | Action::Protocol { json: true, .. }
+                        | Action::Audit { json: true, .. }
+                        | Action::Single { json: true, .. }
+                        | Action::Describe { json: true, .. }
+                        | Action::Discover { json: true, .. }
+                        | Action::Suggest { .. }
+                        | Action::Repair { .. }
+                        | Action::Generate { .. }
+                        | Action::Ticket { .. }
+                        | Action::Reading(_)
+                        | Action::Compose { .. }
+                        | Action::Teach { json: true, .. }
+                        | Action::CheckGleam { .. }
+                        | Action::Fill { .. }
+                        | Action::Focus { .. }
+                        | Action::Check { json: true, .. }
+                        | Action::Prepare { .. }
+                        | Action::Inspect { json: true, .. }
+                        | Action::Inspect { crypto: true, .. }
+                        | Action::Context { json: true, .. }
+                ),
             if is_gleam { gleam::EXT } else { EXT },
             matches!(args.cmd, Action::Single { .. }),
         );

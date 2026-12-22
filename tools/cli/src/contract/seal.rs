@@ -1,8 +1,8 @@
-//! A seal is the Kit's record of what an operator approved for one
-//! destination: every value that decides what may leave the program, every
-//! claim about the provider that no recording shows, and the samples. It is no
-//! contract. Nobody fills it in. The build compares it with the contracts and
-//! never repairs it.
+//! A seal is the Kit's record of what one destination needs an approval for:
+//! every value that decides what may leave the program, every claim about the
+//! provider that no recording shows, and the samples. It is no contract. Nobody
+//! fills it in. The Kit compares it with the contracts and never repairs it.
+//! Without a trusted signature under it nobody has approved anything.
 //!
 //! The digest covers the whole record and has no key. Alone it stops a change
 //! that nobody sealed and not a person or agent who may write both the contract
@@ -85,10 +85,17 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Vec<Row> {
     if !queued.is_empty() {
         let on = text(dispatch.and_then(|d| d.get("on")));
         rows.push(row("dispatch.on".into(), on));
+        if let Some(seconds) = dispatch.and_then(|d| d.get("deadline_seconds")) {
+            rows.push(row("dispatch.deadline_seconds".into(), seconds.to_string()));
+        }
     }
     rows.extend(queued);
     rows
 }
+
+/// The closed list of what an approval is about. Each file above is there with
+/// its digest, and nothing that is not a file of the project is.
+const COVERS: &str = "It covers these contracts and samples, aiv.toml, src/ and infra/. It does not cover the Kit, OTP, a credential, the database, or how long it holds: an older approval stays valid.\n";
 
 /// Authority rows start after the digest, a blank line and their heading.
 const FIRST: usize = 4;
@@ -134,7 +141,7 @@ impl Seal {
     }
 
     pub fn text(&self) -> String {
-        let mut out = format!("approved {}\n\n{}", self.digest, self.body());
+        let mut out = format!("digest {}\n\n{}", self.digest, self.body());
         // Only a signature makes a statement about the code. Without one the
         // author can change it freely, and the seal is about the contracts.
         let signed = [("program", &self.program), ("signatures", &self.signatures)];
@@ -219,14 +226,14 @@ impl Seal {
             let now = &row.value;
             let why = match old.get(&row.name) {
                 Some(value) if *value == now => continue,
-                Some(value) => format!("Approved as {value}, now {now}."),
-                None => format!("Not approved: {now}."),
+                Some(value) => format!("Sealed as {value}, now {now}."),
+                None => format!("Not in the seal: {now}."),
             };
             differ(&row.file, row.line, &row.name, why);
         }
         for (i, (name, value)) in self.rows.iter().enumerate() {
             if !rows.iter().any(|row| row.name == *name) {
-                let why = format!("Approved as {value} and gone.");
+                let why = format!("Sealed as {value} and gone.");
                 differ(file, i + FIRST, name, why);
             }
         }
@@ -234,13 +241,16 @@ impl Seal {
         // no approval. A new one does.
         for claim in claims {
             if !self.claims.contains(&claim.text()) {
-                let why = format!("Not approved, and no recording shows it: {}.", claim.text());
+                let why = format!(
+                    "Not in the seal, and no recording shows it: {}.",
+                    claim.text()
+                );
                 differ(&claim.file, claim.line, &claim.name, why);
             }
         }
         for sample in samples.1 {
             if !sample.recorded && !self.samples.contains_key(&sample.name) {
-                let why = "Not approved. Somebody wrote this reply.";
+                let why = "Not in the seal. Somebody wrote this reply.";
                 differ(samples.0, 0, &sample.name, why.into());
             }
         }
@@ -251,7 +261,7 @@ impl Seal {
                 .find(|(row, (name, _))| row.name != *name)
         {
             // The program passes the inputs of a call by position.
-            let why = "Approved in another order. Inputs go by position.";
+            let why = "Sealed in another order. Inputs go by position.";
             found.push((row.file.clone(), problem("U006", row.line, &row.name, why)));
         }
         found
@@ -294,6 +304,7 @@ impl Seal {
         } else {
             &changes
         };
+        out += COVERS;
         out
     }
 

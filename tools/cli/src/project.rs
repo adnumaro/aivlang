@@ -26,6 +26,10 @@ pub enum Entry {
 }
 
 pub struct Checked {
+    /// The compiled infra/ plans.
+    pub bundle: crate::infra::Bundle,
+    /// What the program may send, and on whose word.
+    pub contracts: crate::contract::Verdict,
     pub external: Vec<serde_json::Value>,
     pub canonical: bool,
     pub entry: String,
@@ -207,21 +211,49 @@ fn order(
 }
 
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Checked, Diagnostic> {
-    let files = files(sources);
-    let mut app = check_config(&config(root)?, sources)?;
+    let contracts = read(root)?;
+    let mut app = whole(root, &contracts.config(true)?, sources)?;
+    app.contracts = contracts.verdict(root, &app)?;
+    Ok(app)
+}
+
+/// For an operator who looks at or stops what is already deployed. A reply that
+/// contradicts a contract must not take that away. The program may send nothing.
+pub fn check_without_samples(
+    root: &Path,
+    sources: &mut BTreeMap<String, String>,
+) -> Result<Checked, Diagnostic> {
+    whole(root, &read(root)?.config(false)?, sources)
+}
+
+/// The program with its plans, and a digest of each file as it was read.
+fn whole(
+    root: &Path,
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+) -> Result<Checked, Diagnostic> {
+    let mut files = files(sources);
+    let mut app = check_config(config, sources)?;
+    let inputs = crate::infra::inputs(root)?;
+    files.extend(crate::infra::files(&inputs));
     app.files = files;
+    app.bundle = crate::infra::compile(&inputs, &app)?;
     Ok(app)
 }
 
 /// Before the compiler lowers anything, so the digests are of the files.
 pub fn files(sources: &BTreeMap<String, String>) -> BTreeMap<String, String> {
-    let digest = |(name, text): (&String, &String)| {
-        (format!("src/{name}.{EXT}"), runtime::shape_id(text))
-    };
+    let digest =
+        |(name, text): (&String, &String)| (format!("src/{name}.{EXT}"), runtime::shape_id(text));
     sources.iter().map(digest).collect()
 }
 
+/// Every command reads the manifest here, so each sees the same contracts.
 pub fn config(root: &Path) -> Result<String, Diagnostic> {
+    read(root)?.config(true)
+}
+
+fn read(root: &Path) -> Result<crate::contract::Contracts, Diagnostic> {
     let file = root.join(MANIFEST);
     if file.is_symlink() || !file.is_file() {
         return Err(Diagnostic::project(
@@ -231,8 +263,7 @@ pub fn config(root: &Path) -> Result<String, Diagnostic> {
     }
     let config = fs::read_to_string(&file)
         .map_err(|e| Diagnostic::project("A000", format!("{} · {e}", file.display())))?;
-    // Every command reads the manifest here, so each sees the same contracts.
-    crate::contract::compose(root, config)
+    crate::contract::Contracts::read(root, config)
 }
 
 /// A transition has a complete contract even before its first implementation.
@@ -757,6 +788,8 @@ pub(crate) fn check_modules_inner(
         storage: None,
         outbound: destinations.clone(),
         dispatch: dispatch.cloned(),
+        bundle: Default::default(),
+        contracts: Default::default(),
         manifest_hash: String::new(),
         files: BTreeMap::new(),
         modules,

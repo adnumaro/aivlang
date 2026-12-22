@@ -1,4 +1,4 @@
-approved f91f69230c476d7dc9c006452a179f7a294d0c607709cdceb0da3a771b1fb3ac
+digest 8553845980947698b0470341b0fa617e61d6e62fbbdf1fc4ac4908ddeb711500
 
 authority
   outbound/gateway.form 3f427c2c
@@ -24,6 +24,7 @@ authority
   ChargeInput.delivery Ticket(String) at metadata.delivery
   SearchInput.delivery Ticket(String) path
   dispatch.on stage=Pending
+  dispatch.deadline_seconds 86400
   dispatch.send gateway.charge key key request adapter.charge
   dispatch.lookup gateway.search key delivery request adapter.search
 
