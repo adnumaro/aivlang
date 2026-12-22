@@ -1,0 +1,35 @@
+docs/research/Aiv.sha256
+  s_cbe35fd0f38c46::t_1b02e702aa4ec9 1
+docs/research/tour/evidence.json
+  s_cbe35fd0f38c46::t_42dee58a925564 4,354,367,380,393,488,513,538,575,887,900,913,935,948,967,996,1009,1022,1054,1157,1185,1232,1277,1322,1338,1440,1487,1500,1532,1988,2151,2374,2387,2448,2578,2597,2657,2865,2959,2972,3052,3086,3102,3261,3343,3696,3929,4099,4146,4171,4304,4340,4629,4788,5411,5458
+docs/research/Aiv-tour.sha256
+  s_cbe35fd0f38c46::t_1b02e702aa4ec9 1
+CHANGELOG.md
+  s_cbe35fd0f38c46::t_7916b6dfea8b1d 46-47
+docs/research/reference.md
+  s_cbe35fd0f38c46::t_872c6bf0a718d3 64,71,98-104
+docs/research/status.md
+  s_cbe35fd0f38c46::t_739d288fc9cd5e 120
+docs/research/tour/adapter-evidence.json
+  s_cbe35fd0f38c46::t_b9fd4da1c2f843 3
+docs/research/tour/native-evidence.json
+  s_cbe35fd0f38c46::t_974c722b26717f 3
+tools/cli/tests/javascript.rs
+  s_cbe35fd0f38c46::t_1d9ba8e8c7d1e8 301-305
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c29b985ea1f693b10fc25a36eaac1fdc80ba8ed7",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
