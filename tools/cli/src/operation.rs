@@ -142,12 +142,20 @@ pub(crate) fn signature(
                     | ArgNames::Discard { name, .. }
                     | ArgNames::LabelledDiscard { name, .. } => name,
                 };
-                format!("{name}: {}", printer.print_type(&arg.type_))
+                let separator = if app.edition == 5 { "::" } else { ": " };
+                format!("{name}{separator}{}", printer.print_type(&arg.type_))
             })
-            .collect::<Vec<_>>()
-            .join(", ");
+            .collect::<Vec<_>>();
         let result = printer.print_type(&fun.return_type);
-        return Ok(Signature::Equation(format!("{name}({args}) -> {result}")));
+        let head = if app.edition == 5 {
+            std::iter::once(name)
+                .chain(args.iter().map(String::as_str))
+                .collect::<Vec<_>>()
+                .join(" ")
+        } else {
+            format!("{name}({})", args.join(", "))
+        };
+        return Ok(Signature::Equation(format!("{head} -> {result}")));
     }
     let brace = selection.body.start.checked_sub(1).ok_or_else(|| {
         Diagnostic::project("C002", "Use the transition schema for this operation.")

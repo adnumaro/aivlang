@@ -28,9 +28,11 @@ pub enum Entry {
 
 pub struct Checked {
     pub external: Vec<serde_json::Value>,
+    /// Application edition. Zero denotes the checked Gleam profile.
+    pub edition: u8,
     pub canonical: bool,
-    /// Edition 5 writes these names without their module.
-    pub bare: Option<Bare>,
+    /// Edition 5 writes these names without their module. Empty before it.
+    pub bare: Bare,
     pub entry: String,
     pub mode: Entry,
     pub vote_shape: Option<String>,
@@ -412,8 +414,11 @@ pub(crate) fn check_modules_inner(
             "The protected reply entry requires the Aiv host.",
         ));
     }
-    let canonical = matches!(profile, Profile::Aiv(4 | 5, ..));
-    let by_name = matches!(profile, Profile::Aiv(5, ..));
+    let edition = match &profile {
+        Profile::Aiv(n, ..) => *n,
+        Profile::Gleam(_) => 0,
+    };
+    let canonical = matches!(edition, 4 | 5);
     let needs_machine = declares_machine(&policies);
     if !cfg!(feature = "native") && needs_machine {
         return Err(Diagnostic::project(
@@ -436,7 +441,7 @@ pub(crate) fn check_modules_inner(
             "External adapters require Aiv edition 4 or 5.",
         ));
     }
-    let equations = matches!(profile, Profile::Aiv(3..=5, ..));
+    let equations = matches!(edition, 3..=5);
     let guarded = matches!(profile, Profile::Aiv(3..=5, _, true, ..));
     let mut web = None;
     let mut inputs = crate::inputs::Contracts::new();
@@ -472,13 +477,12 @@ pub(crate) fn check_modules_inner(
     }
     let clients = crate::outbound::install(&mut policies, destinations)?;
     let mut stores = resources::expand(&mut policies)?;
-    let mut names = None;
-    if by_name {
-        let mut index = Index::build(sources, &policies, destinations)?;
+    let mut names = Index::default();
+    if edition == 5 {
+        names = Index::build(sources, &policies, destinations)?;
         if let (Some(config), Some(source)) = (web, sources.get(&entry)) {
-            index.views(&entry, source, &config.projections, inputs.get(&entry))?;
+            names.views(&entry, source, &config.projections, inputs.get(&entry))?;
         }
-        names = Some(index);
     }
     let mut parsed = BTreeMap::new();
     for (name, src) in sources.iter() {
@@ -494,19 +498,13 @@ pub(crate) fn check_modules_inner(
         let ast = if is_gleam {
             parse_application(name, src)?
         } else if equations
-            && let Some((ast, rows)) = crate::equations::parse(
-                name,
-                src,
-                policy,
-                inputs.get(name),
-                canonical,
-                names.as_ref(),
-            )?
+            && let Some((ast, rows)) =
+                crate::equations::parse(name, src, policy, inputs.get(name), edition, &names)?
         {
             contracts.extend(rows);
             ast
         } else if canonical {
-            let names = names.as_ref().map(|names| (names, policy));
+            let names = (edition == 5).then_some((&names, policy));
             crate::equations::canonical::data_module(name, src, names)?
         } else {
             let (lowered, rows) = syntax::lower(name, src)?;
@@ -637,7 +635,7 @@ pub(crate) fn check_modules_inner(
         crate::web::project(&entry, &mut parsed, &config.projections)?;
     }
     let order = order(&parsed, target)?;
-    let bare = names.map(|names| names.bare(&parsed, &policies));
+    let bare = names.bare(&parsed, &policies);
     let mixed = if canonical
         && !private
         && contracts
@@ -664,19 +662,19 @@ pub(crate) fn check_modules_inner(
     };
     // The loader reserves aiv/ for the compiler, including generated stores.
     let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) =
-        backend::infer(&order, parsed, sources, target, bare.as_ref())
+        backend::infer(&order, parsed, sources, target, (edition == 5).then_some(&bare))
             .map_err(explain_vote)?
             .into_iter()
             .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
     if canonical {
         for (name, ast) in &modules {
-            crate::equations::canonical::typed(name, &sources[name], ast, by_name)?;
+            crate::equations::canonical::typed(name, &sources[name], ast, edition == 5)?;
         }
     }
     let (effects, reachable) =
         effects::analyze(&modules, &policies, &contracts, &stores, canonical)?;
-    if by_name {
+    if edition == 5 {
         effects::argument_order(&modules, &effects)?;
     }
     if !clients.is_empty() {
@@ -762,6 +760,7 @@ pub(crate) fn check_modules_inner(
     }
     Ok(Checked {
         external: Vec::new(),
+        edition,
         canonical,
         bare,
         entry,

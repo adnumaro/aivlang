@@ -83,10 +83,10 @@ const COMMON: &[(&str, &str)] = &[
 ];
 
 pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diagnostic> {
-    if edition != 4 {
+    if !matches!(edition, 4 | 5) {
         return Err(Diagnostic::project(
             "A000",
-            "The web starter requires edition 4. Omit --edition.",
+            "The web starter requires edition 4 or 5. Omit --edition to use 4.",
         ));
     }
     let (files, message) = match profile {
@@ -103,7 +103,30 @@ pub(crate) fn web(path: &Path, edition: u8, profile: Profile) -> Result<(), Diag
             "Created a server-rendered Aiv UI editor. Inside the project, run aivk prepare --plan to confirm the server Kit needs no optional components. Review the routes with aivk inspect --web. Serving requires HTTPS, PostgreSQL and active grants.",
         ),
     };
-    install(path, files)?;
+    if edition == 5 {
+        // Keep distinct, compilable source templates for each grammar.
+        // Share domain declarations, policy and the checked installation path.
+        let manifest = files
+            .iter()
+            .find(|(name, _)| *name == MANIFEST)
+            .expect("starter manifest")
+            .1
+            .replacen("edition = 4", "edition = 5", 1);
+        let mut candidate = files.to_vec();
+        for (name, source) in &mut candidate {
+            *source = match *name {
+                MANIFEST => &manifest,
+                "src/task.aivl" => include_str!("starter/edition5/task.aivl"),
+                "src/project.aivl" => include_str!("starter/edition5/project.aivl"),
+                "src/page.aivl" => include_str!("starter/edition5/page.aivl"),
+                "src/screen.aivl" => include_str!("starter/edition5/screen.aivl"),
+                _ => *source,
+            };
+        }
+        install(path, &candidate)?;
+    } else {
+        install(path, files)?;
+    }
     println!("{message}");
     Ok(())
 }

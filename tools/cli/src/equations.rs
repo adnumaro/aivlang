@@ -3,6 +3,7 @@
 pub(crate) mod canonical;
 mod chain;
 pub(crate) mod names;
+mod printpipe;
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
 use aiv_core::{
     ast::{Definition, Publicity, Statement, UntypedModule},
@@ -109,13 +110,28 @@ struct Equation<'a> {
 
 // Find the next parameter without interpreting the type itself. Commas
 // belong only to nested type arguments. The core validates the annotation.
-fn parameter_end(module: &str, header: &[Spanned], start: usize) -> Result<usize, Diagnostic> {
+fn parameter_end(
+    module: &str,
+    header: &[Spanned],
+    start: usize,
+    edition: u8,
+) -> Result<usize, Diagnostic> {
     use Token::*;
     let mut i = start + 1;
     if !matches!(header.get(i), Some((_, Colon, _))) {
         return Ok(i);
     }
     i += 1;
+    if edition == 5 {
+        if !matches!(header.get(i), Some((at, Colon, _)) if *at == header[i-1].2) {
+            return Err(canonical::error(
+                module,
+                header[i - 1].0,
+                "Annotate an equation parameter with name::Type, or omit its type for inference.",
+            ));
+        }
+        i += 1;
+    }
     let annotation = i;
     let mut depth = 0usize;
     while let Some((at, token, _)) = header.get(i) {
@@ -254,7 +270,7 @@ fn equation_body(
             return Err(error(module, rest[0].0, "Use at most 8 leading bindings."));
         }
         let split = binding_end(rest);
-        let (line, after) = rest.split_at(split);
+        let (line, mut after) = rest.split_at(split);
         if !binding_line(line, canonical) || !arrows(module, &line[3..])?.is_empty() {
             return Err(error(
                 module,
@@ -264,6 +280,18 @@ fn equation_body(
         }
         out.extend_from_slice(&line[..3]);
         grouped(out, &line[3..]);
+        // A lone print after a named binding is the final result unless more
+        // rows follow. In that case sequence it inside this block, without
+        // charging another binding or opening the grammar to extra statements.
+        if let [(at, NewLine, stop), generated @ ..] = after
+            && at == stop
+            && let Some(boundary) = generated.iter().position(|t| t.1 == NewLine)
+            && boundary > 0
+        {
+            out.push(after[0].clone());
+            grouped(out, &generated[..boundary]);
+            after = &generated[boundary..];
+        }
         let Some(next) = after.iter().position(|t| t.1 != NewLine) else {
             return Err(error(
                 module,
@@ -432,9 +460,10 @@ fn lower<'a>(
     mut bound: BTreeSet<&'static str>,
     out: &mut Vec<Spanned>,
     effects: &mut Effects,
-    canonical: bool,
+    edition: u8,
 ) -> Result<Equation<'a>, Diagnostic> {
     use Token::*;
+    let canonical = edition >= 4;
     let (start, Name { name }, name_end) = &line[0] else {
         return Err(error(
             module,
@@ -483,11 +512,18 @@ fn lower<'a>(
         if arity > 0 {
             out.push((at, Comma, at));
         }
-        let next = parameter_end(module, header, i)?;
+        let next = parameter_end(module, header, i, edition)?;
         if let Some(name) = boolean(&header[i].1) {
             bound.insert(name);
         }
-        out.extend_from_slice(&header[i..next]);
+        if edition == 5 && next > i + 1 {
+            // Fold only the annotation separator, retaining both source bytes.
+            out.push(header[i].clone());
+            out.push((header[i + 1].0, Colon, header[i + 2].2));
+            out.extend_from_slice(&header[i + 3..next]);
+        } else {
+            out.extend_from_slice(&header[i..next]);
+        }
         i = next;
         arity += 1;
     }
@@ -571,22 +607,23 @@ fn import(out: &mut Vec<Spanned>, path: &str, (start, end): (u32, u32), alias: O
     }
 }
 
-/// `names` selects the Edition 5 spellings.
+/// `names` holds the public names that Edition 5 writes without a module.
 pub fn parse(
     module: &str,
     source: &str,
     policy: &Policy,
     inputs: Option<&crate::inputs::ModuleInputs>,
-    canonical: bool,
-    names: Option<&names::Index>,
+    edition: u8,
+    names: &names::Index,
 ) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
+    let canonical = edition >= 4;
     let tokens = scan(module, source)?;
-    if names.is_some() {
+    if edition == 5 {
         names::no_imports(module, &tokens)?;
     }
     let data = ordinary(&tokens);
     if canonical {
-        canonical::surface(module, source, &tokens, data)?;
+        canonical::surface(module, source, &tokens, data, edition == 5)?;
     }
     if data {
         if inputs.is_some() {
@@ -618,15 +655,17 @@ pub fn parse(
         ));
     }
     let mut aliases = BTreeMap::new();
-    let tokens = if let Some(index) = names {
-        let lowered = names::lower(module, source, &tokens, index, policy, false)?;
+    let tokens = if edition == 5 {
+        let lowered = names::lower(module, source, &tokens, names, policy, false)?;
         aliases = lowered.aliases;
         lowered.tokens
     } else {
         tokens
     };
     let tokens = crate::case_layout::lower(module, source, tokens)?;
-    let tokens = if canonical {
+    let tokens = if edition == 5 {
+        printpipe::lower(module, source, tokens)?
+    } else if canonical {
         chain::lower(module, source, tokens)?
     } else {
         tokens
@@ -660,7 +699,7 @@ pub fn parse(
         .collect();
     for line in lines {
         if let (start, Token::UpName { name }, name_end) = &line[0] {
-            crate::variants::lower(module, line, &mut out, error_sigil, names.is_some())?;
+            crate::variants::lower(module, line, &mut out, error_sigil, edition == 5)?;
             expected.push(Expected::Variant {
                 name,
                 span: src_span::SrcSpan::new(*start, *name_end),
@@ -674,7 +713,7 @@ pub fn parse(
                 functions.clone(),
                 &mut out,
                 &mut effects,
-                canonical,
+                edition,
             )?));
         }
     }

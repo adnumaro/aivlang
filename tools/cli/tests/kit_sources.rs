@@ -143,6 +143,7 @@ fn source_identity_tracks_inputs_but_ignores_cache_and_review_files() {
     if cfg!(feature = "native") {
         files.extend_from_slice(NATIVE);
     }
+    files.push("tools/cli/src/starter/edition5/page.aivl");
     for path in &files {
         write(first.path(), path, "baseline");
     }

@@ -168,6 +168,18 @@ impl<A> ModuleAnalyzerConstructor<'_, A> {
         line_numbers: LineNumbers,
         src_path: Utf8PathBuf,
     ) -> Outcome<TypedModule, Vec1<Error>> {
+        self.infer_module_with_implicit_nullaries(module, line_numbers, src_path, false)
+    }
+
+    /// Aiv edition 5 resolves bare references to zero-parameter declarations
+    /// as calls. Keep the upstream entry point and every other module explicit.
+    pub fn infer_module_with_implicit_nullaries(
+        self,
+        module: UntypedModule,
+        line_numbers: LineNumbers,
+        src_path: Utf8PathBuf,
+        implicit_nullaries: bool,
+    ) -> Outcome<TypedModule, Vec1<Error>> {
         ModuleAnalyzer {
             target: self.target,
             ids: self.ids,
@@ -186,7 +198,7 @@ impl<A> ModuleAnalyzerConstructor<'_, A> {
             module_name: module.name.clone(),
             minimum_required_version: Version::new(0, 1, 0),
         }
-        .infer_module(module)
+        .infer_module(module, implicit_nullaries)
     }
 }
 
@@ -212,7 +224,11 @@ struct ModuleAnalyzer<'a, A> {
 }
 
 impl<'a, A> ModuleAnalyzer<'a, A> {
-    pub fn infer_module(mut self, mut module: UntypedModule) -> Outcome<TypedModule, Vec1<Error>> {
+    pub fn infer_module(
+        mut self,
+        mut module: UntypedModule,
+        implicit_nullaries: bool,
+    ) -> Outcome<TypedModule, Vec1<Error>> {
         if let Err(error) = validate_module_name(&self.module_name) {
             return self.all_errors(error);
         }
@@ -241,6 +257,7 @@ impl<'a, A> ModuleAnalyzer<'a, A> {
         // We process imports first so that anything imported can be referenced
         // anywhere in the module.
         let mut env = Importer::run(self.origin, env, &definitions.imports, &mut self.problems);
+        env.implicit_nullaries = implicit_nullaries;
 
         // Register types so they can be used in constructors and functions
         // earlier in the module.

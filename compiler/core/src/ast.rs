@@ -42,6 +42,11 @@ use src_span::SrcSpan;
 use vec1::Vec1;
 
 pub const PIPE_VARIABLE: &str = "_pipe";
+
+/// Unspellable by the source lexer. Only the edition 5 template expander
+/// emits this zero-width callee for a numbered slot.
+pub const TEMPLATE_SLOT: &str = "$template";
+pub const TEMPLATE_DECIMAL: &str = "$template:d";
 pub const USE_ASSIGNMENT_VARIABLE: &str = "_use";
 pub const RECORD_UPDATE_VARIABLE: &str = "_record";
 pub const ASSERT_FAIL_VARIABLE: &str = "_assert_fail";

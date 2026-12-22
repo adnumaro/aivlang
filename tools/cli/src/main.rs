@@ -244,13 +244,14 @@ enum Action {
     Dispatch(dispatch::Args),
     /// Check or run a closed console program from stdin.
     Single {
+        /// Opt into the candidate syntax with --edition 5. Use let s = value |> ~p to bind then print.
+        /// Pipe to f"$0 $1:d" for a String or ~p"$0 $1:d" to print String and Int inputs.
+        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(4..=5))]
+        edition: u8,
         #[arg(long)]
         check: bool,
         #[arg(long, requires = "check")]
         json: bool,
-        /// Edition 5 writes unique names without a module and fields by name.
-        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(4..=5))]
-        edition: u8,
     },
     /// Infer an operation's signature, effects and call sites without loading its body into a prompt.
     Describe {
@@ -354,15 +355,16 @@ enum Action {
     /// Create a project in a new directory.
     New {
         path: PathBuf,
-        /// Start a typed, guarded PostgreSQL service using edition 4.
+        /// Start a typed, guarded PostgreSQL service using edition 4 or 5.
         #[arg(long)]
         web: bool,
         /// Start a project with typed child operations and host-assigned keys.
         #[arg(long, conflicts_with = "web")]
         records: bool,
-        /// Start a server-rendered Aiv UI editor with HTTPS and PostgreSQL on edition 4.
+        /// Start a server-rendered Aiv UI editor with HTTPS and PostgreSQL on edition 4 or 5.
         #[arg(long, conflicts_with_all = ["web", "records"])]
         ui: bool,
+        /// Select the project edition. Edition 5 is experimental.
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=5))]
         edition: u8,
     },
@@ -562,7 +564,9 @@ fn create(path: &Path, edition: u8) -> Result<(), Diagnostic> {
     )?;
     fs::write(
         path.join("src/main.aivl"),
-        if edition >= 3 {
+        if edition == 5 {
+            "main!Print = \"Aiv\" |> greeting ~p\ngreeting name = f\"Hello, $name!\"\n"
+        } else if edition >= 3 {
             include_str!("../../../examples/equations/src/main.aivl")
         } else {
             include_str!("../../../examples/hello/src/main.aivl")

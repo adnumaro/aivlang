@@ -406,6 +406,12 @@ fn no_op_preserves_bytes_and_simplification_keeps_inferred_types() {
 
 #[test]
 fn match_returning_bare_parameters_keeps_their_inferred_boolean_type() {
+    for (edition, annotation) in [(4, ":"), (5, "::")] {
+        check_boolean_match(edition, annotation);
+    }
+}
+
+fn check_boolean_match(edition: u8, annotation: &str) {
     let dir = tempdir().unwrap();
     let root = dir.path().join("baseline");
     let out = dir.path().join("candidate");
@@ -414,7 +420,7 @@ fn match_returning_bare_parameters_keeps_their_inferred_boolean_type() {
     fs::create_dir_all(root.join("src")).unwrap();
     fs::write(
         root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n",
+        format!("edition={edition}\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n"),
     )
     .unwrap();
     fs::write(
@@ -424,7 +430,7 @@ fn match_returning_bare_parameters_keeps_their_inferred_boolean_type() {
     .unwrap();
     fs::write(
         root.join("src/main.aivl"),
-        "main = Nil\nvisible role:domain.Role left right = left && right\n",
+        format!("main = Nil\nvisible role{annotation}domain.Role left right = left && right\n"),
     )
     .unwrap();
     review(
@@ -443,7 +449,12 @@ fn match_returning_bare_parameters_keeps_their_inferred_boolean_type() {
     );
     assert_eq!(made["cases"], 8);
     assert_eq!(made["allowed"], 4);
+    assert_eq!(
+        fs::read(out.join("aiv.toml")).unwrap(),
+        fs::read(root.join("aiv.toml")).unwrap()
+    );
     let source = fs::read_to_string(out.join("src/main.aivl")).unwrap();
+    assert!(source.contains(&format!("visible role{annotation}domain.Role left right =")));
     assert!(source.contains("case role\n  domain."), "{source}");
     assert_eq!(source.matches(" == True").count(), 1);
 }

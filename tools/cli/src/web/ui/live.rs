@@ -24,7 +24,8 @@ fn checked(source: &str) -> Result<TypedModule, Diagnostic> {
         exports: BTreeSet::from(OPERATIONS.map(String::from)),
         ..Policy::default()
     };
-    let (parsed, contracts) = equations::parse(MODULE, source, &policy, None, true, None)?
+    let names = equations::names::Index::default();
+    let (parsed, contracts) = equations::parse(MODULE, source, &policy, None, 4, &names)?
         .ok_or_else(|| invalid("Expected Aiv UI policy equations."))?;
     let mut modules = backend::infer(
         &[MODULE.into()],

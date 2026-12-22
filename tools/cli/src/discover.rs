@@ -125,7 +125,7 @@ impl<'a> Scope<'a> {
     // Only named constructor queries expose the field order. Plain function
     // searches and their token budgets stay independent of the domain size.
     fn constructor(&self, name: &str, filter: &typed::Filter) -> Option<(String, String)> {
-        let bare = self.app.bare.as_ref().and_then(|b| b.get(self.caller));
+        let bare = self.app.bare.get(self.caller);
         let (path, member) = if let Some((alias, item)) = name.split_once('.') {
             (self.qualifiers.get(alias)?.as_str(), item)
         } else if let Some(path) = bare.and_then(|bare| bare.get(name)) {
@@ -163,7 +163,7 @@ impl<'a> Scope<'a> {
                     match &f.label {
                         // Edition 4 builds by position. Edition 5 names two or more fields.
                         Some((_, label))
-                            if !self.app.canonical || bare.is_some() && args.len() > 1 =>
+                            if !self.app.canonical || self.app.edition == 5 && args.len() > 1 =>
                         {
                             format!("{label}:{ty}")
                         }
@@ -225,7 +225,7 @@ pub(crate) fn show(
     if let Some(name) = words
         .into_iter()
         .flatten()
-        .find_map(|text| crate::equations::names::redundant(app.bare.as_ref(), caller, text))
+        .find_map(|text| crate::equations::names::redundant(&app.bare, caller, text))
     {
         return Err(invalid(format!(
             "Write {name} without its module, as this project does."
@@ -235,9 +235,9 @@ pub(crate) fn show(
         return Err(invalid("Closed transitions use their own instruction set."));
     }
     if let Some(name) = query.name.as_deref().filter(|_| constructor)
-        && let Some(bare) = &app.bare
+        && app.edition == 5
         && !name.contains('.')
-        && !bare[caller].contains_key(name)
+        && !app.bare[caller].contains_key(name)
     {
         let declares = |path: &&String| {
             let ast = app.modules.get(*path).or_else(|| app.builtins.get(*path));
@@ -256,7 +256,7 @@ pub(crate) fn show(
         if owners.len() > 1 {
             let words = owners
                 .iter()
-                .map(|path| crate::equations::names::written(None, caller, path, name));
+                .map(|path| crate::equations::names::written(&Default::default(), caller, path, name));
             return Err(invalid(format!(
                 "Several authorised modules declare {name}. Ask for {}.",
                 words.collect::<Vec<_>>().join(" or ")
@@ -308,12 +308,17 @@ pub(crate) fn show(
                 return;
             }
             let signature = Printer::new(&app.modules[caller].names).print_type(ty);
-            let mut text = format!(
-                "{}{}",
-                spelling,
-                signature.strip_prefix("fn").unwrap_or(&signature)
-            )
-            .replace(' ', "");
+            let sig = signature.strip_prefix("fn").unwrap_or(&signature);
+            let mut text = if app.edition == 5 && spelling == "~p" {
+                "~p String->Nil".to_string()
+            } else {
+                let sig = if app.edition == 5 {
+                    sig.strip_prefix("()").unwrap_or(sig)
+                } else {
+                    sig
+                };
+                format!("{spelling}{sig}").replace(' ', "")
+            };
             if !info.effects.is_empty() {
                 text.push('!');
                 text.push_str(&info.effects.iter().cloned().collect::<Vec<_>>().join(","));

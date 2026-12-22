@@ -13,8 +13,15 @@ use std::fmt::Write;
 use std::path::Path;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const PRINT_SIGIL: &str = "~p(String)->Nil\n";
+fn print_sigil(edition: u8) -> &'static str {
+    if edition == 5 {
+        "~p value (String)->Nil\nlet s = value |> ~p binds the String, then prints it.\nname,n |> ~p\"$0 $1:d\" prints String and Int inputs.\n"
+    } else {
+        "~p(String)->Nil\n"
+    }
+}
 const TRACE_SIGIL: &str = "~t(a)->a\n";
+const TEMPLATE: &str = "name,n |> f\"$0 $1:d\" builds a String. Inputs and tuple indices start at zero. Use :d only and always for Int.\n";
 
 pub const BOOTSTRAP: &str = "Keep the edition, policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test behavior.\n";
 
@@ -27,6 +34,9 @@ macro_rules! topics {
         #[derive(clap::Args)]
         #[group(id = "topic", multiple = true, conflicts_with_all = ["bootstrap", "operation", "error", "gleam", "reference"])]
         pub struct Topic {
+            /// Show the candidate syntax or render the selected lessons for edition 5.
+            #[arg(long)]
+            edition5: bool,
             $(#[arg(long, num_args = 0, default_missing_value = "true", action = clap::ArgAction::Append)]
               $name: Vec<bool>,)+
             $(#[arg(long, value_parser = [$(stringify!($choice)),+], num_args = 0..=1, require_equals = true,
@@ -43,24 +53,87 @@ macro_rules! topics {
                 $(for (i, choice) in positions(stringify!($group)).zip(&self.$group) {
                     selected.push((i, match choice.as_str() { $(stringify!($choice) => $example,)+ _ => unreachable!("validated filter") }));
                 })+
-                if selected.is_empty() { return None; }
+                if selected.is_empty() {
+                    return self.edition5.then(|| EDITION5.to_string());
+                }
                 selected.sort_by_key(|(i, _)| *i);
                 let mut seen = std::collections::BTreeSet::new();
                 let mut card = String::new();
                 for (_, sample) in selected {
                     if seen.insert(sample) {
-                        writeln!(card, "{sample}").unwrap();
+                        if self.edition5 {
+                            edition5_lesson(&mut card, sample);
+                        } else {
+                            writeln!(card, "{sample}").unwrap();
+                        }
                     }
                 }
                 Some(card)
             }
         }
         pub fn intro() -> String {
-            concat!($("--", stringify!($name), " ",)+
+            concat!("--edition5 ", $("--", stringify!($name), " ",)+
                 $("--", stringify!($group), "[=", stringify!($($choice),+), "] ",)+
                 "MODULE.FUNCTION --error CODE\n").replace(", ",",")
         }
     };
+}
+
+const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Call a zero-parameter declaration by name. Use f(x) for a direct call and x,y |> first second ~p for a chain. Print with ~p value or ~p\"text\". In let s = \"Aiv\" |> ~p, s keeps the String. Printing returns Nil. Write name::Type only on equation parameters. Keep [inputs] and record fields unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Use name,n |> ~p\"$0 ($1:d)\" to print it. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. A named print binding keeps its input. Use $name for String and $$ for a dollar.\n";
+
+// Only compiler-owned, static lesson lines reach this formatter. The edition
+// flag applies to every selected topic regardless of its position in argv.
+fn edition5_lesson(card: &mut String, sample: &'static str) {
+    if sample.starts_with("twice x =\n") {
+        card.push_str("main!Print =\n  let s = \"Aiv\" |> ~p\n");
+    }
+    for line in sample.lines() {
+        let line = match line {
+            "edition=4" => "edition=5",
+            "[access] # edition 4" => "[access] # edition 5",
+            "main key next:domain.Item prior = tx.Commit" => {
+                "main key next::domain.Item prior = tx.Commit"
+            }
+            "main viewer:privacy.Principal email:privacy.Email = privacy.reply(viewer,email)" => {
+                "main viewer::privacy.Principal email::privacy.Email = privacy.reply(viewer,email)"
+            }
+            "Requires aiv/privacy in the manifest. Owner only. privacy.deny() refuses. No effects." => {
+                "Requires aiv/privacy in the manifest. Owner only. privacy.deny refuses. No effects."
+            }
+            "main key next:domain.Item prior =" => "main key next::domain.Item prior =",
+            "add view:domain.View body:domain.View =" => {
+                "add view::domain.View body::domain.View ="
+            }
+            "  _ -> Ok(domain.View(view.n + body.n))" => {
+                "  _ -> (view.n + body.n) |> domain.View Ok"
+            }
+            "Last expression sets return type. Ending in ~p(s) returns Nil." => {
+                "Last expression sets return type. Both ~p s and let s = value |> ~p finish with Nil. The binding holds the String."
+            }
+            "Whole RHS. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. Optional final ~p." => {
+                "Whole result. One |> for 2+ stages, including a final ~p. A lone print after a named binding is special. In let s = value |> ~p the value is bound once, then printed."
+            }
+            "identity x:String = x" => "identity x::String = x",
+            "log s!Print = ~p(s)" => "log s!Print = ~p s",
+            "result n:Int s:String = #{ok:True,count:n,label:s}" => {
+                "result n::Int s::String = #{ok:True,count:n,label:s}"
+            }
+            "main r:json.Value = r" => "main r::json.Value = r",
+            "sum xs n:Int = case xs" => "sum xs n::Int = case xs",
+            "total xs n:Int = case xs" => "total xs n::Int = case xs",
+            r#"  json.kind(raw) == "array" && json.size(raw) > 0 -> sum(json.items(raw),0)"# => {
+                r#"  json.kind(raw) == "array" && json.size(raw) > 0 -> raw |> json.items sum(0)"#
+            }
+            _ => line,
+        };
+        if let Some(rest) = line.strip_prefix("Edition 4") {
+            writeln!(card, "Edition 5{rest}").unwrap();
+        } else if line.starts_with("aivk new app ") {
+            writeln!(card, "{line} --edition 5").unwrap();
+        } else {
+            writeln!(card, "{line}").unwrap();
+        }
+    }
 }
 
 topics! {
@@ -370,6 +443,8 @@ fn scoped(
     }
     text.push_str(if is_gleam {
         "\nGleam body only.\n"
+    } else if app.edition == 5 {
+        "\nEdition 5 body only. Call zero-parameter functions by name.\n"
     } else {
         "\nBody only.\n"
     });
@@ -380,6 +455,9 @@ fn scoped(
         .find(|f| f.name.as_ref().is_some_and(|(_, n)| n == name))
         .expect("checked function");
     if equation {
+        if app.edition == 5 {
+            text.push_str(TEMPLATE);
+        }
         let mut fields = InputFields::default();
         fields.visit_typed_function(fun);
         if !fields.0.is_empty() {
@@ -413,8 +491,8 @@ fn scoped(
                     .find(|v| v.name == name)
                     .map(|v| v.used_name().to_string())
                     .or_else(|| {
-                        let bare = app.bare.as_ref()?;
-                        Some(names::written(Some(bare), module, "aiv/tx", name))
+                        (app.edition == 5)
+                            .then(|| names::written(&app.bare, module, "aiv/tx", name))
                     })
                     .or_else(|| import.used_name().map(|alias| format!("{alias}.{name}")))?;
                 Some(format!("{spelling}{suffix}"))
@@ -430,7 +508,7 @@ fn scoped(
         // omits them. Show only direct uses, never a helper's permissions.
         let calls = crate::describe::calls(fun);
         if calls.contains("aiv/console.println") {
-            text.push_str(PRINT_SIGIL);
+            text.push_str(print_sigil(app.edition));
         }
         if calls.contains("aiv/observe.tap") {
             text.push_str(TRACE_SIGIL);
@@ -455,6 +533,11 @@ fn scoped(
             && info.effects.is_subset(row)
         {
             let sig = info.signature.strip_prefix("fn").unwrap_or(&info.signature);
+            let sig = if app.edition == 5 {
+                sig.strip_prefix("()").unwrap_or(sig)
+            } else {
+                sig
+            };
             writeln!(text, "{spelling}{}", compact(sig)).unwrap();
         }
     }
@@ -523,12 +606,18 @@ pub(crate) fn checked_card(
     };
     let row = &app.effects[op];
     let mut text = format!("# {language} · Kit {VERSION} · {op}\n");
+    if app.edition == 5 {
+        text.push_str("Call zero-parameter functions by name. Write f(x) for one call or x |> Constructor f ~p for a whole chain.\n");
+    }
     let equation = matches!(&signature, operation::Signature::Equation(_));
-    let fields = if app.bare.is_some() {
+    let fields = if app.edition == 5 {
         "Name constructor fields and use"
     } else {
         "Use positional constructors and"
     };
+    if equation && app.edition == 5 {
+        text.push_str(TEMPLATE);
+    }
     match signature {
         operation::Signature::Equation(header) if app.canonical => writeln!(
             text,
@@ -573,9 +662,9 @@ pub(crate) fn checked_card(
         }
         match import.module.as_str() {
             "aiv/observe" if app.canonical && row.contains("Trace") => text.push_str(TRACE_SIGIL),
-            "aiv/tx" if app.bare.is_some() => {
+            "aiv/tx" if app.edition == 5 => {
                 let [commit, reject] = ["Commit", "Reject"]
-                    .map(|name| names::written(app.bare.as_ref(), module, "aiv/tx", name));
+                    .map(|name| names::written(&app.bare, module, "aiv/tx", name));
                 writeln!(text, "Return {commit} or {reject}(reason). The host checks expected revision and can apply only the original intent.").unwrap();
             }
             "aiv/tx" => writeln!(text, "Return {alias}.Commit or {alias}.Reject(reason). The host checks expected revision and can apply only the original intent.").unwrap(),
@@ -607,7 +696,7 @@ pub(crate) fn checked_card(
             && info.effects.is_subset(row)
         {
             if app.canonical && symbol == "aiv/console.println" {
-                text.push_str(PRINT_SIGIL);
+                text.push_str(print_sigil(app.edition));
                 continue;
             }
             if dep == "aiv/json" {
@@ -763,7 +852,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A pinned dependency is retired or has a published advisory. Update the Kit or remove the affected import."
         }
         "X105" => {
-            "Use aivk teach --beam. Only edition 4 console programs with approved imports and External grants can link these adapters."
+            "Use aivk teach --beam. Only edition 4 or 5 console programs with approved imports and External grants can link these adapters."
         }
         "X106" => {
             "Run aivk prepare PROJECT to install missing adapters in the trusted Kit. Never load a project-supplied BEAM."
@@ -1038,7 +1127,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Check both layouts, votes, disabled grant epochs and keys. Rollback requires the exact original copy. Audit both namespaces before retrying. See aivk teach --repartition."
         }
         "P427" => {
-            "Restore approved member, editor and owner lists in edition 4. Each field occurs once. Check sql_plaintext separately. Do not mix with access.read."
+            "Restore approved member, editor and owner lists in edition 4 or 5. Each field occurs once. Check sql_plaintext separately. Do not mix with access.read."
         }
         "P420" => {
             "Check the pure vote, field names, read roles and Draft/Published tag. Keep approved visibility fixed. See aivk teach --access."
@@ -1090,7 +1179,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Indent pattern -> result rows two spaces under case and align them. Keep each pattern on one line. Move complex arms to helpers."
         }
         "P007" => {
-            "Edition 4 starts equations in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, positional constructors, True/False and ~p, ~t, ~e."
+            "Edition 4 and 5 equations start in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, positional constructors, True/False and ~p, ~t, ~e. For edition 5 changes see aivk teach --edition5."
         }
         "P008" => {
             "Edition 5 writes a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. aivk repair rewrites every use in a module at once. Functions always keep their module."
@@ -1099,16 +1188,16 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Edition 5 writes two or more fields by name, in any order, as in Order(id, amount: total). A variable with the field's name stands alone. A pattern skips fields with a final .. and one field stays positional, as in Ok(x). Declare the names too, as in Range(low: Int, high: Int)."
         }
         "P005" => {
-            r#"Print literals with ~p"Hello $name!" and variables with ~p(s). Trace with ~t(value). Use ~e"missing" for a code and ~e(domain.Missing) for a typed payload."#
+            r#"Print literals with ~p"Hello $name!" and variables with ~p(s) in edition 4 or ~p s in edition 5. Trace with ~t(value). Use ~e"missing" for a code and ~e(domain.Missing) for a typed payload."#
         }
         "P004" => {
-            "Write r@id or r@qty(0) without spaces. Use one literal fallback on the last field. Separate unique object keys with commas, as in #{id:r@id,ok:True}. In f\"$name\", use a String variable or $$ for a dollar."
+            "Write r@id or r@qty(0) without spaces. Use one literal fallback on the last field. Separate unique object keys with commas, as in #{id:r@id,ok:True}. In f\"$name\", use a String variable or $$ for a dollar. In an edition 5 pipe template use $0 for String and $0:d for Int."
         }
         "T004" => {
             "Make the Result the last expression or match both outcomes with case. ~e(reason) constructs Error(reason) and never exits early."
         }
         "T003" => {
-            "Object fields accept String, Int, Bool or json.Value. Type unresolved parameters, as in n:Int. Wrap a List(json.Value) with json.array(xs)."
+            "Object fields accept String, Int, Bool or json.Value. Type unresolved parameters as n:Int through edition 4 or n::Int in edition 5. Wrap a List(json.Value) with json.array(xs)."
         }
         "P003" => {
             "Write name x y = expression on one line. Indent continuation lines for case arms, leading let bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm."

@@ -1,4 +1,4 @@
-//! Edition 4 has one grammar per project. Check spellings before lowering,
+//! Each canonical edition has one grammar per project. Check spellings before lowering,
 //! and resolve overloaded names (notably Result.Error) after inference.
 use super::names;
 use crate::{Diagnostic, Policy, backend, inputs};
@@ -85,6 +85,7 @@ pub(crate) fn surface(
     source: &str,
     tokens: &[Spanned],
     data: bool,
+    edition5: bool,
 ) -> Result<(), Diagnostic> {
     use Token::*;
     let code: Vec<_> = tokens.iter().filter(|t| t.1 != NewLine).collect();
@@ -145,7 +146,11 @@ pub(crate) fn surface(
                     && !matches!(prev, Some(Dot | At))
                     && matches!(rest, [(_,Dot,_),(_,Name{name:member},_),(_,LeftParen,_),..] if member=="println") =>
             {
-                "Print with ~p\"text\" or ~p(expression)."
+                if edition5 {
+                    "Print with ~p\"text\" or ~p value."
+                } else {
+                    "Print with ~p\"text\" or ~p(expression)."
+                }
             }
             LeftBrace if prev != Some(&Hash) => {
                 "Use indented case arms or leading let bindings. Braces in equations are for #{...} only."
@@ -163,7 +168,7 @@ pub(crate) fn surface(
             {
                 "Omit f on a plain string."
             }
-            Tilde => match sigil_argument(rest) {
+            Tilde => match sigil_argument(rest, edition5) {
                 Some(message) => message,
                 None => continue,
             },
@@ -180,7 +185,7 @@ fn field(key: &str) -> bool {
 
 // A parenthesized literal and a sigil literal are interchangeable only
 // when interpolation and error-code validation preserve their meaning.
-fn sigil_argument(tokens: &[&Spanned]) -> Option<&'static str> {
+fn sigil_argument(tokens: &[&Spanned], edition5: bool) -> Option<&'static str> {
     use Token::*;
     let [(_, Name { name }, _), (_, LeftParen, _), rest @ ..] = tokens else {
         return None;
@@ -205,7 +210,7 @@ fn sigil_argument(tokens: &[&Spanned]) -> Option<&'static str> {
         return None;
     }
     match name.as_str() {
-        "p" if formatted || !value.contains('$') => {
+        "p" if !edition5 && (formatted || !value.contains('$')) => {
             Some("Use ~p\"text\" for a literal or ~p\"$name\" for interpolation.")
         }
         "e" if aiv_transition::valid_name(value) && !value.contains('/') => {
@@ -316,13 +321,13 @@ pub(crate) fn contract_parameters(
 
 struct Forms<'a> {
     source: &'a str,
-    /// Edition 5 names the fields of a constructor with two or more.
-    fields: bool,
+    /// Name the fields of two or more, call a declaration without ().
+    edition5: bool,
     issue: Option<(u32, &'static str)>,
 }
 
 // Explicit grouping is represented by single-expression blocks.
-fn ungroup(mut e: &TypedExpr) -> &TypedExpr {
+pub(super) fn ungroup(mut e: &TypedExpr) -> &TypedExpr {
     while let TypedExpr::Block { statements, .. } = e
         && let [Statement::Expression(inner)] = statements.as_slice()
     {
@@ -345,7 +350,7 @@ fn named_call(expr: &TypedExpr) -> Option<&[aiv_core::type_::TypedCallArg]> {
 
 // Use the very same argument grammar as the chain parser. Never suggest
 // a spelling for a call whose extra arguments cannot be moved into a stage.
-fn stage_argument(source: &str, arg: &aiv_core::type_::TypedCallArg) -> bool {
+pub(super) fn stage_argument(source: &str, arg: &aiv_core::type_::TypedCallArg) -> bool {
     let span = arg.location;
     let Some(text) = source.get(span.start as usize..span.end as usize) else {
         return false;
@@ -372,14 +377,14 @@ fn is_linear(source: &str, expr: &TypedExpr) -> bool {
 impl<'ast> Visit<'ast> for Forms<'_> {
     fn visit_typed_pattern(&mut self, pattern: &'ast TypedPattern) {
         if let TypedPattern::Constructor { arguments, .. } = pattern
-            && !(self.fields && arguments.len() > 1)
+            && !(self.edition5 && arguments.len() > 1)
             && let Some(arg) = arguments
                 .iter()
                 .find(|arg| arg.label.is_some() && arg.implicit.is_none())
         {
             self.issue.get_or_insert((
                 arg.location.start,
-                if self.fields {
+                if self.edition5 {
                     "Match the only field without its name."
                 } else {
                     "Match arguments positionally in declaration order."
@@ -412,10 +417,29 @@ impl<'ast> Visit<'ast> for Forms<'_> {
             {
                 self.issue.get_or_insert((location.start,"Construct a failure with ~e\"code\" or ~e(payload). Match with Error(payload)."));
             }
-            TypedExpr::Call { fun, arguments, .. } => {
+            TypedExpr::Call {
+                fun,
+                arguments,
+                open_parenthesis,
+                ..
+            } => {
                 let at = fun.location();
                 if at.start != at.end {
+                    if self.edition5
+                        && arguments.is_empty()
+                        && let Some(open) = open_parenthesis
+                        && crate::effects::function_name(fun).is_some()
+                    {
+                        self.issue.get_or_insert((
+                            *open,
+                            "Call a zero-parameter function by name. Omit ().",
+                        ));
+                    }
                     match crate::effects::function_name(fun).as_deref() {
+                        Some("aiv/console.println") if self.edition5 => {
+                            self.issue
+                                .get_or_insert((at.start, "Use ~p\"text\" or ~p value."));
+                        }
                         Some("aiv/console.println") => {
                             self.issue
                                 .get_or_insert((at.start, "Use ~p\"text\" or ~p(expression)."));
@@ -434,7 +458,7 @@ impl<'ast> Visit<'ast> for Forms<'_> {
                     }
                 }
                 let named =
-                    self.fields && arguments.len() > 1 && crate::effects::is_constructor(fun);
+                    self.edition5 && arguments.len() > 1 && crate::effects::is_constructor(fun);
                 if !named
                     && let Some(arg) = arguments
                         .iter()
@@ -443,7 +467,7 @@ impl<'ast> Visit<'ast> for Forms<'_> {
                     let constructor = crate::effects::is_constructor(fun);
                     self.issue.get_or_insert((
                         arg.location.start,
-                        if self.fields && constructor {
+                        if self.edition5 && constructor {
                             "Write the only field without its name."
                         } else {
                             "Pass arguments positionally in declaration order."
@@ -461,11 +485,11 @@ pub(crate) fn typed(
     module: &str,
     source: &str,
     ast: &TypedModule,
-    fields: bool,
+    edition5: bool,
 ) -> Result<(), Diagnostic> {
     let mut forms = Forms {
         source,
-        fields,
+        edition5,
         issue: None,
     };
     for fun in &ast.definitions.functions {
@@ -482,6 +506,9 @@ pub(crate) fn typed(
                 "Write a chain of two or more functions as inputs |> first second, with optional final ~p.",
             ));
         }
+    }
+    if edition5 {
+        super::printpipe::check_typed(module, source, ast)?;
     }
     Ok(())
 }

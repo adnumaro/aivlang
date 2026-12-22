@@ -4100,6 +4100,23 @@ however it has this type:
             }
         }
 
+        TypeError::InvalidTemplateSlot { location, decimal } => Diagnostic {
+            title: "Invalid template slot".into(),
+            text: if *decimal {
+                "The :d suffix requires an Int. Omit :d for a String.".into()
+            } else {
+                "A numbered slot requires a String. Use $0:d for an Int or select a tuple element with $0.1.".into()
+            },
+            hint: None,
+            level: Level::Error,
+            location: Some(Location {
+                label: Label { text: None, span: *location },
+                path: path.clone(),
+                src: src.clone(),
+                extra_labels: vec![],
+            }),
+        },
+
         TypeError::NotATupleUnbound { location } => {
             let text = wrap(
                 "To index into a tuple we need to \

@@ -12,6 +12,10 @@ In an [entity projection](storage.md#entity-projections), write `contact_email S
 
 Read the [language tour](tour.md), browse [types and calls](Aiv-tour.html#tour-reference) or filter the [syntax inventory](tour.md#inventory). Of 147 sampled Aiv source operations, 33 have several counted spellings. Four of 21 manifest rows and none of four infrastructure rows have several. Run `just tour-check` to replay the examples and `just docs` to build the book and `docs/research/Aiv-tour.html`.
 
+**Unreleased work** · This checkout also supports [edition 5](reference.md#edition-5-candidate). Try `bin/aivk single --edition 5` or `bin/aivk new demo --edition 5`. A named binding such as `let s = "Aiv" |> ~p` stores the String, then prints it. Edition 4 remains the default. Published binaries and earlier project grammars are unchanged.
+
+An edition 5 pipe can build a String with `label,n |> f"$0 ($1:d)"` or print it with `label,n |> ~p"$0 ($1:d)"`. Number inputs and tuple elements from zero. The `:d` suffix is mandatory for Int.
+
 **Development build** · [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) is the stable release. This branch starts the [autonomous revision trials](roadmap.md#0-3-autonomous-changes). Run `just revision-check` for the [two-stage decision trial](../../bench/revision/README.md). Both answers matched the reference. The wider 0.3 exit test remains open.
 
 Run `just editor` for a [shared notebook](ssr.md#edit-together) rendered by the Aiv HTTPS server. Open two browser profiles. Committed changes and cursors appear without reloading. Turn on autosave in a clean tab to share changes after a pause. Test an offline draft, reconnect and compare overlapping changes. Run `just live-check` to repeat the [browser trial](../../bench/live/README.md). Use `aivk new notebook --ui` to generate your own project. Run `just editor-check` to verify sessions, edits, conflict handling and restart.

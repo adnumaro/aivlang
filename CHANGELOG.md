@@ -42,6 +42,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Merge the unreleased ARM64, JavaScript and Aiv UI experiments into the development branch. Both targets stay behind their Cargo features. The [Kit source identity](tools/cli/build.rs) no longer lists the retired PostgreSQL driver files.
 
+- Opt in to the [edition 5 candidate](docs/research/reference.md#edition-5-candidate) with `edition = 5` or the Kit's `new --edition 5` and `single --edition 5`. New projects still default to edition 4.
+- Call zero-parameter declarations by name. Use `~p value` to print a value and `name::Type` to annotate an equation parameter. Allow constructors and a final print to count as stages in a whole chain. Preserve project editions in checked edits and generated decision changes.
+- Write `let s = "Aiv" |> ~p` to bind a String once and print it immediately. Later expressions can still use `s`. A final print returns `Nil`.
+- In edition 5, build a String with `name,count |> f"$0 ($1:d)"` or print it with `name,count |> ~p"$0 ($1:d)"`. Number inputs and tuple elements from zero. Each input runs once in order. Only `:d` formats Int.
+
 ## 0.3.0-dev.2
 
 - Stream committed revisions and [shared cursors](docs/research/ssr.md#edit-together) over the existing Aiv HTTPS listener. The Kit compiles the browser decisions from [Aiv](packages/ui/src/live.aivl) and serves the browser adapter from the bundle. Keep basic SSR forms available with scripts disabled.

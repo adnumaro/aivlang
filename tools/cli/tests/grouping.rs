@@ -110,7 +110,7 @@ fn grouping_does_not_hide_effects_or_grant_function_values() {
 #[test]
 fn new_projects_select_equations_and_legacy_templates_remain_explicit() {
     let dir = tempfile::tempdir().unwrap();
-    for edition in [None, Some("1"), Some("2"), Some("3"), Some("4")] {
+    for edition in [None, Some("1"), Some("2"), Some("3"), Some("4"), Some("5")] {
         let root = dir.path().join(edition.unwrap_or("fresh"));
         let mut command = Command::new(env!("CARGO_BIN_EXE_aivk"));
         command.arg("new").arg(&root);
@@ -127,11 +127,12 @@ fn new_projects_select_equations_and_legacy_templates_remain_explicit() {
         let body = fs::read_to_string(root.join("src/main.aivl")).unwrap();
         assert_eq!(
             body.starts_with("main!Print"),
-            matches!(selected, "3" | "4")
+            matches!(selected, "3" | "4" | "5")
         );
-        if selected == "4" {
+        if matches!(selected, "4" | "5") {
             assert!(body.contains("~p"));
             assert!(!body.contains("console.println"));
+            assert_eq!(body.contains("|> greeting ~p"), selected == "5");
         }
         assert!(
             Command::new(env!("CARGO_BIN_EXE_aivk"))

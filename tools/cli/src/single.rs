@@ -24,9 +24,9 @@ fn require_profile(source: &str, config: &str, edition: u8) -> Result<(), Diagno
     let manifest = aiv_transition::manifest(config)?;
     let policy = &manifest.modules["main"];
     // The only approved import declares no types.
-    let index = equations::names::Index::default();
-    let names = (edition == 5).then_some(&index);
-    let Some((module, rows)) = equations::parse("main", source, policy, None, true, names)? else {
+    let names = equations::names::Index::default();
+    let Some((module, rows)) = equations::parse("main", source, policy, None, edition, &names)?
+    else {
         return Err(Diagnostic::at(
             if source.trim().is_empty() {
                 "P003"

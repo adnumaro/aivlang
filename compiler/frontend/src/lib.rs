@@ -9,6 +9,8 @@ mod object_syntax;
 mod sigils;
 mod string_syntax;
 
+pub use string_syntax::{lower_template, template_input};
+
 use aiv_core::parse::{Token, lexer::Spanned};
 use aiv_transition::Diagnostic;
 use std::collections::BTreeSet;

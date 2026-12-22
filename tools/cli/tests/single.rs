@@ -57,6 +57,41 @@ greeting name = f"Hello, $name!""#
 }
 
 #[test]
+fn edition_five_requires_a_flag_and_keeps_the_console_ceiling() {
+    let dir = tempdir().unwrap();
+    let source = b"main!Print = ~p ready\nready = \"All aboard\"\n";
+    reject(&dir, source, "P005");
+    let flags = ["--edition", "5", "--check", "--json"];
+    let checked = single(&dir, &flags, source);
+    assert!(checked.status.success(), "{checked:?}");
+    let info: Value = serde_json::from_slice(&checked.stdout).unwrap();
+    assert_eq!(info["edition"], 5);
+    assert_eq!(
+        info["effects"],
+        json!({"main.main":["Print"], "main.ready":[]})
+    );
+    let output = single(&dir, &["--edition", "5"], source);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(output.stdout, b"All aboard\n");
+    for (source, code) in [
+        ("main = clock.now", "T001"),
+        ("main!Clock = clock.now", "E301"),
+        ("main = ready\nready!Print = ~p\"no\"", "E201"),
+        ("main = ready()\nready = 7", "P007"),
+        ("main = True\nf x: :String = x", "P007"),
+        ("main = True\nf x:: = x", "P003"),
+        ("main = True\nf x:::String = x", "P003"),
+    ] {
+        let out = single(&dir, &flags, source.as_bytes());
+        assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+        let diag: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(diag["code"], code, "{source} {diag}");
+        assert_eq!(diag["file"], "<stdin>");
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
 fn single_never_adopts_project_authority_or_sibling_code() {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();

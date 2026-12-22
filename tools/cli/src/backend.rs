@@ -83,6 +83,7 @@ pub(crate) fn finish_parse(
     Ok(parsed.module)
 }
 
+/// `bare` selects Edition 5: names without a module and declarations without ().
 pub fn infer(
     order: &[String],
     mut parsed: BTreeMap<String, UntypedModule>,
@@ -122,7 +123,12 @@ pub fn infer(
             target_support: TargetSupport::Enforced,
             package_config: &config,
         };
-        let outcome = analyzer.infer_module(ast, LineNumbers::new(source), path(name));
+        let outcome = analyzer.infer_module_with_implicit_nullaries(
+            ast,
+            LineNumbers::new(source),
+            path(name),
+            bare.is_some() && !name.starts_with("aiv/"),
+        );
         let bare = bare.and_then(|bare| bare.get(name));
         let (mut names, errors) = match outcome {
             Outcome::Ok(mut module) => {

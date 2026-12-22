@@ -137,7 +137,7 @@ impl Index {
             let tokens = scan(name, source)?;
             no_imports(name, &tokens)?;
             if ordinary(&tokens) {
-                canonical::surface(name, source, &tokens, true)?;
+                canonical::surface(name, source, &tokens, true, true)?;
                 let types = declared(&canonical::types(name, source)?, false);
                 index.0.insert(name.clone(), types);
             }
@@ -243,8 +243,8 @@ impl Index {
 }
 
 /// A name in a command argument that Edition 5 source would write bare.
-pub(crate) fn redundant(bare: Option<&Bare>, module: &str, text: &str) -> Option<String> {
-    let bare = bare?.get(module)?;
+pub(crate) fn redundant(bare: &Bare, module: &str, text: &str) -> Option<String> {
+    let bare = bare.get(module)?;
     let tokens: Vec<_> = make_equation_tokenizer(text).flatten().collect();
     tokens.windows(3).find_map(|window| match window {
         [
@@ -257,8 +257,8 @@ pub(crate) fn redundant(bare: Option<&Bare>, module: &str, text: &str) -> Option
 }
 
 /// The words an author of `module` would write for a checked name.
-pub(crate) fn written(bare: Option<&Bare>, module: &str, path: &str, name: &str) -> String {
-    let known = bare.and_then(|bare| bare.get(module)?.get(name));
+pub(crate) fn written(bare: &Bare, module: &str, path: &str, name: &str) -> String {
+    let known = bare.get(module).and_then(|bare| bare.get(name));
     if module == path || known.is_some_and(|owner| owner == path) {
         return name.into();
     }

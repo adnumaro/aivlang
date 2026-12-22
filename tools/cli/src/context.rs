@@ -160,7 +160,7 @@ pub(crate) fn interface(
             .or_else(|| app.builtins.get(dep))
             .expect("import already validated");
         if include_types {
-            let bare = app.bare.as_ref().and_then(|bare| bare.get(dep));
+            let bare = app.bare.get(dep);
             collect_types(ast, bare, &mut types);
         }
         for fun in &ast.definitions.functions {

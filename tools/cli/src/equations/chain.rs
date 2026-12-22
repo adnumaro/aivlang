@@ -44,7 +44,7 @@ pub(super) fn lower(
         // Layout tokens can share offsets. Work with the actual declaration slice.
         let start = rest.iter().position(|t| std::ptr::eq(t, &body[0])).unwrap();
         out.extend_from_slice(&rest[..start]);
-        expand(module, body, pipe - equal - 1, &mut out)?;
+        expand(module, body, pipe - equal - 1, &mut out, false)?;
         rest = &rest[start + body.len()..];
     }
     out.extend_from_slice(rest);
@@ -72,19 +72,22 @@ pub(super) fn simple_arguments(args: &[Spanned], grouped: bool) -> bool {
     })
 }
 
+fn stage_name(token: &Token, edition5: bool) -> bool {
+    matches!(token, Token::Name { .. }) || edition5 && matches!(token, Token::UpName { .. })
+}
+
 // Strip whole-expression grouping only. A call followed by field access is
 // an input expression, not a missing stage. Nullary producers have no seed.
-fn hidden_stage(input: &[Spanned]) -> Option<u32> {
+pub(super) fn hidden_stage(input: &[Spanned], edition5: bool) -> Option<u32> {
     use Token::*;
     let start = input.iter().position(|t| t.1 != LeftParen)?;
     let args = match &input[start..] {
-        [
-            (_, Name { .. }, _),
-            (_, Dot, _),
-            (_, Name { .. }, _),
-            args @ ..,
-        ] => args,
-        [(_, Name { .. }, _), args @ ..] => args,
+        [(_, Name { .. }, _), (_, Dot, _), (_, name, _), args @ ..]
+            if stage_name(name, edition5) =>
+        {
+            args
+        }
+        [(_, name, _), args @ ..] if stage_name(name, edition5) => args,
         _ => return None,
     };
     let mut args = args.iter().skip_while(|t| t.1 == RightParen);
@@ -105,13 +108,19 @@ fn hidden_stage(input: &[Spanned]) -> Option<u32> {
     None
 }
 
-fn expand(
+pub(super) fn expand(
     module: &str,
     body: &[Spanned],
     split: usize,
     out: &mut Vec<Spanned>,
+    edition5: bool,
 ) -> Result<(), Diagnostic> {
     use Token::*;
+    let stage_help = if edition5 {
+        "Supply at least two stages including any final ~p. Use a call for a single stage."
+    } else {
+        STAGES
+    };
     let marker = body[split].0;
     let top = positions(module, body, |t| {
         matches!(t, Pipe | Comma | Colon | DiscardName { .. } | DotDot)
@@ -147,7 +156,7 @@ fn expand(
     // represented verbatim as fixed arguments. Preserve evaluation order
     // when several input expressions perform work.
     if (!multiple || simple_arguments(&inputs[first_end + 1..], true))
-        && let Some(at) = hidden_stage(&inputs[..first_end])
+        && let Some(at) = hidden_stage(&inputs[..first_end], edition5)
     {
         return Err(error(
             module,
@@ -164,21 +173,20 @@ fn expand(
             .last()
             .is_some_and(|s| s.last().unwrap().2 == rest[0].0)
         {
-            return Err(error(module, rest[0].0, STAGES));
+            return Err(error(module, rest[0].0, stage_help));
         }
         let mut n = match rest {
-            [
-                (_, Name { .. }, end),
-                (dot, Dot, after),
-                (at, Name { .. }, _),
-                ..,
-            ] if end == dot && after == at => 3,
-            [(_, Name { .. }, _), ..] => 1,
+            [(_, Name { .. }, end), (dot, Dot, after), (at, name, _), ..]
+                if end == dot && after == at && stage_name(name, edition5) =>
+            {
+                3
+            }
+            [(_, name, _), ..] if stage_name(name, edition5) => 1,
             [(_, Tilde, after), (at, Name { name }, _)] if at == after && name == "p" => {
                 print = Some(rest);
                 break;
             }
-            _ => return Err(error(module, rest[0].0, STAGES)),
+            _ => return Err(error(module, rest[0].0, stage_help)),
         };
         if let Some((at, LeftParen, _)) = rest.get(n) {
             if stages.is_empty() {
@@ -200,8 +208,8 @@ fn expand(
         stages.push(&rest[..n]);
         rest = &rest[n..];
     }
-    if stages.len() < 2 {
-        return Err(error(module, marker, STAGES));
+    if stages.len() + usize::from(edition5 && print.is_some()) < 2 {
+        return Err(error(module, marker, stage_help));
     }
 
     // a,b |> f g(2) ~p becomes ~p(f(a,b) |> g(2)). The core inserts the
