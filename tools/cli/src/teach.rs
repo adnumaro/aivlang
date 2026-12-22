@@ -67,10 +67,15 @@ macro_rules! topics {
                 Some(card)
             }
         }
-        pub fn intro() -> String {
-            concat!($("--", stringify!($name), " ",)+
+        /// An Edition 5 project reads the rules of its edition before the topics.
+        pub fn intro(edition: Option<u8>) -> String {
+            let topics = concat!($("--", stringify!($name), " ",)+
                 $("--", stringify!($group), "[=", stringify!($($choice),+), "] ",)+
-                "MODULE.FUNCTION --error CODE\n").replace(", ",",")
+                "MODULE.FUNCTION --error CODE\n").replace(", ",",");
+            match edition {
+                Some(5) => format!("{EDITION5}{topics}"),
+                _ => topics,
+            }
         }
     };
 }

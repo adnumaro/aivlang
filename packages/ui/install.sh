@@ -1,5 +1,6 @@
 #!/bin/bash
-# Vendor checked Aiv sources into an existing Edition 4 project.
+# Vendor checked Aiv sources into an existing Edition 4 project. The core types
+# also fit Edition 5. The components are written in Edition 4.
 set -euo pipefail
 export LC_ALL=C
 unset CDPATH
@@ -72,6 +73,10 @@ sections() {
             }
             if (root && !package_file) {
                 if (/^edition[ \t]*=[ \t]*4[ \t]*(#.*)?$/) edition++
+                if (/^edition[ \t]*=[ \t]*5[ \t]*(#.*)?$/) {
+                    if (count > 1) fail("Edition 5 accepts --core only. The components are written in Edition 4.")
+                    edition++
+                }
                 if (/^entry[ \t]*=/) entry++
                 if (/^["\047]?modules/) fail("Use [modules.NAME] tables.")
             }
@@ -84,7 +89,7 @@ sections() {
         }
         END {
             if (failed) exit 1
-            if (edition != 1 || entry != 1) fail("Expected edition 4 and an explicit entry.")
+            if (edition != 1 || entry != 1) fail("Expected edition 4 or 5 and an explicit entry.")
             for (i=1; i<=count; ++i) {
                 name = order[i]
                 if (!(name in expected)) fail("Missing package table for " name ".")

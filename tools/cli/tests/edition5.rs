@@ -734,6 +734,13 @@ fn lessons_follow_the_edition_of_the_project() {
     let four = project(4, "main = 1");
     let five = project(5, "main = 1");
     let outside = tempdir().unwrap();
+    // The first thing an author reads holds the rules of the edition.
+    let first = success(kit(five.path(), &["teach"], ""));
+    assert!(
+        first.ends_with(&intro) && first.contains("without its module"),
+        "{first}"
+    );
+    assert_eq!(success(kit(four.path(), &["teach"], "")), intro);
     let mut changed = 0;
     for word in intro.split_whitespace().filter(|w| w.starts_with("--")) {
         let topic = word.split(['[', '=']).next().unwrap();

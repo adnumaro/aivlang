@@ -680,7 +680,7 @@ fn execute(
             } else if *bootstrap {
                 teach::BOOTSTRAP.to_string()
             } else {
-                teach::intro()
+                teach::intro(edition)
             };
             if *json {
                 println!(
