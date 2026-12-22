@@ -140,6 +140,7 @@ The command stops at the first step that fails.
 | Cases | Every case returns its expected outcome on the compiled rule. Each mismatch lists the whole case and the actual answer. | K004 |
 | Variants | At least one case fails when a comparison of the actor is removed or inverted. | K007 |
 | Same action | One action allowed for one actor and refused for another, one of them its author. | K008 |
+| Changes | A supplied case decides every difference between the approved rule and this one. | K009 |
 
 **Authority** covers every setting in `aiv.toml` and `product.toml`, the decision binding, each infra/ contract, the fields each named query reads, the readers and the type of every stored field with nested fields included, and the SQL projection. Module grants, exports, imports, calls, write roles, capacity and quorum are settings, so a difference in any of them stops the check and appears by name in `changes`. A tighter setting also needs a new baseline. Comments and the order of module lists do not count. One change passes. A new operation may add its export and its `[web.records.*.update]` entry if the cases cover it. The report then says `only_covered_operations_added` and lists both. Without `--against` it says `not_compared`, which is allowed only for a project without read access or infra/.
 
@@ -153,9 +154,29 @@ Editing a shared helper changes all its calls at once. When an operation calls o
 
 When `missing_case` is null, changing the actor of the supplied cases never changes the answer. Add a case where only that comparison decides, or delete it if an earlier row already covers it.
 
+**Changes** covers the text of the rule. With `--against`, every difference from the approved project must be decided by a supplied case, in any module that the application owns. Comments, blank lines and the order of declarations are no difference. The Kit asks four questions and lists each answer in `authority.changes`.
+
+| Question | How the Kit asks it | A case counts when |
+|---|---|---|
+| Does the difference decide anything? | It puts the approved text of each difference back on its own and runs the cases. | The approved answer returns where the rule as written gives another. |
+| Does each new way to decide have a case? | It takes away each new row and each side of a new `\|\|`. | Its answer changes. |
+| Does each new comparison matter? | It makes the comparison always hold, then never hold. | Its answer changes, once for each. |
+| Does a value named in the change decide more than the cases say? | It puts each constant of a changed row, the opposite of each Boolean and each other value of the case into every place of the same kind of every supplied case. | The approved rule and this one agree on the case and disagree on that neighbor, and a supplied case is that neighbor. One for each actor. |
+
+A part that cannot go back alone goes back with the other such parts of its row, then of its declaration, its module and the project. A build counts only if every answer it gives is the approved one or the one of the rule as written. Two builds that compile to the same Erlang run once, and a difference that compiles to the same rule is reported as `the_same_rule`. A new row or comparison that the Kit could not take away alone, because the rule no longer builds without it, stays in the list with `examined_through: the_change_that_holds_it`. Read those rows.
+
+A failure is K009. `unnoticed` lists every part, and `missing_case` gives the action with `approved_returns` and `rule_returns`. Decide the expected outcome from the request and never from the rule. A rewrite that means the same also fails, because no case can show that. Restore the approved text. A wanted change passes with the status `changes_examined`:
+
+```json
+"authority": {"status": "changes_examined", "compared": ["settings", "infra", "stored_fields", "sql_projection", "actor_comparisons", "source_text"],
+  "changes": [{"kind": "changed", "file": "src/project.aivl", "line": 8,
+    "approved": "!old.approved &&", "here": "",
+    "noticed_by": {"operation": "project.edit", "case": "an approved task is final"}}]}
+```
+
 K003 also stops the check at any use of the actor that the Kit cannot follow, such as a list, a text function, a comparison of whole records built in the rule or a value that holds the actor in only one branch. A sound rule can be refused this way. Compare the two identities directly. K002 rejects an operation the command cannot run. K006 means that the run did not end. The limit for a rule counts its work and not the time, so a busy machine alone does not reach it. The whole run still has a deadline of one minute plus five seconds per variant.
 
-**Limits.** The cases check the rule against whoever wrote the cases. They cannot show that the cases match what the operator meant. The report repeats this in `limit`. Only comparisons of the actor get variants. A wrong deadline or amount is caught only if a case exposes it. With the five expense cases, `amount > 1000` passes in place of `amount >= 1000`. An extra row also passes if no case reaches it, for example one that accepts any actor for a special title. The Kit cannot tell whether `approved` was really approved. Compare `baseline_base` with the revision you reviewed. The command runs the pure rule. Roles, capacity, versions, receipts and storage belong to the host and need separate tests. Reproduce the failures with `just rule-check`. The [tests](../../tools/cli/tests/check_rule.rs) include the inverted expense rule, a weak case set, an undeclared disclosure, a deleted ownership check and an actor hidden in a record.
+**Limits.** The cases check the rule against whoever wrote the cases. They cannot show that the cases match what the operator meant. The report repeats this in `limit`. Without `--against`, and in the approved rule itself, only comparisons of the actor get variants. A wrong deadline or amount is then caught only if a case exposes it. With the five expense cases and no approved project, `amount > 1000` passes in place of `amount >= 1000`. With `--against` two kinds of change still pass, and [one input](../../bench/escapes/README.md) replays the first. A new way to allow that needs two values at once passes if both arrive as data, such as a list of pairs, beside a value that a case does decide. So does a difference that needs two values of every supplied case changed at once and is written only by rearranging approved comparisons. A general helper added with the change fails until a case decides each of its rows and alternatives, so prefer the direct comparison. The Kit cannot tell whether `approved` was really approved. Compare `baseline_base` with the revision you reviewed. The command runs the pure rule. Roles, capacity, versions, receipts and storage belong to the host and need separate tests. Reproduce the failures with `just rule-check`. The [tests](../../tools/cli/tests/check_rule.rs) include the inverted expense rule, a weak case set, an undeclared disclosure, a deleted ownership check, an actor hidden in a record and a new way to allow in seven shapes.
 
 ## Count records or units
 

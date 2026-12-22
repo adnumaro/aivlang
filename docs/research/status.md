@@ -12,7 +12,7 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 [Repair](reference.md#repair-a-failing-project) covers names and grouping. A name that exists elsewhere gets its qualified form or the import to request. It was checked with broken projects, a change between preview and apply, concurrent repairs and killed processes. A name that exists only inside text is not found.
 
-[Rule check](records.md#check-the-rule-with-independent-cases) runs offline with `just rule-check`. It catches a removed and an inverted actor check, a deleted check on a stored owner, an actor copied into a record and a changed authority setting. Only comparisons of the actor get variants. A new condition that no case reaches passes, and [two inputs](../../bench/escapes/README.md) show it.
+[Rule check](records.md#check-the-rule-with-independent-cases) runs offline with `just rule-check`. It catches a removed and an inverted actor check, a deleted check on a stored owner, an actor copied into a record and a changed authority setting. Against an approved project it also requires a case for every difference in the rule, and for each new row, alternative and comparison. A new way to allow that needs two values at once still passes when both arrive as data, and [one input](../../bench/escapes/README.md) shows it. Without an approved project only comparisons of the actor get variants.
 
 [Server lists](ssr.md#list-records-across-pages) passed three live tests on PostgreSQL 19: 21 records in pages of 20 and 1 during an insert, identical replies with hidden records, and edits after a restart. Response time as a signal of hidden records is not measured. The standalone bundle is not tested.
 

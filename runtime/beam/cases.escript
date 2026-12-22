@@ -2,9 +2,9 @@
 %%! -noinput
 -mode(compile).
 
-%% Run supplied cases on the compiled rule, then on each variant of the one
-%% module that changed. The Kit appends the host's own record decoder and
-%% encoder. Never invoke the entry wrapper.
+%% Run supplied cases on the compiled rule, then on each variant. A variant
+%% lists the modules it replaces. The Kit appends the host's own record
+%% decoder and encoder. Never invoke the entry wrapper.
 main([]) ->
     code:del_path("."),
     {ok, Sections} = escript:extract("program.escript", []),
@@ -28,13 +28,18 @@ operation(#{<<"module">> := Module, <<"function">> := Function, <<"arguments">> 
     Type = shape(Result),
     Run = fun() -> run(fun(Input) -> answer(M, F, Shapes, Type, Input) end, Inputs) end,
     [Run() | [begin
-        {ok, Changed, Beam} = compile:file(binary_to_list(File), [binary]),
-        load(Changed, Beam),
+        Changed = [begin
+            {ok, Name, Beam} = compile:file(binary_to_list(File), [binary]),
+            load(Name, Beam),
+            Name
+        end || File <- Variant],
         Answers = Run(),
-        {_, Original} = lists:keyfind(atom_to_list(Changed) ++ ".beam", 1, Files),
-        load(Changed, Original),
+        [begin
+            {_, Original} = lists:keyfind(atom_to_list(Name) ++ ".beam", 1, Files),
+            load(Name, Original)
+        end || Name <- Changed],
         Answers
-    end || File <- Variants]].
+    end || Variant <- Variants]].
 
 %% Only the checked declarations supply this text.
 shape(Text) ->

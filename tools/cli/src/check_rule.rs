@@ -1,15 +1,18 @@
 //! Check a business rule against cases supplied by somebody other than its
 //! author. Remove and invert every comparison of the acting identity and require
-//! the same cases to notice. Expected outcomes are data. The rule stays in Aiv.
+//! the same cases to notice. Put back each difference from the approved project
+//! and require the same. Expected outcomes are data. The rule stays in Aiv.
 use crate::{
     Diagnostic, EXT, backend, compose, evidence, infra, project, runtime, typed_vote, web,
 };
 use crate::{advice::comparison, operation::InterfaceType as Ty, operation::Sources, witness};
 use aiv_core::ast::TypedFunction;
+use edits::Change;
 use identity::{Call, Comparison, Path as Place, Tally, Walk};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use src_span::SrcSpan;
+use aiv_core::parse::{Token, lexer::make_equation_tokenizer};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -17,10 +20,12 @@ use std::{
     time::Duration,
 };
 
+mod edits;
 mod identity;
 
 const MAX_CASES: usize = 256;
 const MAX_FILE_BYTES: u64 = 256 * 1024;
+const MAX_FLIPS: usize = 4096;
 const LIMIT: &str = "The cases check the rule against whoever wrote the cases. They cannot show that the cases match what the operator meant.";
 
 #[derive(clap::Args)]
@@ -707,6 +712,395 @@ fn unusable(e: Diagnostic) -> Diagnostic {
     Diagnostic::project("K005", reason)
 }
 
+/// What each of the application's own modules compiles to.
+fn compiled(app: &project::Checked) -> BTreeMap<String, String> {
+    let own = app.modules.iter().filter(|(name, _)| !name.starts_with("aiv/"));
+    own.map(|(name, module)| (name.clone(), backend::generate(module)))
+        .collect()
+}
+
+/// Every difference from the approved project and how to undo each.
+struct Edits<'a> {
+    new: &'a Snapshot,
+    changes: Vec<Change>,
+    /// The first changes are differences. The rest are rows and alternatives
+    /// of new text, which has nothing to put back and is taken away instead.
+    units: usize,
+    written: BTreeMap<String, String>,
+    /// The approved modules that compile differently from the new ones.
+    approved: Vec<(String, String)>,
+}
+
+impl<'a> Edits<'a> {
+    fn find(old: &Snapshot, new: &'a Snapshot) -> Self {
+        let mut changes = edits::changes(&old.sources, &new.sources);
+        let units = changes.len();
+        let mut fresh: BTreeMap<String, Vec<_>> = BTreeMap::new();
+        for change in changes.iter().filter(|change| !change.fresh.is_empty()) {
+            let ranges = fresh.entry(change.module.clone()).or_default();
+            ranges.push(change.fresh.clone());
+        }
+        for (module, ranges) in &fresh {
+            let Some(source) = new.sources.get(module) else {
+                continue;
+            };
+            changes.extend(edits::rows(module, source, ranges));
+            if let Some(tree) = new.app.modules.get(module) {
+                changes.extend(edits::alternatives(module, source, tree, ranges));
+            }
+        }
+        let written = compiled(&new.app);
+        let differs = |(name, text): &(String, String)| written.get(name).is_some_and(|w| w != text);
+        let approved = compiled(&old.app).into_iter().filter(differs).collect();
+        Edits {
+            new,
+            changes,
+            units,
+            written,
+            approved,
+        }
+    }
+
+    /// The modules that compile differently once these changes are undone.
+    /// None if that project does not build.
+    fn undo(&self, group: &[usize]) -> Option<Vec<(String, String)>> {
+        let mut splices: Vec<_> = group.iter().flat_map(|i| &self.changes[*i].undo).collect();
+        if splices.is_empty() {
+            return None;
+        }
+        // From the end, so that earlier offsets stay valid. Lines that go back
+        // at one place keep their approved order.
+        splices.reverse();
+        splices.sort_by_key(|s| (s.module.clone(), std::cmp::Reverse(s.bytes.start)));
+        let mut sources = self.new.sources.clone();
+        for splice in splices {
+            let text = sources.get_mut(&splice.module)?;
+            text.get(splice.bytes.clone())?;
+            text.replace_range(splice.bytes.clone(), &splice.text);
+        }
+        let app = project::check_config(&self.new.manifest, &mut sources).ok()?;
+        let differs = |(name, text): &(String, String)| self.written.get(name) != Some(text);
+        Some(compiled(&app).into_iter().filter(differs).collect())
+    }
+
+    /// The constants that the changed rows name, each with the values around
+    /// it. A constant can decide whatever shape the text around it has, and a
+    /// change beside an approved one can change what that one decides.
+    fn constants(&self) -> Vec<Vec<Value>> {
+        let mut found: Vec<Vec<Value>> = Vec::new();
+        for change in &self.changes[..self.units] {
+            let source = self.new.sources.get(&change.module).map_or("", |source| source);
+            let at = change.at.min(source.len());
+            let start = source[..at].rfind('\n').map_or(0, |i| i + 1);
+            let end = source[at..].find('\n').map_or(source.len(), |i| at + i);
+            for text in [&*change.approved, &*change.here, &source[start..end]] {
+                for (_, token, _) in make_equation_tokenizer(text).flatten() {
+                    let family = match token {
+                        Token::String { value } => vec![json!(value.as_str())],
+                        Token::Int { value, .. } => match value.replace("_", "").parse::<i64>() {
+                            Ok(n) => [n - 1, n, n + 1, 1 - n, -n, -n - 1].map(|n| json!(n)).to_vec(),
+                            Err(_) => continue,
+                        },
+                        _ => continue,
+                    };
+                    if !found.contains(&family) {
+                        found.push(family);
+                    }
+                }
+            }
+        }
+        found
+    }
+
+    /// The changes that share a line, a declaration, a module or the project
+    /// with this one. The last level is every difference there is.
+    fn beside(&self, change: usize, among: &[usize], level: usize) -> Vec<usize> {
+        let of = |i: &usize| {
+            let c = &self.changes[*i];
+            match level {
+                0 => (Some(&c.module), Some(c.scope.0), Some(c.scope.1)),
+                1 => (Some(&c.module), Some(c.scope.0), None),
+                2 => (Some(&c.module), None, None),
+                _ => (None, None, None),
+            }
+        };
+        let every: Vec<usize> = (0..self.units).collect();
+        let among = if level == 4 { &every } else { among };
+        let undoable = |i: &&usize| !self.changes[**i].undo.is_empty();
+        let near = among.iter().filter(undoable);
+        near.filter(|i| of(i) == of(&change)).copied().collect()
+    }
+}
+
+/// The project with some changes undone, as one run of the observer.
+struct Build {
+    changes: Vec<usize>,
+    /// One Erlang file for each module that compiles differently.
+    files: Vec<String>,
+}
+
+enum Added {
+    Run(usize),
+    /// It compiles to the same rule, so no case could tell.
+    Same,
+    Broken,
+}
+
+/// The builds that one run of the observer tries after the rule as written.
+#[derive(Default)]
+struct Pass {
+    builds: Vec<Build>,
+    files: Vec<(String, String)>,
+    known: BTreeMap<Vec<(String, String)>, usize>,
+}
+
+impl Pass {
+    fn add(&mut self, edits: &Edits, group: &[usize]) -> Added {
+        let Some(erlang) = edits.undo(group) else {
+            return Added::Broken;
+        };
+        if erlang.is_empty() {
+            return Added::Same;
+        }
+        // Two edits with the same compiled result share one run.
+        if let Some(&run) = self.known.get(&erlang) {
+            let more = group.iter().filter(|i| !self.builds[run].changes.contains(i));
+            let more: Vec<usize> = more.copied().collect();
+            self.builds[run].changes.extend(more);
+            return Added::Run(run);
+        }
+        self.known.insert(erlang.clone(), self.builds.len());
+        let mut files = Vec::new();
+        for (_, text) in erlang {
+            let file = format!("undone{}_{}", self.builds.len(), files.len());
+            self.files.push((format!("{file}.erl"), text));
+            files.push(file);
+        }
+        self.builds.push(Build {
+            changes: group.to_vec(),
+            files,
+        });
+        Added::Run(self.builds.len() - 1)
+    }
+
+    /// For each operation its own variants, then the approved rule, then every build.
+    fn after(&self, own: &[Vec<Vec<String>>], approved: &[String]) -> Vec<Vec<Vec<String>>> {
+        let builds = self.builds.iter().map(|build| build.files.clone());
+        let mut more = vec![approved.to_vec()];
+        more.extend(builds);
+        let all = own.iter().map(|own| [own.clone(), more.clone()].concat());
+        all.collect()
+    }
+}
+
+type Plan<'a> = (&'a Suite, &'a Rule, Vec<Case>, Vec<Target>, Vec<Flip>, Vec<Case>);
+
+/// A supplied case with one value replaced by a constant of the changed text.
+struct Flip {
+    from: usize,
+    constant: usize,
+    path: String,
+    /// Where its answers are among the inputs of the operation.
+    input: usize,
+    /// A supplied case already is this input.
+    supplied: bool,
+}
+
+fn leaves(value: &Value, at: &mut String, found: &mut Vec<(String, Value)>) {
+    match value {
+        Value::Object(fields) => {
+            for (name, value) in fields {
+                let length = at.len();
+                at.push('/');
+                at.push_str(name);
+                leaves(value, at, found);
+                at.truncate(length);
+            }
+        }
+        Value::String(_) | Value::Number(_) | Value::Bool(_) => found.push((at.clone(), value.clone())),
+        _ => {}
+    }
+}
+
+/// Every supplied case with each constant, and with each of its own values,
+/// in each place of the same kind. New inputs follow the first ones of the
+/// operation.
+fn flips(cases: &[Case], constants: &[Vec<Value>], first: usize) -> (Vec<Flip>, Vec<Case>) {
+    let (mut all, mut inputs): (Vec<Flip>, Vec<Case>) = (Vec::new(), Vec::new());
+    for (from, case) in cases.iter().enumerate() {
+        let mut places = vec![(String::new(), case.actor.clone())];
+        leaves(&Value::Object(case.given.clone()), &mut String::new(), &mut places);
+        // A rule can also compare two places, so each one takes the value of
+        // every other place of the case.
+        let copies = places.iter().map(|(_, value)| match value {
+            Value::Bool(held) => vec![json!(!held)],
+            _ => vec![value.clone()],
+        });
+        let families: Vec<Vec<Value>> = constants.iter().cloned().chain(copies).collect();
+        for (constant, family) in families.iter().enumerate() {
+            for ((path, old), value) in places.iter().flat_map(|p| family.iter().map(move |v| (p, v))) {
+                if std::mem::discriminant(old) != std::mem::discriminant(value) || old == value {
+                    continue;
+                }
+                let mut changed = case.clone();
+                let mut given = Value::Object(std::mem::take(&mut changed.given));
+                match path.is_empty() {
+                    true => changed.actor = value.clone(),
+                    false => *given.pointer_mut(path).unwrap() = value.clone(),
+                }
+                let Value::Object(given) = given else { unreachable!() };
+                changed.given = given;
+                let place = if path.is_empty() { "actor" } else { &path[1..] };
+                let place = place.replace('/', ".");
+                changed.name = format!("{} with {place} = {value}", case.name);
+                let same = |other: &Case| {
+                    (&other.actor, &other.author, &other.given)
+                        == (&changed.actor, &changed.author, &changed.given)
+                };
+                let supplied = cases.iter().position(same);
+                let input = supplied.or_else(|| Some(first + inputs.iter().position(same)?));
+                let input = input.unwrap_or_else(|| {
+                    inputs.push(changed);
+                    first + inputs.len() - 1
+                });
+                all.push(Flip {
+                    from,
+                    constant,
+                    path: place,
+                    input,
+                    supplied: supplied.is_some(),
+                });
+            }
+        }
+    }
+    (all, inputs)
+}
+
+/// The answers of one operation as written, as approved and under each build.
+struct Observed<'a> {
+    operation: &'a str,
+    /// The approved project has this operation, so its answers mean something.
+    known: bool,
+    cases: &'a [Case],
+    neighbors: &'a [Case],
+    written: &'a [Value],
+    approved: &'a [Value],
+    builds: &'a [Vec<Value>],
+}
+
+fn observed<'a>(
+    plans: &'a [Plan<'a>],
+    old: &Snapshot,
+    results: &'a [Vec<Vec<Value>>],
+    own: &[usize],
+) -> Result<Vec<Observed<'a>>, Diagnostic> {
+    let mut all = Vec::new();
+    for (((suite, rule, neighbors, ..), runs), own) in plans.iter().zip(results).zip(own) {
+        let (module, name) = rule.operation.split_once('.').unwrap();
+        all.push(Observed {
+            operation: &rule.operation,
+            known: web::exported(&old.app, module, name).is_some(),
+            cases: &suite.cases,
+            neighbors,
+            written: runs.first().ok_or_else(incomplete)?,
+            approved: runs.get(1 + own).ok_or_else(incomplete)?,
+            builds: runs.get(2 + own..).ok_or_else(incomplete)?,
+        });
+    }
+    Ok(all)
+}
+
+/// What the cases say about one build.
+struct Seen {
+    /// Every answer is the approved one or the one of the rule as written.
+    between: bool,
+    noticed: Option<Value>,
+    nearby: Option<Value>,
+}
+
+/// Putting approved text back must bring back the approved answer where the
+/// rule as written gives another. A build that answers differently from both
+/// is no part of the change and shows nothing. An operation that the approved
+/// project lacks has no approved answer, so there only new text counts, when
+/// taking it away changes an answer.
+fn judge(suites: &[Observed], build: usize, taken_away: bool, forced: bool) -> Result<Seen, Diagnostic> {
+    let mut seen = Seen {
+        between: true,
+        noticed: None,
+        nearby: None,
+    };
+    for suite in suites {
+        let answers = suite.builds.get(build).ok_or_else(incomplete)?;
+        for (i, answer) in answers.iter().enumerate() {
+            if Some(answer) == suite.written.get(i) {
+                continue;
+            }
+            // A comparison made to hold always or never is no step back to
+            // the approved rule. Any case that tells it apart shows it matters.
+            let counts = forced
+                || match suite.known {
+                    true => Some(answer) == suite.approved.get(i),
+                    false => taken_away,
+                };
+            seen.between &= counts || !suite.known;
+            if !counts {
+                continue;
+            }
+            if let Some(case) = suite.cases.get(i) {
+                let by = json!({"operation":suite.operation,"case":case.name});
+                seen.noticed.get_or_insert(by);
+            } else if let Some(case) = suite.neighbors.get(i - suite.cases.len()) {
+                seen.nearby
+                    .get_or_insert_with(|| missing_case(case, &suite.written[i]));
+            }
+        }
+    }
+    Ok(seen)
+}
+
+fn missing_case(case: &Case, answer: &Value) -> Value {
+    json!({"like":case.name,"actor":case.actor,"author":case.author,
+        "given":case.given,"rule_returns":answer["value"]})
+}
+
+/// Run every operation on its inputs as written and then under each variant.
+fn observe(
+    new: &Snapshot,
+    heads: &[Value],
+    variants: Vec<Vec<Vec<String>>>,
+    files: &[&[(String, String)]],
+) -> Result<Vec<Vec<Vec<Value>>>, Diagnostic> {
+    let temp = tempfile::tempdir()?;
+    let dir = temp.path();
+    runtime::compile(&new.app, dir)?;
+    for (file, source) in files.iter().flat_map(|files| files.iter()) {
+        fs::write(dir.join(file), source)?;
+    }
+    // Each variant costs one Erlang compilation for each operation that runs
+    // it. The observer bounds the rule.
+    let compilations: usize = variants.iter().flatten().map(Vec::len).sum();
+    let limit = Duration::from_secs(60 + 5 * compilations as u64);
+    let requests = heads.iter().zip(variants).map(|(head, variants)| {
+        let mut request = head.clone();
+        request["variants"] = json!(variants);
+        request
+    });
+    let request = Value::Array(requests.collect()).to_string();
+    witness::observe_in(dir, &observer(), request.as_bytes(), limit).ok_or_else(incomplete)?;
+    serde_json::from_slice(&fs::read(dir.join("results.json"))?).map_err(|_| incomplete())
+}
+
+/// Source text on one line, short enough for a message.
+fn excerpt(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.is_empty() {
+        return "nothing".into();
+    }
+    let short: String = line.chars().take(160).collect();
+    let more = if short.len() < line.len() { "…" } else { "" };
+    format!("`{short}{more}`")
+}
+
 struct Variant {
     name: &'static str,
     meaning: &'static str,
@@ -925,11 +1319,25 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
     }
 
     let mut modules = Vec::new();
-    let mut plans = Vec::new();
-    let mut requests = Vec::new();
+    let mut plans: Vec<Plan> = Vec::new();
+    let mut heads = Vec::new();
+    let mut variants = Vec::new();
+    let edits = old.as_ref().map(|old| Edits::find(old, &new));
+    let constants = edits.as_ref().map(Edits::constants).unwrap_or_default();
     for (suite, rule) in suites.iter().zip(&rules) {
         let neighbors = rule.neighbors(&suite.cases);
-        let inputs = suite.cases.iter().chain(&neighbors);
+        let first = suite.cases.len() + neighbors.len();
+        let (flips, more) = flips(&suite.cases, &constants, first);
+        if more.len() > MAX_FLIPS {
+            return Err(Diagnostic::project(
+                "K009",
+                format!(
+                    "The changed text names too many constants to try each in the cases of {}. Change less at a time or get the change approved.",
+                    rule.operation
+                ),
+            ));
+        }
+        let inputs = suite.cases.iter().chain(&neighbors).chain(&more);
         let inputs = inputs
             .map(|c| rule.arguments(c))
             .collect::<Result<Vec<_>, _>>()?;
@@ -950,35 +1358,54 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
                         ),
                     )
                 })?;
-                let file = format!("variant{}_{}", requests.len(), files.len());
+                let file = format!("variant{}_{}", heads.len(), files.len());
                 modules.push((
                     format!("{file}.erl"),
                     backend::generate(&app.modules[&target.module]),
                 ));
-                files.push(file);
+                files.push(vec![file]);
             }
         }
         let (module, name) = suite.operation.split_once('.').unwrap();
-        requests.push(json!({
+        heads.push(json!({
             "module":backend::beam_name(module),
             "function":aiv_core::erlang::escape_erlang_existing_name(name),
-            "arguments":rule.shapes, "result":rule.result, "inputs":inputs, "variants":files
+            "arguments":rule.shapes, "result":rule.result, "inputs":inputs
         }));
-        plans.push((suite, rule, neighbors, targets));
+        variants.push(files);
+        plans.push((suite, rule, neighbors, targets, flips, more));
     }
 
-    let temp = tempfile::tempdir()?;
-    let dir = temp.path();
-    runtime::compile(&new.app, dir)?;
-    // Each variant costs one Erlang compilation. The observer bounds the rule.
-    let limit = Duration::from_secs(60 + 5 * modules.len() as u64);
-    for (file, source) in modules {
-        fs::write(dir.join(file), source)?;
+    // First each difference from the approved project undone on its own.
+    let mut alone = Pass::default();
+    let mut same = Vec::new();
+    let mut together = Vec::new();
+    let mut approved = Vec::new();
+    if let Some(edits) = &edits {
+        // An added declaration has no approved text. Its rows and alternatives follow.
+        let undoable = |i: &usize| !edits.changes[*i].undo.is_empty();
+        for i in (0..edits.changes.len()).filter(undoable) {
+            let unit = i < edits.units;
+            match alone.add(edits, &[i]) {
+                Added::Same if unit => same.push(i),
+                Added::Broken if unit => together.push(i),
+                _ => {}
+            }
+        }
+        for (_, text) in &edits.approved {
+            approved.push((format!("approved{}.erl", approved.len()), text.clone()));
+        }
     }
-    let request = Value::Array(requests).to_string();
-    witness::observe_in(dir, &observer(), request.as_bytes(), limit).ok_or_else(incomplete)?;
-    let results: Vec<Vec<Vec<Value>>> =
-        serde_json::from_slice(&fs::read(dir.join("results.json"))?).map_err(|_| incomplete())?;
+    let names = |files: &[(String, String)]| -> Vec<String> {
+        let name = |(file, _): &(String, String)| file.trim_end_matches(".erl").to_string();
+        files.iter().map(name).collect()
+    };
+    let compared = edits.as_ref().is_some_and(|edits| !edits.changes.is_empty());
+    let all = match compared {
+        true => alone.after(&variants, &names(&approved)),
+        false => variants.clone(),
+    };
+    let results = observe(&new, &heads, all, &[&modules, &approved, &alone.files])?;
 
     let mut mismatches = Vec::new();
     let mut total = 0;
@@ -1017,10 +1444,6 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
         return fail(error, "mismatches", mismatches);
     }
 
-    let missing_case = |case: &Case, answer: &Value| {
-        json!({"like":case.name,"actor":case.actor,"author":case.author,
-            "given":case.given,"rule_returns":answer["value"]})
-    };
     let advice = |case: &Value| {
         format!(
             "Add the action of \"{}\" under actor {} and decide its outcome from the request.",
@@ -1032,7 +1455,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
     let mut undecided = Vec::new();
     let mut reports = Vec::new();
     let mut first = None;
-    for ((suite, rule, neighbors, targets), runs) in plans.iter().zip(&results) {
+    for ((suite, rule, neighbors, targets, ..), runs) in plans.iter().zip(&results) {
         let count = suite.cases.len();
         let mut changed = runs[1..].iter();
         let mut rows = Vec::new();
@@ -1047,7 +1470,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
                     caught[variant.name] = json!(suite.cases[i].name);
                     continue;
                 }
-                let missing = (count..answers.len())
+                let missing = (count..count + neighbors.len())
                     .find(differs)
                     .map(|i| missing_case(&neighbors[i - count], &runs[0][i]));
                 let advice = missing.as_ref().map(advice).unwrap_or_else(|| "No supplied case changes its answer under a different actor. Add a case where only this comparison decides, or delete the comparison if none exists.".into());
@@ -1115,6 +1538,226 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
         return fail(error, "undecided", undecided);
     }
 
+    // Every difference from the approved project, with what examined it.
+    let mut changes = Vec::new();
+    let mut decided = Vec::new();
+    if let (Some(edits), Some(old)) = (&edits, &old) {
+        let place = |change: &Change| {
+            let source = new.sources.get(&change.module);
+            let line = source.map(|source| line(source, change.at.min(source.len()) as u32));
+            let mut row = json!({"kind":change.kind,"file":format!("src/{}.{EXT}", change.module),
+                "line":line,"approved":change.approved,"here":change.here});
+            if matches!(change.kind, "always" | "never") {
+                row["kind"] = json!("comparison");
+                row["made_to_hold"] = json!(change.kind);
+            }
+            row
+        };
+        changes = edits.changes.iter().map(place).collect();
+        for &i in &same {
+            changes[i]["compiles_to"] = json!("the_same_rule");
+        }
+        let taken_away = |build: &Build| build.changes.iter().all(|i| *i >= edits.units);
+        let own: Vec<usize> = variants.iter().map(Vec::len).collect();
+        let first = match compared {
+            true => observed(&plans, old, &results, &own)?,
+            false => Vec::new(),
+        };
+        // The builds that settle a change, each with what the cases say.
+        let mut settled: Vec<(Vec<usize>, Seen)> = Vec::new();
+        let forced = |i: &usize| matches!(edits.changes[*i].kind, "always" | "never");
+        for (run, build) in alone.builds.iter().enumerate() {
+            let (comparisons, rest): (Vec<usize>, Vec<usize>) = build.changes.iter().partition(|i| forced(i));
+            for i in comparisons {
+                settled.push((vec![i], judge(&first, run, true, true)?));
+            }
+            if rest.is_empty() {
+                continue;
+            }
+            let seen = judge(&first, run, taken_away(build), false)?;
+            let units = rest.iter().filter(|i| **i < edits.units);
+            if seen.between {
+                settled.push((rest, seen));
+            } else {
+                together.extend(units);
+            }
+        }
+        // What cannot go back alone goes back with the like parts of its line,
+        // then of its declaration, of its module, of the project, and at last
+        // with every difference.
+        together.sort();
+        let mut wider = Pass::default();
+        let mut tried: BTreeMap<Vec<usize>, Option<usize>> = BTreeMap::new();
+        for &i in &together {
+            for level in 0..5 {
+                let group = edits.beside(i, &together, level);
+                if group.len() > 1 && !tried.contains_key(&group) {
+                    let run = match wider.add(edits, &group) {
+                        Added::Run(run) => Some(run),
+                        _ => None,
+                    };
+                    tried.insert(group, run);
+                }
+            }
+        }
+        let mut cannot = Vec::new();
+        if !together.is_empty() {
+            let results = match wider.builds.is_empty() {
+                true => Vec::new(),
+                false => observe(
+                    &new,
+                    &heads,
+                    wider.after(&vec![Vec::new(); heads.len()], &names(&approved)),
+                    &[&approved, &wider.files],
+                )?,
+            };
+            let second = match results.is_empty() {
+                true => Vec::new(),
+                false => observed(&plans, old, &results, &vec![0; heads.len()])?,
+            };
+            let mut done: Vec<usize> = Vec::new();
+            for &i in &together {
+                if done.contains(&i) {
+                    continue;
+                }
+                let mut found = false;
+                for level in 0..5 {
+                    let group = edits.beside(i, &together, level);
+                    let Some(Some(run)) = tried.get(&group) else {
+                        continue;
+                    };
+                    let seen = judge(&second, *run, false, false)?;
+                    if seen.between {
+                        done.extend(group.iter().filter(|i| together.contains(i)));
+                        settled.push((group, seen));
+                        found = true;
+                        break;
+                    }
+                }
+                if !found {
+                    cannot.push(i);
+                }
+            }
+        }
+
+        let mut unnoticed = Vec::new();
+        let mut error = None;
+        for (group, seen) in &settled {
+            let parts: Vec<_> = group.iter().map(|i| changes[*i].clone()).collect();
+            for &i in group {
+                if changes[i].get("noticed_by").is_none_or(Value::is_null) {
+                    changes[i]["noticed_by"] = seen.noticed.clone().unwrap_or(Value::Null);
+                }
+                if group.iter().filter(|i| **i < edits.units).count() > 1 {
+                    changes[i]["undone_with"] = json!(group.len() - 1);
+                }
+            }
+            if seen.noticed.is_some() {
+                continue;
+            }
+            // A row or an alternative names the whole of what went with it.
+            let all = group.iter().map(|i| &edits.changes[*i]);
+            let whole = all.clone().find(|c| matches!(c.kind, "row" | "alternative"));
+            let change = whole.unwrap_or(&edits.changes[group[0]]);
+            let hint = seen.nearby.as_ref().map(advice).unwrap_or_default();
+            let message = if matches!(change.kind, "always" | "never") {
+                format!(
+                    "No case notices when the new comparison {} {} holds. Add a case that only it decides, with its outcome from the request, or delete it. {hint}",
+                    excerpt(&change.here),
+                    change.kind
+                )
+            } else if whole.is_some() {
+                format!(
+                    "No case notices the new {} {}. Add a case that only it decides, with its outcome from the request, or delete it. {hint}",
+                    change.kind,
+                    excerpt(&change.here)
+                )
+            } else {
+                let joined = |text: fn(&Change) -> &str| {
+                    let texts: Vec<_> = all.clone().map(text).collect();
+                    excerpt(&texts.join(" … "))
+                };
+                format!(
+                    "No case notices this change from the approved project · approved {} · here {}. Restore the approved text, or add a case that the approved rule and this one decide differently, with its outcome from the request. {hint}",
+                    joined(|c| &c.approved),
+                    joined(|c| &c.here)
+                )
+            };
+            error.get_or_insert_with(|| {
+                Diagnostic::at("K009", &change.module, change.at as u32, message.trim_end())
+            });
+            unnoticed.push(json!({"together":parts,"missing_case":seen.nearby}));
+        }
+        let whole = |i: &usize| edits.changes[*i].undo.is_empty() && edits.changes[*i].kind != "added";
+        for i in cannot.into_iter().chain((0..edits.units).filter(whole)) {
+            let change = &edits.changes[i];
+            let message = format!(
+                "The Kit cannot put the approved text back here, alone or with the other differences, so it cannot tell what this change decides · approved {} · here {}. Restore it or get the change approved.",
+                excerpt(&change.approved),
+                excerpt(&change.here)
+            );
+            error.get_or_insert_with(|| match new.sources.contains_key(&change.module) {
+                true => Diagnostic::at("K009", &change.module, change.at as u32, message),
+                false => Diagnostic::project("K009", message),
+            });
+            unnoticed.push(json!({"together":[changes[i]],"cannot_be_put_back":true}));
+        }
+        // A constant of the changed text that turns an agreed action into a
+        // disputed one must do so in a supplied case, whatever shape holds it.
+        for (suite, (_, rule, neighbors, _, flips, more)) in first.iter().zip(&plans) {
+            let disputed = |flip: &&Flip| {
+                suite.known
+                    && suite.written.get(flip.from) == suite.approved.get(flip.from)
+                    && suite.written.get(flip.input) != suite.approved.get(flip.input)
+            };
+            // One case for each actor that the value changes the answer for.
+            let input = |flip: &Flip| match flip.supplied {
+                true => &suite.cases[flip.input],
+                false => &more[flip.input - suite.cases.len() - neighbors.len()],
+            };
+            let mut places: BTreeMap<_, Vec<&Flip>> = BTreeMap::new();
+            for flip in flips.iter().filter(disputed) {
+                let case = input(flip);
+                let who = json!([case.actor, case.author]).to_string();
+                let found = places.entry((flip.constant, &*flip.path, who)).or_default();
+                found.push(flip);
+            }
+            for ((_, place, _), flips) in places {
+                if let Some(flip) = flips.iter().find(|flip| flip.supplied) {
+                    decided.push(json!({"operation":rule.operation,"place":place,
+                        "decided_by":suite.cases[flip.input].name}));
+                    continue;
+                }
+                let flip = flips[0];
+                let case = input(flip);
+                let message = format!(
+                    "The approved {} and this one decide \"{}\" differently, and no case says which is right. Add that action as a case with its outcome from the request, or restore the approved text.",
+                    rule.operation, case.name
+                );
+                error.get_or_insert_with(|| Diagnostic::project("K009", message));
+                unnoticed.push(json!({"operation":rule.operation,"place":place,
+                    "missing_case":{"like":suite.cases[flip.from].name,"actor":case.actor,
+                    "author":case.author,"given":case.given,
+                    "approved_returns":suite.approved[flip.input]["value"],
+                    "rule_returns":suite.written[flip.input]["value"]}}));
+            }
+        }
+        if let Some(error) = error {
+            return fail(error, "unnoticed", unnoticed);
+        }
+        for (i, change) in edits.changes.iter().enumerate() {
+            if change.kind == "added" {
+                changes[i]["examined_through"] = json!("its_uses_rows_and_alternatives");
+            }
+        }
+        // A part of new text that the Kit could not take away alone was
+        // examined only with the change that holds it. The report says so.
+        let part = |row: &Value| ["row", "alternative", "comparison"].iter().any(|kind| row["kind"] == *kind);
+        for row in changes.iter_mut().filter(|row| part(row) && row.get("noticed_by").is_none()) {
+            row["examined_through"] = json!("the_change_that_holds_it");
+        }
+    }
+
     // Name what nobody checked. None of these receives a known identity.
     for (operation, _) in operations(&new.app) {
         if !reports.iter().any(|row| row["operation"] == operation) {
@@ -1123,10 +1766,11 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
     }
     let status = match &old {
         None => "not_compared",
-        Some(_) if added.is_empty() => "same_as_baseline",
-        Some(_) => "only_covered_operations_added",
+        Some(_) if !added.is_empty() => "only_covered_operations_added",
+        Some(_) if !changes.is_empty() => "changes_examined",
+        Some(_) => "same_as_baseline",
     };
-    let compared: &[&str] = match &old {
+    let compared_parts: &[&str] = match &old {
         None => &[],
         Some(_) => &[
             "aiv.toml",
@@ -1138,13 +1782,15 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             "stored_types",
             "actor_comparisons",
             "sql_projection",
+            "source_text",
         ],
     };
     println!(
         "{}",
         json!({"ok":true,"scope":"supplied_cases","cases_sha256":digest,"current_base":new.base,
             "baseline_base":old.as_ref().map(|o| &o.base),
-            "authority":{"status":status,"compared":compared,"added":added},
+            "authority":{"status":status,"compared":compared_parts,"added":added,
+                "changes":changes,"constants":decided},
             "operations":reports,"limit":LIMIT})
     );
     Ok(())

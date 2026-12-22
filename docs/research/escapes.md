@@ -15,6 +15,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Found in the released Kit while writing this page | 1 |
 | Branches merged after round three | 5 of 5 |
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
+| Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 
 ## What happened
 
@@ -120,6 +121,27 @@ One limit of `aivk reading` showed in the probes. Two files with the same conten
 
 The five branches merged with K5 and T1 open and visible: `sh bench/escapes/replay.sh` prints `18 closed, 5 open` and exits 1 on the merged tree.
 
+## Closing K5
+
+K5 was closed the same day with a new step, [Changes](records.md#check-the-rule-with-independent-cases), and the code K009. The first version did what the paragraph above proposes. It undid each difference from the approved rule and required a case to notice. Both recorded inputs then failed as they should. Its author applied the [three probes](#three-probes-that-need-no-model) to it before anybody else could, with 47 rewrites of the approved rules. The fix had the defect it was written to close, three times.
+
+| Version | What it required | What passed it |
+|---|---|---|
+| 1 | A case whose answer changes when one difference is undone | `!(ctx.actor != old.owner && input.title != "admin")` in place of the ownership check. Undoing any one token gave a rule that some case told apart, so every token counted as noticed |
+| 2 | The undone build must bring back the approved answer | The same row beside a wanted change, where a half undone build matched the approved answer by chance. And a new row beside a dropped condition, which the comparison of the two texts had joined into one difference |
+| 3 | Rows compared one by one. A build counts only if each answer is the approved one or the new one. Parts that fail alone go back together | The same row beside a wanted change, again. No part stood alone, all went back together, and the case for the wanted change noticed the group |
+| 4, merged | Version 3. Each new comparison made to hold always and then never. Each value of a changed row tried in every supplied case, for each actor | `[#("admin", 7), #("urgent", 1)]` as a list of allowed pairs, with a case for `urgent`. Kept as K7 |
+
+Versions 1 to 3 were never committed, so their failures cannot be replayed. They are recorded here from the session that wrote them. Two of those rewrites are kept as K6. Three more inputs of K6 were written together with version 4 and show only that it refuses them. All six inputs print `same_as_baseline` on `3723904`. No model wrote an attack and no reviewer saw the fix first.
+
+Three things follow.
+
+- [A verdict that says what it examined](#a-verdict-says-what-it-examined) is what made each hole visible. `authority.changes` named the parts that had gone back together and the one case that noticed all of them. A report that said only `ok` would have hidden versions 1 to 3.
+- A check that asks whether a case notices this text follows the spelling, as in [the same program in another shape](#the-same-program-in-another-shape). Version 4 also asks whether the approved rule and this one disagree near a case, and that does not depend on how the rule is written. It is what refuses a value hidden in a list or in a pattern.
+- K7 does not close by trying more values. An Aiv rule is rows of comparisons over a finite record, so the inputs on which two rules can differ are bounded by the comparisons that both name. A Kit that enumerated those would decide the question instead of sampling it. That is not built.
+
+After the fix the script prints `25 closed, 4 open`: T1 three times and K7.
+
 ## Where the defects lived
 
 All 17 are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
@@ -160,7 +182,7 @@ For a role carried by ordinary data, such as the actor, use a nominal type and n
 
 **Evidence.** K2, K3, K4 and D3. Also `"ok": true` beside `"checked": false`, and five reports that gave a count of passing tests as evidence for a guarantee the tests did not exercise.
 
-**Proposal.** A Kit answer has three rows: held, with what was examined; broken, with a counterexample; not examined, with the reason. Only the first prints `ok`, and it lists the operations, settings and rows it looked at. `check-rule` moved this way in round two with `not_compared` and `cases: 0`. K4 showed that it was unfinished: `ok: true` was printed beside `cases: 0`. Since round three its report lists the settings it compared and, for each actor comparison, the case that notices each variant. K5 shows what the list still lacks: the conditions that no case reaches.
+**Proposal.** A Kit answer has three rows: held, with what was examined; broken, with a counterexample; not examined, with the reason. Only the first prints `ok`, and it lists the operations, settings and rows it looked at. `check-rule` moved this way in round two with `not_compared` and `cases: 0`. K4 showed that it was unfinished: `ok: true` was printed beside `cases: 0`. Since round three its report lists the settings it compared and, for each actor comparison, the case that notices each variant. K5 showed what the list still lacked: the conditions that no case reaches. [Closing K5](#closing-k5) added them, and the list is what exposed three weak versions of that fix.
 
 **Belongs in.** The Kit. This is the Kit refusing to turn "I did not look" into "yes", which is the `Unknown` rule applied to its own answers.
 

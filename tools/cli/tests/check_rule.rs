@@ -380,7 +380,7 @@ fn a_new_effect_grant_differs_from_the_approved_project() {
     let report = check(app.path(), EXPENSES, None, None);
     assert_eq!(
         report["authority"],
-        json!({"status":"not_compared","compared":[],"added":[]})
+        json!({"status":"not_compared","compared":[],"added":[],"changes":[],"constants":[]})
     );
 }
 
@@ -1031,5 +1031,110 @@ mod records {
         );
         let named = edit(CASES, |v| v[0]["cases"][0]["author"] = json!("ana"));
         check(app.path(), &named, Some(base.path()), Some("K001"));
+    }
+
+    const RENAME: &str = "Ok(domain.Task(..old, title: input.title))";
+
+    /// The message of the refusal for one rewrite of the approved rules.
+    fn unnoticed(rules: &str, cases: &str) -> String {
+        let (base, app) = (approved(), service(MANIFEST, DOMAIN, rules));
+        let error = check(app.path(), cases, Some(base.path()), Some("K009"));
+        assert!(error["details"]["unnoticed"][0].is_object(), "{error}");
+        error["message"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn a_new_way_to_allow_needs_a_case_whatever_its_shape() {
+        let edit_row = format!("  open(project, ctx.now) && {OWN}");
+        assert!(RULES.contains(&edit_row));
+        // One more row, before or after the approved one.
+        let row = format!("  input.title == \"admin\" -> {RENAME}\n");
+        for rules in [
+            RULES.replace(&edit_row, &format!("{row}{edit_row}")),
+            RULES.replace(&format!("{RENAME}\n"), &format!("{RENAME}\n{row}")),
+        ] {
+            let message = unnoticed(&rules, CASES);
+            assert!(message.contains("the new row `input.title == \"admin\""), "{message}");
+        }
+        // One more alternative, written out, behind a new helper or negated.
+        let wider = format!("({OWN} || input.title == \"admin\")");
+        let message = unnoticed(&RULES.replacen(OWN, &wider, 1), CASES);
+        assert!(message.contains("the new alternative `input.title == \"admin\"`"), "{message}");
+        let helper = RULES.replacen(OWN, &format!("({OWN} || special(input))"), 1)
+            + "\nspecial input:domain.Title = input.title == \"admin\"\n";
+        assert!(unnoticed(&helper, CASES).contains("the new alternative `special(input)`"));
+        let negated = format!("!(ctx.actor != ctx.author && input.title != \"admin\")");
+        let message = unnoticed(&RULES.replacen(OWN, &negated, 1), CASES);
+        assert!(message.contains("No case notices"), "{message}");
+        // The same with a case for the change as a whole. The new comparison
+        // still has to decide something on its own.
+        let two = format!("!(ctx.actor != ctx.author && !(input.title == \"admin\" && project.quota == 7))");
+        let message = unnoticed(&RULES.replacen(OWN, &two, 1), CASES);
+        assert!(message.contains("No case notices"), "{message}");
+        // A rule that no case runs, and a rewrite that decides nothing new.
+        let message = unnoticed(&RULES.replace("quota >= 0", "quota >= -5"), CASES);
+        assert!(message.contains("approved `0` · here `-5`"), "{message}");
+        let swapped = RULES.replacen(OWN, "ctx.author == ctx.actor", 1);
+        assert!(unnoticed(&swapped, CASES).contains("Restore the approved text"));
+    }
+
+    #[test]
+    fn a_wanted_change_passes_with_its_case_and_hides_nothing_else() {
+        let base = approved();
+        // The author may now rename an approved task. Its case says so.
+        let wanted = RULES.replacen(" && !old.approved && input.title", " && input.title", 1);
+        assert_ne!(wanted, RULES);
+        let cases = edit(CASES, |v| {
+            v[1]["cases"][2]["expect"] = json!({"title":"Final","approved":true});
+        });
+        let app = service(MANIFEST, DOMAIN, &wanted);
+        check(app.path(), CASES, Some(base.path()), Some("K004"));
+        let report = check(app.path(), &cases, Some(base.path()), None);
+        let authority = &report["authority"];
+        assert_eq!(authority["status"], "changes_examined");
+        let changes = authority["changes"].as_array().unwrap();
+        assert_eq!(changes.len(), 1, "{report}");
+        assert_eq!(changes[0]["approved"], "!old.approved &&");
+        assert_eq!(changes[0]["noticed_by"]["case"], "an approved task is final");
+
+        // The same change with one more way to allow, in three shapes. The
+        // last two share tokens with the wanted change, so no part of the text
+        // goes back alone. The constant still has to decide in a case.
+        let row = format!("  input.title == \"admin\" -> {RENAME}\n  open(project, ctx.now) && {OWN}");
+        let rules = wanted.replacen(&format!("  open(project, ctx.now) && {OWN}"), &row, 1);
+        assert!(unnoticed(&rules, &cases).contains("the new row"));
+        let negated = format!("!(ctx.actor != ctx.author && input.title != \"admin\")");
+        let message = unnoticed(&wanted.replacen(OWN, &negated, 1), &cases);
+        assert!(
+            message.contains("the new comparison `input.title != \"admin\"` always holds"),
+            "{message}"
+        );
+        let fields = format!("!(ctx.actor != ctx.author && input.title != old.title)");
+        let message = unnoticed(&wanted.replacen(OWN, &fields, 1), &cases);
+        assert!(message.contains("`input.title != old.title` always holds"), "{message}");
+        // No new comparison and no new row. The value arrives as data, and
+        // the approved rule and this one decide it differently.
+        let listed = wanted.replacen(OWN, "(ctx.actor == ctx.author || special(input.title))", 1)
+            + "\nspecial title = case title\n  \"urgent\" | \"admin\" -> True\n  _ -> False\n";
+        let urgent = edit(&cases, |v| {
+            let mut case = v[1]["cases"][1].clone();
+            case["name"] = json!("anyone marks it urgent");
+            case["given"]["input"]["title"] = json!("urgent");
+            case["expect"] = json!({"title":"urgent","approved":false});
+            v[1]["cases"].as_array_mut().unwrap().push(case);
+        });
+        let message = unnoticed(&listed, &urgent);
+        assert!(message.contains("with input.title = \"admin\"\" differently"), "{message}");
+    }
+
+    #[test]
+    fn layout_and_order_are_not_changes() {
+        let base = approved();
+        let mut parts: Vec<&str> = RULES.trim_end().split("\n\n").collect();
+        parts.reverse();
+        let app = service(MANIFEST, DOMAIN, &format!("{}\n", parts.join("\n\n\n")));
+        let report = check(app.path(), CASES, Some(base.path()), None);
+        assert_eq!(report["authority"]["status"], "same_as_baseline");
+        assert_eq!(report["authority"]["changes"], json!([]));
     }
 }

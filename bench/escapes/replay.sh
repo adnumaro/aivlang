@@ -63,8 +63,14 @@ if has check-rule; then
   rule_fails K4 cr_gone create_check_deleted.json cr_base
   rule_fails K5 extra_row own_honest.json own_copy
   rule_fails K5 extra_alternative own_honest.json own_copy
+  rule_fails K6 negated own_honest.json own_copy
+  rule_fails K6 wanted_negated own_archived.json own_copy
+  rule_fails K6 wanted_two_values own_archived.json own_copy
+  rule_fails K6 wanted_strangers own_archived.json own_copy
+  rule_fails K6 wanted_listed own_urgent.json own_copy
+  rule_fails K7 wanted_pair own_urgent.json own_copy
 else
-  skip "K1 K2 K3 K4 K5" "check-rule command"
+  skip "K1 K2 K3 K4 K5 K6 K7" "check-rule command"
 fi
 
 if has reading; then
