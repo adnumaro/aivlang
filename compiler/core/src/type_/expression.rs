@@ -1209,7 +1209,11 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
         let value = self.infer_or_error(input)?;
         let expected = if decimal { int() } else { string() };
         if unify(expected, value.type_()).is_err() {
-            return Err(Error::InvalidTemplateSlot { location, decimal });
+            return Err(Error::InvalidTemplateSlot {
+                location,
+                decimal,
+                given: value.type_(),
+            });
         }
         if !decimal {
             return Ok(value);

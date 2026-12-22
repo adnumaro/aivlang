@@ -67,13 +67,35 @@ macro_rules! topics {
             let topics = concat!($("--", stringify!($name), " ",)+
                 $("--", stringify!($group), "[=", stringify!($($choice),+), "] ",)+
                 "MODULE.FUNCTION --error CODE\n").replace(", ",",");
-            match edition {
-                Some(5) => format!("{EDITION5}{topics}"),
-                _ => topics,
+            if edition != Some(5) {
+                return topics;
             }
+            // Every author pays for these lines at every start. A program shows what no
+            // refusal can, and the topics need no dashes to be read.
+            let topics = topics.replace("--", "");
+            let topics: Vec<_> = topics
+                .split_whitespace()
+                .map(|topic| match topic.split_once('[') {
+                    Some((name, _)) if name != "records" => name,
+                    _ => topic,
+                })
+                .collect();
+            format!("{FIRST}aivk teach --TOPIC: {}\n", topics.join(" "))
         }
     };
 }
+
+/// The first lines that an Edition 5 author reads. A test runs this program.
+const FIRST: &str = r#"Order(id String, stage Stage)
+Stage = Paid | Held(Int)
+main!Print = Order(id: "a7", stage: Held(3)) |> label print
+label o Order = case o.stage
+  Held(days) if days > 2 -> o.id,days |> f"$0 late by $1:d days"
+  _ -> o.id
+ratio a b =
+  b == 0 -> Error("zero")
+  _ -> Ok(a / b)
+"#;
 
 const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). They are public in a module without equations and private beside them. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Use $name for String and $$ for a dollar.\n";
 

@@ -251,8 +251,9 @@ fn bind_then_print_checks_each_source_binding_type_and_effect() {
         many.push_str(&format!("\n  let s{i} = \"{i}\" |> print"));
     }
     run(&many, "0\n1\n2\n3\n4\n5\n6\n7\n");
+    // Edition 4 stops at eight. Nothing here needs a limit.
     many.push_str("\n  let s8 = \"8\" |> print\n  s8");
-    reject(&many, PRINT, "P003");
+    run(&many, "0\n1\n2\n3\n4\n5\n6\n7\n8\n");
 }
 
 #[test]

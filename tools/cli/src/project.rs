@@ -317,8 +317,17 @@ pub(crate) fn mechanical(error: &Diagnostic) -> Option<&[Edit]> {
     }
 }
 
-/// Several rules can apply to one line. Apply every rewrite that needs no decision,
-/// so that one refusal shows the finished line and one repair writes them all.
+/// Whether the message already holds the line to write.
+pub(crate) fn finished(error: &Diagnostic) -> bool {
+    let evidence = error
+        .cause
+        .as_ref()
+        .and_then(|cause| cause.evidence.as_ref());
+    matches!(evidence, Some(Evidence::Edits { contract, .. }) if contract.get("line").is_some())
+}
+
+/// Several rules can apply to one line, and one rule to many. Apply every rewrite that
+/// needs no decision, so that one refusal shows all the finished rows of the project.
 fn settle(
     config: &str,
     written: BTreeMap<String, String>,
@@ -329,17 +338,21 @@ fn settle(
     let Some(before) = written.get(&module) else {
         return first;
     };
-    let mut after = before.clone();
+    let mut after = written.clone();
     let mut edits = mechanical(&first).map(<[Edit]>::to_vec);
     // Where the refused place is after each round.
     let mut at = first.offset as usize;
-    // shortcut: 16 checks. A module that needs more gets the rest in the next refusal.
-    for _ in 0..16 {
+    let mut last = None;
+    // shortcut: 64 checks. A project that needs more gets the rest in the next refusal.
+    for _ in 0..64 {
         let Some(rewrites) = edits.take() else { break };
         let place = at;
         for edit in &rewrites {
-            edit.apply(&mut after);
-            if edit.start >= place {
+            let Some(source) = after.get_mut(&edit.module) else {
+                return first;
+            };
+            edit.apply(source);
+            if edit.module != module || edit.start >= place {
                 continue;
             }
             // Text before the place moves it. Text around it starts where the edit does.
@@ -348,30 +361,129 @@ fn settle(
                 false => at - (place - edit.start),
             };
         }
-        let mut next = written.clone();
-        next.insert(module.clone(), after.clone());
-        if let Err(error) = check_once(config, &mut next, target)
-            && error.module == module
-        {
-            // The line has another fault that no rewrite settles. Do not suggest it.
-            let row = |offset| crate::position(&after, offset).0;
-            if error.code == "P003" && row(error.offset as usize) == row(at) {
-                first.cause = None;
-                return first;
-            }
-            edits = mechanical(&error).map(<[Edit]>::to_vec);
-        }
+        last = check_once(config, &mut after.clone(), target).err();
+        edits = last.as_ref().and_then(mechanical).map(<[Edit]>::to_vec);
     }
-    if &after == before {
+    let source = &after[&module];
+    if source == before {
         return first;
     }
-    let (row, _) = crate::position(&after, at);
-    let line = after.lines().nth(row - 1).unwrap_or_default().trim();
+    let row = crate::position(source, at).0;
+    // A row with another fault that no rewrite settles. Do not suggest it.
+    let faulty = last.filter(|error| error.code == "P003").and_then(|error| {
+        let source = after.get(&error.module)?;
+        let row = crate::position(source, error.offset as usize).0;
+        Some((error.module, row))
+    });
+    if faulty
+        .as_ref()
+        .is_some_and(|(path, n)| *path == module && *n == row)
+    {
+        first.cause = None;
+        return first;
+    }
+    // The rewrite can be in another row, such as the header of the equation.
+    let mut start = 1isize;
+    let mut ranges = changes(before, source).into_iter().map(|(rows, text)| {
+        let first = start + rows.start as isize;
+        start += text.len() as isize - rows.len() as isize;
+        first as usize..first as usize + text.len()
+    });
+    let ranges: Vec<_> = ranges.by_ref().filter(|rows| !rows.is_empty()).collect();
+    let row = match ranges.first() {
+        Some(first) if !ranges.iter().any(|rows| rows.contains(&row)) => first.start,
+        _ => row,
+    };
+    let line = source.lines().nth(row - 1).unwrap_or_default().trim();
     first.message = format!("{} Write {line}", first.message);
+    let mut others = String::new();
+    let own = std::iter::once((&module, before));
+    for (path, old) in own.chain(written.iter().filter(|(path, _)| **path != module)) {
+        // How far a row of the finished file is from its old place.
+        let mut moved = 0isize;
+        for (rows, text) in changes(old, &after[path]) {
+            let start = (rows.start as isize + moved) as usize + 1;
+            moved += text.len() as isize - rows.len() as isize;
+            let own = *path == module && (start..start + text.len()).contains(&row);
+            let faulty = faulty
+                .as_ref()
+                .is_some_and(|(p, n)| p == path && (start..start + text.len()).contains(n));
+            if faulty {
+                continue;
+            }
+            // The first line of the message already holds this row.
+            if own && text.len() == 1 {
+                if rows.len() > 1 {
+                    let span = format!("{}-{}", rows.start + 1, rows.end);
+                    first.message += &format!(" instead of rows {span}");
+                }
+                continue;
+            }
+            others += "\n  ";
+            if *path != module {
+                others += &format!("src/{path}.{EXT} ");
+            }
+            others += &match rows.len() {
+                0 => format!("after {}", rows.start),
+                1 => format!("{}", rows.start + 1),
+                _ => format!("{}-{}", rows.start + 1, rows.end),
+            };
+            others += &format!(": {}", if text.is_empty() { "(remove)" } else { "" });
+            others += &text.join("\n    ");
+        }
+    }
+    if !others.is_empty() {
+        first.message += &format!("\nAlso replace{others}");
+    }
+    let rows = rows(&module, before, source);
     first.because(Evidence::Edits {
         contract: json!({"line":line}),
-        options: vec![(String::new(), rows(&module, before, &after))],
+        options: vec![(String::new(), rows)],
     })
+}
+
+/// Each group of rows that changes, counted from zero, and what replaces it.
+fn changes<'a>(before: &'a str, after: &'a str) -> Vec<(std::ops::Range<usize>, Vec<&'a str>)> {
+    let old: Vec<_> = before.lines().collect();
+    let new: Vec<_> = after.lines().collect();
+    // The longest common part tells which rows stay.
+    let mut common = vec![vec![0usize; new.len() + 1]; old.len() + 1];
+    for i in (0..old.len()).rev() {
+        for j in (0..new.len()).rev() {
+            common[i][j] = match old[i] == new[j] {
+                true => common[i + 1][j + 1] + 1,
+                false => common[i + 1][j].max(common[i][j + 1]),
+            };
+        }
+    }
+    let (mut i, mut j) = (0, 0);
+    let mut found: Vec<(std::ops::Range<usize>, Vec<&str>)> = Vec::new();
+    while i < old.len() || j < new.len() {
+        let start = (i, j);
+        while i < old.len() || j < new.len() {
+            if i < old.len() && j < new.len() && old[i] == new[j] {
+                break;
+            }
+            if i < old.len() && common[i + 1][j] >= common[i][j] {
+                i += 1;
+            } else {
+                j += 1;
+            }
+        }
+        let (rows, text) = (start.0..i, &new[start.1..j]);
+        match rows.len() == text.len() {
+            // As many rows as before replace each other one by one.
+            true => found.extend(
+                rows.zip(text)
+                    .map(|(row, text)| (row..row + 1, vec![*text])),
+            ),
+            false => found.push((rows, text.to_vec())),
+        }
+        while i < old.len() && j < new.len() && old[i] == new[j] {
+            (i, j) = (i + 1, j + 1);
+        }
+    }
+    found
 }
 
 /// The rows that differ, from the last one. If a rewrite joined rows, the edit covers
@@ -720,7 +832,25 @@ pub(crate) fn check_modules_inner(
             if !parsed.contains_key(dep) {
                 return Err(Diagnostic::project(
                     "A005",
-                    format!("Import grant {name} → {dep} has no target module."),
+                    match dep.strip_prefix("aiv/") {
+                        // Nobody outside the Kit can add one of its modules.
+                        Some(_) if edition == 5 => {
+                            let library = runtime::BUILTINS.iter().map(|(name, _)| *name);
+                            let library: Vec<_> =
+                                library.filter(|n| !n.contains("internal")).collect();
+                            let text = match dep.as_str() {
+                                "aiv/int" | "aiv/string" => {
+                                    " A template writes an Int, as in n |> f\"$0:d\"."
+                                }
+                                _ => "",
+                            };
+                            format!(
+                                "The Kit has no module {dep}.{text} It has {}.",
+                                library.join(", ")
+                            )
+                        }
+                        _ => format!("Import grant {name} → {dep} has no target module."),
+                    },
                 )
                 .declared(
                     &["modules", name, "imports", dep],
@@ -785,7 +915,15 @@ pub(crate) fn check_modules_inner(
         target,
         (edition == 5).then_some(&bare),
     )
-    .map_err(explain_vote)?;
+    .map_err(explain_vote)
+    .map_err(
+        |error| match (policies.get(&error.module), sources.get(&error.module)) {
+            (Some(policy), Some(source)) if edition == 5 => {
+                crate::equations::explain::explain(error, source, &names, policy)
+            }
+            _ => error,
+        },
+    )?;
     let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred
         .into_iter()
         .partition(|(name, _)| name.starts_with("aiv/"));

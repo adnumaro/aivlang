@@ -500,8 +500,15 @@ fn one_repair_covers_every_old_habit_of_a_module() {
     let old = "main!Print =\n  let p = ready()\n  ~p(show(name(domain.Circle(center: p, radius: 1))))\nready = domain.Point(x: 1, y: 2)\nname s:domain.Shape = case s\n  domain.Circle(center: domain.Point(x: x, ..), ..) -> size(x)\n  _ -> \"none\"\nsize n:Int = n |> f\"$0:d\"\nshow s = s <> \"!\"\n";
     let dir = project(5, old);
     let d = refused(&dir, "P007", "A type follows its name after a space.");
-    let line = "Write name s = case s";
-    assert!(d["message"].as_str().unwrap().ends_with(line), "{d}");
+    // One refusal holds every finished row of the project.
+    let rows = "Write name s = case s
+Also replace
+  2:   let p = ready
+  3:   Circle(center: p, radius: 1) |> name show print
+  4: ready = Point(x: 1, y: 2)
+  6:   Circle(center: Point(x, ..), ..) -> size(x)
+  8: size n = n |> f\"$0:d\"";
+    assert!(d["message"].as_str().unwrap().ends_with(rows), "{d}");
     let read = |args: &[&str]| -> Value {
         serde_json::from_slice(&kit(dir.path(), args, "").stdout).unwrap()
     };
@@ -836,7 +843,8 @@ member = ['n', 'step']
 
 #[test]
 fn cards_discovery_and_messages_use_the_project_spelling() {
-    let source = "main!Print = Empty |> show print\nshow s = case s\n  Empty -> \"\"\n  _ -> \"other\"\n";
+    let source =
+        "main!Print = Empty |> show print\nshow s = case s\n  Empty -> \"\"\n  _ -> \"other\"\n";
     let dir = project(5, source);
     let root = dir.path();
     let ask = |args: &[&str]| success(kit(root, args, ""));
@@ -881,7 +889,7 @@ fn cards_discovery_and_messages_use_the_project_spelling() {
     refused(
         &project(5, "main = show(Empty)\nshow s Point = s.x\n"),
         "T001",
-        "    Point\n\nFound type:\n\n    Shape",
+        "Expected Point and found Shape.",
     );
 }
 
@@ -893,10 +901,15 @@ fn lessons_follow_the_edition_of_the_project() {
     let outside = tempdir().unwrap();
     // The first thing an author reads holds the rules of the edition.
     let first = success(kit(five.path(), &["teach"], ""));
-    assert!(
-        first.ends_with(&intro) && first.contains("without its module"),
-        "{first}"
-    );
+    let (program, topics) = first.split_once("aivk teach --TOPIC: ").unwrap();
+    let out = kit(outside.path(), &["single", "--edition", "5"], program);
+    assert_eq!(success(out), "a7 late by 3 days\n");
+    for topic in topics.split_whitespace() {
+        let name = topic.split('[').next().unwrap();
+        assert!(intro.contains(name), "{name}");
+    }
+    // Every author pays for it at every start, so it is no longer than in Edition 4.
+    assert!(first.len() < intro.len() + program.len(), "{first}");
     assert_eq!(success(kit(four.path(), &["teach"], "")), intro);
     let mut changed = 0;
     for word in intro.split_whitespace().filter(|w| w.starts_with("--")) {

@@ -348,6 +348,12 @@ pub(crate) fn show(
             matches.insert(signature, key);
         }
     }
+    if app.edition == 5
+        && query.name.is_none()
+        && let Some(template) = filter.template()
+    {
+        matches.insert(template, "template".into());
+    }
     if machine {
         let functions: Vec<_> = matches
             .iter()

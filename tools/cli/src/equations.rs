@@ -3,8 +3,10 @@
 pub(crate) mod annotations;
 pub(crate) mod canonical;
 mod chain;
+pub(crate) mod explain;
 pub(crate) mod names;
 mod pipes;
+mod reserved;
 mod types;
 pub(crate) mod words;
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
@@ -243,22 +245,23 @@ fn equation_body(
     module: &str,
     body: &[Spanned],
     out: &mut Vec<Spanned>,
-    canonical: bool,
+    edition: u8,
 ) -> Result<(), Diagnostic> {
     use Token::*;
+    let canonical = edition >= 4;
     let Some(first) = body.iter().position(|t| t.1 != NewLine) else {
         return Err(error(module, body[0].0, "Expected an expression."));
     };
     let mut rest = &body[first..];
     if rest[0].1 != Let {
-        return expression(module, body, out);
+        return expression(module, body, out, edition);
     }
     let start = rest[0].0;
     let end = body.last().unwrap().2;
     out.push((start, LeftBrace, start));
     let mut count = 0;
     while rest[0].1 == Let {
-        if count == 8 {
+        if count == 8 && edition < 5 {
             return Err(error(module, rest[0].0, "Use at most 8 leading bindings."));
         }
         let split = binding_end(rest);
@@ -284,14 +287,19 @@ fn equation_body(
         count += 1;
     }
     out.push((rest[0].0, LeftParen, rest[0].0));
-    expression(module, rest, out)?;
+    expression(module, rest, out, edition)?;
     out.extend([(end, RightParen, end), (end, RightBrace, end)]);
     Ok(())
 }
 
 // A decision is one ordinary case per condition. Later conditions appear
 // only in the preceding False branch, preserving short-circuit evaluation.
-fn expression(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<(), Diagnostic> {
+fn expression(
+    module: &str,
+    body: &[Spanned],
+    out: &mut Vec<Spanned>,
+    edition: u8,
+) -> Result<(), Diagnostic> {
     use Token::*;
     let first = body.iter().find(|t| t.1 != NewLine);
     if arrows(module, body)?.is_empty() || matches!(first, Some((_, Fn, _))) {
@@ -348,7 +356,7 @@ fn expression(module: &str, body: &[Spanned], out: &mut Vec<Spanned>) -> Result<
             }
             out.push((start, RArrow, start));
         }
-        if guards.len() == 16 {
+        if guards.len() == 16 && edition < 5 {
             return Err(error(module, start, "Use at most 16 decision conditions."));
         }
         let mut atom = guard;
@@ -536,7 +544,7 @@ fn lower<'a>(
         ));
     }
     out.extend([(equal, RightParen, equal), (equal, LeftBrace, after)]);
-    equation_body(module, &normalize_booleans(body, bound), out, canonical)?;
+    equation_body(module, &normalize_booleans(body, bound), out, edition)?;
     out.push((end, RightBrace, end));
     Ok(Equation {
         name,
@@ -590,10 +598,11 @@ pub fn parse(
     names: &names::Index,
 ) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
     let canonical = edition >= 4;
-    let tokens = scan(module, source)?;
+    let mut tokens = scan(module, source)?;
     let mut data = ordinary(&tokens);
     let mut typed = Vec::new();
     if edition == 5 {
+        reserved::free(source, &mut tokens);
         names::no_imports(module, &tokens)?;
         let lowered = types::lower(module, source, &tokens)?;
         (typed, data) = (lowered.tokens, lowered.data);

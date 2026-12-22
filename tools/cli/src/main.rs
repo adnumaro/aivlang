@@ -144,7 +144,11 @@ impl Diagnostic {
                 excerpt = source.lines().nth(row - 1);
             }
         }
-        let hint = teach::hint(&self.code, &self.message);
+        // A refusal with its finished line needs no lesson.
+        let hint = match project::finished(self) {
+            true => None,
+            false => teach::hint(&self.code, &self.message),
+        };
         if as_json {
             let mut value = json!({"ok":false,"code":self.code,"file":file,"line":line,"column":col,"message":self.message});
             if let Some(issues) = &self.issues {

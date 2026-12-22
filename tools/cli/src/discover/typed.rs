@@ -2,7 +2,7 @@
 //! variables may be instantiated. Caller type variables remain rigid.
 use super::{Scope, invalid};
 use crate::{Diagnostic, operation::InterfaceType as Ty};
-use aiv_core::type_::{PRELUDE_MODULE_NAME, PRELUDE_PACKAGE_NAME, Type};
+use aiv_core::type_::{self, PRELUDE_MODULE_NAME, PRELUDE_PACKAGE_NAME, Type};
 use std::collections::BTreeMap;
 
 type Bindings = BTreeMap<usize, Ty>;
@@ -158,6 +158,33 @@ pub(super) struct Filter {
 }
 
 impl Filter {
+    /// No function turns an Int into a String. A template does.
+    pub(super) fn template(&self) -> Option<String> {
+        let ty = |ty: &type_::Type| Ty::of(ty, &mut BTreeMap::new());
+        let (int, string) = (ty(&type_::int()), ty(&type_::string()));
+        if self.returns.as_ref() != Some(&string) {
+            return None;
+        }
+        let args = match &self.inputs {
+            Inputs::Exact(args) => args.as_slice(),
+            Inputs::Any(args) if !args.contains(&int) => return None,
+            _ => std::slice::from_ref(&int),
+        };
+        let slot = |(i, arg): (usize, &Ty)| match arg {
+            arg if *arg == int => Some(("Int", format!("${i}:d"))),
+            arg if *arg == string => Some(("String", format!("${i}"))),
+            _ => None,
+        };
+        let slots = args
+            .iter()
+            .enumerate()
+            .map(slot)
+            .collect::<Option<Vec<_>>>()?;
+        let (inputs, slots): (Vec<_>, Vec<_>) = slots.into_iter().unzip();
+        (!inputs.is_empty())
+            .then(|| format!("{} |> f\"{}\"->String", inputs.join(","), slots.join(" ")))
+    }
+
     pub(super) fn new(scope: &Scope<'_>, query: &super::Query) -> Result<Self, Diagnostic> {
         let read = |s: &str| {
             resolve(scope,s.trim()).ok_or_else(||invalid(format!(

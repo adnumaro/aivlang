@@ -106,14 +106,16 @@ fn every_other_declaration_prints_the_accepted_one() {
         ("pub type Box(a) { Box(value: a) }", "Box(a) = Box(value a)"),
     ] {
         let message = refused(&project(&format!("{POINT}{written}\n"), MAIN), "P007");
-        assert!(
-            message.ends_with(&format!(" Write {line}")),
-            "{written}\n{message}"
-        );
+        let rows = written.lines().count();
+        let ends = |first: usize| match rows {
+            1 => format!(" Write {line}"),
+            _ => format!(" Write {line} instead of rows {first}-{}", first + rows - 1),
+        };
+        assert!(message.ends_with(&ends(2)), "{written}\n{message}");
         accepted(&project(&format!("{POINT}{line}\n"), MAIN));
         // The same form declares a private type beside equations.
         let beside = refused(&project(POINT, &format!("{MAIN}{written}\n")), "P007");
-        assert_eq!(beside, message);
+        assert!(beside.ends_with(&ends(3)), "{written}\n{beside}");
         accepted(&project(POINT, &format!("{MAIN}{line}\n")));
     }
 }
@@ -219,7 +221,7 @@ Tree(a) = Leaf | Node(left Tree(a), value a)
     let mixed = project(&format!("{POINT}sum p Point = p.x + p.y\n"), MAIN);
     let message = refused(&mixed, "P008");
     assert!(
-        message.contains("a module that holds only types"),
+        message.ends_with("Move sum from domain to main."),
         "{message}"
     );
 }

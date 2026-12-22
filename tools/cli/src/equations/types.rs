@@ -463,6 +463,29 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// The effects of a header, once each, in alphabetical order.
+fn effects(source: &str, tokens: &[&Spanned]) -> Option<std::string::String> {
+    use Token::*;
+    let mut names = BTreeSet::new();
+    let mut i = 0;
+    while i < tokens.len() {
+        let start = i;
+        i += 1;
+        match tokens[start].1 {
+            Bang | Comma | LeftBrace | RightBrace => continue,
+            UpName { .. } => {}
+            _ => return None,
+        }
+        if matches!(tokens.get(i), Some((_, Less, _))) {
+            i += tokens[i..].iter().position(|t| t.1 == Greater)? + 1;
+        }
+        let text = &source[tokens[start].0 as usize..tokens[i - 1].2 as usize];
+        names.insert(text.split_whitespace().collect::<std::string::String>());
+    }
+    let names: Vec<_> = names.into_iter().collect();
+    (!names.is_empty()).then(|| format!("!{}", names.join(",")))
+}
+
 fn declares(line: &[Spanned]) -> bool {
     let mut words = line.iter().map(|t| &t.1).skip_while(|t| match t {
         Token::Pub | Token::Opaque | Token::Type => true,
@@ -480,6 +503,7 @@ pub(super) struct Lowered {
 
 pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lowered, Diagnostic> {
     use Token::*;
+    super::reserved::refuse(module, source, tokens)?;
     let lines = declarations(source, tokens);
     let data = match lines.first() {
         Some(first) if declares(first) => lines.iter().all(|line| declares(line)),
@@ -538,6 +562,18 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
                 }
                 first.get_or_insert(slip);
                 changes.push((start as usize..written[stop - 1].2 as usize, text));
+            }
+            let equal = written.iter().position(|t| t.1 == Equal).unwrap_or(stop);
+            if stop < equal
+                && let Some(text) = effects(source, &written[stop..equal])
+            {
+                let range = written[stop].0 as usize..written[equal - 1].2 as usize;
+                let plain: std::string::String = source[range.clone()].split_whitespace().collect();
+                if plain != text {
+                    let why = "List each effect once, in alphabetical order, with commas.";
+                    first.get_or_insert((written[stop].0, why));
+                    changes.push((range, text));
+                }
             }
             for ty in fields.iter().filter_map(|field| field.ty.first()) {
                 let next = line.iter().position(|t| std::ptr::eq(t, *ty));

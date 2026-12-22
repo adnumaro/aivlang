@@ -139,6 +139,10 @@ pub fn evidence(
                 "type":printer.print_type(expected), "given":printer.print_type(given)
             }))
         }
+        Error::InvalidTemplateSlot { decimal, given, .. } => {
+            let wanted = if *decimal { "Int" } else { "String" };
+            Evidence::Contract(json!({"type":wanted, "given":print(given)}))
+        }
         Error::NotFn { type_, .. } => {
             Evidence::Contract(json!({"type":"a function", "given":print(type_)}))
         }

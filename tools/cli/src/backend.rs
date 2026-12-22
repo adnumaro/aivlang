@@ -104,7 +104,7 @@ pub(crate) fn finish_parse(
 }
 
 /// `bare` selects Edition 5: names without a module and declarations without ().
-/// The typed modules, and the first annotation that Edition 5 does without. Report it
+/// The typed modules, and the annotations that Edition 5 does without in one of them. Report it
 /// after every other rule, so that the rest of the program is known to be right.
 pub type Inferred = (BTreeMap<String, TypedModule>, Option<Diagnostic>);
 

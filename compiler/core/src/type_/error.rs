@@ -350,6 +350,7 @@ pub enum Error {
     InvalidTemplateSlot {
         location: SrcSpan,
         decimal: bool,
+        given: Arc<Type>,
     },
 
     NotATupleUnbound {

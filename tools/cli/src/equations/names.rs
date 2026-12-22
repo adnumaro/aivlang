@@ -2,7 +2,7 @@
 //! exactly one authorised module declares it. A value with two or more fields is
 //! built and matched by field name. Both rules insert zero-width tokens only, so
 //! every later pass sees the tree of the explicit Edition 4 program.
-use super::{Diagnostic, Policy, Spanned, Token, canonical, declarations, scan, types};
+use super::{Diagnostic, Policy, Spanned, Token, canonical, declarations, reserved, scan, types};
 use crate::{
     backend, inputs, once,
     outbound::{self, Destinations},
@@ -41,7 +41,7 @@ const PRELUDE: [&str; 13] = [
     "UtfCodepoint",
 ];
 
-/// Name and written type of each field. Empty when the value stays positional.
+/// Name and written type of each field that has a name.
 type Fields = Vec<(String, String)>;
 type Names = BTreeMap<String, Fields>;
 
@@ -49,9 +49,40 @@ type Names = BTreeMap<String, Fields>;
 pub(crate) type Bare = BTreeMap<String, BTreeMap<String, String>>;
 
 /// Public types and constructors of every module that a project authorises, and the
-/// private ones of the modules that hold equations.
+/// modules whose types are private.
 #[derive(Default)]
-pub(crate) struct Index(BTreeMap<String, Names>, BTreeMap<String, Names>);
+pub(crate) struct Index(
+    BTreeMap<String, Names>,
+    BTreeMap<String, Mixed>,
+    /// The module and name of each record, whose fields any equation can read.
+    BTreeSet<(String, String)>,
+);
+
+/// A module with types and equations.
+struct Mixed {
+    types: Names,
+    equations: Vec<String>,
+    exports: bool,
+    imports: BTreeSet<String>,
+}
+
+impl Mixed {
+    /// Why a type is private, and the move that makes it public.
+    fn explain(&self, name: &str, path: &str, module: &str, home: Option<&str>) -> String {
+        let equations = self.equations.join(", ");
+        let why = format!(
+            "{name} is private, because {path} also holds {equations}. Only a module without equations publishes its types."
+        );
+        match home {
+            // Nothing outside the module can use an equation that it does not export.
+            _ if !self.exports => format!("{why} Move {equations} from {path} to {module}."),
+            Some(home) => format!("{why} Move {name} from {path} to {home}."),
+            None => {
+                format!("{why} Move {name} from {path} to a new module and list it in aiv.toml.")
+            }
+        }
+    }
+}
 
 enum Found<'a> {
     /// This module or the language. There is no module to write.
@@ -78,7 +109,6 @@ fn declared(ast: &UntypedModule, private: bool) -> Names {
                         Some((field.label.as_ref()?.1.to_string(), ty.to_string()))
                     });
                     let fields = fields.collect::<Option<Fields>>().unwrap_or_default();
-                    let fields = if fields.len() < 2 { vec![] } else { fields };
                     names.insert(c.name.to_string(), fields);
                 }
             }
@@ -135,16 +165,33 @@ impl Index {
     ) -> Result<Self, Diagnostic> {
         let mut index = Self::default();
         for (name, source) in sources {
-            let tokens = scan(name, source)?;
+            let mut tokens = scan(name, source)?;
+            reserved::free(source, &mut tokens);
             no_imports(name, &tokens)?;
             let lowered = types::lower(name, source, &tokens)?;
             let lines = declarations(source, &lowered.tokens);
             let own = variants(source, &lines);
+            index
+                .2
+                .extend(records(&lines).map(|record| (name.clone(), record)));
             if lowered.data {
                 canonical::surface(name, source, &tokens, true, true)?;
                 index.0.insert(name.clone(), own);
             } else {
-                index.1.insert(name.clone(), own);
+                let equations = lines.iter().filter_map(|line| match &line[0].1 {
+                    Token::Name { name } => Some(name.to_string()),
+                    _ => None,
+                });
+                let policy = policies.get(name);
+                let mixed = Mixed {
+                    types: own,
+                    equations: equations.collect(),
+                    exports: policy.is_some_and(|policy| !policy.exports.is_empty()),
+                    imports: policy.map_or_else(BTreeSet::new, |policy| {
+                        policy.imports.iter().cloned().collect()
+                    }),
+                };
+                index.1.insert(name.clone(), mixed);
             }
         }
         for path in policies.values().flat_map(|p| &p.imports) {
@@ -152,7 +199,15 @@ impl Index {
                 && !index.0.contains_key(path)
                 && let Some(source) = library(path, destinations)
             {
-                let types = declared(&backend::parse(path, &source)?, false);
+                let ast = backend::parse(path, &source)?;
+                let types = declared(&ast, false);
+                for item in &ast.definitions {
+                    if let Definition::CustomType(t) = &item.definition
+                        && matches!(t.constructors.as_slice(), [only] if only.name == t.name)
+                    {
+                        index.2.insert((path.clone(), t.name.to_string()));
+                    }
+                }
                 index.0.insert(path.clone(), types);
             }
         }
@@ -186,7 +241,7 @@ impl Index {
                 continue;
             };
             let names = self.0.entry("domain".into()).or_default();
-            let mut fields: Fields = selection
+            let fields: Fields = selection
                 .iter()
                 .map(|label| {
                     let known = names.values().flatten().find(|(name, _)| name == label);
@@ -196,12 +251,49 @@ impl Index {
                     )
                 })
                 .collect();
-            if fields.len() < 2 {
-                fields.clear();
-            }
             names.entry(view.into()).or_insert(fields);
+            self.2.insert(("domain".into(), view.into()));
         }
         Ok(())
+    }
+
+    /// The records that have all of these fields, spelled as `module` writes them.
+    pub(super) fn owners(
+        &self,
+        module: &str,
+        policy: &Policy,
+        fields: &BTreeSet<String>,
+    ) -> Vec<String> {
+        let empty = Names::new();
+        let own = self.1.get(module).map_or(&empty, |mixed| &mixed.types);
+        let has = |path: &str, names: &Names| -> Vec<String> {
+            let all = |known: &Fields| {
+                fields
+                    .iter()
+                    .all(|f| known.iter().any(|(name, _)| name == f))
+            };
+            let record = |name: &String| self.2.contains(&(path.to_owned(), name.clone()));
+            let found = names
+                .iter()
+                .filter(|(name, known)| all(known) && record(name));
+            found.map(|(name, _)| name.clone()).collect()
+        };
+        let mut found = has(module, own);
+        for path in &policy.imports {
+            for name in self
+                .0
+                .get(path)
+                .map(|names| has(path, names))
+                .unwrap_or_default()
+            {
+                match self.find(policy, own, &name) {
+                    Found::Many(_) => found.push(format!("{}.{name}", last(path))),
+                    Found::One(_) => found.push(name),
+                    _ => {}
+                }
+            }
+        }
+        found
     }
 
     fn find<'a>(&self, policy: &'a Policy, own: &Names, name: &str) -> Found<'a> {
@@ -366,6 +458,23 @@ fn form(name: &str, fields: &Fields) -> String {
     format!("{name}({})", fields.join(", "))
 }
 
+/// The types that declare one constructor with their own name.
+fn records<'a>(lines: &'a [&[Spanned]]) -> impl Iterator<Item = String> + 'a {
+    use Token::*;
+    lines.iter().filter_map(|line| {
+        let open = line.iter().position(|t| t.1 == LeftBrace)?;
+        let start = line.iter().position(|t| t.1 == Type)?;
+        let (Some((_, UpName { name }, _)), [(_, UpName { name: only }, _), rest @ ..]) =
+            (line.get(start + 1), &line[open + 1..])
+        else {
+            return None;
+        };
+        let end = arguments(line, open + 2)?.last()?.end + 1;
+        let alone = line.get(end).is_some_and(|t| t.1 == RightBrace);
+        (name == only && alone && !rest.is_empty()).then(|| name.to_string())
+    })
+}
+
 /// The types that these lines declare, after the pass that reads declarations.
 fn variants(source: &str, lines: &[&[Spanned]]) -> Names {
     use Token::*;
@@ -394,11 +503,7 @@ fn variants(source: &str, lines: &[&[Spanned]]) -> Names {
                 }
                 _ => None,
             });
-            let fields = if args.len() < 2 {
-                vec![]
-            } else {
-                fields.collect()
-            };
+            let fields = fields.collect();
             own.insert(name.to_string(), fields);
         }
     }
@@ -479,6 +584,27 @@ pub(super) fn lower(
     let mut aliases = BTreeMap::new();
     let mut before: BTreeMap<usize, [Spanned; 2]> = BTreeMap::new();
     let mut issues = Vec::new();
+    let private = |name: &str, at: u32, qualifier: Option<&str>, issues: &mut Vec<Issue>| {
+        let mixed = policy.imports.iter().find_map(|path| {
+            let own = index.1.get(path)?;
+            let named = qualifier.is_none_or(|q| last(path) == q);
+            (named && own.types.contains_key(name)).then_some((path, own))
+        });
+        if let Some((path, own)) = mixed {
+            let home = policy.imports.iter().find(|path| {
+                index.0.contains_key(*path)
+                    && own.imports.contains(*path)
+                    && !path.starts_with("aiv/")
+            });
+            issues.push(Issue {
+                code: "P008",
+                at,
+                message: own.explain(name, path, module, home.map(String::as_str)),
+                edit: None,
+                owners: vec![],
+            });
+        }
+    };
     for (i, (at, token, _)) in tokens.iter().enumerate() {
         let UpName { name } = token else { continue };
         if places[i] == Place::Effect {
@@ -513,6 +639,7 @@ pub(super) fn lower(
                             .is_some_and(|n| n.contains_key(name.as_str()))
                 };
                 let Some(path) = policy.imports.iter().find(declares) else {
+                    private(name, *at, Some(q), &mut issues);
                     continue;
                 };
                 Some(path.as_str())
@@ -554,21 +681,7 @@ pub(super) fn lower(
                 continue;
             }
             (None, Found::Nowhere) => {
-                let declares = |p: &&String| {
-                    let own = index.1.get(*p);
-                    own.is_some_and(|names| names.contains_key(name.as_str()))
-                };
-                if let Some(path) = policy.imports.iter().find(declares) {
-                    issues.push(Issue {
-                        code: "P008",
-                        at: *at,
-                        message: format!(
-                            "{name} is private to {path}, because {path} also holds equations. Declare it in a module that holds only types."
-                        ),
-                        edit: None,
-                        owners: vec![],
-                    });
-                }
+                private(name, *at, None, &mut issues);
                 continue;
             }
         };

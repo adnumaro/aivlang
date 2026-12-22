@@ -271,7 +271,8 @@ pub(crate) fn declared_types(
     index: &names::Index,
     policy: &Policy,
 ) -> Result<UntypedModule, Diagnostic> {
-    let tokens = super::scan(module, source)?;
+    let mut tokens = super::scan(module, source)?;
+    super::reserved::free(source, &mut tokens);
     let typed = super::types::lower(module, source, &tokens)?;
     if typed.tokens.iter().all(|t| t.1 == Token::NewLine) {
         return Err(error(module, 0, "Declare a type or write an equation."));

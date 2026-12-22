@@ -4100,7 +4100,9 @@ however it has this type:
             }
         }
 
-        TypeError::InvalidTemplateSlot { location, decimal } => Diagnostic {
+        TypeError::InvalidTemplateSlot {
+            location, decimal, ..
+        } => Diagnostic {
             title: "Invalid template slot".into(),
             text: if *decimal {
                 "The :d suffix requires an Int. Omit :d for a String.".into()
