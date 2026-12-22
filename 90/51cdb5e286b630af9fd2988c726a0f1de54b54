@@ -1,0 +1,61 @@
+examples/gateway/contracts/outbound/call/gateway.charge.form
+  s_9fe5af6fc45430::t_0749ac8fbda1a6 1-6
+tools/cli/src/contract/record.rs
+  s_9fe5af6fc45430::t_7bc4315913a1a7 4,211-213
+tools/cli/src/contract/evidence.rs
+  s_9fe5af6fc45430::t_7bc4315913a1a7 37-39,93,98,106,356-358,361,403-404,420-425
+  s_9fe5af6fc45430::t_7cbcf642ac9dd2 426
+tools/cli/tests/contracts/outbound/call/gateway.search.form
+  s_9fe5af6fc45430::t_0749ac8fbda1a6 1-6
+tools/cli/tests/contracts.rs
+  s_9fe5af6fc45430::t_5edadb9b0267a6 17-21,36-40,45-46,156,196,198,271,273-274,279-280,282,289,296,349-352,384-385,485,616-620
+  s_9fe5af6fc45430::t_f123c5673c6ebb 199,209-212,353,356-364,390,442-445,447-456,459-462,467,685-689,692,715,762-763,765-769,818-819,822-829,832-834,836,838,843-847,867-873,894-963
+  s_9fe5af6fc45430::t_471ff28b1e37c6 446
+tools/cli/tests/outbound_tls.rs
+  s_9fe5af6fc45430::t_f123c5673c6ebb 82,96,106,195,214-217,634-638,640,642,645,649,651,656,660,667,723
+examples/gateway/contracts/outbound/gateway.form
+  s_9fe5af6fc45430::t_0749ac8fbda1a6 1-10
+tools/cli/tests/contracts/outbound/call/gateway.charge.form
+  s_9fe5af6fc45430::t_0749ac8fbda1a6 1-6
+tools/cli/src/contract/shape.rs
+  s_9fe5af6fc45430::t_7bc4315913a1a7 8-13,238,243
+tools/cli/tests/contracts/outbound/gateway.seal
+  s_9fe5af6fc45430::t_5edadb9b0267a6 1-55
+tools/cli/tests/delivery_postgres.rs
+  s_9fe5af6fc45430::t_f123c5673c6ebb 940,942-944,946,949-951,956,961
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_8a7a0f050f08f4 1
+examples/gateway/contracts/outbound/gateway.seal
+  s_9fe5af6fc45430::t_5edadb9b0267a6 1-42
+examples/gateway/contracts/outbound/call/gateway.search.form
+  s_9fe5af6fc45430::t_0749ac8fbda1a6 1-6
+tools/cli/src/main.rs
+  s_9fe5af6fc45430::t_7bc4315913a1a7 828
+tools/cli/tests/contracts/outbound/gateway.form
+  s_9fe5af6fc45430::t_0749ac8fbda1a6 1-10
+tools/cli/src/contract/fill.rs
+  s_9fe5af6fc45430::t_7bc4315913a1a7 1-6,72-75,78,81-87,90,120,129,135-141,144,148-167,177-180,183,185-196
+tools/cli/src/teach.rs
+  s_9fe5af6fc45430::t_0749ac8fbda1a6 679,691,694,697,700,706
+tools/cli/src/contract.rs
+  s_9fe5af6fc45430::t_7bc4315913a1a7 28-29,81,83-84,124-129,133,137,139-141,143-144,147-149,152-153,155-193,195-196,236,241,859,866,899-914,933-940,983-984,991,1008,1026
+  s_9fe5af6fc45430::t_5edadb9b0267a6 1038-1041,1076,1080,1131,1133,1135,1138,1141-1143,1145,1151,1155-1157,1166,1169,1177,1190-1195,1200,1203-1209,1211-1221,1362
+tools/cli/src/contract/form.rs
+  s_9fe5af6fc45430::t_7bc4315913a1a7 48-50,155-156,159,183,218,222,251,253,409
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9051cdb5e286b630af9fd2988c726a0f1de54b54",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
