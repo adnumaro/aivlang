@@ -1,0 +1,23 @@
+packages/http/web.hrl
+  s_cc42442172c151::t_f2e269c4d07c00 47
+packages/server/ledger.hrl
+  s_cc42442172c151::t_f2e269c4d07c00 400,406
+tools/cli/tests/access_postgres/web.rs
+  s_cc42442172c151::t_dd7a35fb645ead 262-323
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eb09f306fad19da088145cc5ba0350b093d8bb74",
+  "prompts": {},
+  "sessions": {
+    "s_cc42442172c151": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f440e90-c03f-4710-bca6-7bcdcb98f3dd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
