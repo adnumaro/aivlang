@@ -35,7 +35,9 @@
       },
       "refuse": {
         "because": [
-          "(expense.amount <= 0)"
+          {
+            "expense.amount": "..0"
+          }
         ],
         "replies": [
           "sonnet-1",
@@ -55,7 +57,14 @@
     },
     {
       "allow": {
-        "because": [],
+        "because": [
+          {
+            "expense.amount": "..1000"
+          },
+          {
+            "expense.amount": "..999"
+          }
+        ],
         "replies": [
           "sonnet-1",
           "sonnet-2",
@@ -80,7 +89,10 @@
       },
       "refuse": {
         "because": [
-          "(expense.amount > 500) && !(who.manager)"
+          {
+            "expense.amount": "501..",
+            "who.manager": "false"
+          }
         ],
         "replies": [
           "opus-1",
@@ -101,7 +113,11 @@
     },
     {
       "allow": {
-        "because": [],
+        "because": [
+          {
+            "expense.amount": "..1000"
+          }
+        ],
         "replies": [
           "sonnet-1",
           "haiku-2"
@@ -124,8 +140,14 @@
       },
       "refuse": {
         "because": [
-          "(expense.amount > 500) && !(who.manager)",
-          "(expense.amount >= 1000) && !(who.manager)"
+          {
+            "expense.amount": "501..",
+            "who.manager": "false"
+          },
+          {
+            "expense.amount": "1000..",
+            "who.manager": "false"
+          }
         ],
         "replies": [
           "opus-1",

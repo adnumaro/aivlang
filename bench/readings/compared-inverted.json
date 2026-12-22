@@ -10,9 +10,7 @@
   "open_decisions": [
     {
       "allow": {
-        "because": [
-          "(who.name != expense.author) && !(expense.approved)"
-        ],
+        "because": [],
         "replies": [
           "opus-1",
           "opus-2",
@@ -39,7 +37,9 @@
       },
       "refuse": {
         "because": [
-          "(expense.amount <= 0)"
+          {
+            "expense.amount": "..0"
+          }
         ],
         "replies": [
           "sonnet-1",
@@ -60,7 +60,12 @@
     {
       "allow": {
         "because": [
-          "(who.name != expense.author) && !(expense.approved)"
+          {
+            "expense.amount": "..1000"
+          },
+          {
+            "expense.amount": "..999"
+          }
         ],
         "replies": [
           "sonnet-1",
@@ -88,7 +93,10 @@
       },
       "refuse": {
         "because": [
-          "(expense.amount > 500) && !(who.manager)"
+          {
+            "expense.amount": "501..",
+            "who.manager": "false"
+          }
         ],
         "replies": [
           "opus-1",
@@ -110,7 +118,9 @@
     {
       "allow": {
         "because": [
-          "(expense.amount >= 1000)"
+          {
+            "expense.amount": "..1000"
+          }
         ],
         "replies": [
           "sonnet-1",
@@ -136,8 +146,14 @@
       },
       "refuse": {
         "because": [
-          "(expense.amount > 500) && !(who.manager)",
-          "(expense.amount >= 1000) && !(who.manager)"
+          {
+            "expense.amount": "501..",
+            "who.manager": "false"
+          },
+          {
+            "expense.amount": "1000..",
+            "who.manager": "false"
+          }
         ],
         "replies": [
           "opus-1",
@@ -161,9 +177,7 @@
     },
     {
       "allow": {
-        "because": [
-          "(expense.amount >= 1000)"
-        ],
+        "because": [],
         "replies": [
           "inverted"
         ],
@@ -185,9 +199,18 @@
       },
       "refuse": {
         "because": [
-          "(expense.amount > 1000) && !(who.manager)",
-          "(expense.amount > 500) && !(who.manager)",
-          "(expense.amount >= 1000) && !(who.manager)"
+          {
+            "expense.amount": "501..",
+            "who.manager": "false"
+          },
+          {
+            "expense.amount": "1001..",
+            "who.manager": "false"
+          },
+          {
+            "expense.amount": "1000..",
+            "who.manager": "false"
+          }
         ],
         "replies": [
           "opus-1",
@@ -244,7 +267,10 @@
       },
       "refuse": {
         "because": [
-          "(expense.amount >= 1000) && (who.manager)"
+          {
+            "expense.amount": "1000..",
+            "who.manager": "true"
+          }
         ],
         "replies": [
           "inverted"
