@@ -904,6 +904,57 @@ fn a_lost_conclusion_leaves_the_delivery_unknown() {
 /// Time whole passes over answered deliveries against an idle pass, which
 /// compiles and scans the same program and sends nothing.
 /// Run with `-- --ignored --exact delivery_pass_cost --nocapture`.
+/// The same example with its destination in contract files.
+#[test]
+fn contract_files_deliver_what_their_seal_approves() {
+    let mut trial = Trial::new();
+    let root = trial.dir.path().join("contracts");
+    let example = Path::new("../../examples/gateway");
+    for folder in ["src", "samples", "contracts"] {
+        fs::create_dir_all(root.join(folder)).unwrap();
+        for entry in fs::read_dir(example.join(folder)).unwrap() {
+            let entry = entry.unwrap();
+            fs::copy(entry.path(), root.join(folder).join(entry.file_name())).unwrap();
+        }
+    }
+    let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
+    let role = format!("{:?}", trial.service);
+    let manifest = manifest.replacen("\"aiv_payments\"", &role, 1);
+    fs::write(root.join("aiv.toml"), manifest).unwrap();
+    let form = root.join("contracts/gateway.form");
+    let text = fs::read_to_string(&form).unwrap();
+    let text = text
+        .replacen("= 8443", &format!("= {}", trial.port), 1)
+        .replacen("= 3000", "= 20000", 1);
+    fs::write(&form, &text).unwrap();
+    trial.commit(&[("p1", "good-1"), ("p2", "lost-2"), ("p3", "declined-3")]);
+
+    // The port differs from the sealed one, so nothing leaves.
+    let refused = trial.quiet(trial.command("dispatch", &root).output().unwrap());
+    let said = String::from_utf8_lossy(&refused.stderr).to_string();
+    assert!(!refused.status.success() && said.contains("U006"), "{said}");
+    assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
+
+    let sealed = Command::new(KIT)
+        .args(["contract", "seal", "gateway"])
+        .arg(&root)
+        .output()
+        .unwrap();
+    assert!(sealed.status.success(), "{sealed:?}");
+    let report = trial.dispatch(&root);
+    assert_eq!(counts(&report)["sent"], 2, "{report}");
+    assert_eq!(counts(&report)["refused"], 1, "{report}");
+    assert_eq!(
+        trial.stages(&["p1", "p2", "p3"]),
+        [
+            row("Confirmed", "ch_good-1", ""),
+            row("Confirmed", "ch_lost-2", ""),
+            row("Failed", "", "card_declined"),
+        ]
+    );
+    assert_eq!(trial.seen()["POST /v1/charges"], 3);
+}
+
 #[test]
 #[ignore]
 fn delivery_pass_cost() {

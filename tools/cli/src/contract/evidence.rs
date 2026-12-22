@@ -2,7 +2,7 @@
 //! recording through the host's own decoder, so here every body matches its
 //! declared record. This file only asks what the recordings leave unsaid: a
 //! declaration that none of them shows, and a key that no declaration reads.
-use super::{Parts, Problem, SHAPE, lower, place, problem, shape::Place};
+use super::{Lowered, Parts, Problem, SHAPE, lower, place, problem, report, shape::Place};
 use crate::Diagnostic;
 use aiv_transition::{Kind, Shape};
 use serde::Deserialize;
@@ -137,7 +137,9 @@ pub fn judge(
 ) -> Result<Vec<(String, Vec<String>)>, Diagnostic> {
     let mut unproven = Vec::new();
     for (name, parts) in contracts {
-        let (destination, decls) = lower(name, parts)?;
+        let Lowered {
+            destination, decls, ..
+        } = lower(name, parts)?;
         let shapes = destination.shapes().expect("validated types");
         let recorded = format!("samples/{name}.toml");
         let samples: BTreeMap<String, BTreeMap<String, Sample>> =
@@ -162,7 +164,9 @@ pub fn judge(
             extra: BTreeMap::new(),
         };
         for (call, samples) in &samples {
-            let spec = &destination.calls[call];
+            let Some(spec) = destination.calls.get(call) else {
+                continue; // `samples` refuses it by name.
+            };
             let record = aiv_transition::input_type(call);
             for (sample, found) in samples {
                 let at = format!("{call}.{sample}");
@@ -260,7 +264,8 @@ pub fn judge(
         }
         issues.sort_by_key(|issue| issue.line);
         if !issues.is_empty() {
-            return Err(super::located(&file, issues));
+            let issues: Vec<_> = issues.into_iter().map(|p| (file.clone(), p)).collect();
+            return Err(report(&issues));
         }
         if !silent.is_empty() {
             unproven.push((file, silent));

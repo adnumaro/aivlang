@@ -3,6 +3,7 @@
 //! value is a hole, `none`, a word, a number, a text for a constant header or
 //! a reference to a shape. A form never declares a name.
 use super::{Problem, Res, label, problem, split};
+use crate::runtime::shape_id;
 use std::collections::BTreeMap;
 
 /// One field of a definition. `accepts` is printed in every file and compared
@@ -13,6 +14,8 @@ pub struct Field {
     pub accepts: &'static str,
     pub start: &'static str,
     rule: &'static str,
+    /// It grants authority, so a change of its value needs a new seal.
+    pub sealed: bool,
 }
 
 const fn field(
@@ -26,10 +29,24 @@ const fn field(
         accepts,
         start,
         rule,
+        sealed: true,
     }
 }
 
-/// Every kind of form that the Kit defines, as its header names it.
+/// A field about what comes back. It grants nothing.
+const fn open(
+    name: &'static str,
+    accepts: &'static str,
+    start: &'static str,
+    rule: &'static str,
+) -> Field {
+    let mut field = field(name, accepts, start, rule);
+    field.sealed = false;
+    field
+}
+
+/// Every kind of form that the Kit defines, as its header names it. The sealed
+/// fields of a definition come first.
 pub const KINDS: &[(&str, &[Field])] = &[("outbound", OUTBOUND), ("call", CALL)];
 
 pub const OUTBOUND: &[Field] = &[
@@ -71,13 +88,13 @@ pub const OUTBOUND: &[Field] = &[
         "none",
         "Use lowercase header names. The host owns framing, cookies and authorization.",
     ),
-    field(
+    open(
         "keep",
         "response-header, .. | none",
         "none",
         "Name up to 8 lowercase headers, each once. set-cookie is never kept.",
     ),
-    field(
+    open(
         "error",
         "Record | none",
         "none",
@@ -93,20 +110,20 @@ pub const CALL: &[Field] = &[
         "?",
         "Write an absolute path. {input} fills a whole segment or query value with an input that the shape marks path.",
     ),
-    field(
+    open(
         "inputs",
         "Record | none",
         "none",
         "The application builds this record for the call, so its name follows from the call.",
     ),
-    field(
+    open(
         "reply",
         "Record",
         "?",
         "Name a record of the destination's shape file.",
     ),
-    field("accept", "200..299, ..", "200", "List each status once."),
-    field(
+    open("accept", "200..299, ..", "200", "List each status once."),
+    open(
         "refuse",
         "400..599, .. | none",
         "none",
@@ -114,15 +131,34 @@ pub const CALL: &[Field] = &[
     ),
 ];
 
+const SEALED: &str = "sealed";
+const OPEN: &str = "open";
+
+fn heading(field: &Field) -> &'static str {
+    if field.sealed { SEALED } else { OPEN }
+}
+
+/// A short digest of a definition. It ties a file to the definition that the
+/// Kit wrote it from, also when a change shows in no printed text.
+fn mark(kind: &str, fields: &[Field]) -> String {
+    let mut text = format!("aiv/form/v1 {kind}\n");
+    for f in fields {
+        text += &format!("{} {}: {} = {}\n", heading(f), f.name, f.accepts, f.start);
+    }
+    shape_id(&text)[..8].into()
+}
+
 struct Row<'a> {
     line: usize,
     text: &'a str,
+    heading: &'a str,
 }
 
 /// The lines after the header. A form has one level and no comment: every line
-/// is the definition's text and one value.
+/// is a heading, or the definition's text and one value.
 fn rows(source: &str) -> Res<Vec<Row<'_>>> {
     let mut rows = Vec::new();
+    let mut heading = "";
     for (i, text) in source.lines().enumerate().skip(1) {
         if text.is_empty() {
             continue;
@@ -135,7 +171,22 @@ fn rows(source: &str) -> Res<Vec<Row<'_>>> {
                 "A form has one field on each line. Use printable ASCII without indentation or a trailing space.",
             ));
         }
-        rows.push(Row { line: i + 1, text });
+        match (heading, text) {
+            ("", SEALED) | (SEALED, OPEN) => heading = text,
+            (_, SEALED | OPEN) => {
+                return Err(problem(
+                    "U002",
+                    i + 1,
+                    text,
+                    "A form has the heading sealed once, then open once. They belong to the definition.",
+                ));
+            }
+            _ => rows.push(Row {
+                line: i + 1,
+                text,
+                heading,
+            }),
+        }
     }
     Ok(rows)
 }
@@ -208,13 +259,37 @@ fn align(rows: &[Row], fields: &[Field], kind: &str, end: usize) -> Res<()> {
 pub struct Slot<'a> {
     pub line: usize,
     pub field: &'static Field,
-    value: &'a str,
+    pub value: &'a str,
 }
 
 /// The values of a form, one for each field of its definition.
 pub fn read<'a>(source: &'a str, kind: &str, fields: &'static [Field]) -> Res<Vec<Slot<'a>>> {
     let rows = rows(source)?;
     align(&rows, fields, kind, source.lines().count() + 1)?;
+    for (row, field) in rows.iter().zip(fields) {
+        if row.heading != heading(field) {
+            return Err(problem(
+                "U002",
+                row.line,
+                field.name,
+                format!(
+                    "This field belongs under the heading {}. The definition says which values the seal covers.",
+                    heading(field)
+                ),
+            ));
+        }
+    }
+    let header = format!("form {kind} {}", mark(kind, fields));
+    if source.lines().next() != Some(&header) {
+        return Err(problem(
+            "U002",
+            1,
+            "form",
+            format!(
+                "This file does not carry the mark of this Kit's definition. The definition may have changed since. Compare the file with a new one from aivk contract {kind} NAME, then write: {header}"
+            ),
+        ));
+    }
     rows.iter()
         .zip(fields)
         .map(|(row, field)| Slot::new(row, field))
@@ -228,6 +303,7 @@ impl<'a> Slot<'a> {
             accepts,
             start,
             rule,
+            ..
         } = field;
         let value = row
             .text
@@ -355,8 +431,13 @@ impl<'a> Slot<'a> {
 /// The form that the Kit writes. `inputs` is the only value it can fill in.
 pub fn blank(kind: &str, inputs: Option<&str>) -> Option<String> {
     let (_, fields) = KINDS.iter().find(|(name, _)| *name == kind)?;
-    let mut out = format!("form {kind}\n\n");
+    let mut out = format!("form {kind} {}\n", mark(kind, fields));
+    let mut under = "";
     for field in *fields {
+        if under != heading(field) {
+            under = heading(field);
+            out += &format!("\n{under}\n");
+        }
         let value = inputs
             .filter(|_| field.name == "inputs")
             .unwrap_or(field.start);

@@ -43,6 +43,16 @@ impl Item {
         }
     }
 
+    /// An input as the seal states it: its type and where it travels.
+    pub fn travels(&self) -> String {
+        match &self.place {
+            Place::Body(None) => self.base.clone(),
+            Place::Body(Some(place)) => format!("{} at {place}", self.base),
+            Place::Header(header) => format!("{} header {header}", self.base),
+            Place::Path => format!("{} path", self.base),
+        }
+    }
+
     /// Neither a list nor optional.
     pub fn single(&self) -> bool {
         self.kind == self.base

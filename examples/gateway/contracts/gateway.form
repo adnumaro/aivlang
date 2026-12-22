@@ -1,5 +1,6 @@
-form outbound
+form outbound b6513cd9
 
+sealed
 host: lowercase.dns.name = localhost
 port: 1..65535 = 8443
 timeout_ms: 1..60000 = 3000
@@ -8,5 +9,7 @@ secret_env: TOKEN_ENV_NAME | none = GATEWAY_KEY
 test_loopback: true | false = true
 body: json | form = form
 fixed: request-header "text", .. | none = gateway-version "2026-11-01"
+
+open
 keep: response-header, .. | none = request-id
 error: Record | none = ApiError

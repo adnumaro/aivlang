@@ -676,7 +676,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure and omit [access] and [web]."
         }
         "U000" => {
-            "contracts/ holds DESTINATION.form, DESTINATION.CALL.form and DESTINATION.shape, and nothing else. Create a form with aivk contract outbound NAME or aivk contract call NAME.CALL. Declare each destination once, there or in aiv.toml."
+            "contracts/ holds DESTINATION.form, DESTINATION.CALL.form, DESTINATION.shape and the Kit's DESTINATION.seal, and nothing else. Create a form with aivk contract outbound NAME or aivk contract call NAME.CALL. Declare each destination once, there or in aiv.toml."
         }
         "U001" => {
             "Replace ? on the named line. A form takes a value that the text before = accepts. A shape takes the provider's records and sets. Only an operator approves a destination, credential name or call. Ask for a value you do not know. Never guess one."
@@ -692,6 +692,12 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "U005" => {
             "A sample is what the provider sent, so keep it. Make the shape equal to the samples: read a sent key as a field or list it as key unread, and remove what no sample shows. Never invent a sample to keep a line."
+        }
+        "U006" => {
+            "The seal records what an operator approved: where the program connects, with which credential, its calls, what it sends and who may send. Restore each named value. If the change is intended, stop and ask. Only an operator runs aivk contract seal."
+        }
+        "U007" => {
+            "Restore the sealed recording as it was. New recordings need no approval, so add one beside it. Only an operator removes evidence, with aivk contract seal."
         }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."

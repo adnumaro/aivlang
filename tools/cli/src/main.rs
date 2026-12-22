@@ -364,9 +364,9 @@ enum Action {
         #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
         edition: u8,
     },
-    /// Write a form in contracts/ from the definition of its kind. Every field appears and ? marks a required value.
+    /// Write a form in contracts/ from the definition of its kind, or seal the authority of a filled destination.
     Contract {
-        /// The kind of form: outbound or call.
+        /// The kind of form, outbound or call, or seal for an operator who approves a destination.
         kind: String,
         /// A destination, as gateway, or one of its calls, as gateway.charge.
         name: String,
@@ -804,16 +804,25 @@ fn execute(
     } else {
         0
     };
-    // The same recordings judge a provider's shape.
-    let unproven = if matches!(cmd, Check { .. } | Build { .. } | Bundle { .. }) {
+    // The same recordings judge a provider's shape, and a seal its authority.
+    let verdict = if matches!(
+        cmd,
+        Check { .. } | Build { .. } | Bundle { .. } | Run { .. }
+    ) {
         contract::judge(root)?
     } else {
-        Vec::new()
+        Default::default()
     };
     if !matches!(cmd, Check { json: true, .. }) {
-        for (file, names) in &unproven {
+        for (file, names) in &verdict.unproven {
             eprintln!(
                 "Unproven · {file} · {} · No recorded sample shows this data.",
+                names.join(", ")
+            );
+        }
+        for (file, names) in &verdict.unsealed {
+            eprintln!(
+                "Unsealed · {file} · {} · Recorded after the seal, so nothing protects it yet.",
                 names.join(", ")
             );
         }
@@ -913,8 +922,10 @@ fn execute(
             if recorded > 0 {
                 info["samples"] = json!(recorded);
             }
-            if !unproven.is_empty() {
-                info["unproven"] = json!(BTreeMap::from_iter(unproven));
+            if !verdict.authority.is_empty() {
+                info["authority"] = json!(verdict.authority);
+                info["unproven"] = json!(verdict.unproven);
+                info["unsealed"] = json!(verdict.unsealed);
             }
             println!("{info}")
         }

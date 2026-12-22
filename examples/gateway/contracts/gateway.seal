@@ -1,0 +1,32 @@
+authority 93f1083921769a77b2d9cf43e34cd6548e30596cc3f8ecc42fc23c88c7abd3fd
+  host localhost
+  port 8443
+  timeout_ms 3000
+  max_bytes 16384
+  secret_env GATEWAY_KEY
+  test_loopback true
+  body form
+  fixed gateway-version "2026-11-01"
+  charge.method POST
+  charge.path /v1/charges
+  search.method GET
+  search.path /v1/charges?delivery={delivery}
+  ChargeInput.key String header idempotency-key
+  ChargeInput.amount Int
+  ChargeInput.currency String
+  ChargeInput.order String at metadata.order
+  ChargeInput.delivery String at metadata.delivery
+  SearchInput.delivery String path
+  dispatch.on stage=Pending
+  dispatch.send gateway.charge key key request adapter.charge
+  dispatch.lookup gateway.search key delivery request adapter.search
+
+samples
+  charge.declined 0e1148d18d7e9c51f637a5ea855fee293b0da9507a44d8133aba2ea72d8c0480
+  charge.failed 59ec58cab741b1dde107a9e097590b1b7a6780730841c8d516a79edda992d83e
+  charge.invalid baf36fa90b69d90e99ec6f0f241681f5731cdb6c011d9b49323cf17e2c6db435
+  charge.processing 2923d6cabcc175ec518568d49bfd2dc5133730c4fe75bfdbb9f903e1a6c10036
+  charge.proxy e5f9eb15adcd8402e3f85de323bb135c45eb08d3470702233e94d01c9979521a
+  charge.succeeded a62d502bc4300373cf7cacfc28e44cac1a3da7bd911df648197d6bfb2cc1822f
+  search.none 5f3b14e12a298b3b4ff9d4f12c4f9e8bf0438237335a457a7d20a898df816737
+  search.one 14f7761d56a64c6c779efab54e0072e26fc3961b6eb753b871b0191080638e33
