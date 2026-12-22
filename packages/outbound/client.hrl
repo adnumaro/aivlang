@@ -242,6 +242,8 @@ out_visible(Value, Secret) ->
     re:run(Value, <<"\\A[!-~]([ -~]{0,254}[!-~])?\\z">>, [{capture, none}]) =:= match
         andalso out_free(Value, Secret).
 
+%% The exact value and nothing else. A copy that the provider changed first is
+%% not recognised.
 out_free(Value, Secret) -> Secret =:= none orelse binary:match(Value, Secret) =:= nomatch.
 
 out_ok({error, _}) -> throw(interrupted);
@@ -322,7 +324,7 @@ out_json(Body) ->
 
 %% Only declared fields cross into Aiv. A text outside its declared set, a
 %% wrong type or a missing field makes the whole response unexpected.
-out_field(int, Value, _) when is_integer(Value) -> Value;
+out_field(int, Value, Secret) when is_integer(Value) -> true = out_free(integer_to_binary(Value), Secret), Value;
 out_field(bool, Value, _) when is_boolean(Value) -> Value;
 out_field(string, Value, Secret) when is_binary(Value) -> true = out_free(Value, Secret), Value;
 out_field({set, Pairs}, Value, _) when is_binary(Value) -> {_, Tag} = lists:keyfind(Value, 1, Pairs), Tag;

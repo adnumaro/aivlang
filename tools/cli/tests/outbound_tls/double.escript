@@ -5,7 +5,8 @@
 %% /v1/charges is shaped like a payment gateway. It reads a form, requires a
 %% version header, remembers each charge by its idempotency key and answers
 %% with nested JSON. The order name selects what happens to the reply.
-%% stdin: "report" prints what arrived. EOF stops the provider.
+%% stdin: "report" prints what arrived. "open" lets the gated replies go. EOF
+%% stops the provider.
 -mode(compile).
 -include_lib("public_key/include/public_key.hrl").
 
@@ -39,6 +40,7 @@ main([CaFile, Secret]) ->
 control() ->
     case io:get_line("") of
         "report\n" -> print(maps:from_list(ets:tab2list(seen))), control();
+        "open\n" -> ets:insert(charges, {gate, open}), control();
         _ -> halt(0)
     end.
 
@@ -161,7 +163,8 @@ provide([<<"/v1/charges">>, Query], _, _, _, S, _) ->
 %% A list in pages of two titles. The source names how it behaves: long-3 has
 %% three pages, endless always has another one, and lost-3 loses the first
 %% reply for its second page. The titles of wide-3 have 8 KB each and those of
-%% huge-3 30 KB. A page of dense-3 has 2500 short ones.
+%% huge-3 30 KB. A page of dense-3 has 2500 short ones. The first page of
+%% gated-9 waits until the test opens the gate.
 provide([<<"/v1/entries">>, Query], Key, Headers, Body, S, Secret) ->
     case maps:from_list(uri_string:dissect_query(Query)) of
         #{<<"source">> := <<"echo-", Form/binary>>} ->
@@ -176,6 +179,7 @@ entries(#{<<"source">> := Source, <<"cursor">> := Cursor}, _, _, _, S) ->
     [Case | Pages] = binary:split(Source, <<"-">>),
     count(<<"pages ", Source/binary>>),
     Asked = count(<<"page ", Source/binary, " ", (integer_to_binary(N))/binary>>),
+    Case =:= <<"gated">> andalso N =:= 1 andalso opened(1500),
     More = Case =:= <<"endless">> orelse N < binary_to_integer(hd(Pages)),
     {Count, Fill} = case Case of
         <<"wide">> -> {2, 8000};
@@ -190,6 +194,9 @@ entries(#{<<"source">> := Source, <<"cursor">> := Cursor}, _, _, _, S) ->
         false when More -> json(S, encode(Page#{next => integer_to_binary(N + 1)}));
         false -> json(S, encode(Page))
     end.
+
+opened(0) -> ok;
+opened(Tries) -> ets:member(charges, gate) orelse begin timer:sleep(10), opened(Tries - 1) end.
 
 %% Some services repeat the request headers in their reply, as an echo service
 %% does. The form says where the credential is and what was done to it.
@@ -288,6 +295,9 @@ reply(<<"repeated_field">>, S, _) ->
 reply(<<"reflect">>, S, Secret) -> json(S, reflected(Secret));
 reply(<<"reflect_escaped">>, S, Secret) ->
     json(S, reflected([io_lib:format("\\u~4.16.0b", [C]) || <<C>> <= Secret]));
+%% A credential of digits alone fits in a number.
+reply(<<"reflect_number">>, S, Secret) ->
+    json(S, iolist_to_binary(["{\"id\":\"ch_1\",\"status\":\"paid\",\"amount\":", Secret, ",\"extra\":{\"lines\":[]}}"]));
 reply(<<"reflect_undeclared">>, S, Secret) ->
     Body = iolist_to_binary(["{\"id\":\"ch_1\",\"status\":\"paid\",\"amount\":1200,\"extra\":{\"lines\":[]},\"debug\":\"", Secret, "\"}"]),
     head(S, "200 OK", ["X-Echo: ", Secret, "\r\nContent-Length: ", integer_to_list(byte_size(Body)), "\r\n"]),
@@ -295,7 +305,7 @@ reply(<<"reflect_undeclared">>, S, Secret) ->
 reply(_, S, _) -> head(S, "404 Not Found", "Content-Length: 0\r\n").
 
 reflected(Text) ->
-    iolist_to_binary(["{\"id\":\"token ", Text, "\",\"status\":\"paid\",\"amount\":1200}"]).
+    iolist_to_binary(["{\"id\":\"token ", Text, "\",\"status\":\"paid\",\"amount\":1200,\"extra\":{\"lines\":[]}}"]).
 
 drip(_, 0) -> ok;
 drip(S, N) ->

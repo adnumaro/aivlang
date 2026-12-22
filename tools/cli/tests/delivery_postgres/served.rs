@@ -374,6 +374,28 @@ fn a_withdrawal_during_the_call_ends_with_a_person() {
     assert_eq!(served.trial.seen()["attempts held-1"], 1);
 }
 
+/// The decision is taken back after the host has connected and just before it
+/// marks the request. Nothing may leave.
+#[test]
+fn a_withdrawal_before_the_first_byte_stops_the_call() {
+    let mut served = Served::new();
+    served.decide("p1", "good-1");
+    let line = "delivery_current(State,Source) andalso delivery_mark(Pool,S,Ticket,Owner,Lease)";
+    let (path, pause) = served.trial.paused_host(line);
+    let mut pass = served.trial.command("dispatch", &served.app);
+    let pass = pass.env("PATH", path).spawn().unwrap();
+    pause.wait();
+    assert_eq!(served.put("p1", 2, payment("Draft", "good-1")).0, 200);
+    pause.open();
+    assert_eq!(
+        counts(&served.trial.report(pass)),
+        BTreeMap::from([("claims", 1), ("cancelled", 1)])
+    );
+    assert_eq!(served.get("p1")["value"]["stage"], "Draft");
+    let seen = served.trial.seen();
+    assert_eq!(seen["POST /v1/charges"], Value::Null, "{seen}");
+}
+
 /// The provider sees the ticket of a call, and the id of a conclusion follows
 /// from it. Somebody who knows both can write that id first. It does not count
 /// as the queue's word, and it cannot make a delivery look finished.

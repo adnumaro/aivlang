@@ -170,7 +170,7 @@ delivery_one(State,Pool,S,Source,Ticket,Owner) ->
             Kind = element(1,Outcome),
             {Final,Next} = case delivery_told(State,Ticket,Kind,Key,{Route,send},Outcome,delivery_allows(Kind,Source)) of
                 {committed,After} -> {delivery_state(Kind),After};
-                duplicate -> {delivery_state(Kind),none};
+                {duplicate,Known} -> {delivery_state(Known),none};
                 unchanged when Kind =:= unknown -> {<<"unknown">>,none};
                 %% The provider answered, and the program did nothing with it or
                 %% something that cannot be kept. This is not finished.
@@ -196,9 +196,12 @@ delivery_unsent(State,Ticket,Source,Outcome) ->
         false -> superseded
     end.
 
+%% What a conclusion in the ledger says about the job.
 delivery_state(answered) -> <<"sent">>;
+delivery_state(lookup) -> <<"sent">>;
 delivery_state(refused) -> <<"refused">>;
-delivery_state(unknown) -> <<"unknown">>.
+delivery_state(unknown) -> <<"unknown">>;
+delivery_state(_) -> <<"escalated">>.
 
 %% An unknown delivery is never sent again. First look for a conclusion that
 %% was committed just before a crash. Then ask the provider, if the operator
@@ -206,20 +209,15 @@ delivery_state(unknown) -> <<"unknown">>.
 delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) ->
     {Key,#{?AIV_FIELD := Route}} = delivery_load(State,Source),
     Finish = fun(Final) -> delivery_finish(Pool,S,Ticket,Owner,Final), none end,
-    case [Kind || Kind <- [full,answered,refused,lookup], delivery_concluded(State,Ticket,Kind,Key)] of
-        [full|_] -> Finish(<<"escalated">>);
-        [refused|_] -> Finish(<<"refused">>);
-        [_|_] -> Finish(<<"sent">>);
-        [] ->
-            case delivery_conclude(State,Ticket,unknown,Key,{Route,send},{unknown,interrupted,[]},none) of
+    case delivery_conclude(State,Ticket,unknown,Key,{Route,send},{unknown,interrupted,[]},none) of
+        {duplicate,Known} when Known =/= unknown -> Finish(delivery_state(Known));
+        Noted when Noted =:= rejected; Noted =:= full -> Finish(<<"escalated">>);
+        _ ->
+            case delivery_lookup(State,Ticket,Key,{Route,lookup},delivery_allows(lookup,Source)) of
+                {settled,Kind,Next} -> Finish(delivery_state(Kind)), Next;
                 rejected -> Finish(<<"escalated">>);
-                _ ->
-                    case delivery_lookup(State,Ticket,Key,{Route,lookup},delivery_allows(lookup,Source)) of
-                        {settled,Next} -> Finish(<<"sent">>), Next;
-                        rejected -> Finish(<<"escalated">>);
-                        open when Late -> Finish(<<"escalated">>);
-                        open -> none
-                    end
+                open when Late -> Finish(<<"escalated">>);
+                open -> none
             end
     end.
 
@@ -233,8 +231,8 @@ delivery_lookup(State,Ticket,Key,Role,Steps) ->
             case delivery_call(Role,Ticket,Current,fun() -> true end) of
                 Outcome when element(1,Outcome) =:= answered; element(1,Outcome) =:= refused ->
                     case delivery_told(State,Ticket,lookup,Key,Role,Outcome,Steps) of
-                        {committed,Next} -> {settled,Next};
-                        duplicate -> {settled,none};
+                        {committed,Next} -> {settled,lookup,Next};
+                        {duplicate,Known} -> {settled,Known,none};
                         unchanged -> open;
                         _ -> rejected
                     end;
@@ -274,12 +272,15 @@ delivery_told(State,Ticket,Kind,Key,Role,Outcome,Steps) ->
 
 %% The host passes the outcome that it observed. The program can choose a
 %% wrong stage for it, and the queue still records what really happened.
-delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Steps) ->
+%% A ticket has one conclusion. A sender that wakes after its lease finds the
+%% one that somebody else reached, and adds nothing.
+delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Allowed) ->
     Id = delivery_id(Ticket,Kind),
     delivery_transaction(State,fun(Ledger) ->
-        case delivery_known(Id,Key,Ledger) of
-            false ->
+        case delivery_concluded(Ticket,Key,Ledger) of
+            {none,Note} when Kind =/= unknown; Note =:= none ->
                 {Version,Value} = row(Key,Ledger),
+                Steps = delivery_follows(Allowed,Version,Note),
                 Shape = aiv_schema(),
                 Record = decode_record(Shape,Value),
                 Command = delivery_signed(#{<<"id">> => Id,<<"key">> => Key,<<"version">> => Version},Ledger),
@@ -305,30 +306,42 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Steps) ->
                     %% died. The delivery keeps its state and is never sent again.
                     lost -> exit(lost)
                 end;
-            true -> duplicate
+            {none,_} -> {duplicate,unknown};
+            {Known,_} -> {duplicate,Known}
         end
     end).
 
+%% The conclusion of a ticket, and the revision of the note that its outcome is
+%% unknown. Everybody asks in this order. The first question takes the lock of
+%% the record, and nobody who waits for it holds a lock that the other needs.
+delivery_concluded(Ticket,Key,Ledger) ->
+    Find = fun(Kind) -> delivery_known(delivery_id(Ticket,Kind),Key,Ledger) end,
+    Found = [{Kind,Find(Kind)} || Kind <- [answered,refused,lookup,full,unsent]],
+    {case [Kind || {Kind,Revision} <- Found, Revision =/= none] of [Kind|_] -> Kind; [] -> none end,Find(unknown)}.
+
+%% An answer leads on only from the request that it answers. If anybody has
+%% changed the record since, that decision is over. So the requests of one
+%% decision are neighbours in the ledger, and two sequences never share a
+%% record.
+delivery_follows({Revision,Steps},Revision,_) -> Steps;
+delivery_follows({Asked,Steps},Revision,Revision) when Revision =:= Asked+1 -> Steps;
+delivery_follows(_,_,_) -> none.
+
 %% Only what the provider said can lead to another call. After an outcome that
 %% nobody knows, or a request that never left, there is nothing to follow.
-delivery_allows(Kind,{_,_,Steps}) when Kind =:= answered; Kind =:= refused; Kind =:= lookup -> Steps;
+delivery_allows(Kind,{_,Revision,Steps}) when Kind =:= answered; Kind =:= refused; Kind =:= lookup -> {Revision,Steps};
 delivery_allows(_,_) -> none.
 
-%% Count the uses of each call since somebody decided. The walk visits the
-%% revisions of a record in order. One continues a sequence only if its id is
-%% the queue's own conclusion of the ticket before it. The program has no part
-%% in the number and cannot start it again.
+%% Count the uses of each call since somebody decided. A revision continues a
+%% sequence only if its id is the queue's own conclusion of an earlier ticket
+%% of the record. It goes on from the count of that ticket, whatever is written
+%% between the two. The program has no part in the number and cannot start it
+%% again.
 delivery_steps(Source,#{<<"id">> := Id},Ticket,Tag) ->
-    Before = case get(delivery_sequence) of
-        {Source,Last,Counts} ->
-            case lists:member(Id,[delivery_id(Last,Kind) || Kind <- [answered,refused,lookup]]) of
-                true -> Counts;
-                false -> #{}
-            end;
-        _ -> #{}
-    end,
-    Steps = delivery_count(Tag,Before),
-    put(delivery_sequence,{Source,Ticket,Steps}),
+    Earlier = case get(delivery_sequence) of {Source,Known} -> Known; _ -> #{} end,
+    Steps = delivery_count(Tag,maps:get(Id,Earlier,#{})),
+    put(delivery_sequence,{Source,maps:merge(Earlier,
+        #{delivery_id(Ticket,Kind) => Steps || Kind <- [answered,refused,lookup]})}),
     term_to_binary(Steps).
 
 delivery_count(Tag,Before) ->
@@ -379,14 +392,15 @@ delivery_next(Shape,Value,Command,Result,Steps) ->
             end
     end.
 
-delivery_concluded(State,Ticket,Kind,Key) ->
-    delivery_transaction(State,fun(Ledger) -> delivery_known(delivery_id(Ticket,Kind),Key,Ledger) end).
-
-%% Has the queue recorded this conclusion? Nobody else's revision counts.
+%% The revision in which the queue recorded this conclusion. Nobody else's
+%% revision counts.
 delivery_known(Id,Key,Ledger) ->
     case prior(Id,Key,Ledger) of
-        none -> false;
-        Command -> Signed = delivery_signed(maps:remove(<<"actor">>,Command),Ledger), Signed = Command, true
+        none -> none;
+        #{<<"key">> := Key,<<"version">> := Version} = Command ->
+            Signed = delivery_signed(maps:remove(<<"actor">>,Command),Ledger),
+            Signed = Command,
+            Version+1
     end.
 
 %% Every revision of a guarded service names its author. The queue signs as

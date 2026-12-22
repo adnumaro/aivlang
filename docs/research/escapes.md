@@ -239,6 +239,18 @@ O12 is a limit that was checked where a value is stored and not where it arrives
 
 **Found by measuring, O15.** Nobody had run the queue behind a long history. At 10,000 revisions the installation failed before the first page could be timed. All live tests had fewer than a hundred. A test that holds the lock of a scan for ten seconds found the second half: the connection gives up on one statement after five seconds, so a second pass failed instead of waiting. Nothing was sent twice in either case.
 
+**The third review, O16.** The bound of a sequence held in every test that its author had written, also after a kill. Each of those tests had one sequence on a record. The smallest reproduction uses the unchanged example, one owner and two passes.
+
+1. The owner writes `Idle` and `Reading`. A pass sends the first page, and the provider is slow.
+2. The owner writes `Idle` and `Reading` again.
+3. A second pass starts and sends the first page of the new decision.
+
+Both answers were settled on the same record, one after the other. Each one asked for its next page, and the host counted a revision only if it concluded the ticket in the row before. That row always belonged to the other sequence, so both counts stayed at one. The reviewer stopped it after 40 requests. `a_new_decision_does_not_lengthen_the_old_sequence` repeats it with three passes. `a_count_never_goes_back` walks the same rows without a database.
+
+The count was right about the chain that its author had in mind and silent about any other. A rule that says "at most N" needs a test in which two things try to use it at once.
+
+**The third review, O17.** The reply that repeats the credential also lacked a required field. It was `Unknown` for that reason, and the test never reached the filter. A test of a refusal has to change one thing only.
+
 **Found on the way, U1.** While a page got its first queue, its author called the form's button `send`. The host accepts one name, `save`. `aivk check` printed `OK` and each load of the page answered 503 without a reason. It is O11 in another place: the check of the source and the host that renders the page each decide what a valid page is. It is open. The page is a value that the program computes, so `check` would have to render it once with sample data, or the type of the action would have to allow nothing else.
 
 ## Where the defects lived

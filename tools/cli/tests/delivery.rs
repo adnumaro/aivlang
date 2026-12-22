@@ -415,6 +415,47 @@ fn check_names_each_setting_that_a_served_queue_cannot_have() {
         &also("Paid", "gateway.charge"),
         "dispatch.also names other tags of stage",
     );
+    // A record with a second field of its own tags. One queue asks through one
+    // field, so a record cannot wait for two calls at a time.
+    let two = project(
+        &swap(
+            &also("Shipping", "gateway.charge"),
+            "read = { ",
+            "read = { parcel = \"member\", ",
+        ),
+        &[
+            (
+                "domain",
+                &swap(
+                    include_str!("../../../examples/checkout/src/domain.aivl"),
+                    "Payment(stage: Stage, ",
+                    "Payment(stage: Stage, parcel: Parcel, ",
+                )
+                .replacen(
+                    "pub type Payment",
+                    "pub type Parcel { Packed Shipping }\npub type Payment",
+                    1,
+                ),
+            ),
+            (
+                "payment",
+                include_str!("../../../examples/checkout/src/payment.aivl"),
+            ),
+            (
+                "adapter",
+                include_str!("../../../examples/checkout/src/adapter.aivl"),
+            ),
+        ],
+    );
+    let out = kit(two.path(), &["check", "--json"]);
+    let issue: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert!(
+        issue["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("dispatch.also names other tags of stage"),
+        "{issue}"
+    );
     refused(
         &also("Unknown", "gateway.refund"),
         "dispatch.also.Unknown.send.call",
@@ -941,6 +982,25 @@ fn a_faulty_module_finds_nothing_that_the_dispatcher_holds() {
     for name in ["request", "child.bin", "program.escript"] {
         assert!(!files.contains(name), "{files}");
     }
+}
+
+/// The number of a sequence goes on from the ticket that led to a revision,
+/// whatever is written between the two. On 6d9c985 it went on only from the
+/// row before, so two sequences on one record started each other again.
+#[cfg(unix)]
+#[test]
+fn a_count_never_goes_back() {
+    let (dir, _) = prepared(payments(), None, true);
+    let out = Command::new("escript")
+        .arg("tests/delivery/count.escript")
+        .arg(dir.path().join("prepared/aiv_entry.erl"))
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "[1,1,2,2,3,3,1,1,1]\n[steps,steps,none,none,none]\n"
+    );
 }
 
 /// What a module could do to the deliveries beside its own and to the

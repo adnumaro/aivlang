@@ -178,13 +178,27 @@ impl Trial {
         fs::write(
             bin.join("erlc"),
             format!(
-                "#!/bin/sh\nsed -i.whole 's/{line}/{with}/' aiv_entry.erl\nexec '{}' \"$@\"\n",
+                "#!/bin/sh\nsed -i.whole 's|{line}|{with}|' aiv_entry.erl\nexec '{}' \"$@\"\n",
                 erlc.display()
             ),
         )
         .unwrap();
         fs::set_permissions(bin.join("erlc"), fs::Permissions::from_mode(0o755)).unwrap();
         format!("{}:{path}", bin.display())
+    }
+
+    /// A dispatcher that stops before `line` until the test opens the gate.
+    fn paused_host(&self, line: &str) -> (String, Pause) {
+        let (reached, gate) = (
+            self.dir.path().join("reached"),
+            self.dir.path().join("gate"),
+        );
+        let wait = format!(
+            "(fun Stop() -> case filelib:is_file({gate:?}) of true -> ok; false -> timer:sleep(10), Stop() end end)()"
+        );
+        let with = format!("begin ok = file:write_file({reached:?},<<>>), {wait} end, {line}");
+        let path = self.changed_host(&std::env::var("PATH").unwrap(), line, &with);
+        (path, Pause { reached, gate })
     }
 
     fn operate(&self, root: &Path, args: &[&str]) -> Output {
@@ -246,6 +260,17 @@ impl Trial {
     }
 
     /// Without a lookup every unknown delivery stays visible.
+    /// The same program under another selector is another queue.
+    fn another_queue(&self) -> PathBuf {
+        self.variant("next", |text| {
+        text.replacen(
+            "deadline_seconds = 86400\n",
+            "deadline_seconds = 86400\n\n[dispatch.also.Failed]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n",
+            1,
+        )
+    })
+    }
+
     fn blind(&self) -> PathBuf {
         self.variant("blind", without_lookup)
     }
@@ -364,6 +389,11 @@ impl Trial {
         self.line()
     }
 
+    /// Let the gated replies of the provider go.
+    fn open(&mut self) {
+        self.input.write_all(b"open\n").unwrap();
+    }
+
     fn queue(&self) -> Client {
         let mut db = Client::connect(&self.owner_url, NoTls).unwrap();
         db.batch_execute(&format!(
@@ -372,6 +402,25 @@ impl Trial {
         ))
         .unwrap();
         db
+    }
+}
+
+struct Pause {
+    reached: PathBuf,
+    gate: PathBuf,
+}
+
+impl Pause {
+    fn wait(&self) {
+        let start = Instant::now();
+        while !self.reached.exists() {
+            assert!(start.elapsed().as_secs() < 90, "The host did not stop");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn open(&self) {
+        fs::write(&self.gate, "").unwrap();
     }
 }
 
@@ -637,24 +686,33 @@ fn competing_dispatchers_send_each_commit_once() {
 fn an_unanswered_delivery_is_escalated_after_its_deadline() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "unrecorded-1")]);
-    // The first pass starts several processes for the program before it reaches
-    // the deadline check. Leave room for them on a busy machine.
-    let brief = trial.variant("brief", |text| {
-        text.replacen("deadline_seconds = 86400", "deadline_seconds = 8", 1)
+    let app = trial.variant("hour", |text| {
+        text.replacen("deadline_seconds = 86400", "deadline_seconds = 3600", 1)
     });
-    let first = trial.dispatch(&brief);
-    assert_eq!(
-        counts(&first),
-        BTreeMap::from([("claims", 1), ("unknown", 1)])
-    );
-    thread::sleep(Duration::from_secs(8));
-    let late = trial.dispatch(&brief);
+    // Move the start of the attempt back. How long the passes take on this
+    // machine then says nothing about the deadline.
+    let older = |trial: &Trial| {
+        trial
+            .queue()
+            .batch_execute("UPDATE ownership SET started=started-interval '35 minutes'")
+            .unwrap();
+    };
+    let open = |claims: &[(&'static str, u64)]| {
+        let mut open = BTreeMap::from([("unknown", 1)]);
+        open.extend(claims.iter().copied());
+        open
+    };
+    assert_eq!(counts(&trial.dispatch(&app)), open(&[("claims", 1)]));
+    older(&trial);
+    assert_eq!(counts(&trial.dispatch(&app)), open(&[]));
+    older(&trial);
+    let late = trial.dispatch(&app);
     assert_eq!(counts(&late), BTreeMap::from([("escalated", 1)]));
     assert_eq!(review(&late), [("p1", "escalated")]);
     let lookups = trial.seen()["lookups"].clone();
     // A person decides from here. The host neither sends nor asks again.
     assert_eq!(
-        counts(&trial.dispatch(&brief)),
+        counts(&trial.dispatch(&app)),
         BTreeMap::from([("escalated", 1)])
     );
     let seen = trial.seen();
@@ -664,7 +722,7 @@ fn an_unanswered_delivery_is_escalated_after_its_deadline() {
     // Collected evidence fails while a delivery waits for a person.
     let evidence = trial.quiet(
         trial
-            .command("evidence", &brief)
+            .command("evidence", &app)
             .arg("--inbox")
             .output()
             .unwrap(),
@@ -869,14 +927,7 @@ fn a_new_queue_does_not_repeat_the_past() {
 fn a_queue_is_not_replaced_while_a_delivery_is_open() {
     let mut trial = Trial::new();
     let app = trial.dir.path().join("app");
-    // The same program under another selector is another queue.
-    let next = trial.variant("next", |text| {
-        text.replacen(
-            "deadline_seconds = 86400\n",
-            "deadline_seconds = 86400\n\n[dispatch.also.Failed]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n",
-            1,
-        )
-    });
+    let next = trial.another_queue();
     let blind = trial.blind();
     trial.commit(&[("p1", "good-1"), ("p2", "lost-2")]);
     trial.dispatch(&blind);
@@ -910,6 +961,41 @@ fn a_queue_is_not_replaced_while_a_delivery_is_open() {
     // The same queue again would only lose its receipts.
     let again = trial.operate(&next, &["--install", &trial.sender]);
     assert!(again.stderr.starts_with(b"Q502 "), "{again:?}");
+}
+
+/// Every process of a pass dies while the provider is charging. The queue only
+/// has its mark. A new queue may not take the delivery for one that never left,
+/// also when the operator answers for the past.
+#[test]
+fn a_request_that_was_cut_off_blocks_a_new_queue() {
+    let mut trial = Trial::new();
+    let app = trial.dir.path().join("app");
+    let next = trial.another_queue();
+    trial.commit(&[("p1", "held-1")]);
+    let mut pass = trial.command("dispatch", &app);
+    let mut pass = pass.process_group(0).spawn().unwrap();
+    let start = Instant::now();
+    while trial.seen()["charged held-1"] != 1 {
+        assert!(start.elapsed().as_secs() < 90, "The provider saw no call");
+        thread::sleep(Duration::from_millis(5));
+    }
+    Command::new("kill")
+        .args(["-9", &format!("-{}", pass.id())])
+        .status()
+        .unwrap();
+    pass.wait().unwrap();
+    for history in [&[][..], &["--include-history"]] {
+        let refused = trial.forgets(&next, history);
+        assert!(refused.contains("\"p1\" is sending, ticket "), "{refused}");
+    }
+    // Without its queue only the decision is left to see. It still blocks.
+    trial
+        .queue()
+        .batch_execute(&format!("DROP SCHEMA aiv_events_{} CASCADE", trial.ns))
+        .unwrap();
+    let refused = trial.forgets(&next, &[]);
+    assert!(refused.contains("\"p1\" is waiting\n"), "{refused}");
+    assert_eq!(trial.seen()["attempts held-1"], 1);
 }
 
 /// A person takes over an escalated delivery and closes it by its ticket. A

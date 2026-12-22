@@ -12,6 +12,8 @@ use tempfile::{TempDir, tempdir};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const SECRET: &str = "synthetic-credential-7f3a";
+/// A credential that a reply can repeat as a number.
+const DIGITS: &str = "902107712340";
 
 struct Provider {
     child: Child,
@@ -19,15 +21,20 @@ struct Provider {
     output: BufReader<ChildStdout>,
     ports: Value,
     dir: TempDir,
+    secret: &'static str,
 }
 
 impl Provider {
     fn start() -> Self {
+        Self::knowing(SECRET)
+    }
+
+    fn knowing(secret: &'static str) -> Self {
         let dir = tempdir().unwrap();
         let mut child = Command::new("escript")
             .arg("tests/outbound_tls/double.escript")
             .arg(dir.path().join("roots.pem"))
-            .arg(SECRET)
+            .arg(secret)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -40,6 +47,7 @@ impl Provider {
             output,
             ports: Value::Null,
             dir,
+            secret,
         };
         provider.ports = provider.line();
         provider
@@ -60,8 +68,8 @@ impl Provider {
     fn host(&self, command: &mut Command) -> std::process::Output {
         command
             .env("ERL_CRASH_DUMP_SECONDS", "0")
-            .env("PAYMENTS_TOKEN", SECRET)
-            .env("SHOP_TOKEN", SECRET)
+            .env("PAYMENTS_TOKEN", self.secret)
+            .env("SHOP_TOKEN", self.secret)
             .env("AIV_OUTBOUND_CA_FILE", self.dir.path().join("roots.pem"))
             .output()
             .unwrap()
@@ -409,6 +417,29 @@ fn every_refusal_and_failure_is_typed_and_no_request_is_repeated() {
         assert_eq!(seen[format!("{name} requests")], Value::Null, "{name}");
     }
     assert_eq!(seen["refused connections"], Value::Null, "{seen}");
+}
+
+/// A credential of digits alone also fits in a declared number. The same reply
+/// is an answer to a client that holds another credential.
+#[test]
+fn a_number_cannot_carry_the_credential() {
+    for (held, outcome) in [(DIGITS, "unknown"), (SECRET, "answered")] {
+        let mut provider = Provider::knowing(DIGITS);
+        provider.secret = held;
+        let temp = tempdir().unwrap();
+        project(temp.path(), &provider.ports);
+        build(temp.path(), SECRET);
+        let observed = provider.host(
+            Command::new("escript")
+                .arg("tests/outbound_tls/observe.escript")
+                .arg(temp.path().join("build/main.escript"))
+                .arg("honest:reflect_number"),
+        );
+        assert!(observed.status.success(), "{observed:?}");
+        let results: Value = serde_json::from_slice(&observed.stdout).unwrap();
+        let result = &results["honest:reflect_number"];
+        assert!(result[outcome] != Value::Null, "{result}");
+    }
 }
 
 #[test]

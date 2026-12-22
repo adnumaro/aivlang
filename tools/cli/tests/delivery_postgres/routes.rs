@@ -183,3 +183,47 @@ fn one_provider_that_is_down_does_not_hold_the_other() {
     assert_eq!(shop.trial.stages(&["p1"])[0].0, "Lost");
     assert_eq!(shop.trial.seen()["POST /v1/orders"], Value::Null);
 }
+
+/// A record with two fields that both hold a waiting tag. The queue asks
+/// through one field. The other one starts nothing, not even when the answer
+/// to the first call commits a revision in which it still waits.
+#[test]
+fn a_second_field_that_waits_asks_for_nothing() {
+    let mut trial = Trial::empty();
+    let app = trial.variant("app", |text| {
+        shop(text).replacen(
+            "Payment(stage: Stage, ",
+            "Payment(stage: Stage, parcel: Stage, ",
+            1,
+        )
+    });
+    warehouse(&trial, &app);
+    trial.operator("deploy", &app, &[]);
+    trial.install(&[]);
+    let built = trial.quiet(Command::new(KIT).arg("build").arg(&app).output().unwrap());
+    assert!(built.status.success(), "{built:?}");
+    // Both tags have an approved call when they stand in stage.
+    for (key, parcel) in [("p1", "Shipping"), ("p2", "Pending")] {
+        let reply = trial.ask(&[
+            json!({"id":format!("open-{key}"),"key":key,"version":0,"value":{
+            "stage":"Pending","parcel":parcel,"order":format!("good-{key}"),"amount":1200,
+            "currency":"eur","reference":"","reason":""}}),
+        ]);
+        assert_eq!(reply[0]["commit"], true, "{reply:?}");
+    }
+    let shop = Shop { trial, app };
+    assert_eq!(
+        counts(&shop.pass()),
+        BTreeMap::from([("claims", 2), ("sent", 2)])
+    );
+    assert_eq!(counts(&shop.pass()), BTreeMap::from([("sent", 2)]));
+    trial = shop.trial;
+    let seen = trial.seen();
+    assert_eq!(seen["POST /v1/charges"], 2, "{seen}");
+    assert_eq!(seen["POST /v1/orders"], Value::Null, "{seen}");
+    for (key, parcel) in [("p1", "Shipping"), ("p2", "Pending")] {
+        let record = &trial.ask(&[json!({"key":key})])[0]["value"];
+        assert_eq!(record["stage"], "Confirmed", "{record}");
+        assert_eq!(record["parcel"], parcel, "{record}");
+    }
+}

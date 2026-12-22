@@ -370,6 +370,133 @@ fn the_next_page_waits_for_the_scan_of_another_pass() {
     assert_eq!(pages(&mut served), 12);
 }
 
+/// A person takes the decision back and decides again while the first page is on
+/// its way, and three passes overlap. On 6d9c985 two passes sent 40 requests
+/// for `sequence = 5` and were still running. The two chains took turns on the
+/// record, and each one started the count of the other again.
+#[test]
+fn a_new_decision_does_not_lengthen_the_old_sequence() {
+    let mut served = feed(|text| text);
+    read(&served, "p1", "gated-9");
+    let pass = |served: &Served| {
+        served
+            .trial
+            .command("dispatch", &served.app)
+            .spawn()
+            .unwrap()
+    };
+    let first = pass(&served);
+    let start = Instant::now();
+    while served.trial.seen()["pages gated-9"] != 1 {
+        assert!(start.elapsed().as_secs() < 90, "No first request");
+        thread::sleep(Duration::from_millis(5));
+    }
+    for (version, stage) in [(2, "Idle"), (3, "Reading")] {
+        let value = json!({"stage":stage,"source":"gated-9","cursor":"first","titles":[]});
+        assert_eq!(served.put("p1", version, value).0, 200);
+    }
+    let passes = [first, pass(&served), pass(&served)];
+    let start = Instant::now();
+    while served.trial.seen()["pages gated-9"] != 2 {
+        assert!(start.elapsed().as_secs() < 90, "No second request");
+        thread::sleep(Duration::from_millis(5));
+    }
+    served.trial.open();
+    for child in passes {
+        served.trial.report(child);
+    }
+    let report = served.pass();
+    // One request for the decision that was taken back, five for the other.
+    let seen = served.trial.seen();
+    assert_eq!(seen["pages gated-9"], 6, "{seen}");
+    let feed = served.get("p1");
+    assert_eq!(feed["value"]["stage"], "Partial");
+    assert_eq!(feed["value"]["titles"], json!(titles("gated-9", 5)));
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("sent", 5), ("escalated", 1)])
+    );
+    assert_eq!(review(&report), [("p1", "escalated")]);
+}
+
+/// A dispatcher has its answer and stops for longer than its lease. A second
+/// one looks the page up and goes on. Then the first wakes. On 6d9c985 both
+/// answers counted, and `sequence = 8` sent 118 requests.
+#[test]
+fn a_late_answer_does_not_start_a_second_chain() {
+    let mut served = feed(|text| text.replacen("sequence = 5", "sequence = 8", 1));
+    read(&served, "p1", "endless");
+    let (path, pause) = served.trial.paused_host("Kind = element(1,Outcome),");
+    let first = served
+        .trial
+        .command("dispatch", &served.app)
+        .env("PATH", path)
+        .spawn()
+        .unwrap();
+    pause.wait();
+    served
+        .trial
+        .queue()
+        .batch_execute(
+            "UPDATE jobs SET expires=clock_timestamp()-interval '1 second' WHERE state='sending'",
+        )
+        .unwrap();
+    let second = served
+        .trial
+        .command("dispatch", &served.app)
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    while served.trial.seen()["pages endless"].as_u64().unwrap_or(0) < 4 {
+        assert!(start.elapsed().as_secs() < 90, "The second pass stopped");
+        thread::sleep(Duration::from_millis(5));
+    }
+    pause.open();
+    for child in [first, second] {
+        served.trial.report(child);
+    }
+    let report = served.pass();
+    assert_eq!(counts(&report), BTreeMap::from([("sent", 8)]));
+    // Eight pages, and the first one asked for twice, by the lookup.
+    assert_eq!(served.trial.seen()["pages endless"], 9);
+    let feed = served.get("p1");
+    assert_eq!(feed["value"]["stage"], "Partial");
+    assert_eq!(feed["value"]["titles"], json!(titles("endless", 8)));
+}
+
+/// The same pause, with an answer that asks for nothing more and an entry that
+/// would take it again. The lookup has settled the ticket, so the late answer
+/// adds nothing.
+#[test]
+fn a_ticket_is_concluded_once() {
+    let served = feed(|text| {
+        text.replacen(
+            "  _ -> started(next)\n",
+            "  domain.Complete -> next.stage == domain.Complete\n  _ -> started(next)\n",
+            1,
+        )
+    });
+    read(&served, "p1", "long-1");
+    let (path, pause) = served.trial.paused_host("Kind = element(1,Outcome),");
+    let mut first = served.trial.command("dispatch", &served.app);
+    let first = first.env("PATH", path).spawn().unwrap();
+    pause.wait();
+    served
+        .trial
+        .queue()
+        .batch_execute(
+            "UPDATE jobs SET expires=clock_timestamp()-interval '1 second' WHERE state='sending'",
+        )
+        .unwrap();
+    assert_eq!(served.pass()["sent"], 1);
+    let settled = served.get("p1");
+    assert_eq!(settled["value"]["titles"], json!(titles("long-1", 1)));
+    pause.open();
+    let report = served.trial.report(first);
+    assert_eq!(report["sent"], 1, "{report}");
+    assert_eq!(served.get("p1"), settled);
+}
+
 /// Time the pages of a sequence behind a long history. Run with
 /// `AIV_HISTORY=10000 cargo test … -- --ignored --exact sequence::sequence_cost --nocapture`.
 /// Half of the history are decisions that an earlier queue may have sent.
