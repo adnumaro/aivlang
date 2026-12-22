@@ -1,0 +1,27 @@
+examples/savia/src/ui.aivl
+  s_375caf2c9b7946::t_01df9bc5980d8c 9,11
+bench/savia/native/terminal.aivl
+  s_375caf2c9b7946::t_4db6d0b2c032e6 96,100,158
+CHANGELOG.md
+  s_375caf2c9b7946::t_6ff848fbd3aa54 10
+docs/research/Aiv.sha256
+  s_375caf2c9b7946::t_c2c0382c027d38 1
+docs/research/savia.md
+  s_375caf2c9b7946::t_60f406b53d5518 114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4c33dde4bbb435b5b5bef4d9e3a0a195166c77b7",
+  "prompts": {},
+  "sessions": {
+    "s_375caf2c9b7946": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7864d041-ef9b-48b3-8fba-cc3b41679157",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
