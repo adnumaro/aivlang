@@ -356,17 +356,14 @@ gate_record(Bytes) ->
 %% back. Any other change to it would be a second request.
 -ifdef(AIV_ASKS).
 gate_asks(#{<<"value">> := Value},Previous) ->
-    {Field,Asked,People} = ?AIV_ASKS,
+    {Field,[First|_] = Asked,People} = ?AIV_ASKS,
     #{Field := Next} = Value,
-    case maps:get(Field,Previous,none) of
-        Asked when Next =:= Asked -> throw(aiv_rejected);
-        Next -> ok;
-        _ ->
-            case Next =:= Asked orelse lists:member(Next,People) of
-                true -> ok;
-                false -> throw(aiv_rejected)
-            end
-    end.
+    Prior = maps:get(Field,Previous,none),
+    Allowed = case lists:member(Prior,Asked) of
+        true -> lists:member(Next,People -- Asked);
+        false -> Next =:= Prior orelse lists:member(Next,[First|People])
+    end,
+    case Allowed of true -> ok; false -> throw(aiv_rejected) end.
 -else.
 gate_asks(_,_) -> ok.
 -endif.

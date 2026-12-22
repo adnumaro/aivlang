@@ -24,7 +24,7 @@ dispatch_main([Name, Selector, Destination | Args]) ->
     ok = logger:set_primary_config(level, none),
     try
         Ns = pg_namespace(Name),
-        [Field, Tag] = binary:split(list_to_binary(Selector), <<"=">>),
+        [Field, Tags] = binary:split(list_to_binary(Selector), <<"=">>),
         Schema = <<"aiv_events_",Ns/binary>>,
         {_, _, Env, Service} = aiv_storage(),
         Seal = pg_keys(Ns, aiv_storage()),
@@ -32,10 +32,14 @@ dispatch_main([Name, Selector, Destination | Args]) ->
         true = Key =/= binary:decode_hex(list_to_binary(os:getenv(Env))),
         %% Dispatch identity survives a ledger key or cipher change. Never mix
         %% the deduplication key with a frame key or persist either in SQL.
-        %% An external destination is part of the identity of its queue.
-        Scope = [<<"aiv/inbox/1">>,0,Ns,0,aiv_shape(),0,Field,0,Tag,0 |
-                 case Destination of "inbox" -> []; Call -> [<<"aiv/call/1">>,0,Call,0] end],
-        Proof = crypto:mac(hmac,sha256,Key,[Scope,<<"binding">>]),
+        %% An external destination is part of the identity of its queue. Each
+        %% tag has its own call, and a ticket belongs to one of them.
+        Routes = [{Tag,[<<"aiv/inbox/1">>,0,Ns,0,aiv_shape(),0,Field,0,Tag,0 |
+                        case Call of <<"inbox">> -> []; _ -> [<<"aiv/call/1">>,0,Call,0] end]}
+                  || {Tag,Call} <- lists:zip(binary:split(Tags,<<",">>,[global]),
+                                             binary:split(list_to_binary(Destination),<<",">>,[global]))],
+        Proof = crypto:mac(hmac,sha256,Key,[[Scope || {_,Scope} <- Routes],<<"binding">>]),
+        Selection = {Field,maps:from_list(Routes),Key},
         true = os:unsetenv(Env),
         true = os:unsetenv("AIV_DISPATCH_KEY"),
         ok = delivery_start(),
@@ -43,7 +47,7 @@ dispatch_main([Name, Selector, Destination | Args]) ->
             ["install", Role, History] ->
                 Admin = pg_connect("AIV_ADMIN_DATABASE_URL"),
                 true = os:unsetenv("AIV_ADMIN_DATABASE_URL"),
-                install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof,History,{Field,Tag,Key,Scope});
+                install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof,History,Selection);
             _ ->
                 Source = pg_options("AIV_DATABASE_URL"),
                 Sink = pg_options("AIV_DISPATCH_DATABASE_URL"),
@@ -54,7 +58,7 @@ dispatch_main([Name, Selector, Destination | Args]) ->
                 true = os:unsetenv("AIV_DISPATCH_DATABASE_URL"),
                 Sender = proplists:get_value(username,Sink),
                 check_queue(Writer,Schema,Service,Sender,Proof),
-                execute(Args,Reader,Ns,Seal,{Field,Tag,Key,Scope},Writer,Schema)
+                execute(Args,Reader,Ns,Seal,Selection,Writer,Schema)
         end,
         %% The inbox has no outcome. Its report keeps the original counters.
         Shown = case Destination of
@@ -159,9 +163,11 @@ skip_history(Conn,Ledger,Seal,S,Selection) ->
     #{rows := [[N]]} = pg_query(Conn,<<"SELECT count(*) FROM ",S/binary,".jobs">>,[]),
     N.
 
-selected({Field,Tag,Key,Scope},#{<<"value">>:=Value},Bytes) ->
-    maps:get(Field,Value) =:= Tag andalso
-        {ok,crypto:mac(hmac,sha256,Key,[Scope,<<"event">>,0,Bytes])}.
+selected({Field,Routes,Key},#{<<"value">>:=Value},Bytes) ->
+    case maps:find(maps:get(Field,Value),Routes) of
+        {ok,Scope} -> {ok,crypto:mac(hmac,sha256,Key,[Scope,<<"event">>,0,Bytes])};
+        error -> false
+    end.
 
 check_queue(Pool,S,Service,Sender,Proof) ->
     tx(Pool,fun(Conn) ->

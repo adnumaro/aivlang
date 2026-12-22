@@ -113,7 +113,11 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
     let mut terms = json!({"access":policy,"record":app.vote_shape,"v":2});
     if let Some(delivery) = &app.dispatch {
         // Who may write an outcome is part of what an operator activates.
-        terms["queue"] = json!([delivery.on, delivery.people]);
+        terms["queue"] = json!([
+            delivery.on,
+            delivery.people,
+            delivery.also.keys().collect::<Vec<_>>()
+        ]);
     }
     let digest = runtime::shape_id(&terms.to_string());
     Ok(Gate {

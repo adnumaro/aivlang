@@ -597,3 +597,51 @@ fn a_button_on_a_page_decides_and_the_page_shows_the_answer() {
     assert_eq!(browser.submit("", &answered, "order=good-1"), 403);
     assert_eq!(served.trial.seen()["attempts good-1"], 1);
 }
+
+/// A second call has a tag of its own. It is the queue's until the operator
+/// gives it to people, and nobody jumps from one waiting call to another.
+#[test]
+fn a_second_call_is_open_to_people_only_when_the_operator_says_so() {
+    let retry = |people: &'static str| {
+        move |text: String| {
+            text.replacen("Confirmed Failed }", "Confirmed Failed Retrying }", 1)
+                .replacen(
+                    "domain.Failed -> False",
+                    "domain.Failed -> next.stage == domain.Retrying\n  domain.Retrying -> True",
+                    1,
+                )
+                .replacen("people = [\"Draft\"]", people, 1)
+                .replacen(
+                    "deadline_seconds = 86400\n",
+                    "deadline_seconds = 86400\n\n[dispatch.also.Retrying]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n",
+                    1,
+                )
+        }
+    };
+    for (people, code) in [
+        ("people = [\"Draft\"]", 403),
+        ("people = [\"Draft\", \"Retrying\"]", 200),
+    ] {
+        let mut served = Served::with(retry(people));
+        served.decide("p1", "declined-1");
+        assert_eq!(
+            counts(&served.pass()),
+            BTreeMap::from([("claims", 1), ("refused", 1)])
+        );
+        let failed = served.get("p1")["value"].clone();
+        assert_eq!(failed["stage"], "Failed");
+        let mut again = failed.clone();
+        again["stage"] = json!("Retrying");
+        assert_eq!(served.put("p1", 3, again.clone()).0, code, "{people}");
+        if code != 200 {
+            continue;
+        }
+        again["stage"] = json!("Pending");
+        assert_eq!(served.put("p1", 4, again).0, 403);
+        assert_eq!(
+            counts(&served.pass()),
+            BTreeMap::from([("claims", 1), ("refused", 2)])
+        );
+        assert_eq!(served.trial.seen()["attempts declined-1"], 2);
+    }
+}

@@ -321,6 +321,30 @@ A client can still ask for a second request. If the entry lets it commit the sel
 
 A lookup must use GET. It settles a delivery only when its own outcome is `Answered` or `Refused` and the program concludes something new. `evidence --inbox` fails with Q503 while a delivery is escalated. Each pass lists up to 32 records for review with their key, ticket and state.
 
+## Several calls in one queue
+
+A record can ask for more than one call in its life. Each call has a tag of the same field. The first is in `on`, the others are in `also`.
+
+```toml
+[dispatch]
+on = "stage=Pending"
+send = { call = "gateway.charge", key = "key", request = "adapter.charge", settle = "adapter.charged" }
+deadline_seconds = 86400
+
+[dispatch.also.Shipping]
+send = { call = "warehouse.place", key = "key", request = "adapter.ship", settle = "adapter.shipped" }
+```
+
+The calls may go to different destinations. Each request carries only the credential of its own destination, and `aivk dispatch` needs all of them in its environment. Every call can have its own `lookup`. The deadline is one for the queue.
+
+**One field, so a record waits for one call at a time.** With two fields, the conclusion of one call would commit a revision in which the other field still asks, and that request would leave twice.
+
+A ticket belongs to its tag and call. Changing the call of a tag, adding a tag or removing one makes another queue, and the old one stops with Q502. A new queue skips every commit that exists when it is installed. It also forgets the deliveries that were still `unknown`, so settle those first.
+
+In a guarded service a person may write the tag in `on`. The tags in `also` are the queue's until `people` lists them. A person cannot move a record from one waiting call to another.
+
+The [live tests](../../tools/cli/tests/delivery_postgres/routes.rs) use two destinations with two credentials, take one provider away, and change the calls under an installed queue.
+
 ## Serve people and send from one project
 
 A guarded `[web]` service can also have a queue. A person decides over HTTP or with a button on a page. The service commits that decision and answers at once. The next pass of `aivk dispatch` sends it, and the same page shows the outcome. [examples/checkout](../../examples/checkout/aiv.toml) is the payments example with people in front of it.
@@ -516,14 +540,14 @@ just delivery-check
 - **[Recorded replies](../../tools/cli/tests/outbound_samples.rs).** Offline, with OTP. A declared field that the sample lacks fails and passes once the declaration matches. 25 replies that land on another outcome, 15 requests that the host would build differently, 22 malformed sample files, ten ways to edit or remove approved samples and both examples. `just outbound-check` compares 20 replies of the local TLS provider with their recordings. A run and a delivering pass refuse a tree whose samples fail, while installation, status, staging and cancellation go on. `just delivery-check` repeats that against PostgreSQL 19 and the local provider, and sends the commit once the samples agree.
 - **[Local TLS provider](../../tools/cli/tests/outbound_tls.rs).** `just outbound-check` opens loopback sockets and starts an [Erlang provider](../../tools/cli/tests/outbound_tls/double.escript) with disposable certificates. It checks 52 calls against their exact outcome. Each write arrives once, and no refused destination receives a connection.
 - **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects. The archive of the dispatcher holds two modules. The child computes the checked request and refuses planted modules and hand-built programs. With its check taken away, it still gives the planted module nothing, not even another delivery, and it gives no answer when it dies, is stopped, works without end, returns a wrong field, floods the pipe or holds it open.
-- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Nine more serve people from the same project. The other eighteen cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, a planted adapter and a planted entry that stop the pass before it claims anything, one module that holds the entry and both operations, a conclusion that no process can deliver, one that the ledger cannot keep, a number too long to write and a failure inside one delivery. The provider records one attempt and at most one charge per payment.
+- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Three use [several calls](#several-calls-in-one-queue). Ten more serve people from the same project. The other eighteen cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, a planted adapter and a planted entry that stop the pass before it claims anything, one module that holds the entry and both operations, a conclusion that no process can deliver, one that the ledger cannot keep, a number too long to write and a failure inside one delivery. The provider records one attempt and at most one charge per payment.
 
 Four failures are worth keeping. The first test observer registered two names for one address in separate calls. The second call replaced the first name, and some concurrent calls ended before connecting. The provider's connection count made them visible. Later the queue's lease parameter reached PostgreSQL as a floating-point value that the embedded client does not encode. Every dispatch stopped with Q502 before sending anything. Finally the full suite rejected four new counters in the report of an ordinary inbox, which existing callers compare exactly. Only a queue for an external call prints them now. The fourth was a program that kept the selected tag after a lost reply. Without a lookup the second pass sent it again under a new key, and the provider recorded two charges for one payment.
 
 ## Limits
 
 - The client supports IPv4, HTTP/1.1, JSON replies and bearer tokens. It has no proxy, client certificate, revocation check, connection reuse or rate limit. Inputs cannot be lists or optional.
-- Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction with one destination per namespace. It works with `[access]` and with a `[web]` service of [independent records](#serve-people-and-send-from-one-project).
+- Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction and has one queue per namespace. It works with `[access]` and with a `[web]` service of [independent records](#serve-people-and-send-from-one-project).
 - An operator starts each pass. There is no schedule and nobody is notified of an escalation. No command closes an escalated delivery.
 - A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider. With `[access]` nobody can.
 - The list of permitted calls is written by hand, and the check trusts OTP to read a compiled module the way the VM loads it. If a call that acts ever entered the list, the module would run as the same operating system user as the dispatcher, and `ps` shows the environment that a process started with. That now takes two faults at once: one in the compiler or code generator and one in this list. Keep the list short. A separate user or container for the child would add setup for every operator, and it is not worth it before the list has failed once.

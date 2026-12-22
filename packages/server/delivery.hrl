@@ -99,13 +99,14 @@ delivery_join(Pool,S,{Pid,Ref,Ticket,Owner}) ->
 %% be applied to a decision that no longer holds.
 delivery_one(State,Pool,S,Source,Ticket,Owner) ->
     {Key,Value} = delivery_load(State,Source),
+    Route = maps:get(?AIV_FIELD,Value),
     {Lease,_} = delivery_policy(),
     %% Check again under the last permission. Connecting can take a while.
     Mark = fun() ->
         delivery_current(State,Source) andalso delivery_mark(Pool,S,Ticket,Owner,Lease)
     end,
     Outcome = case delivery_current(State,Source) of
-        true -> delivery_call(send,Ticket,Value,Mark);
+        true -> delivery_call({Route,send},Ticket,Value,Mark);
         false -> {unsent,denied}
     end,
     case Outcome of
@@ -124,7 +125,7 @@ delivery_one(State,Pool,S,Source,Ticket,Owner) ->
             end;
         _ ->
             Final = delivery_state(element(1,Outcome)),
-            case delivery_conclude(State,Ticket,element(1,Outcome),Key,send,Outcome) of
+            case delivery_conclude(State,Ticket,element(1,Outcome),Key,{Route,send},Outcome) of
                 rejected -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>);
                 _ -> delivery_finish(Pool,S,Ticket,Owner,Final)
             end
@@ -141,8 +142,8 @@ delivery_mark(Pool,S,Ticket,Owner,Lease) ->
 delivery_unsent(State,Ticket,Source,Outcome) ->
     case delivery_current(State,Source) of
         true ->
-            {Key,_} = delivery_load(State,Source),
-            delivery_conclude(State,Ticket,unsent,Key,send,Outcome);
+            {Key,#{?AIV_FIELD := Route}} = delivery_load(State,Source),
+            delivery_conclude(State,Ticket,unsent,Key,{Route,send},Outcome);
         false -> superseded
     end.
 
@@ -154,16 +155,16 @@ delivery_state(unknown) -> <<"unknown">>.
 %% was committed just before a crash. Then ask the provider, if the operator
 %% declared how. A person takes over after the deadline.
 delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) ->
-    {Key,_} = delivery_load(State,Source),
+    {Key,#{?AIV_FIELD := Route}} = delivery_load(State,Source),
     Finish = fun(Final) -> delivery_finish(Pool,S,Ticket,Owner,Final) end,
     case [Kind || Kind <- [answered,refused,lookup], delivery_concluded(State,Ticket,Kind,Key)] of
         [refused|_] -> Finish(<<"refused">>);
         [_|_] -> Finish(<<"sent">>);
         [] ->
-            case delivery_conclude(State,Ticket,unknown,Key,send,{unknown,interrupted,[]}) of
+            case delivery_conclude(State,Ticket,unknown,Key,{Route,send},{unknown,interrupted,[]}) of
                 rejected -> Finish(<<"escalated">>);
                 _ ->
-                    case delivery_lookup(State,Ticket,Key) of
+                    case delivery_lookup(State,Ticket,Key,{Route,lookup}) of
                         settled -> Finish(<<"sent">>);
                         rejected -> Finish(<<"escalated">>);
                         open when Late -> Finish(<<"escalated">>);
@@ -174,14 +175,14 @@ delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) ->
 
 %% A lookup settles a delivery only with a declared response from which the
 %% program concludes something new. Its own Unknown proves nothing.
-delivery_lookup(State,Ticket,Key) ->
-    case delivery_target(lookup) of
+delivery_lookup(State,Ticket,Key,Role) ->
+    case delivery_target(Role) of
         none -> open;
         _ ->
             {_,Current} = delivery_transaction(State,fun(Ledger) -> row(Key,Ledger) end),
-            case delivery_call(lookup,Ticket,Current,fun() -> true end) of
+            case delivery_call(Role,Ticket,Current,fun() -> true end) of
                 Outcome when element(1,Outcome) =:= answered; element(1,Outcome) =:= refused ->
-                    case delivery_conclude(State,Ticket,lookup,Key,lookup,Outcome) of
+                    case delivery_conclude(State,Ticket,lookup,Key,Role,Outcome) of
                         unchanged -> open;
                         rejected -> rejected;
                         _ -> settled
@@ -247,14 +248,17 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome) ->
 delivery_next(Shape,Value,Command,Result) ->
     case web_encode(Shape,Result) of
         Value -> unchanged;
-        %% A new revision with the selected tag is a new request with a new key.
-        %% Only a client may ask for that.
-        #{?AIV_FIELD := ?AIV_TAG} -> rejected;
-        Next ->
-            Whole = Command#{<<"value">> => Next},
-            Bytes = iolist_to_binary(json:encode(Whole)),
-            true = byte_size(Bytes) =< ?MAX_FRAME - 40,
-            {Whole,Bytes}
+        #{?AIV_FIELD := Tag} = Next ->
+            %% A new revision with a tag that asks is a new request with a new
+            %% key. Only a client may ask for that.
+            case lists:member(Tag,?AIV_ASKED) of
+                true -> rejected;
+                false ->
+                    Whole = Command#{<<"value">> => Next},
+                    Bytes = iolist_to_binary(json:encode(Whole)),
+                    true = byte_size(Bytes) =< ?MAX_FRAME - 40,
+                    {Whole,Bytes}
+            end
     end.
 
 delivery_concluded(State,Ticket,Kind,Key) ->

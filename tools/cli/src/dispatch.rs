@@ -184,11 +184,11 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             &crate::delivery::host(app, delivery),
         )?;
     }
-    let destination = app
-        .dispatch
-        .as_ref()
-        .map_or("inbox", |delivery| delivery.send.call.as_str());
-    let mut args = vec![opts.db.postgres.clone(), on, destination.into()];
+    let (on, destination) = match &app.dispatch {
+        Some(delivery) => crate::delivery::selection(delivery),
+        None => (on, "inbox".into()),
+    };
+    let mut args = vec![opts.db.postgres.clone(), on, destination];
     if let Some(role) = &opts.install {
         inputs.push("AIV_ADMIN_DATABASE_URL");
         // An inbox is a local marker and may cover the past. An external call

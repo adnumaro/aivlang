@@ -129,8 +129,10 @@ fn reach(app: &Checked, operation: &str) -> Result<BTreeSet<String>, String> {
 /// The operations that a pass runs outside the dispatcher.
 #[cfg(feature = "server")]
 fn operations(app: &Checked, delivery: &Delivery) -> Vec<String> {
-    [Some(&delivery.send), delivery.lookup.as_ref()]
+    delivery
+        .routes()
         .into_iter()
+        .flat_map(|(_, send, lookup)| [Some(send), lookup])
         .flatten()
         .flat_map(|exchange| [exchange.request.clone(), exchange.settle.clone()])
         .chain([format!("{}.main", app.entry)])
@@ -167,10 +169,10 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
         ))
     })?;
     let spec = &destination.calls[&call];
-    if role == "lookup" && spec.method != "GET" {
-        return Err(invalid(
-            "dispatch.lookup.call must use GET. A lookup never changes the provider.",
-        ));
+    if role.ends_with("lookup") && spec.method != "GET" {
+        return Err(invalid(format!(
+            "dispatch.{role}.call must use GET. A lookup never changes the provider."
+        )));
     }
     let shapes = destination.shapes().expect("validated types");
     let template = spec.template(&shapes).expect("validated template");
@@ -256,7 +258,14 @@ pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic
         ));
     }
     // Without [access] every client of the ledger is trusted and may write any tag.
-    let (field, asked) = delivery.on.split_once('=').expect("checked selector");
+    let (field, asked) = delivery.selector().expect("checked selector");
+    for tag in delivery.also.keys() {
+        if tag == asked || selector(app, &format!("{field}={tag}")).is_none() {
+            return Err(invalid(format!(
+                "dispatch.also names other tags of {field}. Each one asks for its own call."
+            )));
+        }
+    }
     for (i, tag) in delivery.people.iter().enumerate() {
         if app.gate.is_none()
             || tag == asked
@@ -272,9 +281,16 @@ pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic
     // A guarded rule may judge the record alone.
     let record = usize::from(main.arguments.len() != 1);
     let state = Ty::of(&main.arguments[record].type_, &mut BTreeMap::new());
-    exchange(app, "send", &delivery.send, &state)?;
-    if let Some(lookup) = &delivery.lookup {
-        exchange(app, "lookup", lookup, &state)?;
+    for (tag, send, lookup) in delivery.routes() {
+        let place = if tag == asked {
+            String::new()
+        } else {
+            format!("also.{tag}.")
+        };
+        exchange(app, &format!("{place}send"), send, &state)?;
+        if let Some(lookup) = lookup {
+            exchange(app, &format!("{place}lookup"), lookup, &state)?;
+        }
     }
     Ok(())
 }
@@ -298,19 +314,45 @@ pub(crate) fn served(web: &aiv_transition::Web) -> Result<(), Diagnostic> {
     }
 }
 
-/// What the service refuses to take from a person: the field, the tag that
-/// asks for a delivery and the other tags that people may write.
+/// The tags that ask for a call, as Erlang binaries. The first is the one that
+/// a person may always write.
+#[cfg(feature = "server")]
+fn asked(delivery: &Delivery) -> String {
+    let tags: Vec<_> = delivery
+        .routes()
+        .iter()
+        .map(|(tag, ..)| format!("<<\"{tag}\">>"))
+        .collect();
+    format!("[{}]", tags.join(","))
+}
+
+/// What the service refuses to take from a person: the field, the tags that
+/// ask for a call and the other tags that people may write.
 #[cfg(feature = "server")]
 pub(crate) fn asks(delivery: &Delivery) -> String {
-    let (field, tag) = delivery.on.split_once('=').expect("checked selector");
+    let (field, _) = delivery.selector().expect("checked selector");
     let people: Vec<_> = delivery
         .people
         .iter()
         .map(|tag| format!("<<\"{tag}\">>"))
         .collect();
     format!(
-        "\n-define(AIV_ASKS,{{<<\"{field}\">>,<<\"{tag}\">>,[{}]}}).",
+        "\n-define(AIV_ASKS,{{<<\"{field}\">>,{},[{}]}}).",
+        asked(delivery),
         people.join(",")
+    )
+}
+
+/// The selector and the calls as the dispatcher reads them: a field with its
+/// tags, and the call of each tag in the same order.
+#[cfg(feature = "server")]
+pub(crate) fn selection(delivery: &Delivery) -> (String, String) {
+    let (field, _) = delivery.selector().expect("checked selector");
+    let routes = delivery.routes();
+    let join = |parts: Vec<&str>| parts.join(",");
+    (
+        format!("{field}={}", join(routes.iter().map(|r| r.0).collect())),
+        join(routes.iter().map(|r| r.1.call.as_str()).collect()),
     )
 }
 
@@ -323,12 +365,14 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
         let (module, name) = key.split_once('.').expect("checked operation");
         format!("'{}','{name}'", crate::backend::beam_name(module))
     };
-    let roles = [
-        ("send", Some(&delivery.send)),
-        ("lookup", delivery.lookup.as_ref()),
-    ];
+    let routes = delivery.routes();
+    let roles: Vec<_> = routes
+        .iter()
+        .flat_map(|(tag, send, lookup)| [(*tag, "send", Some(*send)), (*tag, "lookup", *lookup)])
+        .collect();
     let mut bindings = [const { String::new() }; 3];
-    for (role, exchange) in roles {
+    for (i, (tag, kind, exchange)) in roles.iter().enumerate() {
+        let role = format!("{{<<\"{tag}\">>,{kind}}}");
         let (target, request, settle) = match exchange {
             Some(e) => {
                 let (destination, _, call) = target(app, &e.call).expect("checked call");
@@ -355,15 +399,20 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
             }
             None => ("none".into(), "none".into(), "none".into()),
         };
-        let end = if role == "send" { ";" } else { "." };
+        let end = if i + 1 < roles.len() { ";" } else { "." };
         writeln!(bindings[0], "delivery_target({role}) -> {target}{end}").unwrap();
         writeln!(bindings[1], "delivery_request({role}) -> {request}{end}").unwrap();
         writeln!(bindings[2], "delivery_settle({role}) -> {settle}{end}").unwrap();
     }
-    let (destination, ..) = target(app, &delivery.send.call).expect("checked call");
-    // The lease outlives the call and one conclusion. That is up to 20 seconds
-    // of children in a transaction of at most 25, see delivery_transaction.
-    let lease = destination.timeout_ms.div_ceil(1000) + 30;
+    // The lease outlives the slowest call and one conclusion. That is up to 20
+    // seconds of children in a transaction of at most 25, see
+    // delivery_transaction.
+    let slowest = routes
+        .iter()
+        .map(|(_, send, _)| target(app, &send.call).expect("checked call").0.timeout_ms)
+        .max()
+        .expect("one route");
+    let lease = slowest.div_ceil(1000) + 30;
     let entry = crate::backend::beam_name(&app.entry);
     let (key, record, arguments) = if app.gate.as_ref().is_some_and(|gate| gate.unary) {
         ("_", "_", "Next")
@@ -380,9 +429,10 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
     let (_, dispatcher) = dispatcher
         .split_once("-define(MAX_FRAME, 1048576).\n")
         .expect("dispatcher header");
-    let (field, tag) = delivery.on.split_once('=').expect("checked selector");
+    let (field, _) = delivery.selector().expect("checked selector");
+    let asked = asked(delivery);
     format!(
-        "-define(AIV_DELIVERY,true).\n-define(AIV_FIELD,<<\"{field}\">>).\n-define(AIV_TAG,<<\"{tag}\">>).\n{dispatcher}\n{}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\ndelivery_vote({key},Next,{record}) -> {{{{'{entry}',main}},[{arguments}]}}.\ndelivery_roots() -> [{modules}].\n",
+        "-define(AIV_DELIVERY,true).\n-define(AIV_FIELD,<<\"{field}\">>).\n-define(AIV_ASKED,{asked}).\n{dispatcher}\n{}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\ndelivery_vote({key},Next,{record}) -> {{{{'{entry}',main}},[{arguments}]}}.\ndelivery_roots() -> [{modules}].\n",
         aiv_server::DISPATCH_POOL,
         aiv_http::WEB_CODEC,
         aiv_server::DELIVERY,

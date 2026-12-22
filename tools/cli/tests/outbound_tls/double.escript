@@ -104,6 +104,8 @@ serve(Name, S, Secret) ->
     count(<<(verb(Method))/binary, " ", Path/binary>>),
     maps:get(<<"authorization">>, Headers, none) =:= <<"Bearer ", Secret/binary>>
         andalso count(<<"authorized">>),
+    [Plain | _] = binary:split(Path, <<"?">>),
+    ets:insert(seen, {<<"bearer ", Plain/binary>>, maps:get(<<"authorization">>, Headers, none)}),
     Body =:= <<>> orelse ets:insert(seen, {<<"body ", Path/binary>>, Body}),
     Key = maps:get(<<"idempotency-key">>, Headers, none),
     Key =:= none orelse ets:insert(seen, {<<"key ", Path/binary>>, Key}),

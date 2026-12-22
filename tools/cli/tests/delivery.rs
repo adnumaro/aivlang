@@ -389,6 +389,40 @@ fn check_names_each_setting_that_a_served_queue_cannot_have() {
             "dispatch.people",
         );
     }
+    let also = |tag: &str, call: &str| {
+        swap(
+            CHECKOUT,
+            "deadline_seconds = 86400\n",
+            &format!(
+                "deadline_seconds = 86400\n\n[dispatch.also.{tag}]\nsend = {{ call = \"{call}\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }}\n"
+            ),
+        )
+    };
+    assert_eq!(
+        kit(
+            served(&also("Unknown", "gateway.charge")).path(),
+            &["check"]
+        )
+        .status
+        .code(),
+        Some(0)
+    );
+    refused(
+        &also("Pending", "gateway.charge"),
+        "dispatch.also names other tags of stage",
+    );
+    refused(
+        &also("Paid", "gateway.charge"),
+        "dispatch.also names other tags of stage",
+    );
+    refused(
+        &also("Unknown", "gateway.refund"),
+        "dispatch.also.Unknown.send.call",
+    );
+    refused(
+        &also("Unknown", "gateway.search"),
+        "dispatch.also.Unknown.send.key",
+    );
     let web = "base = \"/payments\"\n";
     for (name, value) in [
         ("owned", "collection = true\nowned = 3\n"),

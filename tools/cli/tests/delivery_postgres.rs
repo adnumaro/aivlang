@@ -20,6 +20,8 @@ use tempfile::{TempDir, tempdir};
 
 #[path = "delivery/fault.rs"]
 mod fault;
+#[path = "delivery_postgres/routes.rs"]
+mod routes;
 #[path = "delivery_postgres/served.rs"]
 mod served;
 
