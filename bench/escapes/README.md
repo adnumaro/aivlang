@@ -20,9 +20,9 @@ AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment, on `3ab4616`, it prints `26 closed, 5 open, 0 groups skipped`, with O5 open. With the program taken out of the dispatcher it prints `27 closed, 4 open, 0 groups skipped`. Each count is for the cases recorded at that moment. With the S and N cases below, a server Kit prints `39 closed, 4 open, 1 groups skipped`. With O11 it prints `40 closed, 4 open`, and `39 closed, 5 open` on `95fbd8b`. The open cases are K7 and T1.
 
-N1 to N3 need the native Kit and a cached Linux ARM64 image. The server Kit skips them. On `c6eecb1` it prints `26 closed, 4 open, 1 groups skipped`. `AIVK=bin/native/aivk` judges them. That Kit has no server commands, so K5 to K7 also print as open there with `X107`: `18 closed, 15 open` on `3c9445d` and `22 closed, 11 open` on `c6eecb1`. O4 is among the four that closed, because `3c9445d` predates its fix.
+N1 to N3 and N5 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. With N5 fixed the server Kit prints `38 closed, 4 open, 1 groups skipped` and the native Kit `35 closed, 3 open, 1 groups skipped`. The native Kit of `3c9445d` prints `18 closed, 8 open, 2 groups skipped`, with N1, N2, N3 and N5 open. That of `c6eecb1` leaves N5 open.
 
-The sample cases and the target cases met on `c1b566a`. There the server Kit prints `38 closed, 4 open, 1 groups skipped` and the native Kit prints `34 closed, 11 open, 0 groups skipped`.
+Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It printed them as open, although that Kit had answered `X107` and judged nothing.
 
 ## Cases
 
@@ -65,6 +65,7 @@ The sample cases and the target cases met on `c1b566a`. There the server Kit pri
 | O8 | `hostile.erl` in `tools/cli/tests/delivery` | `aivk dispatch` | `3ab4616` | A named pipe as the answer blocked the dispatcher for good. An answer of 60 KB took 120 MB of its memory | No answer after five seconds or 2 MiB, and no compressed answer |
 | O9 | none, read from the code | `aivk dispatch` | `3ab4616` | The lease ran 5 seconds past the call, and a conclusion could take 10. Another pass could call a delivery `unknown` while it was being settled. Nothing was sent twice | A lease that covers the call and one conclusion |
 | O10 | none, it needs a busy machine | `aivk dispatch` | `3ab4616` | An operation that got no processor time for one second counted as one that never returns. After an exchange that meant `escalated` | A limit on work. Lost time is tried again |
+| N5 | `targets/long.json` | `aivk check-targets` | `3c9445d`, still open on `c6eecb1` | N006 with the rule stopped on ARM64 for the third of three equal cases and for one long answer | `ok: true` |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.

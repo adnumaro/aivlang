@@ -811,6 +811,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "N007" => {
             "Start Docker with the pinned Linux ARM64 image already in its cache, or run check-targets on a Linux ARM64 host. The Kit never pulls the image."
         }
+        "N008" => {
+            "Read details.unfinished. The check or its runner ended these cases, so they have no verdict and nothing is known about the rule. Run them again. A rule that never ends also stops here, at the time limit."
+        }
         "I000" => {
             "Use regular, supported files under infra/. Check names and generated output paths."
         }
