@@ -566,6 +566,41 @@ fn a_sign_of_another_language_prints_the_right_one() {
 }
 
 /// The fault that would come next is already in the first refusal.
+/// `single` has no project, so its hint and the lesson name the edition.
+#[test]
+fn a_program_from_stdin_leads_to_the_lessons_of_its_edition() {
+    let d = refused("main = 1 2");
+    assert!(
+        d["hint"].as_str().unwrap().contains("--edition5 --error"),
+        "{d}"
+    );
+    let dir = tempdir().unwrap();
+    let lesson = |args: &[&str]| {
+        let out = kit(dir.path(), &[&["teach"], args].concat(), "");
+        (out.status.success(), String::from_utf8(out.stdout).unwrap())
+    };
+    let (ok, text) = lesson(&["--edition5", "--error", "P007"]);
+    assert!(
+        ok && !text.contains('~') && !text.contains("Edition 4"),
+        "{text}"
+    );
+    let (ok, text) = lesson(&["--error", "P007"]);
+    assert!(ok && text.contains("Edition 4"), "{text}");
+    assert!(!lesson(&["--edition5", "--print", "--error", "P007"]).0);
+}
+
+/// One row can need two repairs. Name both, so that they cost one round.
+#[test]
+fn a_row_with_a_second_fault_names_it() {
+    let d = refused("main = size(f(\"a\"))\nsize n = 1\nf s:String = Order(s, 4)");
+    let message = d["message"].as_str().unwrap();
+    assert!(
+        message.contains("A type follows its name after a space."),
+        "{d}"
+    );
+    assert!(message.contains("Then P009"), "{d}");
+}
+
 /// Forms that a new author brings from Rust, Go or TypeScript.
 #[test]
 fn a_form_of_another_language_prints_the_row_of_this_one() {

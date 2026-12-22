@@ -129,13 +129,13 @@ impl Diagnostic {
     fn project(code: &str, message: impl Into<Message>) -> Self {
         Self::at(code, "", 0, message)
     }
-    fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str, stdin: bool) {
+    fn report(&self, src: &BTreeMap<String, String>, as_json: bool, extension: &str, single: Option<u8>) {
         let mut file = None;
         let mut line = None;
         let mut col = None;
         let mut excerpt = None;
         if let Some(source) = src.get(&self.module) {
-            file = Some(if stdin {
+            file = Some(if single.is_some() {
                 "<stdin>".into()
             } else {
                 format!("src/{}.{extension}", self.module)
@@ -152,6 +152,11 @@ impl Diagnostic {
         let hint = match project::finished(self) {
             true => None,
             false => teach::hint(&self.code, &self.message),
+        };
+        // Outside a project a lesson shows Edition 4 unless it is asked for another.
+        let hint = match single {
+            Some(5) => hint.map(|_| "aivk teach --edition5 --error CODE explains this code."),
+            _ => hint,
         };
         if as_json {
             let mut value = json!({"ok":false,"code":self.code,"file":file,"line":line,"column":col,"message":self.message});
@@ -690,7 +695,12 @@ fn execute(
                 let config = project::config(path).ok()?;
                 project::edition(&config)
             });
-            let card = if let Some(sample) = topic.samples(matches) {
+            let lessons = topic.samples(matches);
+            if error.is_some() && lessons.as_ref().is_some_and(|text| text != teach::EDITION5) {
+                clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
+                    "--error explains one code. Ask for a topic in another call.\n").exit();
+            }
+            let card = if let Some(sample) = lessons.filter(|_| error.is_none()) {
                 teach::spelled(&sample, edition)
             } else if let Some(op) = operation {
                 teach::card(path, op, *gleam, *reference, sources)?
@@ -1126,7 +1136,10 @@ fn main() -> ExitCode {
                     | Action::Context { json: true, .. }
             ),
             if is_gleam { gleam::EXT } else { EXT },
-            matches!(args.cmd, Action::Single { .. }),
+            match args.cmd {
+                Action::Single { edition, .. } => Some(edition),
+                _ => None,
+            },
         );
         return ExitCode::FAILURE;
     }

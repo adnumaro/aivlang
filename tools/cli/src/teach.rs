@@ -27,7 +27,7 @@ macro_rules! topics {
         $($choice:ident => $example:literal),+ $(,)?
     }),+ $(,)?) => {
         #[derive(clap::Args)]
-        #[group(id = "topic", multiple = true, conflicts_with_all = ["bootstrap", "operation", "error", "gleam", "reference"])]
+        #[group(id = "topic", multiple = true, conflicts_with_all = ["bootstrap", "operation", "gleam", "reference"])]
         pub struct Topic {
             /// Show the candidate syntax or render the selected lessons for edition 5.
             #[arg(long)]
@@ -98,7 +98,7 @@ ratio a b =
 aivk skeleton MODULE drafts missing equations
 "#;
 
-const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). They are public in a module without equations and private beside them. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Use $name for String and $$ for a dollar.\n";
+pub(crate) const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). They are public in a module without equations and private beside them. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Use $name for String and $$ for a dollar.\n";
 
 // Only compiler-owned, static lesson lines reach this formatter.
 fn edition5_lesson(sample: &str) -> String {
@@ -588,7 +588,10 @@ pub fn card(
         }
         *sources = project::load(root)?;
         let beside = project::Beside::read(root)?;
-        (project::check_open(&config, &mut sources.clone(), &beside)?, config)
+        (
+            project::check_open(&config, &mut sources.clone(), &beside)?,
+            config,
+        )
     };
     checked_card(&app, op, &config, is_gleam, reference, sources)
 }
