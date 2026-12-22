@@ -1,0 +1,19 @@
+docs/research/records.md
+  s_37023bfd8c87ed::t_5ae97eba53ac61 146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d5ee3bc998313e52c27a6c1e5589a98607e82396",
+  "prompts": {},
+  "sessions": {
+    "s_37023bfd8c87ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "efec2df5-5f91-43be-9a40-5e9d9997b4f5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
