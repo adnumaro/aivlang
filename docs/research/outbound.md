@@ -394,15 +394,24 @@ outbound.Unknown(outbound.RecordFull, _) -> domain.Feed(..f, stage: domain.Parti
 
 **A pass goes round until no answer asks for more.** A sequence takes one place in `--limit`. No ticket is tried twice in a pass, so a long sequence does not use up the attempts of another record.
 
+**The ledger is read once in a pass.** The next page is staged from its own revision, under the lock of a scan. Each page used to read the whole history again. The [measurement](../../tools/cli/tests/delivery_postgres/sequence.rs) reads 5 and 50 pages and counts the processor time of the dispatcher and its children, without PostgreSQL, on a busy machine. One run each.
+
+| Revisions before the sequence | Each further page, before | Each further page, now |
+|---|---|---|
+| 1,000 | 158 ms | 18 ms |
+| 10,000 | 1,593 ms | 16 ms |
+
+What a person decides during a pass leaves with the next one.
+
 An unknown outcome stops the sequence and does not lose it. If the lookup is the same read-only call, the next look brings the page and the sequence goes on.
 
 **What can still go wrong.**
 
-- Each round authenticates the whole history again. A page took about 0.8 seconds on a busy machine with a small ledger. A long history makes every page slower.
+- Every pass reads the whole history once before it sends anything. Behind 10,000 revisions that took about three seconds of processor time.
 - In a guarded service the record waits for the whole sequence, so nobody can edit it meanwhile. An operator can disable the grants to stop it.
 - A page can change between two calls. The queue does not know. The provider's cursor has to be stable.
 
-The [live tests](../../tools/cli/tests/delivery_postgres/sequence.rs) read a list to its end, meet a provider that always has another page, lose a page in the middle, kill every process between two pages, run three programs that try to stretch a sequence, and read two lists that are longer than a record. Three changes took a guard away: allow one call more, start the count again after a lookup, try every ticket in every round. Each fails a test.
+The [live tests](../../tools/cli/tests/delivery_postgres/sequence.rs) read a list to its end, meet a provider that always has another page, lose a page in the middle, kill every process between two pages, run three programs that try to stretch a sequence, and read two lists that are longer than a record. Three changes took a guard away: allow one call more, start the count again after a lookup, try every ticket in every round. Each failed a test. The last one cannot happen any more, because a round only holds the tickets of the pages it asked for.
 
 ## Serve people and send from one project
 

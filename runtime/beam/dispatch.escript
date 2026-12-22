@@ -290,14 +290,14 @@ check_queue(Pool,S,Service,Sender,Proof) ->
     end).
 
 -ifdef(AIV_DELIVERY).
--define(DELIVER(Reader,Ns,Seal,Writer,S,Workers,Limit,Open,Seen),
-        delivery({postgres,Reader,{pg_schema(Ns),Seal}},Writer,S,Workers,Limit,Open,Seen)).
+-define(DELIVER(Reader,Ns,Seal,Selection,Writer,S,Workers,Limit,Open),
+        delivery({postgres,Reader,{pg_schema(Ns),Seal}},Selection,Writer,S,Workers,Limit,Open)).
 -define(STEPS(Source,Command,Ticket,Tag), delivery_steps(Source,Command,Ticket,Tag)).
 -define(OPEN(Queue,S,Report), Report#{open=>delivery_open(Queue,S)}).
 -else.
 -define(STEPS(Source,Command,Ticket,Tag), <<>>).
--define(DELIVER(Reader,Ns,Seal,Writer,S,Workers,Limit,Open,Seen),
-        begin _ = {Open,Seen}, supervise(Writer,S,Workers,Limit,#{claims=>0,worker_failures=>0}) end).
+-define(DELIVER(Reader,Ns,Seal,Selection,Writer,S,Workers,Limit,Open),
+        begin _ = {Selection,Open}, supervise(Writer,S,Workers,Limit,#{claims=>0,worker_failures=>0}) end).
 -define(OPEN(Queue,S,Report), Report).
 -endif.
 
@@ -314,30 +314,14 @@ execute(["cancel",Hex],Reader,Ns,Seal,_,Writer,S) ->
 execute([Action,Capacity,Concurrency],Reader,Ns,Seal,Selection,Writer,S) ->
     Limit = list_to_integer(Capacity),
     Workers = list_to_integer(Concurrency),
-    Look = fun(Left) -> reconcile(Reader,Ns,Seal,Selection,Writer,S,Left) end,
-    Act = fun(Open,Left,Seen) ->
-        case Action of
-            "stage" -> #{};
-            "deliver" -> ?DELIVER(Reader,Ns,Seal,Writer,S,Workers,Left,Open,Seen)
-        end
+    Scan = reconcile(Reader,Ns,Seal,Selection,Writer,S,Limit),
+    Done = case Action of
+        "stage" -> #{};
+        "deliver" -> ?DELIVER(Reader,Ns,Seal,Selection,Writer,S,Workers,Limit,maps:get(open,Scan,[]))
     end,
-    maps:merge(rounds(Look,Act,Limit,[],#{}),status(Writer,S)).
-
-%% An answer can commit the next request of a sequence. Go round again until
-%% none did. A follow-up takes the place of the request that led to it, so the
-%% limit still counts decisions. No ticket is tried twice in a pass.
-rounds(Look,Act,Left,Seen,Before) ->
-    Scan = Look(Left),
-    Done = Act(maps:get(open,Scan,[]),Left,Seen),
-    Sum = fun(Key,Map) ->
-        case Map of #{Key := N} -> Map#{Key := N + maps:get(Key,Before,0)}; _ -> Map end
-    end,
-    Report = lists:foldl(Sum,maps:merge(maps:remove(open,Scan),Done),[staged,claims,worker_failures]),
-    case Report of
-        #{followed := N, seen := Next} when N > 0 ->
-            rounds(Look,Act,Left - maps:get(claims,Done) + N,Next,Report);
-        _ -> maps:without([followed,seen],Report)
-    end.
+    #{staged := Staged} = Scan,
+    Report = maps:merge(maps:remove(open,Scan),maps:remove(followed,Done)),
+    maps:merge(Report#{staged:=Staged+maps:get(followed,Done,0)},status(Writer,S)).
 
 %% The committed frame itself is the durable pending fact. A crash between
 %% commit and this scan cannot lose work. A discarded scan publishes no jobs.

@@ -13,20 +13,53 @@
 %% this host does any work.
 delivery_start() ->
     ok = aiv_outbound:start(),
-    persistent_term:put(delivery_followed,counters:new(1,[])),
     delivery_program(delivery_roots()).
 
-%% One round over the open tickets of a scan. Seen are the tickets that an
-%% earlier round of this pass has tried or asked about. An answer may commit
-%% another request. Followed says how many did, and the pass goes round again.
-delivery(State,Pool,S,Workers,Limit,Open,Seen) ->
+%% Work on the open tickets of one scan. An answer can commit the next request
+%% of a sequence, so go round until none did. The ledger is read once in a
+%% pass: a follow-up is staged from its own revision, and a page costs the same
+%% behind any history. It takes the place of the request that led to it, so the
+%% limit still counts decisions. No ticket is tried twice in a pass.
+delivery(State,Selection,Pool,S,Workers,Limit,Open) ->
     %% Fail the pass before it claims work for a service that may not commit.
     ok = delivery_transaction(State,fun(_) -> ok end),
-    All = maps:from_list([{Ticket,{Source,Revision,binary_to_term(Steps)}}
-                          || [Ticket,Source,Revision,Steps] <- Open]),
-    Sources = maps:without(Seen,All),
-    Report = delivery_send(State,Pool,S,Sources,Workers,Limit,maps:keys(Sources),
-                           #{claims=>0,worker_failures=>0,seen=>Seen}),
+    Sources = maps:from_list([{Ticket,{Source,Revision,binary_to_term(Steps)}}
+                              || [Ticket,Source,Revision,Steps] <- Open]),
+    delivery_rounds(State,Selection,Pool,S,Workers,Limit,Sources,#{},
+                    #{claims=>0,worker_failures=>0,followed=>0}).
+
+delivery_rounds(State,Selection,Pool,S,Workers,Limit,Sources,Before,Report) ->
+    {Next,Done} = delivery_round(State,Pool,S,Workers,Limit,Sources,Report),
+    All = maps:merge(Before,Sources),
+    case Next of
+        [] -> Done#{review=>delivery_review(State,Pool,S,All)};
+        _ ->
+            More = delivery_stage(State,Selection,Pool,S,Next),
+            #{followed := N} = Done,
+            delivery_rounds(State,Selection,Pool,S,Workers,map_size(More),More,All,Done#{followed:=N+map_size(More)})
+    end.
+
+%% Read each follow-up back as the walk would read it, so both give it the same
+%% ticket. Stage it under the lock of a scan. A scan that began before would
+%% find a job that is not in its snapshot of the ledger.
+delivery_stage(State,Selection,Pool,S,Next) ->
+    More = maps:from_list([delivery_transaction(State,fun({postgres,Conn,{Schema,Seal}}) ->
+        #{rows := [Row]} = pg_query(Conn, <<
+            "SELECT " ?AIV_COLUMNS " FROM ",Schema/binary,".ledger WHERE entity_key=$1 AND revision=$2"
+        >>,[Source,Revision]),
+        {#{<<"value">> := #{?AIV_FIELD := Tag}} = Command,Bytes} = pg_original(Seal,Row),
+        {ok,Ticket} = selected(Selection,Command,Bytes),
+        {Ticket,{Source,Revision,delivery_count(Tag,Steps)}}
+    end) || {Source,Revision,Steps} <- Next]),
+    walk(Pool,fun(Queue) ->
+        lock(Queue,S),
+        pg_query(Queue,<<"INSERT INTO ",S/binary,".jobs(ticket) SELECT unnest($1::bytea[]) "
+                         "ON CONFLICT DO NOTHING">>,[maps:keys(More)])
+    end),
+    More.
+
+delivery_round(State,Pool,S,Workers,Limit,Sources,Before) ->
+    {Sent,Report} = delivery_send(State,Pool,S,Sources,Workers,Limit,maps:keys(Sources),{[],Before}),
     %% A sender that died after its mark leaves an expired lease. Nobody can
     %% tell whether the request arrived.
     pg_query(Pool, <<"UPDATE ",S/binary,".jobs SET state='unknown',expires=NULL "
@@ -45,19 +78,15 @@ delivery(State,Pool,S,Workers,Limit,Open,Seen) ->
         "FROM ",S/binary,".jobs j JOIN ",S/binary,".ownership o USING(ticket,attempt,owner) "
         "WHERE j.state='unknown' AND j.ticket=ANY($1) ORDER BY j.ticket"
     >>,[maps:keys(Sources),Deadline]),
-    lists:foreach(fun([Ticket,Owner,Late]) ->
+    Found = lists:map(fun([Ticket,Owner,Late]) ->
         case delivery_kept(fun() -> delivery_resolve(State,Pool,S,maps:get(Ticket,Sources),Ticket,Owner,Late) end) of
             %% The deadline also ends a delivery whose conclusion nobody can compute.
-            kept when Late -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>);
-            _ -> ok
+            kept when Late -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>), none;
+            kept -> none;
+            Next -> Next
         end
     end,Unknown),
-    Counter = persistent_term:get(delivery_followed),
-    Followed = counters:get(Counter,1),
-    ok = counters:put(Counter,1,0),
-    #{seen := Tried} = Report,
-    Report#{seen:=[T || [T] <- Dead] ++ [T || [T|_] <- Unknown] ++ Tried,followed=>Followed,
-            review=>delivery_review(State,Pool,S,All)}.
+    {[Next || Next <- Sent ++ Found, Next =/= none],Report}.
 
 %% Whatever goes wrong with one delivery stays with it. It keeps its state for
 %% the next pass, and the deadline ends it. A broken connection fails the next
@@ -74,41 +103,42 @@ delivery_open(Queue,S) ->
 
 %% Each pass tries a ticket once. A peer that is down cannot use up the three
 %% attempts in a single run.
-delivery_send(_,_,_,_,_,0,_,Report) -> Report;
-delivery_send(_,_,_,_,_,_,[],Report) -> Report;
-delivery_send(State,Pool,S,Sources,Workers,Budget,Tickets,Report) ->
+delivery_send(_,_,_,_,_,0,_,Done) -> Done;
+delivery_send(_,_,_,_,_,_,[],Done) -> Done;
+delivery_send(State,Pool,S,Sources,Workers,Budget,Tickets,{Next,Report} = Done) ->
     {Lease,_} = delivery_policy(),
     case claim(Pool,S,min(Workers,Budget),<<"ticket=ANY($2) AND ">>,[Tickets],Lease) of
-        [] -> Report;
+        [] -> Done;
         Leases ->
             Watch = [begin
                 Source = maps:get(Ticket,Sources),
                 {Pid,Ref} = spawn_monitor(fun() ->
                     process_flag(sensitive,true),
-                    delivery_one(State,Pool,S,Source,Ticket,Owner),
-                    exit(delivered)
+                    exit({delivered,delivery_one(State,Pool,S,Source,Ticket,Owner)})
                 end),
                 {Pid,Ref,Ticket,Owner}
             end || {Ticket,Owner} <- Leases],
-            Failures = length([failed || Worker <- Watch, delivery_join(Pool,S,Worker) =:= failed]),
-            #{claims := Claims, worker_failures := Failed, seen := Seen} = Report,
+            Results = [delivery_join(Pool,S,Worker) || Worker <- Watch],
+            #{claims := Claims, worker_failures := Failed} = Report,
             delivery_send(State,Pool,S,Sources,Workers,Budget-length(Leases),
                           Tickets -- [Ticket || {Ticket,_} <- Leases],
-                          Report#{claims:=Claims+length(Leases),worker_failures:=Failed+Failures,
-                                     seen:=[Ticket || {Ticket,_} <- Leases] ++ Seen})
+                          {[After || {ok,After} <- Results] ++ Next,
+                           Report#{claims:=Claims+length(Leases),
+                                   worker_failures:=Failed+length([failed || failed <- Results])}})
     end.
 
 %% The client bounds the call and the database bounds each statement.
 %% Release only succeeds before the mark. After it the lease has to expire.
 delivery_join(Pool,S,{Pid,Ref,Ticket,Owner}) ->
     receive
-        {'DOWN',Ref,process,Pid,delivered} -> ok;
+        {'DOWN',Ref,process,Pid,{delivered,Next}} -> {ok,Next};
         {'DOWN',Ref,process,Pid,_} -> _ = release(Pool,S,Ticket,Owner), failed
     end.
 
 %% Send a commit only while it is still the current revision of its record. The
 %% program settles the current record, so an answer to an older request would
-%% be applied to a decision that no longer holds.
+%% be applied to a decision that no longer holds. Return the revision that asks
+%% for the next call, or none.
 delivery_one(State,Pool,S,Source,Ticket,Owner) ->
     {Key,Value} = delivery_load(State,Source),
     Route = maps:get(?AIV_FIELD,Value),
@@ -128,24 +158,26 @@ delivery_one(State,Pool,S,Source,Ticket,Owner) ->
                     _ = release(Pool,S,Ticket,Owner),
                     %% After the last attempt the program learns that nothing was sent.
                     case pg_query(Pool, <<"SELECT 1 FROM ",S/binary,".jobs WHERE ticket=$1 AND state='dead'">>,[Ticket]) of
-                        #{rows := [_]} -> delivery_unsent(State,Ticket,Source,Outcome);
-                        _ -> ok
+                        #{rows := [_]} -> delivery_unsent(State,Ticket,Source,Outcome), none;
+                        _ -> none
                     end;
                 false ->
                     pg_query(Pool, <<"UPDATE ",S/binary,".jobs j SET state='cancelled',expires=NULL WHERE ",
-                                     (live_grant(S))/binary>>,[Ticket,Owner])
+                                     (live_grant(S))/binary>>,[Ticket,Owner]),
+                    none
             end;
         _ ->
             Kind = element(1,Outcome),
-            Final = delivery_state(Kind),
-            case delivery_told(State,Ticket,Kind,Key,{Route,send},Outcome,delivery_allows(Kind,Source)) of
-                rejected -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>);
-                full -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>);
-                %% The provider answered and the program did nothing with it.
-                %% The record still waits, so this is not finished.
-                unchanged when Kind =/= unknown -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>);
-                _ -> delivery_finish(Pool,S,Ticket,Owner,Final)
-            end
+            {Final,Next} = case delivery_told(State,Ticket,Kind,Key,{Route,send},Outcome,delivery_allows(Kind,Source)) of
+                {committed,After} -> {delivery_state(Kind),After};
+                duplicate -> {delivery_state(Kind),none};
+                unchanged when Kind =:= unknown -> {<<"unknown">>,none};
+                %% The provider answered, and the program did nothing with it or
+                %% something that cannot be kept. This is not finished.
+                _ -> {<<"escalated">>,none}
+            end,
+            delivery_finish(Pool,S,Ticket,Owner,Final),
+            Next
     end.
 
 delivery_mark(Pool,S,Ticket,Owner,Lease) ->
@@ -173,7 +205,7 @@ delivery_state(unknown) -> <<"unknown">>.
 %% declared how. A person takes over after the deadline.
 delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) ->
     {Key,#{?AIV_FIELD := Route}} = delivery_load(State,Source),
-    Finish = fun(Final) -> delivery_finish(Pool,S,Ticket,Owner,Final) end,
+    Finish = fun(Final) -> delivery_finish(Pool,S,Ticket,Owner,Final), none end,
     case [Kind || Kind <- [full,answered,refused,lookup], delivery_concluded(State,Ticket,Kind,Key)] of
         [full|_] -> Finish(<<"escalated">>);
         [refused|_] -> Finish(<<"refused">>);
@@ -183,10 +215,10 @@ delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) ->
                 rejected -> Finish(<<"escalated">>);
                 _ ->
                     case delivery_lookup(State,Ticket,Key,{Route,lookup},delivery_allows(lookup,Source)) of
-                        settled -> Finish(<<"sent">>);
+                        {settled,Next} -> Finish(<<"sent">>), Next;
                         rejected -> Finish(<<"escalated">>);
                         open when Late -> Finish(<<"escalated">>);
-                        open -> ok
+                        open -> none
                     end
             end
     end.
@@ -201,10 +233,10 @@ delivery_lookup(State,Ticket,Key,Role,Steps) ->
             case delivery_call(Role,Ticket,Current,fun() -> true end) of
                 Outcome when element(1,Outcome) =:= answered; element(1,Outcome) =:= refused ->
                     case delivery_told(State,Ticket,lookup,Key,Role,Outcome,Steps) of
+                        {committed,Next} -> {settled,Next};
+                        duplicate -> {settled,none};
                         unchanged -> open;
-                        full -> rejected;
-                        rejected -> rejected;
-                        _ -> settled
+                        _ -> rejected
                     end;
                 _ -> open
             end
@@ -257,8 +289,12 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Steps) ->
                         case delivery_apply(Entry,Arguments,fun delivery_verdict/1) of
                             {ok,commit} ->
                                 _ = persist(Bytes,Whole,Ledger),
-                                ok = counters:add(persistent_term:get(delivery_followed),1,Asks),
-                                committed;
+                                {postgres,_,{_,Seal}} = Ledger,
+                                [_,Source,Revision] = seal_metadata(Seal,Whole),
+                                {committed,case Asks of
+                                    true -> {Source,Revision,Steps};
+                                    false -> none
+                                end};
                             lost -> exit(lost);
                             _ -> rejected
                         end;
@@ -283,7 +319,6 @@ delivery_allows(_,_) -> none.
 %% the queue's own conclusion of the ticket before it. The program has no part
 %% in the number and cannot start it again.
 delivery_steps(Source,#{<<"id">> := Id},Ticket,Tag) ->
-    {Call,_} = delivery_target({Tag,send}),
     Before = case get(delivery_sequence) of
         {Source,Last,Counts} ->
             case lists:member(Id,[delivery_id(Last,Kind) || Kind <- [answered,refused,lookup]]) of
@@ -292,9 +327,13 @@ delivery_steps(Source,#{<<"id">> := Id},Ticket,Tag) ->
             end;
         _ -> #{}
     end,
-    Steps = Before#{Call => maps:get(Call,Before,0)+1},
+    Steps = delivery_count(Tag,Before),
     put(delivery_sequence,{Source,Ticket,Steps}),
     term_to_binary(Steps).
+
+delivery_count(Tag,Before) ->
+    {Call,_} = delivery_target({Tag,send}),
+    Before#{Call => maps:get(Call,Before,0)+1}.
 
 %% An answer that asks for one call too many is still an answer. The program
 %% keeps what it read and learns in the same revision that the next call will
@@ -326,13 +365,13 @@ delivery_next(Shape,Value,Command,Result,Steps) ->
         Value -> unchanged;
         #{?AIV_FIELD := Tag} = Next ->
             case lists:member(Tag,?AIV_ASKED) of
-                false -> Whole(0,Next);
+                false -> Whole(false,Next);
                 true when Steps =:= none -> rejected;
                 true ->
                     {Call,_} = delivery_target({Tag,send}),
                     Used = maps:get(Call,Steps,0),
                     case delivery_sequence(Call) of
-                        Most when Used < Most -> Whole(1,Next);
+                        Most when Used < Most -> Whole(true,Next);
                         %% Without an approved sequence a second use is a mistake.
                         1 -> rejected;
                         _ -> {exhausted,Tag,Next}
