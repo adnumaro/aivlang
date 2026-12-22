@@ -20,6 +20,13 @@ use std::{
 /// A parameter of the operation followed by the fields read from it.
 pub(super) type Path = Vec<String>;
 
+/// How often the actor is compared with each part of the arguments. None
+/// stands for a constant or a computed value.
+pub(super) type Tally = BTreeMap<Option<Path>, usize>;
+
+/// One operation with what is known about each argument.
+type Entered = (String, Vec<Flow>);
+
 const MAX_DEPTH: usize = 8;
 
 /// What the walk knows about one value.
@@ -60,7 +67,9 @@ pub(super) struct Walk<'a> {
     // Binding sites, not spellings. Offsets are unique within one module.
     bound: BTreeMap<u32, Flow>,
     // None while the same call is still being followed.
-    seen: BTreeMap<(String, Vec<Flow>), Option<Flow>>,
+    seen: BTreeMap<Entered, Option<(Flow, Tally)>>,
+    /// Counted at every call, as if each helper were written in its place.
+    pub tally: Tally,
     pub found: Vec<Comparison>,
     pub calls: Vec<Call>,
     /// First use outside the supported forms, as module and offset.
@@ -79,6 +88,7 @@ pub(super) fn walk<'a>(
         module: String::new(),
         bound: BTreeMap::new(),
         seen: BTreeMap::new(),
+        tally: Tally::new(),
         found: Vec::new(),
         calls: Vec::new(),
         lost: None,
@@ -195,13 +205,18 @@ impl Walk<'_> {
             .expect("checked application function");
         let key = (operation.to_string(), inputs);
         match self.seen.get(&key) {
-            Some(Some(flow)) => return flow.clone(),
+            Some(Some((flow, tally))) => {
+                let (flow, tally) = (flow.clone(), tally.clone());
+                self.count(&tally);
+                return flow;
+            }
             // Recursion. Its own pass collects the comparisons.
             Some(None) if fun.return_type.is_bool() => return Flow::Plain,
             Some(None) => return self.hidden(&key.1),
             None => {}
         }
         self.seen.insert(key.clone(), None);
+        let outside = std::mem::take(&mut self.tally);
         let bound = std::mem::take(&mut self.bound);
         let module = std::mem::replace(&mut self.module, module.to_string());
         self.parameters(&fun.arguments, &key.1);
@@ -210,8 +225,17 @@ impl Walk<'_> {
         }
         let flow = self.body(&fun.body);
         (self.bound, self.module) = (bound, module);
-        self.seen.insert(key, Some(flow.clone()));
+        let inside = std::mem::replace(&mut self.tally, outside);
+        self.count(&inside);
+        self.seen.insert(key, Some((flow.clone(), inside)));
         flow
+    }
+
+    fn count(&mut self, tally: &Tally) {
+        for (other, times) in tally {
+            let total = self.tally.entry(other.clone()).or_default();
+            *total = total.saturating_add(*times);
+        }
     }
 
     fn parameters(&mut self, arguments: &[TypedArg], inputs: &[Flow]) {
@@ -597,6 +621,7 @@ impl Walk<'_> {
             }
             _ => None,
         };
+        self.count(&Tally::from([(other.clone(), 1)]));
         let known = |c: &&mut Comparison| c.module == self.module && c.left == *left;
         if let Some(known) = self.found.iter_mut().find(known) {
             known.others.insert(other);
@@ -653,6 +678,7 @@ mod tests {
                         module: module.clone(),
                         bound: BTreeMap::new(),
                         seen: BTreeMap::new(),
+                        tally: Tally::new(),
                         found: Vec::new(),
                         calls: Vec::new(),
                         lost: None,

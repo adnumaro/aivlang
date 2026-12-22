@@ -339,6 +339,21 @@ fn a_dead_call_of_a_shared_helper_is_not_hidden_by_a_live_one() {
 }
 
 #[test]
+fn a_decision_keeps_the_comparisons_of_the_approved_one() {
+    let own = "who.name == expense.author";
+    let base = decision(&sensible(
+        &format!("who.name == \"\" -> False\n  {own}"),
+        "",
+    ));
+    let app = decision(&sensible(own, ""));
+    check(app.path(), EXPENSES, None, None);
+    let error = check(app.path(), EXPENSES, Some(base.path()), Some("K005"));
+    let deleted = &error["details"]["deleted"][0];
+    assert_eq!(deleted["approved"], "who.name == \"\"");
+    assert_eq!(deleted["times"], json!({"approved":1,"here":0}));
+}
+
+#[test]
 fn a_rule_that_never_ends_stops_the_check() {
     let rule = sensible(
         "who.name == expense.author && turn(expense.amount)",
@@ -807,6 +822,21 @@ mod records {
                 let error = check(gone.path(), &cases, Some(base.path()), Some("K005"));
                 assert_eq!(error["details"]["deleted"][0]["compared_with"], place);
             }
+            // Two rows made the same check. The one that stays hides nothing.
+            let twice = |first: &str| {
+                let mut rows = rules.lines();
+                let row = rows.find(|row| row.contains(check_text.trim())).unwrap();
+                let extra = row.replace("input.title != \"\"", "input.title == \"Reset\"");
+                let both = format!("{}\n{row}", extra.replace(&check_text, first));
+                service(&manifest, &domain, &rules.replace(row, &both))
+            };
+            let (one, two) = (twice(""), twice(&check_text));
+            let cases = stored(&[0, 1, 2]);
+            let error = check(one.path(), &cases, Some(two.path()), Some("K005"));
+            assert_eq!(
+                error["details"]["deleted"][0]["times"],
+                json!({"approved":2,"here":1})
+            );
             // The check is still there and nobody asked about it.
             let error = check(
                 app.path(),
@@ -821,6 +851,18 @@ mod records {
                     .contains("receives an identity")
             );
         }
+    }
+
+    /// The approved rule could hide a check in a use that nobody can follow.
+    #[test]
+    fn a_baseline_out_of_sight_cannot_vouch_for_a_deleted_check() {
+        let also = format!("{OWN} && known([ctx.actor])");
+        let rules = RULES.replace(OWN, &also)
+            + "\nknown names = case names\n  [name, ..] -> name != \"zoe\"\n  _ -> False\n";
+        let base = service(MANIFEST, DOMAIN, &rules);
+        let error = check(approved().path(), CASES, Some(base.path()), Some("K005"));
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains("cannot tell whether a check was deleted"));
     }
 
     #[test]

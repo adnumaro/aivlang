@@ -6,7 +6,7 @@ use crate::{
 };
 use crate::{advice::comparison, operation::InterfaceType as Ty, operation::Sources, witness};
 use aiv_core::ast::TypedFunction;
-use identity::{Call, Comparison, Path as Place, Walk};
+use identity::{Call, Comparison, Path as Place, Tally, Walk};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use src_span::SrcSpan;
@@ -606,15 +606,14 @@ fn operations(app: &project::Checked) -> impl Iterator<Item = (String, &TypedFun
     })
 }
 
-/// What the actor is compared with, by its place in the arguments. A constant
-/// or a computed value has none.
-fn partners(rule: &Rule, walk: &Walk<'_>) -> BTreeSet<Option<Place>> {
-    let found = walk.found.iter().flat_map(|c| c.others.iter().cloned());
+/// The comparisons of the actor that can decide something.
+fn partners(rule: &Rule, mut walk: Walk<'_>) -> Tally {
     // The host makes actor and author equal on creation.
     let trivial = |other: &Option<Place>| {
         other.is_some() && (*other == rule.actor || rule.creates && *other == rule.author)
     };
-    found.filter(|other| !trivial(other)).collect()
+    walk.tally.retain(|other, _| !trivial(other));
+    walk.tally
 }
 
 fn follow<'a>(app: &'a project::Checked, rule: &'a Rule) -> Option<Walk<'a>> {
@@ -627,7 +626,7 @@ fn follow<'a>(app: &'a project::Checked, rule: &'a Rule) -> Option<Walk<'a>> {
     ))
 }
 
-/// Comparisons of the actor that the approved rule makes and this one does not.
+/// Comparisons of the actor that the approved rule makes more often than this one.
 /// Cases cannot stand in for them, because whoever deleted the check may also
 /// have had no case for it.
 fn deleted(old: &Snapshot, new: &Snapshot, rules: &[Rule]) -> Result<Vec<Value>, Diagnostic> {
@@ -660,28 +659,36 @@ fn deleted(old: &Snapshot, new: &Snapshot, rules: &[Rule]) -> Result<Vec<Value>,
     }
     let mut rows = Vec::new();
     for (before, now) in &pairs {
-        let Some(was) = follow(&old.app, before) else {
+        let Some(mut was) = follow(&old.app, before) else {
             continue;
         };
         let is = follow(&new.app, now);
         if is.as_ref().is_some_and(|walk| walk.lost.is_some()) {
             continue; // K003 names the place.
         }
-        let kept = is.map(|walk| partners(now, &walk)).unwrap_or_default();
-        for other in partners(before, &was).difference(&kept) {
-            let c = was.found.iter().find(|c| c.others.contains(other)).unwrap();
+        // A use out of sight could have been the check that is gone.
+        if let Some((module, offset)) = &was.lost {
+            let line = line(&old.sources[module], *offset);
+            rows.push(
+                json!({"operation":now.operation,"compared_with":null,"approved":null,
+                "file":format!("src/{module}.{EXT}"),"line":line}),
+            );
+            continue;
+        }
+        let kept = is.map(|walk| partners(now, walk)).unwrap_or_default();
+        let found = std::mem::take(&mut was.found);
+        for (other, times) in partners(before, was) {
+            let here = kept.get(&other).copied().unwrap_or(0);
+            if here >= times {
+                continue;
+            }
+            let c = found.iter().find(|c| c.others.contains(&other)).unwrap();
             let source = &old.sources[&c.module];
             rows.push(json!({"operation":now.operation,
                 "compared_with":other.as_ref().map(|place| shown(place)),
+                "times":{"approved":times,"here":here},
                 "approved":&source[c.left.start as usize..c.right.end as usize],
                 "file":format!("src/{}.{EXT}", c.module),"line":line(source, c.left.start)}));
-        }
-        // The approved rule used the actor out of sight and this one ignores it.
-        if let Some((module, offset)) = was.lost.as_ref().filter(|_| kept.is_empty()) {
-            rows.push(
-                json!({"operation":now.operation,"compared_with":null,"approved":null,
-                "file":format!("src/{module}.{EXT}"),"line":line(&old.sources[module], *offset)}),
-            );
         }
     }
     Ok(rows)
@@ -777,7 +784,7 @@ fn targets(new: &Snapshot, rule: &Rule) -> Result<Vec<Target>, Diagnostic> {
             "The check cannot follow the acting identity here. Compare it directly with == or !=, through a let name or in a named function.",
         ));
     }
-    if rule.author.is_some() && !rule.creates && !partners(rule, &walk).contains(&rule.author) {
+    if rule.author.is_some() && !rule.creates && !walk.tally.contains_key(&rule.author) {
         return Err(Diagnostic::project(
             "K003",
             format!(
@@ -884,22 +891,23 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
     if let Some(old) = &old {
         let deleted = deleted(old, &new, &rules)?;
         if let Some(first) = deleted.first() {
-            let what = match (&first["approved"], &first["compared_with"]) {
-                (Value::Null, _) => "uses the actor in a way the Kit cannot follow".to_string(),
-                (text, Value::Null) => format!("compares the actor · {}", text.as_str().unwrap()),
-                (text, other) => format!(
-                    "compares the actor with {} · {}",
-                    other.as_str().unwrap(),
-                    text.as_str().unwrap()
-                ),
-            };
-            let mut error = Diagnostic::project(
-                "K005",
+            let operation = first["operation"].as_str().unwrap();
+            let message = if let Some(text) = first["approved"].as_str() {
+                let other = first["compared_with"].as_str();
                 format!(
-                    "The approved {} {what}. This project does not. Restore the check or get its removal approved.",
-                    first["operation"].as_str().unwrap()
-                ),
-            );
+                    "The approved {operation} compares the actor{} · {text}. Comparisons there: {}. Here: {}. Restore the check or get its removal approved.",
+                    other
+                        .map(|other| format!(" with {other}"))
+                        .unwrap_or_default(),
+                    first["times"]["approved"],
+                    first["times"]["here"]
+                )
+            } else {
+                format!(
+                    "The approved {operation} uses the actor in a way the Kit cannot follow, so it cannot tell whether a check was deleted. Approve a version that compares the actor directly."
+                )
+            };
+            let mut error = Diagnostic::project("K005", message);
             error.details = Some(Box::new(
                 json!({"baseline_base":old.base,"current_base":new.base,"deleted":deleted}),
             ));
