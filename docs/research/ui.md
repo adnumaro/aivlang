@@ -180,7 +180,7 @@ A button without a fill can hold only an unfilled group, or a text made of blank
 
 A control can also paint something that nobody sees in this view. Its text lies outside the canvas or under a panel, or has no room at this size. That is not refused. The control gets no area, takes no press and covers nothing, so the control that a person does see takes the press. The first version of this rule tested the paint against the whole rectangle of the control. [The review](escapes.md#four-in-the-aiv-ui-library) found that a text outside the open part still made the button live.
 
-When some of its paint shows, the whole open part of the control is live. An unfilled button with a short text still takes a press on its empty padding.
+When some of its paint shows, a control is pressed on its whole open part, empty padding included, because the rule retires a control that nobody can see and smaller targets would be a new defect.
 
 **The layout decides whether a text has room.** It needs a size of at least 5, a width of 0.6 and a height of half the size, after padding. A text without that room is projected as empty, so both surfaces draw nothing. Before, ARM64 dropped some texts that the browser drew. `bash bench/ui/activation/check.sh --text` draws 3,234 texts and counts their ink. The 888 with room show ink on both surfaces and the 2,346 without room show none.
 
