@@ -1,0 +1,61 @@
+docs/research/status.md
+  s_9fe5af6fc45430::t_2d296f5eb65822 9
+tools/cli/tests/outbound.rs
+  s_9fe5af6fc45430::t_ed9201b037cd46 271-272,279-283
+bench/escapes/replay.sh
+  s_9fe5af6fc45430::t_2d296f5eb65822 555
+  s_9fe5af6fc45430::t_5f3d63af40d9e1 69-70,359-360
+tools/cli/src/contract.rs
+  s_9fe5af6fc45430::t_ed9201b037cd46 2205,2207-2208
+  s_9fe5af6fc45430::t_b24252b5c15b9c 2138-2139,2141,2155-2157,2159-2168
+  s_9fe5af6fc45430::t_2f5a12343412a9 1073,1078,1100,1140-1142,1211,1240-1245,1276
+tools/cli/tests/delivery_postgres.rs
+  s_9fe5af6fc45430::t_ed9201b037cd46 69-70,72-75,96,944
+  s_9fe5af6fc45430::t_698d12e48bab9c 1092-1095
+tools/cli/tests/outbound_samples.rs
+  s_9fe5af6fc45430::t_698d12e48bab9c 1479-1482
+  s_9fe5af6fc45430::t_ed9201b037cd46 1468,1472
+tools/cli/tests/outbound_tls.rs
+  s_9fe5af6fc45430::t_ed9201b037cd46 63,66-68,158-159,189-190,206,476-477,606-614,629-642,672,706-710,713,726-733,735-736,739-741
+  s_9fe5af6fc45430::t_10a9bf4357f196 64-65
+CHANGELOG.md
+  s_9fe5af6fc45430::t_2d296f5eb65822 7-9
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_2d296f5eb65822 5,101
+tools/cli/src/main.rs
+  s_9fe5af6fc45430::t_2f5a12343412a9 840
+tools/cli/src/contract/record.rs
+  s_9fe5af6fc45430::t_b24252b5c15b9c 80
+docs/research/escapes.md
+  s_9fe5af6fc45430::t_2d296f5eb65822 293,299
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_f5dd98c8e8c1b1 1
+tools/cli/src/teach.rs
+  s_9fe5af6fc45430::t_2d296f5eb65822 250
+docs/research/current.md
+  s_9fe5af6fc45430::t_f5dd98c8e8c1b1 5
+tools/cli/tests/contracts.rs
+  s_9fe5af6fc45430::t_ed9201b037cd46 2444-2445,2451-2452
+  s_9fe5af6fc45430::t_b24252b5c15b9c 2478-2479,2481-2484,2503-2504,2509-2510,2514-2521
+bench/escapes/README.md
+  s_9fe5af6fc45430::t_2d296f5eb65822 84,104
+docs/research/outbound.md
+  s_9fe5af6fc45430::t_f5dd98c8e8c1b1 40
+  s_9fe5af6fc45430::t_2d296f5eb65822 38-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6fef3e948143a6decfe474062a3dcc4f23dd892f",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
