@@ -1,0 +1,78 @@
+tools/cli/src/discover.rs
+  s_cbe35fd0f38c46::t_b2678deaa7a093 351-356
+tools/cli/tests/edition5_printpipe.rs
+  s_cbe35fd0f38c46::t_dd13d6e9f893c2 254,256
+tools/cli/src/equations/reserved.rs
+  s_cbe35fd0f38c46::t_7a4d9e21404c10 6,47
+  s_cbe35fd0f38c46::t_aec36c81de2ba9 1-5,7-46,48-72,77-82,91-93
+  s_cbe35fd0f38c46::t_dd13d6e9f893c2 73-76,83-90
+tools/cli/tests/edition5.rs
+  s_cbe35fd0f38c46::t_dd13d6e9f893c2 503-511,846-847,892,904-912
+tools/cli/src/project.rs
+  s_cbe35fd0f38c46::t_627b77a2ceb7ec 329-330,341,345-347,351-355,364-369,371-377,382,397,399-401,430,433-435,437-438,441,447-459,461,471,484-486
+  s_cbe35fd0f38c46::t_17ef27021e551f 385-396,835-838,841,845-846,851-853
+  s_cbe35fd0f38c46::t_dd13d6e9f893c2 322-325,378-381,408-419,476-479,839-840,842-844,847-850,919-926
+  s_cbe35fd0f38c46::t_2b799a6d54bfde 402-407,420-429,431-432,436,445-446,460,462-470,472-475,480-483
+  s_cbe35fd0f38c46::t_93b28cf9d82869 918
+  s_cbe35fd0f38c46::t_6f068617016b63 320-321,326-328,487-488
+compiler/core/src/type_/error.rs
+  s_cbe35fd0f38c46::t_11f9844886f867 353
+compiler/core/src/type_/expression.rs
+  s_cbe35fd0f38c46::t_2eb73c7ff0e3da 1212-1216
+tools/cli/src/discover/typed.rs
+  s_cbe35fd0f38c46::t_dd13d6e9f893c2 178-182,184-185
+  s_cbe35fd0f38c46::t_b2678deaa7a093 161-177,183,186-187
+  s_cbe35fd0f38c46::t_c538010fe00961 5
+tools/cli/tests/edition5_types.rs
+  s_cbe35fd0f38c46::t_dd13d6e9f893c2 109-114,118,224
+tools/cli/src/equations/canonical.rs
+  s_cbe35fd0f38c46::t_aec36c81de2ba9 274-275
+tools/cli/src/equations.rs
+  s_cbe35fd0f38c46::t_9b35173cd4d8ed 6
+  s_cbe35fd0f38c46::t_aec36c81de2ba9 9,248,251,257,264,290,297-302,359,547,601,605
+tools/cli/src/backend.rs
+  s_cbe35fd0f38c46::t_627b77a2ceb7ec 107
+tools/cli/tests/edition5_refusals.rs
+  s_cbe35fd0f38c46::t_dd13d6e9f893c2 1-328
+tools/cli/src/repair.rs
+  s_cbe35fd0f38c46::t_11f9844886f867 142-145
+tools/cli/src/equations/types.rs
+  s_cbe35fd0f38c46::t_aec36c81de2ba9 466,468-482,484-488,506,566-570,572-576
+  s_cbe35fd0f38c46::t_7a4d9e21404c10 467,483,571
+  s_cbe35fd0f38c46::t_90ec030e31c8f5 577
+compiler/core/src/error.rs
+  s_cbe35fd0f38c46::t_11f9844886f867 4103-4105
+tools/cli/src/equations/explain.rs
+  s_cbe35fd0f38c46::t_f3fb0fa78b6cbb 27-29,31,39,43-47,50-52,57,62,64,73-74,144-151,154-158,162-167,180,255-257
+  s_cbe35fd0f38c46::t_9b35173cd4d8ed 1-17,21-26,30,35-38,48-49,63,65-72,75-95,104-121,125,131-136,168-174,181-210,215-217,224,253-254,258,262-270
+  s_cbe35fd0f38c46::t_11f9844886f867 225-227,232,238-252
+  s_cbe35fd0f38c46::t_dd13d6e9f893c2 18-20,32-34,40-42,53-56,58-61,96-103,122-124,126-130,137-143,152-153,159-161,175-179,211-214,218-223,228-231,233-237,259-261
+tools/cli/src/equations/names.rs
+  s_cbe35fd0f38c46::t_2b799a6d54bfde 66,71,73-79,190-192,594,598,602
+  s_cbe35fd0f38c46::t_93b28cf9d82869 44,54-59,202-210,244,255,260-269,275,279-282,289-298,461-477,506
+  s_cbe35fd0f38c46::t_aec36c81de2ba9 5,168-169
+  s_cbe35fd0f38c46::t_627b77a2ceb7ec 52,61-65,67-70,72,83-85,181-189,193-194
+  s_cbe35fd0f38c46::t_aa678a56933955 587-593,599-601,603-607,642,684
+  s_cbe35fd0f38c46::t_dd13d6e9f893c2 80-82,174-176,270-274,276-278,283-288,595-597
+  s_cbe35fd0f38c46::t_5b4184f2e27b0a 60
+tools/cli/src/main.rs
+  s_cbe35fd0f38c46::t_6e04b57281c364 147-151
+tools/cli/src/teach.rs
+  s_cbe35fd0f38c46::t_ab43f94434e599 70-71,73-83,88-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f20330ed8597707b2a5ee27c5c61f5d94a16c699",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
