@@ -1,0 +1,27 @@
+tools/cli/src/check_rule.rs
+  s_37023bfd8c87ed::t_ca90bd79ffa2d0 9,609-610,615-616,629,662,669-685,689,787,894-896,898-910
+docs/research/records.md
+  s_37023bfd8c87ed::t_ca90bd79ffa2d0 146,156
+tools/cli/tests/check_rule.rs
+  s_37023bfd8c87ed::t_ca90bd79ffa2d0 825-839,856-865
+  s_37023bfd8c87ed::t_da189f5396f3f4 341-355,866-867
+tools/cli/src/check_rule/identity.rs
+  s_37023bfd8c87ed::t_fbe362bbbaffcc 23-26,71-72,91,208-212,219,228-230,234-240,624,681
+  s_37023bfd8c87ed::t_ca90bd79ffa2d0 27-29,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9193f321836f7edcaae45fa65e63d3574a8b7426",
+  "prompts": {},
+  "sessions": {
+    "s_37023bfd8c87ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "efec2df5-5f91-43be-9a40-5e9d9997b4f5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
