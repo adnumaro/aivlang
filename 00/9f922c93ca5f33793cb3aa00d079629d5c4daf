@@ -1,0 +1,109 @@
+CHANGELOG.md
+  s_1917232f90adf5::t_a1b26a63da0cbc 5-9
+docs/research/arm64.md
+  s_1917232f90adf5::t_5863c338918bd3 132,158
+  s_1917232f90adf5::t_a1b26a63da0cbc 32,119-131,133-156,159-174,193,207,209,217,219,335,342-346,350
+  s_1917232f90adf5::t_0fee38a6cd724a 157,354
+tools/cli/tests/arm64.rs
+  s_1917232f90adf5::t_eaf7baeb7eb5ce 95-108,120-122,136-139,141-146,148-154,167-169
+  s_1917232f90adf5::t_e4badad85d3f1a 163-166
+  s_1917232f90adf5::t_2c753946398627 147,155-162
+  s_1917232f90adf5::t_0926b3898c3319 109-119,140
+bench/escapes/patterns/src/app.aivl
+  s_1917232f90adf5::t_f50c422567ab6c 1
+runtime/native/pattern.aivl
+  s_1917232f90adf5::t_691c17409337eb 57,63,128-129,134,150,153,160-161,163,168-170,189,236,238,244,249
+  s_1917232f90adf5::t_10420a3aec4f95 94
+  s_1917232f90adf5::t_4e2783ea57ff0a 116
+  s_1917232f90adf5::t_2c753946398627 165,172,184-185
+  s_1917232f90adf5::t_9a5bf1e7e7b6e3 96,107,171
+bench/arm64/targets/check.sh
+  s_1917232f90adf5::t_58787e382314a0 121-126
+  s_1917232f90adf5::t_c16d7e9c2cd86d 23,27,127
+docs/research/Aiv.sha256
+  s_1917232f90adf5::t_0fee38a6cd724a 1
+bench/arm64/targets/patterns.sh
+  s_1917232f90adf5::t_58787e382314a0 20,56
+  s_1917232f90adf5::t_74e639b2ad5aa9 1-19,21-55,57-58
+tools/cli/src/arm64/emit.rs
+  s_1917232f90adf5::t_216a3dd20b231e 213
+  s_1917232f90adf5::t_2c753946398627 230
+  s_1917232f90adf5::t_5fa9fc712ade34 99,180,229
+  s_1917232f90adf5::t_0926b3898c3319 92-93,194-198
+  s_1917232f90adf5::t_290faa1d9dc0e8 94-98,101,103-113,117,119-121,124-125,128-131,133-168,170-179,181-193,199-212,214-221,227-228,231-236,737
+  s_1917232f90adf5::t_7305f543220f11 118,132
+bench/arm64/targets/patterns.json
+  s_1917232f90adf5::t_e4badad85d3f1a 84
+  s_1917232f90adf5::t_2c753946398627 88-89,137
+  s_1917232f90adf5::t_74e639b2ad5aa9 1-72,74-79,82-83,85-87,90-136,138-148
+  s_1917232f90adf5::t_cf5cbddaf2f6c1 73,80-81
+tools/cli/tests/fixtures/arm64/native.aivl
+  s_1917232f90adf5::t_eaf7baeb7eb5ce 32
+bench/arm64/targets/edges.txt
+  s_1917232f90adf5::t_58787e382314a0 4,7-9
+  s_1917232f90adf5::t_c16d7e9c2cd86d 5
+bench/arm64/pattern/check.sh
+  s_1917232f90adf5::t_7e6506651f1d1e 31,57,60,66,73,125-126
+  s_1917232f90adf5::t_2c753946398627 58-59,74
+bench/escapes/patterns/long.json
+  s_1917232f90adf5::t_2e0f82491db40e 7,11-12
+  s_1917232f90adf5::t_f50c422567ab6c 1-6,8-10,13-19
+docs/research/escapes.md
+  s_1917232f90adf5::t_a1b26a63da0cbc 286-299,301
+  s_1917232f90adf5::t_367389d579c554 300
+bench/escapes/patterns/src/domain.aivl
+  s_1917232f90adf5::t_f50c422567ab6c 1
+bench/escapes/patterns/lazy.json
+  s_1917232f90adf5::t_f50c422567ab6c 1-19
+bench/escapes/replay.sh
+  s_1917232f90adf5::t_f50c422567ab6c 161-169,499-501,503
+bench/escapes/patterns/named.json
+  s_1917232f90adf5::t_f50c422567ab6c 1-19
+tools/cli/src/teach.rs
+  s_1917232f90adf5::t_290faa1d9dc0e8 806
+docs/research/roadmap.md
+  s_1917232f90adf5::t_a1b26a63da0cbc 7,119
+bench/escapes/patterns/aiv.toml
+  s_1917232f90adf5::t_f50c422567ab6c 1-14
+bench/escapes/README.md
+  s_1917232f90adf5::t_0926b3898c3319 25
+  s_1917232f90adf5::t_a1b26a63da0cbc 90-92
+bench/arm64/pattern/sweep.sh
+  s_1917232f90adf5::t_1108426cccf485 1-16
+bench/arm64/targets/edges/src/rule.aivl
+  s_1917232f90adf5::t_58787e382314a0 7,28
+docs/research/status.md
+  s_1917232f90adf5::t_a1b26a63da0cbc 25,31
+bench/arm64/pattern/sweep/src/main.aivl
+  s_1917232f90adf5::t_1c482809b0678c 1-60
+bench/escapes/patterns/src/rule.aivl
+  s_1917232f90adf5::t_f50c422567ab6c 1
+bench/arm64/targets/edges.json
+  s_1917232f90adf5::t_58787e382314a0 21
+bench/arm64/pattern/sweep/aiv.toml
+  s_1917232f90adf5::t_1c482809b0678c 1-7
+bench/arm64/pattern/sweep.escript
+  s_1917232f90adf5::t_74e639b2ad5aa9 7
+  s_1917232f90adf5::t_1c482809b0678c 1-5,8-11,14-37,39,41-49,53-58
+  s_1917232f90adf5::t_2c753946398627 6,12-13,50-52
+  s_1917232f90adf5::t_93846d21774257 38,40
+docs/research/current.md
+  s_1917232f90adf5::t_a1b26a63da0cbc 33
+  s_1917232f90adf5::t_d7977506215dc8 5-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "009f922c93ca5f33793cb3aa00d079629d5c4daf",
+  "prompts": {},
+  "sessions": {
+    "s_1917232f90adf5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8bf1707a-6c52-4c6b-bbf5-2fc8db46df3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
