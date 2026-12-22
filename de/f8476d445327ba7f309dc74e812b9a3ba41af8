@@ -1,0 +1,80 @@
+docs/research/access.md
+  s_d7e74acac0c60d::t_a469532379bb37 5
+docs/research/handoff.md
+  s_d7e74acac0c60d::t_a469532379bb37 28
+pages/current.json
+  s_d7e74acac0c60d::t_a469532379bb37 3-11
+  s_d7e74acac0c60d::t_3d9c7611d19e3f 2
+docs/research/current.md
+  s_d7e74acac0c60d::t_e3bbf0db9459db 5-6
+  s_d7e74acac0c60d::t_a469532379bb37 3,7,33,35
+docs/research/reference.md
+  s_d7e74acac0c60d::t_a469532379bb37 3
+docs/research/linux.md
+  s_d7e74acac0c60d::t_a469532379bb37 38,80
+docs/research/storage.md
+  s_d7e74acac0c60d::t_a469532379bb37 7
+docs/research/tour/adapter-evidence.json
+  s_d7e74acac0c60d::t_a469532379bb37 2
+docs/research/tour.md
+  s_d7e74acac0c60d::t_a469532379bb37 3
+packages/postgres/README.md
+  s_d7e74acac0c60d::t_a469532379bb37 3
+pages/render.mjs
+  s_d7e74acac0c60d::t_a469532379bb37 5,8,124-125,128-129
+docs/research/tour/native-evidence.json
+  s_d7e74acac0c60d::t_a469532379bb37 2
+pages/README.md
+  s_d7e74acac0c60d::t_a469532379bb37 66
+pages/versions.json
+  s_d7e74acac0c60d::t_a469532379bb37 2
+docs/research/README.md
+  s_d7e74acac0c60d::t_a469532379bb37 29
+docs/research/Aiv.sha256
+  s_d7e74acac0c60d::t_5768e32b308889 1
+docs/research/Aiv-tour.sha256
+  s_d7e74acac0c60d::t_a469532379bb37 1
+docs/research/status.md
+  s_d7e74acac0c60d::t_7b858405a7a58a 9-12,25,35
+  s_d7e74acac0c60d::t_a469532379bb37 3,13,31,39,45
+  s_d7e74acac0c60d::t_584c41326f0361 14
+CHANGELOG.md
+  s_d7e74acac0c60d::t_7b858405a7a58a 7-14,16,18-20,39
+  s_d7e74acac0c60d::t_e3bbf0db9459db 15
+  s_d7e74acac0c60d::t_a469532379bb37 21,47,61
+  s_d7e74acac0c60d::t_6230bf0c7e0935 17
+  s_d7e74acac0c60d::t_b746b68af29464 22
+docs/research/arm64.md
+  s_d7e74acac0c60d::t_a469532379bb37 3
+README.md
+  s_d7e74acac0c60d::t_a469532379bb37 9,474,484
+Cargo.toml
+  s_d7e74acac0c60d::t_a469532379bb37 8
+docs/research/tour/evidence.json
+  s_d7e74acac0c60d::t_5768e32b308889 4
+  s_d7e74acac0c60d::t_a469532379bb37 2
+docs/research/roadmap.md
+  s_d7e74acac0c60d::t_a469532379bb37 3,119,151,186
+docs/research/ssr.md
+  s_d7e74acac0c60d::t_a469532379bb37 79,134
+docs/research/outbound.md
+  s_d7e74acac0c60d::t_7b858405a7a58a 3
+Cargo.lock
+  s_d7e74acac0c60d::t_2e81a9a52e9a1c 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "def8476d445327ba7f309dc74e812b9a3ba41af8",
+  "prompts": {},
+  "sessions": {
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
