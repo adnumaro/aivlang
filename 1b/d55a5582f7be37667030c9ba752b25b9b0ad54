@@ -1,0 +1,27 @@
+tools/cli/src/readings.rs
+  s_abaf5ff9ac31e9::t_7d6a6cefd6ef77 1113-1114,1116,1118,1120,1124-1138,1223-1230,1241,1243,1246,1257-1258,1277,1280,1292,1297-1298,1452-1453,1467-1481,1483-1511,1524,1530-1533,1535-1546,1548,1550-1551,1553-1565,1567,1577,1589-1591,1593-1595
+bench/readings/README.md
+  s_abaf5ff9ac31e9::t_88417cc5356d74 37
+bench/readings/compared-inverted.json
+  s_abaf5ff9ac31e9::t_33c8e5bb81d35a 64-67,71-73,127-129
+bench/readings/compared.json
+  s_abaf5ff9ac31e9::t_25ba7967e2285b 62-65,69-71,123-125
+tools/cli/tests/readings.rs
+  s_abaf5ff9ac31e9::t_0b5d8facd26e4b 459-506
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1bd55a5582f7be37667030c9ba752b25b9b0ad54",
+  "prompts": {},
+  "sessions": {
+    "s_abaf5ff9ac31e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b91d37cb-63f7-4a4e-b70a-da71c5b60fe4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
