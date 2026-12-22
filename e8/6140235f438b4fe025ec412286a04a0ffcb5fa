@@ -1,0 +1,27 @@
+docs/research/tour/native-evidence.json
+  s_d6e4b6bb587f68::t_648b0ec28e8b0c 3
+docs/research/outbound.md
+  s_d6e4b6bb587f68::t_0daf24180ed746 323,327
+docs/research/escapes.md
+  s_d6e4b6bb587f68::t_0daf24180ed746 182
+docs/research/tour/evidence.json
+  s_d6e4b6bb587f68::t_56f8567f747ebd 4
+docs/research/Aiv.sha256
+  s_d6e4b6bb587f68::t_0daf24180ed746 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e86140235f438b4fe025ec412286a04a0ffcb5fa",
+  "prompts": {},
+  "sessions": {
+    "s_d6e4b6bb587f68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5a29b8b-3e6d-4796-a10c-aad09a3376f0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
