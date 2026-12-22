@@ -69,12 +69,12 @@ The report to the operator then needs no invention. It lists the assumptions tha
 | Step | What it does |
 |---|---|
 | `aivk reading ticket REQUEST` | Prints the task for an author: numbered sentences, types and the reply shape. `--contrast` asks for the most different rule that still honors every sentence |
-| `aivk reading check REQUEST REPLY` | Runs the normal check. Refuses a row without a reason. Reports the request as unfinished if no row cites a sentence. Lists every literal that its cited sentence never gives, with the comparison beside it |
-| `aivk reading compare REQUEST REPLY REPLY...` | Derives the situations from the literals in the rules. Reports each open decision once, with one case and the replies on each side. Lists what every reply assumed |
+| `aivk reading check REQUEST REPLY` | Runs the normal check. Refuses a row without a reason or a row that never decides. Reports the request as unfinished if no row cites a sentence. Lists every literal that its cited sentence never gives, with the comparison beside it |
+| `aivk reading compare REQUEST REPLY REPLY...` | Derives the situations from the literals in the rules. Reports each open decision once, with one case, the replies on each side and the rows that clash. Lists what every reply assumed |
 
-On the [stored answers](../../bench/readings/README.md#read-a-request-with-the-kit) it finds the same three open points in 104 situations that nobody picked. It reports 500 or 1000 as open in all six replies, although each reply cites sentence 3 for that row. It lists the approved expense as a guess that all six share. The upside-down rule gave no reasons, so the check refuses it.
+On the [stored answers](../../bench/readings/README.md#read-a-request-with-the-kit) it finds the same three open points in 104 situations that nobody picked. It reports 500 or 1000 as open in all six replies. As mapped, each one cites sentence 3 for that row, and the sentence gives no number. It lists the approved expense as a guess that all six share. The upside-down rule gave no reasons, so the check refuses it.
 
-**Limits.** Agreement is not correctness. The Kit cannot tell whether an `assumed` row contradicts a sentence, or whether a cited sentence supports its row. It reads one yes-or-no decision made of direct comparisons. It refuses arithmetic and function calls. This replayed answers that already existed. No new author has used the ticket, and nobody has measured whether it helps.
+**Limits.** Agreement is not correctness. The Kit cannot tell whether an `assumed` row contradicts a sentence, or whether a cited sentence supports its row. A number in the cited sentence closes the same literal, whatever the number refers to. It reads one yes-or-no decision made of direct comparisons. It refuses arithmetic and function calls. This replayed answers that already existed. No new author has used the ticket, and nobody has measured whether it helps.
 
 **First experiment.** Plant code that nobody requested and drop one requested rule. Count how many of both a build with reasons rejects. An author can cite the wrong sentence, so check the citations with a separate reader.
 

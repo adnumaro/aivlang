@@ -3,12 +3,14 @@
   "limits": [
     "Agreement is not correctness. A guess that every author shares changes no answer.",
     "The Kit cannot tell whether an assumed row contradicts a sentence or whether a cited sentence supports its row.",
-    "Shared assumptions cover rows that every author marked as assumed. One wrong citation hides the assumption."
+    "Shared assumptions cover rows that every author marked as assumed. One wrong citation hides the assumption.",
+    "A number in the cited sentence closes the same literal, whatever the number refers to and whatever the comparison."
   ],
   "ok": true,
   "open_decisions": [
     {
       "allow": {
+        "because": [],
         "replies": [
           "opus-1",
           "opus-2",
@@ -32,6 +34,9 @@
         }
       },
       "refuse": {
+        "because": [
+          "(expense.amount <= 0)"
+        ],
         "replies": [
           "sonnet-1",
           "sonnet-2"
@@ -45,10 +50,12 @@
         "expense.amount": "..0",
         "expense.approved": "false",
         "expense.author": "!= who.name"
-      }
+      },
+      "where_also_covers": 0
     },
     {
       "allow": {
+        "because": [],
         "replies": [
           "sonnet-1",
           "sonnet-2",
@@ -72,6 +79,9 @@
         }
       },
       "refuse": {
+        "because": [
+          "(expense.amount > 500) && !(who.manager)"
+        ],
         "replies": [
           "opus-1",
           "opus-2"
@@ -86,10 +96,12 @@
         "expense.approved": "false",
         "expense.author": "!= who.name",
         "who.manager": "false"
-      }
+      },
+      "where_also_covers": 0
     },
     {
       "allow": {
+        "because": [],
         "replies": [
           "sonnet-1",
           "haiku-2"
@@ -111,6 +123,10 @@
         }
       },
       "refuse": {
+        "because": [
+          "(expense.amount > 500) && !(who.manager)",
+          "(expense.amount >= 1000) && !(who.manager)"
+        ],
         "replies": [
           "opus-1",
           "opus-2",
@@ -128,7 +144,8 @@
         "expense.approved": "false",
         "expense.author": "!= who.name",
         "who.manager": "false"
-      }
+      },
+      "where_also_covers": 0
     }
   ],
   "open_literals": [
@@ -143,6 +160,16 @@
       ]
     },
     {
+      "literal": "500",
+      "operators": [
+        ">"
+      ],
+      "replies": [
+        "opus-1",
+        "opus-2"
+      ]
+    },
+    {
       "literal": "1000",
       "operators": [
         ">",
@@ -153,16 +180,6 @@
         "haiku-2",
         "sonnet-1",
         "sonnet-2"
-      ]
-    },
-    {
-      "literal": "500",
-      "operators": [
-        ">"
-      ],
-      "replies": [
-        "opus-1",
-        "opus-2"
       ]
     }
   ],
@@ -195,7 +212,8 @@
         ],
         "where": {
           "expense.approved": "true"
-        }
+        },
+        "where_also_covers": 0
       }
     ],
     "literals": []
