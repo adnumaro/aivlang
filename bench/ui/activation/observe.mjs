@@ -1,4 +1,5 @@
 // Drive the production pages. Expected actions and keyboard snapshots come from Aiv.
+// --fixture skips the Prisma pages, which a wrong build of the fixture leaves alone.
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -6,7 +7,7 @@ import {chromium} from 'playwright-core'
 
 const dir = process.argv[2]
 const url = file => pathToFileURL(resolve(file)).href
-const {keyboard} = await import(url(dir+'/build/js/app.mjs'))
+const {keyboard,probes:taps} = await import(url(dir+'/build/js/app.mjs'))
 const {samples} = await import(url(dir+'/build/js/points.mjs'))
 const {Press} = await import(url(dir+'/build/js/design.mjs'))
 const probes = [...samples()]
@@ -16,11 +17,12 @@ try {
   const page = await browser.newPage({viewport:{width:412,height:915}})
   const errors = []
   page.on('pageerror',error => errors.push(error.message))
-  const resize = async width => {
-    await page.setViewportSize({width,height:915})
-    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const settle = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const resize = async (width,height=915) => {
+    await page.setViewportSize({width,height})
+    await settle()
   }
-  for (const profile of ['portable','index']) {
+  for (const profile of process.argv[3] === '--fixture' ? [] : ['portable','index']) {
     await page.goto(url('target/ui/'+profile+'.html'))
     for (const [x,y,hit,night,edition] of probes) {
       await page.reload()
@@ -52,6 +54,7 @@ try {
 
   const fixture = url(dir+'/index.html')
   const hidden = ['Empty','Thin','Outside','West','North','South']
+  const covered = ['Covered','Masked','Rim','Under']
   await page.goto(fixture)
   const snapshot = () => page.evaluate(() => [
     document.activeElement.getAttribute('aria-label') || '',
@@ -70,16 +73,18 @@ try {
   await check(1)
   await page.keyboard.press('Enter')
   await check(1)
-  for (const label of ['Flex',...hidden]) {
+  // A script or an assistive tool can press without a pointer or a tab stop.
+  const refuses = async (label,when,step) => {
     const node = page.locator('[aria-label="'+label+'"]')
-    assert.ok(await node.evaluate(el => el.disabled && el.inert),label+' enabled after resize')
+    assert.ok(await node.evaluate(el => el.disabled && el.inert),label+' enabled '+when)
     await node.evaluate(button => {
       button.focus()
       button.click()
       button.dispatchEvent(new MouseEvent('click',{bubbles:true}))
     })
-    await check(1)
+    await check(step)
   }
+  for (const label of ['Flex',...hidden]) await refuses(label,'after resize',1)
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await check(2)
@@ -103,7 +108,6 @@ try {
     await page.keyboard.press('Enter')
     await check(7)
   }
-  // Record the current limit separately. Occlusion has no keyboard policy yet.
   for (const [token,count] of [['stack',4],['mask',3]]) {
     const layers = page.locator('[data-token="'+token+'"]')
     assert.equal(await layers.count(),count)
@@ -113,15 +117,45 @@ try {
     assert.ok(await upper.evaluate(el => {
       const style = getComputedStyle(el)
       return style.backgroundColor.startsWith('rgb(') && style.opacity === '1' && style.visibility === 'visible'
-    }))
+    }),token+' has no opaque cover')
+  }
+  // Tab passes Covered, Masked, Rim and Under. Ask covers itself and must drop focus.
+  const keyed = []
+  for (const step of [9,10,11,12,13]) {
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
-    const [focus,value] = await snapshot()
-    await activateFlex()
-    await page.mouse.click(lower.x+lower.width/2,lower.y+lower.height/2)
-    const [,clicked] = await snapshot()
-    console.log(token+' observation: Tab focused '+focus+', Enter selected '+value+', click selected '+clicked)
+    // Chromium drops the focus of a disabled button on the next frame. Do not
+    // give a second Enter that time.
+    if (step === 13) await page.keyboard.press('Enter')
+    await settle()
+    await check(step)
+    keyed.push((await snapshot())[1])
   }
+  await page.keyboard.press('Enter')
+  await check(13)
+  await activateFlex()
+  for (const label of covered) await refuses(label,'under a cover',14)
+  // The native surface takes the same taps. A press must not move focus either.
+  // An odd difference in height would center the canvas on half a pixel.
+  await resize(412,914)
+  const canvas = await page.locator('main').boundingBox()
+  const clicked = {}
+  for (const [x,y,expected] of taps()) {
+    await page.mouse.click(canvas.x+x,canvas.y+y)
+    const [focus,value] = await snapshot()
+    assert.equal(value,expected,'Tap at '+x+','+y)
+    assert.ok(['',expected].includes(focus),'Tap at '+x+','+y+' focused '+focus)
+    clicked[x+','+y] = value
+  }
+  console.log('Same rectangle, button on top: Tab and Enter selected '+keyed[0]+', click selected '+clicked['270,110'])
+  console.log('Same rectangle, panel on top: Tab and Enter went on to '+keyed[1]+', click left '+clicked['270,250'])
+  // Open parts follow the canvas when a narrow window scales it down.
+  await resize(300)
+  const scaled = await page.locator('main').boundingBox()
+  assert.ok(scaled.width < 301)
+  await page.mouse.click(scaled.x+scaled.width*300/320,scaled.y+scaled.height*190/320)
+  assert.equal((await snapshot())[1],'Edge','Tap on the scaled canvas')
+  await resize(412)
   await activateFlex()
   // The rounded front button overlaps Back. Its corner must not fall through.
   const front = await page.locator('[aria-label="Front"]').boundingBox()
@@ -131,11 +165,11 @@ try {
   // Check generated HTML independently of hydration or a correcting resize.
   const initial = await browser.newPage({javaScriptEnabled:false})
   await initial.goto(fixture)
-  for (const label of hidden) {
+  for (const label of [...hidden,...covered]) {
     const node = initial.locator('[aria-label="'+label+'"]')
     assert.ok(await node.evaluate(el => el.disabled && el.inert),label+' enabled in initial HTML')
   }
-  console.log('Keyboard, clipped controls and retained identity passed in Chromium '+browser.version())
+  console.log('Keyboard, '+taps().toArray().length+' taps, covered and clipped controls and retained identity passed in Chromium '+browser.version())
 } finally {
   await browser.close()
 }

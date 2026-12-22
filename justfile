@@ -431,6 +431,7 @@ ui-native: native-kit
     bash bench/ui/prisma.sh --arm64
     bash bench/ui/build.sh --native
     bash bench/ui/reject.sh --native
+    bash bench/ui/activation/check.sh --native
 
 # Independent check with an existing Kit, including service-only builds.
 ui-equivalence:

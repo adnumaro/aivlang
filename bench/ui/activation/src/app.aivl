@@ -1,18 +1,19 @@
 main = start(0)
 
-start initial:Int = "Ready"
+start initial:Int = domain.Model("Ready")
 
-receive current:String name:String key:Int value:String =
-  name == "pick" -> value
-  _ -> current
+receive m:domain.Model name:String key:Int value:String =
+  name == "pick" && value == "Ask" && m.value == "Ask" -> domain.Model("Twice")
+  name == "pick" -> domain.Model(value)
+  _ -> m
 
 action token label key = compose.button(token,label,"pick",key,label,False,[])
 
-view current:String width:Int =
+view m:domain.Model width:Int =
   let slot = compose.group("slot",[action("flex","Flex",1)])
   let empty = compose.group("empty",[action("flex","Empty",2)])
   let thin = compose.group("thin",[action("flex","Thin",7)])
-  let edges = [action("edge","Edge",6),action("left","Left",11),action("top","Top",12),action("bottom","Bottom",13), ..overlays(current)]
+  let edges = [action("edge","Edge",6),action("left","Left",11),action("top","Top",12),action("bottom","Bottom",13), ..overlays(m.value)]
   let pair = [action("back","Back",4),action("front","Front",5), ..edges]
   let outside = [action("outside","Outside",3),action("west","West",8),action("north","North",9),action("south","South",10), ..pair]
   compose.group("page",[slot,empty,thin, ..outside])
@@ -20,28 +21,53 @@ view current:String width:Int =
 overlays current =
   let covered = action("stack","Covered",14)
   let cover = action("stack","Cover",15)
-  let masked = action("mask","Masked",16)
-  [covered,cover,masked,compose.group("mask",[]),compose.text("status",current)]
+  let masked = [action("mask","Masked",16),compose.group("mask",[]), ..partial(current)]
+  [covered,cover, ..masked]
+
+partial current =
+  let half = [action("half","Half",17),compose.group("lid",[]), ..asked(current)]
+  let rim = [action("rim","Rim",18),compose.group("flap",[]), ..half]
+  let clear = [action("clear","Clear",19),compose.group("glass",[]), ..rim]
+  [action("under","Under",21),action("bare","Bare",22), ..clear]
+
+asked current =
+  let status = compose.text("status",current)
+  let veil = case current == "Ask"
+    True -> compose.group("veil",[])
+    False -> ui.Empty
+  [action("ask","Ask",20),veil,status]
 
 box token x y w h =
   let base = compose.rule(token)
   design.Rule(..base,dx: x,dy: y,width: w,height: h,fill: 14540253,align: design.Center)
 
-draw current:String w:Int h:Int =
+draw m:domain.Model w:Int h:Int =
   let base = compose.rule("page")
   let page = design.Rule(..base,axis: design.Layer,fill: 16777215)
   let slot = box("slot",20,10,100,60)
   let empty = box("empty",150,10,12,14)
   let thin = box("thin",190,10,20,60)
   let rules = [page,design.Rule(..slot,pad: padding(w)),design.Rule(..empty,pad: 10),design.Rule(..thin,pad: 10),compose.rule("flex"), ..positions(w,h)]
-  layout.project(view(current,w),rules,w,h)
+  layout.project(view(m,w),rules,w,h)
 
 positions w h =
   let front = box("front",40,100,120,40)
-  let layers = [box("stack",230,90,80,40),box("mask",230,230,80,40),box("status",20,220,180,40)]
+  let layers = [box("stack",230,90,80,40),box("mask",230,230,80,40),box("status",20,220,180,40), ..covers()]
   let clipped = [box("edge",w-40,170,80,40),box("left",0-79,170,80,40),box("top",220,0-39,80,40),box("bottom",80,h-1,80,40), ..layers]
   let fixed = [box("back",20,80,200,80),design.Rule(..front,radius: 20), ..clipped]
   [box("outside",w,0,80,40),box("west",0-80,170,80,40),box("north",220,0-40,80,40),box("south",80,h,80,40), ..fixed]
+
+covers =
+  let glass = box("glass",320,230,80,40)
+  let bare = box("bare",230,20,80,40)
+  let ghost = [box("under",230,20,80,40),design.Rule(..bare,fill: 0-1),design.Rule(..glass,fill: 0-1)]
+  let half = [box("half",320,90,80,40),box("lid",360,90,40,40),box("rim",372,10,80,40),box("flap",372,10,40,40)]
+  let own = [box("clear",320,230,80,40),box("ask",120,270,80,40),box("veil",110,265,100,50), ..half]
+  join(ghost,own)
+
+join first rest = case first
+  [] -> rest
+  [head, ..tail] -> [head, ..join(tail,rest)]
 
 padding width =
   width < 412 -> 30
@@ -57,4 +83,27 @@ keyboard step:Int focus:String value:String =
   step == 6 -> focus == "Bottom" && value == "Bottom"
   step == 7 -> focus == "Flex" && value == "Flex"
   step == 8 -> value == "Front"
+  step >= 9 -> overlaid(step,focus,value)
   _ -> False
+
+overlaid step focus value =
+  step == 9 -> focus == "Cover" && value == "Cover"
+  step == 10 -> focus == "Bare" && value == "Bare"
+  step == 11 -> focus == "Clear" && value == "Clear"
+  step == 12 -> focus == "Half" && value == "Half"
+  step == 13 -> focus == "" && value == "Ask"
+  step == 14 -> focus != "Covered" && focus != "Masked" && focus != "Rim" && focus != "Under" && value == "Flex"
+  _ -> False
+
+probes =
+  let twice = [#(160,290,"Ask"),#(160,290,"Ask"),#(121,271,"Ask")]
+  let stack = [#(270,40,"Bare"),#(270,110,"Cover"),#(230,90,"Cover"),#(309,129,"Cover"),#(310,110,"Flex"),#(270,89,"Flex")]
+  let mask = [#(270,250,"Flex"),#(230,230,"Flex"),#(309,269,"Flex"),#(270,270,"Flex")]
+  let half = [#(340,110,"Half"),#(359,129,"Half"),#(360,110,"Flex"),#(399,90,"Flex"),#(319,110,"Flex")]
+  let rim = [#(392,30,"Flex"),#(372,10,"Flex"),#(411,49,"Flex"),#(371,30,"Flex")]
+  let clear = [#(360,250,"Clear"),#(320,230,"Clear"),#(399,269,"Clear"),#(400,250,"Flex")]
+  reset(stack,reset(mask,reset(half,reset(rim,reset(clear,twice)))))
+
+reset probes tail = case probes
+  [] -> tail
+  [probe, ..rest] -> [#(70,40,"Flex"),probe, ..reset(rest,tail)]

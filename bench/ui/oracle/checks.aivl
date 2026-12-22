@@ -4,6 +4,7 @@ main =
   !across(base) -> "across-failed"
   !layers(base) -> "layer-failed"
   !hits(base) -> "hit-failed"
+  !covers(base) -> "cover-failed"
   !empty(base) -> "empty-failed"
   !styles(base) -> "styles-failed"
   !nodes(base) -> "nodes-failed"
@@ -41,8 +42,9 @@ overlay base:design.Rule =
 layers base =
   let lower = design.Rect(5,5,50,30)
   let upper = design.Rect(3,12,20,12)
+  let around = [design.Rect(5,5,50,7),design.Rect(23,12,32,12),design.Rect(5,24,50,11)]
   case overlay(base)
-    [panel,back,label,front,symbol] -> panel.kind == design.Panel && back.kind == design.Control("Back","pick",1,"a",False) && back.rect == lower && label == design.Item(design.Caption("Back"),lower,back.rule) && front.kind == design.Control("Next","pick",2,"b",True) && front.rect == upper && symbol == design.Item(design.Caption("→"),design.Rect(4,13,18,10),compose.rule("text"))
+    [panel,back,label,front,symbol] -> panel.kind == design.Panel && back.kind == design.Control("Back","pick",1,"a",False,around) && back.rect == lower && label == design.Item(design.Caption("Back"),lower,back.rule) && front.kind == design.Control("Next","pick",2,"b",True,[upper]) && front.rect == upper && symbol == design.Item(design.Caption("→"),design.Rect(4,13,18,10),compose.rule("text"))
     _ -> False
 
 hits base =
@@ -50,6 +52,56 @@ hits base =
   let back = design.Press("pick",1,"a")
   let front = design.Press("pick",2,"b")
   layout.hit(items,3,12) == front && layout.hit(items,22,23) == front && layout.hit(items,23,23) == back && layout.hit(items,22,24) == back && layout.hit(items,54,34) == back && layout.hit(items,55,34) == design.Miss && layout.hit(items,54,35) == design.Miss && layout.hit(items,2,12) == design.Miss
+
+covers base:design.Rule =
+  let panel = [ui.Box("top",[])]
+  let whole = scene(base,panel,[area("top",2,2,8,6,7)],2,0)
+  let half = scene(base,panel,[area("top",2,2,4,6,7)],2,24)
+  let hole = scene(base,panel,[area("top",4,4,2,2,7)],2,44)
+  let strip = scene(base,panel,[area("top",2,2,7,6,7)],2,6)
+  let beside = scene(base,panel,[area("top",10,2,8,6,7)],2,48)
+  let clear = scene(base,panel,[area("top",2,2,8,6,0-1)],2,48)
+  whole && half && hole && strip && beside && clear && unions(base) && owners(base)
+
+unions base =
+  let pair = [ui.Box("top",[]),ui.Box("rest",[])]
+  let both = scene(base,pair,[area("top",2,2,4,6,7),area("rest",6,2,4,6,7)],2,0)
+  let gap = scene(base,pair,[area("top",2,2,4,6,7),area("rest",7,2,4,6,7)],2,6)
+  let edge = scene(base,[ui.Box("top",[])],[area("top",16,2,4,6,7)],16,0)
+  let beyond = scene(base,[],[],20,0)
+  both && gap && edge && beyond
+
+owners base =
+  let action = [ui.Action("top","Next","run",2,"",False,[])]
+  let filled = scene(base,action,[area("top",2,2,8,6,7)],2,0)
+  let bare = scene(base,action,[area("top",2,2,8,6,0-1)],2,0)
+  let words = scene(base,[ui.Text("top","Note")],[area("top",2,2,8,6,0-1)],2,48)
+  let note = scene(base,[ui.Text("top","Note")],[area("top",2,2,8,6,7)],2,0)
+  let nested = scene(base,[ui.Box("clear",[ui.Box("top",[])])],[area("top",0,0,8,6,7),area("clear",2,2,8,6,0-1)],2,0)
+  filled && bare && words && note && nested
+
+area token x y w h color =
+  let base = compose.rule(token)
+  design.Rule(..base,dx: x,dy: y,width: w,height: h,fill: color)
+
+scene base:design.Rule above rules x expected =
+  let root = design.Rule(..base,axis: design.Layer,fill: 1)
+  let below = ui.Box("under",[])
+  let action = ui.Action("btn","Delete","run",1,"",False,[ui.Box("own",[])])
+  let sheet = [root,area("under",0,0,20,10,3),area("btn",x,2,8,6,5),area("own",0,0,8,6,6), ..rules]
+  let items = layout.project(ui.Box("root",[below,action, ..above]),sheet,20,10)
+  presses(items,0,0) == expected && reachable(items) == (expected > 0)
+
+presses items at:Int total =
+  at == 200 -> total
+  layout.hit(items,at%20,at/20) == design.Press("run",1,"") -> presses(items,at+1,total+1)
+  _ -> presses(items,at+1,total)
+
+reachable items:List(design.Item) = case items
+  [] -> False
+  [item, ..rest] -> case item.kind
+    design.Control(_,_,1,_,_,open) -> open != []
+    _ -> reachable(rest)
 
 empty base:design.Rule =
   let root = design.Rule(..base, pad: 10)

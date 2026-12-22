@@ -5,6 +5,9 @@ main>*{position:absolute;display:block;margin:0;padding:0;border:0;white-space:n
 /* Keep the button's hit area rectangular like layout.hit. Round only the paint. */
 main>button{appearance:none;background:transparent;border-radius:0;touch-action:manipulation}
 main>button:enabled{cursor:pointer;pointer-events:auto}
+/* A control covered in part takes the pointer only where the layout leaves it open. */
+main>button[data-parts]{pointer-events:none}
+main>button>i{position:absolute;pointer-events:auto;cursor:pointer}
 main>button::before{content:"";position:absolute;inset:0;pointer-events:none;background:var(--aiv-fill);border-radius:var(--aiv-radius)}
 button:hover{outline:2px solid #83838d88;outline-offset:1px}
 button:active{filter:brightness(.85)}

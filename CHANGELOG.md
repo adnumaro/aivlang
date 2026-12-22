@@ -2,6 +2,11 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- Retire [covered controls](docs/research/ui.md#covered-controls) in Aiv UI. A button under a filled layer no longer accepts Tab, Enter or a click, and a panel without an action no longer lets a click through. The shared layout computes the part of each control that is open. The browser and the ARM64 surface both read it. `design.Control` has a new last field, `open`, so a client that matches or builds that constructor needs one more argument. To upgrade a client, remove its copies of `design.aivl` and `layout.aivl` and run the installer again, which never replaces a file that differs.
+- Replay the same 49 taps in Chromium and on Linux ARM64 with `just ui-chromium` and `just ui-native`. Nine builds with a guard removed must fail at the check named for each.
+
 ## 0.3.0-dev.3
 
 - Add a [language tour](docs/research/tour.md) and [syntax inventory](docs/research/tour.md#inventory) to the offline guide. Replay edition 4 programs, inferred types, service routes, PostgreSQL plan excerpts, UI contracts and rejected alternatives with `just tour-check`. Run `just tour-native-check` for the separate edition 2 integer transition.
@@ -86,7 +91,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Run `just ui-equivalence` to [replay selector edits](docs/research/ui.md#replay-a-moving-control). Compare incremental changes with a fresh projection, seed three defects in temporary copies and check browser focus and ARM64 pixels separately.
 - Run `just ui-replies` to [replay delayed and duplicate completions](docs/research/ui.md#replay-out-of-order-replies) against a synthetic editor. Check [reopening an editor](docs/research/ui.md#closing-and-reopening-the-editor), [concurrent owners](docs/research/ui.md#two-owners-with-identical-local-tickets) and late deliveries to a reused local route.
 - Keep [rounded buttons](docs/research/ui.md#check-activation) rectangular for input on both surfaces. Disable DOM controls with no area inside the canvas and give the narrow Prisma wordmark more room. Run `just ui-chromium` for actual clicks and keyboard input. Add a negative control for editing before a pending reply.
-- Check focus after resizing and clipping at every canvas edge in Chromium. Record the [limits of fully covered controls](docs/research/ui.md#fully-covered-controls) for keyboard and pointer input.
+- Check focus after resizing and clipping at every canvas edge in Chromium. Record the [limits of fully covered controls](docs/research/ui.md#covered-controls) for keyboard and pointer input.
 
 ## 0.2.0-dev.34
 
