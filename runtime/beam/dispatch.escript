@@ -37,10 +37,10 @@ dispatch_main([Name, Selector, Destination | Args]) ->
         true = os:unsetenv(Env),
         true = os:unsetenv("AIV_DISPATCH_KEY"),
         Report = case Args of
-            ["install", Role] ->
+            ["install", Role, History] ->
                 Admin = pg_connect("AIV_ADMIN_DATABASE_URL"),
                 true = os:unsetenv("AIV_ADMIN_DATABASE_URL"),
-                install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof);
+                install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof,History,{Field,Tag,Key,Scope});
             _ ->
                 Source = pg_options("AIV_DATABASE_URL"),
                 Sink = pg_options("AIV_DISPATCH_DATABASE_URL"),
@@ -88,7 +88,7 @@ restricted(Conn,Schema,Service,Sender) ->
     >>,[Sender,Schema]),
     ok.
 
-install(Admin,Ns,Seal,S,Service,Sender,Proof) ->
+install(Admin,Ns,Seal,S,Service,Sender,Proof,History,Selection) ->
     tx(Admin, fun(Conn) ->
         Ledger = pg_schema(Ns),
         pg_query(Conn,<<"LOCK TABLE ",Ledger/binary,".contract IN ACCESS SHARE MODE">>,[]),
@@ -131,8 +131,31 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof) ->
         ]),
         pg_query(Conn,<<"INSERT INTO ",S/binary,".binding VALUES(true,$1,$2)">>,[Sender,Proof]),
         pg_audit(Conn,Ns),
-        #{installed=>true}
+        case History of
+            "all" -> #{installed=>true};
+            "new" -> #{installed=>true,skipped=>skip_history(Conn,Ledger,Seal,S,Selection)}
+        end
     end).
+
+%% A new queue gives old commits new tickets, and a provider would take them
+%% for new requests. Close every commit that exists before the installation. A
+%% transaction that commits later is not in this snapshot and stays eligible.
+skip_history(Conn,Ledger,Seal,S,Selection) ->
+    pg_cursor(Conn,Ledger),
+    _ = pg_walk(Conn,Seal,fun(_,Command,Bytes) ->
+        case selected(Selection,Command,Bytes) of
+            {ok,Ticket} ->
+                pg_query(Conn,<<"INSERT INTO ",S/binary,".jobs(ticket,state) VALUES($1,'cancelled')">>,[Ticket]),
+                ok;
+            false -> ok
+        end
+    end),
+    #{rows := [[N]]} = pg_query(Conn,<<"SELECT count(*) FROM ",S/binary,".jobs">>,[]),
+    N.
+
+selected({Field,Tag,Key,Scope},#{<<"value">>:=Value},Bytes) ->
+    maps:get(Field,Value) =:= Tag andalso
+        {ok,crypto:mac(hmac,sha256,Key,[Scope,<<"event">>,0,Bytes])}.
 
 check_queue(Pool,S,Service,Sender,Proof) ->
     tx(Pool,fun(Conn) ->
@@ -188,7 +211,7 @@ execute([Action,Capacity,Concurrency],Reader,Ns,Seal,Selection,Writer,S) ->
 %% commit and this scan cannot lose work. A discarded scan publishes no jobs.
 %% Scan a complete snapshot before exposing any new ticket. Only keyed opaque
 %% identifiers ever enter the temporary table, with a fixed 16-frame cursor.
-reconcile(Reader,Ns,Seal,{Field,Tag,Key,Scope},Writer,S,Limit) ->
+reconcile(Reader,Ns,Seal,Selection,Writer,S,Limit) ->
     tx(Writer,fun(Queue) ->
         pg_query(Queue,<<"SELECT pg_advisory_xact_lock(1095325204,hashtext($1))">>,[S]),
         pg_query(Queue,<<"CREATE TEMP TABLE aiv_selection("
@@ -197,15 +220,14 @@ reconcile(Reader,Ns,Seal,{Field,Tag,Key,Scope},Writer,S,Limit) ->
             Schema = pg_schema(Ns),
             pg_start(Conn,Ns,{Schema,Seal}),
             pg_cursor(Conn,Schema),
-            Count = pg_walk(Conn,Seal,fun(_,#{<<"value">>:=Value}=Command,Bytes) ->
-                case maps:get(Field,Value) of
-                    Tag ->
-                        Ticket = crypto:mac(hmac,sha256,Key,[Scope,<<"event">>,0,Bytes]),
+            Count = pg_walk(Conn,Seal,fun(_,Command,Bytes) ->
+                case selected(Selection,Command,Bytes) of
+                    {ok,Ticket} ->
                         [_,Source,Revision] = seal_metadata(Seal,Command),
                         pg_query(Queue,<<"INSERT INTO pg_temp.aiv_selection VALUES($1,$2,$3)">>,
                                  [Ticket,Source,Revision]),
                         ok;
-                    _ -> ok
+                    false -> ok
                 end
             end),
             pg_count(Conn,Schema,Count)

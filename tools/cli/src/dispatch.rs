@@ -13,6 +13,9 @@ pub(crate) struct Args {
     /// Install an isolated inbox as the deployment owner for this existing login.
     #[arg(long, value_name="ROLE", conflicts_with_all=["stage_only", "cancel"])]
     install: Option<String>,
+    /// Let a new queue for an external call also send the commits that already exist.
+    #[arg(long, requires = "install")]
+    include_history: bool,
     /// Manage subscriptions or deliver approved publications to follower inboxes.
     #[arg(long, value_enum, conflicts_with_all=["on","install","cancel","status","stage_only","workers","limit"])]
     followers: Option<followers::Action>,
@@ -53,6 +56,7 @@ pub(crate) fn observe(
             db,
             on,
             install: None,
+            include_history: false,
             followers: None,
             receiver: None,
             stage_only: false,
@@ -93,6 +97,12 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     } else {
         opts.on.clone().unwrap_or_default()
     };
+    if opts.include_history && app.dispatch.is_none() {
+        return Err(Diagnostic::project(
+            "Q501",
+            "Use --include-history only with [dispatch]. A local inbox always covers the whole history.",
+        ));
+    }
     if app.mode != Entry::Transaction || app.vote_shape.is_none() || selector(app, &on).is_none() {
         return Err(Diagnostic::project(
             "Q501",
@@ -177,7 +187,14 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     let mut args = vec![opts.db.postgres.clone(), on, destination.into()];
     if let Some(role) = &opts.install {
         inputs.push("AIV_ADMIN_DATABASE_URL");
-        args.extend(["install".into(), role.clone()]);
+        // An inbox is a local marker and may cover the past. An external call
+        // could repeat what an earlier queue already sent.
+        let history = if app.dispatch.is_none() || opts.include_history {
+            "all"
+        } else {
+            "new"
+        };
+        args.extend(["install".into(), role.clone(), history.into()]);
     } else {
         inputs.extend(["AIV_DATABASE_URL", "AIV_DISPATCH_DATABASE_URL"]);
         if opts.status {

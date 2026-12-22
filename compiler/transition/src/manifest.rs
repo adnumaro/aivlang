@@ -681,7 +681,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             {
                 return Diagnostic::project(
                     "N201",
-                    "Declare on, send and deadline_seconds in [dispatch]. Set send and the optional lookup to { call = 'destination.call', request = 'module.function', settle = 'module.function' }.",
+                    "Declare on, send and deadline_seconds in [dispatch]. Set send and the optional lookup to { call = 'destination.call', key = 'input', request = 'module.function', settle = 'module.function' }.",
                 );
             }
             if let Some(web) = table.as_ref().and_then(|t| t.get("web")) {

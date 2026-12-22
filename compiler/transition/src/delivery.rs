@@ -23,6 +23,8 @@ pub struct Delivery {
 pub struct Exchange {
     /// An approved call, `destination.call`.
     pub call: String,
+    /// The String input of that call which carries the delivery's own key.
+    pub key: String,
     /// Pure `(String, T) -> CallInput`. The text identifies the delivery.
     pub request: String,
     /// Pure `(T, Outcome) -> T`.

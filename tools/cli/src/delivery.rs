@@ -2,7 +2,7 @@
 //! the request from a committed record and reads the outcome that the host saw.
 use crate::{Diagnostic, operation::InterfaceType as Ty, outbound, project::Checked};
 use aiv_core::type_::PRELUDE_MODULE_NAME;
-use aiv_transition::{Delivery, Destination, Exchange, input_type};
+use aiv_transition::{Delivery, Destination, Exchange, Kind, Template, input_type};
 use std::collections::BTreeMap;
 
 fn invalid(message: impl Into<String>) -> Diagnostic {
@@ -72,6 +72,15 @@ fn target<'a>(app: &'a Checked, call: &str) -> Option<(&'a Destination, String, 
     ))
 }
 
+/// One-based place of the input that carries the ticket.
+fn position(template: &Template, key: &str) -> Option<usize> {
+    template
+        .inputs
+        .iter()
+        .position(|field| field.name == key && field.kind == Kind::String)
+        .map(|i| i + 1)
+}
+
 /// The two operations of an exchange have exactly one valid type each.
 fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Result<(), Diagnostic> {
     let (destination, module, call) = target(app, &exchange.call).ok_or_else(|| {
@@ -84,6 +93,14 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
         return Err(invalid(
             "dispatch.lookup.call must use GET. A lookup never changes the provider.",
         ));
+    }
+    let shapes = destination.shapes().expect("validated types");
+    let template = spec.template(&shapes).expect("validated template");
+    if position(&template, &exchange.key).is_none() {
+        return Err(invalid(format!(
+            "dispatch.{role}.key must name a String input of {}. The host writes the delivery's own key there.",
+            exchange.call
+        )));
     }
     let types = |key: &str| {
         let (module, name) = key.split_once('.')?;
@@ -108,7 +125,7 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
     });
     if !request {
         return Err(invalid(format!(
-            "dispatch.{role}.request must name an exported pure operation (String, T) -> {input}. T is the record of {}.main. Place the text in the request. It identifies the delivery.",
+            "dispatch.{role}.request must name an exported pure operation (String, T) -> {input}. T is the record of {}.main. The text identifies the delivery.",
             app.entry
         )));
     }
@@ -174,7 +191,13 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
     for (role, exchange) in roles {
         let (target, request, settle) = match exchange {
             Some(e) => (
-                format!("\"{}\"", e.call),
+                {
+                    let (destination, _, call) = target(app, &e.call).expect("checked call");
+                    let shapes = destination.shapes().expect("validated types");
+                    let template = destination.calls[&call].template(&shapes);
+                    let place = position(&template.expect("validated template"), &e.key);
+                    format!("{{\"{}\",{}}}", e.call, place.expect("checked key"))
+                },
                 call(&e.request, "Key,Record"),
                 call(&e.settle, "Record,Outcome"),
             ),
@@ -204,8 +227,9 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
     let (_, dispatcher) = dispatcher
         .split_once("-define(MAX_FRAME, 1048576).\n")
         .expect("dispatcher header");
+    let (field, tag) = delivery.on.split_once('=').expect("checked selector");
     format!(
-        "-define(AIV_DELIVERY,true).\n{dispatcher}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\n",
+        "-define(AIV_DELIVERY,true).\n-define(AIV_FIELD,<<\"{field}\">>).\n-define(AIV_TAG,<<\"{tag}\">>).\n{dispatcher}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\n",
         aiv_server::DISPATCH_POOL,
         aiv_http::WEB_CODEC,
         aiv_server::DELIVERY,

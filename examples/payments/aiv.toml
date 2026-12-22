@@ -22,8 +22,8 @@ role = "aiv_payments"
 
 [dispatch]
 on = "stage=Pending"
-send = { call = "gateway.charge", request = "adapter.charge", settle = "adapter.charged" }
-lookup = { call = "gateway.search", request = "adapter.search", settle = "adapter.found" }
+send = { call = "gateway.charge", key = "key", request = "adapter.charge", settle = "adapter.charged" }
+lookup = { call = "gateway.search", key = "delivery", request = "adapter.search", settle = "adapter.found" }
 deadline_seconds = 86400
 
 [outbound.gateway]

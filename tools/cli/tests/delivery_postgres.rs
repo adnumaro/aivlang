@@ -105,33 +105,45 @@ impl Trial {
         };
         trial.port = trial.line()["honest"].to_string();
         let app = trial.variant("app", |text| text);
-        for step in [&["deploy"][..], &["dispatch", "--install"]] {
-            let mut command = trial.command(step[0], &app);
-            if step.len() > 1 {
-                command.args(["--install", &trial.sender]);
-            }
-            let out = command
-                .env_remove("AIV_DATABASE_URL")
-                .env_remove("AIV_DISPATCH_DATABASE_URL")
-                .env("AIV_ADMIN_DATABASE_URL", &trial.owner_url)
-                .output()
-                .unwrap();
-            assert!(out.status.success(), "{out:?}");
-        }
+        trial.operator("deploy", &app, &[]);
+        assert_eq!(trial.install(&[])["skipped"], 0);
         let built = trial.quiet(Command::new(KIT).arg("build").arg(&app).output().unwrap());
         assert!(built.status.success());
         trial
     }
 
-    /// The example with its test port, after an edit to the manifest and adapter.
+    #[track_caller]
+    fn operator(&self, action: &str, root: &Path, args: &[&str]) -> Output {
+        let out = self
+            .command(action, root)
+            .args(args)
+            .env_remove("AIV_DATABASE_URL")
+            .env_remove("AIV_DISPATCH_DATABASE_URL")
+            .env("AIV_ADMIN_DATABASE_URL", &self.owner_url)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        self.quiet(out)
+    }
+
+    #[track_caller]
+    fn install(&self, extra: &[&str]) -> Value {
+        let args = [&["--install", self.sender.as_str()], extra].concat();
+        let out = self.operator("dispatch", &self.dir.path().join("app"), &args);
+        serde_json::from_slice(&out.stdout).unwrap()
+    }
+
+    /// The example with its test port, after an edit to any of its files.
     fn variant(&self, name: &str, edit: impl Fn(String) -> String) -> PathBuf {
         let root = self.dir.path().join(name);
         fs::create_dir_all(root.join("src")).unwrap();
         let example = Path::new("../../examples/payments");
-        for file in ["src/domain.aivl", "src/payment.aivl"] {
-            fs::copy(example.join(file), root.join(file)).unwrap();
-        }
-        for file in ["aiv.toml", "src/adapter.aivl"] {
+        for file in [
+            "aiv.toml",
+            "src/adapter.aivl",
+            "src/domain.aivl",
+            "src/payment.aivl",
+        ] {
             let text = fs::read_to_string(example.join(file)).unwrap();
             let text = text
                 .replacen("port = 8443", &format!("port = {}", self.port), 1)
@@ -145,12 +157,7 @@ impl Trial {
 
     /// Without a lookup every unknown delivery stays visible.
     fn blind(&self) -> PathBuf {
-        self.variant("blind", |text| {
-            text.lines()
-                .filter(|line| !line.starts_with("lookup = "))
-                .map(|line| format!("{line}\n"))
-                .collect()
-        })
+        self.variant("blind", without_lookup)
     }
 
     fn command(&self, action: &str, root: &Path) -> Command {
@@ -278,6 +285,13 @@ impl Trial {
     }
 }
 
+fn without_lookup(text: String) -> String {
+    text.lines()
+        .filter(|line| !line.starts_with("lookup = "))
+        .map(|line| format!("{line}\n"))
+        .collect()
+}
+
 fn row(stage: &str, reference: &str, reason: &str) -> (String, String, String) {
     (stage.into(), reference.into(), reason.into())
 }
@@ -295,6 +309,7 @@ fn counts(report: &Value) -> BTreeMap<&str, u64> {
         "unknown",
         "escalated",
         "dead",
+        "cancelled",
     ]
     .into_iter()
     .filter_map(|name| Some((name, report[name].as_u64().filter(|n| *n > 0)?)))
@@ -635,4 +650,156 @@ fn a_wrong_program_is_caught_by_the_queue() {
         (&seen["attempts lost-1"], &seen["charged lost-1"]),
         (&json!(1), &json!(1))
     );
+}
+
+/// A conclusion that keeps the selected tag would be a new request with a new
+/// key. The entry of this variant would accept it.
+#[test]
+fn a_conclusion_cannot_ask_for_a_second_send() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "lost-1")]);
+    let doubt = "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)";
+    let permissive = |text: String| {
+        text.replacen(
+            "  _ -> next != old && next != domain.Pending",
+            "  _ -> old == domain.Pending",
+            1,
+        )
+    };
+    // Without a lookup nothing else could settle the record first.
+    let retry = trial.variant("retry", |text| {
+        without_lookup(permissive(text)).replacen(
+            doubt,
+            "outbound.Unknown(_, _) -> domain.Payment(..p, reason: \"retry\")",
+            1,
+        )
+    });
+    let passes: Vec<_> = (0..3).map(|_| trial.dispatch(&retry)).collect();
+    let seen = trial.seen();
+    assert_eq!(seen["attempts lost-1"], 1, "{seen}");
+    assert_eq!(seen["charged lost-1"], 1, "{seen}");
+    for (report, claims) in passes.iter().zip([1, 0, 0]) {
+        assert_eq!(report["claims"], claims, "{report}");
+        assert_eq!(report["escalated"], 1, "{report}");
+    }
+    assert_eq!(trial.stages(&["p1"]), [row("Pending", "", "")]);
+
+    // An operation that never returns concludes nothing and holds no lease.
+    trial.commit(&[("p2", "lost-2")]);
+    let spin = trial.variant("spin", |text| {
+        text.replacen(
+            doubt,
+            "outbound.Unknown(_, _) -> spin(p)\n\nspin p:domain.Payment = spin(p)",
+            1,
+        )
+    });
+    let report = trial.dispatch(&spin);
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 1), ("escalated", 2)])
+    );
+    assert_eq!(trial.seen()["attempts lost-2"], 1);
+}
+
+#[test]
+fn only_the_current_revision_is_sent_with_the_ticket_as_its_key() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1"), ("p2", "good-2")]);
+    // The client changes its mind before any pass.
+    let withdrawn = trial.ask(&[json!({"id":"withdraw","key":"p1","version":1,"value":{
+        "stage":"Failed","order":"good-1","amount":1200,"currency":"eur","reference":"","reason":"withdrawn"}})]);
+    assert_eq!(withdrawn[0]["commit"], true, "{withdrawn:?}");
+    // This program puts the order where the key belongs.
+    let swapped = trial.variant("swapped", |text| {
+        text.replacen(
+            "gateway.ChargeInput(key,p.amount",
+            "gateway.ChargeInput(p.order,p.amount",
+            1,
+        )
+    });
+    let report = trial.dispatch(&swapped);
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 2), ("sent", 1), ("cancelled", 1)])
+    );
+    let seen = trial.seen();
+    assert_eq!(seen["attempts good-1"], Value::Null, "{seen}");
+    assert_eq!(seen["attempts good-2"], 1);
+    let key = seen["key /v1/charges"].as_str().unwrap();
+    let tickets: i64 = trial
+        .queue()
+        .query_one(
+            "SELECT count(*) FROM jobs WHERE state='sent' AND encode(ticket,'hex')=$1",
+            &[&key],
+        )
+        .unwrap()
+        .get(0);
+    assert_eq!(tickets, 1, "{key}");
+    assert_eq!(
+        trial.stages(&["p1", "p2"]),
+        [
+            row("Failed", "", "withdrawn"),
+            row("Confirmed", "ch_good-2", "")
+        ]
+    );
+}
+
+#[test]
+fn a_new_queue_does_not_repeat_the_past() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1")]);
+    let app = trial.dir.path().join("app");
+    let reinstall = |trial: &Trial, extra: &[&str]| {
+        trial
+            .queue()
+            .batch_execute(&format!("DROP SCHEMA aiv_events_{} CASCADE", trial.ns))
+            .unwrap();
+        trial.install(extra)
+    };
+    // An earlier queue may have sent this commit. Its tickets are gone.
+    assert_eq!(reinstall(&trial, &[])["skipped"], 1);
+    trial.commit(&[("p2", "good-2")]);
+    assert_eq!(
+        counts(&trial.dispatch(&app)),
+        BTreeMap::from([("claims", 1), ("sent", 1), ("cancelled", 1)])
+    );
+    assert_eq!(trial.seen()["attempts good-1"], Value::Null);
+    // The operator can decide that the past is safe to send. A settled record
+    // is never selected again, because its commit is no longer current.
+    assert_eq!(
+        reinstall(&trial, &["--include-history"])["skipped"],
+        Value::Null
+    );
+    assert_eq!(
+        counts(&trial.dispatch(&app)),
+        BTreeMap::from([("claims", 2), ("sent", 1), ("cancelled", 1)])
+    );
+    let seen = trial.seen();
+    assert_eq!(seen["attempts good-1"], 1);
+    assert_eq!(seen["attempts good-2"], 1);
+}
+
+#[test]
+fn a_dispatcher_that_dies_on_its_last_attempt_still_settles_the_record() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1")]);
+    let app = trial.dir.path().join("app");
+    trial.report(
+        trial
+            .command("dispatch", &app)
+            .arg("--stage-only")
+            .spawn()
+            .unwrap(),
+    );
+    // Three claims whose processes died before the mark.
+    trial
+        .queue()
+        .batch_execute(
+            "INSERT INTO ownership(ticket,attempt,owner) SELECT ticket,n,decode(repeat(lpad(n::text,2,'0'),16),'hex') FROM jobs,generate_series(1,3) n;
+             UPDATE jobs SET state='active',attempt=3,owner=decode(repeat('03',16),'hex'),expires=clock_timestamp()-interval '1 second'",
+        )
+        .unwrap();
+    assert_eq!(counts(&trial.dispatch(&app)), BTreeMap::from([("dead", 1)]));
+    assert_eq!(trial.stages(&["p1"]), [row("Failed", "", "not_sent")]);
+    assert_eq!(trial.seen()["attempts good-1"], Value::Null);
 }

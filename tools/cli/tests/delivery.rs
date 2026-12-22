@@ -222,8 +222,8 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
         ("call = \"gateway.charge\"", "call = \"other.charge\""),
         // A lookup can never change the provider.
         (
-            "call = \"gateway.search\", request = \"adapter.search\", settle = \"adapter.found\"",
-            "call = \"gateway.charge\", request = \"adapter.charge\", settle = \"adapter.charged\"",
+            "call = \"gateway.search\", key = \"delivery\", request = \"adapter.search\", settle = \"adapter.found\"",
+            "call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\"",
         ),
         (
             "request = \"adapter.charge\"",
@@ -238,6 +238,10 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
             "settle = \"adapter.charged\"",
             "settle = \"adapter.failed\"",
         ),
+        // The operator names the input that carries the delivery's own key.
+        ("key = \"key\", ", ""),
+        ("key = \"key\", ", "key = \"amount\", "),
+        ("key = \"key\", ", "key = \"missing\", "),
         ("deadline_seconds = 86400", "deadline_seconds = 0"),
         ("deadline_seconds = 86400\n", ""),
     ] {

@@ -1,7 +1,7 @@
 //! First-order effect checking on Gleam's typed syntax tree.
 //! Grants authorize local use of primitives. A function's effects
 //! also include the effects of the operations it calls.
-use crate::{Diagnostic, Policy, once, outbound, outcome, resources};
+use crate::{Diagnostic, Policy, once, outbound, resources};
 use aiv_core::{
     ast::{
         AssignmentKind, Constant, Statement, TypedAssert, TypedAssignment, TypedClauseGuard,
@@ -112,7 +112,7 @@ impl Body {
             return;
         };
         for s in prefix {
-            if !s.type_().is_result() && !outcome::mentions(&s.type_()) {
+            if !s.type_().is_result() {
                 continue;
             }
             let at = s.location().start;
@@ -443,12 +443,6 @@ pub fn analyze(
                 ));
             }
             let mut body = Body::default();
-            // Ignoring a parameter would drop an outcome without a row for it.
-            for arg in fun.arguments.iter().filter(|a| outcome::mentions(&a.type_)) {
-                body.unconsumed.insert(arg.location.start);
-                body.result_bindings
-                    .insert(arg.location.start, arg.location.start);
-            }
             body.results(&fun.body);
             body.visit_typed_function(fun);
             if let Some((at, why)) = body.unsupported {
@@ -536,7 +530,7 @@ pub fn analyze(
                 function.module,
                 at,
                 format!(
-                    "{key} discards a Result or an outbound outcome. Return it, match its rows, or pass it to a handler."
+                    "{key} discards a Result. Return it, match Ok and Error, or pass it to a handler."
                 ),
             ));
         }

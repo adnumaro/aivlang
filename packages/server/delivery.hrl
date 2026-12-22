@@ -16,6 +16,14 @@ delivery(State,Pool,S,Workers,Limit,Open) ->
     pg_query(Pool, <<"UPDATE ",S/binary,".jobs SET state='unknown',expires=NULL "
                      "WHERE state='sending' AND expires<=clock_timestamp()">>,[]),
     {_, Deadline} = delivery_policy(),
+    %% The claim that finds an expired third attempt only marks it dead. Its
+    %% program still has to learn that nothing was sent.
+    #{rows := Dead} = pg_query(Pool, <<
+        "SELECT ticket FROM ",S/binary,".jobs WHERE state='dead' AND ticket=ANY($1) ORDER BY ticket"
+    >>,[maps:keys(Sources)]),
+    lists:foreach(fun([Ticket]) ->
+        delivery_unsent(State,Ticket,maps:get(Ticket,Sources),{unsent,unreachable})
+    end,Dead),
     #{rows := Unknown} = pg_query(Pool, <<
         "SELECT j.ticket,j.owner,o.started+$2::bigint*interval '1 second'<=clock_timestamp() "
         "FROM ",S/binary,".jobs j JOIN ",S/binary,".ownership o USING(ticket,attempt,owner) "
@@ -67,30 +75,56 @@ delivery_join(Pool,S,{Pid,Ref,Ticket,Owner}) ->
         {'DOWN',Ref,process,Pid,_} -> _ = release(Pool,S,Ticket,Owner), failed
     end.
 
+%% Send a commit only while it is still the current revision of its record. The
+%% program settles the current record, so an answer to an older request would
+%% be applied to a decision that no longer holds.
 delivery_one(State,Pool,S,Source,Ticket,Owner) ->
     {Key,Value} = delivery_load(State,Source),
     {Lease,_} = delivery_policy(),
+    %% Check again under the last permission. Connecting can take a while.
     Mark = fun() ->
-        #{num_rows := N} = pg_query(Pool, <<
-            "UPDATE ",S/binary,".jobs j SET state='sending',"
-            "expires=clock_timestamp()+$3::bigint*interval '1 second' WHERE ",(live_grant(S))/binary
-        >>,[Ticket,Owner,Lease]),
-        N =:= 1
+        delivery_current(State,Source) andalso delivery_mark(Pool,S,Ticket,Owner,Lease)
     end,
-    case delivery_call(send,Ticket,Value,Mark) of
-        {unsent,_} = Outcome ->
-            _ = release(Pool,S,Ticket,Owner),
-            %% After the last attempt the program learns that nothing was sent.
-            case pg_query(Pool, <<"SELECT 1 FROM ",S/binary,".jobs WHERE ticket=$1 AND state='dead'">>,[Ticket]) of
-                #{rows := [_]} -> delivery_conclude(State,Ticket,unsent,Key,send,Outcome);
-                _ -> ok
+    Outcome = case delivery_current(State,Source) of
+        true -> delivery_call(send,Ticket,Value,Mark);
+        false -> {unsent,denied}
+    end,
+    case Outcome of
+        {unsent,_} ->
+            case delivery_current(State,Source) of
+                true ->
+                    _ = release(Pool,S,Ticket,Owner),
+                    %% After the last attempt the program learns that nothing was sent.
+                    case pg_query(Pool, <<"SELECT 1 FROM ",S/binary,".jobs WHERE ticket=$1 AND state='dead'">>,[Ticket]) of
+                        #{rows := [_]} -> delivery_unsent(State,Ticket,Source,Outcome);
+                        _ -> ok
+                    end;
+                false ->
+                    pg_query(Pool, <<"UPDATE ",S/binary,".jobs j SET state='cancelled',expires=NULL WHERE ",
+                                     (live_grant(S))/binary>>,[Ticket,Owner])
             end;
-        Outcome ->
+        _ ->
             Final = delivery_state(element(1,Outcome)),
             case delivery_conclude(State,Ticket,element(1,Outcome),Key,send,Outcome) of
                 rejected -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>);
                 _ -> delivery_finish(Pool,S,Ticket,Owner,Final)
             end
+    end.
+
+delivery_mark(Pool,S,Ticket,Owner,Lease) ->
+    #{num_rows := N} = pg_query(Pool, <<
+        "UPDATE ",S/binary,".jobs j SET state='sending',"
+        "expires=clock_timestamp()+$3::bigint*interval '1 second' WHERE ",(live_grant(S))/binary
+    >>,[Ticket,Owner,Lease]),
+    N =:= 1.
+
+%% When a newer revision owns the record, this attempt has nothing to settle.
+delivery_unsent(State,Ticket,Source,Outcome) ->
+    case delivery_current(State,Source) of
+        true ->
+            {Key,_} = delivery_load(State,Source),
+            delivery_conclude(State,Ticket,unsent,Key,send,Outcome);
+        false -> superseded
     end.
 
 delivery_state(answered) -> <<"sent">>;
@@ -138,18 +172,17 @@ delivery_lookup(State,Ticket,Key) ->
     end.
 
 %% The ticket is a keyed digest of the exact committed request, so it is the
-%% same after a restart and after a storage key rotation. It is the provider's
-%% idempotency key. A request that omits it is not sent.
+%% same after a restart and after a storage key rotation. The host writes it
+%% into the input that the manifest names as the key, whatever the program put
+%% there. The provider then sees one key per commit.
 delivery_call(Role,Ticket,Value,Mark) ->
     Token = binary:encode_hex(Ticket,lowercase),
     Record = decode_record(aiv_schema(),Value),
     case delivery_apply(fun() -> delivery_request(Role,Token,Record) end) of
         {ok,Input} ->
-            [_|Args] = tuple_to_list(Input),
-            case lists:member(Token,Args) of
-                true -> aiv_outbound:deliver(delivery_target(Role),Args,Mark);
-                false -> {unsent,denied}
-            end;
+            {Call,Position} = delivery_target(Role),
+            [_|Args] = tuple_to_list(setelement(Position+1,Input,Token)),
+            aiv_outbound:deliver(Call,Args,Mark);
         failed -> {unsent,denied}
     end.
 
@@ -167,6 +200,9 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome) ->
                     web_encode(Shape,delivery_settle(Role,Record,Outcome))
                 end) of
                     {ok,Value} -> unchanged;
+                    %% A new revision with the selected tag is a new request with
+                    %% a new key. Only a client may ask for that.
+                    {ok,#{?AIV_FIELD := ?AIV_TAG}} -> rejected;
                     {ok,Next} ->
                         Command = #{<<"id">> => Id,<<"key">> => Key,<<"version">> => Version,<<"value">> => Next},
                         case vote(Command,Value) of
@@ -202,7 +238,14 @@ delivery_load(State,{Source,Revision}) ->
         {Key,Value}
     end).
 
-%% Application code is pure here. Bound it like a vote.
+delivery_current({postgres,_,{_,Seal}} = State,{Source,Revision}) ->
+    delivery_transaction(State,fun({postgres,Conn,{Schema,_}}) ->
+        #{<<"version">> := Version} = pg_load(Conn,Seal,<<"aiv_by_key">>,pg_latest(Schema),[Source]),
+        Version+1 =:= Revision
+    end).
+
+%% Application code is pure here. Bound it like a vote, so an operation that
+%% never returns costs one second and then counts as no conclusion.
 delivery_apply(Fun) ->
     {Pid,Ref} = spawn_opt(fun() -> exit({applied,Fun()}) end,
         [monitor,{max_heap_size,#{size => 4000000,kill => true,error_logger => false}}]),
