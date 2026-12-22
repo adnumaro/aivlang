@@ -206,6 +206,7 @@ aiv_pg_query_count(Sql, Tag, _, N)
                 <<"SET",0>>, <<"LOCK TABLE",0>>, <<"DECLARE CURSOR",0>>, <<"CLOSE CURSOR",0>>,
                 <<"CREATE SCHEMA",0>>, <<"CREATE TABLE",0>>, <<"CREATE INDEX",0>>,
                 <<"CREATE POLICY",0>>, <<"ALTER TABLE",0>>, <<"GRANT",0>>, <<"REVOKE",0>>,
+                <<"DROP SCHEMA",0>>,
                 <<"LISTEN",0>>, <<"UNLISTEN",0>>
             ]),
             0

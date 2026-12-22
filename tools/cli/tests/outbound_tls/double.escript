@@ -160,24 +160,52 @@ provide([<<"/v1/charges">>, Query], _, _, _, S, _) ->
     json(S, encode(#{object => list, data => Found, has_more => false}));
 %% A list in pages of two titles. The source names how it behaves: long-3 has
 %% three pages, endless always has another one, and lost-3 loses the first
-%% reply for its second page.
-provide([<<"/v1/entries">>, Query], Key, _, _, S, _) ->
-    #{<<"source">> := Source, <<"cursor">> := Cursor} = maps:from_list(uri_string:dissect_query(Query)),
+%% reply for its second page. The titles of wide-3 have 8 KB each and those of
+%% huge-3 30 KB. A page of dense-3 has 2500 short ones.
+provide([<<"/v1/entries">>, Query], Key, Headers, Body, S, Secret) ->
+    case maps:from_list(uri_string:dissect_query(Query)) of
+        #{<<"source">> := <<"echo-", Form/binary>>} ->
+            echo(Form, maps:get(<<"authorization">>, Headers), S, Secret);
+        Asked -> entries(Asked, Key, Headers, Body, S)
+    end;
+provide([Path], _, _, _, S, Secret) ->
+    reply(lists:last(binary:split(Path, <<"/">>, [global])), S, Secret).
+
+entries(#{<<"source">> := Source, <<"cursor">> := Cursor}, _, _, _, S) ->
     N = case Cursor of <<"first">> -> 1; _ -> binary_to_integer(Cursor) end,
     [Case | Pages] = binary:split(Source, <<"-">>),
     count(<<"pages ", Source/binary>>),
     Asked = count(<<"page ", Source/binary, " ", (integer_to_binary(N))/binary>>),
-    _ = Key,
     More = Case =:= <<"endless">> orelse N < binary_to_integer(hd(Pages)),
-    Title = fun(I) -> iolist_to_binary([Source, "/", integer_to_list(2 * N - 2 + I)]) end,
-    Page = #{entries => [Title(1), Title(2)]},
+    {Count, Fill} = case Case of
+        <<"wide">> -> {2, 8000};
+        <<"huge">> -> {2, 30000};
+        <<"dense">> -> {2500, 0};
+        _ -> {2, 0}
+    end,
+    Title = fun(I) -> iolist_to_binary([Source, "/", integer_to_list(Count * (N - 1) + I), binary:copy(<<"w">>, Fill)]) end,
+    Page = #{entries => [Title(I) || I <- lists:seq(1, Count)]},
     case Case =:= <<"lost">> andalso N =:= 2 andalso Asked =:= 1 of
         true -> ok;
         false when More -> json(S, encode(Page#{next => integer_to_binary(N + 1)}));
         false -> json(S, encode(Page))
-    end;
-provide([Path], _, _, _, S, Secret) ->
-    reply(lists:last(binary:split(Path, <<"/">>, [global])), S, Secret).
+    end.
+
+%% Some services repeat the request headers in their reply, as an echo service
+%% does. The form says where the credential is and what was done to it.
+echo(Form, Header, S, Secret) ->
+    Half = byte_size(Secret) div 2,
+    Entries = case Form of
+        <<"apart">> -> [<<"fine">>];
+        <<"whole">> -> [Header];
+        <<"base64">> -> [base64:encode(Header)];
+        <<"upper">> -> [string:uppercase(Header)];
+        <<"masked">> -> [binary:part(Header, 0, byte_size(Header) - 1)];
+        <<"split">> -> [binary:part(Secret, 0, Half), binary:part(Secret, Half, byte_size(Secret) - Half)]
+    end,
+    Body = encode(#{entries => Entries, headers => #{'Authorization' => Header}}),
+    head(S, "200 OK", ["X-Echo: ", Header, "\r\nContent-Length: ", integer_to_list(byte_size(Body)), "\r\n"]),
+    ssl:send(S, Body).
 
 encode(Term) -> iolist_to_binary(json:encode(Term)).
 

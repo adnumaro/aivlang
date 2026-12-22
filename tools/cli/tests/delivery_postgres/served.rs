@@ -172,7 +172,7 @@ fn directory(trial: &Trial, app: &Path, tokens: &[(&str, &str)]) {
     let tokens: BTreeMap<_, _> = tokens.iter().map(|(t, who)| (hash(t), *who)).collect();
     let record =
         json!({"owner":"alice","members":["reader"],"editors":[],"revision":0,"approvals":[]});
-    let records: BTreeMap<_, _> = ["p1", "p2", "p3"].map(|key| (key, record.clone())).into();
+    let records: BTreeMap<_, _> = (1..10).map(|n| (format!("p{n}"), record.clone())).collect();
     let next = trial.dir.path().join("next");
     let file = OpenOptions::new()
         .create_new(true)

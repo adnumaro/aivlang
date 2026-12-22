@@ -19,27 +19,18 @@ parse(Bytes) ->
 delivery_start() -> ok.
 -endif.
 
-dispatch_main([Name, Selector, Destination | Args]) ->
+dispatch_main([Space, Selector, Destination | Args]) ->
     process_flag(sensitive, true),
     ok = logger:set_primary_config(level, none),
     try
-        Ns = pg_namespace(Name),
-        [Field, Tags] = binary:split(list_to_binary(Selector), <<"=">>),
+        Ns = pg_namespace(Space),
         Schema = <<"aiv_events_",Ns/binary>>,
         {_, _, Env, Service} = aiv_storage(),
         Seal = pg_keys(Ns, aiv_storage()),
         <<Key:32/binary>> = binary:decode_hex(list_to_binary(os:getenv("AIV_DISPATCH_KEY"))),
         true = Key =/= binary:decode_hex(list_to_binary(os:getenv(Env))),
-        %% Dispatch identity survives a ledger key or cipher change. Never mix
-        %% the deduplication key with a frame key or persist either in SQL.
-        %% An external destination is part of the identity of its queue. Each
-        %% tag has its own call, and a ticket belongs to one of them.
-        Routes = [{Tag,[<<"aiv/inbox/1">>,0,Ns,0,aiv_shape(),0,Field,0,Tag,0 |
-                        case Call of <<"inbox">> -> []; _ -> [<<"aiv/call/1">>,0,Call,0] end]}
-                  || {Tag,Call} <- lists:zip(binary:split(Tags,<<",">>,[global]),
-                                             binary:split(list_to_binary(Destination),<<",">>,[global]))],
-        Proof = crypto:mac(hmac,sha256,Key,[[Scope || {_,Scope} <- Routes],<<"binding">>]),
-        Selection = {Field,maps:from_list(Routes),Key},
+        Names = [list_to_binary(Name) || Name <- [Selector,Destination]],
+        {Selection,Proof} = selection(Ns,Key,Names),
         true = os:unsetenv(Env),
         true = os:unsetenv("AIV_DISPATCH_KEY"),
         ok = delivery_start(),
@@ -47,7 +38,7 @@ dispatch_main([Name, Selector, Destination | Args]) ->
             ["install", Role, History] ->
                 Admin = pg_connect("AIV_ADMIN_DATABASE_URL"),
                 true = os:unsetenv("AIV_ADMIN_DATABASE_URL"),
-                install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof,History,Selection);
+                install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof,History,Names,Selection);
             _ ->
                 Source = pg_options("AIV_DATABASE_URL"),
                 Sink = pg_options("AIV_DISPATCH_DATABASE_URL"),
@@ -70,6 +61,27 @@ dispatch_main([Name, Selector, Destination | Args]) ->
         throw:{refused,Why} -> ok = file:write(standard_io,json:encode(#{refused=>Why})), halt(65);
         _:_ -> halt(74)
     end.
+
+%% Dispatch identity survives a ledger key or cipher change. Never mix the
+%% deduplication key with a frame key or persist either in SQL. An external
+%% destination is part of the identity of its queue. Each tag has its own call,
+%% and a ticket belongs to one of them.
+selection(Ns,Key,[Selector,Calls]) ->
+    [Field, Tags] = binary:split(Selector, <<"=">>),
+    Routes = [{Tag,[<<"aiv/inbox/1">>,0,Ns,0,aiv_shape(),0,Field,0,Tag,0 |
+                    case Call of <<"inbox">> -> []; _ -> [<<"aiv/call/1">>,0,Call,0] end]}
+              || {Tag,Call} <- lists:zip(binary:split(Tags,<<",">>,[global]),binary:split(Calls,<<",">>,[global]))],
+    Proof = crypto:mac(hmac,sha256,Key,[[Scope || {_,Scope} <- Routes],<<"binding">>]),
+    {{Field,maps:from_list(Routes),Key},Proof}.
+
+%% The host names each conclusion after its ticket and what it is about.
+delivery_id(Ticket,Kind) ->
+    binary:encode_hex(crypto:hash(sha256,[<<"aiv/delivery/1">>,0,atom_to_binary(Kind),0,Ticket]),lowercase).
+
+%% shortcut: one walk over the ledger has ten minutes, read in parts when a history needs more.
+walk(Pool,Fun) ->
+    {ok,Result} = pg_transaction(Pool,Fun,[{timeout,600000}]),
+    Result.
 
 endpoint(Options) ->
     [proplists:get_value(Field,Options) || Field <- [hostname,port,database]].
@@ -98,8 +110,17 @@ restricted(Conn,Schema,Service,Sender) ->
     >>,[Sender,Schema]),
     ok.
 
-install(Admin,Ns,Seal,S,Service,Sender,Proof,History,Selection) ->
-    tx(Admin, fun(Conn) ->
+%% One scan at a time. The connection gives up on a statement after five
+%% seconds, and another pass can read a long history for longer. So ask again
+%% until the time of the walk is over.
+lock(Queue,S) ->
+    case pg_query(Queue,<<"SELECT pg_try_advisory_xact_lock(1095325204,hashtext($1))">>,[S]) of
+        #{rows := [[true]]} -> ok;
+        _ -> timer:sleep(200), lock(Queue,S)
+    end.
+
+install(Admin,Ns,Seal,S,Service,Sender,Proof,History,[Selector,Calls],Selection) ->
+    walk(Admin, fun(Conn) ->
         Ledger = pg_schema(Ns),
         pg_query(Conn,<<"LOCK TABLE ",Ledger/binary,".contract IN ACCESS SHARE MODE">>,[]),
         pg_audit(Conn,Ns),
@@ -109,13 +130,18 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,History,Selection) ->
         true = Owner =/= Sender,
         restricted(Conn,S,Service,Sender),
         Role = <<$",Sender/binary,$">>,
-        %% One namespace has one immutable selector. Reinstallation cannot
-        %% silently reset tombstones, change the filter or replace the key.
+        %% One namespace has one immutable selector. A queue for other calls
+        %% takes the place of the one that is there, once nothing in it is open.
+        Past = case Calls of
+            <<"inbox">> -> [];
+            _ -> replace(Conn,Ns,Ledger,Seal,S,{Sender,Proof},History,Selection)
+        end,
         lists:foreach(fun(SQL) -> pg_query(Conn,SQL,[]) end, [
             <<"CREATE SCHEMA ",S/binary>>,
             <<"REVOKE ALL ON SCHEMA ",S/binary," FROM PUBLIC">>,
             <<"CREATE TABLE ",S/binary,".binding("
-              "singleton boolean PRIMARY KEY CHECK(singleton),sender name NOT NULL,proof bytea NOT NULL)">>,
+              "singleton boolean PRIMARY KEY CHECK(singleton),sender name NOT NULL,proof bytea NOT NULL,"
+              "selector text NOT NULL,calls text NOT NULL)">>,
             <<"CREATE TABLE ",S/binary,".jobs("
               "ticket bytea PRIMARY KEY CHECK(octet_length(ticket)=32),"
               "state text NOT NULL DEFAULT 'pending' CHECK(state IN "
@@ -139,29 +165,103 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,History,Selection) ->
             <<"GRANT INSERT(ticket,attempt,owner) ON ",S/binary,".ownership TO ",Role/binary>>,
             <<"GRANT INSERT(ticket,owner) ON ",S/binary,".inbox TO ",Role/binary>>
         ]),
-        pg_query(Conn,<<"INSERT INTO ",S/binary,".binding VALUES(true,$1,$2)">>,[Sender,Proof]),
+        pg_query(Conn,<<"INSERT INTO ",S/binary,".binding VALUES(true,$1,$2,$3,$4)">>,[Sender,Proof,Selector,Calls]),
         pg_audit(Conn,Ns),
         case History of
             "all" -> #{installed=>true};
-            "new" -> #{installed=>true,skipped=>skip_history(Conn,Ledger,Seal,S,Selection)}
+            "new" ->
+                [pg_query(Conn,<<"INSERT INTO ",S/binary,".jobs(ticket,state) "
+                                 "SELECT t,'cancelled' FROM unnest($1::bytea[]) t">>,[Part]) || Part <- parts(Past)],
+                #{installed=>true,skipped=>length(Past)}
         end
     end).
 
 %% A new queue gives old commits new tickets, and a provider would take them
-%% for new requests. Close every commit that exists before the installation. A
+%% for new requests. Return those tickets, and the installation closes them. A
 %% transaction that commits later is not in this snapshot and stays eligible.
-skip_history(Conn,Ledger,Seal,S,Selection) ->
+%% A delivery without an end would be forgotten. Refuse to replace it, or to
+%% begin without it, and name it.
+replace(Conn,Ns,Ledger,Seal,S,Binding,History,Selection) ->
+    {Former,Jobs} = former(Conn,Ns,S,Binding,Selection),
+    {Last,Begun,Past} = survey(Conn,Ledger,Seal,[Selection|Former],Jobs),
+    Named = maps:from_list(Begun),
+    Known = [begin
+        Base = #{state=>State,ticket=>binary:encode_hex(Ticket,lowercase)},
+        case Named of #{Ticket := Key} -> Base#{key=>Key}; _ -> Base end
+    end || {Ticket,State} <- maps:to_list(Jobs)],
+    %% An operator closed the cancelled ones. With --include-history the operator
+    %% also answers for what no queue remembers: the new queue sends what waits.
+    %% It has no call for a removed tag.
+    Closed = case Former of
+        [] -> #{};
+        _ -> maps:from_keys([Ticket || Part <- parts([T || {_,Asked,_} <- Last, T <- Asked]),
+                 #{rows := Rows} <- [pg_query(Conn,<<"SELECT ticket FROM ",S/binary,".jobs "
+                     "WHERE state='cancelled' AND ticket=ANY($1)">>,[Part])], [Ticket] <- Rows],closed)
+    end,
+    Open = Known ++ [#{key=>Key,state=>State} || {Key,Asked,State} <- Last,
+                     History =:= "new" orelse State =:= removed,
+                     not lists:any(fun(T) -> is_map_key(T,Jobs) orelse is_map_key(T,Closed) end,Asked)],
+    case Open of
+        [] when Former =:= [] -> Past;
+        [] -> pg_query(Conn,<<"DROP SCHEMA ",S/binary," CASCADE">>,[]), Past;
+        _ -> throw({refused,#{open=>length(Open),deliveries=>lists:sublist(Open,32)}})
+    end.
+
+%% One statement takes a bounded number of values.
+parts([]) -> [];
+parts(List) ->
+    {Part,Rest} = lists:split(min(4096,length(List)),List),
+    [Part|parts(Rest)].
+
+%% The queue that is there, under a lock that no sender can pass. It can only
+%% mark a request before the lock, and then the mark is here to read. In these
+%% states bytes may have left the host, and nobody has closed the delivery.
+former(Conn,Ns,S,Binding,{_,_,Key}) ->
+    case pg_query(Conn,<<"SELECT to_regclass($1::text) IS NULL">>,[<<S/binary,".jobs">>]) of
+        #{rows := [[true]]} -> {[],#{}};
+        _ ->
+            pg_query(Conn,<<"LOCK TABLE ",S/binary,".jobs IN ACCESS EXCLUSIVE MODE">>,[]),
+            #{rows := [[Sender,Proof,Selector,Calls]]} = pg_query(Conn,
+                <<"SELECT sender::text,proof,selector,calls FROM ",S/binary,".binding WHERE singleton">>,[]),
+            %% The same queue again would only lose its receipts.
+            true = {Sender,Proof} =/= Binding andalso Calls =/= <<"inbox">>,
+            #{rows := Rows} = pg_query(Conn,
+                <<"SELECT ticket,state FROM ",S/binary,".jobs WHERE state IN ('sending','unknown','escalated')">>,[]),
+            {Selection,_} = selection(Ns,Key,[Selector,Calls]),
+            {[Selection],maps:from_list([{Ticket,State} || [Ticket,State] <- Rows])}
+    end.
+
+%% Read every record to its last revision and return those that are not
+%% settled, with the tickets of the last request. A record that still asks for
+%% a call waits. If the revision is the queue's own note that nobody knows the
+%% outcome, it is unknown. The ledger says so even after somebody dropped the
+%% queue. Also name the record of each open job, and list the tickets that the
+%% new queue gives to the past.
+survey(Conn,Ledger,Seal,[New|_] = Selections,Jobs) ->
+    Keep = fun({_,_,State} = Last,Open) when State =/= settled -> [Last|Open]; (_,Open) -> Open end,
+    put(aiv_survey,{none,[],[],[]}),
     pg_cursor(Conn,Ledger),
-    _ = pg_walk(Conn,Seal,fun(_,Command,Bytes) ->
-        case selected(Selection,Command,Bytes) of
-            {ok,Ticket} ->
-                pg_query(Conn,<<"INSERT INTO ",S/binary,".jobs(ticket,state) VALUES($1,'cancelled')">>,[Ticket]),
-                ok;
-            false -> ok
-        end
+    _ = pg_walk(Conn,Seal,fun(_,#{<<"id">> := Id,<<"key">> := Key} = Command,Bytes) ->
+        {Last,Open,Begun,Past} = get(aiv_survey),
+        {Before,Rest} = case Last of
+            {Key,Asked,_} -> {Asked,Open};
+            _ -> {[],Keep(Last,Open)}
+        end,
+        Mine = [Ticket || {ok,Ticket} <- [selected(New,Command,Bytes)]],
+        Asks = lists:usort([Ticket || Each <- Selections, {ok,Ticket} <- [selected(Each,Command,Bytes)]]),
+        Now = case {Asks,Mine} of
+            {[],_} ->
+                Lost = lists:member(Id,[delivery_id(Ticket,unknown) || Ticket <- Before]),
+                {Key,Before,case Lost of true -> unknown; false -> settled end};
+            {_,[]} -> {Key,Asks,removed};
+            _ -> {Key,Asks,waiting}
+        end,
+        Found = [{Ticket,Key} || Ticket <- Asks, is_map_key(Ticket,Jobs)],
+        put(aiv_survey,{Now,Rest,Found ++ Begun,Mine ++ Past}),
+        ok
     end),
-    #{rows := [[N]]} = pg_query(Conn,<<"SELECT count(*) FROM ",S/binary,".jobs">>,[]),
-    N.
+    {Last,Open,Begun,Past} = erase(aiv_survey),
+    {Keep(Last,Open),Begun,Past}.
 
 selected({Field,Routes,Key},#{<<"value">>:=Value},Bytes) ->
     case maps:find(maps:get(Field,Value),Routes) of
@@ -208,7 +308,7 @@ execute(["cancel",Hex],Reader,Ns,Seal,_,Writer,S) ->
     <<Ticket:32/binary>> = binary:decode_hex(list_to_binary(Hex)),
     #{num_rows:=N} = pg_query(Writer, <<
         "UPDATE ",S/binary,".jobs SET state='cancelled',expires=NULL "
-        "WHERE ticket=$1 AND state IN ('pending','active')"
+        "WHERE ticket=$1 AND state IN ('pending','active','unknown','escalated')"
     >>,[Ticket]),
     #{cancelled=>N =:= 1};
 execute([Action,Capacity,Concurrency],Reader,Ns,Seal,Selection,Writer,S) ->
@@ -244,12 +344,20 @@ rounds(Look,Act,Left,Seen,Before) ->
 %% Scan a complete snapshot before exposing any new ticket. Only keyed opaque
 %% identifiers ever enter the temporary table, with a fixed 16-frame cursor.
 reconcile(Reader,Ns,Seal,Selection,Writer,S,Limit) ->
-    tx(Writer,fun(Queue) ->
-        pg_query(Queue,<<"SELECT pg_advisory_xact_lock(1095325204,hashtext($1))">>,[S]),
+    walk(Writer,fun(Queue) ->
+        lock(Queue,S),
         pg_query(Queue,<<"CREATE TEMP TABLE aiv_selection("
                          "ticket bytea PRIMARY KEY,source bytea,revision bigint,steps bytea) ON COMMIT DROP">>,[]),
         {Field,_,_} = Selection,
-        Read = tx(Reader,fun(Conn) ->
+        %% One round trip for many rows. A long history has thousands.
+        Flush = fun() ->
+            {_,Rows} = put(aiv_selection,{0,[]}),
+            Columns = [[element(I,Row) || Row <- Rows] || I <- [1,2,3,4]],
+            pg_query(Queue,<<"INSERT INTO pg_temp.aiv_selection SELECT * FROM "
+                             "unnest($1::bytea[],$2::bytea[],$3::bigint[],$4::bytea[])">>,Columns)
+        end,
+        put(aiv_selection,{0,[]}),
+        Read = walk(Reader,fun(Conn) ->
             Schema = pg_schema(Ns),
             pg_start(Conn,Ns,{Schema,Seal}),
             pg_cursor(Conn,Schema),
@@ -259,14 +367,16 @@ reconcile(Reader,Ns,Seal,Selection,Writer,S,Limit) ->
                         [_,Source,Revision] = seal_metadata(Seal,Command),
                         #{<<"value">> := #{Field := Tag}} = Command,
                         _ = Tag,
-                        pg_query(Queue,<<"INSERT INTO pg_temp.aiv_selection VALUES($1,$2,$3,$4)">>,
-                                 [Ticket,Source,Revision,?STEPS(Source,Command,Ticket,Tag)]),
+                        {N,Rows} = get(aiv_selection),
+                        put(aiv_selection,{N+1,[{Ticket,Source,Revision,?STEPS(Source,Command,Ticket,Tag)}|Rows]}),
+                        N < 4095 orelse Flush(),
                         ok;
                     false -> ok
                 end
             end),
             pg_count(Conn,Schema,Count)
         end),
+        Flush(),
         reconcile_queue(Queue,S,Read,Limit)
     end).
 

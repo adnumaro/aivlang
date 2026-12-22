@@ -980,7 +980,7 @@ fn an_answer_has_bounds_in_time_and_memory() {
         for (steps, answer) in [
             (&["stops"][..], "lost\n"),
             (&["holds"], "lost\n"),
-            (&["memory", "floods"], "lost\nsmall\n"),
+            (&["memory", "floods"], "large\nsmall\n"),
             (&["memory", "bombs"], "failed\nsmall\n"),
             (&["larger", "long"], "failed\nfailed\n"),
         ] {

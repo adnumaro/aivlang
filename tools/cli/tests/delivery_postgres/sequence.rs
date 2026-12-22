@@ -249,20 +249,194 @@ fn a_long_sequence_does_not_use_up_the_attempts_of_another_record() {
     assert_eq!(row.get::<_, i16>(0), 1);
 }
 
-/// Time the pages of a sequence. Run with
-/// `-- --ignored --exact sequence::sequence_cost --nocapture`.
+/// A list that does not fit in one record. The program is told with a type of
+/// its own, every page that fitted stays, and a person learns about it.
+#[test]
+fn a_list_longer_than_a_record_keeps_the_pages_it_read() {
+    let mut served = feed(|text| text.replacen("sequence = 5", "sequence = 100", 1));
+    // 60 KB in a page, and 2500 entries in a page.
+    for (key, source, count) in [("p1", "huge-90", 2), ("p2", "dense-90", 2500)] {
+        read(&served, key, source);
+        let report = served.pass();
+        assert_eq!(report["escalated"], 1, "{report}");
+        assert_eq!(review(&report), [(key, "escalated")]);
+        let ticket = report["review"][0]["ticket"].as_str().unwrap().to_owned();
+        let feed = served.get(key);
+        assert_eq!(feed["value"]["stage"], "Partial", "{source}");
+        let kept = feed["value"]["titles"].as_array().unwrap();
+        // The last page was read and did not fit. Those before it are whole.
+        let pages = served.trial.seen()[format!("pages {source}")]
+            .as_u64()
+            .unwrap();
+        assert_eq!(kept.len() as u64, count * (pages - 1), "{source}");
+        assert!(feed["value"].to_string().len() > 900_000, "{source}");
+        let last = format!("{source}/{}", kept.len());
+        assert!(kept[kept.len() - 1].as_str().unwrap().starts_with(&last));
+        assert_eq!(served.pass()["claims"], 0);
+        let mut close = served.trial.command("dispatch", &served.app);
+        close.args(["--cancel", &ticket]);
+        let closed = served.trial.report(close.spawn().unwrap());
+        assert_eq!(closed["cancelled"], true);
+    }
+}
+
+/// Some services repeat the request in their reply. A field that nobody
+/// declared vanishes. A declared text that contains the credential makes the
+/// whole reply unexpected, and a header that contains it is left out.
+#[test]
+fn a_reply_that_repeats_the_credential_leaves_no_copy() {
+    let keeps = |text: String| {
+        text.replacen("max_bytes = 65536", "max_bytes = 65536\nkeep = [\"x-echo\"]", 1)
+            .replacen(
+                "outbound.Answered(library.Page(entries, Error(Nil)), _) -> domain.Feed(..f, stage: domain.Complete, titles: joined(f.titles,entries))",
+                "outbound.Answered(library.Page(entries, Error(Nil)), kept) -> domain.Feed(..f, stage: domain.Complete, titles: joined(entries,seen(outbound.header(kept,\"x-echo\"))))",
+                1,
+            )
+            .replacen(
+                "joined old:",
+                "seen header:Result(String,Nil) = case header\n  Ok(text) -> [text]\n  Error(Nil) -> [\"no header\"]\n\njoined old:",
+                1,
+            )
+    };
+    let served = feed(keeps);
+    read(&served, "p1", "echo-apart");
+    read(&served, "p2", "echo-whole");
+    let report = served.pass();
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 2), ("sent", 1), ("unknown", 1)])
+    );
+    assert_eq!(
+        served.get("p1")["value"]["titles"],
+        json!(["fine", "no header"])
+    );
+    let unknown = served.get("p2");
+    assert_eq!(unknown["value"]["stage"], "Unknown");
+    assert_eq!(unknown["value"]["titles"], json!([]));
+    // Every row of the ledger and the queue, as text and as bytes.
+    let mut db = served.trial.queue();
+    let hex: String = TOKEN.bytes().map(|b| format!("{b:02x}")).collect();
+    let tables = db
+        .query(
+            "SELECT format('%I.%I',schemaname,tablename) FROM pg_tables WHERE strpos(schemaname,$1)>0",
+            &[&served.trial.ns],
+        )
+        .unwrap();
+    assert!(tables.len() >= 6, "{}", tables.len());
+    for table in tables {
+        let rows = format!("SELECT t::text FROM {} t", table.get::<_, String>(0));
+        for row in db.query(&rows, &[]).unwrap() {
+            let text: String = row.get(0);
+            assert!(!text.contains(TOKEN) && !text.contains(&hex));
+        }
+    }
+}
+
+/// A pass stages the next page itself. Another pass may be reading the ledger at
+/// that moment, and would take a job that its snapshot does not explain for a
+/// foreign one. So the next page waits for the lock of that scan.
+#[test]
+fn the_next_page_waits_for_the_scan_of_another_pass() {
+    let mut served = feed(|text| text.replacen("sequence = 5", "sequence = 100", 1));
+    read(&served, "p1", "long-12");
+    let child = served
+        .trial
+        .command("dispatch", &served.app)
+        .spawn()
+        .unwrap();
+    let pages = |served: &mut Served| served.trial.seen()["pages long-12"].as_u64().unwrap_or(0);
+    let start = Instant::now();
+    while pages(&mut served) < 1 {
+        assert!(start.elapsed().as_secs() < 90, "No first page");
+        thread::sleep(Duration::from_millis(5));
+    }
+    let mut db = served.trial.queue();
+    let mut scan = db.transaction().unwrap();
+    let name = format!("aiv_events_{}", served.trial.ns);
+    scan.execute(
+        "SELECT pg_advisory_xact_lock(1095325204,hashtext($1))",
+        &[&name],
+    )
+    .unwrap();
+    // One page may already be staged. After it nothing moves.
+    thread::sleep(Duration::from_secs(5));
+    let held = pages(&mut served);
+    assert!(held < 12, "The pass ended before the lock");
+    thread::sleep(Duration::from_secs(5));
+    assert_eq!(pages(&mut served), held);
+    scan.commit().unwrap();
+    let report = served.trial.report(child);
+    assert_eq!(report["sent"], 12, "{report}");
+    assert_eq!(pages(&mut served), 12);
+}
+
+/// Time the pages of a sequence behind a long history. Run with
+/// `AIV_HISTORY=10000 cargo test … -- --ignored --exact sequence::sequence_cost --nocapture`.
+/// Half of the history are decisions that an earlier queue may have sent.
 #[test]
 #[ignore]
 fn sequence_cost() {
+    let rows: u64 = std::env::var("AIV_HISTORY").map_or(1000, |n| n.parse().unwrap());
     let served = feed(|text| text.replacen("sequence = 5", "sequence = 100", 1));
-    for (key, source) in [("p1", "long-1"), ("p2", "long-40")] {
+    let start = Instant::now();
+    thread::scope(|scope| {
+        for key in ["p1", "p2", "p3", "p4"] {
+            let served = &served;
+            scope.spawn(move || {
+                for version in 0..=rows / 4 {
+                    let stage = ["Idle", "Reading"][version as usize % 2];
+                    let value = json!({"stage":stage,"source":"old","cursor":"first","titles":[]});
+                    assert_eq!(served.put(key, version, value).0, 200);
+                }
+            });
+        }
+    });
+    println!("history={rows} written in {}s", start.elapsed().as_secs());
+    let mut db = served.trial.queue();
+    db.batch_execute(&format!(
+        "DROP SCHEMA aiv_events_{} CASCADE",
+        served.trial.ns
+    ))
+    .unwrap();
+    assert_eq!(served.trial.install(&[])["skipped"], rows / 2);
+    let sources = std::env::var("AIV_SOURCES").unwrap_or("long-1 long-5 long-50".into());
+    for (key, source) in ["p5", "p6", "p7", "p8", "p9"]
+        .into_iter()
+        .zip(sources.split(' '))
+    {
         read(&served, key, source);
-        let start = Instant::now();
-        let report = served.pass();
+        let log = served.trial.dir.path().join("time");
+        let pass = served.trial.command("dispatch", &served.app);
+        // Wall time says little on a busy machine. Count the processor time of
+        // the pass and of every process that it started.
+        let mut timed = Command::new("/usr/bin/time");
+        timed.args(["-p", "-o"]).arg(&log).arg(pass.get_program());
+        timed
+            .args(pass.get_args())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (name, value) in pass.get_envs() {
+            match value {
+                Some(value) => timed.env(name, value),
+                None => timed.env_remove(name),
+            };
+        }
+        let report = served.trial.report(timed.spawn().unwrap());
+        let time: BTreeMap<_, f64> = fs::read_to_string(&log)
+            .unwrap()
+            .lines()
+            .filter_map(|line| {
+                line.split_once(' ')
+                    .map(|(k, v)| (k.to_owned(), v.trim().parse().unwrap()))
+            })
+            .collect();
+        let pages = report["claims"].as_u64().unwrap();
         println!(
-            "source={source} claims={} pass={}ms",
-            report["claims"],
-            start.elapsed().as_millis()
+            "history={rows} source={source} pages={pages} stage={} wall={:.1}s cpu={:.1}s cpu/page={:.0}ms",
+            served.get(key)["value"]["stage"],
+            time["real"],
+            time["user"] + time["sys"],
+            1000.0 * (time["user"] + time["sys"]) / pages as f64,
         );
     }
 }

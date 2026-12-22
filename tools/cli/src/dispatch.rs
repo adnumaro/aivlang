@@ -13,7 +13,8 @@ pub(crate) struct Args {
     /// Install an isolated inbox as the deployment owner for this existing login.
     #[arg(long, value_name="ROLE", conflicts_with_all=["stage_only", "cancel"])]
     install: Option<String>,
-    /// Let a new queue for an external call also send the commits that already exist.
+    /// Let a new queue for an external call also send the commits that already exist
+    /// and still wait. Only for a ledger from which no queue has sent them.
     #[arg(long, requires = "install")]
     include_history: bool,
     /// Manage subscriptions or deliver approved publications to follower inboxes.
@@ -28,7 +29,7 @@ pub(crate) struct Args {
     /// Compare the ledger, attempts and inbox without staging or delivering work.
     #[arg(long, conflicts_with_all = ["install","cancel","stage_only","workers","limit"])]
     status: bool,
-    /// Cancel one pending ticket before local delivery.
+    /// Cancel one ticket that was not sent, or close one that a person has settled.
     #[arg(long, value_name = "TICKET")]
     cancel: Option<String>,
     /// Maximum concurrent workers in this invocation.
@@ -228,10 +229,12 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
         .output()
         .map_err(|_| error())?;
     if !output.status.success() {
-        let refused = serde_json::from_slice::<serde_json::Value>(&output.stdout)
-            .ok()
-            .and_then(|found| found["refused"].as_str().map(refusal));
-        return Err(refused.unwrap_or_else(error));
+        let found: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap_or_default();
+        return Err(match &found["refused"] {
+            serde_json::Value::String(module) => refusal(module),
+            serde_json::Value::Object(open) => forgotten(open),
+            _ => error(),
+        });
     }
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|_| error())?;
     if report["ok"] != true {
@@ -262,4 +265,55 @@ fn refusal(found: &str) -> Diagnostic {
             outbound::refused(found, "cannot run in the queue")
         ),
     )
+}
+
+/// A new queue has new tickets, so it knows nothing of what is still open.
+fn forgotten(found: &serde_json::Map<String, serde_json::Value>) -> Diagnostic {
+    use std::fmt::Write;
+    let open = found["open"].as_u64().unwrap_or(0);
+    let mut text = format!(
+        "The new queue would forget {open} open deliver{}. Nothing was installed or removed.",
+        if open == 1 { "y" } else { "ies" }
+    );
+    let mut advice = std::collections::BTreeSet::new();
+    let listed = found["deliveries"].as_array().into_iter().flatten();
+    let mut shown = 0;
+    for delivery in listed {
+        shown += 1;
+        let state = delivery["state"].as_str().unwrap_or("open");
+        let ticket = delivery["ticket"].as_str();
+        let key = match delivery["key"].as_str() {
+            Some(key) => format!("{key:?}"),
+            // Its ticket was made with another dispatch key or record type.
+            None => "A record that this key cannot name".into(),
+        };
+        write!(text, "\n  {key} is {state}").unwrap();
+        if let Some(ticket) = ticket {
+            write!(text, ", ticket {ticket}").unwrap();
+        }
+        advice.insert(match (state, ticket) {
+            ("waiting", _) => {
+                "waiting: run aivk dispatch with the project that installed the queue. If no queue has sent from this ledger, add --include-history. If one has and is gone, ask the provider and take the decision back."
+            }
+            ("removed", _) => {
+                "removed: the record asks for a call that this project does not have. Send or settle it with the project that installed the queue."
+            }
+            ("escalated", _) => {
+                "escalated: ask the provider and settle the record. Then close it with --cancel TICKET and the project that installed the queue."
+            }
+            (_, Some(_)) => {
+                "unknown or sending: run aivk dispatch with the project that installed the queue. A lookup or the deadline ends it."
+            }
+            (_, None) => {
+                "unknown without a ticket: the queue that sent it is gone. Ask the provider and settle the record. If the record has to stay as it is, add --include-history."
+            }
+        });
+    }
+    if open > shown {
+        write!(text, "\n  and {} more", open - shown).unwrap();
+    }
+    for line in advice {
+        write!(text, "\n{line}").unwrap();
+    }
+    Diagnostic::project("Q504", text)
 }

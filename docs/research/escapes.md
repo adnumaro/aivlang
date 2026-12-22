@@ -235,6 +235,10 @@ O12 is a limit that was checked where a value is stored and not where it arrives
 
 **Found on the way, O13.** While the queue learned to follow an answer, its author asked what happens when the program does nothing with one. The delivery ended as `sent`, because the provider had answered. The record kept its waiting tag, and in a guarded service nobody could edit it either. Two states that should agree were each judged alone. A finished delivery now needs a record that no longer waits. `an_answer_that_the_program_ignores_is_not_finished` covers it.
 
+**Named as a risk, O14.** The chapter said that a new queue forgets the deliveries that were still `unknown`, and asked the operator to settle them first. The author wrote the limit down and did not close it. The person who had to decide said that a forgotten delivery is sent twice or never, and nobody is told. A warning in a document is not a check. The installation now refuses and names each record.
+
+**Found by measuring, O15.** Nobody had run the queue behind a long history. At 10,000 revisions the installation failed before the first page could be timed. All live tests had fewer than a hundred. A test that holds the lock of a scan for ten seconds found the second half: the connection gives up on one statement after five seconds, so a second pass failed instead of waiting. Nothing was sent twice in either case.
+
 **Found on the way, U1.** While a page got its first queue, its author called the form's button `send`. The host accepts one name, `save`. `aivk check` printed `OK` and each load of the page answered 503 without a reason. It is O11 in another place: the check of the source and the host that renders the page each decide what a valid page is. It is open. The page is a value that the program computes, so `check` would have to render it once with sample data, or the type of the action would have to allow nothing else.
 
 ## Where the defects lived

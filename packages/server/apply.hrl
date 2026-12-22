@@ -5,7 +5,8 @@
 %% answers with one term. Check is the host's own validation of that term.
 %% failed is the program's own answer: its operation stopped, worked too long
 %% or returned another type. lost means that no process gave a usable answer.
-%% It is tried once more first, because it can be the machine's fault.
+%% It is tried once more first, because it can be the machine's fault. large
+%% means that the answer passed the limit of the pipe.
 -define(AIV_CHILD, "P=open_port({fd,0,1},[binary,{packet,4}]),receive{P,{data,B}}->"
                    "{module,aiv_apply}=code:load_binary(aiv_apply,[],B),aiv_apply:main(P)end.").
 -define(AIV_ANSWER, 2097152).
@@ -29,6 +30,7 @@ delivery_ask(Question,Check,Tries) ->
     case try delivery_child(term_to_binary(Question)) catch _:_ -> lost end of
         {ok,Bytes} -> delivery_checked(fun() -> Check(delivery_term(Bytes)) end);
         failed -> failed;
+        large -> large;
         lost -> delivery_ask(Question,Check,Tries-1)
     end.
 
@@ -63,10 +65,10 @@ delivery_child(Question) ->
         {exit,0,<<Size:32,Bytes:Size/binary>>} -> {ok,Bytes};
         {exit,70,_} -> failed;
         {exit,_,_} -> lost;
-        stop ->
+        _ ->
             %% shortcut: POSIX kill, add another way to stop it when a host without kill runs deliveries.
             _ = os:cmd("kill -9 " ++ integer_to_list(Pid)),
-            lost
+            case Answer of large -> large; stop -> lost end
     end.
 
 %% Take the bytes and the end of the process in any order. Stop at the first
@@ -75,7 +77,7 @@ delivery_wait(Port,Ref,Limit,Bytes,State) ->
     receive
         {Port,{data,More}} when byte_size(Bytes)+byte_size(More) =< ?AIV_ANSWER ->
             delivery_wait(Port,Ref,Limit,<<Bytes/binary,More/binary>>,State);
-        {Port,{data,_}} -> stop;
+        {Port,{data,_}} -> large;
         {Port,eof} when is_integer(State) -> {exit,State,Bytes};
         {Port,eof} -> delivery_wait(Port,Ref,Limit,Bytes,ended);
         {Port,{exit_status,Status}} when State =:= ended -> {exit,Status,Bytes};

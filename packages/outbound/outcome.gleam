@@ -19,6 +19,9 @@ pub type Cause {
   Timeout
   Interrupted
   TooLarge
+  // The provider answered, but the new record is over 1 MiB. Settle gets the
+  // record as it was before this answer.
+  RecordFull
   Unexpected
   Status(Int)
 }

@@ -6,6 +6,7 @@ took f:domain.Feed result:outbound.Outcome(library.Page,Nil) = case result
   outbound.Unsent(outbound.Exhausted) -> domain.Feed(..f, stage: domain.Partial)
   outbound.Unsent(_) -> domain.Feed(..f, stage: domain.Failed)
   outbound.Refused(_, _, _) -> domain.Feed(..f, stage: domain.Failed)
+  outbound.Unknown(outbound.RecordFull, _) -> domain.Feed(..f, stage: domain.Partial)
   outbound.Unknown(_, _) -> domain.Feed(..f, stage: domain.Unknown)
 
 joined old:List(String) new:List(String) = case old

@@ -72,7 +72,7 @@ describe result = case result
 | `Unsent(reason)` | `Denied`, `Unreachable` or `Tls` before the first byte of the request | No |
 | `Unknown(cause, kept)` | Anything else after sending could start | Perhaps |
 
-The cause is `Timeout`, `Interrupted`, `TooLarge`, `Unexpected` or `Status(Int)`. A declined card is `Refused` with its code. A broken service is `Unknown` with status 503. A 402 page from a proxy is `Unknown` too, because its body is not the declared error.
+The cause is `Timeout`, `Interrupted`, `TooLarge`, `Unexpected` or `Status(Int)`. A queue adds `RecordFull`, see [a list longer than a record](#follow-an-answer-to-its-end). A declined card is `Refused` with its code. A broken service is `Unknown` with status 503. A 402 page from a proxy is `Unknown` too, because its body is not the declared error.
 
 Only the host can decide the row. It knows whether application bytes left. The worker that holds the connection asks its caller for permission after it verified the peer, and a failure before that permission is `Unsent`. Read a kept header with `outbound.header(kept, "request-id")`.
 
@@ -296,6 +296,8 @@ aivk dispatch examples/payments --postgres pay --install aiv_sender
 aivk dispatch examples/payments --postgres pay
 ```
 
+Nothing starts a pass by itself. The operator runs `aivk dispatch PROJECT --postgres NAME` whenever waiting work should leave, and again while the report shows work.
+
 The dispatcher already gives each commit a ticket, a keyed digest of the exact committed request. It stays the same after a restart and after a storage key rotation. The manifest names the input that carries it with `key`. The host writes the ticket there after `request` returns, so the program cannot send another value or leave it out. `request` also receives the ticket and can place it elsewhere, such as in metadata for a later search.
 
 | Queue state | Reached when | What happens next |
@@ -304,8 +306,8 @@ The dispatcher already gives each commit a ticket, a keyed digest of the exact c
 | `sending` | The peer is verified and bytes may leave from now on | Wait for the lease. A crash here ends in `unknown`. |
 | `sent`, `refused` | The conclusion is in the ledger | Final |
 | `unknown` | The outcome was `Unknown` or the sender died | Look it up. Never send it again. |
-| `escalated` | The deadline passed, or the conclusion was refused | A person decides |
-| `cancelled` | A newer revision replaced the commit, or the commit is older than the queue | Never sent |
+| `escalated` | The deadline passed, or the conclusion was refused or did not fit | A person decides, then closes it with `--cancel TICKET` |
+| `cancelled` | A newer revision replaced the commit, the commit is older than the queue, or an operator closed it | Never sent again |
 | `dead` | Three attempts ended before sending | The program receives `Unsent`, in the next pass if the last dispatcher died |
 
 The durable `sending` mark is the important step. The host writes it after it verified the peer and before the first byte. Without it a crash could not be told apart from a delivery that never started.
@@ -314,12 +316,31 @@ The durable `sending` mark is the important step. The host writes it after it ve
 
 - A conclusion that keeps the selected tag is refused and escalated, even if the entry would accept it. Its new revision would get a new ticket, and the provider would take it for a new request.
 - Only the current revision of a record is sent. The host checks this again just before the first byte. The program settles the current record, so an answer to an older revision would apply to a decision that no longer holds. A notification that must go out even after the record moved on does not fit this mechanism.
-- A new queue ignores the commits that exist when it is installed. They receive new tickets, and nobody can tell whether an earlier queue sent them. The report counts them as `skipped`. Add `--include-history` to `--install` only when no earlier queue sent anything. A changed selector, call, dispatch key or record type also needs a new queue.
+- A new queue closes the commits that exist when it is installed. They receive new tickets, and a provider would take them for new requests. The report counts them as `skipped`. It does not begin while [one of them is open](#replace-a-queue).
 - `request`, `settle` and the entry's vote run in [another process](#keep-the-program-away-from-the-credentials) with a limit on work, time and memory. An operation that never returns counts as no conclusion, and the delivery is escalated.
 
 A client can still ask for a second request. If the entry lets it commit the selected tag again, that commit has its own ticket, also while an earlier delivery is `unknown`. Make the entry refuse that transition, as the example does.
 
 A lookup must use GET. It settles a delivery only when its own outcome is `Answered` or `Refused` and the program concludes something new. `evidence --inbox` fails with Q503 while a delivery is escalated. Each pass lists up to 32 records for review with their key, ticket and state.
+
+## Replace a queue
+
+A changed selector, call, dispatch key or record type needs another queue. Run `--install` with the changed project. It takes the place of the old queue in one transaction.
+
+**It refuses with Q504 while a delivery is open.** A new queue knows nothing about the old tickets, so an open delivery would be sent twice or never, and nobody would be told. Nothing is installed or removed then. The message names up to 32 records.
+
+| State | Meaning | What closes it |
+|---|---|---|
+| `waiting` | The last revision of the record asks for a call | A pass of the project that installed the queue. If no queue ever sent from this ledger, `--include-history` |
+| `removed` | The same, and the new project has no call for that tag | Send or settle it with the former project |
+| `sending`, `unknown` | Bytes may have left and nobody knows the outcome | A pass of the former project. Its lookup or its deadline ends it |
+| `escalated` | A person has to decide | Ask the provider, settle the record, then `--cancel TICKET` with the former project |
+
+`--include-history` says that the operator answers for the past. The new queue then sends what waits. It never lets go of a delivery that the installed queue holds as `sending`, `unknown` or `escalated`.
+
+Do not drop the schema by hand. If somebody did, the ledger still shows what waits, and it shows an `unknown` delivery while the dispatch key, the call and the record type are the same. With another key it cannot, and that delivery is forgotten.
+
+A queue that an earlier Kit installed has no record of its calls. `--install` stops at it with Q502. Close its deliveries first, then drop that schema by hand once.
 
 ## Several calls in one queue
 
@@ -339,7 +360,7 @@ The calls may go to different destinations. Each request carries only the creden
 
 **One field, so a record waits for one call at a time.** With two fields, the conclusion of one call would commit a revision in which the other field still asks, and that request would leave twice.
 
-A ticket belongs to its tag and call. Changing the call of a tag, adding a tag or removing one makes another queue, and the old one stops with Q502. A new queue skips every commit that exists when it is installed. It also forgets the deliveries that were still `unknown`, so settle those first.
+A ticket belongs to its tag and call. Changing the call of a tag, adding a tag or removing one makes another queue, and the old one stops with Q502 until you [replace it](#replace-a-queue).
 
 In a guarded service a person may write the tag in `on`. The tags in `also` are the queue's until `people` lists them. A person cannot move a record from one waiting call to another.
 
@@ -364,7 +385,10 @@ sequence = 5
 
 ```
 outbound.Unsent(outbound.Exhausted) -> domain.Feed(..f, stage: domain.Partial)
+outbound.Unknown(outbound.RecordFull, _) -> domain.Feed(..f, stage: domain.Partial)
 ```
+
+**A list longer than a record.** One record holds all pages, and a record has 1 MiB. When the next page does not fit, `settle` runs again on the record as it was before that page, with `Unknown(RecordFull)`. The pages already read stay. The request was made and its answer was not kept, so this is not `Unsent`. The delivery is `escalated`, also when the program handles the row, because a person has to know that the list is cut.
 
 **The host counts.** The number of uses is not in the record and the program never sees it. The dispatcher reads the revisions of a record in order. One continues a sequence only if its id is the conclusion of the ticket before it, and that id comes from the dispatch key. Any other revision is a new decision and starts at one. The count survives a killed pass, because it is read from the ledger again.
 
@@ -374,12 +398,11 @@ An unknown outcome stops the sequence and does not lose it. If the lookup is the
 
 **What can still go wrong.**
 
-- Everything that a sequence reads is one record, and a record has 1 MiB. A longer list ends as `escalated` with the pages that fitted.
 - Each round authenticates the whole history again. A page took about 0.8 seconds on a busy machine with a small ledger. A long history makes every page slower.
 - In a guarded service the record waits for the whole sequence, so nobody can edit it meanwhile. An operator can disable the grants to stop it.
 - A page can change between two calls. The queue does not know. The provider's cursor has to be stable.
 
-The [live tests](../../tools/cli/tests/delivery_postgres/sequence.rs) read a list to its end, meet a provider that always has another page, lose a page in the middle, kill every process between two pages, and run three programs that try to stretch a sequence. Three changes took a guard away: allow one call more, start the count again after a lookup, try every ticket in every round. Each fails a test.
+The [live tests](../../tools/cli/tests/delivery_postgres/sequence.rs) read a list to its end, meet a provider that always has another page, lose a page in the middle, kill every process between two pages, run three programs that try to stretch a sequence, and read two lists that are longer than a record. Three changes took a guard away: allow one call more, start the count again after a lookup, try every ticket in every round. Each fails a test.
 
 ## Serve people and send from one project
 
@@ -576,15 +599,16 @@ just delivery-check
 - **[Recorded replies](../../tools/cli/tests/outbound_samples.rs).** Offline, with OTP. A declared field that the sample lacks fails and passes once the declaration matches. 25 replies that land on another outcome, 15 requests that the host would build differently, 22 malformed sample files, ten ways to edit or remove approved samples and both examples. `just outbound-check` compares 20 replies of the local TLS provider with their recordings. A run and a delivering pass refuse a tree whose samples fail, while installation, status, staging and cancellation go on. `just delivery-check` repeats that against PostgreSQL 19 and the local provider, and sends the commit once the samples agree.
 - **[Local TLS provider](../../tools/cli/tests/outbound_tls.rs).** `just outbound-check` opens loopback sockets and starts an [Erlang provider](../../tools/cli/tests/outbound_tls/double.escript) with disposable certificates. It checks 52 calls against their exact outcome. Each write arrives once, and no refused destination receives a connection.
 - **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects. The archive of the dispatcher holds two modules. The child computes the checked request and refuses planted modules and hand-built programs. With its check taken away, it still gives the planted module nothing, not even another delivery, and it gives no answer when it dies, is stopped, works without end, returns a wrong field, floods the pipe or holds it open.
-- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Three use [several calls](#several-calls-in-one-queue) and nine [follow an answer](#follow-an-answer-to-its-end). Ten more serve people from the same project. The other eighteen cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, a planted adapter and a planted entry that stop the pass before it claims anything, one module that holds the entry and both operations, a conclusion that no process can deliver, one that the ledger cannot keep, a number too long to write and a failure inside one delivery. The provider records one attempt and at most one charge per payment.
+- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Three use [several calls](#several-calls-in-one-queue) and twelve [follow an answer](#follow-an-answer-to-its-end). Ten more serve people from the same project. The other twenty-one cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a dropped queue, a queue that is [replaced](#replace-a-queue) and one that must not be, a dispatcher that dies on its last attempt, a planted adapter and a planted entry that stop the pass before it claims anything, one module that holds the entry and both operations, a conclusion that no process can deliver, one that the ledger cannot keep, a number too long to write and a failure inside one delivery. The provider records one attempt and at most one charge per payment.
 
 Four failures are worth keeping. The first test observer registered two names for one address in separate calls. The second call replaced the first name, and some concurrent calls ended before connecting. The provider's connection count made them visible. Later the queue's lease parameter reached PostgreSQL as a floating-point value that the embedded client does not encode. Every dispatch stopped with Q502 before sending anything. Finally the full suite rejected four new counters in the report of an ordinary inbox, which existing callers compare exactly. Only a queue for an external call prints them now. The fourth was a program that kept the selected tag after a lost reply. Without a lookup the second pass sent it again under a new key, and the provider recorded two charges for one payment.
 
 ## Limits
 
+- The host recognises the credential in a reply only byte by byte. A reply that repeats it in a declared text makes the delivery `Unknown`, and an undeclared field or a kept header with it vanishes. If the service changes it first, to Base64, capitals, a shortened form or two halves, a declared text brings it to the program and into the record. Do not declare fields in which a service repeats the request.
 - The client supports IPv4, HTTP/1.1, JSON replies and bearer tokens. It has no proxy, client certificate, revocation check, connection reuse or rate limit. Inputs cannot be lists or optional.
 - Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction and has one queue per namespace. It works with `[access]` and with a `[web]` service of [independent records](#serve-people-and-send-from-one-project).
-- An operator starts each pass. There is no schedule and nobody is notified of an escalation. No command closes an escalated delivery.
+- An operator starts each pass. There is no schedule and nobody is notified of an escalation. `--cancel TICKET` closes an escalated delivery after a person has settled the record.
 - A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider. With `[access]` nobody can.
 - The list of permitted calls is written by hand, and the check trusts OTP to read a compiled module the way the VM loads it. If a call that acts ever entered the list, the module would run as the same operating system user as the dispatcher, and `ps` shows the environment that a process started with. That now takes two faults at once: one in the compiler or code generator and one in this list. Keep the list short. A separate user or container for the child would add setup for every operator, and it is not worth it before the list has failed once.
 - A console program shares one VM with the process that keeps its credential. The check above is the only wall there. A faulty module can still make an approved call with wrong arguments, and a hole in the list would expose the credential. A queue has a second wall, because the process that runs the program never receives the value. Use one where a wrong call costs money.

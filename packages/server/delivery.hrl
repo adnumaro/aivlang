@@ -138,8 +138,9 @@ delivery_one(State,Pool,S,Source,Ticket,Owner) ->
         _ ->
             Kind = element(1,Outcome),
             Final = delivery_state(Kind),
-            case delivery_conclude(State,Ticket,Kind,Key,{Route,send},Outcome,delivery_allows(Kind,Source)) of
+            case delivery_told(State,Ticket,Kind,Key,{Route,send},Outcome,delivery_allows(Kind,Source)) of
                 rejected -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>);
+                full -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>);
                 %% The provider answered and the program did nothing with it.
                 %% The record still waits, so this is not finished.
                 unchanged when Kind =/= unknown -> delivery_finish(Pool,S,Ticket,Owner,<<"escalated">>);
@@ -173,7 +174,8 @@ delivery_state(unknown) -> <<"unknown">>.
 delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) ->
     {Key,#{?AIV_FIELD := Route}} = delivery_load(State,Source),
     Finish = fun(Final) -> delivery_finish(Pool,S,Ticket,Owner,Final) end,
-    case [Kind || Kind <- [answered,refused,lookup], delivery_concluded(State,Ticket,Kind,Key)] of
+    case [Kind || Kind <- [full,answered,refused,lookup], delivery_concluded(State,Ticket,Kind,Key)] of
+        [full|_] -> Finish(<<"escalated">>);
         [refused|_] -> Finish(<<"refused">>);
         [_|_] -> Finish(<<"sent">>);
         [] ->
@@ -198,8 +200,9 @@ delivery_lookup(State,Ticket,Key,Role,Steps) ->
             {_,Current} = delivery_transaction(State,fun(Ledger) -> row(Key,Ledger) end),
             case delivery_call(Role,Ticket,Current,fun() -> true end) of
                 Outcome when element(1,Outcome) =:= answered; element(1,Outcome) =:= refused ->
-                    case delivery_conclude(State,Ticket,lookup,Key,Role,Outcome,Steps) of
+                    case delivery_told(State,Ticket,lookup,Key,Role,Outcome,Steps) of
                         unchanged -> open;
+                        full -> rejected;
                         rejected -> rejected;
                         _ -> settled
                     end;
@@ -222,8 +225,19 @@ delivery_call(Role,Ticket,Value,Mark) ->
             [_|Args] = tuple_to_list(setelement(Position+1,Input,Token)),
             aiv_outbound:deliver(Call,Args,Mark);
         %% Without a request nothing is sent, whoever failed.
-        failed -> {unsent,denied};
-        lost -> {unsent,denied}
+        _ -> {unsent,denied}
+    end.
+
+%% The provider answered, and the ledger has no room for what the program made
+%% of it. Ask the program once more, about the record as it was, so that it can
+%% say so and keep what it has. A person still has to look.
+delivery_told(State,Ticket,Kind,Key,Role,Outcome,Steps) ->
+    case delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Steps) of
+        full ->
+            Kept = element(tuple_size(Outcome),Outcome),
+            _ = delivery_conclude(State,Ticket,full,Key,Role,{unknown,record_full,Kept},none),
+            full;
+        Result -> Result
     end.
 
 %% The host passes the outcome that it observed. The program can choose a
@@ -249,6 +263,7 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Steps) ->
                             _ -> rejected
                         end;
                     {ok,Same} -> Same;
+                    large -> full;
                     failed -> rejected;
                     %% Nobody computed a conclusion. Stop like a sender that
                     %% died. The delivery keeps its state and is never sent again.
@@ -302,8 +317,10 @@ delivery_next(Shape,Value,Command,Result,Steps) ->
     Whole = fun(Asks,Next) ->
         All = Command#{<<"value">> => Next},
         Bytes = iolist_to_binary(json:encode(All)),
-        true = byte_size(Bytes) =< ?MAX_FRAME - 40,
-        {Asks,All,Bytes}
+        case byte_size(Bytes) =< ?MAX_FRAME - 40 of
+            true -> {Asks,All,Bytes};
+            false -> full
+        end
     end,
     case web_encode(Shape,Result) of
         Value -> unchanged;
@@ -350,9 +367,6 @@ delivery_enabled(Conn,Schema) ->
 delivery_signed(Command,_) -> Command.
 delivery_enabled(_,_) -> ok.
 -endif.
-
-delivery_id(Ticket,Kind) ->
-    binary:encode_hex(crypto:hash(sha256,[<<"aiv/delivery/1">>,0,atom_to_binary(Kind),0,Ticket]),lowercase).
 
 %% A conclusion asks at most three children, and each may take ten seconds.
 delivery_transaction({postgres,Pool,Storage},Fun) ->

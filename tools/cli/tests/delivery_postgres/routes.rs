@@ -131,7 +131,7 @@ fn another_call_under_a_tag_needs_another_queue() {
     single.replace_range(route..end, "");
     // The program without that route, and with the first call under both tags.
     for other in [
-        single,
+        single.clone(),
         text.replacen(
             "send = { call = \"warehouse.place\", key = \"key\", request = \"adapter.ship\", settle = \"adapter.shipped\" }",
             "send = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }",
@@ -145,8 +145,18 @@ fn another_call_under_a_tag_needs_another_queue() {
         assert!(!out.status.success());
         assert!(out.stderr.starts_with(b"Q502 "), "{out:?}");
     }
-    fs::write(&path, text).unwrap();
+    fs::write(&path, &text).unwrap();
     assert_eq!(counts(&shop.pass()), BTreeMap::from([("sent", 1)]));
+    // A decision for the call that goes away. No later queue would send it.
+    shop.ship("p1", "good-1");
+    fs::write(&path, &single).unwrap();
+    let refused = shop.trial.forgets(&shop.app, &["--include-history"]);
+    assert!(refused.contains("\"p1\" is removed\n"), "{refused}");
+    fs::write(&path, &text).unwrap();
+    assert_eq!(counts(&shop.pass())["claims"], 1);
+    fs::write(&path, &single).unwrap();
+    assert_eq!(shop.trial.installs(&shop.app, &[])["skipped"], 1);
+    assert_eq!(counts(&shop.pass()), BTreeMap::from([("cancelled", 1)]));
 }
 
 /// The second provider is down. Its deliveries fail alone, and the program
