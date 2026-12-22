@@ -1,0 +1,321 @@
+//! A program that checks means what its author reads, and a finished line never picks
+//! one of two readings.
+use serde_json::Value;
+use std::{fs, path::Path, process::Command};
+use tempfile::{TempDir, tempdir};
+
+const USER: &str = "User(id String, by String)\n";
+
+fn project(modules: &[(&str, &str)]) -> TempDir {
+    let dir = tempdir().unwrap();
+    let mut manifest = "edition = 5\nentry = 'main'\n".to_owned();
+    fs::create_dir(dir.path().join("src")).unwrap();
+    for (name, source) in modules {
+        let policy = match *name {
+            "main" => {
+                "exports = ['main']\nimports = ['aiv/console', 'domain']\ngrants = ['Print']\n"
+            }
+            _ => "",
+        };
+        manifest += &format!("[modules.{name}]\n{policy}");
+        fs::write(dir.path().join(format!("src/{name}.aivl")), source).unwrap();
+    }
+    fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
+    dir
+}
+
+fn kit(root: &Path, args: &[&str]) -> std::process::Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_aivk"));
+    command
+        .current_dir(root)
+        .args(args)
+        .env("ERL_FLAGS", "+S 1");
+    command.output().unwrap()
+}
+
+#[track_caller]
+fn runs(main: &str, printed: &str) {
+    let dir = project(&[("domain", USER), ("main", main)]);
+    let out = kit(dir.path(), &["run"]);
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        printed,
+        "{main}\n{out:?}"
+    );
+}
+
+/// Code, row and message.
+#[track_caller]
+fn refused(domain: &str, main: &str) -> (String, u64, String) {
+    let dir = project(&[("domain", domain), ("main", main)]);
+    let out = kit(dir.path(), &["check", "--json"]);
+    assert!(!out.status.success(), "accepted\n{domain}{main}");
+    let d: Value = serde_json::from_slice(&out.stderr).unwrap();
+    let text = |key: &str| d[key].as_str().unwrap().to_owned();
+    (text("code"), d["line"].as_u64().unwrap(), text("message"))
+}
+
+/// The two rows that a P012 offers.
+fn readings(message: &str) -> (&str, &str) {
+    let (_, rest) = message.split_once("\n  To compare, write ").unwrap();
+    rest.split_once("\n  To take anything, write ").unwrap()
+}
+
+#[test]
+fn a_value_named_in_a_pattern_shows_how_to_compare_and_how_to_bind() {
+    for (row, compare, bind) in [
+        (
+            r#"User(id: admin, ..) -> "yes""#,
+            r#"User(id, ..) if id == admin -> "yes""#,
+            r#"User(id, ..) -> "yes""#,
+        ),
+        (
+            r#"User(id: admin, by) -> admin <> by"#,
+            r#"User(id, by) if id == admin -> admin <> by"#,
+            r#"User(id, by) -> id <> by"#,
+        ),
+        (
+            r#"User(id: admin, by) if by == "x" || by == "y" -> "yes""#,
+            r#"User(id, by) if id == admin && (by == "x" || by == "y") -> "yes""#,
+            r#"User(id, by) if by == "x" || by == "y" -> "yes""#,
+        ),
+    ] {
+        let main = |row: &str| {
+            format!(
+                "main!Print = User(id: \"root\", by: \"x\") |> allow print\nadmin = \"root\"\nallow u = case u\n  {row}\n  _ -> \"no\"\n"
+            )
+        };
+        let (code, line, message) = refused(USER, &main(row));
+        assert_eq!((code.as_str(), line), ("P012", 4), "{message}");
+        assert_eq!(readings(&message), (compare, bind), "{row}");
+        for row in [compare, bind] {
+            let out = kit(
+                project(&[("domain", USER), ("main", &main(row))]).path(),
+                &["run"],
+            );
+            assert!(out.status.success(), "{row}\n{out:?}");
+        }
+    }
+}
+
+#[test]
+fn every_way_to_bind_in_a_pattern_is_covered() {
+    for (input, row, compare) in [
+        ("\"root\" |>", "admin -> 1", "value if value == admin -> 1"),
+        (
+            "[\"root\"] |>",
+            "[admin, ..] -> 1",
+            "[value, ..] if value == admin -> 1",
+        ),
+        (
+            "\"root\" |> Ok",
+            "Ok(admin) -> 1",
+            "Ok(value) if value == admin -> 1",
+        ),
+        (
+            "#(\"root\", 1) |>",
+            "#(admin, _) -> 1",
+            "#(value, _) if value == admin -> 1",
+        ),
+        (
+            "\"x-root\" |>",
+            "\"x-\" <> admin -> 1",
+            "\"x-\" <> value if value == admin -> 1",
+        ),
+        (
+            "\"root\" |>",
+            "\"root\" as admin -> 1",
+            "\"root\" as value if value == admin -> 1",
+        ),
+    ] {
+        let main = |row: &str| {
+            format!(
+                "main!Print = {input} f show print\nshow n = n |> f\"$0:d\"\nadmin = \"root\"\nf x = case x\n  {row}\n  _ -> 2\n"
+            )
+        };
+        let (code, line, message) = refused(USER, &main(row));
+        assert_eq!((code.as_str(), line), ("P012", 5), "{row}\n{message}");
+        assert_eq!(readings(&message).0, compare);
+        runs(&main(compare), "1\n");
+    }
+}
+
+#[test]
+fn a_guard_compares_with_values_and_never_with_effects() {
+    let f = |rows: &str, rest: &str| {
+        format!("main!Print = 4 |> f print\nlimit = 3\nother = 12\nf n = case n\n{rows}\n{rest}")
+    };
+    runs(
+        &f(
+            "  x if x > limit && x != other -> \"big\"\n  _ -> \"small\"",
+            "",
+        ),
+        "big\n",
+    );
+    runs(
+        &f(
+            "  x if x == other -> \"other\"\n  x if x == limit -> \"limit\"\n  _ -> \"none\"",
+            "",
+        ),
+        "none\n",
+    );
+    // A name of the equation wins, as everywhere else.
+    runs(
+        "main!Print = 4 |> f print\nlimit = 9\nf n =\n  let limit = 3\n  case n\n    x if x > limit -> \"big\"\n    _ -> \"small\"\n",
+        "big\n",
+    );
+    let last = "main!Print = 4 |> f print\nlimit = 3\nf n =\n  n < 0 -> \"below\"\n  _ -> case n\n    x if x > limit -> \"big\"\n    _ -> \"small\"\n";
+    runs(last, "big\n");
+    // The value is there before the equation starts, so it cannot wait for it.
+    let cycle = "main = f(1)\nlimit = next\nnext = f(1)\nf n = case n\n  1 -> 3\n  x if x > limit -> 9\n  _ -> 0\n";
+    let (code, line, message) = refused(USER, cycle);
+    assert_eq!((code.as_str(), line), ("T001", 6), "{message}");
+    assert!(message.contains("it calls this equation"), "{message}");
+    let loud = "main!Print = \"a\" |> f print\nroot!Print = print(\"a\")\n";
+    let (code, _, message) = refused(
+        USER,
+        &format!("{loud}f s = case s\n  x if x == root -> \"a\"\n  _ -> \"b\"\n"),
+    );
+    assert!(
+        code == "T001" && message.contains("Bind its result with let"),
+        "{message}"
+    );
+    let (code, _, message) = refused(USER, &format!("{loud}f s = case s\n  root -> \"a\"\n"));
+    assert!(
+        code == "P012" && message.contains("bind the result of root()"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_guard_compares_with_a_value_of_an_import() {
+    let main = "main!Print = 4 |> f print\nother = 9\nf n = case n\n  x if x > rules.limit && x < other -> \"big\"\n  _ -> \"small\"\n";
+    let dir = project(&[("domain", USER), ("main", main), ("rules", "limit = 3\n")]);
+    let path = dir.path().join("aiv.toml");
+    let manifest = fs::read_to_string(&path).unwrap();
+    let manifest = manifest.replace("'domain']", "'domain', 'rules']");
+    let manifest = manifest.replace("[modules.rules]", "[modules.rules]\nexports = ['limit']");
+    fs::write(&path, manifest).unwrap();
+    let out = kit(dir.path(), &["run"]);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "big\n", "{out:?}");
+}
+
+#[test]
+fn a_function_or_a_free_name_in_a_pattern_stays_a_new_name() {
+    let main = "main!Print = User(id: \"a\", by: \"b\") |> f print\nid u User = u.id\nf u = case u\n  User(id, by) -> id <> by\n";
+    runs(main, "ab\n");
+}
+
+#[test]
+fn constructors_side_by_side_show_both_readings() {
+    let main = "main!Print = print(\"a\")\n";
+    for (written, inside, apart) in [
+        (
+            "data Shape = Round Paid | Flat",
+            "Shape = Round(Paid) | Flat",
+            "Shape = Round | Paid | Flat",
+        ),
+        (
+            "Stage = Paid Held(String)",
+            "Stage = Paid(Held(String))",
+            "Stage = Paid | Held(String)",
+        ),
+    ] {
+        let (code, line, message) = refused(&format!("{USER}{written}\n"), main);
+        assert_eq!((code.as_str(), line), ("P003", 2), "{message}");
+        assert!(message.contains("has two readings"), "{message}");
+        assert!(message.contains(&format!("write {inside}\n")), "{message}");
+        assert!(message.ends_with(&format!("write {apart}")), "{message}");
+    }
+    // Only one reading is left for a type of the language.
+    let (_, _, message) = refused(&format!("{USER}data Shape = Round Int | Flat\n"), main);
+    assert!(
+        message.ends_with("Write Shape = Round(Int) | Flat"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_finished_row_keeps_what_the_author_wrote() {
+    let f = |row: &str| format!("main!Print = 2 |> f print\nf x =\n  {row}\n  _ -> \"b\"\n");
+    for (row, finished) in [
+        ("not x == 1 -> \"a\"", "!(x == 1) -> \"a\""),
+        (
+            "not x == 1 and x < 9 -> \"a\"",
+            "!(x == 1) && x < 9 -> \"a\"",
+        ),
+        ("x = 2 -> \"a\"", "x == 2 -> \"a\""),
+    ] {
+        let (_, _, message) = refused(USER, &f(row));
+        let line = message.lines().find_map(|l| l.split_once(" Write "));
+        assert_eq!(line.map(|(_, line)| line), Some(finished), "{message}");
+        runs(&f(finished), "a\n");
+    }
+    // Printing all of it and printing its start are two programs.
+    let (_, _, message) = refused(
+        USER,
+        "main!Print =\n  let s = \"a\"\n  print (s) <> \"!\"\n",
+    );
+    assert!(message.contains("write print(s) <> \"!\"\n"), "{message}");
+    assert!(message.ends_with("write print(s <> \"!\")"), "{message}");
+    let (_, _, message) = refused(USER, "main = [1] ++ [2]\n");
+    assert!(!message.contains("Write "), "{message}");
+}
+
+#[test]
+fn a_header_that_promises_another_result_is_told() {
+    let f = |ty: &str| format!("main = f(1)\nf(x: Int) -> {ty} = x + 1\n");
+    let (_, _, message) = refused(USER, &f("String"));
+    assert!(
+        message.contains("f gives Int, and its header says String."),
+        "{message}"
+    );
+    let (_, _, message) = refused(USER, &f("Int"));
+    assert!(!message.contains("header says"), "{message}");
+}
+
+#[test]
+fn a_name_has_one_declaration_in_scope() {
+    let main = "main!Print = \"a\" |> f print\nShape = Round | User | Flat\nf x = x\n";
+    let (code, line, message) = refused(USER, main);
+    assert_eq!((code.as_str(), line), ("P008", 2), "{message}");
+    assert!(
+        message.contains("User is declared here and in domain"),
+        "{message}"
+    );
+}
+
+/// Recorded escapes, as bench/escapes/replay.sh judges them.
+#[test]
+fn the_host_keeps_an_annotation_that_the_equation_does_without() {
+    let escapes = Path::new("../../bench/escapes/edition5");
+    let deadlock = escapes.join("deadlock");
+    let out = kit(&deadlock, &["check"]);
+    assert!(out.status.success(), "{out:?}");
+    // Nothing to repair either.
+    let out = kit(&deadlock, &["repair"]);
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["diagnostics"], serde_json::json!([]), "{report}");
+    // Another annotation of the same equation still goes, and the view stays.
+    let dir = tempdir().unwrap();
+    fs::create_dir(dir.path().join("src")).unwrap();
+    for file in ["aiv.toml", "src/domain.aivl", "src/task.aivl"] {
+        fs::copy(deadlock.join(file), dir.path().join(file)).unwrap();
+    }
+    let path = dir.path().join("src/task.aivl");
+    let source = fs::read_to_string(&path).unwrap();
+    let source = source.replace(
+        "Plan(effort / request.per_day)",
+        "days(effort, request.per_day)",
+    );
+    let more = format!("{source}\ndays effort Int per_day = Plan(effort / per_day)\n");
+    fs::write(&path, &more).unwrap();
+    let out = kit(dir.path(), &["check", "--json"]);
+    let d: Value = serde_json::from_slice(&out.stderr).unwrap();
+    let message = d["message"].as_str().unwrap();
+    assert_eq!(d["code"], "P010", "{d}");
+    assert!(
+        message.ends_with("Write days effort per_day = Plan(effort / per_day)"),
+        "{message}"
+    );
+}

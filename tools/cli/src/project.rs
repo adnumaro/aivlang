@@ -1,4 +1,7 @@
-use crate::equations::names::{Bare, Index};
+use crate::equations::{
+    annotations::{self, Needless},
+    names::{Bare, Index},
+};
 use crate::{
     Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, gleam, once, resources, runtime,
     syntax,
@@ -32,6 +35,8 @@ pub struct Checked {
     /// Application edition. Zero denotes the checked Gleam profile.
     pub edition: u8,
     pub canonical: bool,
+    /// The annotations that the equations of Edition 5 do without.
+    pub(crate) needless: Vec<Needless>,
     /// Where an Edition 5 equation still lacks an expression.
     pub holes: Vec<Hole>,
     /// Edition 5 writes these names without their module. Empty before it.
@@ -314,10 +319,41 @@ fn check_target(
     target: Target,
 ) -> Result<Checked, Diagnostic> {
     let written = (edition(config) == Some(5)).then(|| sources.clone());
-    check_once(config, sources, target).map_err(|error| match written {
+    check_rules(config, sources, target).map_err(|error| match written {
         Some(written) => settle(config, written, target, error),
         None => error,
     })
+}
+
+/// Refuse the annotations that the project does without under every rule. This is the last
+/// rule, so an unfinished or refused program never hears of them.
+fn check_rules(
+    config: &str,
+    sources: &mut BTreeMap<String, String>,
+    target: Target,
+) -> Result<Checked, Diagnostic> {
+    let written = (edition(config) == Some(5)).then(|| sources.clone());
+    let mut app = check_once(config, sources, target)?;
+    let needless = std::mem::take(&mut app.needless);
+    let Some(written) = written.filter(|_| app.holes.is_empty()) else {
+        return Ok(app);
+    };
+    let checks = |cuts: &[Needless]| {
+        let mut next = written.clone();
+        // The last one first, so that the others keep their place.
+        for Needless { cut, .. } in cuts.iter().rev() {
+            if let Some(source) = next.get_mut(&cut.module) {
+                cut.apply(source);
+            }
+        }
+        check_once(config, &mut next, target).is_ok()
+    };
+    let needless = annotations::removable(needless, checks);
+    let source = needless.first().and_then(|n| written.get(&n.cut.module));
+    match source.and_then(|source| annotations::refuse(source, &needless)) {
+        Some(error) => Err(error),
+        None => Ok(app),
+    }
 }
 
 /// The one rewrite of a refusal that leaves nothing to decide.
@@ -354,6 +390,7 @@ fn settle(
     // Where the refused place is after each round.
     let mut at = first.offset as usize;
     let mut last = None;
+    let mut promised = String::new();
     // shortcut: 64 checks. A project that needs more gets the rest in the next refusal.
     for _ in 0..64 {
         let Some(rewrites) = edits.take() else { break };
@@ -372,7 +409,12 @@ fn settle(
                 false => at - (place - edit.start),
             };
         }
-        last = check_once(config, &mut after.clone(), target).err();
+        let checked = check_rules(config, &mut after.clone(), target);
+        promised = checked
+            .as_ref()
+            .map(|app| broken_promise(&written, app))
+            .unwrap_or_default();
+        last = checked.err();
         edits = last.as_ref().and_then(mechanical).map(<[Edit]>::to_vec);
     }
     let source = &after[&module];
@@ -471,11 +513,43 @@ fn settle(
         first.message += &format!("\nAlso replace{others}");
     }
     first.message += &next.unwrap_or_default();
+    first.message += &promised;
     let rows = rows(&module, before, source);
     first.because(Evidence::Edits {
         contract: json!({"line":line}),
         options: vec![(String::new(), rows)],
     })
+}
+
+/// A header can write the type of its result, which Edition 5 infers. If the two differ,
+/// the author expects something else than what the finished rows do.
+fn broken_promise(written: &BTreeMap<String, String>, app: &Checked) -> String {
+    let mut out = String::new();
+    for (module, ast) in &app.modules {
+        let Some(source) = written.get(module) else {
+            continue;
+        };
+        for (name, expected) in crate::equations::types::results(module, source) {
+            let functions = ast.definitions.functions.iter();
+            let mut own = functions.filter(|f| f.name.as_ref().is_some_and(|(_, n)| *n == name));
+            let Some(fun) = own.next() else { continue };
+            let mut printer = aiv_core::type_::printer::Printer::new(&ast.names);
+            let given = printer.print_type(&fun.return_type).to_string();
+            // The author can write a module before the type.
+            let plain = |text: &str| -> String {
+                let text: String = text.split_whitespace().collect();
+                let words = text.split_inclusive(['(', ')', ',', '>']);
+                words
+                    .map(|word| word.rsplit('.').next().unwrap_or(word))
+                    .collect()
+            };
+            let variable = expected.trim().bytes().all(|b| b.is_ascii_lowercase());
+            if !variable && plain(&given) != plain(&expected) {
+                out += &format!("\nThen {name} gives {given}, and its header says {expected}.");
+            }
+        }
+    }
+    out
 }
 
 /// Each group of rows that changes, counted from zero, and what replaces it.
@@ -1089,11 +1163,8 @@ fn infer_modules(
     if builtins.contains_key(crate::protocol::MODULE) {
         crate::protocol::verify(&entry, &modules, &effects)?;
     }
-    // An unfinished program can still need every annotation.
-    if let Some(needless) = needless.filter(|_| holes.is_empty()) {
-        return Err(needless);
-    }
     Ok(Checked {
+        needless,
         holes: vec![],
         external: Vec::new(),
         edition,

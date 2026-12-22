@@ -161,6 +161,7 @@ impl<'a> Reader<'a> {
         let mut i = range.start;
         while i < range.end {
             match self.tokens[i].1 {
+                Equal if self.compares(i) => {}
                 RArrow | Let | If | Else | Case | Equal => return None,
                 Pipe => piped = true,
                 _ if !piped && self.seam(range.start, i) => return None,
@@ -174,10 +175,17 @@ impl<'a> Reader<'a> {
         let mut open: Vec<bool> = Vec::new();
         let mut previous: Option<usize> = None;
         let mut skip = range.start;
+        // Where the operand of a `not` ends, if it needs parentheses.
+        let mut negated: Vec<usize> = Vec::new();
+        let last = range.end;
         for i in range {
             let token = &self.tokens[i];
             if token.1 == NewLine || i < skip {
                 continue;
+            }
+            while negated.last() == Some(&i) {
+                negated.pop();
+                out.push(')');
             }
             // A stage without extra arguments needs no parentheses.
             if pipes > 0 && open.is_empty() && self.partner[i] == Some(i + 1) {
@@ -222,11 +230,41 @@ impl<'a> Reader<'a> {
                 _ => {}
             }
             let operand = before.is_some_and(|t| ends(&t.1));
+            if token.1 == Equal && open.is_empty() && self.compares(i) {
+                out.push_str("==");
+                previous = Some(i);
+                continue;
+            }
             match word(token) {
                 "or" if operand => out.push_str("||"),
                 "and" if operand => out.push_str("&&"),
                 "not" if !operand => {
+                    // `not x == 1` denies the comparison, and `!x == 1` would deny x.
+                    let end = self
+                        .find(i + 1..last, |i| {
+                            let t = &self.tokens[i];
+                            matches!(
+                                t.1,
+                                AmperAmper
+                                    | VbarVbar
+                                    | Comma
+                                    | RightParen
+                                    | RightSquare
+                                    | RightBrace
+                            ) || matches!(word(t), "and" | "or")
+                        })
+                        .unwrap_or(last);
+                    let wide = self
+                        .find(i + 1..end, |i| {
+                            continues(&self.tokens[i]) && !matches!(self.tokens[i].1, Dot)
+                                || self.tokens[i].1 == Minus
+                        })
+                        .is_some();
                     out.push('!');
+                    if wide {
+                        out.push('(');
+                        negated.push(end);
+                    }
                     // The operand follows without a space.
                     previous = None;
                     continue;
@@ -235,6 +273,7 @@ impl<'a> Reader<'a> {
             }
             previous = Some(i);
         }
+        out.extend(negated.iter().map(|_| ')'));
         Some(out)
     }
 
@@ -259,7 +298,10 @@ impl<'a> Reader<'a> {
         match &self.tokens[range.start].1 {
             Let => self.bindings(range),
             // `y = x + 1` lacks its let.
-            Name { .. } if matches!(self.tokens.get(range.start + 1), Some((_, Equal, _))) => {
+            Name { .. }
+                if matches!(self.tokens.get(range.start + 1), Some((_, Equal, _)))
+                    && !self.compares(range.start + 1) =>
+            {
                 self.bindings(range)
             }
             If => self.choice(range),
@@ -278,6 +320,15 @@ impl<'a> Reader<'a> {
             }
             _ => self.expression(range).map(Body::Expression),
         }
+    }
+
+    /// `x = 1 -> "a"` compares. It binds nothing.
+    fn compares(&self, equal: usize) -> bool {
+        use Token::*;
+        let next = self.find(equal..self.tokens.len(), |i| {
+            matches!(self.tokens[i].1, NewLine | RArrow) || word(&self.tokens[i]) == "then"
+        });
+        next.is_some_and(|i| self.tokens[i].1 != NewLine)
     }
 
     fn bindings(&self, range: Range<usize>) -> Option<Body> {
@@ -429,15 +480,17 @@ impl<'a> Reader<'a> {
                 // Another row can follow on the same line.
                 let later = self.find(arrow + 1..row.end, |i| self.tokens[i].1 == RArrow);
                 let mut piped = false;
+                let mut inner = false;
                 let cut = later.and_then(|later| {
                     let mut i = arrow + 1;
-                    let mut inner = false;
                     while i < later {
                         piped |= self.tokens[i].1 == Pipe;
                         inner |= matches!(self.tokens[i].1, Case | If | NewLine);
                         let fallback =
                             matches!(self.tokens[i].1, DiscardName { .. }) && i + 1 == later;
-                        let comma = self.tokens[i].1 == Comma;
+                        // `a,b |> f` gives two inputs to one chain.
+                        let input = || (i..later).any(|i| self.tokens[i].1 == Pipe);
+                        let comma = self.tokens[i].1 == Comma && !input();
                         if !inner
                             && i > arrow + 1
                             && (comma || fallback || !piped && self.seam(arrow + 1, i))
@@ -448,6 +501,10 @@ impl<'a> Reader<'a> {
                     }
                     None
                 });
+                // Stages stand side by side, so nothing tells where the next row starts.
+                if later.is_some() && cut.is_none() && piped && !inner {
+                    return None;
+                }
                 let end = cut.unwrap_or(row.end);
                 items.push((Some(row.start..arrow), arrow + 1..end));
                 match cut {

@@ -29,11 +29,14 @@ diff -u "$here/edges.txt" "$stage/differences"
 
 # One record answer holds every shape the check can print. A Float constant
 # makes the two answers differ, so the report shows both texts in full.
-status=0
-"$kit" check-targets "$here/shapes" --cases "$here/shapes.json" 2> "$stage/shapes" || status=$?
-test "$status" = 1
-jq -r '.details.differences[] | "\(.case.name)\nOTP \(.otp.answer)\nARM64 \(.arm64.answer)"' "$stage/shapes" > "$stage/printed"
-diff -u "$here/shapes.txt" "$stage/printed"
+# The check writes its own modules in the edition of the project.
+for project in shapes shapes5; do
+    status=0
+    "$kit" check-targets "$here/$project" --cases "$here/shapes.json" 2> "$stage/shapes" || status=$?
+    test "$status" = 1
+    jq -r '.details.differences[] | "\(.case.name)\nOTP \(.otp.answer)\nARM64 \(.arm64.answer)"' "$stage/shapes" > "$stage/printed"
+    diff -u "$here/shapes.txt" "$stage/printed"
+done
 
 # Two answers that print alike without lengths, and an answer that holds the
 # old mark between cases. Both passed on 3c9445d. A stop on both is no answer.

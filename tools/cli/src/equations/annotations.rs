@@ -1,7 +1,7 @@
 //! Edition 5 writes the type of a parameter only where it says something. An
 //! annotation stays if the signature of its equation needs it.
 use super::words::respelled;
-use crate::Diagnostic;
+use crate::{Diagnostic, suggestions::Edit};
 use aiv_core::{
     ast::{
         Arg, Definition, Publicity, TargetedDefinition, TypedFunction, TypedModule, UntypedExpr,
@@ -165,35 +165,77 @@ pub(crate) fn redundant(
     kept
 }
 
-pub(crate) fn refuse(
+/// An annotation that its equation does without. The host can still read it.
+#[derive(Clone, Debug)]
+pub(crate) struct Needless {
+    pub cut: Edit,
+    at: u32,
+    parameter: String,
+}
+
+pub(crate) fn needless(
     module: &str,
     source: &str,
     ast: &UntypedModule,
     places: &[Place],
-) -> Option<Diagnostic> {
-    let mut changes = Vec::new();
-    let mut first: Option<(u32, String)> = None;
+) -> Vec<Needless> {
+    let mut found = Vec::new();
     for fun in functions(ast) {
         let Some((_, name)) = &fun.name else { continue };
         for (_, i) in places.iter().filter(|(own, _)| name == own) {
             let arg = &fun.arguments[*i];
-            let ty = arg.annotation.as_ref()?.location();
-            let own = arg.get_variable_name().map_or("_", |name| name.as_str());
-            if first.as_ref().is_none_or(|(at, _)| ty.start < *at) {
-                let why = format!("The type of {own} is inferred without this annotation.");
-                first = Some((ty.start, why));
-            }
-            let before = &source[..ty.start as usize];
-            changes.push((before.trim_end().len()..ty.end as usize, String::new()));
+            let Some(ty) = &arg.annotation else { continue };
+            let ty = ty.location();
+            let start = source[..ty.start as usize].trim_end().len();
+            found.push(Needless {
+                cut: Edit {
+                    module: module.into(),
+                    start,
+                    from: source[start..ty.end as usize].into(),
+                    to: String::new(),
+                },
+                at: ty.start,
+                parameter: arg.get_variable_name().map_or("_", |own| own).to_string(),
+            });
         }
     }
-    let (at, why) = first?;
+    found.sort_by_key(|needless| needless.at);
+    found
+}
+
+/// Those of one module that go together without breaking any rule. `checks` tells
+/// whether the project passes every rule without them.
+pub(crate) fn removable(
+    needless: Vec<Needless>,
+    checks: impl Fn(&[Needless]) -> bool,
+) -> Vec<Needless> {
+    if needless.is_empty() || checks(&needless) {
+        return needless;
+    }
+    let mut kept = Vec::new();
+    for annotation in needless {
+        kept.push(annotation);
+        if !checks(&kept) {
+            kept.pop();
+        }
+    }
+    kept
+}
+
+pub(crate) fn refuse(source: &str, needless: &[Needless]) -> Option<Diagnostic> {
+    let first = needless.first()?;
+    let module = &first.cut.module;
+    let own = needless.iter().filter(|n| n.cut.module == *module);
+    let changes = own.map(|n| (n.cut.start..n.cut.start + n.cut.from.len(), String::new()));
     Some(respelled(
         "P010",
         module,
         source,
-        at as usize,
-        &why,
-        changes,
+        first.at as usize,
+        &format!(
+            "The type of {} is inferred without this annotation.",
+            first.parameter
+        ),
+        changes.collect(),
     ))
 }

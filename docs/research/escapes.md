@@ -17,6 +17,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 3, all fixed |
+| Found later, in the unreleased Edition 5 | 3, all fixed |
 
 ## What happened
 
@@ -207,6 +208,24 @@ The fix for N1 to N4 brought one regression that its author's tests did not cove
 **N9 is a claim about every case, tested with a few.** The chapter said that a verdict depends on its own case only. The fix for N8 put all cases into one container, and nobody asked what they share there. The author had tried a runner that dies. A full area kills nothing: each program ends with a status, and a status counted as final. The default was wrong once more. Now a case keeps its first result only if it answered or if what ended it is its own: a stop of the rule, or a limit that counts that program alone. After anything else it runs again alone. The probe is the one that N5 asked for, one case alone and then among copies of itself, with little room.
 
 The same review read two promises that nothing kept. A container went on after the Kit was gone, and the documented limit was not the real one. Both now have a run that fails on `9b00640`.
+
+## The Edition 5 candidate
+
+[Edition 5](reference.md#edition-5-candidate) was reviewed at `f23b6ecc`, before any release, with 4,584 passing offline tests. The reviewer had not written it and used it as an author would. The verdict was "sound with fixes".
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| E1 | `User(id: admin, ..) -> "admin"` under `admin = "root"`. It reads as a comparison and it bound a new name, so every user was the administrator | Wrong model | Fixed |
+| E2 | `data Shape = Round Paid \| Flat` was refused with the finished line `Shape = Round \| Paid \| Flat`. The author meant a `Paid` inside `Round`. The new `Paid` then hid the one of an imported module | Yes without looking | Fixed |
+| E3 | No program passed. P010 refused the annotation of a query view because its equation did without, and H005 refused the query without it | Yes without looking | Fixed |
+
+**E1 is a program that checks and means something else.** Aiv can refuse it without a loss, because the author can always choose another name. The refusal prints the row that compares and the row that binds, since only the author knows which one was meant. The first version of the fix computed the value of a guard before its equation started. A value that calls that equation then never ended, with every test green. The Kit now refuses such a guard.
+
+**E2 is a promise that nobody had written down.** A finished line saves a round only if the author can paste it without reading it again. So it has to keep the meaning, and a line that merely parses does not. The search for its neighbours found six more lines that guessed. Two were in the reviewed commit: `print (s) <> "!"` chose what to print, and a result type that the header stated was dropped without a word. Its author had written the other four after it, before reading the review: `not x == 1` became `!x == 1`, `f"$n.txt"` was read as a field, `++` between two lists became `<>`, and a chain on one long row lost its first input or took the next condition for a stage. Only the native Kit converts the example that shows the last one, so every run on the server Kit was green.
+
+**E3 is a rule that asked one judge.** P010 compared the signatures that the compiler infers. The host reads the same annotation for another reason and was never asked. The rule now fires only if the whole project passes every rule without the annotation. A test takes every starter and example, adds, respells and removes its annotations, writes only what each refusal prints and expects the source back.
+
+Two more defects of the same review stopped a command and hid nothing. `fill` and `compose` refused a body that said less about a parameter than the old one. `check-targets` wrote its programs in Edition 4 for a project of Edition 5. One test now takes a project through every command of each Kit and compares how each one ends with its Edition 4 twin. A new command fails that test until it has a step.
 
 ## Where the defects lived
 

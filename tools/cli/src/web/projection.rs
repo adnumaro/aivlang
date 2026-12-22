@@ -165,6 +165,24 @@ pub(crate) fn project(
         .unwrap()
         .definitions
         .extend(generated);
+    // The host reads these annotations. Like the types of [inputs], they take the place
+    // of their parameter, so Edition 5 never calls them needless.
+    for item in &mut parsed.get_mut(entry).unwrap().definitions {
+        if let Definition::Function(fun) = &mut item.definition
+            && let Some((_, name)) = &fun.name
+        {
+            let index = match (name.as_str(), fun.arguments.len()) {
+                ("main", 3) => 1,
+                ("main", _) => 0,
+                (route, _) if projections.contains_key(route) => 0,
+                _ => continue,
+            };
+            let place = fun.arguments[index].location;
+            if let Some(TypeAst::Constructor(t)) = &mut fun.arguments[index].annotation {
+                t.location = place;
+            }
+        }
+    }
     Ok(())
 }
 

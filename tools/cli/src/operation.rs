@@ -567,30 +567,34 @@ pub(crate) fn apply(
         next.push_str(&source[cursor..]);
         *source = next;
     }
-    let revised = match headed(config, is_gleam, sources, &mut expected) {
-        Err(error) if original.edition == 5 => {
-            // The body can need a type that the header left to inference. The Kit knows
-            // it from the checked signature.
-            let (mut typed, mut spans) = (sources.clone(), expected.clone());
+    let checked = |sources: &mut Sources, expected: &mut Vec<Spliced>| {
+        let revised = headed(config, is_gleam, sources, expected)?;
+        for (edit, span) in &*expected {
+            let actual = target(&revised, edit.module, edit.name, &sources[edit.module])?;
+            if actual.body != *span || actual.equation.is_some() != edit.equation.is_some() {
+                return Err(Diagnostic::at(
+                    "C004",
+                    edit.module,
+                    span.start as u32,
+                    "The replacement must stay inside the selected function.",
+                ));
+            }
+        }
+        preserve_signatures(original, &revised, edits)?;
+        Ok(revised)
+    };
+    let (mut typed, mut spans) = (sources.clone(), expected.clone());
+    let revised = match checked(sources, &mut expected) {
+        // The body can need a type that the header left to inference, or say less about
+        // a parameter than the old one. The Kit knows it from the checked signature.
+        Err(error) if original.edition == 5 && error.code != "C004" => {
             annotate(original, &mut typed, &mut spans);
-            let revised = headed(config, is_gleam, &mut typed, &mut spans).map_err(|_| error)?;
+            let revised = checked(&mut typed, &mut spans);
             (*sources, expected) = (typed, spans);
-            revised
+            revised?
         }
         revised => revised?,
     };
-    for (edit, span) in &expected {
-        let actual = target(&revised, edit.module, edit.name, &sources[edit.module])?;
-        if actual.body != *span || actual.equation.is_some() != edit.equation.is_some() {
-            return Err(Diagnostic::at(
-                "C004",
-                edit.module,
-                span.start as u32,
-                "The replacement must stay inside the selected function.",
-            ));
-        }
-    }
-    preserve_signatures(original, &revised, edits)?;
     if original.effects != revised.effects || original.reachable != revised.reachable {
         let (edit, span) = expected
             .iter()

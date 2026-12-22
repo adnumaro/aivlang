@@ -5,10 +5,11 @@ pub(crate) mod canonical;
 mod chain;
 pub(crate) mod explain;
 pub(crate) mod names;
+mod patterns;
 mod pipes;
 mod reserved;
 mod rows;
-mod types;
+pub(crate) mod types;
 pub(crate) mod words;
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
 use aiv_core::{
@@ -286,9 +287,15 @@ fn equation_body(
         rest = &after[next..];
         count += 1;
     }
-    out.push((rest[0].0, LeftParen, rest[0].0));
+    // The value of a guard is bound at the place where the body starts. There a
+    // parenthesis would call it, and a brace opens the next expression.
+    let (open, close) = match body[first].0 == body[first].2 {
+        true => (LeftBrace, RightBrace),
+        false => (LeftParen, RightParen),
+    };
+    out.push((rest[0].0, open, rest[0].0));
     expression(module, rest, out, edition)?;
-    out.extend([(end, RightParen, end), (end, RightBrace, end)]);
+    out.extend([(end, close, end), (end, RightBrace, end)]);
     Ok(())
 }
 
@@ -458,6 +465,8 @@ fn lower<'a>(
     out: &mut Vec<Spanned>,
     effects: &mut Effects,
     edition: u8,
+    // What a guard of Edition 5 can name besides local values.
+    scope: Option<&patterns::Scope>,
 ) -> Result<Equation<'a>, Diagnostic> {
     use Token::*;
     let canonical = edition >= 4;
@@ -553,6 +562,8 @@ fn lower<'a>(
         ));
     }
     out.extend([(equal, RightParen, equal), (equal, LeftBrace, after)]);
+    let guarded = scope.and_then(|scope| patterns::guards(name, header, body, scope));
+    let body = guarded.as_deref().unwrap_or(body);
     equation_body(module, &normalize_booleans(body, bound), out, edition)?;
     out.push((end, RightBrace, end));
     Ok(Equation {
@@ -589,6 +600,18 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
             "A String stands in double quotes.",
             quoted().map(|text| (text.len() + 2, format!("\"{text}\""))),
         ),
+        Some('+')
+            if source[..at].trim_end().ends_with(']')
+                || rest[1..]
+                    .trim_start_matches('+')
+                    .trim_start()
+                    .starts_with('[') =>
+        {
+            (
+                "No sign joins two Lists. [x, ..rest] puts one element before a List.",
+                None,
+            )
+        }
         Some('+') if rest.starts_with("++") => ("<> joins two Strings.", Some((2, "<>".into()))),
         Some('+') if source[..at].ends_with('+') => ("<> joins two Strings.", None),
         Some('\\') => (
@@ -877,6 +900,7 @@ pub fn parse(
         .iter()
         .filter_map(|line| boolean(&line[0].1))
         .collect();
+    let scope = (edition == 5).then(|| patterns::Scope::new(&lines, &policy.imports));
     for line in lines {
         if let (start, Token::UpName { name }, name_end) = &line[0] {
             crate::variants::lower(module, line, &mut out, error_sigil)?;
@@ -894,6 +918,7 @@ pub fn parse(
                 &mut out,
                 &mut effects,
                 edition,
+                scope.as_ref(),
             )?));
         }
     }

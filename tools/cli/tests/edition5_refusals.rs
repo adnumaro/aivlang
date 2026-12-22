@@ -390,6 +390,22 @@ fn a_body_in_another_layout_prints_its_rows() {
             format!("main = f(1)\n{rows}")
         );
     }
+    // The comma separates the inputs of a chain here, and two rows of a case below.
+    let one_row =
+        "main = f(\"a\")\nadd a b = a <> b\nf s = s == \"x\" -> s,\"y\" |> add print _ -> s\n";
+    assert_eq!(
+        rewritten(
+            &one_row
+                .replace("f s =", "f s!Print =")
+                .replace("main =", "main!Print =")
+        ),
+        "main!Print = f(\"a\")\nadd a b = a <> b\nf s!Print =\n  s == \"x\" -> s,\"y\" |> add print\n  _ -> s\n"
+    );
+    let commas = "main = f(\"a\")\nf s = case s { \"x\" -> 1, \"y\" -> 2, _ -> 3 }\n";
+    assert_eq!(
+        rewritten(commas),
+        "main = f(\"a\")\nf s = case s\n  \"x\" -> 1\n  \"y\" -> 2\n  _ -> 3\n"
+    );
     let words = "main = f(1)\nf x =\n  x > 1 or x < 0 -> \"a\"\n  not (x == 1) and x == 0 -> \"b\"\n  _ -> \"c\"\n";
     let signs = "main = f(1)\nf x =\n  x > 1 || x < 0 -> \"a\"\n  !(x == 1) && x == 0 -> \"b\"\n  _ -> \"c\"\n";
     assert_eq!(rewritten(words), signs);
@@ -448,6 +464,8 @@ fn a_body_with_two_readings_is_not_rewritten() {
         "main = f(1)\nf x =\n  x > 1 -> \"a\"\n  let y = x + 1\n  y > 3 -> \"b\"\n  _ -> \"c\"",
         "main = f([1])\nf xs = case xs\n  [] -> 0\n  [x, ..rest] ->\n    let y = x + 1\n    y * 2",
         "main = f(1)\nf x = (x + 1",
+        // Where do the stages end and the second condition start?
+        "main = f(\"a\")\nf s = s == \"x\" -> s |> loud loud s == \"y\" -> \"b\" _ -> s",
         // Position tells what the 1 means, and the row without underscores would not.
         "main = f(Late(days: 1, fee: 1))\nLate(days Int, fee Int)\nf l = case l\n  Late(_, 1) -> 0\n  _ -> 1",
     ] {

@@ -196,7 +196,16 @@ impl<'a> Reader<'a> {
                     self.drop(&Comma, "Omit the trailing comma.");
                 }
                 [(_, Comma, _), ..] => self.i += 1,
-                [(_, Name { .. } | UpName { .. } | Hash | Fn, _), ..] => {
+                // `items List Order` can only mean a type with its argument.
+                [next @ (_, UpName { .. }, _), ..] => {
+                    let kind = word(self.tokens[self.i - 1]);
+                    let message = format!(
+                        "Write the argument of a type in parentheses, as in {kind}({}).",
+                        word(next)
+                    );
+                    return Err(self.error("P003", next.0, message));
+                }
+                [(_, Name { .. } | Hash | Fn, _), ..] => {
                     self.slip("Separate fields with commas.");
                 }
                 _ => {
@@ -257,13 +266,25 @@ impl<'a> Reader<'a> {
         if !equal {
             self.slip(DECLARED);
         }
-        while self.drop(&LeftBrace, DECLARED) || self.drop(&Vbar, "Omit the first |.") {}
+        let mut braces = false;
+        loop {
+            let brace = self.drop(&LeftBrace, DECLARED);
+            braces |= brace;
+            if !brace && !self.drop(&Vbar, "Omit the first |.") {
+                break;
+            }
+        }
+        // Constructors side by side, and whether a bar separates any others.
+        let mut seams = Vec::new();
+        let mut bars = false;
+        let mut spans = Vec::new();
         let mut constructors = Vec::new();
         let mut fields = Vec::new();
         while let Some(token) = self.rest().first() {
             match token.1 {
                 RightBrace if self.i + 1 == self.tokens.len() => self.i += 1,
                 UpName { .. } if fields.is_empty() => {
+                    let start = self.i;
                     self.i += 1;
                     let fields = match self.eat(&LeftParen) || self.drop(&LeftBrace, DECLARED) {
                         true => self.fields()?,
@@ -273,12 +294,20 @@ impl<'a> Reader<'a> {
                         name: *token,
                         fields,
                     });
+                    spans.push(start..self.i);
                     match self.rest() {
                         [] | [(_, RightBrace, _)] => {}
-                        [(_, Vbar, _), _, ..] => self.i += 1,
-                        [(_, Comma | Vbar, _), ..] | [(_, UpName { .. }, _), ..] => {
+                        [(_, Vbar, _), _, ..] => {
+                            bars = true;
+                            self.i += 1;
+                        }
+                        [(_, Comma | Vbar, _), ..] => {
                             self.slip("Separate alternatives with |.");
-                            self.i += usize::from(!matches!(self.rest()[0].1, UpName { .. }));
+                            self.i += 1;
+                        }
+                        [(_, UpName { .. }, _), ..] => {
+                            self.slip("Separate alternatives with |.");
+                            seams.push(constructors.len());
                         }
                         _ => {}
                     }
@@ -302,6 +331,11 @@ impl<'a> Reader<'a> {
                 }
             }
         }
+        // `pub type Stage { Paid Held }` lists alternatives. Elsewhere `Round Paid` is
+        // as often a value of type Paid inside Round.
+        if !seams.is_empty() && (bars || !braces) {
+            constructors = self.side_by_side(name, &parameters, constructors, &seams, &spans)?;
+        }
         if constructors.is_empty() {
             if equal && fields.is_empty() {
                 let message = format!(
@@ -324,6 +358,72 @@ impl<'a> Reader<'a> {
             parameters,
             constructors,
         })
+    }
+
+    /// Read constructors side by side as a value with its type, if nothing else fits.
+    /// If both readings fit, only the author can choose.
+    fn side_by_side(
+        &self,
+        name: &'a Spanned,
+        parameters: &[&'a Spanned],
+        constructors: Vec<Constructor<'a>>,
+        seams: &[usize],
+        spans: &[std::ops::Range<usize>],
+    ) -> Result<Vec<Constructor<'a>>, Diagnostic> {
+        let built_in = |c: &Constructor| BUILT_IN.contains(&word(c.name));
+        let mut held: Vec<Constructor> = Vec::new();
+        let mut certain = true;
+        for (i, constructor) in constructors.iter().enumerate() {
+            let after = i > 0 && seams.contains(&i);
+            // A value with fields already has its types.
+            let fits = after && constructors[i - 1].fields.is_empty()
+                || after && {
+                    let last = held.last().expect("a constructor");
+                    last.fields.iter().all(|field| field.label.is_none())
+                        && !std::ptr::eq(last.name, constructors[i - 1].name)
+                };
+            if fits {
+                certain &= built_in(constructor);
+                let ty = &self.tokens[spans[i].clone()];
+                let last = held.last_mut().expect("a constructor");
+                last.fields.push(Field { label: None, ty });
+            } else {
+                let fields = constructor.fields.iter();
+                let fields = fields.map(|f| Field {
+                    label: f.label,
+                    ty: f.ty,
+                });
+                held.push(Constructor {
+                    name: constructor.name,
+                    fields: fields.collect(),
+                });
+            }
+        }
+        if held.len() == constructors.len() {
+            return Ok(constructors);
+        }
+        if certain {
+            return Ok(held);
+        }
+        let render = |constructors| {
+            let parameters = parameters.to_vec();
+            self.render(&Declared {
+                name,
+                parameters,
+                constructors,
+            })
+        };
+        let first = seams[0];
+        let (outer, inner) = (
+            word(constructors[first - 1].name),
+            word(constructors[first].name),
+        );
+        let message = format!(
+            "{outer} {inner} has two readings.\n  For {inner} inside {outer}, write {}\n  For two alternatives, write {}",
+            render(held),
+            render(constructors)
+        );
+        Err(self.error("P003", self.tokens[spans[first].start].0, message))
     }
 
     fn render(&self, declared: &Declared) -> String {
@@ -652,4 +752,39 @@ fn emit(declared: &Declared, public: bool, (start, end): (u32, u32), out: &mut V
         out.push((at, RightParen, at));
     }
     out.push((end, RightBrace, end));
+}
+
+/// The result type that a header writes, which Edition 5 infers. Its author expects it.
+pub(crate) fn results(
+    module: &str,
+    source: &str,
+) -> Vec<(std::string::String, std::string::String)> {
+    use Token::*;
+    let Ok(mut tokens) = super::scan(module, source) else {
+        return vec![];
+    };
+    super::reserved::free(source, &mut tokens);
+    let lines = declarations(source, &tokens);
+    let found = lines.iter().filter_map(|line| {
+        let name = line
+            .iter()
+            .find(|t| !matches!(t.1, Pub | Fn | Let | Const))?;
+        let (_, Name { name }, _) = name else {
+            return None;
+        };
+        let equal = line
+            .iter()
+            .position(|t| matches!(t.1, Equal | Bang | LeftBrace))?;
+        let arrow = line[..equal].iter().rposition(|t| t.1 == RArrow)?;
+        // fn(Int) -> Bool is the type of a parameter.
+        let depth = line[..arrow].iter().fold(0i32, |depth, t| match t.1 {
+            LeftParen => depth + 1,
+            RightParen => depth - 1,
+            _ => depth,
+        });
+        let (first, last) = (line.get(arrow + 1)?, &line[equal - 1]);
+        let ty = source.get(first.0 as usize..last.2 as usize)?;
+        (depth == 0).then(|| (name.to_string(), ty.to_owned()))
+    });
+    found.collect()
 }

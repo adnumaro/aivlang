@@ -20,7 +20,7 @@ AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3 and N5 to N9 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `38 closed, 4 open, 1 groups skipped` and the native Kit `39 closed, 3 open, 1 groups skipped`. Older native Kits leave these open:
+N1 to N3 and N5 to N9 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `42 closed, 4 open, 1 groups skipped` and the native Kit `43 closed, 3 open, 1 groups skipped`. E1 to E3 need a Kit that knows Edition 5. The counts of older Kits on this page were taken without them. Older native Kits leave these open:
 
 | Kit | Open among N1 to N9 |
 |---|---|
@@ -72,6 +72,10 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | N8 | `orders/two.json` with a program named `docker` that refuses its second start | `aivk check-targets` | `c8bda64` | N007 and nothing about the difference | N006 naming the difference |
 | N9 | `targets/equal.json` with a program named `docker` that gives the container 1 MiB to write to | `aivk check-targets` | `9b00640` | N008 with twelve equal cases unfinished. Each one agrees alone | `ok: true` |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
+| E1 | `edition5/constant` | `aivk check`, `aivk run` | `f23b6ecc`, unreleased | `OK`, then `admin` for the guest | P012 with a row that compares and a row that binds |
+| E2 | `edition5/side_by_side` | `aivk check` | `f23b6ecc`, unreleased | P007 with `Write Shape = Round \| Paid \| Flat`, which makes `Paid` an alternative of `Shape` | P003 with both readings |
+| E2 | `edition5/twice` | `aivk check` | `f23b6ecc`, unreleased | `OK`. The `Paid` of this module hides the one of `domain` | P008 naming both |
+| E3 | `edition5/deadlock` | `aivk check` | `f23b6ecc`, unreleased | P010 with the annotation and H005 without it, so no program passes | `OK` |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
 

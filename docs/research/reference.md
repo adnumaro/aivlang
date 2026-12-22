@@ -61,7 +61,7 @@ The following changes require the experimental Kit from this checkout. Try a tem
 printf '%s\n' 'main!Print = print(ready)' 'ready = "All aboard"' | bin/aivk single --edition 5
 ```
 
-A declaration without parameters and without effects is a value. Its bare name is the only spelling, also for `port.ready`. A declaration with effects acts at each use, so it keeps `()`, as in `publish.run()`. Parameters, pattern variables and local bindings shadow declarations. Constructors such as `Free` retain their value semantics. A function with parameters still takes arguments in parentheses or through a pipe. Named callbacks retain the existing checks on signature and effects.
+A declaration without parameters and without effects is a value. Its bare name is the only spelling, also for `port.ready`. A declaration with effects acts at each use, so it keeps `()`, as in `publish.run()`. Parameters and local bindings shadow declarations. A pattern cannot repeat the name of a value, see [below](#comparing-in-a-pattern). Constructors such as `Free` retain their value semantics. A function with parameters still takes arguments in parentheses or through a pipe. Named callbacks retain the existing checks on signature and effects.
 
 ##### Types
 
@@ -79,7 +79,24 @@ size s = case s
 
 Name every field if a value has two or more. A type stands on one row or more. There is no `pub`. The types of a module that holds nothing else are public to the modules that may import it. Types beside equations are private. List type variables after the name, as in `Tree(a) = Leaf | Node(left Tree(a), value a)`. A record with type variables writes its name twice, as in `Box(a) = Box(value a)`. A type has no second name, so wrap a String as `Ticket(String)` instead of writing `Ticket = String`.
 
-Write the type of a parameter only where its equation needs it. Reading a field does, as in `label` above. The checker removes one annotation at a time and compares the inferred signature. If nothing changes, P010 refuses the annotation and prints the shorter line. In a scoped edit the author writes the body and the Kit keeps the header right, in both directions. If `[inputs]` supplies the type, write just the name in the equation.
+A name has one declaration in scope. If two imports declare it, write the module at each use. If this module declares a name that one of its imports declares, P008 refuses the declaration, because nothing could qualify it.
+
+Write the type of a parameter only where its equation needs it. Reading a field does, as in `label` above. The checker removes one annotation at a time and compares the inferred signature. If nothing changes and the project still passes every rule without it, P010 refuses the annotation and prints the shorter line. A service keeps the record that names the view of a query, even if the equation does without. In a scoped edit the author writes the body and the Kit keeps the header right, in both directions. If the new body says less about a parameter, the Kit writes its type. If `[inputs]` supplies the type, write just the name in the equation.
+
+##### Comparing in a pattern
+
+A name in a pattern is new and takes any value. It never compares. So P012 refuses a pattern that repeats the name of a value of the module, and prints the row that compares and the row that binds. Compare in a guard. It can name a value of this module or of an import.
+
+```aiv
+User(id String, by String)
+main!Print = User(id: "root", by: "ana") |> access print
+admin = "root"
+access u = case u
+  User(id, ..) if id == admin -> "all"
+  User(by, ..) -> by
+```
+
+A guard cannot call an equation with parameters or effects, nor name a value that calls its own equation. Bind such a result with `let` above the `case`.
 
 ##### Chains
 
@@ -129,7 +146,9 @@ label o Order = case o.stage
 
 ##### Refusals
 
-A refusal prints the finished line if only one is possible, with every rule applied to it. The other rows to replace follow, in every module of the project. `aivk repair` writes the same rows, one module at a time. This covers the forms of Edition 4, common layouts of other languages such as `if`, braces, `or` and pipes on several rows, a field that lacks its type, and an Int or a field inside a string. The Kit parses the rows before it prints them. If a body has two readings, the message prints no line.
+A refusal prints the finished line if only one is possible, with every rule applied to it. The other rows to replace follow, in every module of the project. `aivk repair` writes the same rows, one module at a time. This covers the forms of Edition 4, common layouts of other languages such as `if`, braces, `or` and pipes on several rows, a field that lacks its type, and an Int or a field inside a string. The Kit parses the rows before it prints them.
+
+A finished line promises the meaning of its author. Where two readings fit, the message prints both and chooses none, as for `Round Paid`, which can be a value inside `Round` or two alternatives. If a header states the type of its result and the finished rows give another, the refusal says so. A test spoils every annotation of the starters and examples, writes only the printed rows and expects each source back.
 
 `echo`, `test`, `else` and five other words that mean nothing in an equation are ordinary names. A word that stays reserved is named in the refusal, with a name that works. There is no limit on bindings or conditions. A row of a decision can hold a `case`.
 

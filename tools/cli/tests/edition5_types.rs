@@ -91,7 +91,6 @@ fn every_other_declaration_prints_the_accepted_one() {
         ("pub type Stage { Paid Held(String) }", CHOICE),
         ("pub type Stage {\n  Paid\n  Held(String)\n}", CHOICE),
         ("type Stage = Paid | Held(String)", CHOICE),
-        ("Stage = Paid Held(String)", CHOICE),
         ("Stage = Paid, Held(String)", CHOICE),
         ("Stage = | Paid | Held(String)", CHOICE),
         ("Stage = Paid() | Held(String)", CHOICE),

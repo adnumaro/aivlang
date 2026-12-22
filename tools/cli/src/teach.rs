@@ -864,6 +864,7 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
         "P009" => Some(
             "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         ),
+        "P012" => Some("See aivk teach --error P012."),
         "P010" => Some("aivk repair PROJECT removes every one. See aivk teach --error P010."),
         "D002" => {
             Some("Match the ordered input contract in aiv.toml. See aivk teach --error D002.")
@@ -1255,7 +1256,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Edition 4 starts equations in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, positional constructors, True/False and ~p, ~t, ~e."
         }
         "P008" => {
-            "Edition 5 writes a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. aivk repair rewrites every use in a module at once. Functions always keep their module."
+            "Edition 5 writes a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. A module cannot declare a name that a module in its imports declares. aivk repair rewrites every use in a module at once. Functions always keep their module."
+        }
+        "P012" => {
+            "A name in a pattern is new and takes any value. To compare with a value of the module, name it in a guard, as in User(id, ..) if id == admin -> result. To bind, choose a name that no value of the module has."
         }
         "C010" => {
             "aivk skeleton MODULE.FUNCTION needs an Edition 5 project and something that determines the equation: its header, its inputs in aiv.toml or a call to it. Name another parameter with --case. aivk skeleton MODULE drafts every equation that the module calls and lacks."

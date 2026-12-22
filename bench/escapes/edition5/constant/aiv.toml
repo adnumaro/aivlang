@@ -1,0 +1,7 @@
+edition = 5
+entry = 'main'
+[modules.main]
+exports = ['main']
+imports = ['aiv/console', 'domain']
+grants = ['Print']
+[modules.domain]

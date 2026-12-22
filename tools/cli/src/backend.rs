@@ -103,12 +103,11 @@ pub(crate) fn finish_parse(
     Ok(parsed.module)
 }
 
-/// `bare` selects Edition 5: names without a module and declarations without ().
-/// The typed modules, and the annotations that Edition 5 does without in one of them. Report it
-/// after every other rule, so that the rest of the program is known to be right.
-pub type Inferred = (BTreeMap<String, TypedModule>, Option<Diagnostic>);
+/// The typed modules, and the annotations that their equations do without.
+pub(crate) type Inferred = (BTreeMap<String, TypedModule>, Vec<annotations::Needless>);
 
-pub fn infer(
+/// `bare` selects Edition 5: names without a module and declarations without ().
+pub(crate) fn infer(
     order: &[String],
     mut parsed: BTreeMap<String, UntypedModule>,
     sources: &BTreeMap<String, String>,
@@ -124,7 +123,7 @@ pub fn infer(
         ..PackageConfig::default()
     };
     let mut modules = BTreeMap::new();
-    let mut needless = None;
+    let mut needless = Vec::new();
     for name in order {
         let ast = parsed.remove(name).ok_or_else(|| {
             Diagnostic::at(
@@ -165,7 +164,7 @@ pub fn infer(
                 }
                 Outcome::TotalFailure(_) => None,
             });
-            needless = needless.or_else(|| annotations::refuse(name, source, written, &places));
+            needless.extend(annotations::needless(name, source, written, &places));
         }
         let bare = bare.and_then(|bare| bare.get(name));
         let (mut names, errors) = match outcome {

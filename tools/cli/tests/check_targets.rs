@@ -191,6 +191,53 @@ mod native {
         assert_eq!(error["code"], "N007", "{error}");
     }
 
+    /// What the check writes follows the edition of the project. These shapes need every
+    /// form that it can write.
+    #[cfg(all(unix, not(all(target_os = "linux", target_arch = "aarch64"))))]
+    #[test]
+    fn an_edition_5_project_gets_edition_5_modules() {
+        let root = Path::new("../../bench/arm64/targets");
+        let error = without_a_runner(&root.join("shapes5"), &root.join("shapes.json"));
+        assert_eq!(error["code"], "N007", "{error}");
+
+        let project = tempfile::tempdir().unwrap();
+        let write = |file: &str, text: &str| std::fs::write(project.path().join(file), text);
+        std::fs::create_dir(project.path().join("src")).unwrap();
+        write(
+            "aiv.toml",
+            "edition = 5\nentry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['fits']\nimports = ['domain']\n[modules.domain]\n",
+        )
+        .unwrap();
+        write("src/app.aivl", "main!Print = print(\"never started\")\n").unwrap();
+        write(
+            "src/domain.aivl",
+            "Order(buyer String, rows List(List(Int)))\n",
+        )
+        .unwrap();
+        write(
+            "src/rule.aivl",
+            "fits order Order last = case last\n  Ok(n) -> n > 1 && order.buyer != \"\"\n  Error(Nil) -> False\n",
+        )
+        .unwrap();
+        let long = serde_json::json!((0..130).collect::<Vec<_>>());
+        let inputs = [
+            serde_json::json!({"last":3,"order":{"rows":[long, [], [1]]}}),
+            serde_json::json!({"last":null,"order":{"rows":[]}}),
+        ];
+        let cases: Vec<_> = inputs
+            .iter()
+            .enumerate()
+            .map(|(i, given)| {
+                serde_json::json!({"name":format!("{i}"),"actor":"ana","given":given,"expect":true})
+            })
+            .collect();
+        let suite =
+            serde_json::json!([{"operation":"rule.fits","actor":"order.buyer","cases":cases}]);
+        write("cases.json", &suite.to_string()).unwrap();
+        let error = without_a_runner(project.path(), &project.path().join("cases.json"));
+        assert_eq!(error["code"], "N007", "{error}");
+    }
+
     fn orders(units: &[&str]) -> tempfile::NamedTempFile {
         let cases = units.iter().enumerate().map(|(i, units)| {
             format!(

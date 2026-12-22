@@ -702,10 +702,16 @@ fn respell(
         fit.retain(|(_, trial)| trial.typed);
     }
     match fit.len() {
-        1 => Action::Repair {
-            class: "spelling",
-            trial: fit.remove(0).1,
-        },
+        1 => {
+            let (_, trial) = fit.remove(0);
+            match worse(project, &before[own], &trial) {
+                Some(next) => exposes("This rewrite", next),
+                None => Action::Repair {
+                    class: "spelling",
+                    trial,
+                },
+            }
+        }
         0 => decide(),
         _ => {
             let owners: Vec<_> = fit.iter().map(|(owner, _)| owner.as_str()).collect();
@@ -715,6 +721,27 @@ fn respell(
             ))
         }
     }
+}
+
+/// The fault that a rewrite adds. P010 is the last rule, so nothing can hide behind it.
+/// Behind another refusal there can be a fault, but not a spelling in the row just written.
+fn worse<'a>(project: &Project, d: &Diagnostic, trial: &'a Trial) -> Option<&'a Diagnostic> {
+    let next = project.edited(&trial.edits);
+    let row = |module: &str, at: usize| crate::position(&next.sources[module], at).0;
+    let written: BTreeSet<_> = trial
+        .edits
+        .iter()
+        .filter(|edit| next.sources.contains_key(&edit.module))
+        .map(|edit| (edit.module.as_str(), row(&edit.module, edit.start)))
+        .collect();
+    trial.exposed.iter().find(|new| match d.code.as_str() {
+        "P010" => new.code != "P010",
+        _ => {
+            next.sources.contains_key(&new.module)
+                && matches!(new.code.as_str(), "P001" | "P003")
+                && written.contains(&(&new.module, row(&new.module, new.offset as usize)))
+        }
+    })
 }
 
 fn operator() -> Action {
@@ -1081,6 +1108,36 @@ pub fn run(root: &Path, selected: Option<(&str, &str)>) -> Result<bool, Diagnost
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rewrite_that_breaks_the_project_is_not_offered() {
+        let source = "main = 1\nname o Order = o.id\n";
+        let project = Project {
+            config: "edition = 5\nentry = 'main'\n[modules.main]\nexports = ['main']\n".into(),
+            sources: [(
+                "main".into(),
+                format!("{source}Order(id String, total Int)\n"),
+            )]
+            .into(),
+            inputs: infra::Inputs::default(),
+            base: String::new(),
+        };
+        assert!(project.failures().is_empty());
+        // As if a rule had called this annotation needless.
+        let at = source.find(" Order").unwrap();
+        let cut = Edit {
+            module: "main".into(),
+            start: at,
+            from: " Order".into(),
+            to: String::new(),
+        };
+        let wrong = Diagnostic::at("P010", "main", at as u32 + 1, "The type of o is inferred.");
+        let edits = [(String::new(), vec![cut])];
+        match respell(&project, &[wrong], 0, &edits) {
+            Action::Decide(reason) => assert!(reason.contains("T001"), "{reason}"),
+            Action::Repair { .. } => panic!("a repair that breaks the project"),
+        }
+    }
 
     #[test]
     fn a_slip_changes_one_word_and_never_its_edges_or_a_digit() {

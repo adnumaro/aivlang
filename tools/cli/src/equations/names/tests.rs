@@ -4,6 +4,9 @@ use super::*;
 use std::{fs, path::Path};
 use tiktoken_rs::o200k_base_singleton;
 
+#[path = "finished.rs"]
+mod finished;
+
 type Sources = BTreeMap<String, String>;
 
 /// Drop each module that a unique name does not need and name each field.
@@ -220,6 +223,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
     let mut totals = [0; 4];
     let mut compared = 0;
     let mut read = [0; 3];
+    let mut obeyed = [0; 3];
     let mut skipped = Vec::new();
     for root in roots {
         let Ok(config) = fs::read_to_string(root.join("aiv.toml")) else {
@@ -293,6 +297,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
             assert_eq!(code, &new[function], "{root:?} {function}");
         }
         assert_eq!(before.effects, app.effects, "{root:?}");
+        finished::obeyed(&config, &after, &app, &mut obeyed);
         let counts = [&sources, &typed, &bare, &after].map(count);
         println!("{:?} {counts:?}", root.file_name().unwrap());
         for (total, n) in totals.iter_mut().zip(counts) {
@@ -313,5 +318,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
     // Every equation as it stands, on one row, and with its pipe on several rows.
     println!("bodies read as written, mangled and given back, mangled and left alone: {read:?}");
     assert!(read[0] > 150 && read[1] > 100, "{read:?}");
+    println!("annotations added, spelled with a colon and left out: {obeyed:?}");
+    assert!(obeyed.iter().all(|n| *n > 30), "{obeyed:?}");
     assert!(compared > 12, "{compared}");
 }

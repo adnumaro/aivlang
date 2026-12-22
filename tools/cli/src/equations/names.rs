@@ -41,6 +41,12 @@ const PRELUDE: [&str; 13] = [
     "UtfCodepoint",
 ];
 
+/// Whether the language declares this name.
+#[cfg(feature = "native")]
+pub(crate) fn prelude(name: &str) -> bool {
+    PRELUDE.contains(&name)
+}
+
 /// Name and written type of each field that has a name.
 type Fields = Vec<(String, String)>;
 type Names = BTreeMap<String, Fields>;
@@ -584,6 +590,7 @@ pub(super) fn lower(
     let mut aliases = BTreeMap::new();
     let mut before: BTreeMap<usize, [Spanned; 2]> = BTreeMap::new();
     let mut issues = Vec::new();
+    let mut twice = BTreeSet::new();
     let private = |name: &str, at: u32, qualifier: Option<&str>, issues: &mut Vec<Issue>| {
         let mixed = policy.imports.iter().find_map(|path| {
             let own = index.1.get(path)?;
@@ -644,7 +651,29 @@ pub(super) fn lower(
                 };
                 Some(path.as_str())
             }
-            (None, Found::Here) => None,
+            (None, Found::Here) => {
+                let declares = |path: &&String| {
+                    let names = index.0.get(*path);
+                    names.is_some_and(|names| names.contains_key(name.as_str()))
+                };
+                // Nothing qualifies a name of this module, so its use could mean either.
+                if own.contains_key(name.as_str())
+                    && !PRELUDE.contains(&name.as_str())
+                    && let Some(path) = policy.imports.iter().find(declares)
+                    && twice.insert(name.as_str())
+                {
+                    issues.push(Issue {
+                        code: "P008",
+                        at: *at,
+                        message: format!(
+                            "{name} is declared here and in {path}, so {name} alone has two meanings. Rename this one, or omit it and use the one of {path}."
+                        ),
+                        edit: None,
+                        owners: vec![],
+                    });
+                }
+                None
+            }
             (None, Found::One(path)) => {
                 let alias = if shared(path) {
                     let alias = path.replace('/', "_");

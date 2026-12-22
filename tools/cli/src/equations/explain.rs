@@ -26,7 +26,14 @@ fn result(tokens: &[Spanned], at: usize) -> Option<&[Spanned]> {
 
 /// `f"total $n"` with an Int becomes `n |> f"total $0:d"`, and `f"to $o.name"` becomes
 /// `o.name |> f"to $0"`. `ty` is the type of the name.
-fn slot(module: &str, source: &str, tokens: &[Spanned], at: usize, ty: &str) -> Option<Diagnostic> {
+fn slot(
+    module: &str,
+    source: &str,
+    tokens: &[Spanned],
+    at: usize,
+    ty: &str,
+    fields: impl Fn(&str) -> bool,
+) -> Option<Diagnostic> {
     use Token::*;
     // The checker points behind the dollar.
     let at = at
@@ -43,7 +50,8 @@ fn slot(module: &str, source: &str, tokens: &[Spanned], at: usize, ty: &str) -> 
     };
     let mut name = word(&source[at + 1..]);
     let field = source[at + 1 + name.len()..].strip_prefix('.').map(word);
-    let field = field.filter(|f| f.starts_with(|c: char| c.is_ascii_lowercase()));
+    // `$n.txt` is a name and a text, unless the value has that field.
+    let field = field.filter(|field| fields(field));
     if !formatted || name.is_empty() || field.is_none() && ty != "Int" {
         return None;
     }
@@ -228,6 +236,22 @@ pub(crate) fn explain(
         }
         return error;
     }
+    if error.message.starts_with("Invalid guard variable") {
+        let name = tokens
+            .iter()
+            .find(|t| t.0 as usize == at)
+            .map(|t| match &t.1 {
+                Token::Name { name } | Token::UpName { name } => name.to_string(),
+                _ => Text::new(),
+            });
+        let name = name
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| "It".into());
+        error.message = format!(
+            "A guard compares local names and values. {name} has parameters or effects, or it calls this equation. Bind its result with let above the case."
+        );
+        return error;
+    }
     if error.message.starts_with("Constant todo found") {
         error.message =
             "A guard cannot have a hole. Leave the guard out and put the hole in the result."
@@ -314,7 +338,11 @@ pub(crate) fn explain(
     if let (Some(wanted), Some(given)) = (ty("type"), ty("given"))
         && error.message.starts_with("Type mismatch")
     {
-        if let Some(better) = slot(&error.module, source, &tokens, at, &given) {
+        let has = |field: &str| {
+            let owners = index.owners(&error.module, policy, &BTreeSet::from([field.to_owned()]));
+            owners.contains(&given)
+        };
+        if let Some(better) = slot(&error.module, source, &tokens, at, &given, has) {
             return better;
         }
         if wanted == "String" && given == "Int" {

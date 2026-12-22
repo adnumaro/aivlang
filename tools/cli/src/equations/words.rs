@@ -294,6 +294,16 @@ pub(super) fn lower(
         };
         if spaced && !stage(&tokens, i) {
             let stop = row(&tokens, i + 1);
+            // print (s) <> "!" prints s, or it prints all of it.
+            let group = arguments(&tokens, i + 1).and_then(|args| Some(args.last()?.end + 1));
+            if let Some(end) = group.filter(|end| *end < stop) {
+                let inner = slice(source, &tokens[i + 2..end - 1]);
+                let rest = slice(source, &tokens[end..stop]);
+                let message = format!(
+                    "{name} ({inner}) {rest} has two readings.\n  For {inner} alone, write {name}({inner}) {rest}\n  For all of it, write {name}({inner} {rest})"
+                );
+                return Err(Diagnostic::at("P007", module, *at, message));
+            }
             let range = *at as usize..tokens[stop - 1].2 as usize;
             let value = slice(source, &tokens[i + 1..stop]);
             let text = call(&tokens, i, stop, name, value);

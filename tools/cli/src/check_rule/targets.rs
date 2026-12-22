@@ -20,7 +20,8 @@
 //! else uses fixed words and delimiters that the type decides.
 use super::{Case, Rule, Suite, invalid, read, rule};
 use crate::{
-    Diagnostic, arm64, backend, operation::InterfaceType as Ty, operation::Sources, project, web,
+    Diagnostic, arm64, backend, equations::names, operation::InterfaceType as Ty,
+    operation::Sources, project, web,
 };
 use aiv_core::type_::PRELUDE_MODULE_NAME;
 use serde_json::{Value, json};
@@ -72,6 +73,40 @@ digits n:Int suffix:String =
   _ -> digits(n / 10, digit(n % 10) <> suffix)
 
 digit n:Int = case n
+  0 -> "0"
+  1 -> "1"
+  2 -> "2"
+  3 -> "3"
+  4 -> "4"
+  5 -> "5"
+  6 -> "6"
+  7 -> "7"
+  8 -> "8"
+  _ -> "9"
+
+"#;
+/// The same module in Edition 5. What the Kit writes follows the project's edition.
+const WRITER5: &str = r#"line s!Print = print(s)
+
+bool v!Print =
+  v -> line(".true")
+  _ -> line(".false")
+
+int v!Print = line("." <> number(v))
+
+string s!Print =
+  let _ = s |> text.bytes number line
+  line(s)
+
+number v =
+  v < 0 -> "-" <> digits(0 - v / 10, digit(0 - v % 10))
+  _ -> digits(v / 10, digit(v % 10))
+
+digits n suffix =
+  n == 0 -> suffix
+  _ -> digits(n / 10, digit(n % 10) <> suffix)
+
+digit n = case n
   0 -> "0"
   1 -> "1"
   2 -> "2"
@@ -244,7 +279,12 @@ impl<'a> Harness<'a> {
         let name = self.home(&self.writes.clone(), None);
         let module = self.modules.get_mut(&name).unwrap();
         if module.code.is_empty() {
-            module.code = format!("{WRITER}\n");
+            let writer = if self.app.edition == 5 {
+                WRITER5
+            } else {
+                WRITER
+            };
+            module.code = format!("{writer}\n");
             module.uses = ["aiv/console".into(), "aiv/text".into()].into();
             module.exports = ["line", "bool", "int", "string"].map(String::from).into();
         }
@@ -265,12 +305,56 @@ impl<'a> Harness<'a> {
 
     /// A call from one generated module to a function of another or its own.
     fn call(&mut self, from: &str, to: &str, function: &str, given: &str) -> String {
+        // Edition 5 names a value without ().
+        let given = match self.app.edition == 5 && given.is_empty() {
+            true => String::new(),
+            false => format!("({given})"),
+        };
         if from == to {
-            return format!("{function}({given})");
+            return format!("{function}{given}");
         }
         let module = self.modules.get_mut(from).unwrap();
         module.uses.insert(to.to_string());
-        format!("{to}.{function}({given})")
+        format!("{to}.{function}{given}")
+    }
+
+    /// A parameter with its type. Edition 5 writes the type only where the body reads a
+    /// field, and it refuses any other.
+    fn parameter(&self, name: &str, ty: &Ty) -> Result<String> {
+        if self.app.edition != 5 {
+            return Ok(format!("{name}:{}", spelled(ty, false)?));
+        }
+        let custom = matches!(ty, Ty::Named(_, module, ..) if module != PRELUDE_MODULE_NAME);
+        Ok(match custom && self.fields(ty)?.is_some() {
+            true => format!("{name} {}", self.named(ty)?),
+            false => name.to_string(),
+        })
+    }
+
+    /// A type or constructor of the one project module that a generated module names.
+    fn qualified(&self, module: &str, name: &str) -> String {
+        match self.app.edition == 5 && !names::prelude(name) {
+            true => name.to_string(),
+            false => format!("{}.{name}", alias(module)),
+        }
+    }
+
+    fn named(&self, ty: &Ty) -> Result<String> {
+        match ty {
+            Ty::Named(_, module, name, _) => Ok(self.qualified(module, name)),
+            _ => Err(unprintable(ty)),
+        }
+    }
+
+    /// The expression as a value of its own. Edition 5 writes calls inside calls as a
+    /// chain, so the generated text never holds any.
+    fn value(&mut self, home: &str, expression: String) -> String {
+        if self.app.edition != 5 {
+            return expression;
+        }
+        let function = self.function();
+        self.define(home, &function, &format!(" = {expression}"));
+        function
     }
 
     fn custom(&self, module: &str, name: &str) -> Option<&aiv_core::ast::TypedCustomType> {
@@ -373,15 +457,14 @@ impl<'a> Harness<'a> {
             format!("{}x", self.prefix),
             format!("{}rest", self.prefix),
         );
-        let type_name = spelled(ty, false)?;
-        let whole = format!("{v}:{type_name}");
+        let whole = self.parameter(&v, ty)?;
         if module != PRELUDE_MODULE_NAME {
             let Some((_, fields)) = self.fields(ty)? else {
-                let module = alias(module);
                 let mut rows = format!(" {whole}!Print = case {v}");
                 for tag in self.tags(ty)? {
                     let line = self.line(home, &tag);
-                    write!(rows, "\n  {module}.{tag} -> {line}").unwrap();
+                    let tag = self.qualified(module, &tag);
+                    write!(rows, "\n  {tag} -> {line}").unwrap();
                 }
                 self.define(home, function, &rows);
                 return Ok(());
@@ -400,7 +483,11 @@ impl<'a> Harness<'a> {
             self.function(),
             args.first().ok_or_else(|| unprintable(ty))?,
         );
-        let one = format!("{x}:{}", spelled(item, false)?);
+        // Only a function that writes a record reads its fields.
+        let one = match self.app.edition {
+            5 => x.clone(),
+            _ => self.parameter(&x, item)?,
+        };
         match name.as_str() {
             "Result" => {
                 let steps = [
@@ -423,7 +510,7 @@ impl<'a> Harness<'a> {
                     self.line(home, ","),
                     format!("{all}({rest})"),
                 ];
-                let parameters = format!("{one} {rest}:{type_name}");
+                let parameters = format!("{one} {}", self.parameter(&rest, ty)?);
                 self.steps(home, &each, &parameters, &format!("{x}, {rest}"), &steps);
                 let close = self.line(home, "]");
                 let rows = format!(
@@ -462,18 +549,22 @@ impl<'a> Harness<'a> {
                     let Some(part) = self.literal(field, part, &home)? else {
                         return Ok(None);
                     };
-                    parts.push(part);
+                    parts.push(match self.app.edition == 5 && fields.len() > 1 {
+                        true => format!("{label}: {part}"),
+                        false => part,
+                    });
                 }
+                let constructor = self.qualified(module, &constructor);
                 format!("{constructor}({})", parts.join(", "))
             } else {
                 let tags = self.tags(ty)?;
                 match tags.into_iter().find(|tag| value.as_str() == Some(tag)) {
-                    Some(tag) => tag,
+                    Some(tag) => self.qualified(module, &tag),
                     None => return Ok(None),
                 }
             };
             let function = self.function();
-            self.define(&home, &function, &format!(" = {}.{body}", alias(module)));
+            self.define(&home, &function, &format!(" = {body}"));
             return Ok(Some(self.call(from, &home, &function, "")));
         }
         Ok(match (name.as_str(), args.as_slice(), value) {
@@ -484,7 +575,7 @@ impl<'a> Harness<'a> {
             ("Result", [_, _], Value::Null) => Some("Error(Nil)".into()),
             ("Result", [item, _], _) => {
                 let item = self.literal(item, value, from)?;
-                item.map(|item| format!("Ok({item})"))
+                item.map(|item| self.value(from, format!("Ok({item})")))
             }
             ("List", [_], Value::Array(items)) if items.is_empty() => Some("[]".into()),
             ("List", [item], Value::Array(items)) => {
@@ -506,11 +597,18 @@ impl<'a> Harness<'a> {
                         None => list,
                     };
                     let function = self.function();
-                    let head = format!(" {rest}:{} = {body}", spelled(ty, false)?);
+                    let head = format!(" {} = {body}", self.parameter(&rest, ty)?);
                     self.define(&home, &function, &head);
                     before = Some(function);
                 }
-                Some(self.call(from, &home, &before.unwrap(), "[]"))
+                let before = before.unwrap();
+                match self.app.edition {
+                    5 => {
+                        let whole = self.value(&home, format!("{before}([])"));
+                        Some(self.call(from, &home, &whole, ""))
+                    }
+                    _ => Some(self.call(from, &home, &before, "[]")),
+                }
             }
             ("Bool" | "Int" | "String" | "List", _, _) => None,
             _ => return Err(unprintable(ty)),

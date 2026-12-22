@@ -391,7 +391,6 @@ fn a_refused_print_trace_or_failure_prints_the_line_that_replaces_it() {
         (r#"print f"Hello $s""#, r#"print(f"Hello $s")"#),
         (r#"print (s)"#, r#"print(s)"#),
         (r#"print (s <> "!")"#, r#"print(s <> "!")"#),
-        (r#"print (s) <> "!""#, r#"print((s) <> "!")"#),
         (r#"print "a" <> s"#, r#"print("a" <> s)"#),
         (r#"print loud(s)"#, r#"s |> loud print"#),
         (r#"trace s"#, r#"trace(s)"#),
@@ -793,13 +792,21 @@ imports = ['orders/types']
     )
     .unwrap();
     refused(&dir, "P009", "Name each one");
+    // This module could not name its own Order.
+    let twice = format!("{orders}Invoice = Paid\n");
+    fs::write(dir.path().join("src/billing/types.aivl"), &twice).unwrap();
+    refused(&dir, "P008", "Order is declared here and in orders/types");
     // Two declarations that no spelling can tell apart.
-    fs::write(
-        dir.path().join("src/billing/types.aivl"),
-        format!("{orders}Invoice = Paid\n"),
-    )
-    .unwrap();
-    refused(&dir, "P008", "Rename one module");
+    let policy = policy.replace(
+        "[modules.'billing/types']\nimports = ['orders/types']\n",
+        "[modules.'billing/types']\n",
+    );
+    let sources = [
+        ("billing/types", twice.as_str()),
+        ("orders/types", orders),
+        ("main", main),
+    ];
+    refused(&files(5, &policy, &sources), "P008", "Rename one module");
 }
 
 #[test]

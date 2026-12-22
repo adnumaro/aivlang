@@ -1,0 +1,22 @@
+main project Project = project.quota >= 0 && project.closes_at > 0
+
+create ctx Time project Project input Title =
+  let label = Label(text: mark(1), weight: ctx.now)
+  ctx.now < project.closes_at && input.title != "" -> Ok(Task(title: input.title, approved: False, effort: 0 - input.effort, tags: input.tags, sizes: [input.effort, project.quota], status: input.status, label))
+  _ -> Error(Nil)
+
+edit ctx Review project Project old input Title =
+  ctx.actor == ctx.author && input.title != "" -> Ok(Task(..old, title: mark(1)))
+  _ -> Error(Nil)
+
+approve ctx Review project Project old input Approval =
+  ctx.actor != ctx.author && input.confirm -> Ok(Task(..old, approved: True))
+  _ -> Error(Nil)
+
+mark n =
+  share(n) +. share(n + 1) == 0.3 -> "binary32"
+  _ -> "double"
+
+share tier = case tier
+  1 -> 0.1
+  _ -> 0.2

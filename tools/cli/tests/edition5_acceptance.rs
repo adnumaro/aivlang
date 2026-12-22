@@ -249,10 +249,12 @@ fn only_resolved_nullaries_in_value_position_are_called() {
     for source in [
         "main!Print =\n  let ready = \"local\"\n  print(ready)",
         "main!Print = show(\"local\")\nshow ready!Print = print(ready)",
-        "Seat = Held(String) | Free\nmain!Print = \"local\" |> Held show\nshow seat!Print = case seat\n  Held(ready) -> print(ready)\n  Free -> print(\"free\")",
     ] {
         console(&format!("{source}\nready = \"global\"")).run("local");
     }
+    // In a pattern the same name could pass for a comparison.
+    let seat = "Seat = Held(String) | Free\nmain!Print = \"local\" |> Held show\nshow seat!Print = case seat\n  Held(ready) -> print(ready)\n  Free -> print(\"free\")";
+    console(&format!("{seat}\nready = \"global\"")).reject("P012", 4);
     console("main!Print = print(ready() <> \"!\")\nready!Print =\n  let _ = print(\"first\")\n  \"second\"")
         .run("first\nsecond!");
     console("main!Print = print(ready)\nready value = value").reject("T001", 1);
