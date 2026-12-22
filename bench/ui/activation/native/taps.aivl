@@ -1,0 +1,27 @@
+main!Print = lines(app.probes())
+
+lines probes!Print = case probes
+  [] -> 0
+  [#(x,y,value), ..rest] -> line(decimal(x),decimal(y),value,rest)
+
+line x y value rest!Print =
+  let _ = ~p"$x $y $value"
+  lines(rest)
+
+decimal n:Int = digits(n/10,digit(n%10))
+
+digits n:Int tail =
+  n == 0 -> tail
+  _ -> digits(n/10,digit(n%10) <> tail)
+
+digit n = case n
+  0 -> "0"
+  1 -> "1"
+  2 -> "2"
+  3 -> "3"
+  4 -> "4"
+  5 -> "5"
+  6 -> "6"
+  7 -> "7"
+  8 -> "8"
+  _ -> "9"

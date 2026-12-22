@@ -18,6 +18,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
 | Found later, in the comparison with recorded replies | 13, all fixed |
 | Found after that, in what the Kit prints | 3, and P3 is open |
+| Found in the reviews of the Aiv UI library | 4, all fixed |
 
 ## What happened
 
@@ -236,6 +237,36 @@ All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The
 
 **The guard had not been attacked.** The test that forbids other prints missed `println![`, a renamed `stdout`, `/dev/stdout`, `Box::leak`, `show::exact`, `panic!` and three crates. Two conversions had no test: with either removed, all 17 tests passed. The reviewer found both by breaking the code on purpose. An author can do the same before claiming a guard: remove it, and see which test fails.
 
+## Four in the Aiv UI library
+
+The review of the UI pull request pressed a button that nobody could see. The library is an Aiv source package with a web host in JavaScript. The first two defects were in the shared layout and in that host, from `75cfa72`, where they were first written down, to `7b4d186`. A question of the owner found the third while the fix was in review.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| U1 | Tab and Enter activated a button under an opaque layer of the same size | Yes without looking | Fixed |
+| U2 | A click on a panel without an action activated the button below it, in the browser and on ARM64 | Yes without looking | Fixed |
+| U3 | A button that paints nothing took the click meant for the visible button under it | Unlisted event | Fixed |
+| U4 | A button whose only text is under a panel or outside the canvas still took that click. Found by the independent review of `4c33dde` | Another shape | Fixed |
+
+Think of `Delete` under a confirmation panel. `layout.hit` looked for the last control at a point and skipped every layer that was not a control. The web host asked only whether a button had area inside the canvas.
+
+**The author had seen both.** The browser check printed them as observations and passed, and the [chapter](ui.md#covered-controls) listed them in a table as a known limit. This is [K5, N1 and N2](#comparing-two-targets) again: a declared limit that accepts something wrong is an escape that its author has already found. A check that prints a wrong result and exits 0 is the same thing in code. The two observations are now assertions.
+
+**The rule existed twice.** The canvas limit was in the web host and the hit test was in Aiv, so neither could see that a control was half outside and half covered. Each host would have needed the same fix. Now the shared layout computes the open part of a control and both hosts read it.
+
+**U3 is one step away from U2.** The fix asked what a person can see below a layer. It did not ask whether the layer itself can be seen, and its author wrote "a control always covers" as a rule. The owner asked whether the model allows a control that paints nothing. It did, in five spellings.
+
+**U4 is U3 again.** The fix for U3 asked whether a control paints something in its rectangle. The rule needed another question, whether it paints something in the part that shows. The book already promised the second one. The author checked the promise with one scene, a child without room, and the reviewer tried two others.
+
+Two things would have refused it.
+
+- **A type.** The rectangle of a control and its open part are made of the same `design.Rect`. If only the covering rule could build a value of a type `Open`, and the test for paint asked for that type, the version with the whole rectangle would not have compiled. This is not built.
+- **The promise as a check.** "No control is live unless its own paint shows" can be run on random views without knowing any scene. The [fuzzer](../../bench/ui/activation/fuzz.mjs) finds the whole rectangle at view 45 of its first seed. `just ui-chromium` runs it now.
+
+The same review found that ARM64 dropped texts that the browser drew. The [layout now decides](ui.md#controls-that-paint-nothing) for both.
+
+The author of the fix removed each guard and looked for the check that fails. One removal was accepted at first, because the fixture had no button without a fill. [The record](ui.md#covered-controls) keeps it.
+
 ## Comparing two targets
 
 [`aivk check-targets`](arm64.md#compare-a-rule-on-both-targets) runs the cases of a rule on OTP and on Linux ARM64 and reports each case that they answer differently. It was committed as `3c9445d` with 4,492 passing offline tests and ten planted differences, all reported. A reviewer who had not written it then made it accept two targets that disagree.
@@ -285,7 +316,7 @@ The same review read two promises that nothing kept. A container went on after t
 
 ## Where the defects lived
 
-All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+All 17, and the thirteen found later, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U4](#four-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
 
 Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
 

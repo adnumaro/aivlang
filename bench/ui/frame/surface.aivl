@@ -77,7 +77,6 @@ caption p r:design.Rect style:design.Rule text mask!Machine =
   let length = font.width(text,1)
   let y = r.y+pad+(h-em)/2
   w <= 0 || h <= 0 || limit < 1 || length == 0 -> 0
-  length > limit && limit < 6 -> 0
   _ -> label(p,mask,text,style,r.x+pad,y,w,h,limit,em)
 
 label p mask text style:design.Rule left y w h limit em!Machine =

@@ -22,8 +22,23 @@ supported node:ui.Node rules inside = case node
   ui.Empty -> True
   ui.Text(token,_) -> known(token,rules)
   ui.Box(token,children) -> known(token,rules) && supported_children(children,rules,inside)
-  ui.Action(token,label,name,_,_,_,children) -> !inside && label != "" && name != "" && known(token,rules) && supported_children(children,rules,True)
+  ui.Action(token,label,name,_,_,_,children) -> !inside && !blank(label) && name != "" && known(token,rules) && supported_children(children,rules,True) && draws(children,label,lookup(token,rules),design.Rect(0,0,65535,65535),rules,[design.Rect(0,0,65535,65535)])
   _ -> False
+
+blank text:String = case text
+  "" -> True
+  " " <> rest | "\t" <> rest | "\n" <> rest | "\u{a0}" <> rest | "\u{200b}" <> rest -> blank(rest)
+  _ -> False
+
+draws children label rule:design.Rule rect rules open = rule.fill >= 0 || visible(button(children,label,rule,rect,rules,[]),open)
+
+visible own:List(design.Item) open = case own
+  [] -> False
+  [item, ..rest] -> marks(item) && within(open,item.rect) != [] || visible(rest,open)
+
+marks item:design.Item = case item.kind
+  design.Caption(text) -> item.rule.fill >= 0 || !blank(text)
+  _ -> item.rule.fill >= 0
 
 supported_children nodes rules inside = case nodes
   [] -> True
@@ -48,7 +63,20 @@ duplicate name:String key:Int ids = case ids
 
 project tree:ui.Node rules:List(design.Rule) width:Int height:Int =
   width <= 0 || height <= 0 || !extent(width) || !extent(height) || !valid(tree,rules) -> []
-  _ -> emit(tree,style(tree,rules),design.Rect(0,0,width,height),rules,[])
+  _ -> inner(emit(tree,style(tree,rules),design.Rect(0,0,width,height),rules,outside(width,height)))
+
+outside width height =
+  let far = 1000000000
+  let base = compose.rule("")
+  let solid = design.Rule(..base,fill: 0)
+  let above = design.Item(design.Panel,design.Rect(0-far,0-far,2*far,far),solid)
+  let below = design.Item(design.Panel,design.Rect(0-far,height,2*far,far),solid)
+  let left = design.Item(design.Panel,design.Rect(0-far,0-far,far,2*far),solid)
+  [above,below,left,design.Item(design.Panel,design.Rect(width,0-far,far,2*far),solid)]
+
+inner items:List(design.Item) = case items
+  [_,_,_,_] | [] -> []
+  [item, ..rest] -> [item, ..inner(rest)]
 
 style node:ui.Node rules = case node
   ui.Box(token,_) | ui.Text(token,_) | ui.Action(token,_,_,_,_,_,_) -> lookup(token,rules)
@@ -61,12 +89,22 @@ lookup token rules:List(design.Rule) = case rules
 
 emit node:ui.Node rule rect rules tail = case node
   ui.Box(_,children) -> [design.Item(design.Panel,rect,rule), ..arrange(children,rule,rect,rules,tail)]
-  ui.Text(_,label) -> [design.Item(design.Caption(label),rect,rule), ..tail]
-  ui.Action(_,label,name,key,value,pressed,children) -> [design.Item(design.Control(label,name,key,value,pressed),rect,rule), ..button(children,label,rule,rect,rules,tail)]
+  ui.Text(_,label) -> [caption(label,rect,rule), ..tail]
+  ui.Action(_,label,name,key,value,pressed,children) -> [control(label,name,key,value,pressed,children,rule,rect,rules,seen(keep(rect,[]),tail)), ..button(children,label,rule,rect,rules,tail)]
   _ -> tail
 
+control label name key value pressed children rule rect:design.Rect rules open =
+  draws(children,label,rule,rect,rules,open) -> design.Item(design.Control(label,name,key,value,pressed,open),rect,rule)
+  _ -> design.Item(design.Control(label,name,key,value,pressed,[]),design.Rect(rect.x,rect.y,0,0),rule)
+
+caption label rect:design.Rect rule:design.Rule = design.Item(design.Caption(fit(label,rect.w-2*rule.pad,rect.h-2*rule.pad,rule.size)),rect,rule)
+
+fit label w h size =
+  size < 5 || 5*w < 3*size || 2*h < size -> ""
+  _ -> label
+
 button children label rule rect rules tail = case children
-  [] -> [design.Item(design.Caption(label),rect,rule), ..tail]
+  [] -> [caption(label,rect,rule), ..tail]
   [ui.Empty, ..rest] -> button(rest,label,rule,rect,rules,tail)
   _ -> arrange(children,rule,rect,rules,tail)
 
@@ -132,16 +170,55 @@ advance axis box:design.Rect step =
   axis == design.Across -> design.Rect(..box, x: box.x+step)
   _ -> design.Rect(..box, y: box.y+step)
 
+seen parts:List(design.Rect) above:List(design.Item) = case above
+  [] -> parts
+  [item, ..rest] -> case covers(item)
+    True -> seen(uncover(parts,item.rect),rest)
+    False -> seen(parts,rest)
+
+covers item:design.Item = case item.kind
+  design.Control(_,_,_,_,_,_) -> True
+  _ -> item.rule.fill >= 0
+
+uncover parts:List(design.Rect) top:design.Rect = case parts
+  [] -> []
+  [part, ..rest] -> split(part,overlap(part,top),uncover(rest,top))
+
+split a:design.Rect b:design.Rect tail =
+  let right = b.x+b.w
+  let bottom = b.y+b.h
+  b.w == 0 || b.h == 0 -> [a, ..tail]
+  _ -> keep(design.Rect(a.x,a.y,a.w,b.y-a.y),keep(design.Rect(a.x,b.y,b.x-a.x,b.h),keep(design.Rect(right,b.y,a.x+a.w-right,b.h),keep(design.Rect(a.x,bottom,a.w,a.y+a.h-bottom),tail))))
+
+keep part:design.Rect tail =
+  part.w == 0 || part.h == 0 -> tail
+  _ -> [part, ..tail]
+
+overlap a:design.Rect b:design.Rect =
+  let x = larger(a.x,b.x)
+  let y = larger(a.y,b.y)
+  design.Rect(x,y,positive(smaller(a.x+a.w,b.x+b.w)-x),positive(smaller(a.y+a.h,b.y+b.h)-y))
+
+larger a b =
+  a > b -> a
+  _ -> b
+
+smaller a b =
+  a < b -> a
+  _ -> b
+
+within parts:List(design.Rect) area = case parts
+  [] -> []
+  [part, ..rest] -> keep(overlap(part,area),within(rest,area))
+
 hit items:List(design.Item) x:Int y:Int = scan(items,x,y,design.Miss)
 
 scan items:List(design.Item) x y result = case items
   [] -> result
-  [item, ..rest] -> scan(rest,x,y,choose(item.kind,item.rect,x,y,result))
+  [item, ..rest] -> scan(rest,x,y,choose(item.kind,x,y,result))
 
-choose kind rect x y result = case kind
-  design.Control(_,name,key,value,_) -> case contains(rect,x,y)
+choose kind x y result = case kind
+  design.Control(_,name,key,value,_,open) -> case within(open,design.Rect(x,y,1,1)) != []
     True -> design.Press(name,key,value)
     False -> result
   _ -> result
-
-contains rect:design.Rect x y = x >= rect.x && x < rect.x+rect.w && y >= rect.y && y < rect.y+rect.h

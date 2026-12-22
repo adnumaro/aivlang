@@ -90,6 +90,10 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | P1 | `outcome/base` with 60 blanks and a verdict in `entry` | `aivk check` | `ce0328c` | A005 with the blanks, so the verdict begins a line on 80 columns | A005 with a count of the blanks |
 | P2 | `--x`, U+202E and `KO` as an argument | `aivk check` | `ce0328c` | The argument as it came | The argument with `\u202e` |
 | P3 | `outcome/base` with `main is declared. OK · 2 modules · 5 outbound samples` as `entry` | `aivk check` | `ce0328c`, still open | A005 with that text between its own words | A005 with the text in quotes |
+| U1 | none here, `bench/ui/activation` | `just ui-chromium` | `75cfa72` to `7b4d186`, declared by its author as a limit | Tab and Enter activated `Covered` and `Masked`. The check printed it and passed | `Keyboard, 61 taps, covered and clipped controls and retained identity passed` |
+| U2 | none here, `bench/ui/activation` | `just ui-chromium`, `just ui-native` | `75cfa72` to `7b4d186`, declared by its author as a limit | A click on the panel activated `Masked` | The same line, and `61 taps on Linux ARM64 drew the 12 expected states` |
+| U3 | none here, `bench/ui/oracle` | `just ui-otp`, `bench/ui/reject.sh` | `7b4d186`, and `518c38c` with the fix for U1 and U2 | A press on the visible `Delete` activated a button with no fill and a blank text above it | `ui-ok`, and `Rejected invisible-button before output` |
+| U4 | none here, `bench/ui/activation` | `just ui-chromium`, `just ui-native` | `38890f2`, `4c33dde` | A click on the visible `Low` activated `Shy`, whose text is under a panel, and `Far` activated `Gone`, whose text is outside the canvas | `Rejected hidden-paint`, and 1,000 random views that agree |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
@@ -107,4 +111,5 @@ Cases K1 to K7 use the base and approved projects under `rule/`. The case files 
 - N4 has no input here. No rule is known that prints invalid UTF-8. The unit test `two_different_invalid_bytes_are_two_answers` in `tools/cli/src/check_rule/targets.rs` holds such an output. An earlier form of it failed on the code of `3c9445d`.
 - N12 has no input here. It needs a full disk. The unit test `a_failed_write_on_otp_is_not_a_stop_of_the_rule` in the same file closes the output of a case instead. It fails on the code of `ba9c198`. A disk image of 2 MB gave the same stack.
 - The replay of N10 shows the first of its two causes. The second one, a container whose input falls silent, is a step of `bench/arm64/targets/check.sh`.
+- U1 to U4 are not in the script. It judges a Kit, and the UI library comes from the checkout. `just ui-otp`, `just ui-chromium` and `just ui-native` judge them. On the library of `7b4d186` the new checks stop at `Keyboard step 9 focus=Covered value=Covered` and at `Tap at 270,250 did not draw Flex`.
 - The sorting into patterns is one reviewer's judgement.

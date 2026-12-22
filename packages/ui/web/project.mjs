@@ -29,10 +29,14 @@ export function project(design, ui, tree, items, {classes,commands,headings}) {
     const {x,y,w,h} = rect
     const {token,fill,radius,align,size,weight,ink} = rule
     const control = kind instanceof design.Control
-    // The first projected rectangle is the canvas. Keep the key across
-    // resizes, but never offer an action with no pixels on that canvas.
-    const canvas = rows[0]?.rect ?? rect
-    const enabled = control && w > 0 && h > 0 && x < canvas.w && y < canvas.h && x+w > 0 && y+h > 0
+    // The shared layout decides what shows. Keep the key of a control with
+    // nothing open, but never offer it. One open in part takes the pointer
+    // only through the open parts. Its paint and focus ring stay whole.
+    const open = control ? [...kind.open] : []
+    const enabled = open.length > 0
+    const whole = open.every(p => p.w === w && p.h === h)
+    const parts = whole ? '' : open.map(p =>
+      '<i style="left:'+px(p.x-x)+';top:'+px(p.y-y)+';width:'+px(p.w)+';height:'+px(p.h)+'"></i>').join('')
     const caption = kind instanceof design.Caption
     const tag = control ? 'button' : 'span'
     const id = control ? JSON.stringify([kind.name,kind.key]) : String(rows.length)
@@ -47,16 +51,17 @@ export function project(design, ui, tree, items, {classes,commands,headings}) {
     if (control) {
       Object.assign(attrs, {type:'button','aria-label':kind.label})
       if (!enabled) Object.assign(attrs,{disabled:'',inert:''})
+      if (parts) attrs['data-parts'] = ''
       if (!commands.includes(kind.name)) attrs['aria-pressed'] = String(kind.pressed)
     } else if (!caption || owner.value) attrs['aria-hidden'] = 'true'
     else if (Object.hasOwn(headings,token)) Object.assign(attrs,{role:'heading','aria-level':String(headings[token])})
-    rows.push({id,tag,attrs,text:caption ? kind.text : '',event:enabled ? kind : null,rule,rect})
+    rows.push({id,tag,attrs,text:caption ? kind.text : '',parts,event:enabled ? kind : null,rule,rect})
   }
   if (!rows.length || !owners.next().done) throw Error('Aiv UI rejected the tree or styles, or the view is empty')
   return rows
 }
 
 export function html(rows) {
-  return rows.map(({tag,attrs,text}) => '<' + tag + Object.entries(attrs)
-    .map(([k,v]) => ' '+k+'="'+escape(v)+'"').join('') + '>' + escape(text) + '</'+tag+'>').join('')
+  return rows.map(({tag,attrs,text,parts}) => '<' + tag + Object.entries(attrs)
+    .map(([k,v]) => ' '+k+'="'+escape(v)+'"').join('') + '>' + escape(text) + parts + '</'+tag+'>').join('')
 }
