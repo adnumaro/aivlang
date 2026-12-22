@@ -149,6 +149,64 @@ little_room() {
   else still "$1 targets/equal.json" "$(first "$out")"; fi
 }
 
+# Docker creates a container and then starts it. A terminal sends Ctrl-C to every
+# process in the group of the Kit. A program named docker sends it in between.
+interrupted() {
+  if [ "$(uname -sm)" = "Linux aarch64" ]; then skip "$1 targets/plain.json" "use for Docker on Linux ARM64"; return; fi
+  real=$(command -v docker) || { skip "$1 targets/plain.json" "Docker to run on"; return; }
+  work=$(mktemp -d) || return
+  cat > "$work/docker" << END
+#!/bin/sh
+[ "\$1" = run ] || exec "$real" "\$@"
+shift
+made=\$("$real" create --label "aiv-replay=$work" "\$@") && : > "$work/made" || exit
+kill -INT -- "-\$(ps -o pgid= -p \$PPID | tr -d ' ')"
+exec "$real" start -ai "\$made"
+END
+  chmod +x "$work/docker"
+  # Job control gives the Kit a group of its own, as a terminal does.
+  PATH="$work:$PATH" bash -c 'set -m; "$@" & wait' bash "$kit" check-targets "$here/targets" --cases "$here/targets/plain.json" > /dev/null 2>&1
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    left=$(docker ps -aq --filter "label=aiv-replay=$work")
+    [ -z "$left" ] && break
+    sleep 1
+  done
+  if [ ! -f "$work/made" ]; then skip "$1 targets/plain.json" "Linux ARM64 to run on"
+  elif [ -z "$left" ]; then closed "$1 targets/plain.json"
+  else docker rm -f $left > /dev/null; still "$1 targets/plain.json" "a container that never started stays for ever"; fi
+  rm -r "$work"
+}
+
+# A target that gives one case two answers is wrong. A program named docker gives
+# the first container a copy of the programs. There the first case prints the
+# whole answer of the second one and ends with 137. Its second run is untouched.
+two_answers() {
+  if [ "$(uname -sm)" = "Linux aarch64" ]; then skip "$1 targets/twice.json" "use for Docker on Linux ARM64"; return; fi
+  real=$(command -v docker) || { skip "$1 targets/twice.json" "Docker to run on"; return; }
+  work=$(mktemp -d) || return
+  cat > "$work/docker" << END
+#!/bin/sh
+for a; do
+  shift
+  case \$a in type=bind,src=*,dst=/cases,readonly) if mkdir "$work/cases" 2>/dev/null; then
+    a=\${a%,dst=*}
+    cp -R "\${a#*src=}/." "$work/cases"
+    printf '#!/bin/sh\\n/cases/1\\nexit 137\\n' > "$work/cases/0"
+    a="type=bind,src=$work/cases,dst=/cases,readonly"
+  fi ;; esac
+  set -- "\$@" "\$a"
+done
+exec "$real" "\$@"
+END
+  chmod +x "$work/docker"
+  out=$(PATH="$work:$PATH" "$kit" check-targets "$here/targets" --cases "$here/targets/twice.json" 2>&1)
+  if [ ! -d "$work/cases" ]; then skip "$1 targets/twice.json" "container for all cases"
+  elif printf '%s' "$out" | grep -q -E '"ok": *true'; then still "$1 targets/twice.json" "ok: true"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N006"' && printf '%s' "$out" | grep -q '"two_runs"'; then closed "$1 targets/twice.json"
+  else still "$1 targets/twice.json" "$(first "$out")"; fi
+  rm -r "$work"
+}
+
 # One container of several fails to start. The others found a difference. A
 # program named docker lets the first start through and refuses the second.
 one_start_fails() {
@@ -255,8 +313,10 @@ if has check-targets; then
   targets_differ N7 orders/many square
   one_start_fails N8
   little_room N9
+  interrupted N10
+  two_answers N11
 else
-  skip "N1 N2 N3 N5 N6 N7 N8 N9" "check-targets command"
+  skip "N1 N2 N3 N5 N6 N7 N8 N9 N10 N11" "check-targets command"
 fi
 
 echo "$closed closed, $open open, $skipped groups skipped"
