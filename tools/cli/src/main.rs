@@ -105,6 +105,8 @@ pub struct Diagnostic {
     module: String,
     offset: u32,
     message: Message,
+    /// What else is wrong in a program that also has holes.
+    hidden: Option<Box<Diagnostic>>,
 }
 /// One-based line and column of a byte.
 fn position(text: &str, offset: usize) -> (usize, usize) {
@@ -124,6 +126,7 @@ impl Diagnostic {
             module: module.into(),
             offset,
             message: message.into(),
+            hidden: None,
         }
     }
     fn project(code: &str, message: impl Into<Message>) -> Self {

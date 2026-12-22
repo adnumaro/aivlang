@@ -583,7 +583,36 @@ fn scan(module: &str, source: &str) -> Result<Vec<Spanned>, Diagnostic> {
 }
 
 /// A sign of another language, with what Edition 5 writes instead.
+/// The opening quote of the first String that its row does not close. The lexer goes on to
+/// the next quote and blames a later row.
+fn unclosed(source: &str) -> Option<usize> {
+    let mut start = 0;
+    for line in source.split_inclusive('\n') {
+        let mut open = None;
+        let mut escaped = false;
+        for (i, c) in line.char_indices() {
+            match c {
+                _ if escaped => escaped = false,
+                '\\' if open.is_some() => escaped = true,
+                '"' => open = open.xor(Some(start + i)),
+                '/' if open.is_none() && line[i..].starts_with("//") => break,
+                _ => {}
+            }
+        }
+        if open.is_some() {
+            return open;
+        }
+        start += line.len();
+    }
+    None
+}
+
 fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
+    if let Some(at) = unclosed(source).filter(|at| *at <= error.offset as usize) {
+        error.offset = at as u32;
+        error.message = "This String has no closing quote on its row.".into();
+        return error;
+    }
     let at = error.offset as usize;
     let Some(rest) = source.get(at..) else {
         return error;
@@ -597,7 +626,6 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
             "A row ends without a sign.",
             Some((1, std::string::String::new())),
         ),
-        Some('"') => ("This String has no closing quote on its row.", None),
         Some('\'') => (
             "A String stands in double quotes.",
             quoted().map(|text| (text.len() + 2, format!("\"{text}\""))),
@@ -670,6 +698,118 @@ pub(crate) fn open_body(
     let header = source[start as usize..body].to_owned();
     source.replace_range(body..end, " ?");
     Ok(Some(header))
+}
+
+/// Equations that a hole stands for, because each one has a fault of its own.
+#[derive(Default)]
+pub(crate) struct Closed {
+    names: BTreeSet<std::string::String>,
+    /// Their header is wrong too, so nothing is left of them.
+    gone: BTreeSet<std::string::String>,
+}
+
+impl Closed {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.names.is_empty()
+    }
+
+    /// Put a hole in place of the equation at this offset. The text keeps its length, so
+    /// every other place stays where it is. A type declaration cannot have a hole.
+    pub(crate) fn close(&mut self, source: &mut std::string::String, at: usize) -> bool {
+        // The text can be too broken for tokens. A declaration starts at column one.
+        let starts = |line: &str| line.starts_with(|c: char| c.is_alphabetic() || c == '_');
+        let mut start = 0;
+        let mut end = source.len();
+        let mut place = 0;
+        for line in source.split_inclusive('\n') {
+            if starts(line) {
+                match place <= at {
+                    true => start = place,
+                    false => {
+                        end = place;
+                        break;
+                    }
+                }
+            }
+            place += line.len();
+        }
+        let text = source[start..end].trim_end();
+        let name = text
+            .split(|c: char| !c.is_alphanumeric() && c != '_')
+            .next();
+        let equation = |name: &&str| {
+            name.starts_with(|c: char| c.is_lowercase() || c == '_') && !types::head(text)
+        };
+        let Some(name) = name.filter(equation) else {
+            return false;
+        };
+        let name = name.to_owned();
+        let header = text.lines().next().unwrap_or_default();
+        let equal = header.char_indices().map(|(i, _)| i).find(|i| {
+            let next = header[i + 1..].starts_with(['=', '>']);
+            header[*i..].starts_with('=') && !next && !header[..*i].ends_with(['=', '!', '<', '>'])
+        });
+        let end = start + text.len();
+        // The same fault again: a hole in its body did not help.
+        let again = self.names.contains(&name);
+        let body = equal.map(|equal| start + equal + 1);
+        let keep = body.filter(|body| *body <= at && *body < end && !again);
+        if again && self.gone.contains(&name) {
+            return false;
+        }
+        let from = keep.unwrap_or(start);
+        let mut hole = " ".repeat(end - from);
+        if keep.is_some() {
+            hole.replace_range(..(end - from).min(2), &" ?"[2 - (end - from).min(2)..]);
+        } else {
+            self.gone.insert(name.clone());
+        }
+        source.replace_range(from..end, &hole);
+        self.names.insert(name);
+        true
+    }
+
+    /// Whether a hole and not the author left this open.
+    pub(crate) fn causes(&self, module: &str, source: &str, error: &Diagnostic) -> bool {
+        if self.is_empty() {
+            return false;
+        }
+        if crate::repair::unknown_value(error).is_some_and(|name| self.gone.contains(name)) {
+            return true;
+        }
+        let message = &error.message;
+        if !message.starts_with("Unknown type for record access")
+            && !message.starts_with("Reading ")
+        {
+            return false;
+        }
+        // The type can come from an equation that is closed now, or through others.
+        let Ok(tokens) = scan(module, source) else {
+            return true;
+        };
+        let lines = declarations(source, &tokens);
+        let mut seen = BTreeSet::new();
+        let mut next: Vec<&[Spanned]> = lines
+            .iter()
+            .copied()
+            .filter(|line| line[0].0 <= error.offset && error.offset < line[line.len() - 1].2)
+            .collect();
+        while let Some(line) = next.pop() {
+            for token in line {
+                let Token::Name { name } = &token.1 else {
+                    continue;
+                };
+                if token.0 != line[0].0 && self.names.contains(name.as_str()) {
+                    return true;
+                }
+                if seen.insert(name.as_str()) {
+                    let own = |line: &&&[Spanned]| matches!(&line[0].1, Token::Name { name: own } if own == name);
+                    next.extend(lines.iter().find(own).copied());
+                }
+            }
+        }
+        false
+    }
 }
 
 /// How many arguments the first use of a missing equation gives it.

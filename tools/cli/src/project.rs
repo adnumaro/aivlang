@@ -423,8 +423,29 @@ pub(crate) fn finished(error: &Diagnostic) -> bool {
     matches!(evidence, Some(Evidence::Edits { contract, .. }) if contract.get("line").is_some())
 }
 
-/// Several rules can apply to one line, and one rule to many. Apply every rewrite that
-/// needs no decision, so that one refusal shows all the finished rows of the project.
+/// A fault that no rewrite settles, and its place in the finished source.
+struct Fault {
+    module: String,
+    at: usize,
+    code: String,
+    message: Message,
+}
+
+/// Where a place is after an edit of the same module.
+fn moved(at: usize, edit: &Edit) -> usize {
+    if edit.start >= at {
+        return at;
+    }
+    // Text before the place moves it. Text around it starts where the edit does.
+    match edit.start + edit.from.len() <= at {
+        true => at + edit.to.len() - edit.from.len(),
+        false => edit.start,
+    }
+}
+
+/// Several rules can apply to one line, one rule to many, and an equation that is wrong
+/// says nothing about the next one. Apply every rewrite that needs no decision and put a
+/// hole in place of every other fault, so that one refusal shows all of them.
 fn settle(
     config: &str,
     written: BTreeMap<String, String>,
@@ -435,81 +456,108 @@ fn settle(
     let Some(before) = written.get(&module) else {
         return first;
     };
+    let certain = mechanical(&first).is_some();
     let mut after = written.clone();
-    let mut edits = mechanical(&first).map(<[Edit]>::to_vec);
-    // Where the refused place is after each round.
+    // The same text with a hole for each equation at fault. Every place stays the same.
+    let mut open = written.clone();
+    let mut closed = crate::equations::Closed::default();
+    let mut faults: Vec<Fault> = Vec::new();
     let mut at = first.offset as usize;
-    let mut last = None;
     let mut promised = Vec::new();
+    let mut edits = mechanical(&first).map(<[Edit]>::to_vec);
+    if !certain
+        && !open
+            .get_mut(&module)
+            .is_some_and(|source| closed.close(source, at))
+    {
+        return first;
+    }
     // shortcut: 64 checks. A project that needs more gets the rest in the next refusal.
     for _ in 0..64 {
-        let Some(rewrites) = edits.take() else { break };
-        let place = at;
-        for edit in &rewrites {
-            let Some(source) = after.get_mut(&edit.module) else {
-                return first;
-            };
-            edit.apply(source);
-            if edit.module != module || edit.start >= place {
-                continue;
+        for edit in edits.take().into_iter().flatten() {
+            for sources in [&mut after, &mut open] {
+                let Some(source) = sources.get_mut(&edit.module) else {
+                    return first;
+                };
+                edit.apply(source);
             }
-            // Text before the place moves it. Text around it starts where the edit does.
-            at = match edit.start + edit.from.len() <= place {
-                true => at + edit.to.len() - edit.from.len(),
-                false => at - (place - edit.start),
-            };
+            if edit.module == module {
+                at = moved(at, &edit);
+            }
+            for fault in faults
+                .iter_mut()
+                .filter(|fault| fault.module == edit.module)
+            {
+                fault.at = moved(fault.at, &edit);
+            }
         }
-        let checked = check_rules(config, &mut after.clone(), target);
-        promised = checked
-            .as_ref()
-            .map(|app| broken_promise(&written, app))
-            .unwrap_or_default();
-        last = checked.err();
-        edits = last.as_ref().and_then(mechanical).map(<[Edit]>::to_vec);
-    }
-    let source = &after[&module];
-    if source == before {
-        return first;
-    }
-    let row = crate::position(source, at).0;
-    // A row with another fault that no rewrite settles. Do not suggest it.
-    let spelling = |error: &Diagnostic| error.code.starts_with("P0");
-    // The next fault, once these rows are written. It saves a round.
-    let next = last
-        .as_ref()
-        .filter(|error| !spelling(error) && error.code != "P011");
-    let next = next.map(|error| {
-        let place = after
-            .get(&error.module)
-            .filter(|_| error.offset > 0)
-            .map(|source| {
-                let row = crate::position(source, error.offset as usize).0;
-                let text = source.lines().nth(row - 1).unwrap_or_default().trim();
-                format!(" in {text}")
+        let error = match check_rules(config, &mut open.clone(), target) {
+            Ok(app) => {
+                if closed.is_empty() {
+                    promised = broken_promise(&written, &app);
+                }
+                break;
+            }
+            Err(mut error) => match error.hidden.take() {
+                Some(hidden) => *hidden,
+                None if error.code == "P011" => break,
+                None => error,
+            },
+        };
+        edits = mechanical(&error).map(<[Edit]>::to_vec);
+        if edits.is_some() {
+            continue;
+        }
+        let place = error.offset as usize;
+        // What a hole leaves open can break a rule about the whole program.
+        let own = error.code.starts_with("P0")
+            || matches!(error.code.as_str(), "T001" | "E201" | "E203" | "A002");
+        let Some(source) = open
+            .get_mut(&error.module)
+            .filter(|_| own || closed.is_empty())
+        else {
+            break;
+        };
+        let caused = closed.causes(&error.module, source, &error);
+        let goes_on = own && closed.close(source, place);
+        if !caused {
+            faults.push(Fault {
+                module: error.module,
+                at: place,
+                code: error.code,
+                message: error.message,
             });
-        let place = place.unwrap_or_default();
-        let message = Message::from("  ").more(error.message.clone());
-        Message::from(format!("Then {}{place}", error.code)).and(message)
-    });
-    let faulty = last.filter(spelling).and_then(|error| {
-        let source = after.get(&error.module)?;
-        let row = crate::position(source, error.offset as usize).0;
-        Some((error.module, row, error.code, error.message))
-    });
-    if let Some((path, n, code, message)) = &faulty
-        && *path == module
-        && *n == row
-    {
+        }
+        if !goes_on || faults.len() == 12 {
+            break;
+        }
+    }
+    faults.sort_by_key(|fault| (fault.module != module, fault.module.clone(), fault.at));
+    let source = &after[&module];
+    let row = crate::position(source, at).0;
+    let row_of = |fault: &Fault| crate::position(&after[&fault.module], fault.at).0;
+    // A row with another fault that no rewrite settles. Do not suggest it.
+    let same = |fault: &&Fault| {
+        fault.code.starts_with("P0") && fault.module == module && row_of(fault) == row
+    };
+    if certain && let Some(i) = faults.iter().position(|fault| same(&fault)) {
+        let fault = faults.remove(i);
         first.cause = None;
         // The row needs both repairs. The second one can hold the rows to choose from.
-        let choice = message.contains("\n  For ");
-        let (next, indent) = match choice {
-            true => (first.message, ""),
-            false => (first.message.and(format!("Then {code} in this row")), "  "),
+        first.message = match fault.message.contains("\n  For ") {
+            true => first.message.and(fault.message),
+            false => {
+                let next = format!("Then {} in this row", fault.code);
+                first.message.and(next).and("  ").nest(&fault.message)
+            }
         };
-        first.message = next.and(Message::from(indent).more(message.clone()));
-        return first;
+        return with_faults(first, &written, &after, &faults);
     }
+    let faulty: Vec<_> = faults
+        .iter()
+        .filter(|fault| fault.code.starts_with("P0"))
+        .map(|fault| (fault.module.clone(), row_of(fault)))
+        .collect();
     // The rewrite can be in another row, such as the header of the equation.
     let mut start = 1isize;
     let mut ranges = changes(before, source).into_iter().map(|(rows, text)| {
@@ -518,7 +566,7 @@ fn settle(
         first as usize..first as usize + text.len()
     });
     let ranges: Vec<_> = ranges.by_ref().filter(|rows| !rows.is_empty()).collect();
-    let row = match ranges.first() {
+    let row = match ranges.first().filter(|_| certain) {
         Some(first) if !ranges.iter().any(|rows| rows.contains(&row)) => first.start,
         _ => row,
     };
@@ -539,10 +587,7 @@ fn settle(
             let start = (rows.start as isize + moved) as usize + 1;
             moved += text.len() as isize - rows.len() as isize;
             let holds = |n: usize| (start..start + text.len()).contains(&n);
-            if faulty
-                .as_ref()
-                .is_some_and(|(p, n, ..)| p == path && holds(*n))
-            {
+            if faulty.iter().any(|(p, n)| p == path && holds(*n)) {
                 continue;
             }
             let span = match rows.len() {
@@ -551,7 +596,7 @@ fn settle(
                 _ => format!("{}-{}", rows.start + 1, rows.end),
             };
             // The first line of the message holds this row. Print several as they stand.
-            if *path == module && holds(row) {
+            if certain && *path == module && holds(row) {
                 if text.len() > 1 {
                     let block = rows_of(" Write".into(), &text);
                     finished = block.map(|block| block.and(format!("instead of {span}")));
@@ -583,18 +628,76 @@ fn settle(
         let contract = json!({"here":"aivk repair writes the rows."});
         return first.because(Evidence::Edits { contract, options });
     };
-    first.message = first.message.more(finished);
+    if certain {
+        first.message = first.message.more(finished);
+    }
     if more {
         first.message = first.message.and(others);
     }
-    for line in next.into_iter().chain(promised) {
+    for line in promised {
         first.message = first.message.and(line);
+    }
+    first = with_faults(first, &written, &after, &faults);
+    if !certain {
+        return first;
     }
     let rows = rows(&module, before, source);
     first.because(Evidence::Edits {
         contract: json!({"line":line}),
         options: vec![(String::new(), rows)],
     })
+}
+
+/// Name every other fault with its row in the source that the author has.
+fn with_faults(
+    mut first: Diagnostic,
+    written: &BTreeMap<String, String>,
+    after: &BTreeMap<String, String>,
+    faults: &[Fault],
+) -> Diagnostic {
+    let mut groups: Vec<(&Fault, Vec<String>)> = Vec::new();
+    for fault in faults {
+        let (old, new) = (&written[&fault.module], &after[&fault.module]);
+        let row = crate::position(new, fault.at).0;
+        // Rows above can have come or gone. A row that changed starts where its group did.
+        let mut moved = 0isize;
+        let mut own = row as isize;
+        for (rows, text) in changes(old, new) {
+            let start = rows.start as isize + moved + 1;
+            if start > row as isize {
+                break;
+            }
+            let grown = text.len() as isize - rows.len() as isize;
+            own = match row as isize >= start + text.len() as isize {
+                true => row as isize - moved - grown,
+                false => rows.start as isize + 1,
+            };
+            moved += grown;
+        }
+        let file = match fault.module == first.module {
+            true => String::new(),
+            false => format!("src/{}.{EXT} ", fault.module),
+        };
+        let place = format!("{file}{own}");
+        // Several equations can have the same fault.
+        let same = |group: &&mut (&Fault, Vec<String>)| {
+            (&group.0.code, &group.0.message) == (&fault.code, &fault.message)
+        };
+        match groups.iter_mut().find(same) {
+            Some((_, places)) => places.push(place),
+            None => groups.push((fault, vec![place])),
+        }
+    }
+    let said = first.message.clone();
+    for (fault, places) in groups {
+        let place = format!("Then {} at {}: ", fault.code, places.join(", "));
+        let place = Message::from(place);
+        first.message = first.message.and(match fault.message == said {
+            true => place.more("the same."),
+            false => place.nest(&fault.message),
+        });
+    }
+    first
 }
 
 /// A header can write the type of its result, which Edition 5 infers. If the two differ,
@@ -824,7 +927,9 @@ pub(crate) fn check_modules_inner(
     ) {
         // The role of a program depends on types that a hole leaves open.
         Err(error) if !holes.is_empty() && mechanical(&error).is_none() => {
-            Err(crate::holes::report(&holes, sources))
+            let mut report = crate::holes::report(&holes, sources);
+            report.hidden = Some(Box::new(error));
+            Err(report)
         }
         Ok(app) => Ok(Checked { holes, ..app }),
         error => error,

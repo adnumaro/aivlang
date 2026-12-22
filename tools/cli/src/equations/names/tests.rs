@@ -223,6 +223,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
     let mut compared = 0;
     let mut read = [0; 3];
     let mut obeyed = [0; 3];
+    let mut pairs = 0;
     let mut skipped = Vec::new();
     for root in roots {
         let Ok(config) = fs::read_to_string(root.join("aiv.toml")) else {
@@ -298,6 +299,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
         }
         assert_eq!(before.effects, app.effects, "{root:?}");
         finished::obeyed(&config, &beside, &after, &app, &mut obeyed);
+        pairs += finished::both_named(&config, &beside, &after);
         let counts = [&sources, &typed, &bare, &after].map(count);
         println!("{:?} {counts:?}", root.file_name().unwrap());
         for (total, n) in totals.iter_mut().zip(counts) {
@@ -320,5 +322,7 @@ fn every_edition_4_example_compiles_to_the_same_program() {
     assert!(read[0] > 150 && read[1] > 100, "{read:?}");
     println!("annotations added, spelled with a colon and left out: {obeyed:?}");
     assert!(obeyed.iter().all(|n| *n > 30), "{obeyed:?}");
+    println!("pairs of damaged equations, both named and no other: {pairs}");
+    assert!(pairs > 60, "{pairs}");
     assert!(compared > 12, "{compared}");
 }

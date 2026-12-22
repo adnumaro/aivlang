@@ -264,6 +264,12 @@ Also replace
     );
 }
 
+/// Each equation that uses the type is named too, with "the same".
+#[track_caller]
+fn first_line(dir: &TempDir, code: &str) -> String {
+    message(dir, code).lines().next().unwrap().to_owned()
+}
+
 #[test]
 fn a_type_that_an_equation_made_private_names_the_move() {
     let types = "Order(id String, units Int)\ndouble n = n * 2\n";
@@ -272,7 +278,7 @@ fn a_type_that_an_equation_made_private_names_the_move() {
     let alone = "imports = [\"domain\"]\n[modules.domain]\n";
     let dir = project(alone, &[("main", main), ("domain", types)]);
     assert_eq!(
-        message(&dir, "P008"),
+        first_line(&dir, "P008"),
         format!("{why} Move double from domain to main.")
     );
     // The move works.
@@ -288,7 +294,7 @@ fn a_type_that_an_equation_made_private_names_the_move() {
     let shared = "imports = [\"domain\"]\n[modules.domain]\nexports = [\"double\"]\n";
     let dir = project(shared, &[("main", main), ("domain", types)]);
     let new = "Move Order from domain to a new module and list it in aiv.toml.";
-    assert_eq!(message(&dir, "P008"), format!("{why} {new}"));
+    assert_eq!(first_line(&dir, "P008"), format!("{why} {new}"));
     let home = "imports = [\"domain\", \"kinds\"]\n[modules.domain]\nexports = [\"double\"]\nimports = [\"kinds\"]\n[modules.kinds]\n";
     let files = [
         ("main", main),
@@ -297,7 +303,7 @@ fn a_type_that_an_equation_made_private_names_the_move() {
     ];
     let dir = project(home, &files);
     assert_eq!(
-        message(&dir, "P008"),
+        first_line(&dir, "P008"),
         format!("{why} Move Order from domain to kinds.")
     );
 }
@@ -566,6 +572,59 @@ fn a_sign_of_another_language_prints_the_right_one() {
 }
 
 /// The fault that would come next is already in the first refusal.
+/// Five equations with one fault each. Every fault is there, at its own row.
+#[test]
+fn every_equation_at_fault_is_named_in_one_round() {
+    let right = "main!Print = Order(id: \"a\", total: 3) |> card print
+card o Order = o.id <> size(o.total)
+size n =
+  n > 2 -> \"big\"
+  _ -> \"small\"
+stage s = case s
+  Ok(why) -> why
+  Error(Nil) -> \"none\"
+twice n = n * 2
+tax n = twice(n) / 10
+";
+    accepted(right);
+    for faults in [
+        // What the checker finds, each with the right types around it.
+        [
+            ("o.id <> size", "o.id <> siz", 4),
+            ("-> \"big\"", "-> 1", 7),
+            ("  Error(Nil) -> \"none\"\n", "", 8),
+            ("n * 2", "n * \"2\"", 10),
+            ("twice(n) /", "twice(n, 1) /", 11),
+        ],
+        // What the parser finds.
+        [
+            ("Order = o.id", "Order = = o.id", 4),
+            ("\"big\"", "\"big", 6),
+            ("case s\n", "case\n", 8),
+            ("n * 2", "n * ", 11),
+            ("twice(n) /", "twice(n /", 12),
+        ],
+    ] {
+        let mut main = right.to_owned();
+        for (old, new, _) in faults {
+            assert_eq!(main.matches(old).count(), 1, "{old}");
+            main = main.replace(old, new);
+        }
+        let d = refused(&main);
+        let message = d["message"].as_str().unwrap();
+        let mut rows = vec![d["line"].as_u64().unwrap()];
+        for line in message.lines().filter(|line| line.starts_with("Then ")) {
+            let (_, places) = line.split(':').next().unwrap().split_once(" at ").unwrap();
+            rows.extend(places.split(", ").map(|row| row.parse::<u64>().unwrap()));
+        }
+        rows.sort();
+        assert_eq!(rows, faults.map(|(.., row)| row), "{main}\n{d}");
+    }
+    // Everything can depend on a type, so one that does not parse ends the round.
+    let d = refused("main = 1 +\nShape = Round Paid | Flat");
+    assert!(!d["message"].as_str().unwrap().contains("Then "), "{d}");
+}
+
 /// `single` has no project, so its hint and the lesson name the edition.
 #[test]
 fn a_program_from_stdin_leads_to_the_lessons_of_its_edition() {
@@ -696,7 +755,6 @@ fn a_refusal_names_the_fault_behind_the_rows_that_it_prints() {
     assert_eq!(
         d["message"],
         "Edition 5 has no sigils. Write main!Print = print(3)
-Then T001 in main!Print = print(3)
-  Expected String and found Int. A template writes an Int, as in n |> f\"$0:d\"."
+Then T001 at 3: Expected String and found Int. A template writes an Int, as in n |> f\"$0:d\"."
     );
 }

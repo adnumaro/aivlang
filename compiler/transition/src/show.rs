@@ -310,6 +310,12 @@ impl Message {
         self
     }
 
+    /// Go on with another message, whose further lines are indented.
+    pub fn nest(mut self, other: &Message) -> Self {
+        self.0 += &other.0.replace('\n', "\n  ");
+        self
+    }
+
     pub fn and(mut self, line: impl Into<Message>) -> Self {
         self.0.push('\n');
         self.more(line)

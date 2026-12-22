@@ -157,6 +157,103 @@ pub(super) fn obeyed(
     totals[2] += n;
 }
 
+/// Damage two equations of a project. The refusal names both, and it never blames an
+/// equation that is right.
+pub(super) fn both_named(config: &str, beside: &project::Beside, sources: &Sources) -> usize {
+    let mut equations = Vec::new();
+    for (module, source) in sources {
+        let tokens = scan(module, source).unwrap();
+        for line in declarations(source, &tokens) {
+            let single = !line.iter().any(|t| t.1 == Token::NewLine);
+            if matches!(line[0].1, Token::Name { .. }) {
+                let equal = line.iter().find(|t| t.1 == Token::Equal).unwrap().2 as usize;
+                let end = line[line.len() - 1].2 as usize;
+                equations.push((module.clone(), line[0].0 as usize, equal, end, single));
+            }
+        }
+    }
+    let count = equations.len();
+    let mut named = 0;
+    for step in 0..count.min(24) {
+        // Two different equations, spread over the project.
+        let (one, other) = (step * 7 % count, (step * 7 + 1 + step % 5) % count);
+        if one == other {
+            continue;
+        }
+        let mut damaged = sources.clone();
+        let mut wanted = BTreeSet::new();
+        let mut places = [one, other];
+        // From the end, so that the first one keeps its place.
+        places.sort_by_key(|i| std::cmp::Reverse((&equations[*i].0, equations[*i].1)));
+        for (k, i) in places.into_iter().enumerate() {
+            let (module, _, equal, end, single) = &equations[i];
+            let source = damaged.get_mut(module).unwrap();
+            match (step + k) % 2 == 0 && *single {
+                // A fault of types, in a row of its own.
+                true => {
+                    let body = source[*equal..*end].trim_start().to_owned();
+                    let body = format!("\n  let broken = 1 <> 2\n  {body}");
+                    source.replace_range(*equal..*end, &body);
+                }
+                false => source.insert_str(*end, " +"),
+            }
+            wanted.insert(i);
+        }
+        let error = project::check_config(config, &mut damaged.clone(), beside)
+            .err()
+            .expect("two faults");
+        let mut found = vec![(error.module.clone(), error.offset as usize)];
+        for line in error.message.lines() {
+            let Some((_, place)) = line
+                .strip_prefix("Then ")
+                .and_then(|l| l.split_once(" at "))
+            else {
+                continue;
+            };
+            for place in place.split(':').next().unwrap().split(", ") {
+                let (module, row) = match place.split_once(' ') {
+                    Some((file, row)) => {
+                        let path = file.strip_prefix("src/").unwrap();
+                        (path.strip_suffix(".aivl").unwrap().to_owned(), row)
+                    }
+                    None => (error.module.clone(), place),
+                };
+                let row: usize = row.parse().unwrap();
+                let source = &damaged[&module];
+                let at = source
+                    .split_inclusive('\n')
+                    .take(row - 1)
+                    .map(str::len)
+                    .sum();
+                found.push((module, at));
+            }
+        }
+        let owner = |(module, at): &(Text, usize)| {
+            let source = &damaged[module];
+            let tokens = scan(module, source).unwrap();
+            let lines = declarations(source, &tokens);
+            let line = lines
+                .iter()
+                .rev()
+                .find(|line| line[0].0 as usize <= *at)
+                .unwrap();
+            let Token::Name { name } = &line[0].1 else {
+                panic!("{module} {at}")
+            };
+            equations.iter().position(|(own, start, ..)| {
+                own == module
+                    && sources[own][*start..].starts_with(name.as_str())
+                    && !sources[own][*start + name.len()..]
+                        .starts_with(|c: char| c.is_alphanumeric() || c == '_')
+            })
+        };
+        let found: BTreeSet<_> = found.iter().map(|place| owner(place).unwrap()).collect();
+        assert_eq!(found, wanted, "{}\n{damaged:#?}", error.message);
+        named += 1;
+    }
+    named
+}
+
 #[test]
 fn the_lines_printed_for_a_starter_check() {
     let mut totals = [0; 3];
@@ -169,6 +266,7 @@ fn the_lines_printed_for_a_starter_check() {
         let sources = project::load(&root).unwrap();
         let app = project::check_config(&config, &mut sources.clone(), &beside).unwrap();
         obeyed(&config, &beside, &sources, &app, &mut totals);
+        assert!(both_named(&config, &beside, &sources) > 0);
     }
     println!("starters: {totals:?}");
     assert!(totals.iter().all(|n| *n > 3), "{totals:?}");

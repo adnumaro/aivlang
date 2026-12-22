@@ -591,6 +591,16 @@ fn effects(source: &str, tokens: &[&Spanned]) -> Option<std::string::String> {
     (!names.is_empty()).then(|| format!("!{}", names.join(",")))
 }
 
+/// The same question for a text that can be too broken for tokens.
+pub(crate) fn head(text: &str) -> bool {
+    let mut words = text
+        .split(|c: char| !c.is_alphanumeric())
+        .skip_while(|word| matches!(*word, "pub" | "opaque" | "type") || HEADS.contains(word));
+    words
+        .next()
+        .is_some_and(|word| word.starts_with(|c: char| c.is_uppercase()))
+}
+
 fn declares(line: &[Spanned]) -> bool {
     let mut words = line.iter().map(|t| &t.1).skip_while(|t| match t {
         Token::Pub | Token::Opaque | Token::Type => true,
