@@ -20,6 +20,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Add [outbound calls](docs/research/outbound.md) to approved destinations. A call returns `Answered`, `Refused`, `Unsent` or `Unknown`. `T005` rejects every use that could hide `Unknown`: an outcome can only be matched with an `Unknown` row, passed to a parameter declared for it or returned, on every path. `[dispatch]` lets `aivk dispatch` deliver a commit to an approved call, and the host refuses a conclusion that would send it again. Run `just outbound-check` and `just delivery-check`.
 
+- Add `aivk reading ticket`, `check` and `compare` to [read a request before implementing it](docs/research/ideas.md#read-a-request-before-implementing-it). The ticket asks an author for a rule as rows, each with the sentence it comes from or `assumed`. `check` refuses a row without a reason and a row that never decides. `compare` runs the replies over situations built from their own literals and reports each open decision once, with the facts behind each side. Two spellings of one rule give the same decisions. No step calls a model. Run `just readings-check`.
+
 - Add a [review record](docs/research/escapes.md) of 17 defects that passed their authors' tests, with [reproductions](bench/escapes/README.md). `sh bench/escapes/replay.sh` judges any Kit named in `AIVK` and exits 1 while a recorded case is open. Two are open: `T004` accepts a `Result` that is never handled, and `check-rule` accepts a new condition that grants without the ownership check.
 
 ## 0.3.0-dev.2

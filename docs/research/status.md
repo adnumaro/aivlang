@@ -18,7 +18,9 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 [Outbound calls](outbound.md) passed 11 live delivery tests on PostgreSQL 19 with a local provider, including a lost reply, a killed dispatcher and a conclusion that asks for a second send. No real provider was contacted. Nothing schedules a pass or reports an escalation. When the dispatcher delivers, pure application code shares a process with the credentials.
 
-The [review record](escapes.md) keeps the 17 defects that review found in this work after its authors' tests passed. The fifth branch, `aivk reading`, is not merged.
+[Request reading](ideas.md#read-a-request-before-implementing-it) replays offline with `just readings-check`. The six stored replies give three open decisions. Thirteen spellings of one rule gave the same three in review. The Kit compares rules and never judges them: six equal answers can all be wrong. Replies whose limits cross give more decisions than a person counts. No new author has used the ticket.
+
+The [review record](escapes.md) keeps the 17 defects that review found in this work after its authors' tests passed.
 
 ## What runs now
 
@@ -102,6 +104,7 @@ Run `just publication-check` for the [issuer cutoff](issuer.md), [publication ra
 | [Impact](impact.md) | Conservative review set for supported changes | Permission to skip tests or proof of behavior |
 | [Repair](reference.md#repair-a-failing-project) | One prechecked source edit, refused without writes if the project changed | The intent behind a missing name, names inside text |
 | [Rule check](records.md#check-the-rule-with-independent-cases) | Supplied cases on the compiled rule, removed and inverted actor comparisons, settings against an approved copy | Conditions that no case reaches, whether the cases match what the operator meant |
+| [Request reading](ideas.md#read-a-request-before-implementing-it) | A reason for every row, no row that never decides, the same decisions for equivalent spellings of one rule | Whether a cited sentence supports its row, whether the replies were written independently |
 | [Outbound calls](outbound.md) | Approved destination and request template, bounded time and size, `Unknown` visible on every path, one send per delivery | Provider behavior, inbound events, schedules and escalation notices |
 
 ## Still unproven

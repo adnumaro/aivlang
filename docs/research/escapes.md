@@ -1,6 +1,6 @@
 # What did passing tests miss?
 
-**Review record · 22 December 2026 · Edition 4.** Five agents each built one roadmap item on its own branch. Every branch arrived with a passing suite and a confident report. Reviewers who had not written the code then found 16 defects that sent a branch back, and a seventeenth in the released Kit. Four branches merged after a third round. The fifth is still with its author. The [reproductions](../../bench/escapes/README.md) are kept with the commit where each one escaped.
+**Review record · 22 December 2026 · Edition 4.** Five agents each built one roadmap item on its own branch. Every branch arrived with a passing suite and a confident report. Reviewers who had not written the code then found 16 defects that sent a branch back, and a seventeenth in the released Kit. All five branches merged after a third round. The [reproductions](../../bench/escapes/README.md) are kept with the commit where each one escaped.
 
 This page records what escaped, sorts it into five patterns and asks what Aiv could do about each. The sorting and the scores are one reviewer's judgement. No fresh author trial was run.
 
@@ -13,7 +13,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Defects found in round one | 11, in 5 of 5 branches |
 | Defects found in round two, after the fixes | 5, in 4 of 5 branches |
 | Found in the released Kit while writing this page | 1 |
-| Branches merged after round three | 4 of 5 |
+| Branches merged after round three | 5 of 5 |
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 
 ## What happened
@@ -36,7 +36,7 @@ Eight of the nine reviewer runs recorded their size: between 142,000 and 194,000
 
 ## The escapes
 
-"Fixed" means that the reproduction, or the test that now covers a case without one, gets the right answer on the merged Kit, `f129a1e`. D1 to D3 were last replayed on the branch commit `3ddf666`.
+"Fixed" means that the reproduction, or the test that now covers a case without one, gets the right answer on the merged Kit, `07c25c2`.
 
 | Id | Command | What was accepted | Pattern | State |
 |---|---|---|---|---|
@@ -51,7 +51,7 @@ Eight of the nine reviewer runs recorded their size: between 142,000 and 194,000
 | D1 | `aivk reading compare` | Three disagreements were shown as one | Wrong model | Fixed |
 | D2 | `aivk reading compare` | A small request was refused as too large | Wrong model | Fixed |
 | D3 | `aivk reading check` | Rows that can never fire counted as covering a sentence | Yes without looking | Fixed |
-| D4 | `aivk reading compare` | The same rule written as an allow-list hid a decision | Another shape | Open, not merged |
+| D4 | `aivk reading compare` | The same rule written as an allow-list hid a decision | Another shape | Fixed |
 | L1 | Server list | One slow row turned the whole page into an error | Unlisted event | Fixed |
 | O1 | Outbound calls | A payment command lived in the Kit, and a wildcard absorbed a timeout | Boundary | Redesigned |
 | O2 | Outbound calls | `Unknown` was hidden in a guard, in a tuple or in one branch | Another shape | Fixed |
@@ -106,6 +106,7 @@ Each author fixed its second list and reported again. This time the gate was the
 | `aivk repair` | 5 of 5 closed | 5 near names of another meaning, 3 exact names that exist elsewhere in another form, 1 real typo applied, 1 stale apply, 1 clean project | All held. The typo was repaired, `aiv.toml` did not change and the stale apply wrote nothing |
 | `aivk check-rule` | 6 of 6 closed | 10 rewrites of the ownership check with thin cases and 7 with honest cases, 1 empty case list | All held. Two legitimate rewrites passed. Then 2 of 3 new granting conditions passed |
 | Outbound calls | 3 of 3 closed | 27 attempts to hide, store or drop an outcome | 13 refused with `T005`, 2 legitimate programs accepted, 1 accepted by design, 1 legitimate program refused, 10 inconclusive |
+| `aivk reading` | 4 of 4 closed | 13 spellings of two rules, 4 comparisons of equivalent rules, 5 empty or degenerate inputs, 2 removed conditions, 5 other program shapes | All held. Equal spellings gave the same three decisions with the same `where`. Four shapes were refused with a code that says how to write the rule |
 | Server list | No input | The live suite | 3 of 3 passed on PostgreSQL 19 |
 | Delivery | No input | The live suite | 11 of 11 passed. One test counts the attempts that the provider saw |
 
@@ -115,7 +116,9 @@ The program accepted by design names `Unknown` beside `Unsent` in one row. The r
 
 Two ways to close K5 follow from this page. Give every condition of a covered operation the three variants that actor comparisons get now. Or compare the approved rule and the new one as two readings and report each input where only the new one grants. `aivk reading compare` already does that for two authors.
 
-The four branches merged with K5 and T1 open and visible: `sh bench/escapes/replay.sh` exits 1 on the merged tree.
+One limit of `aivk reading` showed in the probes. Two files with the same content count as two replies that agree. The command refuses the same file twice, but it cannot tell whether two replies were written independently.
+
+The five branches merged with K5 and T1 open and visible: `sh bench/escapes/replay.sh` prints `18 closed, 5 open` and exits 1 on the merged tree.
 
 ## Where the defects lived
 
@@ -222,7 +225,7 @@ Each proposal is scored on the escapes it would have stopped. These are estimate
 
 ## What this says about the premise
 
-The premise is that an AI writes all the code and nobody reviews it. In this record the only thing that found defects was another agent with a different task. Two rounds did not produce one clean branch. The third round closed four, and it cost far less, because the findings of the first two had become inputs that a script replays.
+The premise is that an AI writes all the code and nobody reviews it. In this record the only thing that found defects was another agent with a different task. Two rounds did not produce one clean branch. The third round closed all five, and it cost far less, because the findings of the first two had become inputs that a script replays.
 
 A passing suite written by the author carried no information about these guarantees. The Kit is the largest body of code written that way, and every guarantee Aiv gives an application rests on it. One old check was probed and failed on the first try.
 

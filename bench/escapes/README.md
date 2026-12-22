@@ -18,7 +18,7 @@ The script replays every case that has an input here against one Kit and prints 
 AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
 ```
 
-A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of four branches it prints `14 closed, 5 open, 1 groups skipped`. The open cases are K5 and T1.
+A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches it prints `18 closed, 5 open, 0 groups skipped`. The open cases are K5 and T1.
 
 ## Cases
 
@@ -50,6 +50,5 @@ Cases K1 to K5 use the base and approved projects under `rule/`. The case files 
 ## What is missing
 
 - R3, L1 and O3 have no input here. R3 and L1 depend on timing. O3 needs PostgreSQL and a local provider. The live test `a_conclusion_cannot_ask_for_a_second_send` in `tools/cli/tests/delivery_postgres.rs` covers it and counts the attempts that the provider saw.
-- D1 to D4 need `aivk reading`, which is not merged.
 - K5 did not escape its author, who reported it as a limit. It is here so that the limit replays.
 - The sorting into patterns is one reviewer's judgement.
