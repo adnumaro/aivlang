@@ -1,0 +1,23 @@
+README.md
+  s_b08f69227f45b0::t_817b97d71c4c5c 3-7,15,17,19-22,24,26,28,30,32,34-38,40,42-61,64,66,68,70,72,74-79,81,83,85-91,93-123,126-130,133-163,180,182,184-193,196-218,232-235,248,251-254,257-259,261-271,288-334,382,384,387-389,392,394,396,398,401-403,406,421,423,425,427,429,431-440,442,467-470
+docs/research/Aiv.sha256
+  s_b08f69227f45b0::t_d65a8ad9c3d07b 1
+docs/research/roadmap.md
+  s_b08f69227f45b0::t_53d430842d6750 139-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc71d1fa8004c988e7d1d9b6653f8aa889cdebc0",
+  "prompts": {},
+  "sessions": {
+    "s_b08f69227f45b0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b6dc954f-e445-4ee7-9a4b-46cf33e0fd86",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Adrián Nuhacet <adnumaro@gmail.com>"
+    }
+  }
+}
