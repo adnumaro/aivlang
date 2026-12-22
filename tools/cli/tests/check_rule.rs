@@ -577,6 +577,26 @@ mod records {
         }
     }
 
+    // The manifest names the query. Its Aiv parameter decides what it reads.
+    #[test]
+    fn a_query_that_reads_one_more_field_differs_from_the_approved_project() {
+        let tasks = Path::new("../../examples/tasks");
+        let absent = edit(EXPENSES, |v| v[0]["operation"] = json!("missing.main"));
+        let app = tempfile::tempdir().unwrap();
+        duplicate(tasks, app.path());
+        let domain = app.path().join("src/domain.aivl");
+        let text = fs::read_to_string(&domain).unwrap();
+        let wider = text.replace("Summary(effort: Int", "Summary(title: String, effort: Int");
+        assert_ne!(text, wider);
+        fs::write(&domain, wider).unwrap();
+        let error = check(app.path(), &absent, Some(tasks), Some("K005"));
+        assert_eq!(
+            error["details"]["changes"],
+            json!([{"setting":"query.estimate.read","before":["effort","status"],
+                "after":["effort","status","title"]}])
+        );
+    }
+
     fn duplicate(from: &Path, to: &Path) {
         fs::create_dir_all(to).unwrap();
         for entry in from.read_dir().unwrap() {

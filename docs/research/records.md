@@ -100,7 +100,7 @@ Types accept a rule written upside down. In [one trial](../../bench/readings/REA
 aivk check-rule app --cases cases.json --against approved
 ```
 
-`approved` is the project whose grants were reviewed. The case file is a JSON list with one entry per operation. This excerpt covers `edit`.
+`approved` is a separate copy of the project that was reviewed, for example a checkout of the approved commit. The command refuses the project itself. The case file is a JSON list with one entry per operation. This excerpt covers `edit`.
 
 ```json
 [{"operation": "project.edit", "cases": [
@@ -129,21 +129,29 @@ An exported pure function that returns `Bool` works too. Name the parameter or f
    "expect": true}]}]
 ```
 
+The expected outcomes are a list and not an Aiv oracle on purpose. An oracle would be a second implementation of the rule, open to the same misreading and in need of its own check. A row states one outcome that a person can hold against the request. The list decides nothing and never executes. The rule, its variants and every decision stay in Aiv.
+
 The command stops at the first step that fails.
 
 | Step | What it requires | Code |
 |---|---|---|
-| Grants | The same readers for every stored field, nested fields included, and the same SQL projection as the approved project. A lost reader also needs a new baseline. | K005 |
+| Authority | The same authority as the approved project. | K005 |
+| Coverage | An actor compared with the author wherever an operation receives both, and cases for that operation. | K003, K001 |
 | Cases | Every case returns its expected outcome on the compiled rule. Each mismatch lists the whole case and the actual answer. | K004 |
 | Variants | At least one case fails when a comparison of the actor is removed or inverted. | K007 |
+| Same action | One action allowed for one actor and refused for another, one of them its author. | K008 |
 
-For the variants the Kit takes every `==` or `!=` with the acting identity on one side from the checked syntax tree. It follows field reads, `let` names, case guards and calls to named functions. It builds the program again with that comparison always true, always false and inverted. Cases that only show allowed actions miss the first one. The failure then names the comparison and `missing_case`, usually the same action under a different actor. `rule_returns` there is what the rule does today. Decide the expected outcome from the request.
+**Authority** covers every setting in `aiv.toml` and `product.toml`, the decision binding, each infra/ contract, the fields each named query reads, the readers of every stored field with nested fields included, and the SQL projection. Module grants, exports, imports, calls, write roles, capacity and quorum are settings, so a difference in any of them stops the check and appears by name in `changes`. A tighter setting also needs a new baseline. Comments and the order of module lists do not count. One change passes. A new operation may add its export and its `[web.records.*.update]` entry if the cases cover it. The report then says `only_covered_operations_added` and lists both. Without `--against` it says `not_compared`, which is allowed only for a project without read access or infra/.
+
+**Coverage** cannot be avoided by dropping the check. A comparison of the actor with a constant does not count. An operation that no longer receives an identity that the approved one received needs cases for its author and for another actor. So does an update that the approved project lacks. The report lists every exported operation. `cases: 0` means that nobody checked it.
+
+For the variants the Kit takes every `==` or `!=` with the acting identity on one side from the checked syntax tree. It follows the actor through field reads, `let` names, patterns, case guards, pipes and named functions, and through any record, tuple or result that holds a copy. It builds the program again with that comparison always true, always false and inverted. Cases that only show allowed actions miss the first one. The failure then names the comparison and `missing_case`, usually the same action under a different actor. `rule_returns` there is what the rule does today. Decide the expected outcome from the request.
 
 When `missing_case` is null, changing the actor of the supplied cases never changes the answer. Add a case where only that comparison decides, or delete it if an earlier row already covers it.
 
-K003 stops the check if the actor reaches something the Kit cannot follow, such as a list or a text function. It also stops an update or a decision that receives the actor and the author and never compares them. K001 and K002 reject an unusable case file or operation. Every record operation that compares the actor needs cases.
+K003 also stops the check at any use of the actor that the Kit cannot follow, such as a list, a text function, a comparison of whole records built in the rule or a value that holds the actor in only one branch. A sound rule can be refused this way. Compare the two identities directly. K002 rejects an operation the command cannot run.
 
-**Limits.** The cases check the rule against whoever wrote the cases. They cannot show that the cases match what the operator meant. The report repeats this in `limit`. Only identity comparisons get variants. A wrong deadline or amount is caught only if a case exposes it. The command runs the pure rule. Roles, capacity, versions, receipts and storage belong to the host and need separate tests. Reproduce the failures with `just rule-check`. The [tests](../../tools/cli/tests/check_rule.rs) include the inverted expense rule, a weak case set and an undeclared disclosure.
+**Limits.** The cases check the rule against whoever wrote the cases. They cannot show that the cases match what the operator meant. The report repeats this in `limit`. Only comparisons of the actor get variants. A wrong deadline or amount is caught only if a case exposes it. With the five expense cases, `amount > 1000` passes in place of `amount >= 1000`. The Kit cannot tell whether `approved` was really approved. Compare `baseline_base` with the revision you reviewed. The command runs the pure rule. Roles, capacity, versions, receipts and storage belong to the host and need separate tests. Reproduce the failures with `just rule-check`. The [tests](../../tools/cli/tests/check_rule.rs) include the inverted expense rule, a weak case set, an undeclared disclosure, a deleted ownership check and an actor hidden in a record.
 
 ## Count records or units
 
