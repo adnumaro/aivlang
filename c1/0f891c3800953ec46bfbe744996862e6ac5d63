@@ -1,0 +1,62 @@
+tools/cli/src/dispatch.rs
+  s_d7e74acac0c60d::t_c14e551c91cd74 184-215
+tools/cli/tests/delivery/fault.rs
+  s_d7e74acac0c60d::t_0d2c222d1ec3b1 41-42
+CHANGELOG.md
+  s_d7e74acac0c60d::t_2fe0711d7e9a3b 23
+tools/cli/tests/delivery/archives.escript
+  s_d7e74acac0c60d::t_6cc0e5a32b914a 1,4,6-24
+  s_d7e74acac0c60d::t_4e173c13c46d45 2-3,5
+docs/research/roadmap.md
+  s_d7e74acac0c60d::t_2fe0711d7e9a3b 172
+bench/escapes/README.md
+  s_d7e74acac0c60d::t_2fe0711d7e9a3b 58
+tools/cli/src/delivery.rs
+  s_d7e74acac0c60d::t_8fa9574c682ed1 151-161
+  s_d7e74acac0c60d::t_c14e551c91cd74 190-200
+tools/cli/tests/delivery.rs
+  s_d7e74acac0c60d::t_cd6f85f296de55 469,478,522
+  s_d7e74acac0c60d::t_6cc0e5a32b914a 570-617
+  s_d7e74acac0c60d::t_61b5543ca8d081 346-350,438-466,468,470-473,503,528
+  s_d7e74acac0c60d::t_83c5c9fa44ed0c 373,542,545-550,558,560-562,566
+  s_d7e74acac0c60d::t_63a7bb6fa393ce 267,269,271-274
+  s_d7e74acac0c60d::t_8fa9574c682ed1 256-266,268,270,275
+  s_d7e74acac0c60d::t_2e477847c1916a 334-335,337,368-370,433,467,474-477,479-502,504-521,523-527,529-541,543-544,551-557,559,563-565,567-568,623-624,628,660-661,670,674
+  s_d7e74acac0c60d::t_62f87e22f6dea2 569
+docs/research/current.md
+  s_d7e74acac0c60d::t_2fe0711d7e9a3b 7
+docs/research/status.md
+  s_d7e74acac0c60d::t_2fe0711d7e9a3b 19
+runtime/beam/apply.escript
+  s_d7e74acac0c60d::t_3ee92cec269ffe 12,17-22,28-32,35-41,53-69,71,73-78,81,89-111
+  s_d7e74acac0c60d::t_5e00e3bb1c2ef3 70,72,79-80,82-88
+  s_d7e74acac0c60d::t_c14e551c91cd74 9-11,23-27
+docs/research/outbound.md
+  s_d7e74acac0c60d::t_305f0bf22c8ec7 361
+  s_d7e74acac0c60d::t_2fe0711d7e9a3b 307-316,333-334,336,340-345,347-349,351-352,402-403,413
+  s_d7e74acac0c60d::t_82d37d9195357c 346,350
+  s_d7e74acac0c60d::t_cef939de5d5c96 353
+tools/cli/src/teach.rs
+  s_d7e74acac0c60d::t_6cc0e5a32b914a 185,972
+tools/cli/tests/delivery_postgres.rs
+  s_d7e74acac0c60d::t_f0e30fd37fa298 812-816,818,827,831,834-838,840,842-847
+  s_d7e74acac0c60d::t_2757f5a108f0b7 850-855,864
+docs/research/dispatch.md
+  s_d7e74acac0c60d::t_2fe0711d7e9a3b 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c10f891c3800953ec46bfbe744996862e6ac5d63",
+  "prompts": {},
+  "sessions": {
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
