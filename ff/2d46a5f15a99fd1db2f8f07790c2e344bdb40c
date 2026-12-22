@@ -1,0 +1,22 @@
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_6576d56cf5d3d1 224
+  s_9fe5af6fc45430::t_4e3416fc36e0de 132
+tools/cli/src/teach.rs
+  s_9fe5af6fc45430::t_4e3416fc36e0de 257
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ff2d46a5f15a99fd1db2f8f07790c2e344bdb40c",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
