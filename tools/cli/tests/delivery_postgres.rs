@@ -937,3 +937,80 @@ fn delivery_pass_cost() {
         );
     }
 }
+
+/// A recorded reply that disagrees with the declaration stops the pass before
+/// a credential is read or a request leaves. The commit stays pending and the
+/// operator can still look at the queue. The samples are not part of the
+/// manifest, so the same queue serves the tree with and without them.
+#[test]
+fn a_failing_sample_stops_the_pass_before_anything_is_sent() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1")]);
+    let samples = include_str!("../../../examples/payments/samples/gateway.toml");
+    let sampled = |name: &str, text: &str| {
+        let root = trial.variant(name, |text| text);
+        fs::create_dir(root.join("samples")).unwrap();
+        fs::write(root.join("samples/gateway.toml"), text).unwrap();
+        root
+    };
+    // The proxy page is recorded as if the product understood it.
+    let wrong = samples.replacen(
+        "expect = \"Unknown\"\nstatus = 402",
+        "expect = \"Refused\"\nstatus = 402",
+        1,
+    );
+    assert_ne!(wrong, samples);
+    let (disagrees, agrees) = (sampled("disagrees", &wrong), sampled("agrees", samples));
+
+    let out = trial.quiet(trial.command("dispatch", &disagrees).output().unwrap());
+    assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+    let message = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        message.starts_with(
+            "N104 · samples/gateway.toml · charge.proxy · expected Refused, the host decodes Unknown(Unexpected)."
+        ),
+        "{message}"
+    );
+    assert_eq!(trial.seen()["attempts good-1"], Value::Null);
+    assert_eq!(trial.stages(&["p1"]), [row("Pending", "", "")]);
+    let status = trial.report(
+        trial
+            .command("dispatch", &disagrees)
+            .arg("--status")
+            .spawn()
+            .unwrap(),
+    );
+    assert_eq!(status["ok"], true, "{status}");
+
+    // The recording is corrected, not the queue. The same commit is sent once.
+    assert_eq!(
+        counts(&trial.dispatch(&agrees)),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+    assert_eq!(trial.seen()["attempts good-1"], 1);
+    assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_good-1", "")]);
+}
+
+/// What the comparison adds to a pass with nothing to deliver.
+/// Run with `-- --ignored --exact sample_comparison_cost --nocapture`.
+#[test]
+#[ignore]
+fn sample_comparison_cost() {
+    let trial = Trial::new();
+    let app = trial.dir.path().join("app");
+    let sampled = trial.variant("sampled", |text| text);
+    fs::create_dir(sampled.join("samples")).unwrap();
+    fs::copy(
+        "../../examples/payments/samples/gateway.toml",
+        sampled.join("samples/gateway.toml"),
+    )
+    .unwrap();
+    for _ in 0..4 {
+        let [without, with] = [&app, &sampled].map(|root| {
+            let start = Instant::now();
+            trial.dispatch(root);
+            start.elapsed().as_millis()
+        });
+        println!("idle pass without samples {without} ms, with samples {with} ms");
+    }
+}

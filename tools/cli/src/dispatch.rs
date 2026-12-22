@@ -171,6 +171,9 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     )?;
     let mut inputs = vec![seal.key_env.as_str(), "AIV_DISPATCH_KEY"];
     if let Some(delivery) = external {
+        // Only this pass sends. Refuse it while a recorded reply disagrees with
+        // the declaration. Installation, status, staging and cancellation go on.
+        crate::samples::check(&opts.db.path, app)?;
         let secrets: Vec<_> = outbound::secrets(&app.outbound).into_iter().collect();
         outbound::present(&secrets)?;
         inputs.extend(secrets);

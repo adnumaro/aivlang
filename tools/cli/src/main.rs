@@ -787,8 +787,9 @@ fn execute(
     let bundle = infra::compile(&infra::inputs(root)?, &app)?;
     hex_policy::announce(&app.external);
     let n = app.policies.len();
-    // Recorded replies are compared wherever the program is checked or packaged.
-    let recorded = if matches!(cmd, Check { .. } | Build { .. } | Bundle { .. }) {
+    // Recorded replies are compared wherever the program is checked, packaged
+    // or started. A delivering dispatch pass compares them itself.
+    let recorded = if matches!(cmd, Check { .. } | Build { .. } | Bundle { .. } | Run { .. }) {
         samples::check(root, &app)?
     } else {
         0

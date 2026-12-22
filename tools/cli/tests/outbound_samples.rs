@@ -449,3 +449,56 @@ fn a_malformed_sample_is_refused_without_quoting_it() {
         );
     }
 }
+
+/// A delivering pass and a run are the last steps before a request leaves.
+/// Both refuse a tree whose samples fail, before they read a credential or
+/// reach a database. An operator can still inspect, stage and cancel.
+#[test]
+fn nothing_is_sent_from_a_tree_whose_samples_fail() {
+    let kit = |dir: &Path, args: &[&str]| {
+        let out = Command::new(KIT)
+            .arg(args[0])
+            .arg(dir)
+            .args(&args[1..])
+            .env_remove("GATEWAY_KEY")
+            .env_remove("SHOP_TOKEN")
+            .env_remove("AIV_DATABASE_URL")
+            .env_remove("AIV_ADMIN_DATABASE_URL")
+            .env_remove("AIV_DISPATCH_DATABASE_URL")
+            .output()
+            .unwrap();
+        assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+        String::from_utf8_lossy(&out.stderr)[..4].to_owned()
+    };
+    let processing =
+        r#"{"id":"c","status":"processing","amount":1,"currency":"eur","metadata":{"order":"o"}}"#;
+    let failing = one("charge", "Answered", 200, processing);
+    let queue = project("payments", GATEWAY, &[("gateway.toml", &failing)]);
+    assert_eq!(
+        kit(queue.path(), &["dispatch", "--postgres", "pay"]),
+        "N104"
+    );
+    // These never send, so they go on to the database, which is absent here.
+    let ticket = "a".repeat(64);
+    for mode in [
+        &["--status"][..],
+        &["--stage-only"],
+        &["--cancel", &ticket],
+        &["--install", "aiv_sender"],
+    ] {
+        let args = [&["dispatch", "--postgres", "pay"], mode].concat();
+        assert_eq!(kit(queue.path(), &args), "Q502", "{mode:?}");
+    }
+    // With samples that pass, the pass goes on to ask for its credential.
+    let queue = project("payments", GATEWAY, &[("gateway.toml", GATEWAY_SAMPLES)]);
+    assert_eq!(
+        kit(queue.path(), &["dispatch", "--postgres", "pay"]),
+        "N103"
+    );
+
+    let wrong = swap(SHOP, "\"status:Status\"", "\"state:Status\"");
+    let console = project("outbound", &wrong, &[("shop.toml", SHOP_SAMPLES)]);
+    assert_eq!(kit(console.path(), &["run"]), "N104");
+    let console = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
+    assert_eq!(kit(console.path(), &["run"]), "N103");
+}
