@@ -457,6 +457,54 @@ fn two_spellings_of_one_rule_give_the_same_decisions() {
 }
 
 #[test]
+fn each_exemption_is_one_decision_with_its_facts() {
+    let desk = Desk::new();
+    let request = desk.file(
+        "order.toml",
+        "decision = \"may it ship?\"\nsentences = [\"Ship it.\"]\ninputs = [\"size:Int\", \"vip:Bool\", \"urgent:Bool\"]\n",
+    );
+    let reply = |name: &str, rows: &[&str]| {
+        let rows: Vec<_> = rows.iter().map(|row| (*row, "1")).collect();
+        desk.file(name, rule("main size:Int vip:Bool urgent:Bool =", &rows))
+    };
+    let because = |replies: [String; 2], side: &str| -> Vec<Value> {
+        let report = compare(&request, &replies);
+        let open = report["open_decisions"].as_array().unwrap();
+        open.iter().map(|d| d[side]["because"].clone()).collect()
+    };
+    // By hand: does a vip pass the limit, and does an urgent order pass it.
+    let plain = reply("plain.json", &["size > 500 -> False", "_ -> True"]);
+    let exempt = reply(
+        "exempt.json",
+        &[
+            "vip -> True",
+            "urgent -> True",
+            "size > 500 -> False",
+            "_ -> True",
+        ],
+    );
+    assert_eq!(
+        because([plain, exempt], "allow"),
+        [json!([{"urgent":"true"}]), json!([{"vip":"true"}])]
+    );
+    // By hand: may a small order ship, and may an urgent order of a vip.
+    let nothing = reply("nothing.json", &["vip -> False", "_ -> False"]);
+    let some = reply(
+        "some.json",
+        &["size < 10 -> True", "vip && urgent -> True", "_ -> False"],
+    );
+    let mut found = because([nothing, some], "allow");
+    found.sort_by_key(|facts| facts.to_string());
+    assert_eq!(
+        found,
+        [
+            json!([{"size":"..9"}]),
+            json!([{"urgent":"true","vip":"true"}])
+        ]
+    );
+}
+
+#[test]
 fn ordered_limits_give_one_decision_for_each_band() {
     let desk = Desk::new();
     let header = "main price:Int budget:Int spent:Int =";

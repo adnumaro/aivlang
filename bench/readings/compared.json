@@ -59,10 +59,16 @@
       "allow": {
         "because": [
           {
-            "expense.amount": "..1000"
+            "expense.amount": "1..1000"
+          },
+          {
+            "expense.amount": "1..999"
           },
           {
             "expense.amount": "..999"
+          },
+          {
+            "expense.amount": "..1000"
           }
         ],
         "replies": [
@@ -114,6 +120,9 @@
     {
       "allow": {
         "because": [
+          {
+            "expense.amount": "1..1000"
+          },
           {
             "expense.amount": "..1000"
           }

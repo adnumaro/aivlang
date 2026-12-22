@@ -1110,15 +1110,30 @@ fn too_many(fields: &[Field], literals: &[BTreeSet<&Literal>], replies: usize) -
     )
 }
 
-/// Why one reply refuses. This reads only its answers, so two spellings of one
-/// rule have the same reasons.
+/// Why one reply gives one of its two answers. This reads only its answers, so
+/// two spellings of one rule have the same reasons.
 struct Reasons {
-    // Each is a smallest set of facts under which the reply always refuses.
+    // Each is a smallest set of facts under which the answer is always the same.
     all: Vec<Facts>,
-    // For each situation, the reasons that hold, best first. None if allowed.
+    // For each situation with this answer, the reasons that hold, best first.
     held: Vec<Vec<usize>>,
-    // One best reason for every refused situation.
+    // One best reason for every such situation.
     chosen: BTreeSet<usize>,
+}
+
+impl Reasons {
+    /// The fewest reasons that still explain these situations.
+    fn fewest(&self, situations: &[usize]) -> BTreeSet<usize> {
+        let held: Vec<_> = situations.iter().map(|i| &self.held[*i]).collect();
+        let mut kept: BTreeSet<usize> = held.iter().copied().flatten().copied().collect();
+        for n in (0..self.all.len()).rev() {
+            let other = |m: &usize| *m != n && kept.contains(m);
+            if held.iter().all(|held| held.iter().any(other)) {
+                kept.remove(&n);
+            }
+        }
+        kept
+    }
 }
 
 /// What a reply told apart, and its answer.
@@ -1205,8 +1220,14 @@ fn classes(situations: &Situations<'_>, cells: &mut Vec<Cell>) -> Vec<BTreeMap<u
     names
 }
 
-fn reasons(situations: &Situations<'_>, allows: impl Iterator<Item = bool>) -> Reasons {
-    let answers: Vec<bool> = allows.collect();
+/// The reasons for one answer of the reply at this position.
+fn reasons(
+    situations: &Situations<'_>,
+    outcomes: &[Outcome],
+    reply: usize,
+    answer: bool,
+) -> Reasons {
+    let answers: Vec<bool> = outcomes.iter().map(|o| o[reply].allow != answer).collect();
     let cells: HashSet<Cell> = situations
         .table
         .iter()
@@ -1217,12 +1238,12 @@ fn reasons(situations: &Situations<'_>, allows: impl Iterator<Item = bool>) -> R
     let names = classes(situations, &mut cells);
     let count = |k: usize| names[k].values().collect::<BTreeSet<_>>().len();
     let relevant: Vec<usize> = (0..names.len()).filter(|k| count(*k) > 1).collect();
-    let (allowed, refused): (Vec<_>, Vec<_>) = cells.into_iter().partition(|(_, allow)| *allow);
+    let (others, wanted): (Vec<_>, Vec<_>) = cells.into_iter().partition(|(_, other)| *other);
 
-    // Try few facts before many. Stop once every refusal has a reason.
+    // Try few facts before many. Stop once every situation has a reason.
     let project =
         |cell: &Cell, facts: &[usize]| facts.iter().map(|k| cell.0[*k]).collect::<Vec<_>>();
-    let mut found: Vec<Vec<Vec<usize>>> = vec![vec![]; refused.len()];
+    let mut found: Vec<Vec<Vec<usize>>> = vec![vec![]; wanted.len()];
     let mut tried = 0;
     let mut level: Vec<Vec<usize>> = vec![vec![]];
     while found.iter().any(Vec::is_empty) {
@@ -1233,8 +1254,8 @@ fn reasons(situations: &Situations<'_>, allows: impl Iterator<Item = bool>) -> R
             break;
         }
         for facts in &level {
-            let open: HashSet<_> = allowed.iter().map(|cell| project(cell, facts)).collect();
-            for (cell, found) in refused.iter().zip(&mut found) {
+            let open: HashSet<_> = others.iter().map(|cell| project(cell, facts)).collect();
+            for (cell, found) in wanted.iter().zip(&mut found) {
                 let smaller = found.iter().any(|f| f.iter().all(|k| facts.contains(k)));
                 if !smaller && !open.contains(&project(cell, facts)) {
                     found.push(facts.clone());
@@ -1253,10 +1274,10 @@ fn reasons(situations: &Situations<'_>, allows: impl Iterator<Item = bool>) -> R
         level = level.iter().flat_map(longer).collect();
     }
 
-    // A reason that alone explains some refusal comes first.
+    // A reason that alone explains some situation comes first.
     let mut only = HashSet::new();
     let mut known = BTreeSet::new();
-    for (cell, found) in refused.iter().zip(&found) {
+    for (cell, found) in wanted.iter().zip(&found) {
         for facts in found {
             let reason = (facts.clone(), project(cell, facts));
             if found.len() == 1 {
@@ -1268,13 +1289,13 @@ fn reasons(situations: &Situations<'_>, allows: impl Iterator<Item = bool>) -> R
     let mut known: Vec<_> = known.into_iter().collect();
     known.sort_by_key(|reason| (!only.contains(reason), reason.0.len()));
     let ids: HashMap<_, _> = known.iter().enumerate().map(|(n, r)| (r, n)).collect();
-    let by_cell: HashMap<_, _> = refused.iter().map(|(cell, _)| cell).zip(&found).collect();
+    let by_cell: HashMap<_, _> = wanted.iter().map(|(cell, _)| cell).zip(&found).collect();
     let held: Vec<Vec<usize>> = situations
         .table
         .iter()
         .zip(answers)
-        .map(|(row, allow)| {
-            if allow {
+        .map(|(row, other)| {
+            if other {
                 return vec![];
             }
             let row = row.iter().zip(&names).map(|(value, names)| names[value]);
@@ -1428,8 +1449,8 @@ fn observe<'a>(
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum Side {
     Refuse(usize),
-    // For each similar reason to refuse, the fact that is missing.
-    Allow(Vec<(usize, usize)>),
+    // The facts that keep the case out of its own similar refusals.
+    Allow(Facts),
 }
 
 fn compare(replies: &[Reply], situations: &Situations<'_>, outcomes: &[Outcome]) -> Value {
@@ -1443,10 +1464,51 @@ fn compare(replies: &[Reply], situations: &Situations<'_>, outcomes: &[Outcome])
             .collect()
     };
 
-    let why: Vec<Reasons> = (0..replies.len())
-        .map(|r| reasons(situations, outcomes.iter().map(|o| o[r].allow)))
+    let explain = |answer: bool| -> Vec<Reasons> {
+        let each = 0..replies.len();
+        each.map(|r| reasons(situations, outcomes, r, answer))
+            .collect()
+    };
+    let (refusals, permits) = (explain(false), explain(true));
+    let clashes: Vec<usize> = (0..outcomes.len()).filter(|i| differs(*i)).collect();
+    let refuses = |i: usize, r: usize| !outcomes[i][r].allow;
+
+    // Prefer an explanation about the same facts for every refusal.
+    let kept: Vec<_> = (0..replies.len())
+        .map(|r| {
+            let refused: Vec<_> = clashes.iter().copied().filter(|i| refuses(*i, r)).collect();
+            refusals[r].fewest(&refused)
+        })
         .collect();
-    // A reply that allows a case may still refuse others like it. Two reasons
+    let refused = |i: usize| -> BTreeMap<usize, usize> {
+        let about = |r: usize, n: usize| refusals[r].all[n].keys().copied().collect::<Vec<_>>();
+        let held = |r: usize| -> Vec<usize> {
+            let held = refusals[r].held[i].iter().copied();
+            held.filter(|n| kept[r].contains(n)).collect()
+        };
+        let held: BTreeMap<_, _> = (0..replies.len())
+            .filter(|r| refuses(i, *r))
+            .map(|r| (r, held(r)))
+            .collect();
+        let (first, reasons) = held.first_key_value().expect("a clash has a refusal");
+        let shared = reasons
+            .iter()
+            .map(|n| about(*first, *n))
+            .filter(|facts| {
+                let mut each = held.iter();
+                each.all(|(r, held)| held.iter().any(|n| about(*r, *n) == *facts))
+            })
+            .min_by_key(|facts| (facts.len(), facts.clone()));
+        held.iter()
+            .map(|(r, held)| {
+                let same = held.iter().find(|n| Some(about(*r, **n)) == shared);
+                (*r, *same.unwrap_or(&held[0]))
+            })
+            .collect()
+    };
+    let refused: Vec<_> = clashes.iter().map(|i| refused(*i)).collect();
+
+    // A reply that allows a case may still refuse others like it. Two refusals
     // are alike if they share a field and can hold together. A reply that always
     // refuses is like every other.
     let mut related = HashMap::new();
@@ -1459,62 +1521,50 @@ fn compare(replies: &[Reply], situations: &Situations<'_>, outcomes: &[Outcome])
                     .flatten()
                     .collect()
             };
-            let (one, two) = (&why[a].all[n], &why[b].all[m]);
+            let (one, two) = (&refusals[a].all[n], &refusals[b].all[m]);
             let both = |i| situations.holds(one, i) && situations.holds(two, i);
             one.is_empty()
                 || !fields(one).is_disjoint(&fields(two)) && (0..outcomes.len()).any(both)
         })
     };
-    // Keep the fewest reasons that still explain every disagreement.
-    let explains = |r: usize| {
-        let refused = (0..outcomes.len()).filter(|i| differs(*i) && !outcomes[*i][r].allow);
-        let held: Vec<_> = refused.map(|i| &why[r].held[i]).collect();
-        let mut kept: BTreeSet<usize> = held.iter().copied().flatten().copied().collect();
-        for n in (0..why[r].all.len()).rev() {
-            let other = |m: &usize| *m != n && kept.contains(m);
-            if held.iter().all(|held| held.iter().any(other)) {
-                kept.remove(&n);
-            }
-        }
-        kept
+    let mut near = |refused: &BTreeMap<usize, usize>, r: usize| -> Vec<usize> {
+        let own = refusals[r].chosen.iter().copied();
+        own.filter(|n| refused.iter().any(|(a, m)| alike((*a, *m), (r, *n))))
+            .collect()
     };
-    let kept: &Vec<_> = &(0..replies.len()).map(explains).collect();
-    let held = |r: usize, i: usize| why[r].held[i].iter().filter(move |n| kept[r].contains(n));
+    let near: Vec<Vec<_>> = refused
+        .iter()
+        .map(|refused| (0..replies.len()).map(|r| near(refused, r)).collect())
+        .collect();
+    let permitted: Vec<_> = (0..replies.len())
+        .map(|r| {
+            let similar = clashes.iter().zip(&near);
+            let similar = similar.filter(|(i, near)| !refuses(**i, r) && !near[r].is_empty());
+            permits[r].fewest(&similar.map(|(i, _)| *i).collect::<Vec<_>>())
+        })
+        .collect();
+
     let mut decisions: BTreeMap<Vec<Side>, Vec<usize>> = BTreeMap::new();
-    for i in (0..outcomes.len()).filter(|i| differs(*i)) {
-        // Prefer an explanation about the same facts for every refusal.
-        let about = |r: usize, n: usize| why[r].all[n].keys().copied().collect::<Vec<_>>();
-        let refuse: Vec<_> = (0..replies.len())
-            .filter(|r| !outcomes[i][*r].allow)
-            .collect();
-        let shared = held(refuse[0], i)
-            .map(|n| about(refuse[0], *n))
-            .filter(|facts| {
-                let mut others = refuse.iter();
-                others.all(|r| held(*r, i).any(|n| about(*r, *n) == *facts))
-            })
-            .min_by_key(|facts| (facts.len(), facts.clone()));
-        let reason = |r: usize| {
-            let same = held(r, i).find(|n| Some(about(r, **n)) == shared);
-            *same.or(held(r, i).next()).expect("a refusal has a reason")
-        };
-        let refusals: Vec<_> = refuse.iter().map(|r| (*r, reason(*r))).collect();
+    for ((i, refused), near) in clashes.iter().zip(&refused).zip(&near) {
         let sides = (0..replies.len()).map(|r| {
-            if !outcomes[i][r].allow {
-                return Side::Refuse(reason(r));
+            if let Some(n) = refused.get(&r) {
+                return Side::Refuse(*n);
             }
-            let near = why[r].chosen.iter().filter(|n| {
-                let mut refusals = refusals.iter();
-                refusals.any(|refusal| alike(*refusal, (r, **n)))
-            });
-            let missing = near.map(|n| {
-                let mut facts = why[r].all[*n].iter();
-                let missing = facts.find(|(k, values)| !values.contains(&situations.table[i][**k]));
-                (*n, *missing.expect("an allowed case meets no reason").0)
-            });
-            Side::Allow(missing.collect())
+            let mut held = permits[r].held[*i].iter();
+            let Some(n) = held
+                .find(|n| permitted[r].contains(n))
+                .filter(|_| !near[r].is_empty())
+            else {
+                return Side::Allow(Facts::new());
+            };
+            let opposes = |k: &usize, values: &BTreeSet<usize>| {
+                let mut near = near[r].iter().filter_map(|n| refusals[r].all[*n].get(k));
+                near.any(|refused| refused.is_disjoint(values))
+            };
+            let facts = permits[r].all[*n].iter().filter(|(k, v)| opposes(k, v));
+            Side::Allow(facts.map(|(k, v)| (*k, v.clone())).collect())
         });
-        decisions.entry(sides.collect()).or_default().push(i);
+        decisions.entry(sides.collect()).or_default().push(*i);
     }
     let mut decisions: Vec<_> = decisions.into_iter().collect();
     decisions.sort_by_key(|(_, group)| group[0]);
@@ -1524,7 +1574,7 @@ fn compare(replies: &[Reply], situations: &Situations<'_>, outcomes: &[Outcome])
             // Show a case that the same reply has no other reason to refuse.
             let clear: Vec<_> = group
                 .iter()
-                .filter(|i| why.iter().all(|why| why.held[**i].len() < 2))
+                .filter(|i| refusals.iter().all(|why| why.held[**i].len() < 2))
                 .collect();
             let example = clear
                 .get(clear.len() / 2)
@@ -1536,23 +1586,13 @@ fn compare(replies: &[Reply], situations: &Situations<'_>, outcomes: &[Outcome])
                 let names: Vec<_> = side.iter().map(|r| &replies[*r].name).collect();
                 let mut because: Vec<Value> = Vec::new();
                 for r in &side {
-                    let facts: Vec<Facts> = match &sides[*r] {
-                        Side::Refuse(n) => vec![why[*r].all[*n].clone()],
-                        Side::Allow(missing) => missing
-                            .iter()
-                            .map(|(n, k)| {
-                                let every: BTreeSet<_> =
-                                    situations.table.iter().map(|row| row[*k]).collect();
-                                let rest = every.difference(&why[*r].all[*n][k]).copied();
-                                Facts::from([(*k, rest.collect())])
-                            })
-                            .collect(),
+                    let facts = match &sides[*r] {
+                        Side::Refuse(n) => &refusals[*r].all[*n],
+                        Side::Allow(facts) => facts,
                     };
-                    for facts in facts.iter().filter(|facts| !facts.is_empty()) {
-                        let shown = situations.describe(facts);
-                        if !because.contains(&shown) {
-                            because.push(shown);
-                        }
+                    let shown = situations.describe(facts);
+                    if !facts.is_empty() && !because.contains(&shown) {
+                        because.push(shown);
                     }
                 }
                 json!({"replies":names,"rows":rows(group, &side),"because":because})
