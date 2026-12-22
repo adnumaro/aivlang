@@ -1,0 +1,111 @@
+tools/cli/src/contract/form.rs
+  s_9fe5af6fc45430::t_fda7d55ebfb041 523-524
+  s_9fe5af6fc45430::t_66dc880c64b4ad 7,148-157,385-389,507-522
+runtime/beam/samples.escript
+  s_9fe5af6fc45430::t_66dc880c64b4ad 33-34
+tools/cli/tests/outbound_tls/double.escript
+  s_9fe5af6fc45430::t_66dc880c64b4ad 185-187,191-209
+  s_9fe5af6fc45430::t_7f8a3816ce08c6 210
+compiler/transition/src/manifest.rs
+  s_9fe5af6fc45430::t_e07a726cac9eec 622-624
+  s_9fe5af6fc45430::t_a8aaed46bfc428 353
+tools/cli/tests/contracts.rs
+  s_9fe5af6fc45430::t_5b95a458be31c4 181,186
+  s_9fe5af6fc45430::t_d13d2818d70b1d 187
+  s_9fe5af6fc45430::t_66dc880c64b4ad 530,1161-1164,1347-1354
+tools/cli/tests/contracts/outbound/call/gateway.charge.form
+  s_9fe5af6fc45430::t_66dc880c64b4ad 7-8
+docs/research/roadmap.md
+  s_9fe5af6fc45430::t_66dc880c64b4ad 182
+tools/cli/src/teach.rs
+  s_9fe5af6fc45430::t_66dc880c64b4ad 190-191,220
+  s_9fe5af6fc45430::t_4e3416fc36e0de 257
+runtime/beam/record.escript
+  s_9fe5af6fc45430::t_66dc880c64b4ad 45,61,66-69
+  s_9fe5af6fc45430::t_cf43ca236fc2f0 70
+tools/cli/src/contract/evidence.rs
+  s_9fe5af6fc45430::t_66dc880c64b4ad 980
+tools/cli/tests/outbound_tls.rs
+  s_9fe5af6fc45430::t_66dc880c64b4ad 108-109,120-121,775,779,1144,1290,1369-1393,1396-1418,1420-1425,1427-1430,1432-1434,1436-1469,1471-1485,1488-1490,1495
+  s_9fe5af6fc45430::t_378cb5cad7642f 1394-1395,1431,1435,1486-1487,1491-1494
+  s_9fe5af6fc45430::t_52f256ad3b8c9d 1496
+  s_9fe5af6fc45430::t_a8aaed46bfc428 1419,1426,1470
+compiler/transition/src/outbound.rs
+  s_9fe5af6fc45430::t_334439b435a113 758-762
+  s_9fe5af6fc45430::t_66dc880c64b4ad 94-126,755-757,763-772,891-903
+  s_9fe5af6fc45430::t_10a7e278b605a5 904-905
+examples/gateway/contracts/outbound/gateway.seal
+  s_9fe5af6fc45430::t_b028a61eaa94f0 1,6-7,18-19,22-23
+docs/research/contracts.md
+  s_9fe5af6fc45430::t_4e3416fc36e0de 132
+  s_9fe5af6fc45430::t_53493a7b066e37 225,249-250
+  s_9fe5af6fc45430::t_66dc880c64b4ad 14,123-131,133-141
+  s_9fe5af6fc45430::t_6576d56cf5d3d1 224
+  s_9fe5af6fc45430::t_621db262b70e9d 142
+  s_9fe5af6fc45430::t_5b95a458be31c4 222
+tools/cli/tests/outbound.rs
+  s_9fe5af6fc45430::t_66dc880c64b4ad 383-393
+  s_9fe5af6fc45430::t_a8aaed46bfc428 324
+CHANGELOG.md
+  s_9fe5af6fc45430::t_66dc880c64b4ad 45
+packages/outbound/client.hrl
+  s_9fe5af6fc45430::t_b9cee7b5aca8b5 325-326
+  s_9fe5af6fc45430::t_66dc880c64b4ad 51-52,54,57-81,105,289-299,304-324
+tools/cli/src/contract/record.rs
+  s_9fe5af6fc45430::t_66dc880c64b4ad 210
+packages/outbound/outcome.gleam
+  s_9fe5af6fc45430::t_66dc880c64b4ad 14-16
+tools/cli/tests/contracts/outbound/call/gateway.search.form
+  s_9fe5af6fc45430::t_66dc880c64b4ad 7-8
+tools/cli/tests/delivery_postgres.rs
+  s_9fe5af6fc45430::t_267cec2406bb85 969-977,1033,1107,1109,1116,1120-1121
+docs/research/outbound.md
+  s_9fe5af6fc45430::t_66dc880c64b4ad 72,120
+examples/gateway/contracts/outbound/call/gateway.charge.form
+  s_9fe5af6fc45430::t_66dc880c64b4ad 7-8
+tools/cli/tests/contracts/outbound/gateway.seal
+  s_9fe5af6fc45430::t_b028a61eaa94f0 1,6-7,18-19,22-23
+compiler/transition/src/lib.rs
+  s_9fe5af6fc45430::t_e07a726cac9eec 22-23
+  s_9fe5af6fc45430::t_a8aaed46bfc428 19
+tools/cli/src/samples.rs
+  s_9fe5af6fc45430::t_5b95a458be31c4 79-80,175-182
+tools/cli/src/outbound.rs
+  s_9fe5af6fc45430::t_66dc880c64b4ad 319-333,335,387-390,394,415
+docs/research/status.md
+  s_9fe5af6fc45430::t_53493a7b066e37 23
+bench/escapes/approval/contracts/outbound/call/shop.find.form
+  s_9fe5af6fc45430::t_66dc880c64b4ad 7-8
+tools/cli/src/contract.rs
+  s_9fe5af6fc45430::t_53493a7b066e37 420
+  s_9fe5af6fc45430::t_e07a726cac9eec 2200
+  s_9fe5af6fc45430::t_a8aaed46bfc428 897-900,2193-2196,2328-2333
+  s_9fe5af6fc45430::t_bcb3c1c1cbdd8e 2259
+  s_9fe5af6fc45430::t_0eb596b0c0d41f 2334
+  s_9fe5af6fc45430::t_66dc880c64b4ad 604-618,793,825-826,2186-2192,2197-2199,2201-2248,2260-2263,2287
+  s_9fe5af6fc45430::t_b028a61eaa94f0 1092,2249-2258
+examples/gateway/contracts/outbound/call/gateway.search.form
+  s_9fe5af6fc45430::t_66dc880c64b4ad 7-8
+docs/research/Aiv.sha256
+  s_9fe5af6fc45430::t_6f4182f56495ee 1
+docs/research/tour/evidence.json
+  s_9fe5af6fc45430::t_f0cc1ba917ece0 4
+docs/research/tour/native-evidence.json
+  s_9fe5af6fc45430::t_bd801319f98095 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2466832288e0e0c5dacad72b7a962bc13fcec76d",
+  "prompts": {},
+  "sessions": {
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
