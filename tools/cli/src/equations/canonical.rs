@@ -1,6 +1,7 @@
 //! Edition 4 has one grammar per project. Check spellings before lowering,
 //! and resolve overloaded names (notably Result.Error) after inference.
-use crate::{Diagnostic, backend, inputs};
+use super::names;
+use crate::{Diagnostic, Policy, backend, inputs};
 use aiv_core::{
     ast::{
         AssignmentKind, Definition, Statement, TypedAssignment, TypedExpr, TypedModule,
@@ -10,6 +11,7 @@ use aiv_core::{
     parse::{
         Token,
         lexer::{Spanned, make_equation_tokenizer, string_to_keyword},
+        parse_aiv_tokens,
     },
 };
 
@@ -213,9 +215,18 @@ fn sigil_argument(tokens: &[&Spanned]) -> Option<&'static str> {
     }
 }
 
-pub(crate) fn data_module(module: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
+/// The declarations as written, before any name is resolved.
+pub(super) fn types(module: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
     let (lowered, _) = crate::syntax::lower(module, source)?;
-    let ast = backend::parse_aiv(module, &lowered)?;
+    backend::parse_aiv(module, &lowered)
+}
+
+pub(crate) fn data_module(
+    module: &str,
+    source: &str,
+    names: Option<(&names::Index, &Policy)>,
+) -> Result<UntypedModule, Diagnostic> {
+    let ast = self::types(module, source)?;
     let mut types = false;
     for item in &ast.definitions {
         let allowed = match &item.definition {
@@ -245,7 +256,41 @@ pub(crate) fn data_module(module: &str, source: &str) -> Result<UntypedModule, D
             "Declare a public domain type or write equations without explicit imports.",
         ));
     }
-    Ok(ast)
+    let Some((index, policy)) = names else {
+        return Ok(ast);
+    };
+    for item in &ast.definitions {
+        if let Definition::CustomType(t) = &item.definition
+            && let Some(c) = t.constructors.iter().find(|c| {
+                c.arguments.len() > 1 && c.arguments.iter().any(|field| field.label.is_none())
+            })
+        {
+            return Err(Diagnostic::at(
+                "P009",
+                module,
+                c.location.start,
+                format!(
+                    "{} has {} fields. Name each one in its declaration, as in {}(low: Int, high: Int).",
+                    c.name,
+                    c.arguments.len(),
+                    c.name
+                ),
+            ));
+        }
+    }
+    let tokens = super::scan(module, source)?;
+    let lowered = names::lower(module, source, &tokens, index, policy, true)?;
+    let mut paths = super::imports(module, &lowered.tokens, policy)?;
+    for (path, (_, at)) in &lowered.aliases {
+        paths.entry(path).or_insert((*at, *at));
+    }
+    let mut out = Vec::new();
+    for (path, span) in paths {
+        let alias = lowered.aliases.get(path).map(|(alias, _)| alias.as_str());
+        super::import(&mut out, path, span, alias);
+    }
+    out.extend(lowered.tokens);
+    backend::finish_parse(module, source, parse_aiv_tokens(out))
 }
 
 pub(crate) fn contract_parameters(
@@ -271,6 +316,8 @@ pub(crate) fn contract_parameters(
 
 struct Forms<'a> {
     source: &'a str,
+    /// Edition 5 names the fields of a constructor with two or more.
+    fields: bool,
     issue: Option<(u32, &'static str)>,
 }
 
@@ -325,13 +372,18 @@ fn is_linear(source: &str, expr: &TypedExpr) -> bool {
 impl<'ast> Visit<'ast> for Forms<'_> {
     fn visit_typed_pattern(&mut self, pattern: &'ast TypedPattern) {
         if let TypedPattern::Constructor { arguments, .. } = pattern
+            && !(self.fields && arguments.len() > 1)
             && let Some(arg) = arguments
                 .iter()
                 .find(|arg| arg.label.is_some() && arg.implicit.is_none())
         {
             self.issue.get_or_insert((
                 arg.location.start,
-                "Match arguments positionally in declaration order.",
+                if self.fields {
+                    "Match the only field without its name."
+                } else {
+                    "Match arguments positionally in declaration order."
+                },
             ));
         }
         visit::visit_typed_pattern(self, pattern);
@@ -381,13 +433,21 @@ impl<'ast> Visit<'ast> for Forms<'_> {
                         _ => {}
                     }
                 }
-                if let Some(arg) = arguments
-                    .iter()
-                    .find(|a| a.label.is_some() && a.implicit.is_none())
+                let named =
+                    self.fields && arguments.len() > 1 && crate::effects::is_constructor(fun);
+                if !named
+                    && let Some(arg) = arguments
+                        .iter()
+                        .find(|a| a.label.is_some() && a.implicit.is_none())
                 {
+                    let constructor = crate::effects::is_constructor(fun);
                     self.issue.get_or_insert((
                         arg.location.start,
-                        "Pass arguments positionally in declaration order.",
+                        if self.fields && constructor {
+                            "Write the only field without its name."
+                        } else {
+                            "Pass arguments positionally in declaration order."
+                        },
                     ));
                 }
             }
@@ -397,9 +457,15 @@ impl<'ast> Visit<'ast> for Forms<'_> {
     }
 }
 
-pub(crate) fn typed(module: &str, source: &str, ast: &TypedModule) -> Result<(), Diagnostic> {
+pub(crate) fn typed(
+    module: &str,
+    source: &str,
+    ast: &TypedModule,
+    fields: bool,
+) -> Result<(), Diagnostic> {
     let mut forms = Forms {
         source,
+        fields,
         issue: None,
     };
     for fun in &ast.definitions.functions {

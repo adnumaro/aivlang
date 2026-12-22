@@ -1,6 +1,6 @@
 //! Generate small, versioned instructions from the compiler that will check
 //! the submission. Do not copy project comments, examples or answers into a card.
-use crate::{Diagnostic, context, gleam, operation, project};
+use crate::{Diagnostic, context, equations::names, gleam, operation, project};
 use aiv_core::{
     ast::{
         TypedClauseGuard, TypedExpr,
@@ -412,6 +412,10 @@ fn scoped(
                     .iter()
                     .find(|v| v.name == name)
                     .map(|v| v.used_name().to_string())
+                    .or_else(|| {
+                        let bare = app.bare.as_ref()?;
+                        Some(names::written(Some(bare), module, "aiv/tx", name))
+                    })
                     .or_else(|| import.used_name().map(|alias| format!("{alias}.{name}")))?;
                 Some(format!("{spelling}{suffix}"))
             })
@@ -520,10 +524,15 @@ pub(crate) fn checked_card(
     let row = &app.effects[op];
     let mut text = format!("# {language} · Kit {VERSION} · {op}\n");
     let equation = matches!(&signature, operation::Signature::Equation(_));
+    let fields = if app.bare.is_some() {
+        "Name constructor fields and use"
+    } else {
+        "Use positional constructors and"
+    };
     match signature {
         operation::Signature::Equation(header) if app.canonical => writeln!(
             text,
-            "Checked signature · {header}\nBody only. Preserve types. No leading =, comments or declarations. Optional let bindings, then one expression or Boolean rows. Use positional constructors and aligned case arms. Indent two spaces per level. Whole chains take one line, as in x,y |> f g. First matching row wins. End with a fallback.\n```\nn < 0 -> 0\n_ -> n\n```"
+            "Checked signature · {header}\nBody only. Preserve types. No leading =, comments or declarations. Optional let bindings, then one expression or Boolean rows. {fields} aligned case arms. Indent two spaces per level. Whole chains take one line, as in x,y |> f g. First matching row wins. End with a fallback.\n```\nn < 0 -> 0\n_ -> n\n```"
         ),
         operation::Signature::Equation(header) => writeln!(
             text,
@@ -564,6 +573,11 @@ pub(crate) fn checked_card(
         }
         match import.module.as_str() {
             "aiv/observe" if app.canonical && row.contains("Trace") => text.push_str(TRACE_SIGIL),
+            "aiv/tx" if app.bare.is_some() => {
+                let [commit, reject] = ["Commit", "Reject"]
+                    .map(|name| names::written(app.bare.as_ref(), module, "aiv/tx", name));
+                writeln!(text, "Return {commit} or {reject}(reason). The host checks expected revision and can apply only the original intent.").unwrap();
+            }
             "aiv/tx" => writeln!(text, "Return {alias}.Commit or {alias}.Reject(reason). The host checks expected revision and can apply only the original intent.").unwrap(),
             "aiv/json" => writeln!(text, "Missing fields return null. Check {alias}.kind(v) for string, number, boolean, array, object or null. int also accepts decimal strings.").unwrap(),
             _ => {}
@@ -622,15 +636,76 @@ pub(crate) fn checked_card(
     Ok(text)
 }
 
+// Edition 5 forms that dropping a module name cannot produce.
+const BY_NAME: &[(&str, &str)] = &[
+    (
+        "a row Unknown(_, _)",
+        "a row Unknown(..), or outbound.Unknown(..) when another module declares Unknown",
+    ),
+    ("Unknown(_, _)", "Unknown(..)"),
+    ("Answered(order, kept)", "Answered(reply: order, kept)"),
+    (
+        "Refused(status, problem, kept)",
+        "Refused(status, refusal: problem, kept)",
+    ),
+    (
+        r#"domain.Error("Username","reserved")"#,
+        r#"domain.Error(field: "Username", reason: "reserved")"#,
+    ),
+    ("positional constructors", "constructor fields by name"),
+    ("edition=4", "edition=5"),
+    ("dition 4", "dition 5"),
+];
+
+/// Lessons are written for Edition 4. An Edition 5 project reads its own spelling.
+/// A name that the language also declares keeps its module, as in `domain.Error`.
+pub fn spelled(card: &str, edition: Option<u8>) -> String {
+    if edition != Some(5) {
+        return card.into();
+    }
+    let mut out = String::with_capacity(card.len());
+    for (i, piece) in card.split('.').enumerate() {
+        if i > 0 {
+            let head = out.trim_end_matches(|c: char| c.is_ascii_lowercase());
+            let qualifier = &out[head.len()..];
+            let member = piece.starts_with(|c: char| c.is_ascii_uppercase())
+                && piece[1..].starts_with(|c: char| c.is_ascii_lowercase());
+            // [inputs] names a type with its module in the manifest of every edition.
+            if member
+                && !matches!(qualifier, "" | "module")
+                && !piece.starts_with("Error")
+                && !head.ends_with(['.', '/'])
+            {
+                out.truncate(head.len());
+            } else {
+                out.push('.');
+            }
+        }
+        out.push_str(piece);
+    }
+    for (old, new) in BY_NAME {
+        out = out.replace(old, new);
+    }
+    out
+}
+
 /// Hints are fixed compiler text. Never splice source or product prose into a lesson.
 pub fn hint(code: &str, message: &str) -> Option<&'static str> {
+    // Edition 5 prints the type without its module.
+    let message = &message.replace("json.Value", "Value");
     match code {
         "P003" if message.contains("decision") || message.contains("condition") => {
             Some("Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.")
         }
         "P003" => Some("Run aivk teach --error P003 for equation syntax."),
         "P006" => Some("Align arms with spaces. See aivk teach --matching."),
-        "P007" => Some("Keep edition 4. See aivk teach --error P007 for canonical syntax."),
+        "P007" => {
+            Some("Keep the project edition. See aivk teach --error P007 for canonical syntax.")
+        }
+        "P008" => Some("See aivk teach --error P008 and aivk repair PROJECT."),
+        "P009" => Some(
+            "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        ),
         "D002" => {
             Some("Match the ordered input contract in aiv.toml. See aivk teach --error D002.")
         }
@@ -647,14 +722,14 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
         ),
         "D001" => Some("Check the operation, parameter and required call in the intent contract."),
         "T001"
-            if message.contains("List(#(String, json.Value))")
+            if message.contains("List(#(String, Value))")
                 && message.contains("List(#(String, Bool))") =>
         {
             Some(
                 "Each field in json.obj needs a JSON value. Use json.flag(b) to wrap a Bool. json.bool(v,False) reads one.",
             )
         }
-        "T001" if message.contains("    json.Value\n") && message.contains("    List(") => Some(
+        "T001" if message.contains("    Value\n") && message.contains("    List(") => Some(
             "json.size takes a JSON value. For a list use xs == [] to test emptiness or json.array(xs) to wrap it.",
         ),
         _ => None,
@@ -1016,6 +1091,12 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P007" => {
             "Edition 4 starts equations in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, positional constructors, True/False and ~p, ~t, ~e."
+        }
+        "P008" => {
+            "Edition 5 writes a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. aivk repair rewrites every use in a module at once. Functions always keep their module."
+        }
+        "P009" => {
+            "Edition 5 writes two or more fields by name, in any order, as in Order(id, amount: total). A variable with the field's name stands alone. A pattern skips fields with a final .. and one field stays positional, as in Ok(x). Declare the names too, as in Range(low: Int, high: Int)."
         }
         "P005" => {
             r#"Print literals with ~p"Hello $name!" and variables with ~p(s). Trace with ~t(value). Use ~e"missing" for a code and ~e(domain.Missing) for a typed payload."#

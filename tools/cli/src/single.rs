@@ -10,7 +10,6 @@ use std::{
 
 const LIMIT: usize = 64 * 1024;
 const CONFIG: &str = r#"
-edition = 4
 entry = "main"
 [modules.main]
 exports = ["main"]
@@ -21,10 +20,13 @@ calls = []
 
 // A project may use ordinary syntax and publish an upper bound larger than
 // the effects it actually uses. The single-source profile restricts both.
-fn require_profile(source: &str) -> Result<(), Diagnostic> {
-    let manifest = aiv_transition::manifest(CONFIG)?;
+fn require_profile(source: &str, config: &str, edition: u8) -> Result<(), Diagnostic> {
+    let manifest = aiv_transition::manifest(config)?;
     let policy = &manifest.modules["main"];
-    let Some((module, rows)) = equations::parse("main", source, policy, None, true)? else {
+    // The only approved import declares no types.
+    let index = equations::names::Index::default();
+    let names = (edition == 5).then_some(&index);
+    let Some((module, rows)) = equations::parse("main", source, policy, None, true, names)? else {
         return Err(Diagnostic::at(
             if source.trim().is_empty() {
                 "P003"
@@ -33,7 +35,7 @@ fn require_profile(source: &str) -> Result<(), Diagnostic> {
             },
             "main",
             0,
-            "Single input requires edition 4 equations. Start with main = 1.",
+            format!("Single input requires edition {edition} equations. Start with main = 1."),
         ));
     };
     for def in &module.definitions {
@@ -58,6 +60,7 @@ pub fn run(
     sources: &mut BTreeMap<String, String>,
     check: bool,
     json: bool,
+    edition: u8,
 ) -> Result<(), Diagnostic> {
     sources.clear();
     let mut bytes = Vec::new();
@@ -74,17 +77,18 @@ pub fn run(
     let source = String::from_utf8(bytes)
         .map_err(|_| Diagnostic::project("P003", "Single input must be UTF-8."))?;
     sources.insert("main".into(), source);
-    require_profile(&sources["main"])?;
-    let app = project::check_config(CONFIG, sources)?;
+    let config = format!("edition = {edition}{CONFIG}");
+    require_profile(&sources["main"], &config, edition)?;
+    let app = project::check_config(&config, sources)?;
     if check {
         if json {
             println!(
                 "{}",
-                json!({"ok":true,"profile":"single","edition":4,"entry":app.entry,
+                json!({"ok":true,"profile":"single","edition":edition,"entry":app.entry,
                                  "modules":app.modules.len(),"effects":app.effects})
             );
         } else {
-            println!("OK · single · edition 4 · main · Print ceiling");
+            println!("OK · single · edition {edition} · main · Print ceiling");
         }
         return Ok(());
     }

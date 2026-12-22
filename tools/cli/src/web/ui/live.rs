@@ -24,13 +24,14 @@ fn checked(source: &str) -> Result<TypedModule, Diagnostic> {
         exports: BTreeSet::from(OPERATIONS.map(String::from)),
         ..Policy::default()
     };
-    let (parsed, contracts) = equations::parse(MODULE, source, &policy, None, true)?
+    let (parsed, contracts) = equations::parse(MODULE, source, &policy, None, true, None)?
         .ok_or_else(|| invalid("Expected Aiv UI policy equations."))?;
     let mut modules = backend::infer(
         &[MODULE.into()],
         BTreeMap::from([(MODULE.into(), parsed)]),
         &BTreeMap::from([(MODULE.into(), source.into())]),
         aiv_core::build::Target::Erlang,
+        None,
     )?;
     let (rows, _) = effects::analyze(
         &modules,
@@ -42,7 +43,7 @@ fn checked(source: &str) -> Result<TypedModule, Diagnostic> {
     let module = modules
         .remove(MODULE)
         .ok_or_else(|| invalid("Missing Aiv UI policy."))?;
-    equations::canonical::typed(MODULE, source, &module)?;
+    equations::canonical::typed(MODULE, source, &module, false)?;
     if module.definitions_len() != OPERATIONS.len()
         || module.definitions.functions.len() != OPERATIONS.len()
         || rows.values().any(|row| !row.is_empty())

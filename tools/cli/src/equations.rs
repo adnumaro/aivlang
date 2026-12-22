@@ -2,6 +2,7 @@
 //! Inserted punctuation occupies zero bytes, except the opening brace at '='.
 pub(crate) mod canonical;
 mod chain;
+pub(crate) mod names;
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
 use aiv_core::{
     ast::{Definition, Publicity, Statement, UntypedModule},
@@ -538,14 +539,8 @@ fn lower<'a>(
     })
 }
 
-pub fn parse(
-    module: &str,
-    source: &str,
-    policy: &Policy,
-    inputs: Option<&crate::inputs::ModuleInputs>,
-    canonical: bool,
-) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
-    let tokens = make_equation_tokenizer(source)
+fn scan(module: &str, source: &str) -> Result<Vec<Spanned>, Diagnostic> {
+    make_equation_tokenizer(source)
         .map(|token| {
             token.map_err(|e| {
                 Diagnostic::at(
@@ -556,7 +551,39 @@ pub fn parse(
                 )
             })
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect()
+}
+
+/// The imports that the uses in one module selected.
+fn import(out: &mut Vec<Spanned>, path: &str, (start, end): (u32, u32), alias: Option<&str>) {
+    let name = |text: &str, end| (start, Token::Name { name: text.into() }, end);
+    out.push((start, Token::Import, start));
+    let mut segments = path.split('/').peekable();
+    while let Some(segment) = segments.next() {
+        let last = segments.peek().is_none();
+        out.push(name(segment, if last { end } else { start }));
+        if !last {
+            out.push((start, Token::Slash, start));
+        }
+    }
+    if let Some(alias) = alias {
+        out.extend([(start, Token::As, start), name(alias, start)]);
+    }
+}
+
+/// `names` selects the Edition 5 spellings.
+pub fn parse(
+    module: &str,
+    source: &str,
+    policy: &Policy,
+    inputs: Option<&crate::inputs::ModuleInputs>,
+    canonical: bool,
+    names: Option<&names::Index>,
+) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
+    let tokens = scan(module, source)?;
+    if names.is_some() {
+        names::no_imports(module, &tokens)?;
+    }
     let data = ordinary(&tokens);
     if canonical {
         canonical::surface(module, source, &tokens, data)?;
@@ -590,6 +617,14 @@ pub fn parse(
             "Comments are forbidden in equation modules.",
         ));
     }
+    let mut aliases = BTreeMap::new();
+    let tokens = if let Some(index) = names {
+        let lowered = names::lower(module, source, &tokens, index, policy, false)?;
+        aliases = lowered.aliases;
+        lowered.tokens
+    } else {
+        tokens
+    };
     let tokens = crate::case_layout::lower(module, source, tokens)?;
     let tokens = if canonical {
         chain::lower(module, source, tokens)?
@@ -601,6 +636,9 @@ pub fn parse(
         error_sigil,
     } = lower_expressions(module, source, tokens, &policy.imports)?;
     let mut paths = imports(module, &tokens, policy)?;
+    for (path, (_, at)) in &aliases {
+        paths.entry(path).or_insert((*at, *at));
+    }
     // An input type can be the sole reference to an approved module.
     if let Some(inputs) = inputs {
         for field in inputs.values().flatten() {
@@ -608,22 +646,9 @@ pub fn parse(
         }
     }
     let mut out = Vec::new();
-    for (path, &(start, end)) in &paths {
-        out.push((start, Token::Import, start));
-        let mut segments = path.split('/').peekable();
-        while let Some(segment) = segments.next() {
-            let last = segments.peek().is_none();
-            out.push((
-                start,
-                Token::Name {
-                    name: segment.into(),
-                },
-                if last { end } else { start },
-            ));
-            if !last {
-                out.push((start, Token::Slash, start));
-            }
-        }
+    let alias = |path: &str| aliases.get(path).map(|(alias, _)| alias.as_str());
+    for (path, span) in &paths {
+        import(&mut out, path, *span, alias(path));
     }
     let mut effects = Effects::new();
     let mut expected = Vec::new();
@@ -635,7 +660,7 @@ pub fn parse(
         .collect();
     for line in lines {
         if let (start, Token::UpName { name }, name_end) = &line[0] {
-            crate::variants::lower(module, line, &mut out, error_sigil)?;
+            crate::variants::lower(module, line, &mut out, error_sigil, names.is_some())?;
             expected.push(Expected::Variant {
                 name,
                 span: src_span::SrcSpan::new(*start, *name_end),
@@ -669,7 +694,7 @@ pub fn parse(
             d.target.is_none()
                 && import.module.as_str() == *path
                 && import.location == src_span::SrcSpan::new(start, end)
-                && import.as_name.is_none()
+                && import.as_name.is_some() == aliases.contains_key(*path)
                 && import.unqualified_values.is_empty()
                 && import.unqualified_types.is_empty()
         });

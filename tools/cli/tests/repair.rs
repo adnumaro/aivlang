@@ -373,7 +373,7 @@ fn a_manifest_failure_points_at_its_entry() {
         ),
         (
             "edition = 4",
-            "edition = 5",
+            "edition = 6",
             "A000",
             (1, 1),
             Some(json!({"edition":4})),

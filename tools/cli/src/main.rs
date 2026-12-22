@@ -194,7 +194,7 @@ enum BuildTarget {
     #[cfg(feature = "native")]
     #[value(name = "aarch64-linux")]
     Aarch64Linux,
-    /// Emit the entire pure Edition 4 client. Keep service code separate.
+    /// Emit the entire pure Edition 4 or 5 client. Keep service code separate.
     #[cfg(feature = "javascript")]
     Javascript,
 }
@@ -242,12 +242,15 @@ enum Action {
     /// Recover pending deliveries from a typed encrypted history.
     #[cfg(feature = "server")]
     Dispatch(dispatch::Args),
-    /// Check or run a closed edition 4 console program from stdin.
+    /// Check or run a closed console program from stdin.
     Single {
         #[arg(long)]
         check: bool,
         #[arg(long, requires = "check")]
         json: bool,
+        /// Edition 5 writes unique names without a module and fields by name.
+        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(4..=5))]
+        edition: u8,
     },
     /// Infer an operation's signature, effects and call sites without loading its body into a prompt.
     Describe {
@@ -360,7 +363,7 @@ enum Action {
         /// Start a server-rendered Aiv UI editor with HTTPS and PostgreSQL on edition 4.
         #[arg(long, conflicts_with_all = ["web", "records"])]
         ui: bool,
-        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
+        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=5))]
         edition: u8,
     },
     /// Run a local web project on a fresh disposable PostgreSQL database.
@@ -659,12 +662,16 @@ fn execute(
                 clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
                     "--branch selects case only. Omit it for Boolean guards or a guarded tail call.\n").exit();
             }
+            // A lesson shows the spelling of the project that asks for it.
+            let edition = project::config(path)
+                .ok()
+                .and_then(|config| project::edition(&config));
             let card = if let Some(sample) = topic.samples(matches) {
-                sample
+                teach::spelled(&sample, edition)
             } else if let Some(op) = operation {
                 teach::card(path, op, *gleam, *reference, sources)?
             } else if let Some(code) = error {
-                teach::repair(code)?
+                teach::spelled(&teach::repair(code)?, edition)
             } else if *bootstrap {
                 teach::BOOTSTRAP.to_string()
             } else {
@@ -731,7 +738,11 @@ fn execute(
         Dev { path } => return dev::run(path, sources),
         #[cfg(feature = "server")]
         Repartition(args) => return args.run(),
-        Single { check, json } => return single::run(sources, *check, *json),
+        Single {
+            check,
+            json,
+            edition,
+        } => return single::run(sources, *check, *json, *edition),
         Deploy { db, .. }
         | Rebalance { db, .. }
         | Placement { db, .. }

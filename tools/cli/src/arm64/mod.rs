@@ -104,7 +104,7 @@ pub(super) fn build(root: &Path, app: &Checked) -> Result<PathBuf> {
     {
         return Err(Diagnostic::project(
             "N001",
-            "Freestanding ARM64 requires a standalone Edition 4 project with main().",
+            "Freestanding ARM64 requires a standalone Edition 4 or 5 project with main().",
         ));
     }
     let lib = runtime()?;

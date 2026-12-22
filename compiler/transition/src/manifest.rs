@@ -268,9 +268,9 @@ impl AccessSource {
         ];
         let grouped =
             groups.iter().any(|(_, fields)| fields.is_some()) || self.sql_plaintext.is_some();
-        if grouped && (edition != Some(4) || self.read.is_some()) {
+        if grouped && (!matches!(edition, Some(4 | 5)) || self.read.is_some()) {
             return Err(invalid(
-                "Use edition 4 for role lists. Do not mix them or sql_plaintext with access.read.",
+                "Use edition 4 or 5 for role lists. Do not mix them or sql_plaintext with access.read.",
             ));
         }
         let mut access = Access {
@@ -404,7 +404,7 @@ fn select_collections(
 impl Source {
     fn expand_web(&mut self, web: WebSource) -> Result<Web, Diagnostic> {
         if web.ui.is_some()
-            && (self.edition != Some(4)
+            && (!matches!(self.edition, Some(4 | 5))
                 || self.postgres.is_none()
                 || self
                     .access
@@ -421,11 +421,11 @@ impl Source {
         {
             return Err(Diagnostic::project(
                 "H001",
-                "Use [web.ui] with one guarded edition 4 PostgreSQL resource. Omit publication, collections, owned records and shards. Declare web.ui.row to list its records.",
+                "Use [web.ui] with one guarded edition 4 or 5 PostgreSQL resource. Omit publication, collections, owned records and shards. Declare web.ui.row to list its records.",
             ));
         }
         if let Some(records) = &web.records
-            && (self.edition != Some(4)
+            && (!matches!(self.edition, Some(4 | 5))
                 || records.len() != 1
                 || web.collection
                 || web.owned.is_some()
@@ -440,7 +440,7 @@ impl Source {
         {
             return Err(Diagnostic::project(
                 "H001",
-                "Declare one [web.records.name] family with edition 4, explicit modules and a web base. Keep collections, queries and shards separate.",
+                "Declare one [web.records.name] family with edition 4 or 5, explicit modules and a web base. Keep collections, queries and shards separate.",
             ));
         }
         if let Some(quota) = web.owned
@@ -543,10 +543,10 @@ impl Source {
             None => (vec![], BTreeMap::new()),
             Some(Queries::Named(names)) => (names, BTreeMap::new()),
             Some(Queries::Selected(routes)) => {
-                if self.edition != Some(4) || routes.is_empty() {
+                if !matches!(self.edition, Some(4 | 5)) || routes.is_empty() {
                     return Err(Diagnostic::project(
                         "H005",
-                        "Use edition 4 and select fields for each generated query. Omit queries for no routes.",
+                        "Use edition 4 or 5 and select fields for each generated query. Omit queries for no routes.",
                     ));
                 }
                 (routes.keys().cloned().collect(), routes)
@@ -675,7 +675,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                 if parsed.is_err() {
                     return Diagnostic::project(
                         "A000",
-                        "Invalid [access]. Check publish and minimum. Use a read map or edition 4 arrays of field names under member, editor, owner and optional sql_plaintext.",
+                        "Invalid [access]. Check publish and minimum. Use a read map or edition 4 or 5 arrays of field names under member, editor, owner and optional sql_plaintext.",
                     );
                 }
             }
@@ -791,30 +791,30 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             "Use strict, warn or skip for external.policy.",
         ));
     }
-    if !m.outbound.is_empty() && m.edition != Some(4) {
+    if !m.outbound.is_empty() && !matches!(m.edition, Some(4 | 5)) {
         return Err(Diagnostic::project(
             "N101",
-            "Outbound destinations require edition 4.",
+            "Outbound destinations require edition 4 or 5.",
         ));
     }
     super::outbound::validate(&m.outbound)?;
-    let equations = matches!(m.edition, Some(3 | 4));
+    let equations = matches!(m.edition, Some(3..=5));
     if m.web.is_some() && (!equations || m.access.is_none()) {
         return Err(Diagnostic::project(
             "H001",
-            "Web routes require edition 3 or 4 and a guarded [access] contract.",
+            "Web routes require edition 3, 4 or 5 and a guarded [access] contract.",
         ));
     }
     if !m.inputs.is_empty() && !equations {
         return Err(Diagnostic::project(
             "D002",
-            "Input contracts require edition 3 or 4.",
+            "Input contracts require edition 3, 4 or 5.",
         ));
     }
     if !m.intent.is_empty() && !equations {
         return Err(Diagnostic::project(
             "D001",
-            "Operation properties require edition 3 or 4.",
+            "Operation properties require edition 3, 4 or 5.",
         ));
     }
     for (operation, schema) in &m.transitions {

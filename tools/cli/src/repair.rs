@@ -53,6 +53,11 @@ pub enum Evidence {
         contract: Option<Value>,
     },
     Unknown(Unknown),
+    /// A refused spelling. Each option rewrites every use of its kind in the module.
+    Edits {
+        contract: Value,
+        options: Vec<(String, Vec<Edit>)>,
+    },
 }
 
 #[derive(Debug)]
@@ -78,7 +83,7 @@ fn owned(path: &[&str]) -> Vec<String> {
 }
 
 impl Diagnostic {
-    fn because(mut self, evidence: Evidence) -> Self {
+    pub(crate) fn because(mut self, evidence: Evidence) -> Self {
         self.cause = Some(Box::new(Cause {
             evidence: Some(evidence),
             others: Vec::new(),
@@ -107,7 +112,13 @@ impl Diagnostic {
     }
 }
 
-pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
+/// `bare` lists the names that Edition 5 writes without their module.
+pub fn evidence(
+    error: &Error,
+    names: &Names,
+    bare: Option<&BTreeMap<String, String>>,
+) -> Option<Evidence> {
+    let bare = || bare.into_iter().flat_map(BTreeMap::keys).cloned();
     let unknown = |name: &str, span: &SrcSpan, kind, options| {
         Evidence::Unknown(Unknown {
             name: name.into(),
@@ -161,7 +172,12 @@ pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
             name,
             variables,
             ..
-        } => unknown(name, location, Kind::Value, list(variables)),
+        } => unknown(
+            name,
+            location,
+            Kind::Value,
+            list(variables).into_iter().chain(bare()).collect(),
+        ),
         Error::UnknownModule { location, name, .. } => {
             unknown(name, location, Kind::Qualifier, Vec::new())
         }
@@ -188,7 +204,12 @@ pub fn evidence(error: &Error, names: &Names) -> Option<Evidence> {
             name,
             hint: UnknownTypeHint::AlternativeTypes(options),
             ..
-        } => unknown(name, location, Kind::Type, list(options)),
+        } => unknown(
+            name,
+            location,
+            Kind::Type,
+            list(options).into_iter().chain(bare()).collect(),
+        ),
         Error::UnknownRecordField {
             location,
             label,
@@ -562,8 +583,9 @@ fn approval(project: &Project, before: &[Diagnostic], paths: &[Vec<String>]) -> 
     )
 }
 
-fn rule(d: &Diagnostic) -> Value {
+fn rule(project: &Project, d: &Diagnostic) -> Value {
     let card = teach::repair(&d.code).unwrap_or_default();
+    let card = teach::spelled(&card, project::edition(&project.config));
     let mut contract = json!({"rule":card.split_once('\n').map_or("", |(_, rule)| rule.trim())});
     // A rule covers its whole code. A syntax message names the form expected at this location.
     if d.code.starts_with("P0") {
@@ -598,7 +620,7 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
             && let Some(trial) = attempt(project, before, own, edits)
         {
             return (
-                rule(d),
+                rule(project, d),
                 match trial.exposed.first() {
                     Some(next) => exposes("Grouping with braces", next),
                     None => Action::Repair {
@@ -608,7 +630,7 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
                 },
             );
         }
-        return (rule(d), decide());
+        return (rule(project, d), decide());
     }
 
     match known(d) {
@@ -621,8 +643,11 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
             contract: Some(contract),
             ..
         }) => (contract.clone(), operator()),
-        None if d.code == "A000" => (rule(d), operator()),
+        None if d.code == "A000" => (rule(project, d), operator()),
         Some(Evidence::Unknown(unknown)) => spell(project, before, own, unknown),
+        Some(Evidence::Edits { contract, options }) => {
+            (contract.clone(), respell(project, before, own, options))
+        }
         // The syntax pass reports a missing import before there are types.
         None if d.code == "A002" => {
             // An import the project rejects as a whole hides this failure without resolving it.
@@ -638,11 +663,45 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
             let mut paths = project.imports(&d.module, |_| true);
             paths.retain(resolves);
             match paths.as_slice() {
-                [] => (rule(d), decide()),
+                [] => (rule(project, d), decide()),
                 paths => approval(project, before, paths),
             }
         }
-        None => (rule(d), decide()),
+        None => (rule(project, d), decide()),
+    }
+}
+
+/// Rewrite a refused spelling. Between several modules only the types can choose.
+fn respell(
+    project: &Project,
+    before: &[Diagnostic],
+    own: usize,
+    options: &[(String, Vec<Edit>)],
+) -> Action {
+    let choice = options.len() > 1;
+    let mut fit: Vec<_> = options
+        .iter()
+        .filter_map(|(owner, edits)| {
+            let trial = attempt(project, before, own, edits.clone())?;
+            (!choice || trial.exposed.is_empty()).then_some((owner, trial))
+        })
+        .collect();
+    if fit.iter().filter(|(_, trial)| trial.typed).count() == 1 {
+        fit.retain(|(_, trial)| trial.typed);
+    }
+    match fit.len() {
+        1 => Action::Repair {
+            class: "spelling",
+            trial: fit.remove(0).1,
+        },
+        0 => decide(),
+        _ => {
+            let owners: Vec<_> = fit.iter().map(|(owner, _)| owner.as_str()).collect();
+            Action::Decide(format!(
+                "The types accept {}. Write the module that you mean.",
+                owners.join(" and ")
+            ))
+        }
     }
 }
 
@@ -658,9 +717,9 @@ fn decide() -> Action {
     )
 }
 
-/// A trial that leaves no type error in the edited module.
+/// A trial that leaves no type error and no wrong field in the edited module.
 fn fits(trial: &Trial, module: &str) -> bool {
-    let wrong = |e: &Diagnostic| e.code == "T001" && e.module == module;
+    let wrong = |e: &Diagnostic| matches!(&*e.code, "T001" | "P009") && e.module == module;
     !trial.exposed.iter().any(wrong)
 }
 
@@ -681,6 +740,9 @@ fn homes(
     });
     let modules = project.modules();
     let imports = &modules.get(&d.module)?.imports;
+    // Edition 5 writes a type or constructor bare, so only the approval is missing.
+    let bare = name.starts_with(|c: char| c.is_ascii_uppercase())
+        && project::edition(&project.config) == Some(5);
     let kit = runtime::BUILTINS.iter().copied();
     let kit = kit.chain([("aiv/dict", project::DICT), ("aiv/flow", project::FLOW)]);
     let kit = kit.filter(|(_, source)| source.contains(&format!("fn {name}(")));
@@ -708,7 +770,11 @@ fn homes(
         let open = needs
             .iter()
             .try_fold(project.clone(), |next, need| next.approving(need));
-        let to = format!("{}.{name}", last(path));
+        let to = if bare {
+            name.to_owned()
+        } else {
+            format!("{}.{name}", last(path))
+        };
         let edit = Edit {
             module: d.module.clone(),
             start: from,
@@ -724,10 +790,14 @@ fn homes(
     found.sort_by_key(|(needs, _)| needs.len());
     let (first, _) = found.first()?;
     let names: Vec<_> = found.iter().map(|(_, to)| to.as_str()).collect();
-    let mut reason = format!(
-        "{name} exists as {}. Write the qualified name, or define {name} here if you mean another one.",
-        names.join(" and ")
-    );
+    let mut reason = if bare {
+        format!("No authorised module declares {name}. Define it, or use the one that exists.")
+    } else {
+        format!(
+            "{name} exists as {}. Write the qualified name, or define {name} here if you mean another one.",
+            names.join(" and ")
+        )
+    };
     for (needs, to) in found.iter().filter(|(needs, _)| !needs.is_empty()) {
         let needs: Vec<_> = needs.iter().map(|path| addition(path)).collect();
         reason += &format!(
@@ -775,7 +845,7 @@ fn spell(
             _ => None,
         });
     let Some(start) = start else {
-        return (rule(d), decide());
+        return (rule(project, d), decide());
     };
     if matches!(unknown.kind, Kind::Value | Kind::Type)
         && let Some(found) = homes(project, before, own, name, start)

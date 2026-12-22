@@ -1,3 +1,4 @@
+use crate::equations::names::{Bare, Index};
 use crate::{
     Diagnostic, EXT, Effects, MANIFEST, Policy, backend, effects, gleam, once, resources, runtime,
     syntax,
@@ -28,6 +29,8 @@ pub enum Entry {
 pub struct Checked {
     pub external: Vec<serde_json::Value>,
     pub canonical: bool,
+    /// Edition 5 writes these names without their module.
+    pub bare: Option<Bare>,
     pub entry: String,
     pub mode: Entry,
     pub vote_shape: Option<String>,
@@ -220,6 +223,12 @@ pub fn config(root: &Path) -> Result<String, Diagnostic> {
         .map_err(|e| Diagnostic::project("A000", format!("{} · {e}", file.display())))
 }
 
+/// The declared edition, even when another part of the manifest is invalid.
+pub(crate) fn edition(config: &str) -> Option<u8> {
+    let table: toml::Table = config.parse().ok()?;
+    table.get("edition")?.as_integer()?.try_into().ok()
+}
+
 /// A transition has a complete contract even before its first implementation.
 pub fn contract(config: &str, operation: &str) -> Result<(u8, Option<Schema>), Diagnostic> {
     let mut m = manifest(config)?;
@@ -235,7 +244,7 @@ pub fn check_config(
 
 // Check the declared boundary before resolving any external dependency.
 fn validate_client(spec: &Manifest) -> Result<(), Diagnostic> {
-    if spec.edition != Some(4)
+    if !matches!(spec.edition, Some(4 | 5))
         || spec.access.is_some()
         || spec.web.is_some()
         || spec.postgres.is_some()
@@ -245,7 +254,7 @@ fn validate_client(spec: &Manifest) -> Result<(), Diagnostic> {
     {
         return Err(Diagnostic::project(
             "J001",
-            "JavaScript requires a standalone edition 4 client. Keep services, transitions and external adapters in a separate project.",
+            "JavaScript requires a standalone edition 4 or 5 client. Keep services, transitions and external adapters in a separate project.",
         ));
     }
     for (name, policy) in &spec.modules {
@@ -403,7 +412,8 @@ pub(crate) fn check_modules_inner(
             "The protected reply entry requires the Aiv host.",
         ));
     }
-    let canonical = matches!(profile, Profile::Aiv(4, ..));
+    let canonical = matches!(profile, Profile::Aiv(4 | 5, ..));
+    let by_name = matches!(profile, Profile::Aiv(5, ..));
     let needs_machine = declares_machine(&policies);
     if !cfg!(feature = "native") && needs_machine {
         return Err(Diagnostic::project(
@@ -423,11 +433,11 @@ pub(crate) fn check_modules_inner(
     if !canonical && has_adapters {
         return Err(Diagnostic::project(
             "X105",
-            "External adapters require Aiv edition 4.",
+            "External adapters require Aiv edition 4 or 5.",
         ));
     }
-    let equations = matches!(profile, Profile::Aiv(3 | 4, ..));
-    let guarded = matches!(profile, Profile::Aiv(3 | 4, _, true, ..));
+    let equations = matches!(profile, Profile::Aiv(3..=5, ..));
+    let guarded = matches!(profile, Profile::Aiv(3..=5, _, true, ..));
     let mut web = None;
     let mut inputs = crate::inputs::Contracts::new();
     let none = crate::outbound::Destinations::new();
@@ -439,7 +449,7 @@ pub(crate) fn check_modules_inner(
             gleam::parse
         }
         Profile::Aiv(1, ..) => backend::parse,
-        Profile::Aiv(2..=4, contracts, _, config, approved, queued) => {
+        Profile::Aiv(2..=5, contracts, _, config, approved, queued) => {
             inputs = contracts;
             web = config;
             destinations = approved;
@@ -462,6 +472,14 @@ pub(crate) fn check_modules_inner(
     }
     let clients = crate::outbound::install(&mut policies, destinations)?;
     let mut stores = resources::expand(&mut policies)?;
+    let mut names = None;
+    if by_name {
+        let mut index = Index::build(sources, &policies, destinations)?;
+        if let (Some(config), Some(source)) = (web, sources.get(&entry)) {
+            index.views(&entry, source, &config.projections, inputs.get(&entry))?;
+        }
+        names = Some(index);
+    }
     let mut parsed = BTreeMap::new();
     for (name, src) in sources.iter() {
         let policy = policies.get(name).ok_or_else(|| {
@@ -476,13 +494,20 @@ pub(crate) fn check_modules_inner(
         let ast = if is_gleam {
             parse_application(name, src)?
         } else if equations
-            && let Some((ast, rows)) =
-                crate::equations::parse(name, src, policy, inputs.get(name), canonical)?
+            && let Some((ast, rows)) = crate::equations::parse(
+                name,
+                src,
+                policy,
+                inputs.get(name),
+                canonical,
+                names.as_ref(),
+            )?
         {
             contracts.extend(rows);
             ast
         } else if canonical {
-            crate::equations::canonical::data_module(name, src)?
+            let names = names.as_ref().map(|names| (names, policy));
+            crate::equations::canonical::data_module(name, src, names)?
         } else {
             let (lowered, rows) = syntax::lower(name, src)?;
             contracts.extend(rows);
@@ -612,6 +637,7 @@ pub(crate) fn check_modules_inner(
         crate::web::project(&entry, &mut parsed, &config.projections)?;
     }
     let order = order(&parsed, target)?;
+    let bare = names.map(|names| names.bare(&parsed, &policies));
     let mixed = if canonical
         && !private
         && contracts
@@ -638,18 +664,21 @@ pub(crate) fn check_modules_inner(
     };
     // The loader reserves aiv/ for the compiler, including generated stores.
     let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) =
-        backend::infer(&order, parsed, sources, target)
+        backend::infer(&order, parsed, sources, target, bare.as_ref())
             .map_err(explain_vote)?
             .into_iter()
             .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
     if canonical {
         for (name, ast) in &modules {
-            crate::equations::canonical::typed(name, &sources[name], ast)?;
+            crate::equations::canonical::typed(name, &sources[name], ast, by_name)?;
         }
     }
     let (effects, reachable) =
         effects::analyze(&modules, &policies, &contracts, &stores, canonical)?;
+    if by_name {
+        effects::argument_order(&modules, &effects)?;
+    }
     if !clients.is_empty() {
         crate::outcome::check(&modules)?;
     }
@@ -725,7 +754,7 @@ pub(crate) fn check_modules_inner(
     {
         return Err(Diagnostic::project(
             "N001",
-            "Machine imports and grants require a standalone Edition 4 console.",
+            "Machine imports and grants require a standalone Edition 4 or 5 console.",
         ));
     }
     if builtins.contains_key(crate::protocol::MODULE) {
@@ -734,6 +763,7 @@ pub(crate) fn check_modules_inner(
     Ok(Checked {
         external: Vec::new(),
         canonical,
+        bare,
         entry,
         mode,
         vote_shape,

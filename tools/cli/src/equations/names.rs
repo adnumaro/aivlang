@@ -1,0 +1,744 @@
+//! Edition 5 names. A type or constructor is written without its module when
+//! exactly one authorised module declares it. A value with two or more fields is
+//! built and matched by field name. Both rules insert zero-width tokens only, so
+//! every later pass sees the tree of the explicit Edition 4 program.
+use super::{Diagnostic, Policy, Spanned, Token, canonical, declarations, ordinary, scan};
+use crate::{
+    backend, inputs, once,
+    outbound::{self, Destinations},
+    project,
+    repair::Evidence,
+    resources, runtime,
+    suggestions::Edit,
+};
+use aiv_core::{
+    ast::{Definition, UntypedModule},
+    parse::lexer::make_equation_tokenizer,
+    type_::{error::Error, printer},
+};
+use serde_json::json;
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+};
+
+// The language declares these. No module qualifies them, so a project name that
+// repeats one keeps its module.
+const PRELUDE: [&str; 13] = [
+    "Ok",
+    "Error",
+    "True",
+    "False",
+    "Nil",
+    "Int",
+    "Float",
+    "String",
+    "Bool",
+    "List",
+    "Result",
+    "BitArray",
+    "UtfCodepoint",
+];
+
+/// Name and written type of each field. Empty when the value stays positional.
+type Fields = Vec<(String, String)>;
+type Names = BTreeMap<String, Fields>;
+
+/// For each application module, the names it writes bare and who declares them.
+pub(crate) type Bare = BTreeMap<String, BTreeMap<String, String>>;
+
+/// Public types and constructors of every module that a project authorises.
+#[derive(Default)]
+pub(crate) struct Index(BTreeMap<String, Names>);
+
+enum Found<'a> {
+    /// This module or the language. There is no module to write.
+    Here,
+    One(&'a str),
+    Many(Vec<&'a str>),
+    Nowhere,
+}
+
+fn last(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+fn declared(ast: &UntypedModule, private: bool) -> Names {
+    let mut names = Names::new();
+    for item in &ast.definitions {
+        match &item.definition {
+            Definition::CustomType(t) if private || t.publicity.is_importable() => {
+                names.entry(t.name.to_string()).or_default();
+                for c in t.constructors.iter().filter(|_| private || !t.opaque) {
+                    let fields = c.arguments.iter().map(|field| {
+                        let mut ty = Default::default();
+                        field.ast.print(&mut ty);
+                        Some((field.label.as_ref()?.1.to_string(), ty.to_string()))
+                    });
+                    let fields = fields.collect::<Option<Fields>>().unwrap_or_default();
+                    let fields = if fields.len() < 2 { vec![] } else { fields };
+                    names.insert(c.name.to_string(), fields);
+                }
+            }
+            Definition::TypeAlias(t) if private || t.publicity.is_importable() => {
+                names.entry(t.alias.to_string()).or_default();
+            }
+            _ => {}
+        }
+    }
+    names
+}
+
+fn library(path: &str, destinations: &Destinations) -> Option<Cow<'static, str>> {
+    let shared = [("aiv/flow", project::FLOW), ("aiv/dict", project::DICT)];
+    if let Some((_, source)) = shared
+        .iter()
+        .chain(runtime::BUILTINS)
+        .find(|(name, _)| *name == path)
+    {
+        return Some((*source).into());
+    }
+    if let Some(name) = path.strip_prefix(outbound::PREFIX) {
+        return Some(outbound::source(name, destinations.get(name)?).into());
+    }
+    let store = |prefix: &str| {
+        path.strip_prefix(prefix)
+            .filter(|name| resources::valid_name(name))
+    };
+    store(resources::PREFIX)
+        .map(resources::source)
+        .or_else(|| store(once::PREFIX).map(once::source))
+        .map(Cow::from)
+}
+
+/// aiv.toml authorises modules, and each name selects one of them.
+pub(super) fn no_imports(module: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
+    match tokens.iter().find(|t| t.1 == Token::Import) {
+        Some((at, _, _)) => Err(canonical::error(
+            module,
+            *at,
+            "Omit import lines. Each name selects its authorised module.",
+        )),
+        None => Ok(()),
+    }
+}
+
+impl Index {
+    /// Read declarations only. A type module that does not parse fails here, before
+    /// another module could report its names as unknown.
+    pub(crate) fn build(
+        sources: &BTreeMap<String, String>,
+        policies: &BTreeMap<String, Policy>,
+        destinations: &Destinations,
+    ) -> Result<Self, Diagnostic> {
+        let mut index = Self::default();
+        for (name, source) in sources {
+            let tokens = scan(name, source)?;
+            no_imports(name, &tokens)?;
+            if ordinary(&tokens) {
+                canonical::surface(name, source, &tokens, true)?;
+                let types = declared(&canonical::types(name, source)?, false);
+                index.0.insert(name.clone(), types);
+            }
+        }
+        for path in policies.values().flat_map(|p| &p.imports) {
+            if path.starts_with("aiv/")
+                && !index.0.contains_key(path)
+                && let Some(source) = library(path, destinations)
+            {
+                let types = declared(&backend::parse(path, &source)?, false);
+                index.0.insert(path.clone(), types);
+            }
+        }
+        Ok(index)
+    }
+
+    /// web.service generates one domain record per query. Its author names it on
+    /// the first parameter of the query, or in [inputs].
+    pub(crate) fn views(
+        &mut self,
+        entry: &str,
+        source: &str,
+        projections: &BTreeMap<String, Vec<String>>,
+        inputs: Option<&inputs::ModuleInputs>,
+    ) -> Result<(), Diagnostic> {
+        let tokens = scan(entry, source)?;
+        let lines = declarations(source, &tokens);
+        for (route, selection) in projections {
+            let written = lines
+                .iter()
+                .find(|line| matches!(&line[0].1, Token::Name { name } if name == route))
+                .and_then(|line| {
+                    let header = line.iter().take_while(|t| t.1 != Token::Equal);
+                    header.into_iter().find_map(|t| match &t.1 {
+                        Token::UpName { name } => Some(name.as_str()),
+                        _ => None,
+                    })
+                });
+            let approved = || Some(inputs?.get(route)?.first()?.ty.as_str());
+            let Some(view) = written.or_else(approved) else {
+                continue;
+            };
+            let names = self.0.entry("domain".into()).or_default();
+            let mut fields: Fields = selection
+                .iter()
+                .map(|label| {
+                    let known = names.values().flatten().find(|(name, _)| name == label);
+                    (
+                        label.clone(),
+                        known.map_or("_".into(), |(_, ty)| ty.clone()),
+                    )
+                })
+                .collect();
+            if fields.len() < 2 {
+                fields.clear();
+            }
+            names.entry(view.into()).or_insert(fields);
+        }
+        Ok(())
+    }
+
+    fn find<'a>(&self, policy: &'a Policy, own: &Names, name: &str) -> Found<'a> {
+        if own.contains_key(name) || PRELUDE.contains(&name) {
+            return Found::Here;
+        }
+        let mut paths: Vec<_> = policy
+            .imports
+            .iter()
+            .map(String::as_str)
+            .filter(|path| self.0.get(*path).is_some_and(|n| n.contains_key(name)))
+            .collect();
+        match paths.len() {
+            0 => Found::Nowhere,
+            1 => Found::One(paths.remove(0)),
+            _ => Found::Many(paths),
+        }
+    }
+
+    /// The spellings that diagnostics, cards and generated bodies must use.
+    pub(crate) fn bare(
+        &self,
+        parsed: &BTreeMap<String, UntypedModule>,
+        policies: &BTreeMap<String, Policy>,
+    ) -> Bare {
+        let mut bare = Bare::new();
+        for (module, ast) in parsed {
+            let Some(policy) = policies.get(module) else {
+                continue;
+            };
+            let own = declared(ast, true);
+            let names = policy.imports.iter().filter_map(|path| self.0.get(path));
+            let names: BTreeSet<_> = names.flat_map(BTreeMap::keys).collect();
+            let found = names
+                .into_iter()
+                .filter_map(|name| match self.find(policy, &own, name) {
+                    Found::One(path) => Some((name.clone(), path.to_owned())),
+                    _ => None,
+                });
+            bare.insert(module.clone(), found.collect());
+        }
+        bare
+    }
+}
+
+/// A name in a command argument that Edition 5 source would write bare.
+pub(crate) fn redundant(bare: Option<&Bare>, module: &str, text: &str) -> Option<String> {
+    let bare = bare?.get(module)?;
+    let tokens: Vec<_> = make_equation_tokenizer(text).flatten().collect();
+    tokens.windows(3).find_map(|window| match window {
+        [
+            (_, Token::Name { name: q }, _),
+            (_, Token::Dot, _),
+            (_, Token::UpName { name }, _),
+        ] if bare.get(name.as_str()).is_some_and(|p| last(p) == q) => Some(name.to_string()),
+        _ => None,
+    })
+}
+
+/// The words an author of `module` would write for a checked name.
+pub(crate) fn written(bare: Option<&Bare>, module: &str, path: &str, name: &str) -> String {
+    let known = bare.and_then(|bare| bare.get(module)?.get(name));
+    if module == path || known.is_some_and(|owner| owner == path) {
+        return name.into();
+    }
+    format!("{}.{name}", last(path))
+}
+
+/// Teach the type printer the same spellings.
+pub(crate) fn print(names: &mut printer::Names, bare: &BTreeMap<String, String>) {
+    for (name, path) in bare {
+        names.named_type_in_scope(path.into(), name.into(), name.into());
+        names.named_constructor_in_scope(path.into(), name.into(), name.into());
+    }
+}
+
+/// Rewrite text that the core printed, such as a missing pattern or a declared type,
+/// to the spelling that Edition 5 accepts.
+pub(crate) fn respell(text: &str, bare: &BTreeMap<String, String>) -> String {
+    use Token::{Colon, Comma, Dot, Name, RightParen, UpName};
+    let Ok(tokens) = make_equation_tokenizer(text).collect::<Result<Vec<_>, _>>() else {
+        return text.into();
+    };
+    let mut cuts: Vec<Range<usize>> = Vec::new();
+    for (i, (at, token, _)) in tokens.iter().enumerate() {
+        match (token, &tokens[i + 1..]) {
+            (Name { name: q }, [(_, Dot, _), (up, UpName { name }, _), ..])
+                if bare.get(name.as_str()).is_some_and(|p| last(p) == q) =>
+            {
+                cuts.push(*at as usize..*up as usize);
+            }
+            // The core prints an unnamed value as `label:`. A bare variable says the same.
+            (Name { .. }, [(colon, Colon, after), (_, Comma | RightParen, _), ..]) => {
+                cuts.push(*colon as usize..*after as usize);
+            }
+            _ => {}
+        }
+    }
+    let mut next = text.to_owned();
+    for cut in cuts.into_iter().rev() {
+        next.replace_range(cut, "");
+    }
+    next
+}
+
+/// Missing patterns are printed during inference, before `print` can name them.
+pub(crate) fn respell_patterns(error: &mut Error, bare: &BTreeMap<String, String>) {
+    if let Error::InexhaustiveCaseExpression { missing, .. }
+    | Error::InexhaustiveLetAssignment { missing, .. } = error
+    {
+        for text in missing {
+            *text = respell(text, bare).into();
+        }
+    }
+}
+
+/// Argument ranges of the call that opens at `open`, or nothing if it never closes.
+fn arguments(tokens: &[Spanned], open: usize) -> Option<Vec<Range<usize>>> {
+    use Token::*;
+    if !matches!(tokens.get(open), Some((_, LeftParen, _))) {
+        return None;
+    }
+    let mut depth = 0usize;
+    let mut start = open + 1;
+    let mut found = Vec::new();
+    for (i, (_, token, _)) in tokens.iter().enumerate().skip(open) {
+        match token {
+            LeftParen | LeftBrace | LeftSquare | LtLt => depth += 1,
+            RightParen | RightBrace | RightSquare | GtGt => {
+                depth -= 1;
+                if depth == 0 {
+                    if start < i {
+                        found.push(start..i);
+                    }
+                    return Some(found);
+                }
+            }
+            Comma if depth == 1 => {
+                found.push(start..i);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn ungroup(mut tokens: &[Spanned]) -> &[Spanned] {
+    while let [
+        (_, Token::LeftParen, _),
+        inner @ ..,
+        (_, Token::RightParen, _),
+    ] = tokens
+    {
+        tokens = inner;
+    }
+    tokens
+}
+
+fn form(name: &str, fields: &Fields) -> String {
+    let fields: Vec<_> = fields.iter().map(|(n, ty)| format!("{n}: {ty}")).collect();
+    format!("{name}({})", fields.join(", "))
+}
+
+fn error(module: &str, at: u32, message: impl Into<String>) -> Diagnostic {
+    Diagnostic::at("P009", module, at, message)
+}
+
+/// Private variants of an equation module, read from their declaration lines.
+fn variants(module: &str, source: &str, lines: &[&[Spanned]]) -> Result<Names, Diagnostic> {
+    use Token::*;
+    let mut own = Names::new();
+    for line in lines {
+        let UpName { name } = &line[0].1 else {
+            continue;
+        };
+        own.entry(name.to_string()).or_default();
+        let mut i = 1;
+        while i < line.len() {
+            let UpName { name } = &line[i].1 else {
+                i += 1;
+                continue;
+            };
+            let args = arguments(line, i + 1).unwrap_or_default();
+            i = args.last().map_or(i + 1, |arg| arg.end);
+            let mut fields = Fields::new();
+            for arg in &args {
+                let written = |tokens: &[Spanned]| {
+                    let (first, last) = (tokens.first()?, tokens.last()?);
+                    source.get(first.0 as usize..last.2 as usize)
+                };
+                match &line[arg.clone()] {
+                    [(at, Name { .. }, _), (_, Colon, _), ..] if args.len() == 1 => {
+                        return Err(error(
+                            module,
+                            *at,
+                            format!(
+                                "The only field of {name} takes no name. Write its type alone."
+                            ),
+                        ));
+                    }
+                    [(_, Name { name: field }, _), (_, Colon, _), ty @ ..] => {
+                        let ty = written(ty).unwrap_or("_");
+                        fields.push((field.to_string(), ty.into()));
+                    }
+                    [(at, ..), ..] if args.len() > 1 => {
+                        return Err(error(
+                            module,
+                            *at,
+                            format!(
+                                "{name} has {} fields. Name each one in its declaration, as in {name}(low: Int, high: Int).",
+                                args.len()
+                            ),
+                        ));
+                    }
+                    _ => {}
+                }
+            }
+            own.insert(name.to_string(), fields);
+        }
+    }
+    Ok(own)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Place {
+    Type,
+    Effect,
+    Value,
+}
+
+/// Headers and variant declarations hold types, and a header also holds effects.
+/// Everything after the first '=' of an equation is a value or a pattern.
+fn places(tokens: &[Spanned], lines: &[&[Spanned]]) -> Vec<Place> {
+    let mut places = vec![Place::Value; tokens.len()];
+    let mut i = 0;
+    for line in lines {
+        while !std::ptr::eq(&tokens[i], &line[0]) {
+            i += 1;
+        }
+        let end = if matches!(line[0].1, Token::UpName { .. }) {
+            line.len()
+        } else {
+            let equal = line.iter().position(|t| t.1 == Token::Equal);
+            equal.unwrap_or(line.len())
+        };
+        let mut place = Place::Type;
+        for (j, token) in line[..end].iter().enumerate() {
+            if token.1 == Token::Bang {
+                place = Place::Effect;
+            }
+            places[i + j] = place;
+        }
+        i += line.len();
+    }
+    places
+}
+
+/// One refused spelling. `edit` rewrites it without a decision. `owners` lists the
+/// modules between which only the author can choose.
+struct Issue {
+    code: &'static str,
+    at: u32,
+    message: String,
+    edit: Option<(Range<usize>, String)>,
+    owners: Vec<String>,
+}
+
+pub(super) struct Lowered {
+    pub tokens: Vec<Spanned>,
+    /// Modules whose last segment is shared, with the alias their import needs.
+    pub aliases: BTreeMap<String, (String, u32)>,
+}
+
+pub(super) fn lower(
+    module: &str,
+    source: &str,
+    tokens: &[Spanned],
+    index: &Index,
+    policy: &Policy,
+    types_only: bool,
+) -> Result<Lowered, Diagnostic> {
+    use Token::{Dot, Name, NewLine, UpName};
+    let mut places = vec![Place::Type; tokens.len()];
+    let own = if types_only {
+        index.0.get(module).cloned().unwrap_or_default()
+    } else {
+        let lines = declarations(source, tokens);
+        places = self::places(tokens, &lines);
+        variants(module, source, &lines)?
+    };
+    let shared = |path: &str| {
+        let same = |other: &&String| last(other) == last(path);
+        policy.imports.iter().filter(same).count() > 1
+    };
+    let mut aliases = BTreeMap::new();
+    let mut before: BTreeMap<usize, [Spanned; 2]> = BTreeMap::new();
+    let mut issues = Vec::new();
+    for (i, (at, token, _)) in tokens.iter().enumerate() {
+        let UpName { name } = token else { continue };
+        if places[i] == Place::Effect {
+            continue;
+        }
+        let mut prior = tokens[..i].iter().rev().filter(|t| t.1 != NewLine);
+        let qualifier = match (prior.next(), prior.next()) {
+            (Some((_, Dot, _)), Some((start, Name { name }, _))) => Some((*start, name.as_str())),
+            (Some((_, Dot, _)), _) => continue,
+            _ => None,
+        };
+        let found = index.find(policy, &own, name);
+        let owner = match (qualifier, found) {
+            (Some((start, q)), Found::One(path)) if last(path) == q => {
+                issues.push(Issue {
+                    code: "P008",
+                    at: start,
+                    message: format!(
+                        "Write {name} without its module. {path} is the only authorised module that declares it."
+                    ),
+                    edit: Some((start as usize..*at as usize, String::new())),
+                    owners: vec![],
+                });
+                Some(path)
+            }
+            (Some((_, q)), _) => {
+                let declares = |p: &&String| {
+                    last(p) == q
+                        && index
+                            .0
+                            .get(*p)
+                            .is_some_and(|n| n.contains_key(name.as_str()))
+                };
+                let Some(path) = policy.imports.iter().find(declares) else {
+                    continue;
+                };
+                Some(path.as_str())
+            }
+            (None, Found::Here) => None,
+            (None, Found::One(path)) => {
+                let alias = if shared(path) {
+                    let alias = path.replace('/', "_");
+                    aliases
+                        .entry(path.to_owned())
+                        .or_insert((alias.clone(), *at));
+                    alias
+                } else {
+                    last(path).to_owned()
+                };
+                let alias = Name { name: alias.into() };
+                before.insert(i, [(*at, alias, *at), (*at, Dot, *at)]);
+                Some(path)
+            }
+            (None, Found::Many(paths)) => {
+                let written: Vec<_> = paths
+                    .iter()
+                    .map(|p| format!("{}.{name}", last(p)))
+                    .collect();
+                let unique: BTreeSet<_> = written.iter().collect();
+                let repair = if unique.len() == paths.len() {
+                    format!("Write {}.", written.join(" or "))
+                } else {
+                    "They share a last segment, so no spelling tells them apart. Rename one module."
+                        .into()
+                };
+                issues.push(Issue {
+                    code: "P008",
+                    at: *at,
+                    message: format!("{} declare {name}. {repair}", paths.join(" and ")),
+                    edit: None,
+                    owners: paths.into_iter().map(str::to_owned).collect(),
+                });
+                continue;
+            }
+            (None, Found::Nowhere) => continue,
+        };
+        let fields = match owner {
+            Some(path) => index.0[path].get(name.as_str()),
+            None => own.get(name.as_str()),
+        };
+        if places[i] == Place::Value
+            && let Some(fields) = fields.filter(|fields| fields.len() > 1)
+        {
+            by_name(tokens, i, name, fields, &mut before, &mut issues);
+        }
+    }
+    issues.sort_by_key(|issue| issue.at);
+    if !issues.is_empty() {
+        return Err(refuse(module, source, &issues));
+    }
+    let mut out = Vec::with_capacity(tokens.len() + 2 * before.len());
+    for (i, token) in tokens.iter().enumerate() {
+        out.extend(before.remove(&i).into_iter().flatten());
+        out.push(token.clone());
+    }
+    Ok(Lowered {
+        tokens: out,
+        aliases,
+    })
+}
+
+/// A swap of two values must not compile, so position never carries meaning.
+fn by_name(
+    tokens: &[Spanned],
+    i: usize,
+    name: &str,
+    fields: &Fields,
+    before: &mut BTreeMap<usize, [Spanned; 2]>,
+    issues: &mut Vec<Issue>,
+) {
+    use Token::{Colon, DiscardName, DotDot, LeftParen, Name};
+    let known = |label: &str| fields.iter().any(|(field, _)| field == label);
+    let mut refuse = |at: u32, why: String, edit: Option<(Range<usize>, String)>| {
+        issues.push(Issue {
+            code: "P009",
+            at,
+            message: if edit.is_some() {
+                why
+            } else {
+                format!("Write each field of {} by name. {why}", form(name, fields))
+            },
+            edit,
+            owners: vec![],
+        });
+    };
+    let Some(args) = arguments(tokens, i + 1) else {
+        // An unclosed call belongs to the parser.
+        if !matches!(tokens.get(i + 1), Some((_, LeftParen, _))) {
+            refuse(tokens[i].0, format!("{name} alone is not a value."), None);
+        }
+        return;
+    };
+    let mut seen = BTreeSet::new();
+    let mut rest = false;
+    for range in args {
+        let arg = &tokens[range.clone()];
+        let Some(&(at, ..)) = arg.first() else {
+            continue;
+        };
+        let label = match arg {
+            [(_, DotDot, _), ..] => {
+                rest = true;
+                continue;
+            }
+            [(_, name @ Name { name: field }, _)] if known(field) => {
+                before.insert(range.start, [(at, name.clone(), at), (at, Colon, at)]);
+                field
+            }
+            [(_, Name { name: field }, _), (_, Colon, after), value @ ..] if known(field) => {
+                match ungroup(value) {
+                    [(_, Name { name: value_name }, _)] if value_name != field => {}
+                    [] | [(_, Name { .. }, _)] => {
+                        let end = value.last().map_or(*after, |t| t.2);
+                        refuse(
+                            at,
+                            format!(
+                                "Write {field} once. A variable with the field's name needs no label."
+                            ),
+                            Some((at as usize..end as usize, field.to_string())),
+                        );
+                    }
+                    [(_, DiscardName { .. }, _)] => {
+                        refuse(at, "End a pattern with .. to skip fields.".into(), None);
+                        return;
+                    }
+                    _ => {}
+                }
+                field
+            }
+            [(_, Name { name: field }, _), (_, Colon, _), ..] => {
+                refuse(at, format!("It has no field {field}."), None);
+                return;
+            }
+            [(_, DiscardName { .. }, _)] => {
+                refuse(at, "End a pattern with .. to skip fields.".into(), None);
+                return;
+            }
+            _ => {
+                let why = "Use field: value, or only a variable that has the field's name.";
+                refuse(at, why.into(), None);
+                return;
+            }
+        };
+        if !seen.insert(label.as_str()) {
+            refuse(at, format!("{label} occurs twice."), None);
+            return;
+        }
+    }
+    let missing: Vec<_> = fields
+        .iter()
+        .map(|(field, _)| field.as_str())
+        .filter(|field| !seen.contains(field))
+        .collect();
+    if !rest && !missing.is_empty() {
+        refuse(
+            tokens[i].0,
+            format!(
+                "Missing {}. Only a pattern can end with .. to skip fields.",
+                missing.join(", ")
+            ),
+            None,
+        );
+    }
+}
+
+/// Report the first refusal. Its repair covers every one of the same kind in this
+/// module, because one new declaration can affect all of them at once.
+fn refuse(module: &str, source: &str, issues: &[Issue]) -> Diagnostic {
+    let first = &issues[0];
+    let report = Diagnostic::at(first.code, module, first.at, first.message.clone());
+    let edit = |range: Range<usize>, to: String| Edit {
+        module: module.into(),
+        start: range.start,
+        from: source[range].into(),
+        to,
+    };
+    // Apply from the end, so that earlier offsets stay valid.
+    let alike = issues.iter().rev().filter(|issue| issue.code == first.code);
+    let options: Vec<(String, Vec<Edit>)> = if first.edit.is_some() {
+        let edits = alike.filter_map(|issue| issue.edit.clone());
+        vec![(String::new(), edits.map(|(at, to)| edit(at, to)).collect())]
+    } else {
+        let owners = first.owners.iter();
+        owners
+            .map(|owner| {
+                let clashes = alike.clone().filter(|issue| issue.owners.contains(owner));
+                let edits = clashes.map(|issue| {
+                    let at = issue.at as usize;
+                    edit(at..at, format!("{}.", last(owner)))
+                });
+                (owner.clone(), edits.collect())
+            })
+            .collect()
+    };
+    if options.is_empty() {
+        return report.expects(json!({"here":first.message}));
+    }
+    let contract = if first.owners.is_empty() {
+        json!({"here":first.message})
+    } else {
+        json!({"declared_by":first.owners})
+    };
+    report.because(Evidence::Edits { contract, options })
+}
+
+#[cfg(test)]
+mod tests;

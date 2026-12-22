@@ -1,0 +1,175 @@
+//! Every Edition 4 example, rewritten by a mechanical rule, must compile to the
+//! same Erlang under Edition 5.
+use super::*;
+use std::{fs, path::Path};
+use tiktoken_rs::o200k_base_singleton;
+
+type Sources = BTreeMap<String, String>;
+
+/// Drop each module that a unique name does not need and name each field.
+fn convert(module: &str, source: &str, index: &Index, policy: &Policy, fields: bool) -> String {
+    use Token::*;
+    let tokens = scan(module, source).unwrap();
+    let types_only = ordinary(&tokens);
+    let lines = declarations(source, &tokens);
+    let places = match types_only {
+        true => vec![Place::Type; tokens.len()],
+        false => super::places(&tokens, &lines),
+    };
+    let own = match types_only {
+        true => index.0[module].clone(),
+        false => variants(module, source, &lines).unwrap(),
+    };
+    let mut edits: Vec<(usize, usize, std::string::String)> = Vec::new();
+    for (i, (at, token, _)) in tokens.iter().enumerate() {
+        let UpName { name } = token else { continue };
+        if places[i] == Place::Effect {
+            continue;
+        }
+        let qualifier = match tokens[..i] {
+            [.., (start, Name { name: ref q }, _), (_, Dot, _)] => Some((start, q)),
+            _ => None,
+        };
+        let found = index.find(policy, &own, name);
+        let owner = qualifier.and_then(|(_, q)| {
+            let declares = |p: &&std::string::String| {
+                last(p) == q
+                    && index
+                        .0
+                        .get(*p)
+                        .is_some_and(|n| n.contains_key(name.as_str()))
+            };
+            policy.imports.iter().find(declares)
+        });
+        if let (Some((start, _)), Found::One(_)) = (qualifier, found) {
+            edits.push((start as usize, *at as usize, std::string::String::new()));
+        }
+        let names = match owner {
+            Some(path) => &index.0[path],
+            None => &own,
+        };
+        let labels = names.get(name.as_str()).filter(|labels| labels.len() > 1);
+        let (Some(labels), true, Place::Value) = (labels, fields, places[i]) else {
+            continue;
+        };
+        let args = arguments(&tokens, i + 1).expect("a call");
+        let update = matches!(tokens[args[0].start].1, DotDot);
+        let mut skipped = false;
+        for (k, range) in args.iter().enumerate() {
+            let arg = &tokens[range.clone()];
+            let (start, end) = (arg[0].0 as usize, arg.last().unwrap().2 as usize);
+            let final_argument = k + 1 == args.len();
+            match arg {
+                [(_, DotDot, _), ..] => {}
+                [(_, Name { name: label }, _), (_, Colon, _), value @ ..] => {
+                    assert!(update);
+                    if matches!(value, [(_, Name { name }, _)] if name == label) {
+                        edits.push((start, end, label.to_string()));
+                    }
+                }
+                [(_, DiscardName { .. }, _)] if final_argument => {
+                    edits.push((start, end, "..".into()));
+                    skipped = false;
+                }
+                [(_, DiscardName { .. }, _)] => {
+                    let next = tokens[args[k + 1].start].0 as usize;
+                    edits.push((start, next, std::string::String::new()));
+                    skipped = true;
+                }
+                [(_, Name { name }, _)] if *name == labels[k].0 => {}
+                _ => edits.push((start, start, format!("{}: ", labels[k].0))),
+            }
+            if final_argument && skipped {
+                edits.push((end, end, ", ..".into()));
+            }
+        }
+    }
+    // From the end. A cut and an insertion at one place keep the insertion first.
+    edits.sort_by_key(|(start, end, _)| std::cmp::Reverse((*start, *end)));
+    let mut text = source.to_owned();
+    for (start, end, to) in edits {
+        text.replace_range(start..end, &to);
+    }
+    text
+}
+
+fn erlang(app: &project::Checked) -> BTreeMap<&str, std::string::String> {
+    let modules = app.modules.iter();
+    modules
+        .map(|(name, ast)| (name.as_str(), backend::generate(ast)))
+        .collect()
+}
+
+#[test]
+fn every_edition_4_example_compiles_to_the_same_program() {
+    let count = |sources: &Sources| -> usize {
+        let encode =
+            |text: &std::string::String| o200k_base_singleton().encode_ordinary(text).len();
+        sources.values().map(encode).sum()
+    };
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut roots: Vec<_> = fs::read_dir(examples)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    roots.sort();
+    let mut totals = [0; 3];
+    let mut compared = 0;
+    let mut skipped = Vec::new();
+    for root in roots {
+        let Ok(config) = fs::read_to_string(root.join("aiv.toml")) else {
+            continue;
+        };
+        if project::edition(&config) != Some(4) {
+            continue;
+        }
+        let sources = project::load(&root).unwrap();
+        let before = match project::check_config(&config, &mut sources.clone()) {
+            Ok(app) => app,
+            // The native programs need another Kit. The others lack a generated module.
+            Err(error) => {
+                skipped.push(root.file_name().unwrap().to_owned());
+                println!("{root:?} skipped · {}", error.message);
+                continue;
+            }
+        };
+        let config = config.replacen("edition = 4", "edition = 5", 1);
+        let manifest = aiv_transition::manifest(&config).unwrap();
+        let destinations = manifest.outbound;
+        let mut index = Index::build(&sources, &before.policies, &destinations).unwrap();
+        if let Some(web) = &manifest.web {
+            let inputs = inputs::parse(manifest.inputs, &before.policies).unwrap();
+            let entry = &manifest.entry;
+            index
+                .views(entry, &sources[entry], &web.projections, inputs.get(entry))
+                .unwrap();
+        }
+        let rewrite = |fields| -> Sources {
+            let convert = |(name, source): (&std::string::String, &std::string::String)| {
+                let policy = &before.policies[name];
+                (name.clone(), convert(name, source, &index, policy, fields))
+            };
+            sources.iter().map(convert).collect()
+        };
+        let (bare, after) = (rewrite(false), rewrite(true));
+        let app = project::check_config(&config, &mut after.clone())
+            .unwrap_or_else(|error| panic!("{root:?} {error:?}\n{after:#?}"));
+        assert_eq!(erlang(&before), erlang(&app), "{root:?}");
+        assert_eq!(before.effects, app.effects, "{root:?}");
+        let counts = [count(&sources), count(&bare), count(&after)];
+        println!("{:?} {counts:?}", root.file_name().unwrap());
+        for (total, n) in totals.iter_mut().zip(counts) {
+            *total += n;
+        }
+        compared += 1;
+    }
+    println!("edition 4, without modules, with field names: {totals:?} in {compared} projects");
+    let native = cfg!(feature = "native");
+    let expected: &[&str] = if native {
+        &["prisma", "selector"]
+    } else {
+        &["arm64", "prisma", "qwen", "selector"]
+    };
+    assert_eq!(skipped, expected);
+    assert!(compared > 12, "{compared}");
+}

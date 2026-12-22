@@ -1,6 +1,6 @@
 //! Aiv core integration. Separate analysis from code emission
 //! so Aiv can verify the typed tree before generating code.
-use crate::Diagnostic;
+use crate::{Diagnostic, equations::names};
 use aiv_core::{
     Error,
     analyse::{ModuleAnalyzerConstructor, TargetSupport},
@@ -88,6 +88,7 @@ pub fn infer(
     mut parsed: BTreeMap<String, UntypedModule>,
     sources: &BTreeMap<String, String>,
     target: Target,
+    bare: Option<&names::Bare>,
 ) -> Result<BTreeMap<String, TypedModule>, Diagnostic> {
     // Types across modules must share the same ID space.
     let ids = UniqueIdGenerator::new();
@@ -122,8 +123,12 @@ pub fn infer(
             package_config: &config,
         };
         let outcome = analyzer.infer_module(ast, LineNumbers::new(source), path(name));
-        let (names, errors) = match outcome {
-            Outcome::Ok(module) => {
+        let bare = bare.and_then(|bare| bare.get(name));
+        let (mut names, errors) = match outcome {
+            Outcome::Ok(mut module) => {
+                if let Some(bare) = bare {
+                    names::print(&mut module.names, bare);
+                }
                 let _ = imports.insert(module.name.clone(), module.type_info.clone());
                 modules.insert(name.clone(), module);
                 continue;
@@ -131,10 +136,16 @@ pub fn infer(
             Outcome::PartialFailure(module, errors) => (module.names, errors),
             Outcome::TotalFailure(errors) => (Default::default(), errors),
         };
+        if let Some(bare) = bare {
+            names::print(&mut names, bare);
+        }
         // Report the first error and keep the rest of this module for `aivk repair`.
-        let mut found = errors.into_iter().map(|error| {
+        let mut found = errors.into_iter().map(|mut error| {
+            if let Some(bare) = bare {
+                names::respell_patterns(&mut error, bare);
+            }
             let cause = crate::repair::Cause {
-                evidence: crate::repair::evidence(&error, &names),
+                evidence: crate::repair::evidence(&error, &names, bare),
                 others: Vec::new(),
             };
             let failed = FailedModule {
@@ -214,7 +225,7 @@ mod tests {
             .iter()
             .map(|(name, code)| (name.clone(), parse(name, code).unwrap()))
             .collect();
-        let modules = infer(&names, parsed, &sources, Target::Erlang).unwrap();
+        let modules = infer(&names, parsed, &sources, Target::Erlang, None).unwrap();
         assert!(generate(&modules["domain/item"]).contains("-module(aivapp@@domain@item)."));
         assert!(generate(&modules["app"]).contains("-export([main/0])."));
         assert!(generate(&modules["app"]).contains("aivapp@@domain@item:item()"));
@@ -226,7 +237,7 @@ mod tests {
         let code = "// byte offset →\npub fn main() -> String { 27 }";
         let parsed = BTreeMap::from([(name.clone(), parse(&name, code).unwrap())]);
         let sources = BTreeMap::from([(name.clone(), code.to_string())]);
-        let err = infer(&[name], parsed, &sources, Target::Erlang).unwrap_err();
+        let err = infer(&[name], parsed, &sources, Target::Erlang, None).unwrap_err();
         assert_eq!(err.code, "T001");
         assert_eq!(err.offset as usize, code.find("27").unwrap());
         assert!(err.message.contains("String") && err.message.contains("Int"));

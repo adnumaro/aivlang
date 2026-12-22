@@ -103,6 +103,13 @@ fn resolve(scope: &Scope<'_>, selector: &str) -> Option<Ty> {
             .map(|t| (i.module.as_str(), t.name.as_str()))
     }) {
         imported
+    } else if let Some((name, path)) = scope
+        .app
+        .bare
+        .as_ref()
+        .and_then(|bare| bare.get(scope.caller)?.get_key_value(name))
+    {
+        (path.as_str(), name.as_str())
     } else if owner.type_info.types.contains_key(name) {
         (scope.caller, name)
     } else {

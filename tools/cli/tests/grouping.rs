@@ -76,7 +76,7 @@ fn projects_keep_their_edition_and_legacy_suggestions() {
     let result: Value =
         serde_json::from_slice(&project("edition = 2", body, &["suggest"], true)).unwrap();
     assert_eq!(result["edits"], serde_json::json!([]));
-    assert_eq!(reject("edition = 5", body)["code"], "A000");
+    assert_eq!(reject("edition = 6", body)["code"], "A000");
 }
 
 #[test]

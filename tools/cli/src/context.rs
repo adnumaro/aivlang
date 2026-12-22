@@ -1,4 +1,5 @@
 //! Expose local contracts and available operations without sending function bodies to the agent.
+use crate::equations::names;
 use crate::{
     Diagnostic,
     effects::{Primitive, primitive},
@@ -61,7 +62,11 @@ fn constructor_signature(variant: &TypedRecordConstructor) -> String {
     text.to_string()
 }
 
-fn collect_types(ast: &TypedModule, types: &mut BTreeMap<String, PublicType>) {
+fn collect_types(
+    ast: &TypedModule,
+    bare: Option<&BTreeMap<String, String>>,
+    types: &mut BTreeMap<String, PublicType>,
+) {
     for data in &ast.definitions.custom_types {
         if !data.publicity.is_public() {
             continue;
@@ -73,6 +78,10 @@ fn collect_types(ast: &TypedModule, types: &mut BTreeMap<String, PublicType>) {
                 data.constructors
                     .iter()
                     .map(constructor_signature)
+                    .map(|text| match bare {
+                        Some(bare) => names::respell(&text, bare),
+                        None => text,
+                    })
                     .collect(),
             )
         };
@@ -151,7 +160,8 @@ pub(crate) fn interface(
             .or_else(|| app.builtins.get(dep))
             .expect("import already validated");
         if include_types {
-            collect_types(ast, &mut types);
+            let bare = app.bare.as_ref().and_then(|bare| bare.get(dep));
+            collect_types(ast, bare, &mut types);
         }
         for fun in &ast.definitions.functions {
             let Some((_, name)) = &fun.name else {

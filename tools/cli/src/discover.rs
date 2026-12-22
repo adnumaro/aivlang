@@ -125,8 +125,11 @@ impl<'a> Scope<'a> {
     // Only named constructor queries expose the field order. Plain function
     // searches and their token budgets stay independent of the domain size.
     fn constructor(&self, name: &str, filter: &typed::Filter) -> Option<(String, String)> {
+        let bare = self.app.bare.as_ref().and_then(|b| b.get(self.caller));
         let (path, member) = if let Some((alias, item)) = name.split_once('.') {
             (self.qualifiers.get(alias)?.as_str(), item)
+        } else if let Some(path) = bare.and_then(|bare| bare.get(name)) {
+            (path.as_str(), name)
         } else if let Some((original, _)) = self
             .spellings
             .iter()
@@ -158,7 +161,12 @@ impl<'a> Scope<'a> {
                 .map(|(f, ty)| {
                     let ty = printer.print_type(ty);
                     match &f.label {
-                        Some((_, label)) if !self.app.canonical => format!("{label}:{ty}"),
+                        // Edition 4 builds by position. Edition 5 names two or more fields.
+                        Some((_, label))
+                            if !self.app.canonical || bare.is_some() && args.len() > 1 =>
+                        {
+                            format!("{label}:{ty}")
+                        }
                         _ => ty.to_string(),
                     }
                 })
@@ -213,8 +221,47 @@ pub(crate) fn show(
     }
     let fun = describe::find(app, operation)?;
     let (caller, _) = operation.split_once('.').expect("resolved operation");
+    let words = [&query.name, &query.from, &query.args, &query.to];
+    if let Some(name) = words
+        .into_iter()
+        .flatten()
+        .find_map(|text| crate::equations::names::redundant(app.bare.as_ref(), caller, text))
+    {
+        return Err(invalid(format!(
+            "Write {name} without its module, as this project does."
+        )));
+    }
     if app.transitions.contains_key(operation) {
         return Err(invalid("Closed transitions use their own instruction set."));
+    }
+    if let Some(name) = query.name.as_deref().filter(|_| constructor)
+        && let Some(bare) = &app.bare
+        && !name.contains('.')
+        && !bare[caller].contains_key(name)
+    {
+        let declares = |path: &&String| {
+            let ast = app.modules.get(*path).or_else(|| app.builtins.get(*path));
+            ast.is_some_and(|ast| {
+                let types = ast.definitions.custom_types.iter();
+                types
+                    .filter(|t| t.publicity.is_public() && !t.opaque)
+                    .any(|t| t.constructors.iter().any(|c| c.name == name))
+            })
+        };
+        let owners: Vec<_> = app.policies[caller]
+            .imports
+            .iter()
+            .filter(declares)
+            .collect();
+        if owners.len() > 1 {
+            let words = owners
+                .iter()
+                .map(|path| crate::equations::names::written(None, caller, path, name));
+            return Err(invalid(format!(
+                "Several authorised modules declare {name}. Ask for {}.",
+                words.collect::<Vec<_>>().join(" or ")
+            )));
+        }
     }
     let equation = fun
         .body_start

@@ -84,7 +84,7 @@ pub(crate) fn function_name(expr: &TypedExpr) -> Option<String> {
     Some(format!("{module}.{name}"))
 }
 
-fn is_constructor(expr: &TypedExpr) -> bool {
+pub(crate) fn is_constructor(expr: &TypedExpr) -> bool {
     match expr {
         TypedExpr::Var { constructor, .. } => constructor.variant.is_record(),
         TypedExpr::ModuleSelect {
@@ -642,6 +642,91 @@ fn infer(
     Ok((effects, reachable))
 }
 
+/// Named arguments run in the order of the declaration. Free order is safe while at
+/// most one of them has an effect, so refuse the calls where the text misleads.
+struct ArgumentOrder<'a> {
+    effects: &'a Summary,
+    issue: Option<(u32, Vec<String>)>,
+}
+
+/// Whether evaluating this expression can perform an effect.
+struct Performs<'a>(&'a Summary, bool);
+
+impl<'ast> Visit<'ast> for Performs<'_> {
+    fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+        self.1 |= match expr {
+            TypedExpr::Call { fun, .. } => function_name(fun).is_some_and(|name| {
+                matches!(primitive(&name), Some(Primitive::Effect(_)))
+                    || self.0.get(&name).is_some_and(|row| !row.is_empty())
+            }),
+            TypedExpr::Echo { .. } | TypedExpr::Panic { .. } | TypedExpr::Todo { .. } => true,
+            TypedExpr::PositionalAccess { record, .. } => {
+                return self.visit_typed_expr(record);
+            }
+            _ => false,
+        };
+        visit::visit_typed_expr(self, expr);
+    }
+}
+
+impl<'ast> Visit<'ast> for ArgumentOrder<'_> {
+    fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+        let arguments = match expr {
+            TypedExpr::PositionalAccess { record, .. } => {
+                return self.visit_typed_expr(record);
+            }
+            TypedExpr::Call { fun, arguments, .. } if is_constructor(fun) => arguments.as_slice(),
+            TypedExpr::RecordUpdate { arguments, .. } => arguments,
+            _ => &[],
+        };
+        // The typed tree already holds them in the order in which they run.
+        let run: Vec<_> = arguments
+            .iter()
+            .filter(|arg| arg.implicit.is_none())
+            .filter(|arg| {
+                let mut performs = Performs(self.effects, false);
+                performs.visit_typed_expr(&arg.value);
+                performs.1
+            })
+            .collect();
+        if let Some(pair) = run
+            .windows(2)
+            .find(|pair| pair[0].location.start > pair[1].location.start)
+        {
+            let label =
+                |arg: &aiv_core::type_::TypedCallArg| arg.label.as_ref()?.to_string().into();
+            let labels = run.iter().filter_map(|arg| label(arg)).collect();
+            self.issue.get_or_insert((pair[1].location.start, labels));
+        }
+        visit::visit_typed_expr(self, expr);
+    }
+}
+
+pub fn argument_order(
+    modules: &BTreeMap<String, TypedModule>,
+    effects: &Summary,
+) -> Result<(), Diagnostic> {
+    for (module, ast) in modules {
+        let mut order = ArgumentOrder {
+            effects,
+            issue: None,
+        };
+        order.visit_typed_module(ast);
+        if let Some((at, labels)) = order.issue {
+            return Err(Diagnostic::at(
+                "P009",
+                module,
+                at,
+                format!(
+                    "These arguments have effects and run in the declared order: {}. Write them in that order, or bind each one with let first.",
+                    labels.join(", ")
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -660,6 +745,7 @@ mod tests {
             parsed,
             &sources,
             aiv_core::build::Target::Erlang,
+            None,
         )?;
         let policy = Policy {
             exports: Effects::from(["main".to_owned()]),

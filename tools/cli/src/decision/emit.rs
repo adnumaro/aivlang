@@ -176,7 +176,7 @@ fn solve(
 }
 
 pub(super) fn body(plan: &Plan, scope: Option<&TypedModule>, edition: u8) -> String {
-    let layout = edition == 4;
+    let layout = edition >= 4;
     let mask = (1 << plan.inputs.len()) - 1;
     let text = solve(
         &plan.inputs,

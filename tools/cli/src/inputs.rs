@@ -16,7 +16,7 @@ pub(crate) type ModuleInputs = BTreeMap<String, Vec<Input>>;
 pub(crate) struct Input {
     name: String,
     pub(crate) module: String,
-    ty: String,
+    pub(crate) ty: String,
 }
 
 fn identifier(name: &str) -> bool {

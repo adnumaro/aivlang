@@ -9,7 +9,8 @@ fn error(module: &str, at: u32, message: &str) -> Diagnostic {
 
 // Parse a nonempty field list. Each field is a closed type such as Int,
 // json.Value or List(String). Nested type arguments have the same grammar.
-fn fields(module: &str, line: &[Spanned], mut i: usize) -> Result<usize, Diagnostic> {
+// Edition 5 also accepts a name before each type of the outer list.
+fn fields(module: &str, line: &[Spanned], mut i: usize, named: bool) -> Result<usize, Diagnostic> {
     use Token::*;
     let mut depth = 1;
     let mut expect_type = true;
@@ -20,6 +21,12 @@ fn fields(module: &str, line: &[Spanned], mut i: usize) -> Result<usize, Diagnos
         }
         if expect_type {
             match token {
+                Name { .. }
+                    if named && depth == 1 && matches!(line.get(i), Some((_, Colon, _))) =>
+                {
+                    i += 1;
+                    continue;
+                }
                 UpName { .. } => (),
                 Name { .. } if matches!(line[i..], [(_, Dot, _), (_, UpName { .. }, _), ..]) => {
                     i += 2;
@@ -57,6 +64,7 @@ pub(crate) fn lower(
     line: &[Spanned],
     out: &mut Vec<Spanned>,
     error_sigil: bool,
+    named: bool,
 ) -> Result<(), Diagnostic> {
     use Token::*;
     let [(start, UpName { .. }, _), (eq, Equal, eq_end), ..] = line else {
@@ -110,7 +118,7 @@ pub(crate) fn lower(
         let begin = i;
         i += 1;
         if matches!(line.get(i), Some((_, LeftParen, _))) {
-            i = fields(module, line, i + 1)?;
+            i = fields(module, line, i + 1, named)?;
         }
         out.extend_from_slice(&line[begin..i]);
         if i == line.len() {
