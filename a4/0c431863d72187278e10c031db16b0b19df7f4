@@ -1,0 +1,79 @@
+CHANGELOG.md
+  s_99de0b69f91ee2::t_ded856cf22c65f 41-42
+bench/arm64/targets/check.sh
+  s_99de0b69f91ee2::t_29b4355c237e8a 1-43
+bench/arm64/targets/count.sh
+  s_99de0b69f91ee2::t_1490ef92231fc2 1-70
+bench/arm64/targets/count.txt
+  s_99de0b69f91ee2::t_06f88d2e89409b 1-22
+bench/arm64/targets/edges.json
+  s_99de0b69f91ee2::t_559b58a8e24eab 1-36
+bench/arm64/targets/edges.txt
+  s_99de0b69f91ee2::t_8ade9cdc7cbb88 1-10
+bench/arm64/targets/edges/aiv.toml
+  s_99de0b69f91ee2::t_d043228964549d 1-14
+bench/arm64/targets/edges/src/app.aivl
+  s_99de0b69f91ee2::t_92c6fd04780dc5 1
+bench/arm64/targets/edges/src/domain.aivl
+  s_99de0b69f91ee2::t_0c8a45b8e002a4 1
+bench/arm64/targets/edges/src/rule.aivl
+  s_99de0b69f91ee2::t_9d998eb4076c60 1-41
+bench/arm64/targets/refused.json
+  s_99de0b69f91ee2::t_49e849f431ea74 1-5
+bench/arm64/targets/refused/aiv.toml
+  s_99de0b69f91ee2::t_7bdf4a5b8143ae 1-14
+bench/arm64/targets/refused/src/app.aivl
+  s_99de0b69f91ee2::t_f38049027cbb87 1
+bench/arm64/targets/refused/src/domain.aivl
+  s_99de0b69f91ee2::t_d175b84b2e64f5 1
+bench/arm64/targets/refused/src/rule.aivl
+  s_99de0b69f91ee2::t_9b8d855ad92728 1
+bench/arm64/targets/shapes.json
+  s_99de0b69f91ee2::t_a547f1592c789e 1-7
+bench/arm64/targets/shapes.txt
+  s_99de0b69f91ee2::t_0933fb05bc05b0 1-8
+bench/arm64/targets/shapes/aiv.toml
+  s_99de0b69f91ee2::t_8039ab208262a1 1-32
+bench/arm64/targets/shapes/src/domain.aivl
+  s_99de0b69f91ee2::t_3b3f9dc5db4767 1-8
+bench/arm64/targets/shapes/src/project.aivl
+  s_99de0b69f91ee2::t_9a18525b6f372b 1-21
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_304988286e10a6 1
+docs/research/arm64.md
+  s_99de0b69f91ee2::t_3a19c0e71ff867 198-262
+docs/research/status.md
+  s_99de0b69f91ee2::t_40e4020175942a 29
+justfile
+  s_99de0b69f91ee2::t_7564633a5faf1c 38-47
+tools/cli/build.rs
+  s_99de0b69f91ee2::t_28632020a33ecc 110-112
+tools/cli/src/check_rule.rs
+  s_99de0b69f91ee2::t_fe1a7207807815 25-26
+tools/cli/src/check_rule/targets.rs
+  s_99de0b69f91ee2::t_88d7f6d401dfd1 1-623
+tools/cli/src/main.rs
+  s_99de0b69f91ee2::t_d041f4c5faaa04 223-225,595-596,876-877,1042-1045,1048-1049
+tools/cli/src/teach.rs
+  s_99de0b69f91ee2::t_2582c9e29d3f8f 805-810
+tools/cli/tests/check_targets.rs
+  s_99de0b69f91ee2::t_733520625d3eca 1-87
+tools/cli/tests/kit_sources.rs
+  s_99de0b69f91ee2::t_1a9f6284754f0b 60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a40c431863d72187278e10c031db16b0b19df7f4",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
