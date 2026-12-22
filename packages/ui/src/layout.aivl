@@ -22,8 +22,23 @@ supported node:ui.Node rules inside = case node
   ui.Empty -> True
   ui.Text(token,_) -> known(token,rules)
   ui.Box(token,children) -> known(token,rules) && supported_children(children,rules,inside)
-  ui.Action(token,label,name,_,_,_,children) -> !inside && label != "" && name != "" && known(token,rules) && supported_children(children,rules,True)
+  ui.Action(token,label,name,_,_,_,children) -> !inside && !blank(label) && name != "" && known(token,rules) && supported_children(children,rules,True) && draws(children,label,lookup(token,rules),design.Rect(0,0,65535,65535),rules)
   _ -> False
+
+blank text:String = case text
+  "" -> True
+  " " <> rest | "\t" <> rest | "\n" <> rest | "\u{a0}" <> rest | "\u{200b}" <> rest -> blank(rest)
+  _ -> False
+
+draws children label rule:design.Rule rect rules = rule.fill >= 0 || visible(button(children,label,rule,rect,rules,[]),rect)
+
+visible own:List(design.Item) rect = case own
+  [] -> False
+  [item, ..rest] -> marks(item) && keep(overlap(item.rect,rect),[]) != [] || visible(rest,rect)
+
+marks item:design.Item = case item.kind
+  design.Caption(text) -> item.rule.fill >= 0 || !blank(text)
+  _ -> item.rule.fill >= 0
 
 supported_children nodes rules inside = case nodes
   [] -> True
@@ -62,8 +77,14 @@ lookup token rules:List(design.Rule) = case rules
 emit node:ui.Node rule rect rules tail = case node
   ui.Box(_,children) -> [design.Item(design.Panel,rect,rule), ..arrange(children,rule,rect,rules,tail)]
   ui.Text(_,label) -> [design.Item(design.Caption(label),rect,rule), ..tail]
-  ui.Action(_,label,name,key,value,pressed,children) -> [design.Item(design.Control(label,name,key,value,pressed,seen([rect],tail)),rect,rule), ..button(children,label,rule,rect,rules,tail)]
+  ui.Action(_,label,name,key,value,pressed,children) -> [control(label,name,key,value,pressed,rule,room(draws(children,label,rule,rect,rules),rect),tail), ..button(children,label,rule,rect,rules,tail)]
   _ -> tail
+
+control label name key value pressed rule rect tail = design.Item(design.Control(label,name,key,value,pressed,seen([rect],tail)),rect,rule)
+
+room shown rect:design.Rect =
+  shown -> rect
+  _ -> design.Rect(rect.x,rect.y,0,0)
 
 button children label rule rect rules tail = case children
   [] -> [design.Item(design.Caption(label),rect,rule), ..tail]

@@ -2,7 +2,7 @@
 
 **0.3.0-dev.3 · Edition 4 · 22 December 2026**
 
-**Unreleased work** · Aiv UI retires a [covered control](ui.md#covered-controls). A button under a filled layer takes no click, Tab or Enter, and a panel without an action stops the click. One rule in the shared layout decides it for the browser and for Linux ARM64. A client that matches `design.Control` needs one more argument.
+**Unreleased work** · Aiv UI retires a [covered control](ui.md#covered-controls). A button under a filled layer takes no click, Tab or Enter, and a panel without an action stops the click. One rule in the shared layout decides it for the browser and for Linux ARM64. A view with a [button that paints nothing](ui.md#controls-that-paint-nothing) is refused. A client that matches `design.Control` needs one more argument.
 
 **New in this build** · [Server-rendered forms](ssr.md#adapt-a-form-to-its-container) can place adjacent short controls side by side when space permits. The default `baseline` layout needs no manifest change. Choose `modern` for additional container queries.
 

@@ -1,11 +1,17 @@
 main = start(0)
 
-start initial:Int = domain.Model("Ready")
+start initial:Int = domain.Model("Ready",initial)
 
 receive m:domain.Model name:String key:Int value:String =
-  name == "pick" && value == "Ask" && m.value == "Ask" -> domain.Model("Twice")
-  name == "pick" -> domain.Model(value)
+  m.step > 0 -> domain.Model(expected(probes(),m.step),m.step+1)
+  name == "pick" && value == "Ask" && m.value == "Ask" -> domain.Model("Twice",0)
+  name == "pick" -> domain.Model(value,0)
   _ -> m
+
+expected taps step = case taps
+  [] -> "End"
+  [#(_,_,value), .._] if step == 1 -> value
+  [_, ..rest] -> expected(rest,step-1)
 
 action token label key = compose.button(token,label,"pick",key,label,False,[])
 
@@ -28,7 +34,8 @@ partial current =
   let half = [action("half","Half",17),compose.group("lid",[]), ..asked(current)]
   let rim = [action("rim","Rim",18),compose.group("flap",[]), ..half]
   let clear = [action("clear","Clear",19),compose.group("glass",[]), ..rim]
-  [action("under","Under",21),action("bare","Bare",22), ..clear]
+  let hollow = compose.button("void","Void","pick",24,"Void",False,[compose.group("dot",[])])
+  [action("under","Under",21),action("bare","Bare",22),action("real","Real",23),hollow, ..clear]
 
 asked current =
   let status = compose.text("status",current)
@@ -60,7 +67,9 @@ positions w h =
 covers =
   let glass = box("glass",320,230,80,40)
   let bare = box("bare",230,20,80,40)
-  let ghost = [box("under",230,20,80,40),design.Rule(..bare,fill: 0-1),design.Rule(..glass,fill: 0-1)]
+  let hollow = box("void",230,275,80,40)
+  let empty = [design.Rule(..hollow,fill: 0-1,pad: 20),box("dot",0,0,0,0),box("real",230,275,80,40)]
+  let ghost = [box("under",230,20,80,40),design.Rule(..bare,fill: 0-1),design.Rule(..glass,fill: 0-1), ..empty]
   let half = [box("half",320,90,80,40),box("lid",360,90,40,40),box("rim",372,10,80,40),box("flap",372,10,40,40)]
   let own = [box("clear",320,230,80,40),box("ask",120,270,80,40),box("veil",110,265,100,50), ..half]
   join(ghost,own)
@@ -89,15 +98,16 @@ keyboard step:Int focus:String value:String =
 overlaid step focus value =
   step == 9 -> focus == "Cover" && value == "Cover"
   step == 10 -> focus == "Bare" && value == "Bare"
-  step == 11 -> focus == "Clear" && value == "Clear"
-  step == 12 -> focus == "Half" && value == "Half"
-  step == 13 -> focus == "" && value == "Ask"
-  step == 14 -> focus != "Covered" && focus != "Masked" && focus != "Rim" && focus != "Under" && value == "Flex"
+  step == 11 -> focus == "Real" && value == "Real"
+  step == 12 -> focus == "Clear" && value == "Clear"
+  step == 13 -> focus == "Half" && value == "Half"
+  step == 14 -> focus == "" && value == "Ask"
+  step == 15 -> focus != "Covered" && focus != "Masked" && focus != "Rim" && focus != "Under" && focus != "Void" && value == "Flex"
   _ -> False
 
 probes =
   let twice = [#(160,290,"Ask"),#(160,290,"Ask"),#(121,271,"Ask")]
-  let stack = [#(270,40,"Bare"),#(270,110,"Cover"),#(230,90,"Cover"),#(309,129,"Cover"),#(310,110,"Flex"),#(270,89,"Flex")]
+  let stack = [#(270,40,"Bare"),#(270,295,"Real"),#(230,275,"Real"),#(270,110,"Cover"),#(230,90,"Cover"),#(309,129,"Cover"),#(310,110,"Flex"),#(270,89,"Flex")]
   let mask = [#(270,250,"Flex"),#(230,230,"Flex"),#(309,269,"Flex"),#(270,270,"Flex")]
   let half = [#(340,110,"Half"),#(359,129,"Half"),#(360,110,"Flex"),#(399,90,"Flex"),#(319,110,"Flex")]
   let rim = [#(392,30,"Flex"),#(372,10,"Flex"),#(411,49,"Flex"),#(371,30,"Flex")]

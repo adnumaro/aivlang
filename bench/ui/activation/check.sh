@@ -1,6 +1,7 @@
 #!/bin/bash
 # Opt-in input replay. Keep the fixture out of the shipped pages.
 # The browser by default, Linux ARM64 or local Docker with --native.
+# --focus only observes the focus ring of a control that shows a sliver.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 here=bench/ui/activation
@@ -17,47 +18,41 @@ stage() {
     ln -s "$PWD/packages/ui/web/node_modules" "$dir/$1/host/node_modules"
 }
 
-browser() {
+pack() {
     local at=$dir/$1
-    shift
     "${AIVK:-$PWD/bin/javascript/aivk}" build "$at" --target javascript >/dev/null &&
-        AIV_UI_AUDIT=1 node "$at/host/pack.mjs" "$at" "$here/profile.json" "$at/index.html" --bare >/dev/null &&
-        node "$here/observe.mjs" "$at" "$@"
+        AIV_UI_AUDIT=1 node "$at/host/pack.mjs" "$at" "$here/profile.json" "$at/index.html" --bare >/dev/null
 }
 
-# The surface prints no state. The status text makes the frames of two values
-# differ, so every value must own exactly one frame.
+browser() { pack "$1" && node "$here/observe.mjs" "$dir/$1" "${@:2}"; }
+
+# The surface prints no state, so compare pixels. Started with 1, the fixture
+# ignores what was pressed and draws the value that must follow each tap.
 native() {
-    local at=$dir/$1 kit=${AIVK:-$PWD/bin/native/aivk} bytes=1507920 count
+    local at=$dir/$1 kit=${AIVK:-$PWD/bin/native/aivk} bytes=1507920 count differ states x y value
     bash bench/ui/frame/build.sh "$at" "$at/fixture.elf" 2>/dev/null || return 1
-    cp -R "$at/src" "$at/aiv.toml" "$dir/taps/"
-    cp "$here/native/taps.aivl" "$dir/taps/src/"
-    sed 's/^entry = "app"/entry = "taps"/' "$at/aiv.toml" > "$dir/taps/aiv.toml"
-    printf '\n[modules.taps]\nimports = ["app", "aiv/console"]\nexports = ["main"]\ngrants = ["Print"]\n' >> "$dir/taps/aiv.toml"
-    "$kit" run "$dir/taps" > "$at/taps" || return 1
+    mkdir "$at/list"
+    cp -R "$at/src" "$at/list/"
+    cp "$here/native/taps.aivl" "$at/list/src/"
+    sed 's/^entry = "app"/entry = "taps"/' "$at/aiv.toml" > "$at/list/aiv.toml"
+    printf '\n[modules.taps]\nimports = ["app", "aiv/console"]\nexports = ["main"]\ngrants = ["Print"]\n' >> "$at/list/aiv.toml"
+    "$kit" run "$at/list" > "$at/taps" || return 1
     count=$(wc -l < "$at/taps" | tr -d ' ')
-    test "$count" -gt 0 || return 1
     cut -d ' ' -f 1,2 "$at/taps" | bash bench/ui/frame/run.sh "$at/fixture.elf" > "$at/stream" || return 1
+    sed 's/.*/70 40/' "$at/taps" | bash bench/ui/frame/run.sh "$at/fixture.elf" 1 > "$at/reference" || return 1
     test "$(wc -c < "$at/stream")" -eq $((bytes*(count+1))) || return 1
-    local i=0 x y value
+    # Two values that look alike would hide a wrong press.
     mkdir "$at/frames"
-    while read -r x y value; do
-        i=$((i+1))
-        dd if="$at/stream" of="$at/frame" bs=$bytes skip=$i count=1 2>/dev/null
-        if [[ ! -f "$at/frames/$value" ]]; then
-            for other in "$at/frames"/*; do
-                if [[ -f "$other" ]] && cmp -s "$at/frame" "$other"; then
-                    echo "Tap at $x,$y drew ${other##*/} instead of $value"
-                    return 1
-                fi
-            done
-            mv "$at/frame" "$at/frames/$value"
-        elif ! cmp -s "$at/frame" "$at/frames/$value"; then
-            echo "Tap at $x,$y did not draw $value"
-            return 1
-        fi
-    done < "$at/taps"
-    echo "$count taps on Linux ARM64 drew the $(ls "$at/frames" | wc -l | tr -d ' ') expected states."
+    split -a 3 -b $bytes "$at/reference" "$at/frames/"
+    states=$({ echo Ready; cut -d ' ' -f 3 "$at/taps"; } | sort -u | wc -l | tr -d ' ')
+    test "$(cksum "$at/frames"/* | cut -d ' ' -f 1 | sort -u | wc -l)" -eq "$states" || return 1
+    if ! differ=$(cmp "$at/stream" "$at/reference"); then
+        differ=$(printf '%s' "$differ" | sed 's/.*[^0-9]\([0-9][0-9]*\), line.*/\1/')
+        read -r x y value < <(sed -n "$(((differ-1)/bytes))p" "$at/taps")
+        echo "Tap at $x,$y did not draw $value"
+        return 1
+    fi
+    echo "$count taps on Linux ARM64 drew the $states expected states."
 }
 
 # Break one guard in a copy. The named check must be the one that fails.
@@ -77,7 +72,8 @@ reject() {
 
 rules=src/layout.aivl
 uncovered='s/pressed,seen(\[rect\],tail))/pressed,[rect])/'
-panels='s/  _ -> item.rule.fill >= 0/  _ -> False/'
+panels='/^covers /,/^$/s/  _ -> item.rule.fill >= 0/  _ -> False/'
+room='s/  _ -> design.Rect(rect.x,rect.y,0,0)/  _ -> rect/'
 case "${1:-}" in
     "")
         stage original
@@ -88,18 +84,29 @@ case "${1:-}" in
         reject browser open-control "$rules" 's/  design.Control(_,_,_,_,_,_) -> True/  design.Control(_,_,_,_,_,_) -> False/' 'Keyboard step 10 focus=Under value=Under' & jobs+=($!)
         for job in "${jobs[@]}"; do wait "$job"; done
         jobs=()
-        reject browser solid-glass "$rules" 's/item.rule.fill >= 0/item.rule.fill >= 0-1/' 'Keyboard step 11 focus=Half value=Half' & jobs+=($!)
+        reject browser solid-glass "$rules" '/^covers /,/^$/s/item.rule.fill >= 0/item.rule.fill >= 0-1/' 'Keyboard step 12 focus=Half value=Half' & jobs+=($!)
         reject browser no-canvas "$rules" 's/keep(overlap(part,canvas),/keep(part,/' 'Outside enabled after resize' & jobs+=($!)
+        reject browser no-paint "$rules" "$room" 'Keyboard step 11 focus=Void value=Void' & jobs+=($!)
         reject browser tab-stop host/project.mjs 's/const enabled = open.length > 0/const enabled = control/' 'Keyboard step 1 focus=Flex' & jobs+=($!)
         reject browser whole-button host/project.mjs "s/if (parts) attrs/if (false) attrs/" 'Tap at 360,110' & jobs+=($!)
         for job in "${jobs[@]}"; do wait "$job"; done
         ;;
     --native)
-        mkdir "$dir/taps"
         stage original
         native original
-        reject native no-cover "$rules" "$uncovered" 'Tap at 270,250 did not draw Flex'
-        reject native open-panel "$rules" "$panels" 'Tap at 270,250 did not draw Flex'
+        jobs=()
+        reject native no-cover "$rules" "$uncovered" 'Tap at 270,250 did not draw Flex' & jobs+=($!)
+        reject native open-panel "$rules" "$panels" 'Tap at 270,250 did not draw Flex' & jobs+=($!)
+        reject native no-paint "$rules" "$room" 'Tap at 270,295 did not draw Real' & jobs+=($!)
+        for job in "${jobs[@]}"; do wait "$job"; done
         ;;
-    *) echo 'Usage: bash bench/ui/activation/check.sh [--native]' >&2; exit 2 ;;
+    --focus)
+        stage focus
+        cp "$here/focus/app.aivl" "$dir/focus/src/"
+        sed 's/, "keyboard", "probes"\]/]/' "$here/aiv.toml" > "$dir/focus/aiv.toml"
+        bash packages/ui/install.sh "$dir/focus" >/dev/null
+        pack focus
+        node "$here/focus/observe.mjs" "$dir/focus/index.html"
+        ;;
+    *) echo 'Usage: bash bench/ui/activation/check.sh [--native|--focus]' >&2; exit 2 ;;
 esac

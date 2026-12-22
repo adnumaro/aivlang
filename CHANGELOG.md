@@ -5,7 +5,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 ## Unreleased
 
 - Retire [covered controls](docs/research/ui.md#covered-controls) in Aiv UI. A button under a filled layer no longer accepts Tab, Enter or a click, and a panel without an action no longer lets a click through. The shared layout computes the part of each control that is open. The browser and the ARM64 surface both read it. `design.Control` has a new last field, `open`, so a client that matches or builds that constructor needs one more argument. To upgrade a client, remove its copies of `design.aivl` and `layout.aivl` and run the installer again, which never replaces a file that differs.
-- Replay the same 49 taps in Chromium and on Linux ARM64 with `just ui-chromium` and `just ui-native`. Nine builds with a guard removed must fail at the check named for each.
+- Refuse a [control that paints nothing](docs/research/ui.md#controls-that-paint-nothing) in Aiv UI, and a control with a blank label. An invisible button took the click meant for the button that a person saw under it. A control with no room to paint at some size takes no press there.
+- Replay the same 53 taps in Chromium and on Linux ARM64 with `just ui-chromium` and `just ui-native`. Eleven builds with a guard removed must fail at the check named for each. `bash bench/ui/activation/check.sh --focus` records how much of the focus mark shows around a partly covered button.
 
 ## 0.3.0-dev.3
 

@@ -6,6 +6,7 @@ main =
   !hits(base) -> "hit-failed"
   !covers(base) -> "cover-failed"
   !empty(base) -> "empty-failed"
+  !ghosts(base) -> "ghost-failed"
   !styles(base) -> "styles-failed"
   !nodes(base) -> "nodes-failed"
   !identities(base) -> "identity-failed"
@@ -112,6 +113,31 @@ empty base:design.Rule =
   case small
     [_,button,label] -> button.rect == hidden && label.rect == hidden && layout.hit(small,10,10) == design.Miss && layout.valid(ui.Empty,[]) && layout.project(ui.Empty,[],12,14) == [] && layout.project(tree,rules,0,12) == [] && layout.project(tree,rules,12,65536) == []
     _ -> False
+
+ghosts base:design.Rule =
+  let clear = ui.Box("clear",[])
+  let empty = [[clear],[ui.Text("clear","")],[ui.Text("clear"," \t\n\u{a0}\u{200b}")],[clear,ui.Empty,ui.Box("clear",[clear])]]
+  let seen = [[],[ui.Empty],[ui.Text("clear"," x")],[clear,ui.Box("dot",[])],[ui.Box("clear",[ui.Text("clear","x")])]]
+  all_ghosts(base,empty,True) && all_ghosts(base,seen,False) && layout.valid(ghost("dot"," Go",[clear]),ghost_rules(base)) && rejected(ghost("dot"," ",[]),ghost_rules(base)) && cramped(base)
+
+all_ghosts base children expected = case children
+  [] -> True
+  [parts, ..rest] -> rejected(ghost("clear","Go",parts),ghost_rules(base)) == expected && all_ghosts(base,rest,expected)
+
+ghost token label children = ui.Box("root",[ui.Action(token,label,"run",2,"",False,children)])
+
+ghost_rules base:design.Rule =
+  let clear = compose.rule("clear")
+  [design.Rule(..base,axis: design.Layer),design.Rule(..clear,pad: 2),area("dot",0,0,0,0,7)]
+
+cramped base =
+  let action = [ui.Action("top","Next","run",2,"",False,[ui.Box("dot",[])])]
+  let tight = area("top",2,2,8,6,0-1)
+  let dot = area("dot",0,0,0,0,7)
+  let none = scene(base,action,[design.Rule(..tight,pad: 3),dot],2,48)
+  let some = scene(base,action,[design.Rule(..tight,pad: 2),dot],2,0)
+  let away = scene(base,action,[design.Rule(..tight,axis: design.Layer),area("dot",9,0,3,3,7)],2,48)
+  none && some && away
 
 rejected tree rules = !layout.valid(tree,rules) && layout.project(tree,rules,80,40) == []
 
