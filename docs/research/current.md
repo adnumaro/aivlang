@@ -4,6 +4,8 @@
 
 **Unreleased work** · [Server-rendered forms](ssr.md#adapt-a-form-to-its-container) can place adjacent short controls side by side when space permits. The default `baseline` layout needs no manifest change. Choose `modern` for additional container queries.
 
+`aivk repair` prints each diagnostic of a failing project with its contract and [prechecked repairs](reference.md#repair-a-failing-project), and applies one on request. [`aivk check-rule`](records.md#check-the-rule-with-independent-cases) runs cases written by somebody other than the author and fails if they would miss a removed or inverted actor check. A service can [list records across pages](ssr.md#list-records-across-pages) with plain links. A program can [call an approved external service](outbound.md) and must give `Unknown` its own row. None of the four was tried with a fresh author. The [review record](escapes.md) lists what review found in them before they merged and what is still open.
+
 In an [entity projection](storage.md#entity-projections), write `contact_email String PII` to require stronger protection. The compiler keeps the address out of SQL and records its classification for review. Review changes even when the generated SQL stays identical.
 
 Read the [language tour](tour.md), browse [types and calls](Aiv-tour.html#tour-reference) or filter the [syntax inventory](tour.md#inventory). Of 147 sampled Aiv source operations, 33 have several counted spellings. Four of 21 manifest rows and none of four infrastructure rows have several. Run `just tour-check` to replay the examples and `just docs` to build the book and `docs/research/Aiv-tour.html`.

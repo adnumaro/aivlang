@@ -10,6 +10,16 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 [Adaptive form layout](ssr.md#adapt-a-form-to-its-container) covers the single-record SSR profile. The Kit reports the selected target in JSON and OpenAPI. Browser coverage is limited to the versions exercised for each Kit. The [upgrade checks](ssr.md#review-each-kit-upgrade) cover reflow, keyboard order, form submission and fallback behavior.
 
+[Repair](reference.md#repair-a-failing-project) covers names and grouping. A name that exists elsewhere gets its qualified form or the import to request. It was checked with broken projects, a change between preview and apply, concurrent repairs and killed processes. A name that exists only inside text is not found.
+
+[Rule check](records.md#check-the-rule-with-independent-cases) runs offline with `just rule-check`. It catches a removed and an inverted actor check, a deleted check on a stored owner, an actor copied into a record and a changed authority setting. Only comparisons of the actor get variants. A new condition that no case reaches passes, and [two inputs](../../bench/escapes/README.md) show it.
+
+[Server lists](ssr.md#list-records-across-pages) passed three live tests on PostgreSQL 19: 21 records in pages of 20 and 1 during an insert, identical replies with hidden records, and edits after a restart. Response time as a signal of hidden records is not measured. The standalone bundle is not tested.
+
+[Outbound calls](outbound.md) passed 11 live delivery tests on PostgreSQL 19 with a local provider, including a lost reply, a killed dispatcher and a conclusion that asks for a second send. No real provider was contacted. Nothing schedules a pass or reports an escalation. When the dispatcher delivers, pure application code shares a process with the credentials.
+
+The [review record](escapes.md) keeps the 17 defects that review found in this work after its authors' tests passed. The fifth branch, `aivk reading`, is not merged.
+
 ## What runs now
 
 The [language tour](tour.md) compares 172 operation contexts across 76 complete lessons. The [inventory](tour.md#inventory) separates equivalent spellings from formatting, older forms and changes in behavior. The 629 edition 4 inputs cover program output, worker streams, service routes, generated files and diagnostics. Nine guides include separate adapter and native transition replays. Live UI and database checks remain separate.
@@ -90,10 +100,15 @@ Run `just publication-check` for the [issuer cutoff](issuer.md), [publication ra
 | [Local handles](protocol.md) | Single-use votes and view-bound requests | Freshness across arbitrary processes and remote sessions |
 | [Dispatcher](dispatch.md) | Bounded admission, fenced leases, durable local receipts and repeated process loss in four waves | External recipient acknowledgement, continuous load and bounded history cost |
 | [Impact](impact.md) | Conservative review set for supported changes | Permission to skip tests or proof of behavior |
+| [Repair](reference.md#repair-a-failing-project) | One prechecked source edit, refused without writes if the project changed | The intent behind a missing name, names inside text |
+| [Rule check](records.md#check-the-rule-with-independent-cases) | Supplied cases on the compiled rule, removed and inverted actor comparisons, settings against an approved copy | Conditions that no case reaches, whether the cases match what the operator meant |
+| [Outbound calls](outbound.md) | Approved destination and request template, bounded time and size, `Unknown` visible on every path, one send per delivery | Provider behavior, inbound events, schedules and escalation notices |
 
 ## Still unproven
 
 Aiv has no general natural-language compiler, independent acceptance service, remote authentication stack or production failover claim. The two [application trials](evidence.md) cover selected workflows. Neither replaces a whole product. Aiv still needs a measured improvement over a credible library and equivalent host, using unseen work and total cost per accepted change.
+
+The Kit's own checks have no independent attack record. `T004` promises that a function cannot discard a `Result`, and `aivk check` accepts [three small programs](../../bench/escapes/README.md) that do. The other released checks have not been attacked. See the [review record](escapes.md#where-the-defects-lived).
 
 Whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work remains open. A smaller first response can lead to more lookups and repairs.
 

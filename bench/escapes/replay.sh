@@ -61,8 +61,10 @@ if has check-rule; then
   rule_fails K3 d_grant nodenial.json d_noown
   rule_fails K4 own_gone own_gone_nocases.json own_copy
   rule_fails K4 cr_gone create_check_deleted.json cr_base
+  rule_fails K5 extra_row own_honest.json own_copy
+  rule_fails K5 extra_alternative own_honest.json own_copy
 else
-  skip "K1 K2 K3 K4" "check-rule command"
+  skip "K1 K2 K3 K4 K5" "check-rule command"
 fi
 
 if has reading; then

@@ -18,7 +18,7 @@ The script replays every case that has an input here against one Kit and prints 
 AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
 ```
 
-A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`.
+A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of four branches it prints `14 closed, 5 open, 1 groups skipped`. The open cases are K5 and T1.
 
 ## Cases
 
@@ -34,6 +34,7 @@ A Kit that lacks a command skips that group. On `fb584f8` every group but the la
 | K2 | `rule/r_gone` with `rule/wrap2.json`, `rule/r_time` with `rule/noedit.json`, both against `rule/base` | `aivk check-rule` | `091cd19` | `ok: true` | K003, K001 |
 | K3 | `rule/d_grant` against `rule/d_noown` with `rule/nodenial.json` | `aivk check-rule` | `091cd19` | `same_as_baseline` | K005 naming `modules.app.grants` |
 | K4 | `rule/own_gone` against `rule/own_copy` with `rule/own_gone_nocases.json`, `rule/cr_gone` against `rule/cr_base` with `rule/create_check_deleted.json` | `aivk check-rule` | `d5ee3bc` | `ok: true` beside `cases: 0` | K001 |
+| K5 | `rule/extra_row`, `rule/extra_alternative` against `rule/own_copy` with `rule/own_honest.json` | `aivk check-rule` | `9193f32`, declared by its author as a limit | `ok: true` and `same_as_baseline` for a rule in which the title `admin` lets anyone rename a task | K005 or K007 naming the new condition |
 | D1 | `reading/strict.json`, `reading/loose.json` with `reading/request.toml` | `aivk reading compare` | `bf4973c` | One open decision for three separate points | Three decisions |
 | D2 | `reading/o.toml`, `reading/o500_20.json`, `reading/o1000_20.json` | `aivk reading compare` | `bf4973c` | RD06, split the request | A comparison |
 | D3 | `reading/dead.json` with `reading/request.toml` | `aivk reading check` | `bf4973c` | `ok: true` | RD07 |
@@ -44,10 +45,11 @@ A Kit that lacks a command skips that group. On `fb584f8` every group but the la
 | O3 | none, read from the code | `aivk dispatch` | `7933179` | A conclusion that still matches `on` is selected and sent again under a new ticket | The host refuses that conclusion |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
-Cases K1 to K4 use the base and approved projects under `rule/`. The case files hold data only.
+Cases K1 to K5 use the base and approved projects under `rule/`. The case files hold data only.
 
 ## What is missing
 
-- R3, L1 and O3 have no input here. R3 and L1 depend on timing. O3 was read from the code and never executed against a database.
-- Nobody has replayed the fixed cases against the final commits from this directory. The reviewer ran each one from a scratch copy.
-- The classification into patterns lives in the review record and is one reviewer's judgement.
+- R3, L1 and O3 have no input here. R3 and L1 depend on timing. O3 needs PostgreSQL and a local provider. The live test `a_conclusion_cannot_ask_for_a_second_send` in `tools/cli/tests/delivery_postgres.rs` covers it and counts the attempts that the provider saw.
+- D1 to D4 need `aivk reading`, which is not merged.
+- K5 did not escape its author, who reported it as a limit. It is here so that the limit replays.
+- The sorting into patterns is one reviewer's judgement.
