@@ -7,6 +7,7 @@
 pub const ACCESS: &str = include_str!("../access.hrl");
 pub const COLLABORATION: &str = include_str!("../collaboration.hrl");
 pub const CONTACT_STORE: &str = include_str!("../contact_store.hrl");
+pub const DELIVERY: &str = include_str!("../delivery.hrl");
 pub const DISPATCH_POOL: &str = include_str!("../dispatch_pool.hrl");
 pub const DOCUMENTS: &str = include_str!("../documents.hrl");
 pub const FOLLOWERS: &str = include_str!("../followers.hrl");
@@ -32,6 +33,7 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     ("access.hrl", ACCESS),
     ("collaboration.hrl", COLLABORATION),
     ("contact_store.hrl", CONTACT_STORE),
+    ("delivery.hrl", DELIVERY),
     ("dispatch_pool.hrl", DISPATCH_POOL),
     ("documents.hrl", DOCUMENTS),
     ("followers.hrl", FOLLOWERS),

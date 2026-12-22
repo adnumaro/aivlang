@@ -1,0 +1,215 @@
+//! Bind a queued call to its checked program. The program is pure. It builds
+//! the request from a committed record and reads the outcome that the host saw.
+use crate::{Diagnostic, operation::InterfaceType as Ty, outbound, project::Checked};
+use aiv_core::type_::PRELUDE_MODULE_NAME;
+use aiv_transition::{Delivery, Destination, Exchange, input_type};
+use std::collections::BTreeMap;
+
+fn invalid(message: impl Into<String>) -> Diagnostic {
+    Diagnostic::project("N201", message)
+}
+
+// Inspect nominal types, never search the spelling of a generated schema.
+pub(crate) fn selector(app: &Checked, expression: &str) -> Option<()> {
+    let (field, tag) = expression.split_once('=')?;
+    let main = app
+        .modules
+        .get(&app.entry)?
+        .definitions
+        .functions
+        .iter()
+        .find(|f| f.name.as_ref().is_some_and(|(_, name)| name == "main"))?;
+    let record_index = usize::from(main.arguments.len() != 1);
+    let (module, name, _) = main
+        .arguments
+        .get(record_index)?
+        .type_
+        .named_type_information()?;
+    let record = app
+        .modules
+        .get(module.as_str())?
+        .definitions
+        .custom_types
+        .iter()
+        .find(|t| t.name == name)?;
+    let argument = record
+        .constructors
+        .first()?
+        .arguments
+        .iter()
+        .find(|a| a.label.as_ref().is_some_and(|(_, key)| key == field))?;
+    let (module, name, _) = argument.type_.named_type_information()?;
+    let enumeration = app
+        .modules
+        .get(module.as_str())?
+        .definitions
+        .custom_types
+        .iter()
+        .find(|t| t.name == name)?;
+    (enumeration
+        .constructors
+        .iter()
+        .all(|c| c.arguments.is_empty())
+        && enumeration.constructors.iter().any(|c| c.name == tag))
+    .then_some(())
+}
+
+fn named<'a>(ty: &'a Ty, module: &str, name: &str) -> Option<&'a [Ty]> {
+    match ty {
+        Ty::Named(_, m, n, args) if m == module && n == name => Some(args),
+        _ => None,
+    }
+}
+
+fn target<'a>(app: &'a Checked, call: &str) -> Option<(&'a Destination, String, String)> {
+    let (name, call) = call.split_once('.')?;
+    let destination = app.outbound.get(name)?;
+    destination.calls.get(call)?;
+    Some((
+        destination,
+        format!("{}{name}", outbound::PREFIX),
+        call.into(),
+    ))
+}
+
+/// The two operations of an exchange have exactly one valid type each.
+fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Result<(), Diagnostic> {
+    let (destination, module, call) = target(app, &exchange.call).ok_or_else(|| {
+        invalid(format!(
+            "dispatch.{role}.call must name an approved destination.call from [outbound]."
+        ))
+    })?;
+    let spec = &destination.calls[&call];
+    if role == "lookup" && spec.method != "GET" {
+        return Err(invalid(
+            "dispatch.lookup.call must use GET. A lookup never changes the provider.",
+        ));
+    }
+    let types = |key: &str| {
+        let (module, name) = key.split_once('.')?;
+        app.policies
+            .get(module)
+            .filter(|p| p.exports.contains(name))?;
+        let fun = crate::describe::find(app, key).ok()?;
+        let mut vars = BTreeMap::new();
+        let args: Vec<_> = fun
+            .arguments
+            .iter()
+            .map(|a| Ty::of(&a.type_, &mut vars))
+            .collect();
+        app.effects[key]
+            .is_empty()
+            .then(|| (args, Ty::of(&fun.return_type, &mut vars)))
+    };
+    let input = input_type(&call);
+    let request = types(&exchange.request).is_some_and(|(args, result)| {
+        matches!(&args[..], [key, record] if named(key, PRELUDE_MODULE_NAME, "String").is_some() && record == state)
+            && named(&result, &module, &input).is_some()
+    });
+    if !request {
+        return Err(invalid(format!(
+            "dispatch.{role}.request must name an exported pure operation (String, T) -> {input}. T is the record of {}.main. Place the text in the request. It identifies the delivery.",
+            app.entry
+        )));
+    }
+    let refusal = |ty: &Ty| match &destination.error {
+        Some(error) => named(ty, &module, error).is_some(),
+        None => named(ty, PRELUDE_MODULE_NAME, "Nil").is_some(),
+    };
+    let settle = types(&exchange.settle).is_some_and(|(args, result)| {
+        result == *state
+            && matches!(&args[..], [record, outcome] if record == state
+                && matches!(named(outcome, outbound::OUTCOME, "Outcome"), Some([reply, error])
+                    if named(reply, &module, &spec.reply).is_some() && refusal(error)))
+    });
+    if !settle {
+        return Err(invalid(format!(
+            "dispatch.{role}.settle must name an exported pure operation (T, outbound.Outcome({}, {})) -> T. T is the record of {}.main.",
+            spec.reply,
+            destination.error.as_deref().unwrap_or("Nil"),
+            app.entry
+        )));
+    }
+    Ok(())
+}
+
+pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic> {
+    if app.vote_shape.is_none() || app.gate.is_some() || !app.canonical {
+        return Err(invalid(
+            "[dispatch] requires an edition 4 typed transaction main(String, T, Result(T, Nil)) without [access] or [web].",
+        ));
+    }
+    if !(1..=2_592_000).contains(&delivery.deadline_seconds) {
+        return Err(invalid(
+            "Set dispatch.deadline_seconds from 1 to 2592000. A person takes over an unknown delivery after it.",
+        ));
+    }
+    if selector(app, &delivery.on).is_none() {
+        return Err(invalid(
+            "Set dispatch.on to field=Tag with a top-level enum of the committed record.",
+        ));
+    }
+    let main = crate::describe::find(app, &format!("{}.main", app.entry))?;
+    let state = Ty::of(&main.arguments[1].type_, &mut BTreeMap::new());
+    exchange(app, "send", &delivery.send, &state)?;
+    if let Some(lookup) = &delivery.lookup {
+        exchange(app, "lookup", lookup, &state)?;
+    }
+    Ok(())
+}
+
+/// Dispatcher code for a worker that also links the checked program.
+#[cfg(feature = "server")]
+pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
+    use std::fmt::Write;
+    let call = |key: &str, args: &str| {
+        let (module, name) = key.split_once('.').expect("checked operation");
+        format!("'{}':'{name}'({args})", crate::backend::beam_name(module))
+    };
+    let roles = [
+        ("send", Some(&delivery.send)),
+        ("lookup", delivery.lookup.as_ref()),
+    ];
+    let mut bindings = [const { String::new() }; 3];
+    for (role, exchange) in roles {
+        let (target, request, settle) = match exchange {
+            Some(e) => (
+                format!("\"{}\"", e.call),
+                call(&e.request, "Key,Record"),
+                call(&e.settle, "Record,Outcome"),
+            ),
+            None => (
+                "none".into(),
+                "error(Key,Record)".into(),
+                "error(Record,Outcome)".into(),
+            ),
+        };
+        let end = if role == "send" { ";" } else { "." };
+        writeln!(bindings[0], "delivery_target({role}) -> {target}{end}").unwrap();
+        writeln!(
+            bindings[1],
+            "delivery_request({role},Key,Record) -> {request}{end}"
+        )
+        .unwrap();
+        writeln!(
+            bindings[2],
+            "delivery_settle({role},Record,Outcome) -> {settle}{end}"
+        )
+        .unwrap();
+    }
+    let (destination, ..) = target(app, &delivery.send.call).expect("checked call");
+    // The lease outlives the call and the statements around it.
+    let lease = destination.timeout_ms.div_ceil(1000) + 5;
+    let dispatcher = include_str!("../../../runtime/beam/dispatch.escript");
+    let (_, dispatcher) = dispatcher
+        .split_once("-define(MAX_FRAME, 1048576).\n")
+        .expect("dispatcher header");
+    format!(
+        "-define(AIV_DELIVERY,true).\n{dispatcher}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\n",
+        aiv_server::DISPATCH_POOL,
+        aiv_http::WEB_CODEC,
+        aiv_server::DELIVERY,
+        bindings.concat(),
+        delivery.deadline_seconds
+    )
+}

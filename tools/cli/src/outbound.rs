@@ -4,7 +4,7 @@
 use crate::{Diagnostic, Policy, project::Entry};
 use aiv_core::strings::to_snake_case;
 use aiv_transition::{
-    Call, Delivery, Destination, Encryption, Field, Kind, Piece, Shape, input_type, pascal,
+    Call, Destination, Encryption, Field, Kind, Piece, Shape, input_type, pascal,
 };
 use serde_json::{Value, json};
 use std::{
@@ -123,9 +123,9 @@ fn typed(fields: &[Field]) -> String {
         .join(", ")
 }
 
-/// The typed contract that applications import. Only a queued call needs a
-/// request record, because the host then sends it for the program.
-pub fn source(name: &str, destination: &Destination, dispatch: Option<&Delivery>) -> String {
+/// The typed contract that applications import. A queued call takes its inputs
+/// as one record, because the host then sends them for the program.
+pub fn source(name: &str, destination: &Destination) -> String {
     let shapes = destination.shapes().expect("validated types");
     let mut out = String::from("import aiv/outbound.{type Outcome}\n");
     for (name, shape) in &shapes {
@@ -142,15 +142,8 @@ pub fn source(name: &str, destination: &Destination, dispatch: Option<&Delivery>
     let refusal = destination.error.as_deref().unwrap_or("Nil");
     for (call, spec) in &destination.calls {
         let inputs = typed(&spec.template(&shapes).expect("validated template").inputs);
-        let queued = dispatch.is_some_and(|d| {
-            std::iter::once(&d.send)
-                .chain(&d.lookup)
-                .any(|e| e.call == format!("{name}.{call}"))
-        });
-        if queued {
-            let input = input_type(call);
-            writeln!(out, "pub type {input} {{ {input}({inputs}) }}").unwrap();
-        }
+        let input = input_type(call);
+        writeln!(out, "pub type {input} {{ {input}({inputs}) }}").unwrap();
         writeln!(
             out,
             "@external(erlang, \"{HOST}\", \"{name}@{call}\")\npub fn {call}({inputs}) -> Outcome({}, {refusal})",

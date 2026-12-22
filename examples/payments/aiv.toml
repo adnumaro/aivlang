@@ -6,12 +6,11 @@ exports = []
 
 [modules.payment]
 imports = ["aiv/tx", "domain"]
-exports = ["main", "event", "review"]
+exports = ["main"]
 
-[modules.gateway]
-imports = ["domain"]
-exports = ["charge", "lookup", "charged", "found"]
-grants = ["Http<provider>"]
+[modules.adapter]
+imports = ["aiv/outbound/gateway", "domain"]
+exports = ["charge", "charged", "search", "found"]
 
 [encryption]
 cipher = "aes-256-gcm"
@@ -21,31 +20,40 @@ key_env = "AIV_PAYMENTS_KEY"
 [postgres]
 role = "aiv_payments"
 
-[payment]
-charge = "gateway.charge"
-lookup = "gateway.lookup"
-event = "payment.event"
-review = "payment.review"
-key_seconds = 86400
-webhook_env = "PROVIDER_WEBHOOK_SECRET"
+[dispatch]
+on = "stage=Pending"
+send = { call = "gateway.charge", request = "adapter.charge", settle = "adapter.charged" }
+lookup = { call = "gateway.search", request = "adapter.search", settle = "adapter.found" }
+deadline_seconds = 86400
 
-[outbound.provider]
+[outbound.gateway]
 host = "localhost"
 port = 8443
 timeout_ms = 3000
-max_bytes = 4096
-secret_env = "PROVIDER_TOKEN"
+max_bytes = 16384
+secret_env = "GATEWAY_KEY"
 test_loopback = true
+body = "form"
+fixed = { gateway-version = "2026-11-01" }
+keep = ["request-id"]
+error = "ApiError"
 
-[outbound.provider.calls.charge]
+[outbound.gateway.types]
+Status = ["succeeded", "failed"]
+Charge = ["id:String", "status:Status", "amount:Int", "currency:String", "order:String@metadata.order"]
+Page = ["charges:List(Charge)@data"]
+ApiError = ["kind:String@error.type", "code:String?@error.code"]
+
+[outbound.gateway.calls.charge]
 method = "POST"
 path = "/v1/charges"
 headers = { idempotency-key = "key" }
-inputs = ["key:String", "order:String", "amount:Int", "currency:String"]
-reply = ["id:String", "status:String", "order:String", "amount:Int", "currency:String"]
+inputs = ["key:String", "amount:Int", "currency:String", "order:String@metadata.order", "delivery:String@metadata.delivery"]
+reply = "Charge"
+refuse = [400, 402]
 
-[outbound.provider.calls.lookup]
+[outbound.gateway.calls.search]
 method = "GET"
-path = "/v1/charges/{key}"
-inputs = ["key:String"]
-reply = ["id:String", "status:String", "order:String", "amount:Int", "currency:String"]
+path = "/v1/charges?delivery={delivery}"
+inputs = ["delivery:String"]
+reply = "Page"

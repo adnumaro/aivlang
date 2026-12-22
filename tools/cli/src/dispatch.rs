@@ -1,6 +1,6 @@
 //! Compile a typed ledger selector into a supervised local inbox consumer.
 //! The dispatcher is packaged separately from every application executable.
-use crate::{Diagnostic, database, project::Checked};
+use crate::{Diagnostic, database, delivery::selector, outbound, project::Checked};
 mod followers;
 
 #[derive(clap::Args)]
@@ -34,51 +34,6 @@ pub(crate) struct Args {
     /// Maximum staged queue depth and work budget per invocation.
     #[arg(long, default_value_t=64, value_parser=clap::value_parser!(u16).range(1..=4096))]
     limit: u16,
-}
-
-// Inspect nominal types, never search the spelling of a generated schema.
-fn selector(app: &Checked, expression: &str) -> Option<()> {
-    let (field, tag) = expression.split_once('=')?;
-    let main = app
-        .modules
-        .get(&app.entry)?
-        .definitions
-        .functions
-        .iter()
-        .find(|f| f.name.as_ref().is_some_and(|(_, name)| name == "main"))?;
-    let record_index = usize::from(main.arguments.len() != 1);
-    let (module, name, _) = main
-        .arguments
-        .get(record_index)?
-        .type_
-        .named_type_information()?;
-    let record = app
-        .modules
-        .get(module.as_str())?
-        .definitions
-        .custom_types
-        .iter()
-        .find(|t| t.name == name)?;
-    let argument = record
-        .constructors
-        .first()?
-        .arguments
-        .iter()
-        .find(|a| a.label.as_ref().is_some_and(|(_, key)| key == field))?;
-    let (module, name, _) = argument.type_.named_type_information()?;
-    let enumeration = app
-        .modules
-        .get(module.as_str())?
-        .definitions
-        .custom_types
-        .iter()
-        .find(|t| t.name == name)?;
-    (enumeration
-        .constructors
-        .iter()
-        .all(|c| c.arguments.is_empty())
-        && enumeration.constructors.iter().any(|c| c.name == tag))
-    .then_some(())
 }
 
 pub(crate) fn run(app: &Checked, opts: &Args) -> Result<(), Diagnostic> {
@@ -127,6 +82,14 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             ));
         };
         approved
+    } else if let Some(delivery) = &app.dispatch {
+        if opts.on.as_ref().is_some_and(|on| *on != delivery.on) || opts.followers.is_some() {
+            return Err(Diagnostic::project(
+                "Q501",
+                "Omit --on and --followers. This project declares its selector and destination in [dispatch].",
+            ));
+        }
+        delivery.on.clone()
     } else {
         opts.on.clone().unwrap_or_default()
     };
@@ -177,9 +140,14 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     }
 
     // Only the trusted host runs with keys. No user-authored function or source
-    // file is linked into this executable, including during installation.
+    // file is linked into this executable, including during installation. A
+    // delivery to an approved call is the exception. It links the pure program
+    // that builds the request and reads the outcome.
     let temporary = tempfile::tempdir()?;
-    let file = temporary.path().join("dispatch.escript");
+    let external = app.dispatch.as_ref().filter(|_| {
+        opts.install.is_none() && !opts.status && !opts.stage_only && opts.cancel.is_none()
+    });
+    let mut file = temporary.path().join("dispatch.escript");
     fs::write(
         &file,
         format!(
@@ -191,7 +159,22 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
         ),
     )?;
     let mut inputs = vec![seal.key_env.as_str(), "AIV_DISPATCH_KEY"];
-    let mut args = vec![opts.db.postgres.clone(), on];
+    if let Some(delivery) = external {
+        let secrets: Vec<_> = outbound::secrets(&app.outbound).into_iter().collect();
+        outbound::present(&secrets)?;
+        inputs.extend(secrets);
+        inputs.push(outbound::CA_FILE);
+        file = runtime::compile_with_admin(
+            app,
+            temporary.path(),
+            &crate::delivery::host(app, delivery),
+        )?;
+    }
+    let destination = app
+        .dispatch
+        .as_ref()
+        .map_or("inbox", |delivery| delivery.send.call.as_str());
+    let mut args = vec![opts.db.postgres.clone(), on, destination.into()];
     if let Some(role) = &opts.install {
         inputs.push("AIV_ADMIN_DATABASE_URL");
         args.extend(["install".into(), role.clone()]);
@@ -217,6 +200,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     };
     let output = crate::runtime::service_command(&inputs)
         .arg(&file)
+        .args(external.map(|_| "--dispatch"))
         .args(args)
         .stdin(Stdio::null())
         .stderr(Stdio::null())

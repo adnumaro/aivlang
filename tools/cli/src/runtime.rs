@@ -322,6 +322,8 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             };
             let maintenance = if admin.is_empty() {
                 ""
+            } else if app.dispatch.is_some() {
+                "main([\"--dispatch\" | Args]) -> dispatch_main(Args);\n"
             } else if app.movable() {
                 "main([\"--rebalance\",Name]) -> rebalance(Name, move);\nmain([\"--ownership\",Name]) -> rebalance(Name, audit);\n"
             } else {
@@ -512,10 +514,11 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
         }
     } else {
         let mut vars = vec!["AIV_TRACE"];
-        let secrets: Vec<_> = outbound::secrets(&app.outbound).into_iter().collect();
-        outbound::present(&secrets)?;
-        vars.extend(secrets);
-        if !app.outbound.is_empty() {
+        // A transaction only votes here. Its calls run through the dispatcher.
+        if app.mode == Entry::Console && !app.outbound.is_empty() {
+            let secrets: Vec<_> = outbound::secrets(&app.outbound).into_iter().collect();
+            outbound::present(&secrets)?;
+            vars.extend(secrets);
             vars.push(outbound::CA_FILE);
         }
         vars

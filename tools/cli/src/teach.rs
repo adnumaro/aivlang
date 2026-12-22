@@ -177,6 +177,7 @@ POST /projects/{key}/changes
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "Edition 4 console. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
     outbound => "[outbound.shop] # edition 4, operator approval\nhost='shop.example.com'\ntimeout_ms=3000\nmax_bytes=16384\nsecret_env='SHOP_TOKEN'\nbody='form' # default json\nfixed={api-version='2026-11-01'}\nkeep=['request-id']\nerror='Problem'\n[outbound.shop.types]\nStatus=['paid','failed']\nOrder=['id:String','status:Status','note:String?@meta.note','lines:List(Line)']\nLine=['units:Int']\nProblem=['code:String@error.code']\n[outbound.shop.calls.place]\nmethod='POST'\npath='/v1/orders'\nheaders={idempotency-key='key'}\ninputs=['key:String','sku:String@meta.sku']\nreply='Order'\nrefuse=[402]\nGrant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns outbound.Outcome(shop.Order,shop.Problem):\n  outbound.Answered(order, kept)\n  outbound.Refused(status, problem, kept)\n  outbound.Unsent(_) nothing left the host\n  outbound.Unknown(_, _) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.",
+    queue => "[dispatch] # with outbound, encryption, postgres\non='stage=Pending'\nsend={call='shop.place',request='order.place',settle='order.placed'}\nlookup={call='shop.search',request='order.search',settle='order.found'} # optional, GET\ndeadline_seconds=86400\nrequest: (String,T)->shop.PlaceInput. settle: (T,outbound.Outcome(shop.Order,shop.Problem))->T. Both pure. T is the record of main. Put the String in the request, it is the idempotency key.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline.",
     web => "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nEdition 4. Pure (generated member view,request)->reply or Result(reply,reason). Public records. Keep [access].\naivk inspect --web",
     service => r#"aiv.toml (+ --encryption)
 edition=4
@@ -659,6 +660,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "N101" | "N102" | "N103" => {
             "See aivk teach --outbound. Only an operator approves a destination, template or grant. Do not add one to satisfy a call. Supply the named credential in the host environment."
+        }
+        "N201" => {
+            "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure and omit [access] and [web]."
         }
         "X101" => {
             "Use [external] policy = \"strict\", \"warn\" or \"skip\". Package identities and checksums are fixed by the Kit."

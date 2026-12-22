@@ -11,6 +11,7 @@ mod database;
 #[cfg(feature = "server")]
 use aiv_postgres::policy as db_policy;
 mod decision;
+mod delivery;
 mod derive;
 mod describe;
 #[cfg(feature = "server")]
@@ -797,6 +798,9 @@ fn execute(
                 json!({"ok":true,"entry":app.entry,"modules":app.policies,"effects":app.effects});
             external::report(&app, &mut info);
             outbound::report(&app.outbound, &mut info);
+            if let Some(delivery) = &app.dispatch {
+                info["dispatch"] = json!(delivery);
+            }
             if app.mode == project::Entry::Private {
                 info["privacy"] = json!({"principal":"authenticated","release":"owner","value":"Email","output":"Reply","effects":[]});
             }

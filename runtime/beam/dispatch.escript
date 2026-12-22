@@ -4,7 +4,20 @@
 -compile(nowarn_unused_function).
 -define(MAX_FRAME, 1048576).
 
-main([Name, Selector | Args]) ->
+%% A project with [dispatch] packages the code below with its checked program
+%% and the approved call. Every other command runs without application code.
+-ifndef(AIV_DELIVERY).
+main(Args) -> dispatch_main(Args).
+
+%% Only authenticated transaction frames reach this parser. The write host
+%% already checked the complete record before committing it.
+parse(Bytes) ->
+    #{<<"value">> := Value} = Command = json:decode(Bytes),
+    true = is_map(Value),
+    {write,Command}.
+-endif.
+
+dispatch_main([Name, Selector, Destination | Args]) ->
     process_flag(sensitive, true),
     ok = logger:set_primary_config(level, none),
     try
@@ -17,7 +30,9 @@ main([Name, Selector | Args]) ->
         true = Key =/= binary:decode_hex(list_to_binary(os:getenv(Env))),
         %% Dispatch identity survives a ledger key or cipher change. Never mix
         %% the deduplication key with a frame key or persist either in SQL.
-        Scope = [<<"aiv/inbox/1">>,0,Ns,0,aiv_shape(),0,Field,0,Tag,0],
+        %% An external destination is part of the identity of its queue.
+        Scope = [<<"aiv/inbox/1">>,0,Ns,0,aiv_shape(),0,Field,0,Tag,0 |
+                 case Destination of "inbox" -> []; Call -> [<<"aiv/call/1">>,0,Call,0] end],
         Proof = crypto:mac(hmac,sha256,Key,[Scope,<<"binding">>]),
         true = os:unsetenv(Env),
         true = os:unsetenv("AIV_DISPATCH_KEY"),
@@ -43,13 +58,6 @@ main([Name, Selector | Args]) ->
 
 endpoint(Options) ->
     [proplists:get_value(Field,Options) || Field <- [hostname,port,database]].
-
-%% Only authenticated transaction frames reach this parser. The write host
-%% already checked the complete record before committing it.
-parse(Bytes) ->
-    #{<<"value">> := Value} = Command = json:decode(Bytes),
-    true = is_map(Value),
-    {write,Command}.
 
 %% This login must have neither ledger access nor rights to other inboxes.
 restricted(Conn,Schema,Service,Sender) ->
@@ -95,10 +103,11 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof) ->
               "singleton boolean PRIMARY KEY CHECK(singleton),sender name NOT NULL,proof bytea NOT NULL)">>,
             <<"CREATE TABLE ",S/binary,".jobs("
               "ticket bytea PRIMARY KEY CHECK(octet_length(ticket)=32),"
-              "state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','active','sent','cancelled','dead')),"
+              "state text NOT NULL DEFAULT 'pending' CHECK(state IN "
+              "('pending','active','sending','sent','refused','unknown','escalated','cancelled','dead')),"
               "attempt smallint NOT NULL DEFAULT 0 CHECK(attempt BETWEEN 0 AND 3),"
               "owner bytea, expires timestamptz,"
-              "CHECK((state='active')=(expires IS NOT NULL)),"
+              "CHECK((state IN ('active','sending'))=(expires IS NOT NULL)),"
               "CHECK(owner IS NULL OR octet_length(owner)=16))">>,
             <<"CREATE INDEX ON ",S/binary,".jobs(state,ticket) WHERE state IN ('pending','active')">>,
             <<"CREATE TABLE ",S/binary,".ownership("
@@ -140,6 +149,16 @@ check_queue(Pool,S,Service,Sender,Proof) ->
         ok
     end).
 
+-ifdef(AIV_DELIVERY).
+-define(DELIVER(Reader,Ns,Seal,Writer,S,Workers,Limit,Open),
+        delivery({postgres,Reader,{pg_schema(Ns),Seal}},Writer,S,Workers,Limit,Open)).
+-define(OPEN(Queue,S,Report), Report#{open=>delivery_open(Queue,S)}).
+-else.
+-define(DELIVER(Reader,Ns,Seal,Writer,S,Workers,Limit,Open),
+        supervise(Writer,S,Workers,Limit,#{claims=>0,worker_failures=>0})).
+-define(OPEN(Queue,S,Report), Report).
+-endif.
+
 execute(["status"],Reader,Ns,Seal,Selection,Writer,S) ->
     reconcile(Reader,Ns,Seal,Selection,Writer,S,status);
 execute(["cancel",Hex],Reader,Ns,Seal,_,Writer,S) ->
@@ -156,9 +175,9 @@ execute([Action,Capacity,Concurrency],Reader,Ns,Seal,Selection,Writer,S) ->
     Scan = reconcile(Reader,Ns,Seal,Selection,Writer,S,Limit),
     Counters = case Action of
         "stage" -> #{};
-        "deliver" -> supervise(Writer,S,Workers,Limit,#{claims=>0,worker_failures=>0})
+        "deliver" -> ?DELIVER(Reader,Ns,Seal,Writer,S,Workers,Limit,maps:get(open,Scan,[]))
     end,
-    maps:merge(maps:merge(Scan,Counters),status(Writer,S)).
+    maps:merge(maps:merge(maps:remove(open,Scan),Counters),status(Writer,S)).
 
 %% The committed frame itself is the durable pending fact. A crash between
 %% commit and this scan cannot lose work. A discarded scan publishes no jobs.
@@ -167,16 +186,19 @@ execute([Action,Capacity,Concurrency],Reader,Ns,Seal,Selection,Writer,S) ->
 reconcile(Reader,Ns,Seal,{Field,Tag,Key,Scope},Writer,S,Limit) ->
     tx(Writer,fun(Queue) ->
         pg_query(Queue,<<"SELECT pg_advisory_xact_lock(1095325204,hashtext($1))">>,[S]),
-        pg_query(Queue,<<"CREATE TEMP TABLE aiv_selection(ticket bytea PRIMARY KEY) ON COMMIT DROP">>,[]),
+        pg_query(Queue,<<"CREATE TEMP TABLE aiv_selection("
+                         "ticket bytea PRIMARY KEY,source bytea,revision bigint) ON COMMIT DROP">>,[]),
         Read = tx(Reader,fun(Conn) ->
             Schema = pg_schema(Ns),
             pg_start(Conn,Ns,{Schema,Seal}),
             pg_cursor(Conn,Schema),
-            Count = pg_walk(Conn,Seal,fun(_,#{<<"value">>:=Value},Bytes) ->
+            Count = pg_walk(Conn,Seal,fun(_,#{<<"value">>:=Value}=Command,Bytes) ->
                 case maps:get(Field,Value) of
                     Tag ->
                         Ticket = crypto:mac(hmac,sha256,Key,[Scope,<<"event">>,0,Bytes]),
-                        pg_query(Queue,<<"INSERT INTO pg_temp.aiv_selection VALUES($1)">>,[Ticket]),
+                        [_,Source,Revision] = seal_metadata(Seal,Command),
+                        pg_query(Queue,<<"INSERT INTO pg_temp.aiv_selection VALUES($1,$2,$3)">>,
+                                 [Ticket,Source,Revision]),
                         ok;
                     _ -> ok
                 end
@@ -198,7 +220,8 @@ receipt_pairs(S) ->
 %% an expired lease or retrieves a ticket. One statement observes queue state
 %% while a concurrent worker may still be completing a delivery.
 reconcile_queue(Queue,S,Read,status) ->
-    #{rows := [[true,true,true,Matched,Existing,Pending,Active,Expired,Sent,Cancelled,Dead,Retries]]} =
+    #{rows := [[true,true,true,Matched,Existing,Pending,Active,Expired,Sent,Cancelled,Dead,Retries,
+                Sending,Refused,Unknown,Escalated]]} =
         pg_query(Queue, <<
             "WITH trail AS (SELECT ticket,count(*) n,min(attempt) lo,max(attempt) hi "
             "FROM ",S/binary,".ownership GROUP BY ticket) "
@@ -207,17 +230,20 @@ reconcile_queue(Queue,S,Read,status) ->
             "NOT EXISTS(SELECT 1 FROM ",S/binary,".jobs j LEFT JOIN trail t USING(ticket) "
             "LEFT JOIN ",S/binary,".ownership o ON o.ticket=j.ticket AND o.attempt=j.attempt "
             "WHERE coalesce(t.n,0)<>j.attempt OR t.lo<>1 OR t.hi<>j.attempt "
-            "OR j.owner IS DISTINCT FROM o.owner OR (j.state IN ('active','sent') AND j.attempt=0) "
+            "OR j.owner IS DISTINCT FROM o.owner OR (j.state NOT IN ('pending','cancelled') AND j.attempt=0) "
             "OR (j.state='dead' AND j.attempt<>3) OR (j.state='pending' AND j.attempt=3)),"
             "(SELECT count(*) FROM pg_temp.aiv_selection),count(*),"
             "count(*) FILTER(WHERE state='pending'),count(*) FILTER(WHERE state='active'),"
             "count(*) FILTER(WHERE state='active' AND expires<=statement_timestamp()),"
             "count(*) FILTER(WHERE state='sent'),count(*) FILTER(WHERE state='cancelled'),"
-            "count(*) FILTER(WHERE state='dead'),coalesce(sum(greatest(attempt-1,0)),0) "
+            "count(*) FILTER(WHERE state='dead'),coalesce(sum(greatest(attempt-1,0)),0),"
+            "count(*) FILTER(WHERE state='sending'),count(*) FILTER(WHERE state='refused'),"
+            "count(*) FILTER(WHERE state='unknown'),count(*) FILTER(WHERE state='escalated') "
             "FROM ",S/binary,".jobs"
         >>,[]),
     #{scanned=>Read,matched=>Matched,backlog=>Matched-Existing,pending=>Pending,
-      active=>Active,expired=>Expired,sent=>Sent,cancelled=>Cancelled,dead=>Dead,retries=>Retries};
+      active=>Active,expired=>Expired,sent=>Sent,cancelled=>Cancelled,dead=>Dead,retries=>Retries,
+      sending=>Sending,refused=>Refused,unknown=>Unknown,escalated=>Escalated};
 %% Counterpart to replay deduplication. Never dispatch orphaned jobs
 %% after restoring an older or inconsistent source database.
 reconcile_queue(Queue,S,Read,Limit) ->
@@ -233,13 +259,15 @@ reconcile_queue(Queue,S,Read,Limit) ->
             "WHERE NOT EXISTS (SELECT FROM ",S/binary,".jobs b WHERE b.ticket=a.ticket) "
             "ORDER BY ticket LIMIT $1"
         >>,[Available]),
-        #{scanned=>Read,matched=>Matched,staged=>Added,backlog=>Matched-Existing-Added}.
+        ?OPEN(Queue,S,#{scanned=>Read,matched=>Matched,staged=>Added,backlog=>Matched-Existing-Added}).
 
 status(Pool,S) ->
-    #{rows := [[Pending,Active,Sent,Cancelled,Dead,Sent,true]]} = pg_query(Pool, <<
+    #{rows := [[Pending,Active,Sent,Cancelled,Dead,Sending,Refused,Unknown,Escalated,Sent,true]]} = pg_query(Pool, <<
         "SELECT count(*) FILTER(WHERE state='pending'),count(*) FILTER(WHERE state='active'),"
         "count(*) FILTER(WHERE state='sent'),count(*) FILTER(WHERE state='cancelled'),"
-        "count(*) FILTER(WHERE state='dead'),(SELECT count(*) FROM ",S/binary,".inbox),",
+        "count(*) FILTER(WHERE state='dead'),count(*) FILTER(WHERE state='sending'),"
+        "count(*) FILTER(WHERE state='refused'),count(*) FILTER(WHERE state='unknown'),"
+        "count(*) FILTER(WHERE state='escalated'),(SELECT count(*) FROM ",S/binary,".inbox),",
         (receipt_pairs(S))/binary," "
         "FROM ",S/binary,".jobs"
     >>,[]),
@@ -248,4 +276,5 @@ status(Pool,S) ->
         "WHERE state IN ('pending','active') ORDER BY ticket LIMIT 32"
     >>,[]),
     #{pending=>Pending,active=>Active,sent=>Sent,cancelled=>Cancelled,dead=>Dead,
+      sending=>Sending,refused=>Refused,unknown=>Unknown,escalated=>Escalated,
       tickets=>[Id || [Id] <- Tickets]}.

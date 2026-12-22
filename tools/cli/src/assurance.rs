@@ -269,6 +269,10 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
                         "cancelled",
                         "dead",
                         "retries",
+                        "sending",
+                        "refused",
+                        "unknown",
+                        "escalated",
                     ] {
                         let Some(count) = observed[name].as_u64() else {
                             controls["inbox"] = json!({"status":"fail","code":"Q502"});
@@ -276,7 +280,7 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
                         };
                         counts[name] = json!(count);
                     }
-                    if counts["dead"] != 0 {
+                    if counts["dead"] != 0 || counts["escalated"] != 0 {
                         counts["status"] = json!("fail");
                         counts["code"] = json!("Q503");
                     }

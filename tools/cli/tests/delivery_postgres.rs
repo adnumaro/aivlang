@@ -1,0 +1,633 @@
+#![cfg(all(feature = "server", unix))]
+//! Lose replies and kill the dispatcher around a real queue and ledger.
+//! Needs a disposable PostgreSQL in AIV_TEST_DATABASE_URL and loopback sockets.
+//! The payments example only supplies a manifest and pure Aiv decisions.
+//! All payments, credentials and certificates are synthetic.
+use postgres::{Client, NoTls};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeMap,
+    fs::{self, File},
+    io::{BufRead, BufReader, Read, Write},
+    os::unix::process::CommandExt,
+    path::{Path, PathBuf},
+    process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
+use tempfile::{TempDir, tempdir};
+
+const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+const TOKEN: &str = "synthetic-gateway-key";
+
+fn random() -> String {
+    let mut bytes = [0; 32];
+    File::open("/dev/urandom")
+        .unwrap()
+        .read_exact(&mut bytes)
+        .unwrap();
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+struct Trial {
+    provider: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+    dir: TempDir,
+    port: String,
+    owner_url: String,
+    service_url: String,
+    sender_url: String,
+    service: String,
+    sender: String,
+    ns: String,
+    key: String,
+    dispatch_key: String,
+}
+
+impl Drop for Trial {
+    fn drop(&mut self) {
+        let _ = self.provider.kill();
+        let _ = self.provider.wait();
+        if let Ok(mut db) = Client::connect(&self.owner_url, NoTls) {
+            let done = db.batch_execute(&format!(
+                "DROP SCHEMA IF EXISTS aiv_events_{0} CASCADE; DROP SCHEMA IF EXISTS aiv_tx_{0} CASCADE; DROP ROLE {1}; DROP ROLE {2};",
+                self.ns, self.service, self.sender
+            ));
+            if !thread::panicking() {
+                done.unwrap();
+            }
+        }
+    }
+}
+
+impl Trial {
+    fn new() -> Self {
+        let owner_url = std::env::var("AIV_TEST_DATABASE_URL").unwrap();
+        let (_, endpoint) = owner_url.split_once('@').unwrap();
+        assert!(!endpoint.contains(['@', ',', '?', '#']));
+        assert!(endpoint.starts_with("127.0.0.1:") || endpoint.starts_with("localhost:"));
+        let ns = format!("d_{}", &random()[..12]);
+        let mut db = Client::connect(&owner_url, NoTls).unwrap();
+        let mut login = |name: &str| {
+            let password = random();
+            db.batch_execute(&format!(
+                "CREATE ROLE {name} LOGIN NOINHERIT PASSWORD '{password}'"
+            ))
+            .unwrap();
+            format!("postgresql://{name}:{password}@{endpoint}")
+        };
+        let (service, sender) = (format!("payer_{ns}"), format!("sender_{ns}"));
+        let (service_url, sender_url) = (login(&service), login(&sender));
+        let dir = tempdir().unwrap();
+        let mut provider = Command::new("escript")
+            .arg("tests/outbound_tls/double.escript")
+            .arg(dir.path().join("roots.pem"))
+            .arg(TOKEN)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut trial = Self {
+            input: provider.stdin.take().unwrap(),
+            output: BufReader::new(provider.stdout.take().unwrap()),
+            provider,
+            port: String::new(),
+            service_url,
+            sender_url,
+            owner_url,
+            service,
+            sender,
+            ns,
+            key: random(),
+            dispatch_key: random(),
+            dir,
+        };
+        trial.port = trial.line()["honest"].to_string();
+        let app = trial.variant("app", |text| text);
+        for step in [&["deploy"][..], &["dispatch", "--install"]] {
+            let mut command = trial.command(step[0], &app);
+            if step.len() > 1 {
+                command.args(["--install", &trial.sender]);
+            }
+            let out = command
+                .env_remove("AIV_DATABASE_URL")
+                .env_remove("AIV_DISPATCH_DATABASE_URL")
+                .env("AIV_ADMIN_DATABASE_URL", &trial.owner_url)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+        }
+        let built = trial.quiet(Command::new(KIT).arg("build").arg(&app).output().unwrap());
+        assert!(built.status.success());
+        trial
+    }
+
+    /// The example with its test port, after an edit to the manifest and adapter.
+    fn variant(&self, name: &str, edit: impl Fn(String) -> String) -> PathBuf {
+        let root = self.dir.path().join(name);
+        fs::create_dir_all(root.join("src")).unwrap();
+        let example = Path::new("../../examples/payments");
+        for file in ["src/domain.aivl", "src/payment.aivl"] {
+            fs::copy(example.join(file), root.join(file)).unwrap();
+        }
+        for file in ["aiv.toml", "src/adapter.aivl"] {
+            let text = fs::read_to_string(example.join(file)).unwrap();
+            let text = text
+                .replacen("port = 8443", &format!("port = {}", self.port), 1)
+                .replacen("\"aiv_payments\"", &format!("{:?}", self.service), 1);
+            fs::write(root.join(file), edit(text)).unwrap();
+        }
+        root
+    }
+
+    /// Without a lookup every unknown delivery stays visible.
+    fn blind(&self) -> PathBuf {
+        self.variant("blind", |text| {
+            text.lines()
+                .filter(|line| !line.starts_with("lookup = "))
+                .map(|line| format!("{line}\n"))
+                .collect()
+        })
+    }
+
+    fn command(&self, action: &str, root: &Path) -> Command {
+        let mut command = Command::new(KIT);
+        command
+            .arg(action)
+            .arg(root)
+            .args(["--postgres", &self.ns])
+            .env_remove("AIV_TEST_DATABASE_URL")
+            .env_remove("AIV_ADMIN_DATABASE_URL")
+            .env("AIV_DATABASE_URL", &self.service_url)
+            .env("AIV_DISPATCH_DATABASE_URL", &self.sender_url)
+            .env("AIV_PAYMENTS_KEY", &self.key)
+            .env("AIV_DISPATCH_KEY", &self.dispatch_key)
+            .env("GATEWAY_KEY", TOKEN)
+            .env("AIV_OUTBOUND_CA_FILE", self.dir.path().join("roots.pem"))
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        command
+    }
+
+    #[track_caller]
+    fn quiet(&self, out: Output) -> Output {
+        for stream in [&out.stdout, &out.stderr] {
+            let text = String::from_utf8_lossy(stream);
+            for secret in [
+                TOKEN,
+                &self.key,
+                &self.dispatch_key,
+                &self.service_url,
+                &self.sender_url,
+            ] {
+                assert!(!text.contains(secret), "The host exposed a credential");
+            }
+        }
+        out
+    }
+
+    #[track_caller]
+    fn report(&self, child: Child) -> Value {
+        let out = self.quiet(child.wait_with_output().unwrap());
+        assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
+        serde_json::from_slice(&out.stdout).unwrap()
+    }
+
+    #[track_caller]
+    fn dispatch(&self, root: &Path) -> Value {
+        self.report(self.command("dispatch", root).spawn().unwrap())
+    }
+
+    /// Talk to the ordinary transaction host. It knows nothing about delivery.
+    fn ask(&self, lines: &[Value]) -> Vec<Value> {
+        let mut host = Command::new("escript")
+            .arg(self.dir.path().join("app/build/payment.escript"))
+            .args(["--postgres", &self.ns])
+            .env_remove("ERL_LIBS")
+            .env_remove("AIV_TEST_DATABASE_URL")
+            .env("AIV_DATABASE_URL", &self.service_url)
+            .env("AIV_PAYMENTS_KEY", &self.key)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut input = host.stdin.take().unwrap();
+        for line in lines {
+            writeln!(input, "{line}").unwrap();
+        }
+        drop(input);
+        let out = host.wait_with_output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    /// The order name tells the provider how to behave.
+    #[track_caller]
+    fn commit(&self, orders: &[(&str, &str)]) {
+        let lines: Vec<_> = orders
+            .iter()
+            .map(|(key, order)| {
+                json!({"id":format!("open-{key}"),"key":key,"version":0,"value":{
+                    "stage":"Pending","order":order,"amount":1200,"currency":"eur","reference":"","reason":""}})
+            })
+            .collect();
+        for reply in self.ask(&lines) {
+            assert_eq!(reply["commit"], true, "{reply}");
+        }
+    }
+
+    /// (stage, reference, reason) of each record in the ledger.
+    fn stages(&self, keys: &[&str]) -> Vec<(String, String, String)> {
+        let lines: Vec<_> = keys.iter().map(|key| json!({"key":key})).collect();
+        self.ask(&lines)
+            .iter()
+            .map(|reply| {
+                let text = |name: &str| reply["value"][name].as_str().unwrap().to_owned();
+                (text("stage"), text("reference"), text("reason"))
+            })
+            .collect()
+    }
+
+    fn line(&mut self) -> Value {
+        let mut line = String::new();
+        self.output.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap()
+    }
+
+    fn seen(&mut self) -> Value {
+        self.input.write_all(b"report\n").unwrap();
+        self.line()
+    }
+
+    fn queue(&self) -> Client {
+        let mut db = Client::connect(&self.owner_url, NoTls).unwrap();
+        db.batch_execute(&format!(
+            "SET search_path TO aiv_events_{},pg_temp",
+            self.ns
+        ))
+        .unwrap();
+        db
+    }
+}
+
+fn row(stage: &str, reference: &str, reason: &str) -> (String, String, String) {
+    (stage.into(), reference.into(), reason.into())
+}
+
+/// Counters that are not zero, without the list of tickets.
+fn counts(report: &Value) -> BTreeMap<&str, u64> {
+    [
+        "claims",
+        "worker_failures",
+        "pending",
+        "active",
+        "sending",
+        "sent",
+        "refused",
+        "unknown",
+        "escalated",
+        "dead",
+    ]
+    .into_iter()
+    .filter_map(|name| Some((name, report[name].as_u64().filter(|n| *n > 0)?)))
+    .collect()
+}
+
+fn review(report: &Value) -> Vec<(&str, &str)> {
+    let mut rows: Vec<_> = report["review"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r["key"].as_str().unwrap(), r["state"].as_str().unwrap()))
+        .collect();
+    rows.sort_unstable();
+    rows
+}
+
+#[test]
+fn a_lost_reply_stays_unknown_until_a_lookup_settles_it() {
+    let mut trial = Trial::new();
+    let keys = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"];
+    trial.commit(&[
+        ("p1", "good-1"),
+        ("p2", "lost-2"),
+        ("p3", "declined-3"),
+        ("p4", "unrecorded-4"),
+        ("p5", "broke-5"),
+        ("p6", "outage-6"),
+        ("p7", "slow-7"),
+    ]);
+    let first = trial.dispatch(&trial.blind());
+    assert_eq!(
+        counts(&first),
+        BTreeMap::from([("claims", 7), ("sent", 1), ("refused", 1), ("unknown", 5)])
+    );
+    assert_eq!(
+        review(&first),
+        [
+            ("p2", "unknown"),
+            ("p4", "unknown"),
+            ("p5", "unknown"),
+            ("p6", "unknown"),
+            ("p7", "unknown")
+        ]
+    );
+    let unknown = row("Unknown", "", "");
+    assert_eq!(
+        trial.stages(&keys),
+        [
+            row("Confirmed", "ch_good-1", ""),
+            unknown.clone(),
+            row("Failed", "", "card_declined"),
+            unknown.clone(),
+            unknown.clone(),
+            unknown.clone(),
+            unknown.clone(),
+        ]
+    );
+    // Another pass without a lookup changes nothing and sends nothing.
+    let idle = trial.dispatch(&trial.blind());
+    assert_eq!(
+        counts(&idle),
+        BTreeMap::from([("sent", 1), ("refused", 1), ("unknown", 5)])
+    );
+    assert_eq!(trial.seen()["lookups"], Value::Null);
+
+    // The declared lookup settles what the provider knows.
+    let app = trial.dir.path().join("app");
+    let settled = trial.dispatch(&app);
+    assert_eq!(
+        counts(&settled),
+        BTreeMap::from([("sent", 4), ("refused", 1), ("unknown", 2)])
+    );
+    assert_eq!(review(&settled), [("p4", "unknown"), ("p6", "unknown")]);
+    assert_eq!(
+        trial.stages(&keys)[1..],
+        [
+            row("Confirmed", "ch_lost-2", ""),
+            row("Failed", "", "card_declined"),
+            unknown.clone(),
+            row("Failed", "ch_broke-5", "charge_failed"),
+            unknown,
+            row("Confirmed", "ch_slow-7", ""),
+        ]
+    );
+    let seen = trial.seen();
+    for order in [
+        "good-1",
+        "lost-2",
+        "declined-3",
+        "unrecorded-4",
+        "broke-5",
+        "outage-6",
+        "slow-7",
+    ] {
+        assert_eq!(seen[format!("attempts {order}")], 1, "{seen}");
+    }
+    for order in ["good-1", "lost-2", "broke-5", "slow-7"] {
+        assert_eq!(seen[format!("charged {order}")], 1, "{seen}");
+    }
+    assert_eq!(seen["POST /v1/charges"], 7);
+    assert_eq!(seen["authorized"], seen["honest requests"]);
+    // The provider received the opaque ticket and the queue holds no payment.
+    let key = seen["key /v1/charges"].as_str().unwrap();
+    let mut queue = trial.queue();
+    let known: i64 = queue
+        .query_one(
+            "SELECT count(*) FROM jobs WHERE encode(ticket,'hex')=$1",
+            &[&key],
+        )
+        .unwrap()
+        .get(0);
+    assert_eq!(known, 1);
+    let status = trial.report(
+        trial
+            .command("dispatch", &app)
+            .arg("--status")
+            .spawn()
+            .unwrap(),
+    );
+    assert_eq!(
+        (&status["unknown"], &status["refused"]),
+        (&json!(2), &json!(1))
+    );
+}
+
+#[test]
+fn a_killed_dispatcher_never_sends_twice() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "held-1")]);
+    let app = trial.dir.path().join("app");
+    let mut child = trial
+        .command("dispatch", &app)
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let limit = Instant::now() + Duration::from_secs(20);
+    while trial.seen()["charged held-1"] != 1 {
+        assert!(Instant::now() < limit, "The provider saw no charge");
+        thread::sleep(Duration::from_millis(20));
+    }
+    // The money moved. No process survives to record it.
+    let killed = Command::new("kill")
+        .args(["-9", &format!("-{}", child.id())])
+        .status()
+        .unwrap();
+    assert!(killed.success());
+    child.wait().unwrap();
+    assert_eq!(trial.stages(&["p1"]), [row("Pending", "", "")]);
+    // The mark is durable. A new dispatcher sees it and does not claim the job.
+    let during = trial.dispatch(&app);
+    assert_eq!(counts(&during), BTreeMap::from([("sending", 1)]));
+    let after = loop {
+        assert!(
+            Instant::now() < limit + Duration::from_secs(20),
+            "The lease never expired"
+        );
+        let report = trial.dispatch(&app);
+        if report["sending"] == 0 {
+            break report;
+        }
+        thread::sleep(Duration::from_millis(500));
+    };
+    assert_eq!(counts(&after), BTreeMap::from([("sent", 1)]));
+    assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_held-1", "")]);
+    let seen = trial.seen();
+    assert_eq!(
+        (&seen["attempts held-1"], &seen["charged held-1"]),
+        (&json!(1), &json!(1))
+    );
+}
+
+#[test]
+fn a_crash_between_ledger_and_queue_reuses_the_recorded_conclusion() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1"), ("p2", "declined-2")]);
+    let app = trial.dir.path().join("app");
+    assert_eq!(
+        counts(&trial.dispatch(&app)),
+        BTreeMap::from([("claims", 2), ("sent", 1), ("refused", 1)])
+    );
+    // Recreate the state after step 3 and before step 4 of the protocol.
+    trial
+        .queue()
+        .batch_execute(
+            "DELETE FROM inbox; UPDATE jobs SET state='sending',expires=clock_timestamp()-interval '1 second'",
+        )
+        .unwrap();
+    let recovered = trial.dispatch(&app);
+    assert_eq!(
+        counts(&recovered),
+        BTreeMap::from([("sent", 1), ("refused", 1)])
+    );
+    let seen = trial.seen();
+    assert_eq!(seen["lookups"], Value::Null, "{seen}");
+    assert_eq!(seen["POST /v1/charges"], 2);
+    assert_eq!(
+        trial.stages(&["p1", "p2"]),
+        [
+            row("Confirmed", "ch_good-1", ""),
+            row("Failed", "", "card_declined")
+        ]
+    );
+}
+
+#[test]
+fn competing_dispatchers_send_each_commit_once() {
+    let mut trial = Trial::new();
+    let orders: Vec<_> = (1..=8)
+        .map(|n| (format!("p{n}"), format!("good-{n}")))
+        .collect();
+    let orders: Vec<_> = orders
+        .iter()
+        .map(|(k, o)| (k.as_str(), o.as_str()))
+        .collect();
+    trial.commit(&orders);
+    let app = trial.dir.path().join("app");
+    let running: Vec<_> = (0..3)
+        .map(|_| trial.command("dispatch", &app).spawn().unwrap())
+        .collect();
+    let claims: u64 = running
+        .into_iter()
+        .map(|child| trial.report(child)["claims"].as_u64().unwrap())
+        .sum();
+    assert_eq!(claims, 8);
+    let last = trial.dispatch(&app);
+    assert_eq!(counts(&last), BTreeMap::from([("sent", 8)]));
+    let seen = trial.seen();
+    for (_, order) in orders {
+        assert_eq!(seen[format!("attempts {order}")], 1, "{seen}");
+        assert_eq!(seen[format!("charged {order}")], 1, "{seen}");
+    }
+}
+
+#[test]
+fn an_unanswered_delivery_is_escalated_after_its_deadline() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "unrecorded-1")]);
+    let brief = trial.variant("brief", |text| {
+        text.replacen("deadline_seconds = 86400", "deadline_seconds = 3", 1)
+    });
+    let first = trial.dispatch(&brief);
+    assert_eq!(
+        counts(&first),
+        BTreeMap::from([("claims", 1), ("unknown", 1)])
+    );
+    thread::sleep(Duration::from_secs(3));
+    let late = trial.dispatch(&brief);
+    assert_eq!(counts(&late), BTreeMap::from([("escalated", 1)]));
+    assert_eq!(review(&late), [("p1", "escalated")]);
+    let lookups = trial.seen()["lookups"].clone();
+    // A person decides from here. The host neither sends nor asks again.
+    assert_eq!(
+        counts(&trial.dispatch(&brief)),
+        BTreeMap::from([("escalated", 1)])
+    );
+    let seen = trial.seen();
+    assert_eq!(seen["lookups"], lookups);
+    assert_eq!(seen["attempts unrecorded-1"], 1);
+    assert_eq!(trial.stages(&["p1"]), [row("Unknown", "", "")]);
+    // Collected evidence fails while a delivery waits for a person.
+    let evidence = trial.quiet(
+        trial
+            .command("evidence", &brief)
+            .arg("--inbox")
+            .output()
+            .unwrap(),
+    );
+    let evidence: Value = serde_json::from_slice(&evidence.stdout).unwrap();
+    assert_eq!(evidence["controls"]["inbox"]["code"], "Q503", "{evidence}");
+}
+
+#[test]
+fn a_delivery_that_never_left_can_be_tried_again() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1")]);
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let current = trial.port.clone();
+    let down = trial.variant("down", |text| {
+        text.replacen(&format!("port = {current}"), &format!("port = {port}"), 1)
+    });
+    // One attempt per pass, so a short outage cannot use up all three.
+    let first = trial.dispatch(&down);
+    assert_eq!(
+        counts(&first),
+        BTreeMap::from([("claims", 1), ("pending", 1)])
+    );
+    assert_eq!(trial.stages(&["p1"]), [row("Pending", "", "")]);
+    let app = trial.dir.path().join("app");
+    assert_eq!(
+        counts(&trial.dispatch(&app)),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+    assert_eq!(trial.seen()["attempts good-1"], 1);
+
+    trial.commit(&[("p2", "good-2")]);
+    for _ in 0..2 {
+        assert_eq!(trial.dispatch(&down)["pending"], 1);
+    }
+    let last = trial.dispatch(&down);
+    assert_eq!(
+        counts(&last),
+        BTreeMap::from([("claims", 1), ("dead", 1), ("sent", 1)])
+    );
+    assert_eq!(trial.stages(&["p2"]), [row("Failed", "", "not_sent")]);
+    assert_eq!(trial.seen()["attempts good-2"], Value::Null);
+}
+
+/// The checker cannot reject an explicit wrong row. The queue still records
+/// what the host saw, and the voter refuses to rewrite a final stage.
+#[test]
+fn a_wrong_program_is_caught_by_the_queue() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "lost-1")]);
+    let wrong = trial.variant("wrong", |text| {
+        text.replacen(
+            "outbound.Unknown(_, _) -> domain.Payment(..p, stage: domain.Unknown)",
+            "outbound.Unknown(_, _) -> failed(p,\"assumed\")",
+            1,
+        )
+    });
+    let report = trial.dispatch(&wrong);
+    assert_eq!(
+        counts(&report),
+        BTreeMap::from([("claims", 1), ("escalated", 1)])
+    );
+    assert_eq!(review(&report), [("p1", "escalated")]);
+    assert_eq!(trial.stages(&["p1"]), [row("Failed", "", "assumed")]);
+    let seen = trial.seen();
+    assert_eq!(
+        (&seen["attempts lost-1"], &seen["charged lost-1"]),
+        (&json!(1), &json!(1))
+    );
+}

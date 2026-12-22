@@ -243,6 +243,9 @@ pub fn check_config(
     });
     let bind = |app: &mut Checked, web: Option<aiv_transition::Web>| -> Result<(), Diagnostic> {
         app.gate = access.map(|a| crate::access::check(app, a)).transpose()?;
+        if let Some(delivery) = &app.dispatch {
+            crate::delivery::check(app, delivery)?;
+        }
         crate::outbound::validate(
             &app.outbound,
             &app.mode,
@@ -428,7 +431,7 @@ pub fn check_modules(
     }
     for client in &clients {
         let name = format!("{}{client}", crate::outbound::PREFIX);
-        let source = crate::outbound::source(client, &destinations[client], dispatch);
+        let source = crate::outbound::source(client, &destinations[client]);
         parsed.insert(name.clone(), backend::parse(&name, &source)?);
         sources.insert(name, source);
     }
