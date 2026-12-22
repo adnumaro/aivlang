@@ -1,0 +1,3 @@
+decision = "may the order ship?"
+sentences = ["Small orders ship at once.", "Heavy ones need a check."]
+inputs = ["amount:Int", "weight:Int", "checked:Bool", "vip:Bool", "paid:Bool"]

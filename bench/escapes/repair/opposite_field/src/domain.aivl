@@ -1,0 +1,2 @@
+pub type Reader { Reader(String) }
+pub type Policy { Policy(maximum: Int, label: String) }

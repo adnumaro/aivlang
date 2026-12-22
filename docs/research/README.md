@@ -14,6 +14,7 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 | How are documents stored and moved? | [Authenticated pages](indexes.md), [split and rollback](repartition.md), [project placement](shards.md), [online moves](rebalance.md) |
 | What works and what comes next? | [Status](status.md), [roadmap](roadmap.md), [changelog](../../CHANGELOG.md) |
 | Which unusual ideas could make Aiv a different kind of language? | [Ideas to explore](ideas.md), [first prototype](../../bench/readings/README.md) |
+| What did review find that the authors' tests missed? | [Review record](escapes.md), [reproductions](../../bench/escapes/README.md) |
 | What belongs in the language? | [Principles](principles.md), [architecture](diagrams.md), [decisions](choices.md), [research](innovation.md) |
 | What can a product require? | [Use cases](use-cases.md), [worked requirements](specification.md), [observability](observability.md) |
 | How can an agent implement a request? | [Specification review](advice.md), [language](reference.md), [typed operations](operations.md), [impact](impact.md) |

@@ -1,0 +1,5 @@
+edition = 4
+entry = "main"
+
+[modules.main]
+exports = ["main"]

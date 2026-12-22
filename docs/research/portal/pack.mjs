@@ -70,6 +70,7 @@ const chapters = [
   ['Evidence', 'independent', 'Independent acceptance'],
   ['Evidence', 'evidence', 'Application trials'],
   ['Evidence', 'authors', 'Cold author trials', 'bench/cold/README.md'],
+  ['Evidence', 'escapes', 'What passing tests missed'],
   ['Evidence', 'innovation', 'Research and controls'],
   ['Evidence', 'beam', 'BEAM compatibility', 'bench/beam/README.md'],
   ['Evidence', 'measurements', 'Earlier baselines'],

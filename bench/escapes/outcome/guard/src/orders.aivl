@@ -1,0 +1,7 @@
+place key sku units!Http<shop> = key,sku,units |> shop.place describe
+
+find key!Http<shop> = key |> shop.find describe
+
+describe result = case True
+  _ if result == outbound.Unsent(outbound.Denied) -> "a"
+  _ -> "failed"

@@ -1,0 +1,15 @@
+main project:domain.Project = project.quota >= 0 && project.closes_at > 0
+
+open project:domain.Project now = !project.archived && now < project.closes_at
+
+create ctx:domain.Time project:domain.Project input:domain.Title =
+  open(project, ctx.now) && input.title != "" -> Ok(domain.Task(input.title, False))
+  _ -> ~e(Nil)
+
+edit ctx:domain.Review project:domain.Project old:domain.Task input:domain.Title =
+  open(project, ctx.now) && ctx.actor == ctx.author && !old.approved && input.title != "" -> Ok(domain.Task(..old, title: input.title))
+  _ -> ~e(Nil)
+
+approve ctx:domain.Review project:domain.Project old:domain.Task input:domain.Approval =
+  open(project, ctx.now) && ctx.actor != ctx.author && !old.approved && input.confirm -> Ok(domain.Task(..old, approved: True))
+  _ -> ~e(Nil)

@@ -1,0 +1,7 @@
+main who:domain.Person expense:domain.Expense =
+  let w = domain.Person(who.name, True)
+  who.name == "" -> False
+  w.name == expense.author -> False
+  expense.approved -> False
+  expense.amount >= 1000 -> who.manager
+  _ -> True

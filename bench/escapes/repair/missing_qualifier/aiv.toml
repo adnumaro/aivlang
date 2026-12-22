@@ -1,0 +1,12 @@
+edition = 4
+entry = "main"
+
+[modules.main]
+exports = ["main", "allowed"]
+imports = ["domain", "rules", "aiv/console"]
+grants = ["Print"]
+
+[modules.rules] # reviewed
+exports = ["quorum", "contract"]
+
+[modules.domain]

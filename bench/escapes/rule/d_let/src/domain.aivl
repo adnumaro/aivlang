@@ -1,0 +1,2 @@
+pub type Person { Person(name: String, manager: Bool) }
+pub type Expense { Expense(author: String, amount: Int, approved: Bool) }

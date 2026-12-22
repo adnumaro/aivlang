@@ -1,0 +1,11 @@
+edition = 4
+entry = 'app'
+[modules.app]
+exports = ['main']
+imports = ['aiv/console']
+grants = ['Print','Read']
+[modules.rule]
+exports = ['main']
+imports = ['domain']
+[modules.domain]
+exports = []

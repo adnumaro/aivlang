@@ -1,0 +1,53 @@
+# Escapes
+
+Each case here passed its author's tests and was then shown to be wrong by somebody else. The [review record](../../docs/research/escapes.md) explains the patterns and what Aiv could do about them. This directory keeps the smallest input that reproduces each case and the commit where it escaped.
+
+All data is synthetic. No real provider, service or person appears.
+
+## Replay
+
+```sh
+sh bench/escapes/replay.sh
+```
+
+The script replays every case that has an input here against one Kit and prints `closed`, `open` or `skipped` for each. A case is closed when the Kit gives the answer in the last column of the table. It exits 1 while any case that the Kit can judge is open.
+
+`AIVK` selects the Kit, so a branch can be judged before it merges:
+
+```sh
+AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
+```
+
+A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`.
+
+## Cases
+
+"Escaped at" names the commit whose Kit accepted the input. "Then" is what that Kit printed. "Must print" is the answer a sound check gives.
+
+| Id | Input | Command | Escaped at | Then | Must print |
+|---|---|---|---|---|---|
+| R1 | `repair/private_call` | `aivk repair` | `81a3967` | One repair of class `export` that writes `aiv.toml` | `decide` naming `modules.rules.exports` |
+| R2 | `repair/opposite_name`, `repair/opposite_field` | `aivk repair` | `81a3967` | `min_votes` to `max_votes`, `minimum` to `maximum`, nothing remaining | `decide` |
+| R3 | none, it needs two processes | `aivk repair --apply` | `81a3967` | 10 of 10 late edits erased, 25 of 25 concurrent pairs both `applied` | One writer wins, no edit lost |
+| R4 | `repair/missing_import`, `repair/missing_qualifier` | `aivk repair` | `717cb63` | `casual` to `causal`, `contract` to `contact`, nothing remaining | `decide` naming the import or the qualified name |
+| K1 | `rule/d_let` with `rule/nodenial.json` | `aivk check-rule` | `091cd19` | `ok: true` | K003 or K007 |
+| K2 | `rule/r_gone` with `rule/wrap2.json`, `rule/r_time` with `rule/noedit.json`, both against `rule/base` | `aivk check-rule` | `091cd19` | `ok: true` | K003, K001 |
+| K3 | `rule/d_grant` against `rule/d_noown` with `rule/nodenial.json` | `aivk check-rule` | `091cd19` | `same_as_baseline` | K005 naming `modules.app.grants` |
+| K4 | `rule/own_gone` against `rule/own_copy` with `rule/own_gone_nocases.json`, `rule/cr_gone` against `rule/cr_base` with `rule/create_check_deleted.json` | `aivk check-rule` | `d5ee3bc` | `ok: true` beside `cases: 0` | K001 |
+| D1 | `reading/strict.json`, `reading/loose.json` with `reading/request.toml` | `aivk reading compare` | `bf4973c` | One open decision for three separate points | Three decisions |
+| D2 | `reading/o.toml`, `reading/o500_20.json`, `reading/o1000_20.json` | `aivk reading compare` | `bf4973c` | RD06, split the request | A comparison |
+| D3 | `reading/dead.json` with `reading/request.toml` | `aivk reading check` | `bf4973c` | `ok: true` | RD07 |
+| D4 | `reading/one.toml`, `reading/allow.json`, `reading/deny.json`, `reading/limit.json` | `aivk reading compare` | `3ddf666` | Two decisions for `allow` against `limit`, three for the equivalent `deny` | The same decisions for both |
+| L1 | none, it needs a row that never returns | Server list | `6c8ceb3` | The page answers `{ui,503}` with no Next link | The slow row shows its key |
+| O1 | none, see `examples/payments` at that commit | `aivk check` | `c79b88f` | `Error(_) -> failed(p)` compiles; the Kit has an `aivk pay` command | A type the wildcard cannot absorb, and no payment code in the Kit |
+| O2 | `outcome/guard`, `outcome/tuple`, `outcome/one_path` | `aivk check` | `7933179` | `OK` | T005 |
+| O3 | none, read from the code | `aivk dispatch` | `7933179` | A conclusion that still matches `on` is selected and sent again under a new ticket | The host refuses that conclusion |
+| T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
+
+Cases K1 to K4 use the base and approved projects under `rule/`. The case files hold data only.
+
+## What is missing
+
+- R3, L1 and O3 have no input here. R3 and L1 depend on timing. O3 was read from the code and never executed against a database.
+- Nobody has replayed the fixed cases against the final commits from this directory. The reviewer ran each one from a scratch copy.
+- The classification into patterns lives in the review record and is one reviewer's judgement.

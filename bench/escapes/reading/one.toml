@@ -1,0 +1,8 @@
+# The request of the stored trial, in the form that `aivk reading` reads.
+decision = "may `who` approve `expense` right now?"
+sentences = ["La gente puede aprobar gastos."]
+inputs = ["who:Person", "expense:Expense"]
+types = """
+pub type Person { Person(name: String, manager: Bool) }
+pub type Expense { Expense(author: String, amount: Int, approved: Bool) }
+"""

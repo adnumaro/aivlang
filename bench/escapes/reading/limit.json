@@ -1,0 +1,13 @@
+{
+  "code": "main who:domain.Person expense:domain.Expense =\n  expense.amount <= 500 -> True\n  _ -> False",
+  "why": [
+    {
+      "row": 1,
+      "from":"1"
+    },
+    {
+      "row": 2,
+      "from": "assumed"
+    }
+  ]
+}

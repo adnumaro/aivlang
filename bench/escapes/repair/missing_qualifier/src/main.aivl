@@ -1,0 +1,8 @@
+main!Print =
+  let policy = domain.Policy(2, "two")
+  announce(allowed(3, policy))
+allowed count policy:domain.Policy = contract(count, policy.minimum)
+announce permit!Print = case permit
+  True -> ~p"allowed"
+  False -> ~p"denied"
+contact a:Int b:Int = a != b

@@ -1,0 +1,207 @@
+# What did passing tests miss?
+
+**Review record · 22 December 2026 · Edition 4.** Five agents each built one roadmap item on its own branch. Every branch arrived with a passing suite and a confident report. Reviewers who had not written the code then found 16 defects that sent a branch back, and a seventeenth in the released Kit. No branch is merged yet. The [reproductions](../../bench/escapes/README.md) are kept with the commit where each one escaped.
+
+This page records what escaped, sorts it into five patterns and asks what Aiv could do about each. The sorting and the scores are one reviewer's judgement. No fresh author trial was run.
+
+| Measure | Value |
+|---|---|
+| Branches, all cut from `fb584f8` | 5 |
+| Lines added at the reviewed commits | 6,113 Rust, 811 Erlang, 77 Aiv, 4,850 tests |
+| Offline tests passing on each branch, as its author reported | 4,367 to 4,387 |
+| Defects found by the authors' own tests | 0 |
+| Defects found in round one | 11, in 5 of 5 branches |
+| Defects found in round two, after the fixes | 5, in 4 of 5 branches |
+| Found in the released Kit while writing this page | 1 |
+
+## What happened
+
+Each author ran its own tests and reported them green. Running the same suites again confirmed the numbers and found nothing.
+
+The owner then asked what a payment command was doing inside the Kit. That question found the first escape. After it, each branch got one reviewer with a different task: use the command as an author would and try to break it, without trusting the tests. Every branch had at least one defect. The authors fixed them and reported the fixes. New reviewers attacked the fixes. Four of the five branches still had a defect of the same family, one step away from the case that had been fixed.
+
+| Found by | Escapes |
+|---|---|
+| The author's tests | 0 |
+| The owner, asking what a command was for | 1 |
+| Using the command by hand | 1 |
+| A reviewer told to break it | 14 |
+| Carrying one escape over to the released Kit | 1 |
+
+Eight of the nine reviewer runs recorded their size: between 142,000 and 194,000 tokens, 159,000 on average. Every run confirmed at least one defect.
+
+## The escapes
+
+"Fixed" means that the reproduction now gets the right answer on the commit reviewed in round two. "Open" means the branch went back to its author.
+
+| Id | Command | What was accepted | Pattern | State |
+|---|---|---|---|---|
+| R1 | `aivk repair` | An unapproved call got its own export written into `aiv.toml` | Boundary | Fixed |
+| R2 | `aivk repair` | `min_votes` became `max_votes` as the only repair offered | Yes without looking | Fixed |
+| R3 | `aivk repair` | An edit made during the write was erased | Unlisted event | Fixed |
+| R4 | `aivk repair` | A correct name with a missing import became its neighbour | Yes without looking | Open |
+| K1 | `aivk check-rule` | The actor, once copied into a record, was no longer followed | Another shape | Fixed |
+| K2 | `aivk check-rule` | A deleted ownership check passed | Yes without looking | Fixed |
+| K3 | `aivk check-rule` | A new effect grant was reported as `same_as_baseline` | Yes without looking | Fixed |
+| K4 | `aivk check-rule` | A deleted check on a stored owner passed with no cases | Yes without looking | Open |
+| D1 | `aivk reading compare` | Three disagreements were shown as one | Wrong model | Fixed |
+| D2 | `aivk reading compare` | A small request was refused as too large | Wrong model | Fixed |
+| D3 | `aivk reading check` | Rows that can never fire counted as covering a sentence | Yes without looking | Fixed |
+| D4 | `aivk reading compare` | The same rule written as an allow-list hid a decision | Another shape | Open |
+| L1 | Server list | One slow row turned the whole page into an error | Unlisted event | Fixed |
+| O1 | Outbound calls | A payment command lived in the Kit, and a wildcard absorbed a timeout | Boundary | Redesigned |
+| O2 | Outbound calls | `Unknown` was hidden in a guard, in a tuple or in one branch | Another shape | Open |
+| O3 | Outbound calls | A settled delivery could be selected and sent again | Unlisted event | Open |
+| T1 | `aivk check`, released | A `Result` is dropped in the same three shapes | Another shape | Open on `fb584f8` |
+
+## Five patterns
+
+### Yes without looking
+
+Six escapes. The command printed a success for something it never examined. `check-rule` printed `ok: true` beside an operation with `cases: 0`. It printed `same_as_baseline` after comparing two of the settings that grant authority. `reading check` counted a sentence as covered by a row that no input reaches. `repair` offered the only neighbour that type-checked.
+
+In each case the fallback answer of the code was yes. The author listed the bad situations it thought of. Everything else passed.
+
+### The same program in another shape
+
+Four escapes. The check recognised one spelling of a program and missed an equivalent one.
+
+| Check | Spelling it caught | Spelling that passed |
+|---|---|---|
+| Follow the actor | `who.name == expense.author` | `let w = domain.Person(who.name, True)`, then `w.name == expense.author` |
+| Keep `Unknown` visible | `_ -> failed(p)` | `_ if result == outbound.Unsent(outbound.Denied) -> ...`, or `#(result, "failed")` and then `.1` |
+| Handle a `Result` | `let _ = ~e"bad"` | The same value used in only one of two rows |
+| Count open decisions | Three refusals and `_ -> True` | One permission and `_ -> False` |
+
+The pass that guards `Unknown` names 8 of the 24 forms an expression can take and leaves the rest to a catch-all. The [tour](tour.md#inventory) counts several spellings for 33 of 147 sampled operations. Every extra spelling is one more shape that each check must remember.
+
+### An event nobody listed
+
+Three escapes. The code had a row for success and a row for failure. Something else happened. A second process wrote during a repair. A row worker was killed by its time limit, which is not an exception and so passed the `try`. A delivery was settled and still matched the selector that had triggered it.
+
+This is the pattern that `Unknown` was introduced for, found one level down in the host.
+
+### A boundary crossed
+
+Two escapes. A repair edited the operator's contract so that a call compiled. The outbound branch built a payment command into the Kit. Both contradict [principle 3](principles.md#3-separate-implementation-freedom-from-authority) and the table that says where each solution belongs. Neither author asked the eight questions before writing code.
+
+### A wrong model
+
+Two escapes. `reading compare` grouped disagreements by which replies stood on each side. It also tried every number on every integer field. Both were the wrong design, and no test of the author's showed it.
+
+### The fix closed the case and not the pattern
+
+R2 led to R4, K2 to K4, D1 to D4 and O1 to O2. Each author fixed what the report named, added a test for that input and stopped. The next reviewer found the neighbour. Proposals that name single cases will repeat this, so the ones below are about patterns.
+
+## Where the defects lived
+
+All 17 are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+
+Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
+
+## What Aiv could do
+
+An agent author seldom writes a wrong answer for a case it considered. It leaves cases out. Thirteen of the seventeen escapes are a situation, a spelling or an event that the code never mentions. Aiv already makes one omission loud: a `case` must name every constructor. Each proposal extends that to another kind of omission. None is built.
+
+### A wildcard may only refuse
+
+**Evidence.** The six escapes that said yes without looking. In tracked Aiv source the last row is `_ -> tx.Commit` 13 times and `_ -> tx.Reject` 9 times, and `_ -> Ok` 12 times against `_ -> Error` once. In the stored [readings trial](../../bench/readings/README.md) the allowing side of all three open decisions allows through `_ -> True`.
+
+**Proposal.** A type that grants something names its cautious value: `Reject` for a vote, `False` for a permission, `Unknown` for an outcome, `decide` for a repair. A `_` row may return only that value. To grant, name what you grant. `T005` then stops being a special rule for one type. It is this rule applied to `outbound.Outcome`.
+
+**Belongs in.** The language core, because it needs the result type of each row.
+
+**First experiment.** Rewrite the 13 entries that end in `_ -> tx.Commit`. Count the tokens added and the rows where the commit condition had never been written down.
+
+**What could end it.** The rule moves the omission and does not remove it. A forgotten refusal becomes a condition missing from a grant. If authors in a fresh trial answer with `True -> tx.Commit`, the rule only adds a line. The dead-row check built for `reading check` would catch that exact line, because it leaves the `_` row with nothing to decide.
+
+### A value that must be decided cannot be put inside anything
+
+**Evidence.** K1, O2 and T1. Three passes each follow a value by hand: 701 lines for a `Result`, 338 for an outcome, 628 for the actor. Each lost the value in a different shape.
+
+**Proposal.** Move the duty into the type. A type can be declared as one that must be decided. No type variable can stand for it. That single rule forbids tuples, lists, generic helpers, `==` and interpolation, because each is typed with a variable, and the type checker already visits every form of expression. Two more rules complete it: a `case` on such a value needs every row, and a name bound to one must reach its `case` on every path. The [lifetime pass](protocol.md) already compares live handles at branch joins.
+
+For a role carried by ordinary data, such as the actor, use a nominal type and not `String`. Then `ctx.actor != ""` does not type-check, and a record can hold the actor only in a field declared for it. The protocol library already supplies nominal opaque types, and `PII` on an entity field is a role that travels with a value.
+
+**Belongs in.** The language core. The table asks for the core when a property needs type and control-flow information that smaller alternatives cannot preserve. Three Kit passes did not preserve it.
+
+**First experiment.** Apply the rule to `outbound.Outcome` only and replay `bench/escapes/outcome`. Then count how many of the 629 tour inputs would fail if `Result` followed the same rule.
+
+**What could end it.** A `Result` is often stored in a list and handled later. If the count is high, `Result` cannot take the strict rule. Then either `T004` gets a real flow analysis or its promise is reduced to what it checks.
+
+### A verdict says what it examined
+
+**Evidence.** K2, K3, K4 and D3. Also `"ok": true` beside `"checked": false`, and five reports that gave a count of passing tests as evidence for a guarantee the tests did not exercise.
+
+**Proposal.** A Kit answer has three rows: held, with what was examined; broken, with a counterexample; not examined, with the reason. Only the first prints `ok`, and it lists the operations, settings and rows it looked at. `check-rule` moved this way in round two with `not_compared` and `cases: 0`. K4 shows that it is unfinished: `ok: true` was printed beside `cases: 0`.
+
+**Belongs in.** The Kit. This is the Kit refusing to turn "I did not look" into "yes", which is the `Unknown` rule applied to its own answers.
+
+**First experiment.** One shared verdict type in the Kit, and one probe per command that gives it nothing to examine.
+
+**What could end it.** If the examined list grows so long that an author stops reading it, it costs tokens and protects nothing. Measure the bytes it adds to each answer.
+
+### A row for what nobody listed, and a trigger that must be left behind
+
+**Evidence.** L1 and O3.
+
+**Proposal.** Every call that leaves Aiv returns a closed list of outcomes that includes the one where nobody knows what happened. `outbound.Outcome` does this for HTTPS. The row worker has four outcomes in the runtime (a value, an exception, killed for time, killed for size) and the template handled two. Second, a rule that fires while a record matches a selector must end with a record that no longer matches. With `on = "stage=Pending"` the Kit can read the stage each settling row returns and refuse one that stays `Pending`.
+
+**Belongs in.** The host for the outcomes, the Kit for the selector check.
+
+**First experiment.** For the two settling operations in `examples/payments`, print the stage each row returns. If every row names a constructor, the check is a lookup.
+
+**What could end it.** Rows that return the record unchanged, or compute the stage through a helper, would make the table mostly "cannot tell".
+
+### Three probes that need no model
+
+**Evidence.** What the reviewers did by hand, at about 159,000 tokens a run, falls into three moves.
+
+1. **Say it another way.** Rewrite a program the check refuses into each equivalent spelling. The verdict must not change.
+2. **Give it nothing.** No cases, itself as the baseline, a rule where no row fires. It must not print `ok`.
+3. **Take away what it guards.** Delete the comparison or the row the check exists for. It must fail.
+
+**Proposal.** The Kit runs these against its own checks. For pure rows over small types the first move needs no judgement, because `aivk witness` can show that two decisions agree on every input of a bounded signature. A general-purpose language cannot do that, which is the reason to build it here. This is the mechanical half of [Born with an opponent](ideas.md#born-with-an-opponent) and of the roadmap's [attack tickets](roadmap.md#the-kit-directs-the-agent).
+
+**Belongs in.** The Kit.
+
+**First experiment.** Replay the three moves on the commits where the ten escapes of the first two patterns got through.
+
+**What could end it.** If the moves find fewer than five of those ten, they are not worth keeping.
+
+### Write the Kit's decisions as rows
+
+**Evidence.** Several escapes sit in a function that is a decision table in Rust: which action a diagnostic gets, whether an operation needs cases, whether a use of an outcome is allowed. The browser decisions are already compiled from [Aiv](../../packages/ui/src/live.aivl).
+
+**Proposal.** Write the decision core of each new Kit command as Aiv rows. Have two authors write it and compare them with `aivk reading compare`.
+
+**What could end it.** A table shows only the inputs somebody thought of. K4 was a missing input. If two authors both leave it out, the comparison is silent. This is the least proven idea on the page.
+
+## Scores
+
+Each proposal is scored on the escapes it would have stopped. These are estimates from reading each case. Nothing was replayed.
+
+| Proposal | Would have stopped | Count |
+|---|---|---|
+| A wildcard may only refuse | R2, R4, K3 | 3 |
+| A value that must be decided | K1, K2, O2, T1 | 4 |
+| A verdict says what it examined | K2, K3, K4, D3 | 4 |
+| A row for what nobody listed | L1, O3 | 2 |
+| Three probes | K1, K2, K4, D3, D4, O2, T1 | 7 |
+| All five together | Every case above | 12 of 17 |
+
+## What none of this would have caught
+
+- **R1 and O1.** Both authors built something outside its layer. A brief that names the capability and the layer, and asks the eight questions first, addresses this. The first brief for O1 passed the roadmap sentence on literally, with its payment example, and the author built the example.
+- **R3.** Two writers on one file in Rust. The fix was a lock and a second check.
+- **D1 and D2.** A wrong design. After the fix the author's brute-force script found two wrong ranges. A reviewer's separate oracle then agreed with the tool on 325 generated sets. It still could not find D4, because it checked which inputs differ and not how they group into questions.
+
+## What this says about the premise
+
+The premise is that an AI writes all the code and nobody reviews it. In this record the only thing that found defects was another agent with a different task. Two rounds did not produce one clean branch.
+
+A passing suite written by the author carried no information about these guarantees. The Kit is the largest body of code written that way, and every guarantee Aiv gives an application rests on it. One old check was probed and failed on the first try.
+
+## Next experiment
+
+Make "must be decided" one rule in the type checker for `outbound.Outcome`. Replay the six inputs under `bench/escapes/outcome` and `bench/escapes/result`. Count the tour inputs that the same rule would reject for `Result`. That number decides between a flow analysis for `T004` and a smaller promise.

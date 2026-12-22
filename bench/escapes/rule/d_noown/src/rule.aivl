@@ -1,0 +1,5 @@
+main who:domain.Person expense:domain.Expense =
+  who.name == "" -> False
+  expense.approved -> False
+  expense.amount >= 1000 -> who.manager
+  _ -> True

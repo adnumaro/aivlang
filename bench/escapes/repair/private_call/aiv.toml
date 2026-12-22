@@ -1,0 +1,11 @@
+edition = 4
+entry = "main"
+
+[modules.main]
+exports = ["main"]
+imports = ["rules"]
+
+[modules.rules]
+exports = ["safe"]
+imports = ["aiv/console"]
+grants = ["Print"]
