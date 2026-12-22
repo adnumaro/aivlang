@@ -290,3 +290,19 @@ fn preserve_previous_and_unmanaged_outputs() {
     refused(build(root).output().unwrap(), "B003");
     assert_eq!(fs::read_to_string(&entry).unwrap(), "edited");
 }
+
+/// The decimal slot of a template named a module that no target but the BEAM has.
+/// The client checked and built, then failed when it ran.
+#[cfg(feature = "javascript")]
+#[test]
+fn a_decimal_slot_of_a_template_needs_no_module() {
+    let dir = client();
+    let root = dir.path();
+    fs::write(root.join("aiv.toml"), CLIENT.replace("edition=4", "edition=5")).unwrap();
+    let source = "main = \"n\",3 |> f\"$0 ($1:d)\"\n";
+    fs::write(root.join("src/app.aivl"), source).unwrap();
+    success(root);
+    let code = fs::read_to_string(root.join("build/js/app.mjs")).unwrap();
+    assert!(code.contains("BigInt(n).toString()"), "{code}");
+    assert!(!code.contains("$template"), "{code}");
+}
