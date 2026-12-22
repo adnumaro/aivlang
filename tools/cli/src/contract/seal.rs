@@ -213,21 +213,20 @@ impl Seal {
         let old: BTreeMap<_, _> = self.rows.iter().map(|(n, v)| (n, v)).collect();
         let mut found = Vec::new();
         let mut differ = |file: &str, line: usize, name: &str, why: String| {
-            let why = format!("{why} Restore it, or an operator approves the change.");
             found.push((file.to_owned(), problem("U006", line, name, why)));
         };
         for row in rows {
             let now = &row.value;
             let why = match old.get(&row.name) {
                 Some(value) if *value == now => continue,
-                Some(value) => format!("Sealed as {value} and now {now}."),
-                None => format!("Not in the seal and now {now}."),
+                Some(value) => format!("Approved as {value}, now {now}."),
+                None => format!("Not approved: {now}."),
             };
             differ(&row.file, row.line, &row.name, why);
         }
         for (i, (name, value)) in self.rows.iter().enumerate() {
             if !rows.iter().any(|row| row.name == *name) {
-                let why = format!("Sealed as {value} and gone from the project.");
+                let why = format!("Approved as {value} and gone.");
                 differ(file, i + FIRST, name, why);
             }
         }
@@ -235,14 +234,13 @@ impl Seal {
         // no approval. A new one does.
         for claim in claims {
             if !self.claims.contains(&claim.text()) {
-                let why = format!("A claim that the seal does not list: {}.", claim.text());
+                let why = format!("Not approved, and no recording shows it: {}.", claim.text());
                 differ(&claim.file, claim.line, &claim.name, why);
             }
         }
         for sample in samples.1 {
             if !sample.recorded && !self.samples.contains_key(&sample.name) {
-                let why =
-                    "Somebody wrote this reply, so it is a claim, and the seal does not list it.";
+                let why = "Not approved. Somebody wrote this reply.";
                 differ(samples.0, 0, &sample.name, why.into());
             }
         }
@@ -253,7 +251,7 @@ impl Seal {
                 .find(|(row, (name, _))| row.name != *name)
         {
             // The program passes the inputs of a call by position.
-            let why = "Sealed in another order. The program passes inputs by position. Restore it, or an operator approves the change.";
+            let why = "Approved in another order. Inputs go by position.";
             found.push((row.file.clone(), problem("U006", row.line, &row.name, why)));
         }
         found
@@ -280,6 +278,23 @@ impl Seal {
             lost.map(|(name, _)| name.clone()).collect(),
             new.map(|sample| sample.name.clone()).collect(),
         )
+    }
+
+    /// What an approver is about to sign: all of it the first time, and later
+    /// what differs from the last text that the same key signed.
+    pub fn review(&self, name: &str, last: Option<&Self>) -> String {
+        let nothing = Self::default();
+        let mut out = match last {
+            Some(_) => format!("Review · {name} · changes since your last approval\n"),
+            None => format!("Review · {name} · your first approval, so all of it\n"),
+        };
+        let changes = self.changes(last.unwrap_or(&nothing));
+        out += if changes.is_empty() {
+            "  none\n"
+        } else {
+            &changes
+        };
+        out
     }
 
     /// What a new seal changes, for the operator who writes it.

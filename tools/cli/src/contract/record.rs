@@ -59,17 +59,16 @@ pub fn record(
     }
     let parts = named(root, name)?;
     let basis = Basis::draft(root, name, &parts)?;
-    // This sends. What leaves and where needs an approval, as for a program.
-    let seal = approved(name, &parts)?;
-    let differences = seal.differences(&place(name, SEAL), &basis.authority, &[], ("", &[]));
-    if !differences.is_empty() {
-        return Err(report(&differences));
-    }
     let d = &basis.lowered.destination;
     let trust = Trust::here(root)?;
-    // A loopback double is a test. Anything else acts on a trusted approval.
+    // This sends. What leaves and where needs a trusted approval of the
+    // contracts, as for a program. A loopback double is a test and needs none.
     if !d.test_loopback {
-        // It approves the contracts. No program runs here.
+        let seal = approved(name, &parts)?;
+        let differences = seal.differences(&place(name, SEAL), &basis.authority, &[], ("", &[]));
+        if !differences.is_empty() {
+            return Err(report(&differences));
+        }
         doubt(trust.as_ref(), name, &seal, &basis.samples, None)??;
     }
     // Find a key that does not count before anything is sent.
@@ -82,7 +81,7 @@ pub fn record(
         (None, _) if d.test_loopback => None,
         _ => {
             return Err(trust::wrong(
-                "A recording of a real place needs the key of a recorder that this environment trusts. Nothing was sent.",
+                "Nothing was sent. A recorder that this environment trusts records a real place, with --key.",
             ));
         }
     };
@@ -241,5 +240,5 @@ pub fn record(
     }
     println!("The reply is stored as it came. Do not commit personal data.");
     // What a recording shows, the Kit writes. Nobody edits a marker.
-    fill::fill(root, name)
+    fill::fill(root, name, false)
 }

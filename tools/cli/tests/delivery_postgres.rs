@@ -1008,11 +1008,19 @@ fn contract_files_deliver_what_their_seal_approves() {
     assert!(!refused.status.success() && said.contains("U011"), "{said}");
     assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
 
-    done(
+    let review = done(
         contract(&["seal", "gateway"])
             .arg(&root)
             .arg("--key")
             .arg(&key),
+    );
+    let expect = review.split("--expect ").last().unwrap().trim();
+    done(
+        contract(&["seal", "gateway"])
+            .arg(&root)
+            .arg("--key")
+            .arg(&key)
+            .args(["--expect", expect]),
     );
     // The approval is of this program and of no other.
     let adapter = root.join("src/adapter.aivl");

@@ -16,7 +16,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const PRINT_SIGIL: &str = "~p(String)->Nil\n";
 const TRACE_SIGIL: &str = "~t(a)->a\n";
 
-pub const BOOTSTRAP: &str = "Keep the edition, policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test behavior.\n";
+pub const BOOTSTRAP: &str = "Keep the edition, policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures and `aivk teach` for topics, such as --contract for an external service. Test behavior.\n";
 
 // Define each selector and its example together. Clap validates the entire
 // request before we print anything, even when only the last filter is invalid.
@@ -181,7 +181,53 @@ POST /projects/{key}/changes
 {"id":"r1","version":1,"changes":[{"collection":"nodes","edit":"a","set":{"text":"Hello"}}]}
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "Edition 4 console. Import aiv/external/decimal or aiv/external/gleam_string in aiv.toml. Grant External and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). [external] policy defaults to strict. No @external or arbitrary BEAM packages.",
-    outbound => "[outbound.shop] # edition 4, operator approval\nhost='shop.example.com'\ntimeout_ms=3000\nmax_bytes=16384\nsecret_env='SHOP_TOKEN'\nbody='form' # default json\nfixed={api-version='2026-11-01'}\nkeep=['request-id']\nerror='Problem'\n[outbound.shop.types]\nStatus=['paid','failed']\nOrder=['id:String','status:Status','note:String?@meta.note','lines:List(Line)']\nLine=['units:Int']\nProblem=['code:String@error.code']\n[outbound.shop.calls.place]\nmethod='POST'\npath='/v1/orders'\nheaders={idempotency-key='key'}\ninputs=['key:String','sku:String@meta.sku']\nreply='Order'\nrefuse=[402]\nGrant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns outbound.Outcome(shop.Order,shop.Problem):\n  outbound.Answered(order, kept)\n  outbound.Refused(status, problem, kept)\n  outbound.Unsent(_) nothing left the host\n  outbound.Unknown(_, _) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nRecord replies in samples/shop.toml:\n[place.paid]\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\nState the file's SHA-256 as samples='...' in [outbound.shop]. aivk check prints it, reads each reply with the host's client and reports the first place that disagrees (N104).",
+    contract => r#"An external HTTPS service, in a project without [outbound]. You name things and choose what to read. The Kit writes every unread, claimed and origin.
+1. aivk contract outbound shop, then aivk contract call shop.place. Replace each ? in contracts/outbound/shop.form and contracts/outbound/call/shop.place.form. An operator gives you the host, the limits and the credential's name.
+path: /v1/orders or /v1/orders/{id}
+reply: Order
+accept: 200
+refuse: 402 # only if nothing happened. In shop.form error: Problem names its record
+2. contracts/outbound/shop.shape has what you send. Two inputs of a call never share String, Int or Bool.
+newtype Key String
+record PlaceInput
+  key Key header idempotency-key
+  sku String at meta.sku
+An input in the URL ends in path, as id Id path.
+3. Stop. An operator records real replies: aivk teach --approval. Against a local test double (test_loopback: true) you can:
+aivk contract record shop.place.paid --input key=k1 --input sku=a
+4. The Kit adds each record with ? and lists what the provider sent. Replace ? with the lines you need, then run aivk contract fill shop.
+set Status
+  paid
+  failed
+record Order
+  id String
+  status Status
+  note Result(String, Nil) at meta.note
+  lines List(Line)
+Give Line its own record with ? and fill again.
+5. In aiv.toml: [modules.main] grants=['Http<shop>','Print']. In the program:
+main!Http<shop>,Print =
+  let result = shop.place(shop.Key("k1"),"a")
+  ~p(told(result))
+The call returns outbound.Outcome(shop.Order,shop.Problem):
+  outbound.Answered(order, kept)
+  outbound.Refused(status, problem, kept)
+  outbound.Unsent(_) nothing left the host
+  outbound.Unknown(_, _) it may have happened. Never send it again
+paid is shop.Paid. For a committed queue see --queue.
+6. aivk check ends with Advisory. Then your part is done."#,
+    approval => r#"For an operator, person or agent, where the author can neither write nor read keys.
+aivk contract key alice --key /secure/alice # prints the public half. Also a recorder, as rita
+/secure/trust, with export AIV_TRUST_FILE=/secure/trust:
+project payments
+approver alice PUBLIC
+recorder rita PUBLIC
+approvals 1
+1. aivk contract seal shop PROJECT --key /secure/alice signs nothing. It shows where the program connects, what it sends, each claim and each file, or only what changed since this key signed last. Read the contracts and every file it names.
+2. Repeat it with the --expect that it prints. It signs that text and no other.
+3. aivk contract record shop.place.paid PROJECT --key /secure/rita --input key=k1 --input sku=a sends one real request with the credential in the environment. A draft whose reply is unknown can be approved for this. Never repeat a request that left without asking the provider.
+bundle, a delivering dispatch and a run against a real place need the approval. A changed file needs a new one. A new recording does not."#,
+    outbound => "In aiv.toml. A new project can use contracts/ instead, see --contract.\n[outbound.shop] # edition 4, operator approval\nhost='shop.example.com'\ntimeout_ms=3000\nmax_bytes=16384\nsecret_env='SHOP_TOKEN'\nbody='form' # default json\nfixed={api-version='2026-11-01'}\nkeep=['request-id']\nerror='Problem'\n[outbound.shop.types]\nStatus=['paid','failed']\nOrder=['id:String','status:Status','note:String?@meta.note','lines:List(Line)']\nLine=['units:Int']\nProblem=['code:String@error.code']\n[outbound.shop.calls.place]\nmethod='POST'\npath='/v1/orders'\nheaders={idempotency-key='key'}\ninputs=['key:String','sku:String@meta.sku']\nreply='Order'\nrefuse=[402]\nGrant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns outbound.Outcome(shop.Order,shop.Problem):\n  outbound.Answered(order, kept)\n  outbound.Refused(status, problem, kept)\n  outbound.Unsent(_) nothing left the host\n  outbound.Unknown(_, _) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nRecord replies in samples/shop.toml:\n[place.paid]\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\nState the file's SHA-256 as samples='...' in [outbound.shop]. aivk check prints it, reads each reply with the host's client and reports the first place that disagrees (N104).",
     queue => "[dispatch] # with outbound, encryption, postgres\non='stage=Pending'\nsend={call='shop.place',key='key',request='order.place',settle='order.placed'}\nlookup={call='shop.search',key='delivery',request='order.search',settle='order.found'} # optional, GET\ndeadline_seconds=86400\nrequest: (String,T)->shop.PlaceInput. settle: (T,outbound.Outcome(shop.Order,shop.Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. settle must leave the selected tag. Only the current revision is sent.\nWarning: a new selector, call, dispatch key or record type needs a new queue. It skips older commits, because an earlier queue may have sent them. --include-history sends them again.",
     web => "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nEdition 4. Pure (generated member view,request)->reply or Result(reply,reason). Public records. Keep [access].\naivk inspect --web",
     service => r#"aiv.toml (+ --encryption)

@@ -56,7 +56,9 @@ fn choices(types: &[(String, String)], taken: &Decl) -> Vec<String> {
     types.iter().map(line).collect()
 }
 
-pub fn fill(root: &Path, name: &str) -> Result<(), Diagnostic> {
+/// `asked` prints every choice that is still open. A recording prints only what
+/// it brought.
+pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
     let parts = named(root, name)?;
     let basis = Basis::draft(root, name, &parts)?;
     let count = basis.samples.iter().filter(|sample| sample.proves).count();
@@ -191,7 +193,7 @@ pub fn fill(root: &Path, name: &str) -> Result<(), Diagnostic> {
     {
         let claims: Vec<_> = now.claims.iter().map(|row| row.text()).collect();
         println!(
-            "Claimed, because no recording shows it: {}. An operator decides on each.",
+            "Claimed, because no recording shows it: {}",
             claims.join(", ")
         );
     }
@@ -203,16 +205,31 @@ pub fn fill(root: &Path, name: &str) -> Result<(), Diagnostic> {
             println!(
                 "A reply has no name yet. Write one in the form of its call, as reply: Charge, and run this again."
             );
-        } else if !types.is_empty() {
-            println!("record {name} does not read:");
-            for line in choices(&types, decl.unwrap_or(&none)) {
-                println!("{line}");
-            }
-            if decl.is_none_or(|decl| decl.items.is_empty()) {
-                println!(
-                    "Replace ? under record {name} with the lines that the program needs, and run this again."
-                );
-            }
+            continue;
+        }
+        let decl = decl.unwrap_or(&none);
+        let open = decl.items.is_empty();
+        let known = |path: &str| {
+            decl.unread
+                .iter()
+                .any(|(_, key)| super::shape::covers(key, path))
+        };
+        let types: Vec<_> = types
+            .into_iter()
+            .filter(|(path, _)| asked && open || !known(path))
+            .collect();
+        if types.is_empty() {
+            continue;
+        }
+        if open {
+            println!(
+                "record {name} · Replace ? with the lines that the program needs, then aivk contract fill."
+            );
+        } else {
+            println!("record {name} · new and not read:");
+        }
+        for line in choices(&types, decl) {
+            println!("{line}");
         }
     }
     Ok(())

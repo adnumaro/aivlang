@@ -107,7 +107,7 @@ pub fn samples(root: &Path, name: &str, d: &Destination) -> Result<Vec<Sample>, 
                     (true, at == here)
                 }
                 _ => {
-                    let why = "Only the Kit writes an origin, and this one is not what it wrote for this reply. Restore the sample.";
+                    let why = "Only the Kit writes an origin, and it did not write this one. Restore the sample.";
                     issues.push((file.clone(), problem("U009", 0, &name, why)));
                     continue;
                 }
@@ -365,17 +365,18 @@ pub fn judge(
         (true, false) => {}
         (false, true) => claims.push(row),
         (_, both) => {
-            let what = row.text();
-            let why = if both {
-                format!(
-                    "A recording shows {what}, so it is no claim any more. Run aivk contract fill {name}."
-                )
+            // A status or a header is one of several on its line.
+            let field = if row.file.ends_with(SHAPE) {
+                row.name.clone()
             } else {
-                format!(
-                    "No recording shows {what}, and nothing says so. Run aivk contract fill {name}. Then an operator decides."
-                )
+                row.text()
             };
-            issues.push((row.file.clone(), problem("U005", row.line, &row.name, why)));
+            let why = if both {
+                format!("A recording shows this now. Run aivk contract fill {name}.")
+            } else {
+                format!("No recording shows this. Run aivk contract fill {name}.")
+            };
+            issues.push((row.file.clone(), problem("U005", row.line, &field, why)));
         }
     };
     for decl in decls.iter().filter(|decl| judged.contains(&decl.name)) {
@@ -414,8 +415,7 @@ pub fn judge(
     for decl in decls {
         for (line, key) in &decl.unread {
             if !seen.names.contains(&(decl.name.clone(), key.clone())) {
-                let why =
-                    format!("No recording has this unread key. Run aivk contract fill {name}.");
+                let why = format!("No recording has this key. Run aivk contract fill {name}.");
                 let field = format!("{}.{key}", decl.name);
                 issues.push((file.clone(), problem("U005", *line, &field, why)));
             }
@@ -425,16 +425,15 @@ pub fn judge(
         if let Some((_, at)) = keys.first() {
             let list: Vec<_> = keys.iter().take(8).map(|(key, _)| *key).collect();
             let why = format!(
-                "The provider sends keys here that the shape does not mention, first in {at}. Run aivk contract fill {name} to list them, or read one as a field: {}.",
+                "{at} has keys that nothing mentions: {}. Run aivk contract fill {name}.",
                 list.join(", ")
             );
             issues.push((file.clone(), problem("U005", decl.line, &decl.name, why)));
         }
     }
     for sample in samples.iter().filter(|sample| sample.unsaid) {
-        let why = format!(
-            "This reply does not say where it came from. Run aivk contract fill {name}. Then an operator decides."
-        );
+        let why =
+            format!("Nothing says where this reply came from. Run aivk contract fill {name}.");
         let file = format!("samples/{name}.toml");
         issues.push((file, problem("U009", 0, &sample.name, why)));
     }

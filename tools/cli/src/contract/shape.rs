@@ -5,7 +5,7 @@ use super::{Res, label, problem, split};
 use crate::infra::identifier;
 
 /// The closed list of what a shape file may contain, as every refusal says it.
-const HOLDS: &str = "A shape file holds data only. Write set Name and under it one text of the provider on each line. Write newtype Name String, or Int or Bool, for an input that must not be mistaken for another. Write record Name and under it one field on each line: name Type, then at body.place, header request-header or path when the value is not in the body under its own name. Type is String, Int, Bool, List(T), Result(T, Nil) or a name declared here. List the keys that the program does not read as key, key unread. aivk contract fill writes the unread lines and marks with claimed what no recording shows.";
+const HOLDS: &str = "A shape holds newtype Name String, set Name with one text a line, and record Name with lines name Type, then at body.place, header name or path.";
 
 /// The version of this closed list, as a seal names it.
 pub fn mark() -> String {
@@ -181,11 +181,11 @@ pub fn parse(source: &str, draft: bool) -> Res<Vec<Decl>> {
             let (field, why) = match decls.last().filter(|_| raw != text) {
                 Some(decl) => (
                     decl.name.as_str(),
-                    "Nobody has chosen what the program reads here. Replace ? with one line for each key that it reads, as name Type. aivk contract fill prints them.".into(),
+                    "Replace ? with one line for each key that the program reads. aivk contract fill prints them.".into(),
                 ),
                 None => (
                     "shape",
-                    format!("The provider's data is still a hole. Replace ? with it. {HOLDS}"),
+                    format!("Replace ? with what the calls send. {HOLDS}"),
                 ),
             };
             return Err(problem("U001", line, field, why));

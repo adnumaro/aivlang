@@ -696,13 +696,8 @@ fn the_kit_records_a_provider_that_nobody_described() {
     let paid = charge("paid", "good-1", "t-1");
     let paid: Vec<&str> = paid.iter().map(String::as_str).collect();
 
-    // Without an approval, or without every input, nothing reaches the network.
-    refused(&provider, &paid, "U006");
-    let sealed = done(&provider, &["contract", "seal", "gateway"]);
-    assert!(
-        sealed.contains("Not complete, so nothing builds yet"),
-        "{sealed}"
-    );
+    // A loopback double is a test and needs no approval. Without every input
+    // nothing reaches the network.
     refused(&provider, &paid[..5], "Nothing was sent");
     refused(
         &provider,
@@ -719,7 +714,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
     assert!(samples().contains(&format!("origin = \"recorded localhost:{port} ")));
     assert!(
         said.contains("\n  order String at metadata.order\n")
-            && said.contains("Replace ? under record Charge"),
+            && said.contains("record Charge · Replace ? with the lines that the program needs"),
         "{said}"
     );
     let block =
@@ -769,14 +764,16 @@ fn the_kit_records_a_provider_that_nobody_described() {
     ] {
         assert!(shape().contains(line), "{}", shape());
     }
-    // One thing is left that this provider never sent. An operator approves it.
-    refused(&provider, &["check"], "Status.failed");
-    done(&provider, &["contract", "seal", "gateway"]);
+    // One thing is left that this provider never sent. The author is done, and
+    // an operator decides on it.
     let said = done(&provider, &["check"]);
-    assert!(
-        said.contains("3 outbound samples") && said.contains("1 statement about the provider"),
-        "{said}"
-    );
+    for part in [
+        "3 outbound samples",
+        "Claimed · gateway · 1 without a recording: Status.failed",
+        "Advisory · gateway · Your part is done.",
+    ] {
+        assert!(said.contains(part), "{said}");
+    }
 
     // A request leaves once, whatever comes back.
     let before = samples();
@@ -822,7 +819,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
     };
     let unsigned = samples();
     let sign = ["contract", "seal", "gateway", "--key", &file("alice")];
-    assert!(trusted(&provider, &sign).contains("no recorder that this environment trusts"));
+    assert!(trusted(&provider, &sign).contains("No trusted recorder signed this recording"));
     let rita = file("rita");
     let wrong = file("alice");
     let again = charge("again", "good-4", "t-4");
@@ -848,7 +845,17 @@ fn the_kit_records_a_provider_that_nobody_described() {
     record(&again);
     let said = record(&one);
     assert!(said.contains("charge.refuse 402"), "{said}");
-    assert!(trusted(&provider, &sign).contains("Signed · gateway · alice"));
+    let approve = |provider: &Provider| {
+        let review = trusted(provider, &sign);
+        assert!(review.contains("Nothing is signed."), "{review}");
+        let expect = review.split("--expect ").last().unwrap().trim();
+        let said = trusted(provider, &[&sign[..], &["--expect", expect]].concat());
+        assert!(
+            said.contains("Signed ") && said.contains(" · alice"),
+            "{said}"
+        );
+    };
+    approve(&provider);
     // One more recording proves two claims. The approval still stands: what the
     // program does is the same, and evidence needs nobody.
     let said = record(&no);
@@ -859,7 +866,10 @@ fn the_kit_records_a_provider_that_nobody_described() {
         said.contains("Signed · gateway · alice") && !said.contains("Advisory"),
         "{said}"
     );
-    assert!(said.contains("Unsealed · gateway · charge.no"), "{said}");
+    assert!(
+        said.contains("Unsealed · gateway · recorded since the approval: charge.no"),
+        "{said}"
+    );
     // A real place takes a trusted approval and a recorder's key, before any
     // connection.
     edit(
@@ -867,7 +877,6 @@ fn the_kit_records_a_provider_that_nobody_described() {
         "test_loopback: true",
         "test_loopback: false",
     );
-    done(&provider, &["contract", "seal", "gateway"]);
     refused(
         &provider,
         &[
@@ -877,8 +886,9 @@ fn the_kit_records_a_provider_that_nobody_described() {
             "--input",
             "delivery=t-4",
         ],
-        "names no key that it trusts",
+        "U006",
     );
+    done(&provider, &["contract", "seal", "gateway"]);
     let said = trusted(
         &provider,
         &[
@@ -891,24 +901,21 @@ fn the_kit_records_a_provider_that_nobody_described() {
             &rita,
         ],
     );
-    assert!(said.contains("0 of the 1 approvals"), "{said}");
+    assert!(said.contains("0 of 1 approvals"), "{said}");
     edit(
         "gateway.form",
         "test_loopback: false",
         "test_loopback: true",
     );
     fs::write(root.join("samples/gateway.toml"), unsigned).unwrap();
-    done(&provider, &["contract", "seal", "gateway"]);
 
-    // Another place needs an approval, and then a certificate.
+    // A place without the right certificate gets no request.
     let expired = provider.ports["expired"].to_string();
     edit(
         "gateway.form",
         &format!("port: {port}"),
         &format!("port: {expired}"),
     );
-    refused(&provider, &lost, "U006");
-    done(&provider, &["contract", "seal", "gateway"]);
     refused(&provider, &lost, "Nothing was sent · tls");
     // A reply that carries the credential never reaches the tree.
     edit(
@@ -921,7 +928,6 @@ fn the_kit_records_a_provider_that_nobody_described() {
         "/v1/charges?delivery={delivery}",
         "/v1/{delivery}",
     );
-    done(&provider, &["contract", "seal", "gateway"]);
     for echo in ["reflect", "reflect_undeclared", "reflect_escaped"] {
         let input = format!("delivery={echo}");
         let args = [

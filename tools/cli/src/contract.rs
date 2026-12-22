@@ -52,27 +52,62 @@ fn problem(code: &'static str, line: usize, field: &str, why: impl Into<String>)
     }
 }
 
-/// Say where: in the text for a reader, and as data for the first problem.
-fn report(problems: &[(String, Problem)]) -> Diagnostic {
-    let issues: Vec<_> = problems
-        .iter()
-        .map(|(file, p)| {
-            let line = match p.line {
-                0 => String::new(),
-                line => format!(" · line {line}"),
-            };
-            format!("{file}{line} · {} · {}", p.field, p.why.trim())
-        })
-        .collect();
-    let (file, first) = &problems[0];
-    let mut found = Diagnostic::project(first.code, issues.join("\n"));
-    let line = Some(first.line).filter(|line| *line > 0);
-    found.details = Some(Box::new(
-        serde_json::json!({"file":file,"line":line,"field":first.field}),
-    ));
-    if issues.len() > 1 {
-        found.issues = Some(issues.into());
+/// What to do about every problem of a kind, said once under all of them.
+fn repair(code: &str) -> &'static str {
+    match code {
+        "U006" => "Undo what you did not mean. An operator decides on the rest.",
+        "U008" => "Inputs go by position, so a swap of two alike would compile.",
+        _ => "",
     }
+}
+
+/// Say where: in the text for a reader, and as data for the first problem. The
+/// author pays for each word, so a file, a sentence and a repair appear once.
+fn report(problems: &[(String, Problem)]) -> Diagnostic {
+    const LINES: usize = 12;
+    let (mut file, mut why) = ("", "");
+    let mut text = String::new();
+    for (at, p) in problems.iter().take(LINES) {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text += if at == file { "  " } else { at };
+        let line = match p.line {
+            0 => String::new(),
+            line => format!("line {line}"),
+        };
+        let same = p.why.trim() == why;
+        let parts = [
+            line.as_str(),
+            &p.field,
+            if same { "" } else { p.why.trim() },
+        ];
+        for (i, part) in parts
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .enumerate()
+        {
+            text += if at == file && i == 0 { "" } else { " · " };
+            text += part;
+        }
+        (file, why) = (at, p.why.trim());
+    }
+    if problems.len() > LINES {
+        text += &format!("\nand {} more", problems.len() - LINES);
+    }
+    let (file, first) = &problems[0];
+    let repair = repair(first.code);
+    if !repair.is_empty() {
+        text += if problems.len() > 1 { "\n" } else { " " };
+        text += repair;
+    }
+    let mut found = Diagnostic::project(first.code, text);
+    let line = Some(first.line).filter(|line| *line > 0);
+    let mut details = serde_json::json!({"file":file,"line":line,"field":first.field});
+    if problems.len() > 1 {
+        details["count"] = problems.len().into();
+    }
+    found.details = Some(Box::new(details));
     found
 }
 
@@ -358,7 +393,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
         None => draft,
     };
     let undeclared = format!(
-        "This record is not declared. Declare in {data} what the provider sends, and name that record here."
+        "No record of this name in {data} yet. The first recording adds it. See aivk teach --contract."
     );
     if d.error.as_deref().is_some_and(|name| !record(name)) {
         return Err(in_form(error.wrong(undeclared)));
@@ -629,7 +664,7 @@ fn confusable(decl: &Decl) -> Vec<Problem> {
                 item.line,
                 &format!("{}.{}", decl.name, item.name),
                 format!(
-                    "{} is {} too. The program passes inputs by position, so a swap of the two would compile. Declare newtype {own} {1} and write {} {own} here.",
+                    "{} is {} too. Declare newtype {own} {1} and write {} {own}.",
                     twin.name, item.base, item.name
                 ),
             ));
@@ -826,8 +861,8 @@ pub struct Verdict {
     pub approved: BTreeMap<String, String>,
     /// Who approved it, as far as this environment trusts them.
     pub signed: BTreeMap<String, Vec<String>>,
-    /// Destinations without the approvals that this environment asks for, and
-    /// why. Nothing where the environment trusts no key at all.
+    /// Destinations without an approval that this environment trusts, and what
+    /// differs from the last one if there is any.
     pub advisory: BTreeMap<String, Option<String>>,
 }
 
@@ -836,18 +871,15 @@ impl Verdict {
     pub fn notes(&self) -> Vec<String> {
         let mut notes = Vec::new();
         for (name, claims) in &self.claims {
-            let count = match claims.len() {
-                1 => "1 statement".into(),
-                n => format!("{n} statements"),
-            };
             notes.push(format!(
-                "Claimed · {name} · {count} about the provider that no recording shows. An approval covers each. See {}.",
-                place(name, SEAL)
+                "Claimed · {name} · {} without a recording: {}",
+                claims.len(),
+                claims.join(", ")
             ));
         }
         for (name, samples) in &self.unsealed {
             notes.push(format!(
-                "Unsealed · {name} · {} · Recorded after the seal, so nothing protects it yet.",
+                "Unsealed · {name} · recorded since the approval: {}",
                 samples.join(", ")
             ));
         }
@@ -857,7 +889,7 @@ impl Verdict {
         for (name, why) in &self.advisory {
             notes.extend(why.clone());
             notes.push(format!(
-                "Advisory · {name} · No approval that this environment trusts. This verdict approves nothing."
+                "Advisory · {name} · Your part is done. An operator reviews and signs before anything is sent or shipped."
             ));
         }
         notes
@@ -903,48 +935,64 @@ pub fn judge(
         if !basis.issues.is_empty() {
             return Err(report(&basis.issues));
         }
-        let file = place(name, SEAL);
-        let seal = approved(name, parts)?;
-        let recorded = format!("samples/{name}.toml");
-        let differences = seal.differences(
-            &file,
-            &basis.authority,
-            &basis.claims,
-            (&recorded, &basis.samples),
-        );
-        if !differences.is_empty() {
-            return Err(report(&differences));
-        }
-        let (lost, new) = seal.evidence(&basis.samples);
-        if !lost.is_empty() {
-            let why = "This sample was sealed, and it is gone or changed. Restore it.";
-            let lost: Vec<_> = lost
-                .iter()
-                .map(|sample| (recorded.clone(), problem("U007", 0, sample, why)))
-                .collect();
-            return Err(report(&lost));
-        }
-        let doubt = doubt(trust.as_ref(), name, &seal, &basis.samples, Some(&program))?;
-        match doubt {
+        // Nothing in an author's own work waits for an approval. What sends or
+        // ships does, and says the same thing as a refusal.
+        let standing = match standing(name, parts, &basis) {
+            Ok(seal) => {
+                let (_, new) = seal.evidence(&basis.samples);
+                if !new.is_empty() {
+                    verdict.unsealed.insert(name.clone(), new);
+                }
+                let by = doubt(trust.as_ref(), name, &seal, &basis.samples, Some(&program))?;
+                verdict.approved.insert(name.clone(), seal.digest);
+                by
+            }
+            Err(why) => Err(why),
+        };
+        match standing {
             Ok(by) => {
                 verdict.signed.insert(name.clone(), by);
             }
             Err(why) if binds(&basis.lowered.destination) => return Err(why),
             Err(why) => {
-                let why = trust.is_some().then_some(why.message);
-                verdict.advisory.insert(name.clone(), why);
+                // Without a seal, or a key to trust, there is nothing to compare.
+                let known = parts.seal.is_some() && (trust.is_some() || why.code != "U011");
+                verdict
+                    .advisory
+                    .insert(name.clone(), known.then_some(why.message));
             }
-        }
-        if !new.is_empty() {
-            verdict.unsealed.insert(name.clone(), new);
         }
         if !basis.claims.is_empty() {
             let claims = basis.claims.iter().map(Row::text).collect();
             verdict.claims.insert(name.clone(), claims);
         }
-        verdict.approved.insert(name.clone(), seal.digest);
     }
     Ok(verdict)
+}
+
+/// The seal, when it says what the contracts say now.
+fn standing(name: &str, parts: &Parts, basis: &Basis) -> Result<Seal, Diagnostic> {
+    let seal = approved(name, parts)?;
+    let recorded = format!("samples/{name}.toml");
+    let differences = seal.differences(
+        &place(name, SEAL),
+        &basis.authority,
+        &basis.claims,
+        (&recorded, &basis.samples),
+    );
+    if !differences.is_empty() {
+        return Err(report(&differences));
+    }
+    let (lost, _) = seal.evidence(&basis.samples);
+    if lost.is_empty() {
+        return Ok(seal);
+    }
+    let why = "This sample was approved. It is gone or changed. Restore it.";
+    let lost: Vec<_> = lost
+        .iter()
+        .map(|sample| (recorded.clone(), problem("U007", 0, sample, why)))
+        .collect();
+    Err(report(&lost))
 }
 
 /// What runs, file by file. A contract counts by the client that the Kit makes
@@ -980,18 +1028,18 @@ fn doubt(
     let file = place(name, SEAL);
     let Some(trust) = trust else {
         return Ok(Err(trust::wrong(format!(
-            "{file} · This command acts on an approval, and this environment names no key that it trusts. An operator's environment does."
+            "{file} · This environment trusts no key. An operator reviews and signs where one is trusted."
         ))));
     };
     if let Some(unsigned) = unsigned(trust, samples)? {
         return Ok(Err(trust::wrong(format!(
-            "samples/{name}.toml · {unsigned} · It says that the Kit recorded it, and no recorder that this environment trusts signed it."
+            "samples/{name}.toml · {unsigned} · No trusted recorder signed this recording. An operator records it."
         ))));
     }
     let by = signers(trust, seal)?;
     if by.len() < trust.approvals {
         return Ok(Err(trust::wrong(format!(
-            "{file} · It has {} of the {} approvals that this environment asks for. An operator decides.",
+            "{file} · {} of {} approvals. An operator reviews the program and signs.",
             by.len(),
             trust.approvals
         ))));
@@ -1001,8 +1049,7 @@ fn doubt(
         let moved: Vec<_> = moved
             .into_iter()
             .map(|(file, how)| {
-                let why = format!("The approval of {name} covers another program. This file is {how} since then. An operator decides.");
-                (file, problem("U011", 0, "program", why))
+                (file, problem("U011", 0, how, format!("since the approval of {name}. An operator reviews the program and signs.")))
             })
             .collect();
         return Ok(Err(report(&moved)));
@@ -1047,15 +1094,13 @@ fn approved(name: &str, parts: &Parts) -> Result<Seal, Diagnostic> {
     let Some(text) = &parts.seal else {
         return Err(Diagnostic::project(
             "U006",
-            format!(
-                "{file} · This file is missing, so nobody has approved what {name} may do and claims. An operator reads the contracts and decides."
-            ),
+            format!("{file} · Nobody has approved what {name} may send. An operator does."),
         ));
     };
     Seal::read(name, text).ok_or_else(|| {
         Diagnostic::project(
             "U006",
-            format!("{file} · Only the Kit writes this file, and it was edited. Restore it."),
+            format!("{file} · Only the Kit writes this file. Restore it."),
         )
     })
 }
@@ -1145,7 +1190,12 @@ fn current(root: &Path) -> Result<BTreeMap<String, String>, Diagnostic> {
 /// Write down what the contracts of a destination need an approval for, and
 /// show what that changes. A draft can be sealed: a first recording needs an
 /// approved destination and comes before anybody knows the reply.
-fn seal(root: &Path, name: &str, key: Option<&Path>) -> Result<(), Diagnostic> {
+fn seal(
+    root: &Path,
+    name: &str,
+    key: Option<&Path>,
+    expect: Option<&str>,
+) -> Result<(), Diagnostic> {
     let parts = &named(root, name)?;
     let basis = Basis::draft(root, name, parts)?;
     // A sample without an origin would change once it has one.
@@ -1165,14 +1215,13 @@ fn seal(root: &Path, name: &str, key: Option<&Path>) -> Result<(), Diagnostic> {
         new.program = old.program.clone();
         new.signatures = old.signatures.clone();
     }
-    let mut changes = new.changes(&old);
+    let changes = new.changes(&old);
     if let Some(key) = key {
-        let trust = Trust::here(root)?.ok_or_else(|| {
-            trust::wrong("This environment names no key that it trusts, so it cannot tell whether this one counts. Nothing was signed.")
-        })?;
+        let trust = Trust::here(root)?
+            .ok_or_else(|| trust::wrong("This environment trusts no key. Nothing was signed."))?;
         if let Some(sample) = unsigned(&trust, &basis.samples)? {
             return Err(trust::wrong(format!(
-                "samples/{name}.toml · {sample} · It says that the Kit recorded it, and no recorder that this environment trusts signed it. Nothing was signed."
+                "samples/{name}.toml · {sample} · No trusted recorder signed this recording. Nothing was signed."
             )));
         }
         let now = current(root)?;
@@ -1181,22 +1230,37 @@ fn seal(root: &Path, name: &str, key: Option<&Path>) -> Result<(), Diagnostic> {
             new.signatures.clear();
             new.program = now;
         }
-        let key = Key::read(root, key)?;
+        let holder = Key::read(root, key)?;
         let message = trust.approval(&new.digest, &new.program_digest());
-        let signature = trust.sign(Role::Approver, &key, &message)?;
-        println!("Signed · {name} · {}", key.name);
-        // Whoever signs sees all of what they sign, and not only what differs
-        // from a file that an author wrote. The comparison is with a text that
-        // a trusted key signed, or with none.
-        changes = new.changes(&Seal::default());
-        if signers(&trust, &old)?.is_empty() {
-            changes += "No earlier approval in this file to compare with.\n";
-        } else {
-            for (file, how) in old.moved(&new.program) {
-                changes += &format!("Since the last approval: {file} is {how}.\n");
+        let signature = trust.sign(Role::Approver, &holder, &message)?;
+        let statement = crate::runtime::shape_id(&message);
+        // What this key signed last lies beside it, where no author can write.
+        let memory = trust.memory(key, name);
+        let last = fs::read_to_string(&memory).ok();
+        let last = last.and_then(|text| Seal::read(name, &text));
+        match expect {
+            Some(expect) if expect == statement => {}
+            Some(_) => {
+                return Err(trust::wrong(
+                    "This is not what you reviewed. Nothing was signed. Review it again.",
+                ));
+            }
+            None => {
+                print!("{}", new.review(name, last.as_ref()));
+                let mut sources = crate::project::load(root)?;
+                if let Err(why) = crate::project::check(root, &mut sources) {
+                    let first = why.message.lines().next().unwrap_or("").to_owned();
+                    println!("This program does not check yet · {} · {first}", why.code);
+                }
+                println!("Nothing is signed. To approve exactly this, add --expect {statement}");
+                return Ok(());
             }
         }
-        new.signatures.insert(key.name, signature);
+        new.signatures.insert(holder.name.clone(), signature);
+        fs::write(&memory, new.text())?;
+        fs::write(root.join(&file), new.text())?;
+        println!("Signed {file} · {}", holder.name);
+        return Ok(());
     }
     fs::write(root.join(&file), new.text())?;
     let digest = &new.digest;
@@ -1224,7 +1288,14 @@ pub fn create(
     name: &str,
     inputs: &[String],
     key: Option<&Path>,
+    expect: Option<&str>,
 ) -> Result<(), Diagnostic> {
+    if expect.is_some() && (kind != SEAL || key.is_none()) {
+        return Err(Diagnostic::project(
+            "U000",
+            "--expect belongs to a review: aivk contract seal NAME --key FILE.",
+        ));
+    }
     if kind != "record" && !inputs.is_empty() {
         return Err(Diagnostic::project(
             "U000",
@@ -1247,9 +1318,9 @@ pub fn create(
         }
     }
     match kind {
-        SEAL => return seal(root, name, key),
+        SEAL => return seal(root, name, key, expect),
         "record" => return record::record(root, name, inputs, key),
-        "fill" => return fill::fill(root, name),
+        "fill" => return fill::fill(root, name, true),
         _ => {}
     }
     let refuse = |why: &str| Err(Diagnostic::project("U000", why));
@@ -1292,7 +1363,7 @@ pub fn create(
     write(&file, &form)?;
     match call {
         Some(call) => println!(
-            "Created {file} · Replace each ? and declare record {} in {shape}.",
+            "Created {file} · Replace each ? and declare record {} in {shape}, or write inputs: none.",
             input_type(call)
         ),
         None => {
@@ -1300,7 +1371,7 @@ pub fn create(
                 write(&shape, "?\n")?;
             }
             println!(
-                "Created {file} and {shape} · Add each call with aivk contract call {name}.CALL and replace each ?. An operator approves the result."
+                "Created {file} and {shape} · Next: aivk contract call {name}.CALL for each call. Then replace each ?. See aivk teach --contract."
             );
         }
     }
@@ -1670,15 +1741,15 @@ mod tests {
         };
         let app = check();
         let verdict = |app: &crate::project::Checked| {
-            let verdict = judge(root, app, Need::Advice);
+            let verdict = judge(root, app, Need::Always);
             verdict.err().expect("a refusal without a seal").message
         };
-        assert!(verdict(&app).contains("nobody has approved"));
+        assert!(verdict(&app).contains("Nobody has approved"));
         let form = root.join(place("gateway", FORM));
         let other = OUTBOUND.replace(": localhost", ": pay.example.test");
         fs::write(&form, &other).unwrap();
         assert!(verdict(&app).contains("changed while it was being checked"));
-        assert!(verdict(&check()).contains("nobody has approved"));
+        assert!(verdict(&check()).contains("Nobody has approved"));
         // The code counts as it was read for the program, whatever lies there now.
         let program = |app: &crate::project::Checked| program("", &app.files, &app.outbound);
         fs::write(&form, OUTBOUND).unwrap();

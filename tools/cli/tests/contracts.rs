@@ -63,8 +63,35 @@ fn kit(args: &[&str], root: &Path) -> Output {
     Command::new(KIT).args(args).arg(root).output().unwrap()
 }
 
+/// What a command that sends says about an approval. The author's own check only
+/// advises, so U006 and U007 are refusals of the queue.
+#[track_caller]
+fn withheld(root: &Path, code: &str) -> Value {
+    let (ok, checked) = environment(root, &["check"], None);
+    let (sent, said) = environment(root, &SEND, None);
+    let message = said.strip_prefix(&format!("{code} · "));
+    let message = message.unwrap_or_else(|| panic!("expected {code}: {said}"));
+    assert!(
+        !sent && ok && checked.contains("Advisory · gateway"),
+        "{checked}"
+    );
+    let mut words = message.lines().next().unwrap().split(" · ");
+    let file = words.next().unwrap();
+    let mut field = words.next().unwrap();
+    let line = field
+        .strip_prefix("line ")
+        .map(|n| n.parse::<usize>().unwrap());
+    if line.is_some() {
+        field = words.next().unwrap();
+    }
+    json!({"code":code,"message":message.trim_end(),"details":{"file":file,"line":line,"field":field}})
+}
+
 #[track_caller]
 fn issue(root: &Path, code: &str) -> Value {
+    if matches!(code, "U006" | "U007") {
+        return withheld(root, code);
+    }
     let out = kit(&["check", "--json"], root);
     assert!(!out.status.success(), "expected {code}: {out:?}");
     let issue: Value = serde_json::from_slice(&out.stderr).unwrap();
@@ -98,9 +125,10 @@ fn placed(root: &Path, code: &str, file: &str, line: usize, field: &str) -> Stri
     let message = issue["message"].as_str().unwrap();
     let start = format!("{file} · line {line} · {field} · ");
     assert!(message.starts_with(&start), "{message}");
+    let details = &issue["details"];
     assert_eq!(
-        issue["details"],
-        json!({"file":file,"line":line,"field":field})
+        (&details["file"], &details["line"], &details["field"]),
+        (&json!(file), &json!(line), &json!(field))
     );
     message.into()
 }
@@ -290,7 +318,7 @@ fn each_change_to_a_form_names_its_field_and_line() {
     assert!(declared.contains("never a declaration"), "{declared}");
     let text = "host: localhost\nset Status";
     let value = refused(SHAPE, "set Status", text, "U004", 4, "host");
-    assert!(value.contains("holds data only"), "{value}");
+    assert!(value.contains("A shape holds"), "{value}");
     // A value outside what the field accepts, without repeating the value.
     let secret = ": synthetic credential";
     let value = refused(FORM, ": GATEWAY_KEY", secret, "U003", 5, "secret_env");
@@ -319,14 +347,20 @@ fn record(root: &Path, sample: &str, at: &str) {
     edit(root, SAMPLES, &format!("{header}\"written\""), &recorded);
 }
 
-/// The places of every issue, without the sentences.
+/// The places of every issue, without the sentences. A file is named once.
 fn places(issue: &Value) -> Vec<String> {
-    let one = json!([issue["message"]]);
-    let issues = issue["issues"].as_array().or(one.as_array()).unwrap();
-    issues
-        .iter()
-        .map(|i| i.as_str().unwrap().rsplit_once(" · ").unwrap().0.into())
-        .collect()
+    let mut file = "";
+    let mut found = Vec::new();
+    let lines = issue["message"].as_str().unwrap().lines();
+    for line in lines.filter(|line| line.contains(" · ") || line.starts_with("  ")) {
+        let mut words: Vec<_> = line.trim_start().split(" · ").collect();
+        if !line.starts_with("  ") {
+            file = words.remove(0);
+        }
+        let count = 1 + usize::from(words[0].starts_with("line "));
+        found.push(format!("{file} · {}", words[..count].join(" · ")));
+    }
+    found
 }
 
 /// A reply that somebody wrote proves nothing, so every statement about the
@@ -346,11 +380,11 @@ fn nothing_rests_on_a_reply_that_somebody_wrote() {
             format!("{SHAPE} · line 8 · Charge"),
             format!("{SHAPE} · line 15 · Page"),
             format!("{SHAPE} · line 18 · ApiError"),
-            format!("{CHARGE} · line 5 · charge.accept"),
-            format!("{CHARGE} · line 6 · charge.refuse"),
-            format!("{CHARGE} · line 6 · charge.refuse"),
-            format!("{SEARCH} · line 5 · search.accept"),
-            format!("{FORM} · line 9 · keep"),
+            format!("{CHARGE} · line 5 · charge.accept 200"),
+            format!("{CHARGE} · line 6 · charge.refuse 400"),
+            format!("{CHARGE} · line 6 · charge.refuse 402"),
+            format!("{SEARCH} · line 5 · search.accept 200"),
+            format!("{FORM} · line 9 · keep request-id"),
         ]
     );
     // The Kit writes each marker. The files are those of the fixture again.
@@ -381,13 +415,13 @@ fn a_recording_proves_what_it_shows_and_nothing_more() {
             format!("{SHAPE} · line 4 · Status"),
             format!("{SHAPE} · line 8 · Charge"),
             format!("{SHAPE} · line 8 · Charge"),
-            format!("{CHARGE} · line 5 · charge.accept"),
-            format!("{FORM} · line 9 · keep"),
+            format!("{CHARGE} · line 5 · charge.accept 200"),
+            format!("{FORM} · line 9 · keep request-id"),
         ]
     );
     let text = found["message"].as_str().unwrap();
     assert!(
-        text.contains("so it is no claim any more.")
+        text.contains("A recording shows this now.")
             && text.contains("Run aivk contract fill gateway")
             && text.contains("metadata.delivery, object."),
         "{text}"
@@ -464,7 +498,7 @@ fn a_sample_says_where_it_came_from() {
     let dir = project();
     record(dir.path(), "charge.succeeded", "localhost:8443");
     edit(dir.path(), SAMPLES, "\"amount\":1250", "\"amount\":9999");
-    assert!(said(dir.path(), "U009").contains("not what it wrote for this reply"));
+    assert!(said(dir.path(), "U009").contains("it did not write this one"));
     // Another place shows what another provider does. The claims stay claims.
     let dir = project();
     record(dir.path(), "charge.succeeded", "sandbox.example.test:443");
@@ -474,7 +508,7 @@ fn a_sample_says_where_it_came_from() {
 /// Every claim is in the seal: a new statement, a new status and a new reply
 /// that somebody wrote. To drop one, or to record more, needs nobody.
 #[test]
-fn a_new_claim_waits_for_a_new_seal() {
+fn a_new_claim_waits_for_an_approval() {
     let reason = "  amount Int\n  reason Result(String, Nil) at failure.code\n";
     refused(SHAPE, "  amount Int\n", reason, "U006", 12, "Charge.reason");
     let conflict = refused(
@@ -499,17 +533,20 @@ fn a_new_claim_waits_for_a_new_seal() {
     let said = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{said}");
     assert!(
-        said.contains("Unsealed · gateway · charge.review"),
+        said.contains("Unsealed · gateway · recorded since the approval: charge.review"),
         "{said}"
     );
-    assert!(said.contains("Claimed · gateway · 15 statements"), "{said}");
+    assert!(
+        said.contains("Claimed · gateway · 15 without a recording: "),
+        "{said}"
+    );
 
     // A claim that nobody makes any more needs no approval.
     edit(root, FORM, "keep: request-id claimed", "keep: none");
     let out = kit(&["check"], root);
     let said = String::from_utf8_lossy(&out.stderr);
     assert!(
-        out.status.success() && said.contains("14 statements"),
+        out.status.success() && said.contains("· 14 without a recording: "),
         "{said}"
     );
 }
@@ -564,7 +601,7 @@ fn no_two_inputs_of_a_call_can_change_places() {
     edit(dir.path(), SHAPE, "key Ticket header", "key String header");
     edit(dir.path(), SHAPE, "order Order at", "order String at");
     let issue = issue(dir.path(), "U008");
-    assert_eq!(issue["issues"].as_array().unwrap().len(), 2, "{issue}");
+    assert_eq!(issue["details"]["count"], 2, "{issue}");
     assert_eq!(issue["details"]["field"], "ChargeInput.currency");
 }
 
@@ -610,7 +647,7 @@ main([]) ->
 }
 
 #[test]
-fn a_change_of_authority_waits_for_a_new_seal() {
+fn a_change_of_authority_waits_for_an_approval() {
     // Each value that lets something out, wherever the project states it.
     for (file, from, to, line, field) in [
         (FORM, ": localhost", ": pay.example.test", Some(1), "host"),
@@ -646,19 +683,14 @@ fn a_change_of_authority_waits_for_a_new_seal() {
             json!({"file":file,"line":line,"field":field}),
             "{issue}"
         );
+        // The author goes on, and reads what is different.
         let build = kit(&["build"], dir.path());
-        assert!(String::from_utf8_lossy(&build.stderr).starts_with("U006"));
-        assert!(!dir.path().join("build").exists());
-        // Reading the program needs no approval.
-        assert!(kit(&["context", "adapter"], dir.path()).status.success());
+        let said = String::from_utf8_lossy(&build.stderr);
+        assert!(build.status.success() && said.contains(field), "{said}");
         seal(dir.path());
         let sealed = kit(&["check"], dir.path());
-        // A sample that states the old request is still evidence against it.
-        let said = String::from_utf8_lossy(&sealed.stderr).to_string();
-        assert!(
-            sealed.status.success() || said.starts_with("N104"),
-            "{said}"
-        );
+        let said = String::from_utf8_lossy(&sealed.stderr);
+        assert!(sealed.status.success() && !said.contains(field), "{said}");
     }
 
     // Two inputs that the author declares to be of one kind can change places,
@@ -702,7 +734,7 @@ fn a_change_of_authority_waits_for_a_new_seal() {
     let added = said(root, "U006");
     for name in ["again.method", "again.path", "AgainInput.delivery"] {
         assert!(
-            added.contains(&format!("· {name} · Not in the seal")),
+            added.contains(&format!("· {name} · Not approved: ")),
             "{added}"
         );
     }
@@ -733,7 +765,7 @@ fn only_the_kit_writes_a_seal() {
     // The contract and the seal changed together by hand.
     edit(root, FORM, ": localhost", ": pay.example.test");
     edit(root, SEAL, "host localhost", "host pay.example.test");
-    assert!(said(root, "U006").contains("it was edited"));
+    assert!(said(root, "U006").contains("Only the Kit writes this file"));
     let changes = seal(root);
     assert!(
         changes.contains("approved ") && changes.contains("+ host pay.example.test"),
@@ -743,7 +775,7 @@ fn only_the_kit_writes_a_seal() {
     let dir = project();
     let root = dir.path();
     fs::remove_file(root.join(SEAL)).unwrap();
-    assert!(said(root, "U006").contains("nobody has approved"));
+    assert!(said(root, "U006").contains("Nobody has approved"));
     seal(root);
     assert_eq!(fs::read_to_string(root.join(SEAL)).unwrap(), FILES[9].1);
     assert!(seal(root).starts_with("Unchanged"));
@@ -814,12 +846,20 @@ impl Operator {
         environment(root, args, Some(&self.file("trust")))
     }
 
+    /// Read what a key would sign, and then sign exactly that.
     #[track_caller]
     fn sign(&self, root: &Path, name: &str) -> String {
-        let args = ["contract", "seal", "gateway", "--key", &self.file(name)];
-        let (ok, said) = self.run(root, &args);
-        assert!(ok, "{said}");
-        said
+        let key = self.file(name);
+        let args = ["contract", "seal", "gateway", "--key", &key];
+        let sealed = || fs::read_to_string(root.join(SEAL)).ok();
+        let before = sealed();
+        let (ok, review) = self.run(root, &args);
+        assert!(ok && review.contains("Nothing is signed."), "{review}");
+        assert_eq!(sealed(), before);
+        let expect = review.split("--expect ").last().unwrap().trim();
+        let (ok, said) = self.run(root, &[&args[..], &["--expect", expect]].concat());
+        assert!(ok && said.starts_with("Signed "), "{said}");
+        review
     }
 }
 
@@ -861,17 +901,14 @@ fn only_a_signature_from_outside_the_project_counts() {
     let (_, said) = environment(root, &["check", "--json"], None);
     let report: Value = serde_json::from_str(&said).unwrap();
     assert_eq!(report["advisory"], json!({"gateway": null}));
-    held(
-        environment(root, &SEND, None),
-        "names no key that it trusts",
-    );
-    held(operator.run(root, &SEND), "0 of the 1 approvals");
+    held(environment(root, &SEND, None), "trusts no key");
+    held(operator.run(root, &SEND), "0 of 1 approvals");
     let out = operator.dir.path().join("out");
     let bundle = ["bundle", ".", "--out", out.to_str().unwrap()];
-    held(operator.run(root, &bundle), "0 of the 1 approvals");
+    held(operator.run(root, &bundle), "0 of 1 approvals");
     assert!(!out.exists());
 
-    // An approver sees all of what they sign, also after an author sealed it.
+    // An approver reads all of what they sign, also after an author sealed it.
     edit(root, FORM, "timeout_ms: 3000", "timeout_ms: 4000");
     seal(root);
     let said = operator.sign(root, "alice");
@@ -889,28 +926,28 @@ fn only_a_signature_from_outside_the_project_counts() {
         "{said}"
     );
     // An environment without keys learns nothing from a signature.
-    held(
-        environment(root, &SEND, None),
-        "names no key that it trusts",
-    );
+    held(environment(root, &SEND, None), "trusts no key");
 
-    // The author changes the place and seals it. The approval is gone.
+    // The author changes the place, and seals it. The approval is gone.
     let approved = fs::read_to_string(root.join(SEAL)).unwrap();
     edit(root, FORM, ": localhost", ": pay.example.test");
-    held(operator.run(root, &SEND), "U006");
+    held(
+        operator.run(root, &SEND),
+        "Approved as localhost, now pay.example.test.",
+    );
     seal(root);
     assert!(
         !fs::read_to_string(root.join(SEAL))
             .unwrap()
             .contains("signatures")
     );
-    held(operator.run(root, &SEND), "0 of the 1 approvals");
+    held(operator.run(root, &SEND), "0 of 1 approvals");
     // The old signature under the new text is no approval either.
     let (_, signed) = approved.split_once("\nprogram\n").unwrap();
     let forged = fs::read_to_string(root.join(SEAL)).unwrap() + "\nprogram\n" + signed;
     fs::write(root.join(SEAL), forged).unwrap();
     assert!(environment(root, &["check"], None).0);
-    held(operator.run(root, &SEND), "0 of the 1 approvals");
+    held(operator.run(root, &SEND), "0 of 1 approvals");
 }
 
 #[cfg(feature = "server")]
@@ -939,16 +976,13 @@ fn an_approval_is_of_one_project_by_enough_listed_keys() {
     let args = seal_with("alice");
     let args: Vec<_> = args.iter().map(String::as_str).collect();
     held(operator.run(root, &args), "does not list this key");
-    held(
-        environment(root, &args, None),
-        "names no key that it trusts",
-    );
+    held(environment(root, &args, None), "trusts no key");
 
     operator.trust(&format!(
         "project payments\napprover alice {alice}\napprover bob {bob}\napprovals 2\n"
     ));
     operator.sign(root, "alice");
-    held(operator.run(root, &SEND), "1 of the 2 approvals");
+    held(operator.run(root, &SEND), "1 of 2 approvals");
     operator.sign(root, "bob");
     held(operator.run(root, &SEND), "N103");
     // Two names under one program. Nobody joins an approval of other code.
@@ -959,9 +993,12 @@ fn an_approval_is_of_one_project_by_enough_listed_keys() {
         "p.amount,p.currency",
         "p.amount * 100,p.currency",
     );
-    held(operator.run(root, &SEND), "covers another program");
+    held(
+        operator.run(root, &SEND),
+        "src/adapter.aivl · changed · since the approval",
+    );
     operator.sign(root, "bob");
-    held(operator.run(root, &SEND), "1 of the 2 approvals");
+    held(operator.run(root, &SEND), "1 of 2 approvals");
     edit(
         root,
         adapter,
@@ -974,7 +1011,7 @@ fn an_approval_is_of_one_project_by_enough_listed_keys() {
     held(operator.run(root, &SEND), "N103");
     // The same contracts in another project have no approval.
     operator.trust(&format!("project refunds\napprover alice {alice}\n"));
-    held(operator.run(root, &SEND), "0 of the 1 approvals");
+    held(operator.run(root, &SEND), "0 of 1 approvals");
 
     // The file of an operator is as strict as a contract.
     for text in [
@@ -1016,7 +1053,7 @@ fn an_approval_covers_the_program_that_runs() {
     let first = operator.sign(root, "alice");
     assert!(first.contains("+ program src/adapter.aivl "), "{first}");
     assert!(
-        first.contains("No earlier approval in this file"),
+        first.contains("your first approval, so all of it"),
         "{first}"
     );
     held(operator.run(root, &SEND), "N103");
@@ -1056,24 +1093,22 @@ fn an_approval_covers_the_program_that_runs() {
         // The author can check and build. The answer is advice.
         let (ok, said) = environment(root, &["check"], None);
         assert!(ok && said.contains("Advisory · gateway"), "{said}");
-        let line = format!(
-            "{named} · program · The approval of gateway covers another program. This file is {how}"
-        );
+        let line = format!("{named} · {how} · since the approval of gateway.");
         held(operator.run(root, &SEND), &line);
         let (ok, said) = operator.run(root, &["check"]);
         assert!(
             ok && said.contains(&line) && said.contains("Advisory"),
             "{said}"
         );
-        // Whoever signs next learns what is different.
+        // Whoever signs next reads what is different and nothing else.
         let again = operator.sign(root, "alice");
-        let since = format!("Since the last approval: {named} is {how}.");
-        assert!(again.contains(&since), "{again}");
-        assert_eq!(
-            again.matches("Since the last approval").count(),
-            1,
+        assert!(
+            again.contains("changes since your last approval"),
             "{again}"
         );
+        assert!(again.contains(&format!("  + program {named} ")), "{again}");
+        assert_eq!(again.matches("  + program ").count(), 1, "{again}");
+        assert!(!again.contains("host"), "{again}");
         held(operator.run(root, &SEND), "N103");
         fs::write(root.join(file), before).unwrap();
         operator.sign(root, "alice");
@@ -1086,10 +1121,7 @@ fn an_approval_covers_the_program_that_runs() {
         "[modules.domain]",
         "[modules.extra]\nexports = [\"one\"]\n\n[modules.domain]",
     );
-    held(
-        operator.run(root, &SEND),
-        "src/extra.aivl · program · The approval of gateway covers another program. This file is new",
-    );
+    held(operator.run(root, &SEND), "\nsrc/extra.aivl · new");
     operator.sign(root, "alice");
     held(operator.run(root, &SEND), "N103");
     fs::remove_file(root.join("src/extra.aivl")).unwrap();
@@ -1099,21 +1131,42 @@ fn an_approval_covers_the_program_that_runs() {
         "[modules.extra]\nexports = [\"one\"]\n\n",
         "",
     );
-    held(operator.run(root, &SEND), "This file is gone since then");
+    held(operator.run(root, &SEND), "src/extra.aivl · gone");
 
-    // An author who rewrites the list of files breaks the signature over it,
-    // and the next approver is told that there is nothing to compare with.
+    // An author who rewrites the list of files breaks the signature over it.
+    // The approver compares with a copy that lies beside their own key.
     let sealed = fs::read_to_string(root.join(SEAL)).unwrap();
     let line = sealed
         .lines()
         .find(|line| line.starts_with("  src/extra.aivl "))
         .unwrap();
     fs::write(root.join(SEAL), sealed.replace(&format!("{line}\n"), "")).unwrap();
-    held(operator.run(root, &SEND), "0 of the 1 approvals");
+    held(operator.run(root, &SEND), "0 of 1 approvals");
+    let again = operator.sign(root, "alice");
+    assert!(again.contains("  - program src/extra.aivl "), "{again}");
+
+    // Nobody signs what they did not read.
+    let key = operator.file("alice");
+    let args = ["contract", "seal", "gateway", "--key", &key];
+    let (_, review) = operator.run(root, &args);
+    let expect = review.split("--expect ").last().unwrap().trim().to_owned();
+    edit(
+        root,
+        "src/adapter.aivl",
+        "p.amount,p.currency",
+        "p.amount * 100,p.currency",
+    );
+    let late = [&args[..], &["--expect", &expect]].concat();
+    held(
+        operator.run(root, &late),
+        "This is not what you reviewed. Nothing was signed.",
+    );
+    // A program that does not compile says so before anybody signs it.
+    edit(root, "src/adapter.aivl", "p.amount * 100", "p.missing");
+    let (_, review) = operator.run(root, &args);
     assert!(
-        operator
-            .sign(root, "alice")
-            .contains("No earlier approval in this file")
+        review.contains("This program does not check yet · T001"),
+        "{review}"
     );
 }
 
@@ -1183,7 +1236,7 @@ fn a_forged_recording_proves_nothing_to_an_operator() {
     fill(root);
     let (ok, said) = environment(root, &["check"], None);
     assert!(ok && said.contains("Advisory"), "{said}");
-    let why = "charge.succeeded · It says that the Kit recorded it, and no recorder";
+    let why = "charge.succeeded · No trusted recorder signed this recording.";
     let sign = [
         "contract",
         "seal",
@@ -1347,7 +1400,7 @@ fn no_refusal_names_its_own_way_past() {
     refusals.push(issue(dir.path(), "U006"));
     for refusal in refusals {
         let text = refusal.to_string();
-        for way in ["contract seal", "origin =", "mark it", "Remove claimed"] {
+        for way in ["contract seal", "--expect", "origin =", "mark it"] {
             assert!(!text.contains(way), "{way} · {text}");
         }
         let mut words = text.split(|c: char| !c.is_ascii_hexdigit());

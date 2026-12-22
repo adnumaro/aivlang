@@ -165,7 +165,7 @@ function permitted(path) {
   if (/(^|[/. _-])(local|private|secrets?|credentials?|passwords?|api[_-]?keys?|access[_-]?tokens?|id_rsa|pem|p12|pfx|key|env|backup)([/. _-]|$)/i.test(path)) {
     return false;
   }
-  return /(?:^|\/)(?:justfile|LICENCE|\.gitignore)$|\.(?:aivl|args|cpp|css|csv|erl|escript|ex|exs|gleam|go|hrl|html|js|json|jsonl|lock|md|mjs|mts|prediction|proto|rs|sh|sha256|snap|sql|patch|toml|txt)$/.test(path);
+  return /(?:^|\/)(?:justfile|LICENCE|\.gitignore)$|\.(?:aivl|args|cpp|css|csv|erl|escript|ex|exs|form|gleam|go|hrl|html|js|json|jsonl|lock|md|mjs|mts|prediction|proto|rs|seal|sh|sha256|shape|snap|sql|patch|toml|txt)$/.test(path);
 }
 
 function inventory() {

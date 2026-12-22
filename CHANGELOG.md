@@ -42,6 +42,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Merge the unreleased ARM64, JavaScript and Aiv UI experiments into the development branch. Both targets stay behind their Cargo features. The [Kit source identity](tools/cli/build.rs) no longer lists the retired PostgreSQL driver files.
 
+- Add contract files for an external HTTPS service, as an experiment that a project opts into with `contracts/`. The Kit owns the forms, records replies through the host's own client and marks what no recording shows. An approver outside the project signs the contracts together with the program. `bundle`, a delivering `dispatch` and a `run` against a real place refuse without that signature. `aivk check` stays advisory. Two inputs of a call never share a plain type, so a swapped key and order does not compile. See `aivk teach --contract`, `aivk teach --approval` and the [gateway example](examples/gateway/contracts/outbound/gateway.form). Destinations in `aiv.toml` keep their meaning.
+
 ## 0.3.0-dev.2
 
 - Stream committed revisions and [shared cursors](docs/research/ssr.md#edit-together) over the existing Aiv HTTPS listener. The Kit compiles the browser decisions from [Aiv](packages/ui/src/live.aivl) and serves the browser adapter from the bundle. Keep basic SSR forms available with scripts disabled.

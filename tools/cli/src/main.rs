@@ -378,6 +378,9 @@ enum Action {
         /// The private file of an approver for seal, of a recorder for record, or the new file for key. Outside every project.
         #[arg(long, value_name = "FILE")]
         key: Option<PathBuf>,
+        /// Sign exactly what a review of seal --key showed.
+        #[arg(long, value_name = "DIGEST")]
+        expect: Option<String>,
     },
     /// Run a local web project on a fresh disposable PostgreSQL database.
     #[cfg(feature = "server")]
@@ -749,7 +752,10 @@ fn execute(
             path,
             inputs,
             key,
-        } => return contract::create(path, kind, name, inputs, key.as_deref()),
+            expect,
+        } => {
+            return contract::create(path, kind, name, inputs, key.as_deref(), expect.as_deref());
+        }
         #[cfg(feature = "server")]
         Dev { path } => return dev::run(path, sources),
         #[cfg(feature = "server")]

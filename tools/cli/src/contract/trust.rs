@@ -188,6 +188,15 @@ impl Trust {
     }
 }
 
+impl Trust {
+    /// What a key signed last for a destination of this project.
+    pub fn memory(&self, key: &Path, destination: &str) -> PathBuf {
+        let mut file = key.as_os_str().to_owned();
+        file.push(format!(".{}.{destination}", self.project));
+        file.into()
+    }
+}
+
 /// The text that a recorder signs.
 pub fn recording(mark: &str) -> String {
     format!("aiv/recording-signature/v1 {mark}")
