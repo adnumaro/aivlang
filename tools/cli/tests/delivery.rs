@@ -375,14 +375,25 @@ fn left(root: &Path) -> usize {
 /// The answer of the dispatcher's code for one operation of the program.
 #[cfg(unix)]
 fn applied(root: &Path, function: &str) -> String {
+    // A dispatcher has a folder of its own. It names what it creates there with
+    // a number that is unique in one process of OTP and not between two.
+    let home = root.join(function);
+    fs::create_dir(&home).unwrap();
+    for entry in fs::read_dir(root).unwrap() {
+        let file = entry.unwrap();
+        if file.file_type().unwrap().is_file() {
+            fs::hard_link(file.path(), home.join(file.file_name())).unwrap();
+        }
+    }
     let out = Command::new("escript")
-        .arg(root.join("host.escript"))
+        .arg(home.join("host.escript"))
         .arg(function)
         .envs(HELD)
         .env("ERL_CRASH_DUMP_SECONDS", "0")
         .output()
         .unwrap();
     assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
+    assert_eq!(left(&home), 0);
     String::from_utf8(out.stdout).unwrap()
 }
 
@@ -421,7 +432,6 @@ fn the_child_computes_the_request_of_the_checked_program() {
 fn a_faulty_module_finds_nothing_that_the_dispatcher_holds() {
     let (dir, seen) = staged(Some(PLANTED));
     assert_eq!(applied(dir.path(), "charge"), "failed\n");
-    assert_eq!(left(dir.path()), 0);
     let seen = fault::read(&seen);
     let env = seen.lines().find(|line| line.starts_with("{env,")).unwrap();
     for (name, value) in HELD {
@@ -475,9 +485,8 @@ fn a_child_that_fails_gives_no_answer() {
             scope.spawn(move || assert_eq!(applied(root, function), answer, "{function}"));
         }
     });
-    assert_eq!(left(dir.path()), 0);
     // The process that suspended itself was stopped, not left behind.
-    let pid = fs::read_to_string(dir.path().join("pid")).unwrap();
+    let pid = fs::read_to_string(dir.path().join("hangs/pid")).unwrap();
     let alive = Command::new("kill").args(["-0", &pid]).output().unwrap();
     assert!(!alive.status.success(), "{pid} still runs");
 }
