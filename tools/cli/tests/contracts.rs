@@ -407,6 +407,13 @@ fn a_refusal_says_what_a_fresh_author_asked() {
         twice.contains("declare a second input of the same newtype"),
         "{twice}"
     );
+    // A key of the provider can have the name of a place.
+    for key in ["path", "header", "at"] {
+        let dir = project();
+        let to = format!("order String at {key}\n");
+        edit(dir.path(), SHAPE, "order String at metadata.order\n", &to);
+        assert!(!said(dir.path(), "N104").contains("U004"), "{key}");
+    }
     // Another port, and the recordings stay behind.
     let dir = project();
     let root = dir.path();

@@ -301,9 +301,16 @@ fn declare(decls: &mut Vec<Decl>, line: usize, raw: &str, draft: bool) -> Res<()
             decl.unread.push((line, key.into()));
         }
     } else {
-        let places = text.split(' ').skip(2);
-        let places = places.filter(|word| matches!(*word, "at" | "header" | "path"));
-        if places.count() > 1 {
+        // The word after at or header is a name and no place.
+        let mut words = text.split(' ').skip(2);
+        let mut places = 0;
+        while let Some(word) = words.next() {
+            places += usize::from(matches!(word, "at" | "header" | "path"));
+            if matches!(word, "at" | "header") {
+                words.next();
+            }
+        }
+        if places > 1 {
             let field = format!("{}.{}", decl.name, label(text));
             let why = "An input travels to one place. For the other, declare a second input of the same newtype.";
             return Err(problem("U004", line, &field, why));
