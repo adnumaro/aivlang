@@ -179,7 +179,7 @@ All 12 recorded inputs print `OK` on `fa408c2`. `sh bench/escapes/replay.sh` pri
 The fix is [one definition](outbound.md#one-verdict-for-every-command) and not two more names in the list. Three things would have stopped the pattern:
 
 - **The parts are a parameter.** `check_config` now takes `infra/` and `samples/`, so a caller that leaves one out does not compile. Before, forgetting looked the same as deciding.
-- **The commands are enumerated by the program and not by the author.** The new test reads `aivk help`. Before the fix, 32 of its 38 rows did not notice the sample.
+- **The commands are enumerated by the program and not by the author.** The new test reads `aivk help`. Before the fix, 32 of the 38 rows that ran did not notice the sample.
 - **An exception has a name.** `check_without_samples` is for the operator who looks at or stops what runs, or who reviews new samples. It has one caller.
 
 `aivk decide --output` showed the same gap from the other side. It copied `infra/` into the new project and would have left `samples/` behind.
