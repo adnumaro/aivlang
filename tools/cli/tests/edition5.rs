@@ -375,7 +375,6 @@ fn every_other_spelling_is_refused_and_names_its_repair() {
 fn a_refused_print_trace_or_failure_prints_the_line_that_replaces_it() {
     let rows = [
         (r#"~p"Hello""#, r#"print("Hello")"#),
-        (r#"~p("Hello $s")"#, r#"print("Hello $s")"#),
         (r#"~p"Hello $s""#, r#"print(f"Hello $s")"#),
         (r#"~p"Hello, " <> s"#, r#"print("Hello, " <> s)"#),
         (r#"~p s <> "!""#, r#"print(s <> "!")"#),
@@ -424,6 +423,20 @@ fn a_refused_print_trace_or_failure_prints_the_line_that_replaces_it() {
     }
 }
 
+/// In Edition 4 these parentheses keep the dollar. An author can also expect the value.
+#[test]
+fn a_sigil_around_a_dollar_shows_both_rows() {
+    let source = "main!Print =\n  let s = \"s\"\n  ~p(\"Hello $s\")\n";
+    let d = refused(&project(5, source), "P005", "has no sigils");
+    let message = d["message"].as_str().unwrap();
+    for (row, shown) in [("Hello $s", "Hello s\n"), ("Hello $$s", "Hello $s\n")] {
+        let row = format!("print(f\"{row}\")");
+        assert!(message.contains(&format!("write {row}")), "{d}");
+        let source = source.replace("~p(\"Hello $s\")", &row);
+        prints(&project(5, &source), shown);
+    }
+}
+
 /// No line is better than one that fails when it is pasted back.
 #[test]
 fn a_line_with_another_fault_is_not_suggested() {
@@ -466,25 +479,19 @@ loud s = s <> "!"
 "#;
     let dir = files(5, &policy, &[("domain", DOMAIN), ("main", source)]);
     prints(&dir, "A\nB\nC!\n3\n42\nend!\nABC!3!\nABC!3!!\n");
-    // The words are no keywords. A local name or a function of the module hides them.
-    let local = "main!Print = \"x\" |> show print\nshow print = print <> \"s\"\n";
-    prints(&project(5, local), "xs\n");
-    let own = "main!Print =\n  let s = print(\"x\")\n  console.print(s)\nprint s = s <> \"s\"\n";
-    prints(&project(5, own), "xs\n");
-    // A repair never sends the text to the function that hides the word.
-    for (old, new, shown) in [
-        ("~p\"x\"", "console.print(\"x\")", "x\n"),
-        ("console.println(\"x\")", "console.print(\"x\")", "x\n"),
-        ("~p(print(s))", "s |> print console.print", "xss\n"),
+    // Each word has one meaning. No equation, parameter, binding or pattern takes it.
+    for source in [
+        "main!Print = \"x\" |> show print\nshow print = print <> \"s\"\n",
+        "main!Print = print(\"x\")\nprint s = s <> \"s\"\n",
+        "main!Print =\n  let trace = \"x\"\n  print(trace)\n",
+        "main!Print = \"x\" |> Ok f print\nf r = case r\n  Ok(print) -> print\n  Error(Nil) -> \"\"\n",
+        "main!Print = ~p\"x\"\ntrace s = s\n",
     ] {
-        let d = refused(
-            &project(5, &own.replace("console.print(s)", old)),
-            "P00",
-            "",
+        refused(
+            &project(5, source),
+            "P007",
+            "means the same in every module",
         );
-        let message = d["message"].as_str().unwrap();
-        assert!(message.ends_with(&format!(" Write {new}")), "{d}");
-        prints(&project(5, &own.replace("console.print(s)", new)), shown);
     }
     refused(
         &project(5, "main = f(print)\nf g = 1"),

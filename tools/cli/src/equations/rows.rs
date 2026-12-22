@@ -170,6 +170,8 @@ impl<'a> Reader<'a> {
             i = self.step(i);
         }
         let mut out = Text::new();
+        // The braces of a record in another language, as in Order { id: "a" }.
+        let mut records: Vec<usize> = Vec::new();
         let mut pipes = 0;
         // The kind of each open delimiter. An object needs a comma after each field.
         let mut open: Vec<bool> = Vec::new();
@@ -193,6 +195,37 @@ impl<'a> Reader<'a> {
                 continue;
             }
             let before = previous.map(|p| &self.tokens[p]);
+            let record = match (token.1 == LeftBrace && self.record(i), records.last()) {
+                (true, _) => Some('('),
+                (_, Some(end)) if *end == i => Some(')'),
+                _ => None,
+            };
+            if let Some(sign) = record {
+                match sign {
+                    '(' => records.push(self.partner[i]?),
+                    _ => _ = records.pop(),
+                }
+                if sign == ')' && out.ends_with(',') {
+                    out.pop();
+                }
+                out.push(sign);
+                // What follows an opening parenthesis has no space before it.
+                previous = (sign == ')').then_some(i);
+                continue;
+            }
+            // `store::find` is `store.find`, and `Stage::Paid` is `Paid`.
+            if token.1 == Colon && matches!(self.tokens.get(i + 1), Some((_, Colon, _))) {
+                match (before.map(|t| &t.1), self.tokens.get(i + 2).map(|t| &t.1)) {
+                    (Some(Name { .. }), Some(Name { .. } | UpName { .. })) => out.push('.'),
+                    (Some(UpName { name }), Some(UpName { .. })) => {
+                        out.truncate(out.len() - name.len());
+                    }
+                    _ => return None,
+                }
+                skip = i + 2;
+                previous = None;
+                continue;
+            }
             let closing = matches!(token.1, RightParen | RightSquare | RightBrace);
             let broken = previous.is_some_and(|p| self.tokens[p..i].iter().any(|t| t.1 == NewLine));
             if closing && out.ends_with(',') {
@@ -322,6 +355,18 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Whether this brace opens the fields of a constructor.
+    fn record(&self, open: usize) -> bool {
+        use Token::*;
+        let named = open > 0 && matches!(self.tokens[open - 1].1, UpName { .. });
+        let inside = self.tokens.get(open + 1..open + 3);
+        let field = matches!(
+            inside,
+            Some([(_, Name { .. }, _), (_, Colon | Comma | RightBrace, _)])
+        );
+        named && field && self.partner[open].is_some()
+    }
+
     /// `x = 1 -> "a"` compares. It binds nothing.
     fn compares(&self, equal: usize) -> bool {
         use Token::*;
@@ -336,7 +381,11 @@ impl<'a> Reader<'a> {
         let start = range.start;
         let equal = self.find(start..range.end, |i| self.tokens[i].1 == Equal)?;
         let first = start + usize::from(self.tokens[start].1 == Let);
-        let name = self.expression(first..equal)?;
+        // The type of a binding is inferred.
+        let name = match &self.tokens[first..equal] {
+            [(_, Name { name }, _), (_, Colon | UpName { .. }, _), ..] => name.to_string(),
+            _ => self.expression(first..equal)?,
+        };
         let column = match self.first_in_row(start) {
             true => self.column(start),
             false => usize::MAX,
@@ -505,7 +554,11 @@ impl<'a> Reader<'a> {
                 if later.is_some() && cut.is_none() && piped && !inner {
                     return None;
                 }
-                let end = cut.unwrap_or(row.end);
+                let mut end = self.trim(arrow + 1..cut.unwrap_or(row.end)).end;
+                // A comma after each row, as in the match of another language.
+                if end > arrow + 1 && self.tokens[end - 1].1 == Comma {
+                    end -= 1;
+                }
                 items.push((Some(row.start..arrow), arrow + 1..end));
                 match cut {
                     Some(cut) => start = cut + usize::from(self.tokens[cut].1 == Comma),

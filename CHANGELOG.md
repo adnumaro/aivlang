@@ -51,6 +51,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - In edition 5, a pattern cannot repeat the name of a value of its module. P012 prints the guard that compares and the row that binds. A guard can name such a value directly, as in `User(id, ..) if id == admin`.
 - In edition 5, a message prints both readings where a finished line would have to guess, and P008 refuses a name that this module and one of its imports both declare.
 - In edition 5, P010 leaves an annotation that any rule of the project needs, such as the record of a query view. `fill` and `compose` write a type that a new body no longer gives. `check-targets` writes its programs in the edition of the project.
+- In edition 5, `print` and `trace` mean the same in every module and no name can hide them. A plain String that holds `$name` for a name in scope shows the row for its value and the row for its characters.
+- In edition 5, a slot such as `$0:d` also works on the freestanding ARM64 target.
 - In edition 5, write `?` for a missing expression. `aivk check` reports its type and scope, and nothing with a hole builds or runs. `aivk skeleton` drafts an equation from its contract or its calls.
 - One refusal in edition 5 prints every finished row of the project. It covers `if`, braces, `or`, pipes on several rows, a field that lacks its type and an Int inside a string. The first lesson is a program of nine lines, shorter than in edition 4.
 - Edition 5 has no sigils. Write `print(text)`, `trace(value)` and `Error(reason)`. `print` and `trace` give their argument back, also as a stage in any position. Write `let s = "Aiv" |> print` to bind a String once and print it.

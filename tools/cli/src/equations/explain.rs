@@ -284,6 +284,12 @@ pub(crate) fn explain(
         && error.message.starts_with("Unknown variable")
     {
         let module = &error.module;
+        let writes = matches!(name, "println" | "puts" | "printf" | "echo" | "putStrLn");
+        if writes && policy.imports.contains("aiv/console") {
+            let change = vec![(at..at + name.len(), "print".into())];
+            let why = "print writes a String.";
+            return respelled("T001", module, source, at, why, change);
+        }
         error.message = format!(
             "{name} does not exist. If it is a missing equation, aivk skeleton {module}.{name} writes it."
         ).into();

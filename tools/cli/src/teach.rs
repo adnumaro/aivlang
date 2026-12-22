@@ -853,6 +853,10 @@ pub fn spelled(card: &str, edition: Option<u8>) -> String {
 pub fn hint(code: &str, message: &str) -> Option<&'static str> {
     // Edition 5 prints the type without its module.
     let message = &message.replace("json.Value", "Value");
+    // The rows to choose from say all.
+    if message.contains("\n  For ") || message.contains("\n  To compare") {
+        return None;
+    }
     match code {
         "P003" if message.contains("decision") || message.contains("condition") => {
             Some("Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.")

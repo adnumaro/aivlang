@@ -566,6 +566,82 @@ fn a_sign_of_another_language_prints_the_right_one() {
 }
 
 /// The fault that would come next is already in the first refusal.
+/// Forms that a new author brings from Rust, Go or TypeScript.
+#[test]
+fn a_form_of_another_language_prints_the_row_of_this_one() {
+    for (from, to) in [
+        (
+            "main = f(1)\nf x =\n  let y: Int = x + 1\n  y\n",
+            "main = f(1)\nf x =\n  let y = x + 1\n  y\n",
+        ),
+        (
+            "main = f(1)\nfn f(x: Int) -> Int { x + 1 }\n",
+            "main = f(1)\nf x = x + 1\n",
+        ),
+        (
+            "main = f(1)\nfn f(x: Int) -> Int {\n  let y = x + 1\n  y\n}\n",
+            "main = f(1)\nf x =\n  let y = x + 1\n  y\n",
+        ),
+        (
+            "main = f(1)\nf n =\n  n > 2 => \"big\"\n  otherwise -> \"small\"\n",
+            "main = f(1)\nf n =\n  n > 2 -> \"big\"\n  _ -> \"small\"\n",
+        ),
+        (
+            "main = f(1)\nf n = match n {\n  1 => \"a\",\n  _ => \"b\",\n}\n",
+            "main = f(1)\nf n = case n\n  1 -> \"a\"\n  _ -> \"b\"\n",
+        ),
+        (
+            "main = f(1)\nf n =\n  n > 2 -> \"big\"\n  else -> \"small\"\n",
+            "main = f(1)\nf n =\n  n > 2 -> \"big\"\n  _ -> \"small\"\n",
+        ),
+        (
+            "main!Print = println(\"a\")\n",
+            "main!Print = print(\"a\")\n",
+        ),
+        (
+            "main!Print = \"a\" |> loud print\nloud s = twice (s) <> \"!\"\ntwice s = s <> s\n",
+            "main!Print = \"a\" |> loud print\nloud s = twice(s) <> \"!\"\ntwice s = s <> s\n",
+        ),
+        (
+            "Order(id String, total Int)\nmain = f(Order { id: \"a\", total: 3 })\nf o Order = o.id\n",
+            "Order(id String, total Int)\nmain = f(Order(id: \"a\", total: 3))\nf o Order = o.id\n",
+        ),
+        (
+            "Stage = Paid | Held(String)\nmain = f(Stage::Paid)\nf s = case s\n  Stage::Paid -> 1\n  _ -> 2\n",
+            "Stage = Paid | Held(String)\nmain = f(Paid)\nf s = case s\n  Paid -> 1\n  _ -> 2\n",
+        ),
+    ] {
+        assert_eq!(rewritten(from), to);
+    }
+    for (main, says) in [
+        ("main = Order::new(1)", "There is no ::."),
+        (
+            "main = f(1)\nf n = n > 2 ? \"a\" : \"b\"",
+            "There is no if.",
+        ),
+        ("main = f(1)\nf n = n + ", "no value on its right side"),
+        (
+            "main = f(1)\nf n = case n\n  1 ->\n  _ -> 2",
+            "ends too soon",
+        ),
+        ("main = \"a", "no closing quote"),
+        ("main = f(1)\nf x = if x > 1", "There is no if."),
+        (
+            "main = f(1)\nf x =\n  if x > 1\n    \"a\"\n  \"b\"",
+            "There is no if.",
+        ),
+        ("main = f(1)\nf x = x + 1 2 =", "cannot stand here"),
+    ] {
+        let d = refused(main);
+        let message = d["message"].as_str().unwrap();
+        assert!(
+            message.contains(says) && !message.contains("Gleam"),
+            "{main}\n{d}"
+        );
+        assert!(!message.contains("expected one of"), "{main}\n{d}");
+    }
+}
+
 #[test]
 fn a_refusal_names_the_fault_behind_the_rows_that_it_prints() {
     let d = refused("main!Print = ~p(3)");

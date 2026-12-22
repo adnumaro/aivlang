@@ -494,13 +494,17 @@ fn settle(
     let faulty = last.filter(spelling).and_then(|error| {
         let source = after.get(&error.module)?;
         let row = crate::position(source, error.offset as usize).0;
-        Some((error.module, row))
+        Some((error.module, row, error.message))
     });
-    if faulty
-        .as_ref()
-        .is_some_and(|(path, n)| *path == module && *n == row)
+    if let Some((path, n, message)) = &faulty
+        && *path == module
+        && *n == row
     {
         first.cause = None;
+        // It can hold the two rows between which only the author can choose.
+        if message.contains("\n  For ") {
+            first.message = first.message.and(message.clone());
+        }
         return first;
     }
     // The rewrite can be in another row, such as the header of the equation.
@@ -532,7 +536,7 @@ fn settle(
             let start = (rows.start as isize + moved) as usize + 1;
             moved += text.len() as isize - rows.len() as isize;
             let holds = |n: usize| (start..start + text.len()).contains(&n);
-            if faulty.as_ref().is_some_and(|(p, n)| p == path && holds(*n)) {
+            if faulty.as_ref().is_some_and(|(p, n, _)| p == path && holds(*n)) {
                 continue;
             }
             let span = match rows.len() {

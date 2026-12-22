@@ -11,7 +11,6 @@ mod reserved;
 mod rows;
 pub(crate) mod types;
 pub(crate) mod words;
-use aiv_transition::show::Message;
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
 use aiv_core::{
     ast::{Definition, Publicity, Statement, UntypedModule},
@@ -25,6 +24,7 @@ use aiv_core::{
     },
 };
 use aiv_frontend::{Lowered, boolean, declarations, lower_expressions};
+use aiv_transition::show::Message;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn error(module: &str, at: u32, message: impl Into<Message>) -> Diagnostic {
@@ -597,6 +597,7 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
             "A row ends without a sign.",
             Some((1, std::string::String::new())),
         ),
+        Some('"') => ("This String has no closing quote on its row.", None),
         Some('\'') => (
             "A String stands in double quotes.",
             quoted().map(|text| (text.len() + 2, format!("\"{text}\""))),
@@ -759,6 +760,7 @@ pub(crate) fn laid_out(
     {
         return error;
     }
+    let error = said(error, source);
     let at = error.offset as usize;
     let Some((range, text)) = rows::rewrite(source, at) else {
         return error;
@@ -777,6 +779,34 @@ pub(crate) fn laid_out(
     }
     let (code, why) = (error.code.clone(), error.message.clone());
     words::respelled(&code, &error.module, source, at, why, vec![(range, text)])
+}
+
+const PATHS: &str = "There is no ::. A module takes a point, as in store.find(x). A constructor stands alone, as in Paid.";
+
+/// The parser of the core lists the signs that it could read next. They belong to the
+/// lowered text, so name only the one that the author wrote.
+fn said(mut error: Diagnostic, source: &str) -> Diagnostic {
+    let at = error.offset as usize;
+    let written = scan(&error.module, source).ok().and_then(|tokens| {
+        let token = tokens.iter().find(|t| t.0 as usize == at && t.2 > t.0)?;
+        Some(source[at..token.2 as usize].to_owned())
+    });
+    let row = source[..at].rsplit('\n').next().unwrap_or_default();
+    let ternary = source[at..].starts_with(':') && row.contains(" ? ");
+    if error.message.contains("if expressions") || source[at..].starts_with("if ") || ternary {
+        error.message = "There is no if. Write one row for each condition, as in x > 1 -> \"a\", and end with _ -> for the rest.".into();
+    } else if let Some(rest) = error.message.strip_prefix("Syntax error\n") {
+        error.message = match written.filter(|text| !text.contains('\n')) {
+            // The core explains it, in part for the language that it comes from.
+            _ if !rest.starts_with("I was not expecting this") => {
+                let ours = |line: &&str| !line.to_lowercase().contains("gleam");
+                Message::compiler(&rest.lines().filter(ours).collect::<Vec<_>>().join("\n"))
+            }
+            Some(written) => format!("{written} cannot stand here.").into(),
+            None => "This row ends too soon.".into(),
+        };
+    }
+    error
 }
 
 /// `names` holds the public names that Edition 5 writes without a module.
@@ -800,6 +830,11 @@ pub fn parse(
         names::no_imports(module, &tokens)?;
         let lowered = types::lower(module, source, &tokens)?;
         (typed, data) = (lowered.tokens, lowered.data);
+        // Types and headers drop it. In a body it can join a module or a type.
+        let joined = |pair: &[Spanned]| matches!(pair, [(_, Token::Colon, end), (at, Token::Colon, _)] if end == at);
+        if let Some(at) = tokens.windows(2).position(joined) {
+            return Err(error(module, tokens[at].0, PATHS));
+        }
     }
     if canonical {
         canonical::surface(module, source, &tokens, data, edition == 5)?;

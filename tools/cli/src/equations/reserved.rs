@@ -45,11 +45,41 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
     use Token::*;
     let mut changes = Vec::new();
     let mut first: Option<(u32, std::string::String)> = None;
-    for line in declarations(source, tokens) {
+    let lines = declarations(source, tokens);
+    let own = |word: &str| {
+        lines
+            .iter()
+            .any(|line| matches!(&line[0].1, Name { name } if name == word))
+    };
+    for line in &lines {
         let kind = matches!(line[0].1, UpName { .. } | Pub | Opaque)
             || matches!(line, [(_, Type, _), (_, UpName { .. }, _), ..]);
-        let equal = line.iter().position(|t| t.1 == Equal).unwrap_or(line.len());
+        // The body starts at = or, in another language, at a brace.
+        let body = line
+            .iter()
+            .enumerate()
+            .position(|(i, t)| t.1 == Equal || t.1 == LeftBrace && i > 0 && line[i - 1].1 != Bang);
+        let equal = body.unwrap_or(line.len());
         for (i, token) in line.iter().enumerate() {
+            let arrow = |i: usize| {
+                let pair = line.get(i..i + 2);
+                matches!(pair, Some([(_, Equal, end), (at, Greater, _)]) if end == at)
+            };
+            // Rust, JavaScript and Scala write => in a row.
+            if arrow(i) {
+                first.get_or_insert_with(|| (token.0, "A row has -> before its result.".into()));
+                changes.push((token.0 as usize..line[i + 1].2 as usize, "->".into()));
+            }
+            // The row for the rest. As a name it would be a condition.
+            let rest = matches!(&token.1, Name { name }
+                if matches!(name.as_str(), "else" | "otherwise" | "default") && !own(name));
+            let row = i > 0 && matches!(line[i - 1].1, NewLine | LeftBrace | Comma);
+            let result = matches!(line.get(i + 1), Some((_, RArrow, _))) || arrow(i + 1);
+            if rest && row && result {
+                first.get_or_insert_with(|| (token.0, "The last row starts with _.".into()));
+                changes.push((token.0 as usize..token.2 as usize, "_".into()));
+                continue;
+            }
             let Some(name) = keyword(source, token) else {
                 continue;
             };

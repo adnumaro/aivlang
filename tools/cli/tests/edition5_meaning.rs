@@ -262,6 +262,38 @@ fn a_finished_row_keeps_what_the_author_wrote() {
     assert!(!message.contains("Write "), "{message}");
 }
 
+/// The two rows that a String with the name of a value offers.
+#[test]
+fn a_string_that_looks_like_a_template_shows_both_programs() {
+    let hi = |text: &str| format!("main!Print = \"Aiv\" |> hi print\nhi name = \"a \" <> {text}\n");
+    let (code, line, message) = refused(USER, &hi("\"Hello $name for $5\""));
+    assert_eq!((code.as_str(), line), ("P007", 2), "{message}");
+    let row = |mark: &str| message.lines().find_map(|line| line.strip_prefix(mark));
+    let value = row("  For the value of name, write ").expect(&message);
+    let plain = row("  For the characters, write ").expect(&message);
+    let main = |row: &str| format!("main!Print = \"Aiv\" |> hi print\n{row}\n");
+    runs(&main(value), "a Hello Aiv for $5\n");
+    runs(&main(plain), "a Hello $name for $5\n");
+    // A binding and a value of the module count too. Any other name is text, and so is
+    // a String in a pattern.
+    for (main, refuses) in [
+        (
+            "main!Print =\n  let n = \"x\"\n  print(\"$n\" <> n)\n",
+            true,
+        ),
+        ("root = \"x\"\nmain!Print = print(\"$root\")\n", true),
+        ("main!Print = print(\"$name costs $5\")\n", false),
+        (
+            "main!Print = \"a\" |> f print\nf s = case s\n  \"$s\" -> \"b\"\n  _ -> s\n",
+            false,
+        ),
+    ] {
+        let dir = project(&[("domain", USER), ("main", main)]);
+        let out = kit(dir.path(), &["check"]);
+        assert_eq!(!out.status.success(), refuses, "{main}\n{out:?}");
+    }
+}
+
 #[test]
 fn a_header_that_promises_another_result_is_told() {
     let f = |ty: &str| format!("main = f(1)\nf(x: Int) -> {ty} = x + 1\n");

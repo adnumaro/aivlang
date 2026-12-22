@@ -32,6 +32,22 @@ fn rejects(project: &TempDir, flags: &[&str], why: &str) -> String {
     message.into_owned()
 }
 
+/// bench/arm64/check.sh runs this program and compares what it prints.
+#[test]
+fn a_decimal_slot_builds() {
+    let project = example(include_str!("fixtures/arm64/decimal.aivl"), false);
+    let path = project.path().join("aiv.toml");
+    let manifest = fs::read_to_string(&path).unwrap();
+    fs::write(&path, manifest.replace("edition = 4", "edition = 5")).unwrap();
+    let out = Command::new(KIT)
+        .arg("build")
+        .arg(project.path())
+        .args(FLAGS)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+}
+
 #[test]
 fn raw_memory_is_effect_checked() {
     rejects(

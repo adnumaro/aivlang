@@ -47,19 +47,6 @@ pub(crate) fn respelled(
     })
 }
 
-/// The word that replaces a sigil. When the module uses the same name for something
-/// else, the word needs its module. A later pass drops the module where it can.
-fn spelled(tokens: &[Spanned], word: &str) -> String {
-    let taken = tokens.windows(2).any(|w| {
-        let member = matches!(w[0].1, Token::Tilde | Token::Dot | Token::At);
-        !member && matches!(&w[1].1, Token::Name { name } if name == word)
-    });
-    match library(word) {
-        Some((_, qualifier)) if taken => format!("{qualifier}.{word}"),
-        _ => word.into(),
-    }
-}
-
 /// The end of the expression that starts at `from`, on the same row.
 fn row(tokens: &[Spanned], from: usize) -> usize {
     use Token::*;
@@ -124,7 +111,7 @@ fn sigil(source: &str, tokens: &[Spanned], i: usize) -> (usize, String) {
         },
         _ => return (i + 1, "".into()),
     };
-    let call = |end, value: &str| call(tokens, i, end, &spelled(tokens, word), value);
+    let call = |end, value: &str| call(tokens, i, end, word, value);
     let from = i + 2;
     let end = row(tokens, from);
     let value = &tokens[from..end];
@@ -138,16 +125,15 @@ fn sigil(source: &str, tokens: &[Spanned], i: usize) -> (usize, String) {
         _ => respell(source, value),
     };
     match value {
-        [] => (from, spelled(tokens, word)),
+        [] => (from, word.into()),
         [(_, String { .. }, _)] if i > 0 && tokens[i - 1].1 == Pipe => {
-            let print = spelled(tokens, word);
-            (end, format!("f{} {print}", slice(source, value)))
+            (end, format!("f{} {word}", slice(source, value)))
         }
         [(at, LeftParen, _), ..] if *at == tokens[i + 1].2 => {
             let close = arguments(tokens, from).and_then(|args| Some(args.last()?.end));
             match close {
                 Some(close) => (close + 1, call(close + 1, &text(&tokens[from + 1..close]))),
-                None => (from, spelled(tokens, word)),
+                None => (from, word.into()),
             }
         }
         [(_, String { .. }, _), ..] if word == "Error" => {
@@ -193,6 +179,20 @@ pub(super) fn lower(
     policy: &Policy,
 ) -> Result<(Vec<Spanned>, Sites), Diagnostic> {
     use Token::*;
+    for line in declarations(source, &tokens) {
+        let (_, bound, _) = bindings(line);
+        let taken = line.iter().enumerate().find_map(|(i, t)| match &t.1 {
+            Name { name } if library(name).is_some() => {
+                (i == 0 || bound.contains(name.as_str())).then_some((t.0, name))
+            }
+            _ => None,
+        });
+        if let Some((at, name)) = taken {
+            let message =
+                format!("{name} means the same in every module. Choose another name here.");
+            return Err(Diagnostic::at("P007", module, at, message));
+        }
+    }
     if let Some(first) = tokens.iter().position(|t| t.1 == Tilde) {
         let mut changes = Vec::new();
         let mut i = first;
@@ -210,35 +210,31 @@ pub(super) fn lower(
         return Err(respelled("P005", module, source, at, why, changes));
     }
     let lines = declarations(source, &tokens);
-    let own: BTreeSet<_> = lines
-        .iter()
-        .filter_map(|line| match &line[0].1 {
-            Name { name } => Some(name.as_str()),
-            _ => None,
-        })
-        .collect();
+    let values = super::patterns::values(&lines);
+    for line in &lines {
+        written_slot(module, source, line, &values)?;
+    }
     let mut out = Vec::with_capacity(tokens.len());
     let mut sites = Sites::new();
     let mut next = lines.iter().peekable();
-    let mut scope: (&str, BTreeSet<&str>, u32) = ("", BTreeSet::new(), 0);
+    let mut scope = ("", 0);
     for (i, token) in tokens.iter().enumerate() {
         if let Some(line) = next.next_if(|line| line[0].0 == token.0 && line[0].1 == token.1) {
-            scope = bindings(line);
+            let (function, _, body) = bindings(line);
+            scope = (function, body);
         }
-        let (function, bound, body) = &scope;
+        let (function, body) = &scope;
         let (at, Name { name }, end) = token else {
             out.push(token.clone());
             continue;
         };
         let before = i.checked_sub(1).map(|i| &tokens[i].1);
         let after = tokens.get(i + 1);
-        let hidden = |word: &str| own.contains(word) || bound.contains(word);
-        // console.print(x) and observe.trace(x) would be a second spelling, unless
-        // this module or equation gives the word another meaning.
+        // console.print(x) and observe.trace(x) would be a second spelling.
         if matches!(name.as_str(), "console" | "observe")
             && !matches!(before, Some(Dot | At))
             && let Some((_, Dot, _)) = after
-            && let Some((place, Name { name: member }, stop)) = tokens.get(i + 2)
+            && let Some((_, Name { .. }, stop)) = tokens.get(i + 2)
             && policy
                 .imports
                 .iter()
@@ -246,22 +242,9 @@ pub(super) fn lower(
                 .eq([&format!("aiv/{name}")])
         {
             let word = if name == "console" { "print" } else { "trace" };
-            if hidden(word) && member == word {
-                if word == "trace" {
-                    sites.insert(*place, format!("{module}.{function}@{place}"));
-                }
-                out.push(token.clone());
-                continue;
-            }
             let range = *at as usize..*stop as usize;
-            let (why, to) = match hidden(word) {
-                true => (
-                    format!("Edition 5 calls it {word}."),
-                    format!("{name}.{word}"),
-                ),
-                false => (format!("{word} needs no module."), word.to_owned()),
-            };
-            let changes = vec![(range, to)];
+            let why = format!("{word} needs no module.");
+            let changes = vec![(range, word.to_owned())];
             return Err(respelled(
                 "P007",
                 module,
@@ -275,9 +258,21 @@ pub(super) fn lower(
             at >= body
                 && !matches!(before, Some(Dot | At | Let))
                 && !matches!(after, Some((_, Dot | Colon, _)))
-                && !hidden(name)
         });
         let Some((path, qualifier)) = library else {
+            if at >= body
+                && let Some((open, LeftParen, _)) = after
+                && open != end
+                // A value takes no () at all, which is another rule.
+                && !matches!(tokens.get(i + 2), Some((_, RightParen, _)))
+                && !matches!(name.as_str(), "and" | "or" | "not")
+                && !stage(&tokens, i)
+            {
+                let why = format!("A call has no space before (, as in {name}(x).");
+                let change = vec![(*end as usize..*open as usize, "".into())];
+                let at = *at as usize;
+                return Err(respelled("P007", module, source, at, why, change));
+            }
             out.push(token.clone());
             continue;
         };
@@ -336,6 +331,71 @@ pub(super) fn lower(
         out.extend([(*at, qualifier, *at), (*at, Dot, *at), token.clone()]);
     }
     Ok((out, sites))
+}
+
+/// A plain String keeps its dollars. If one of them names a value in scope, its author
+/// can expect that value, so show both programs.
+fn written_slot(
+    module: &str,
+    source: &str,
+    line: &[Spanned],
+    values: &BTreeSet<&str>,
+) -> Result<(), Diagnostic> {
+    use Token::*;
+    let (_, bound, _) = bindings(line);
+    for (i, (at, token, end)) in line.iter().enumerate() {
+        let String { .. } = token else { continue };
+        let before = i.checked_sub(1).map(|i| &line[i]);
+        if matches!(before, Some((_, Name { name }, stop)) if name == "f" && stop == at) {
+            continue;
+        }
+        let start = line[..i]
+            .iter()
+            .rposition(|t| t.1 == NewLine)
+            .map_or(0, |i| i + 1);
+        let row = &line[start..];
+        let row = &row[..row.iter().position(|t| t.1 == NewLine).unwrap_or(row.len())];
+        // In a pattern a String can only mean its characters.
+        let arrow = row
+            .iter()
+            .position(|t| t.1 == RArrow)
+            .filter(|arrow| i - start < *arrow);
+        let compares = |t: &Spanned| matches!(t.1, EqualEqual | NotEqual | If);
+        if arrow.is_some_and(|arrow| !row[..arrow].iter().any(compares)) {
+            continue;
+        }
+        let text = &source[*at as usize + 1..*end as usize - 1];
+        let mut parts = text.split('$');
+        let mut value = parts.next().unwrap_or_default().to_owned();
+        let mut slot = None;
+        for part in parts {
+            let word = part.len()
+                - part
+                    .trim_start_matches(|c: char| {
+                        c == '_' || c.is_ascii_lowercase() || c.is_ascii_digit()
+                    })
+                    .len();
+            let word = &part[..word];
+            let named = bound.contains(word) || values.contains(word);
+            slot = slot.or(named.then_some(word));
+            value += if named { "$" } else { "$$" };
+            value += part;
+        }
+        let Some(slot) = slot else { continue };
+        let (first, last) = (row[0].0 as usize, row[row.len() - 1].2 as usize);
+        let with = |text: std::string::String| {
+            let (head, tail) = (&source[first..*at as usize], &source[*end as usize..last]);
+            Message::row(&format!("{head}f\"{text}\"{tail}"))
+        };
+        let mut message = Message::from(format!("This String prints ${slot} as it stands."));
+        if let Some((value, plain)) = with(value).zip(with(text.replace('$', "$$"))) {
+            let first = Message::from(format!("  For the value of {slot}, write ")).more(value);
+            let second = Message::from("  For the characters, write ").more(plain);
+            message = message.and(first).and(second);
+        }
+        return Err(Diagnostic::at("P007", module, *at, message));
+    }
+    Ok(())
 }
 
 /// The name of an equation, every name it binds and where its body starts.

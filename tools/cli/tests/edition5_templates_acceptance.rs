@@ -263,7 +263,7 @@ fn a_print_binding_holds_the_text_and_the_value_keeps_its_own_name() {
 fn escaped_dollars_and_projected_values_are_data_not_expressions() {
     let source = r#"main!Print = 8 |> f"Price $$$0:d, slot \u{24}0:d" print"#;
     assert_eq!(console(source).run(""), "Price $8, slot $0:d\n");
-    let source = r#"main!Print = #("$1:d $label",8) |> f"$0.0 $0.1:d" print
+    let source = r#"main!Print = #(f"$$1:d $$label",8) |> f"$0.0 $0.1:d" print
 label = "hidden""#;
     assert_eq!(console(source).run(""), "$1:d $label 8\n");
     for selector in ["$0.name", "$0..1", "$0.-1", "$0.+1", "$0foo"] {

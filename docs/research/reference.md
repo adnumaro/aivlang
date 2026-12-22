@@ -117,9 +117,9 @@ main!Print = "Aiv" |> loud print loud print
 loud s = s <> "!"
 ```
 
-This prints `Aiv!` and then `Aiv!!`. Build a failure with `Error("missing")` for a code or `Error(Missing)` for a typed payload. Only `f"..."` interpolates names, as in `print(f"Hello, $name!")`. Escape its dollars with `$$`. An ordinary String keeps them.
+This prints `Aiv!` and then `Aiv!!`. Build a failure with `Error("missing")` for a code or `Error(Missing)` for a typed payload. Only `f"..."` interpolates names, as in `print(f"Hello, $name!")`. Escape its dollars with `$$`. An ordinary String keeps them. If one of them names a value in scope, P007 shows the row for the value and the row for the characters.
 
-`print` and `trace` are not reserved. A local name or a function of the module hides them, and `console.print(text)` then reaches the first one. Both need their approved import, a grant and a declared effect, as before. They cannot be passed as values.
+`print` and `trace` mean the same in every module, so no equation, parameter or binding can take their name. Both need their approved import, a grant and a declared effect, as before. They cannot be passed as values.
 
 ```aiv
 main!Print =
@@ -146,7 +146,7 @@ label o Order = case o.stage
 
 ##### Refusals
 
-A refusal prints the finished line if only one is possible, with every rule applied to it. The other rows to replace follow, in every module of the project. `aivk repair` writes the same rows, one module at a time. This covers the forms of Edition 4, common layouts of other languages such as `if`, braces, `or` and pipes on several rows, a field that lacks its type, and an Int or a field inside a string. The Kit parses the rows before it prints them.
+A refusal prints the finished line if only one is possible, with every rule applied to it. The other rows to replace follow, in every module of the project. `aivk repair` writes the same rows, one module at a time. This covers the forms of Edition 4, common forms of other languages such as `if`, `fn f(x: Int) -> Int { … }`, `let y: Int`, `Order { id: "a" }`, `Stage::Paid`, `println`, `or`, a `match` with `=>` and commas, and pipes on several rows, a field that lacks its type, and an Int or a field inside a string. The Kit parses the rows before it prints them.
 
 A finished line promises the meaning of its author. Where two readings fit, the message prints both and chooses none, as for `Round Paid`, which can be a value inside `Round` or two alternatives. If a header states the type of its result and the finished rows give another, the refusal says so. A test spoils every annotation of the starters and examples, writes only the printed rows and expects each source back.
 

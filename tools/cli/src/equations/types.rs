@@ -649,6 +649,10 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
             .iter()
             .position(|t| !matches!(t.1, Pub | Fn | Let | Const));
         let stop = written.iter().position(|t| matches!(t.1, Equal | Bang));
+        // `fn f(x: Int) -> Int { ... }` lacks the = of its body.
+        let brace = written.iter().position(|t| t.1 == LeftBrace);
+        let braced = brace.filter(|brace| stop.is_none_or(|stop| *brace < stop));
+        let stop = braced.or(stop);
         if let (Some(from), Some(stop)) = (from, stop)
             && let Name { name } = &written[from].1
         {
@@ -657,6 +661,9 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
             }
             reader.tokens = &written[from + 1..stop];
             let fields = reader.header()?;
+            if braced.is_some() {
+                reader.slip("An equation has = before its body.");
+            }
             if let Some(slip) = reader.slip {
                 let mut text = name.to_string();
                 for Field { label, ty } in &fields {
@@ -665,10 +672,14 @@ pub(super) fn lower(module: &str, source: &str, tokens: &[Spanned]) -> Result<Lo
                         text += &format!(" {}", reader.text(ty));
                     }
                 }
+                if braced.is_some() {
+                    text += " =";
+                }
                 first.get_or_insert(slip);
                 changes.push((start as usize..written[stop - 1].2 as usize, text));
             }
-            let equal = written.iter().position(|t| t.1 == Equal).unwrap_or(stop);
+            let equal = written.iter().position(|t| t.1 == Equal);
+            let equal = equal.filter(|_| braced.is_none()).unwrap_or(stop);
             if stop < equal
                 && let Some(text) = effects(source, &written[stop..equal])
             {
