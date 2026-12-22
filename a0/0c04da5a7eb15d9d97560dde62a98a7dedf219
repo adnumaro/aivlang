@@ -1,0 +1,143 @@
+tools/cli/src/repartition.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 202
+bench/escapes/samples/renamed.toml
+  s_d6e4b6bb587f68::t_51d97dd0554be4 1-5
+CHANGELOG.md
+  s_d6e4b6bb587f68::t_15c3c761f7d785 27,29
+bench/escapes/samples/answered.toml
+  s_d6e4b6bb587f68::t_51d97dd0554be4 1-5
+tools/cli/src/database/live.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 50,430,432,469,589,623,645,790,794,804,807,834,837,839,849-850,852,855,858,861,863,918
+  s_d6e4b6bb587f68::t_c8362d3c628e0c 575,578
+docs/research/status.md
+  s_d6e4b6bb587f68::t_15c3c761f7d785 21
+  s_d6e4b6bb587f68::t_6e6d1f255302be 29
+tools/cli/src/impact.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 252,260,262,265
+tools/cli/src/operation.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 390,562
+  s_d6e4b6bb587f68::t_b92d7bada6c3df 388
+tools/cli/src/prepare.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 98,120,144
+tools/cli/src/single.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 81,87
+tools/cli/src/samples.rs
+  s_d6e4b6bb587f68::t_c8362d3c628e0c 6-12,14,94-96,98-103,105-107,112-122,132-136,140-144,150,156-159,161-162,167-168,175,180,187-194,199-206,208-219,221,227-238,247-251,259-279,285-288,294-298,302,304-308,310,323,326-327,337-348,373,378-382,419,466,469,475,479,486-488,490-493,502,518-519,527-531,541,544,559
+  s_d6e4b6bb587f68::t_348ae2221b72a8 169-174,176-177,179,181-185,195-198,239-246,252-258,280-284,301,374-377,494-500
+tools/cli/src/show.rs
+  s_d6e4b6bb587f68::t_c8362d3c628e0c 91-94
+  s_d6e4b6bb587f68::t_348ae2221b72a8 24-28,41-45,141-144,161-164
+  s_d6e4b6bb587f68::t_80772ad2892956 1-23,29-40,46-90,95-140,145-160,165-179
+tools/cli/src/teach.rs
+  s_d6e4b6bb587f68::t_c8362d3c628e0c 646-647
+bench/escapes/samples/forged.toml
+  s_d6e4b6bb587f68::t_51d97dd0554be4 1-5
+tools/cli/tests/verdicts.rs
+  s_d6e4b6bb587f68::t_65f0b4d74e907e 333
+  s_d6e4b6bb587f68::t_348ae2221b72a8 251-332,334,336-352
+  s_d6e4b6bb587f68::t_ebd85d86088e3a 335
+tools/cli/src/repair.rs
+  s_d6e4b6bb587f68::t_c8362d3c628e0c 8,285-286,298-303
+  s_d6e4b6bb587f68::t_348ae2221b72a8 653-658
+  s_d6e4b6bb587f68::t_80772ad2892956 1009
+compiler/transition/src/lib.rs
+  s_d6e4b6bb587f68::t_b92d7bada6c3df 22
+tools/cli/src/describe.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 165,181,195,197,199,202,205,208
+tools/cli/src/readings.rs
+  s_d6e4b6bb587f68::t_b92d7bada6c3df 1665
+  s_d6e4b6bb587f68::t_80772ad2892956 1672,1696
+tools/cli/src/check_rule/targets.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 657
+docs/research/outbound.md
+  s_d6e4b6bb587f68::t_15c3c761f7d785 183,197,237,239,245-258,262,264-268,286-295,308,320-325,342,344
+  s_d6e4b6bb587f68::t_dcd666ec24ea7b 327
+  s_d6e4b6bb587f68::t_fd5c4ad44c58a0 356
+  s_d6e4b6bb587f68::t_d72b79dccb93ca 326
+tools/cli/src/starter.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 107
+docs/research/Aiv.sha256
+  s_d6e4b6bb587f68::t_6e6d1f255302be 1
+tools/cli/src/hex_policy.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 26,405
+tools/cli/src/witness.rs
+  s_d6e4b6bb587f68::t_b92d7bada6c3df 6,523
+bench/escapes/replay.sh
+  s_d6e4b6bb587f68::t_51d97dd0554be4 86-88,166-230,305-313,315
+tools/cli/src/suggestions.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 105
+bench/escapes/README.md
+  s_d6e4b6bb587f68::t_15c3c761f7d785 60-64,73
+tools/cli/src/derive.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 240
+tools/cli/src/discover.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 297,302,305
+tools/cli/src/assurance.rs
+  s_d6e4b6bb587f68::t_b92d7bada6c3df 436-437
+tools/cli/src/devdb.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 206
+tools/cli/src/check_rule.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 1789
+tools/cli/src/context.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 235,237,242,245,249,255-256,258
+tools/cli/src/protocol.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 100,106
+tools/cli/tests/outbound_samples.rs
+  s_d6e4b6bb587f68::t_348ae2221b72a8 199-200,209,289-298,301-311,317-356,367,370,396-468,470-583,1065-1077
+  s_d6e4b6bb587f68::t_65f0b4d74e907e 469
+tools/cli/src/main.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 161,167,170,172,580,630,681,790,902,917,936,963,967,977,997,1001,1006
+  s_d6e4b6bb587f68::t_b92d7bada6c3df 1-2,163-165,686,935
+  s_d6e4b6bb587f68::t_c8362d3c628e0c 913-915
+tools/cli/src/decision.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 370
+tools/cli/src/compose.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 100,188
+compiler/transition/src/outbound.rs
+  s_d6e4b6bb587f68::t_b92d7bada6c3df 37,45-52
+  s_d6e4b6bb587f68::t_da13203cc717e3 53
+tools/cli/src/dev.rs
+  s_d6e4b6bb587f68::t_b92d7bada6c3df 171
+tools/cli/src/project.rs
+  s_d6e4b6bb587f68::t_b92d7bada6c3df 261-265,279
+tools/cli/src/advice.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 338,341,347,350,352,355,358
+runtime/beam/samples.escript
+  s_d6e4b6bb587f68::t_c8362d3c628e0c 63-69,72-79,81-86,88-91,93-127,153,237,256,259
+  s_d6e4b6bb587f68::t_536a6b214b094d 80,87,92,234-236
+tools/cli/src/gleam.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 55
+tools/cli/src/dispatch.rs
+  s_d6e4b6bb587f68::t_80772ad2892956 52
+tools/cli/src/runtime.rs
+  s_d6e4b6bb587f68::t_c8362d3c628e0c 119-129,134
+  s_d6e4b6bb587f68::t_dbd1c696a9e76d 118
+docs/research/escapes.md
+  s_d6e4b6bb587f68::t_15c3c761f7d785 19,146,148,157-161,196-207,227
+docs/research/tour/evidence.json
+  s_1917232f90adf5::t_491a99226b5d10 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a00c04da5a7eb15d9d97560dde62a98a7dedf219",
+  "prompts": {},
+  "sessions": {
+    "s_1917232f90adf5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8bf1707a-6c52-4c6b-bbf5-2fc8db46df3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_d6e4b6bb587f68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5a29b8b-3e6d-4796-a10c-aad09a3376f0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
