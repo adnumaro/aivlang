@@ -22,6 +22,8 @@ use std::{
 
 mod edits;
 mod identity;
+#[cfg(feature = "native")]
+pub(crate) mod targets;
 
 const MAX_CASES: usize = 256;
 const MAX_FILE_BYTES: u64 = 256 * 1024;

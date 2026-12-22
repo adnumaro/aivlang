@@ -195,6 +195,71 @@ At 64 rejections the anonymous footprint fell by 8 MiB in both runs. These are e
 
 An earlier pre-optimization run at `289cc61` exhausted the arena after 15 complete rejections. [Native split](../../runtime/native/codec.aivl) began reusing the original string for absent separators in `00098a3`, before the measurements above.
 
+## Compare a rule on both targets
+
+[`aivk check-rule`](records.md#check-the-rule-with-independent-cases) runs independent cases on OTP only. A rule that passes there can answer differently on ARM64 and nothing reports it. This experiment adds `aivk check-targets PROJECT --cases FILE` to the native Kit. It reads the same case file, runs every case on OTP and on Linux ARM64 and reports each case that the two targets answer differently. The console and server Kits do not have the command.
+
+```sh
+just native-kit
+bin/native/aivk check-targets examples/records --cases tools/cli/tests/fixtures/rule_records.json
+just targets examples/records tools/cli/tests/fixtures/rule_records.json
+```
+
+The [command](../../tools/cli/src/check_rule/targets.rs) copies the modules that the operation's module imports and writes one console module beside them. Each case becomes a function that calls the operation with the case values as Aiv literals and prints the answer as text. Both targets compile that same source. The project stays untouched and its `[web]`, `[postgres]` and `[access]` settings are left out. Off Linux ARM64 the ELF runs in the pinned image of [check.sh](../../bench/arm64/check.sh) with `--pull=never`, no network, a read-only filesystem and 60 seconds of CPU. A process that stops takes one case. The Kit records the stop and starts the next program after that case.
+
+Agreement prints a JSON report with `ok`, `cases` and `stopped`. A difference exits 1 with `N006` and lists each case in `details.differences` with what each target did. A construct that the native emitter refuses ends the check with its own diagnostic before anything runs. `N007` means that no Linux ARM64 was available to run on. The emitter and the native subset are unchanged.
+
+### Projects the backend accepts
+
+Run `bash bench/arm64/targets/count.sh` to repeat the [count](../../bench/arm64/targets/count.sh). It builds each project as written with `--target aarch64-linux --freestanding`, then runs `check-targets` with the case file that the [escape replay](../../bench/escapes/replay.sh) or the [rule tests](../../tools/cli/tests/check_rule.rs) pair with it. The [rows of this run](../../bench/arm64/targets/count.txt) are kept.
+
+| Projects | Compile as written | Rule under `check-targets` | Cases run | Differences |
+| --- | --- | --- | ---: | ---: |
+| 18 under `bench/escapes/rule` | 3 · the other 15 give `N001` | 16 compile · 2 give `N003` | 79 | 0 |
+| 2 expense decisions from `bench/readings` | 2 | 2 | 10 | 0 |
+| `examples/records` | `N001` | compiles | 8 | 0 |
+| `examples/tasks` | `N001` | no case file | 0 | |
+| **22** | **5** | **19 of 21** | **97** | **0** |
+
+`N001` rejects a record service. Its entry takes the parent record and the manifest declares storage. The three projects that compile as written are the Boolean decisions `d_grant`, `d_let` and `d_noown`. Under `check-targets` the same rules compile once they sit under a console entry.
+
+`N003` rejects `wanted_listed` and `wanted_pair`. Both compare with `==` inside a helper without type annotations, `member name names` and `listed pair pairs`. The emitter has no equality for a value whose type is still a variable. `check-rule` refuses both operations of `examples/tasks` with `K002`, so no case file exists for it.
+
+The 97 cases are not 97 independent trials. Most of the escape projects are one rule with a small change, checked with one of six case files.
+
+### Planted differences
+
+The [edge rule](../../bench/arm64/targets/edges/src/rule.aivl) and its [18 cases](../../bench/arm64/targets/edges.json) sit on the differences this chapter documents. `check-rule` passes all 18 on OTP 29.0.6. `check-targets` reports ten. `just targets-check` replays this against the [expected rows](../../bench/arm64/targets/edges.txt).
+
+| Rule | Input | OTP | ARM64 |
+| --- | --- | --- | --- |
+| `units * cents <= 100000000` | 4294967296 and 4294967296 | `false` | stopped, status 123 |
+| `share(1) +. share(2) == 0.3` | constants 0.1 and 0.2 | `false` | `true` |
+| `limit(1) >. 16777216.0` | constant 16777217.0 | `true` | `false` |
+| `json.matches(code, "^[[:digit:]]+$")` | `123` | `true` | `false` |
+| `json.matches(code, shape(1))` | computed `^\\w+$` on `AB` | `true` | stopped, status 118 with `R118` |
+| `json.matches(code, quantifier(1))` | computed `^a+?b$` on `aab` | `true` | `false` |
+| `json.matches(code, quantifier(2))` | computed `^a*+b$` on `ab` | `true` | `false` |
+| `json.matches(code, quantifier(3))` | computed `^a{,2}$` on `aa` | `true` | `false` |
+| `share(1) /. parts(0) >. 1.0` | divisor 0.0 | `false` | `true` |
+| `depth(units) > 5` | 400,000 nested calls | `true` | stopped, status 139 |
+
+The other eight cases agree, including the three that run after a stop. A [direct literal](../../bench/arm64/targets/refused/src/rule.aivl) `"^\\w+$"` is refused with `N005` at its line, while `check-rule` accepts the same rule on OTP.
+
+A [record rule](../../bench/arm64/targets/shapes/src/project.aivl) returns every shape the check can print: both 64-bit limits, lists, an enum, a nested record and text with quotes and a line break. One Float constant makes its answers differ, so the replay compares [both printed texts](../../bench/arm64/targets/shapes.txt) in full.
+
+Seven of the ten are silent on ARM64. The process exits 0 and prints the other answer. This chapter already warned that unsupported pattern syntax can return an ordinary miss. The check names four such constructs. The [literal check](#pattern-escapes) does not diagnose the POSIX class `[[:digit:]]`, and the matcher reads it as an ordinary class followed by `]`. A lazy quantifier, a possessive quantifier and a repetition without a lower bound each miss as well. OTP divides a Float by zero to 0.0 and ARM64 to infinity.
+
+### What the check cannot see
+
+- **Only the supplied cases.** A Float that rounds differently without changing the decision on a case stays unseen.
+- **No Float in a case or an answer.** The case format has no Float, so `check-rule` and `check-targets` both refuse it with `D004`. The Float rows above use constants inside the rule.
+- **A failed `machine.parse`.** It needs the `Machine` grant and `check-rule` accepts pure operations only. A rule that tries is refused with `E301`. This difference was not tried.
+- **The record host.** The rule runs under a generated console entry on both targets. Decoding, actor binding and time stay with OTP and are not compared.
+- **Text.** Strings print unescaped, so two different records could print alike. A case that stops on both targets counts as agreement. The report counts stops per target.
+
+The first harness called every case from one body. Edition 4 refused it with `P003` at nine bindings, so each case now calls the next. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
+
 ## Local Qwen inference
 
 The [worked example](../../examples/qwen/README.md) implements a restricted Qwen2.5-0.5B-Instruct engine in Edition 4. It loads the pinned BF16 tensors through a read-only Linux mapping, reads the byte-pair vocabulary and merge ranks, and runs all 24 layers. It normalizes input to NFC, reserves 48 MiB for a 2,048-position key/value cache and returns incremental UTF-8 output on a pipe. Generation can select the maximum or sample with a seed, temperature, top-k and top-p. The compiler supplies machine operations and has no model-specific path.

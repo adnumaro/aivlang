@@ -34,6 +34,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Diagnose [unsupported ARM64 group prefixes](docs/research/arm64.md#group-prefixes), including positive and negative lookahead, with N005 for literals and R118 for computed patterns.
 
+- Add `aivk check-targets PROJECT --cases FILE` to the native Kit. It [runs the cases of a pure rule on OTP and on Linux ARM64](docs/research/arm64.md#compare-a-rule-on-both-targets) and exits 1 with `N006` and each case that the targets answer differently. Of 22 rule projects, 5 compile for ARM64 as written and 19 of 21 under the check, which agree on 97 cases. Ten planted differences are reported, seven of them silent on ARM64. Float inputs and a failed `machine.parse` are not covered. Run `just targets-check` with OTP and the cached ARM64 image.
+
 - Merge the unreleased ARM64, JavaScript and Aiv UI experiments into the development branch. Both targets stay behind their Cargo features. The [Kit source identity](tools/cli/build.rs) no longer lists the retired PostgreSQL driver files.
 
 ## 0.3.0-dev.2

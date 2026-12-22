@@ -1,0 +1,8 @@
+pub type Project { Project(archived: Bool, quota: Int, closes_at: Int) }
+pub type Status { Draft Sent }
+pub type Label { Label(text: String, weight: Int) }
+pub type Task { Task(title: String, approved: Bool, effort: Int, tags: List(String), sizes: List(Int), status: Status, label: Label) }
+pub type Time { Time(now: Int) }
+pub type Review { Review(now: Int, actor: String, author: String) }
+pub type Title { Title(title: String, effort: Int, tags: List(String), status: Status) }
+pub type Approval { Approval(confirm: Bool) }

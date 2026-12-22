@@ -57,6 +57,7 @@ const NATIVE: &[&str] = &[
     "runtime/native/mem.aivl",
     "runtime/native/pattern.aivl",
     "tools/cli/src/arm64/emit.rs",
+    "tools/cli/src/check_rule/targets.rs",
 ];
 
 #[test]

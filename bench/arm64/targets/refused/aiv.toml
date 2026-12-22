@@ -1,0 +1,14 @@
+edition = 4
+entry = "app"
+
+[modules.app]
+exports = ["main"]
+imports = ["aiv/console"]
+grants = ["Print"]
+
+[modules.rule]
+exports = ["worded"]
+imports = ["domain", "aiv/json"]
+
+[modules.domain]
+exports = []
