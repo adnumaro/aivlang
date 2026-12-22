@@ -288,7 +288,12 @@ pub fn host(destinations: &Destinations) -> String {
 /// The first reason of the check in `aiv_apply`. Each line names a module, the
 /// module where the reason lies and the reason.
 pub fn refused(found: &str, verdict: &str) -> String {
-    let name = |module: &str| module.trim_start_matches("aivapp@@").replace('@', "/");
+    let name = |module: &str| {
+        module
+            .trim_start_matches("aivapp@@")
+            .trim_start_matches("aivold@@")
+            .replace('@', "/")
+    };
     let line = found.lines().next().unwrap_or_default();
     match line.splitn(3, ' ').collect::<Vec<_>>()[..] {
         [root, module, why] => {

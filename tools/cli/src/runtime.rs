@@ -476,21 +476,23 @@ pub(crate) fn compile_with_admin(
     fs::write(dir.join("package.escript"), aiv_runtime::PACKAGE)?;
     crate::external::link(app, dir)?;
     let mut args = vec!["package.escript".into()];
-    // Two kinds of program hold a provider's credential while they run.
-    if !app.outbound.is_empty() {
+    // What the program would run beside, and how the packager keeps it away.
+    let (held, secret) = match app.mode {
+        Entry::Transaction if !admin.is_empty() && app.dispatch.is_some() => ("dispatch", ""),
+        Entry::Transaction | Entry::Private => ("shared", "the ledger and its keys"),
+        Entry::Console if !app.outbound.is_empty() => ("shared", "the credential of [outbound]"),
+        Entry::Console | Entry::Worker => ("", ""),
+    };
+    if !held.is_empty() {
         fs::write(dir.join("aiv_apply.erl"), aiv_runtime::APPLY)?;
-        if app.mode == Entry::Console {
-            args.push("console".into());
-        } else if !admin.is_empty() {
-            args.push("dispatch".into());
-        }
+        args.push(held.into());
     }
     let packaged = tool(app, "escript", dir, &args);
     if let Ok(found) = fs::read_to_string(dir.join("refused")) {
         return Err(Diagnostic::project(
             "N105",
             format!(
-                "{} It would run beside the credential of [outbound]. Its source passed every check, so the compiler is at fault. Report it with the source of that module. Nothing was built.",
+                "{} It would run beside {secret}. Its source passed every check, so the compiler is at fault. Report it with the source of that module. Nothing was built.",
                 outbound::refused(&found, "cannot join the program")
             ),
         ));

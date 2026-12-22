@@ -2,7 +2,7 @@
 %%! -noinput
 -mode(compile).
 
-%% The argument names a program that holds a provider's credential.
+%% The argument says how the program meets a secret while it runs.
 main(Holder) ->
     %% Exclude the staging directory while resolving OTP module names.
     code:del_path("."),
@@ -31,13 +31,16 @@ held(["dispatch"], Files) ->
     ok = file:write_file("child.bin",
         [[<<(byte_size(Part)):32>>, Part] || Part <- [checker(), term_to_binary(beams(Program))]]),
     Host;
-%% A console program shares a process with the client. Package it only if no
-%% module that the compiler generated can reach past what the Kit provides.
-held(["console"], Files) ->
+%% The program shares a process with a credential or a storage key. Package it
+%% only if no module reaches past what the Kit provides. Only the modules named
+%% here are the Kit's own or pinned by checksum. Every other one is checked,
+%% whatever its name.
+held(["shared"], Files) ->
     {module, aiv_apply} = code:load_binary(aiv_apply, "aiv_apply.erl", checker()),
-    Generated = [File || File <- Files,
-        lists:prefix("aivapp@@", File) orelse lists:prefix("aiv@", File) orelse File =:= "aiv_json.beam"],
-    case aiv_apply:console(maps:from_list(beams(Generated))) of
+    Trusted = ["aiv_entry", "aiv_outbound", "aiv_rt", "aiv_bridge", "gleam@string", "gleam_stdlib",
+               "Elixir.Decimal", "Elixir.Decimal.Context", "Elixir.Process"],
+    Checked = [File || File <- Files, not lists:member(filename:rootname(File), Trusted)],
+    case aiv_apply:shared(maps:from_list(beams(Checked))) of
         <<>> -> Files;
         Why -> ok = file:write_file("refused", Why), halt(1)
     end.

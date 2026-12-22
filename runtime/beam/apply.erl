@@ -1,5 +1,5 @@
 -module(aiv_apply).
--export([main/1, console/1]).
+-export([main/1, shared/1]).
 
 %% Answer one question of the dispatcher about the program, in a process that
 %% starts without a credential, a database address or a key. This module, the
@@ -33,10 +33,11 @@ answer({Module, Function, Arguments}, Beams) ->
     finish(Pid, Ref).
 
 %% A console program with outbound calls runs in the process that holds its
-%% credential. The packager passes every module that the compiler generated and
+%% credential, and the entry of a transaction host in the one that holds the
+%% storage key. The packager passes every module that the compiler generated and
 %% packages none of them if this finds a reason. Such a program may act, but
 %% only through what the Kit provides.
-console(Beams) ->
+shared(Beams) ->
     {_, Refused} = reach(maps:keys(Beams), Beams, fun(Call) -> permitted(Call) orelse provided(Call) end, #{}, []),
     lines([{Module, Found} || {Module, _} = Found <- Refused]).
 
@@ -118,7 +119,7 @@ permitted({erlang, Name, Arity}) ->
 permitted({Module, _, _}) ->
     lists:member(Module, [lists, maps, binary, string, unicode, math, re]).
 
-%% How a console program acts: the Kit's runtime, its bridge to pinned packages
+%% How a program acts: the Kit's runtime, its bridge to pinned packages
 %% and the approved calls. Only their names contain @. The other functions of
 %% the client belong to the host.
 provided({aiv_rt, Name, _}) -> not lists:member(Name, [observe_once, init, handle_call, handle_cast]);

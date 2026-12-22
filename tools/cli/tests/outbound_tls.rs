@@ -426,7 +426,10 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
     let port = format!("port = {}", provider.ports["honest"]);
     fs::write(
         temp.path().join("aiv.toml"),
-        manifest.replacen("port = 8443", &port, 1),
+        manifest
+            .replacen("port = 8443", &port, 1)
+            // A loaded machine must not turn a slow handshake into Unsent.
+            .replacen("timeout_ms = 2000", "timeout_ms = 20000", 1),
     )
     .unwrap();
     let run = |trace: &str| {

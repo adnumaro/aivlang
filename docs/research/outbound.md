@@ -344,9 +344,7 @@ For each of the three operations the dispatcher starts a [second BEAM](../../run
 | A child of that pass | None | The modules that its operation reaches, after the check below |
 | `aivk dispatch` with `--install`, `--status`, `--stage-only` or `--cancel` | Keys and connections, no provider credential | None |
 | A console program with outbound calls | Provider credential | All of it, in the same VM, after the check below |
-| The transaction host, `--postgres` | Storage key and service connection, no provider credential | The entry, in the same VM |
-
-The last row is open, see the [limits](#limits).
+| A transaction host, `--postgres`, guarded or not | Storage key and service connection, no provider credential | The entry and its views, in the same VM, after the check below |
 
 **What the child agrees to load.** The child runs as the same operating system user as the dispatcher. A separate process alone does not stop a faulty module from starting `ps` and reading the credential there. So the child reads the compiled modules before it loads any of them. It starts at the module of the operation and follows every call and every function value through the program.
 
@@ -358,7 +356,7 @@ The dispatcher asks a child for the same check once, before it opens a connectio
 
 The check judges whole modules, because that is what the VM loads. A pure operation beside a function that prints is refused. `aivk check` reports that case earlier, with N201 and the name of the function. The same holds for the entry. Move one of them to another module.
 
-**A console program is checked before it exists.** It has no second process, so its modules run beside the client that holds the credential. The packager reads every module that the compiler generated, with the same check. A console program may act, so its list is longer by what the Kit provides:
+**A program that shares its process is checked before it exists.** A console program has no second process, so its modules run beside the client that holds the credential. The entry of a transaction host runs beside the storage key in the same way. The packager reads every module of both with the same check. It leaves out the Kit's own modules and the pinned packages, which it knows by name, and checks everything else. These programs may act, so their list is longer by what the Kit provides:
 
 - the runtime functions behind `Print`, `Clock`, `Trace` and the stores,
 - the bridge to the [pinned Hex packages](external.md),
@@ -419,7 +417,9 @@ The three probes from the [review record](escapes.md#three-probes-that-need-no-m
 
 That count missed a defect. The first version refused every reference to a function of another module. `flow.run` takes its steps in that form, and no program in the collection uses it across modules. A checked queue operation written for this purpose was refused, and the message blamed the compiler. The check now follows the reference like a call. That program is a test.
 
-**The check of a console program had its own trial.** 18 functions that leave the module were refused, one at a time: the client's entrances by name, as a value and by message, its process and its code, the entry, the environment, files, programs, and the parts of the runtime and the packages that a program has no business with. Seven that the Kit provides passed. The 301 built examples and lessons, 497 generated modules, were all accepted. So was a checked program that uses an approved call, tracing and both Hex packages together. Three changes took the guard away: do not ask, allow every function of the client, skip function values. Each fails a test. Building the example took 1.1 seconds with and without the check, and 15 alternating builds showed no difference on a busy machine.
+**The check in the packager had its own trial.** 18 functions that leave the module were refused, one at a time: the client's entrances by name, as a value and by message, its process and its code, the entry, the environment, files, programs, and the parts of the runtime and the packages that a program has no business with. Seven that the Kit provides passed. The 301 built examples and lessons, 497 generated modules, were all accepted. So was a checked program that uses an approved call, tracing and both Hex packages together. Five changes took the guard away: do not ask for a console program, do not ask for a transaction host, allow every function of the client, skip function values, check only modules with the usual prefix. Each fails a test.
+
+On `8b203e7` a planted entry in the transaction host read the storage key and the database address with `ps`, on PostgreSQL. Now it is not built. Of the 104 projects in this repository, 71 build. The packager checked 35 of them, with 71 application modules, and refused none. For all 71 the modules in the finished file are the same bytes with and without the check. It adds about 0.1 seconds to the build of the largest service.
 
 **What it costs.** One pass over 16 answered deliveries against a local provider, measured on one Mac with OTP 29. An idle pass takes 1.3 to 1.7 seconds in every column.
 
@@ -482,9 +482,10 @@ Four failures are worth keeping. The first test observer registered two names fo
 - A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider.
 - The list of permitted calls is written by hand, and the check trusts OTP to read a compiled module the way the VM loads it. If a call that acts ever entered the list, the module would run as the same operating system user as the dispatcher, and `ps` shows the environment that a process started with. That now takes two faults at once: one in the compiler or code generator and one in this list. Keep the list short. A separate user or container for the child would add setup for every operator, and it is not worth it before the list has failed once.
 - A console program shares one VM with the process that keeps its credential. The check above is the only wall there. A faulty module can still make an approved call with wrong arguments, and a hole in the list would expose the credential. A queue has a second wall, because the process that runs the program never receives the value. Use one where a wrong call costs money.
-- The pinned Hex packages and the Kit's runtime run beside that credential without the check. The compiler does not generate them. The packages are fixed by their checksum.
+- The pinned Hex packages and the Kit's runtime run beside a secret without the check. The compiler does not generate them. The packages are fixed by their checksum.
 - The check covers what the Kit builds. Somebody who can edit the finished file can put anything into it.
-- The transaction host runs the entry's vote in the VM that holds the storage key and the service connection. It has no provider credential. This is older than outbound calls and applies to every transaction service. The check of a console program would fit there too, and that is the next step here.
+- A transaction host runs the entry in the VM that holds the storage key and the service connection. The check above is the only wall there too. A faulty entry can still accept a wrong transaction, because deciding that is its job. [Invariants and cases](records.md#check-the-rule-with-independent-cases) are the tools against that.
+- A plain JSON worker and a console program without outbound calls are not checked. The Kit gives them no secret.
 - The dispatcher trusts the code that the Kit generates for it from the manifest and the types. A fault in those two modules is a fault beside the credential.
 - A child that gives no answer costs up to ten seconds, and a conclusion asks two of them inside one database transaction. The record stays locked for that time. A pool of children would be faster and would keep state between operations.
 - Each pass authenticates the whole history, like every dispatch.

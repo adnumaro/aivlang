@@ -628,6 +628,34 @@ fn a_faulty_module_is_refused_before_it_loads() {
     assert!(passed.starts_with("Q502 "), "{passed}");
 }
 
+/// The entry of a transaction host votes in the process that holds the storage
+/// key and the database address. On 8b203e7 a planted one read both with ps,
+/// on PostgreSQL. Now nothing is built.
+#[cfg(unix)]
+#[test]
+fn a_faulty_entry_never_joins_a_transaction_host() {
+    let dir = payments();
+    let (path, seen) = fault::plant(
+        dir.path(),
+        "aivapp@@payment",
+        "-export([main/3]).\nmain(_, _, _) -> probe(), commit.\n",
+    );
+    let out = Command::new(KIT)
+        .arg("build")
+        .arg(dir.path())
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+    let why = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        why.starts_with("N105 · Module payment cannot join the program: payment calls ")
+            && why.contains(" It would run beside the ledger and its keys. "),
+        "{why}"
+    );
+    assert!(!seen.exists() && !dir.path().join("build/payment.escript").exists());
+}
+
 /// The gate reads the bytes that the child would load. A program built by
 /// hand cannot make it read anything else: not with a module that takes the
 /// name of a permitted library, not with a compressed module, and not with a

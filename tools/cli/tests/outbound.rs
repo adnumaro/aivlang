@@ -308,19 +308,19 @@ fn a_faulty_module_never_joins_a_console_program() {
 
 /// One function at a time, against the check itself.
 #[test]
-fn a_console_module_reaches_only_what_the_kit_provides() {
+fn a_module_reaches_only_what_the_kit_provides() {
     let dir = tempdir().unwrap();
     for (name, text) in [
         (
             "aiv_apply.erl",
             include_str!("../../../runtime/beam/apply.erl"),
         ),
-        ("console.escript", include_str!("outbound/console.escript")),
+        ("shared.escript", include_str!("outbound/shared.escript")),
     ] {
         fs::write(dir.path().join(name), text).unwrap();
     }
     let out = Command::new("escript")
-        .arg("console.escript")
+        .arg("shared.escript")
         .current_dir(dir.path())
         .output()
         .unwrap();
@@ -329,6 +329,53 @@ fn a_console_module_reaches_only_what_the_kit_provides() {
         String::from_utf8_lossy(&out.stdout),
         "18 refused, 7 accepted\n"
     );
+}
+
+/// The packager checks each module that is not on its own list, whatever the
+/// name. Repartitioning links the former program as aivold@@ modules, and a
+/// check that looked for aivapp@@ would have passed them.
+#[test]
+fn a_module_is_checked_whatever_its_name() {
+    for name in ["aivapp@@m", "aivold@@m", "aiv@m", "somebody"] {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        for (file, text) in [
+            (
+                "aiv_apply.erl",
+                include_str!("../../../runtime/beam/apply.erl").to_owned(),
+            ),
+            (
+                "package.escript",
+                include_str!("../../../runtime/beam/package.escript").to_owned(),
+            ),
+            (
+                "aiv_entry.erl",
+                "-module(aiv_entry).\n-export([main/1]).\nmain(_) -> ok.\n".to_owned(),
+            ),
+            (
+                &format!("{name}.erl"),
+                format!("-module('{name}').\n-export([t/1]).\nt(X) -> os:cmd(X).\n"),
+            ),
+        ] {
+            fs::write(root.join(file), text).unwrap();
+        }
+        let tool = |program: &str, args: &[&str]| {
+            Command::new(program)
+                .args(args)
+                .current_dir(root)
+                .output()
+                .unwrap()
+        };
+        let compiled = tool("erlc", &["aiv_entry.erl", &format!("{name}.erl")]);
+        assert!(compiled.status.success(), "{compiled:?}");
+        let packaged = tool("escript", &["package.escript", "shared"]);
+        assert!(!packaged.status.success(), "{name}");
+        assert_eq!(
+            fs::read_to_string(root.join("refused")).unwrap(),
+            format!("{name} {name} calls os:cmd/1\n")
+        );
+        assert!(!root.join("program.escript").exists());
+    }
 }
 
 #[cfg(unix)]
@@ -354,7 +401,7 @@ fn a_faulty_module_finds_no_credential_in_a_console_program() {
         fs::write(
             &shim,
             format!(
-                "#!/bin/sh\nif [ \"$*\" = 'package.escript console' ]; then set -- package.escript; fi\nexec '{}' \"$@\"\n",
+                "#!/bin/sh\nif [ \"$*\" = 'package.escript shared' ]; then set -- package.escript; fi\nexec '{}' \"$@\"\n",
                 escript.display()
             ),
         )

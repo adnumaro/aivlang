@@ -44,7 +44,7 @@ main(_) ->
 
 answer(Code) ->
     Beams = #{'aivapp@@m' => beam("aivapp@@m", Code), 'aiv@flow' => beam("aiv@flow", "t(X) -> X.\nstep(X) -> X.")},
-    string:trim(aiv_apply:console(Beams)).
+    string:trim(aiv_apply:shared(Beams)).
 
 differs(_, "", <<>>) -> ok;
 differs(Code, Why, Answer) ->
