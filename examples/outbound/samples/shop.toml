@@ -1,0 +1,42 @@
+# Synthetic replies in the shape that the provider documents. `aivk check`
+# decodes each one with the host's own client and compares the outcome.
+
+[place.accepted]
+expect = "Answered"
+status = 200
+headers = { request-id = "req-1001" }
+body = '{"id":"ord-1001","status":"accepted","units":2,"warehouse":"north"}'
+
+# The request that the provider's documentation shows for these inputs.
+[place.accepted.request]
+inputs = { key = "k-1001", sku = "sku-7", units = 2 }
+method = "POST"
+path = "/v1/orders"
+headers = { idempotency-key = "k-1001", content-type = "application/json" }
+body = '{"sku":"sku-7","units":2}'
+
+[place.duplicate]
+expect = "Refused"
+status = 409
+body = '{"code":"duplicate"}'
+
+# The product does not understand this status. It must stay Unknown.
+[place.backordered]
+expect = "Unknown"
+status = 200
+body = '{"id":"ord-1002","status":"backordered","units":2}'
+
+[place.unavailable]
+expect = "Unknown"
+status = 503
+body = "upstream unavailable"
+
+[find.shipped]
+expect = "Answered"
+status = 200
+body = '{"id":"ord-1001","status":"shipped","units":2}'
+
+[find.shipped.request]
+inputs = { key = "k-1001" }
+method = "GET"
+path = "/v1/orders/k-1001"
