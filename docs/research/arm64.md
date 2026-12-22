@@ -197,7 +197,7 @@ An earlier pre-optimization run at `289cc61` exhausted the arena after 15 comple
 
 ## Compare a rule on both targets
 
-[`aivk check-rule`](records.md#check-the-rule-with-independent-cases) runs independent cases on OTP only. A rule that passes there can answer differently on ARM64 and nothing reports it. This experiment adds `aivk check-targets PROJECT --cases FILE` to the native Kit. It reads the same case file, runs every case on OTP and on Linux ARM64 and reports each case that the two targets answer differently. The console and server Kits do not have the command.
+[`aivk check-rule`](records.md#check-the-rule-with-independent-cases) runs independent cases on OTP only. A rule that passes there can answer differently on ARM64 and nothing reports it. This experiment adds `aivk check-targets PROJECT --cases FILE` to the native Kit. It reads the same case file, runs every case on OTP and on Linux ARM64 and reports each case where they do not both give the same answer. The console and server Kits do not have the command.
 
 ```sh
 just native-kit
@@ -205,9 +205,11 @@ bin/native/aivk check-targets examples/records --cases tools/cli/tests/fixtures/
 just targets examples/records tools/cli/tests/fixtures/rule_records.json
 ```
 
-The [command](../../tools/cli/src/check_rule/targets.rs) copies the modules that the operation's module imports and writes one console module beside them. Each case becomes a function that calls the operation with the case values as Aiv literals and prints the answer as text. Both targets compile that same source. The project stays untouched and its `[web]`, `[postgres]` and `[access]` settings are left out. Off Linux ARM64 the ELF runs in the pinned image of [check.sh](../../bench/arm64/check.sh) with `--pull=never`, no network, a read-only filesystem and 60 seconds of CPU. A process that stops takes one case. The Kit records the stop and starts the next program after that case.
+The [command](../../tools/cli/src/check_rule/targets.rs) copies the modules that the operation's module imports and writes two modules beside them, a console entry and a writer. Each case becomes a function that calls the operation with the case values as Aiv literals and prints the answer. Both targets compile that same source. The project stays untouched and its `[web]`, `[postgres]` and `[access]` settings are left out. Off Linux ARM64 the ELF runs in the pinned image of [check.sh](../../bench/arm64/check.sh) with `--pull=never`, no network, a read-only filesystem and 60 seconds of CPU. A process that stops takes one case. The Kit records the stop and starts the next program after that case.
 
-Agreement prints a JSON report with `ok`, `cases` and `stopped`. A difference exits 1 with `N006` and lists each case in `details.differences` with what each target did. A construct that the native emitter refuses ends the check with its own diagnostic before anything runs. `N007` means that no Linux ARM64 was available to run on. The emitter and the native subset are unchanged.
+Agreement means that both targets printed the same bytes for a case. Two different values of one type never print alike. A String is written as its UTF-8 byte count, a colon and its bytes, so `["a", "b"]` prints `[1:a,1:b,]` and the single text `a","b` prints `[5:a","b,]`. Each whole answer is framed the same way, so nothing inside an answer can be taken for the end of a case. The program prints one fixed line before any case. Without that line it never started, and the runner is reported instead of the rule.
+
+Agreement prints a JSON report with `ok`, `cases` and `stopped`. A difference exits 1 with `N006` and lists each case in `details.differences` with what each target did. A case that stops on both targets is listed too, because there is no answer to compare. A construct that the native emitter refuses ends the check with its own diagnostic before anything runs. `N007` means that no Linux ARM64 ran the program, whatever status the runner gave. `B001` says the same of OTP. `K006` means that a target printed something other than whole answers. The emitter and the native subset are unchanged.
 
 ### Projects the backend accepts
 
@@ -248,7 +250,7 @@ The other eight cases agree, including the three that run after a stop. A [direc
 
 A [record rule](../../bench/arm64/targets/shapes/src/project.aivl) returns every shape the check can print: both 64-bit limits, lists, an enum, a nested record and text with quotes and a line break. One Float constant makes its answers differ, so the replay compares [both printed texts](../../bench/arm64/targets/shapes.txt) in full.
 
-Seven of the ten are silent on ARM64. The process exits 0 and prints the other answer. This chapter already warned that unsupported pattern syntax can return an ordinary miss. The check names four such constructs. The [literal check](#pattern-escapes) does not diagnose the POSIX class `[[:digit:]]`, and the matcher reads it as an ordinary class followed by `]`. A lazy quantifier, a possessive quantifier and a repetition without a lower bound each miss as well. OTP divides a Float by zero to 0.0 and ARM64 to infinity.
+Seven of the ten are silent on ARM64. The process exits 0 and prints the other answer. This chapter already warned that unsupported pattern syntax can return an ordinary miss. The check names four such constructs. The [literal check](#pattern-escapes) does not diagnose the POSIX class `[[:digit:]]`, and the matcher reads it as an ordinary class followed by `]`. A lazy quantifier, a possessive quantifier and a repetition without a lower bound each miss as well. OTP divides a Float by zero to 0.0 and ARM64 to infinity. A Float that overflows stops OTP with an arithmetic error, while ARM64 goes on with infinity. The [escape input](../../bench/escapes/targets/src/project.aivl) that must stop on both targets uses that.
 
 ### What the check cannot see
 
@@ -256,7 +258,10 @@ Seven of the ten are silent on ARM64. The process exits 0 and prints the other a
 - **No Float in a case or an answer.** The case format has no Float, so `check-rule` and `check-targets` both refuse it with `D004`. The Float rows above use constants inside the rule.
 - **A failed `machine.parse`.** It needs the `Machine` grant and `check-rule` accepts pure operations only. A rule that tries is refused with `E301`. This difference was not tried.
 - **The record host.** The rule runs under a generated console entry on both targets. Decoding, actor binding and time stay with OTP and are not compared.
-- **Text.** Strings print unescaped, so two different records could print alike. A case that stops on both targets counts as agreement. The report counts stops per target.
+- **Why a program stopped.** A runner that fails after the first line, such as a container killed for memory, is recorded as a stop of the case it had reached. The case is reported as a difference and never as agreement.
+- **A fault shared by both targets.** Both answers are written by the same Aiv source. An error in the rule that both targets repeat agrees. `check-rule` compares with the expected answer and this command does not.
+
+The first version, `3c9445d`, printed text without its length and separated cases with a mark. It accepted two targets that disagreed in two ways and blamed the rule for a container that never started. A reviewer found this, not its author. The inputs are kept as [N1 to N4](escapes.md#comparing-two-targets). The count above was run again after the fix and every row is the same.
 
 The first harness called every case from one body. Edition 4 refused it with `P003` at nine bindings, so each case now calls the next. Everything ran on one Mac with OTP 29.0.6 and Docker. Nothing ran on a Linux ARM64 host directly.
 

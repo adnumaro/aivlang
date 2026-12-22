@@ -1,0 +1,37 @@
+main project:domain.Project = project.quota >= 0 && project.closes_at > 0
+
+create ctx:domain.Time project:domain.Project input:domain.Title =
+  ctx.now < project.closes_at && alive(input.effort) -> Ok(domain.Task(input.title, tags(input.effort), label(input.effort)))
+  _ -> ~e(Nil)
+
+tags effort:Int =
+  effort == 3 && binary32(1) -> ["a", "b"]
+  effort == 3 -> ["a\",\"b"]
+  _ -> []
+
+label effort:Int =
+  effort == 9 && binary32(1) -> "binary32"
+  effort == 9 -> "double"
+  _ -> "same"
+
+alive effort:Int =
+  effort == 7 -> wide(1) * wide(1) > 0 && huge(far(1)) >. 1.0
+  _ -> True
+
+binary32 n:Int = share(n) +. share(n + 1) == 0.3
+
+share tier:Int = case tier
+  1 -> 0.1
+  _ -> 0.2
+
+wide n:Int = n * 4294967296
+
+far n:Int = case n
+  1 -> 1.0e30
+  _ -> 1.0
+
+square x:Float = x *. x
+
+quad x:Float = square(x) *. square(x)
+
+huge x:Float = quad(x) *. quad(x) *. quad(x) *. quad(x)
