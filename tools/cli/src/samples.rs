@@ -220,7 +220,11 @@ pub fn review(root: &Path, app: &Checked) -> Result<(), Diagnostic> {
         }
         if destination.prefixed {
             // A contract file declares it, and nobody states anything by hand.
-            list.line(shown!["The seal of ", Name(name), " lists these replies."]);
+            list.line(shown![
+                "An operator approves these replies with aivk contract seal ",
+                Name(name),
+                " --key FILE."
+            ]);
             continue;
         }
         let digest = runtime::shape_id(content);

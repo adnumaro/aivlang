@@ -533,6 +533,49 @@ fn catalogue(body: &str, recorded: bool) -> TempDir {
     dir
 }
 
+/// An operator reads every value of a reply and which ones the program gets,
+/// also behind a key that is data and in the form that a text chose. Nothing
+/// there says how to approve it in aiv.toml.
+#[test]
+fn an_operator_reads_the_replies_of_a_contract() {
+    let dir = catalogue(PARTS, true);
+    let out = kit(&["inspect", "--samples"], dir.path());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(out.status.success(), "{text}");
+    let listed: Vec<_> = text
+        .lines()
+        .filter_map(|line| line.strip_prefix("    "))
+        .filter(|line| line.contains(" = "))
+        .collect();
+    assert_eq!(listed, LISTED, "{text}");
+    assert!(
+        text.contains("aivk contract seal gateway --key FILE"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("sha256") && !text.contains("aiv.toml"),
+        "{text}"
+    );
+}
+
+/// Each value by hand against `CATALOGUE`.
+const LISTED: [&str; 14] = [
+    r#"batch = "b-1" · not read"#,
+    r#"parts.-1.missing = true · not read"#,
+    r#"parts.44469.facts[0].datum.type = "quantity""#,
+    r#"parts.44469.facts[0].datum.value.amount = 12"#,
+    r#"parts.44469.facts[0].datum.value.unit = "g" · not read"#,
+    r#"parts.44469.facts[0].name = "mass""#,
+    r#"parts.44469.facts[1].datum.type = "string""#,
+    r#"parts.44469.facts[1].datum.value = "zinc""#,
+    r#"parts.44469.facts[1].name = "note""#,
+    r#"parts.44469.facts[2].datum.type = "unknown""#,
+    r#"parts.44469.facts[2].name = "origin""#,
+    r#"parts.44469.label = "Bolt""#,
+    r#"parts.-1.facts = none · read as absent"#,
+    r#"parts.-1.label = none · read as absent"#,
+];
+
 /// Object keys that are data and an alternative chosen by a field, against a
 /// recorded reply that has both.
 #[test]
