@@ -1,6 +1,6 @@
 # Freestanding Linux ARM64
 
-This unreleased experiment adds an independent output path to `aivk build`. It compiles standalone Edition 4 programs to static little-endian Linux AArch64 ELF executables. The existing Kit commands still target OTP by default. The [independent transition compiler](native.md) is a separate tool for one integer transition.
+This experiment adds an independent output path to `aivk build`. It compiles standalone Edition 4 programs to static little-endian Linux AArch64 ELF executables. The existing Kit commands still target OTP by default. The [independent transition compiler](native.md) is a separate tool for one integer transition.
 
 ## Build a program
 

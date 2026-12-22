@@ -4,7 +4,7 @@ The standalone entity projection, protected contact reader and typed ledger have
 
 ## Entity projections
 
-The [entity example](../../examples/entities/infra/entities.aivl) decides which values PostgreSQL can see. This unreleased variant adds a contact address to the document. Keep `infra/entities.aivl` under separate review. An implementation agent must never gain SQL visibility by adding an index, widening a role or changing a function.
+The [entity example](../../examples/entities/infra/entities.aivl) decides which values PostgreSQL can see. This variant adds a contact address to the document. Keep `infra/entities.aivl` under separate review. An implementation agent must never gain SQL visibility by adding an index, widening a role or changing a function.
 
 ```aiv
 entity Workspace

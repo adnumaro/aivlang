@@ -2,10 +2,10 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.2',
+  version: '0.3.0-dev.3',
   edition: 4,
   status: 'Development build',
-  notesDigest: 'caf4a39c8382848531be75598f112be05649ada42f48d527d8d1cff224ca0e80'
+  notesDigest: 'ac86b45ce921a44ad04893aa8e06274bcc15cf4619f97d291ce5944897586620'
 }
 
 const tour = 'Aiv-tour.html#tour-syntax-review'
@@ -121,12 +121,12 @@ function home(version, date, pilot) {
         <a href="Aiv.html#changelog-${edition(version).slice(2)}">Read version notes ${arrow}</a>
       </div>
       <div>
-        <h3>Live editing</h3>
-        <p>See saved edits and shared cursors without reloading. Autosave waits 850 ms and pauses on disconnect or conflict.</p>
+        <h3>Outbound calls</h3>
+        <p>Call an approved destination and receive one of four outcomes. The compiler rejects every use that could hide Unknown. The host keeps the credential out of the program’s environment.</p>
       </div>
       <div>
-        <h3>Draft recovery</h3>
-        <p>Reopen an unsent draft in the same authenticated tab after a disconnect or reload. The original revision stays available for conflict review.</p>
+        <h3>Repair and rule checks</h3>
+        <p>List prechecked repairs for a failing project and apply one. Run independent cases against a business rule and require them to notice a removed or inverted actor check.</p>
       </div>
     </div>
   </div>
