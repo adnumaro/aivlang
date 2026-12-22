@@ -50,6 +50,19 @@ test "$(jq -c '[.code, .details.differences[].case.name]' "$stage/mark")" = '["N
 "$kit" check-targets bench/escapes/targets --cases bench/escapes/targets/long.json > "$stage/long"
 test "$(jq -c '[.ok, .cases, .unfinished]' "$stage/long")" = '[true,4,[]]'
 
+# The rule and its types share a last name.
+"$kit" check-targets bench/escapes/shop --cases bench/escapes/shop/one.json > "$stage/shop"
+test "$(jq -c '[.ok, .cases]' "$stage/shop")" = '[true,1]'
+
+# Every case has a verdict of its own, whatever happens to the others. The first
+# input takes more than 1 MiB of code to build. The second has the wrong type.
+jq -c '.[0].cases[0].given.order.units = [range(32000) | 1] | .[0].cases += [.[0].cases[0] | .name = "wrong type" | .given.order.units = ["x"]]' \
+    bench/escapes/orders/many.json > "$stage/orders.json"
+status=0
+"$kit" check-targets bench/escapes/orders --cases "$stage/orders.json" 2> "$stage/orders" || status=$?
+test "$status" = 1
+test "$(jq -c '[.code, [.details.results[].verdict], .details.unfinished[].error.code]' "$stage/orders")" = '["N006",["agree","differ","unfinished"],"K001"]'
+
 # A pattern escape in a direct literal is refused before anything runs.
 status=0
 "$kit" check-targets "$here/refused" --cases "$here/refused.json" 2> "$stage/refused" || status=$?
