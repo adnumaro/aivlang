@@ -1,0 +1,8 @@
+# Synthetic. The documentation shows one key with a dot. The host nests it.
+[place.s]
+expect = "Answered"
+status = 200
+body = '{"id":"ord-1001","status":"accepted","units":2}'
+[place.s.request]
+inputs = { key = "k-1001", sku = "sku-7", units = 2 }
+body = '{"item.sku":"sku-7","units":2}'

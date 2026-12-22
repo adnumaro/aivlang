@@ -37,6 +37,7 @@ body = "form"
 fixed = { gateway-version = "2026-11-01" }
 keep = ["request-id"]
 error = "ApiError"
+samples = "17e46ec58a19d71ee0ade997a5327e4b9d5b765ea738e3abfb83ee23265d7760"
 
 [outbound.gateway.types]
 Status = ["succeeded", "failed"]

@@ -5,6 +5,7 @@
 //! All payments, credentials and certificates are synthetic.
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
@@ -153,8 +154,32 @@ impl Trial {
                 // A loaded machine must not turn a slow handshake into Unsent.
                 .replacen("timeout_ms = 3000", "timeout_ms = 20000", 1)
                 .replacen("\"aiv_payments\"", &format!("{:?}", self.service), 1);
+            // Only `sampled` writes samples, so only it states them.
+            let text = text
+                .lines()
+                .filter(|line| !line.starts_with("samples = "))
+                .map(|line| format!("{line}\n"))
+                .collect();
             fs::write(root.join(file), edit(text)).unwrap();
         }
+        root
+    }
+
+    /// The example with this text as its approved samples.
+    fn sampled(&self, name: &str, samples: &str) -> PathBuf {
+        let digest: String = Sha256::digest(samples.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let root = self.variant(name, |text| {
+            text.replacen(
+                "[outbound.gateway]\n",
+                &format!("[outbound.gateway]\nsamples = \"{digest}\"\n"),
+                1,
+            )
+        });
+        fs::create_dir(root.join("samples")).unwrap();
+        fs::write(root.join("samples/gateway.toml"), samples).unwrap();
         root
     }
 
@@ -940,19 +965,13 @@ fn delivery_pass_cost() {
 
 /// A recorded reply that disagrees with the declaration stops the pass before
 /// a credential is read or a request leaves. The commit stays pending and the
-/// operator can still look at the queue. The samples are not part of the
-/// manifest, so the same queue serves the tree with and without them.
+/// operator can still look at the queue. The queue is not bound to the digest
+/// of the samples, so it serves the tree with and without them.
 #[test]
 fn a_failing_sample_stops_the_pass_before_anything_is_sent() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "good-1")]);
     let samples = include_str!("../../../examples/payments/samples/gateway.toml");
-    let sampled = |name: &str, text: &str| {
-        let root = trial.variant(name, |text| text);
-        fs::create_dir(root.join("samples")).unwrap();
-        fs::write(root.join("samples/gateway.toml"), text).unwrap();
-        root
-    };
     // The proxy page is recorded as if the product understood it.
     let wrong = samples.replacen(
         "expect = \"Unknown\"\nstatus = 402",
@@ -960,7 +979,10 @@ fn a_failing_sample_stops_the_pass_before_anything_is_sent() {
         1,
     );
     assert_ne!(wrong, samples);
-    let (disagrees, agrees) = (sampled("disagrees", &wrong), sampled("agrees", samples));
+    let (disagrees, agrees) = (
+        trial.sampled("disagrees", &wrong),
+        trial.sampled("agrees", samples),
+    );
 
     let out = trial.quiet(trial.command("dispatch", &disagrees).output().unwrap());
     assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
@@ -998,13 +1020,10 @@ fn a_failing_sample_stops_the_pass_before_anything_is_sent() {
 fn sample_comparison_cost() {
     let trial = Trial::new();
     let app = trial.dir.path().join("app");
-    let sampled = trial.variant("sampled", |text| text);
-    fs::create_dir(sampled.join("samples")).unwrap();
-    fs::copy(
-        "../../examples/payments/samples/gateway.toml",
-        sampled.join("samples/gateway.toml"),
-    )
-    .unwrap();
+    let sampled = trial.sampled(
+        "sampled",
+        include_str!("../../../examples/payments/samples/gateway.toml"),
+    );
     for _ in 0..4 {
         let [without, with] = [&app, &sampled].map(|root| {
             let start = Instant::now();

@@ -1,6 +1,7 @@
 //! Compare an outbound contract with recorded provider replies. No socket is
 //! opened. The verdict comes from the generated host module, so OTP is needed.
-use serde_json::Value;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 
@@ -9,6 +10,21 @@ const SHOP: &str = include_str!("../../../examples/outbound/aiv.toml");
 const SHOP_SAMPLES: &str = include_str!("../../../examples/outbound/samples/shop.toml");
 const GATEWAY: &str = include_str!("../../../examples/payments/aiv.toml");
 const GATEWAY_SAMPLES: &str = include_str!("../../../examples/payments/samples/gateway.toml");
+
+fn digest(text: &str) -> String {
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn unstated(manifest: &str) -> String {
+    manifest
+        .lines()
+        .filter(|line| !line.starts_with("samples = "))
+        .map(|line| format!("{line}\n"))
+        .collect()
+}
 
 /// The sources of an example with another manifest and other sample files.
 fn project(example: &str, manifest: &str, samples: &[(&str, &str)]) -> TempDir {
@@ -20,6 +36,16 @@ fn project(example: &str, manifest: &str, samples: &[(&str, &str)]) -> TempDir {
     for entry in fs::read_dir(sources).unwrap() {
         let entry = entry.unwrap();
         fs::copy(entry.path(), dir.path().join("src").join(entry.file_name())).unwrap();
+    }
+    let mut manifest = unstated(manifest);
+    for (file, text) in samples {
+        // Every test below approves the file that it writes.
+        let name = file.trim_end_matches(".toml");
+        manifest = manifest.replacen(
+            &format!("[outbound.{name}]\n"),
+            &format!("[outbound.{name}]\nsamples = \"{}\"\n", digest(text)),
+            1,
+        );
     }
     fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
     for (file, text) in samples {
@@ -133,7 +159,8 @@ fn both_examples_carry_samples_that_pass() {
     assert_eq!(passes("payments", GATEWAY, GATEWAY_SAMPLES)["samples"], 7);
 }
 
-/// A project without samples is checked as before and needs no OTP for it.
+/// A project without samples needs no OTP for it, and the report names the
+/// calls that no recording covers.
 #[test]
 fn a_project_without_samples_reports_none() {
     let dir = project("outbound", SHOP, &[]);
@@ -146,7 +173,169 @@ fn a_project_without_samples_reports_none() {
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert!(report.get("samples").is_none(), "{report}");
+    assert_eq!(report["samples"], 0, "{report}");
+    assert_eq!(
+        report["calls_without_samples"],
+        json!(["shop.find", "shop.place"])
+    );
+    let out = Command::new(KIT)
+        .arg("check")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&out.stdout)
+            .ends_with(" · no recorded reply for shop.find, shop.place\n"),
+        "{out:?}"
+    );
+}
+
+/// Whoever meets N104 must not clear it by removing or editing the evidence.
+/// Each change leaves the manifest alone, as an author without approval does.
+#[test]
+fn a_sample_cannot_disappear_or_change_without_an_approval() {
+    let wrong = swap(SHOP, "\"status:Status\"", "\"state:Status\"");
+    let shipped = swap(
+        SHOP_SAMPLES,
+        r#"{"id":"ord-1001","status":"shipped""#,
+        r#"{"id":"ord-1001","state":"shipped""#,
+    );
+    let commented: String = SHOP_SAMPLES.lines().map(|l| format!("# {l}\n")).collect();
+    let fewer = SHOP_SAMPLES.split("[find.shipped]").next().unwrap();
+    let expected = swap(SHOP_SAMPLES, "\"Answered\"", "\"Unknown\"");
+    let refusal = |dir: &Path| {
+        let out = Command::new(KIT).arg("check").arg(dir).output().unwrap();
+        assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+        String::from_utf8(out.stderr).unwrap()
+    };
+    for text in ["", &commented, fewer, &shipped, &expected] {
+        let dir = project("outbound", &wrong, &[("shop.toml", SHOP_SAMPLES)]);
+        fs::write(dir.path().join("samples/shop.toml"), text).unwrap();
+        let message = refusal(dir.path());
+        assert!(
+            message.starts_with(
+                "N104 · samples/shop.toml · [outbound.shop] does not state this file."
+            ),
+            "{message}"
+        );
+        assert!(message.contains(&digest(text)), "{message}");
+    }
+    // The file, its directory, or a file in the place of the directory.
+    let dir = project("outbound", &wrong, &[("shop.toml", SHOP_SAMPLES)]);
+    let missing = "N104 · samples/shop.toml · [outbound.shop] states recorded replies and this file is missing.";
+    fs::remove_file(dir.path().join("samples/shop.toml")).unwrap();
+    assert!(refusal(dir.path()).starts_with(missing));
+    fs::remove_dir(dir.path().join("samples")).unwrap();
+    assert!(refusal(dir.path()).starts_with(missing));
+    fs::write(dir.path().join("samples"), "").unwrap();
+    assert!(refusal(dir.path()).starts_with(missing));
+    // A file that the manifest does not state is no evidence either.
+    fs::write(dir.path().join("aiv.toml"), unstated(SHOP)).unwrap();
+    assert!(refusal(dir.path()).starts_with("N104 · samples · Keep recorded replies"));
+    fs::remove_file(dir.path().join("samples")).unwrap();
+    fs::create_dir(dir.path().join("samples")).unwrap();
+    fs::write(dir.path().join("samples/shop.toml"), SHOP_SAMPLES).unwrap();
+    assert!(refusal(dir.path()).contains("does not state this file"));
+
+    // An approval of a file that holds no evidence is refused as well.
+    for (text, fragment) in [
+        ("", "samples/shop.toml · Record at least one reply."),
+        (&commented, "samples/shop.toml · Record at least one reply."),
+        (
+            "[find]\n",
+            "samples/shop.toml · find · Record at least one reply or remove the table.",
+        ),
+        (
+            "[nosuchcall]\n",
+            "samples/shop.toml · nosuchcall · Name a call declared in [outbound.shop.calls].",
+        ),
+    ] {
+        assert_eq!(refused("outbound", SHOP, text), fragment);
+    }
+    // A call that lost its last sample is named even after an approval.
+    let report = passes("outbound", SHOP, fewer);
+    assert_eq!(report["samples"], 4);
+    assert_eq!(report["calls_without_samples"], json!(["shop.find"]));
+}
+
+/// The host reads the framing and the headers of a sample as it reads those
+/// of a live reply. The loopback suite compares both on one provider.
+#[test]
+fn a_sample_is_framed_like_a_live_reply() {
+    let order = r#"{"id":"a","status":"shipped","units":2}"#;
+    let found = |expect: &str, headers: &str| {
+        format!(
+            "[find.s]\nexpect = \"{expect}\"\nstatus = 200\nheaders = {{ {headers} }}\nbody = '{order}'\n"
+        )
+    };
+    let many = |count: usize| {
+        let lines: Vec<_> = (0..count).map(|n| format!("x-{n} = \"v\"")).collect();
+        lines.join(", ")
+    };
+    for (headers, fragment) in [
+        (
+            "content-length = \"2000000\"".into(),
+            "Unknown(TooLarge). content-length states 2000000 bytes and max_bytes is 4096.",
+        ),
+        (
+            "content-length = \"400\"".into(),
+            "Unknown(Interrupted). content-length states 400 bytes and the body has 39.",
+        ),
+        (
+            "content-length = \"20\"".into(),
+            "Unknown(Unexpected). content-length states 20 bytes and the body has 39.",
+        ),
+        (
+            "content-length = \"39\", transfer-encoding = \"chunked\"".into(),
+            "Unknown(Unexpected). The reply states both transfer-encoding and content-length. The host accepts one of them.",
+        ),
+        (
+            "transfer-encoding = \"gzip\"".into(),
+            "Unknown(Unexpected). The host reads the transfer-encoding chunked and no other.",
+        ),
+        (
+            many(64),
+            "Unknown(Unexpected). The host refuses the status line or the headers. The sample has 64 header lines.",
+        ),
+    ] {
+        let message = refused("outbound", SHOP, &found("Answered", &headers));
+        assert!(message.ends_with(fragment), "{fragment}\n{message}");
+    }
+    for headers in [
+        "Content-Length = \"39\"",
+        "transfer-encoding = \"Chunked\"",
+        &many(63),
+    ] {
+        assert_eq!(
+            passes("outbound", SHOP, &found("Answered", headers))["samples"],
+            1
+        );
+    }
+    // An interim response is not an answer, whatever follows it here.
+    let interim = swap(&found("Unknown", ""), "200", "100");
+    assert_eq!(passes("outbound", SHOP, &interim)["samples"], 1);
+    // What a recording shows must be what the host reads.
+    for (headers, fragment) in [
+        (
+            "content-length = \"39\", Content-Length = \"2\"",
+            "State each header once.",
+        ),
+        (
+            "x-a = \"v\\r\\ncontent-length: 2\"",
+            "one name and one line of text.",
+        ),
+        (
+            "\"x-a: v\\r\\nx-b\" = \"v\"",
+            "one name and one line of text.",
+        ),
+        (
+            "content-encoding = \"gzip\"",
+            "The host reads no compressed reply.",
+        ),
+    ] {
+        let message = refused("outbound", SHOP, &found("Answered", headers));
+        assert!(message.contains(fragment), "{fragment}\n{message}");
+    }
 }
 
 /// An expected Unknown is a decision too. When a later declaration starts to
@@ -322,7 +511,7 @@ fn a_stated_request_is_compared_with_the_one_the_host_builds() {
             SHOP,
             "\"sku:String\"",
             "\"sku:String@item\"",
-            "samples/shop.toml · place.accepted · request · Body field sku: the sample states \"sku-7\" and the host sends nothing there.",
+            "samples/shop.toml · place.accepted · request · Body field item: the host sends \"sku-7\" and the sample states nothing there.",
         ),
         (
             "outbound",
@@ -384,6 +573,62 @@ fn a_stated_request_is_compared_with_the_one_the_host_builds() {
         refused("outbound", SHOP, &other)
             .ends_with("Body field units: the sample states \"2\" and the host sends 2."),
     );
+    // A stated body is the whole body, compared key by key.
+    let documented = r#"body = '{"sku":"sku-7","units":2}'"#;
+    let nested = swap(SHOP, "\"sku:String\"", "\"sku:String@item.sku\"");
+    let moved = swap(SHOP, "\"sku:String\"", "\"sku:String@item\"");
+    for (manifest, body, fragment) in [
+        (
+            nested.as_str(),
+            r#"body = '{"item.sku":"sku-7","units":2}'"#,
+            "Body field item: the host sends {\"sku\":\"sku-7\"} and the sample states nothing there.",
+        ),
+        (
+            &moved,
+            r#"body = '{"sku":null,"units":2}'"#,
+            "Body field item: the host sends \"sku-7\" and the sample states nothing there.",
+        ),
+        (
+            SHOP,
+            r#"body = '{"sku":"sku-7","units":2,"note":null}'"#,
+            "Body field note: the sample states null and the host sends nothing there.",
+        ),
+        (
+            SHOP,
+            r#"body = '{"sku":"sku-7"}'"#,
+            "Body field units: the host sends 2 and the sample states nothing there.",
+        ),
+        (
+            SHOP,
+            r#"body = '{"sku":"sku-8","sku":"sku-7","units":2}'"#,
+            "The stated body is not in the declared encoding, json.",
+        ),
+        (
+            SHOP,
+            "body = ''",
+            "Body: the sample states none and the host sends one.",
+        ),
+    ] {
+        let message = refused("outbound", manifest, &swap(SHOP_SAMPLES, documented, body));
+        assert!(message.ends_with(fragment), "{fragment}\n{message}");
+    }
+    let nothing = swap(
+        SHOP_SAMPLES,
+        "method = \"GET\"\npath = \"/v1/orders/k-1001\"\n",
+        "",
+    );
+    assert!(refused("outbound", SHOP, &nothing).starts_with(
+        "samples/shop.toml · find.shipped · A request with inputs alone compares nothing."
+    ),);
+    let sent = swap(
+        SHOP_SAMPLES,
+        "path = \"/v1/orders/k-1001\"\n",
+        "path = \"/v1/orders/k-1001\"\nbody = '{}'\n",
+    );
+    assert!(
+        refused("outbound", SHOP, &sent)
+            .ends_with("Body: the sample states one and the host sends none."),
+    );
     // A request states every declared input, with its declared type.
     for (from, to) in [
         (r#"sku = "sku-7", "#, ""),
@@ -410,7 +655,7 @@ fn a_malformed_sample_is_refused_without_quoting_it() {
     for (samples, fragment) in [
         (
             one("cancel", "Unknown", 500, ""),
-            "cancel.s · Name a call declared in [outbound.shop.calls].",
+            "cancel · Name a call declared in [outbound.shop.calls].",
         ),
         (
             swap(&accepted, "Answered", "Failed"),

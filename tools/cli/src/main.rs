@@ -789,10 +789,10 @@ fn execute(
     let n = app.policies.len();
     // Recorded replies are compared wherever the program is checked, packaged
     // or started. A delivering dispatch pass compares them itself.
-    let recorded = if matches!(cmd, Check { .. } | Build { .. } | Bundle { .. } | Run { .. }) {
+    let (recorded, bare) = if matches!(cmd, Check { .. } | Build { .. } | Bundle { .. } | Run { .. }) {
         samples::check(root, &app)?
     } else {
-        0
+        Default::default()
     };
     #[cfg(feature = "server")]
     if matches!(
@@ -885,8 +885,9 @@ fn execute(
         Check { json: true, .. } => {
             let mut info = json!({"ok":true,"entry":app.entry,"modules":n});
             external::report(&app, &mut info);
-            if recorded > 0 {
+            if !app.outbound.is_empty() {
                 info["samples"] = json!(recorded);
+                info["calls_without_samples"] = json!(bare);
             }
             println!("{info}")
         }
@@ -894,11 +895,15 @@ fn execute(
             let modules = if n == 1 { "module" } else { "modules" };
             let count = app.effects.len();
             let functions = if count == 1 { "function" } else { "functions" };
-            let samples = match recorded {
+            let mut samples = match recorded {
                 0 => String::new(),
                 1 => " · 1 outbound sample".into(),
                 _ => format!(" · {recorded} outbound samples"),
             };
+            if !bare.is_empty() {
+                let bare: Vec<_> = bare.into_iter().collect();
+                samples += &format!(" · no recorded reply for {}", bare.join(", "));
+            }
             println!(
                 "OK · {n} {modules} · {count} {functions} · types, architecture, and effects{samples}"
             );

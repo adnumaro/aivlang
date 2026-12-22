@@ -32,6 +32,9 @@ pub struct Destination {
     /// Response headers that accompany every outcome with a response.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keep: Vec<String>,
+    /// SHA-256 of samples/NAME.toml, the recorded replies that were approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub samples: Option<String>,
     /// The record that a declared refusal carries.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,

@@ -20,6 +20,7 @@ secret_env = "SHOP_TOKEN"
 test_loopback = true
 keep = ["request-id"]
 error = "Problem"
+samples = "0b17272f842dc9c5d5eb5b47bb3fb01082b805a02850f8d48abd11c846d91638"
 
 [outbound.shop.types]
 Status = ["accepted", "shipped"]

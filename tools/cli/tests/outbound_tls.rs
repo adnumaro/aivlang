@@ -1,6 +1,7 @@
 //! Exercise the restricted client against a local TLS provider that misbehaves.
 //! These tests open loopback sockets. Run them with `just outbound-check`.
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     io::{BufRead, BufReader, Write},
@@ -151,6 +152,130 @@ fn silent_about_the_credential(out: &std::process::Output) {
     }
 }
 
+/// `aivk check` reads a recording through a stand-in for the connection. The
+/// provider's replies, written down as samples, must land where the same
+/// replies landed over TLS, with the same cause. A sample cannot state two
+/// headers of one name, an interim response, silence or a deadline.
+fn recorded_like_live(root: &Path, live: &Value) {
+    let good =
+        r#"{"id":"ch_1","status":"paid","amount":1200,"extra":{"lines":[]},"internal":"dropped"}"#;
+    let length = |n: usize| format!("content-length = \"{n}\"");
+    let sized = |status: u16, body: &str| (status, length(body.len()), body.to_owned());
+    let chunked = "transfer-encoding = \"chunked\"";
+    let many: Vec<_> = (1..=80).map(|n| format!("x-{n} = \"a\"")).collect();
+    let replies = [
+        ("ok", sized(200, good)),
+        ("chunked", (200, chunked.into(), good.into())),
+        ("until_close", (200, String::new(), good.into())),
+        ("created", sized(201, good)),
+        ("redirect", sized(302, "")),
+        ("missing", sized(404, "")),
+        (
+            "declined",
+            sized(
+                402,
+                r#"{"error":{"type":"card_error","code":"card_declined"}}"#,
+            ),
+        ),
+        ("declined_page", sized(402, "")),
+        (
+            "other_status",
+            sized(200, r#"{"id":"ch_1","status":"mystery","amount":1200}"#),
+        ),
+        ("truncated", (200, length(400), good.into())),
+        ("large", (200, length(4097), String::new())),
+        (
+            "large_chunked",
+            (200, chunked.into(), " ".repeat(4096) + good),
+        ),
+        (
+            "large_close",
+            (200, String::new(), good.to_owned() + &" ".repeat(8192)),
+        ),
+        (
+            "both_lengths",
+            (
+                200,
+                format!("{}, {chunked}", length(good.len())),
+                good.into(),
+            ),
+        ),
+        ("many_headers", (200, many.join(", "), good.into())),
+        ("not_json", sized(200, "<html></html>")),
+        ("trailing", sized(200, &format!("{good}{{}}"))),
+        (
+            "wrong_type",
+            sized(200, r#"{"id":7,"status":"paid","amount":1200}"#),
+        ),
+        (
+            "absent_field",
+            sized(200, r#"{"id":"ch_1","status":"paid"}"#),
+        ),
+        (
+            "repeated_field",
+            sized(
+                200,
+                r#"{"id":"ch_1","id":"ch_2","status":"paid","amount":1200}"#,
+            ),
+        ),
+    ];
+    let mut samples = String::new();
+    let mut landed = Vec::new();
+    for (name, (status, headers, body)) in &replies {
+        let result = &live[format!("honest:{name}")];
+        let outcome = match &result["unknown"] {
+            Value::Null if result.get("answered").is_some() => "Answered".into(),
+            Value::Null => "Refused".into(),
+            Value::Number(status) => format!("Unknown(Status({status}))"),
+            cause => match cause.as_str().unwrap() {
+                "too_large" => "Unknown(TooLarge)".into(),
+                "interrupted" => "Unknown(Interrupted)".into(),
+                "unexpected" => "Unknown(Unexpected)".into(),
+                other => panic!("{other}"),
+            },
+        };
+        // State another outcome, so that the report shows each one with its cause.
+        let expect = if outcome == "Answered" {
+            "Unknown"
+        } else {
+            "Answered"
+        };
+        samples += &format!(
+            "[probe.{name}]\nexpect = \"{expect}\"\nstatus = {status}\nheaders = {{ {headers} }}\nbody = {}\n",
+            json!(body)
+        );
+        landed.push(format!(
+            "samples/honest.toml · probe.{name} · expected {expect}, the host decodes {outcome}."
+        ));
+    }
+    landed.sort();
+    let digest: String = Sha256::digest(samples.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let manifest = fs::read_to_string(root.join("aiv.toml")).unwrap();
+    let stated = manifest.replacen(
+        "[outbound.honest]\n",
+        &format!("[outbound.honest]\nsamples = '{digest}'\n"),
+        1,
+    );
+    fs::write(root.join("aiv.toml"), stated).unwrap();
+    fs::create_dir(root.join("samples")).unwrap();
+    fs::write(root.join("samples/honest.toml"), samples).unwrap();
+    let out = Command::new(KIT)
+        .args(["check", "--json"])
+        .arg(root)
+        .output()
+        .unwrap();
+    let report: Value = serde_json::from_slice(&out.stderr).unwrap();
+    let message = report["message"].as_str().unwrap();
+    let lines: Vec<_> = message.lines().collect();
+    assert_eq!(lines.len(), landed.len(), "{message}");
+    for (line, expected) in lines.iter().zip(&landed) {
+        assert!(line.starts_with(expected), "{expected}\n{line}");
+    }
+}
+
 #[test]
 fn every_refusal_and_failure_is_typed_and_no_request_is_repeated() {
     let mut provider = Provider::start();
@@ -258,6 +383,7 @@ fn every_refusal_and_failure_is_typed_and_no_request_is_repeated() {
     for (name, expected) in &cases {
         assert_eq!(&results[*name], expected, "{name}");
     }
+    recorded_like_live(temp.path(), &results);
 
     let seen = provider.report();
     for target in ["write_ok", "moved", "broken", "drop", "slow", "drip"] {
@@ -290,8 +416,10 @@ fn the_packaged_example_runs_without_exposing_its_credential() {
     let mut provider = Provider::start();
     let temp = tempdir().unwrap();
     let example = Path::new("../../examples/outbound");
-    fs::create_dir(temp.path().join("src")).unwrap();
-    for file in ["src/main.aivl", "src/orders.aivl"] {
+    for dir in ["src", "samples"] {
+        fs::create_dir(temp.path().join(dir)).unwrap();
+    }
+    for file in ["src/main.aivl", "src/orders.aivl", "samples/shop.toml"] {
         fs::copy(example.join(file), temp.path().join(file)).unwrap();
     }
     let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
