@@ -3,6 +3,8 @@ use super::*;
 
 #[path = "ssr/live.rs"]
 mod live;
+#[path = "ssr/rows.rs"]
+mod rows;
 
 const API: &str = "/pages/demo";
 const UI: &str = "/pages/demo/ui";

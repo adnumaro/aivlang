@@ -45,6 +45,7 @@ pub(super) fn check(
     let aiv_transition::Ui {
         view,
         update,
+        row,
         shared,
         multiline,
         compatibility,
@@ -68,26 +69,30 @@ pub(super) fn check(
         return Err(bad_update());
     };
     let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
-    if !matches!(ty(&render.return_type), Ty::Named(_, m, n, args) if m == "aiv/ui" && n == "Node" && args.is_empty())
-    {
+    let is_node = |t| matches!(ty(t), Ty::Named(_, m, n, args) if m == "aiv/ui" && n == "Node" && args.is_empty());
+    if !is_node(&render.return_type) {
         return Err(bad_view());
     }
     let projection = ty(&state.type_);
     if ty(&prior.type_) != projection || ty(&apply.return_type) != projection {
         return Err(bad_update());
     }
-    let shape = typed_vote::web_record(&projection, &app.modules)?;
-    let selected = fields(app, &projection);
-    for (field, t) in &selected {
-        if visible.get(field) != Some(t) {
-            return Err(Diagnostic::project(
-                "H002",
-                format!(
-                    "web.ui cannot select {field}. Use a member field with the same nominal type as the stored record."
-                ),
-            ));
+    let member_record = |projection: &Ty| {
+        let shape = typed_vote::web_record(projection, &app.modules)?;
+        let selected = fields(app, projection);
+        for (field, t) in &selected {
+            if visible.get(field) != Some(t) {
+                return Err(Diagnostic::project(
+                    "H002",
+                    format!(
+                        "web.ui cannot select {field}. Use a member field with the same nominal type as the stored record."
+                    ),
+                ));
+            }
         }
-    }
+        Ok((shape, selected))
+    };
+    let (shape, selected) = member_record(&projection)?;
     let form = ty(&form.type_);
     let request = typed_vote::web_record(&form, &app.modules)?;
     let inputs = fields(app, &form);
@@ -133,6 +138,35 @@ ssr_update(Value, Form) ->
 "
     );
 
+    let listed = match row {
+        None => None,
+        Some(operation) => {
+            let bad_row = || {
+                invalid(
+                    "web.ui.row requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
+                )
+            };
+            let (handler, target) = operation_target(app, operation).ok_or_else(bad_row)?;
+            let [item] = handler.arguments.as_slice() else {
+                return Err(bad_row());
+            };
+            if !is_node(&handler.return_type) {
+                return Err(bad_row());
+            }
+            let (shape, selected) = member_record(&ty(&item.type_))?;
+            let keys = binary_fields(&selected);
+            writeln!(
+                dispatch,
+                "-define(AIV_SSR_ROWS, true).
+ssr_rows() -> true.
+ssr_row_fields() -> [{keys}].
+ssr_row(Value) -> {target}(web_project({shape}, Value))."
+            )
+            .unwrap();
+            Some((operation, selected))
+        }
+    };
+
     // Only the shared form host ships the browser target. Encode the
     // asset as data, outside Erlang source syntax, and bind it to the grant.
     if *shared {
@@ -162,6 +196,10 @@ ssr_update(Value, Form) ->
         let hash = runtime::shape_id(&backend::generate(module));
         writeln!(authority, "{name} {hash}").unwrap();
     }
+    // Without a list the grant above stays identical to earlier Kits.
+    if listed.is_none() {
+        dispatch.push_str("ssr_rows() -> false.\nssr_row_fields() -> [].\nssr_row(_) -> empty.\n");
+    }
     // Presentation does not change grants. Reserve room for a three-way
     // review or adjacent single-line controls. The view determines adjacency.
     let wide = *shared || inputs.len() - areas.len() >= 2;
@@ -189,6 +227,17 @@ ssr_update(Value, Form) ->
             {"method":"POST","path":format!("{path}/logout")}
         ]
     });
+    if let Some((operation, selected)) = listed {
+        report["rows"] = json!({
+            "path":base, "row":operation, "fields":selected.keys().collect::<Vec<_>>(),
+            "order":"key", "page_size":super::COLLECTION_DEFAULT
+        });
+        report["routes"].as_array_mut().unwrap().extend([
+            json!({"method":"GET","path":base}),
+            json!({"method":"POST","path":format!("{base}/ui/login")}),
+            json!({"method":"POST","path":format!("{base}/ui/logout")}),
+        ]);
+    }
     if *shared {
         let script = format!("{base}/ui/live.mjs");
         report["live"] = json!({
@@ -247,6 +296,20 @@ pub type Node { Text(String, String) }";
         sources.insert("screen".into(), screen.into());
         sources.insert("helper".into(), helper.into());
         project::check_config(config, &mut sources)
+    }
+
+    /// Compile the generated host and evaluate a probe with every function exported.
+    #[cfg(feature = "server")]
+    fn run_host(app: &Checked, probe: &str) {
+        let dir = tempfile::tempdir().unwrap();
+        runtime::compile(app, dir.path()).unwrap();
+        let probe = format!(
+            "{{ok,aiv_entry,Bin}} = compile:file(\"aiv_entry.erl\", [binary,export_all]),
+             {{module,aiv_entry}} = code:load_binary(aiv_entry, \"aiv_entry.erl\", Bin),
+             {probe} halt()."
+        );
+        let args = ["-noshell".into(), "-eval".into(), probe.into()];
+        runtime::tool(app, "erl", dir.path(), &args).unwrap();
     }
 
     fn reject(config: &str, types: &str, screen: &str, expected: &str) {
@@ -474,6 +537,201 @@ pub type Node { Text(String, String) }";
             assert_ne!(original, policy(&other));
             assert_eq!(runtime::storage_shape(&app), runtime::storage_shape(&other));
         }
+    }
+
+    #[test]
+    fn a_row_is_a_pure_member_view_bound_to_the_policy() {
+        let config = format!("{TASKS}{HANDLERS}")
+            .replace("[\"view\", \"update\"]", "[\"view\", \"update\", \"row\"]");
+        let screen =
+            format!("{SCREEN}\nrow item:domain.Alternate = ui.Text(\"heading\", item.title)");
+        let listed = format!("{config}row = 'screen.row'");
+        let app = compile(&listed, TYPES, &screen, HELPER).unwrap();
+        let page = &app.web.as_ref().unwrap().report["ui"];
+        assert_eq!(
+            page["rows"],
+            json!({"path":"/tasks","row":"screen.row","fields":["title"],"order":"key","page_size":20})
+        );
+        assert_eq!(page["routes"].as_array().unwrap().len(), 7);
+        assert_eq!(page["routes"][4], json!({"method":"GET","path":"/tasks"}));
+        // Declaring the route changes authority. Exporting a function does not
+        // publish one, and the JSON listing stays closed.
+        let web = app.web.as_ref().unwrap();
+        assert!(web.report.get("collection").is_none());
+        assert!(web.spec["paths"].get("/tasks").is_none());
+        let policy = |app: &Checked| app.gate.as_ref().unwrap().digest.clone();
+        let single = compile(&config, TYPES, &screen, HELPER).unwrap();
+        assert!(
+            single.web.as_ref().unwrap().report["ui"]
+                .get("rows")
+                .is_none()
+        );
+        assert_ne!(policy(&app), policy(&single));
+        assert_eq!(
+            runtime::storage_shape(&app),
+            runtime::storage_shape(&single)
+        );
+
+        for operation in ["screen.missing", "screen.update", "row", "screen.row'"] {
+            let bad = config.clone() + &format!("row = \"{operation}\"");
+            reject(&bad, TYPES, &screen, "H001");
+        }
+        let text = screen.replace("ui.Text(\"heading\", item.title)", "item.title");
+        reject(&listed, TYPES, &text, "H001");
+        for field in ["notes: String", "absent: String"] {
+            let types = TYPES.replace("Alternate(title: String)", &format!("Alternate({field})"));
+            let fixed = screen.replace("item.title)", "\"fixed\")");
+            let fixed = fixed.replace("helper.label(\"fixed\")", "helper.label(item.title)");
+            reject(&listed, &types, &fixed, "H002");
+        }
+        for name in ["login", "logout"] {
+            let taken = listed.replace(
+                "[web.post]",
+                &format!("[web.post]\n{name} = 'task.estimate'"),
+            );
+            reject(&taken, TYPES, &screen, "H001");
+            compile(
+                &taken.replace("row = 'screen.row'", ""),
+                TYPES,
+                &screen,
+                HELPER,
+            )
+            .unwrap();
+        }
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
+    fn slow_rows_show_their_keys_without_hiding_the_rest_of_the_page() {
+        let root = std::path::Path::new("../../examples/catalog");
+        let mut sources = project::load(root).unwrap();
+        let screen = sources.get_mut("screen").unwrap();
+        *screen = screen.replace("row entry:", "plain entry:")
+            + r#"
+spin n:Int = case n < 0
+  True -> ui.Empty
+  False -> spin(n + 1)
+
+grow items:List(Int) = case items
+  [] -> ui.Empty
+  _ -> grow([1, ..items])
+
+row entry:domain.Summary = case entry.title
+  "slow" -> spin(0)
+  "large" -> grow([1])
+  _ -> plain(entry)
+"#;
+        let app = project::check(root, &mut sources).unwrap();
+        run_host(
+            &app,
+            r#"
+            Good = fun(I) -> <<"Good ", (integer_to_binary(I))/binary, ".">> end,
+            Key = fun(I) -> <<"k", (integer_to_binary(I))/binary>> end,
+            Shown = fun(Html, Text) -> binary:match(Html, <<">", Text/binary, "<">>) =/= nomatch end,
+            Rows = fun(Count, Title, Bad) ->
+                [{Key(I), #{<<"stage">> => <<"draft">>, <<"title">> =>
+                    case lists:member(I, Bad) of true -> Title; false -> Good(I) end}}
+                 || I <- lists:seq(1, Count)]
+            end,
+            %% The real budget. A busy machine may also delay an ordinary row
+            %% past its share, so require only what must always hold.
+            Page = fun(Title, Bad) ->
+                {Us, Html} = timer:tc(fun() -> iolist_to_binary(
+                    aiv_entry:ssr_list_page(<<>>, Rows(20, Title, Bad), Key(20), <<"<footer></footer>">>))
+                end),
+                %% Twenty separate limits of one second would take twenty.
+                true = Us < 5000000,
+                20 = length(binary:matches(Html, <<"<li><a class=\"panel\" href=">>)),
+                [{I, true, false} = {I, Shown(Html, Key(I)), Shown(Html, Title)} || I <- Bad],
+                {_,_} = binary:match(Html, <<"<a rel=\"next\" href=\"/entries?after=k20\">">>)
+            end,
+            Page(<<"slow">>, []),
+            Page(<<"slow">>, [1]),
+            Page(<<"large">>, [10]),
+            Page(<<"slow">>, lists:seq(1, 19)),
+            Page(<<"slow">>, lists:seq(1, 20)),
+            %% With two seconds per row, every ordinary title must be there.
+            Titles = fun(Count, Title, Bad) ->
+                Until = erlang:monotonic_time(millisecond) + Count * 2000,
+                Html = iolist_to_binary(aiv_entry:ssr_list_items(Rows(Count, Title, Bad), Until)),
+                [begin
+                    Slow = lists:member(I, Bad),
+                    {I, Slow} = {I, Shown(Html, Key(I))},
+                    {I, Slow} = {I, not Shown(Html, Good(I))}
+                 end || I <- lists:seq(1, Count)]
+            end,
+            Titles(20, <<"large">>, [10]),
+            %% Slow rows use only their own share, so the last row still renders.
+            Titles(3, <<"slow">>, [1, 2]),
+            "#,
+        );
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
+    fn generated_list_routes_and_pages_need_no_listener_or_script() {
+        let load = |root: &str| {
+            let root = std::path::Path::new(root);
+            project::check(root, &mut project::load(root).unwrap()).unwrap()
+        };
+        run_host(
+            &load("../../examples/catalog"),
+            r#"
+            Route = fun aiv_entry:ssr_route/1,
+            {list, <<>>} = Route(<<"/entries">>),
+            {list, <<"a.1">>} = Route(<<"/entries?after=a.1">>),
+            {login, {list, <<>>}} = Route(<<"/entries/ui/login">>),
+            {login, {list, <<"a.1">>}} = Route(<<"/entries/ui/login?after=a.1">>),
+            {logout, {list, <<>>}} = Route(<<"/entries/ui/logout">>),
+            <<"/entries">> = aiv_entry:ssr_home({list, <<>>}),
+            <<"/entries?after=a.1">> = aiv_entry:ssr_home({list, <<"a.1">>}),
+            [{'EXIT', _} = (catch aiv_entry:ssr_path({list, K})) || K <- [<<"..">>, <<"a\r\nb">>, <<"a%0D">>]],
+            {page, <<"ui">>} = Route(<<"/entries/ui/ui">>),
+            css = Route(<<"/entries/ui/style.css">>),
+            [api = Route(P) || P <- [<<"/entries/a">>, <<"/entries?limit=5">>, <<"/entries?after=">>,
+                                     <<"/entries/">>, <<"/entries/ui">>, <<"/entriesx">>]],
+            [<<"stage">>, <<"title">>] = aiv_entry:ssr_row_fields(),
+            Row = fun(Key, Title) -> {Key, #{<<"title">> => Title, <<"stage">> => <<"draft">>}} end,
+            Page = fun(After, Rows, Next) ->
+                iolist_to_binary(aiv_entry:ssr_list_page(After, Rows, Next, <<"<footer></footer>">>))
+            end,
+            %% The second row exceeds its text budget and the third is not text.
+            Html = Page(<<>>, [Row(<<"a">>, <<"<script>x</script>">>),
+                               Row(<<"b">>, binary:copy(<<"y">>, 5000)), Row(<<"c">>, <<0>>)], <<"c">>),
+            Links = [K || [K] <- element(2, re:run(Html, <<"<li><a class=\"panel\" href=\"/entries/([a-z]+)/ui\">">>,
+                                                   [global, {capture, all_but_first, binary}]))],
+            [<<"a">>, <<"b">>, <<"c">>] = Links,
+            %% Allow ample time, so a busy machine cannot replace the title.
+            Until = erlang:monotonic_time(millisecond) + 30000,
+            Safe = iolist_to_binary(aiv_entry:ssr_list_items([Row(<<"a">>, <<"<script>x</script>">>)], Until)),
+            {_,_} = binary:match(Safe, <<"&lt;script&gt;x&lt;/script&gt;">>),
+            {_,_} = binary:match(Html, <<"<p class=\"hint\">b</p>">>),
+            {_,_} = binary:match(Html, <<"<p class=\"hint\">c</p>">>),
+            {_,_} = binary:match(Html, <<"<a rel=\"next\" href=\"/entries?after=c\">">>),
+            [_] = binary:matches(Html, <<"<h1">>),
+            {_,_} = binary:match(Html, <<"<title>Records</title>">>),
+            nomatch = binary:match(Html, [<<"<script">>, <<"rel=\"first\"">>, <<"yyy">>]),
+            Last = Page(<<"c">>, [Row(<<"d">>, <<"D">>)], null),
+            {_,_} = binary:match(Last, <<"<a rel=\"first\" href=\"/entries\">">>),
+            nomatch = binary:match(Last, <<"rel=\"next\"">>),
+            Empty = Page(<<>>, [], null),
+            {_,_} = binary:match(Empty, <<"No records.">>),
+            nomatch = binary:match(Empty, <<"<nav">>),
+            {_,_} = binary:match(aiv_entry:ssr_css(), <<".rows">>),
+            {_,_} = binary:match(iolist_to_binary(aiv_entry:ssr_back()), <<"href=\"/entries\"">>),
+            "#,
+        );
+        // A single-record service has none of these routes, links or styles.
+        run_host(
+            &load("../../examples/editor"),
+            r#"
+            [api = aiv_entry:ssr_route(P) || P <- [<<"/pages">>, <<"/pages?after=a">>,
+                                                   <<"/pages/ui/login">>, <<"/pages/ui/login?after=a">>,
+                                                   <<"/pages/ui/logout">>]],
+            [] = aiv_entry:ssr_back(),
+            nomatch = binary:match(aiv_entry:ssr_css(), <<".rows">>),
+            "#,
+        );
     }
 
     #[cfg(feature = "server")]
