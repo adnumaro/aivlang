@@ -1,0 +1,58 @@
+bench/escapes/replay.sh
+  s_d6e4b6bb587f68::t_32844f05a71b9f 140-162,245-251
+  s_d6e4b6bb587f68::t_b59e4f0373c18e 252
+CHANGELOG.md
+  s_d6e4b6bb587f68::t_32844f05a71b9f 42
+bench/escapes/targets/src/project.aivl
+  s_d6e4b6bb587f68::t_32844f05a71b9f 1-37
+bench/arm64/targets/check.sh
+  s_d6e4b6bb587f68::t_32844f05a71b9f 38-47
+bench/escapes/targets/plain.json
+  s_d6e4b6bb587f68::t_32844f05a71b9f 1-3
+docs/research/Aiv.sha256
+  s_d6e4b6bb587f68::t_32844f05a71b9f 1
+bench/escapes/targets/src/domain.aivl
+  s_d6e4b6bb587f68::t_32844f05a71b9f 1-4
+bench/arm64/targets/shapes.txt
+  s_d6e4b6bb587f68::t_32844f05a71b9f 2-5,7-8
+tools/cli/tests/check_targets.rs
+  s_d6e4b6bb587f68::t_32844f05a71b9f 34,71-93
+  s_d6e4b6bb587f68::t_e61516d92a76d8 94-95
+bench/escapes/targets/aiv.toml
+  s_d6e4b6bb587f68::t_32844f05a71b9f 1-28
+bench/escapes/targets/alike.json
+  s_d6e4b6bb587f68::t_32844f05a71b9f 1-3
+bench/escapes/README.md
+  s_d6e4b6bb587f68::t_32844f05a71b9f 23-25,58-59
+  s_d6e4b6bb587f68::t_6019023e84ff11 21-22,60-61,64-66,76
+bench/escapes/targets/mark.json
+  s_d6e4b6bb587f68::t_32844f05a71b9f 1-6
+docs/research/status.md
+  s_d6e4b6bb587f68::t_32844f05a71b9f 29,31
+tools/cli/src/teach.rs
+  s_d6e4b6bb587f68::t_32844f05a71b9f 807
+tools/cli/src/check_rule/targets.rs
+  s_d6e4b6bb587f68::t_32844f05a71b9f 6-11,31-66,151-154,201,273,294-295,297-299,307-310,341-346,360,362,366,391,394,402-408,414-437,439-440,468,493,497-534,536,555,563,567,578-579,581,640,645,669-673,680-681,695,697,702,706-741
+docs/research/arm64.md
+  s_d6e4b6bb587f68::t_32844f05a71b9f 200,208,210-212,253,261-264
+docs/research/escapes.md
+  s_d6e4b6bb587f68::t_32844f05a71b9f 3,191-206
+  s_d6e4b6bb587f68::t_79e8d6a4f5247e 183
+  s_d6e4b6bb587f68::t_357631d6a7ef6d 207
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "66bd539dcd4cde8f3cf6322457dd939beb21ee12",
+  "prompts": {},
+  "sessions": {
+    "s_d6e4b6bb587f68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5a29b8b-3e6d-4796-a10c-aad09a3376f0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
