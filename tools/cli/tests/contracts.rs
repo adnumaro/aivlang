@@ -1512,8 +1512,66 @@ fn the_manifest_is_no_way_around_a_key() {
     let operator = Operator::new();
     let example = Path::new("../../examples/payments");
     held(environment(example, &SEND, None), "N103");
-    held(operator.run(example, &SEND), "Nobody can approve");
-    assert!(operator.run(example, &["check"]).0);
+    let (ok, said) = operator.run(example, &["check"]);
+    let advice = "Advisory · aiv.toml · outbound.gateway · Nobody can sign for a destination";
+    assert!(
+        ok && said.contains(advice) && !said.contains("Your part is done"),
+        "{said}"
+    );
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    for file in [
+        "aiv.toml",
+        "src/adapter.aivl",
+        "src/domain.aivl",
+        "src/payment.aivl",
+    ] {
+        fs::copy(example.join(file), root.join(file)).unwrap();
+    }
+    edit(root, "aiv.toml", "samples = ", "# samples = ");
+    let out = operator.dir.path().join("out");
+    let commands = [
+        &["build"][..],
+        &["bundle", ".", "--out", out.to_str().unwrap()],
+        &["run"],
+        &SEND,
+    ];
+    // A double says nothing new, and a real place says what it is.
+    let (ok, said) = environment(root, &["check"], None);
+    assert!(ok && !said.contains("Advisory"), "{said}");
+    for real in [false, true] {
+        if real {
+            edit(root, "aiv.toml", "\"localhost\"", "\"pay.example.test\"");
+            edit(
+                root,
+                "aiv.toml",
+                "test_loopback = true",
+                "test_loopback = false",
+            );
+        }
+        for args in commands {
+            held(
+                operator.run(root, args),
+                "Nobody can sign for a destination",
+            );
+            assert!(!root.join("build").exists() && !out.exists(), "{args:?}");
+        }
+    }
+    let (ok, said) = environment(root, &["check"], None);
+    let advice: Vec<_> = said.lines().filter(|l| l.starts_with("Advisory")).collect();
+    assert!(ok && advice.len() == 1, "{said}");
+    assert!(
+        advice[0].contains("gateway · This program sends to a real place that nobody signed for.")
+    );
+    assert!(!said.to_lowercase().contains("approv"), "{said}");
+    let (_, said) = environment(root, &["check", "--json"], None);
+    let report: Value = serde_json::from_str(&said).unwrap();
+    assert_eq!(report["unsigned"], json!(["gateway"]));
+    assert!(report.get("contracts").is_none(), "{said}");
+    // The edition keeps its meaning: the program is made as before.
+    let (ok, said) = environment(root, &["build"], None);
+    assert!(ok && !said.contains("Advisory"), "{said}");
 }
 
 /// Whatever makes or starts a program that could reach a real place asks for

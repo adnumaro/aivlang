@@ -34,6 +34,11 @@ const FORM: &str = "form";
 const SHAPE: &str = "shape";
 const SEAL: &str = "seal";
 
+/// From this edition on every real place needs an approval, wherever a project
+/// declares it. A contract asks for one in every edition, because a project
+/// opts into it. An older table keeps what it had.
+const ASKS_SINCE: i64 = 5;
+
 /// What the host sends to a test double before anybody approved the contract.
 /// A contract that nobody approved never reads a variable of the environment.
 pub const DOUBLE: &str = "aiv-test-credential";
@@ -943,6 +948,12 @@ impl Contracts {
         Ok(config)
     }
 
+    fn edition(&self) -> i64 {
+        let manifest = self.manifest.parse::<toml::Table>().ok();
+        let edition = manifest.and_then(|table| table.get("edition")?.as_integer());
+        edition.unwrap_or(1)
+    }
+
     /// Say for each destination of a checked program what it may do here.
     pub fn verdict(
         &self,
@@ -951,27 +962,21 @@ impl Contracts {
     ) -> Result<Verdict, Diagnostic> {
         let trust = Trust::here(root)?;
         let mut standings = BTreeMap::new();
-        for name in app.outbound.keys().filter(|_| self.parts.is_empty()) {
-            // aiv.toml has no place for an approval. An environment that trusts
-            // keys does not act without one.
-            let why = trust.as_ref().map(|_| {
-                trust::wrong(format!(
-                    "{MANIFEST} · outbound.{name} · Nobody can approve a destination that is declared here. Declare it in {DIR}/."
-                ))
-            });
-            let may = if why.is_some() {
-                May::Nothing
-            } else {
-                May::Send
-            };
+        let edition = self.edition();
+        for (name, d) in app.outbound.iter().filter(|_| self.parts.is_empty()) {
+            let nobody = Err(trust::wrong(format!(
+                "{MANIFEST} · outbound.{name} · Nobody can sign for a destination that is declared here. Declare it in {DIR}/."
+            )));
             standings.insert(
                 name.clone(),
                 Standing {
-                    may,
+                    may: May::of(&nobody, trust.as_ref(), d, edition >= ASKS_SINCE),
+                    table: true,
+                    real: !d.test_loopback,
                     claims: Vec::new(),
                     unsealed: Vec::new(),
                     by: Vec::new(),
-                    why,
+                    why: nobody.err(),
                     sealed: false,
                 },
             );
@@ -987,7 +992,7 @@ impl Contracts {
                 }
                 Err(why) => Err(why),
             };
-            let may = May::of(&approval, trust.as_ref(), &basis.lowered.destination);
+            let may = May::of(&approval, trust.as_ref(), &basis.lowered.destination, true);
             let (by, why) = match approval {
                 Ok(by) => (by, None),
                 Err(why) => (Vec::new(), Some(why)),
@@ -996,6 +1001,8 @@ impl Contracts {
                 name.clone(),
                 Standing {
                     may,
+                    table: false,
+                    real: !basis.lowered.destination.test_loopback,
                     claims: basis.claims.iter().map(Row::text).collect(),
                     unsealed,
                     by,
@@ -1026,14 +1033,17 @@ pub enum May {
 
 impl May {
     /// The one definition of what may send. Where keys are trusted, only an
-    /// approval counts. Elsewhere nothing real is reached.
+    /// approval counts, in every edition. Elsewhere a declaration that asks for
+    /// one reaches nothing real, and one that does not is as it always was.
     fn of(
         approval: &Result<Vec<String>, Diagnostic>,
         trust: Option<&Trust>,
         d: &Destination,
+        asks: bool,
     ) -> Self {
         match approval {
             Ok(_) => Self::Send,
+            Err(_) if trust.is_none() && !asks => Self::Send,
             Err(_) if trust.is_none() && d.test_loopback => Self::Rehearse,
             Err(_) => Self::Nothing,
         }
@@ -1051,6 +1061,10 @@ impl May {
 /// One destination of a checked program, and on whose word it stands.
 struct Standing {
     may: May,
+    /// Declared in aiv.toml, where nobody can sign.
+    table: bool,
+    /// No loopback test double.
+    real: bool,
     /// Statements about the provider that no recording shows.
     claims: Vec<String>,
     /// Recordings that are newer than the seal.
@@ -1094,6 +1108,25 @@ impl Verdict {
         self.standings.iter().filter(move |(_, s)| told(s))
     }
 
+    /// Real places that a program reaches without a signature, because its
+    /// edition asks for none.
+    fn unsigned(&self) -> Vec<&str> {
+        let bare = |s: &Standing| s.may == May::Send && s.by.is_empty() && s.real;
+        let bare = self.standings.iter().filter(|(_, s)| bare(s));
+        bare.map(|(name, _)| name.as_str()).collect()
+    }
+
+    /// The author's check says so. No other command says more than it did.
+    pub fn advice(&self) -> Option<String> {
+        let names = self.unsigned();
+        (!names.is_empty()).then(|| {
+            format!(
+                "Advisory · {} · This program sends to a real place that nobody signed for. This edition does not ask. A contract does, see aivk teach --contract.",
+                names.join(", ")
+            )
+        })
+    }
+
     /// What a reader has to know beside the result.
     pub fn notes(&self) -> Vec<String> {
         let mut notes = Vec::new();
@@ -1120,6 +1153,10 @@ impl Verdict {
                 ));
                 continue;
             };
+            if standing.table {
+                notes.push(format!("Advisory · {}", why.message));
+                continue;
+            }
             // Without a seal, or a key to trust, there is nothing to compare.
             if standing.sealed && (self.trust.is_some() || why.code != "U011") {
                 notes.push(why.message.clone());
@@ -1150,6 +1187,9 @@ impl Verdict {
         if !all.is_empty() {
             info["contracts"] = all.into();
             info["trust"] = json!(self.trust);
+        }
+        if !self.unsigned().is_empty() {
+            info["unsigned"] = json!(self.unsigned());
         }
     }
 }
@@ -1946,6 +1986,49 @@ mod tests {
         assert_eq!(why, "U011");
     }
 
+    /// Edition 5 is not in this Kit yet. The rule reads the edition from the
+    /// manifest and nothing else, so it can be asked about one now.
+    #[test]
+    fn a_table_asks_for_an_approval_from_edition_five_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("src")).unwrap();
+        let example = Path::new("../../examples/outbound");
+        for file in ["src/main.aivl", "src/orders.aivl"] {
+            fs::copy(example.join(file), root.join(file)).unwrap();
+        }
+        let table = fs::read_to_string(example.join("aiv.toml")).unwrap();
+        let table = table.replace("samples = ", "# samples = ");
+        let real = table
+            .replace("host = \"localhost\"", "host = \"pay.example.test\"")
+            .replace("test_loopback = true", "test_loopback = false");
+        assert_ne!(table, real);
+        let asked = |edition: u8, table: &str| {
+            let mut sources = crate::project::load(root).unwrap();
+            let app = crate::project::check_config(table, &mut sources);
+            let app = app.ok().expect("a program of edition 4");
+            let manifest = table.replace("edition = 4", &format!("edition = {edition}"));
+            let contracts = Contracts::read(root, manifest).ok().unwrap();
+            contracts.verdict(root, &app).ok().unwrap()
+        };
+        for (edition, table, may) in [
+            (4, &table, May::Send),
+            (4, &real, May::Send),
+            (5, &table, May::Rehearse),
+            (5, &real, May::Nothing),
+            (6, &real, May::Nothing),
+        ] {
+            let verdict = asked(edition, table);
+            assert!(verdict.may("shop") == may, "edition {edition}");
+            assert_eq!(verdict.release().is_err(), may == May::Nothing);
+            // Only the older edition sends without a signature, and says so.
+            let bare = edition == 4 && table.contains("pay.example.test");
+            assert_eq!(verdict.advice().is_some(), bare, "edition {edition}");
+        }
+        let advice = asked(4, &real).advice().unwrap();
+        assert!(!advice.to_lowercase().contains("approv"), "{advice}");
+    }
+
     /// The client is made from one verdict, so this holds for every artifact.
     #[test]
     fn a_client_holds_nothing_of_a_place_that_nobody_approved() {
@@ -1979,9 +2062,10 @@ mod tests {
         assert!(Verdict::default().may("gateway") == May::Nothing);
         // The whole rule: trusted keys leave no place for a double.
         let nobody = || Err(trust::wrong("no approval"));
-        assert!(May::of(&nobody(), None, &d) == May::Nothing);
+        assert!(May::of(&nobody(), None, &d, true) == May::Nothing);
+        assert!(May::of(&nobody(), None, &d, false) == May::Send);
         d.test_loopback = true;
-        assert!(May::of(&nobody(), None, &d) == May::Rehearse);
-        assert!(May::of(&Ok(vec![]), None, &d) == May::Send);
+        assert!(May::of(&nobody(), None, &d, true) == May::Rehearse);
+        assert!(May::of(&Ok(vec![]), None, &d, true) == May::Send);
     }
 }

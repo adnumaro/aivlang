@@ -203,11 +203,13 @@ The fix for N1 to N4 brought one regression that its author's tests did not cove
 | Id | Command | What was accepted | Pattern | State |
 |---|---|---|---|---|
 | C1 | `aivk build` | A console program for a real place without a signature. `run` refused the same project, and the built file sent | Boundary | Fixed |
-| C2 | `aivk run`, `build`, `bundle` | The same place declared in `aiv.toml`, where nobody can approve it and no command asks | Another shape | Open |
+| C2 | `aivk run`, `build`, `bundle` | The same place declared in `aiv.toml`, where nobody can approve it and no command asks | Another shape | Decided, waits for edition 5 |
 | C3 | `aivk run` | An unapproved contract named any variable of the environment, and the host sent its value to a loopback listener | Unlisted event | Fixed |
 | C4 | `deploy --dry-run`, `evidence`, `repair`, `ticket`, `discover` | A contract that its recordings contradict, which `check` refused | Another shape | Fixed |
 
 **C1.** The rule was a list of commands: `check` and `build` advise, `run` asks for a real place, `bundle` always asks. The list described what each command is for and not what its output can do. `bundle`, which asked, ships no sender for a console program. The permission is now part of the checked program, and the client is generated from it. A command that forgets to ask produces a program without an address.
+
+**C2** stays as it is in edition 4. An edition means the same for a project that already exists, and where no key is trusted no operator is there to protect. `aivk check` now says that nobody signed. The rule reads the edition in one place and asks from 5 on. A Kit with edition 5 is not merged here, so only a unit test has asked it.
 
 **C4** is the third time that commands disagreed about what a checked project is. The author fixed `check`, `build`, `bundle`, `run` and `dispatch` one by one, and the reviewer tried the sixth. The judgment moved to the function through which every command reads the manifest.
 

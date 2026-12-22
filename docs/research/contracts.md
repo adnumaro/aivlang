@@ -34,7 +34,10 @@ There is one rule, and the host's client is generated from its answer. It does n
 |---|---|
 | A trusted approval covers the contract and the program | Reach the place, with the credential from the environment |
 | No key is trusted here, and the place is a loopback test double | Reach the double, with the credential `aiv-test-credential` that the Kit makes up |
+| No key is trusted here, and `aiv.toml` declares the place in edition 4 | What it always could. `check` says that nobody signed for a real place |
 | Anything else | Nothing. The client holds no address, and each call is `Unsent` |
+
+From edition 5 on, `aiv.toml` asks like a contract does. That edition is not part of this Kit yet.
 
 `run`, `build`, `bundle`, a delivering `dispatch` and `record` say why before they refuse. A command that forgot to ask would still produce a program without an address. `check` never needs an approval. It ends with `Advisory` when the author's part is done.
 
@@ -105,7 +108,7 @@ It reported four texts that were missing or wrong: the lesson never showed the `
 
 ## Limits
 
-- The author chooses which form to use. Without a trust file, a project can still declare a real place in `aiv.toml`, where nobody approves it. An [open reproduction](../../bench/escapes/README.md) shows it.
+- In edition 4 the author chooses which form to use. Without a trust file, a project can still declare a real place in `aiv.toml` and send there. An operator who wants the guarantee sets a trust file, and then every form is refused without a signature.
 - A mark on a recording has no key. An author can compute one, which passes the author's own check and no environment that trusts a key.
 - An approval has no order. Restoring an older tree with its seal passes.
 - A contract cannot state a limit on a value. The approver has to find `amount` in the program.
