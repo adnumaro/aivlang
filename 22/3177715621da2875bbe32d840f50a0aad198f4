@@ -1,0 +1,74 @@
+docs/research/access.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 5
+docs/research/README.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 29
+docs/research/tour/native-evidence.json
+  s_cbe35fd0f38c46::t_c983ef29b92beb 2-3
+docs/research/linux.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 38,80
+CHANGELOG.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 22-23,48,62,64
+  s_cbe35fd0f38c46::t_0afc0408dc7acd 7-21
+docs/research/Aiv.sha256
+  s_cbe35fd0f38c46::t_c983ef29b92beb 1
+docs/research/status.md
+  s_cbe35fd0f38c46::t_bc0c4854126a8f 9-10
+  s_cbe35fd0f38c46::t_c983ef29b92beb 3,11-12,29,37,43
+docs/research/outbound.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 3,515
+docs/research/arm64.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 3
+docs/research/current.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 3,5,35,37
+docs/research/ssr.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 79,134
+docs/research/storage.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 7
+docs/research/reference.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 3
+docs/research/tour/evidence.json
+  s_cbe35fd0f38c46::t_c983ef29b92beb 2,4
+packages/postgres/README.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 3
+pages/current.json
+  s_cbe35fd0f38c46::t_c983ef29b92beb 3-11
+  s_cbe35fd0f38c46::t_d09d2efffc0929 2
+pages/versions.json
+  s_cbe35fd0f38c46::t_c983ef29b92beb 2
+docs/research/tour.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 3
+pages/render.mjs
+  s_cbe35fd0f38c46::t_c983ef29b92beb 5,8,124-125,128-129
+Cargo.toml
+  s_cbe35fd0f38c46::t_c983ef29b92beb 8
+docs/research/tour/adapter-evidence.json
+  s_cbe35fd0f38c46::t_c983ef29b92beb 2-3
+docs/research/roadmap.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 3,119,151,186
+docs/research/handoff.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 28
+docs/research/Aiv-tour.sha256
+  s_cbe35fd0f38c46::t_c983ef29b92beb 1
+pages/README.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 66
+README.md
+  s_cbe35fd0f38c46::t_c983ef29b92beb 9,474,484
+Cargo.lock
+  s_cbe35fd0f38c46::t_1fe1be09e86192 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "223177715621da2875bbe32d840f50a0aad198f4",
+  "prompts": {},
+  "sessions": {
+    "s_cbe35fd0f38c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63b755ab-d0f1-488d-b641-d2380f2fd87c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
