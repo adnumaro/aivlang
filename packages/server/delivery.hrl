@@ -1,6 +1,7 @@
 %% Send one approved call for each claimed commit. The dispatcher owns the
 %% selection, the lease and the attempt. This fragment adds the outcome.
-%% The program's two operations run in another process, see delivery_apply.
+%% The program is not in this process. Its operations and its entry's vote run
+%% in another one, see delivery_apply.
 %% The order of durable steps decides what a crash can mean.
 %% 1. claim, state active       nothing left the host, another worker may retry
 %% 2. mark, state sending       bytes may leave from here on
@@ -10,7 +11,9 @@
 
 %% The client takes the provider's credential out of the environment before
 %% this host does any work.
-delivery_start() -> aiv_outbound:start().
+delivery_start() ->
+    ok = aiv_outbound:start(),
+    delivery_program(delivery_roots()).
 
 delivery(State,Pool,S,Workers,Limit,Open) ->
     Sources = maps:from_list([{Ticket,{Source,Revision}} || [Ticket,Source,Revision] <- Open]),
@@ -41,9 +44,6 @@ delivery(State,Pool,S,Workers,Limit,Open) ->
             _ -> ok
         end
     end,Unknown),
-    %% Fail the pass if this process ever loaded the program that it delivers for.
-    [false = code:is_loaded(element(1,Operation))
-     || Operation <- [delivery_request(send),delivery_settle(send)]],
     Report#{review=>delivery_review(State,Pool,S,Sources)}.
 
 %% A conclusion that no process computed leaves the delivery for the next pass.
@@ -223,10 +223,12 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome) ->
                     {ok,#{?AIV_FIELD := ?AIV_TAG}} -> rejected;
                     {ok,Next} ->
                         Command = #{<<"id">> => Id,<<"key">> => Key,<<"version">> => Version,<<"value">> => Next},
-                        case vote(Command,Value) of
-                            commit ->
+                        case delivery_apply(delivery_entry(),[Key,decode_record(Shape,Next),{ok,Record}],
+                                            fun delivery_verdict/1) of
+                            {ok,commit} ->
                                 _ = persist(iolist_to_binary(json:encode(Command)),Command,Ledger),
                                 committed;
+                            lost -> exit(lost);
                             _ -> rejected
                         end;
                     failed -> rejected;
@@ -244,11 +246,12 @@ delivery_concluded(State,Ticket,Kind,Key) ->
 delivery_id(Ticket,Kind) ->
     binary:encode_hex(crypto:hash(sha256,[<<"aiv/delivery/1">>,0,atom_to_binary(Kind),0,Ticket]),lowercase).
 
+%% A conclusion asks two children, and each may take ten seconds.
 delivery_transaction({postgres,Pool,Storage},Fun) ->
     {ok,Result} = pg_transaction(Pool,fun(Conn) ->
         pg_authorize(Conn,Storage),
         Fun({postgres,Conn,Storage})
-    end,[{timeout,15000}]),
+    end,[{timeout,25000}]),
     Result.
 
 delivery_load(State,{Source,Revision}) ->

@@ -150,11 +150,11 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     }
 
     // Only the trusted host runs with keys. No user-authored function or source
-    // file runs in this executable, including during installation. A delivery
-    // to an approved call needs the pure program that builds the request and
-    // reads the outcome. The host starts a separate process for each of those
-    // operations and gives it no key, address or credential.
-    let temporary = tempfile::tempdir()?;
+    // file is part of this executable, including during installation. A delivery
+    // to an approved call needs the pure program that builds the request, reads
+    // the outcome and votes on the conclusion. The host asks a separate process
+    // for each of those and gives it no key, address or credential.
+    let temporary = private_directory()?;
     let external = app.dispatch.as_ref().filter(|_| {
         opts.install.is_none() && !opts.status && !opts.stage_only && opts.cancel.is_none()
     });
@@ -178,44 +178,13 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
         outbound::present(&secrets)?;
         inputs.extend(secrets);
         inputs.push(outbound::CA_FILE);
+        // Its presence makes the packager keep the program out of the host.
+        fs::write(temporary.path().join("aiv_apply.erl"), aiv_runtime::APPLY)?;
         file = runtime::compile_with_admin(
             app,
             temporary.path(),
             &crate::delivery::host(app, delivery),
         )?;
-        fs::write(temporary.path().join("apply.escript"), aiv_runtime::APPLY)?;
-        // Each child repeats this check before it loads anything. Here the
-        // operator learns the reason before a delivery is claimed.
-        let checked = crate::runtime::service_command(&[])
-            .arg(temporary.path().join("apply.escript"))
-            .arg(temporary.path().join("program.escript"))
-            .args(crate::delivery::roots(delivery))
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()?;
-        if !checked.status.success() {
-            let found = String::from_utf8_lossy(&checked.stdout);
-            let name = |module: &str| module.trim_start_matches("aivapp@@").replace('@', "/");
-            let reason = match found
-                .lines()
-                .next()
-                .map(|line| line.splitn(3, ' ').collect::<Vec<_>>())
-            {
-                Some(parts) if parts.len() == 3 => format!(
-                    "Module {} cannot run in the queue: {} {}.",
-                    name(parts[0]),
-                    name(parts[1]),
-                    parts[2]
-                ),
-                _ => "The compiled program could not be read.".into(),
-            };
-            return Err(Diagnostic::project(
-                "Q501",
-                format!(
-                    "{reason} The operations of [dispatch] and every function beside them may only compute. Move the operations to a module without effects. If its source has none, the compiler is at fault."
-                ),
-            ));
-        }
     }
     let destination = app
         .dispatch
@@ -261,11 +230,48 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
         .output()
         .map_err(|_| error())?;
     if !output.status.success() {
-        return Err(error());
+        let refused = serde_json::from_slice::<serde_json::Value>(&output.stdout)
+            .ok()
+            .and_then(|found| found["refused"].as_str().map(refusal));
+        return Err(refused.unwrap_or_else(error));
     }
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|_| error())?;
     if report["ok"] != true {
         return Err(error());
     }
     Ok(report)
+}
+
+/// Other users of the machine have no business in the host's directory.
+fn private_directory() -> std::io::Result<tempfile::TempDir> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        tempfile::Builder::new()
+            .permissions(std::fs::Permissions::from_mode(0o700))
+            .tempdir()
+    }
+    #[cfg(not(unix))]
+    tempfile::tempdir()
+}
+
+/// The queue will not run a module. Each line names the module of an
+/// operation, the module where the reason lies and the reason.
+fn refusal(found: &str) -> Diagnostic {
+    let name = |module: &str| module.trim_start_matches("aivapp@@").replace('@', "/");
+    let line = found.lines().next().unwrap_or_default();
+    let reason = match line.splitn(3, ' ').collect::<Vec<_>>()[..] {
+        [root, module, why] => format!(
+            "Module {} cannot run in the queue: {} {why}.",
+            name(root),
+            name(module)
+        ),
+        _ => "The compiled program could not be read.".into(),
+    };
+    Diagnostic::project(
+        "Q501",
+        format!(
+            "{reason} The entry, the operations of [dispatch] and every function beside them may only compute. Move them to a module without effects. If its source has none, the compiler is at fault."
+        ),
+    )
 }

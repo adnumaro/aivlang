@@ -1,6 +1,6 @@
 # What did passing tests miss?
 
-**Review record · 22 December 2026 · Edition 4.** Five agents each built one roadmap item on its own branch. Every branch arrived with a passing suite and a confident report. Reviewers who had not written the code then found 16 defects that sent a branch back, and a seventeenth in the released Kit. All five branches merged after a third round. The [reproductions](../../bench/escapes/README.md) are kept with the commit where each one escaped. A sixth command was reviewed later the same day and is recorded under [Comparing two targets](#comparing-two-targets). The counts and scores on this page cover the first 17 only.
+**Review record · 22 December 2026 · Edition 4.** Five agents each built one roadmap item on its own branch. Every branch arrived with a passing suite and a confident report. Reviewers who had not written the code then found 16 defects that sent a branch back, and a seventeenth in the released Kit. All five branches merged after a third round. The [reproductions](../../bench/escapes/README.md) are kept with the commit where each one escaped. Later the same day three more pieces were reviewed: [recorded replies](#three-more-in-the-comparison-with-recorded-replies), [two targets](#comparing-two-targets) and [the credential isolation](#the-credential-isolation). The counts and scores on this page cover the first 17 only.
 
 This page records what escaped, sorts it into five patterns and asks what Aiv could do about each. The sorting and the scores are one reviewer's judgement. No fresh author trial was run.
 
@@ -187,9 +187,28 @@ The author had seen N1 and N2 and wrote both down. The chapter said that two dif
 
 The fix changes what agreement means. Both targets must print the same bytes, in a form where two different values of one type cannot print alike. A stop is no longer an answer, so a case that stops on both targets is reported. `3c9445d` counted it as agreement, which is what let N2 pass in silence.
 
+## The credential isolation
+
+The work that moves the application code of a delivery away from the provider's credential was reviewed the same way after it had merged. Its author ran 4,495 offline tests and 13 live ones, applied the three probes to the fix and wrote that the dispatcher never loads the program. An independent reviewer found five defects in it. The sixth surfaced as a test of the author's that failed on a busy machine. The [chapter](outbound.md#what-a-review-found-in-the-first-version) has the details.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| O5 | The vote on every conclusion ran the entry module beside the credential. A planted entry sent its own charge | Yes without looking | Fixed |
+| O6 | A valid project with the entry and the operations in one module ended with an error after its charge | Another shape | Fixed |
+| O7 | Every child could read and replace the files of the others | Wrong model | Fixed |
+| O8 | An answer that never ends blocked the dispatcher. A compressed one took 2,000 times its size in memory | Unlisted event | Fixed |
+| O9 | The lease ended before a slow conclusion could | Unlisted event | Fixed, without a test |
+| O10 | A process that got no time counted as a program that never returns | Wrong model | Fixed |
+
+**The claim was wider than the check.** The guard asked whether two named modules were loaded. The sentence in the chapter spoke of the whole program. The author's tests planted a fault in one of those two modules, so they repeated the guard's own assumption. Nobody had listed what runs in the dispatcher. The entry was missing from the guard, from the tests and from the description of the task.
+
+**A list of what is there beats a guard on what should not be.** The fix takes the program out of the dispatcher's archive, and a test compares the archive with the two names it may hold. A third module fails the test without anybody having thought of it. This is [a verdict that says what it examined](#a-verdict-says-what-it-examined), applied to a build product. The same question fits every host in the Kit: list what the process contains beside each secret it holds. For the console program and the transaction host the honest answer today is the whole program.
+
+**The probes missed it too.** "Take the guard away" removed each guard that existed. It cannot find the one that is missing. For a claim about isolation, first write down everything that shares the process.
+
 ## Where the defects lived
 
-All 17, and the three found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+All 17, and those found later the same day, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
 
 Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
 

@@ -1,37 +1,24 @@
-#!/usr/bin/env escript
-%%! -noinput
--mode(compile).
+-module(aiv_apply).
+-export([main/1]).
 
-%% Compute one pure application operation for the dispatcher. The dispatcher
-%% starts this process without a credential, a database address or a key. The
-%% file request holds the operation and its arguments. The file result is the
-%% only answer. Never load the host, the client or the entry wrapper.
-%% With module names after the program, load nothing. Print each module that
-%% the dispatcher may not run, where the reason lies and the reason, and stop
-%% with 1. Print nothing if there is none.
-main([Program | Roots]) ->
+%% Answer one question of the dispatcher about the program, in a process that
+%% starts without a credential, a database address or a key. This module, the
+%% program's compiled modules and the question arrive over one pipe, and the
+%% answer leaves through it. No file takes part, so there is none to read,
+%% replace or block. The host and the client are not in the program.
+main(Port) ->
     code:del_path("."),
-    {ok, Sections} = escript:extract(Program, []),
-    {archive, Archive} = lists:keyfind(archive, 1, Sections),
-    {ok, Files} = zip:extract(Archive, [memory]),
-    Beams = maps:from_list([{list_to_atom(filename:rootname(Path)), Bytes}
-        || {Path, Bytes} <- Files, filename:extension(Path) =:= ".beam",
-           not lists:member(filename:rootname(Path), ["aiv_entry", "aiv_outbound"])]),
-    case Roots of
-        [] -> run(Beams);
-        _ ->
-            case [{Root, Module, Why} || Root <- Roots,
-                      {Module, Why} <- lists:usort(element(2, reach([list_to_atom(Root)], Beams, #{}, [])))] of
-                [] -> ok;
-                Refused ->
-                    [io:format("~s ~s ~s~n", [Root, Module, Why]) || {Root, Module, Why} <- Refused],
-                    halt(1)
-            end
-    end.
+    [Beams, Question] = [receive {Port, {data, Bytes}} -> binary_to_term(Bytes) end || _ <- [program, question]],
+    port_command(Port, term_to_binary(answer(Question, maps:from_list(Beams)))),
+    halt(0).
 
-run(Beams) ->
-    {ok, Request} = file:read_file("request"),
-    {Module, Function, Arguments} = binary_to_term(Request),
+%% Each module on the way from a root that the queue may not run, and why.
+answer({check, Roots}, Beams) ->
+    iolist_to_binary([io_lib:format("~s ~s ~s~n", [Root, Module, Why])
+        || Root <- Roots,
+           {Module, Why} <- lists:usort(try element(2, reach([Root], Beams, #{}, []))
+                                        catch _:_ -> [{Root, "cannot be read"}] end)]);
+answer({Module, Function, Arguments}, Beams) ->
     %% A refused module is the program's own failure, like an operation that stops.
     case try reach([Module], Beams, #{}, []) catch _:_ -> refused end of
         {Loads, []} ->
@@ -44,11 +31,21 @@ run(Beams) ->
     {Pid, Ref} = spawn_opt(fun() ->
         Parent ! {self(), apply(Module, Function, Arguments)}
     end, [monitor, {max_heap_size, Heap}]),
-    %% An operation that fails or never returns is the program's own answer.
+    finish(Pid, Ref).
+
+%% An operation that stops or never returns is the program's own answer. Count
+%% the work that it did, not the time that passed. A busy machine can give it
+%% no time at all, and that says nothing about the program. The dispatcher
+%% bounds the time. The limit is about 25 times the work of decoding 1 MB of JSON.
+finish(Pid, Ref) ->
     receive
-        {Pid, Result} -> ok = file:write_file("result", term_to_binary(Result), [exclusive]);
+        {Pid, Result} -> Result;
         {'DOWN', Ref, process, Pid, _} -> halt(70)
-    after 1000 -> halt(70)
+    after 10 ->
+        case process_info(Pid, reductions) of
+            {_, Work} when Work > 50000000 -> halt(70);
+            _ -> finish(Pid, Ref)
+        end
     end.
 
 %% The compiler's purity check reads the source. This reads what it produced.

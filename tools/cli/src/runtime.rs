@@ -277,7 +277,10 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
     } else {
         let call = if let Some(schema) = &app.vote_shape {
             let id = storage_shape(app);
-            let vote = if app.gate.as_ref().is_some_and(|g| g.unary) {
+            let vote = if !admin.is_empty() && app.dispatch.is_some() {
+                // The dispatcher asks another process, see delivery_entry.
+                "aiv_vote(_,_,_) -> error(no_program)."
+            } else if app.gate.as_ref().is_some_and(|g| g.unary) {
                 r#"aiv_vote(_,Next,_) -> case '$entry':main(Next) of true -> commit; false -> {reject,<<"invalid">>} end."#
             } else {
                 "aiv_vote(Key,Next,Prior) -> '$entry':main(Key,Next,Prior)."

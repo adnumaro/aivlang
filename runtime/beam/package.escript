@@ -17,7 +17,25 @@ main([]) ->
     end, Files),
     ok = escript:create("program.escript",
         [shebang, {comment, "generated"}, {emu_args, "-escript main aiv_entry"},
-         {archive, Files ++ lists:sort(filelib:wildcard("AIV-LICENSE-*")), []}]).
+         {archive, held(Files) ++ lists:sort(filelib:wildcard("AIV-LICENSE-*")), []}]).
+
+%% A dispatcher holds a credential, so its archive has the two host modules and
+%% nothing else. The runner and the program become data that it passes on to
+%% another process, already framed for that process's pipe.
+held(Files) ->
+    case filelib:is_file("aiv_apply.erl") of
+        false -> Files;
+        true ->
+            {Host, Program} = lists:partition(fun(File) ->
+                lists:member(File, ["aiv_entry.beam", "aiv_outbound.beam"])
+            end, Files),
+            {ok, _, Runner} = compile:file("aiv_apply.erl", [binary, deterministic, report_errors]),
+            Beams = [{list_to_atom(filename:rootname(File)), element(2, {ok, _} = file:read_file(File))}
+                     || File <- Program],
+            ok = file:write_file("child.bin",
+                [[<<(byte_size(Part)):32>>, Part] || Part <- [Runner, term_to_binary(Beams)]]),
+            Host
+    end.
 
 %% External calls can bypass a generated wrapper. Follow the actual BEAM
 %% imports so both direct and wrapped calls pull in the right dependencies.

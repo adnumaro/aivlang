@@ -1,64 +1,87 @@
 %% Application code never runs in the process that holds the credentials, the
-%% connections and the queue. Each operation runs in a new operating system
-%% process that starts with only the settings OTP needs. It receives the
-%% operation and its arguments in a private directory and leaves one term
-%% there. Check is the host's own validation of that term.
-%% failed is the program's own answer: its operation stopped, ran too long or
-%% returned another type. lost means that no process gave a usable answer. It
-%% is tried once more first, because it can be the machine's fault.
-delivery_apply(Operation,Arguments,Check) -> delivery_apply(Operation,Arguments,Check,2).
+%% connections and the queue. That process does not even contain it. Each
+%% operation runs in a new operating system process that starts with only the
+%% settings OTP needs. It receives the program and one question over a pipe and
+%% answers with one term. Check is the host's own validation of that term.
+%% failed is the program's own answer: its operation stopped, worked too long
+%% or returned another type. lost means that no process gave a usable answer.
+%% It is tried once more first, because it can be the machine's fault.
+-define(AIV_CHILD, "P=open_port({fd,0,1},[binary,{packet,4}]),receive{P,{data,B}}->"
+                   "{module,aiv_apply}=code:load_binary(aiv_apply,[],B),aiv_apply:main(P)end.").
+-define(AIV_ANSWER, 2097152).
 
-delivery_apply(_,_,_,0) -> lost;
-delivery_apply({Module,Function} = Operation,Arguments,Check,Tries) ->
-    case try delivery_child(term_to_binary({Module,Function,Arguments})) catch _:_ -> lost end of
-        {ok,Bytes} -> delivery_checked(fun() -> Check(binary_to_term(Bytes,[safe])) end);
-        failed -> failed;
-        _ -> delivery_apply(Operation,Arguments,Check,Tries-1)
-    end.
-
-delivery_child(Request) ->
+%% Read the program once, before any part of it runs anywhere. A child that
+%% changed the files later would change nothing. Then ask whether the queue may
+%% run it, before a delivery is claimed.
+delivery_program(Roots) ->
     Home = filename:dirname(filename:absname(escript:script_name())),
-    Dir = filename:join(Home,"apply-" ++ integer_to_list(erlang:unique_integer([positive]))),
-    ok = file:make_dir(Dir),
-    try
-        ok = file:write_file(filename:join(Dir,"request"),Request),
-        Port = open_port({spawn_executable,os:find_executable("escript")},[
-            {args,[filename:join(Home,"apply.escript"),filename:join(Home,"program.escript")]},
-            {cd,Dir},{env,delivery_env()},exit_status,stderr_to_stdout,binary,hide]),
-        case delivery_wait(Port,erlang:monotonic_time(millisecond)+5000) of
-            0 ->
-                {ok,File} = file:open(filename:join(Dir,"result"),[read,binary,raw]),
-                {ok,Bytes} = file:read(File,2097153),
-                ok = file:close(File),
-                true = byte_size(Bytes) =< 2097152,
-                {ok,Bytes};
-            70 -> failed;
-            _ -> lost
-        end
-    after
-        file:del_dir_r(Dir)
+    {ok,Child} = file:read_file(filename:join(Home,"child.bin")),
+    persistent_term:put(delivery_program,Child),
+    case delivery_ask({check,Roots},fun(Why) when is_binary(Why) -> Why end,2) of
+        {ok,<<>>} -> ok;
+        {ok,Why} -> throw({refused,Why})
     end.
 
-%% Nothing that the child prints is read.
-delivery_wait(Port,Limit) ->
+delivery_apply({Module,Function},Arguments,Check) -> delivery_ask({Module,Function,Arguments},Check,2).
+
+delivery_ask(_,_,0) -> lost;
+delivery_ask(Question,Check,Tries) ->
+    case try delivery_child(term_to_binary(Question)) catch _:_ -> lost end of
+        {ok,Bytes} -> delivery_checked(fun() -> Check(delivery_term(Bytes)) end);
+        failed -> failed;
+        lost -> delivery_ask(Question,Check,Tries-1)
+    end.
+
+%% A compressed term says how much memory it wants. No honest child sends one.
+delivery_term(<<131,Tag,_/binary>> = Bytes) when Tag =/= 80 -> binary_to_term(Bytes,[safe]).
+
+delivery_child(Question) ->
+    Port = open_port({spawn_executable,os:find_executable("erl")},[
+        {args,["-noinput","-boot","no_dot_erlang","-eval",?AIV_CHILD]},
+        {cd,"/"},{env,delivery_env()},stream,binary,exit_status,eof,hide]),
+    {os_pid,Pid} = erlang:port_info(Port,os_pid),
+    %% A child that dies while it is written to must not take this process along.
+    Ref = erlang:monitor(port,Port),
+    true = unlink(Port),
+    %% One command never waits for the reader. A second one could.
+    true = port_command(Port,[persistent_term:get(delivery_program),<<(byte_size(Question)):32>>,Question]),
+    Answer = delivery_wait(Port,Ref,erlang:monotonic_time(millisecond)+5000,<<>>,open),
+    erlang:demonitor(Ref,[flush]),
+    try port_close(Port) catch _:_ -> true end,
+    case Answer of
+        {exit,0,<<Size:32,Bytes:Size/binary>>} -> {ok,Bytes};
+        {exit,70,_} -> failed;
+        {exit,_,_} -> lost;
+        stop ->
+            %% shortcut: POSIX kill, add another way to stop it when a host without kill runs deliveries.
+            _ = os:cmd("kill -9 " ++ integer_to_list(Pid)),
+            lost
+    end.
+
+%% Take the bytes and the end of the process in any order. Stop at the first
+%% byte or the first millisecond too many.
+delivery_wait(Port,Ref,Limit,Bytes,State) ->
     receive
-        {Port,{exit_status,Status}} -> Status;
-        {Port,{data,_}} -> delivery_wait(Port,Limit)
-    after max(0,Limit-erlang:monotonic_time(millisecond)) ->
-        {os_pid,Pid} = erlang:port_info(Port,os_pid),
-        try port_close(Port) catch _:_ -> true end,
-        %% shortcut: POSIX kill, add another way to stop it when a host without kill runs deliveries.
-        _ = os:cmd("kill -9 " ++ integer_to_list(Pid)),
-        lost
+        {Port,{data,More}} when byte_size(Bytes)+byte_size(More) =< ?AIV_ANSWER ->
+            delivery_wait(Port,Ref,Limit,<<Bytes/binary,More/binary>>,State);
+        {Port,{data,_}} -> stop;
+        {Port,eof} when is_integer(State) -> {exit,State,Bytes};
+        {Port,eof} -> delivery_wait(Port,Ref,Limit,Bytes,ended);
+        {Port,{exit_status,Status}} when State =:= ended -> {exit,Status,Bytes};
+        {Port,{exit_status,Status}} -> delivery_wait(Port,Ref,Limit,Bytes,Status);
+        {'DOWN',Ref,port,_,_} -> stop
+    after max(0,Limit-erlang:monotonic_time(millisecond)) -> stop
     end.
 
 %% Remove every variable that this host knows, except what OTP needs to start.
 delivery_env() ->
-    Keep = ["PATH","HOME","LANG","LC_ALL","LC_CTYPE","TMPDIR","TMP","TEMP","SYSTEMROOT","SystemRoot"],
+    Keep = ["PATH","HOME","LANG","LC_ALL","LC_CTYPE","SYSTEMROOT","SystemRoot"],
     [{Name,false} || {Name,_} <- os:env(), not lists:member(Name,Keep)]
         ++ [{"ERL_FLAGS","+S 1:1 +A 1"},{"ERL_CRASH_DUMP_SECONDS","0"}].
 
-%% Decoding and validation read bytes that the child chose. Bound them too.
+%% Decoding and validation read bytes that the child chose. Their number and
+%% this heap bound the work, so it always ends. A clock could only blame the
+%% program for a busy machine.
 delivery_checked(Fun) ->
     %% A value that fails the check is an answer. It must not print an error report.
     {Pid,Ref} = spawn_opt(fun() -> exit(try {checked,Fun()} catch _:_ -> failed end) end,
@@ -66,9 +89,6 @@ delivery_checked(Fun) ->
     receive
         {'DOWN',Ref,process,Pid,{checked,Result}} -> {ok,Result};
         {'DOWN',Ref,process,Pid,_} -> failed
-    after 1000 ->
-        exit(Pid,kill),
-        receive {'DOWN',Ref,process,Pid,_} -> failed end
     end.
 
 %% The input of a call is one record of text, integers, truth values and
@@ -82,3 +102,7 @@ delivery_kind(string,Value) -> is_binary(Value) andalso unicode:characters_to_bi
 delivery_kind(int,Value) -> is_integer(Value);
 delivery_kind(bool,Value) -> is_boolean(Value);
 delivery_kind({set,Pairs},Value) -> lists:keymember(Value,2,Pairs).
+
+%% The entry's verdict on a conclusion.
+delivery_verdict(commit) -> commit;
+delivery_verdict({reject,Reason}) when is_binary(Reason) -> reject.

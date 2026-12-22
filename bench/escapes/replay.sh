@@ -126,6 +126,27 @@ runner_blamed() {
   else still "$1 targets/plain.json" "$(first "$out")"; fi
 }
 
+# The process that holds the credential must not contain the program. A
+# program named escript that the Kit finds first keeps a copy of the archive
+# in place of starting it, so this needs no database.
+holder_is_host() {
+  work=$(mktemp -d) || return
+  mkdir "$work/bin"
+  real=$(command -v escript)
+  printf '#!/bin/sh\ncase "$2" in --dispatch) cp "$1" "%s"; exit 1;; esac\nexec "%s" "$@"\n' "$work/held" "$real" > "$work/bin/escript"
+  chmod +x "$work/bin/escript"
+  hex=$(printf '5d%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32)
+  PATH="$work/bin:$PATH" GATEWAY_KEY=synthetic AIV_PAYMENTS_KEY=$hex AIV_DISPATCH_KEY=$hex \
+    "$kit" dispatch "$here/../../examples/payments" --postgres pay >/dev/null 2>&1
+  if [ ! -f "$work/held" ]; then still "$1 examples/payments" "no dispatcher was prepared"
+  else
+    out=$("$real" "$here/../../tools/cli/tests/delivery/contents.escript" "$work/held" | head -1)
+    if [ "$out" = "modules aiv_entry aiv_outbound" ]; then closed "$1 examples/payments"
+    else still "$1 examples/payments" "$out"; fi
+  fi
+  rm -r "$work"
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -176,8 +197,9 @@ if "$kit" check "$here/outcome/base" >/dev/null 2>&1; then
   check_refuses O2 T005 outcome/tuple
   check_refuses O2 T005 outcome/one_path
   credential_hidden O4
+  holder_is_host O5
 else
-  skip "O2 O4" "outbound calls"
+  skip "O2 O4 O5" "outbound calls"
 fi
 
 # The unchanged sample must pass and be counted, or this Kit compares none.

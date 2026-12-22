@@ -149,13 +149,14 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
         )));
     }
     // The queue loads a whole module and refuses one that can act.
-    for key in [&exchange.request, &exchange.settle] {
-        let (module, _) = key.split_once('.').expect("checked operation");
+    let entry = format!("{}.main", app.entry);
+    for key in [&exchange.request, &exchange.settle, &entry] {
+        let (module, _) = key.rsplit_once('.').expect("checked operation");
         if let Some((beside, _)) = app.effects.iter().find(|(name, effects)| {
             !effects.is_empty() && name.rsplit_once('.').is_some_and(|(m, _)| m == module)
         }) {
             return Err(invalid(format!(
-                "dispatch.{role} names {key}, but {beside} in the same module has effects. Move the operation to a module without effects."
+                "[dispatch] runs {key}, but {beside} in the same module has effects. Move one of them to another module."
             )));
         }
     }
@@ -185,17 +186,6 @@ pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic
         exchange(app, "lookup", lookup, &state)?;
     }
     Ok(())
-}
-
-/// The compiled modules that hold the operations of the queue.
-#[cfg(feature = "server")]
-pub(crate) fn roots(delivery: &Delivery) -> std::collections::BTreeSet<String> {
-    [Some(&delivery.send), delivery.lookup.as_ref()]
-        .into_iter()
-        .flatten()
-        .flat_map(|exchange| [&exchange.request, &exchange.settle])
-        .map(|key| crate::backend::beam_name(key.split_once('.').expect("checked operation").0))
-        .collect()
 }
 
 /// Dispatcher code that names the two operations of each exchange.
@@ -245,15 +235,26 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
         writeln!(bindings[2], "delivery_settle({role}) -> {settle}{end}").unwrap();
     }
     let (destination, ..) = target(app, &delivery.send.call).expect("checked call");
-    // The lease outlives the call and the statements around it.
-    let lease = destination.timeout_ms.div_ceil(1000) + 5;
+    // The lease outlives the call and one conclusion. That is up to 20 seconds
+    // of children in a transaction of at most 25, see delivery_transaction.
+    let lease = destination.timeout_ms.div_ceil(1000) + 30;
+    let entry = crate::backend::beam_name(&app.entry);
+    let modules: std::collections::BTreeSet<_> = [Some(&delivery.send), delivery.lookup.as_ref()]
+        .into_iter()
+        .flatten()
+        .flat_map(|exchange| [&exchange.request, &exchange.settle])
+        .map(|key| crate::backend::beam_name(key.split_once('.').expect("checked operation").0))
+        .chain([entry.clone()])
+        .map(|module| format!("'{module}'"))
+        .collect();
+    let modules = modules.into_iter().collect::<Vec<_>>().join(",");
     let dispatcher = include_str!("../../../runtime/beam/dispatch.escript");
     let (_, dispatcher) = dispatcher
         .split_once("-define(MAX_FRAME, 1048576).\n")
         .expect("dispatcher header");
     let (field, tag) = delivery.on.split_once('=').expect("checked selector");
     format!(
-        "-define(AIV_DELIVERY,true).\n-define(AIV_FIELD,<<\"{field}\">>).\n-define(AIV_TAG,<<\"{tag}\">>).\n{dispatcher}\n{}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\n",
+        "-define(AIV_DELIVERY,true).\n-define(AIV_FIELD,<<\"{field}\">>).\n-define(AIV_TAG,<<\"{tag}\">>).\n{dispatcher}\n{}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\ndelivery_entry() -> {{'{entry}',main}}.\ndelivery_roots() -> [{modules}].\n",
         aiv_server::DISPATCH_POOL,
         aiv_http::WEB_CODEC,
         aiv_server::DELIVERY,

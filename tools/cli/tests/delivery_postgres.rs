@@ -468,10 +468,7 @@ fn a_lost_reply_stays_unknown_until_a_lookup_settles_it() {
 fn a_killed_dispatcher_never_sends_twice() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "held-1")]);
-    // The lease outlives the call budget. Keep it short enough to wait for.
-    let app = trial.variant("killed", |text| {
-        text.replacen("timeout_ms = 20000", "timeout_ms = 8000", 1)
-    });
+    let app = trial.dir.path().join("app");
     let mut child = trial
         .command("dispatch", &app)
         .process_group(0)
@@ -493,17 +490,12 @@ fn a_killed_dispatcher_never_sends_twice() {
     // The mark is durable. A new dispatcher sees it and does not claim the job.
     let during = trial.dispatch(&app);
     assert_eq!(counts(&during), BTreeMap::from([("sending", 1)]));
-    let after = loop {
-        assert!(
-            Instant::now() < limit + Duration::from_secs(40),
-            "The lease never expired"
-        );
-        let report = trial.dispatch(&app);
-        if report["sending"] == 0 {
-            break report;
-        }
-        thread::sleep(Duration::from_millis(500));
-    };
+    // Do not wait for the lease. The database decides that it has run out.
+    trial
+        .queue()
+        .batch_execute("UPDATE jobs SET expires=clock_timestamp()-interval '1 second'")
+        .unwrap();
+    let after = trial.dispatch(&app);
     assert_eq!(counts(&after), BTreeMap::from([("sent", 1)]));
     assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_held-1", "")]);
     let seen = trial.seen();
@@ -920,6 +912,67 @@ fn a_lost_conclusion_leaves_the_delivery_unknown() {
         (&seen["attempts good-1"], &seen["charged good-1"]),
         (&json!(1), &json!(1))
     );
+}
+
+/// The entry votes on every conclusion, so it is program code too. On c10f891
+/// it ran inside the dispatcher. This one asked the client there for a charge
+/// with its own key and amount, and the provider received it with the token.
+#[test]
+fn a_faulty_entry_cannot_reach_the_credential() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1")]);
+    let app = trial.dir.path().join("app");
+    let (path, seen) = fault::plant(
+        trial.dir.path(),
+        "aivapp@@payment",
+        "-export([main/3]).\nmain(_, _, _) -> aiv_outbound:deliver(\"gateway.charge\", [<<\"entry-chosen\">>, 999, <<\"eur\">>, <<\"good-9\">>, <<\"d\">>], fun() -> true end), probe(), commit.\n",
+    );
+    let stopped = trial.quiet(
+        trial
+            .command("dispatch", &app)
+            .env("PATH", path)
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(trial.seen()["attempts good-9"], Value::Null);
+    assert_eq!(trial.seen()["attempts good-1"], Value::Null);
+    assert!(!seen.exists(), "The probe ran");
+    let why = String::from_utf8(stopped.stderr).unwrap();
+    assert!(
+        why.starts_with("Q501 · Module payment cannot run in the queue: payment calls "),
+        "{why}"
+    );
+}
+
+/// One module may hold the entry and both operations. On c10f891 the vote
+/// loaded that module into the dispatcher, whose own guard then ended the pass
+/// with Q502 after the charge had been sent and concluded.
+#[test]
+fn an_entry_that_also_holds_the_operations_is_delivered() {
+    let trial = Trial::new();
+    trial.commit(&[("p1", "good-1")]);
+    let one = trial.variant("one", |text| {
+        text.replace(
+            "[modules.payment]\nimports = [\"aiv/tx\", \"domain\"]\nexports = [\"main\"]\n",
+            "[modules.payment]\nimports = [\"aiv/outbound/gateway\", \"aiv/tx\", \"domain\"]\nexports = [\"charge\", \"charged\", \"found\", \"main\", \"search\"]\n",
+        )
+        .replace(
+            "[modules.adapter]\nimports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\", \"charged\", \"search\", \"found\"]\n",
+            "",
+        )
+        .replace("\"adapter.", "\"payment.")
+    });
+    let adapter = fs::read_to_string(one.join("src/adapter.aivl")).unwrap();
+    fs::remove_file(one.join("src/adapter.aivl")).unwrap();
+    let entry = fs::read_to_string(one.join("src/payment.aivl")).unwrap();
+    fs::write(one.join("src/payment.aivl"), format!("{entry}\n{adapter}")).unwrap();
+    let checked = Command::new(KIT).arg("check").arg(&one).output().unwrap();
+    assert!(checked.status.success(), "{checked:?}");
+    assert_eq!(
+        counts(&trial.dispatch(&one)),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+    assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_good-1", "")]);
 }
 
 /// Time whole passes over answered deliveries against an idle pass, which

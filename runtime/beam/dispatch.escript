@@ -62,7 +62,10 @@ dispatch_main([Name, Selector, Destination | Args]) ->
             _ -> Report
         end,
         ok = file:write(standard_io,[json:encode(Shown#{ok=>true}),$\n])
-    catch _:_ -> halt(74) end.
+    catch
+        throw:{refused,Why} -> ok = file:write(standard_io,json:encode(#{refused=>Why})), halt(65);
+        _:_ -> halt(74)
+    end.
 
 endpoint(Options) ->
     [proplists:get_value(Field,Options) || Field <- [hostname,port,database]].
