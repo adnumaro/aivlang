@@ -5,6 +5,7 @@
 //! The Kit selects fragments and supplies their order and generated bindings.
 
 pub const ACCESS: &str = include_str!("../access.hrl");
+pub const APPLY: &str = include_str!("../apply.hrl");
 pub const COLLABORATION: &str = include_str!("../collaboration.hrl");
 pub const CONTACT_STORE: &str = include_str!("../contact_store.hrl");
 pub const DELIVERY: &str = include_str!("../delivery.hrl");
@@ -31,6 +32,7 @@ pub const TYPED: &str = include_str!("../typed.hrl");
 /// File names relative to this package and the exact sources embedded in the Kit.
 pub const TEMPLATES: &[(&str, &str)] = &[
     ("access.hrl", ACCESS),
+    ("apply.hrl", APPLY),
     ("collaboration.hrl", COLLABORATION),
     ("contact_store.hrl", CONTACT_STORE),
     ("delivery.hrl", DELIVERY),

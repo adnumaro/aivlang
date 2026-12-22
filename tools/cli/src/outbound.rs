@@ -155,7 +155,7 @@ pub fn source(name: &str, destination: &Destination) -> String {
 }
 
 /// Erlang term for one declared type. References are acyclic and shallow.
-fn shape(kind: &Kind, shapes: &Shapes) -> String {
+pub(crate) fn shape(kind: &Kind, shapes: &Shapes) -> String {
     match kind {
         Kind::String => "string".into(),
         Kind::Int => "int".into(),
@@ -249,7 +249,7 @@ fn plan(destination: &Destination, spec: &Call) -> String {
 /// The matching host module. Every embedded value passed manifest validation,
 /// which leaves no quote or backslash to escape.
 pub fn host(destinations: &Destinations) -> String {
-    let mut exports = vec!["deliver/3".to_owned()];
+    let mut exports = vec!["start/0".to_owned(), "deliver/3".to_owned()];
     let mut functions = String::new();
     let mut plans = String::new();
     for (name, destination) in destinations {
@@ -262,7 +262,7 @@ pub fn host(destinations: &Destinations) -> String {
             exports.push(format!("'{name}@{call}'/{count}"));
             writeln!(
                 functions,
-                "'{name}@{call}'({arguments}) -> out_call(plan(\"{name}.{call}\"), [{arguments}], fun() -> true end)."
+                "'{name}@{call}'({arguments}) -> out_call(\"{name}.{call}\", [{arguments}], fun() -> true end)."
             )
             .unwrap();
             writeln!(
@@ -273,10 +273,15 @@ pub fn host(destinations: &Destinations) -> String {
             .unwrap();
         }
     }
+    let secrets: Vec<_> = secrets(destinations)
+        .iter()
+        .map(|env| format!("\"{env}\""))
+        .collect();
     format!(
-        "-module({HOST}).\n-export([{}]).\n{}\n%% The queue supplies Commit. No application value names a call.\ndeliver(Call, Args, Commit) -> out_call(plan(Call), Args, Commit).\n{functions}{plans}plan(_) -> error(undeclared).\n",
+        "-module({HOST}).\n-export([{}]).\n{}\n%% The host calls this before it loads or calls any application module.\nstart() -> out_start([{}], fun plan/1).\n%% The queue supplies Commit. No application value names a call.\ndeliver(Call, Args, Commit) -> out_call(Call, Args, Commit).\n{functions}{plans}plan(_) -> error(undeclared).\n",
         exports.join(","),
-        aiv_outbound::CLIENT
+        aiv_outbound::CLIENT,
+        secrets.join(",")
     )
 }
 

@@ -15,6 +15,8 @@ parse(Bytes) ->
     #{<<"value">> := Value} = Command = json:decode(Bytes),
     true = is_map(Value),
     {write,Command}.
+
+delivery_start() -> ok.
 -endif.
 
 dispatch_main([Name, Selector, Destination | Args]) ->
@@ -36,6 +38,7 @@ dispatch_main([Name, Selector, Destination | Args]) ->
         Proof = crypto:mac(hmac,sha256,Key,[Scope,<<"binding">>]),
         true = os:unsetenv(Env),
         true = os:unsetenv("AIV_DISPATCH_KEY"),
+        ok = delivery_start(),
         Report = case Args of
             ["install", Role, History] ->
                 Admin = pg_connect("AIV_ADMIN_DATABASE_URL"),

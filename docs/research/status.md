@@ -16,7 +16,7 @@ The [dev.20 changes](../../CHANGELOG.md) generate finite decision functions, enf
 
 [Server lists](ssr.md#list-records-across-pages) passed three live tests on PostgreSQL 19: 21 records in pages of 20 and 1 during an insert, identical replies with hidden records, and edits after a restart. Response time as a signal of hidden records is not measured. The standalone bundle is not tested.
 
-[Outbound calls](outbound.md) passed 11 live delivery tests on PostgreSQL 19 with a local provider, including a lost reply, a killed dispatcher and a conclusion that asks for a second send. No real provider was contacted. Nothing schedules a pass or reports an escalation. When the dispatcher delivers, pure application code shares a process with the credentials.
+[Outbound calls](outbound.md) passed 13 live delivery tests on PostgreSQL 19 with a local provider, including a lost reply, a killed dispatcher and a conclusion that asks for a second send. No real provider was contacted. Nothing schedules a pass or reports an escalation. When the dispatcher delivers, the program's operations run in [another process](outbound.md#keep-the-program-away-from-the-credentials) that starts without the credential, the keys and the connections. That process still runs as the same operating system user, and each one adds about 235 ms.
 
 [Request reading](ideas.md#read-a-request-before-implementing-it) replays offline with `just readings-check`. The six stored replies give three open decisions. Thirteen spellings of one rule gave the same three in review. The Kit compares rules and never judges them: six equal answers can all be wrong. Replies whose limits cross give more decisions than a person counts. No new author has used the ticket.
 

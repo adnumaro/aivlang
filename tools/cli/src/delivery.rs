@@ -1,5 +1,6 @@
 //! Bind a queued call to its checked program. The program is pure. It builds
 //! the request from a committed record and reads the outcome that the host saw.
+//! The dispatcher runs both operations in a separate process without credentials.
 use crate::{Diagnostic, operation::InterfaceType as Ty, outbound, project::Checked};
 use aiv_core::type_::PRELUDE_MODULE_NAME;
 use aiv_transition::{Delivery, Destination, Exchange, Kind, Template, input_type};
@@ -175,13 +176,14 @@ pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic
     Ok(())
 }
 
-/// Dispatcher code for a worker that also links the checked program.
+/// Dispatcher code that names the two operations of each exchange.
 #[cfg(feature = "server")]
 pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
     use std::fmt::Write;
-    let call = |key: &str, args: &str| {
+    // Only names cross into the dispatcher. It never links or calls the program.
+    let operation = |key: &str| {
         let (module, name) = key.split_once('.').expect("checked operation");
-        format!("'{}':'{name}'({args})", crate::backend::beam_name(module))
+        format!("'{}','{name}'", crate::backend::beam_name(module))
     };
     let roles = [
         ("send", Some(&delivery.send)),
@@ -190,35 +192,35 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
     let mut bindings = [const { String::new() }; 3];
     for (role, exchange) in roles {
         let (target, request, settle) = match exchange {
-            Some(e) => (
-                {
-                    let (destination, _, call) = target(app, &e.call).expect("checked call");
-                    let shapes = destination.shapes().expect("validated types");
-                    let template = destination.calls[&call].template(&shapes);
-                    let place = position(&template.expect("validated template"), &e.key);
-                    format!("{{\"{}\",{}}}", e.call, place.expect("checked key"))
-                },
-                call(&e.request, "Key,Record"),
-                call(&e.settle, "Record,Outcome"),
-            ),
-            None => (
-                "none".into(),
-                "error(Key,Record)".into(),
-                "error(Record,Outcome)".into(),
-            ),
+            Some(e) => {
+                let (destination, _, call) = target(app, &e.call).expect("checked call");
+                let shapes = destination.shapes().expect("validated types");
+                let template = destination.calls[&call]
+                    .template(&shapes)
+                    .expect("validated template");
+                let place = position(&template, &e.key).expect("checked key");
+                let kinds: Vec<_> = template
+                    .inputs
+                    .iter()
+                    .map(|field| outbound::shape(&field.kind, &shapes))
+                    .collect();
+                (
+                    format!("{{\"{}\",{place}}}", e.call),
+                    format!(
+                        "{{{},'{}',[{}]}}",
+                        operation(&e.request),
+                        aiv_core::strings::to_snake_case(&input_type(&call)),
+                        kinds.join(",")
+                    ),
+                    format!("{{{}}}", operation(&e.settle)),
+                )
+            }
+            None => ("none".into(), "none".into(), "none".into()),
         };
         let end = if role == "send" { ";" } else { "." };
         writeln!(bindings[0], "delivery_target({role}) -> {target}{end}").unwrap();
-        writeln!(
-            bindings[1],
-            "delivery_request({role},Key,Record) -> {request}{end}"
-        )
-        .unwrap();
-        writeln!(
-            bindings[2],
-            "delivery_settle({role},Record,Outcome) -> {settle}{end}"
-        )
-        .unwrap();
+        writeln!(bindings[1], "delivery_request({role}) -> {request}{end}").unwrap();
+        writeln!(bindings[2], "delivery_settle({role}) -> {settle}{end}").unwrap();
     }
     let (destination, ..) = target(app, &delivery.send.call).expect("checked call");
     // The lease outlives the call and the statements around it.
@@ -229,10 +231,11 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
         .expect("dispatcher header");
     let (field, tag) = delivery.on.split_once('=').expect("checked selector");
     format!(
-        "-define(AIV_DELIVERY,true).\n-define(AIV_FIELD,<<\"{field}\">>).\n-define(AIV_TAG,<<\"{tag}\">>).\n{dispatcher}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\n",
+        "-define(AIV_DELIVERY,true).\n-define(AIV_FIELD,<<\"{field}\">>).\n-define(AIV_TAG,<<\"{tag}\">>).\n{dispatcher}\n{}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\n",
         aiv_server::DISPATCH_POOL,
         aiv_http::WEB_CODEC,
         aiv_server::DELIVERY,
+        aiv_server::APPLY,
         bindings.concat(),
         delivery.deadline_seconds
     )
