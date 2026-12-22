@@ -90,7 +90,7 @@ topics! {
     rule => r#"aivk check-rule PROJECT --cases FILE --against APPROVED
 [{"operation":"project.edit","cases":[{"name":"another editor","actor":"bo","author":"ana","given":{"context":{"now":1},"parent":{"open":true},"old":{"title":"A"},"input":{"title":"B"}},"expect":null}]}]
 Someone other than the rule's author writes FILE from the request. expect is the stored value or null for a refusal. On create omit author and old. For a Bool function add "actor":"who.name","author":"expense.author" beside operation, use its parameter names in given and expect true or false.
-For each operation with both identities, include one action allowed for one actor and refused for another, one of them its author. The Kit removes and inverts each actor comparison and fails if no case notices. APPROVED is a separate copy. Any changed setting fails except a new operation with cases."#,
+For each operation with both identities, include one action allowed for one actor and refused for another, one of them its author. The Kit removes and inverts each actor comparison and fails if no case notices. Every record operation that receives an identity needs cases. APPROVED is a separate copy. A changed setting or a deleted actor comparison fails, except a new operation with cases."#,
     decide => "aivk decide POLICY.toml or aivk decide MODULE.FUNCTION --from BASE --expect REVIEW.json. Keep --invariants FILE fixed. --brief counts only. Controller retains full preview. --revision PIN --output NEW or --revision PIN --verify TREE.",
     policy => "operation='visible'\ninputs=['role:Role','paused:Bool']\nallow=[{role='Editor',paused=false}]\ndefault=false\n[types]\nRole=['Guest','Editor']",
     invariants => "Separate TOML for decide --invariants FILE. Omitted inputs match all.\nmust_deny=[{paused=true}]\nmust_allow=[{role='Editor',paused=false}]",
@@ -858,7 +858,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Reproduce the listed case and fix the rule. Keep the case file fixed. If a case contradicts the request, return it to its author."
         }
         "K005" => {
-            "Restore each setting in changes and each reader in witnesses. Otherwise get the change approved and name a separate copy of that project with --against."
+            "Restore each setting in changes, each reader in witnesses and each comparison in deleted. Otherwise get the change approved and name a separate copy of that project with --against."
         }
         "K006" => {
             "Check OTP and termination of the rule on every case. An incomplete observation cannot establish agreement."

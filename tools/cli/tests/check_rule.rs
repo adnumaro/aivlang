@@ -51,6 +51,19 @@ fn check(root: &Path, cases: &str, against: Option<&Path>, code: Option<&str>) -
     data
 }
 
+fn duplicate(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in from.read_dir().unwrap() {
+        let entry = entry.unwrap();
+        let to = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            duplicate(&entry.path(), &to);
+        } else {
+            fs::copy(entry.path(), to).unwrap();
+        }
+    }
+}
+
 fn edit(cases: &str, change: impl Fn(&mut Value)) -> String {
     let mut value: Value = serde_json::from_str(cases).unwrap();
     change(&mut value);
@@ -264,6 +277,78 @@ fn the_same_action_must_be_allowed_for_one_actor_and_refused_for_another() {
 }
 
 #[test]
+fn an_exported_decision_that_receives_the_actor_needs_cases() {
+    let with = |extra: &str| {
+        let manifest = RULE.replace(
+            "[modules.rule]\nexports = ['main']",
+            "[modules.rule]\nexports = ['main', 'other']",
+        );
+        let app = decision(&format!("{SENSIBLE}\n{extra}"));
+        fs::write(app.path().join("aiv.toml"), manifest).unwrap();
+        app
+    };
+    // The case file names who.name, so the same record holds the actor here.
+    let cancel = with("other p:domain.Person e:domain.Expense = !e.approved && p.name != \"\"\n");
+    let error = check(cancel.path(), EXPENSES, None, Some("K001"));
+    let message = error["message"].as_str().unwrap();
+    assert!(message.contains("rule.other receives the actor as rule.main does"));
+
+    // A decision without an author can say so. Its comparison still counts.
+    let cases = edit(EXPENSES, |v| {
+        let given =
+            |e: bool| json!({"p":{"manager":false},"e":{"author":"ana","amount":1,"approved":e}});
+        let case = |name: &str, actor: &str, expect: bool| json!({"name":name,"actor":actor,"given":given(false),"expect":expect});
+        v.as_array_mut()
+            .unwrap()
+            .push(json!({"operation":"rule.other","actor":"p.name",
+            "cases":[case("anyone", "luis", true), case("nobody", "", false)]}));
+    });
+    let report = check(cancel.path(), &cases, None, None);
+    assert_eq!(report["operations"][1]["receives"], json!(["actor"]));
+
+    // An expense alone holds no actor. The report names it as unchecked.
+    let open = with("other e:domain.Expense = !e.approved\n");
+    let report = check(open.path(), EXPENSES, None, None);
+    let rows = report["operations"].as_array().unwrap();
+    assert!(rows.contains(&json!({"operation":"rule.other","cases":0})));
+}
+
+#[test]
+fn a_dead_call_of_a_shared_helper_is_not_hidden_by_a_live_one() {
+    let helper = "\nsame a:String b:String = a == b\n";
+    let live = sensible("same(who.name, expense.author)", helper);
+    let report = check(decision(&live).path(), EXPENSES, None, None);
+    assert_eq!(
+        report["operations"][0]["comparisons"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let dead = sensible(
+        "expense.amount == 500 -> same(who.name, expense.author) || True\n  same(who.name, expense.author)",
+        helper,
+    );
+    let error = check(decision(&dead).path(), EXPENSES, None, Some("K007"));
+    let rows = error["details"]["surviving"].as_array().unwrap();
+    assert_eq!(rows.len(), 3, "{error}");
+    for row in rows {
+        assert_eq!(row["comparison"], "same(who.name, expense.author)");
+        assert_eq!(row["line"], 2);
+    }
+}
+
+#[test]
+fn a_rule_that_never_ends_stops_the_check() {
+    let rule = sensible(
+        "who.name == expense.author && turn(expense.amount)",
+        "\nturn n = turn(n + 1)\n",
+    );
+    let error = check(decision(&rule).path(), EXPENSES, None, Some("K006"));
+    assert!(error["message"].as_str().unwrap().contains("terminates"));
+}
+
+#[test]
 fn a_new_effect_grant_differs_from_the_approved_project() {
     let base = decision(SENSIBLE);
     let report = check(decision(SENSIBLE).path(), EXPENSES, Some(base.path()), None);
@@ -288,14 +373,13 @@ fn a_new_effect_grant_differs_from_the_approved_project() {
 fn a_project_is_never_its_own_baseline() {
     let app = decision(SENSIBLE);
     let indirect = app.path().join("src/..");
-    for same in [app.path(), &indirect] {
+    // A complete copy, but whoever edits the project can also edit it.
+    let nested = app.path().join("approved");
+    duplicate(decision(SENSIBLE).path(), &nested);
+    for same in [app.path(), &indirect, &nested] {
         let error = check(app.path(), EXPENSES, Some(same), Some("K005"));
-        assert!(
-            error["message"]
-                .as_str()
-                .unwrap()
-                .contains("same directory")
-        );
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains("PROJECT itself or lies inside it"));
     }
 }
 
@@ -597,19 +681,6 @@ mod records {
         );
     }
 
-    fn duplicate(from: &Path, to: &Path) {
-        fs::create_dir_all(to).unwrap();
-        for entry in from.read_dir().unwrap() {
-            let entry = entry.unwrap();
-            let to = to.join(entry.file_name());
-            if entry.file_type().unwrap().is_dir() {
-                duplicate(&entry.path(), &to);
-            } else {
-                fs::copy(entry.path(), to).unwrap();
-            }
-        }
-    }
-
     const OWN: &str = "ctx.actor == ctx.author";
 
     fn without(operation: &str) -> String {
@@ -632,7 +703,9 @@ mod records {
         });
 
         let other = RULES.replace(OWN, "ctx.actor != \"\"");
-        assert!(message(&other, &allowed, "K003").contains("project.edit receives"));
+        let error = message(&other, &allowed, "K005");
+        assert!(error.contains("project.edit compares the actor with context.author"));
+        assert!(error.contains(r#""approved":"ctx.actor == ctx.author""#));
 
         let copied = RULES.replace(OWN, "ctx.actor != \"\" && me(ctx).title == ctx.author")
             + "\nme c:domain.Review = domain.Title(c.actor)\n";
@@ -641,9 +714,136 @@ mod records {
         let blind = RULES
             .replace("edit ctx:domain.Review", "edit ctx:domain.Time")
             .replace(&format!("{OWN} && "), "");
-        assert!(message(&blind, &without("project.edit"), "K001").contains("no longer receives"));
-        assert!(message(&blind, &allowed, "K008").contains(r#""actor":"someone-else""#));
-        assert!(message(&blind, CASES, "K004").contains("another editor cannot rename it"));
+        for cases in [&without("project.edit"), &allowed, CASES] {
+            assert!(message(&blind, cases, "K005").contains("ctx.actor == ctx.author"));
+        }
+    }
+
+    /// The owner is a stored field and the context holds only the actor.
+    #[test]
+    fn a_deleted_check_against_a_stored_owner_fails_by_name() {
+        let domain = DOMAIN
+            .replace(
+                "closes_at: Int)",
+                "closes_at: Int, boss: String, members: List(String))",
+            )
+            .replace("approved: Bool) }", "approved: Bool, owner: String) }")
+            .replace("Time(now: Int)", "Time(now: Int, actor: String)");
+        let manifest = MANIFEST.replace(
+            "closes_at = \"editor\"",
+            "closes_at = \"editor\", boss = \"editor\", members = \"editor\"",
+        );
+        const BOSS: &str = "ctx.actor == project.boss";
+        const OWNER: &str = "ctx.actor == old.owner";
+        const MEMBER: &str = "member(ctx.actor, project.members)";
+        let rules = RULES
+            .replace(
+                "  open(project, ctx.now) && input.title",
+                &format!("  {BOSS} && open(project, ctx.now) && input.title"),
+            )
+            .replace(
+                "Task(input.title, False)",
+                "Task(input.title, False, ctx.actor)",
+            )
+            .replace("edit ctx:domain.Review", "edit ctx:domain.Time")
+            .replace(OWN, &format!("{OWNER} && {MEMBER}"))
+            + "\nmember name names = case names\n  [] -> False\n  [x, ..rest] -> x == name || member(name, rest)\n";
+        let base = service(&manifest, &domain, &rules);
+        let stored = |suites: &[usize]| {
+            edit(CASES, |v| {
+                let mut kept = Vec::new();
+                for &i in suites {
+                    for case in v[i]["cases"].as_array_mut().unwrap() {
+                        case["given"]["parent"]["boss"] = json!("ana");
+                        case["given"]["parent"]["members"] = json!(["zoe", "ana", "bo"]);
+                        for place in ["given", "expect"] {
+                            let row = if place == "given" {
+                                &mut case["given"]["old"]
+                            } else {
+                                &mut case["expect"]
+                            };
+                            if row.is_object() {
+                                row["owner"] = json!("ana");
+                            }
+                        }
+                        if i == 0 {
+                            case["given"].as_object_mut().unwrap().remove("old");
+                        }
+                    }
+                    kept.push(v[i].clone());
+                }
+                // Both identities appear here in one more refusal each.
+                if let Some(create) = kept.iter_mut().find(|s| s["operation"] == "project.create") {
+                    let mut case = create["cases"][0].clone();
+                    case["name"] = json!("only the boss creates");
+                    case["actor"] = json!("bo");
+                    case["expect"] = Value::Null;
+                    create["cases"].as_array_mut().unwrap().push(case);
+                }
+                if let Some(edit) = kept.iter_mut().find(|s| s["operation"] == "project.edit") {
+                    let mut case = edit["cases"][0].clone();
+                    case["name"] = json!("an owner who left");
+                    case["given"]["parent"]["members"] = json!(["zoe"]);
+                    case["expect"] = Value::Null;
+                    edit["cases"].as_array_mut().unwrap().push(case);
+                }
+                *v = json!(kept);
+            })
+        };
+        let app = service(&manifest, &domain, &rules);
+        let report = check(app.path(), &stored(&[0, 1, 2]), Some(base.path()), None);
+        let edits = report["operations"][1]["comparisons"].as_array().unwrap();
+        assert_eq!(edits.len(), 2, "{report}");
+
+        // Nobody wrote cases for the operation that lost its check.
+        for (check_text, suites, place) in [
+            (format!("{BOSS} && "), vec![1, 2], "parent.boss"),
+            (format!("{OWNER} && "), vec![0, 2], "old.owner"),
+            (format!(" && {MEMBER}"), vec![0, 2], "parent.members[]"),
+        ] {
+            assert_eq!(rules.matches(&check_text).count(), 1, "{check_text}");
+            let gone = service(&manifest, &domain, &rules.replace(&check_text, ""));
+            for cases in [stored(&suites), stored(&[0, 1, 2])] {
+                let error = check(gone.path(), &cases, Some(base.path()), Some("K005"));
+                assert_eq!(error["details"]["deleted"][0]["compared_with"], place);
+            }
+            // The check is still there and nobody asked about it.
+            let error = check(
+                app.path(),
+                &stored(&suites),
+                Some(base.path()),
+                Some("K001"),
+            );
+            assert!(
+                error["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains("receives an identity")
+            );
+        }
+    }
+
+    #[test]
+    fn a_stored_field_that_keeps_its_name_keeps_its_type() {
+        let base = approved();
+        let text = |ty: &str| {
+            let domain = DOMAIN.replace("approved: Bool", &format!("approved: {ty}"));
+            let rules = RULES
+                .replace("Task(input.title, False)", "Task(input.title, \"\")")
+                .replace("!old.approved", "old.approved == \"\"")
+                .replace("approved: True", "approved: ctx.author");
+            service(MANIFEST, &domain, &rules)
+        };
+        let error = check(
+            text("String").path(),
+            CASES,
+            Some(base.path()),
+            Some("K005"),
+        );
+        assert_eq!(
+            error["details"]["changes"],
+            json!([{"setting":"stored_type.tasks[].approved","before":"Bool","after":"String"}])
+        );
     }
 
     #[test]

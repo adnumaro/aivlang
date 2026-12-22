@@ -12,7 +12,10 @@ use aiv_core::{
     type_::ValueConstructorVariant,
 };
 use src_span::SrcSpan;
-use std::{collections::BTreeMap, iter};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    iter,
+};
 
 /// A parameter of the operation followed by the fields read from it.
 pub(super) type Path = Vec<String>;
@@ -22,9 +25,9 @@ const MAX_DEPTH: usize = 8;
 /// What the walk knows about one value.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum Flow {
-    /// Holds neither identity, as far as this walk can tell for the author.
+    /// Does not hold the actor and has no known place in the arguments.
     Plain,
-    /// Part of an argument that is or contains the actor or the author.
+    /// An argument or a part of one. "[]" stands for any item of a list.
     Input(Path),
     /// A record or tuple built here, by position.
     Built(Vec<Flow>),
@@ -39,20 +42,27 @@ pub(super) struct Comparison {
     pub right: SrcSpan,
     /// The operand that carries the acting identity.
     pub actor: SrcSpan,
-    /// The other operand is the author in the same position.
-    pub author: bool,
+    /// Where the other operand comes from. None for a constant or a computed value.
+    pub others: BTreeSet<Option<Path>>,
+}
+
+/// A Boolean helper that receives the actor.
+pub(super) struct Call {
+    pub module: String,
+    pub span: SrcSpan,
+    pub function: String,
 }
 
 pub(super) struct Walk<'a> {
     app: &'a Checked,
     actor: &'a [String],
-    author: Option<&'a [String]>,
     module: String,
     // Binding sites, not spellings. Offsets are unique within one module.
     bound: BTreeMap<u32, Flow>,
     // None while the same call is still being followed.
     seen: BTreeMap<(String, Vec<Flow>), Option<Flow>>,
     pub found: Vec<Comparison>,
+    pub calls: Vec<Call>,
     /// First use outside the supported forms, as module and offset.
     pub lost: Option<(String, u32)>,
 }
@@ -62,16 +72,15 @@ pub(super) fn walk<'a>(
     operation: &str,
     parameters: &[String],
     actor: &'a [String],
-    author: Option<&'a [String]>,
 ) -> Walk<'a> {
     let mut walk = Walk {
         app,
         actor,
-        author,
         module: String::new(),
         bound: BTreeMap::new(),
         seen: BTreeMap::new(),
         found: Vec::new(),
+        calls: Vec::new(),
         lost: None,
     };
     let inputs = parameters.iter().map(|name| walk.input(vec![name.clone()]));
@@ -88,7 +97,8 @@ fn depth(flow: &Flow) -> usize {
 
 impl Walk<'_> {
     fn input(&self, path: Path) -> Flow {
-        if self.actor.starts_with(&path) || self.author.is_some_and(|a| a.starts_with(&path)) {
+        // A recursive type could extend a path forever.
+        if path.len() <= MAX_DEPTH || self.actor.starts_with(&path) {
             Flow::Input(path)
         } else {
             Flow::Plain
@@ -131,6 +141,13 @@ impl Walk<'_> {
             }
             (Flow::Built(parts), _) if index < parts.len() => parts[index].clone(),
             _ => self.hidden([flow]),
+        }
+    }
+
+    fn item(&self, list: &Flow) -> Flow {
+        match list {
+            Flow::Input(_) if !self.carries(list) => self.part(list, Some("[]"), 0),
+            _ => self.hidden([list]),
         }
     }
 
@@ -188,7 +205,7 @@ impl Walk<'_> {
         let bound = std::mem::take(&mut self.bound);
         let module = std::mem::replace(&mut self.module, module.to_string());
         self.parameters(&fun.arguments, &key.1);
-        if fun.body.is_empty() {
+        if fun.body.is_empty() && self.carries(&self.hidden(&key.1)) {
             self.lose(fun.location);
         }
         let flow = self.body(&fun.body);
@@ -290,7 +307,13 @@ impl Walk<'_> {
                 let flows = self.values(elements);
                 self.build(flows)
             }
-            Expr::Call { fun, arguments, .. } => {
+            Expr::Call {
+                fun,
+                arguments,
+                location,
+                type_,
+                ..
+            } => {
                 let flows = self.values(arguments.iter().map(|arg| &arg.value));
                 if fun.is_record_constructor_function() {
                     return self.build(flows);
@@ -302,6 +325,9 @@ impl Walk<'_> {
                         && module.is_some_and(|module| self.app.modules.contains_key(module))
                 });
                 if let Some(name) = name {
+                    if type_.is_bool() && flows.iter().any(|flow| self.carries(flow)) {
+                        self.call(*location, &name);
+                    }
                     return self.enter(&name, flows);
                 }
                 self.consumed(fun);
@@ -496,10 +522,12 @@ impl Walk<'_> {
                 }
             }
             Pattern::List { elements, tail, .. } => {
-                let flow = self.hidden([flow]);
-                let tail = tail.iter().map(|tail| &tail.pattern);
-                for element in elements.iter().chain(tail) {
-                    self.bind(element, &flow);
+                let item = self.item(flow);
+                for element in elements {
+                    self.bind(element, &item);
+                }
+                if let Some(tail) = tail {
+                    self.bind(&tail.pattern, flow);
                 }
             }
             // These look inside the value.
@@ -548,20 +576,30 @@ impl Walk<'_> {
     }
 
     fn compare(&mut self, operator: BinOp, sides: &[(SrcSpan, Flow); 2]) {
-        let Some((actor, _)) = sides.iter().find(|(_, flow)| self.carries(flow)) else {
+        let [(left, a), (right, b)] = sides;
+        let (actor, held, other) = if self.carries(a) {
+            (left, a, b)
+        } else if self.carries(b) {
+            (right, b, a)
+        } else {
             return;
         };
-        let [(left, a), (right, b)] = sides;
         for (at, flow) in sides {
             // Comparing a value built here can hide which part decides.
             if !matches!(flow, Flow::Plain | Flow::Input(_)) {
                 self.consume(flow, *at);
             }
         }
-        let author = self.opposed(a, b) || self.opposed(b, a);
+        // Whole records compare the part of the other one where the actor sits.
+        let other = match (held, other) {
+            (Flow::Input(held), Flow::Input(other)) => {
+                Some([other.as_slice(), &self.actor[held.len()..]].concat())
+            }
+            _ => None,
+        };
         let known = |c: &&mut Comparison| c.module == self.module && c.left == *left;
         if let Some(known) = self.found.iter_mut().find(known) {
-            known.author |= author;
+            known.others.insert(other);
             return;
         }
         self.found.push(Comparison {
@@ -570,17 +608,22 @@ impl Walk<'_> {
             left: *left,
             right: *right,
             actor: *actor,
-            author,
+            others: BTreeSet::from([other]),
         });
     }
 
-    /// The first value holds the actor where the second holds the author.
-    fn opposed(&self, a: &Flow, b: &Flow) -> bool {
-        let (Flow::Input(a), Flow::Input(b), Some(author)) = (a, b, self.author) else {
-            return false;
-        };
-        let below = |whole: &[String], part: &[String]| Some(whole.strip_prefix(part)?.to_vec());
-        below(self.actor, a).is_some_and(|rest| below(author, b) == Some(rest))
+    fn call(&mut self, span: SrcSpan, function: &str) {
+        let known = |c: &Call| c.module == self.module && c.span == span;
+        // A recursive call belongs to the body it repeats.
+        let mut calls = self.seen.iter();
+        let running = calls.any(|((name, _), flow)| name == function && flow.is_none());
+        if !running && !self.calls.iter().any(known) {
+            self.calls.push(Call {
+                module: self.module.clone(),
+                span,
+                function: function.to_string(),
+            });
+        }
     }
 }
 
@@ -607,11 +650,11 @@ mod tests {
                     let mut walk = Walk {
                         app: &app,
                         actor: &["nobody".into()],
-                        author: None,
                         module: module.clone(),
                         bound: BTreeMap::new(),
                         seen: BTreeMap::new(),
                         found: Vec::new(),
+                        calls: Vec::new(),
                         lost: None,
                     };
                     walk.parameters(&fun.arguments, &[]);

@@ -5,9 +5,11 @@ use crate::{
     Diagnostic, EXT, backend, compose, evidence, infra, project, runtime, typed_vote, web,
 };
 use crate::{advice::comparison, operation::InterfaceType as Ty, operation::Sources, witness};
-use identity::{Comparison, Path as Place};
+use aiv_core::ast::TypedFunction;
+use identity::{Call, Comparison, Path as Place, Walk};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use src_span::SrcSpan;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -109,6 +111,9 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
     if let Some(web) = &app.web {
         flatten(&mut settings, "query".into(), web.report["queries"].clone());
     }
+    for (field, (_, ty)) in web::readers(&app) {
+        settings.insert(format!("stored_type.{field}"), json!(ty));
+    }
     Ok(Snapshot {
         app,
         manifest,
@@ -178,9 +183,8 @@ fn authority(
     let (before, after) = (web::readers(&old.app), web::readers(&new.app));
     let mut witnesses = Vec::new();
     for field in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
-        let role = |rows: &BTreeMap<String, String>| rows.get(field).cloned();
-        let (old, new) = (role(&before), role(&after));
-        comparison::readers(&mut witnesses, field, old.as_deref(), new.as_deref());
+        let [old, new] = [&before, &after].map(|rows| rows.get(field).map(|(role, _)| &**role));
+        comparison::readers(&mut witnesses, field, old, new);
     }
     let plain = |app: &project::Checked| {
         let fields = app.gate.iter().flat_map(|gate| gate.exposed.clone());
@@ -272,6 +276,32 @@ struct Rule {
     creates: bool,
     actor: Option<Place>,
     author: Option<Place>,
+    /// Only for a decision. The record in which it finds the actor.
+    holder: Option<Ty>,
+}
+
+/// One labelled field of a record that the application declares.
+fn field_type(app: &project::Checked, record: &Ty, label: &str) -> Option<Ty> {
+    let fields = record_fields(app, record)?;
+    let (_, ty) = fields.into_iter().find(|(name, _)| name == label)?;
+    Some(ty)
+}
+
+fn record_fields(app: &project::Checked, record: &Ty) -> Option<Vec<(String, Ty)>> {
+    let Ty::Named(_, module, name, _) = record else {
+        return None;
+    };
+    let types = &app.modules.get(module)?.definitions.custom_types;
+    let def = types.iter().find(|t| t.name == name.as_str())?;
+    let [constructor] = def.constructors.as_slice() else {
+        return None;
+    };
+    let fields = constructor.arguments.iter().map(|field| {
+        let (_, label) = field.label.as_ref()?;
+        let ty = Ty::of(&field.type_, &mut BTreeMap::new());
+        Some((label.to_string(), ty))
+    });
+    fields.collect()
 }
 
 fn rule(
@@ -295,6 +325,7 @@ fn rule(
     let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
     let types: Vec<_> = fun.arguments.iter().map(|arg| ty(&arg.type_)).collect();
     let record = record_operations(app).find(|(_, target)| *target == operation);
+    let mut holder = None;
     let (parameters, actor, author) = if record.is_some() {
         if actor.is_some() || author.is_some() {
             return Err(invalid(format!(
@@ -321,17 +352,29 @@ fn rule(
             .map(|arg| arg.names.get_variable_name().map(ToString::to_string))
             .collect::<Option<_>>()
             .ok_or_else(unsupported)?;
-        let place = |path: Option<&str>| {
-            path.map(|p| p.split('.').map(str::to_string).collect::<Place>())
-                .filter(|p| names.contains(&p[0]))
-                .ok_or_else(|| {
-                    invalid(format!(
-                        "Name the parameter or field that holds the actor and the author of {operation}, such as who.name."
-                    ))
-                })
+        // The record that holds the identity, and the identity's place in it.
+        let place = |path: &str| -> Option<(Ty, Place)> {
+            let place: Place = path.split('.').map(str::to_string).collect();
+            let mut ty = types[names.iter().position(|name| *name == place[0])?].clone();
+            let mut holder = ty.clone();
+            for label in &place[1..] {
+                holder = ty;
+                ty = field_type(app, &holder, label)?;
+            }
+            Some((holder, place))
         };
-        let (actor, author) = (place(actor)?, place(author)?);
-        (names, Some(actor), Some(author))
+        let unnamed = || {
+            invalid(format!(
+                "Name the parameter or field that holds the actor and the author of {operation}, such as who.name. Omit author only if the decision receives none."
+            ))
+        };
+        let (record, actor) = actor.and_then(place).ok_or_else(unnamed)?;
+        holder = Some(record);
+        let author = match author {
+            Some(path) => Some(place(path).ok_or_else(unnamed)?.1),
+            None => None,
+        };
+        (names, Some(actor), author)
     } else {
         return Err(unsupported());
     };
@@ -344,6 +387,7 @@ fn rule(
         creates: record.is_some_and(|(name, _)| name == "create"),
         actor,
         author,
+        holder,
     })
 }
 
@@ -366,10 +410,15 @@ impl Rule {
     fn arguments(&self, case: &Case) -> Result<Vec<Value>, Diagnostic> {
         let wrong =
             |reason: &str| invalid(format!("{} · {} · {reason}", self.operation, case.name));
-        let author = match (&case.author, self.creates) {
+        let without = self.creates || self.holder.is_some() && self.author.is_none();
+        let author = match (&case.author, without) {
             (None, true) => &case.actor,
             (Some(author), false) => author,
-            (Some(_), true) => return Err(wrong("Omit the author. The actor creates the record.")),
+            (Some(_), true) => {
+                return Err(wrong(
+                    "Omit the author. A creation takes the actor and this decision names none.",
+                ));
+            }
             (None, false) => return Err(wrong("Name the author of the stored state.")),
         };
         let mut given = case.given.clone();
@@ -467,7 +516,6 @@ fn needs(
     let mut result = BTreeMap::new();
     for (_, operation) in record_operations(new) {
         let now = rule(new, operation, None, None)?;
-        let compares = !comparisons(new, &now)?.is_empty();
         let known = |app: &&project::Checked| record_operations(app).any(|(_, o)| o == operation);
         let before = old.filter(known);
         let before = before.map(|app| rule(app, operation, None, None));
@@ -490,14 +538,166 @@ fn needs(
                 decided,
                 "no longer receives an identity that the approved one received",
             )
-        } else if compares {
-            (Need::Cases, "compares the acting identity")
+        } else if now.actor.is_some() || now.author.is_some() {
+            (Need::Cases, "receives an identity")
         } else {
             continue;
         };
         result.insert(operation.to_string(), need);
     }
     Ok(result)
+}
+
+/// An exported decision that takes the same record as a covered one and
+/// finds the actor in it. Only the case file says where a decision looks.
+fn omitted(app: &project::Checked, rules: &[Rule]) -> Option<Diagnostic> {
+    fn holds(app: &project::Checked, ty: &Ty, holder: &Ty, depth: usize) -> bool {
+        let fields = record_fields(app, ty).filter(|_| depth > 0);
+        let mut fields = fields.unwrap_or_default().into_iter();
+        ty == holder || fields.any(|(_, ty)| holds(app, &ty, holder, depth - 1))
+    }
+    for (operation, fun) in operations(app) {
+        // The host calls the entry of a guarded service without an identity.
+        if !fun.return_type.is_bool()
+            || !app
+                .effects
+                .get(&operation)
+                .is_some_and(|row| row.is_empty())
+            || app.gate.is_some() && operation == format!("{}.main", app.entry)
+            || rules.iter().any(|rule| rule.operation == operation)
+        {
+            continue;
+        }
+        for (arg, rule) in fun
+            .arguments
+            .iter()
+            .flat_map(|a| rules.iter().map(move |r| (a, r)))
+        {
+            let (Some(holder), Some(actor)) = (&rule.holder, &rule.actor) else {
+                continue;
+            };
+            let ty = Ty::of(&arg.type_, &mut BTreeMap::new());
+            let named = arg
+                .names
+                .get_variable_name()
+                .is_some_and(|n| *n == actor[0]);
+            if holds(app, &ty, holder, 8) && (actor.len() > 1 || named) {
+                return Some(invalid(format!(
+                    "{operation} receives the actor as {} does and has no cases.",
+                    rule.operation
+                )));
+            }
+        }
+    }
+    None
+}
+
+/// Every function that the application exports.
+fn operations(app: &project::Checked) -> impl Iterator<Item = (String, &TypedFunction)> {
+    let modules = app
+        .modules
+        .iter()
+        .filter(|(name, _)| !name.starts_with("aiv/"));
+    modules.flat_map(|(module, checked)| {
+        let functions = checked.definitions.functions.iter();
+        functions
+            .filter(|fun| fun.publicity.is_public())
+            .filter_map(move |fun| Some((format!("{module}.{}", fun.name.as_ref()?.1), fun)))
+    })
+}
+
+/// What the actor is compared with, by its place in the arguments. A constant
+/// or a computed value has none.
+fn partners(rule: &Rule, walk: &Walk<'_>) -> BTreeSet<Option<Place>> {
+    let found = walk.found.iter().flat_map(|c| c.others.iter().cloned());
+    // The host makes actor and author equal on creation.
+    let trivial = |other: &Option<Place>| {
+        other.is_some() && (*other == rule.actor || rule.creates && *other == rule.author)
+    };
+    found.filter(|other| !trivial(other)).collect()
+}
+
+fn follow<'a>(app: &'a project::Checked, rule: &'a Rule) -> Option<Walk<'a>> {
+    let actor = rule.actor.as_ref()?;
+    Some(identity::walk(
+        app,
+        &rule.operation,
+        &rule.parameters,
+        actor,
+    ))
+}
+
+/// Comparisons of the actor that the approved rule makes and this one does not.
+/// Cases cannot stand in for them, because whoever deleted the check may also
+/// have had no case for it.
+fn deleted(old: &Snapshot, new: &Snapshot, rules: &[Rule]) -> Result<Vec<Value>, Diagnostic> {
+    let mut pairs = Vec::new();
+    for (_, name) in record_operations(&new.app) {
+        if record_operations(&old.app).any(|(_, known)| known == name) {
+            let [old, new] = [old, new].map(|side| rule(&side.app, name, None, None));
+            pairs.push((old?, new?));
+        }
+    }
+    for now in rules.iter().filter(|rule| rule.holder.is_some()) {
+        let (module, name) = now.operation.split_once('.').unwrap();
+        if web::exported(&old.app, module, name).is_some() {
+            let path = |place: &Option<Place>| place.as_ref().map(|place| place.join("."));
+            let (actor, author) = (path(&now.actor), path(&now.author));
+            let before = rule(
+                &old.app,
+                &now.operation,
+                actor.as_deref(),
+                author.as_deref(),
+            );
+            let again = rule(
+                &new.app,
+                &now.operation,
+                actor.as_deref(),
+                author.as_deref(),
+            );
+            pairs.push((before.map_err(unusable)?, again?));
+        }
+    }
+    let mut rows = Vec::new();
+    for (before, now) in &pairs {
+        let Some(was) = follow(&old.app, before) else {
+            continue;
+        };
+        let is = follow(&new.app, now);
+        if is.as_ref().is_some_and(|walk| walk.lost.is_some()) {
+            continue; // K003 names the place.
+        }
+        let kept = is.map(|walk| partners(now, &walk)).unwrap_or_default();
+        for other in partners(before, &was).difference(&kept) {
+            let c = was.found.iter().find(|c| c.others.contains(other)).unwrap();
+            let source = &old.sources[&c.module];
+            rows.push(json!({"operation":now.operation,
+                "compared_with":other.as_ref().map(|place| shown(place)),
+                "approved":&source[c.left.start as usize..c.right.end as usize],
+                "file":format!("src/{}.{EXT}", c.module),"line":line(source, c.left.start)}));
+        }
+        // The approved rule used the actor out of sight and this one ignores it.
+        if let Some((module, offset)) = was.lost.as_ref().filter(|_| kept.is_empty()) {
+            rows.push(
+                json!({"operation":now.operation,"compared_with":null,"approved":null,
+                "file":format!("src/{module}.{EXT}"),"line":line(&old.sources[module], *offset)}),
+            );
+        }
+    }
+    Ok(rows)
+}
+
+fn shown(place: &[String]) -> String {
+    place.join(".").replace(".[]", "[]")
+}
+
+fn line(source: &str, offset: u32) -> usize {
+    source[..offset as usize].matches('\n').count() + 1
+}
+
+fn unusable(e: Diagnostic) -> Diagnostic {
+    let reason = format!("Cannot check the approved project · {}", e.message);
+    Diagnostic::project("K005", reason)
 }
 
 struct Variant {
@@ -510,9 +710,41 @@ const REMOVED_TRUE: (&str, &str) = ("removed_as_true", "always holds");
 const REMOVED_FALSE: (&str, &str) = ("removed_as_false", "never holds");
 const INVERTED: (&str, &str) = ("inverted", "is inverted");
 
-/// Edit only the span of a comparison found in the checked tree. Comparing the
-/// actor with itself removes the condition and still has the original types.
-fn variants(source: &str, c: &Comparison) -> Option<(String, Vec<Variant>)> {
+/// One condition on the actor, as written, with its three edits.
+struct Target {
+    module: String,
+    start: u32,
+    text: String,
+    variants: Vec<Variant>,
+}
+
+/// Edit only the span of a condition found in the checked tree. Comparing a
+/// value with itself removes the condition and still has the original types.
+fn target(
+    source: &str,
+    module: &str,
+    span: SrcSpan,
+    [always, never, inverted]: [String; 3],
+) -> Target {
+    let (head, tail) = (&source[..span.start as usize], &source[span.end as usize..]);
+    let make = |(name, meaning), condition: String| Variant {
+        name,
+        meaning,
+        source: format!("{head}{condition}{tail}"),
+    };
+    Target {
+        module: module.to_string(),
+        start: span.start,
+        text: source[span.start as usize..span.end as usize].to_string(),
+        variants: vec![
+            make(REMOVED_TRUE, always),
+            make(REMOVED_FALSE, never),
+            make(INVERTED, inverted),
+        ],
+    }
+}
+
+fn compared(source: &str, c: &Comparison) -> Option<Target> {
     let text = |start: u32, end: u32| source.get(start as usize..end as usize);
     let (left, right) = (
         text(c.left.start, c.left.end)?,
@@ -523,42 +755,29 @@ fn variants(source: &str, c: &Comparison) -> Option<(String, Vec<Variant>)> {
     if text(c.left.end, c.right.start)?.trim() != same {
         return None;
     }
-    let make = |(name, meaning), condition: String| {
-        let head = &source[..c.left.start as usize];
-        let tail = &source[c.right.end as usize..];
-        Variant {
-            name,
-            meaning,
-            source: format!("{head}{condition}{tail}"),
-        }
-    };
-    Some((
-        source[c.left.start as usize..c.right.end as usize].to_string(),
-        vec![
-            make(REMOVED_TRUE, format!("{actor} == {actor}")),
-            make(REMOVED_FALSE, format!("{actor} != {actor}")),
-            // Swapped operands keep an inverted row distinct from an existing one.
-            make(INVERTED, format!("{right} {opposite} {left}")),
-        ],
-    ))
+    let edits = [
+        format!("{actor} == {actor}"),
+        format!("{actor} != {actor}"),
+        // Swapped operands keep an inverted row distinct from an existing one.
+        format!("{right} {opposite} {left}"),
+    ];
+    let span = SrcSpan::new(c.left.start, c.right.end);
+    Some(target(source, &c.module, span, edits))
 }
 
-fn comparisons(app: &project::Checked, rule: &Rule) -> Result<Vec<Comparison>, Diagnostic> {
-    let Some(actor) = &rule.actor else {
+fn targets(new: &Snapshot, rule: &Rule) -> Result<Vec<Target>, Diagnostic> {
+    let Some(walk) = follow(&new.app, rule) else {
         return Ok(Vec::new());
     };
-    // The host makes both equal on creation, so that comparison decides nothing.
-    let author = rule.author.as_deref().filter(|_| !rule.creates);
-    let walk = identity::walk(app, &rule.operation, &rule.parameters, actor, author);
-    if let Some((module, offset)) = walk.lost {
+    if let Some((module, offset)) = &walk.lost {
         return Err(Diagnostic::at(
             "K003",
-            &module,
-            offset,
+            module,
+            *offset,
             "The check cannot follow the acting identity here. Compare it directly with == or !=, through a let name or in a named function.",
         ));
     }
-    if author.is_some() && !walk.found.iter().any(|c| c.author) {
+    if rule.author.is_some() && !rule.creates && !partners(rule, &walk).contains(&rule.author) {
         return Err(Diagnostic::project(
             "K003",
             format!(
@@ -567,13 +786,40 @@ fn comparisons(app: &project::Checked, rule: &Rule) -> Result<Vec<Comparison>, D
             ),
         ));
     }
-    Ok(walk.found)
+    let mut result = Vec::new();
+    for c in &walk.found {
+        let target = compared(&new.sources[&c.module], c).ok_or_else(|| {
+            Diagnostic::at(
+                "K003",
+                &c.module,
+                c.left.start,
+                "Write this comparison without parentheses around either operand.",
+            )
+        })?;
+        result.push(target);
+    }
+    // Editing a shared helper changes every call at once, so a call that
+    // decides nothing would hide behind one that does.
+    for call in &walk.calls {
+        let shared = |c: &&Call| c.function == call.function;
+        if walk.calls.iter().filter(shared).count() > 1 {
+            let source = &new.sources[&call.module];
+            let text = &source[call.span.start as usize..call.span.end as usize];
+            let edits = [
+                format!("({text} == {text})"),
+                format!("({text} != {text})"),
+                format!("(!{text})"),
+            ];
+            result.push(target(source, &call.module, call.span, edits));
+        }
+    }
+    Ok(result)
 }
 
 fn incomplete() -> Diagnostic {
     Diagnostic::project(
         "K006",
-        "Incomplete observation. Check Erlang/OTP and ensure the rule terminates on every case within the time and heap limits.",
+        "Incomplete observation. Check Erlang/OTP and ensure the rule terminates on every case within the work and heap limits. If the machine is very busy, run it again.",
     )
 }
 
@@ -590,29 +836,17 @@ fn observer() -> String {
     .join("\n")
 }
 
-struct Target {
-    comparison: Comparison,
-    text: String,
-    variants: Vec<Variant>,
-}
-
 pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> {
     *sources = project::load(&args.path)?;
     let new = snapshot(&args.path)?;
     let (suites, digest) = read(&args.cases)?;
-    let unusable = |e: Diagnostic| {
-        Diagnostic::project(
-            "K005",
-            format!("Cannot check the approved project · {}", e.message),
-        )
-    };
     let old = match &args.against {
         Some(path) => {
-            let same = path.canonicalize().map_err(|e| unusable(e.into()))?;
-            if same == args.path.canonicalize()? {
+            let approved = path.canonicalize().map_err(|e| unusable(e.into()))?;
+            if approved.starts_with(args.path.canonicalize()?) {
                 return Err(Diagnostic::project(
                     "K005",
-                    "PROJECT and --against are the same directory, so nothing would be compared. Name a separate copy of the approved project.",
+                    "--against is PROJECT itself or lies inside it, so an edit of PROJECT can change both. Name a separate copy of the approved project.",
                 ));
             }
             Some(snapshot(path).map_err(unusable)?)
@@ -642,61 +876,79 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             "Projects with generated transitions are not supported. Move the rule to an ordinary module.",
         ));
     }
+    let rules = suites.iter().map(|suite| {
+        let (actor, author) = (suite.actor.as_deref(), suite.author.as_deref());
+        rule(&new.app, &suite.operation, actor, author)
+    });
+    let rules = rules.collect::<Result<Vec<_>, _>>()?;
+    if let Some(old) = &old {
+        let deleted = deleted(old, &new, &rules)?;
+        if let Some(first) = deleted.first() {
+            let what = match (&first["approved"], &first["compared_with"]) {
+                (Value::Null, _) => "uses the actor in a way the Kit cannot follow".to_string(),
+                (text, Value::Null) => format!("compares the actor · {}", text.as_str().unwrap()),
+                (text, other) => format!(
+                    "compares the actor with {} · {}",
+                    other.as_str().unwrap(),
+                    text.as_str().unwrap()
+                ),
+            };
+            let mut error = Diagnostic::project(
+                "K005",
+                format!(
+                    "The approved {} {what}. This project does not. Restore the check or get its removal approved.",
+                    first["operation"].as_str().unwrap()
+                ),
+            );
+            error.details = Some(Box::new(
+                json!({"baseline_base":old.base,"current_base":new.base,"deleted":deleted}),
+            ));
+            return Err(error);
+        }
+    }
     let needs = needs(&new.app, old.as_ref().map(|old| &old.app))?;
     for (operation, (_, reason)) in &needs {
         if !suites.iter().any(|suite| suite.operation == *operation) {
             return Err(invalid(format!("{operation} {reason} and has no cases.")));
         }
     }
+    if let Some(error) = omitted(&new.app, &rules) {
+        return Err(error);
+    }
 
     let mut modules = Vec::new();
     let mut plans = Vec::new();
     let mut requests = Vec::new();
-    for suite in &suites {
-        let rule = rule(
-            &new.app,
-            &suite.operation,
-            suite.actor.as_deref(),
-            suite.author.as_deref(),
-        )?;
+    for (suite, rule) in suites.iter().zip(&rules) {
         let neighbors = rule.neighbors(&suite.cases);
         let inputs = suite.cases.iter().chain(&neighbors);
         let inputs = inputs
             .map(|c| rule.arguments(c))
             .collect::<Result<Vec<_>, _>>()?;
-        let mut targets = Vec::new();
+        let targets = targets(&new, rule)?;
         let mut files = Vec::new();
-        for comparison in comparisons(&new.app, &rule)? {
-            let module = &comparison.module;
-            let unwritten =
-                |reason: String| Diagnostic::at("K003", module, comparison.left.start, reason);
-            let (text, variants) =
-                variants(&new.sources[module], &comparison).ok_or_else(|| {
-                    unwritten(
-                        "Write this comparison without parentheses around either operand.".into(),
-                    )
-                })?;
-            for variant in &variants {
+        for target in &targets {
+            for variant in &target.variants {
                 let mut changed = new.sources.clone();
-                changed.insert(module.clone(), variant.source.clone());
+                changed.insert(target.module.clone(), variant.source.clone());
                 let app = project::check_config(&new.manifest, &mut changed).map_err(|e| {
-                    unwritten(format!(
-                        "The Kit cannot build the variant where this comparison {} · {}",
-                        variant.meaning, e.message
-                    ))
+                    Diagnostic::at(
+                        "K003",
+                        &target.module,
+                        target.start,
+                        format!(
+                            "The Kit cannot build the variant where this condition {} · {}",
+                            variant.meaning, e.message
+                        ),
+                    )
                 })?;
                 let file = format!("variant{}_{}", requests.len(), files.len());
                 modules.push((
                     format!("{file}.erl"),
-                    backend::generate(&app.modules[module]),
+                    backend::generate(&app.modules[&target.module]),
                 ));
                 files.push(file);
             }
-            targets.push(Target {
-                comparison,
-                text,
-                variants,
-            });
         }
         let (module, name) = suite.operation.split_once('.').unwrap();
         requests.push(json!({
@@ -710,17 +962,13 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
     let temp = tempfile::tempdir()?;
     let dir = temp.path();
     runtime::compile(&new.app, dir)?;
+    // Each variant costs one Erlang compilation. The observer bounds the rule.
+    let limit = Duration::from_secs(60 + 5 * modules.len() as u64);
     for (file, source) in modules {
         fs::write(dir.join(file), source)?;
     }
     let request = Value::Array(requests).to_string();
-    witness::observe_in(
-        dir,
-        &observer(),
-        request.as_bytes(),
-        Duration::from_secs(60),
-    )
-    .ok_or_else(incomplete)?;
+    witness::observe_in(dir, &observer(), request.as_bytes(), limit).ok_or_else(incomplete)?;
     let results: Vec<Vec<Vec<Value>>> =
         serde_json::from_slice(&fs::read(dir.join("results.json"))?).map_err(|_| incomplete())?;
 
@@ -781,12 +1029,8 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
         let mut changed = runs[1..].iter();
         let mut rows = Vec::new();
         for target in targets {
-            let c = &target.comparison;
-            let line = new.sources[&c.module][..c.left.start as usize]
-                .matches('\n')
-                .count()
-                + 1;
-            let file = format!("src/{}.{EXT}", c.module);
+            let line = line(&new.sources[&target.module], target.start);
+            let file = format!("src/{}.{EXT}", target.module);
             let mut caught = json!({});
             for variant in &target.variants {
                 let answers = changed.next().ok_or_else(incomplete)?;
@@ -802,8 +1046,8 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
                 first.get_or_insert_with(|| {
                     Diagnostic::at(
                         "K007",
-                        &c.module,
-                        c.left.start,
+                        &target.module,
+                        target.start,
                         format!(
                             "No case of {} notices when {} {}. {advice}",
                             rule.operation, target.text, variant.meaning
@@ -819,7 +1063,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             "cases":count,"comparisons":rows});
         let need = needs.get(&rule.operation).map(|(need, _)| *need);
         // Only a decision names its identities in the case file.
-        let need = need.or(suite.actor.as_ref().map(|_| Need::Refusal));
+        let need = need.or(suite.author.as_ref().map(|_| Need::Refusal));
         if let Some(need @ (Need::BothActors | Need::Refusal)) = need {
             if let Some(pair) = rule.pair(&suite.cases, need) {
                 report["same_action"] = json!(pair.map(|case| &case.name));
@@ -863,21 +1107,10 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
         return fail(error, "undecided", undecided);
     }
 
-    // Name what nobody checked. Only record operations have a fixed host contract.
-    for module in new.sources.keys() {
-        for fun in &new.app.modules[module].definitions.functions {
-            let Some((_, name)) = fun.name.as_ref().filter(|_| fun.publicity.is_public()) else {
-                continue;
-            };
-            let operation = format!("{module}.{name}");
-            if reports.iter().any(|row| row["operation"] == operation) {
-                continue;
-            }
-            let mut report = json!({"operation":operation,"cases":0});
-            if record_operations(&new.app).any(|(_, name)| name == operation) {
-                report["receives"] = json!(rule(&new.app, &operation, None, None)?.receives());
-            }
-            reports.push(report);
+    // Name what nobody checked. None of these receives a known identity.
+    for (operation, _) in operations(&new.app) {
+        if !reports.iter().any(|row| row["operation"] == operation) {
+            reports.push(json!({"operation":operation,"cases":0}));
         }
     }
     let status = match &old {
@@ -894,6 +1127,8 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             "infra",
             "query_fields",
             "stored_readers",
+            "stored_types",
+            "actor_comparisons",
             "sql_projection",
         ],
     };

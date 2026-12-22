@@ -74,10 +74,29 @@ pub(crate) fn fields(app: &Checked, record: &Ty) -> BTreeMap<String, Ty> {
         .collect()
 }
 
-/// Every stored value with the lowest role that reads it. Named queries only
-/// receive member fields, so these rows already bound them.
-pub(crate) fn readers(app: &Checked) -> BTreeMap<String, String> {
-    fn add(app: &Checked, path: String, ty: &Ty, role: &str, rows: &mut BTreeMap<String, String>) {
+/// Every stored value with the lowest role that reads it and its type. Named
+/// queries only receive member fields, so these rows already bound them.
+pub(crate) fn readers(app: &Checked) -> BTreeMap<String, (String, String)> {
+    type Rows = BTreeMap<String, (String, String)>;
+    // The variants of an enum are part of what it stores.
+    fn spelled(app: &Checked, ty: &Ty) -> String {
+        let Ty::Named(_, module, name, args) = ty else {
+            unreachable!()
+        };
+        let Some(checked) = app.modules.get(module) else {
+            let args: Vec<_> = args.iter().map(|item| spelled(app, item)).collect();
+            return if args.is_empty() {
+                name.clone()
+            } else {
+                format!("{name}({})", args.join(", "))
+            };
+        };
+        let types = &checked.definitions.custom_types;
+        let def = types.iter().find(|t| t.name == name.as_str()).unwrap();
+        let variants: Vec<_> = def.constructors.iter().map(|c| c.name.as_str()).collect();
+        format!("{module}.{name} {{ {} }}", variants.join(" "))
+    }
+    fn add(app: &Checked, path: String, ty: &Ty, role: &str, rows: &mut Rows) {
         let Ty::Named(_, module, _, args) = ty else {
             unreachable!()
         };
@@ -90,7 +109,7 @@ pub(crate) fn readers(app: &Checked) -> BTreeMap<String, String> {
                 add(app, format!("{path}.{field}"), &ty, role, rows);
             }
         }
-        rows.insert(path, role.to_string());
+        rows.insert(path, (role.to_string(), spelled(app, ty)));
     }
     let mut rows = BTreeMap::new();
     let Some(gate) = &app.gate else {

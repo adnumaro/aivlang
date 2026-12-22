@@ -49,10 +49,18 @@ run(Answer, Inputs) ->
     {Pid, Ref} = spawn_opt(fun() ->
         Parent ! {self(), [Answer(Input) || Input <- Inputs]}
     end, [monitor, {max_heap_size, Heap}]),
+    wait(Pid, Ref).
+
+%% Count work and not time. A busy machine must not fail a rule that ends.
+wait(Pid, Ref) ->
     receive
         {Pid, Answers} -> erlang:demonitor(Ref, [flush]), Answers;
         {'DOWN', Ref, process, Pid, _} -> halt(70)
-    after 2000 -> halt(70)
+    after 100 ->
+        case process_info(Pid, reductions) of
+            {reductions, Work} when Work > 400000000 -> halt(70);
+            _ -> wait(Pid, Ref)
+        end
     end.
 
 answer(M, F, Shapes, Type, Input) ->
