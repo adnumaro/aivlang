@@ -1,6 +1,6 @@
-# Outbound HTTPS and uncertain payments
+# Outbound calls and unknown outcomes
 
-**Unreleased.** An Aiv program can call a remote provider only through a destination that an operator declared in `aiv.toml`. The Kit generates one typed function per approved request. The host resolves, verifies, sends and bounds each call. A payment adds a durable record around that call, so a lost reply becomes a recorded fact instead of a guess.
+**Unreleased.** An external service can time out, answer with an unexpected body or fail with a status that nobody foresaw. The request may still have worked. Aiv gives that situation a type. Every outbound call returns one of four outcomes, and the compiler rejects a program that lets `Unknown` disappear into a wildcard, a comparison or an unused value.
 
 This work covers two items of the [parallel service research](roadmap.md#parallel-service-research). Every trial uses synthetic data and a local provider. No real provider was contacted.
 
@@ -9,46 +9,99 @@ This work covers two items of the [parallel service research](roadmap.md#paralle
 Outbound traffic is denied by default. Declare the destination, then grant it to one module. This is the [console example](../../examples/outbound/aiv.toml).
 
 ```toml
-[modules.gateway]
-exports = ["charge", "lookup"]
-grants = ["Http<payments>"]
+[modules.orders]
+exports = ["place", "find"]
+grants = ["Http<shop>"]
 
-[outbound.payments]
-host = "pay.example.com"
+[outbound.shop]
+host = "shop.example.com"
 timeout_ms = 2000
 max_bytes = 4096
-secret_env = "PAYMENTS_TOKEN"
+secret_env = "SHOP_TOKEN"
+keep = ["request-id"]
+error = "Problem"
 
-[outbound.payments.calls.charge]
+[outbound.shop.types]
+Status = ["accepted", "shipped"]
+Order = ["id:String", "status:Status", "units:Int"]
+Problem = ["code:String"]
+
+[outbound.shop.calls.place]
 method = "POST"
-path = "/v1/charges"
+path = "/v1/orders"
 headers = { idempotency-key = "key" }
-inputs = ["key:String", "order:String", "amount:Int", "currency:String"]
-reply = ["id:String", "status:String"]
+inputs = ["key:String", "sku:String", "units:Int"]
+reply = "Order"
+refuse = [409]
 ```
 
-- **Request template.** An input named in `{braces}` fills one path segment or query value and is percent-encoded. An input named in `headers` fills that header. The rest form the JSON body in the declared order. Each input has exactly one place. `GET` and `DELETE` have no body.
-- **Reply.** Only the declared `String`, `Int` and `Bool` fields reach the program. The host drops the others.
-- **Limits.** `timeout_ms` covers name resolution, handshake, request and reply together. `max_bytes` bounds the reply body. Both are required. `port` defaults to 443.
+The Kit generates `shop.place(key, sku, units)`. No function accepts a host, a method or a header name. A declaration approves nothing by itself. The calling module needs the `Http<shop>` grant, and every public operation on the path declares the effect. Review the table with `aivk inspect PROJECT --json`. Use `aivk teach --outbound` for a short card.
 
-The program calls a function with an ordinary signature. It has no function that accepts a host, a method or a header name.
+## Declare what you expect
+
+The operator describes the answers that the product understands. Everything else arrives as `Unknown`.
+
+| Declaration | Meaning |
+|---|---|
+| `Status = ["accepted", "shipped"]` | A closed set. The program receives constructors such as `shop.Accepted`. Another text makes the reply unknown. |
+| `Order = ["id:String", ...]` | A record. Fields use `String`, `Int`, `Bool`, `List(T)` and other declared types. |
+| `"order:String@metadata.order"` | A field at another place in the body. It also places an input there. |
+| `"code:String?@error.code"` | An optional field. It arrives as `Result(String, Nil)`. JSON null and an absent key mean the same. |
+| `accept = [200]` | Statuses that carry the reply. 200 is the default. |
+| `refuse = [402]` | Statuses that carry the record named by `error`. |
+| `keep = ["request-id"]` | Response headers that accompany every outcome with a response. |
+| `fixed = { api-version = "2026-11-01" }` | Request headers with a constant value. |
+| `body = "form"` | Form encoding for request bodies. `metadata.order` becomes `metadata[order]`. JSON is the default. |
+
+Each input has exactly one place: a segment or query value in the path, a header or the body. The compiler rejects unresolved types, cycles, repeated constructors and two inputs for one place with N101.
+
+## Read the outcome
 
 ```aivl
-charge key order amount currency!Http<payments> = case payments.charge(key,order,amount,currency)
-  Ok(payments.ChargeReply(id, status)) -> f"$id $status"
-  Error(failure) -> explain(failure)
+describe result = case result
+  outbound.Answered(shop.Order(id, _, _), _) -> f"order $id"
+  outbound.Refused(_, shop.Problem(code), _) -> f"refused $code"
+  outbound.Unsent(_) -> "not sent"
+  outbound.Unknown(_, _) -> "unknown"
 ```
 
-A declaration approves nothing by itself. The calling module needs the `Http<payments>` grant and every public operation on the path must declare the effect. Use `aivk inspect PROJECT --json` to review the approved table under `outbound`. Use `aivk teach --outbound` for a short card.
+| Outcome | The host saw | Did the request leave? |
+|---|---|---|
+| `Answered(reply, kept)` | An accepted status and a body that matches the declaration | Yes |
+| `Refused(status, refusal, kept)` | A declared refusal status and a body that matches `error` | Yes |
+| `Unsent(reason)` | `Denied`, `Unreachable` or `Tls` before the first byte of the request | No |
+| `Unknown(cause, kept)` | Anything else after sending could start | Perhaps |
 
-| Attempt | Result |
-|---|---|
-| Call without the grant | E301 at check time |
-| Hide the effect from a public contract | E201 at check time |
-| Use a template that the manifest does not declare | T001 at check time |
-| Import, grant or declare an unknown destination | N102 at check time |
-| Declare an invalid destination or name another secret | N101 at check time |
-| Start without the named credential | N103 before the program starts |
+The cause is `Timeout`, `Interrupted`, `TooLarge`, `Unexpected` or `Status(Int)`. A declined card is `Refused` with its code. A broken service is `Unknown` with status 503. A 402 page from a proxy is `Unknown` too, because its body is not the declared error.
+
+Only the host can decide the row. It knows whether application bytes left. The worker that holds the connection asks its caller for permission after it verified the peer, and a failure before that permission is `Unsent`. Read a kept header with `outbound.header(kept, "request-id")`.
+
+## Unknown needs its own row
+
+Gleam already requires every constructor or a wildcard. The wildcard is the problem. It lets an author write "everything else is a failure", and a timeout recorded as a failed payment is how a customer pays twice.
+
+```text
+T005 · This row also matches outbound.Unknown. Add the row outbound.Unknown(_, _)
+before it and decide what an unanswered request means.
+```
+
+The compiler follows the outcome by its type. It rejects each of these with T005 or T004.
+
+- A wildcard or a name that matches an outcome, also inside `Result`, a list or a tuple.
+- A wildcard after `outbound.Unknown(outbound.Timeout, _)`, because the other causes remain.
+- `==` and `!=` on outcomes.
+- A generic function that accepts any value, or a declared type that stores an outcome.
+- An unused binding, an ignored parameter or a discarded call.
+
+A wildcard after a complete `outbound.Unknown(_, _)` row is valid. It covers the remaining outcomes only.
+
+**Limit of the guarantee.** The compiler makes the author decide. It cannot judge the decision. This row compiles and is wrong.
+
+```aivl
+outbound.Unknown(_, _) -> failed(p,"assumed")
+```
+
+An independent test catches it. The [oracle](../../tools/cli/tests/delivery/oracle.aivl) reports `doubt` for this change. The queue described below also records what the host saw, whatever the program concluded.
 
 ## What the host checks
 
@@ -59,105 +112,95 @@ The [client](../../packages/outbound/client.hrl) runs in the trusted host. The c
 3. Require TLS 1.2 or 1.3. Verify the chain, the validity dates and the host name.
 4. Send once. The host never follows a redirect and never repeats a request, whatever its method.
 
-A test destination sets `test_loopback = true`. It reaches loopback addresses and nothing else, so a test manifest cannot contact a real provider and a production manifest cannot be pointed at the local machine.
+`timeout_ms` covers all steps together. `max_bytes` bounds the reply. A test destination sets `test_loopback = true`. It reaches loopback addresses and nothing else, so a test manifest cannot contact a real provider and a production manifest cannot be pointed at the local machine.
 
-## Read a failure
+`secret_env` names an environment variable. The host sends its value as a bearer token. The compiler never reads the value and rejects names that start with `AIV_` or `ERL_`, toolchain variables and the storage key. Two artifacts built with different values have identical members. A reply that repeats the token in a declared text is `Unknown`, including a JSON-escaped spelling. A kept header that repeats it is dropped. The host cannot recognize a transformed copy such as Base64. By default it trusts the system roots. Set `AIV_OUTBOUND_CA_FILE` to an absolute PEM path to trust only those roots.
 
-The type separates calls that had no effect from calls that may have had one. The caller owns the request and gives the worker permission to send it. A failure before that permission cannot have changed anything remotely.
+## Deliver a committed decision
 
-| Failure | Meaning | Was the request sent? |
-|---|---|---|
-| `Denied` | The host refused the input, the address or its own configuration | No |
-| `Unreachable` | No verified connection before the deadline | No |
-| `Tls` | The peer failed verification | No |
-| `Timeout` | The deadline passed after sending | Perhaps |
-| `Invalid` | The connection ended, or the reply was malformed or lacked a declared field | Perhaps |
-| `TooLarge` | The reply exceeded `max_bytes` | Yes |
-| `Status(Int)` | Any final status outside 2xx, including redirects | Yes |
-
-[RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2) allows automatic retries only for idempotent requests. This client leaves every retry to the program.
-
-## Keep the credential in the host
-
-`secret_env` names an environment variable. The host reads it for each call and sends it as a bearer token. The compiler rejects names that start with `AIV_` or `ERL_`, toolchain variables and the storage key, so a manifest cannot send a database URL to a provider. The compiler never reads the value. Two artifacts built with different values have identical members.
-
-A provider can echo the token. The host rejects a reply when a declared string contains it, including a JSON-escaped spelling. It cannot recognize a transformed copy, such as Base64. Treat an approved provider as trusted with its own credential.
-
-An artifact started directly, without `aivk run`, returns `Denied` when its credential is missing or malformed.
-
-By default the host trusts the system roots. Set `AIV_OUTBOUND_CA_FILE` to an absolute PEM path to trust only those roots.
-
-## Settle an uncertain payment
-
-The [payments example](../../examples/payments/aiv.toml) records each payment in the existing [encrypted ledger](storage.md). The entry votes on every revision like in any [typed transaction](operations.md). The `[payment]` table names four operations. The compiler checks their types and effects.
+A console program can lose an `Unknown` when it stops. Connect the call to the [existing dispatcher](dispatch.md) to make it durable. The program commits a decision to its ledger. `aivk dispatch` sends one approved call for each selected commit and records the outcome.
 
 ```toml
-[payment]
-charge = "gateway.charge"   # (String, Payment) -> Payment with an Http effect
-lookup = "gateway.lookup"   # (String, Payment) -> Payment with an Http effect
-event = "payment.event"     # (String, String, Payment) -> Payment, pure
-review = "payment.review"   # (Int, Payment) -> Payment, pure
-key_seconds = 86400
-webhook_env = "PROVIDER_WEBHOOK_SECRET"
+[dispatch]
+on = "stage=Pending"
+send = { call = "gateway.charge", request = "adapter.charge", settle = "adapter.charged" }
+lookup = { call = "gateway.search", request = "adapter.search", settle = "adapter.found" }
+deadline_seconds = 86400
 ```
 
-The record is the application's own type. It needs `stage` with a fieldless enum and `expires: Int`. The [decision](../../examples/payments/src/payment.aivl) and the [outcome mapping](../../examples/payments/src/gateway.aivl) stay in Aiv. The [host](../../packages/server/payment.hrl) only fixes the order of the steps.
-
-1. Commit the intent as revision 1 and stamp its deadline.
-2. Derive the idempotency key from the committed revision, with no transaction open. The key contains the payment ID and a SHA-256 digest of the namespace, ID and complete payload. Nothing can rewrite that revision, so the key stays the same after a restart or a storage key rotation.
-3. Call the provider once. Only the process that committed revision 1 makes this call.
-4. Commit what the program concluded. If another process settled the payment first, discard the conclusion.
-
-| Stage | Reached when | Next |
-|---|---|---|
-| Pending | The intent is durable and no outcome is recorded | Any other stage |
-| Unknown | The request may have arrived and no usable reply did | Confirmed, Failed or Review |
-| Confirmed | The provider reports a paid charge for the same order, amount and currency | Final |
-| Failed | The request was never sent, was declined with 402 or failed at the provider | Final |
-| Review | The key expired without an answer | Confirmed or Failed |
-
-A host that dies between steps 1 and 4 leaves a Pending payment. It is open, exactly like an Unknown one. An open payment is only looked up. The host never charges it again, not even when the provider reports no charge.
+`request` builds the input record from the committed value. `settle` reads the outcome and returns the next value. Both are pure. The checked entry votes on that value like on any other write. No module needs an `Http` grant, because the operator names the call and the host sends it. N201 reports the exact type that an operation needs. Use `aivk teach --queue` for a card.
 
 ```sh
 aivk deploy examples/payments --postgres pay
-aivk pay submit examples/payments --postgres pay < intents.jsonl
-aivk pay reconcile examples/payments --postgres pay
-aivk pay events examples/payments --postgres pay < events.jsonl
-aivk pay status examples/payments --postgres pay
+aivk dispatch examples/payments --postgres pay --install aiv_sender
+aivk dispatch examples/payments --postgres pay
 ```
 
-`submit` reads one intent per line, such as `{"key":"p1","value":{"stage":"Pending","order":"order-1","amount":1200,"currency":"EUR","reference":""}}`. The same intent again returns the recorded stage as `replay`. Another payload for the same ID returns `conflict`. `reconcile` looks up every open payment with the provider's credential and moves it to Review after its deadline. `status` lists stages without calling the provider. Each step receives only the credential that it uses.
+The dispatcher already gives each commit a ticket, a keyed digest of the exact committed request. It stays the same after a restart and after a storage key rotation. The host passes it to `request` as the idempotency key. A request that omits it is not sent.
 
-### Apply a provider event
+| Queue state | Reached when | What happens next |
+|---|---|---|
+| `pending`, `active` | Nothing left the host | Claim it. Each pass tries a ticket once, three times at most. |
+| `sending` | The peer is verified and bytes may leave from now on | Wait for the lease. A crash here ends in `unknown`. |
+| `sent`, `refused` | The conclusion is in the ledger | Final |
+| `unknown` | The outcome was `Unknown` or the sender died | Look it up. Never send it again. |
+| `escalated` | The deadline passed, or the entry refused the conclusion | A person decides |
+| `dead` | Three attempts ended before sending | The program receives `Unsent` |
 
-`events` reads `{"signature":"t=TIME,v1=HEX","body":"..."}` lines. The signature is HMAC-SHA256 over the time, a dot and the exact body. The host accepts five minutes of difference. The body holds `id`, `key`, `status` and `reference` as strings. The complete idempotency key must match the stored payment.
+The durable `sending` mark is the important step. The host writes it after it verified the peer and before the first byte. Without it a crash could not be told apart from a delivery that never started.
 
-A repeated event ID returns `duplicate`. An event that arrives after a final outcome returns `reject` and changes nothing. Watch for `reject` lines, because a provider that contradicts a final outcome needs a person.
+A lookup must use GET. It settles a delivery only when its own outcome is `Answered` or `Refused` and the program concludes something new. `evidence --inbox` fails with Q503 while a delivery is escalated. Each pass lists up to 32 records for review with their key, ticket and state.
 
-A project with `[payment]` has no listener and no raw ledger command. `serve` and `bundle` refuse it. A client could otherwise record an outcome without asking the provider.
+## The payments adapter
+
+[examples/payments](../../examples/payments/aiv.toml) shows the general mechanism on a service that we do not control. It is a manifest and [pure decisions](../../examples/payments/src/adapter.aivl). The Kit contains nothing about payments. Its test provider behaves like a gateway: a version header, form bodies in, nested JSON out, coded errors and a request identifier.
+
+- A lost reply, a 503, a missing record and a `processing` status that the manifest does not declare all start as `Unknown`. The lookup confirms the charge that exists and leaves the others open.
+- Add `"disputed"` to the declared statuses and the check names the row that the adapter lacks.
+- A charge for another order, amount or currency is not accepted as this payment.
+
+## Admission questions
+
+These are the [questions for admitting a feature](principles.md#questions-for-admitting-a-feature), answered for the `Unknown` outcome.
+
+1. **Which problem does it prevent?** A request that worked is recorded as failed and sent again. The customer pays twice. The first version of this branch accepted `Error(_) -> failed(p)` and `aivk check` printed OK.
+2. **What exactly does it prevent, and what remains?** It prevents an outcome from losing its `Unknown` row by a wildcard, a comparison, a container or an unused value. An explicit wrong row remains possible.
+3. **How will the AI know what to fix?** T005 points at the row, names the missing one and keeps every permission unchanged. `aivk teach --error T005` explains the consequence.
+4. **What is derived and what does product engineering decide?** The host derives the outcome from the declaration and from what left the machine. The operator declares the expected answers, the lookup and the deadline. The author decides what an unknown result means for the product.
+5. **Would a library or the Kit suffice?** No for the row check. A library type is what the first version had, and a wildcard absorbed it. The check needs types and control flow. The formats and the queue binding stay in a package and the Kit.
+6. **What does it cost?** The row in the adapter takes 16 tokens, against 8 for the wildcard that hid the case (`o200k_base`). The rule is one [pass of 167 lines](../../tools/cli/src/outcome.rs). No trial with a fresh author has measured repairs or total cost.
+7. **Who verifies the outcome when something fails?** The compiler checks the rows. The host owns the outcome. The queue keeps it as an independent signal, and a program that concluded something else ends in `escalated`. Missing evidence stays `unknown`.
+8. **How will it evolve or be retired?** A new cause extends `Cause` without breaking a complete row. A fifth outcome would break every adapter on purpose. Revisit the rule if authors satisfy it by copying the failure row.
+
+## A design that was removed
+
+The first version answered the roadmap text literally. It added `aivk pay`, a `[payment]` table, a payment host with its own idempotency key, a fixed webhook format and three diagnostics. Its live trial passed: one charge per payment after lost replies, a killed host, competing processes and an expired key.
+
+It was still the wrong place. The Kit serves the language, the compiler and the agent. Payments are one application. The [placement rule](principles.md#where-each-solution-belongs) sends a rule that depends on a family of applications to a library, adapter or profile. The version also missed the real problem. `Unknown` was only a constructor that the example's author had written, and the checker accepted a program that turned a timeout into a failure. It duplicated the dispatcher's tickets and recovery scan as well. The replacement keeps the tests and moves the guarantee into the client's type.
 
 ## Reproduce the checks
 
 ```sh
-cargo test --locked --offline -p aivlang --test outbound --test payment
+cargo test --locked --offline -p aivlang --test outbound --test delivery
 just outbound-check
-just payment-check
+just delivery-check
 ```
 
-- **[Offline approval](../../tools/cli/tests/outbound.rs).** Denials at check time, the address ranges with their immediate neighbors, header and path injection, and the absence of the credential from ten Kit commands.
-- **[Local TLS provider](../../tools/cli/tests/outbound_tls.rs).** `just outbound-check` starts an [Erlang provider](../../tools/cli/tests/outbound_tls/double.escript) with disposable certificates. It covers 46 calls: wrong name, expired and unknown issuer, plain TCP, a silent peer, redirects, slow and oversized replies, ambiguous framing and a reflected credential. Each write arrives once. No refused destination receives a connection.
-- **[Offline decision](../../tools/cli/tests/payment.rs).** An [independent Aiv oracle](../../tools/cli/tests/payment/oracle.aivl) checks all 25 stage pairs and every failure. It detects eleven planted defects.
-- **[Live trial](../../tools/cli/tests/payment_postgres.rs).** `just payment-check` uses a disposable PostgreSQL 19. It drops replies after a charge, kills the host while the provider holds the reply, races four hosts, repeats and reorders events and lets a key expire. The provider records one attempt and at most one charge per payment.
+- **[Row rules and approval](../../tools/cli/tests/outbound.rs).** Offline. Eleven ways to lose an unknown outcome, denials at check time, the address ranges with their neighbors, path and header injection, and the absence of the credential from ten Kit commands.
+- **[Declarations](../../compiler/transition/src/outbound.rs).** Offline unit tests reject more than 50 malformed variants of one manifest.
+- **[Local TLS provider](../../tools/cli/tests/outbound_tls.rs).** `just outbound-check` opens loopback sockets and starts an [Erlang provider](../../tools/cli/tests/outbound_tls/double.escript) with disposable certificates. It checks 52 calls against their exact outcome. Each write arrives once, and no refused destination receives a connection.
+- **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects.
+- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Its seven scenarios cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider and a deliberately wrong program. The provider records one attempt and at most one charge per payment.
 
-One failed attempt is worth keeping. The first observer registered two test names for one address in separate calls. The second call replaced the first name, and some of 40 concurrent calls failed as `Unreachable`. The client was correct. The provider's connection count made the missing calls visible.
+Two failures are worth keeping. The first test observer registered two names for one address in separate calls. The second call replaced the first name, and some concurrent calls ended before connecting. The provider's connection count made them visible. Later the queue's lease parameter reached PostgreSQL as a floating-point value that the embedded client does not encode. Every dispatch stopped with Q502 before sending anything.
 
 ## Limits
 
-- The client supports IPv4, HTTP/1.1, JSON bodies and bearer tokens. It has no proxy, client certificate, certificate revocation check, connection reuse or rate limit.
-- Outbound calls run from a console entry or from the operations in `[payment]`. A `[web]` or `[access]` service cannot use them yet.
-- An operator runs `aivk pay` over standard input. There is no HTTP route for webhooks, no schedule for `reconcile` and no authorization per user. Review is a recorded stage. Nobody is notified.
-- The event format is fixed. Adapt a real provider's events before passing them on, after verifying the provider's own signature.
-- A crash before the request leaves a payment that was never charged. It reaches Review instead of being sent later.
-- `key_seconds` is the operator's statement about the provider. The host cannot verify it.
-- `reconcile` and `status` open the whole history on each pass.
-- The [combined trial](roadmap.md#parallel-service-research), with a project move and a payment intent in one transaction, was not attempted.
+- The client supports IPv4, HTTP/1.1, JSON replies and bearer tokens. It has no proxy, client certificate, revocation check, connection reuse or rate limit. Inputs cannot be lists or optional.
+- Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction without `[access]` or `[web]`, and one destination per namespace.
+- An operator starts each pass. There is no schedule and nobody is notified of an escalation. No command closes an escalated delivery.
+- A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider.
+- The dispatcher now links pure application code when it delivers to a call. That code shares a process with the credentials, and only the language keeps it from reading them. Installation, inspection and cancellation still run without it.
+- Each pass authenticates the whole history, like every dispatch.
+
+**Left open.** Declared retries per call, signed inbound events, OpenAPI import, paging, OAuth and telemetry. Each provider signs events in its own way, so they need a general mechanism of their own. The outcome type and the declaration leave room for all of them.
