@@ -1,0 +1,58 @@
+docs/research/status.md
+  s_d6e4b6bb587f68::t_3bde7e10a82ceb 21-22,126
+tools/cli/src/outbound.rs
+  s_d6e4b6bb587f68::t_c7202fb4947fa3 118
+runtime/beam/samples.escript
+  s_d6e4b6bb587f68::t_f099f28c506501 66
+  s_d6e4b6bb587f68::t_451fcc31a1b506 1-65,67-178
+CHANGELOG.md
+  s_d6e4b6bb587f68::t_3bde7e10a82ceb 23-24
+tools/cli/src/main.rs
+  s_d6e4b6bb587f68::t_c7202fb4947fa3 51,785-790,880-882,889-896
+examples/payments/samples/gateway.toml
+  s_d6e4b6bb587f68::t_6bd70818a0990d 1-56
+docs/research/roadmap.md
+  s_d6e4b6bb587f68::t_ca00289f7cf6c8 180-181
+docs/research/Aiv.sha256
+  s_d6e4b6bb587f68::t_0f40731acddd28 1
+examples/outbound/samples/shop.toml
+  s_d6e4b6bb587f68::t_2cea09d0ec33da 1-42
+tools/cli/tests/outbound_samples.rs
+  s_d6e4b6bb587f68::t_536b34fecb7536 1-92,97-101,107,112-170,175,253-255,259-272,308-319,369,375-377,383-395,397-402,409-410,419,438-445,450-451
+  s_d6e4b6bb587f68::t_ca94da9ce9b4ed 396
+  s_d6e4b6bb587f68::t_1883af693a79b5 93-96,102-106,108-111,171-174,176-252,256-258,273-307,320-368,370-374,378-382,403-408,411-418,420-437,446-449
+packages/outbound/client.hrl
+  s_d6e4b6bb587f68::t_3a40417544d007 167,170-174,178
+tools/cli/src/teach.rs
+  s_d6e4b6bb587f68::t_c080d3fb41b556 184,645-647,672
+  s_d6e4b6bb587f68::t_b11ef6bc859299 673
+  s_d6e4b6bb587f68::t_b5b510b2683d96 674
+docs/research/outbound.md
+  s_d6e4b6bb587f68::t_aa1d886b2a9957 243
+  s_d6e4b6bb587f68::t_b9455376589706 126-153,155,159,162-238,240-242,244-246,322
+  s_d6e4b6bb587f68::t_fdb2375e67b231 154,156-158,160-161,239,329
+tools/cli/src/samples.rs
+  s_d6e4b6bb587f68::t_1883af693a79b5 113-118,153-154,156-157
+  s_d6e4b6bb587f68::t_2db6e7f50a7849 1-68,73-112,119-152,155,158-173,178-191,193-198
+  s_d6e4b6bb587f68::t_c7202fb4947fa3 69-72,174-177,192
+docs/research/current.md
+  s_d6e4b6bb587f68::t_3bde7e10a82ceb 9-10
+docs/research/reference.md
+  s_d6e4b6bb587f68::t_3bde7e10a82ceb 303
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b278d81e7c9d16497ac69c0a1edb0bfd8a66cba",
+  "prompts": {},
+  "sessions": {
+    "s_d6e4b6bb587f68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5a29b8b-3e6d-4796-a10c-aad09a3376f0",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
