@@ -519,6 +519,7 @@ fn destination<'a, 's>(slots: &'s [form::Slot<'a>]) -> Res<(Destination, &'s for
         body: body.choice()?.into(),
         fixed: fixed.texts()?,
         keep: keep.stated()?.into_iter().map(|(h, _)| h.into()).collect(),
+        samples: None,
         error: error.optional()?,
         types: BTreeMap::new(),
         calls: BTreeMap::new(),
@@ -723,7 +724,15 @@ pub fn compose(root: &Path, mut config: String) -> Result<String, Diagnostic> {
     }
     let mut destinations = BTreeMap::new();
     for (name, parts) in &contracts {
-        destinations.insert(name, lower(name, parts)?.destination);
+        let mut destination = lower(name, parts)?.destination;
+        // aiv.toml states which samples were approved. Here the seal lists each
+        // one, so the file that is present speaks for itself.
+        destination.samples = match fs::read_to_string(root.join(format!("samples/{name}.toml"))) {
+            Ok(text) => Some(crate::runtime::shape_id(&text)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e.into()),
+        };
+        destinations.insert(name, destination);
     }
     if !destinations.is_empty() {
         let tables = toml::to_string(&BTreeMap::from([("outbound", destinations)]))
@@ -974,7 +983,10 @@ mod tests {
     #[test]
     fn contracts_lower_to_the_destination_of_the_manifest() {
         let manifest = aiv_transition::manifest(PAYMENTS).unwrap();
-        let old = &manifest.outbound["gateway"];
+        // The seal takes the place of the digest that aiv.toml states.
+        let mut old = manifest.outbound["gateway"].clone();
+        assert!(old.samples.take().is_some());
+        let old = &old;
         let new = lowered("", "", "").ok().expect("accepted");
         let mut plain = new.clone();
         for call in plain.calls.values_mut() {

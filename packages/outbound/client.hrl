@@ -97,9 +97,14 @@ out_exchange(Plan, Args, Secret, Roots, Permit) ->
     try out_open(Plan, Args, Secret, Roots) of
         {Socket, Request} ->
             ok = Permit(),
-            try out_reply(Plan, Socket, Request, Secret)
-            catch throw:Cause -> {unknown, Cause, []}; _:_ -> {unknown, unexpected, []} end
+            out_answer(Plan, Socket, Request, Secret)
     catch throw:Reason -> {unsent, Reason}; _:_ -> {unsent, denied} end.
+
+%% `aivk check` enters here too, with the bytes of a recorded reply in place
+%% of the connection. A sample and a live reply are read by the same code.
+out_answer(Plan, Socket, Request, Secret) ->
+    try out_reply(Plan, Socket, Request, Secret)
+    catch throw:Cause -> {unknown, Cause, []}; _:_ -> {unknown, unexpected, []} end.
 
 out_open(#{host := Host, port := Port, loopback := Loopback} = Plan, Args, Secret, [_ | _] = Roots) ->
     true = Secret =/= denied,
@@ -218,18 +223,13 @@ out_header(Value) ->
     match = re:run(Value, <<"\\A[!-~]([ -~]{0,254}[!-~])?\\z">>, [{capture, none}]),
     Value.
 
-out_reply(#{max := Max} = Plan, Socket, Request, Secret) ->
+out_reply(#{max := Max, keep := Keep, accept := Accept, refuse := Refuse} = Plan, Socket, Request, Secret) ->
     ok = out_ok(ssl:send(Socket, Request)),
     {Status, Headers} = out_head(Socket, 64),
-    out_decide(Plan, Status, Headers, fun() -> out_body(Socket, Headers, Max) end, Secret).
-
-%% Classify one response. Body reads it on demand. `aivk check` calls this
-%% with recorded samples, so a sample and a live reply are decided here alike.
-out_decide(#{keep := Keep, accept := Accept, refuse := Refuse} = Plan, Status, Headers, Body, Secret) ->
     Kept = [{Name, Value} || Name <- Keep, {Key, Value} <- Headers, Key =:= Name,
                              out_visible(Value, Secret)],
     try
-        Answer = fun(Type) -> out_field(Type, out_json(Body()), Secret) end,
+        Answer = fun(Type) -> out_field(Type, out_json(out_body(Socket, Headers, Max)), Secret) end,
         case {lists:member(Status, Accept), lists:member(Status, Refuse)} of
             {true, _} -> {answered, Answer(maps:get(reply, Plan)), Kept};
             {_, true} -> {refused, Status, Answer(maps:get(error, Plan)), Kept};

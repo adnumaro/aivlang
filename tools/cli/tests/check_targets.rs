@@ -31,6 +31,7 @@ fn the_console_and_server_kits_have_no_such_command() {
 mod native {
     use super::check;
     use serde_json::Value;
+    use std::{path::Path, process::Command};
 
     fn refused(project: &str, cases: &str, code: &str) -> Value {
         let out = check(project, cases);
@@ -65,6 +66,31 @@ mod native {
                 .unwrap()
                 .starts_with("project.member")
         );
+    }
+
+    /// A program named docker that exits 1 and never runs the entry. Linux
+    /// ARM64 runs the entry itself and asks no runner.
+    #[cfg(all(unix, not(all(target_os = "linux", target_arch = "aarch64"))))]
+    #[test]
+    fn a_runner_that_never_starts_the_program_is_not_the_rule_stopping() {
+        let dir = tempfile::tempdir().unwrap();
+        let fails = ["/usr/bin/false", "/bin/false"];
+        let fails = fails.iter().find(|p| Path::new(p).exists()).unwrap();
+        std::os::unix::fs::symlink(fails, dir.path().join("docker")).unwrap();
+        let path = format!(
+            "{}:{}",
+            dir.path().display(),
+            std::env::var("PATH").unwrap()
+        );
+        let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
+            .arg("check-targets")
+            .arg("../../bench/escapes/targets")
+            .args(["--cases", "../../bench/escapes/targets/plain.json"])
+            .env("PATH", path)
+            .output()
+            .unwrap();
+        let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(error["code"], "N007", "{error}");
     }
 
     #[test]

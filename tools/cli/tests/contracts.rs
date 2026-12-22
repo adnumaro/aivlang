@@ -188,8 +188,16 @@ fn filled_contracts_report_what_the_manifest_reported() {
         assert!(out.status.success(), "{out:?}");
         serde_json::from_slice(&out.stdout).unwrap()
     };
-    let old = inspect(Path::new("../../examples/payments"));
+    let mut old = inspect(Path::new("../../examples/payments"));
     let mut report = inspect(dir.path());
+    // Each project has its own samples.
+    for report in [&mut old, &mut report] {
+        let gateway = report["outbound"]["gateway"].as_object_mut().unwrap();
+        assert_eq!(
+            gateway.remove("samples").unwrap().as_str().unwrap().len(),
+            64
+        );
+    }
     let calls = &mut report["outbound"]["gateway"]["calls"];
     let distinct = calls["charge"].as_object_mut().unwrap().remove("distinct");
     assert_eq!(

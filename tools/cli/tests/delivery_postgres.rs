@@ -5,6 +5,7 @@
 //! All payments, credentials and certificates are synthetic.
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
@@ -153,8 +154,32 @@ impl Trial {
                 // A loaded machine must not turn a slow handshake into Unsent.
                 .replacen("timeout_ms = 3000", "timeout_ms = 20000", 1)
                 .replacen("\"aiv_payments\"", &format!("{:?}", self.service), 1);
+            // Only `sampled` writes samples, so only it states them.
+            let text = text
+                .lines()
+                .filter(|line| !line.starts_with("samples = "))
+                .map(|line| format!("{line}\n"))
+                .collect();
             fs::write(root.join(file), edit(text)).unwrap();
         }
+        root
+    }
+
+    /// The example with this text as its approved samples.
+    fn sampled(&self, name: &str, samples: &str) -> PathBuf {
+        let digest: String = Sha256::digest(samples.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let root = self.variant(name, |text| {
+            text.replacen(
+                "[outbound.gateway]\n",
+                &format!("[outbound.gateway]\nsamples = \"{digest}\"\n"),
+                1,
+            )
+        });
+        fs::create_dir(root.join("samples")).unwrap();
+        fs::write(root.join("samples/gateway.toml"), samples).unwrap();
         root
     }
 
@@ -987,5 +1012,76 @@ fn delivery_pass_cost() {
             "workers={workers} deliveries=16 pass={busy}ms idle={idle}ms each={}ms",
             (busy.saturating_sub(idle)) / 16
         );
+    }
+}
+
+/// A recorded reply that disagrees with the declaration stops the pass before
+/// a credential is read or a request leaves. The commit stays pending and the
+/// operator can still look at the queue. The queue is not bound to the digest
+/// of the samples, so it serves the tree with and without them.
+#[test]
+fn a_failing_sample_stops_the_pass_before_anything_is_sent() {
+    let mut trial = Trial::new();
+    trial.commit(&[("p1", "good-1")]);
+    let samples = include_str!("../../../examples/payments/samples/gateway.toml");
+    // The proxy page is recorded as if the product understood it.
+    let wrong = samples.replacen(
+        "expect = \"Unknown\"\nstatus = 402",
+        "expect = \"Refused\"\nstatus = 402",
+        1,
+    );
+    assert_ne!(wrong, samples);
+    let (disagrees, agrees) = (
+        trial.sampled("disagrees", &wrong),
+        trial.sampled("agrees", samples),
+    );
+
+    let out = trial.quiet(trial.command("dispatch", &disagrees).output().unwrap());
+    assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+    let message = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        message.starts_with(
+            "N104 · samples/gateway.toml · charge.proxy · expected Refused, the host decodes Unknown(Unexpected)."
+        ),
+        "{message}"
+    );
+    assert_eq!(trial.seen()["attempts good-1"], Value::Null);
+    assert_eq!(trial.stages(&["p1"]), [row("Pending", "", "")]);
+    let status = trial.report(
+        trial
+            .command("dispatch", &disagrees)
+            .arg("--status")
+            .spawn()
+            .unwrap(),
+    );
+    assert_eq!(status["ok"], true, "{status}");
+
+    // The recording is corrected, not the queue. The same commit is sent once.
+    assert_eq!(
+        counts(&trial.dispatch(&agrees)),
+        BTreeMap::from([("claims", 1), ("sent", 1)])
+    );
+    assert_eq!(trial.seen()["attempts good-1"], 1);
+    assert_eq!(trial.stages(&["p1"]), [row("Confirmed", "ch_good-1", "")]);
+}
+
+/// What the comparison adds to a pass with nothing to deliver.
+/// Run with `-- --ignored --exact sample_comparison_cost --nocapture`.
+#[test]
+#[ignore]
+fn sample_comparison_cost() {
+    let trial = Trial::new();
+    let app = trial.dir.path().join("app");
+    let sampled = trial.sampled(
+        "sampled",
+        include_str!("../../../examples/payments/samples/gateway.toml"),
+    );
+    for _ in 0..4 {
+        let [without, with] = [&app, &sampled].map(|root| {
+            let start = Instant::now();
+            trial.dispatch(root);
+            start.elapsed().as_millis()
+        });
+        println!("idle pass without samples {without} ms, with samples {with} ms");
     }
 }

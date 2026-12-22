@@ -798,11 +798,12 @@ fn execute(
     let bundle = infra::compile(&infra::inputs(root)?, &app)?;
     hex_policy::announce(&app.external);
     let n = app.policies.len();
-    // Recorded replies are compared wherever the program is checked or packaged.
-    let recorded = if matches!(cmd, Check { .. } | Build { .. } | Bundle { .. }) {
+    // Recorded replies are compared wherever the program is checked, packaged
+    // or started. A delivering dispatch pass compares them itself.
+    let (recorded, bare) = if matches!(cmd, Check { .. } | Build { .. } | Bundle { .. } | Run { .. }) {
         samples::check(root, &app)?
     } else {
-        0
+        Default::default()
     };
     // Recordings judge what a contract says about a provider. A seal has the rest.
     let verdict = if matches!(
@@ -919,8 +920,9 @@ fn execute(
         Check { json: true, .. } => {
             let mut info = json!({"ok":true,"entry":app.entry,"modules":n});
             external::report(&app, &mut info);
-            if recorded > 0 {
+            if !app.outbound.is_empty() {
                 info["samples"] = json!(recorded);
+                info["calls_without_samples"] = json!(bare);
             }
             if !verdict.approved.is_empty() {
                 info["approved"] = json!(verdict.approved);
@@ -933,11 +935,15 @@ fn execute(
             let modules = if n == 1 { "module" } else { "modules" };
             let count = app.effects.len();
             let functions = if count == 1 { "function" } else { "functions" };
-            let samples = match recorded {
+            let mut samples = match recorded {
                 0 => String::new(),
                 1 => " · 1 outbound sample".into(),
                 _ => format!(" · {recorded} outbound samples"),
             };
+            if !bare.is_empty() {
+                let bare: Vec<_> = bare.into_iter().collect();
+                samples += &format!(" · no recorded reply for {}", bare.join(", "));
+            }
             println!(
                 "OK · {n} {modules} · {count} {functions} · types, architecture, and effects{samples}"
             );

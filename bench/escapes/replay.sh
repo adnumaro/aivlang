@@ -66,6 +66,66 @@ credential_hidden() {
   rm -r "$work"
 }
 
+# One recorded-reply case over outcome/base. The manifest states the digest of
+# FILE when this Kit knows that key, and samples/shop.toml holds FOUND.
+# FOUND is a file here, or "none" or "file" for a samples path without one.
+sampled() {
+  file=$1 found=$2 edit=${3:-}
+  work=$(mktemp -d) || return
+  cp -R "$here/outcome/base/." "$work"
+  if [ -n "$edit" ]; then
+    sed "$edit" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
+    if cmp -s "$here/outcome/base/aiv.toml" "$work/aiv.toml"; then echo "The edit changed nothing: $edit"; rm -r "$work"; return; fi
+  fi
+  if [ "$pins" = yes ]; then
+    digest=$(openssl dgst -sha256 -r "$here/samples/$file" | cut -d' ' -f1)
+    sed "s/^error = \"Problem\"\$/&\\
+samples = \"$digest\"/" "$work/aiv.toml" > "$work/pinned" && mv "$work/pinned" "$work/aiv.toml"
+  fi
+  case "$found" in
+    none) ;;
+    file) : > "$work/samples" ;;
+    *) mkdir "$work/samples"; cp "$here/samples/$found" "$work/samples/shop.toml" ;;
+  esac
+  "$kit" check "$work" 2>&1
+  rm -r "$work"
+}
+
+# The refusal must be the comparison's own and not another complaint.
+sample_refused() {
+  id=$1 reason=$2 name=$4
+  shift 2
+  out=$(sampled "$@")
+  case "$out" in
+    N104*"$reason"*) closed "$id samples/$name" ;;
+    OK*) still "$id samples/$name" "aivk check prints OK" ;;
+    *) still "$id samples/$name" "$(first "$out")" ;;
+  esac
+}
+
+# Two targets that answer one case differently must be reported with that case.
+targets_differ() {
+  out=$("$kit" check-targets "$here/targets" --cases "$here/targets/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true'; then still "$1 targets/$2.json" "ok: true"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 targets/$2.json" "Linux ARM64 to run on"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N006"' && printf '%s' "$out" | grep -q -E "\"name\": *\"$3"; then closed "$1 targets/$2.json"
+  else still "$1 targets/$2.json" "$(first "$out")"; fi
+}
+
+# A runner that fails before the program starts says nothing about the rule.
+# A program named docker that the Kit finds first stands in for that runner.
+runner_blamed() {
+  if [ "$(uname -sm)" = "Linux aarch64" ]; then skip "$1 targets/plain.json" "use for Docker on Linux ARM64"; return; fi
+  work=$(mktemp -d) || return
+  printf '#!/bin/sh\necho "exec /entry: exec format error" >&2\nexit 255\n' > "$work/docker"
+  chmod +x "$work/docker"
+  out=$(PATH="$work:$PATH" "$kit" check-targets "$here/targets" --cases "$here/targets/plain.json" 2>&1)
+  rm -r "$work"
+  if printf '%s' "$out" | grep -q -E '"code": *"N007"'; then closed "$1 targets/plain.json"
+  elif printf '%s' "$out" | grep -q -E '"stopped": *255'; then still "$1 targets/plain.json" "the rule is blamed for exit 255 of the runner"
+  else still "$1 targets/plain.json" "$(first "$out")"; fi
+}
+
 if has repair; then
   repair_decides R1 private_call
   repair_decides R2 opposite_name
@@ -120,9 +180,36 @@ else
   skip "O2 O4" "outbound calls"
 fi
 
+# The unchanged sample must pass and be counted, or this Kit compares none.
+pins=yes
+case "$(sampled good.toml good.toml)" in *"1 outbound sample"*) ;; *) pins=no ;; esac
+case "$(sampled good.toml good.toml)" in
+  *"1 outbound sample"*)
+    sample_refused S1 "the host decodes Unknown(TooLarge)" length.toml length.toml
+    sample_refused S1 "the host decodes Unknown(Unexpected)" headers.toml headers.toml
+    sample_refused S1 "the host decodes Unknown(Unexpected)" framing.toml framing.toml
+    for found in empty.toml commented.toml nocall.toml none file; do
+      sample_refused S2 "samples/shop.toml" good.toml $found
+    done
+    sample_refused S3 "request" dotted.toml dotted.toml 's/"sku:String"/"sku:String@item.sku"/'
+    sample_refused S3 "request" nobody.toml nobody.toml
+    sample_refused S3 "compares nothing" nothing.toml nothing.toml
+    sample_refused S3 "request" null.toml null.toml 's/"sku:String"/"sku:String@item"/'
+    ;;
+  *) skip "S1 S2 S3" "comparison with recorded replies" ;;
+esac
+
 check_refuses T1 T004 result/one_path
 check_refuses T1 T004 result/in_tuple
 check_refuses T1 T004 result/in_guard
+
+if has check-targets; then
+  targets_differ N1 alike 'one tag'
+  targets_differ N2 mark differs
+  runner_blamed N3
+else
+  skip "N1 N2 N3" "check-targets command"
+fi
 
 echo "$closed closed, $open open, $skipped groups skipped"
 [ "$open" -eq 0 ]

@@ -7,10 +7,15 @@ use crate::{Diagnostic, outbound, project::Checked, runtime};
 use aiv_transition::{Kind, Shape};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
 
 const DIR: &str = "samples";
 const RUNNER: &str = include_str!("../../../runtime/beam/samples.escript");
+const SOCKET: &str = include_str!("../../../runtime/beam/samples_socket.erl");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -39,30 +44,65 @@ struct Request {
     body: Option<String>,
 }
 
-/// The host lowercases header names. A sample never holds a credential.
-fn headers(found: &BTreeMap<String, String>) -> Option<BTreeMap<String, String>> {
-    found
-        .iter()
-        .map(|(name, value)| {
-            let name = name.to_ascii_lowercase();
-            (!matches!(
-                name.as_str(),
-                "authorization" | "proxy-authorization" | "cookie" | "set-cookie"
-            ))
-            .then_some((name, value.clone()))
-        })
-        .collect()
+/// The host lowercases header names. Refuse whatever would leave the sample as
+/// other bytes than it shows, and never quote a value.
+fn headers(found: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>, &'static str> {
+    let mut lower = BTreeMap::new();
+    for (name, value) in found {
+        let name = name.to_ascii_lowercase();
+        if matches!(
+            name.as_str(),
+            "authorization" | "proxy-authorization" | "cookie" | "set-cookie"
+        ) {
+            return Err("Never record a credential or a cookie. Remove that header.");
+        }
+        if name.is_empty()
+            || !name
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&c))
+            || value.chars().any(char::is_control)
+        {
+            return Err("Write each header as one name and one line of text.");
+        }
+        if lower.insert(name, value.clone()).is_some() {
+            return Err("State each header once. Names differ only in case.");
+        }
+    }
+    Ok(lower)
 }
 
-/// Number of samples that landed on their expected outcome. Zero without a
-/// samples directory, and then no BEAM is started.
-pub fn check(root: &Path, app: &Checked) -> Result<usize, Diagnostic> {
+/// How many samples landed on their expected outcome, and the declared calls
+/// that have none. The manifest states the digest of each sample file, so a
+/// sample cannot be edited or removed without a change that the operator
+/// approves. Without samples no BEAM is started.
+pub fn check(root: &Path, app: &Checked) -> Result<(usize, BTreeSet<String>), Diagnostic> {
+    let mut bare: BTreeSet<_> = app
+        .outbound
+        .iter()
+        .flat_map(|(name, to)| to.calls.keys().map(move |call| format!("{name}.{call}")))
+        .collect();
     let dir = root.join(DIR);
-    if !dir.is_dir() {
-        return Ok(0);
-    }
     let invalid =
         |at: &str, message: &str| Diagnostic::project("N104", format!("{at} · {message}"));
+    for (name, destination) in &app.outbound {
+        if destination.samples.is_some() && !dir.join(format!("{name}.toml")).is_file() {
+            return Err(invalid(
+                &format!("{DIR}/{name}.toml"),
+                &format!(
+                    "[outbound.{name}] states recorded replies and this file is missing. Restore it."
+                ),
+            ));
+        }
+    }
+    if !dir.exists() {
+        return Ok((0, bare));
+    }
+    if !dir.is_dir() {
+        return Err(invalid(
+            DIR,
+            "Keep recorded replies in a directory, as samples/name.toml.",
+        ));
+    }
     let mut files: Vec<_> = fs::read_dir(&dir)?.collect::<Result<_, _>>()?;
     files.sort_by_key(|entry| entry.file_name());
     let mut expected = Vec::new();
@@ -82,6 +122,15 @@ pub fn check(root: &Path, app: &Checked) -> Result<usize, Diagnostic> {
             ));
         };
         let text = fs::read_to_string(entry.path())?;
+        let digest = runtime::shape_id(&text);
+        if destination.samples.as_ref() != Some(&digest) {
+            return Err(invalid(
+                &file,
+                &format!(
+                    "[outbound.{name}] does not state this file. Undo an edit that only makes a check pass. For a new recording, an operator approves samples = \"{digest}\"."
+                ),
+            ));
+        }
         // A serde message can quote a value. Report only where it is.
         let calls: BTreeMap<String, BTreeMap<String, Sample>> =
             toml::from_str(&text).map_err(|error| {
@@ -95,16 +144,27 @@ pub fn check(root: &Path, app: &Checked) -> Result<usize, Diagnostic> {
                     ),
                 )
             })?;
+        if calls.is_empty() {
+            return Err(invalid(&file, "Record at least one reply."));
+        }
         let shapes = destination.shapes().expect("validated types");
         for (call, samples) in calls {
+            let at = format!("{file} · {call}");
+            let Some(spec) = destination.calls.get(&call) else {
+                return Err(invalid(
+                    &at,
+                    &format!("Name a call declared in [outbound.{name}.calls]."),
+                ));
+            };
+            if samples.is_empty() {
+                return Err(invalid(
+                    &at,
+                    "Record at least one reply or remove the table.",
+                ));
+            }
+            bare.remove(&format!("{name}.{call}"));
             for (sample, found) in samples {
                 let at = format!("{file} · {call}.{sample}");
-                let Some(spec) = destination.calls.get(&call) else {
-                    return Err(invalid(
-                        &at,
-                        &format!("Name a call declared in [outbound.{name}.calls]."),
-                    ));
-                };
                 if !matches!(found.expect.as_str(), "Answered" | "Refused" | "Unknown")
                     || !(100..=599).contains(&found.status)
                 {
@@ -113,14 +173,30 @@ pub fn check(root: &Path, app: &Checked) -> Result<usize, Diagnostic> {
                         "Set expect to Answered, Refused or Unknown and status from 100 to 599.",
                     ));
                 }
-                let secret = || {
-                    invalid(
+                let lines = |found| headers(found).map_err(|message| invalid(&at, message));
+                let reply = lines(&found.headers)?;
+                // The body is text, so it cannot be what such a provider sent.
+                if reply
+                    .get("content-encoding")
+                    .is_some_and(|coding| !coding.eq_ignore_ascii_case("identity"))
+                {
+                    return Err(invalid(
                         &at,
-                        "Never record a credential or a cookie. Remove that header.",
-                    )
-                };
+                        "The host reads no compressed reply. Record what the provider sends without Accept-Encoding.",
+                    ));
+                }
                 let mut request = Value::Null;
                 if let Some(stated) = &found.request {
+                    if stated.method.is_none()
+                        && stated.path.is_none()
+                        && stated.headers.is_empty()
+                        && stated.body.is_none()
+                    {
+                        return Err(invalid(
+                            &at,
+                            "A request with inputs alone compares nothing. State its method, path, headers or body.",
+                        ));
+                    }
                     let template = spec.template(&shapes).expect("validated template");
                     let fits = |field: &aiv_transition::Field| match (
                         &field.kind,
@@ -151,11 +227,11 @@ pub fn check(root: &Path, app: &Checked) -> Result<usize, Diagnostic> {
                         .map(|field| &stated.inputs[&field.name])
                         .collect();
                     request = json!({"inputs": inputs, "method": stated.method, "path": stated.path,
-                        "headers": headers(&stated.headers).ok_or_else(secret)?, "body": stated.body});
+                        "headers": lines(&stated.headers)?, "body": stated.body});
                 }
                 requests.push(
                     json!({"call": format!("{name}.{call}"), "status": found.status,
-                    "headers": headers(&found.headers).ok_or_else(secret)?, "body": found.body,
+                    "headers": reply, "body": found.body,
                     "request": request}),
                 );
                 expected.push((at, found.expect));
@@ -163,7 +239,7 @@ pub fn check(root: &Path, app: &Checked) -> Result<usize, Diagnostic> {
         }
     }
     if requests.is_empty() {
-        return Ok(0);
+        return Ok((0, bare));
     }
     let temp = tempfile::tempdir()?;
     let write = |name: &str, bytes: &[u8]| fs::write(temp.path().join(name), bytes);
@@ -172,6 +248,7 @@ pub fn check(root: &Path, app: &Checked) -> Result<usize, Diagnostic> {
         outbound::host(&app.outbound).as_bytes(),
     )?;
     write("samples.escript", RUNNER.as_bytes())?;
+    write("ssl.erl", SOCKET.as_bytes())?;
     write("request.json", &serde_json::to_vec(&requests).unwrap())?;
     runtime::tool(app, "escript", temp.path(), &["samples.escript".into()])?;
     let results = serde_json::from_slice(&fs::read(temp.path().join("results.json"))?)
@@ -193,7 +270,7 @@ pub fn check(root: &Path, app: &Checked) -> Result<usize, Diagnostic> {
         }
     }
     if issues.is_empty() {
-        return Ok(expected.len());
+        return Ok((expected.len(), bare));
     }
     let mut diagnostic = Diagnostic::project("N104", issues.join("\n"));
     diagnostic.issues = Some(issues.into());

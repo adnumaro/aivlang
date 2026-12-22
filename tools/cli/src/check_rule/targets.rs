@@ -3,6 +3,12 @@
 //! one standalone program that holds the cases as Aiv literals and prints each
 //! answer. The same source is compiled for both targets. Nothing here widens
 //! what the native emitter accepts. Its refusal is the report.
+//!
+//! Two different values of one type never print alike. A String is its UTF-8
+//! byte count, a colon and its bytes, so its content is never read as
+//! structure. Everything else uses fixed words and delimiters that the type
+//! decides. Each answer is framed like a String, so no answer can be taken
+//! for the boundary between two cases.
 use super::{Case, Rule, Suite, incomplete, invalid, read, rule};
 use crate::{
     Diagnostic, arm64, operation::InterfaceType as Ty, operation::Sources, project, runtime, web,
@@ -22,9 +28,42 @@ use std::{
 /// The pinned image of bench/arm64/check.sh. It is never pulled here.
 const IMAGE: &str = "rust@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819";
 const ENTRY: &str = "aiv_targets";
-// shortcut: an answer that contains U+001E followed by a newline splits in two
-// and the run is reported as incomplete. Frame by length if a rule needs it.
-const END: &str = "\u{1e}\n";
+/// The module that writes the answers. The entry imports neither aiv/text nor
+/// aiv/console, so the project may have its own module named text or console.
+const WRITER: &str = "aiv_targets_writer";
+/// The program prints its name before any case. Output that starts otherwise
+/// comes from a runner that never started it.
+const START: &[u8] = b"aiv_targets\n";
+/// A frame is the byte count of a text, a colon and the text. Negative
+/// numbers keep their sign in every step, so the smallest 64-bit Int never has
+/// to become positive.
+const WRITERS: &str = r#"start!Print = ~p"aiv_targets"
+
+say s:String!Print = ~p(frame(s))
+
+frame s:String = number(text.bytes(s)) <> ":" <> s
+
+number v:Int =
+  v < 0 -> "-" <> digits(0 - v / 10, digit(0 - v % 10))
+  _ -> digits(v / 10, digit(v % 10))
+
+digits n:Int suffix:String =
+  n == 0 -> suffix
+  _ -> digits(n / 10, digit(n % 10) <> suffix)
+
+digit n:Int = case n
+  0 -> "0"
+  1 -> "1"
+  2 -> "2"
+  3 -> "3"
+  4 -> "4"
+  5 -> "5"
+  6 -> "6"
+  7 -> "7"
+  8 -> "8"
+  _ -> "9"
+
+"#;
 const LIMIT: Duration = Duration::from_secs(120);
 
 #[derive(clap::Args)]
@@ -109,8 +148,10 @@ impl Harness<'_> {
     /// An Aiv expression that turns `value` of this type into text.
     fn show(&mut self, ty: &Ty, value: &str) -> Result<String> {
         let spelled = self.spelled(ty)?;
-        if spelled == "String" {
-            return Ok(format!("\"\\\"\" <> {value} <> \"\\\"\""));
+        match spelled.as_str() {
+            "String" => return Ok(format!("{WRITER}.frame({value})")),
+            "Int" => return Ok(format!("{WRITER}.number({value})")),
+            _ => {}
         }
         // The helper of a list closes it and calls itself for the rest.
         let open = if spelled.starts_with("List(") {
@@ -155,17 +196,9 @@ impl Harness<'_> {
         }
         Ok(match (name.as_str(), args.as_slice()) {
             ("Bool", []) => "\n  v -> \"true\"\n  _ -> \"false\"".into(),
-            // Negative numbers keep their sign in every step, so the smallest
-            // 64-bit Int never has to become positive.
-            ("Int", []) => {
-                let digits: String = (0..9).map(|d| format!("\n  {d} -> \"{d}\"")).collect();
-                format!(
-                    "\n  v < 0 -> \"-\" <> {helper}_digits(0 - v / 10, {helper}_digit(0 - v % 10))\n  _ -> {helper}_digits(v / 10, {helper}_digit(v % 10))\n\n{helper}_digits n:Int suffix:String =\n  n == 0 -> suffix\n  _ -> {helper}_digits(n / 10, {helper}_digit(n % 10) <> suffix)\n\n{helper}_digit n:Int = case n{digits}\n  _ -> \"9\""
-                )
-            }
             ("Result", [item, _]) => {
                 let shown = self.show(item, "x")?;
-                format!(" case v\n  Ok(x) -> {shown}\n  Error(_) -> \"null\"")
+                format!(" case v\n  Ok(x) -> \"Ok(\" <> {shown} <> \")\"\n  Error(_) -> \"Error\"")
             }
             ("List", [item]) => {
                 let shown = self.show(item, "x")?;
@@ -237,7 +270,7 @@ impl Harness<'_> {
         })
     }
 
-    /// One function for each case. It prints its answer and the end mark, then
+    /// One function for each case. It prints its answer in a frame, then
     /// runs the next case. Edition 4 allows eight leading bindings, so the
     /// cases chain and never share one body.
     fn case(&mut self, rule: &Rule, case: &Case, last: bool) -> Result<()> {
@@ -257,13 +290,13 @@ impl Harness<'_> {
         }
         let shown = self.show(&ty(&fun.return_type), "answer")?;
         let (i, module, arguments) = (self.cases, alias(module), arguments.join(", "));
-        let print = format!("~p({shown} <> \"\\u{{1e}}\")");
         let rest = match last {
-            true => print,
-            false => format!("let _ = {print}\n  c{}()", i + 1),
+            true => format!("{WRITER}.say(shown)"),
+            false => format!("let _ = {WRITER}.say(shown)\n  c{}()", i + 1),
         };
-        let body =
-            format!("c{i}!Print =\n  let answer = {module}.{name}({arguments})\n  {rest}\n\n");
+        let body = format!(
+            "c{i}!Print =\n  let answer = {module}.{name}({arguments})\n  let shown = {shown}\n  {rest}\n\n"
+        );
         self.code.push_str(&body);
         self.cases += 1;
         Ok(())
@@ -271,7 +304,10 @@ impl Harness<'_> {
 
     /// The program that starts at one case and runs every later one.
     fn program(&self, first: usize) -> String {
-        format!("main!Print = c{first}()\n\n{}", self.code)
+        format!(
+            "main!Print =\n  let _ = {WRITER}.start()\n  c{first}()\n\n{}",
+            self.code
+        )
     }
 }
 
@@ -302,10 +338,12 @@ fn manifest(
     imports: &BTreeSet<String>,
     sources: &Sources,
 ) -> Result<(String, Sources)> {
-    if app.policies.contains_key(ENTRY) {
-        return Err(invalid(format!(
-            "Rename the module {ENTRY}. check-targets generates one."
-        )));
+    for name in [ENTRY, WRITER] {
+        if app.policies.contains_key(name) {
+            return Err(invalid(format!(
+                "Rename the module {name}. check-targets generates one."
+            )));
+        }
     }
     let table: Value = toml::from_str(original).map_err(|e| invalid(e.to_string()))?;
     let mut needed: Vec<&String> = imports.iter().collect();
@@ -319,13 +357,13 @@ fn manifest(
     }
     let list = |names: &BTreeSet<String>| format!("{:?}", names.iter().collect::<Vec<_>>());
     let mut uses = imports.clone();
-    uses.insert("aiv/console".into());
+    uses.insert(WRITER.into());
     let mut text = format!(
-        "edition = {}\nentry = \"{ENTRY}\"\n[modules.{ENTRY}]\nexports = [\"main\"]\nimports = {}\ngrants = [\"Print\"]\n",
+        "edition = {}\nentry = \"{ENTRY}\"\n[modules.{ENTRY}]\nexports = [\"main\"]\nimports = {}\ngrants = [\"Print\"]\n[modules.{WRITER}]\nexports = [\"start\", \"say\", \"frame\", \"number\"]\nimports = [\"aiv/console\", \"aiv/text\"]\ngrants = [\"Print\"]\n",
         table["edition"],
         list(&uses)
     );
-    let mut modules = Sources::new();
+    let mut modules = Sources::from([(WRITER.into(), WRITERS.into())]);
     for name in kept {
         modules.insert(name.clone(), sources[name].clone());
         let policy = &app.policies[name];
@@ -350,10 +388,10 @@ enum Target {
     Arm64,
 }
 
-/// What one target did with one case.
+/// What one target did with one case. An answer is the bytes it printed.
 #[derive(Debug, PartialEq)]
 enum Outcome {
-    Answer(String),
+    Answer(Vec<u8>),
     /// The process ended on this case. The status is absent after the time limit.
     Stopped(Option<i32>, String),
 }
@@ -361,16 +399,45 @@ enum Outcome {
 impl Outcome {
     fn report(&self) -> Value {
         match self {
-            Self::Answer(text) => json!({"answer":text}),
+            Self::Answer(bytes) => match std::str::from_utf8(bytes) {
+                Ok(text) => json!({"answer":text}),
+                Err(_) => {
+                    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+                    json!({"answer_hex":hex})
+                }
+            },
             Self::Stopped(status, said) => json!({"stopped":status,"stderr":said}),
         }
     }
 }
 
-/// Standard output, the exit status and the first line of standard error.
-type Ran = (String, Option<i32>, String);
+/// The whole answers of one run, the exit status and the first line of
+/// standard error.
+type Ran = (Vec<Vec<u8>>, Option<i32>, String);
 
-fn execute(mut command: Command, dir: &Path) -> Result<Ran> {
+/// The frames that fill the output. None when anything else is in it.
+fn frames(mut out: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let mut found = Vec::new();
+    while !out.is_empty() {
+        let colon = out.iter().position(|byte| *byte == b':')?;
+        let digits = &out[..colon];
+        if !digits.iter().all(u8::is_ascii_digit) {
+            return None;
+        }
+        let size: usize = std::str::from_utf8(digits).ok()?.parse().ok()?;
+        let rest = &out[colon + 1..];
+        // The newline that the console adds ends the frame.
+        if rest.get(size) != Some(&b'\n') {
+            return None;
+        }
+        found.push(rest[..size].to_vec());
+        out = &rest[size + 1..];
+    }
+    Some(found)
+}
+
+/// Standard output as bytes, the exit status and the first line of standard error.
+fn execute(mut command: Command, dir: &Path) -> Result<(Vec<u8>, Option<i32>, String)> {
     let (out, err) = (dir.join("stdout"), dir.join("stderr"));
     let mut child = command
         .stdin(Stdio::null())
@@ -398,11 +465,7 @@ fn execute(mut command: Command, dir: &Path) -> Result<Ran> {
         .chars()
         .take(200)
         .collect();
-    Ok((
-        String::from_utf8_lossy(&fs::read(&out)?).into_owned(),
-        status,
-        said,
-    ))
+    Ok((fs::read(&out)?, status, said))
 }
 
 /// A signal counts as 128 plus its number, as the container reports it.
@@ -421,17 +484,51 @@ fn once(target: Target, manifest: &str, modules: &Sources, program: String) -> R
     let mut sources = modules.clone();
     sources.insert(ENTRY.into(), program);
     let app = project::check_config(manifest, &mut sources)?;
-    if target == Target::Otp {
+    let command = if target == Target::Otp {
         let program = runtime::compile(&app, dir)?;
         let mut command = aivlang::beam_command("escript", &[]);
         command.env_remove("ERL_LIBS").arg(program);
-        return execute(command, dir);
-    }
-    let elf = arm64::build(dir, &app)?;
+        command
+    } else {
+        runner(&arm64::build(dir, &app)?)
+    };
+    let (out, status, said) = execute(command, dir)?;
+    let name = match target {
+        Target::Otp => "OTP",
+        Target::Arm64 => "Linux ARM64",
+    };
+    // Without the first line the program never ran. No status of the runner
+    // is an answer of the rule.
+    let Some(out) = out.strip_prefix(START) else {
+        let status = status.map_or("no exit".into(), |status| format!("exit {status}"));
+        return Err(match target {
+            Target::Otp => Diagnostic::project(
+                "B001",
+                format!("OTP did not start the program · {status} · {said}"),
+            ),
+            Target::Arm64 => Diagnostic::project(
+                "N007",
+                format!(
+                    "No Linux ARM64 to run the program on · {status} · {said} · Start Docker with {IMAGE} already cached, or run on Linux ARM64."
+                ),
+            ),
+        });
+    };
+    let found = frames(out).ok_or_else(|| {
+        Diagnostic::project(
+            "K006",
+            format!("{name} printed something that is no whole answer. Nothing was compared."),
+        )
+    })?;
+    Ok((found, status, said))
+}
+
+/// The entry itself on Linux ARM64. Elsewhere Docker with the flags of
+/// bench/arm64/portable.sh. The CPU limit also ends a rule that never does.
+fn runner(elf: &Path) -> Command {
     if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
-        return execute(Command::new(&elf), dir);
+        return Command::new(elf);
     }
-    // The flags of bench/arm64/portable.sh. The CPU limit also ends a rule that never does.
     let mut command = Command::new("docker");
     command.args(["run", "--rm", "--pull=never", "--platform", "linux/arm64"]);
     command.args([
@@ -449,18 +546,7 @@ fn once(target: Target, manifest: &str, modules: &Sources, program: String) -> R
         elf.display()
     ));
     command.args(["--entrypoint", "/entry", IMAGE]);
-    let ran = execute(command, dir)?;
-    // 125 is Docker's own failure. The program never started.
-    if ran.1 == Some(125) || ran.2.starts_with("docker:") {
-        return Err(Diagnostic::project(
-            "N007",
-            format!(
-                "No Linux ARM64 to run the program on · {} · Start Docker with {IMAGE} already cached, or run on Linux ARM64.",
-                ran.2
-            ),
-        ));
-    }
-    Ok(ran)
+    command
 }
 
 /// Every answer of one target. A process that stops has reached one case.
@@ -468,14 +554,11 @@ fn once(target: Target, manifest: &str, modules: &Sources, program: String) -> R
 fn collect(cases: usize, mut run: impl FnMut(usize) -> Result<Ran>) -> Result<Vec<Outcome>> {
     let mut seen = Vec::new();
     while seen.len() < cases {
-        let (printed, status, said) = run(seen.len())?;
-        let mut answers: Vec<&str> = printed.split(END).collect();
-        // Text after the last mark belongs to no finished case.
-        answers.pop();
+        let (answers, status, said) = run(seen.len())?;
         if seen.len() + answers.len() > cases {
             return Err(incomplete());
         }
-        seen.extend(answers.into_iter().map(|a| Outcome::Answer(a.to_string())));
+        seen.extend(answers.into_iter().map(Outcome::Answer));
         if seen.len() < cases {
             if status == Some(0) {
                 return Err(incomplete());
@@ -486,13 +569,10 @@ fn collect(cases: usize, mut run: impl FnMut(usize) -> Result<Ran>) -> Result<Ve
     Ok(seen)
 }
 
-/// The cases where the targets print different answers or only one stops.
-/// Two stops agree. Their statuses belong to the targets, not to the rule.
+/// The cases without one answer that both targets gave. A stop is no answer,
+/// so a case that stops on both targets is listed too.
 fn differing(otp: &[Outcome], arm64: &[Outcome]) -> Vec<usize> {
-    let same = |pair: &(&Outcome, &Outcome)| match pair {
-        (Outcome::Stopped(..), Outcome::Stopped(..)) => true,
-        (a, b) => a == b,
-    };
+    let same = |pair: &(&Outcome, &Outcome)| matches!(pair, (Outcome::Answer(a), Outcome::Answer(b)) if a == b);
     let pairs = otp.iter().zip(arm64).enumerate();
     pairs
         .filter(|(_, pair)| !same(pair))
@@ -550,12 +630,12 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
         "cases":harness.cases,"cases_sha256":digest,
         "stopped":{"otp":stopped(&otp),"arm64":stopped(&arm64)},
         "differences":differences,
-        "limit":"Agreement covers these cases only. A case that stops on both targets counts as agreement."});
+        "limit":"Agreement covers these cases only."});
     if let Some(first) = report["differences"].get(0) {
         let mut error = Diagnostic::project(
             "N006",
             format!(
-                "OTP and Linux ARM64 answer {} of {} cases differently. First · {} · {} · OTP {}, ARM64 {}.",
+                "OTP and Linux ARM64 do not give the same answer on {} of {} cases. First · {} · {} · OTP {}, ARM64 {}.",
                 report["differences"].as_array().unwrap().len(),
                 harness.cases,
                 first["operation"].as_str().unwrap(),
@@ -579,14 +659,19 @@ mod tests {
         Outcome::Answer(text.into())
     }
 
+    fn ran(answers: &[&str], status: i32, said: &str) -> Ran {
+        let answers = answers.iter().map(|a| a.as_bytes().to_vec()).collect();
+        (answers, Some(status), said.into())
+    }
+
     #[test]
     fn a_stop_takes_one_case_and_the_rest_still_run() {
         let mut starts = Vec::new();
         let outcomes = collect(4, |first| {
             starts.push(first);
             Ok(match first {
-                0 => ("a\u{1e}\npartial".into(), Some(123), "overflow".into()),
-                2 => ("c\u{1e}\nd\u{1e}\n".into(), Some(0), String::new()),
+                0 => ran(&["a"], 123, "overflow"),
+                2 => ran(&["c", "d"], 0, ""),
                 _ => unreachable!(),
             })
         });
@@ -600,20 +685,53 @@ mod tests {
 
     #[test]
     fn a_clean_exit_without_every_answer_is_incomplete() {
-        let short = collect(2, |_| Ok(("a\u{1e}\n".into(), Some(0), String::new())));
+        let short = collect(2, |_| Ok(ran(&["a"], 0, "")));
         assert_eq!(short.unwrap_err().code, "K006");
-        let long = collect(1, |_| {
-            Ok(("a\u{1e}\nb\u{1e}\n".into(), Some(0), String::new()))
-        });
+        let long = collect(1, |_| Ok(ran(&["a", "b"], 0, "")));
         assert_eq!(long.unwrap_err().code, "K006");
     }
 
     #[test]
-    fn only_one_target_stopping_is_a_difference() {
+    fn only_the_same_answer_on_both_targets_agrees() {
         let stop = |status| Outcome::Stopped(Some(status), String::new());
         let otp = [answer("true"), answer("true"), stop(127), answer("x")];
         let arm64 = [answer("true"), stop(123), stop(122), answer("y")];
-        assert_eq!(differing(&otp, &arm64), [1, 3]);
+        assert_eq!(differing(&otp, &arm64), [1, 2, 3]);
+    }
+
+    #[test]
+    fn an_answer_is_never_taken_for_a_boundary() {
+        // The first answer holds a whole frame, the first line and the old mark.
+        let first = "1:a\naiv_targets\n\u{1e}\n";
+        let out = format!("{}:{first}\n1:b\n", first.len());
+        let found = frames(out.as_bytes()).unwrap();
+        assert_eq!(found, [first.as_bytes().to_vec(), b"b".to_vec()]);
+        assert_eq!(frames(b"0:\n").unwrap(), [Vec::<u8>::new()]);
+        assert_eq!(frames(b"").unwrap(), Vec::<Vec<u8>>::new());
+    }
+
+    #[test]
+    fn output_that_is_not_whole_frames_is_refused() {
+        for out in [
+            "1:ab\n", "2:a\n", "1:a", "x:a\n", "a\n", "1:a\n\n", "-1:a\n", "+1:a\n", ":\n",
+        ] {
+            assert_eq!(frames(out.as_bytes()), None, "{out:?}");
+        }
+    }
+
+    #[test]
+    fn two_different_invalid_bytes_are_two_answers() {
+        let dir = tempfile::tempdir().unwrap();
+        let printed = |octal: &str| {
+            let mut command = Command::new("printf");
+            command.arg(format!("1:\\{octal}\\n"));
+            let (out, status, said) = execute(command, dir.path()).unwrap();
+            collect(1, |_| Ok((frames(&out).unwrap(), status, said.clone()))).unwrap()
+        };
+        let (high, low) = (printed("377"), printed("376"));
+        assert_eq!(differing(&high, &low), [0]);
+        assert_eq!(differing(&high, &high), Vec::<usize>::new());
+        assert_eq!(high[0].report(), json!({"answer_hex":"ff"}));
     }
 
     #[test]

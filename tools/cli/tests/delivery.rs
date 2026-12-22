@@ -22,6 +22,12 @@ const ORACLE: &str = include_str!("delivery/oracle.aivl");
 fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
+    // These projects carry no samples, so their manifest states none.
+    let manifest = manifest
+        .lines()
+        .filter(|line| !line.starts_with("samples = "))
+        .map(|line| format!("{line}\n"))
+        .collect::<String>();
     fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
     for (name, source) in files {
         fs::write(dir.path().join(format!("src/{name}.aivl")), source).unwrap();
