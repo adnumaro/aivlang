@@ -1,8 +1,8 @@
-digest 8553845980947698b0470341b0fa617e61d6e62fbbdf1fc4ac4908ddeb711500
+digest 92fe95705c6aecffa011c066b1f473e08207a4aae289396ed04dbe6773972609
 
 authority
   outbound/gateway.form 3f427c2c
-  outbound/gateway.shape 98608654
+  outbound/gateway.shape 376bad89
   outbound/call/gateway.charge.form 05cd3da2
   outbound/call/gateway.search.form 05cd3da2
   host localhost

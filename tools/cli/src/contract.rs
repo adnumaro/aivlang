@@ -14,7 +14,7 @@ mod shape;
 mod trust;
 
 use crate::{Diagnostic, MANIFEST, infra::identifier};
-use aiv_transition::{Call, Destination, input_type, request_header};
+use aiv_transition::{Call, Case, Choice, Destination, input_type, request_header};
 use evidence::Stated;
 use seal::{Row, Seal};
 use serde_json::json;
@@ -434,7 +434,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
     let replies = |decl: &&Decl| decl.wraps.is_none() && !inputs.contains(&&decl.name);
     for decl in decls.iter().filter(replies) {
         for item in &decl.items {
-            let why = if !matches!(item.place, Place::Body(_)) {
+            let why = if item.travels_out() {
                 "header and path place an input of a call. No form names this record in inputs."
             } else if decl.set
                 || shape::plain(&item.base)
@@ -445,7 +445,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
                 d.types.insert(item.base.clone(), unseen());
                 continue;
             } else {
-                "The type of this field is not declared in this file as data that the provider sends. Declare it with record or set."
+                "The type of this field is not declared in this file as data that the provider sends. Declare it with record, set or choice."
             };
             return Err(in_shape(problem(
                 "U004",
@@ -455,9 +455,35 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
             )));
         }
         let rows = decl.rows();
+        if let Some(choice) = &decl.of {
+            let text = decl.text().to_owned();
+            let choice = d.choices.get_mut(choice).expect("it stands first");
+            choice.cases.push(Case { text, rows });
+            continue;
+        }
+        if let Some((by, other)) = &decl.by {
+            let (by, other) = (by.clone(), other.clone());
+            let cases = Vec::new();
+            d.choices
+                .insert(decl.name.clone(), Choice { by, other, cases });
+            continue;
+        }
         let empty = draft && rows.is_empty();
         d.types
             .insert(decl.name.clone(), if empty { unseen() } else { rows });
+    }
+    if draft {
+        // Nobody has written an alternative yet. One that no provider sends
+        // keeps the choice, so that the recordings can fill it.
+        for (name, choice) in &mut d.choices {
+            if choice.cases.is_empty() {
+                let text = format!("unrecorded-{name}");
+                choice.cases.push(Case {
+                    text,
+                    rows: Vec::new(),
+                });
+            }
+        }
     }
     if draft {
         let named = d.calls.values().map(|call| call.reply.clone());
@@ -468,7 +494,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
         }
     }
     let record = |name: &str| match find(name) {
-        Some(decl) => replies(&decl) && !decl.set,
+        Some(decl) => replies(&decl) && !decl.set && decl.by.is_none(),
         None => draft,
     };
     let undeclared = format!(
@@ -548,6 +574,21 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
             &forms[call].0,
             forms[call].1[5].wrong("List each status once across accept and refuse."),
         ),
+        ["choices", choice, ref rest @ ..] => {
+            // The case and its row, as far as the key names them.
+            let mut at = rest.iter().filter_map(|n| n.parse::<usize>().ok());
+            let mut cases = decls.iter().filter(|d| d.of.as_deref() == Some(choice));
+            let case = at.next().and_then(|n| cases.nth(n));
+            let decl = case.or(find(choice)).expect("declared above");
+            let item = at.next().and_then(|n| decl.items.get(n));
+            let field = item.map_or(decl.name.clone(), |i| format!("{}.{}", decl.name, i.name));
+            in_shape(problem(
+                "U004",
+                item.map_or(decl.line, |item| item.line),
+                &field,
+                "Not accepted here. A choice has 1 to 64 texts. Each becomes a name in PascalCase that no record, set or other choice of this file uses, so rename a record that has it. key and value belong to a record.",
+            ))
+        }
         ["types", decl, ..] => {
             let decl = find(decl).expect("declared above");
             let item = keys
@@ -558,7 +599,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
                 "U004",
                 item.map_or(decl.line, |item| item.line),
                 &field,
-                "Not accepted here. A record or set has 1 to 64 lines. Names are distinct and are no reserved word, texts stay distinct in PascalCase, and records do not contain themselves or nest more than six deep.",
+                "Not accepted here. A record or set has 1 to 64 lines. Names are distinct and are no reserved word, texts stay distinct in PascalCase, and records do not contain themselves or nest more than six deep. A record with a key has one, a String, and stands in a List.",
             ))
         }
         _ => in_form(
@@ -681,6 +722,7 @@ fn destination<'a, 's>(slots: &'s [form::Slot<'a>]) -> Res<(Destination, &'s for
         samples: None,
         error: error.optional()?.filter(|_| !error.hole()),
         types: BTreeMap::new(),
+        choices: BTreeMap::new(),
         calls: BTreeMap::new(),
     };
     Ok((destination, error))
@@ -783,6 +825,9 @@ fn request<'a>(
             _ if !item.single() || !scalar => {
                 "An input is a String, Int, Bool, a set or a newtype."
             }
+            Place::Key | Place::Value => {
+                "key and value read an object that the provider sends. An input has a place of its own."
+            }
             Place::Header(_) | Place::Path if carried != "String" => {
                 "A header and the path carry a String."
             }
@@ -868,15 +913,27 @@ fn template(decl: &Decl, path: &form::Slot) -> Vec<(bool, Problem)> {
 /// A destination of aiv.toml that uses the key which only a shape lowers to.
 /// Edition 4 refused that key before contracts existed, and still does.
 fn named_inputs(manifest: &toml::Table) -> Option<String> {
-    let outbound = manifest.get("outbound")?.as_table()?;
-    let uses = |destination: &toml::Value| {
+    using(manifest, |destination| {
         let calls = destination.get("calls").and_then(|calls| calls.as_table());
         calls.is_some_and(|calls| calls.values().any(|c| c.get("distinct").is_some()))
-    };
-    outbound
-        .iter()
-        .find(|(_, destination)| uses(destination))
-        .map(|(name, _)| name.clone())
+    })
+}
+
+/// The same for the forms of a reply that only a shape declares.
+fn chosen(manifest: &toml::Table) -> Option<String> {
+    using(manifest, |destination| {
+        let types = destination.get("types").and_then(|types| types.as_table());
+        let rows = types.into_iter().flat_map(|types| types.values());
+        let mut rows = rows.filter_map(|rows| rows.as_array()).flatten();
+        destination.get("choices").is_some()
+            || rows.any(|row| row.as_str().is_some_and(|row| row.contains("@{")))
+    })
+}
+
+fn using(manifest: &toml::Table, uses: impl Fn(&toml::Value) -> bool) -> Option<String> {
+    let outbound = manifest.get("outbound")?.as_table()?;
+    let found = outbound.iter().find(|(_, destination)| uses(destination));
+    found.map(|(name, _)| name.clone())
 }
 
 /// aiv.toml and contracts/ of a project, read once. The program is built from
@@ -907,6 +964,15 @@ impl Contracts {
                 "N101",
                 format!(
                     "outbound.{name} · {MANIFEST} declares no distinct input types. Declare them as newtype in {}.",
+                    place(&name, SHAPE)
+                ),
+            ));
+        }
+        if let Some(name) = declared.as_ref().and_then(chosen) {
+            return Err(Diagnostic::project(
+                "N101",
+                format!(
+                    "outbound.{name} · {MANIFEST} declares no choice and no object whose keys are data. {} does.",
                     place(&name, SHAPE)
                 ),
             ));

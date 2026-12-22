@@ -1089,3 +1089,99 @@ fn the_kit_records_a_provider_that_nobody_described() {
     assert_eq!(samples(), before);
     assert!(!before.contains(SECRET));
 }
+
+/// A catalogue whose object keys are data and whose values have several forms.
+/// One reply is recorded. The program then meets replies that nobody recorded.
+#[test]
+fn data_keys_and_alternatives_arrive_as_types() {
+    let provider = Provider::expecting(DOUBLE);
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("contracts/outbound/call")).unwrap();
+    fs::create_dir(root.join("src")).unwrap();
+    let program = |id: &str| {
+        let main = format!(
+            r#"main!Http<parts>,Print =
+  let result = parts.find("{id}")
+  ~p(told(result))
+
+told result:outbound.Outcome(parts.Found,Nil) = case result
+  outbound.Answered(parts.Found(all), _) -> listed(all)
+  outbound.Refused(_, _, _) -> "refused"
+  outbound.Unsent(_) -> "not sent"
+  outbound.Unknown(_, _) -> "unknown"
+
+listed all:List(parts.Part) = case all
+  [] -> "."
+  [part, ..rest] -> part.id <> ":" <> facts(part.facts) <> " " <> listed(rest)
+
+facts found:Result(List(parts.Fact), Nil) = case found
+  Ok(all) -> each(all)
+  Error(_) -> "none"
+
+each all:List(parts.Fact) = case all
+  [] -> ""
+  [fact, ..rest] -> datum(fact.datum) <> "," <> each(rest)
+
+datum value:parts.Datum = case value
+  parts.Quantity(unit) -> unit
+  parts.String(text) -> text
+  parts.Unknown -> "?"
+"#
+        );
+        fs::write(root.join("src/main.aivl"), main).unwrap();
+    };
+    program("44469");
+    let shape = "record FindInput\n  ids String path\n\nrecord Found\n  parts List(Part)\n\nrecord Part\n  id String key\n  facts Result(List(Fact), Nil)\n\nrecord Fact\n  datum Datum\n\nchoice Datum by type\n  quantity\n    unit String at value.unit\n  string\n    text String at value\n  unknown\n";
+    for (file, text) in [
+        ("aiv.toml", "edition = 4\nentry = \"main\"\n\n[modules.main]\nimports = [\"aiv/console\"]\nexports = [\"main\"]\ngrants = [\"Print\", \"Http<parts>\"]\n".to_owned()),
+        ("contracts/outbound/parts.form", format!("host: localhost\nport: {}\ntimeout_ms: 20000\nmax_bytes: 16384\nsecret_env: PARTS_KEY\ntest_loopback: true\nbody: json\nfixed: none\nkeep: none\nerror: none\n", provider.ports["honest"])),
+        ("contracts/outbound/call/parts.find.form", "method: GET\npath: /v1/parts?ids={ids}\ninputs: FindInput\nreply: Found\naccept: 200\nrefuse: none\n".into()),
+        ("contracts/outbound/parts.shape", shape.into()),
+    ] {
+        fs::write(root.join(file), text).unwrap();
+    }
+    let kit = |args: &[&str]| {
+        let mut command = Command::new(KIT);
+        provider.host(command.args(args).current_dir(root))
+    };
+    let out = kit(&[
+        "contract",
+        "record",
+        "parts.find.two",
+        "--input",
+        "ids=44469",
+    ]);
+    assert!(out.status.success(), "{out:?}");
+    // The Kit adds what nobody reads, and nothing is left to claim.
+    let filled = fs::read_to_string(root.join("contracts/outbound/parts.shape")).unwrap();
+    for line in [
+        "  batch unread",
+        "  label, missing unread",
+        "  name unread",
+        "    value.amount unread",
+    ] {
+        assert!(
+            filled.lines().any(|found| found == line),
+            "{line} · {filled}"
+        );
+    }
+    assert!(!filled.contains("claimed"), "{filled}");
+    for (id, printed) in [
+        ("44469", "-1:none 44469:g,zinc,?, .\n"),
+        ("absent", "-1:none .\n"),
+        ("none", ".\n"),
+        // A form that the contract does not list, and a key with the credential.
+        ("7", "unknown\n"),
+        ("leak", "unknown\n"),
+    ] {
+        program(id);
+        let out = kit(&["run"]);
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            printed,
+            "{id} {out:?}"
+        );
+        assert!(!String::from_utf8_lossy(&out.stderr).contains("leak"));
+    }
+}

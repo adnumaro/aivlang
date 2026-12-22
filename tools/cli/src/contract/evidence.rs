@@ -8,7 +8,7 @@
 //! itself: `samples` still decodes it, and here it proves nothing.
 use super::{FORM, Lowered, Problem, Row, SHAPE, place, problem, report, shape::Decl};
 use crate::{Diagnostic, runtime::shape_id};
-use aiv_transition::{Destination, Kind, Shape};
+use aiv_transition::{Destination, Field, Kind, Shape};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -140,6 +140,12 @@ struct Seen<'a> {
     /// How often each record arrived, and what its unread places held.
     totals: BTreeMap<String, usize>,
     leaves: BTreeMap<Name, Leaf>,
+    /// The texts of a choice that no line lists, and the first recording.
+    unlisted: BTreeMap<Name, String>,
+    /// Every object of a record, to look for a text that says its form.
+    objects: BTreeMap<String, Vec<&'a Value>>,
+    /// A line that does not fit what a recording has there, and why.
+    misfits: BTreeMap<Name, String>,
 }
 
 /// What the recordings hold at one place of a record.
@@ -147,6 +153,25 @@ struct Seen<'a> {
 pub struct Leaf {
     kinds: BTreeSet<String>,
     count: usize,
+    /// It is an object whose keys look like data.
+    keyed: bool,
+}
+
+fn kind_name(kind: &Kind) -> &str {
+    match kind {
+        Kind::Named(name) => name,
+        _ => "Entry",
+    }
+}
+
+/// Whether the keys of an object are data and no names. It is only a
+/// suggestion: the author decides, and the recording judges the decision.
+/// shortcut: a key that starts with no letter, or three entries of one kind.
+fn data(fields: &serde_json::Map<String, Value>) -> bool {
+    let named = |key: &String| key.starts_with(|c: char| c.is_ascii_alphabetic());
+    let kinds: BTreeSet<_> = fields.values().map(kind).collect();
+    let nested = fields.values().all(|v| v.is_object() || v.is_array());
+    !fields.keys().all(named) || fields.len() > 2 && nested && kinds.len() == 1
 }
 
 /// An Aiv type for a recorded value, or a word for one that has none.
@@ -157,6 +182,7 @@ fn kind(value: &Value) -> Option<String> {
         Value::Bool(_) => "Bool".into(),
         Value::Number(n) if n.is_i64() => "Int".into(),
         Value::Number(_) => "a number with a fraction".into(),
+        Value::Object(fields) if !fields.is_empty() => "Record".into(),
         Value::Object(_) => "an empty object".into(),
         Value::Array(items) => {
             let kinds: BTreeSet<_> = items
@@ -175,18 +201,26 @@ fn kind(value: &Value) -> Option<String> {
     })
 }
 
-impl Seen<'_> {
+impl<'a> Seen<'a> {
     fn show(&mut self, decl: &str, name: &str) {
         self.decls.insert(decl.into());
         self.names.insert((decl.into(), name.into()));
     }
 
-    fn value(&mut self, kind: &Kind, value: &Value, at: &str) {
+    fn value(&mut self, kind: &Kind, value: &'a Value, at: &str) {
         match kind {
             Kind::Optional(inner) => self.value(inner, value, at),
             Kind::List(inner) => {
                 for item in value.as_array().into_iter().flatten() {
                     self.value(inner, item, at);
+                }
+                if let Kind::Named(name) = &**inner
+                    && let Shape::Record(fields) = &self.shapes[name]
+                    && self.shapes[name].is_entry()
+                {
+                    for item in value.as_object().into_iter().flat_map(|o| o.values()) {
+                        self.record(name, fields, &[], item, at);
+                    }
                 }
             }
             Kind::Named(name) => match &self.shapes[name] {
@@ -196,21 +230,137 @@ impl Seen<'_> {
                     }
                 }
                 Shape::Record(fields) if value.is_object() => {
-                    self.decls.insert(name.clone());
-                    *self.totals.entry(name.clone()).or_default() += 1;
-                    for field in fields {
-                        let found = field.path.iter().try_fold(value, |v, key| v.get(key));
-                        if let Some(found) = found.filter(|v| !v.is_null()) {
-                            self.show(name, &field.name);
-                            self.value(&field.kind, found, at);
-                        }
-                    }
-                    let read: Vec<_> = fields.iter().map(|f| f.path.join(".")).collect();
-                    self.keys(name, &read, value, "", at);
+                    self.record(name, fields, &[], value, at);
                 }
                 Shape::Record(_) => {}
+                Shape::Choice { by, cases, other } => {
+                    let text = by.iter().try_fold(value, |v, key| v.get(key));
+                    let Some(text) = text.and_then(Value::as_str) else {
+                        return;
+                    };
+                    self.decls.insert(name.clone());
+                    let case = format!("{name}.{text}");
+                    let by = [by.join(".")];
+                    match cases.iter().find(|(known, _)| known == text) {
+                        Some((_, fields)) => self.record(&case, fields, &by, value, at),
+                        None if other.is_none() => {
+                            self.record(&case, &[], &by, value, at);
+                            let name = (name.clone(), text.to_owned());
+                            self.unlisted.entry(name).or_insert_with(|| at.into());
+                        }
+                        // The contract says what happens to it.
+                        None => {}
+                    }
+                }
             },
             Kind::String | Kind::Int | Kind::Bool => {}
+        }
+    }
+
+    /// What a recording has where a line reads a type, if the host would refuse
+    /// it. The samples are decoded by the host's own client too, for N104. This
+    /// says it by the line of the shape and before anybody marks a claim.
+    fn misfit(&self, kind: &Kind, value: &Value) -> Option<String> {
+        let shape = |name: &String| &self.shapes[name];
+        let fits = match kind {
+            Kind::Optional(inner) => return self.misfit(inner, value),
+            Kind::String => value.is_string(),
+            Kind::Bool => value.is_boolean(),
+            // A number beyond 64 bits arrives here as a fraction.
+            Kind::Int => {
+                value.is_i64() || value.is_u64() || value.as_f64().is_some_and(|n| n.abs() > 9e18)
+            }
+            Kind::List(inner) => {
+                let entry = matches!(&**inner, Kind::Named(name) if shape(name).is_entry());
+                match value {
+                    Value::Array(items) if entry => items.is_empty(),
+                    Value::Array(items) => return items.iter().find_map(|v| self.misfit(inner, v)),
+                    Value::Object(_) if !entry => {
+                        let name = kind_name(inner);
+                        return Some(format!(
+                            "an object and no list. If its keys are data, start record {name} with a line for them, as id String key"
+                        ));
+                    }
+                    Value::Object(_) => entry,
+                    _ => false,
+                }
+            }
+            Kind::Named(name) => match shape(name) {
+                Shape::Set(texts) => match value.as_str() {
+                    Some(text) if !texts.iter().any(|t| t == text) => {
+                        return Some(format!("{}, which set {name} does not list", shown(text)));
+                    }
+                    text => text.is_some(),
+                },
+                Shape::Choice { by, .. } if value.is_object() => {
+                    let text = by.iter().try_fold(value, |v, key| v.get(key));
+                    if text.and_then(Value::as_str).is_none() {
+                        let by = by.join(".");
+                        return Some(format!("no text at {by}, and choice {name} needs one"));
+                    }
+                    true
+                }
+                Shape::Record(_) | Shape::Choice { .. } => value.is_object(),
+            },
+        };
+        let found = match value {
+            Value::Null => "null",
+            Value::Bool(_) => "a Bool",
+            Value::Number(n) if n.is_i64() || n.is_u64() => "an Int",
+            Value::Number(_) => "a number with a fraction",
+            Value::String(_) => "a String",
+            Value::Array(_) => "a list",
+            Value::Object(_) => "an object",
+        };
+        (!fits).then(|| {
+            let ty = crate::outbound::aiv_type(kind);
+            format!("{found}, and this line reads {ty}")
+        })
+    }
+
+    /// One object of the provider, or the value of an entry. `read` are places
+    /// that the contract reads without a field.
+    fn record(
+        &mut self,
+        name: &str,
+        fields: &[Field],
+        read: &[String],
+        value: &'a Value,
+        at: &str,
+    ) {
+        self.decls.insert(name.into());
+        *self.totals.entry(name.into()).or_default() += 1;
+        self.objects.entry(name.into()).or_default().push(value);
+        for field in fields {
+            if field.is_key() {
+                self.show(name, &field.name);
+                continue;
+            }
+            let found = field.path.iter().try_fold(value, |v, key| v.get(key));
+            let found = found.filter(|v| !v.is_null());
+            let misfit = match found {
+                Some(found) => self.misfit(&field.kind, found),
+                None if matches!(field.kind, Kind::Optional(_)) => None,
+                None => {
+                    Some("no value. If it can be absent, write its type as Result(T, Nil)".into())
+                }
+            };
+            if let Some(why) = misfit {
+                let why = format!("{at} has {why}.");
+                self.misfits
+                    .entry((name.into(), field.name.clone()))
+                    .or_insert(why);
+            }
+            if let Some(found) = found {
+                self.show(name, &field.name);
+                self.value(&field.kind, found, at);
+            }
+        }
+        // A line that reads the whole value leaves no key unread.
+        if fields.iter().all(|field| !field.path.is_empty()) {
+            let fields = fields.iter().map(|f| f.path.join("."));
+            let read: Vec<_> = fields.chain(read.iter().cloned()).collect();
+            self.keys(name, &read, value, "", at);
         }
     }
 
@@ -237,7 +387,20 @@ impl Seen<'_> {
     }
 
     fn leaf(&mut self, decl: &str, path: &str, value: &Value) {
-        if let Some(fields) = value.as_object().filter(|fields| !fields.is_empty()) {
+        let object = value.as_object().filter(|fields| !fields.is_empty());
+        if let Some(fields) = object.filter(|fields| data(fields)) {
+            let inner: BTreeSet<_> = fields.values().map(kind).collect();
+            let inner = match inner.into_iter().collect::<Vec<_>>()[..] {
+                [Some(ref one)] => one.clone(),
+                _ => "Record".into(),
+            };
+            let leaf = self.leaves.entry((decl.into(), path.into())).or_default();
+            leaf.kinds.insert(format!("List({inner})"));
+            leaf.count += 1;
+            leaf.keyed = true;
+            return;
+        }
+        if let Some(fields) = object {
             for (key, value) in fields {
                 self.leaf(decl, &format!("{path}.{key}"), value);
             }
@@ -260,6 +423,51 @@ pub struct Survey {
     statuses: BTreeSet<(String, String)>,
     totals: BTreeMap<String, usize>,
     leaves: BTreeMap<Name, Leaf>,
+    pub unlisted: BTreeMap<Name, String>,
+    /// The place of the text that seems to choose the form of a record.
+    pub choosers: BTreeMap<String, String>,
+    misfits: BTreeMap<Name, String>,
+}
+
+/// A text that says which form an object has: objects with the same text have
+/// a key with one kind of value, and objects with another text have another or
+/// none. Every object has a different id too, so either a text repeats or its
+/// key says what it is. The author decides.
+fn chooser(objects: &[&Value]) -> Option<String> {
+    let first = objects.first()?.as_object()?;
+    let keys: BTreeSet<_> = objects
+        .iter()
+        .filter_map(|o| o.as_object())
+        .flatten()
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|(key, _)| key)
+        .collect();
+    let splits = |by: &&String| {
+        let mut groups = BTreeMap::<&str, Vec<&Value>>::new();
+        for object in objects {
+            groups
+                .entry(object.get(by.as_str())?.as_str()?)
+                .or_default()
+                .push(object);
+        }
+        let telling = ["type", "kind"]
+            .iter()
+            .any(|word| by.to_ascii_lowercase().ends_with(word));
+        let split = keys.iter().filter(|key| key != &by).any(|key| {
+            let kinds = groups.values().map(|group| {
+                group
+                    .iter()
+                    .map(|o| o.get(key.as_str()).and_then(kind))
+                    .collect::<BTreeSet<_>>()
+            });
+            let kinds: Vec<_> = kinds.collect();
+            kinds.iter().all(|k| k.len() == 1) && kinds.iter().any(|k| *k != kinds[0])
+        });
+        (split && (telling || groups.len() < objects.len())).then_some((!telling, groups.len()))
+    };
+    let found = first.keys().filter_map(|by| Some((splits(&by)?, by)));
+    found.min().map(|(_, by)| by.clone())
 }
 
 impl Survey {
@@ -283,10 +491,21 @@ impl Survey {
             extra: BTreeMap::new(),
             totals: BTreeMap::new(),
             leaves: BTreeMap::new(),
+            unlisted: BTreeMap::new(),
+            objects: BTreeMap::new(),
+            misfits: BTreeMap::new(),
         };
+        let bodies: Vec<_> = samples
+            .iter()
+            .map(|sample| serde_json::from_str::<Value>(&sample.entry.body))
+            .collect();
         let mut headers = BTreeSet::new();
         let mut statuses = BTreeSet::new();
-        for sample in samples.iter().filter(|sample| sample.proves) {
+        for (sample, body) in samples
+            .iter()
+            .zip(&bodies)
+            .filter(|(sample, _)| sample.proves)
+        {
             headers.extend(sample.entry.headers.keys().map(|h| h.to_ascii_lowercase()));
             // Unknown is what the product must not understand. It proves nothing.
             let reply = match sample.entry.expect.as_str() {
@@ -294,8 +513,8 @@ impl Survey {
                 "Refused" => d.error.as_ref(),
                 _ => None,
             };
-            if let (Some(reply), Ok(body)) = (reply, serde_json::from_str(&sample.entry.body)) {
-                seen.value(&Kind::Named(reply.clone()), &body, &sample.name);
+            if let (Some(reply), Ok(body)) = (reply, body) {
+                seen.value(&Kind::Named(reply.clone()), body, &sample.name);
                 statuses.insert((sample.call.clone(), sample.entry.status.to_string()));
             }
         }
@@ -305,6 +524,13 @@ impl Survey {
             extra: seen.extra,
             totals: seen.totals,
             leaves: seen.leaves,
+            unlisted: seen.unlisted,
+            misfits: seen.misfits,
+            choosers: seen
+                .objects
+                .into_iter()
+                .filter_map(|(name, objects)| Some((name, chooser(&objects)?)))
+                .collect(),
             headers,
             statuses,
         }
@@ -317,6 +543,15 @@ impl Survey {
             Some(call) => self.statuses.contains(&(call.clone(), value.clone())),
             None => self.headers.contains(value),
         }
+    }
+
+    /// The unread places of a record that hold an object whose keys are data.
+    pub fn keyed(&self, decl: &str) -> Vec<&str> {
+        let leaves = self
+            .leaves
+            .iter()
+            .filter(|((d, _), leaf)| d == decl && leaf.keyed);
+        leaves.map(|((_, path), _)| path.as_str()).collect()
     }
 
     /// The unread places of a record, each with the type that would read it.
@@ -338,6 +573,34 @@ impl Survey {
     }
 }
 
+/// A text of a reply, for a reader. It never reaches a terminal as it came.
+pub fn shown(text: &str) -> String {
+    let short: String = text.chars().take(64).collect();
+    Value::String(short).to_string()
+}
+
+/// Every line of a shape that a recording contradicts. What else has no basis
+/// follows from these, so they come first and alone.
+pub fn misfits(name: &str, lowered: &Lowered, samples: &[Sample]) -> Vec<(String, Problem)> {
+    let seen = Survey::of(&lowered.destination, &lowered.decls, samples, true);
+    let file = place(name, SHAPE);
+    let line = |(decl, field): &Name| {
+        let decl = lowered.decls.iter().find(|d| d.name == *decl);
+        let item = decl.and_then(|d| d.items.iter().find(|item| item.name == *field));
+        item.map_or(0, |item| item.line)
+    };
+    let mut found: Vec<_> = seen
+        .misfits
+        .iter()
+        .map(|(at, why)| {
+            let field = format!("{}.{}", at.0, at.1);
+            (file.clone(), problem("U005", line(at), &field, why))
+        })
+        .collect();
+    found.sort_by_key(|(_, issue)| issue.line);
+    found
+}
+
 /// The claims of a destination, and each statement that has no basis or two.
 pub fn judge(
     name: &str,
@@ -351,6 +614,10 @@ pub fn judge(
         stated,
         ..
     } = lowered;
+    let contradicted = misfits(name, lowered, samples);
+    if !contradicted.is_empty() {
+        return (Vec::new(), contradicted);
+    }
     let seen = Survey::of(destination, decls, samples, true);
     let file = place(name, SHAPE);
     let mut issues: Vec<(String, Problem)> = Vec::new();
@@ -394,7 +661,20 @@ pub fn judge(
             line,
         };
         let reached = seen.decls.contains(&decl.name);
-        if reached == decl.claimed {
+        let head = decl.of.as_ref();
+        let head = head.and_then(|of| decls.iter().find(|decl| decl.name == *of));
+        // A claim about a choice covers its alternatives.
+        let claimed = decl.claimed || head.is_some_and(|head| head.claimed);
+        if head.is_some() || decl.by.is_some() {
+            state(
+                row(decl.name.clone(), decl.chooses(), decl.line),
+                reached,
+                claimed,
+            );
+            if reached == claimed {
+                continue;
+            }
+        } else if reached == decl.claimed {
             // The whole declaration has no basis, or a claim that is too wide.
             state(
                 row(decl.name.clone(), String::new(), decl.line),
@@ -412,7 +692,7 @@ pub fn judge(
                     item.line,
                 ),
                 shown,
-                decl.claimed || item.claimed,
+                claimed || item.claimed,
             );
         }
     }
@@ -440,6 +720,15 @@ pub fn judge(
             );
             issues.push((file.clone(), problem("U005", decl.line, &decl.name, why)));
         }
+    }
+    for ((choice, text), at) in &seen.unlisted {
+        let line = decls.iter().find(|decl| decl.name == *choice);
+        let why = format!(
+            "{at} has a text that no line lists: {}. Run aivk contract fill {name}, or name a constructor for any other text, as or Other.",
+            shown(text)
+        );
+        let line = line.map_or(0, |decl| decl.line);
+        issues.push((file.clone(), problem("U005", line, choice, why)));
     }
     for sample in samples.iter().filter(|sample| sample.unsaid) {
         let why =

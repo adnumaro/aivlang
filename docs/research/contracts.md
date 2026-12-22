@@ -20,6 +20,40 @@ A form has the fields of its definition in their order. A field starts as a hole
 
 Two inputs of one call never share `String`, `Int` or `Bool`, because Aiv passes them by position. `newtype Order String` keeps an order from taking the place of a key. The provider sees no difference.
 
+### What a plain record cannot say
+
+Two forms of a reply are common, and `aiv.toml` can declare neither. Each becomes an ordinary Aiv type. `aivk teach --shape` is the lesson.
+
+```text
+record Found
+  parts List(Part)
+
+record Part
+  id String key
+  facts List(Fact)
+
+choice Datum by type
+  quantity
+    amount Int at value.amount
+  string
+    text String at value
+  unknown
+```
+
+- **Object keys that are data.** `"parts": {"-1": {…}, "44469": {…}}` is a `List(Part)`. The line with `key` reads the key. `value` reads the whole value beside it, if that is no object. JSON gives entries no order, so the host sorts them by key. It reads `[]` as an object without entries, because some providers write that.
+- **A form that a text chooses.** `choice Datum by type` becomes a type with one constructor for each text. A `case` that leaves one out does not compile. A text without a line makes the whole reply `Unknown`. `by type or Other` gives the program `Other(text)` instead.
+
+The author writes the first line of a choice, and `aivk contract fill` adds each text that it recorded with its keys. A line that no recording shows is `claimed`. Before anybody declares either form, the Kit says which keys look like data and which text seems to choose. Both are guesses, and the recording judges the declaration.
+
+A line that a recording contradicts is refused with what the reply has there, before anything is marked. `fill` refuses too, since a mark would turn a contradiction into a claim.
+
+```text
+U005 · contracts/outbound/parts.shape · line 5 · Found.parts · find.two has an object and no list.
+If its keys are data, start record Part with a line for them, as id String key.
+```
+
+A mismatch refuses the whole reply. A shape cannot yet let one item of a list fail alone. A form that is chosen by the presence of a key, without a text that says so, has no notation. Neither form was tried with a queued call.
+
 ## What each statement rests on
 
 A statement about the provider, such as a status, a field or an accepted reply, rests on a recording or is a claim. `aivk contract record shop.place.paid --input key=k1` sends one request through the host's own client and stores the reply as it came. The Kit then writes `unread` beside each key that nothing reads and `claimed` beside each statement that no recording shows. Nobody else writes these words. U005 and U009 refuse a tree in which they are missing or stale.
@@ -88,9 +122,11 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 
 | Text | Tokens |
 |---|---|
-| Lesson for an author, `teach --contract` | 539 |
+| Lesson for an author, `teach --contract` | 563 |
+| Lesson for data keys and choices, `teach --shape` | 215 |
 | Lesson for an operator, `teach --approval` | 261 |
 | A single wrong value, U001 to U004 | 42 to 55 |
+| A line that a recording contradicts, U005 | 30 to 51 |
 | No approval, U006 or U011 | 23 to 26 |
 | Five values that differ from the seal, U006 | 119 |
 | Nine statements without a basis, U005 | 126 |

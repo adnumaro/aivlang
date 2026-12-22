@@ -5,19 +5,23 @@ use super::{Problem, Res, label, problem, split};
 use crate::infra::identifier;
 
 /// The closed list of what a shape file may contain, as every refusal says it.
-const HOLDS: &str = "A shape holds newtype Name String, set Name with one text a line, and record Name with lines name Type, then at body.place, header name or path.";
+const HOLDS: &str = "A shape holds newtype Name String, set Name with one text a line, record Name with lines name Type, then at body.place, header name, path, key or value, and choice Name by place with one text a line and its lines under it.";
 
 /// The version of this closed list, as a seal names it.
 pub fn mark() -> String {
-    crate::runtime::shape_id("aiv/shape/v1")[..8].into()
+    crate::runtime::shape_id("aiv/shape/v2")[..8].into()
 }
 
 /// Where a value travels. Only an input of a call uses a header or the path.
+/// Only a reply has an object whose keys are data. There a line reads the key
+/// of an entry, or the whole value beside it.
 #[derive(Debug, PartialEq)]
 pub enum Place {
     Body(Option<String>),
     Header(String),
     Path,
+    Key,
+    Value,
 }
 
 /// A field of a record, or one text of a closed set.
@@ -38,6 +42,13 @@ pub struct Decl {
     pub set: bool,
     /// The plain type under a newtype. It has no lines of its own.
     pub wraps: Option<String>,
+    /// A choice: the place of the text that chooses, and the name that carries
+    /// a text without a line of its own. Its alternatives follow it.
+    pub by: Option<(String, Option<String>)>,
+    /// An alternative of the choice with this name. It is called `Choice.text`.
+    pub of: Option<String>,
+    /// It has a hole.
+    pub open: bool,
     /// No recording reaches any of it.
     pub claimed: bool,
     pub items: Vec<Item>,
@@ -61,6 +72,8 @@ impl Item {
     pub fn row_as(&self, kind: &str) -> String {
         match &self.place {
             Place::Body(Some(place)) => format!("{}:{kind}@{place}", self.name),
+            Place::Key => format!("{}:{kind}@{{key}}", self.name),
+            Place::Value => format!("{}:{kind}@{{value}}", self.name),
             _ => format!("{}:{kind}", self.name),
         }
     }
@@ -81,6 +94,8 @@ impl Item {
             Place::Body(Some(place)) => format!("{kind} at {place}"),
             Place::Header(header) => format!("{kind} header {header}"),
             Place::Path => format!("{kind} path"),
+            Place::Key => format!("{kind} key"),
+            Place::Value => format!("{kind} value"),
         }
     }
 
@@ -96,11 +111,29 @@ impl Item {
             _ => &self.name,
         }
     }
+
+    pub fn travels_out(&self) -> bool {
+        matches!(self.place, Place::Header(_) | Place::Path)
+    }
 }
 
 impl Decl {
     pub fn rows(&self) -> Vec<String> {
         self.items.iter().map(Item::row).collect()
+    }
+
+    /// The provider's text for an alternative.
+    pub fn text(&self) -> &str {
+        self.name.split_once('.').map_or("", |(_, text)| text)
+    }
+
+    /// How a choice reads its object, as a reader and a seal see it.
+    pub fn chooses(&self) -> String {
+        match &self.by {
+            Some((by, None)) => format!("by {by}"),
+            Some((by, Some(other))) => format!("by {by} or {other}"),
+            None => String::new(),
+        }
     }
 }
 
@@ -149,6 +182,8 @@ fn item(line: usize, text: &str, claimed: bool) -> Option<Item> {
         }
         [name, ty, "header", header] => (name, ty, Place::Header(header.into())),
         [name, ty, "path"] => (name, ty, Place::Path),
+        [name, ty, "key"] => (name, ty, Place::Key),
+        [name, ty, "value"] => (name, ty, Place::Value),
         _ => return None,
     };
     let (kind, base) = kind(ty)?;
@@ -167,20 +202,27 @@ fn item(line: usize, text: &str, claimed: bool) -> Option<Item> {
 pub fn parse(source: &str, draft: bool) -> (Vec<Decl>, Vec<Problem>) {
     let mut decls: Vec<Decl> = Vec::new();
     let mut wrong = Vec::new();
-    // The lines under a declaration that nobody could read belong to it.
-    let mut lost = false;
+    // The lines under one that nobody could read belong to it.
+    let mut lost: Option<usize> = None;
     for (raw, line) in source.lines().zip(1..).filter(|(raw, _)| !raw.is_empty()) {
-        let head = !raw.starts_with("  ");
-        if !head && lost {
+        let level = depth(raw);
+        if lost.is_some_and(|above| level > above) {
             continue;
         }
-        let read = declare(&mut decls, line, raw, draft);
-        if head {
-            lost = read.is_err();
-        } else if let (true, Some(decl)) = (read.is_err(), decls.last_mut()) {
-            decl.broken = true;
+        lost = None;
+        let of = decls.last().and_then(Decl::choice);
+        let read = match (&of, level) {
+            (Some(choice), 1) => alternative(&mut decls, choice, line, raw.trim_start(), draft),
+            _ => declare(&mut decls, line, raw, draft),
+        };
+        if let Err(why) = read {
+            wrong.push(why);
+            let opens = level == 0 || level == 1 && of.is_some();
+            lost = opens.then_some(level);
+            if let (false, Some(decl)) = (opens, decls.last_mut()) {
+                decl.broken = true;
+            }
         }
-        wrong.extend(read.err());
     }
     // `fill` writes these lines anew, so a draft may disagree with its fields.
     for decl in decls.iter().filter(|_| !draft) {
@@ -201,13 +243,94 @@ pub fn parse(source: &str, draft: bool) -> (Vec<Decl>, Vec<Problem>) {
     (decls, wrong)
 }
 
+impl Decl {
+    /// The choice that a line after this one can belong to.
+    fn choice(&self) -> Option<String> {
+        let own = self.by.is_some().then(|| self.name.clone());
+        self.of.clone().or(own)
+    }
+}
+
+/// 0 for a declaration, 1 for a line of it and 2 for one of an alternative.
+fn depth(raw: &str) -> usize {
+    let spaces = raw.len() - raw.trim_start_matches(' ').len();
+    (spaces / 2).min(2)
+}
+
+const CHOSEN: &str = "Replace ? with one line for each text that the provider can send. aivk contract fill writes those that it recorded.";
+
+/// One text of a choice. The fields of an object with it stand under it.
+fn alternative(
+    decls: &mut Vec<Decl>,
+    choice: &str,
+    line: usize,
+    text: &str,
+    draft: bool,
+) -> Res<()> {
+    if text == "?" {
+        let head = decls.iter_mut().find(|decl| decl.name == choice);
+        let head = head.expect("the choice of this line");
+        head.open = true;
+        if !draft {
+            return Err(problem("U001", line, choice, CHOSEN));
+        }
+        decls.last_mut().expect("the same or a later one").end = line;
+        return Ok(());
+    }
+    let (text, claimed) = match text.strip_suffix(" claimed") {
+        Some(text) => (text, true),
+        None => (text, false),
+    };
+    let name = format!("{choice}.{text}");
+    let plain = !text.is_empty() && text.bytes().all(|b| b.is_ascii_graphic());
+    if !plain || text.contains([':', '@', '"']) {
+        let why = "A line under a choice is one text of the provider. The fields that come with it stand under it, two spaces further in.";
+        return Err(problem(
+            "U004",
+            line,
+            &format!("{choice}.{}", label(text)),
+            why,
+        ));
+    }
+    if decls.iter().any(|decl| decl.name == name) {
+        return Err(problem(
+            "U004",
+            line,
+            &name,
+            "This text has two lines. Keep one.",
+        ));
+    }
+    let whole = decls.iter().any(|d| d.name == choice && d.claimed);
+    if claimed && whole && !draft {
+        return Err(problem("U004", line, &name, CLAIMED));
+    }
+    decls.push(Decl {
+        line,
+        name,
+        claimed,
+        of: Some(choice.into()),
+        end: line,
+        ..Decl::default()
+    });
+    Ok(())
+}
+
+const CLAIMED: &str = "The whole set, record or choice is a claim already, or this is an unread key, which only a recording shows. aivk contract fill writes the markers.";
+
 /// One line: a declaration, or a line of the last one.
 fn declare(decls: &mut Vec<Decl>, line: usize, raw: &str, draft: bool) -> Res<()> {
-    let text = raw.strip_prefix("  ").unwrap_or(raw);
+    // The fields of an alternative stand one step further in.
+    let inside = decls.last().is_some_and(|decl| decl.of.is_some());
+    let text = match depth(raw) {
+        2 if inside => &raw[4..],
+        0 => raw,
+        _ => &raw[2..],
+    };
     let refuse = |field: &str| problem("U004", line, field, format!("Not accepted here. {HOLDS}"));
     if text == "?" && draft {
         if let Some(decl) = decls.last_mut().filter(|_| raw != text) {
             decl.end = line;
+            decl.open = true;
         }
         return Ok(());
     }
@@ -228,14 +351,26 @@ fn declare(decls: &mut Vec<Decl>, line: usize, raw: &str, draft: bool) -> Res<()
         return Err(refuse(label(text.trim())));
     }
     if raw == text {
-        let mut words: Vec<_> = text.split(' ').collect();
-        let claimed = words.len() == 3 && words[2] == "claimed" && words[0] != "newtype";
-        words.truncate(if claimed { 2 } else { words.len() });
+        let (bare, claimed) = match text.strip_suffix(" claimed") {
+            Some(bare) if !text.starts_with("newtype ") => (bare, true),
+            _ => (text, false),
+        };
+        let words: Vec<_> = bare.split(' ').collect();
+        let mut by = None;
         let (set, name, wraps) = match words[..] {
             ["set", name] if nominal(name) => (true, name, None),
             ["record", name] if nominal(name) => (false, name, None),
             ["newtype", name, under] if nominal(name) && plain(under) => {
                 (false, name, Some(under.to_owned()))
+            }
+            ["choice", name, "by", place, ref or @ ..] if nominal(name) => {
+                let other = match or[..] {
+                    [] => None,
+                    ["or", other] if nominal(other) => Some(other.to_owned()),
+                    _ => return Err(refuse(name)),
+                };
+                by = Some((place.to_owned(), other));
+                (false, name, None)
             }
             _ => return Err(refuse(label(text))),
         };
@@ -252,17 +387,17 @@ fn declare(decls: &mut Vec<Decl>, line: usize, raw: &str, draft: bool) -> Res<()
             name: name.into(),
             set,
             wraps,
+            by,
             claimed,
-            items: Vec::new(),
-            unread: Vec::new(),
             end: line,
-            broken: false,
+            ..Decl::default()
         });
         return Ok(());
     }
     let decl = decls
         .last_mut()
-        .filter(|decl| decl.wraps.is_none())
+        .filter(|decl| decl.wraps.is_none() && decl.by.is_none())
+        .filter(|decl| (depth(raw) == 2) == decl.of.is_some())
         .ok_or_else(|| refuse(label(text)))?;
     decl.end = line;
     let refuse = || refuse(&format!("{}.{}", decl.name, label(text)));
@@ -275,7 +410,7 @@ fn declare(decls: &mut Vec<Decl>, line: usize, raw: &str, draft: bool) -> Res<()
             "U004",
             line,
             &format!("{}.{}", decl.name, label(text)),
-            "The whole set or record is a claim already, or this is an unread key, which only a recording shows. aivk contract fill writes the markers.",
+            CLAIMED,
         ));
     }
     if decl.set {
@@ -305,7 +440,7 @@ fn declare(decls: &mut Vec<Decl>, line: usize, raw: &str, draft: bool) -> Res<()
         let mut words = text.split(' ').skip(2);
         let mut places = 0;
         while let Some(word) = words.next() {
-            places += usize::from(matches!(word, "at" | "header" | "path"));
+            places += usize::from(matches!(word, "at" | "header" | "path" | "key" | "value"));
             if matches!(word, "at" | "header") {
                 words.next();
             }

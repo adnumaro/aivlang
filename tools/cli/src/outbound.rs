@@ -113,7 +113,7 @@ pub(crate) fn secret_name(env: &str) -> bool {
 
 type Shapes = BTreeMap<String, Shape>;
 
-fn aiv_type(kind: &Kind) -> String {
+pub(crate) fn aiv_type(kind: &Kind) -> String {
     match kind {
         Kind::String => "String".into(),
         Kind::Int => "Int".into(),
@@ -167,6 +167,15 @@ pub fn source(name: &str, destination: &Destination) -> String {
                 .collect::<Vec<_>>()
                 .join(" "),
             Shape::Record(fields) => format!("{name}({})", typed(fields)),
+            Shape::Choice { cases, other, .. } => {
+                let cases = cases.iter().map(|(text, fields)| match &fields[..] {
+                    [] => pascal(text),
+                    fields => format!("{}({})", pascal(text), typed(fields)),
+                });
+                // The text itself, so that the program can say what arrived.
+                let other = other.iter().map(|name| format!("{name}(String)"));
+                cases.chain(other).collect::<Vec<_>>().join(" ")
+            }
         };
         writeln!(out, "pub type {name} {{ {body} }}").unwrap();
     }
@@ -205,6 +214,10 @@ pub(crate) fn shape(kind: &Kind, shapes: &Shapes) -> String {
         Kind::String => "string".into(),
         Kind::Int => "int".into(),
         Kind::Bool => "bool".into(),
+        // The keys of this object are data, and the host makes a list of it.
+        Kind::List(inner) if entry(inner, shapes) => {
+            format!("{{entries,{}}}", shape(inner, shapes))
+        }
         Kind::List(inner) => format!("{{list,{}}}", shape(inner, shapes)),
         Kind::Optional(inner) => format!("{{optional,{}}}", shape(inner, shapes)),
         Kind::Named(name) => match &shapes[name] {
@@ -216,21 +229,48 @@ pub(crate) fn shape(kind: &Kind, shapes: &Shapes) -> String {
                     .collect::<Vec<_>>()
                     .join(",")
             ),
-            Shape::Record(fields) => format!(
-                "{{record,'{}',[{}]}}",
-                to_snake_case(name),
-                fields
+            Shape::Record(fields) => {
+                format!(
+                    "{{record,'{}',[{}]}}",
+                    to_snake_case(name),
+                    rows(fields, shapes)
+                )
+            }
+            Shape::Choice { by, cases, other } => {
+                let cases: Vec<_> = cases
                     .iter()
-                    .map(|f| format!("{{{},{}}}", keys(f), shape(&f.kind, shapes)))
-                    .collect::<Vec<_>>()
-                    .join(",")
-            ),
+                    .map(|(text, fields)| {
+                        let tag = to_snake_case(&pascal(text));
+                        format!("{{<<\"{text}\">>,'{tag}',[{}]}}", rows(fields, shapes))
+                    })
+                    .collect();
+                let other = other
+                    .as_ref()
+                    .map_or("none".into(), |name| format!("'{}'", to_snake_case(name)));
+                format!("{{choice,{},[{}],{other}}}", path(by), cases.join(","))
+            }
         },
     }
 }
 
+fn entry(kind: &Kind, shapes: &Shapes) -> bool {
+    matches!(kind, Kind::Named(name) if shapes[name].is_entry())
+}
+
+fn rows(fields: &[Field], shapes: &Shapes) -> String {
+    let row = |f: &Field| format!("{{{},{}}}", keys(f), shape(&f.kind, shapes));
+    fields.iter().map(row).collect::<Vec<_>>().join(",")
+}
+
 fn keys(field: &Field) -> String {
-    let keys: Vec<_> = field.path.iter().map(|k| format!("<<\"{k}\">>")).collect();
+    if field.is_key() {
+        return "key".into();
+    }
+    path(&field.path)
+}
+
+fn path(keys: &[String]) -> String {
+    let keys: Vec<_> = keys.iter().map(|k| format!("<<\"{k}\">>")).collect();
     format!("[{}]", keys.join(","))
 }
 

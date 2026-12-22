@@ -204,7 +204,7 @@ record Order
   status Status
   note Result(String, Nil) at meta.note
   lines List(Line)
-Give Line its own record with ? and fill again.
+Name Line and fill again: the Kit adds its record. If the keys of an object are data, or a field says which form an object has, see --shape.
 5. In aiv.toml: [modules.main] grants=['Http<shop>','Print']. In the program:
 main!Http<shop>,Print =
   let result = shop.place(shop.Key("k1"),"a")
@@ -216,6 +216,24 @@ told result:outbound.Outcome(shop.Order,shop.Problem) = case result
   outbound.Unknown(_, _) -> "unknown"
 Unsent: nothing left the host. Unknown: it may have happened, never send it again. Refused has the status first. The last value of Answered and Refused holds kept headers. paid is shop.Paid. For a committed queue see --queue.
 6. aivk check ends with Advisory. Then your part is done."#,
+    shape => r#"In contracts/outbound/shop.shape, for replies that no plain record holds.
+An object whose keys are data is a List. A line of its record reads the key:
+record Found
+  parts List(Part)
+record Part
+  id String key
+  label String
+If the value beside the key is no object, read it whole, as text String value. The entries are sorted by key.
+A text that says which form an object has:
+choice Datum by type
+  quantity
+    amount Int at value.amount
+  string
+    text String at value
+  unknown
+Use Datum like a record. The program matches shop.Quantity(amount), shop.String(text) and shop.Unknown, and a case without one of them does not compile.
+Write the first line alone and aivk contract fill adds each text that it recorded. It marks a text claimed if no recording shows it.
+A text without a line makes the whole reply Unknown. With choice Datum by type or Other the program gets shop.Other(text). Rename a record that has the name of a text."#,
     approval => r#"For an operator, person or agent, where the author can neither write nor read keys.
 aivk contract key alice --key /secure/alice # prints the public half. Also a recorder, as rita
 /secure/trust, with export AIV_TRUST_FILE=/secure/trust:
@@ -735,10 +753,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Write a value that the message lists. A reference names a record of the destination's shape file. Do not widen a destination, path or status to satisfy a call. An operator approves it."
         }
         "U004" => {
-            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, and newtype Name String for an input. aivk contract fill writes unread and claimed. Move any setting to a form."
+            "A shape holds data only: record Name with lines name Type and an optional at body.place, header NAME or path, set Name with one provider text a line, and newtype Name String for an input. See aivk teach --shape for choice, key and value. aivk contract fill writes unread and claimed. Move any setting to a form."
         }
         "U005" => {
-            "Run aivk contract fill NAME. The Kit writes which statements a recording shows and which are claims. Decide only what the program reads, and drop what it does not need."
+            "If the message says what a recording has instead, correct that line of the shape first. Then run aivk contract fill NAME. The Kit writes which statements a recording shows and which are claims. Decide only what the program reads, and drop what it does not need."
         }
         "U006" => {
             "The seal records what an operator approved: where the program connects, what it sends, and each claim about the provider that no recording shows. Restore each named value or drop the claim. If you need the change, stop and ask. The approval is not yours to give."

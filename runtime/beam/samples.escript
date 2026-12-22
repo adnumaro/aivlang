@@ -108,6 +108,21 @@ place(M, Type, Value, Path) ->
 inside(M, {record, _, Fields}, Object, Path) when is_map(Object) ->
     Read = [Key || {[Key | _], _} <- Fields],
     first([field(M, Keys, Type, Object, Path, Read) || {Keys, Type} <- Fields]);
+%% An entry has a number and not its key, which is data.
+inside(M, {entries, {record, _, Fields}}, Object, Path) when is_map(Object) ->
+    first([first([field(M, Keys, Type, Value, Path ++ [["[", integer_to_binary(I - 1), "]"]], [])
+                  || {Keys, Type} <- Fields, Keys =/= key])
+           || {I, {_, Value}} <- lists:enumerate(lists:sort(maps:to_list(Object)))]);
+inside(M, {choice, By, Cases, Other}, Object, Path) when is_map(Object) ->
+    Text = try M:out_at(By, Object) of {ok, Found} -> Found; none -> null catch _:_ -> null end,
+    case lists:keyfind(Text, 1, Cases) of
+        {_, _, Fields} -> inside(M, {record, none, Fields}, Object, Path);
+        false when is_binary(Text), Other =:= none ->
+            [name(Path ++ By), " chooses one of ", lists:join(", ", [Wire || {Wire, _, _} <- Cases]),
+             " and the sample has ", json:encode(string:slice(Text, 0, 64)), "."];
+        false when is_binary(Text) -> none;
+        false -> [name(Path ++ By), " chooses the form of the object and the sample has no text there."]
+    end;
 inside(M, {list, Type}, Values, Path) when is_list(Values) ->
     first([place(M, Type, Value, Path ++ [["[", integer_to_binary(I - 1), "]"]])
            || {I, Value} <- lists:enumerate(Values)]);
@@ -153,6 +168,8 @@ declared(int) -> "Int";
 declared(bool) -> "Bool";
 declared({set, _}) -> "a text of a closed set";
 declared({list, _}) -> "a list";
+declared({entries, _}) -> "an object whose keys are data";
+declared({choice, _, _, _}) -> "an object with one of several forms";
 declared({record, _, _}) -> "an object".
 
 %% Only the kind of a value. A recorded text may be personal data.

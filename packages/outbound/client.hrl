@@ -327,12 +327,33 @@ out_field(bool, Value, _) when is_boolean(Value) -> Value;
 out_field(string, Value, Secret) when is_binary(Value) -> true = out_free(Value, Secret), Value;
 out_field({set, Pairs}, Value, _) when is_binary(Value) -> {_, Tag} = lists:keyfind(Value, 1, Pairs), Tag;
 out_field({list, Type}, Values, Secret) when is_list(Values) -> [out_field(Type, V, Secret) || V <- Values];
+%% An object whose keys are data. JSON gives its entries no order, so the host
+%% sorts them by key. Some providers write [] for an object without entries.
+out_field({entries, _}, [], _) -> [];
+out_field({entries, {record, Tag, Fields}}, Object, Secret) when is_map(Object) ->
+    [out_record(Tag, Fields, Key, Value, Secret) || {Key, Value} <- lists:sort(maps:to_list(Object))];
+%% One text of the object says which fields it has. The program receives a text
+%% that nobody listed only where the contract names a constructor for it.
+out_field({choice, By, Cases, Other}, Object, Secret) when is_map(Object) ->
+    {ok, Text} = out_at(By, Object),
+    true = is_binary(Text),
+    case lists:keyfind(Text, 1, Cases) of
+        {_, Tag, []} -> Tag;
+        {_, Tag, Fields} -> out_record(Tag, Fields, none, Object, Secret);
+        false when Other =/= none -> {Other, out_field(string, Text, Secret)}
+    end;
 out_field({record, Tag, Fields}, Object, Secret) when is_map(Object) ->
-    list_to_tuple([Tag | [case {out_at(Keys, Object), Type} of
+    out_record(Tag, Fields, none, Object, Secret).
+
+out_record(Tag, Fields, Name, Object, Secret) ->
+    list_to_tuple([Tag | [case {out_place(Keys, Name, Object), Type} of
         {none, {optional, _}} -> {error, nil};
         {{ok, Value}, {optional, Inner}} -> {ok, out_field(Inner, Value, Secret)};
         {{ok, Value}, _} -> out_field(Type, Value, Secret)
     end || {Keys, Type} <- Fields]]).
+
+out_place(key, Name, _) -> {ok, Name};
+out_place(Keys, _, Object) -> out_at(Keys, Object).
 
 %% JSON null and an absent key both mean that the provider sent no value.
 out_at(_, null) -> none;

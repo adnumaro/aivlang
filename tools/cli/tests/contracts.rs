@@ -435,6 +435,397 @@ fn a_refusal_says_what_a_fresh_author_asked() {
     );
 }
 
+/// A catalogue of parts. The keys of `parts` are data, and the type of a datum
+/// says what lies beside it.
+const PARTS: &str = r#"{"batch":"b-1","parts":{"-1":{"missing":true},"44469":{"label":"Bolt","facts":[{"name":"mass","datum":{"type":"quantity","value":{"amount":12,"unit":"g"}}},{"name":"note","datum":{"type":"string","value":"zinc"}},{"name":"origin","datum":{"type":"unknown"}}]}}}"#;
+
+const CATALOGUE: &str = "record FindInput
+  ids String path
+
+record Found
+  parts List(Part)
+  batch unread
+
+record Part
+  id String key
+  label Result(String, Nil)
+  facts Result(List(Fact), Nil)
+  missing unread
+
+record Fact
+  name String
+  datum Datum
+
+choice Datum by type
+  quantity
+    amount Int at value.amount
+    value.unit unread
+  string
+    text String at value
+  unknown
+";
+
+const READER: &str = r#"main!Http<gateway>,Print =
+  let result = gateway.find("44469")
+  ~p(told(result))
+
+told result:outbound.Outcome(gateway.Found,Nil) = case result
+  outbound.Answered(gateway.Found(all), _) -> listed(all)
+  outbound.Refused(_, _, _) -> "refused"
+  outbound.Unsent(_) -> "not sent"
+  outbound.Unknown(_, _) -> "unknown"
+
+listed all:List(gateway.Part) = case all
+  [] -> "."
+  [part, ..rest] -> part.id <> ":" <> facts(part.facts) <> " " <> listed(rest)
+
+facts found:Result(List(gateway.Fact), Nil) = case found
+  Ok(all) -> each(all)
+  Error(_) -> "missing"
+
+each all:List(gateway.Fact) = case all
+  [] -> ""
+  [fact, ..rest] -> fact.name <> "=" <> datum(fact.datum) <> "," <> each(rest)
+
+datum value:gateway.Datum = case value
+  gateway.Quantity(amount) -> size(amount)
+  gateway.String(text) -> text
+  gateway.Unknown -> "?"
+
+size amount =
+  amount == 12 -> "twelve"
+  _ -> "other"
+"#;
+
+/// The catalogue as a project, with one reply that the Kit recorded or that
+/// somebody wrote.
+fn catalogue(body: &str, recorded: bool) -> TempDir {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    for name in ["src", "samples", "contracts/outbound/call"] {
+        fs::create_dir_all(root.join(name)).unwrap();
+    }
+    let sample = format!(
+        "[find.two]\norigin = \"written\"\nexpect = \"Answered\"\nstatus = 200\nbody = '{body}'\n"
+    );
+    for (file, text) in [
+        (
+            "aiv.toml",
+            "edition = 4\nentry = \"main\"\n\n[modules.main]\nimports = [\"aiv/console\"]\nexports = [\"main\"]\ngrants = [\"Print\", \"Http<gateway>\"]\n",
+        ),
+        ("src/main.aivl", READER),
+        (SHAPE, CATALOGUE),
+        (
+            FORM,
+            "host: localhost\nport: 8443\ntimeout_ms: 5000\nmax_bytes: 16384\nsecret_env: none\ntest_loopback: true\nbody: json\nfixed: none\nkeep: none\nerror: none\n",
+        ),
+        (
+            "contracts/outbound/call/gateway.find.form",
+            "method: GET\npath: /v1/parts?ids={ids}\ninputs: FindInput\nreply: Found\naccept: 200\nrefuse: none\n",
+        ),
+        (SAMPLES, sample.as_str()),
+    ] {
+        fs::write(root.join(file), text).unwrap();
+    }
+    if recorded {
+        record(root, "find.two", "localhost:8443");
+    }
+    dir
+}
+
+/// Object keys that are data and an alternative chosen by a field, against a
+/// recorded reply that has both.
+#[test]
+fn a_shape_says_what_the_provider_really_sends() {
+    let dir = catalogue(PARTS, true);
+    let root = dir.path();
+    let (ok, said) = environment(root, &["check"], None);
+    assert!(ok && said.contains("1 outbound sample"), "{said}");
+    // The recording shows every line, so nothing is a claim.
+    assert!(!said.contains("Claimed"), "{said}");
+    assert!(fill(root).starts_with("Unchanged"));
+    // The seal lists the call. What comes back rests on the recording.
+    let sealed = seal(root);
+    assert!(!sealed.contains("claimed"), "{sealed}");
+
+    // The compiler asks for each alternative.
+    for gone in [
+        "  gateway.Unknown -> \"?\"\n",
+        "  gateway.String(text) -> text\n",
+    ] {
+        let dir = catalogue(PARTS, true);
+        edit(dir.path(), "src/main.aivl", gone, "");
+        let missing = self::said(dir.path(), "T001");
+        assert!(missing.contains("missing patterns"), "{missing}");
+    }
+
+    // An alternative that only the documentation has is a claim.
+    edit(
+        root,
+        SHAPE,
+        "  unknown\n",
+        "  unknown\n  date\n    day String at value\n",
+    );
+    placed(root, "U005", SHAPE, 25, "Datum.date");
+    assert!(fill(root).contains(
+        "Claimed, because no recording shows it: Datum.date, Datum.date.day String at value"
+    ));
+    let shape = fs::read_to_string(root.join(SHAPE)).unwrap();
+    assert!(
+        shape.ends_with("  unknown\n  date claimed\n    day String at value\n"),
+        "{shape}"
+    );
+    let gateway = "  gateway.Unknown -> \"?\"\n";
+    edit(
+        root,
+        "src/main.aivl",
+        gateway,
+        &format!("{gateway}  gateway.Date(day) -> day\n"),
+    );
+    let (ok, said) = environment(root, &["check"], None);
+    assert!(
+        ok && said.contains("2 without a recording: Datum.date, Datum.date.day"),
+        "{said}"
+    );
+
+    // The value beside a key can be a text or a list.
+    let more = PARTS.replace(
+        "\"label\":",
+        "\"names\":{\"en\":\"Bolt\",\"de\":\"Bolzen\"},\"tags\":{\"use\":[\"a\",\"b\"],\"9\":[]},\"label\":",
+    );
+    let dir = catalogue(&more, true);
+    let lines = "  label Result(String, Nil)\n";
+    edit(
+        dir.path(),
+        SHAPE,
+        lines,
+        &format!("{lines}  names Result(List(Name), Nil)\n  tags Result(List(Tag), Nil)\n"),
+    );
+    edit(
+        dir.path(),
+        SHAPE,
+        "record Fact\n",
+        "record Name\n  language String key\n  text String value\n\nrecord Tag\n  kind String key\n  words List(String) value\n\nrecord Fact\n",
+    );
+    let (ok, said) = environment(dir.path(), &["check"], None);
+    assert!(ok && !said.contains("Claimed"), "{said}");
+    edit(dir.path(), SHAPE, "text String value", "text Int value");
+    let wrong = placed(dir.path(), "U005", SHAPE, 18, "Name.text");
+    assert!(
+        wrong.contains("find.two has a String, and this line reads Int."),
+        "{wrong}"
+    );
+
+    // Declared from the documentation, and recorded later.
+    let dir = catalogue(
+        &PARTS.replace(
+            ",{\"name\":\"origin\",\"datum\":{\"type\":\"unknown\"}}",
+            "",
+        ),
+        false,
+    );
+    claim(dir.path());
+    let read = || fs::read_to_string(dir.path().join(SHAPE)).unwrap();
+    assert!(
+        read().contains("\nchoice Datum by type claimed\n  quantity\n"),
+        "{}",
+        read()
+    );
+    assert!(kit(&["check"], dir.path()).status.success());
+    record(dir.path(), "find.two", "localhost:8443");
+    fill(dir.path());
+    let end = "\nchoice Datum by type\n  quantity\n    amount Int at value.amount\n    value.unit unread\n  string\n    text String at value\n  unknown claimed\n";
+    assert!(read().ends_with(end), "{}", read());
+    assert!(kit(&["check"], dir.path()).status.success());
+
+    // Without a line the Kit writes what arrived, and the author chooses.
+    let dir = catalogue(PARTS, true);
+    let root = dir.path();
+    let (head, _) = CATALOGUE.split_once("  quantity\n").unwrap();
+    fs::write(root.join(SHAPE), format!("{head}  ?\n")).unwrap();
+    placed(root, "U001", SHAPE, 19, "Datum");
+    let said = fill(root);
+    assert!(
+        said.contains("alternative Datum.quantity · Replace ?")
+            && said.contains("\n    amount Int at value.amount\n"),
+        "{said}"
+    );
+    let shape = fs::read_to_string(root.join(SHAPE)).unwrap();
+    let kit = "  quantity\n    ?\n    value unread\n  string\n    ?\n    value unread\n  unknown\n";
+    assert_eq!(shape, format!("{head}{kit}"));
+
+    // Before anybody chose, it says which keys look like data and which text
+    // seems to choose.
+    let (head, _) = CATALOGUE.split_once("record Found\n").unwrap();
+    fs::write(root.join(SHAPE), format!("{head}record Found\n  ?\n")).unwrap();
+    assert!(fill(root).contains("The keys of parts look like data."));
+    let (head, _) = CATALOGUE.split_once("choice Datum").unwrap();
+    fs::write(root.join(SHAPE), head).unwrap();
+    let said = fill(root);
+    assert!(
+        said.contains("type seems to say which form Datum has."),
+        "{said}"
+    );
+}
+
+/// A reply that does not fit is refused at the line of the shape and with what
+/// the reply has there. A value of the reply appears only as a text to list.
+#[test]
+fn a_reply_that_does_not_fit_names_the_line() {
+    for (from, to, line, field, why) in [
+        (
+            "  id String key\n",
+            "",
+            5,
+            "Found.parts",
+            "find.two has an object and no list. If its keys are data, start record Part with a line for them, as id String key.",
+        ),
+        (
+            "label Result(String, Nil)",
+            "label String",
+            10,
+            "Part.label",
+            "find.two has no value. If it can be absent, write its type as Result(T, Nil).",
+        ),
+        (
+            "amount Int at",
+            "amount Bool at",
+            20,
+            "Datum.quantity.amount",
+            "find.two has an Int, and this line reads Bool.",
+        ),
+        (
+            "batch unread",
+            "batch List(String)",
+            6,
+            "Found.batch",
+            "find.two has a String, and this line reads List(String).",
+        ),
+        (
+            "  unknown\n",
+            "",
+            18,
+            "Datum",
+            "find.two has a text that no line lists: \"unknown\".",
+        ),
+    ] {
+        let dir = catalogue(PARTS, true);
+        let root = dir.path();
+        edit(root, SHAPE, from, to);
+        let said = placed(root, "U005", SHAPE, line, field);
+        assert!(said.contains(why), "{said}");
+        // Filling does not turn a contradiction into a claim.
+        if field != "Datum" {
+            let before = fs::read_to_string(root.join(SHAPE)).unwrap();
+            let out = kit(&["contract", "fill", "gateway"], root);
+            assert!(!out.status.success(), "{out:?}");
+            assert_eq!(fs::read_to_string(root.join(SHAPE)).unwrap(), before);
+        }
+    }
+    // The text that chooses is missing, or it is none.
+    for gone in ["\"type\":null", "\"kind\":\"unknown\""] {
+        let dir = catalogue(&PARTS.replace("\"type\":\"unknown\"", gone), true);
+        let said = placed(dir.path(), "U005", SHAPE, 16, "Fact.datum");
+        assert!(
+            said.contains("find.two has no text at type, and choice Datum needs one."),
+            "{said}"
+        );
+    }
+    // The host's own client says the same of a reply that somebody wrote.
+    let colour = PARTS.replace("\"unknown\"", "\"col\u{1b}our\"");
+    for (body, why) in [
+        (
+            colour.as_str(),
+            r#""parts[1].facts[2].datum.type" chooses one of quantity, string, unknown and the sample has "col\u001Bour"."#,
+        ),
+        (
+            &PARTS.replace("12", "true"),
+            r#""parts[1].facts[0].datum.value.amount" is declared Int and the sample has a boolean."#,
+        ),
+        (
+            &PARTS.replace("\"type\":\"unknown\"", "\"type\":null"),
+            r#""parts[1].facts[2].datum.type" chooses the form of the object and the sample has no text there."#,
+        ),
+        (
+            r#"{"parts":[{"label":"x"}]}"#,
+            r#""parts" is declared an object whose keys are data and the sample has a list."#,
+        ),
+    ] {
+        let dir = catalogue(&body.replace('\u{1b}', "\\u001b"), false);
+        claim(dir.path());
+        let said = said(dir.path(), "N104");
+        assert!(said.contains(why) && !said.contains('\u{1b}'), "{said}");
+        assert!(!said.contains("44469"), "{said}");
+    }
+    // With a constructor for any other text the same reply is read, and some
+    // providers write an object without entries as a list.
+    let colour = colour.replace("col\u{1b}our", "colour");
+    for body in [colour.as_str(), r#"{"parts":[]}"#, r#"{"parts":{}}"#] {
+        let dir = catalogue(body, false);
+        claim(dir.path());
+        edit(dir.path(), SHAPE, "Datum by type", "Datum by type or Other");
+        let row = "  gateway.Unknown -> \"?\"\n";
+        edit(
+            dir.path(),
+            "src/main.aivl",
+            row,
+            &format!("{row}  gateway.Other(kind) -> kind\n"),
+        );
+        let (ok, said) = environment(dir.path(), &["check"], None);
+        assert!(ok, "{said}");
+    }
+}
+
+/// Mark what a written reply cannot show.
+fn claim(root: &Path) {
+    let text = fs::read_to_string(root.join(SHAPE)).unwrap();
+    let text: Vec<_> = text
+        .lines()
+        .filter(|line| !line.ends_with(" unread"))
+        .collect();
+    fs::write(root.join(SHAPE), text.join("\n") + "\n").unwrap();
+    fill(root);
+}
+
+/// The notation, and what only a shape can say.
+#[test]
+fn entries_and_choices_have_one_spelling() {
+    for (from, to, line, field) in [
+        ("choice Datum by type", "choice Datum type", 18, "choice"),
+        (
+            "choice Datum by type",
+            "choice Datum by type or other",
+            18,
+            "Datum",
+        ),
+        ("  string\n    text", "  string\n  text", 23, "Datum.text"),
+        ("  unknown\n", "  unknown\n  unknown\n", 25, "Datum.unknown"),
+        // A text and a record would have one constructor.
+        ("  unknown\n", "  fact\n", 24, "Datum.fact"),
+        ("  id String key\n", "  id Int key\n", 9, "Part.id"),
+        ("  name String\n", "  name String value\n", 15, "Fact.name"),
+        (
+            "  ids String path\n",
+            "  ids String key\n",
+            2,
+            "FindInput.ids",
+        ),
+    ] {
+        let dir = catalogue(PARTS, true);
+        edit(dir.path(), SHAPE, from, to);
+        placed(dir.path(), "U004", SHAPE, line, field);
+    }
+    // aiv.toml gains neither.
+    let table = "\n[outbound.gateway.types]\nPart = ['id:String@{key}']\n";
+    let choice = "\n[outbound.gateway.choices.Datum]\nby = 'type'\ncases = []\n";
+    for more in [table, choice] {
+        let dir = project();
+        fs::remove_dir_all(dir.path().join("contracts")).unwrap();
+        fs::write(dir.path().join("aiv.toml"), format!("{}{more}", FILES[0].1)).unwrap();
+        assert!(said(dir.path(), "N101").contains("declares no choice"));
+    }
+}
+
 /// Turn a written sample into what the Kit writes for a live exchange. The mark
 /// has no key, so this is also all that a forger needs.
 fn record(root: &Path, sample: &str, at: &str) {

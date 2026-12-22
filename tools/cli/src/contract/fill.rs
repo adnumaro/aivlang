@@ -4,7 +4,12 @@
 //! nothing reads, `claimed` for each statement that no recording shows, and
 //! `written` for a reply that nobody recorded. A new claim is no approval. The
 //! seal does not list it until an operator decides.
-use super::{Basis, FORM, SHAPE, UNSEEN, evidence::Survey, named, place, shape::Decl};
+use super::{
+    Basis, FORM, SHAPE, UNSEEN,
+    evidence::{Survey, misfits, shown},
+    named, place, report,
+    shape::Decl,
+};
 use crate::Diagnostic;
 use aiv_core::{parse::lexer::string_to_keyword, strings::to_snake_case};
 use std::{
@@ -15,13 +20,22 @@ use std::{
 
 const WIDTH: usize = 96;
 
+/// Whether a line of a shape can hold a text of the provider.
+fn writable(text: &str) -> bool {
+    text.len() <= 64
+        && text.starts_with(|c: char| c.is_ascii_alphabetic())
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+}
+
 /// `a, b unread`, in as many lines as it takes.
-fn unread(keys: &[&str]) -> Vec<String> {
+fn unread(keys: &[&str], indent: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = String::new();
     for key in keys {
         if !line.is_empty() && line.len() + key.len() > WIDTH {
-            lines.push(format!("  {line} unread"));
+            lines.push(format!("{indent}{line} unread"));
             line.clear();
         }
         if !line.is_empty() {
@@ -29,7 +43,7 @@ fn unread(keys: &[&str]) -> Vec<String> {
         }
         line += key;
     }
-    lines.push(format!("  {line} unread"));
+    lines.push(format!("{indent}{line} unread"));
     lines
 }
 
@@ -64,6 +78,16 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
     let count = basis.samples.iter().filter(|sample| sample.proves).count();
     let lowered = &basis.lowered;
     let (d, decls) = (&lowered.destination, &lowered.decls);
+    // A mark on a line that a recording contradicts would call it a claim.
+    let wrong = misfits(name, lowered, &basis.samples);
+    if !wrong.is_empty() {
+        if asked {
+            return Err(report(&wrong));
+        }
+        println!("Nothing filled, because the shape does not fit this recording.");
+        println!("{}", report(&wrong).message);
+        return Ok(());
+    }
     let seen = Survey::of(d, decls, &basis.samples, false);
     let source = parts.shape.as_deref().unwrap_or("");
     let mut lines: Vec<Vec<String>> = source.lines().map(|line| vec![line.into()]).collect();
@@ -83,10 +107,12 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         // A claim about the whole, or one for each line that nothing shows.
         // Where nobody has chosen what to read there is nothing to claim yet.
         let reached = seen.decls.contains(&decl.name);
-        mark(
-            &mut lines[decl.line - 1][0],
-            !reached && !decl.items.is_empty(),
-        );
+        // The claim of a choice covers its alternatives. One without a field is
+        // a statement too.
+        let covered = decl.of.as_ref().is_some_and(|of| !seen.decls.contains(of));
+        let chosen = decl.of.is_some() || decl.by.is_some();
+        let said = !decl.items.is_empty() || chosen && !decl.open;
+        mark(&mut lines[decl.line - 1][0], !reached && !covered && said);
         for item in &decl.items {
             let shown = seen.names.contains(&(decl.name.clone(), item.name.clone()));
             mark(&mut lines[item.line - 1][0], reached && !shown);
@@ -98,11 +124,37 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         let keys = left(&decl.name);
         if !keys.is_empty() {
             let at = old.first().unwrap_or(&decl.end);
-            lines[at - 1].extend(unread(&keys));
+            let indent = if decl.of.is_some() { "    " } else { "  " };
+            lines[at - 1].extend(unread(&keys, indent));
+        }
+    }
+    // Alternatives that arrived and have no line yet.
+    let mut strange = Vec::new();
+    for decl in decls.iter().filter(|decl| decl.by.is_some()) {
+        let texts = seen
+            .unlisted
+            .keys()
+            .filter(|(choice, _)| *choice == decl.name);
+        let (new, odd): (Vec<_>, Vec<_>) = texts.map(|(_, text)| text).partition(|t| writable(t));
+        strange.extend(odd.into_iter().map(|text| (decl.name.as_str(), text)));
+        let own = decls.iter().filter(|d| d.of.as_ref() == Some(&decl.name));
+        let end = own.map(|d| d.end).max().unwrap_or(decl.end).max(decl.end);
+        if !new.is_empty() {
+            for line in &mut lines[decl.line..end] {
+                line.retain(|line| line != "  ?");
+            }
+        }
+        for text in new {
+            let keys = left(&format!("{}.{text}", decl.name));
+            lines[end - 1].push(format!("  {text}"));
+            if !keys.is_empty() {
+                lines[end - 1].push("    ?".into());
+                lines[end - 1].extend(unread(&keys, "    "));
+            }
         }
     }
     // Records that a form names and nobody has declared.
-    let known = |name: &str| decls.iter().any(|decl| decl.name == name);
+    let known = |name: &str| name.contains('.') || decls.iter().any(|decl| decl.name == name);
     let new: Vec<_> = seen.decls.iter().filter(|name| !known(name)).collect();
     let mut shape: Vec<String> = lines.into_iter().flatten().collect();
     if !new.is_empty() {
@@ -115,7 +167,7 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         shape.extend([format!("record {name}"), "  ?".into()]);
         let keys = left(name);
         if !keys.is_empty() {
-            shape.extend(unread(&keys));
+            shape.extend(unread(&keys, "  "));
         }
     }
 
@@ -197,6 +249,12 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
             claims.join(", ")
         );
     }
+    for (choice, text) in strange {
+        println!(
+            "A recording has a text that no line can hold, in {choice}: {}. Name a constructor for any other text, as choice {choice} by place or Other.",
+            shown(text)
+        );
+    }
     let none = Decl::default();
     for name in &seen.decls {
         let types = seen.types(name);
@@ -221,15 +279,31 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         if types.is_empty() {
             continue;
         }
+        // A line for an alternative stands one step further in.
+        let (what, step) = match name.contains('.') {
+            true => ("alternative", "  "),
+            false => ("record", ""),
+        };
         if open {
             println!(
-                "record {name} · Replace ? with the lines that the program needs, then aivk contract fill."
+                "{what} {name} · Replace ? with the lines that the program needs, then aivk contract fill."
             );
         } else {
-            println!("record {name} · new and not read:");
+            println!("{what} {name} · new and not read:");
         }
         for line in choices(&types, decl) {
-            println!("{line}");
+            println!("{step}{line}");
+        }
+        for path in seen.keyed(name) {
+            println!(
+                "The keys of {path} look like data. If they are, start the record of that List with a line for them, as id String key."
+            );
+        }
+        let chooser = seen.choosers.get(name).filter(|_| open && step.is_empty());
+        if let Some(by) = chooser {
+            println!(
+                "{by} seems to say which form {name} has. If it does, write choice {name} by {by} in place of record {name}, without lines, then aivk contract fill."
+            );
         }
     }
     Ok(())
