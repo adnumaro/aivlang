@@ -22,7 +22,7 @@ Without a Kit the script says so and exits 2.
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3 and N5 to N11 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `55 closed, 5 open, 1 groups skipped` and the native Kit `58 closed, 4 open, 1 groups skipped`. The open cases are K7 on the server Kit, and P3 and T1 three times on both. E1 to E3 need a Kit that knows Edition 5. The counts of older Kits on this page were taken without them. Older native Kits leave these open:
+N1 to N3 and N5 to N11 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. The server Kit prints `59 closed, 5 open, 1 groups skipped` and the native Kit `62 closed, 4 open, 1 groups skipped`. The open cases are K7 on the server Kit, and P3 and T1 three times on both. E1 to E3 need a Kit that knows Edition 5. The counts of older Kits on this page were taken without them. Older native Kits leave these open:
 
 | Kit | Open among N1 to N11 |
 |---|---|
