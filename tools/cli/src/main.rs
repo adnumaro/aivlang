@@ -159,16 +159,17 @@ impl Diagnostic {
             }
             eprintln!("{value}");
         } else {
-            // shortcut: a control character of a file is escaped here and a line
-            // break is not. The samples branch brings one type for all output.
-            let message: Vec<_> = self.message.lines().map(contract::show::tame).collect();
-            eprintln!("{} · {}", self.code, message.join("\n"));
+            // Only the Kit starts a line at the margin. A line inside a message
+            // may come from a file. shortcut: such a line is indented and not
+            // quoted, until the samples branch brings one type for all output.
+            let message: Vec<_> = self.message.split('\n').map(contract::show::tame).collect();
+            eprintln!("{} · {}", self.code, message.join("\n  "));
             if let Some(text) = hint {
                 eprintln!("  {text}");
             }
             if let (Some(path), Some(row), Some(pos)) = (file, line, col) {
                 eprintln!("  {path}:{row}:{pos}");
-                if let Some(text) = excerpt {
+                if let Some(text) = excerpt.map(|text| contract::show::tame(&text)) {
                     eprintln!("  {text}\n  {}^", " ".repeat(pos - 1));
                 }
             }

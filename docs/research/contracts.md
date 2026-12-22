@@ -120,7 +120,7 @@ recorder rita PUBLIC
 approvals 1
 ```
 
-`aivk contract seal shop PROJECT --key FILE` signs nothing. It prints what the key would approve: all of it the first time, and later every entry that differs from what the same key signed last. Repeat it with the `--expect` value that it prints to sign that text and no other. `aivk teach --approval` is the lesson. `aivk check` then prints a line that starts with `Approved`, with the approver, the start of the public key and the trust file in force. No other line of the Kit starts with that word, and no text of a project can write one.
+`aivk contract seal shop PROJECT --key FILE` signs nothing. It prints what the key would approve: all of it the first time, and later every entry that differs from what the same key signed last. Repeat it with the `--expect` value that it prints to sign that text and no other. `aivk teach --approval` is the lesson. `aivk check` then prints a line that starts with `Approved`, with the approver, the start of the public key and the trust file in force. No other line of the Kit starts with that word at the margin, and no text of a project can write one there. A refusal about a source or `aiv.toml` can hold a line of that file. It stands two spaces in.
 
 The review is what an approver decides on, so two rules hold for it.
 

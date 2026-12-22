@@ -1862,7 +1862,7 @@ fn an_approval_covers_the_program_that_runs() {
         "[modules.domain]",
         "[modules.extra]\nexports = [\"one\"]\n\n[modules.domain]",
     );
-    held(operator.run(root, &SEND), "\nsrc/extra.aivl · new");
+    held(operator.run(root, &SEND), "\n  src/extra.aivl · new");
     operator.sign(root, "alice");
     held(operator.run(root, &SEND), "N103");
     fs::remove_file(root.join("src/extra.aivl")).unwrap();
@@ -2144,6 +2144,62 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
     }
     // Most of them are shown, in the form that no file can forge.
     assert!(seen > 40, "{seen}");
+    // Other parts of the Kit read these. Their refusals can hold a line of a
+    // file, two spaces in. Only the Kit starts one at the margin.
+    let others: [(&str, Plant); 7] = [
+        ("the entry", |r, x| {
+            edit(
+                r,
+                "aiv.toml",
+                "entry = \"payment\"",
+                &format!("entry = {}", toml(x)),
+            )
+        }),
+        ("an import", |r, x| {
+            edit(r, "aiv.toml", "\"aiv/tx\"", &toml(x))
+        }),
+        ("an export", |r, x| {
+            edit(
+                r,
+                "aiv.toml",
+                "exports = [\"main\"]",
+                &format!("exports = [{}]", toml(x)),
+            )
+        }),
+        ("a module's file", |r, x| {
+            let name = format!("src/a{}.aivl", x.replace('/', "_"));
+            fs::write(r.join(name), "a = 1\n").unwrap();
+        }),
+        ("a file of infra", |r, x| {
+            fs::create_dir(r.join("infra")).unwrap();
+            fs::write(r.join(format!("infra/a{}", x.replace('/', "_"))), "a").unwrap();
+        }),
+        ("a file of samples", |r, x| {
+            fs::write(
+                r.join(format!("samples/a{}.toml", x.replace('/', "_"))),
+                "a",
+            )
+            .unwrap();
+        }),
+        ("a source", |r, x| {
+            fs::write(r.join("src/domain.aivl"), format!("a = \"{x}\" + 1\n")).unwrap();
+        }),
+    ];
+    for (place, plant) in others {
+        for args in [&commands[0][..], commands[1], commands[4]] {
+            let dir = project();
+            plant(dir.path(), &plants[0]);
+            let (_, said) = operator.run(dir.path(), args);
+            assert!(
+                !said.contains(['\u{1b}', '\r', '\u{9b}', '\u{202e}']),
+                "{place} {said:?}"
+            );
+            assert!(
+                !said.lines().any(|line| line.starts_with("Approved")),
+                "{place} {said:?}"
+            );
+        }
+    }
     // A key of the provider becomes no line of the shape that nobody wrote.
     let key = r#""batch":"b-1","x\nrecord Evil\n  a Int\u001b":1"#;
     let dir = catalogue(&PARTS.replace("\"batch\":\"b-1\"", key), true);
