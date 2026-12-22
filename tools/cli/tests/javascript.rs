@@ -298,7 +298,11 @@ fn preserve_previous_and_unmanaged_outputs() {
 fn a_decimal_slot_of_a_template_needs_no_module() {
     let dir = client();
     let root = dir.path();
-    fs::write(root.join("aiv.toml"), CLIENT.replace("edition=4", "edition=5")).unwrap();
+    fs::write(
+        root.join("aiv.toml"),
+        CLIENT.replace("edition=4", "edition=5"),
+    )
+    .unwrap();
     let source = "main = \"n\",3 |> f\"$0 ($1:d)\"\n";
     fs::write(root.join("src/app.aivl"), source).unwrap();
     success(root);

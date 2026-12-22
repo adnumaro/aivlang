@@ -1,7 +1,7 @@
 {
   "version": "0.3.0-dev.2",
   "edition": 4,
-  "fingerprint": "602d50ff2a79e50ed28264758d70e4db92b8bc00608924ec63b42d4d7fd8c9ea",
+  "fingerprint": "8ab706dd6ac827fb73608655d12317f510576a9e65c903551b3628defebb137f",
   "reference": {
     "api": {
       "available": {
@@ -351,7 +351,7 @@
         "code": "P007",
         "column": 14,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Use ~p\"text\" for a literal or ~p\"$name\" for interpolation.",
         "ok": false
@@ -364,7 +364,7 @@
         "code": "P007",
         "column": 14,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Use ~p\"text\" for a literal or ~p\"$name\" for interpolation.",
         "ok": false
@@ -377,7 +377,7 @@
         "code": "P007",
         "column": 14,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Use ~p\"text\" for a literal or ~p\"$name\" for interpolation.",
         "ok": false
@@ -390,7 +390,7 @@
         "code": "P007",
         "column": 14,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Print with ~p\"text\" or ~p(expression).",
         "ok": false
@@ -485,7 +485,7 @@
         "code": "P007",
         "column": 14,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Print with ~p\"text\" or ~p(expression).",
         "ok": false
@@ -510,7 +510,7 @@
         "code": "P007",
         "column": 3,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 3,
         "message": "Use ~p\"text\" for a literal or ~p\"$name\" for interpolation.",
         "ok": false
@@ -535,7 +535,7 @@
         "code": "P007",
         "column": 17,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 2,
         "message": "Use one complete, single-line equation: result x y = x,y |> first second.",
         "ok": false
@@ -572,7 +572,7 @@
         "code": "P007",
         "column": 19,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Write Boolean values and patterns as True or False.",
         "ok": false
@@ -884,7 +884,7 @@
         "code": "P007",
         "column": 14,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Write a chain of two or more functions as inputs |> first second, with optional final ~p.",
         "ok": false
@@ -897,7 +897,7 @@
         "code": "P007",
         "column": 30,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Write |> only once. Separate stages with spaces.",
         "ok": false
@@ -910,7 +910,7 @@
         "code": "P007",
         "column": 14,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Move the first call into the chain, as in x |> first second(2) third.",
         "ok": false
@@ -932,7 +932,7 @@
         "code": "P007",
         "column": 35,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
         "ok": false
@@ -945,7 +945,7 @@
         "code": "P007",
         "column": 35,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
         "ok": false
@@ -964,7 +964,7 @@
         "code": "P007",
         "column": 25,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Put all inputs to the first stage before |>.",
         "ok": false
@@ -993,7 +993,7 @@
         "code": "P007",
         "column": 35,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
         "ok": false
@@ -1006,7 +1006,7 @@
         "code": "P007",
         "column": 34,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
         "ok": false
@@ -1019,7 +1019,7 @@
         "code": "P007",
         "column": 34,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
         "ok": false
@@ -1051,7 +1051,7 @@
         "code": "P007",
         "column": 3,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 4,
         "message": "Put the expression or case header on the same line as '='.",
         "ok": false
@@ -1154,7 +1154,7 @@
         "code": "P007",
         "column": 34,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Omit the trailing comma.",
         "ok": false
@@ -1182,7 +1182,7 @@
         "code": "P007",
         "column": 26,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Supply at least two named stages, then optionally ~p. Use calls for a single stage.",
         "ok": false
@@ -1229,7 +1229,7 @@
         "code": "P007",
         "column": 21,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Supply at least two named stages, then optionally ~p. Use calls for a single stage.",
         "ok": false
@@ -1274,7 +1274,7 @@
         "code": "P007",
         "column": 3,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 4,
         "message": "Put the expression or case header on the same line as '='.",
         "ok": false
@@ -1319,7 +1319,7 @@
         "code": "P007",
         "column": 3,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 6,
         "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only.",
         "ok": false
@@ -1335,7 +1335,7 @@
         "code": "P007",
         "column": 3,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 4,
         "message": "Put the expression or case header on the same line as '='.",
         "ok": false
@@ -1437,7 +1437,7 @@
         "code": "P007",
         "column": 13,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 3,
         "message": "Put leading bindings and condition rows below '='.",
         "ok": false
@@ -1484,7 +1484,7 @@
         "code": "P007",
         "column": 15,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 5,
         "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only.",
         "ok": false
@@ -1497,7 +1497,7 @@
         "code": "P007",
         "column": 3,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 2,
         "message": "Put the expression or case header on the same line as '='.",
         "ok": false
@@ -1529,7 +1529,7 @@
         "code": "P007",
         "column": 18,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 4,
         "message": "Use one complete, single-line equation: result x y = x,y |> first second.",
         "ok": false
@@ -1985,7 +1985,7 @@
         "code": "P007",
         "column": 17,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 3,
         "message": "Construct a failure with ~e\"code\" or ~e(payload). Match with Error(payload).",
         "ok": false
@@ -2148,7 +2148,7 @@
         "code": "P007",
         "column": 11,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 5,
         "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only.",
         "ok": false
@@ -2371,7 +2371,7 @@
         "code": "P007",
         "column": 17,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 8,
         "message": "Use ~e\"code\" for a literal error code.",
         "ok": false
@@ -2384,7 +2384,7 @@
         "code": "P007",
         "column": 17,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 8,
         "message": "Construct a failure with ~e\"code\" or ~e(payload). Match with Error(payload).",
         "ok": false
@@ -2445,7 +2445,7 @@
         "code": "P007",
         "column": 15,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 9,
         "message": "Omit the trailing comma.",
         "ok": false
@@ -2575,7 +2575,7 @@
         "code": "P007",
         "column": 22,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Omit f on a plain string.",
         "ok": false
@@ -2594,7 +2594,7 @@
         "code": "P007",
         "column": 27,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 2,
         "message": "Omit the trailing comma.",
         "ok": false
@@ -2654,7 +2654,7 @@
         "code": "P007",
         "column": 25,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 2,
         "message": "Omit the trailing comma.",
         "ok": false
@@ -2862,7 +2862,7 @@
         "code": "P007",
         "column": 24,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 6,
         "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only.",
         "ok": false
@@ -2956,7 +2956,7 @@
         "code": "P007",
         "column": 3,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 2,
         "message": "Start declarations at column one. Indent each body, continuation or case arm by two spaces.",
         "ok": false
@@ -2969,7 +2969,7 @@
         "code": "P007",
         "column": 3,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 2,
         "message": "Put the expression or case header on the same line as '='.",
         "ok": false
@@ -3049,7 +3049,7 @@
         "code": "P007",
         "column": 23,
         "file": "<stdin>",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 3,
         "message": "Supply at least two named stages, then optionally ~p. Use calls for a single stage.",
         "ok": false
@@ -3083,7 +3083,7 @@
         "code": "P007",
         "column": 1,
         "file": "src/domain.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Write functions as equations. Put public domain types in a data module.",
         "ok": false
@@ -3099,7 +3099,7 @@
         "code": "P007",
         "column": 33,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Pass arguments positionally in declaration order.",
         "ok": false
@@ -3258,7 +3258,7 @@
         "code": "P007",
         "column": 16,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 2,
         "message": "Use a bare identifier for this object key.",
         "ok": false
@@ -3340,7 +3340,7 @@
         "code": "P007",
         "column": 24,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 3,
         "message": "Read a literal JSON field with row@field. Use json.get for dynamic keys.",
         "ok": false
@@ -3693,7 +3693,7 @@
         "code": "P007",
         "column": 38,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 7,
         "message": "Use indented case arms or leading let bindings. Braces in equations are for #{...} only.",
         "ok": false
@@ -3926,7 +3926,7 @@
         "code": "P007",
         "column": 25,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "List effects in alphabetical order.",
         "ok": false
@@ -4096,7 +4096,7 @@
         "code": "P007",
         "column": 6,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 6,
         "message": "This parameter already has a type in [inputs]. Write its name only.",
         "ok": false
@@ -4143,7 +4143,7 @@
         "code": "P007",
         "column": 12,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "List effects in alphabetical order.",
         "ok": false
@@ -4168,7 +4168,7 @@
         "code": "P007",
         "column": 23,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 1,
         "message": "Use ~t(expression). The compiler supplies the site.",
         "ok": false
@@ -4301,7 +4301,7 @@
         "code": "P007",
         "column": 39,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 6,
         "message": "Pass arguments positionally in declaration order.",
         "ok": false
@@ -4337,7 +4337,7 @@
         "code": "P007",
         "column": 53,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 3,
         "message": "Pass arguments positionally in declaration order.",
         "ok": false
@@ -4626,7 +4626,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Use edition 4 for role lists. Do not mix them or sql_plaintext with access.read.",
+        "message": "Use edition 4 or 5 for role lists. Do not mix them or sql_plaintext with access.read.",
         "ok": false
       },
       "project4": "P427",
@@ -4785,7 +4785,7 @@
         "code": "P007",
         "column": 23,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 6,
         "message": "Pass arguments positionally in declaration order.",
         "ok": false
@@ -5408,7 +5408,7 @@
         "code": "P007",
         "column": 53,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 3,
         "message": "Write Boolean values and patterns as True or False.",
         "ok": false
@@ -5455,7 +5455,7 @@
         "code": "P007",
         "column": 25,
         "file": "src/main.aivl",
-        "hint": "Keep edition 4. See aivk teach --error P007 for canonical syntax.",
+        "hint": "Keep the project edition. See aivk teach --error P007 for canonical syntax.",
         "line": 2,
         "message": "Pass arguments positionally in declaration order.",
         "ok": false

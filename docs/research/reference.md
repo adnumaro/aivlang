@@ -61,14 +61,14 @@ The following changes require the experimental Kit from this checkout. Try a tem
 printf '%s\n' 'main!Print = ~p ready' 'ready = "All aboard"' | bin/aivk single --edition 5
 ```
 
-In a value position, `ready` calls the resolved zero-parameter function each time it occurs. The same rule applies to `port.ready`. Parameters, pattern variables and local bindings shadow declarations. Constructors such as `Free` retain their value semantics. A function with parameters still takes arguments in parentheses or through a pipe. Named callbacks retain the existing checks on signature and effects.
+A declaration without parameters and without effects is a value. Its bare name is the only spelling, also for `port.ready`. A declaration with effects acts at each use, so it keeps `()`, as in `publish.run()`. Parameters, pattern variables and local bindings shadow declarations. Constructors such as `Free` retain their value semantics. A function with parameters still takes arguments in parentheses or through a pipe. Named callbacks retain the existing checks on signature and effects.
 
 ```aiv
 main!Print = "Lima","B2" |> board ~p
 board town::String gate::String = town <> " at " <> gate
 ```
 
-The example shows the annotation syntax. Both types can be inferred here, so prefer `board town gate = town <> " at " <> gate`. Use `seat::domain.Seat` when field selection needs a nominal type. Keep a single colon in data declarations and manifest contracts. If `[inputs]` supplies the type, write just the name in the equation.
+The example shows the annotation syntax. Both types can be inferred here, so prefer `board town gate = town <> " at " <> gate`. Use `seat::Seat` when field selection needs a nominal type. Keep a single colon in data declarations and manifest contracts. If `[inputs]` supplies the type, write just the name in the equation.
 
 ```aiv
 Seat = Free | Held(String)
@@ -95,7 +95,13 @@ main!Print =
 
 This prints `Aiv` and then `Aiv!`. The full expression before the marker supplies the value. Ordinary strings retain literal dollars, and `f"..."` still interpolates. A simple `let` needs a following result. A chain with a named stage such as `let result = s |> decorate ~p` still binds the result of the entire chain. In that case `result` is `Nil`.
 
-#### Pipe templates
+##### Names and fields
+
+Write a type or constructor without its module when one authorised module declares it, as in `seat::Seat`. When two declare it, write the module at each use. Names of the language and private names of the module itself are always bare. Functions keep their module. Type modules need no import lines.
+
+Build and match a value with two or more fields by field name, in any order, as in `Order(id, amount: total)`. A variable with the field's name stands alone. End a pattern with `..` to skip fields. One field stays positional, as in `Ok(x)`. Arguments with effects follow the declared order. `aivk teach --error P008` and `P009` explain the refusals, and `aivk repair` rewrites every use of a name in a module at once.
+
+### Pipe templates
 
 A template occupies the entire right side of one pipe. Use `f"..."` to build a String and `~p"..."` to print directly. The latter requires the approved console import, a Print grant and a declared Print effect. It returns `Nil`.
 
