@@ -1,0 +1,74 @@
+packages/ui/web/project.mjs
+  s_375caf2c9b7946::t_29a176e2f73081 32-39,54,58,65-66
+docs/research/status.md
+  s_375caf2c9b7946::t_3c3593a207abdc 37
+bench/ui/activation/observe.mjs
+  s_375caf2c9b7946::t_febbd218c5e6dc 2,10,20-23,25,76-77,79,85,87,120-121,123,127-128,130-134,136,138-143,146-148,150-158,168,172
+  s_375caf2c9b7946::t_743385a8fff7e9 57,122,124,129,135,137,144
+docs/research/escapes.md
+  s_375caf2c9b7946::t_63bd77fd3062a9 21,240-241,243-256,306
+  s_375caf2c9b7946::t_e1722309f30c85 242
+packages/ui/web/base.css
+  s_375caf2c9b7946::t_29a176e2f73081 8-10
+bench/ui/activation/check.sh
+  s_375caf2c9b7946::t_bd1f8cf85a1ccd 15-38
+  s_375caf2c9b7946::t_a49a3aa51adce9 2-3,7,10-14,39-105
+bench/ui/oracle/checks.aivl
+  s_375caf2c9b7946::t_a9ad61f6b94e26 7,45,47,56-104
+  s_375caf2c9b7946::t_f68d11cf829ea0 105
+bench/escapes/README.md
+  s_375caf2c9b7946::t_63bd77fd3062a9 93-94,112
+packages/ui/src/design.aivl
+  s_375caf2c9b7946::t_6d0b3996785624 7
+bench/ui/activation/src/app.aivl
+  s_375caf2c9b7946::t_cfd8a8a5378a64 3,5-8,12,16,24-29,32-38,44,51,55,60-64,67-71,86,88-90,97-99,101-109
+  s_375caf2c9b7946::t_8469fba0ee1170 30-31,65-66,91-96,100
+bench/ui/frame/README.md
+  s_375caf2c9b7946::t_f69b3a7c63de3c 30
+docs/research/current.md
+  s_375caf2c9b7946::t_63bd77fd3062a9 5-6
+  s_375caf2c9b7946::t_3c3593a207abdc 37
+packages/ui/web/browser.mjs
+  s_375caf2c9b7946::t_29a176e2f73081 23,34-36,63-64,72
+packages/ui/src/layout.aivl
+  s_375caf2c9b7946::t_6d0b3996785624 51,65,135-180,185,187-188
+CHANGELOG.md
+  s_375caf2c9b7946::t_3c3593a207abdc 5-6,8-9,94
+  s_375caf2c9b7946::t_fa3211cb7d03aa 7
+bench/ui/activation/src/domain.aivl
+  s_375caf2c9b7946::t_cfd8a8a5378a64 1
+bench/ui/equivalence/patch.aivl
+  s_375caf2c9b7946::t_a9ad61f6b94e26 22-23,43
+bench/ui/prisma/checks.aivl
+  s_375caf2c9b7946::t_a9ad61f6b94e26 48,71
+docs/research/roadmap.md
+  s_375caf2c9b7946::t_3c3593a207abdc 30
+docs/research/Aiv.sha256
+  s_375caf2c9b7946::t_48b01c57ee90f8 1
+docs/research/ui.md
+  s_375caf2c9b7946::t_3c3593a207abdc 95,101,121,125,135,137,139-148,150-170,173,234,239
+  s_375caf2c9b7946::t_63bd77fd3062a9 171
+  s_375caf2c9b7946::t_f69b3a7c63de3c 240
+justfile
+  s_375caf2c9b7946::t_3c3593a207abdc 434
+bench/ui/activation/aiv.toml
+  s_375caf2c9b7946::t_cfd8a8a5378a64 5-9
+bench/ui/activation/native/taps.aivl
+  s_375caf2c9b7946::t_4e203e807503da 1-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "518c38cc7da2c26bde62d26eae25107c51d4c26c",
+  "prompts": {},
+  "sessions": {
+    "s_375caf2c9b7946": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7864d041-ef9b-48b3-8fba-cc3b41679157",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
