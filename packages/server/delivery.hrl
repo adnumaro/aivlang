@@ -16,6 +16,8 @@ delivery_start() ->
     delivery_program(delivery_roots()).
 
 delivery(State,Pool,S,Workers,Limit,Open) ->
+    %% Fail the pass before it claims work for a service that may not commit.
+    ok = delivery_transaction(State,fun(_) -> ok end),
     Sources = maps:from_list([{Ticket,{Source,Revision}} || [Ticket,Source,Revision] <- Open]),
     Report = delivery_send(State,Pool,S,Sources,Workers,Limit,maps:keys(Sources),
                            #{claims=>0,worker_failures=>0}),
@@ -212,17 +214,17 @@ delivery_call(Role,Ticket,Value,Mark) ->
 delivery_conclude(State,Ticket,Kind,Key,Role,Outcome) ->
     Id = delivery_id(Ticket,Kind),
     delivery_transaction(State,fun(Ledger) ->
-        case prior(Id,Key,Ledger) of
-            none ->
+        case delivery_known(Id,Key,Ledger) of
+            false ->
                 {Version,Value} = row(Key,Ledger),
                 Shape = aiv_schema(),
                 Record = decode_record(Shape,Value),
-                Command = #{<<"id">> => Id,<<"key">> => Key,<<"version">> => Version},
+                Command = delivery_signed(#{<<"id">> => Id,<<"key">> => Key,<<"version">> => Version},Ledger),
                 case delivery_apply(delivery_settle(Role),[Record,Outcome],
                                     fun(Result) -> delivery_next(Shape,Value,Command,Result) end) of
                     {ok,{#{<<"value">> := Next} = Whole,Bytes}} ->
-                        case delivery_apply(delivery_entry(),[Key,decode_record(Shape,Next),{ok,Record}],
-                                            fun delivery_verdict/1) of
+                        {Entry,Arguments} = delivery_vote(Key,decode_record(Shape,Next),Record),
+                        case delivery_apply(Entry,Arguments,fun delivery_verdict/1) of
                             {ok,commit} ->
                                 _ = persist(Bytes,Whole,Ledger),
                                 committed;
@@ -235,7 +237,7 @@ delivery_conclude(State,Ticket,Kind,Key,Role,Outcome) ->
                     %% died. The delivery keeps its state and is never sent again.
                     lost -> exit(lost)
                 end;
-            _ -> duplicate
+            true -> duplicate
         end
     end).
 
@@ -256,7 +258,32 @@ delivery_next(Shape,Value,Command,Result) ->
     end.
 
 delivery_concluded(State,Ticket,Kind,Key) ->
-    delivery_transaction(State,fun(Ledger) -> prior(delivery_id(Ticket,Kind),Key,Ledger) =/= none end).
+    delivery_transaction(State,fun(Ledger) -> delivery_known(delivery_id(Ticket,Kind),Key,Ledger) end).
+
+%% Has the queue recorded this conclusion? Nobody else's revision counts.
+delivery_known(Id,Key,Ledger) ->
+    case prior(Id,Key,Ledger) of
+        none -> false;
+        Command -> Signed = delivery_signed(maps:remove(<<"actor">>,Command),Ledger), Signed = Command, true
+    end.
+
+%% Every revision of a guarded service names its author. The queue signs as
+%% itself, with a label that no person's reference can have. A service whose
+%% grants are disabled takes no revision from anybody, so the queue waits too.
+-ifdef(AIV_GATED).
+delivery_signed(#{<<"key">> := Key} = Command,{postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}) ->
+    Queue = crypto:hash(sha256,[<<"aiv/access/2/queue">>,0,Ns,0,Key]),
+    Command#{<<"actor">> => binary:encode_hex(Queue,lowercase)}.
+
+delivery_enabled(Conn,Schema) ->
+    #{rows := [[true]]} = pg_query(Conn, <<
+        "SELECT grant_epoch>0 AND grant_digest<>'' FROM ",Schema/binary,".contract WHERE singleton"
+    >>,[]),
+    ok.
+-else.
+delivery_signed(Command,_) -> Command.
+delivery_enabled(_,_) -> ok.
+-endif.
 
 delivery_id(Ticket,Kind) ->
     binary:encode_hex(crypto:hash(sha256,[<<"aiv/delivery/1">>,0,atom_to_binary(Kind),0,Ticket]),lowercase).
@@ -265,6 +292,7 @@ delivery_id(Ticket,Kind) ->
 delivery_transaction({postgres,Pool,Storage},Fun) ->
     {ok,Result} = pg_transaction(Pool,fun(Conn) ->
         pg_authorize(Conn,Storage),
+        ok = delivery_enabled(Conn,element(1,Storage)),
         Fun({postgres,Conn,Storage})
     end,[{timeout,25000}]),
     Result.

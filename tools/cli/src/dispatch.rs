@@ -71,7 +71,15 @@ pub(crate) fn observe(
 fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> {
     use crate::{project::Entry, runtime};
     use std::{fs, process::Stdio};
-    let on = if let Some(gate) = &app.gate {
+    let on = if let Some(delivery) = &app.dispatch {
+        if opts.on.as_ref().is_some_and(|on| *on != delivery.on) || opts.followers.is_some() {
+            return Err(Diagnostic::project(
+                "Q501",
+                "Omit --on and --followers. This project declares its selector and destination in [dispatch].",
+            ));
+        }
+        delivery.on.clone()
+    } else if let Some(gate) = &app.gate {
         let declared = gate
             .policy
             .publish
@@ -86,14 +94,6 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             ));
         };
         approved
-    } else if let Some(delivery) = &app.dispatch {
-        if opts.on.as_ref().is_some_and(|on| *on != delivery.on) || opts.followers.is_some() {
-            return Err(Diagnostic::project(
-                "Q501",
-                "Omit --on and --followers. This project declares its selector and destination in [dispatch].",
-            ));
-        }
-        delivery.on.clone()
     } else {
         opts.on.clone().unwrap_or_default()
     };
@@ -216,7 +216,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     let error = || {
         Diagnostic::project(
             "Q502",
-            "Dispatch did not confirm completion. Check ledger and inbox bindings, separate logins, database availability and keys. Retry with the original selector and dispatch key.",
+            "Dispatch did not confirm completion. Check ledger and inbox bindings, separate logins, database availability, keys and, for a guarded service, that its grants are enabled. Retry with the original selector and dispatch key.",
         )
     };
     let output = crate::runtime::service_command(&inputs)

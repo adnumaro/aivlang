@@ -117,5 +117,7 @@ delivery_kind(bool,Value) -> is_boolean(Value);
 delivery_kind({set,Pairs},Value) -> lists:keymember(Value,2,Pairs).
 
 %% The entry's verdict on a conclusion.
+delivery_verdict(true) -> commit;
+delivery_verdict(false) -> reject;
 delivery_verdict(commit) -> commit;
 delivery_verdict({reject,Reason}) when is_binary(Reason) -> reject.

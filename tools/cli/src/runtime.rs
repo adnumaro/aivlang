@@ -338,7 +338,11 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 "main([\"--repartition\" | Args]) -> repartition(Args);\n"
             };
             let records = app.web.as_ref().is_some_and(|web| web.records.is_some());
-            let guarded = if records {
+            // The dispatcher reads and signs guarded revisions. It serves nobody.
+            let queue = !admin.is_empty() && app.dispatch.is_some();
+            let guarded = if queue && app.gate.is_some() {
+                "-define(AIV_GATED,true)."
+            } else if records {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_RECORD_HOST,true)."
             } else if has_ui(app) {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_HTTPS_ONLY,true)."
@@ -349,6 +353,12 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             } else {
                 ""
             };
+            let asks = app
+                .dispatch
+                .as_ref()
+                .filter(|_| app.gate.is_some() && !queue)
+                .map(crate::delivery::asks)
+                .unwrap_or_default();
             let access = app
                 .gate
                 .as_ref()
@@ -364,6 +374,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let web = app
                 .web
                 .as_ref()
+                .filter(|_| !queue)
                 .map(|web| {
                     let ui = if has_ui(app) {
                         [
@@ -412,7 +423,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
-                 {fallback}{tail}\n{topology}{guarded}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
+                 {fallback}{tail}\n{topology}{guarded}{asks}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
                 aiv_server::LEDGER
             )
         }

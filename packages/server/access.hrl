@@ -350,6 +350,27 @@ gate_record(Bytes) ->
         end
     end.
 
+%% With a queue, only the queue records what a provider answered. A person may
+%% ask for a delivery, write the tags that the operator left to people, or
+%% leave the tag alone. A record that already asks for one can only be taken
+%% back. Any other change to it would be a second request.
+-ifdef(AIV_ASKS).
+gate_asks(#{<<"value">> := Value},Previous) ->
+    {Field,Asked,People} = ?AIV_ASKS,
+    #{Field := Next} = Value,
+    case maps:get(Field,Previous,none) of
+        Asked when Next =:= Asked -> throw(aiv_rejected);
+        Next -> ok;
+        _ ->
+            case Next =:= Asked orelse lists:member(Next,People) of
+                true -> ok;
+                false -> throw(aiv_rejected)
+            end
+    end.
+-else.
+gate_asks(_,_) -> ok.
+-endif.
+
 %% The caller sees its original request ID. Storage additionally binds
 %% authorship and, for private collections, a subject-scoped request ID.
 gate_write(Role,Command,Bound,Live) ->
@@ -364,6 +385,7 @@ gate_write(Role,Command,Bound,Live) ->
     end.
 
 gate_commit(Command,Bound,Previous,Live) ->
+    ok = gate_asks(Command,Previous),
     ?CHECK_CAPACITY(Command,Live),
     ok = gate_integrity(Command),
     ok = gate_vote(Command,Previous),

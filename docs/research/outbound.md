@@ -321,6 +321,43 @@ A client can still ask for a second request. If the entry lets it commit the sel
 
 A lookup must use GET. It settles a delivery only when its own outcome is `Answered` or `Refused` and the program concludes something new. `evidence --inbox` fails with Q503 while a delivery is escalated. Each pass lists up to 32 records for review with their key, ticket and state.
 
+## Serve people and send from one project
+
+A guarded `[web]` service can also have a queue. A person decides over HTTP or with a button on a page. The service commits that decision and answers at once. The next pass of `aivk dispatch` sends it, and the same page shows the outcome. [examples/checkout](../../examples/checkout/aiv.toml) is the payments example with people in front of it.
+
+```toml
+[dispatch]
+on = "stage=Pending"
+people = ["Draft"]
+```
+
+| Process | Holds | Does |
+|---|---|---|
+| `aivk serve` | Storage key, service login, grant directory | Checks who writes and commits. It is not started with the provider's credential |
+| `aivk dispatch` | All of those keys, the sender login and the credential, no grant directory | Sends and concludes. Its archive has no program module and none of the pages |
+
+Running the program apart from the credential was not what kept these two apart. Two rules did, and they are now stated in one place each.
+
+1. **Only the queue records an outcome.** The entry has to accept `Confirmed`, because the queue commits it through the same rule, and the entry cannot see who is asking. Without more, a person could write `Confirmed` with an invented reference. The service refuses that. A person may set the tag in `on`, set the tags in `people`, or leave the tag alone. Every other tag is the queue's, and an omission in the manifest closes instead of opening.
+2. **Every revision names its author, and the queue signs as itself.** Its mark cannot belong to a person. A revision with the id of a conclusion and another author does not count as one.
+
+Three rules follow from serving people.
+
+- A record that waits for the queue cannot be edited. The tag selects each new revision, so an edit would be a second request. A person can take the decision back, if `people` names a tag for that.
+- A committed decision stands, even if its author loses access before it is sent. An operator who disables the grants stops everything. The service takes no writes and the pass claims nothing.
+- Whoever may write the field may decide. That is the owner, and also editors when a page is shared.
+
+`people` is part of the policy that an operator activates. Changing it needs a new grant directory. `aivk check` refuses what this does not cover yet, with N201 and the name of the setting: `publish`, which is a queue of its own, and `web.owned`, `web.collections` and `web.records`, whose commits also keep rules between records.
+
+**What can still go wrong.**
+
+- A person takes a decision back while the provider is already working on it. The call cannot be recalled. The conclusion then meets a draft, the entry refuses it, and the delivery is `escalated`. The provider keeps the charge and the record says `Draft`. A person who presses the button again pays twice. Leave `people` empty where that matters, or give the entry a tag such as `Withdrawn` that cannot return to `Pending`.
+- Nothing starts a pass. A decision waits until an operator or a scheduler runs `aivk dispatch`.
+- An `escalated` record keeps its waiting tag. Without a tag in `people` nobody can move it from a page.
+- `aivk dev` serves such a project and does not deliver.
+
+The [live tests](../../tools/cli/tests/delivery_postgres/served.rs) cover the whole path over HTTP and with a button on a page. They try to write each outcome by hand, edit a waiting record, take a decision back before and during the call, disable the grants, remove the author, forge the id of a conclusion, and change the storage key between passes. Three changes took a wall away: the service does not ask who writes, the pass ignores disabled grants, a waiting record can be edited. Each fails a test.
+
 ## Keep the program away from the credentials
 
 The dispatcher holds the provider's credential, the storage key, the dispatch key, two PostgreSQL connections and the queue. Three pieces of application code take part in a delivery. `request` builds the call, `settle` reads the outcome and the entry's `main` votes on the conclusion. All three used to run inside the dispatcher, and the compiler's purity check was the only separation. A fault in the compiler or the code generator would have handed all of it to the program.
@@ -479,16 +516,16 @@ just delivery-check
 - **[Recorded replies](../../tools/cli/tests/outbound_samples.rs).** Offline, with OTP. A declared field that the sample lacks fails and passes once the declaration matches. 25 replies that land on another outcome, 15 requests that the host would build differently, 22 malformed sample files, ten ways to edit or remove approved samples and both examples. `just outbound-check` compares 20 replies of the local TLS provider with their recordings. A run and a delivering pass refuse a tree whose samples fail, while installation, status, staging and cancellation go on. `just delivery-check` repeats that against PostgreSQL 19 and the local provider, and sends the commit once the samples agree.
 - **[Local TLS provider](../../tools/cli/tests/outbound_tls.rs).** `just outbound-check` opens loopback sockets and starts an [Erlang provider](../../tools/cli/tests/outbound_tls/double.escript) with disposable certificates. It checks 52 calls against their exact outcome. Each write arrives once, and no refused destination receives a connection.
 - **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects. The archive of the dispatcher holds two modules. The child computes the checked request and refuses planted modules and hand-built programs. With its check taken away, it still gives the planted module nothing, not even another delivery, and it gives no answer when it dies, is stopped, works without end, returns a wrong field, floods the pipe or holds it open.
-- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Its eighteen scenarios cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, a planted adapter and a planted entry that stop the pass before it claims anything, one module that holds the entry and both operations, a conclusion that no process can deliver, one that the ledger cannot keep, a number too long to write and a failure inside one delivery. The provider records one attempt and at most one charge per payment.
+- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Nine more serve people from the same project. The other eighteen cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, a planted adapter and a planted entry that stop the pass before it claims anything, one module that holds the entry and both operations, a conclusion that no process can deliver, one that the ledger cannot keep, a number too long to write and a failure inside one delivery. The provider records one attempt and at most one charge per payment.
 
 Four failures are worth keeping. The first test observer registered two names for one address in separate calls. The second call replaced the first name, and some concurrent calls ended before connecting. The provider's connection count made them visible. Later the queue's lease parameter reached PostgreSQL as a floating-point value that the embedded client does not encode. Every dispatch stopped with Q502 before sending anything. Finally the full suite rejected four new counters in the report of an ordinary inbox, which existing callers compare exactly. Only a queue for an external call prints them now. The fourth was a program that kept the selected tag after a lost reply. Without a lookup the second pass sent it again under a new key, and the provider recorded two charges for one payment.
 
 ## Limits
 
 - The client supports IPv4, HTTP/1.1, JSON replies and bearer tokens. It has no proxy, client certificate, revocation check, connection reuse or rate limit. Inputs cannot be lists or optional.
-- Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction without `[access]` or `[web]`, and one destination per namespace.
+- Direct calls run from a console entry. `[dispatch]` requires an edition 4 transaction with one destination per namespace. It works with `[access]` and with a `[web]` service of [independent records](#serve-people-and-send-from-one-project).
 - An operator starts each pass. There is no schedule and nobody is notified of an escalation. No command closes an escalated delivery.
-- A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider.
+- A local client of an unguarded ledger is trusted. It can commit any stage that the entry accepts, including an outcome without the provider. With `[access]` nobody can.
 - The list of permitted calls is written by hand, and the check trusts OTP to read a compiled module the way the VM loads it. If a call that acts ever entered the list, the module would run as the same operating system user as the dispatcher, and `ps` shows the environment that a process started with. That now takes two faults at once: one in the compiler or code generator and one in this list. Keep the list short. A separate user or container for the child would add setup for every operator, and it is not worth it before the list has failed once.
 - A console program shares one VM with the process that keeps its credential. The check above is the only wall there. A faulty module can still make an approved call with wrong arguments, and a hole in the list would expose the credential. A queue has a second wall, because the process that runs the program never receives the value. Use one where a wrong call costs money.
 - The pinned Hex packages and the Kit's runtime run beside a secret without the check. The compiler does not generate them. The packages are fixed by their checksum.

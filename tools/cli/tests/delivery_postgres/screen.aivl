@@ -1,0 +1,15 @@
+row p:domain.Summary = ui.Box("panel", [ui.Text("eyebrow", shown(p.stage)), ui.Text("heading", p.order)])
+
+view p:domain.Summary =
+  let order = ui.Field("field", "order", "Order", p.order, "Your own reference")
+  let send = ui.Action("primary", "Send", "save", 0, "", False, [])
+  ui.Box("panel", [ui.Text("heading", p.order), ui.Text("eyebrow", shown(p.stage)), order, send])
+
+update _p:domain.Summary edit:domain.Edit = domain.Summary(edit.order, domain.Pending)
+
+shown stage = case stage
+  domain.Draft -> "Draft"
+  domain.Pending -> "Waiting"
+  domain.Unknown -> "Not known yet"
+  domain.Confirmed -> "Confirmed"
+  domain.Failed -> "Failed"

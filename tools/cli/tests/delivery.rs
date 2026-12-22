@@ -266,12 +266,6 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
         "charged p:domain.Payment _ = failed(p,\"x\")\n\nother p:domain.Payment result = case result",
     );
     refused(MANIFEST, &blind, "N201");
-    // The queue and the member directory are separate for now.
-    refused(
-        &format!("{MANIFEST}\n[access]\nmember = ['stage']\n"),
-        ADAPTER,
-        "N201",
-    );
     // Third-party code only links into console programs, never into a queue.
     let external = swap(
         MANIFEST,
@@ -332,6 +326,140 @@ fn payments() -> TempDir {
             ("adapter", ADAPTER),
         ],
     )
+}
+
+/// The example that people reach over HTTP, with the same storage key name.
+fn checkout() -> TempDir {
+    let manifest = CHECKOUT.replace("AIV_CHECKOUT_KEY", "AIV_PAYMENTS_KEY");
+    served(&manifest)
+}
+
+fn served(manifest: &str) -> TempDir {
+    project(
+        manifest,
+        &[
+            (
+                "domain",
+                include_str!("../../../examples/checkout/src/domain.aivl"),
+            ),
+            (
+                "payment",
+                include_str!("../../../examples/checkout/src/payment.aivl"),
+            ),
+            (
+                "adapter",
+                include_str!("../../../examples/checkout/src/adapter.aivl"),
+            ),
+        ],
+    )
+}
+
+const CHECKOUT: &str = include_str!("../../../examples/checkout/aiv.toml");
+
+/// What the queue does not support in a guarded service, `aivk check` says.
+/// Each refusal names the setting. None of them is discovered later.
+#[test]
+fn check_names_each_setting_that_a_served_queue_cannot_have() {
+    let policy = |manifest: &str| {
+        let out = kit(served(manifest).path(), &["inspect", "--json"]);
+        assert!(out.status.success(), "{out:?}");
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        report["access"]["policy"].clone()
+    };
+    // Who may write an outcome is part of what an operator activates.
+    let closed = swap(CHECKOUT, "people = [\"Draft\"]\n", "");
+    assert_ne!(policy(CHECKOUT), policy(&closed));
+    let refused = |manifest: &str, words: &str| {
+        let out = kit(served(manifest).path(), &["check", "--json"]);
+        assert!(!out.status.success(), "{words}");
+        let issue: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(issue["code"], "N201", "{issue}");
+        assert!(
+            issue["message"].as_str().unwrap().contains(words),
+            "{issue}"
+        );
+    };
+    for people in ["[\"Pending\"]", "[\"Drafted\"]", "[\"Draft\", \"Draft\"]"] {
+        refused(
+            &swap(
+                CHECKOUT,
+                "people = [\"Draft\"]",
+                &format!("people = {people}"),
+            ),
+            "dispatch.people",
+        );
+    }
+    let web = "base = \"/payments\"\n";
+    for (name, value) in [
+        ("owned", "collection = true\nowned = 3\n"),
+        // Documents, rooms and shards need a declared collection first.
+        (
+            "collections",
+            "collection = true\n\n[web.collections.order]\nlimit = 8\n",
+        ),
+        (
+            "records",
+            "\n[web.records.lines]\ncreate = \"payment.create\"\nwrite = \"editor\"\ncapacity = \"amount\"\n\n[web.records.lines.update]\nedit = \"payment.edit\"\n",
+        ),
+    ] {
+        let manifest = swap(CHECKOUT, web, &format!("{web}{value}"));
+        let out = kit(served(&manifest).path(), &["check", "--json"]);
+        let text = String::from_utf8(out.stderr).unwrap();
+        assert!(!out.status.success(), "{name}");
+        assert!(
+            text.contains(&format!("web.{name}")) && text.contains("N201"),
+            "{name} {text}"
+        );
+    }
+    // A publication is a queue of its own, and a namespace has one.
+    let dir = project(
+        &swap(CHECKOUT, "[access]\n", "[access]\npublish = \"seal\"\nminimum = 1\n"),
+        &[
+            (
+                "domain",
+                &swap(
+                    include_str!("../../../examples/checkout/src/domain.aivl"),
+                    "pub type Payment { Payment(stage: Stage,",
+                    "pub type Seal { Draft Published }\npub type Payment { Payment(seal: Seal, stage: Stage,",
+                )
+                .replace("Stage { Draft ", "Stage { Open "),
+            ),
+            (
+                "payment",
+                &include_str!("../../../examples/checkout/src/payment.aivl")
+                    .replace("domain.Draft", "domain.Open"),
+            ),
+            (
+                "adapter",
+                include_str!("../../../examples/checkout/src/adapter.aivl"),
+            ),
+        ],
+    );
+    let out = kit(dir.path(), &["check"]);
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        said.starts_with("N201 · A namespace has one queue."),
+        "{said}"
+    );
+    // Without [access] there is no person to tell from the queue.
+    let plain = swap(
+        MANIFEST,
+        "on = \"stage=Pending\"\n",
+        "on = \"stage=Pending\"\npeople = [\"Failed\"]\n",
+    );
+    let out = kit(
+        project(
+            &plain,
+            &[
+                ("domain", DOMAIN),
+                ("payment", PAYMENT),
+                ("adapter", ADAPTER),
+            ],
+        )
+        .path(),
+        &["check"],
+    );
+    assert!(String::from_utf8(out.stderr).unwrap().starts_with("N201 "));
 }
 
 /// Everything that `aivk dispatch` prepares for its host, in the directory
@@ -448,25 +576,28 @@ forged(_, _) ->
 #[test]
 fn the_credential_holder_contains_no_program_module() {
     use std::os::unix::fs::PermissionsExt;
-    let (dir, _) = prepared(payments(), None, true);
-    let prepared = dir.path().join("prepared");
-    fs::write(
-        dir.path().join("list.escript"),
-        include_str!("delivery/contents.escript"),
-    )
-    .unwrap();
-    let out = Command::new("escript")
-        .arg(dir.path().join("list.escript"))
-        .arg(prepared.join("program.escript"))
-        .output()
+    // A guarded web service adds its access rules and none of its pages.
+    for project in [payments(), checkout()] {
+        let (dir, _) = prepared(project, None, true);
+        let prepared = dir.path().join("prepared");
+        fs::write(
+            dir.path().join("list.escript"),
+            include_str!("delivery/contents.escript"),
+        )
         .unwrap();
-    assert!(out.status.success(), "{out:?}");
-    assert_eq!(
-        String::from_utf8(out.stdout).unwrap(),
-        "modules aiv_entry aiv_outbound\ncalls into the program\n"
-    );
-    let mode = fs::metadata(&prepared).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o700, "{mode:o}");
+        let out = Command::new("escript")
+            .arg(dir.path().join("list.escript"))
+            .arg(prepared.join("program.escript"))
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(
+            String::from_utf8(out.stdout).unwrap(),
+            "modules aiv_entry aiv_outbound\ncalls into the program\n"
+        );
+        let mode = fs::metadata(&prepared).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700, "{mode:o}");
+    }
 }
 
 /// The checked program computes its request in the child, through the same

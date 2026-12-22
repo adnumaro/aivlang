@@ -231,9 +231,18 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
 }
 
 pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic> {
-    if app.vote_shape.is_none() || app.gate.is_some() || !app.canonical {
+    if app.vote_shape.is_none() || !app.canonical {
         return Err(invalid(
-            "[dispatch] requires an edition 4 typed transaction main(String, T, Result(T, Nil)) without [access] or [web].",
+            "[dispatch] requires an edition 4 typed transaction main(String, T, Result(T, Nil)), or main(T) -> Bool with [access].",
+        ));
+    }
+    if app
+        .gate
+        .as_ref()
+        .is_some_and(|gate| gate.policy.publish.is_some())
+    {
+        return Err(invalid(
+            "A namespace has one queue. Omit publish and minimum from [access], or omit [dispatch].",
         ));
     }
     if !(1..=2_592_000).contains(&delivery.deadline_seconds) {
@@ -246,13 +255,63 @@ pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic
             "Set dispatch.on to field=Tag with a top-level enum of the committed record.",
         ));
     }
+    // Without [access] every client of the ledger is trusted and may write any tag.
+    let (field, asked) = delivery.on.split_once('=').expect("checked selector");
+    for (i, tag) in delivery.people.iter().enumerate() {
+        if app.gate.is_none()
+            || tag == asked
+            || delivery.people[..i].contains(tag)
+            || selector(app, &format!("{field}={tag}")).is_none()
+        {
+            return Err(invalid(format!(
+                "dispatch.people lists other tags of {field} that a person may write in a service with [access]. Each tag appears once. {asked} is always allowed."
+            )));
+        }
+    }
     let main = crate::describe::find(app, &format!("{}.main", app.entry))?;
-    let state = Ty::of(&main.arguments[1].type_, &mut BTreeMap::new());
+    // A guarded rule may judge the record alone.
+    let record = usize::from(main.arguments.len() != 1);
+    let state = Ty::of(&main.arguments[record].type_, &mut BTreeMap::new());
     exchange(app, "send", &delivery.send, &state)?;
     if let Some(lookup) = &delivery.lookup {
         exchange(app, "lookup", lookup, &state)?;
     }
     Ok(())
+}
+
+/// A conclusion is one new revision of one record. Reject the profiles whose
+/// commits also keep rules between records, which the queue does not apply.
+pub(crate) fn served(web: &aiv_transition::Web) -> Result<(), Diagnostic> {
+    let extra = [
+        ("records", !web.records.is_empty()),
+        ("collections", !web.collections.is_empty()),
+        ("documents", !web.documents.is_empty()),
+        ("owned", web.owned.is_some()),
+        ("shards", !web.shards.is_empty()),
+        ("collaborate", !web.collaborate.is_empty()),
+    ];
+    match extra.iter().find(|(_, used)| *used) {
+        Some((name, _)) => Err(invalid(format!(
+            "[dispatch] works with a [web] service of independent records. Omit web.{name}. Its commits keep rules between records that the queue does not apply."
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// What the service refuses to take from a person: the field, the tag that
+/// asks for a delivery and the other tags that people may write.
+#[cfg(feature = "server")]
+pub(crate) fn asks(delivery: &Delivery) -> String {
+    let (field, tag) = delivery.on.split_once('=').expect("checked selector");
+    let people: Vec<_> = delivery
+        .people
+        .iter()
+        .map(|tag| format!("<<\"{tag}\">>"))
+        .collect();
+    format!(
+        "\n-define(AIV_ASKS,{{<<\"{field}\">>,<<\"{tag}\">>,[{}]}}).",
+        people.join(",")
+    )
 }
 
 /// Dispatcher code that names the two operations of each exchange.
@@ -306,6 +365,11 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
     // of children in a transaction of at most 25, see delivery_transaction.
     let lease = destination.timeout_ms.div_ceil(1000) + 30;
     let entry = crate::backend::beam_name(&app.entry);
+    let (key, record, arguments) = if app.gate.as_ref().is_some_and(|gate| gate.unary) {
+        ("_", "_", "Next")
+    } else {
+        ("Key", "Record", "Key,Next,{ok,Record}")
+    };
     let modules: BTreeSet<_> = operations(app, delivery)
         .iter()
         .map(|key| key.rsplit_once('.').expect("checked operation").0)
@@ -318,7 +382,7 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
         .expect("dispatcher header");
     let (field, tag) = delivery.on.split_once('=').expect("checked selector");
     format!(
-        "-define(AIV_DELIVERY,true).\n-define(AIV_FIELD,<<\"{field}\">>).\n-define(AIV_TAG,<<\"{tag}\">>).\n{dispatcher}\n{}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\ndelivery_entry() -> {{'{entry}',main}}.\ndelivery_roots() -> [{modules}].\n",
+        "-define(AIV_DELIVERY,true).\n-define(AIV_FIELD,<<\"{field}\">>).\n-define(AIV_TAG,<<\"{tag}\">>).\n{dispatcher}\n{}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\ndelivery_vote({key},Next,{record}) -> {{{{'{entry}',main}},[{arguments}]}}.\ndelivery_roots() -> [{modules}].\n",
         aiv_server::DISPATCH_POOL,
         aiv_http::WEB_CODEC,
         aiv_server::DELIVERY,

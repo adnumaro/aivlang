@@ -66,6 +66,7 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 | O9 | none, read from the code | `aivk dispatch` | `3ab4616` | The lease ran 5 seconds past the call, and a conclusion could take 10. Another pass could call a delivery `unknown` while it was being settled. Nothing was sent twice | A lease that covers the call and one conclusion |
 | O10 | none, it needs a busy machine | `aivk dispatch` | `3ab4616` | An operation that got no processor time for one second counted as one that never returns. After an exchange that meant `escalated` | A limit on work. Lost time is tried again |
 | N5 | `targets/long.json` | `aivk check-targets` | `3c9445d`, still open on `c6eecb1` | N006 with the rule stopped on ARM64 for the third of three equal cases and for one long answer | `ok: true` |
+| U1 | none, it needs PostgreSQL and HTTPS. Rename the action of `examples/editor` from `save` to `send` | `aivk check`, then `aivk serve` | `a889c47`, older | `check` printed `OK`. Every load of the page answers 503 and `This page is temporarily unavailable`, and no log says why | A refusal that names the action |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.

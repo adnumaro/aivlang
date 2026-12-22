@@ -20,6 +20,8 @@ use tempfile::{TempDir, tempdir};
 
 #[path = "delivery/fault.rs"]
 mod fault;
+#[path = "delivery_postgres/served.rs"]
+mod served;
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const TOKEN: &str = "synthetic-gateway-key";
@@ -67,6 +69,17 @@ impl Drop for Trial {
 
 impl Trial {
     fn new() -> Self {
+        let trial = Self::empty();
+        let app = trial.variant("app", |text| text);
+        trial.operator("deploy", &app, &[]);
+        assert_eq!(trial.install(&[])["skipped"], 0);
+        let built = trial.quiet(Command::new(KIT).arg("build").arg(&app).output().unwrap());
+        assert!(built.status.success());
+        trial
+    }
+
+    /// Two logins, a namespace and a provider. No project is deployed.
+    fn empty() -> Self {
         let owner_url = std::env::var("AIV_TEST_DATABASE_URL").unwrap();
         let (_, endpoint) = owner_url.split_once('@').unwrap();
         assert!(!endpoint.contains(['@', ',', '?', '#']));
@@ -108,11 +121,6 @@ impl Trial {
             dir,
         };
         trial.port = trial.line()["honest"].to_string();
-        let app = trial.variant("app", |text| text);
-        trial.operator("deploy", &app, &[]);
-        assert_eq!(trial.install(&[])["skipped"], 0);
-        let built = trial.quiet(Command::new(KIT).arg("build").arg(&app).output().unwrap());
-        assert!(built.status.success());
         trial
     }
 
@@ -139,9 +147,13 @@ impl Trial {
 
     /// The example with its test port, after an edit to any of its files.
     fn variant(&self, name: &str, edit: impl Fn(String) -> String) -> PathBuf {
+        self.copy("payments", name, edit)
+    }
+
+    fn copy(&self, example: &str, name: &str, edit: impl Fn(String) -> String) -> PathBuf {
         let root = self.dir.path().join(name);
         fs::create_dir_all(root.join("src")).unwrap();
-        let example = Path::new("../../examples/payments");
+        let example = Path::new("../../examples").join(example);
         for file in [
             "aiv.toml",
             "src/adapter.aivl",
@@ -153,7 +165,9 @@ impl Trial {
                 .replacen("port = 8443", &format!("port = {}", self.port), 1)
                 // A loaded machine must not turn a slow handshake into Unsent.
                 .replacen("timeout_ms = 3000", "timeout_ms = 20000", 1)
-                .replacen("\"aiv_payments\"", &format!("{:?}", self.service), 1);
+                .replacen("\"aiv_payments\"", &format!("{:?}", self.service), 1)
+                .replacen("\"aiv_checkout\"", &format!("{:?}", self.service), 1)
+                .replacen("AIV_CHECKOUT_KEY", "AIV_PAYMENTS_KEY", 1);
             // Only `sampled` writes samples, so only it states them.
             let text = text
                 .lines()
