@@ -1,0 +1,32 @@
+tools/cli/tests/check_rule.rs
+  s_37023bfd8c87ed::t_600ffa19cc9276 54-66,279-350,376-379,381-382,706-708,717-846
+tools/cli/src/check_rule/identity.rs
+  s_37023bfd8c87ed::t_3a60470ca93bef 15-18,28,30,45-53,65,83,100-101,147-153,208,310-316,328-330,525-530,579-584,593-599,602,611,615-626,657
+tools/cli/src/web.rs
+  s_37023bfd8c87ed::t_3a60470ca93bef 77-99,112
+runtime/beam/cases.escript
+  s_37023bfd8c87ed::t_3a60470ca93bef 52-55,59-63
+tools/cli/src/check_rule.rs
+  s_37023bfd8c87ed::t_600ffa19cc9276 562-565,571-575,580-583,597-600,622-627,646-657,681-684
+  s_37023bfd8c87ed::t_a92b19d2dcbbb5 8-9,12,114-116,186-187,279-304,328,355-369,371-377,390,413-414,417-421,541-542,551-561,566-570,576-579,584-596,601-621,628-645,658-680,685-702,713-747,758-765,768-769,772,775-776,780,789-816,822,845-846,849,879-908,915-917,922,928,930-931,933,935-943,948,965-966,971,1032-1033,1049-1050,1066,1110-1113,1130-1131
+docs/research/records.md
+  s_37023bfd8c87ed::t_ade43e57532ee3 103,139,144,146-148,152-153,156,158
+tools/cli/src/teach.rs
+  s_37023bfd8c87ed::t_286c1630cc222e 93,861
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b0eb7908bddd1e31c5be0694221e2b7b90976e23",
+  "prompts": {},
+  "sessions": {
+    "s_37023bfd8c87ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "efec2df5-5f91-43be-9a40-5e9d9997b4f5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
