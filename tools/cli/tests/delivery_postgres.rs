@@ -22,6 +22,8 @@ use tempfile::{TempDir, tempdir};
 mod fault;
 #[path = "delivery_postgres/routes.rs"]
 mod routes;
+#[path = "delivery_postgres/sequence.rs"]
+mod sequence;
 #[path = "delivery_postgres/served.rs"]
 mod served;
 
@@ -156,19 +158,19 @@ impl Trial {
         let root = self.dir.path().join(name);
         fs::create_dir_all(root.join("src")).unwrap();
         let example = Path::new("../../examples").join(example);
-        for file in [
-            "aiv.toml",
-            "src/adapter.aivl",
-            "src/domain.aivl",
-            "src/payment.aivl",
-        ] {
-            let text = fs::read_to_string(example.join(file)).unwrap();
+        let sources = fs::read_dir(example.join("src")).unwrap();
+        let sources = sources.map(|f| format!("src/{}", f.unwrap().file_name().to_str().unwrap()));
+        for file in sources.chain(["aiv.toml".to_owned()]) {
+            let text = fs::read_to_string(example.join(&file)).unwrap();
             let text = text
                 .replacen("port = 8443", &format!("port = {}", self.port), 1)
                 // A loaded machine must not turn a slow handshake into Unsent.
                 .replacen("timeout_ms = 3000", "timeout_ms = 20000", 1)
                 .replacen("\"aiv_payments\"", &format!("{:?}", self.service), 1)
                 .replacen("\"aiv_checkout\"", &format!("{:?}", self.service), 1)
+                .replacen("\"aiv_feed\"", &format!("{:?}", self.service), 1)
+                .replacen("LIBRARY_KEY", "GATEWAY_KEY", 1)
+                .replacen("AIV_FEED_KEY", "AIV_PAYMENTS_KEY", 1)
                 .replacen("AIV_CHECKOUT_KEY", "AIV_PAYMENTS_KEY", 1);
             // Only `sampled` writes samples, so only it states them.
             let text = text

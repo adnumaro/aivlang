@@ -158,6 +158,24 @@ provide([<<"/v1/charges">>, Query], _, _, _, S, _) ->
     count(<<"lookups">>),
     Found = [Charge || {_, Charge} <- ets:lookup(charges, Key)],
     json(S, encode(#{object => list, data => Found, has_more => false}));
+%% A list in pages of two titles. The source names how it behaves: long-3 has
+%% three pages, endless always has another one, and lost-3 loses the first
+%% reply for its second page.
+provide([<<"/v1/entries">>, Query], Key, _, _, S, _) ->
+    #{<<"source">> := Source, <<"cursor">> := Cursor} = maps:from_list(uri_string:dissect_query(Query)),
+    N = case Cursor of <<"first">> -> 1; _ -> binary_to_integer(Cursor) end,
+    [Case | Pages] = binary:split(Source, <<"-">>),
+    count(<<"pages ", Source/binary>>),
+    Asked = count(<<"page ", Source/binary, " ", (integer_to_binary(N))/binary>>),
+    _ = Key,
+    More = Case =:= <<"endless">> orelse N < binary_to_integer(hd(Pages)),
+    Title = fun(I) -> iolist_to_binary([Source, "/", integer_to_list(2 * N - 2 + I)]) end,
+    Page = #{entries => [Title(1), Title(2)]},
+    case Case =:= <<"lost">> andalso N =:= 2 andalso Asked =:= 1 of
+        true -> ok;
+        false when More -> json(S, encode(Page#{next => integer_to_binary(N + 1)}));
+        false -> json(S, encode(Page))
+    end;
 provide([Path], _, _, _, S, Secret) ->
     reply(lists:last(binary:split(Path, <<"/">>, [global])), S, Secret).
 

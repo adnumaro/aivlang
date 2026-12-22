@@ -1,0 +1,2 @@
+pub type Stage { Idle Reading Unknown Complete Partial Failed }
+pub type Feed { Feed(stage: Stage, source: String, cursor: String, titles: List(String)) }

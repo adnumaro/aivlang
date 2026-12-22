@@ -233,6 +233,8 @@ O12 is a limit that was checked where a value is stored and not where it arrives
 
 **The probes missed the first one too.** "Take the guard away" removed each guard that existed. It cannot find the one that is missing. For a claim about isolation, first write down everything that shares the process.
 
+**Found on the way, O13.** While the queue learned to follow an answer, its author asked what happens when the program does nothing with one. The delivery ended as `sent`, because the provider had answered. The record kept its waiting tag, and in a guarded service nobody could edit it either. Two states that should agree were each judged alone. A finished delivery now needs a record that no longer waits. `an_answer_that_the_program_ignores_is_not_finished` covers it.
+
 **Found on the way, U1.** While a page got its first queue, its author called the form's button `send`. The host accepts one name, `save`. `aivk check` printed `OK` and each load of the page answered 503 without a reason. It is O11 in another place: the check of the source and the host that renders the page each decide what a valid page is. It is open. The page is a value that the program computes, so `check` would have to render it once with sample data, or the type of the action would have to allow nothing else.
 
 ## Where the defects lived

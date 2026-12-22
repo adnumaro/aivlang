@@ -345,6 +345,42 @@ In a guarded service a person may write the tag in `on`. The tags in `also` are 
 
 The [live tests](../../tools/cli/tests/delivery_postgres/routes.rs) use two destinations with two credentials, take one provider away, and change the calls under an installed queue.
 
+## Follow an answer to its end
+
+The answer to one call can decide that another is needed, such as the next page of a list. `settle` then returns the record with a tag that asks again. The queue commits that revision and sends the next request in the same pass. No client takes part. [examples/feed](../../examples/feed/aiv.toml) reads a list this way and serves what it has read so far.
+
+```toml
+[outbound.library.calls.page]
+sequence = 5
+```
+
+`sequence` is stated where the call is approved. It is the number of times that one decision may lead to this call, from 1 to 1000. Without it the number is one, so a chain of different calls works and a loop does not.
+
+| What `settle` was told | A tag that asks for a call |
+|---|---|
+| `Answered`, `Refused`, or the same through a lookup | The next request, while the number lasts |
+| The same, and the number is used up | `settle` runs once more on that record, with `Unsent(Exhausted)`. The entry votes on the result, and one revision keeps both what was read and why it ended |
+| `Unknown` or `Unsent` | Refused. The delivery is `escalated`. Nobody knows what there would be to follow |
+
+```
+outbound.Unsent(outbound.Exhausted) -> domain.Feed(..f, stage: domain.Partial)
+```
+
+**The host counts.** The number of uses is not in the record and the program never sees it. The dispatcher reads the revisions of a record in order. One continues a sequence only if its id is the conclusion of the ticket before it, and that id comes from the dispatch key. Any other revision is a new decision and starts at one. The count survives a killed pass, because it is read from the ledger again.
+
+**A pass goes round until no answer asks for more.** A sequence takes one place in `--limit`. No ticket is tried twice in a pass, so a long sequence does not use up the attempts of another record.
+
+An unknown outcome stops the sequence and does not lose it. If the lookup is the same read-only call, the next look brings the page and the sequence goes on.
+
+**What can still go wrong.**
+
+- Everything that a sequence reads is one record, and a record has 1 MiB. A longer list ends as `escalated` with the pages that fitted.
+- Each round authenticates the whole history again. A page took about 0.8 seconds on a busy machine with a small ledger. A long history makes every page slower.
+- In a guarded service the record waits for the whole sequence, so nobody can edit it meanwhile. An operator can disable the grants to stop it.
+- A page can change between two calls. The queue does not know. The provider's cursor has to be stable.
+
+The [live tests](../../tools/cli/tests/delivery_postgres/sequence.rs) read a list to its end, meet a provider that always has another page, lose a page in the middle, kill every process between two pages, and run three programs that try to stretch a sequence. Three changes took a guard away: allow one call more, start the count again after a lookup, try every ticket in every round. Each fails a test.
+
 ## Serve people and send from one project
 
 A guarded `[web]` service can also have a queue. A person decides over HTTP or with a button on a page. The service commits that decision and answers at once. The next pass of `aivk dispatch` sends it, and the same page shows the outcome. [examples/checkout](../../examples/checkout/aiv.toml) is the payments example with people in front of it.
@@ -540,7 +576,7 @@ just delivery-check
 - **[Recorded replies](../../tools/cli/tests/outbound_samples.rs).** Offline, with OTP. A declared field that the sample lacks fails and passes once the declaration matches. 25 replies that land on another outcome, 15 requests that the host would build differently, 22 malformed sample files, ten ways to edit or remove approved samples and both examples. `just outbound-check` compares 20 replies of the local TLS provider with their recordings. A run and a delivering pass refuse a tree whose samples fail, while installation, status, staging and cancellation go on. `just delivery-check` repeats that against PostgreSQL 19 and the local provider, and sends the commit once the samples agree.
 - **[Local TLS provider](../../tools/cli/tests/outbound_tls.rs).** `just outbound-check` opens loopback sockets and starts an [Erlang provider](../../tools/cli/tests/outbound_tls/double.escript) with disposable certificates. It checks 52 calls against their exact outcome. Each write arrives once, and no refused destination receives a connection.
 - **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects. The archive of the dispatcher holds two modules. The child computes the checked request and refuses planted modules and hand-built programs. With its check taken away, it still gives the planted module nothing, not even another delivery, and it gives no answer when it dies, is stopped, works without end, returns a wrong field, floods the pipe or holds it open.
-- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Three use [several calls](#several-calls-in-one-queue). Ten more serve people from the same project. The other eighteen cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, a planted adapter and a planted entry that stop the pass before it claims anything, one module that holds the entry and both operations, a conclusion that no process can deliver, one that the ledger cannot keep, a number too long to write and a failure inside one delivery. The provider records one attempt and at most one charge per payment.
+- **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Three use [several calls](#several-calls-in-one-queue) and nine [follow an answer](#follow-an-answer-to-its-end). Ten more serve people from the same project. The other eighteen cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, a planted adapter and a planted entry that stop the pass before it claims anything, one module that holds the entry and both operations, a conclusion that no process can deliver, one that the ledger cannot keep, a number too long to write and a failure inside one delivery. The provider records one attempt and at most one charge per payment.
 
 Four failures are worth keeping. The first test observer registered two names for one address in separate calls. The second call replaced the first name, and some concurrent calls ended before connecting. The provider's connection count made them visible. Later the queue's lease parameter reached PostgreSQL as a floating-point value that the embedded client does not encode. Every dispatch stopped with Q502 before sending anything. Finally the full suite rejected four new counters in the report of an ordinary inbox, which existing callers compare exactly. Only a queue for an external call prints them now. The fourth was a program that kept the selected tag after a lost reply. Without a lookup the second pass sent it again under a new key, and the provider recorded two charges for one payment.
 
@@ -557,7 +593,7 @@ Four failures are worth keeping. The first test observer registered two names fo
 - A transaction host runs the entry in the VM that holds the storage key and the service connection. The check above is the only wall there too. A faulty entry can still accept a wrong transaction, because deciding that is its job. [Invariants and cases](records.md#check-the-rule-with-independent-cases) are the tools against that.
 - A plain JSON worker and a console program without outbound calls are not checked. The Kit gives them no secret.
 - The dispatcher trusts the code that the Kit generates for it from the manifest and the types. A fault in those two modules is a fault beside the credential.
-- A child that gives no answer costs up to ten seconds, and a conclusion asks two of them inside one database transaction. The record stays locked for that time. A pool of children would be faster and would keep state between operations.
+- A child that gives no answer costs up to ten seconds, and a conclusion asks up to three of them inside one database transaction. The record stays locked for that time. A pool of children would be faster and would keep state between operations.
 - Each pass authenticates the whole history, like every dispatch.
 
 **Left open.** Declared retries per call, signed inbound events, OpenAPI import, paging, OAuth and telemetry. Each provider signs events in its own way, so they need a general mechanism of their own. The outcome type and the declaration leave room for all of them.

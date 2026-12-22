@@ -1,0 +1,13 @@
+main key next:domain.Feed prior:Result(domain.Feed,Nil) =
+  let allowed = case prior
+    Error(Nil) -> next.stage == domain.Idle && started(next)
+    Ok(old) -> next.source == old.source && follows(old.stage,next)
+  key == "" || next.source == "" || !allowed -> tx.Reject("bad_transition")
+  _ -> tx.Commit
+
+started f:domain.Feed = f.cursor == "first" && f.titles == []
+
+follows old:domain.Stage next:domain.Feed = case old
+  domain.Reading -> next.stage != domain.Idle || started(next)
+  domain.Unknown -> next.stage != domain.Idle
+  _ -> started(next)

@@ -404,15 +404,15 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
         writeln!(bindings[1], "delivery_request({role}) -> {request}{end}").unwrap();
         writeln!(bindings[2], "delivery_settle({role}) -> {settle}{end}").unwrap();
     }
-    // The lease outlives the slowest call and one conclusion. That is up to 20
-    // seconds of children in a transaction of at most 25, see
+    // The lease outlives the slowest call and one conclusion. That is up to 30
+    // seconds of children in a transaction of at most 35, see
     // delivery_transaction.
     let slowest = routes
         .iter()
         .map(|(_, send, _)| target(app, &send.call).expect("checked call").0.timeout_ms)
         .max()
         .expect("one route");
-    let lease = slowest.div_ceil(1000) + 30;
+    let lease = slowest.div_ceil(1000) + 40;
     let entry = crate::backend::beam_name(&app.entry);
     let (key, record, arguments) = if app.gate.as_ref().is_some_and(|gate| gate.unary) {
         ("_", "_", "Next")
@@ -429,10 +429,17 @@ pub(crate) fn host(app: &Checked, delivery: &Delivery) -> String {
     let (_, dispatcher) = dispatcher
         .split_once("-define(MAX_FRAME, 1048576).\n")
         .expect("dispatcher header");
+    let mut sequences = String::new();
+    let calls: BTreeSet<_> = routes.iter().map(|(_, send, _)| &send.call).collect();
+    for call in calls {
+        let (destination, _, name) = target(app, call).expect("checked call");
+        let most = destination.calls[&name].sequence;
+        writeln!(sequences, "delivery_sequence(\"{call}\") -> {most};").unwrap();
+    }
     let (field, _) = delivery.selector().expect("checked selector");
     let asked = asked(delivery);
     format!(
-        "-define(AIV_DELIVERY,true).\n-define(AIV_FIELD,<<\"{field}\">>).\n-define(AIV_ASKED,{asked}).\n{dispatcher}\n{}\n{}\n{}\n{}\n{}delivery_policy() -> {{{lease},{}}}.\ndelivery_vote({key},Next,{record}) -> {{{{'{entry}',main}},[{arguments}]}}.\ndelivery_roots() -> [{modules}].\n",
+        "-define(AIV_DELIVERY,true).\n-define(AIV_FIELD,<<\"{field}\">>).\n-define(AIV_ASKED,{asked}).\n{dispatcher}\n{}\n{}\n{}\n{}\n{}{sequences}delivery_sequence(_) -> 0.\ndelivery_policy() -> {{{lease},{}}}.\ndelivery_vote({key},Next,{record}) -> {{{{'{entry}',main}},[{arguments}]}}.\ndelivery_roots() -> [{modules}].\n",
         aiv_server::DISPATCH_POOL,
         aiv_http::WEB_CODEC,
         aiv_server::DELIVERY,

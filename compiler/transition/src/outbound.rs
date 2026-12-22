@@ -58,6 +58,10 @@ pub struct Call {
     pub accept: Vec<u16>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refuse: Vec<u16>,
+    /// How often one decision may lead to this call through the queue. An
+    /// answer can ask for the next one until then. Once if it is not stated.
+    #[serde(default = "once", skip_serializing_if = "is_once")]
+    pub sequence: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -108,6 +112,14 @@ fn json() -> String {
 
 fn ok() -> Vec<u16> {
     vec![200]
+}
+
+fn once() -> u16 {
+    1
+}
+
+fn is_once(sequence: &u16) -> bool {
+    *sequence == 1
 }
 
 impl Kind {
@@ -327,6 +339,7 @@ impl Call {
     }
 
     pub fn template(&self, shapes: &BTreeMap<String, Shape>) -> Option<Template> {
+        (1..=1000).contains(&self.sequence).then_some(())?;
         let inputs = fields(&self.inputs)?;
         let sendable = |field: &Field| match &field.kind {
             Kind::String | Kind::Int | Kind::Bool => true,
@@ -571,6 +584,8 @@ mod tests {
             ("[402]", "[402, 402]"),
             ("[402]", "[302]"),
             ("[402]", "[402]\naccept = []"),
+            ("[402]", "[402]\nsequence = 0"),
+            ("[402]", "[402]\nsequence = 1001"),
             ("[402]", "[402]\naccept = [302]"),
         ] {
             let source = PAYMENTS.replacen(from, to, 1);

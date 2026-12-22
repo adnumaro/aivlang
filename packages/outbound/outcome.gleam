@@ -11,6 +11,8 @@ pub type Reason {
   Denied
   Unreachable
   Tls
+  // An answer asked for one call more than the approved sequence has.
+  Exhausted
 }
 
 pub type Cause {

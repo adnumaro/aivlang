@@ -4,9 +4,10 @@
 use super::*;
 use std::{fs::OpenOptions, net::TcpStream, os::unix::fs::OpenOptionsExt};
 
-struct Served {
-    trial: Trial,
-    app: PathBuf,
+pub struct Served {
+    pub trial: Trial,
+    pub app: PathBuf,
+    base: &'static str,
     host: Child,
     address: String,
     owner: String,
@@ -26,13 +27,18 @@ impl Served {
     }
 
     fn with(edit: impl Fn(String) -> String) -> Self {
-        Self::start(edit, None)
+        Self::start("checkout", "/payments", edit, None)
     }
 
     /// With a screen the service has pages, so it answers only over HTTPS.
-    fn start(edit: impl Fn(String) -> String, screen: Option<&str>) -> Self {
+    pub fn start(
+        example: &str,
+        base: &'static str,
+        edit: impl Fn(String) -> String,
+        screen: Option<&str>,
+    ) -> Self {
         let trial = Trial::empty();
-        let app = trial.copy("checkout", "app", edit);
+        let app = trial.copy(example, "app", edit);
         if let Some(screen) = screen {
             fs::write(app.join("src/screen.aivl"), screen).unwrap();
             certificate(trial.dir.path());
@@ -71,6 +77,7 @@ impl Served {
         Self {
             trial,
             app,
+            base,
             host,
             address,
             owner,
@@ -102,18 +109,19 @@ impl Served {
     }
 
     /// The owner writes the next revision of one payment.
-    fn put(&self, key: &str, version: u64, value: Value) -> (u16, Value) {
+    pub fn put(&self, key: &str, version: u64, value: Value) -> (u16, Value) {
         let body = json!({"id": random(), "version": version, "value": value});
         self.call(
             &self.owner,
             "PUT",
-            &format!("/payments/{key}"),
+            &format!("{}/{key}", self.base),
             &body.to_string(),
         )
     }
 
-    fn get(&self, key: &str) -> Value {
-        let (code, reply) = self.call(&self.owner, "GET", &format!("/payments/{key}"), "");
+    pub fn get(&self, key: &str) -> Value {
+        let path = format!("{}/{key}", self.base);
+        let (code, reply) = self.call(&self.owner, "GET", &path, "");
         assert_eq!(code, 200, "{reply}");
         reply
     }
@@ -126,7 +134,7 @@ impl Served {
         }
     }
 
-    fn pass(&self) -> Value {
+    pub fn pass(&self) -> Value {
         self.trial.dispatch(&self.app)
     }
 }
@@ -545,6 +553,8 @@ impl Browser<'_> {
 #[test]
 fn a_button_on_a_page_decides_and_the_page_shows_the_answer() {
     let mut served = Served::start(
+        "checkout",
+        "/payments",
         |text| {
             text.replacen(
                 "base = \"/payments\"\n",

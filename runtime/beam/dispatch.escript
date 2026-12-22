@@ -190,12 +190,14 @@ check_queue(Pool,S,Service,Sender,Proof) ->
     end).
 
 -ifdef(AIV_DELIVERY).
--define(DELIVER(Reader,Ns,Seal,Writer,S,Workers,Limit,Open),
-        delivery({postgres,Reader,{pg_schema(Ns),Seal}},Writer,S,Workers,Limit,Open)).
+-define(DELIVER(Reader,Ns,Seal,Writer,S,Workers,Limit,Open,Seen),
+        delivery({postgres,Reader,{pg_schema(Ns),Seal}},Writer,S,Workers,Limit,Open,Seen)).
+-define(STEPS(Source,Command,Ticket,Tag), delivery_steps(Source,Command,Ticket,Tag)).
 -define(OPEN(Queue,S,Report), Report#{open=>delivery_open(Queue,S)}).
 -else.
--define(DELIVER(Reader,Ns,Seal,Writer,S,Workers,Limit,Open),
-        supervise(Writer,S,Workers,Limit,#{claims=>0,worker_failures=>0})).
+-define(STEPS(Source,Command,Ticket,Tag), <<>>).
+-define(DELIVER(Reader,Ns,Seal,Writer,S,Workers,Limit,Open,Seen),
+        begin _ = {Open,Seen}, supervise(Writer,S,Workers,Limit,#{claims=>0,worker_failures=>0}) end).
 -define(OPEN(Queue,S,Report), Report).
 -endif.
 
@@ -212,12 +214,30 @@ execute(["cancel",Hex],Reader,Ns,Seal,_,Writer,S) ->
 execute([Action,Capacity,Concurrency],Reader,Ns,Seal,Selection,Writer,S) ->
     Limit = list_to_integer(Capacity),
     Workers = list_to_integer(Concurrency),
-    Scan = reconcile(Reader,Ns,Seal,Selection,Writer,S,Limit),
-    Counters = case Action of
-        "stage" -> #{};
-        "deliver" -> ?DELIVER(Reader,Ns,Seal,Writer,S,Workers,Limit,maps:get(open,Scan,[]))
+    Look = fun(Left) -> reconcile(Reader,Ns,Seal,Selection,Writer,S,Left) end,
+    Act = fun(Open,Left,Seen) ->
+        case Action of
+            "stage" -> #{};
+            "deliver" -> ?DELIVER(Reader,Ns,Seal,Writer,S,Workers,Left,Open,Seen)
+        end
     end,
-    maps:merge(maps:merge(maps:remove(open,Scan),Counters),status(Writer,S)).
+    maps:merge(rounds(Look,Act,Limit,[],#{}),status(Writer,S)).
+
+%% An answer can commit the next request of a sequence. Go round again until
+%% none did. A follow-up takes the place of the request that led to it, so the
+%% limit still counts decisions. No ticket is tried twice in a pass.
+rounds(Look,Act,Left,Seen,Before) ->
+    Scan = Look(Left),
+    Done = Act(maps:get(open,Scan,[]),Left,Seen),
+    Sum = fun(Key,Map) ->
+        case Map of #{Key := N} -> Map#{Key := N + maps:get(Key,Before,0)}; _ -> Map end
+    end,
+    Report = lists:foldl(Sum,maps:merge(maps:remove(open,Scan),Done),[staged,claims,worker_failures]),
+    case Report of
+        #{followed := N, seen := Next} when N > 0 ->
+            rounds(Look,Act,Left - maps:get(claims,Done) + N,Next,Report);
+        _ -> maps:without([followed,seen],Report)
+    end.
 
 %% The committed frame itself is the durable pending fact. A crash between
 %% commit and this scan cannot lose work. A discarded scan publishes no jobs.
@@ -227,7 +247,8 @@ reconcile(Reader,Ns,Seal,Selection,Writer,S,Limit) ->
     tx(Writer,fun(Queue) ->
         pg_query(Queue,<<"SELECT pg_advisory_xact_lock(1095325204,hashtext($1))">>,[S]),
         pg_query(Queue,<<"CREATE TEMP TABLE aiv_selection("
-                         "ticket bytea PRIMARY KEY,source bytea,revision bigint) ON COMMIT DROP">>,[]),
+                         "ticket bytea PRIMARY KEY,source bytea,revision bigint,steps bytea) ON COMMIT DROP">>,[]),
+        {Field,_,_} = Selection,
         Read = tx(Reader,fun(Conn) ->
             Schema = pg_schema(Ns),
             pg_start(Conn,Ns,{Schema,Seal}),
@@ -236,8 +257,10 @@ reconcile(Reader,Ns,Seal,Selection,Writer,S,Limit) ->
                 case selected(Selection,Command,Bytes) of
                     {ok,Ticket} ->
                         [_,Source,Revision] = seal_metadata(Seal,Command),
-                        pg_query(Queue,<<"INSERT INTO pg_temp.aiv_selection VALUES($1,$2,$3)">>,
-                                 [Ticket,Source,Revision]),
+                        #{<<"value">> := #{Field := Tag}} = Command,
+                        _ = Tag,
+                        pg_query(Queue,<<"INSERT INTO pg_temp.aiv_selection VALUES($1,$2,$3,$4)">>,
+                                 [Ticket,Source,Revision,?STEPS(Source,Command,Ticket,Tag)]),
                         ok;
                     false -> ok
                 end
