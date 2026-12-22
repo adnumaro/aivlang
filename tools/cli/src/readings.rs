@@ -962,14 +962,13 @@ impl<'a> Situations<'a> {
             .map(String::from)
             .chain((1..).map(|n| format!("name {n}")))
             .filter(|name| !taken.contains(&json!(name).to_string()));
-        for group in 0..fields.len() {
+        for (group, known) in literals.iter().enumerate() {
             let members: Vec<_> = (0..fields.len())
                 .filter(|i| fields[*i].group == group)
                 .collect();
             let Some(first) = members.first() else {
                 continue;
             };
-            let known = &literals[group];
             let values: Vec<_> = match fields[*first].kind {
                 Kind::Bool => vec![("False".into(), json!(false)), ("True".into(), json!(true))],
                 Kind::Int => integers(known, members.len())
