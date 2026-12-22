@@ -1,0 +1,62 @@
+bench/escapes/targets/plain.json
+  s_1917232f90adf5::t_7ea598a802a270 1-3
+bench/escapes/targets/src/domain.aivl
+  s_1917232f90adf5::t_7ea598a802a270 1-4
+bench/escapes/targets/src/project.aivl
+  s_1917232f90adf5::t_7ea598a802a270 1-37
+tools/cli/tests/check_targets.rs
+  s_1917232f90adf5::t_98a57b68603b65 34,71-79,85-93
+  s_1917232f90adf5::t_de96257b53346f 80-84
+  s_1917232f90adf5::t_a4e3b6aaced41d 94-95
+bench/escapes/targets/aiv.toml
+  s_1917232f90adf5::t_7ea598a802a270 1-28
+bench/escapes/targets/alike.json
+  s_1917232f90adf5::t_7ea598a802a270 1-3
+bench/arm64/targets/shapes.txt
+  s_1917232f90adf5::t_5138f3b97e872b 2-5,7-8
+bench/escapes/targets/mark.json
+  s_1917232f90adf5::t_7ea598a802a270 1-6
+bench/arm64/targets/check.sh
+  s_1917232f90adf5::t_ebbf616c213bb7 38-47
+CHANGELOG.md
+  s_1917232f90adf5::t_ebbf616c213bb7 41
+docs/research/status.md
+  s_1917232f90adf5::t_ebbf616c213bb7 29
+bench/escapes/replay.sh
+  s_1917232f90adf5::t_0bf86a63b435ba 69-91,150-156
+  s_1917232f90adf5::t_d264fca6ec3e66 157
+docs/research/escapes.md
+  s_1917232f90adf5::t_ebbf616c213bb7 3,145-150,152-153,155-160
+  s_1917232f90adf5::t_de96257b53346f 151,154
+  s_1917232f90adf5::t_19653ff7d90d98 161
+tools/cli/src/check_rule/targets.rs
+  s_1917232f90adf5::t_c7061bab97d7ef 709
+  s_1917232f90adf5::t_98a57b68603b65 723-725,730
+  s_1917232f90adf5::t_ff3b6009b30f79 6-11,34-36,41,46-66,151,154,201,273,307,309-310,391,394,402-408,414-422,428-437,439-440,468,487,491-528,530,549,557,561,572-573,633,638,662-666,673-674,688,690,695,699-707,710-714,718-722,726-729,731-734
+  s_1917232f90adf5::t_886f4b1d272b3e 37-39,423-427,575,708,715-717
+  s_1917232f90adf5::t_691c1665e05c31 31-33,40,43-45,152-153,294-295,308,341-346,360,362,366
+  s_1917232f90adf5::t_f895c6b044dce4 297-299
+  s_1917232f90adf5::t_14b91f6ecfacc9 42
+tools/cli/src/teach.rs
+  s_1917232f90adf5::t_ff3b6009b30f79 806
+bench/escapes/README.md
+  s_1917232f90adf5::t_ebbf616c213bb7 23-24,51-54,65
+docs/research/arm64.md
+  s_1917232f90adf5::t_ebbf616c213bb7 200,208,210-212,253,261-264
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a6171230e304dcfecb191bebe14ad471706a2f26",
+  "prompts": {},
+  "sessions": {
+    "s_1917232f90adf5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8bf1707a-6c52-4c6b-bbf5-2fc8db46df3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
