@@ -1,0 +1,505 @@
+CHANGELOG.md
+  s_d7e74acac0c60d::t_1a23703fda878c 27-38,74-80
+Cargo.toml
+  s_99de0b69f91ee2::t_2392cfeb40ee61 22-23
+README.md
+  s_99de0b69f91ee2::t_c5a208548e746a 471-484
+backends/javascript/Cargo.toml
+  s_99de0b69f91ee2::t_05786b8d8f4aa7 1-13
+backends/javascript/README.md
+  s_99de0b69f91ee2::t_e627f6cdda1655 1-24
+backends/javascript/src/lib.rs
+  s_99de0b69f91ee2::t_fb35d253f84a22 1-118
+backends/native/Cargo.toml
+  s_99de0b69f91ee2::t_7628ebeaafe710 1-9
+backends/native/src/elf.rs
+  s_99de0b69f91ee2::t_8c07f742deb4f0 1-178
+backends/native/src/encode.rs
+  s_99de0b69f91ee2::t_67f939b4b71cb6 1-347
+backends/native/src/layout.rs
+  s_99de0b69f91ee2::t_35979fad4a1dcc 1-140
+backends/native/src/lib.rs
+  s_99de0b69f91ee2::t_0357befbd32374 1-60
+bench/arm64/README.md
+  s_99de0b69f91ee2::t_53c81063f3fbac 1-23
+bench/arm64/bytes/check.sh
+  s_99de0b69f91ee2::t_d37df03753e7c3 1-80
+bench/arm64/bytes/main.aivl
+  s_99de0b69f91ee2::t_a5d088b0daa65b 1-58
+bench/arm64/check.sh
+  s_99de0b69f91ee2::t_02d1c9eb2c1c81 1-49
+bench/arm64/kernels.aivl
+  s_99de0b69f91ee2::t_4cfd4f2954325f 1-99
+bench/arm64/kernels.sh
+  s_99de0b69f91ee2::t_78148416f115aa 1-64
+bench/arm64/pattern/check.sh
+  s_99de0b69f91ee2::t_c69382a46c808d 1-128
+bench/arm64/pattern/probe.aivl
+  s_99de0b69f91ee2::t_6b4c9f45514927 1-34
+bench/arm64/pattern/recovery/aiv.toml
+  s_99de0b69f91ee2::t_4794c1f04f7d14 1-6
+bench/arm64/pattern/recovery/check.sh
+  s_99de0b69f91ee2::t_2e94aa0b469ab4 1-31
+bench/arm64/pattern/recovery/memory.sh
+  s_99de0b69f91ee2::t_5e9a063545f02c 1-56
+bench/arm64/pattern/recovery/pressure.aivl
+  s_99de0b69f91ee2::t_e72b69ba2578f2 1-30
+bench/arm64/pattern/recovery/replay.aivl
+  s_99de0b69f91ee2::t_c0e57bf1007676 1-47
+bench/arm64/pattern/recovery/src/gate.aivl
+  s_99de0b69f91ee2::t_743ae79d7944df 1-11
+bench/arm64/portable.sh
+  s_99de0b69f91ee2::t_dab8842ec6ca18 1-60
+bench/arm64/portable/domain.aivl
+  s_99de0b69f91ee2::t_65a50e466a549b 1-3
+bench/arm64/portable/overflow.aivl
+  s_99de0b69f91ee2::t_9e7944885b6f78 1-20
+bench/arm64/portable/view.aivl
+  s_99de0b69f91ee2::t_7e469e3dcbdb71 1-26
+bench/arm64/scalar.aivl
+  s_99de0b69f91ee2::t_a0ea5f6950b31b 1-12
+bench/arm64/simd.aivl
+  s_99de0b69f91ee2::t_473e22fc2f75a7 1-11
+bench/arm64/strings-nfc.sh
+  s_99de0b69f91ee2::t_8a872698b87026 1-43
+bench/arm64/strings.sh
+  s_99de0b69f91ee2::t_a57ed8f9bf817b 1-85
+bench/arm64/strings/aiv.toml
+  s_99de0b69f91ee2::t_4754c8766dd85d 1-11
+bench/arm64/strings/cases.aivl
+  s_99de0b69f91ee2::t_9063f20ca57420 1-23
+bench/arm64/strings/common.sh
+  s_99de0b69f91ee2::t_7554afe1071f37 1-28
+bench/arm64/strings/lab.aivl
+  s_99de0b69f91ee2::t_9e4314c3c0ec3f 1-13
+bench/arm64/strings/main.aivl
+  s_99de0b69f91ee2::t_aad9e5a5c8d2c4 1-13
+bench/arm64/strings/prefix.aivl
+  s_99de0b69f91ee2::t_d71e529706c107 1-61
+bench/arm64/unicode/fold/check.aivl
+  s_99de0b69f91ee2::t_72f2e7eec0764a 1-31
+bench/arm64/unicode/fold/check.sh
+  s_99de0b69f91ee2::t_f581217e52da86 1-42
+bench/arm64/unicode/fold/data.rs
+  s_99de0b69f91ee2::t_f15d1dbdaf65cf 1-91
+bench/arm64/unicode/trim/check.aivl
+  s_99de0b69f91ee2::t_23f63030f69346 1-36
+bench/arm64/unicode/trim/check.sh
+  s_99de0b69f91ee2::t_5d1d1fe7b44fa4 1-29
+bench/arm64/unicode/trim/generate.escript
+  s_99de0b69f91ee2::t_012dde0abe0dc3 1-68
+bench/qwen/check.sh
+  s_99de0b69f91ee2::t_1d144bd44a751d 1-68
+bench/qwen/nfc/README.md
+  s_99de0b69f91ee2::t_805a1a2ad6c3e9 1-33
+bench/qwen/nfc/aiv.toml
+  s_99de0b69f91ee2::t_bb9d96a6f012a5 1-25
+bench/qwen/nfc/check.sh
+  s_99de0b69f91ee2::t_11329f25b7e606 1-41
+bench/qwen/nfc/conformance.aivl
+  s_99de0b69f91ee2::t_0903b942eb3e6f 1-24
+bench/qwen/nfc/data.rs
+  s_99de0b69f91ee2::t_5daf5ad6a8a2ac 1-179
+bench/qwen/numeric.aivl
+  s_99de0b69f91ee2::t_d31c73ea513f35 1-102
+bench/qwen/numeric.sh
+  s_99de0b69f91ee2::t_302dcac2af79fe 1-37
+bench/qwen/parity/Cargo.lock
+  s_99de0b69f91ee2::t_36f6f554eede1e 1-1466
+bench/qwen/parity/Cargo.toml
+  s_99de0b69f91ee2::t_57354b6e0674fe 1-18
+bench/qwen/parity/README.md
+  s_99de0b69f91ee2::t_60ff1f40b9660e 1-40
+bench/qwen/parity/capture.sh
+  s_99de0b69f91ee2::t_be8ef3fbd68227 1-34
+bench/qwen/parity/check.sh
+  s_99de0b69f91ee2::t_1ac681c14e22b6 1-51
+bench/qwen/parity/fixtures/cases.jsonl
+  s_99de0b69f91ee2::t_6f34362d93f424 1-60
+bench/qwen/parity/measure.sh
+  s_99de0b69f91ee2::t_f78e13cab0ab1d 1-22
+bench/qwen/parity/metrics.jq
+  s_99de0b69f91ee2::t_9281264cc4acd1 1-9
+bench/qwen/parity/src/bin/audit.rs
+  s_99de0b69f91ee2::t_fb28f9bd42d713 1-437
+bench/qwen/parity/src/bin/oracle.rs
+  s_99de0b69f91ee2::t_0e4a7eb980f63c 1-186
+bench/qwen/parity/summarize.sh
+  s_99de0b69f91ee2::t_f3d9e1a46be744 1-31
+bench/qwen/parity/trace.sh
+  s_99de0b69f91ee2::t_67e84857be0a79 1-35
+bench/qwen/performance.sh
+  s_99de0b69f91ee2::t_da5d5cb9833f3e 1-18
+bench/qwen/tokenizer.aivl
+  s_99de0b69f91ee2::t_50a7a637534bc7 1-60
+bench/savia/contract.md
+  s_99de0b69f91ee2::t_c907219c83d6e9 1-5
+bench/savia/frame/README.md
+  s_99de0b69f91ee2::t_ad1d1ac3fc07e1 1-45
+bench/savia/frame/art.aivl
+  s_99de0b69f91ee2::t_79c9fe6bdb0e70 1-117
+bench/savia/frame/check.sh
+  s_99de0b69f91ee2::t_ab59c5031ee73e 1-68
+bench/savia/frame/font.aivl
+  s_99de0b69f91ee2::t_12ed9d3022e229 1-197
+bench/savia/frame/frame.aivl
+  s_99de0b69f91ee2::t_7be0ffab59eae5 1-303
+bench/savia/frame/paint.aivl
+  s_99de0b69f91ee2::t_518b99acc00ab0 1-72
+bench/savia/native/README.md
+  s_99de0b69f91ee2::t_df05309980f038 1-32
+bench/savia/native/run.sh
+  s_99de0b69f91ee2::t_c44666034a9834 1-46
+bench/savia/native/terminal.aivl
+  s_99de0b69f91ee2::t_655ed0ba1c9922 1-217
+bench/savia/oracle/aiv.toml
+  s_99de0b69f91ee2::t_0bf7fb174c5f53 1-24
+bench/savia/oracle/check.sh
+  s_99de0b69f91ee2::t_b1f3fb67e4a48c 1-43
+bench/savia/oracle/checks.aivl
+  s_99de0b69f91ee2::t_c8a1270eae13f3 1-169
+bench/savia/oracle/runner.aivl
+  s_99de0b69f91ee2::t_7586c3d017db2f 1
+bench/savia/web/check.sh
+  s_99de0b69f91ee2::t_d21a6ba64e8e10 1-45
+bench/ui/activation/.gitignore
+  s_99de0b69f91ee2::t_689d29d973bf8d 1
+bench/ui/activation/aiv.toml
+  s_99de0b69f91ee2::t_ae04548b0dc0fa 1-10
+bench/ui/activation/check.sh
+  s_99de0b69f91ee2::t_7a2b600767b0be 1-12
+bench/ui/activation/observe.mjs
+  s_99de0b69f91ee2::t_86c879bc50ae02 1-141
+bench/ui/activation/package-lock.json
+  s_99de0b69f91ee2::t_360867ebb96e4d 1-26
+bench/ui/activation/package.json
+  s_99de0b69f91ee2::t_7f79e235dc9a0c 1-7
+bench/ui/activation/profile.json
+  s_99de0b69f91ee2::t_a189cb1320ec75 1-6
+bench/ui/activation/src/app.aivl
+  s_99de0b69f91ee2::t_87646dcce26649 1-60
+bench/ui/activation/src/points.aivl
+  s_99de0b69f91ee2::t_491849abfe4d19 1-4
+bench/ui/build.sh
+  s_99de0b69f91ee2::t_6359fd1175c51f 1-43
+bench/ui/equivalence/check.sh
+  s_99de0b69f91ee2::t_d3af5b59a67c68 1-59
+bench/ui/equivalence/checks.aivl
+  s_99de0b69f91ee2::t_85c68895ad3a07 1-45
+bench/ui/equivalence/dom.sh
+  s_99de0b69f91ee2::t_325255036f4bd5 1-30
+bench/ui/equivalence/dom/app.aivl
+  s_99de0b69f91ee2::t_cfa3a7777beeaf 1-31
+bench/ui/equivalence/dom/frame.aivl
+  s_99de0b69f91ee2::t_a60d29942f6073 1-3
+bench/ui/equivalence/dom/observe.mjs
+  s_99de0b69f91ee2::t_5cf94e1ba433b6 1-38
+bench/ui/equivalence/dom/profile.json
+  s_99de0b69f91ee2::t_59844c059dc608 1-6
+bench/ui/equivalence/journey.aivl
+  s_99de0b69f91ee2::t_9930e9051d6b24 1-44
+bench/ui/equivalence/native/app.aivl
+  s_99de0b69f91ee2::t_5ff36fd18f3dbc 1-9
+bench/ui/equivalence/native/check.sh
+  s_99de0b69f91ee2::t_660e0af7cd71d2 1-47
+bench/ui/equivalence/native/domain.aivl
+  s_99de0b69f91ee2::t_dda3cf27dcda63 1
+bench/ui/equivalence/patch.aivl
+  s_99de0b69f91ee2::t_17a3ba9d382d2e 1-44
+bench/ui/equivalence/policy.toml
+  s_99de0b69f91ee2::t_888d9b2e8542da 1-11
+bench/ui/equivalence/slots.aivl
+  s_99de0b69f91ee2::t_12f280a85bf117 1-4
+bench/ui/equivalence/stage.sh
+  s_99de0b69f91ee2::t_4129c79742a73d 1-15
+bench/ui/frame/README.md
+  s_99de0b69f91ee2::t_fc78a441d213f2 1-37
+bench/ui/frame/build.sh
+  s_99de0b69f91ee2::t_132a24635abd47 1-45
+bench/ui/frame/check.sh
+  s_99de0b69f91ee2::t_901ab1794c12ae 1-32
+bench/ui/frame/run.sh
+  s_99de0b69f91ee2::t_8c7d1132321dc0 1-19
+bench/ui/frame/surface.aivl
+  s_99de0b69f91ee2::t_61b663d79b49c8 1-137
+bench/ui/install.sh
+  s_99de0b69f91ee2::t_2d1120d1d0ab90 1-111
+bench/ui/oracle/aiv.toml
+  s_99de0b69f91ee2::t_1da5566877de33 1-6
+bench/ui/oracle/check.sh
+  s_99de0b69f91ee2::t_c2815046404d26 1-45
+bench/ui/oracle/checks.aivl
+  s_99de0b69f91ee2::t_dc2c169ba57568 1-94
+bench/ui/oracle/runner.aivl
+  s_99de0b69f91ee2::t_254b42124d241f 1
+bench/ui/prisma.sh
+  s_99de0b69f91ee2::t_fd2118a6e87dec 1-58
+bench/ui/prisma/checks.aivl
+  s_99de0b69f91ee2::t_0ebd0adc2fe2ad 1-103
+bench/ui/prisma/runner.aivl
+  s_99de0b69f91ee2::t_4cf96ec4ca7daa 1
+bench/ui/reject.sh
+  s_99de0b69f91ee2::t_38f3559fc9d758 1-30
+bench/ui/replies/aiv.toml
+  s_99de0b69f91ee2::t_bf22682cdb4690 1-25
+bench/ui/replies/check.sh
+  s_99de0b69f91ee2::t_152834fa6b3d0e 1-56
+bench/ui/replies/src/checks.aivl
+  s_99de0b69f91ee2::t_1c43071703935a 1-79
+bench/ui/replies/src/client.aivl
+  s_99de0b69f91ee2::t_14e065b140f406 1-17
+bench/ui/replies/src/lifetime.aivl
+  s_99de0b69f91ee2::t_93cfc81f4df71f 1-11
+bench/ui/replies/src/mailbox.aivl
+  s_99de0b69f91ee2::t_ca2948dffe6ab3 1-9
+bench/ui/replies/src/routing.aivl
+  s_99de0b69f91ee2::t_b3483da4efa52a 1-31
+bench/ui/replies/src/state.aivl
+  s_99de0b69f91ee2::t_886050e47f2c1a 1-7
+bench/ui/selector.sh
+  s_99de0b69f91ee2::t_e76e7bb3375b69 1-55
+bench/ui/selector/checks.aivl
+  s_99de0b69f91ee2::t_8f52ee0a1d3337 1-52
+bench/ui/selector/runner.aivl
+  s_99de0b69f91ee2::t_35f0390f3d0866 1
+bench/ui/stage.sh
+  s_99de0b69f91ee2::t_db20ee6f64567e 1-8
+bench/ui/web.sh
+  s_99de0b69f91ee2::t_71c902790ac9ee 1-41
+docs/research/Aiv.sha256
+  s_99de0b69f91ee2::t_64299fa36ddbe1 1
+docs/research/README.md
+  s_99de0b69f91ee2::t_d36ef873fe9093 11-12,14
+docs/research/arm64.md
+  s_99de0b69f91ee2::t_741531bafaf5f6 1-210
+docs/research/current.md
+  s_99de0b69f91ee2::t_73675710c585ac 29-34
+docs/research/external.md
+  s_99de0b69f91ee2::t_cb43aa37fecf8f 9
+docs/research/linux.md
+  s_99de0b69f91ee2::t_32180303152536 5-6
+docs/research/native.md
+  s_99de0b69f91ee2::t_c345f2748572ea 3
+docs/research/portal/pack.mjs
+  s_99de0b69f91ee2::t_4bfce790033740 42-43,45,153
+docs/research/roadmap.md
+  s_99de0b69f91ee2::t_9a8c0eccd10a5b 7-8,26-30
+docs/research/savia.md
+  s_99de0b69f91ee2::t_8613cbc6b6a570 1-118
+docs/research/status.md
+  s_d7e74acac0c60d::t_0a0d4e22bfe5ff 25-40
+docs/research/tour/adapter-evidence.json
+  s_99de0b69f91ee2::t_1ca14f2b45130c 3
+docs/research/tour/evidence.json
+  s_99de0b69f91ee2::t_5f2827624f3ea3 4
+docs/research/ui.md
+  s_99de0b69f91ee2::t_cf36dc532eea08 1-214
+docs/research/workspace.md
+  s_99de0b69f91ee2::t_94afc0602a275b 14-15,25,29,37-59,71-72,74,81,84,90,92,95,98-106
+examples/arm64/aiv.toml
+  s_99de0b69f91ee2::t_c1b8be356d4915 1-7
+examples/arm64/src/main.aivl
+  s_99de0b69f91ee2::t_0449dd077ac1ad 1-4
+examples/prisma/aiv.toml
+  s_99de0b69f91ee2::t_dc5b823252ef98 1-21
+examples/prisma/src/app.aivl
+  s_99de0b69f91ee2::t_fc462b9d5edf35 1-20
+examples/prisma/src/domain.aivl
+  s_99de0b69f91ee2::t_337820271ae27b 1-3
+examples/prisma/src/print.aivl
+  s_99de0b69f91ee2::t_7f563149d69f74 1-75
+examples/prisma/src/screen.aivl
+  s_99de0b69f91ee2::t_05bc62e7ec294c 1-69
+examples/prisma/src/theme.aivl
+  s_99de0b69f91ee2::t_74502d53b568fc 1-113
+examples/prisma/web.json
+  s_99de0b69f91ee2::t_a83c757d4c8728 1-20
+examples/qwen/README.md
+  s_99de0b69f91ee2::t_52086a8ebce595 1-56
+examples/qwen/UNICODE-LICENSE.txt
+  s_99de0b69f91ee2::t_6efdae8e9ccad0 1-39
+examples/qwen/aiv.toml
+  s_99de0b69f91ee2::t_6cf85e313ccac8 1-31
+examples/qwen/fetch.sh
+  s_99de0b69f91ee2::t_1c192c47a0cda2 1-27
+examples/qwen/src/bpe.aivl
+  s_99de0b69f91ee2::t_426667e31eea34 1-300
+examples/qwen/src/infer.aivl
+  s_99de0b69f91ee2::t_bcce21a50dff8c 1-148
+examples/qwen/src/nfc.aivl
+  s_99de0b69f91ee2::t_0351bd88127f99 1-227
+examples/qwen/src/nfc_data.aivl
+  s_99de0b69f91ee2::t_06de4643d289aa 1-6
+examples/qwen/src/transformer.aivl
+  s_99de0b69f91ee2::t_c91065b4aa8053 1-297
+examples/qwen/src/weights.aivl
+  s_99de0b69f91ee2::t_5394ddc4d4e39a 1-80
+examples/savia/aiv.toml
+  s_99de0b69f91ee2::t_d5b06c2fe0bc4a 1-20
+examples/savia/src/app.aivl
+  s_99de0b69f91ee2::t_47f92be50f18f9 1-30
+examples/savia/src/domain.aivl
+  s_99de0b69f91ee2::t_4c1e72ffc25393 1-4
+examples/savia/src/logic.aivl
+  s_99de0b69f91ee2::t_1f7b868d55ebc0 1-188
+examples/savia/src/screen.aivl
+  s_99de0b69f91ee2::t_d9bc6f25947f34 1-230
+examples/savia/src/ui.aivl
+  s_99de0b69f91ee2::t_d788acaca472a3 1-22
+examples/selector/aiv.toml
+  s_99de0b69f91ee2::t_a30d7f90496270 1-9
+examples/selector/src/selector.aivl
+  s_99de0b69f91ee2::t_4901e374c8c617 1-30
+examples/selector/src/state.aivl
+  s_99de0b69f91ee2::t_3de479a834d4bb 1-2
+justfile
+  s_99de0b69f91ee2::t_f2316836eb8a47 4,17-63,65-66,80-83,229,365-447
+packages/ui/INSTALL.md
+  s_99de0b69f91ee2::t_00bf3aa57585b0 1-30
+packages/ui/install.sh
+  s_99de0b69f91ee2::t_1791d38e1dd227 1-147
+packages/ui/modules.toml
+  s_99de0b69f91ee2::t_1c3085a56ad1d8 1-15
+packages/ui/src/compose.aivl
+  s_99de0b69f91ee2::t_a6374e4c82cde6 1-19
+packages/ui/src/design.aivl
+  s_99de0b69f91ee2::t_b1b7c14205bb25 1-9
+packages/ui/src/layout.aivl
+  s_99de0b69f91ee2::t_b8357af0a94e89 1-147
+packages/ui/web/.gitignore
+  s_99de0b69f91ee2::t_d18ef600a387e1 1
+packages/ui/web/base.css
+  s_99de0b69f91ee2::t_6d6d86e2bc4dc3 1-14
+packages/ui/web/browser.mjs
+  s_99de0b69f91ee2::t_512de720593be4 1-75
+packages/ui/web/discs.mjs
+  s_99de0b69f91ee2::t_e8b921b9e63434 1-73
+packages/ui/web/pack.mjs
+  s_99de0b69f91ee2::t_6c52053461c142 1-87
+packages/ui/web/package-lock.json
+  s_99de0b69f91ee2::t_aa5f06314ed163 1-546
+packages/ui/web/package.json
+  s_99de0b69f91ee2::t_faf1736c18db54 1-11
+packages/ui/web/project.mjs
+  s_99de0b69f91ee2::t_389b1f337cdfdc 1-62
+packaging/kit.sh
+  s_99de0b69f91ee2::t_c8b93a071910fb 2,7-16,26-29,32-38,46-85,91,95-96
+packaging/linux/Dockerfile
+  s_99de0b69f91ee2::t_2514838e03a9ca 10-12
+packaging/linux/Dockerfile.dockerignore
+  s_99de0b69f91ee2::t_68704317f6c41c 9-10,23-24
+runtime/native/UNICODE-LICENSE.txt
+  s_99de0b69f91ee2::t_369febf0f6a35f 1-39
+runtime/native/casefold.aivl
+  s_99de0b69f91ee2::t_1067acb176ae2d 1
+runtime/native/codec.aivl
+  s_99de0b69f91ee2::t_0d46f67abadb83 1-547
+runtime/native/compare.aivl
+  s_99de0b69f91ee2::t_c5368b37f2917a 1-42
+runtime/native/grapheme.aivl
+  s_99de0b69f91ee2::t_a3019bac456aea 1-20
+runtime/native/machine.gleam
+  s_99de0b69f91ee2::t_075f8e75f53530 1-94
+runtime/native/mem.aivl
+  s_99de0b69f91ee2::t_50728f132d4f94 1-81
+runtime/native/numeric.aivl
+  s_99de0b69f91ee2::t_03e414d5bb5e75 1-8
+runtime/native/pattern.aivl
+  s_99de0b69f91ee2::t_7ef955732637f9 1-315
+runtime/surface/.gitignore
+  s_99de0b69f91ee2::t_0c4c6f4b073e30 1
+runtime/surface/art.svg
+  s_99de0b69f91ee2::t_b51e295ac2fc7b 1-85
+runtime/surface/browser.mjs
+  s_99de0b69f91ee2::t_62b95980ae3139 1-221
+runtime/surface/pack.mjs
+  s_99de0b69f91ee2::t_a88f9d7bdc7f88 1-119
+runtime/surface/package-lock.json
+  s_99de0b69f91ee2::t_b9b2de45e2d42d 1-497
+runtime/surface/package.json
+  s_99de0b69f91ee2::t_38be532b02fcda 1-8
+runtime/surface/render.mjs
+  s_99de0b69f91ee2::t_8dd25aef8d23a2 1-77
+runtime/surface/theme.css
+  s_99de0b69f91ee2::t_dae27c494b2cf6 1-168
+tests/javascript-kit.sh
+  s_99de0b69f91ee2::t_093da33818adea 1-37
+tests/native-kit.sh
+  s_99de0b69f91ee2::t_bcaf2a7d2708b7 1-28
+tests/workspace.sh
+  s_99de0b69f91ee2::t_f0358be0885cc3 22-28,30-34,36-37,52,162
+tools/cli/Cargo.toml
+  s_99de0b69f91ee2::t_db3e9e2c72a7a2 13-14,43-44
+tools/cli/build.rs
+  s_99de0b69f91ee2::t_ca8dca07d06213 68-83,88-93,98-119,122-123
+tools/cli/src/arm64/emit.rs
+  s_99de0b69f91ee2::t_f0345c447574be 1-1021
+tools/cli/src/arm64/mod.rs
+  s_99de0b69f91ee2::t_a8dba21146013e 1-135
+tools/cli/src/backend.rs
+  s_99de0b69f91ee2::t_fe674da8a824a9 1,90,114,217,229
+tools/cli/src/effects.rs
+  s_99de0b69f91ee2::t_b5a9883b9998c1 24-29,658-663
+tools/cli/src/javascript.rs
+  s_99de0b69f91ee2::t_0eb05594cbae1d 1-105
+tools/cli/src/main.rs
+  s_99de0b69f91ee2::t_98212e3b0ec940 3-4,36-37,83,141-144,189-200,418-420,422,426-433,741,748-779,944-957
+tools/cli/src/prepare.rs
+  s_99de0b69f91ee2::t_9f4c8f12538850 90-101,105-111,113-119
+tools/cli/src/project.rs
+  s_99de0b69f91ee2::t_76ac6fd2fd6b11 49-54,157-160,164,173,192,202,233-296,311,351,379-387,392-393,407-423,491,523-532,535,614,641,721-730
+tools/cli/src/runtime.rs
+  s_99de0b69f91ee2::t_8df8a18ee7c935 52-56,426-431
+tools/cli/src/teach.rs
+  s_99de0b69f91ee2::t_43c675d2e5db2e 780-785,796-798
+tools/cli/src/web/ui/live.rs
+  s_99de0b69f91ee2::t_62c08f4c068ad8 33
+tools/cli/tests/arm64.rs
+  s_99de0b69f91ee2::t_d326362a5c3dd5 1-218
+tools/cli/tests/arm64_recovery.rs
+  s_99de0b69f91ee2::t_0bbd9ae244b857 1-85
+tools/cli/tests/fixtures/arm64/codec.aivl
+  s_99de0b69f91ee2::t_b094886900f851 1-38
+tools/cli/tests/fixtures/arm64/native.aivl
+  s_99de0b69f91ee2::t_ba9c680bbd4fbe 1-106
+tools/cli/tests/fixtures/arm64/prefix_bounds.aivl
+  s_99de0b69f91ee2::t_81de03b56a13aa 1-19
+tools/cli/tests/fixtures/arm64/prefix_exhaust.aivl
+  s_99de0b69f91ee2::t_02873a79c6c55e 1-7
+tools/cli/tests/javascript.rs
+  s_99de0b69f91ee2::t_3b2c08daef5e57 1-292
+tools/cli/tests/kit_sources.rs
+  s_99de0b69f91ee2::t_0d004bfdb96800 26-130,135-145,148,166
+tools/cli/tests/prepare.rs
+  s_99de0b69f91ee2::t_8d6937f8b863f6 147-272
+tools/cli/tests/string_syntax.rs
+  s_99de0b69f91ee2::t_bdbf9f070b60f4 72-82
+tools/cli/tests/teaching.rs
+  s_99de0b69f91ee2::t_305ef610725dbd 121-129
+Cargo.lock
+  s_99de0b69f91ee2::t_1d6bb3351816bb 184-191,196-199,250,252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7e4e0562cb9e2d808bdb61c296e33e025b469cde",
+  "prompts": {},
+  "sessions": {
+    "s_99de0b69f91ee2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6e4efdb-5e6a-477f-a52f-3bba643eea11",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
