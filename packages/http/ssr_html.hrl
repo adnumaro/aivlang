@@ -17,7 +17,9 @@ ssr_item(Node) ->
         %% The text is the link's only name. Escaping leaves < and > to the
         %% markup, so removing the tags leaves exactly what a reader sees.
         Text = re:replace(Body, <<"<[^>]*>">>, <<>>, [global, {return, binary}]),
-        match = re:run(Text, <<"[\\p{L}\\p{N}\\p{P}\\p{S}]">>, [unicode, {capture, none}]),
+        %% Unicode counts these six fillers and blanks as letters or symbols.
+        match = re:run(Text, <<"(?![\\x{115F}\\x{1160}\\x{2800}\\x{3164}\\x{FFA0}\\x{1D159}])"
+                               "[\\p{L}\\p{N}\\p{P}\\p{S}]">>, [unicode, {capture, none}]),
         Body
     catch _:_ -> error(bad_ssr_node) end.
 

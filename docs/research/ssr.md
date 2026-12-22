@@ -107,7 +107,7 @@ Pages use plain links and forms. The list sends no script, even when `shared` is
 
 Paging moves forward from the last key shown. A record inserted between two requests cannot push another record out of a page or repeat it. An insert after the cursor appears on a later page. An insert at or before it appears when the list is opened again. There is no snapshot across requests.
 
-A row admits text, meters, boxes and empty nodes. A heading becomes a second-level heading. Controls, disclosure groups and actions have no place inside a link. Each row has 64 nodes and 4,096 bytes of text. If a row breaks these rules, fails, runs too long or has no visible text, the host shows the record's key in its place and keeps the rest of the page. Bound the fields you show in the vote.
+A row admits text, meters, boxes and empty nodes. A heading becomes a second-level heading. Controls, disclosure groups and actions have no place inside a link. Each row has 64 nodes and 4,096 bytes of text. If a row breaks these rules, fails, runs too long or has no visible text, the host shows the record's key in its place and keeps the rest of the page. Spaces, invisible characters and blank fillers such as U+3164 do not count as visible text. Bound the fields you show in the vote.
 
 Rendering a page takes at most about one second. Rows run one after another in separate processes, each with its own memory limit. Each row may use an equal part of the time left, about 50 ms or more on a full page. A slow row therefore cannot take time from the rows after it, and a page where every row is slow still lists 20 keys and its links. A busy machine can also delay an ordinary row past its share. Reload the page to see it.
 
@@ -124,6 +124,7 @@ Response time is outside this check. The directory scan grows with the size of t
 - The names `login` and `logout` are unavailable for POST queries in the same service.
 - A link followed from another website gets a 400 reply in browsers that send [Fetch Metadata](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Site), signed in or not. This applies to every page of the service. Open the address directly or from a bookmark.
 - Opening a record after losing its grant shows a link back to the list and a sign-out form. The sign-in and refusal pages keep the editor's title.
+- Row and form rendering runs in a process that is monitored and stopped at its limit. If the page process itself were killed during that time, a rendering loop would keep running until the service restarts. No request is known to cause this.
 - The browser can list and edit existing records. Creating one still needs a granted key and the JSON API. Filters, other orders, a previous-page link and a custom page title are not available.
 
 Run `just rows-check` to repeat the live checks on a disposable PostgreSQL 19 primary. To see a list in a browser, create a project with `bin/aivk new ../notebook --ui`, add and export `row`, run `just editor ../notebook` and remove `/demo/ui` from the printed URL.

@@ -350,10 +350,12 @@ lists:foreach(fun(Node) -> Refuse(Panel([Text(<<"hint">>, <<"ok">>), Node])) end
      setelement(3, Field, row), Text(<<"hint">>, <<0>>)]),
 %% A link without text has no accessible name.
 lists:foreach(Refuse, [empty, Panel([]) | [Panel([Text(<<"heading">>, Blank), Text(<<"hint">>, Blank)])
-    || Blank <- [<<>>, <<"   ">>, <<"\t\n">>, <<16#A0/utf8>>, <<16#3000/utf8>>, <<16#200B/utf8, 16#200F/utf8>>]]]),
+    || Blank <- [<<>>, <<"   ">>, <<"\t\n">>, <<16#A0/utf8>>, <<16#3000/utf8>>, <<16#200B/utf8, 16#200F/utf8>>,
+                 <<16#115F/utf8>>, <<16#1160/utf8>>, <<16#2800/utf8>>, <<16#3164/utf8, 16#3164/utf8>>,
+                 <<16#FFA0/utf8>>, <<16#1D159/utf8>>]]]),
 %% One visible character in any script or symbol names the link.
 [_ = Item(Panel([Text(<<"heading">>, <<" ">>), Text(<<"hint">>, Seen)]))
-    || Seen <- [<<"7">>, <<"&">>, <<"<">>, <<16#E9/utf8>>, <<16#6F22/utf8>>, <<16#1F33F/utf8>>]],
+    || Seen <- [<<"7">>, <<"&">>, <<"<">>, <<16#E9/utf8>>, <<16#6F22/utf8>>, <<16#1F33F/utf8>>, <<16#3164/utf8, "7">>, <<16#2801/utf8>>, <<16#D55C/utf8>>]],
 _ = Item({meter, 0, 3}),
 _ = Item(Panel(lists:duplicate(62, empty) ++ [Text(<<"hint">>, <<"x">>)])),
 Refuse(Panel(lists:duplicate(63, empty) ++ [Text(<<"hint">>, <<"x">>)])),

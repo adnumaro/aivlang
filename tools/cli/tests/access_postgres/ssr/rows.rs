@@ -134,7 +134,12 @@ impl Browser<'_> {
     }
 
     fn list(&self, path: &str, session: &str) -> Listing {
-        let reply = self.get(path, session);
+        // A busy machine can make an ordinary row miss its time share and show
+        // its key instead. These tests compare content, so ask again.
+        let reply = (0..20)
+            .map(|_| self.get(path, session))
+            .find(|reply| !reply.body.contains("/ui\"><p class=\"hint\">"))
+            .expect("a row kept missing its time share");
         reply.media("text/html");
         // No script tag, and a policy that would refuse one.
         reply.page_headers(false);

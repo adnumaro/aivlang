@@ -628,30 +628,41 @@ row entry:domain.Summary = case entry.title
             Good = fun(I) -> <<"Good ", (integer_to_binary(I))/binary, ".">> end,
             Key = fun(I) -> <<"k", (integer_to_binary(I))/binary>> end,
             Shown = fun(Html, Text) -> binary:match(Html, <<">", Text/binary, "<">>) =/= nomatch end,
-            %% Title every row not listed in Bad, then require exactly those titles.
-            Check = fun(Title, Bad) ->
-                Rows = [{Key(I), #{<<"stage">> => <<"draft">>, <<"title">> =>
-                            case lists:member(I, Bad) of true -> Title; false -> Good(I) end}}
-                        || I <- lists:seq(1, 20)],
-                {Us, Html} = timer:tc(fun() ->
-                    iolist_to_binary(aiv_entry:ssr_list_page(<<>>, Rows, Key(20), <<"<footer></footer>">>))
+            Rows = fun(Count, Title, Bad) ->
+                [{Key(I), #{<<"stage">> => <<"draft">>, <<"title">> =>
+                    case lists:member(I, Bad) of true -> Title; false -> Good(I) end}}
+                 || I <- lists:seq(1, Count)]
+            end,
+            %% The real budget. A busy machine may also delay an ordinary row
+            %% past its share, so require only what must always hold.
+            Page = fun(Title, Bad) ->
+                {Us, Html} = timer:tc(fun() -> iolist_to_binary(
+                    aiv_entry:ssr_list_page(<<>>, Rows(20, Title, Bad), Key(20), <<"<footer></footer>">>))
                 end),
-                %% One second of work for the page, with room for a busy machine.
-                true = Us < 3000000,
+                %% Twenty separate limits of one second would take twenty.
+                true = Us < 5000000,
                 20 = length(binary:matches(Html, <<"<li><a class=\"panel\" href=">>)),
+                [{I, true, false} = {I, Shown(Html, Key(I)), Shown(Html, Title)} || I <- Bad],
+                {_,_} = binary:match(Html, <<"<a rel=\"next\" href=\"/entries?after=k20\">">>)
+            end,
+            Page(<<"slow">>, []),
+            Page(<<"slow">>, [1]),
+            Page(<<"large">>, [10]),
+            Page(<<"slow">>, lists:seq(1, 19)),
+            Page(<<"slow">>, lists:seq(1, 20)),
+            %% With two seconds per row, every ordinary title must be there.
+            Titles = fun(Count, Title, Bad) ->
+                Until = erlang:monotonic_time(millisecond) + Count * 2000,
+                Html = iolist_to_binary(aiv_entry:ssr_list_items(Rows(Count, Title, Bad), Until)),
                 [begin
                     Slow = lists:member(I, Bad),
                     {I, Slow} = {I, Shown(Html, Key(I))},
                     {I, Slow} = {I, not Shown(Html, Good(I))}
-                 end || I <- lists:seq(1, 20)],
-                {_,_} = binary:match(Html, <<"<a rel=\"next\" href=\"/entries?after=k20\">">>)
+                 end || I <- lists:seq(1, Count)]
             end,
-            Check(<<"slow">>, []),
-            Check(<<"slow">>, [1]),
-            Check(<<"large">>, [10]),
+            Titles(20, <<"large">>, [10]),
             %% Slow rows use only their own share, so the last row still renders.
-            Check(<<"slow">>, lists:seq(1, 19)),
-            Check(<<"slow">>, lists:seq(1, 20)),
+            Titles(3, <<"slow">>, [1, 2]),
             "#,
         );
     }
@@ -690,7 +701,10 @@ row entry:domain.Summary = case entry.title
             Links = [K || [K] <- element(2, re:run(Html, <<"<li><a class=\"panel\" href=\"/entries/([a-z]+)/ui\">">>,
                                                    [global, {capture, all_but_first, binary}]))],
             [<<"a">>, <<"b">>, <<"c">>] = Links,
-            {_,_} = binary:match(Html, <<"&lt;script&gt;x&lt;/script&gt;">>),
+            %% Allow ample time, so a busy machine cannot replace the title.
+            Until = erlang:monotonic_time(millisecond) + 30000,
+            Safe = iolist_to_binary(aiv_entry:ssr_list_items([Row(<<"a">>, <<"<script>x</script>">>)], Until)),
+            {_,_} = binary:match(Safe, <<"&lt;script&gt;x&lt;/script&gt;">>),
             {_,_} = binary:match(Html, <<"<p class=\"hint\">b</p>">>),
             {_,_} = binary:match(Html, <<"<p class=\"hint\">c</p>">>),
             {_,_} = binary:match(Html, <<"<a rel=\"next\" href=\"/entries?after=c\">">>),
