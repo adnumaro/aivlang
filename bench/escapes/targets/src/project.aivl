@@ -21,6 +21,7 @@ label effort:Int =
 
 alive effort:Int =
   effort == 7 -> wide(1) * wide(1) > 0 && huge(far(1)) >. 1.0
+  effort == 8 -> never(1) == 0
   _ -> True
 
 binary32 n:Int = share(n) +. share(n + 1) == 0.3
@@ -40,3 +41,5 @@ square x:Float = x *. x
 quad x:Float = square(x) *. square(x)
 
 huge x:Float = quad(x) *. quad(x) *. quad(x) *. quad(x)
+
+never n:Int = never(0 - n)

@@ -1,12 +1,13 @@
 #!/usr/bin/env escript
-%%! -noinput
 -mode(compile).
 
 %% Run the generated cases on OTP. Each case has an Erlang process of its own,
 %% with its own heap and its own output file, so none can reach another. The
 %% arguments are the directory of the modules and the cases to run. A case
 %% whose status file is missing did not end. The Kit runs it again alone.
+%% Standard input is the Kit's hold. When it closes the Kit is gone.
 main([Modules | Wanted]) ->
+    spawn(fun() -> eof = io:get_line(""), halt(1) end),
     logger:set_primary_config(level, none),
     code:del_path("."),
     {ok, All} = file:consult(filename:join(Modules, "cases")),
@@ -62,6 +63,8 @@ wait(Pid, Ref) ->
     receive
         {'DOWN', Ref, process, Pid, normal} -> "0";
         {'DOWN', Ref, process, Pid, killed} -> "limit of 512 MiB of memory";
+        %% A pure rule prints nothing, so a failed write is never its own.
+        {'DOWN', Ref, process, Pid, {_, [{aiv_rt, println, _, _} | _]}} -> "failed write";
         {'DOWN', Ref, process, Pid, {Reason, Stack}} when is_list(Stack) -> stopped(Reason);
         {'DOWN', Ref, process, Pid, Reason} -> stopped(Reason)
     after 100 ->
