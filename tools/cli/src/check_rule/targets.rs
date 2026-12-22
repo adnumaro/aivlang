@@ -415,12 +415,18 @@ fn exit(status: std::process::ExitStatus) -> Option<i32> {
 }
 
 /// Build the program for one target in a fresh directory and run it once.
-fn once(target: Target, manifest: &str, modules: &Sources, program: String) -> Result<Ran> {
+fn once(
+    target: Target,
+    manifest: &str,
+    modules: &Sources,
+    beside: &project::Beside,
+    program: String,
+) -> Result<Ran> {
     let temp = tempfile::tempdir()?;
     let dir = temp.path();
     let mut sources = modules.clone();
     sources.insert(ENTRY.into(), program);
-    let app = project::check_config(manifest, &mut sources)?;
+    let app = project::check_config(manifest, &mut sources, beside)?;
     if target == Target::Otp {
         let program = runtime::compile(&app, dir)?;
         let mut command = aivlang::beam_command("escript", &[]);
@@ -503,7 +509,8 @@ fn differing(otp: &[Outcome], arm64: &[Outcome]) -> Vec<usize> {
 pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
     *sources = project::load(&args.path)?;
     let original = project::config(&args.path)?;
-    let app = project::check_config(&original, &mut sources.clone())?;
+    let beside = project::Beside::read(&args.path)?;
+    let app = project::check_config(&original, &mut sources.clone(), &beside)?;
     let (suites, digest) = read(&args.cases)?;
     let mut harness = Harness {
         app: &app,
@@ -529,7 +536,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<()> {
     let (manifest, modules) = manifest(&app, &original, &harness.imports, sources)?;
     let answers = |target| {
         collect(harness.cases, |first| {
-            once(target, &manifest, &modules, harness.program(first))
+            once(target, &manifest, &modules, &beside, harness.program(first))
         })
     };
     // A construct that the native emitter refuses ends the check before anything runs.

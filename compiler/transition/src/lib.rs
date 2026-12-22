@@ -18,7 +18,9 @@ pub use manifest::{
     Access, Encryption, Intent, Manifest, Policy, Postgres, Records, Seal, Ui, UiCompatibility,
     Web, manifest, valid_name,
 };
-pub use outbound::{Call, Destination, Field, Kind, Piece, Shape, Template, input_type, pascal};
+pub use outbound::{
+    Call, Destination, Field, Kind, Piece, Samples, Shape, Template, input_type, pascal,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;

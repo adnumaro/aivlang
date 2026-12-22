@@ -493,7 +493,7 @@ fn regrouping_preserves_the_compiled_gate_and_worker_selectors() {
             .unwrap()
             .into();
         let compile =
-            |config| project::check_config(config, &mut project::load(&root).unwrap()).unwrap();
+            |config| project::check_config(config, &mut project::load(&root).unwrap(), &Default::default()).unwrap();
         let old = compile(&flat);
         let new = compile(&grouped.to_string());
         assert_ne!(old.manifest_hash, new.manifest_hash);

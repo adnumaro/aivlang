@@ -217,7 +217,7 @@ imports = ["aiv/console"]
 grants = ["Print"]
 "#;
         let mut sources = BTreeMap::from([("main".into(), format!("{SOURCE}\n{oracle}"))]);
-        let app = crate::project::check_config(config, &mut sources).unwrap();
+        let app = crate::project::check_config(config, &mut sources, &Default::default()).unwrap();
         let dir = tempfile::tempdir().unwrap();
         let program = crate::runtime::compile(&app, dir.path()).unwrap();
         let output = aivlang::beam_command("escript", &[])

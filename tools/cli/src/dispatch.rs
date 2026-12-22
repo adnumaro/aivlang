@@ -39,6 +39,14 @@ pub(crate) struct Args {
     limit: u16,
 }
 
+impl Args {
+    /// Whether this pass sends. Every other mode looks at the queue, prepares
+    /// it or takes a ticket out of it.
+    pub(crate) fn delivers(&self) -> bool {
+        self.install.is_none() && !self.status && !self.stage_only && self.cancel.is_none()
+    }
+}
+
 pub(crate) fn run(app: &Checked, opts: &Args) -> Result<(), Diagnostic> {
     let report = execute(app, opts)?;
     println!("{report}");
@@ -155,9 +163,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     // reads the outcome. The host starts a separate process for each of those
     // operations and gives it no key, address or credential.
     let temporary = tempfile::tempdir()?;
-    let external = app.dispatch.as_ref().filter(|_| {
-        opts.install.is_none() && !opts.status && !opts.stage_only && opts.cancel.is_none()
-    });
+    let external = app.dispatch.as_ref().filter(|_| opts.delivers());
     let mut file = temporary.path().join("dispatch.escript");
     fs::write(
         &file,
@@ -171,9 +177,6 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     )?;
     let mut inputs = vec![seal.key_env.as_str(), "AIV_DISPATCH_KEY"];
     if let Some(delivery) = external {
-        // Only this pass sends. Refuse it while a recorded reply disagrees with
-        // the declaration. Installation, status, staging and cancellation go on.
-        crate::samples::check(&opts.db.path, app)?;
         let secrets: Vec<_> = outbound::secrets(&app.outbound).into_iter().collect();
         outbound::present(&secrets)?;
         inputs.extend(secrets);

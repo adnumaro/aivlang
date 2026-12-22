@@ -127,7 +127,7 @@ The [client](../../packages/outbound/client.hrl) runs in the trusted host. The c
 
 The compiler checks the form of a declaration. Whether the provider agrees is a fact about somebody else's service. Declare `"state:Status"` where the provider sends `status`, and `aivk check` still prints OK. The first real reply is then `Unknown(Unexpected)`, after the request had its effect. For a payment the charge may exist and the program cannot tell.
 
-Keep a few recorded replies per call in `samples/DESTINATION.toml`, next to the manifest. State for each one the outcome that the product expects. State the SHA-256 of the file as `samples` in `[outbound.DESTINATION]`. This is part of the [console example](../../examples/outbound/samples/shop.toml).
+Keep a few recorded replies per call in `samples/DESTINATION.toml`, next to the manifest. State for each one the outcome that the product expects. An operator [approves the file](#keep-the-evidence) in `[outbound.DESTINATION]`. This is part of the [console example](../../examples/outbound/samples/shop.toml).
 
 ```toml
 [place.accepted]
@@ -148,7 +148,7 @@ status = 200
 body = '{"id":"ord-1002","status":"backordered","units":2}'
 ```
 
-`aivk check` decodes every sample and fails with N104 when one lands on another outcome. `aivk build`, `aivk bundle`, `aivk run` and every delivering pass of `aivk dispatch` run the same comparison first. No artifact comes from a tree whose samples fail, and no request leaves it. With the wrong declaration above:
+`aivk check` decodes every sample and fails with N104 when one lands on another outcome. [Every other command that reads the project](#one-verdict-for-every-command) refuses the same tree. No artifact comes from a tree whose samples fail, and no request leaves it. With the wrong declaration above:
 
 ```text
 N104 · samples/shop.toml · find.shipped · expected Answered, the host decodes
@@ -194,7 +194,7 @@ The [runner](../../runtime/beam/samples.escript) also explains a refusal. It com
 
 **Write the reply as the provider sent it.** Keep `content-length` and `transfer-encoding` if you copy headers, because the check believes them. A body that was trimmed or formatted after the recording no longer matches its `content-length`, and the sample fails. Leave the header out and the body ends with the connection. A body with `transfer-encoding = "chunked"` is written without its chunk sizes and is read as one chunk. A `content-encoding` other than `identity` is refused, because the host reads no compressed reply and the text in the sample is not what was sent.
 
-The first version of this check, in `fa408c2`, called the classifier with the recorded headers and measured the body itself. A sample could state 2,000,000 bytes, 80 header lines or two framings, pass as `Answered` and be `Unknown` in production. [S1](escapes.md#three-more-in-the-comparison-with-recorded-replies) records it.
+The first version of this check, in `fa408c2`, called the classifier with the recorded headers and measured the body itself. A sample could state 2,000,000 bytes, 80 header lines or two framings, pass as `Answered` and be `Unknown` in production. [S1](escapes.md#five-more-in-the-comparison-with-recorded-replies) records it.
 
 ### State the request too
 
@@ -224,20 +224,54 @@ A failing sample is evidence against the declaration. Removing it must not be th
 
 ```toml
 [outbound.shop]
-samples = "0b17272f842dc9c5d5eb5b47bb3fb01082b805a02850f8d48abd11c846d91638"
+samples = { replies = 5, sha256 = "0b17272f842dc9c5d5eb5b47bb3fb01082b805a02850f8d48abd11c846d91638" }
 ```
 
 | Change | `aivk check` |
 |---|---|
 | Edit, comment out or empty the file, or change an `expect` | N104, `[outbound.shop] does not state this file` |
-| Remove the file or the directory, or put a file in its place | N104, `this file is missing` |
-| Add a file that the manifest does not state | N104, with the digest to approve |
+| Remove the file or the directory | N104, `this file is missing` |
+| Put a file in the place of the directory | N104, `Keep recorded replies in a directory` |
+| Add a file that the manifest does not state | N104, `[outbound.shop] does not state this file` |
 | Approve a file without a sample, or a table without one | N104, `Record at least one reply` |
 | Remove the last sample of a call, or all samples, and approve that | OK, and the line ends with `no recorded reply for shop.find` |
 
-The digest does not stop an agent that may edit the manifest. It moves the removal into the file that an operator approves, together with the destination and the grants, and it makes the honest repair the shorter one: correcting the declaration is one edit, and hiding the sample is two. `aivk check --json` lists the calls without a sample as `calls_without_samples`. A project that never recorded a reply still passes. It now says so.
+No refusal prints the line that would clear it. An operator asks for that line with a separate command, which first names what it covers. This is a file that lost one sample:
+
+```text
+$ aivk inspect examples/outbound --samples
+samples/shop.toml · recorded replies: 4
+  place.accepted · Answered
+  place.backordered · Unknown(Unexpected)
+  place.duplicate · Refused
+  place.unavailable · Unknown(Status(503))
+  shop.find · no recorded reply
+aiv.toml states another file, recorded replies: 5. An operator who has read every
+reply above states this file in [outbound.shop]:
+samples = { replies = 4, sha256 = "46c76e27…" }
+```
+
+The command compares the samples first and prints no line for a file without a reply or with a sample that fails. `replies` repeats the count so that a change from 5 to 4 also shows to whoever reads the manifest. The check refuses a count that the file does not have.
+
+This does not stop an agent that may edit the manifest. It moves the removal into the file that an operator approves, together with the destination and the grants, and it makes the honest repair the shorter one: correcting the declaration is one edit, and hiding the sample is two. `aivk check --json` lists the calls without a sample as `calls_without_samples`. A project that never recorded a reply still passes. It now says so.
 
 A new recording therefore changes the bytes of `aiv.toml`, and with them the project identity in a bundle. The queue is not bound to it, so no new queue is needed.
+
+### A field that no reply fills
+
+An optional field with a wrong path passes every sample, because the host reads it as absent. Write `"code:String?@error.kode"` where the provider sends `error.code`, and the program sees a refusal without a code forever. So a declared field needs one accepted sample that fills it:
+
+```text
+N104 · samples/gateway.toml · ApiError · No recorded reply has a value at
+"error.kode". Keys there that the declaration does not read: "code". Correct the
+path, record a reply that has it or remove the field.
+```
+
+The rule covers each record type that an accepted sample decodes into, across the calls of a destination. A field that is `null` in every sample counts as absent. A list that is always empty says nothing about its items, so it needs one sample with an item, unless another sample shows the item's type.
+
+It is a refusal and not a remark, because `?` would otherwise be the cheapest way past N104. The cost falls on a field that the provider sends rarely. Leave it out until a reply has it: a key that the declaration does not read does no harm. A text of a closed set that never appeared is not refused. A wrong one there leaves the real value `Unknown`, which is safe.
+
+An expected `Unknown` passes for any cause. `aivk check --json` gives the cause of each one in `unknown_samples`, such as `Unknown(Status(503))`.
 
 ### Where it lives
 
@@ -247,7 +281,25 @@ The comparison is part of `aivk check`. It has no command of its own, for three 
 - The replies stay out of `aiv.toml`, which holds only their digest. An author reads the manifest for every task, and one reply can be as large as `max_bytes`.
 - A project without `samples/` starts no BEAM and checks as before. With samples, one `aivk check` of the payments example took 0.39 to 0.57 seconds instead of 0.02, with a debug Kit and OTP 29 on one Mac. That is one BEAM start and one compilation of the host module. Reading each sample as bytes added about 0.1 seconds in the quietest of eight alternating pairs, 0.48 against 0.58 seconds. The machine was busy, and the other pairs vary too much to use.
 
-**Nothing is sent from a tree whose samples fail.** An operator can edit the manifest and start `aivk dispatch` without `aivk check`. So `aivk run` and every pass of `aivk dispatch` that delivers compare the samples themselves. The pass stops with N104 before it reads a credential or reaches the database. The commit stays pending and the provider sees nothing. `--install`, `--status`, `--stage-only` and `--cancel` never send. They go on, so an operator can still inspect the queue and cancel a ticket.
+### One verdict for every command
+
+The first versions compared the samples in `aivk check` and in four more commands. The others still called the same tree fine: `aivk repair` and `aivk suggest` printed `"ok":true`, `aivk evidence` recorded that the compiler passed and `aivk deploy` went ahead. [S4](escapes.md#five-more-in-the-comparison-with-recorded-replies) records it.
+
+There is now one definition of a checked project, `check_config` in [project.rs](../../tools/cli/src/project.rs): types, architecture and effects, then `infra/`, then the recorded replies. It takes what lies beside the manifest and `src/` as a parameter, so a caller that leaves it out does not compile. A new check goes in that function and every command has it.
+
+| Commands | With a tree that `aivk check` refuses |
+|---|---|
+| `check`, `repair`, `suggest`, `evidence`, `inspect`, `context`, `describe`, `discover`, `teach OPERATION`, `focus`, `fill`, `ticket`, `compose`, `impact`, `protocol`, `witness`, `check-rule`, `check-targets`, `decide --from` | Refuse it. `impact` says only that the project does not check |
+| `generate`, `prepare`, `build`, `bundle`, `run`, `serve`, `dev`, `deploy`, `grants`, `migrate`, `rebalance`, `placement`, `provision`, `repartition`, `dispatch` | Refuse it before they write, start or connect |
+| `audit`, `grants --disable`, `dispatch` with `--status`, `--stage-only`, `--install` or `--cancel` | Go on. An operator looks at, prepares or stops what is deployed. They send nothing and do not judge the tree |
+| `inspect --samples` | Refuses samples that fail and goes on with samples that nobody approved, because it is how an operator approves them |
+| `advise`, `derive`, `reading`, `single`, `new`, `check-gleam` | Read no Aiv project that declares calls |
+
+A [test](../../tools/cli/tests/verdicts.rs) runs each row on a tree with one failing sample, and on the same tree with the sample corrected. It compares its rows with `aivk help`, so a new command fails the suite until somebody decides where it belongs. `check-targets` exists only in a Kit with the native backend, and the offline suite does not build one.
+
+The price is the comparison in each of these commands, about half a second for a project with samples. A command that checks many candidates of one project compares once.
+
+**Nothing is sent from a tree whose samples fail.** An operator can edit the manifest and start `aivk dispatch` without `aivk check`. The pass stops with N104 before it reads a credential or reaches the database. The commit stays pending and the provider sees nothing.
 
 A [live test](../../tools/cli/tests/delivery_postgres.rs) records the proxy page as `Refused`. The pass is refused, the provider counts no attempt and the record stays `Pending`. With the example's own samples the same commit is then sent once, through the same queue.
 
@@ -259,7 +311,7 @@ An idle pass took 1.37 to 1.50 seconds without samples and 1.72 to 1.95 seconds 
 
 - **A provider that changes after the recording.** The sample keeps passing. Only a live `Unknown` shows the change.
 - **Replies that nobody collected.** A call without samples passes, and the report names it. The check does not require one per status.
-- **Anything that no sample exercises.** An optional field that is absent everywhere, a status that no sample has and a text of a set that never appeared are not compared.
+- **Anything that no sample exercises.** A status that no sample has, the declared error of a call whose refusal nobody recorded and a text of a set that never appeared are not compared.
 - **An invented sample, or an edit that an operator approved.** The check cannot tell a recording from a guess, and the digest only shows that the file is the approved one. The samples of both examples are synthetic.
 - **Meaning.** A sample shows that `amount` is an integer. It does not show whether the provider counts cents.
 - **The request, beyond what is stated.** The check compares with the documentation that the operator copied. It never sends the request, so a provider that refuses it is still found in production.
@@ -268,11 +320,11 @@ An idle pass took 1.37 to 1.50 seconds without samples and 1.72 to 1.95 seconds 
 ### Admission questions for recorded samples
 
 1. **Which problem does it prevent?** A declaration that is false about the provider compiles. The operator learns it from the first real reply, as `Unknown` after the request had its effect, and a customer may have paid for an order that the program cannot confirm. With `state` for `status` and no samples, `aivk check` prints OK today.
-2. **What exactly does it prevent, and what remains?** A recorded reply that lands on another outcome than the one stated, and a stated request part that the host would send differently or not at all. The [tests](../../tools/cli/tests/outbound_samples.rs) reject 25 such replies and 15 such requests and accept the same samples with the matching declaration. Ten ways to edit or remove approved samples are refused. They also show that a run and a delivering pass refuse such a tree. Everything in the list above remains. A declaration that is false in a way no sample exercises still passes.
+2. **What exactly does it prevent, and what remains?** A recorded reply that lands on another outcome than the one stated, and a stated request part that the host would send differently or not at all. The [tests](../../tools/cli/tests/outbound_samples.rs) reject 25 such replies and 15 such requests and accept the same samples with the matching declaration. Ten ways to edit or remove approved samples are refused. They also refuse five declared fields that no reply fills, and 38 command lines that read a failing tree. Everything in the list above remains. A declaration that is false in a way no sample exercises still passes.
 3. **How will the AI know what to fix?** N104 names the file, the call, the sample, both outcomes and the first place that disagrees. Its hint and `aivk teach --error N104` say to keep the recording, change the declaration and leave the approval to an operator. A malformed sample file is reported with its line and without its contents.
 4. **What is derived and what does product engineering decide?** The Kit derives the outcome of each sample and the request for its inputs, from the declaration and the host's client. The operator decides which replies to record and what the product expects for each. Whether a new status is `Answered` or stays `Unknown` is a product decision, and `expect` records it.
 5. **Would a library or the Kit suffice?** The Kit suffices. The language does not change, and the manifest gains one key. A library cannot do it, because the decoder belongs to the trusted host and a test written in Aiv would need a second one. The alternative that exists today is a local TLS provider like the repository's own, 351 lines of test and a 265-line provider, against one file and one digest per destination.
-6. **What does it cost?** One spelling and no new command. The two example files have 42 and 56 lines. The Kit gained 275 lines of Rust, a 239-line runner, a 42-line stand-in for the connection and one function boundary in the client. The manifest gains one line of 64 hexadecimal digits per destination, and each new recording needs an approval. A check with samples starts one BEAM, about half a second, and a delivering pass takes 0.2 to 0.6 seconds longer, measured before samples were read as bytes. Source tokens of a sample were not counted, and no fresh author has tried the diagnostic, so repairs and total cost are not measured.
+6. **What does it cost?** One spelling and no new command. The two example files have 42 and 56 lines. The Kit gained 350 lines of Rust, a 295-line runner, a 42-line stand-in for the connection and one function boundary in the client. The manifest gains one line per destination, with a count and 64 hexadecimal digits, and each new recording needs an approval. A check with samples starts one BEAM, about half a second, and a delivering pass takes 0.2 to 0.6 seconds longer, measured before samples were read as bytes. Source tokens of a sample were not counted, and no fresh author has tried the diagnostic, so repairs and total cost are not measured.
 7. **Who verifies the outcome when something fails?** At check time the host's decoder gives the verdict. In production the same decoder gives `Unknown`, and the queue keeps it. With no samples nothing is compared, and the report names those calls. Collecting them stays with the operator.
 8. **How will it evolve or be retired?** A new cause extends the report without changing a sample file. An imported provider description could generate the declaration, with samples as the independent check. Revisit the design if authors approve their own digests, if a call without samples should fail, or if 0.4 seconds per check matters enough to keep a BEAM alive. Retire it if providers publish contracts that the Kit can verify directly.
 
@@ -397,14 +449,14 @@ It was still the wrong place. The Kit serves the language, the compiler and the 
 ## Reproduce the checks
 
 ```sh
-cargo test --locked --offline -p aivlang --test outbound --test outbound_samples --test delivery
+cargo test --locked --offline -p aivlang --test outbound --test outbound_samples --test verdicts --test delivery
 just outbound-check
 just delivery-check
 ```
 
 - **[Row rules and approval](../../tools/cli/tests/outbound.rs).** Offline. 20 programs that would lose an unknown outcome, five that use one correctly, denials at check time, the address ranges with their neighbors, path and header injection, the absence of the credential from ten Kit commands, and the planted module in a console program.
 - **[Declarations](../../compiler/transition/src/outbound.rs).** Offline unit tests reject more than 50 malformed variants of one manifest.
-- **[Recorded replies](../../tools/cli/tests/outbound_samples.rs).** Offline, with OTP. A declared field that the sample lacks fails and passes once the declaration matches. 25 replies that land on another outcome, 15 requests that the host would build differently, 22 malformed sample files, ten ways to edit or remove approved samples and both examples. `just outbound-check` compares 20 replies of the local TLS provider with their recordings. A run and a delivering pass refuse a tree whose samples fail, while installation, status, staging and cancellation go on. `just delivery-check` repeats that against PostgreSQL 19 and the local provider, and sends the commit once the samples agree.
+- **[Recorded replies](../../tools/cli/tests/outbound_samples.rs).** Offline, with OTP. A declared field that the sample lacks fails and passes once the declaration matches. 25 replies that land on another outcome, 15 requests that the host would build differently, 22 malformed sample files, ten ways to edit or remove approved samples, five declared fields that no reply fills and both examples. The [verdict test](../../tools/cli/tests/verdicts.rs) runs every command that reads a project on a tree that `aivk check` refuses. `just outbound-check` compares 20 replies of the local TLS provider with their recordings. A run and a delivering pass refuse a tree whose samples fail, while installation, status, staging and cancellation go on. `just delivery-check` repeats that against PostgreSQL 19 and the local provider, and sends the commit once the samples agree.
 - **[Local TLS provider](../../tools/cli/tests/outbound_tls.rs).** `just outbound-check` opens loopback sockets and starts an [Erlang provider](../../tools/cli/tests/outbound_tls/double.escript) with disposable certificates. It checks 52 calls against their exact outcome. Each write arrives once, and no refused destination receives a connection.
 - **[Adapter and queue contract](../../tools/cli/tests/delivery.rs).** Offline. The oracle checks all stage pairs, causes and answers and detects ten planted defects. The child computes the checked request, gives the planted module nothing, and gives no answer when it dies, is stopped, returns a wrong field or forges the result file.
 - **[Live delivery](../../tools/cli/tests/delivery_postgres.rs).** `just delivery-check` needs a disposable PostgreSQL 19 and loopback sockets. Its thirteen scenarios cover lost replies, a dispatcher killed during a charge, a crash between ledger and queue, three competing dispatchers, a deadline, an unreachable provider, a deliberately wrong program, a conclusion that asks for a second send, a withdrawn commit with a misplaced key, a reinstalled queue, a dispatcher that dies on its last attempt, the planted module during a delivery and a conclusion that no process can compute. The provider records one attempt and at most one charge per payment.

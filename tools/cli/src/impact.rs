@@ -31,15 +31,14 @@ impl Snapshot {
     fn read(path: &Path) -> Result<Self, Diagnostic> {
         let manifest = project::config(path)?;
         let mut sources = project::load(path)?;
-        let app = project::check_config(&manifest, &mut sources)?;
-        let infrastructure = infra::inputs(path)?;
-        infra::compile(&infrastructure, &app)?;
+        let beside = project::Beside::read(path)?;
+        let app = project::check_config(&manifest, &mut sources, &beside)?;
         let product = crate::evidence::product(path)?;
         Ok(Self {
             manifest,
             product,
             decision: crate::evidence::decision(path)?,
-            infrastructure,
+            infrastructure: beside.infra,
             sources,
             app,
         })

@@ -398,6 +398,9 @@ enum Action {
         /// Emit the checked OpenAPI document for the guarded HTTP listener.
         #[arg(long, conflicts_with = "crypto")]
         web: bool,
+        /// List every recorded provider reply with its outcome, and the manifest line that approves them.
+        #[arg(long, conflicts_with_all = ["crypto", "web", "json"])]
+        samples: bool,
         #[arg(long)]
         json: bool,
     },
@@ -603,16 +606,16 @@ fn execute(
         #[cfg(feature = "server")]
         Dispatch(opts) => &opts.db.path,
         CheckGleam { path } | Generate { path, .. } => {
-            let inputs = infra::inputs(path)?;
             let stock = !matches!(cmd, Generate { gleam: false, .. });
-            if inputs.is_empty() && matches!(cmd, CheckGleam { .. }) {
+            let beside = operation::beside(path, stock)?;
+            if beside.infra.is_empty() && matches!(cmd, CheckGleam { .. }) {
                 return gleam::check(path, sources);
             }
             *sources = project::load_sources(path, if stock { gleam::EXT } else { EXT })?;
-            let app = operation::check(&operation::config(path, stock)?, stock, sources)?;
-            let bundle = infra::compile(&inputs, &app)?;
+            let app = operation::check(&operation::config(path, stock)?, stock, sources, &beside)?;
+            let bundle = &app.bundle;
             if matches!(cmd, Generate { .. }) {
-                if inputs.is_empty() {
+                if beside.infra.is_empty() {
                     return Err(Diagnostic::project(
                         "I000",
                         "Declare contracts in infra/ first.",
@@ -783,17 +786,23 @@ fn execute(
         println!("Built JavaScript · {}", dest.display());
         return Ok(());
     }
-    let app = project::check(root, sources)?;
-    let bundle = infra::compile(&infra::inputs(root)?, &app)?;
+    // The only commands that go on without an approved comparison.
+    let unsampled = match cmd {
+        Audit { .. } | Grants { disable: true, .. } => true,
+        // It compares the samples itself, before anybody has approved them.
+        Inspect { samples: true, .. } => true,
+        #[cfg(feature = "server")]
+        Dispatch(opts) => !opts.delivers(),
+        _ => false,
+    };
+    let app = if unsampled {
+        project::check_without_samples(root, sources)?
+    } else {
+        project::check(root, sources)?
+    };
+    let bundle = &app.bundle;
     hex_policy::announce(&app.external);
     let n = app.policies.len();
-    // Recorded replies are compared wherever the program is checked, packaged
-    // or started. A delivering dispatch pass compares them itself.
-    let (recorded, bare) = if matches!(cmd, Check { .. } | Build { .. } | Bundle { .. } | Run { .. }) {
-        samples::check(root, &app)?
-    } else {
-        Default::default()
-    };
     #[cfg(feature = "server")]
     if matches!(
         cmd,
@@ -885,23 +894,20 @@ fn execute(
         Check { json: true, .. } => {
             let mut info = json!({"ok":true,"entry":app.entry,"modules":n});
             external::report(&app, &mut info);
-            if !app.outbound.is_empty() {
-                info["samples"] = json!(recorded);
-                info["calls_without_samples"] = json!(bare);
-            }
+            app.replies.report(&app, &mut info);
             println!("{info}")
         }
         Check { .. } => {
             let modules = if n == 1 { "module" } else { "modules" };
             let count = app.effects.len();
             let functions = if count == 1 { "function" } else { "functions" };
-            let mut samples = match recorded {
+            let mut samples = match app.replies.landed.len() {
                 0 => String::new(),
                 1 => " · 1 outbound sample".into(),
-                _ => format!(" · {recorded} outbound samples"),
+                n => format!(" · {n} outbound samples"),
             };
-            if !bare.is_empty() {
-                let bare: Vec<_> = bare.into_iter().collect();
+            if !app.replies.bare.is_empty() {
+                let bare: Vec<_> = app.replies.bare.iter().cloned().collect();
                 samples += &format!(" · no recorded reply for {}", bare.join(", "));
             }
             println!(
@@ -922,6 +928,7 @@ fn execute(
         Prepare { plan, .. } => prepare::run(&app, !bundle.files.is_empty(), *plan)?,
         #[cfg(feature = "server")]
         Inspect { crypto: true, .. } => database::probe_cipher(&app)?,
+        Inspect { samples: true, .. } => print!("{}", samples::review(root, &app)?),
         Inspect { web: true, .. } => println!("{}", web::document(&app)?),
         Inspect { json: true, .. } => {
             let mut info =
@@ -991,7 +998,7 @@ fn execute(
         }
         #[cfg(feature = "server")]
         Bundle { out, .. } => {
-            let dest = bundle::build(&app, &bundle, out)?;
+            let dest = bundle::build(&app, bundle, out)?;
             println!("Bundled · {}", dest.display());
         }
         Run { postgres, .. } => runtime::run(&app, postgres.as_deref(), false)?,

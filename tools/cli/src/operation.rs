@@ -408,18 +408,31 @@ pub(crate) fn config(root: &Path, is_gleam: bool) -> Result<String, Diagnostic> 
     }
 }
 
+/// Stock Gleam declares no outbound call, so its samples/ is its own.
+pub(crate) fn beside(root: &Path, is_gleam: bool) -> Result<project::Beside, Diagnostic> {
+    if is_gleam {
+        Ok(project::Beside {
+            infra: crate::infra::inputs(root)?,
+            ..Default::default()
+        })
+    } else {
+        project::Beside::read(root)
+    }
+}
+
 pub(crate) fn check(
     config: &str,
     is_gleam: bool,
     sources: &Sources,
+    beside: &project::Beside,
 ) -> Result<project::Checked, Diagnostic> {
     // The checker installs generated and trusted modules in its working copy.
-    let check = if is_gleam {
-        gleam::check_config
+    let mut sources = sources.clone();
+    if is_gleam {
+        project::whole(gleam::check_config(config, &mut sources)?, beside)
     } else {
-        project::check_config
-    };
-    check(config, &mut sources.clone())
+        project::check_config(config, &mut sources, beside)
+    }
 }
 
 pub(crate) fn select<'a>(
@@ -441,6 +454,7 @@ pub(crate) fn apply(
     config: &str,
     is_gleam: bool,
     sources: &mut Sources,
+    beside: &project::Beside,
     edits: &mut [(Selection<'_>, String)],
 ) -> Result<(), Diagnostic> {
     edits.sort_unstable_by_key(|(e, _)| (e.module, e.body.start));
@@ -479,7 +493,7 @@ pub(crate) fn apply(
         next.push_str(&source[cursor..]);
         *source = next;
     }
-    let revised = check(config, is_gleam, sources)?;
+    let revised = check(config, is_gleam, sources, beside)?;
     for (edit, span) in &expected {
         let actual = target(&revised, edit.module, edit.name, &sources[edit.module])?;
         if actual.body != *span || actual.equation.is_some() != edit.equation.is_some() {
@@ -519,6 +533,7 @@ pub fn run(
 ) -> Result<(), Diagnostic> {
     let (module, _) = split(operation)?;
     let config = config(root, is_gleam)?;
+    let beside = beside(root, is_gleam)?;
     // The policy fixes the entire transition module, including a pure ABI.
     // It supports a first submission even if no valid earlier body exists.
     if let Some(export) = emit
@@ -528,11 +543,11 @@ pub fn run(
         let body = read_body()?;
         require_body(&body)?;
         sources.insert(module.to_owned(), body);
-        check(&config, is_gleam, sources)?;
+        check(&config, is_gleam, sources, &beside)?;
         deliver(export, operation, &sources[module]);
         return Ok(());
     }
-    let original = check(&config, is_gleam, sources)?;
+    let original = check(&config, is_gleam, sources, &beside)?;
     let selection = select(&original, sources, operation)?;
     let Some(export) = emit else {
         let policy = &original.policies[module];
@@ -553,6 +568,7 @@ pub fn run(
         &config,
         is_gleam,
         sources,
+        &beside,
         &mut [(selection, read_body()?)],
     )?;
     deliver(export, operation, &sources[module]);

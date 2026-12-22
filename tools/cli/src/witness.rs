@@ -3,7 +3,7 @@
 //! --expect checks a reviewer-supplied delta. The reviewer must control the
 //! file and choose a trusted baseline. Matching cannot establish authority or
 //! detect incorrect baseline decisions on rows the reviewer left unchanged.
-use crate::{Diagnostic, EXT, backend, compose, evidence, infra, project, runtime};
+use crate::{Diagnostic, EXT, backend, compose, evidence, project, runtime};
 use aiv_core::{
     ast::{ArgNames, TypedFunction},
     strings::to_snake_case,
@@ -146,7 +146,7 @@ struct Contract {
     manifest: String,
     product: Option<String>,
     decision: Option<String>,
-    inputs: infra::Inputs,
+    beside: project::Beside,
     parameters: Vec<Parameter>,
 }
 
@@ -170,17 +170,16 @@ fn snapshot(path: &Path, operation: &str) -> Result<Snapshot, Diagnostic> {
     let mut sources = project::load(path)?;
     let product = evidence::product(path)?;
     let decision = evidence::decision(path)?;
-    let inputs = infra::inputs(path)?;
+    let beside = project::Beside::read(path)?;
     let base = compose::input_base(
         EXT,
         &manifest,
         product.as_deref(),
         decision.as_deref(),
-        &inputs,
+        &beside.infra,
         &sources,
     );
-    let app = project::check_config(&manifest, &mut sources)?;
-    infra::compile(&inputs, &app)?;
+    let app = project::check_config(&manifest, &mut sources, &beside)?;
     let fun = app
         .modules
         .get(module)
@@ -213,7 +212,7 @@ fn snapshot(path: &Path, operation: &str) -> Result<Snapshot, Diagnostic> {
             manifest,
             product,
             decision,
-            inputs,
+            beside,
             parameters,
         },
         base,

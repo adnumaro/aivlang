@@ -173,15 +173,16 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
     report["decision_sha256"] = json!(decision);
     let config = project::config(root)?;
     let mut sources = project::load(root)?;
-    let inputs = infra::inputs(root)?;
-    report["inputs_sha256"] = json!(program_id(&config, &sources, &inputs));
+    let beside = project::Beside::read(root)?;
+    let inputs = &beside.infra;
+    report["inputs_sha256"] = json!(program_id(&config, &sources, inputs));
     if valid_metadata {
         let base = compose::input_base(
             EXT,
             &config,
             product.as_deref(),
             decision.as_deref(),
-            &inputs,
+            inputs,
             &sources,
         );
         if let Some(expected) = &args.require_base {
@@ -193,17 +194,18 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
         }
         report["base"] = json!(base);
     }
-    let app = project::check_config(&config, &mut sources)?;
-    let bundle = infra::compile(&inputs, &app)?;
+    let app = project::check_config(&config, &mut sources, &beside)?;
+    let bundle = &app.bundle;
     let controls = &mut report["controls"];
     controls["compiler"] = json!({
         "status":"pass","modules":app.policies.len(),"transitions":app.transitions.len(),
         "infrastructure_files":inputs.len(),
     });
+    app.replies.report(&app, &mut controls["compiler"]);
     if !app.external.is_empty() {
         controls["external"] = external(&app.external);
     }
-    controls["storage"] = storage(&app, &bundle);
+    controls["storage"] = storage(&app, bundle);
     if let Some(web) = &app.web {
         controls["compiler"]["web"] = json!({
             "guarded": true,

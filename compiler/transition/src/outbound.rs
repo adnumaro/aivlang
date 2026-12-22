@@ -32,15 +32,23 @@ pub struct Destination {
     /// Response headers that accompany every outcome with a response.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keep: Vec<String>,
-    /// SHA-256 of samples/NAME.toml, the recorded replies that were approved.
+    /// The recorded replies in samples/NAME.toml that an operator approved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub samples: Option<String>,
+    pub samples: Option<Samples>,
     /// The record that a declared refusal carries.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub types: BTreeMap<String, Vec<String>>,
     pub calls: BTreeMap<String, Call>,
+}
+
+/// The count shows a shrunken file to whoever reads a change to the manifest.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Samples {
+    pub replies: usize,
+    pub sha256: String,
 }
 
 /// Inputs named in the path or a header go there. The rest form the body.

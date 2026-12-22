@@ -3,7 +3,7 @@
 //! the same cases to notice. Put back each difference from the approved project
 //! and require the same. Expected outcomes are data. The rule stays in Aiv.
 use crate::{
-    Diagnostic, EXT, backend, compose, evidence, infra, project, runtime, typed_vote, web,
+    Diagnostic, EXT, backend, compose, evidence, project, runtime, typed_vote, web,
 };
 use crate::{advice::comparison, operation::InterfaceType as Ty, operation::Sources, witness};
 use aiv_core::ast::TypedFunction;
@@ -78,7 +78,7 @@ struct Snapshot {
     app: project::Checked,
     manifest: String,
     sources: Sources,
-    inputs: infra::Inputs,
+    beside: project::Beside,
     settings: BTreeMap<String, Value>,
     base: String,
 }
@@ -86,7 +86,7 @@ struct Snapshot {
 fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
     let manifest = project::config(path)?;
     let sources = project::load(path)?;
-    let inputs = infra::inputs(path)?;
+    let beside = project::Beside::read(path)?;
     let product = evidence::product(path)?;
     let decision = evidence::decision(path)?;
     let base = compose::input_base(
@@ -94,11 +94,10 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
         &manifest,
         product.as_deref(),
         decision.as_deref(),
-        &inputs,
+        &beside.infra,
         &sources,
     );
-    let app = project::check_config(&manifest, &mut sources.clone())?;
-    infra::compile(&inputs, &app)?;
+    let app = project::check_config(&manifest, &mut sources.clone(), &beside)?;
 
     let mut settings = BTreeMap::new();
     let table = |text: &str| toml::from_str::<Value>(text).map_err(|e| invalid(e.to_string()));
@@ -110,7 +109,7 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
     if let Some(decision) = decision {
         settings.insert("decision.json".into(), json!(decision));
     }
-    for (name, contract) in &inputs {
+    for (name, contract) in &beside.infra {
         let digest = runtime::shape_id(contract);
         settings.insert(format!("infra/{name}"), json!(digest));
     }
@@ -125,7 +124,7 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
         app,
         manifest,
         sources,
-        inputs,
+        beside,
         settings,
         base,
     })
@@ -780,7 +779,7 @@ impl<'a> Edits<'a> {
             text.get(splice.bytes.clone())?;
             text.replace_range(splice.bytes.clone(), &splice.text);
         }
-        let app = project::check_config(&self.new.manifest, &mut sources).ok()?;
+        let app = project::check_config(&self.new.manifest, &mut sources, &self.new.beside).ok()?;
         let differs = |(name, text): &(String, String)| self.written.get(name) != Some(text);
         Some(compiled(&app).into_iter().filter(differs).collect())
     }
@@ -1254,7 +1253,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             }
             Some(snapshot(path).map_err(unusable)?)
         }
-        None if new.app.gate.is_some() || !new.inputs.is_empty() => {
+        None if new.app.gate.is_some() || !new.beside.infra.is_empty() => {
             return Err(Diagnostic::project(
                 "K005",
                 "This project declares read access or infrastructure. Name the approved project with --against.",
@@ -1349,7 +1348,7 @@ pub(crate) fn run(args: &Args, sources: &mut Sources) -> Result<(), Diagnostic> 
             for variant in &target.variants {
                 let mut changed = new.sources.clone();
                 changed.insert(target.module.clone(), variant.source.clone());
-                let app = project::check_config(&new.manifest, &mut changed).map_err(|e| {
+                let app = project::check_config(&new.manifest, &mut changed, &new.beside).map_err(|e| {
                     Diagnostic::at(
                         "K003",
                         &target.module,

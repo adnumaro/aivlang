@@ -5,7 +5,7 @@
 //! belongs to the operator, so a missing approval is named and never written.
 //! Comparisons, connectives, negations and literals stay with the author.
 use crate::{
-    Diagnostic, MANIFEST, compose, infra,
+    Diagnostic, MANIFEST, compose,
     operation::Sources,
     project, runtime,
     suggestions::{self, Edit},
@@ -266,25 +266,25 @@ fn apart(name: &str, option: &str) -> usize {
 struct Project {
     config: String,
     sources: Sources,
-    inputs: infra::Inputs,
+    beside: project::Beside,
     base: String,
 }
 
 impl Project {
     fn load(root: &Path) -> Result<Self, Diagnostic> {
-        let (config, sources, inputs, base) = compose::read(root, false)?;
+        let (config, sources, beside, base) = compose::read(root, false)?;
         Ok(Self {
             config,
             sources,
-            inputs,
+            beside,
             base,
         })
     }
 
     /// Every failure `aivk check` can see. It stops at the first failing module.
     fn failures(&self) -> Vec<Diagnostic> {
-        let checked = project::check_config(&self.config, &mut self.sources.clone())
-            .and_then(|app| infra::compile(&self.inputs, &app));
+        let checked =
+            project::check_config(&self.config, &mut self.sources.clone(), &self.beside);
         let Err(mut first) = checked else {
             return Vec::new();
         };

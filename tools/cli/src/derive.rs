@@ -151,7 +151,7 @@ fn verify(
             "The generated domain or rule changed. Re-derive it from the pinned specification.",
         ));
     }
-    project::check_config(&loaded, &mut sources)?;
+    project::check_config(&loaded, &mut sources, &project::Beside::read(root)?)?;
     Ok(())
 }
 
@@ -208,7 +208,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
             "Stale approval. Review the current Kit, specification, change and artifact before delivery.",
         ));
     }
-    let app = project::check_config(&config, &mut expected.clone())?;
+    let app = project::check_config(&config, &mut expected.clone(), &Default::default())?;
     let gate = app.gate.as_ref().expect("checked template");
     let evidence = format!(
         "{}\n",

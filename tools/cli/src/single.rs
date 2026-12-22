@@ -75,7 +75,7 @@ pub fn run(
         .map_err(|_| Diagnostic::project("P003", "Single input must be UTF-8."))?;
     sources.insert("main".into(), source);
     require_profile(&sources["main"])?;
-    let app = project::check_config(CONFIG, sources)?;
+    let app = project::check_config(CONFIG, sources, &Default::default())?;
     if check {
         if json {
             println!(

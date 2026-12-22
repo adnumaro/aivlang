@@ -3,7 +3,7 @@
 mod contract;
 mod emit;
 
-use crate::{Diagnostic, EXT, MANIFEST, compose, infra, operation, project, runtime, witness};
+use crate::{Diagnostic, EXT, MANIFEST, compose, operation, project, runtime, witness};
 use contract::{Input, Plan};
 use serde_json::json;
 use std::{
@@ -72,7 +72,7 @@ pub(crate) fn read(file: &Path) -> Result<String, Diagnostic> {
 struct Project {
     manifest: String,
     sources: operation::Sources,
-    infra: infra::Inputs,
+    beside: project::Beside,
     product: Option<String>,
     decision: Option<String>,
 }
@@ -112,7 +112,7 @@ impl Project {
         Self {
             manifest,
             sources,
-            infra: BTreeMap::new(),
+            beside: Default::default(),
             product: None,
             decision: None,
         }
@@ -132,7 +132,7 @@ impl Project {
         Ok(Self {
             manifest: project::config(root)?,
             sources: project::load(root)?,
-            infra: infra::inputs(root)?,
+            beside: project::Beside::read(root)?,
             product: optional("product.toml")?,
             decision: optional("decision.json")?,
         })
@@ -146,7 +146,7 @@ impl Project {
             &self.manifest,
             product.as_deref(),
             decision.as_deref(),
-            &self.infra,
+            &self.beside.infra,
             &self.sources,
         )
     }
@@ -162,8 +162,11 @@ impl Project {
         for (name, text) in &self.sources {
             file(&format!("src/{name}.{EXT}"), text)?;
         }
-        for (name, text) in &self.infra {
+        for (name, text) in &self.beside.infra {
             file(&format!("infra/{name}"), text)?;
+        }
+        for (name, text) in &self.beside.samples {
+            file(&format!("samples/{name}"), text)?;
         }
         if let Some(text) = &self.product {
             file("product.toml", text)?;
@@ -226,7 +229,12 @@ fn revised(
         plan.coverage = contract::check(&plan, text)?;
     }
     if target.changed > 0 {
-        let app = operation::check(&project.manifest, false, &project.sources)?;
+        let app = operation::check(
+            &project.manifest,
+            false,
+            &project.sources,
+            &project.beside,
+        )?;
         let edit = operation::select(&app, &project.sources, op)?;
         let edition = project::contract(&project.manifest, op)?.0;
         let body = emit::body(&plan, Some(&app.modules[edit.module]), edition);
@@ -235,6 +243,7 @@ fn revised(
             &project.manifest,
             false,
             &mut project.sources,
+            &project.beside,
             &mut [(edit, body)],
         )?;
     }

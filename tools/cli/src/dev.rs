@@ -327,7 +327,7 @@ mod tests {
         ] {
             let config = project::config(root).unwrap();
             let clients = |config: &str| {
-                let app = project::check_config(config, &mut project::load(root).unwrap()).unwrap();
+                let app = project::check_config(config, &mut project::load(root).unwrap(), &Default::default()).unwrap();
                 Clients::for_service(app.gate.as_ref().unwrap(), app.web.as_ref().unwrap())
             };
             let strict = config

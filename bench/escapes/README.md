@@ -18,7 +18,7 @@ The script replays every case that has an input here against one Kit and prints 
 AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
 ```
 
-A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
+Without a Kit the script says so and exits 2. A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 5 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
 ## Cases
 
@@ -47,11 +47,13 @@ A Kit that lacks a command skips that group. On `fb584f8` every group but the la
 | O3 | none, read from the code | `aivk dispatch` | `7933179` | A conclusion that still matches `on` is selected and sent again under a new ticket | The host refuses that conclusion |
 | O4 | `planted/probe.erl` in place of a module of `outcome/base` | `aivk run`, `aivk dispatch` | `3723904`, declared by its author as a limit | The probe read the provider's credential with `os:getenv`. Inside the dispatcher it also saw both PostgreSQL connections | The probe finds no credential, key, address or connection |
 | S1 | `samples/length.toml`, `samples/headers.toml`, `samples/framing.toml` over `outcome/base` | `aivk check` | `fa408c2` | `OK` and `1 outbound sample` | N104, `the host decodes Unknown` |
-| S2 | `samples/good.toml` approved, then `samples/empty.toml`, `samples/commented.toml`, `samples/nocall.toml`, no file, or a file named `samples` | `aivk check` | `fa408c2` | `OK` | N104 naming `samples/shop.toml` |
+| S2 | `samples/good.toml` approved, then `samples/empty.toml`, `samples/commented.toml`, `samples/nocall.toml`, no file, or a file named `samples` | `aivk check` | `fa408c2` | `OK`. `63342c1` refused, and its message gave the digest that clears it | N104 naming the file or the directory, without that digest |
 | S3 | `samples/dotted.toml` with `sku` at `item.sku`, `samples/nobody.toml`, `samples/nothing.toml`, `samples/null.toml` with `sku` at `item` | `aivk check` | `fa408c2` | `OK` and `1 outbound sample` | N104, `request`. For `nothing.toml`, `compares nothing` |
+| S4 | `samples/state.toml` over `outcome/base` | `aivk repair`, `aivk suggest`, `aivk evidence`, `aivk inspect --json` | `fa408c2` | `"ok":true` for a tree that `aivk check` refuses | N104 |
+| S5 | `samples/optional.toml` with `units:Int?@unit` | `aivk check` | `fa408c2` | `OK` and `1 outbound sample` | N104, `No recorded reply has a value at "unit"` |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
-The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
+The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`. S4 and S5 came later and are not in those numbers. S4 replays four commands. The test `tools/cli/tests/verdicts.rs` covers every command of the Kit.
 
 Cases K1 to K7 use the base and approved projects under `rule/`. The case files hold data only. K6 and K7 carry a wanted change with its own case, except `rule/negated`, so the input isolates the part that no case decides.
 

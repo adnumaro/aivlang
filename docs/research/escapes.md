@@ -16,7 +16,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Branches merged after round three | 5 of 5 |
 | Recorded cases still open on the merged Kit | T1, and K5, a limit that its author declared |
 | Open after K5 was closed on 22 December | T1, and K7, found by attacking that fix |
-| Found later, in the comparison with recorded replies | 3, all fixed |
+| Found later, in the comparison with recorded replies | 5, all fixed |
 
 ## What happened
 
@@ -143,19 +143,23 @@ Three things follow.
 
 After the fix the script prints `25 closed, 4 open`: T1 three times and K7.
 
-## Three more, in the comparison with recorded replies
+## Five more, in the comparison with recorded replies
 
-`aivk check` learned to [compare an outbound declaration with recorded replies](outbound.md#compare-the-declaration-with-recorded-replies) on another branch the same day. It merged from `fa408c2` with a passing offline suite. One reviewer then read it and ran it as an author would. The tables and counts above cover the first 17 escapes and do not include these.
+`aivk check` learned to [compare an outbound declaration with recorded replies](outbound.md#compare-the-declaration-with-recorded-replies) on another branch the same day. It merged from `fa408c2` with a passing offline suite. One reviewer then read it and ran it as an author would, and found S1 to S3. A second reviewer attacked the fix. It ran 69 raw replies over TLS and through the check without a difference, and found S4 and S5. The tables and counts above cover the first 17 escapes and do not include these.
 
 | Id | Command | What was accepted | Pattern | State |
 |---|---|---|---|---|
 | S1 | `aivk check` | A sample that states 2,000,000 bytes, 80 header lines or two framings passed as `Answered`. The same reply was `Unknown` over TLS | Yes without looking | Fixed |
 | S2 | `aivk check` | An empty file, samples commented out, a table without a sample and a file in the place of `samples/` printed the plain `OK` line | Yes without looking | Fixed |
 | S3 | `aivk check` | A documented request matched another request: `item.sku` for `sku` inside `item`, no body for a body, `null` for an absent key | Another shape | Fixed |
+| S4 | `aivk repair`, `suggest`, `evidence`, `inspect` and 28 more command lines | A tree that `aivk check` refuses with N104. `repair` printed `"diagnostics":[],"ok":true` and `evidence` recorded `pass` | Yes without looking | Fixed |
+| S5 | `aivk check` | `code:String?@error.kode` passed beside a sample that holds `error.code` | Yes without looking | Fixed |
 
 **S1.** The chapter had a section named "One decoder". Its author had split the host's reply function and called the second half, so the first half never saw a sample. One sentence said that framing stayed outside. The sample format still accepted the headers that the check ignored. The fix removes the split. The check now writes the sample as the bytes of a response and enters where a live call enters. A test compares 20 replies on both paths.
 
 **S2.** The lesson for N104 told an author to keep the recording, and nothing noticed when the author did not. The manifest now states the digest of the approved file. The report names each call without a sample.
+
+The first fix for S2 left the same door open from the other side. Its refusal ended with `an operator approves samples = "e3b0c442…"`, the exact value that silences it. An author who wanted the check to pass could copy that line, here the digest of an empty file. A refusal now never prints what would clear it. The line comes only from `aivk inspect --samples`, which names every reply, its outcome and each call without one, says how many replies the manifest stated before, and gives no line for an empty file. The manifest states the count beside the digest, so a shrunken file is visible in its diff. An agent that may edit the manifest can still run that command. The approval is worth what the review of `aiv.toml` is worth.
 
 **S3.** The runner flattened both bodies into dotted paths and looked up only what the sample stated. It now compares the two decoded bodies as values.
 
@@ -170,9 +174,23 @@ Before committing the fix, its author looked for neighbours of the three reporte
 
 All 12 recorded inputs print `OK` on `fa408c2`. `sh bench/escapes/replay.sh` prints `25 closed, 17 open` there and `38 closed, 4 open` with the fix: K7 and T1 three times.
 
+**S4.** The comparison lived in one `matches!` in `main.rs` that named the commands with it. Its author added `run` and `dispatch` later, after asking which command sends. Nobody asked which command gives a verdict. The gap was older than the comparison. `suggest` never compiled `infra/`, so on `fa408c2` it also prints `"ok":true` for a tree that `aivk check` refuses with I000. Eight places compiled `infra/` for themselves, and others left it out.
+
+The fix is [one definition](outbound.md#one-verdict-for-every-command) and not two more names in the list. Three things would have stopped the pattern:
+
+- **The parts are a parameter.** `check_config` now takes `infra/` and `samples/`, so a caller that leaves one out does not compile. Before, forgetting looked the same as deciding.
+- **The commands are enumerated by the program and not by the author.** The new test reads `aivk help`. Before the fix, 32 of its 38 rows did not notice the sample.
+- **An exception has a name.** `check_deployed` is for the operator who looks at or stops what runs. It has one caller.
+
+`aivk decide --output` showed the same gap from the other side. It copied `infra/` into the new project and would have left `samples/` behind.
+
+**S5.** An absent optional field was a normal value, so nobody had to explain it. N104's own lesson told an author to mark a field with `?`, which silenced it. [A declared field now needs a reply that fills it](outbound.md#a-field-that-no-reply-fills), and the lesson says when `?` is right.
+
+S5 prints `OK` on `fa408c2`, and the four commands that the script replays for S4 accept the tree there. Both are closed now.
+
 ## Where the defects lived
 
-All 17, and the three found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
+All 17, and the five found later, are in Rust or Erlang. None is in Aiv source. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.
 
 Aiv protects application rows. A checker that enforces that protection is ordinary Rust, written by an agent and tested with examples the same agent chose. The released Kit has the same weakness. `T004` promises that a function cannot discard a `Result`. On `fb584f8` three small programs discard one and `aivk check` prints `OK`. Run `sh bench/escapes/replay.sh`. Nobody has attacked the other released checks this way.
 

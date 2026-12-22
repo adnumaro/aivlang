@@ -25,7 +25,27 @@ pub enum Entry {
     Private,
 }
 
+/// What a project holds beside aiv.toml and src/. A verdict covers all of it.
+#[derive(Clone, Default, PartialEq)]
+pub struct Beside {
+    pub infra: crate::infra::Inputs,
+    pub samples: crate::samples::Inputs,
+}
+
+impl Beside {
+    pub fn read(root: &Path) -> Result<Self, Diagnostic> {
+        Ok(Self {
+            infra: crate::infra::inputs(root)?,
+            samples: crate::samples::inputs(root)?,
+        })
+    }
+}
+
 pub struct Checked {
+    /// The compiled infra/ plans.
+    pub bundle: crate::infra::Bundle,
+    /// What the recorded provider replies showed.
+    pub replies: crate::samples::Replies,
     pub external: Vec<serde_json::Value>,
     pub canonical: bool,
     pub entry: String,
@@ -205,7 +225,19 @@ fn order(
 }
 
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<Checked, Diagnostic> {
-    check_config(&config(root)?, sources)
+    check_config(&config(root)?, sources, &Beside::read(root)?)
+}
+
+/// For an operator who looks at or stops what is already deployed, or reviews
+/// new samples. A failing sample must not take that away. Never call the
+/// project fine after this.
+pub fn check_without_samples(
+    root: &Path,
+    sources: &mut BTreeMap<String, String>,
+) -> Result<Checked, Diagnostic> {
+    let mut app = check_target(&config(root)?, sources, Target::Erlang)?;
+    app.bundle = crate::infra::compile(&crate::infra::inputs(root)?, &app)?;
+    Ok(app)
 }
 
 pub fn config(root: &Path) -> Result<String, Diagnostic> {
@@ -226,11 +258,21 @@ pub fn contract(config: &str, operation: &str) -> Result<(u8, Option<Schema>), D
     Ok((m.edition.unwrap_or(1), m.transitions.remove(operation)))
 }
 
+/// The one definition of a checked project. A new check goes in `whole`, and
+/// then every command has it. `beside` is a parameter so that no caller can
+/// leave a part out unnoticed.
 pub fn check_config(
     config: &str,
     sources: &mut BTreeMap<String, String>,
+    beside: &Beside,
 ) -> Result<Checked, Diagnostic> {
-    check_target(config, sources, Target::Erlang)
+    whole(check_target(config, sources, Target::Erlang)?, beside)
+}
+
+pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagnostic> {
+    app.bundle = crate::infra::compile(&beside.infra, &app)?;
+    app.replies = crate::samples::check(&beside.samples, &app)?;
+    Ok(app)
 }
 
 // Check the declared boundary before resolving any external dependency.
@@ -266,13 +308,15 @@ pub(crate) fn check_client(
     root: &Path,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<Checked, Diagnostic> {
-    if !crate::infra::inputs(root)?.is_empty() {
+    let beside = Beside::read(root)?;
+    if !beside.infra.is_empty() {
         return Err(Diagnostic::project(
             "J001",
             "Keep infrastructure plans out of the JavaScript client.",
         ));
     }
     let app = check_target(&config(root)?, sources, Target::JavaScript)?;
+    let app = whole(app, &beside)?;
     if app.mode != Entry::Console
         || !app.builtins.is_empty()
         || app.effects.values().any(|row| !row.is_empty())
@@ -732,6 +776,8 @@ pub(crate) fn check_modules_inner(
         crate::protocol::verify(&entry, &modules, &effects)?;
     }
     Ok(Checked {
+        bundle: Default::default(),
+        replies: Default::default(),
         external: Vec::new(),
         canonical,
         entry,

@@ -15,8 +15,9 @@ main([]) ->
     {ok, ssl, Socket} = compile:file("ssl.erl", [binary]),
     {module, ssl} = code:load_binary(ssl, "", Socket),
     {ok, Samples} = file:read_file("request.json"),
-    Results = [sample(M, Sample) || Sample <- json:decode(Samples)],
-    ok = file:write_file("results.json", json:encode(Results), [exclusive]).
+    {Results, Read} = lists:unzip([sample(M, Sample) || Sample <- json:decode(Samples)]),
+    Answer = #{samples => Results, unseen => unseen(M, lists:append(Read))},
+    ok = file:write_file("results.json", json:encode(Answer), [exclusive]).
 
 sample(M, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := Headers,
             <<"body">> := Body, <<"request">> := Request}) ->
@@ -25,7 +26,8 @@ sample(M, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := Headers
     Code = integer_to_binary(Status),
     Size = integer_to_binary(byte_size(Body)),
     Stated = announced(Headers),
-    {Outcome, Why} = case M:out_answer(Plan, recorded, [], none) of
+    Result = M:out_answer(Plan, recorded, [], none),
+    {Outcome, Why} = case Result of
         {answered, _, _} ->
             {<<"Answered">>, ["Status ", Code, " is accepted and the body matches the declared reply."]};
         {refused, _, _, _} ->
@@ -52,7 +54,61 @@ sample(M, #{<<"call">> := Call, <<"status">> := Status, <<"headers">> := Headers
                   ["The host refuses the status line or the headers. The sample has ",
                    integer_to_binary(map_size(Headers)), " header lines."])}
     end,
-    #{outcome => Outcome, why => iolist_to_binary(Why), request => request(M, Plan, Request)}.
+    [To, _] = binary:split(Call, <<".">>),
+    Shown = case Result of
+        {answered, _, _} -> records(M, maps:get(reply, Plan), M:out_json(Body));
+        {refused, _, _, _} -> records(M, maps:get(error, Plan), M:out_json(Body));
+        _ -> []
+    end,
+    {#{outcome => Outcome, why => iolist_to_binary(Why), request => request(M, Plan, Request)},
+     [{{To, Tag}, Record} || {Tag, Record} <- Shown]}.
+
+%% Every declared record that the host read from an accepted reply, with the
+%% object it came from. out_at finds each value, as it does for the host.
+records(M, {record, Tag, Fields}, Object) ->
+    [{Tag, {Fields, Object}}
+     | lists:append([records(M, Type, Value) || {Keys, Type} <- Fields,
+                                                {ok, Value} <- [M:out_at(Keys, Object)]])];
+records(M, {optional, Type}, Value) -> records(M, Type, Value);
+records(M, {list, Type}, Values) -> lists:append([records(M, Type, Value) || Value <- Values]);
+records(_, _, _) -> [].
+
+%% A field that no accepted reply fills passes every sample, whatever its path
+%% says. So does the item type of a list that is always empty.
+unseen(M, Read) ->
+    Groups = maps:groups_from_list(fun({Key, _}) -> Key end, fun({_, Record}) -> Record end, Read),
+    [#{destination => To, type => Tag, why => iolist_to_binary(Why)}
+     || {To, Tag} := [{Fields, _} | _] = Records <- maps:iterator(Groups, ordered),
+        {Keys, Type} <- Fields,
+        Why <- claim(Groups, To, Keys, Type,
+                     [Value || {_, Object} <- Records, {ok, Value} <- [M:out_at(Keys, Object)]],
+                     [Object || {_, Object} <- Records], Fields)].
+
+claim(_, _, Keys, _, [], Objects, Fields) ->
+    Unread = lists:usort(lists:append([unread(Keys, Object, [K || {K, _} <- Fields]) || Object <- Objects])),
+    [["No recorded reply has a value at ", name(Keys), ".",
+      [[" Keys there that the declaration does not read: ",
+        lists:join(", ", [quote(Key) || Key <- lists:sublist(Unread, 8)]), "."] || Unread =/= []],
+      " Correct the path, record a reply that has it or remove the field."]];
+claim(Groups, To, Keys, Type, Values, _, _) ->
+    Item = item(Type),
+    Known = case Item of {record, Inner, _} -> is_map_key({To, Inner}, Groups); _ -> false end,
+    [["No recorded reply has an item in ", name(Keys),
+      ". Record a reply that has one or remove the field."]
+     || Item =/= none, not Known, lists:all(fun(Value) -> Value =:= [] end, Values)].
+
+item({optional, Type}) -> item(Type);
+item({list, Type}) -> Type;
+item(_) -> none.
+
+%% Keys beside the one that is missing, without those that another field reads.
+unread([Key | Rest], Object, Fields) when is_map(Object) ->
+    Here = [Keys || [First | Keys] <- Fields, First =:= Key, Keys =/= []],
+    case Object of
+        #{Key := Next} when Rest =/= [], is_map(Next) -> unread(Rest, Next, Here);
+        _ -> maps:keys(Object) -- [First || [First | _] <- Fields]
+    end;
+unread(_, _, _) -> [].
 
 %% The response as a provider sends it. A recording keeps a chunked body
 %% without its chunk sizes, so it leaves as one chunk.

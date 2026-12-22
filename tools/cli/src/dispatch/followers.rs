@@ -31,6 +31,7 @@ fn policy() -> Result<String, Diagnostic> {
     let checked = project::check_config(
         "edition=4\nentry='notification'\n[modules.notification]\nexports=['main','classify']\n",
         &mut BTreeMap::from([("notification".to_owned(), POLICY.to_owned())]),
+        &Default::default(),
     )?;
     Ok(backend::generate(&checked.modules["notification"]))
 }

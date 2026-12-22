@@ -168,7 +168,7 @@ impl Request {
             ("reply".into(), code.into()),
         ]);
         self.domain(&mut manifest, sources);
-        project::check_config(&manifest, sources)
+        project::check_config(&manifest, sources, &Default::default())
     }
 
     fn ticket(&self, contrast: bool) -> String {
@@ -1409,7 +1409,7 @@ fn observe<'a>(
     probe += &format!("\nmain!Print = ~p({})\n", calls.join(" <> "));
     sources.insert("probe".into(), probe);
 
-    let app = project::check_config(&manifest, &mut sources)?;
+    let app = project::check_config(&manifest, &mut sources, &Default::default())?;
     let dir = tempfile::tempdir()?;
     let program = runtime::compile(&app, dir.path())?;
     // Checked rows hold comparisons only, so every rule terminates.

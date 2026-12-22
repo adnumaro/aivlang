@@ -267,7 +267,7 @@ mod tests {
         let config = project::config(docs).unwrap();
         let check = |config: String| {
             let mut sources = project::load(docs).unwrap();
-            project::check_config(&config, &mut sources).unwrap()
+            project::check_config(&config, &mut sources, &Default::default()).unwrap()
         };
         for changed in [
             config.replace("limit = 64", "limit = 63"),

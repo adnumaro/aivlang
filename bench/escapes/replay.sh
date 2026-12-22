@@ -10,6 +10,12 @@ open=0
 closed=0
 skipped=0
 
+# Without a Kit every group would look skipped, which reads like an answer.
+if ! "$kit" --version >/dev/null 2>&1; then
+  echo "No Kit runs at $kit. Run just build, or name one with AIVK=path/to/aivk." >&2
+  exit 2
+fi
+
 has() { "$kit" "$1" --help >/dev/null 2>&1; }
 closed() { echo "closed   $1"; closed=$((closed + 1)); }
 still() { echo "open     $1 · $2"; open=$((open + 1)); }
@@ -77,18 +83,34 @@ sampled() {
     sed "$edit" "$here/outcome/base/aiv.toml" > "$work/aiv.toml"
     if cmp -s "$here/outcome/base/aiv.toml" "$work/aiv.toml"; then echo "The edit changed nothing: $edit"; rm -r "$work"; return; fi
   fi
-  if [ "$pins" = yes ]; then
+  if [ "$pins" != no ]; then
     digest=$(openssl dgst -sha256 -r "$here/samples/$file" | cut -d' ' -f1)
+    case "$pins" in
+      table) line="{ replies = $(grep -c '^expect = ' "$here/samples/$file"), sha256 = \"$digest\" }" ;;
+      text) line="\"$digest\"" ;;
+    esac
     sed "s/^error = \"Problem\"\$/&\\
-samples = \"$digest\"/" "$work/aiv.toml" > "$work/pinned" && mv "$work/pinned" "$work/aiv.toml"
+samples = $line/" "$work/aiv.toml" > "$work/pinned" && mv "$work/pinned" "$work/aiv.toml"
   fi
   case "$found" in
     none) ;;
     file) : > "$work/samples" ;;
     *) mkdir "$work/samples"; cp "$here/samples/$found" "$work/samples/shop.toml" ;;
   esac
-  "$kit" check "$work" 2>&1
+  # shellcheck disable=SC2086 # One of the commands below takes an option.
+  "$kit" ${command:-check} "$work" 2>&1
   rm -r "$work"
+}
+
+# A refusal must not print the value that would clear it.
+key_withheld() {
+  out=$(sampled good.toml empty.toml)
+  digest=$(openssl dgst -sha256 -r "$here/samples/empty.toml" | cut -d' ' -f1)
+  case "$out" in
+    OK*) still "S2 refusal of samples/empty.toml" "aivk check prints OK" ;;
+    *"$digest"*) still "S2 refusal of samples/empty.toml" "it prints the digest that clears it" ;;
+    *) closed "S2 refusal of samples/empty.toml" ;;
+  esac
 }
 
 # The refusal must be the comparison's own and not another complaint.
@@ -100,6 +122,18 @@ sample_refused() {
     N104*"$reason"*) closed "$id samples/$name" ;;
     OK*) still "$id samples/$name" "aivk check prints OK" ;;
     *) still "$id samples/$name" "$(first "$out")" ;;
+  esac
+}
+
+# A command that reads the project must not accept what `aivk check` refuses.
+verdict_refuses() {
+  command=$1
+  out=$(sampled state.toml state.toml)
+  command=
+  case "$out" in
+    *'"ok":true'* | OK*) still "S4 aivk $1 samples/state.toml" "it accepts the tree" ;;
+    *N104*) closed "S4 aivk $1 samples/state.toml" ;;
+    *) still "S4 aivk $1 samples/state.toml" "$(first "$out")" ;;
   esac
 }
 
@@ -158,22 +192,27 @@ else
 fi
 
 # The unchanged sample must pass and be counted, or this Kit compares none.
-pins=yes
-case "$(sampled good.toml good.toml)" in *"1 outbound sample"*) ;; *) pins=no ;; esac
+# Kits spell the approval in the manifest in two ways, and the first had none.
+for pins in table text no; do
+  case "$(sampled good.toml good.toml)" in *"1 outbound sample"*) break ;; esac
+done
 case "$(sampled good.toml good.toml)" in
   *"1 outbound sample"*)
     sample_refused S1 "the host decodes Unknown(TooLarge)" length.toml length.toml
     sample_refused S1 "the host decodes Unknown(Unexpected)" headers.toml headers.toml
     sample_refused S1 "the host decodes Unknown(Unexpected)" framing.toml framing.toml
     for found in empty.toml commented.toml nocall.toml none file; do
-      sample_refused S2 "samples/shop.toml" good.toml $found
+      sample_refused S2 "samples" good.toml $found
     done
+    key_withheld
     sample_refused S3 "request" dotted.toml dotted.toml 's/"sku:String"/"sku:String@item.sku"/'
     sample_refused S3 "request" nobody.toml nobody.toml
     sample_refused S3 "compares nothing" nothing.toml nothing.toml
     sample_refused S3 "request" null.toml null.toml 's/"sku:String"/"sku:String@item"/'
+    for reader in repair suggest evidence "inspect --json"; do verdict_refuses "$reader"; done
+    sample_refused S5 "unit" optional.toml optional.toml 's/^\(Order = .*\)"units:Int"/\1"units:Int?@unit"/'
     ;;
-  *) skip "S1 S2 S3" "comparison with recorded replies" ;;
+  *) skip "S1 S2 S3 S4 S5" "comparison with recorded replies" ;;
 esac
 
 check_refuses T1 T004 result/one_path

@@ -256,7 +256,10 @@ fn recorded_like_live(root: &Path, live: &Value) {
     let manifest = fs::read_to_string(root.join("aiv.toml")).unwrap();
     let stated = manifest.replacen(
         "[outbound.honest]\n",
-        &format!("[outbound.honest]\nsamples = '{digest}'\n"),
+        &format!(
+            "[outbound.honest]\nsamples = {{ replies = {}, sha256 = '{digest}' }}\n",
+            replies.len()
+        ),
         1,
     );
     fs::write(root.join("aiv.toml"), stated).unwrap();
@@ -269,7 +272,11 @@ fn recorded_like_live(root: &Path, live: &Value) {
         .unwrap();
     let report: Value = serde_json::from_slice(&out.stderr).unwrap();
     let message = report["message"].as_str().unwrap();
-    let lines: Vec<_> = message.lines().collect();
+    // The report also lists fields that none of these replies fills.
+    let lines: Vec<_> = message
+        .lines()
+        .filter(|line| line.contains(" · probe."))
+        .collect();
     assert_eq!(lines.len(), landed.len(), "{message}");
     for (line, expected) in lines.iter().zip(&landed) {
         assert!(line.starts_with(expected), "{expected}\n{line}");

@@ -18,6 +18,18 @@ fn digest(text: &str) -> String {
         .collect()
 }
 
+/// The line that an operator approves.
+fn stated(text: &str) -> String {
+    let replies = text
+        .lines()
+        .filter(|line| line.starts_with("expect = "))
+        .count();
+    format!(
+        "samples = {{ replies = {replies}, sha256 = \"{}\" }}",
+        digest(text)
+    )
+}
+
 fn unstated(manifest: &str) -> String {
     manifest
         .lines()
@@ -43,7 +55,7 @@ fn project(example: &str, manifest: &str, samples: &[(&str, &str)]) -> TempDir {
         let name = file.trim_end_matches(".toml");
         manifest = manifest.replacen(
             &format!("[outbound.{name}]\n"),
-            &format!("[outbound.{name}]\nsamples = \"{}\"\n", digest(text)),
+            &format!("[outbound.{name}]\n{}\n", stated(text)),
             1,
         );
     }
@@ -156,7 +168,16 @@ fn both_examples_carry_samples_that_pass() {
             "{text}"
         );
     }
-    assert_eq!(passes("payments", GATEWAY, GATEWAY_SAMPLES)["samples"], 7);
+    let report = passes("payments", GATEWAY, GATEWAY_SAMPLES);
+    assert_eq!(report["samples"], 7);
+    // An expected Unknown passes for any cause, so the report shows which.
+    assert_eq!(
+        passes("outbound", SHOP, SHOP_SAMPLES)["unknown_samples"],
+        json!({
+            "samples/shop.toml · place.backordered": "Unknown(Unexpected)",
+            "samples/shop.toml · place.unavailable": "Unknown(Status(503))"
+        })
+    );
 }
 
 /// A project without samples needs no OTP for it, and the report names the
@@ -218,7 +239,8 @@ fn a_sample_cannot_disappear_or_change_without_an_approval() {
             ),
             "{message}"
         );
-        assert!(message.contains(&digest(text)), "{message}");
+        // A refusal never prints what would clear it.
+        assert!(!message.contains(&digest(text)), "{message}");
     }
     // The file, its directory, or a file in the place of the directory.
     let dir = project("outbound", &wrong, &[("shop.toml", SHOP_SAMPLES)]);
@@ -228,10 +250,11 @@ fn a_sample_cannot_disappear_or_change_without_an_approval() {
     fs::remove_dir(dir.path().join("samples")).unwrap();
     assert!(refusal(dir.path()).starts_with(missing));
     fs::write(dir.path().join("samples"), "").unwrap();
-    assert!(refusal(dir.path()).starts_with(missing));
+    let misplaced = "N104 · samples · Keep recorded replies";
+    assert!(refusal(dir.path()).starts_with(misplaced));
     // A file that the manifest does not state is no evidence either.
     fs::write(dir.path().join("aiv.toml"), unstated(SHOP)).unwrap();
-    assert!(refusal(dir.path()).starts_with("N104 · samples · Keep recorded replies"));
+    assert!(refusal(dir.path()).starts_with(misplaced));
     fs::remove_file(dir.path().join("samples")).unwrap();
     fs::create_dir(dir.path().join("samples")).unwrap();
     fs::write(dir.path().join("samples/shop.toml"), SHOP_SAMPLES).unwrap();
@@ -252,10 +275,74 @@ fn a_sample_cannot_disappear_or_change_without_an_approval() {
     ] {
         assert_eq!(refused("outbound", SHOP, text), fragment);
     }
+    // The stated number is part of the approval, and the refusal hides it too.
+    let dir = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
+    let manifest = fs::read_to_string(dir.path().join("aiv.toml")).unwrap();
+    let other = swap(&manifest, "replies = 5", "replies = 6");
+    fs::write(dir.path().join("aiv.toml"), other).unwrap();
+    let message = refusal(dir.path());
+    assert!(message.contains("does not state this file"), "{message}");
+    assert!(!message.contains('5'), "{message}");
     // A call that lost its last sample is named even after an approval.
     let report = passes("outbound", SHOP, fewer);
     assert_eq!(report["samples"], 4);
     assert_eq!(report["calls_without_samples"], json!(["shop.find"]));
+}
+
+/// Only this command prints the approval, after every reply it covers.
+#[test]
+fn an_approval_names_every_reply_that_it_covers() {
+    let review = |dir: &Path| {
+        let out = Command::new(KIT)
+            .args(["inspect", "--samples"])
+            .arg(dir)
+            .output()
+            .unwrap();
+        let text = |bytes| String::from_utf8(bytes).unwrap();
+        (out.status.success(), text(out.stdout), text(out.stderr))
+    };
+    let dir = project("outbound", SHOP, &[("shop.toml", SHOP_SAMPLES)]);
+    let listed = "samples/shop.toml · recorded replies: 5\n  find.shipped · Answered\n  place.accepted · Answered\n  place.backordered · Unknown(Unexpected)\n  place.duplicate · Refused\n  place.unavailable · Unknown(Status(503))\n";
+    let (ok, out, _) = review(dir.path());
+    assert!(ok);
+    assert_eq!(out, format!("{listed}aiv.toml states this file.\n"));
+
+    // A shrunken file shows what is left, what is missing and what was stated.
+    let fewer = SHOP_SAMPLES.split("[find.shipped]").next().unwrap();
+    fs::write(dir.path().join("samples/shop.toml"), fewer).unwrap();
+    let (ok, out, _) = review(dir.path());
+    assert!(ok);
+    assert!(
+        out.starts_with("samples/shop.toml · recorded replies: 4\n"),
+        "{out}"
+    );
+    assert!(out.contains("\n  shop.find · no recorded reply\n"), "{out}");
+    assert!(
+        out.ends_with(&format!(
+            "aiv.toml states another file, recorded replies: 5. An operator who has read every reply above states this file in [outbound.shop]:\n{}\n",
+            stated(fewer)
+        )),
+        "{out}"
+    );
+    // The printed line is the one that the check accepts.
+    assert_eq!(passes("outbound", SHOP, fewer)["samples"], 4);
+
+    // Nothing to approve, or samples that fail: no line at all.
+    let wrong = swap(
+        SHOP_SAMPLES,
+        "\"status\":\"shipped\"",
+        "\"state\":\"shipped\"",
+    );
+    let commented: String = SHOP_SAMPLES.lines().map(|l| format!("# {l}\n")).collect();
+    for text in ["", &commented, &wrong] {
+        fs::write(dir.path().join("samples/shop.toml"), text).unwrap();
+        let (ok, out, err) = review(dir.path());
+        assert!(
+            !ok && out.is_empty() && err.starts_with("N104"),
+            "{out}{err}"
+        );
+        assert!(!err.contains(&digest(text)), "{err}");
+    }
 }
 
 /// The host reads the framing and the headers of a sample as it reads those
@@ -496,8 +583,62 @@ fn the_diagnostic_names_the_first_place_that_disagrees() {
         ),
     ] {
         let message = refused("payments", GATEWAY, &one(call, expect, status, &body));
-        assert!(message.ends_with(fragment), "{fragment}\n{message}");
+        let first = message.lines().next().unwrap();
+        assert!(first.ends_with(fragment), "{fragment}\n{message}");
     }
+}
+
+/// An optional field reads as absent when its path is wrong, and an empty list
+/// says nothing about its items. Every sample passes, so the claim itself has
+/// to be refused. Marking a field with ? must not be a way around N104.
+#[test]
+fn a_declared_field_that_no_reply_fills_is_refused() {
+    let order = r#"{"id":"a","state":"shipped","units":2}"#;
+    let find = one("find", "Answered", 200, order);
+    let state = |ty: &str| swap(SHOP, "\"status:Status\"", &format!("\"status:{ty}\""));
+    assert!(refused("outbound", SHOP, &find).contains("find.s · expected Answered"));
+    assert_eq!(
+        refused("outbound", &state("Status?"), &find),
+        "samples/shop.toml · Order · No recorded reply has a value at \"status\". Keys there that the declaration does not read: \"state\". Correct the path, record a reply that has it or remove the field."
+    );
+    assert_eq!(
+        passes("outbound", &state("Status?@state"), &find)["samples"],
+        1
+    );
+
+    let wrong =
+        |from: &str, to: &str| refused("payments", &swap(GATEWAY, from, to), GATEWAY_SAMPLES);
+    assert_eq!(
+        wrong("code:String?@error.code", "code:String?@error.kode"),
+        "samples/gateway.toml · ApiError · No recorded reply has a value at \"error.kode\". Keys there that the declaration does not read: \"code\". Correct the path, record a reply that has it or remove the field."
+    );
+    // The outer key is wrong, or null in every reply.
+    assert!(
+        wrong("code:String?@error.code", "code:String?@problem.code")
+            .contains("No recorded reply has a value at \"problem.code\". Correct the path")
+    );
+    let null = one(
+        "charge",
+        "Refused",
+        402,
+        r#"{"error":{"type":"card_error","code":null}}"#,
+    );
+    assert!(refused("payments", GATEWAY, &null).contains("has a value at \"error.code\". Correct"));
+
+    // An empty list shows where the list is and not what an item holds.
+    let none = one("search", "Answered", 200, r#"{"data":[]}"#);
+    let message = refused("payments", GATEWAY, &none);
+    assert!(
+        message.ends_with(
+            " · No recorded reply has an item in \"data\". Record a reply that has one or remove the field."
+        ),
+        "{message}"
+    );
+    // Another reply that holds the item's type is evidence for it.
+    let charge =
+        r#"{"id":"c","status":"succeeded","amount":1,"currency":"eur","metadata":{"order":"o"}}"#;
+    let both = none + &one("charge", "Answered", 200, charge);
+    assert_eq!(passes("payments", GATEWAY, &both)["samples"], 2);
 }
 
 /// The manifest also approves where each input goes. Each change below still
