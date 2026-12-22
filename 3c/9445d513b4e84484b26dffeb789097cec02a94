@@ -1,0 +1,104 @@
+bench/arm64/targets/count.txt
+  s_1917232f90adf5::t_8a60b0a5fc4af8 1-22
+CHANGELOG.md
+  s_1917232f90adf5::t_7e43c5c98e011e 37
+  s_1917232f90adf5::t_a3c0bde6c02705 38
+bench/arm64/targets/refused/src/app.aivl
+  s_1917232f90adf5::t_f5a69e3c2a8960 1
+bench/arm64/targets/edges/src/rule.aivl
+  s_1917232f90adf5::t_3df4098ff4de29 1-10,17-28
+  s_1917232f90adf5::t_10e6f5f75e06b4 11-12,37-41
+  s_1917232f90adf5::t_53743d4262b120 13-16,29-36
+bench/arm64/targets/shapes/aiv.toml
+  s_1917232f90adf5::t_690600e73aaa32 19-21
+  s_1917232f90adf5::t_522c781f3bb670 1-18,22-32
+tools/cli/src/check_rule.rs
+  s_1917232f90adf5::t_2d000f18e03b05 25-26
+bench/arm64/targets/refused/aiv.toml
+  s_1917232f90adf5::t_f5a69e3c2a8960 1-14
+bench/arm64/targets/refused/src/domain.aivl
+  s_1917232f90adf5::t_f5a69e3c2a8960 1
+bench/arm64/targets/edges/src/domain.aivl
+  s_1917232f90adf5::t_3df4098ff4de29 1
+bench/arm64/targets/edges/aiv.toml
+  s_1917232f90adf5::t_3df4098ff4de29 1-9,11-14
+  s_1917232f90adf5::t_10e6f5f75e06b4 10
+tools/cli/src/check_rule/targets.rs
+  s_1917232f90adf5::t_65b978f1c75e10 515,526
+  s_1917232f90adf5::t_452dd9b1f51719 535,537
+  s_1917232f90adf5::t_d47aeb815354f6 299-304,328,330,344,529
+  s_1917232f90adf5::t_7f8de458af991c 99-102,116-120,151-154,172-174,191-194,197-200,213-216,265-266,306-308,394-405,437-444,447-450,497-500,518-523,531-533,594-597,605-607
+  s_1917232f90adf5::t_2d000f18e03b05 138-139,190,196,418,456,503,556
+  s_1917232f90adf5::t_53743d4262b120 357,384,406-414
+  s_1917232f90adf5::t_45aa425c95579c 240-243,259-264,267,274
+  s_1917232f90adf5::t_cb1cccbb507427 1-41,46-48,50-98,103-114,121,123-128,130-137,140-150,155-171,175-189,195,201-212,217-239,244-258,268-273,275-298,305,309-327,329,331-343,345-356,358-383,385-393,415-417,419-436,445-446,451-455,457-496,501-502,504-514,516-517,524-525,527-528,530,534,536,538-555,557-593,598-604,608-623
+  s_1917232f90adf5::t_17c8bcec28e544 42-45,49
+  s_1917232f90adf5::t_ac747f280fc69a 115,122,129
+tools/cli/src/teach.rs
+  s_1917232f90adf5::t_1782bc2e196c62 799-804
+bench/arm64/targets/edges.json
+  s_1917232f90adf5::t_1f8b67939a939b 33
+  s_1917232f90adf5::t_3df4098ff4de29 1-21,35-36
+  s_1917232f90adf5::t_10e6f5f75e06b4 23-27
+  s_1917232f90adf5::t_53743d4262b120 22,28-32,34
+bench/arm64/targets/edges/src/app.aivl
+  s_1917232f90adf5::t_3df4098ff4de29 1
+tools/cli/src/main.rs
+  s_1917232f90adf5::t_1782bc2e196c62 869-870,1025-1028,1031-1032
+  s_1917232f90adf5::t_2d000f18e03b05 222-224,594-595
+tools/cli/tests/kit_sources.rs
+  s_1917232f90adf5::t_f5a69e3c2a8960 60
+docs/research/Aiv.sha256
+  s_1917232f90adf5::t_77842a9159c137 1
+bench/arm64/targets/refused.json
+  s_1917232f90adf5::t_f5a69e3c2a8960 1-5
+docs/research/status.md
+  s_1917232f90adf5::t_7e43c5c98e011e 27
+bench/arm64/targets/shapes.txt
+  s_1917232f90adf5::t_690600e73aaa32 1-8
+docs/research/arm64.md
+  s_1917232f90adf5::t_7e43c5c98e011e 240-243
+  s_1917232f90adf5::t_a3c0bde6c02705 198-207,209-213,215-225,227-231,233-239,244-247,250,252-262
+  s_1917232f90adf5::t_7ea60046649444 214
+  s_1917232f90adf5::t_65334ad4b42106 208,226,251
+  s_1917232f90adf5::t_05459b5cf33d4f 232,248-249
+justfile
+  s_1917232f90adf5::t_bc024a7b7570ab 38-47
+tools/cli/build.rs
+  s_1917232f90adf5::t_f5a69e3c2a8960 110-112
+tools/cli/tests/check_targets.rs
+  s_1917232f90adf5::t_81a661f5964c02 1-21,26-61,68-87
+  s_1917232f90adf5::t_7f8de458af991c 22-25,62-67
+bench/arm64/targets/check.sh
+  s_1917232f90adf5::t_452dd9b1f51719 1-21,23-25,27,37-42
+  s_1917232f90adf5::t_7e43c5c98e011e 22,26,43
+  s_1917232f90adf5::t_05459b5cf33d4f 28-36
+bench/arm64/targets/count.sh
+  s_1917232f90adf5::t_626834df5e8d63 1-70
+bench/arm64/targets/refused/src/rule.aivl
+  s_1917232f90adf5::t_f5a69e3c2a8960 1
+bench/arm64/targets/edges.txt
+  s_1917232f90adf5::t_30460cc73ac94d 1-10
+bench/arm64/targets/shapes.json
+  s_1917232f90adf5::t_85ef99b8fbc0f4 1-7
+bench/arm64/targets/shapes/src/domain.aivl
+  s_1917232f90adf5::t_b5c1987f8f8ea5 1-8
+bench/arm64/targets/shapes/src/project.aivl
+  s_1917232f90adf5::t_d19393c3e30878 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3c9445d513b4e84484b26dffeb789097cec02a94",
+  "prompts": {},
+  "sessions": {
+    "s_1917232f90adf5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8bf1707a-6c52-4c6b-bbf5-2fc8db46df3a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
