@@ -326,6 +326,11 @@ impl<'ast> Visit<'ast> for Guarded {
 }
 
 pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(), Diagnostic> {
+    // Only the runtime inside the Kit can call the system without a declared effect.
+    let mut imports = ast.definitions.imports.iter();
+    if imports.any(|import| import.module == "aiv/internal/machine") {
+        return Ok(());
+    }
     let mut found: Vec<(&TypedFunction, Call)> = Vec::new();
     for fun in &ast.definitions.functions {
         let Some((_, name)) = &fun.name else { continue };
@@ -392,4 +397,41 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
         ),
     };
     Err(Diagnostic::at("T006", module, call.at.start, message))
+}
+
+#[cfg(all(test, feature = "native"))]
+mod tests {
+    use crate::project::{self, Profile};
+    use aiv_transition::Policy;
+    use std::collections::BTreeMap;
+
+    fn check(body: &str) -> Result<(), String> {
+        let mut policy = Policy::default();
+        policy.imports.insert("aiv/internal/machine".into());
+        policy.exports.insert("main".into());
+        project::check_modules_inner(
+            "mem".into(),
+            BTreeMap::from([("mem".to_owned(), policy)]),
+            &mut BTreeMap::from([("mem".to_owned(), body.to_owned())]),
+            Profile::Aiv(
+                5,
+                Default::default(),
+                false,
+                None,
+                &Default::default(),
+                None,
+            ),
+            true,
+            aiv_core::build::Target::Erlang,
+        )
+        .map(|_| ())
+        .map_err(|error| error.message.to_string())
+    }
+
+    /// The system can answer the same call in another way, as after an interruption.
+    #[test]
+    fn the_runtime_of_the_kit_can_repeat_a_system_call() {
+        let report = "main = report(1,2)\nreport p n =\n  machine.sys(64,2,p,n,0,0,0) == 0-4 -> report(p,n)\n  _ -> 0\n";
+        assert_eq!(check(report), Ok(()));
+    }
 }
