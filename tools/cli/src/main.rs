@@ -48,6 +48,7 @@ mod repair;
 mod repartition;
 mod resources;
 mod runtime;
+mod samples;
 mod single;
 mod starter;
 mod suggestions;
@@ -781,6 +782,12 @@ fn execute(
     let bundle = infra::compile(&infra::inputs(root)?, &app)?;
     hex_policy::announce(&app.external);
     let n = app.policies.len();
+    // Recorded replies are compared wherever the program is checked or packaged.
+    let recorded = if matches!(cmd, Check { .. } | Build { .. } | Bundle { .. }) {
+        samples::check(root, &app)?
+    } else {
+        0
+    };
     #[cfg(feature = "server")]
     if matches!(
         cmd,
@@ -870,13 +877,23 @@ fn execute(
         Check { json: true, .. } => {
             let mut info = json!({"ok":true,"entry":app.entry,"modules":n});
             external::report(&app, &mut info);
+            if recorded > 0 {
+                info["samples"] = json!(recorded);
+            }
             println!("{info}")
         }
         Check { .. } => {
             let modules = if n == 1 { "module" } else { "modules" };
             let count = app.effects.len();
             let functions = if count == 1 { "function" } else { "functions" };
-            println!("OK · {n} {modules} · {count} {functions} · types, architecture, and effects");
+            let samples = match recorded {
+                0 => String::new(),
+                1 => " · 1 outbound sample".into(),
+                _ => format!(" · {recorded} outbound samples"),
+            };
+            println!(
+                "OK · {n} {modules} · {count} {functions} · types, architecture, and effects{samples}"
+            );
         }
         #[cfg(not(feature = "server"))]
         Deploy { .. }

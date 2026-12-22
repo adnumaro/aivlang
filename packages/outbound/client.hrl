@@ -218,13 +218,18 @@ out_header(Value) ->
     match = re:run(Value, <<"\\A[!-~]([ -~]{0,254}[!-~])?\\z">>, [{capture, none}]),
     Value.
 
-out_reply(#{max := Max, keep := Keep, accept := Accept, refuse := Refuse} = Plan, Socket, Request, Secret) ->
+out_reply(#{max := Max} = Plan, Socket, Request, Secret) ->
     ok = out_ok(ssl:send(Socket, Request)),
     {Status, Headers} = out_head(Socket, 64),
+    out_decide(Plan, Status, Headers, fun() -> out_body(Socket, Headers, Max) end, Secret).
+
+%% Classify one response. Body reads it on demand. `aivk check` calls this
+%% with recorded samples, so a sample and a live reply are decided here alike.
+out_decide(#{keep := Keep, accept := Accept, refuse := Refuse} = Plan, Status, Headers, Body, Secret) ->
     Kept = [{Name, Value} || Name <- Keep, {Key, Value} <- Headers, Key =:= Name,
                              out_visible(Value, Secret)],
     try
-        Answer = fun(Type) -> out_field(Type, out_json(out_body(Socket, Headers, Max)), Secret) end,
+        Answer = fun(Type) -> out_field(Type, out_json(Body()), Secret) end,
         case {lists:member(Status, Accept), lists:member(Status, Refuse)} of
             {true, _} -> {answered, Answer(maps:get(reply, Plan)), Kept};
             {_, true} -> {refused, Status, Answer(maps:get(error, Plan)), Kept};

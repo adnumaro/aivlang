@@ -115,7 +115,7 @@ fn aiv_type(kind: &Kind) -> String {
     }
 }
 
-fn typed(fields: &[Field]) -> String {
+pub(crate) fn typed(fields: &[Field]) -> String {
     fields
         .iter()
         .map(|field| format!("{}: {}", field.name, aiv_type(&field.kind)))
