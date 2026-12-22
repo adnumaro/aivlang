@@ -734,6 +734,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "RD06" => {
             "Compare two or more replies with distinct file names. Check Erlang/OTP. Split a request that needs too many situations."
         }
+        "RD07" => {
+            "Fix the reported condition, move its row up or remove the row. Then cite each sentence from a row that decides."
+        }
         "D002" => {
             "Match each parameter by name and order in [inputs]. Use name:module.Type with a granted, unambiguous module and a concrete nominal type. Omit redundant annotations. Keep the approved contract fixed."
         }
