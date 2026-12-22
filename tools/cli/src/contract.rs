@@ -589,7 +589,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
                 "U004",
                 item.map_or(decl.line, |item| item.line),
                 &field,
-                "Not accepted here. A choice has 1 to 64 texts. Each becomes a name in PascalCase that no record, set or other choice of this file uses, so rename a record that has it. key and value belong to a record.",
+                "Not accepted here. A choice has 1 to 64 texts. Each becomes a constructor from the name of the choice and the text in PascalCase, as DatumString, and no two names of this file may agree. key and value belong to a record.",
             ))
         }
         ["types", decl, ..] => {
@@ -602,7 +602,7 @@ fn lower(name: &str, parts: &Parts, draft: bool) -> Result<Lowered, Diagnostic> 
                 "U004",
                 item.map_or(decl.line, |item| item.line),
                 &field,
-                "Not accepted here. A record or set has 1 to 64 lines. Names are distinct and are no reserved word, texts stay distinct in PascalCase, and records do not contain themselves or nest more than six deep. A record with a key has one, a String, and stands in a List.",
+                "Not accepted here. A record or set has 1 to 64 lines. Names are distinct and are no reserved word. Each text becomes a constructor from the name of the set and the text in PascalCase, as StatusPaid, and these stay distinct too. Records do not contain themselves or nest more than six deep. A record with a key has one, a String, and stands in a List.",
             ))
         }
         _ => in_form(
@@ -736,6 +736,7 @@ fn destination<'a, 's>(slots: &'s [form::Slot<'a>]) -> Res<(Destination, &'s for
         samples: None,
         error: error.optional()?.filter(|_| !error.hole()),
         types: BTreeMap::new(),
+        prefixed: true,
         choices: BTreeMap::new(),
         calls: BTreeMap::new(),
     };
@@ -939,7 +940,9 @@ fn chosen(manifest: &toml::Table) -> Option<String> {
         let types = destination.get("types").and_then(|types| types.as_table());
         let rows = types.into_iter().flat_map(|types| types.values());
         let mut rows = rows.filter_map(|rows| rows.as_array()).flatten();
-        destination.get("choices").is_some()
+        ["choices", "prefixed"]
+            .iter()
+            .any(|key| destination.get(key).is_some())
             || rows.any(|row| {
                 row.as_str()
                     .is_some_and(|row| row.contains("@{") || row.contains('~'))
@@ -1766,6 +1769,7 @@ mod tests {
         for call in plain.calls.values_mut() {
             assert!(!std::mem::take(&mut call.distinct).is_empty());
         }
+        assert!(std::mem::take(&mut plain.prefixed));
         assert_eq!(
             serde_json::to_value(old).unwrap(),
             serde_json::to_value(&plain).unwrap()
@@ -1793,6 +1797,9 @@ mod tests {
         for (own, argument) in [("ticket", "A1"), ("order", "A4"), ("ticket", "A5")] {
             unwrapped = unwrapped.replace(&format!("{{'{own}',{argument}}}"), argument);
         }
+        // A text of the provider carries the name of its type.
+        assert!(unwrapped.contains("{<<\"failed\">>,'status_failed'}"));
+        let unwrapped = unwrapped.replace(",'status_", ",'");
         assert_eq!(unwrapped, host(old));
     }
 

@@ -517,7 +517,8 @@ fn exact(contracts: bool) {
 
     // Every response carries a request identifier, whatever its outcome.
     let traced = json!({"request-id":"req_1"});
-    let answer = |note: Value, lines: Value| json!({"answered":["ch_1","paid",1200,note,lines],"kept":traced});
+    let status = if contracts { "status_paid" } else { "paid" };
+    let answer = |note: Value, lines: Value| json!({"answered":["ch_1",status,1200,note,lines],"kept":traced});
     let unknown = |cause: Value| json!({"unknown":cause,"kept":traced});
     // Without a response there is nothing to keep.
     let silent = |cause: &str| json!({"unknown":cause,"kept":{}});
@@ -1124,9 +1125,9 @@ each all:List(parts.Fact) = case all
   [fact, ..rest] -> datum(fact.datum) <> "," <> each(rest)
 
 datum value:parts.Datum = case value
-  parts.Quantity(unit) -> unit
-  parts.String(text) -> text
-  parts.Unknown -> "?"
+  parts.DatumQuantity(unit) -> unit
+  parts.DatumString(text) -> text
+  parts.DatumUnknown -> "?"
 "#
         );
         fs::write(root.join("src/main.aivl"), main).unwrap();

@@ -120,7 +120,7 @@ pub fn record(
                 Kind::Int => json!(text.parse::<i64>().ok()?),
                 Kind::Bool => json!(text.parse::<bool>().ok()?),
                 Kind::Named(set) => match &shapes[set] {
-                    Shape::Set(texts) if texts.iter().any(|t| t == text) => json!(text),
+                    Shape::Set(texts) if texts.iter().any(|t| t.text == text) => json!(text),
                     _ => return None,
                 },
                 _ => return None,

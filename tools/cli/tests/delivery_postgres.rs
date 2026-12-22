@@ -982,8 +982,8 @@ fn contract_files_deliver_what_their_seal_approves() {
         "stage: domain.Confirmed, reference: paid(charge))",
     ) + r#"
 paid charge:gateway.Charge = case charge.source
-  Ok(gateway.Card(digits)) -> named_tag(charge.tags) <> " card " <> digits
-  Ok(gateway.Bank(house)) -> named_tag(charge.tags) <> " bank " <> house
+  Ok(gateway.SourceCard(digits)) -> named_tag(charge.tags) <> " card " <> digits
+  Ok(gateway.SourceBank(house)) -> named_tag(charge.tags) <> " bank " <> house
   Error(_) -> charge.id
 
 named_tag tags:List(gateway.Tag) = case tags

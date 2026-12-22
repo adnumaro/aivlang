@@ -47,9 +47,22 @@ fn unread(keys: &[&str], indent: &str) -> Vec<String> {
     lines
 }
 
-/// Lines that read a place, ready for a record. The names are suggestions.
-fn choices(types: &[(String, String)], taken: &Decl) -> Vec<String> {
-    let mut used: BTreeSet<_> = taken.items.iter().map(|item| item.name.clone()).collect();
+/// The names that the project declares for itself, one at the start of a line.
+fn declared(root: &Path) -> BTreeSet<String> {
+    let sources = crate::project::load(root).unwrap_or_default();
+    let lines = sources.values().flat_map(|source| source.lines());
+    let name = |line: &str| {
+        let end = line.find(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+        line[..end.unwrap_or(line.len())].to_owned()
+    };
+    lines.map(name).filter(|name| !name.is_empty()).collect()
+}
+
+/// Lines that read a place, ready for a record. The names are suggestions, and
+/// none repeats a declaration of the project, where a pattern could not use it.
+fn choices(types: &[(String, String)], taken: &Decl, own: &BTreeSet<String>) -> Vec<String> {
+    let mut used = own.clone();
+    used.extend(taken.items.iter().map(|item| item.name.clone()));
     let line = |(path, kind): &(String, String)| {
         let parts: Vec<_> = path.split('.').collect();
         let valid = |name: &str| {
@@ -258,6 +271,7 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
             shown(text)
         );
     }
+    let own = declared(root);
     let none = Decl::default();
     for name in &seen.decls {
         let types = seen.types(name);
@@ -294,7 +308,7 @@ pub fn fill(root: &Path, name: &str, asked: bool) -> Result<(), Diagnostic> {
         } else {
             println!("{what} {name} · new and not read:");
         }
-        for line in choices(&types, decl) {
+        for line in choices(&types, decl, &own) {
             println!("{step}{line}");
         }
         for path in seen.keyed(name) {

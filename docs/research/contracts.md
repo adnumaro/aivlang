@@ -40,8 +40,12 @@ choice Datum by type
   unknown
 ```
 
+The program reads `parts.DatumQuantity(amount)`, `parts.DatumString(text)` and `parts.DatumUnknown`.
+
 - **Object keys that are data.** `"parts": {"-1": {…}, "44469": {…}}` is a `List(Part)`. The line with `key` reads the key. `value` reads the whole value beside it, if that is no object. JSON gives entries no order, so the host sorts them by key. It reads `[]` as an object without entries, because some providers write that.
-- **A form that a text chooses.** `choice Datum by type` becomes a type with one constructor for each text. A `case` that leaves one out does not compile. A text without a line makes the whole reply `Unknown`. `by type or Other` gives the program `Other(text)` instead.
+- **A form that a text chooses.** `choice Datum by type` becomes a type with one constructor for each text. A `case` that leaves one out does not compile. A text without a line makes the whole reply `Unknown`. `by type or Other` gives the program `DatumOther(text)` instead.
+
+**A text of the provider never takes a name of the project.** Its constructor starts with the name of the type that the author gave, also in a `set`: `failed` in `set Status` is `StatusFailed`. The provider can send `unknown`, `ok` or `string`, and a new recording can bring a text that some module already uses as a name. The author can rename a record or a field, and nobody can rename a text. In `aiv.toml` a text keeps the plain name. A name that the author chose can still be one that the project declares. The Kit suggests no such name for a field.
 
 The author writes the first line of a choice, and `aivk contract fill` adds each text that it recorded with its keys. A line that no recording shows is `claimed`. Before anybody declares either form, the Kit says which keys look like data and which text seems to choose. Both are guesses, and the recording judges the declaration.
 
@@ -147,7 +151,7 @@ Each code has a repair, as `aivk teach --error U006`. A refusal names the file, 
 | Text | Tokens |
 |---|---|
 | Lesson for an author, `teach --contract` | 563 |
-| Lesson for data keys, choices and lost items, `teach --shape` | 262 |
+| Lesson for data keys, choices and lost items, `teach --shape` | 259 |
 | Lesson for an operator, `teach --approval` | 261 |
 | A single wrong value, U001 to U004 | 42 to 55 |
 | A line that a recording contradicts, U005 | 30 to 51 |

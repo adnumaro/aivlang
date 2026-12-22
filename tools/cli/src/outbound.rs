@@ -8,7 +8,7 @@ use crate::{
 };
 use aiv_core::strings::to_snake_case;
 use aiv_transition::{
-    Call, Destination, Encryption, Field, Kind, Piece, Shape, input_type, pascal,
+    Call, Destination, Encryption, Field, Kind, Piece, Shape, input_type,
 };
 use serde_json::{Value, json};
 use std::{
@@ -163,14 +163,14 @@ pub fn source(name: &str, destination: &Destination) -> String {
         let body = match shape {
             Shape::Set(values) => values
                 .iter()
-                .map(|value| pascal(value))
+                .map(|text| text.name.clone())
                 .collect::<Vec<_>>()
                 .join(" "),
             Shape::Record(fields) => format!("{name}({})", typed(fields)),
             Shape::Choice { cases, other, .. } => {
                 let cases = cases.iter().map(|(text, fields)| match &fields[..] {
-                    [] => pascal(text),
-                    fields => format!("{}({})", pascal(text), typed(fields)),
+                    [] => text.name.clone(),
+                    fields => format!("{}({})", text.name, typed(fields)),
                 });
                 // The text itself, so that the program can say what arrived.
                 let other = other.iter().map(|name| format!("{name}(String)"));
@@ -234,7 +234,7 @@ pub(crate) fn shape(kind: &Kind, shapes: &Shapes) -> String {
                 "{{set,[{}]}}",
                 values
                     .iter()
-                    .map(|v| format!("{{<<\"{v}\">>,'{}'}}", to_snake_case(&pascal(v))))
+                    .map(|t| format!("{{<<\"{}\">>,'{}'}}", t.text, to_snake_case(&t.name)))
                     .collect::<Vec<_>>()
                     .join(",")
             ),
@@ -249,7 +249,7 @@ pub(crate) fn shape(kind: &Kind, shapes: &Shapes) -> String {
                 let cases: Vec<_> = cases
                     .iter()
                     .map(|(text, fields)| {
-                        let tag = to_snake_case(&pascal(text));
+                        let (text, tag) = (&text.text, to_snake_case(&text.name));
                         format!("{{<<\"{text}\">>,'{tag}',[{}]}}", rows(fields, shapes))
                     })
                     .collect();

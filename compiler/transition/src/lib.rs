@@ -19,7 +19,7 @@ pub use manifest::{
     Web, manifest, valid_name,
 };
 pub use outbound::{
-    Call, Case, Choice, Destination, Field, Kind, Piece, Shape, Template, dns_name, header_name,
+    Call, Case, Choice, Destination, Field, Kind, Piece, Shape, Template, Text, dns_name, header_name,
     input_type, pascal, path_fault, request_header,
 };
 use serde::{Deserialize, Serialize};

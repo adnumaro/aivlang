@@ -206,7 +206,7 @@ pub fn check(root: &Path, app: &Checked) -> Result<(usize, BTreeSet<String>), Di
                         | (Kind::Bool, Some(Value::Bool(_))) => true,
                         (Kind::Int, Some(value)) => value.is_i64(),
                         (Kind::Named(set), Some(Value::String(text))) => {
-                            matches!(&shapes[set], Shape::Set(values) if values.contains(text))
+                            matches!(&shapes[set], Shape::Set(texts) if texts.iter().any(|t| t.text == *text))
                         }
                         _ => false,
                     };

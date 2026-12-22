@@ -40,6 +40,11 @@ pub struct Destination {
     pub error: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub types: BTreeMap<String, Vec<String>>,
+    /// A text of the provider becomes a constructor. In a contract file it
+    /// carries the name of its type, so that no text can take a name of the
+    /// project or of the language. aiv.toml keeps the text alone.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prefixed: bool,
     /// Alternatives by name. Only a contract file declares them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub choices: BTreeMap<String, Choice>,
@@ -119,15 +124,23 @@ impl Field {
 const KEY: &str = "{key}";
 const VALUE: &str = "{value}";
 
+/// What the provider writes and the constructor that the program sees.
+#[derive(Debug)]
+pub struct Text {
+    pub text: String,
+    pub name: String,
+}
+
 #[derive(Debug)]
 pub enum Shape {
     /// Every text value that the operator expects.
-    Set(Vec<String>),
+    Set(Vec<Text>),
     Record(Vec<Field>),
     Choice {
         by: Vec<String>,
         /// The text of the provider and the fields that come with it.
-        cases: Vec<(String, Vec<Field>)>,
+        cases: Vec<(Text, Vec<Field>)>,
+        /// The constructor that carries any other text.
         other: Option<String>,
     },
 }
@@ -414,6 +427,14 @@ impl Destination {
         self.shaped().ok()
     }
 
+    /// The one place that spells a constructor for a text of a type.
+    fn constructor(&self, of: &str, text: &str) -> String {
+        match self.prefixed {
+            true => format!("{of}{}", pascal(text)),
+            false => pascal(text),
+        }
+    }
+
     /// The same, or the key of the first declaration that is not accepted:
     /// `types.Charge`, or `types.Charge.2` for its third row.
     fn shaped(&self) -> Result<BTreeMap<String, Shape>, String> {
@@ -438,19 +459,25 @@ impl Destination {
                 }
                 Shape::Record(fields(rows).map_err(row)?)
             } else {
-                for (i, value) in rows.iter().enumerate() {
-                    if !text_name(value) || !constructors.insert(pascal(value)) {
+                let mut texts = Vec::new();
+                for (i, text) in rows.iter().enumerate() {
+                    let constructor = self.constructor(name, text);
+                    if !text_name(text) || !constructors.insert(constructor.clone()) {
                         return Err(row(i));
                     }
+                    let (text, name) = (text.clone(), constructor);
+                    texts.push(Text { text, name });
                 }
-                Shape::Set(rows.clone())
+                Shape::Set(texts)
             };
             shapes.insert(name.clone(), shape);
         }
         for (name, choice) in &self.choices {
             let whole = || format!("choices.{name}");
             let other = choice.other.as_ref();
-            let free = other.is_none_or(|o| type_name(o) && constructors.insert(o.clone()));
+            let valid = other.is_none_or(|other| type_name(other));
+            let other = other.map(|other| self.constructor(name, other));
+            let free = valid && other.iter().all(|o| constructors.insert(o.clone()));
             let by = place(&choice.by).filter(|_| {
                 free && type_name(name)
                     && !shapes.contains_key(name)
@@ -460,7 +487,8 @@ impl Destination {
             let mut cases = Vec::new();
             for (i, case) in choice.cases.iter().enumerate() {
                 let at = format!("choices.{name}.{i}");
-                if !text_name(&case.text) || !constructors.insert(pascal(&case.text)) {
+                let constructor = self.constructor(name, &case.text);
+                if !text_name(&case.text) || !constructors.insert(constructor.clone()) {
                     return Err(at);
                 }
                 let rows = fields(&case.rows).map_err(|row| format!("{at}.{row}"))?;
@@ -468,9 +496,9 @@ impl Destination {
                 if let Some(row) = rows.iter().position(|f| f.is_key() || f.path.is_empty()) {
                     return Err(format!("{at}.{row}"));
                 }
-                cases.push((case.text.clone(), rows));
+                let (text, name) = (case.text.clone(), constructor);
+                cases.push((Text { text, name }, rows));
             }
-            let other = choice.other.clone();
             shapes.insert(name.clone(), Shape::Choice { by, cases, other });
         }
         self.entries(&shapes)?;
@@ -924,6 +952,28 @@ mod tests {
             change(&mut d);
             assert_eq!(d.fault().map(|(key, _)| key).as_deref(), Some(at));
         }
+        // A contract file puts the name of the type first, so a text can be the
+        // name of a record, of another set or of the language.
+        let mut d = base.clone();
+        d.prefixed = true;
+        let choice = d.choices.get_mut("Datum").unwrap();
+        choice.other = Some("Quantity2".into());
+        for text in ["part", "ok", "unknown"] {
+            choice.cases.push(Case {
+                text: text.into(),
+                rows: Vec::new(),
+            });
+        }
+        d.types
+            .insert("State".into(), vec!["unknown".into(), "part".into()]);
+        assert_eq!(d.fault(), None);
+        assert_eq!(d.constructor("State", "in-review"), "StateInReview");
+        let choice = d.choices.get_mut("Datum").unwrap();
+        choice.other = Some("Quantity".into());
+        assert_eq!(
+            d.fault().map(|(key, _)| key).as_deref(),
+            Some("choices.Datum.0")
+        );
         // An alternative can hold others, and no declaration holds itself.
         let mut d = base.clone();
         d.choices.get_mut("Datum").unwrap().cases[0].rows[0] = "again:List(Part)".into();

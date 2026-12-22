@@ -240,7 +240,9 @@ impl<'a> Seen<'a> {
         let misfit = misfit.map(|((decl, field), (_, why))| format!("{decl}.{field} has {why}"));
         // A choice without a line yet waits for its texts and refuses none.
         let listed = |choice: &str| match &self.shapes[choice] {
-            Shape::Choice { cases, .. } => cases.iter().any(|(text, _)| !text.starts_with(UNSAID)),
+            Shape::Choice { cases, .. } => {
+                cases.iter().any(|(text, _)| !text.text.starts_with(UNSAID))
+            }
             _ => false,
         };
         let text = self.unlisted.keys().find(|(choice, _)| listed(choice));
@@ -366,7 +368,7 @@ impl<'a> Seen<'a> {
                     self.decls.insert(name.clone());
                     let case = format!("{name}.{text}");
                     let by = [by.join(".")];
-                    match cases.iter().find(|(known, _)| known == text) {
+                    match cases.iter().find(|(known, _)| known.text == text) {
                         Some((_, fields)) => self.record(&case, fields, &by, value, at),
                         None if other.is_none() => {
                             self.record(&case, &[], &by, value, at);
@@ -414,7 +416,7 @@ impl<'a> Seen<'a> {
             }
             Kind::Named(name) => match shape(name) {
                 Shape::Set(texts) => match value.as_str() {
-                    Some(text) if !texts.iter().any(|t| t == text) => {
+                    Some(text) if !texts.iter().any(|t| t.text == text) => {
                         return Some(format!("{}, which set {name} does not list", shown(text)));
                     }
                     text => text.is_some(),
@@ -729,7 +731,9 @@ pub fn misfits(name: &str, lowered: &Lowered, samples: &[Sample]) -> Vec<(String
         let decl = lowered.decls.iter().find(|d| d.name == *decl);
         let item = decl.and_then(|d| d.items.iter().find(|item| item.name == *field));
         // Without a field it is the whole reply.
-        item.map(|item| item.line).or(decl.map(|d| d.line)).unwrap_or(0)
+        item.map(|item| item.line)
+            .or(decl.map(|d| d.line))
+            .unwrap_or(0)
     };
     let issue = |at: &Name, why: String| {
         let field = format!("{}.{}", at.0, at.1);

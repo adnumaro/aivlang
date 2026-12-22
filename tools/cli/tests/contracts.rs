@@ -287,6 +287,8 @@ fn filled_contracts_report_what_the_manifest_reported() {
         json!({"key":"Ticket","order":"Order","delivery":"Ticket"})
     );
     calls["search"].as_object_mut().unwrap().remove("distinct");
+    let gateway = report["outbound"]["gateway"].as_object_mut().unwrap();
+    assert_eq!(gateway.remove("prefixed"), Some(json!(true)));
     assert_eq!(report, old);
     assert_eq!(
         report["outbound"]["gateway"]["calls"]["charge"]["method"],
@@ -488,9 +490,9 @@ each all:List(gateway.Fact) = case all
   [fact, ..rest] -> fact.name <> "=" <> datum(fact.datum) <> "," <> each(rest)
 
 datum value:gateway.Datum = case value
-  gateway.Quantity(amount) -> size(amount)
-  gateway.String(text) -> text
-  gateway.Unknown -> "?"
+  gateway.DatumQuantity(amount) -> size(amount)
+  gateway.DatumString(text) -> text
+  gateway.DatumUnknown -> "?"
 
 size amount =
   amount == 12 -> "twelve"
@@ -550,8 +552,8 @@ fn a_shape_says_what_the_provider_really_sends() {
 
     // The compiler asks for each alternative.
     for gone in [
-        "  gateway.Unknown -> \"?\"\n",
-        "  gateway.String(text) -> text\n",
+        "  gateway.DatumUnknown -> \"?\"\n",
+        "  gateway.DatumString(text) -> text\n",
     ] {
         let dir = catalogue(PARTS, true);
         edit(dir.path(), "src/main.aivl", gone, "");
@@ -575,12 +577,12 @@ fn a_shape_says_what_the_provider_really_sends() {
         shape.ends_with("  unknown\n  date claimed\n    day String at value\n"),
         "{shape}"
     );
-    let gateway = "  gateway.Unknown -> \"?\"\n";
+    let gateway = "  gateway.DatumUnknown -> \"?\"\n";
     edit(
         root,
         "src/main.aivl",
         gateway,
-        &format!("{gateway}  gateway.Date(day) -> day\n"),
+        &format!("{gateway}  gateway.DatumDate(day) -> day\n"),
     );
     let (ok, said) = environment(root, &["check"], None);
     assert!(
@@ -764,12 +766,12 @@ fn a_reply_that_does_not_fit_names_the_line() {
         let dir = catalogue(body, false);
         claim(dir.path());
         edit(dir.path(), SHAPE, "Datum by type", "Datum by type or Other");
-        let row = "  gateway.Unknown -> \"?\"\n";
+        let row = "  gateway.DatumUnknown -> \"?\"\n";
         edit(
             dir.path(),
             "src/main.aivl",
             row,
-            &format!("{row}  gateway.Other(kind) -> kind\n"),
+            &format!("{row}  gateway.DatumOther(kind) -> kind\n"),
         );
         let (ok, said) = environment(dir.path(), &["check"], None);
         assert!(ok, "{said}");
@@ -786,7 +788,7 @@ fn a_shape_says_how_far_a_mismatch_reaches() {
         edit(
             dir.path(),
             "src/main.aivl",
-            "  gateway.Unknown -> \"?\"\n",
+            "  gateway.DatumUnknown -> \"?\"\n",
             "",
         );
     };
@@ -839,8 +841,8 @@ fn a_shape_says_how_far_a_mismatch_reaches() {
     edit(
         root,
         "src/main.aivl",
-        "  gateway.String(text) -> text\n",
-        "  gateway.String(text) -> text\n  gateway.Other(kind) -> kind\n",
+        "  gateway.DatumString(text) -> text\n",
+        "  gateway.DatumString(text) -> text\n  gateway.DatumOther(kind) -> kind\n",
     );
     assert!(seal(root).contains("  + Datum by type or Other\n"));
     // The compiler asks what happens to a lost item.
@@ -941,8 +943,8 @@ fn entries_and_choices_have_one_spelling() {
         ),
         ("  string\n    text", "  string\n  text", 23, "Datum.text"),
         ("  unknown\n", "  unknown\n  unknown\n", 25, "Datum.unknown"),
-        // A text and a record would have one constructor.
-        ("  unknown\n", "  fact\n", 24, "Datum.fact"),
+        // Two texts would have one constructor.
+        ("  unknown\n", "  unknown\n  Unknown\n", 25, "Datum.Unknown"),
         ("  id String key\n", "  id Int key\n", 9, "Part.id"),
         ("  name String\n", "  name String value\n", 15, "Fact.name"),
         (
@@ -956,6 +958,42 @@ fn entries_and_choices_have_one_spelling() {
         edit(dir.path(), SHAPE, from, to);
         placed(dir.path(), "U004", SHAPE, line, field);
     }
+    // A text can say what a declaration, the language or an outcome says.
+    let dir = catalogue(&PARTS.replace("\"unknown\"", "\"fact\""), true);
+    edit(
+        dir.path(),
+        SHAPE,
+        "  unknown\n",
+        "  fact\n  ok claimed\n  nil claimed\n  answered claimed\n",
+    );
+    let rows = "  gateway.DatumFact -> \"?\"\n  gateway.DatumOk -> \"ok\"\n  gateway.DatumNil -> \"nil\"\n  gateway.DatumAnswered -> \"a\"\n";
+    edit(
+        dir.path(),
+        "src/main.aivl",
+        "  gateway.DatumUnknown -> \"?\"\n",
+        rows,
+    );
+    let (ok, checked) = environment(dir.path(), &["check"], None);
+    assert!(ok, "{checked}");
+    // The Kit suggests no name that the project declares for itself.
+    let dir = catalogue(PARTS, true);
+    let lines = "    amount Int at value.amount\n    value.unit unread\n";
+    edit(dir.path(), SHAPE, lines, "    ?\n    value unread\n");
+    assert!(
+        fill(dir.path())
+            .contains("\n    amount Int at value.amount\n    unit String at value.unit\n")
+    );
+    let main = fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
+    fs::write(
+        dir.path().join("src/main.aivl"),
+        main + "\namount = 1\n\nunit x = x\n",
+    )
+    .unwrap();
+    assert!(
+        fill(dir.path()).contains(
+            "\n    value_amount Int at value.amount\n    value_unit String at value.unit\n"
+        )
+    );
     // Nothing is missing twice.
     let dir = catalogue(PARTS, true);
     let twice = "Result(Result(List(Fact), Nil), Nil)";

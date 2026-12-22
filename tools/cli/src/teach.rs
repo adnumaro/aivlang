@@ -214,7 +214,7 @@ told result:outbound.Outcome(shop.Order,shop.Problem) = case result
   outbound.Refused(_, problem, _) -> problem.code
   outbound.Unsent(_) -> "not sent"
   outbound.Unknown(_, _) -> "unknown"
-Unsent: nothing left the host. Unknown: it may have happened, never send it again. Refused has the status first. The last value of Answered and Refused holds kept headers. paid is shop.Paid. For a committed queue see --queue.
+Unsent: nothing left the host. Unknown: it may have happened, never send it again. Refused has the status first. The last value of Answered and Refused holds kept headers. paid is shop.StatusPaid. For a committed queue see --queue.
 6. aivk check ends with Advisory. Then your part is done."#,
     shape => r#"In contracts/outbound/shop.shape, for replies that no plain record holds.
 An object whose keys are data is a List. A line of its record reads the key:
@@ -231,9 +231,9 @@ choice Datum by type
   string
     text String at value
   unknown
-Use Datum like a record. The program matches shop.Quantity(amount), shop.String(text) and shop.Unknown, and a case without one of them does not compile.
+Use Datum like a record. The program matches shop.DatumQuantity(amount), shop.DatumString(text) and shop.DatumUnknown, and a case without one of them does not compile.
 Write the first line alone and aivk contract fill adds each text that it recorded. It marks a text claimed if no recording shows it.
-A text without a line makes the whole reply Unknown. With choice Datum by type or Other the program gets shop.Other(text). Rename a record that has the name of a text.
+A text without a line makes the whole reply Unknown. With choice Datum by type or Other the program gets shop.DatumOther(text).
 One item that does not fit refuses the whole reply. With facts List(Result(Fact, Nil)) it arrives alone as Error(Nil), and aivk check counts what the recordings lose. A lost entry loses its key too."#,
     approval => r#"For an operator, person or agent, where the author can neither write nor read keys.
 aivk contract key alice --key /secure/alice # prints the public half. Also a recorder, as rita
