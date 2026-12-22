@@ -1,8 +1,8 @@
 every shape
-OTP {title:"Dr"a\ft
-{x} é",approved:false,effort:-9223372036854775807,tags:["a","b",],sizes:[9223372036854775807,5,],status:Sent,label:{text:"double",weight:10}}
-ARM64 {title:"Dr"a\ft
-{x} é",approved:false,effort:-9223372036854775807,tags:["a","b",],sizes:[9223372036854775807,5,],status:Sent,label:{text:"binary32",weight:10}}
+OTP Ok({title:14:Dr"a\ft
+{x} é,approved:false,effort:-9223372036854775807,tags:[1:a,1:b,],sizes:[9223372036854775807,5,],status:Sent,label:{text:6:double,weight:10}})
+ARM64 Ok({title:14:Dr"a\ft
+{x} é,approved:false,effort:-9223372036854775807,tags:[1:a,1:b,],sizes:[9223372036854775807,5,],status:Sent,label:{text:8:binary32,weight:10}})
 old record as input
-OTP {title:"double",approved:false,effort:-9223372036854775808,tags:["x",],sizes:[1,-2,0,],status:Draft,label:{text:"t",weight:7}}
-ARM64 {title:"binary32",approved:false,effort:-9223372036854775808,tags:["x",],sizes:[1,-2,0,],status:Draft,label:{text:"t",weight:7}}
+OTP Ok({title:6:double,approved:false,effort:-9223372036854775808,tags:[1:x,],sizes:[1,-2,0,],status:Draft,label:{text:1:t,weight:7}})
+ARM64 Ok({title:8:binary32,approved:false,effort:-9223372036854775808,tags:[1:x,],sizes:[1,-2,0,],status:Draft,label:{text:1:t,weight:7}})
