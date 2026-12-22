@@ -1165,7 +1165,7 @@ fn infer_modules(
                                 library.filter(|n| !n.contains("internal")).collect();
                             let text = match dep.as_str() {
                                 "aiv/int" | "aiv/string" => {
-                                    " A template writes an Int, as in n |> f\"$0:d\"."
+                                    " A template writes an Int, as in f\"$n:d\"."
                                 }
                                 _ => "",
                             };

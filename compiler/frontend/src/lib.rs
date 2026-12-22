@@ -38,11 +38,12 @@ pub fn lower_expressions(
     source: &str,
     tokens: Vec<Spanned>,
     imports: &BTreeSet<String>,
+    decimals: bool,
 ) -> Result<Lowered, Diagnostic> {
     // Print sigils can introduce interpolation. Record the first JSON use
     // before expanding fields, but preserve syntax errors ahead of missing imports.
     let (tokens, error_sigil) = sigils::lower(module, source, tokens, imports)?;
-    let tokens = string_syntax::lower(module, source, tokens)?;
+    let tokens = string_syntax::lower(module, source, tokens, decimals)?;
     let compact = tokens
         .windows(2)
         .find(|pair| {

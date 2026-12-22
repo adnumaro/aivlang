@@ -170,19 +170,23 @@ impl Filter {
             Inputs::Any(args) if !args.contains(&int) => return None,
             _ => std::slice::from_ref(&int),
         };
-        let slot = |(i, arg): (usize, &Ty)| match arg {
-            arg if *arg == int => Some(("Int", format!("${i}:d"))),
-            arg if *arg == string => Some(("String", format!("${i}"))),
-            _ => None,
+        // One name for each input, as an equation around this String would have.
+        let slot = |(i, arg): (usize, &Ty)| {
+            let name = match args.len() {
+                1 => 'n',
+                _ => char::from(b'a' + i as u8),
+            };
+            match arg {
+                arg if *arg == int => Some((format!("{name} Int"), format!("${name}:d"))),
+                arg if *arg == string => Some((format!("{name} String"), format!("${name}"))),
+                _ => None,
+            }
         };
-        let slots = args
-            .iter()
-            .enumerate()
-            .map(slot)
-            .collect::<Option<Vec<_>>>()?;
+        let slots = args.iter().take(26).enumerate().map(slot);
+        let slots = slots.collect::<Option<Vec<_>>>()?;
         let (inputs, slots): (Vec<_>, Vec<_>) = slots.into_iter().unzip();
         (!inputs.is_empty())
-            .then(|| format!("{} |> f\"{}\"->String", inputs.join(","), slots.join(" ")))
+            .then(|| format!("f\"{}\" {}->String", slots.join(" "), inputs.join(" ")))
     }
 
     pub(super) fn new(scope: &Scope<'_>, query: &super::Query) -> Result<Self, Diagnostic> {

@@ -92,23 +92,20 @@ fn an_int_or_a_field_in_a_string_prints_its_template() {
     for (main, line) in [
         (
             "main!Print =\n  let n = 3\n  print(f\"total $n\")",
-            "n |> f\"total $0:d\" print",
+            "print(f\"total $n:d\")",
         ),
         (
             "main!Print =\n  let n = 3\n  let s = \"a\"\n  print(f\"$s has $n.\")",
-            "n |> f\"$s has $0:d.\" print",
+            "print(f\"$s has $n:d.\")",
         ),
         (
             "main!Print =\n  let n = 3\n  let m = 4\n  print(loud(f\"$n of $m\"))",
-            "n,m |> f\"$0:d of $1:d\" loud print",
+            "f\"$n:d of $m:d\" |> loud print",
         ),
-        (
-            "main =\n  let n = 3\n  f\"total $n\"",
-            "n |> f\"total $0:d\"",
-        ),
+        ("main =\n  let n = 3\n  f\"total $n\"", "f\"total $n:d\""),
         (
             "main!Print =\n  let n = 3\n  \"a\" |> f\"$0 $n\" print",
-            "\"a\",n |> f\"$0 $1:d\" print",
+            "\"a\" |> f\"$0 $n:d\" print",
         ),
         (
             "main!Print =\n  let o = Order(id: \"a\", total: 3)\n  print(f\"$o.id costs $o.total.\")",
@@ -125,9 +122,11 @@ fn an_int_or_a_field_in_a_string_prints_its_template() {
     ] {
         one_round("T001", main, line);
     }
+    // Any other text after the colon is text.
+    accepted("main!Print =\n  let host = \"h\"\n  print(f\"$host:port $host:data\")");
     let d = refused("main!Print = print(\"total \" <> 3)");
     assert!(
-        d["message"].as_str().unwrap().contains("n |> f\"$0:d\""),
+        d["message"].as_str().unwrap().contains("as in f\"$n:d\""),
         "{d}"
     );
 }
@@ -317,12 +316,12 @@ fn the_kit_says_how_an_int_becomes_text() {
     };
     assert_eq!(
         ask(&["--args", "Int", "--to", "String"]),
-        "Int |> f\"$0:d\"->String\n"
+        "f\"$n:d\" n Int->String\n"
     );
-    assert_eq!(ask(&["--to", "String"]), "Int |> f\"$0:d\"->String\n");
+    assert_eq!(ask(&["--to", "String"]), "f\"$n:d\" n Int->String\n");
     assert_eq!(
         ask(&["--args", "String,Int", "--to", "String"]),
-        "String,Int |> f\"$0 $1:d\"->String\n"
+        "f\"$a $b:d\" a String b Int->String\n"
     );
     assert_eq!(ask(&["--args", "Int", "--to", "Int"]), "none\n");
     let dir = project("imports = [\"aiv/int\"]\n", &[("main", "main = 1\n")]);
@@ -755,6 +754,6 @@ fn a_refusal_names_the_fault_behind_the_rows_that_it_prints() {
     assert_eq!(
         d["message"],
         "Edition 5 has no sigils. Write main!Print = print(3)
-Then T001 at 3: Expected String and found Int. A template writes an Int, as in n |> f\"$0:d\"."
+Then T001 at 3: Expected String and found Int. A template writes an Int, as in f\"$n:d\"."
     );
 }

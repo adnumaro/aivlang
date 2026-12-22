@@ -90,7 +90,7 @@ const FIRST: &str = r#"Order(id String, stage Stage)
 Stage = Paid | Held(Int)
 main!Print = Order(id: "a7", stage: Held(3)) |> label print
 label o Order = case o.stage
-  Held(days) if days > 2 -> o.id,days |> f"$0 late by $1:d days"
+  Held(days) if days > 2 -> o.id <> f" late by $days:d days"
   _ -> o.id
 ratio a b =
   b == 0 -> Error("zero")
@@ -98,7 +98,7 @@ ratio a b =
 aivk skeleton MODULE drafts missing equations
 "#;
 
-pub(crate) const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). They are public in a module without equations and private beside them. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Use $name for String and $$ for a dollar.\n";
+pub(crate) const EDITION5: &str = "Opt in with edition = 5 or aivk single --edition 5. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). They are public in a module without equations and private beside them. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). Use f(x) for one call and x,y |> first second print for two or more. print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
 
 // Only compiler-owned, static lesson lines reach this formatter.
 fn edition5_lesson(sample: &str) -> String {
@@ -130,7 +130,7 @@ fn edition5_lesson(sample: &str) -> String {
             }
             "identity x:String = x" => "identity x String = x",
             r#"show name!Print = ~p"Hello $name!""# => {
-                "show name!Print = print(f\"Hello $name!\")\ncount n!Print = n |> f\"$0:d items\" print"
+                "show name!Print = print(f\"Hello $name!\")\ncount n!Print = print(f\"$n:d items\")"
             }
             "result n:Int s:String = #{ok:True,count:n,label:s}" => {
                 "result n Int s String = #{ok:True,count:n,label:s}"
@@ -780,7 +780,7 @@ const BY_NAME: &[(&str, &str)] = &[
     ),
     (
         r#"Print literals with ~p"Hello $name!" and variables with ~p(s). Trace with ~t(value). Use ~e"missing" for a code and ~e(Missing) for a typed payload."#,
-        r#"Edition 5 has no sigils. Print with print("Hello"), print(f"Hello $name!") or a last stage, as in n |> f"$0:d" print. Trace with trace(value). Fail with Error("missing") for a code or Error(Missing) for a typed payload."#,
+        r#"Edition 5 has no sigils. Print with print("Hello"), print(f"Hello $name!") print(f"total $n:d") for an Int or a last stage, as in s |> loud print. Trace with trace(value). Fail with Error("missing") for a code or Error(Missing) for a typed payload."#,
     ),
     (", True/False and ~p, ~t, ~e", ", True/False"),
     (r#"~e"missing""#, r#"Error("missing")"#),
@@ -792,7 +792,7 @@ const BY_NAME: &[(&str, &str)] = &[
     ("as in n:Int", "as in n Int"),
     (
         "or $$ for a dollar.",
-        "or $$ for a dollar. In a pipe template use $0 for String and $0:d for Int.",
+        "with :d for an Int, as in $n:d, or $$ for a dollar. A pipe template takes $0 and $0:d.",
     ),
     (
         "pub type Item { Item(n: Int, note: String) }",

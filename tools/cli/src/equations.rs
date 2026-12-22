@@ -1036,7 +1036,7 @@ pub fn parse(
     let Lowered {
         tokens,
         error_sigil,
-    } = lower_expressions(module, source, tokens, &policy.imports)?;
+    } = lower_expressions(module, source, tokens, &policy.imports, edition == 5)?;
     let mut paths = imports(module, &tokens, policy)?;
     for kind in &kinds {
         for (path, span) in imports(module, kind, policy)? {

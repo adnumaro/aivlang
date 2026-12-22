@@ -13,6 +13,7 @@ pub(crate) fn lower(
     module: &str,
     source: &str,
     tokens: Vec<Spanned>,
+    decimals: bool,
 ) -> Result<Vec<Spanned>, Diagnostic> {
     let mut out = Vec::with_capacity(tokens.len());
     for token in tokens {
@@ -22,7 +23,7 @@ pub(crate) fn lower(
             && quote == token.0
         {
             out.pop();
-            interpolate(module, source, start, *end, None, &mut out)?;
+            interpolate(module, source, start, *end, None, decimals, &mut out)?;
         } else {
             out.push(token);
         }
@@ -48,7 +49,7 @@ pub fn lower_template(
     out: &mut Vec<Spanned>,
 ) -> Result<(), Diagnostic> {
     let mut used = vec![false; inputs];
-    interpolate(module, source, quote - 1, end, Some(&mut used), out)?;
+    interpolate(module, source, quote - 1, end, Some(&mut used), true, out)?;
     if let Some(index) = used.iter().position(|used| !used) {
         return Err(crate::diagnostic(
             "P007",
@@ -177,6 +178,8 @@ fn interpolate(
     start: u32,
     end: u32,
     mut slots: Option<&mut [bool]>,
+    // Whether `$n:d` writes an Int. Before, the colon was text.
+    decimals: bool,
     out: &mut Vec<Spanned>,
 ) -> Result<(), Diagnostic> {
     // The lexer already checked quoting and escapes. Split the raw bytes so that
@@ -221,18 +224,39 @@ fn interpolate(
                 module,
                 dollar as u32,
                 if slots.is_some() {
-                    "Use $0 for String, $0:d for Int, $lower_name for a String variable or $$ for a literal dollar."
+                    "Use $name or $0 for a String, $name:d or $0:d for an Int and $$ for a dollar."
+                } else if decimals {
+                    "Use $name for a String, $name:d for an Int and $$ for a dollar."
                 } else {
                     "Use $lower_name for a String variable or $$ for a literal dollar."
                 },
             ));
         }
         cursor = first + length;
-        parts.push(vec![(
+        let value = (
             first as u32,
             Token::Name { name: name.into() },
             cursor as u32,
-        )]);
+        );
+        // `$host:port` has text after its colon. Only `:d` alone is a format.
+        let format = source[cursor..close].strip_prefix(":d");
+        let ends = |rest: &str| !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_');
+        if decimals && format.is_some_and(ends) {
+            cursor += 2;
+            let at = dollar as u32;
+            let decimal = Token::Name {
+                name: aiv_core::ast::TEMPLATE_DECIMAL.into(),
+            };
+            let end = cursor as u32;
+            parts.push(vec![
+                (at, decimal, at),
+                (at, Token::LeftParen, at),
+                value,
+                (end, Token::RightParen, end),
+            ]);
+        } else {
+            parts.push(vec![value]);
+        }
         begin = cursor;
     }
     if begin < close || parts.is_empty() {

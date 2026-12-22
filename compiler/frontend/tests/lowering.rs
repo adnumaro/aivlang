@@ -11,7 +11,7 @@ fn lower(source: &str, imports: &[&str]) -> Result<Lowered, Diagnostic> {
         .collect::<Result<_, _>>()
         .unwrap();
     let imports = imports.iter().map(|path| path.to_string()).collect();
-    lower_expressions("demo", source, tokens, &imports)
+    lower_expressions("demo", source, tokens, &imports, false)
 }
 
 #[test]

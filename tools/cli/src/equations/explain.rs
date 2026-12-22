@@ -25,7 +25,7 @@ fn result(tokens: &[Spanned], at: usize) -> Option<&[Spanned]> {
     (start < end).then(|| &tokens[start..end])
 }
 
-/// `f"total $n"` with an Int becomes `n |> f"total $0:d"`, and `f"to $o.name"` becomes
+/// `f"total $n"` with an Int becomes `f"total $n:d"`, and `f"to $o.name"` becomes
 /// `o.name |> f"to $0"`. `ty` is the type of the name.
 fn slot(
     module: &str,
@@ -56,21 +56,17 @@ fn slot(
     if !formatted || name.is_empty() || field.is_none() && ty != "Int" {
         return None;
     }
-    let (why, mark) = match &field {
-        Some(field) => {
-            name = format!("{name}.{field}");
-            (
-                "A string takes names. Give a field to it as an input.".into(),
-                "",
-            )
-        }
-        None => (
-            format!("{name} is an Int. A template writes it with :d."),
-            ":d",
-        ),
+    let Some(field) = field else {
+        let why = format!("{name} is an Int. A template writes it with :d.");
+        let end = at + 1 + name.len();
+        let change = vec![(end..end, ":d".to_owned())];
+        return Some(respelled("T001", module, source, at, why, change));
     };
+    name = format!("{name}.{field}");
+    let why = "A string takes names. Give a field to it as an input.";
     let general = || {
-        let message = format!("{why} Bind it first, as in let text = {name} |> f\"$0{mark}\".");
+        let message =
+            format!("{why} Bind it first, as in let {field} = {name}, and write ${field}.");
         Diagnostic::at("T001", module, at as u32, message)
     };
     let body = result(tokens, literal)?;
@@ -80,7 +76,7 @@ fn slot(
     let cut = at - start;
     let written = |index: usize| {
         let rest = &text[cut + 1 + name.len()..];
-        format!("{}${index}{mark}{rest}", &text[..cut])
+        format!("{}${index}{rest}", &text[..cut])
     };
     let next = match body.iter().position(|t| t.1 == Pipe) {
         // The literal is a template already. Give it one more input.
@@ -272,7 +268,7 @@ pub(crate) fn explain(
             false => format!("It has {}", known.join(", ")),
         };
         let instead = match name.as_str() {
-            "int" | "string" | "float" => " A template writes an Int, as in n |> f\"$0:d\".",
+            "int" | "string" | "float" => " A template writes an Int, as in f\"$n:d\".",
             "list" => " An equation goes through a list with case xs, [] and [x, ..rest].",
             _ => "",
         };
@@ -317,10 +313,12 @@ pub(crate) fn explain(
     if let (Some(wanted), Some(given)) = (ty("type"), ty("given"))
         && error.message.starts_with("Invalid template slot")
     {
-        // `$0` takes a String and `$0:d` an Int.
+        // `$0` and `$name` take a String, and an Int with `:d`.
         let slot = source[at..].len()
             - source[at..]
-                .trim_start_matches(|c: char| c == '$' || c == '.' || c.is_ascii_digit())
+                .trim_start_matches(|c: char| {
+                    c == '$' || c == '.' || c == '_' || c.is_ascii_alphanumeric()
+                })
                 .len();
         let end = at + slot;
         let end = if source[..end].ends_with('.') {
@@ -354,8 +352,7 @@ pub(crate) fn explain(
         }
         if wanted == "String" && given == "Int" {
             error.message =
-                "Expected String and found Int. A template writes an Int, as in n |> f\"$0:d\"."
-                    .into();
+                "Expected String and found Int. A template writes an Int, as in f\"$n:d\".".into();
             return error;
         }
         // The excerpt shows the place, so two types say the rest.
