@@ -19,7 +19,7 @@ test ! -e examples/records/build
 "$kit" check-rule "$here/edges" --cases "$here/edges.json" > "$stage/otp"
 test "$(jq .ok "$stage/otp")" = true
 
-# Both targets together report ten of the eighteen. A stop takes one case.
+# Both targets together report ten of the eighteen.
 status=0
 "$kit" check-targets "$here/edges" --cases "$here/edges.json" 2> "$stage/edges" || status=$?
 test "$status" = 1
@@ -44,6 +44,11 @@ for input in alike mark; do
 done
 test "$(jq -c '[.code, .details.differences[].case.name]' "$stage/alike")" = '["N006","one tag on OTP, two tags on ARM64"]'
 test "$(jq -c '[.code, .details.differences[].case.name]' "$stage/mark")" = '["N006","stops","differs"]'
+
+# Long answers do not fill the ARM64 arena and cases share no process. On
+# 3c9445d and c6eecb1 the third and the fourth case stopped with status 120.
+"$kit" check-targets bench/escapes/targets --cases bench/escapes/targets/long.json > "$stage/long"
+test "$(jq -c '[.ok, .cases, .unfinished]' "$stage/long")" = '[true,4,[]]'
 
 # A pattern escape in a direct literal is refused before anything runs.
 status=0

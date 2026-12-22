@@ -20,9 +20,9 @@ AIVK=/path/to/branch/bin/aivk sh bench/escapes/replay.sh
 
 A Kit that lacks a command skips that group. On `fb584f8` every group but the last is skipped and the script prints `0 closed, 3 open, 4 groups skipped`. After the merge of the five branches, on `3723904`, it prints `18 closed, 12 open, 0 groups skipped`: K5, the six later inputs K6 and K7, O4 and T1. With the Changes step of `check-rule` it prints `25 closed, 5 open, 0 groups skipped`. With the outbound credential taken out of the environment it prints `26 closed, 4 open, 0 groups skipped`. The open cases are K7 and T1.
 
-N1 to N3 need the native Kit and a cached Linux ARM64 image. The server Kit skips them. On `c6eecb1` it prints `26 closed, 4 open, 1 groups skipped`. `AIVK=bin/native/aivk` judges them. That Kit has no server commands, so K5 to K7 also print as open there with `X107`: `18 closed, 15 open` on `3c9445d` and `22 closed, 11 open` on `c6eecb1`. O4 is among the four that closed, because `3c9445d` predates its fix.
+N1 to N3 and N5 need the native Kit and a cached Linux ARM64 image. `AIVK=bin/native/aivk` judges them and skips K5 to K7, which need the server Kit. So both Kits must run the script to judge every case. With N5 fixed the server Kit prints `38 closed, 4 open, 1 groups skipped` and the native Kit `35 closed, 3 open, 1 groups skipped`. The native Kit of `3c9445d` prints `18 closed, 8 open, 2 groups skipped`, with N1, N2, N3 and N5 open. That of `c6eecb1` leaves N5 open.
 
-The sample cases and the target cases met on `c1b566a`. There the server Kit prints `38 closed, 4 open, 1 groups skipped` and the native Kit prints `34 closed, 11 open, 0 groups skipped`.
+Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It printed them as open, although that Kit had answered `X107` and judged nothing.
 
 ## Cases
 
@@ -57,6 +57,7 @@ The sample cases and the target cases met on `c1b566a`. There the server Kit pri
 | N2 | `targets/mark.json` | `aivk check-targets` | `3c9445d`. A comment in the code said that this input ends as incomplete | `ok: true` for four cases, the third with different answers | N006 naming `differs` |
 | N3 | `targets/plain.json` with a program named `docker` that exits 255 | `aivk check-targets` | `3c9445d` | N006 with the rule stopped on every case | N007 |
 | N4 | none, see below | `aivk check-targets` | `3c9445d` | Two different invalid UTF-8 answers compare equal | A difference |
+| N5 | `targets/long.json` | `aivk check-targets` | `3c9445d`, still open on `c6eecb1` | N006 with the rule stopped on ARM64 for the third of three equal cases and for one long answer | `ok: true` |
 | T1 | `result/one_path`, `result/in_tuple`, `result/in_guard` | `aivk check` | `fb584f8`, released Kit | `OK` | T004 |
 
 The S cases state the digest of the approved file in the manifest when the Kit knows that key. `samples/good.toml` must pass first, or the group is skipped. On `fa408c2` the script prints `25 closed, 17 open, 0 groups skipped`. With the fix it prints `38 closed, 4 open`.
