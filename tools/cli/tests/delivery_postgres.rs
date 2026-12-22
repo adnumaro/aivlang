@@ -965,7 +965,39 @@ fn contract_files_deliver_what_their_seal_approves() {
         .replacen("port: 8443", &format!("port: {}", trial.port), 1)
         .replacen("timeout_ms: 3000", "timeout_ms: 20000", 1);
     fs::write(&form, &text).unwrap();
-    trial.commit(&[("p1", "good-1"), ("p2", "lost-2"), ("p3", "declined-3")]);
+    // Object keys that are data and a form that a text chooses, both read by
+    // the program in the process that holds no credential.
+    let shape = root.join("contracts/outbound/gateway.shape");
+    let text = fs::read_to_string(&shape).unwrap();
+    let order = "  order String at metadata.order\n\nrecord Page";
+    assert_eq!(text.matches(order).count(), 1);
+    let more = "  order String at metadata.order\n  tags List(Tag) at metadata\n  source Result(Source, Nil)\n\nrecord Tag claimed\n  name String key\n  text String value\n\nchoice Source by type claimed\n  card\n    digits String at last4\n  bank\n    house String at bank.name\n\nrecord Page";
+    fs::write(&shape, text.replace(order, more)).unwrap();
+    let adapter = root.join("src/adapter.aivl");
+    let code = fs::read_to_string(&adapter).unwrap();
+    let confirmed = "stage: domain.Confirmed, reference: charge.id)";
+    assert_eq!(code.matches(confirmed).count(), 1);
+    let code = code.replace(
+        confirmed,
+        "stage: domain.Confirmed, reference: paid(charge))",
+    ) + r#"
+paid charge:gateway.Charge = case charge.source
+  Ok(gateway.Card(digits)) -> named_tag(charge.tags) <> " card " <> digits
+  Ok(gateway.Bank(house)) -> named_tag(charge.tags) <> " bank " <> house
+  Error(_) -> charge.id
+
+named_tag tags:List(gateway.Tag) = case tags
+  [_, tag] -> tag.name <> "=" <> tag.text
+  _ -> "none"
+"#;
+    fs::write(&adapter, code).unwrap();
+    trial.commit(&[
+        ("p1", "good-1"),
+        ("p2", "lost-2"),
+        ("p3", "declined-3"),
+        ("p4", "card-4"),
+        ("p5", "bank-5"),
+    ]);
 
     let operator = tempdir().unwrap();
     let key = operator.path().join("alice");
@@ -1036,17 +1068,19 @@ fn contract_files_deliver_what_their_seal_approves() {
     assert_eq!(trial.seen()["POST /v1/charges"], Value::Null);
     fs::write(&adapter, code).unwrap();
     let report = trial.report(dispatch(&trial).spawn().unwrap());
-    assert_eq!(counts(&report)["sent"], 2, "{report}");
+    assert_eq!(counts(&report)["sent"], 4, "{report}");
     assert_eq!(counts(&report)["refused"], 1, "{report}");
     assert_eq!(
-        trial.stages(&["p1", "p2", "p3"]),
+        trial.stages(&["p1", "p2", "p3", "p4", "p5"]),
         [
             row("Confirmed", "ch_good-1", ""),
             row("Confirmed", "ch_lost-2", ""),
             row("Failed", "", "card_declined"),
+            row("Confirmed", "order=card-4 card 4242", ""),
+            row("Confirmed", "order=bank-5 bank north", ""),
         ]
     );
-    assert_eq!(trial.seen()["POST /v1/charges"], 3);
+    assert_eq!(trial.seen()["POST /v1/charges"], 5);
 }
 
 #[test]

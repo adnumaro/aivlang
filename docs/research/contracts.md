@@ -52,7 +52,7 @@ U005 · contracts/outbound/parts.shape · line 5 · Found.parts · find.two has 
 If its keys are data, start record Part with a line for them, as id String key.
 ```
 
-A mismatch refuses the whole reply. A shape cannot yet let one item of a list fail alone. A form that is chosen by the presence of a key, without a text that says so, has no notation. Neither form was tried with a queued call.
+A mismatch refuses the whole reply. A shape cannot yet let one item of a list fail alone. A form that is chosen by the presence of a key, without a text that says so, has no notation. A chain of types may be six long. A [live test](../../tools/cli/tests/delivery_postgres.rs) sends both forms through the queue, where the program reads them in a process without the credential.
 
 ## What each statement rests on
 

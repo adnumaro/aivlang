@@ -136,9 +136,10 @@ provide([<<"/v1/charges">>], Key, #{<<"content-type">> := <<"application/x-www-f
         <<"outage">> -> head(S, "503 Service Unavailable", "Content-Length: 0\r\n");
         _ ->
             Status = case Case of <<"broke">> -> failed; <<"slow">> -> processing; _ -> succeeded end,
-            New = #{id => <<"ch_", Order/binary>>, object => charge, status => Status,
-                    amount => binary_to_integer(Amount), currency => Currency,
-                    metadata => #{order => Order, delivery => Key}, livemode => false},
+            New = maps:merge(source(Case), #{
+                id => <<"ch_", Order/binary>>, object => charge, status => Status,
+                amount => binary_to_integer(Amount), currency => Currency,
+                metadata => #{order => Order, delivery => Key}, livemode => false}),
             ets:insert_new(charges, {Key, New}) andalso count(<<"charged ", Order/binary>>),
             [{_, Charge}] = ets:lookup(charges, Key),
             case Case of
@@ -269,6 +270,11 @@ json(S, Body) ->
 
 head(S, Status, Lines) ->
     ssl:send(S, ["HTTP/1.1 ", Status, "\r\nRequest-Id: req_1\r\n", Lines, "\r\n"]).
+
+%% Only these orders say what they were paid with, and each in its own form.
+source(<<"card">>) -> #{source => #{type => card, last4 => <<"4242">>}};
+source(<<"bank">>) -> #{source => #{type => bank, bank => #{name => <<"north">>}}};
+source(_) -> #{}.
 
 parts(<<"none">>) -> "[]";
 parts(<<"7">>) -> ["{\"7\":", part("Dye", [fact("shade", "colour", "\"red\"")]), "}"];
