@@ -809,7 +809,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Start Docker with the pinned Linux ARM64 image already in its cache, or run check-targets on a Linux ARM64 host. The Kit never pulls the image."
         }
         "N008" => {
-            "Read details.unfinished. The check or its runner ended these cases, so they have no verdict and nothing is known about the rule. Run them again. A rule that never ends also stops here, at the time limit."
+            "Read details.unfinished. These cases have no verdict, and their rows say why. An error row names a case that could not be built or started. An unfinished row was ended by a limit, by the runner or while it printed its answer. None of them says that the rule is wrong."
         }
         "I000" => {
             "Use regular, supported files under infra/. Check names and generated output paths."

@@ -105,20 +105,20 @@ sample_refused() {
 
 # Two targets that answer one case differently must be reported with that case.
 targets_differ() {
-  out=$("$kit" check-targets "$here/targets" --cases "$here/targets/$2.json" 2>&1)
-  if printf '%s' "$out" | grep -q -E '"ok": *true'; then still "$1 targets/$2.json" "ok: true"
-  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 targets/$2.json" "Linux ARM64 to run on"
-  elif printf '%s' "$out" | grep -q -E '"code": *"N006"' && printf '%s' "$out" | grep -q -E "\"name\": *\"$3"; then closed "$1 targets/$2.json"
-  else still "$1 targets/$2.json" "$(first "$out")"; fi
+  out=$("$kit" check-targets "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true'; then still "$1 $2.json" "ok: true"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 $2.json" "Linux ARM64 to run on"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N006"' && printf '%s' "$out" | grep -q -E "\"name\": *\"$3"; then closed "$1 $2.json"
+  else still "$1 $2.json" "$(first "$out")"; fi
 }
 
 # Two targets that give the same answers must agree, however long these are.
 targets_agree() {
-  out=$("$kit" check-targets "$here/targets" --cases "$here/targets/$2.json" 2>&1)
-  if printf '%s' "$out" | grep -q -E '"ok": *true'; then closed "$1 targets/$2.json"
-  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 targets/$2.json" "Linux ARM64 to run on"
-  elif printf '%s' "$out" | grep -q -E '"stopped": *120'; then still "$1 targets/$2.json" "the rule is blamed for a full arena"
-  else still "$1 targets/$2.json" "$(first "$out")"; fi
+  out=$("$kit" check-targets "$here/${2%/*}" --cases "$here/$2.json" 2>&1)
+  if printf '%s' "$out" | grep -q -E '"ok": *true'; then closed "$1 $2.json"
+  elif printf '%s' "$out" | grep -q -E '"code": *"N007"'; then skip "$1 $2.json" "Linux ARM64 to run on"
+  elif printf '%s' "$out" | grep -q -E '"stopped": *120'; then still "$1 $2.json" "the rule is blamed for a full arena"
+  else still "$1 $2.json" "$(first "$out")"; fi
 }
 
 # A runner that fails before the program starts says nothing about the rule.
@@ -133,6 +133,20 @@ runner_blamed() {
   if printf '%s' "$out" | grep -q -E '"code": *"N007"'; then closed "$1 targets/plain.json"
   elif printf '%s' "$out" | grep -q -E '"stopped": *255'; then still "$1 targets/plain.json" "the rule is blamed for exit 255 of the runner"
   else still "$1 targets/plain.json" "$(first "$out")"; fi
+}
+
+# One container of several fails to start. The others found a difference. A
+# program named docker lets the first start through and refuses the second.
+one_start_fails() {
+  if [ "$(uname -sm)" = "Linux aarch64" ]; then skip "$1 orders/two.json" "use for Docker on Linux ARM64"; return; fi
+  real=$(command -v docker) || { skip "$1 orders/two.json" "Docker to run on"; return; }
+  work=$(mktemp -d) || return
+  printf '#!/bin/sh\nmkdir "%s/first" 2>/dev/null && exec "%s" "$@"\nmkdir "%s/second" 2>/dev/null && exit 125\nexec "%s" "$@"\n' "$work" "$real" "$work" "$real" > "$work/docker"
+  chmod +x "$work/docker"
+  out=$(PATH="$work:$PATH" "$kit" check-targets "$here/orders" --cases "$here/orders/two.json" 2>&1)
+  rm -r "$work"
+  if printf '%s' "$out" | grep -q -E '"code": *"N006"'; then closed "$1 orders/two.json"
+  else still "$1 orders/two.json" "$(first "$out")"; fi
 }
 
 if has repair; then
@@ -219,12 +233,15 @@ check_refuses T1 T004 result/in_tuple
 check_refuses T1 T004 result/in_guard
 
 if has check-targets; then
-  targets_differ N1 alike 'one tag'
-  targets_differ N2 mark differs
+  targets_differ N1 targets/alike 'one tag'
+  targets_differ N2 targets/mark differs
   runner_blamed N3
-  targets_agree N5 long
+  targets_agree N5 targets/long
+  targets_agree N6 shop/one
+  targets_differ N7 orders/many square
+  one_start_fails N8
 else
-  skip "N1 N2 N3 N5" "check-targets command"
+  skip "N1 N2 N3 N5 N6 N7 N8" "check-targets command"
 fi
 
 echo "$closed closed, $open open, $skipped groups skipped"
